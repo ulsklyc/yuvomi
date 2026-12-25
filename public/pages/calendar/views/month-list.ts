@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { requestHeadCollapse } from '/utils/ux.js';
+import { requestHeadCollapse } from '/utils/collapsing-header.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { dayHeading } from '/utils/day-label.ts';
@@ -53,7 +53,7 @@ export function monthListHtml() {
 // EIN TAGESKOPF (R19, Critique 2026-10-16): Die Liste unter dem Monat nannte
 // "17.10.2026 Samstag", die Agenda "Heute Samstag, 17. Oktober" - derselbe Tag
 // in zwei Schreibweisen. Liste, Agenda und Suchtreffer tragen jetzt denselben
-// Kopf aus agendaDayHeadHtml (utils/day-label.js dayHeading).
+// Kopf aus agendaDayHeadHtml (utils/day-label.ts dayHeading).
 export function renderMonthList(list = calState._container?.querySelector<HTMLElement>('#month-list'), { fresh = false }: { fresh?: boolean } = {}) {
   if (!list) return;
   const date = state.cursor!;
@@ -93,7 +93,7 @@ export function syncMonthCollapse(view: HTMLElement, list: HTMLElement) {
   syncPeriodArrows();
   // DER KOPF FALTET MIT (Critique R21, D9): eingeklappt stand das Raster auf
   // einer Woche, der Kopf darueber blieb zweizeilig (117px). Dieselbe Geste
-  // faltet jetzt beide; der Kopf gleitet wie beim Scrollen (utils/ux.js).
+  // faltet jetzt beide; der Kopf gleitet wie beim Scrollen (utils/collapsing-header.ts).
   requestHeadCollapse(calState._container?.querySelector('#cal-toolbar') as Element | null, calState._monthCollapsed);
   const btn = list.querySelector<HTMLElement>('#month-collapse');
   if (!btn) return;

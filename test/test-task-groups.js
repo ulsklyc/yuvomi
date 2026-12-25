@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
 import { parseHtml, select } from './fake-dom.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 
 // /pages/tasks.js zieht zwei Web Components mit (Kategorie- und Tag-Verwalter),
 // die zur Ladezeit von HTMLElement ableiten. Node kennt das Global nicht; ein

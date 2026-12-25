@@ -17,8 +17,8 @@ type WidgetPreference = { id: string; visible: boolean; order: number; size?: st
 
 /**
  * The preferences as GET /preferences answers them (the `data` object; the fields and their
- * defaults: server/settings/registry.ts). Every field is optional: an answer without `data`
- * becomes `{}`, and a wall display gets only the display part.
+ * defaults: server/settings/registry.ts). Every field is optional: a wall display gets only
+ * the display part. An answer without `data` is a failed load (#3553), not `{}`.
  */
 export type Preferences = {
   visible_meal_types?: string[];
@@ -95,7 +95,14 @@ export function resetPreferencesCache() {
 export function getPreferences(): Promise<Preferences> {
   if (!pending) {
     pending = api.get('/preferences')
-      .then((response) => response?.data ?? {})
+      // #3553: eine 200-Antwort ohne `data` (z.B. unlesbarer Rumpf, etwa die
+      // Login-Seite eines Proxys) ist ein Ladefehler, kein leeres Objekt -
+      // sonst speichert das naechste Sheet sein Haekchen ueber den vorhandenen
+      // ausgeblendeten Modulen und ihrer Reihenfolge.
+      .then((response) => {
+        if (!response?.data) throw new Error('preferences_unreadable');
+        return response.data;
+      })
       .catch((error) => {
         pending = null;
         throw error;
@@ -111,7 +118,11 @@ export function getPreferences(): Promise<Preferences> {
  */
 export async function savePreferences(patch: Record<string, unknown>) {
   try {
-    return await api.put('/preferences', patch);
+    const response = await api.put('/preferences', patch);
+    // #3591: a successful PUT always answers with `data`. A 200 without it (the
+    // login page of a proxy) never reached the server, so it is not "saved".
+    if (!response?.data) throw new Error('preferences_unreadable');
+    return response;
   } finally {
     pending = null;
   }

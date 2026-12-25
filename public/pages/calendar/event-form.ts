@@ -586,7 +586,7 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
     attachment ? t('calendar.attachmentLabel') : null,
   ].filter(Boolean);
   try {
-    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics);
+    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics as string[]);
   } catch {
     return topics.join(', ');
   }

@@ -510,6 +510,16 @@ Points-and-rewards system. A member earns a task's `points` when the task is mar
 |--------|------|-----------|
 | user_id | INTEGER | PRIMARY KEY, FK → Users (CASCADE delete) |
 | enabled | INTEGER | 0/1, default 1 |
+| goal_catalog_id | INTEGER | nullable, FK → Reward Catalog (SET NULL) - the reward the member saves for (#1359) |
+
+**A goal per member** (#1359). A member chooses their own goal, an administrator anybody's
+(`PUT /rewards/participants/{userId}/goal`); displays and members without write access to rewards
+cannot. One rule decides what every progress bar measures (`rewardGoal()` in
+`public/utils/reward-goal.ts`): the chosen reward while it is active and has units left, otherwise
+the cheapest reward that is not yet affordable. The choice survives a redemption and an inactive or
+sold-out reward; only deleting the reward clears it. A chosen goal of up to 30 points is drawn as
+tiles, one per point (below zero it stays a bar, because more points are missing than there are
+tiles); every other bar is unchanged.
 
 **Reward Catalog** — household-wide rewards (parent/admin managed).
 
@@ -1139,6 +1149,7 @@ The stock page groups the batches under their product.
 | notes | TEXT | |
 | created_by | INTEGER | FK → Users (**SET NULL**, nullable since v109) — the pantry is household property, not private property, so removing a member must not delete the household's stock (v1.55.0) |
 | product_id | INTEGER | FK → Pantry Products (**CASCADE**), nullable (v253) - set in the same transaction by every write of name, unit or category (`assignPantryProduct()` in `server/services/pantry-products.js`); a changed name or unit moves the batch to the matching product. Deleting a product deletes its batches; nothing deletes a product yet. Server-owned: every pantry item response carries it, a `product_id` in a request body is ignored (v2.79.0) |
+| version | INTEGER | NOT NULL (default 1; migration 297, #3388) - raised by every write to the fields of the batch, not by moving it to another product. `PATCH /api/v1/pantry/:id` with `expected_version` compares it in the same transaction and answers 409 (`pantry_item_changed`) with the current batch if it differs |
 
 Expiry and stock status are derived in the client, not stored: "expired" depends on the user's local
 calendar day, and the server reasons in UTC. The threshold for "expiring soon" is seven days.
@@ -1317,11 +1328,14 @@ target_calendar_id? }`. With no body, or `mode: 'move'`, its events move to
 `target_calendar_id` - the default calendar when that is omitted, written as a bare
 `local_calendar_id = NULL` for that case so existing callers see the same column as before
 (the resolver treats NULL and the default calendar's own id identically). `mode: 'delete'`
-removes the events with the calendar, through the same per-event cleanup
+removes the events the caller could delete one by one and moves the rest (another member's
+private event, or one the caller may not edit) to the default calendar; the dialog states that
+rule without a count, so it tells nothing about hidden events (#3133). Removal goes through the same per-event cleanup
 (`queueEventDeletion`, then its reminders) the single-event route uses - a defensive no-op
 here, since a local-calendar event can never carry an active sync target (see below).
 `target_calendar_id` equal to the calendar being deleted answers 400 with
-`reason: calendar_move_target_same`. Birthday, name-day and housekeeping events are identified through
+`reason: calendar_move_target_same`. The schema refuses a target below 1 and any other field in
+the body. Birthday, name-day and housekeeping events are identified through
 their source links and have no local-calendar membership. MCP-created events are authored.
 
 A Google or CalDAV target (including Apple through CalDAV) and a local calendar are mutually
@@ -1332,11 +1346,13 @@ or implicit. Only events assigned to another local calendar stay local. Moving a
 local calendars therefore pushes nothing outward, with one exception: while the legacy Apple
 connection is configured, an event that arrives in the default calendar uploads to iCloud on the
 next sync. Deleting a calendar with `mode: 'move'` into the default calendar (the default when
-`target_calendar_id` is omitted) is such a move for all of its events; deleting the events
-instead, or moving them to a non-default calendar, uploads nothing. `GET /calendar/calendars`
+`target_calendar_id` is omitted) is such a move for all of its events. Moving them to a
+non-default calendar uploads nothing, and deleting them uploads only those the caller may not
+delete, which move to the default calendar. `GET /calendar/calendars`
 reports this as `uploads_to_icloud` on the default calendar (`uploadsLocalEvents()` in
 `server/services/apple-calendar.js`, the same condition the sync run starts on), and the delete
-confirmation then names the upload. The event form names it too (#1927): while the chosen calendar
+confirmation then names the upload; the delete-or-move dialog hides it only while "move" into
+another calendar is chosen. The event form names it too (#1927): while the chosen calendar
 uploads, a help line under the calendar picker says so, for a new event as for one moved there;
 there is no question on save. With a single local calendar there is no picker, and the same line
 sits under the date and time block while the event stays local (no Google or CalDAV target). The upload goes into the first iCloud calendar that holds events and
@@ -2433,10 +2449,10 @@ Multiple phone numbers per contact with label and primary flag.
 | value_e164 | TEXT | nullable — E.164 normalization of `value`, additive (migration v95) |
 
 **Phone formatting & E.164 matching (v1.42.0).** Phone numbers are parsed and formatted with
-[libphonenumber-js](https://gitlab.com/catamphetamine/libphonenumber-js), shipped self-hosted under
-`public/vendor/libphonenumber/` (a single metadata-free `core.min.mjs` ESM bundle plus a separate
-`metadata.min.json`, lazy-loaded only in the contacts module — no CDN, per the no-external-frontend-
-dependencies constraint; the CSP `script-src 'self'` is unchanged). The stored `value` is **never**
+[libphonenumber-js](https://gitlab.com/catamphetamine/libphonenumber-js), the same pinned npm package
+in the browser and on the server (#3604). The build bundles it with its metadata into one chunk
+(`public/utils/phone-lib.ts`) that loads only in the contacts module - no CDN, the CSP
+`script-src 'self'` is unchanged. The stored `value` is **never**
 altered — formatting is a display/helper layer only: the contact list shows numbers formatted
 (national for the household's own country, international otherwise; non-parsable values fall back to
 the raw string 1:1), `tel:` links prefer a runtime-derived E.164, and the edit form offers a
@@ -2582,7 +2598,7 @@ Recurring entries are materialised on demand for the month being viewed. **Non-v
 | updated_at | TEXT | NOT NULL, ISO 8601 (UTC); set by `PUT /api/v1/budget/:id/series` |
 | start_date | TEXT | YYYY-MM-DD, the start day the whole grid of occurrences is derived from (migration v229, #1545); filled from the first entry's `date` |
 | grid_from | TEXT | YYYY-MM-DD or NULL (migration v229): the day from which the current grid applies, set by a series edit that moves the start day or changes the rhythm; nothing is generated before it |
-| end_date | TEXT | YYYY-MM-DD or NULL (migration v295, #1742): the last date the series may generate an occurrence; NULL means no end. Set via `PUT /api/v1/budget/:id/series` (omit the key to keep the stored value; `end_date: null` or an empty string both clear it), on the first entry via `PUT /api/v1/budget/:id` (for the whole series, like the rhythm) or when creating via `POST /api/v1/budget`. Occurrences after this date that lie today or later are deleted when the end date is set; booked entries before today are kept even if they are past the end date, and so are confirmed ones (`confirmed_at`), also after the series stopped waiting for confirmation. A series change does not touch a confirmed occurrence either, so it keeps its confirmed amount. The end date must not be before the start date - also checked when only `start_date` moves past a stored end date. `seriesDatesInMonth()` skips months after the end date so no new occurrences are generated past it. |
+| end_date | TEXT | YYYY-MM-DD or NULL (migration v295, #1742): the last date the series may generate an occurrence; NULL means no end. Set via `PUT /api/v1/budget/:id/series` (omit the key to keep the stored value; `end_date: null` or an empty string both clear it), on the first entry via `PUT /api/v1/budget/:id` (for the whole series, like the rhythm) or when creating via `POST /api/v1/budget`. Occurrences after this date that lie today or later are deleted when the end date is set; booked entries before today are kept even if they are past the end date, and so are confirmed ones (`confirmed_at`), also after the series stopped waiting for confirmation. A series change does not touch a confirmed occurrence either, so it keeps its confirmed amount. The end date must not be before the start date - also checked when only `start_date` moves past a stored end date. `seriesDatesInMonth()` skips months after the end date so no new occurrences are generated past it. When an end date already past is cleared or changed, the due days after it and before today count as skipped, so closed months stay as they are (#3556). |
 
 **`budget_series_ended` (migration v296, #3493)** keeps the grid of a series that was ended: `anchor_id` (PRIMARY KEY, FK → Budget Entries, ON DELETE CASCADE), `start_date`, `grid_from`, `recurrence_rule`, `recurrence_interval`, `recurrence_interval_count`, `recurrence_virtual`, `ended_on` (the end date of the series, or the household day it was switched off if that is earlier), `anchor_date` (date of the first entry at the end), `created_at`, `updated_at`. Ending a series deletes its definition; the same trigger writes this row first, with the rhythm from before the change. It holds no amounts, names or accounts: those come from the first entry on a restart. Ending books nothing, so no balance moves. Starting the entry again (`resumeSeries()` in `series-restart.js`) restores the old series, marks the due days after `ended_on` and before today as skipped, deletes the row and then treats what the request changes like any edit of a running series: on the same grid every occurrence stays with its edits, on another one the open occurrences are replaced from the boundary on. A month up to `ended_on` that was never opened appears when it is opened, as it did before the end. What the request changes against the first entry (title, amount, category, subcategory, account unless the series is smoothed, responsible members) also goes to the open occurrences from today on (`applyRestartValues()`), through `PUT /:id` and `PUT /:id/series` alike; a field sent unchanged overwrites no occurrence edited by hand, and past, confirmed and earlier-rhythm ones (`covers_until`) keep their values. A changed visibility applies to every occurrence, as in any series edit; sent unchanged it only narrows occurrences that are more open. The comparison is with the first entry as it stands: a value already changed there while the series was ended counts as unchanged, so occurrences that were open before keep the old one. The start day moves only if the date of the first entry differs from `anchor_date`, so a correction made before the end stays without effect on the series. The migration recognises series that ended before it by their occurrences and leaves `start_date` and `ended_on` NULL: the restart then takes the start day whose grid holds most of the last three occurrences, at least two (otherwise the first entry), and nothing before today is created. Two things about them are lost: whether the series was smoothed, and a series that ended before its second due day, which begins on its own day like a new one.
 
@@ -3066,6 +3082,7 @@ sabre/vobject does. The separate birthday feed is unchanged: it never carried a 
 | name_day_calendar_event_id | INTEGER | FK → calendar_events (SET NULL on delete), nullable |
 | family_user_id | INTEGER | FK → Users (CASCADE delete), UNIQUE (one linked user per birthday), nullable |
 | contact_id | INTEGER | FK → Contacts (SET NULL on delete), UNIQUE partial (one birthday per source contact); set when imported from a contact or linked in the birthday dialog (R22), nullable |
+| date_follows_contact | INTEGER | 0/1, NOT NULL default 0 (migration v298, #2124) - the date is taken over from `contact_id`; set by the import, cleared when date or link is changed in Birthdays or a CardDAV adoption replaces the contact's date with a different one. Counts only together with `contact_id`: answers carry 0 without one |
 | created_by | INTEGER | FK → Users (CASCADE delete), NOT NULL |
 | reminder_offset | TEXT | Minutes before 12:00 on the birthday in the household time zone, as text ("1440" = 1 day before), or "custom"; "" = no reminder and no calendar event; NULL = on the day itself. The editor creates birthdays with "1440"; the import from Contacts, a household member's birthday, a split-expense guest and POST without the field store NULL. POST/PUT accept whole minutes from 0 to 10069920 (999 weeks); on PUT, a value equal to the stored one passes unchanged, so rows written before the check (older editors offered "15", "60", "20160"; the API took anything) stay editable |
 | reminder_custom_amount | INTEGER | Amount for custom offset, 1-999, nullable (NULL counts as 1) |
@@ -3433,7 +3450,8 @@ same-origin `<iframe>`, while browsers without one (iOS Safari and most mobile b
 lazily (IntersectionObserver, an LRU cap bounds memory on large PDFs), the modal body is the sole
 scroller, a sticky page indicator shows position, and a screen-reader note points to the
 always-available open-in-tab/download escape (the canvas is graphical, not text). pdf.js plus its
-worker and standard fonts ship self-hosted under `public/vendor/pdfjs/` (no CDN, per the no-external-
+worker and standard fonts ship self-hosted under `/vendor/pdfjs/`, copied by the build from the
+pinned npm package `pdfjs-dist` (no CDN, per the no-external-
 frontend-dependencies constraint); `isEvalSupported` is disabled so the app CSP (`script-src 'self'`)
 is unchanged. (v1.31.0)
 
@@ -4870,6 +4888,7 @@ offers to move that area's existing entries too.
 | dosage_text | TEXT | free-text dose |
 | form | TEXT | `pill` \| `liquid` \| `injection` \| … |
 | active | INTEGER | 0/1, default 1 |
+| end_date | TEXT | last day of intake (v299, #1942), household calendar day, NULL = no end |
 | prn | INTEGER | 0/1 "as needed", default 0 |
 | min_interval_hours | REAL | minimum gap between two as-needed doses (v148), NULL = none |
 | prn_dose_qty | REAL | usual amount per as-needed dose (v148) |
@@ -4890,6 +4909,17 @@ offers to move that area's existing entries too.
 | start_date / end_date | TEXT | optional window |
 | active | INTEGER | 0/1, default 1 |
 | created_at / updated_at | TEXT | ISO 8601, default now |
+
+**The end date (#1942).** `medications.end_date` is the last day of intake, inclusive, on the
+household's calendar. After it there are no due doses, no reminders and no refill note, in the
+reminder run, on the start page and on the Health page alike (`public/shared/medication-end.ts`
+is the shared rule). A schedule's own window still applies; the earlier end wins. "Ended" is
+computed when read: the medication keeps `active` as set, stays in the list with an "Ended"
+badge, sorted with the inactive ones, and moving or clearing the date makes it current again
+without creating doses for the days in between. The gap is not recorded, so those days count as
+planned and missed in adherence and streak once the medication is current again. While the end
+date stands, both count its days up to that date and none after; recorded doses stay in the log. An ended as-needed medication leaves
+the "As needed" list. A past date is allowed (it records a finished course).
 
 **A medication and its plan in one request (#2054, v2.79.0).** `POST /api/v1/health/medications`
 takes an optional `schedules` array (at most 48 entries, each validated like
@@ -4980,6 +5010,16 @@ PRN doses). A scheduled entry answers `409`: the scheduler recreates it on its n
 dose is still planned for that time, so deleting it would look like a success and be a return on the
 instalment plan. Both are restricted to the owner of the medication — seeing a medication and
 rewriting its record are different rights.
+
+**The intake log pages back without a limit (#2879).** `GET /api/v1/health/logs?user_id=&before=&limit=`
+returns the entries of all medications the caller may read, newest first by
+`COALESCE(scheduled_at, taken_at, created_at)`, with `next_cursor` (time and id of the last entry, so a
+new entry shifts no page; the read scope is applied to every page). The "Intake log" on the Medications
+tab loads it when opened, 20 entries at a time. Each entry carries `missed`: only a stored `pending`
+entry with a `scheduled_at` whose day is over in the household time zone, and not for a time before the
+medication or schedule existed, outside the schedule's `start_date`/`end_date`, or after the
+medication's last day. A day without an entry (server or Health off, medication paused) makes no claim,
+and adherence keeps its seven-day window.
 
 **`health_lab_reports`** — lab report header.
 
@@ -5074,13 +5114,13 @@ out of the legacy `symptoms` column so each selection can carry its own severity
 | Column | Type | Constraint |
 |--------|------|-----------|
 | day_log_id | INTEGER | FK → `cycle_day_logs` (CASCADE delete), NOT NULL |
-| symptom_key | TEXT | NOT NULL — one of `SYMPTOM_TYPES` (`public/shared/health-cycle.js`, 20 presets) |
+| symptom_key | TEXT | NOT NULL — one of `SYMPTOM_TYPES` (`public/shared/health-cycle/`, 20 presets) |
 | intensity | INTEGER | nullable, 1–3 (mild/moderate/severe) — `NULL` means selected without a grade |
 
 `UNIQUE(day_log_id, symptom_key)`. The API's `symptoms` field on a day log is this table's rows as
 `{key, intensity}[]`, not the legacy column; `POST /health/cycle/logs` fully replaces a log's
 symptom rows on every save (delete + re-insert), same "no diffing" approach as the day log itself.
-`normalizeSymptomEntries()` (`public/shared/health-cycle.js`) is the single normalizer for both the
+`normalizeSymptomEntries()` (`public/shared/health-cycle/`) is the single normalizer for both the
 current array format and, for backward compatibility with pre-migration-178 clients, a comma
 string or plain string array (both yield `intensity: null`).
 
@@ -5123,7 +5163,7 @@ feelings/mood - only when the request actually names one of those two keys. Read
 | Column | Type | Constraint |
 |--------|------|-----------|
 | day_log_id | INTEGER | FK → `cycle_day_logs` (CASCADE delete), NOT NULL |
-| feeling_key | TEXT | NOT NULL - one of `MOOD_TYPES` (`public/shared/health-cycle.js`) |
+| feeling_key | TEXT | NOT NULL - one of `MOOD_TYPES` (`public/shared/health-cycle/`) |
 
 **Partner period reminder** (migration 213) widens `cycle_reminder_anchors.kind` with
 `partner_period`. The owner's opt-in (`notify_partner_user_id` + `notify_partner_days_before`)
@@ -5153,14 +5193,14 @@ household notification channels via `server/services/notifications.js`). Neither
 period date nor "not yet logged today" is a stored row, so both anchor to
 `cycle_reminder_anchors` (`user_id`, `anchor_date`, `kind`) the same way Schedule's pattern days
 anchor to `schedule_reminder_entries` — a stable id for `reminders.entity_id` to reference.
-`server/services/cycle-reminders.js` reuses `predictCycle()` from `public/shared/health-cycle.js`
+`server/services/cycle-reminders.js` reuses `predictCycle()` from `public/shared/health-cycle/`
 directly (imported server-side via a relative path so it resolves in Node without a browser or a
 test loader) rather than a second copy of the prediction math. Both reminder types are derived,
 server-sync-owned entity types (`DERIVED_ENTITY_TYPES` in `server/routes/reminders.js`) — a caller
 cannot hand-set one via the generic reminders API, matching `pantry_item`'s existing precedent.
 
 **Optional basal body temperature (BBT) tracking** (migration 179) lets a day log carry a daily
-temperature reading. `detectTemperatureShift()` (`public/shared/health-cycle.js`) implements a
+temperature reading. `detectTemperatureShift()` (`public/shared/health-cycle/`) implements a
 coverline method: the first reading at least 0.2°C above the mean of the 6 preceding (lower)
 readings, sustained for 3 consecutive readings, confirms ovulation — the same "3-over-6" rule
 fertility-awareness methods use, deliberately without the single-outlier-day exception those
@@ -5299,7 +5339,7 @@ manages), not a new page and not inside the cycle tab's own settings modal - kee
 own data as a link" control in the one place a person already goes to manage the other two.
 
 **Cycle v2 UI behaviors** (no new endpoints beyond the import above; everything below is computed
-client-side in `public/shared/health-cycle.js` / rendered in `public/pages/health/views/cycle-*.ts`):
+client-side in `public/shared/health-cycle/` / rendered in `public/pages/health/views/cycle-*.ts`):
 - **A confirmed ovulation now also moves the month calendar**, not just the ring/stats:
   `buildCycleCalendar()` takes the current cycle's fertile window and ovulation day from
   `predictCycle()` (which prefers the BBT-confirmed date) instead of the raw calendar-method
@@ -6200,9 +6240,10 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
 - **Full-text search (v1.36.0):** a search field in the module head filters the list and the Kanban board instantly by title and description (client-side, on top of the server-side status/priority/person filters). A search without hits names the query instead of claiming the module is empty.
 - **Responsive toolbar (v1.36.0):** the toolbar follows the shared Documents/Contacts grammar — a wrapping module head (search, view switch, bulk select, categories) above a permanently visible filter row that carries the filter chips and the grouping choice. The earlier `<details>` overflow panel was removed: it hid the view and grouping controls behind a click without showing their state. Bulk actions remain hidden until at least one task is selected. Checkbox and row actions use the shared touch-target tokens.
 - **Operable controls (v1.36.0):** filter chips are `<button aria-pressed>` (the same markup Documents and Contacts already used for the shared `.filter-chip` class), the task title and the Kanban card title are buttons that open the task, and the subtask progress bar is a button with `aria-expanded`. All of these were previously `<div>`s reachable by pointer only — the subtask list (`display: none`) had no keyboard opener at all.
-- **Mobile swipe (sides swapped in this release):** swiping towards the row's **start** (right in LTR, left in RTL) marks the task done or reopens it; swiping towards its **end** opens the task. The panels are addressed as `leading`/`trailing` in `public/utils/swipe-row.ts`, not as left/right, so the gesture mirrors correctly in RTL. Existing users are told once via `common.swipeSidesSwapped`.
+- **Mobile swipe (sides swapped in this release):** swiping towards the row's **start** (right in LTR, left in RTL) marks the task done or reopens it; swiping towards its **end** opens the task. The panels are addressed as `leading`/`trailing` in `public/utils/swipe-row.ts`, not as left/right, so the gesture mirrors correctly in RTL. Existing users are told once via `common.swipeSidesSwapped`. The row follows the finger 1:1 up to the width of the action (half the row) and resists behind it; it triggers past 80px of travel or by a flick in the swipe direction (at least 40px). When the action removes the row (every swipe delete, the task and shopping check-off), the action surface runs to the full row width first; under reduced motion there is no run-out (#1804).
 - **Sync target on a new task (#695):** the task dialog carries a "sync target" field, the same shape the event dialog has had since #620, listing only the reminder lists the household enabled *for tasks*. Prefilled from `tasks_default_target`. It is absent for subtasks (they carry no target of their own) and replaced by a sentence on a task that is already mirrored — moving a task between lists is deliberately not offered, so a dropdown there would promise something the sync does not do. `GET /api/v1/tasks/sync-targets` serves the options to every logged-in member, with no credentials or server URLs in the payload.
 - **Field order of the task dialog:** title, due date and time, assignee, priority and category, then the note; the countdown switch follows. Recurrence and reminder sit behind "More settings" while they are empty (its hint names them) and stay open at their place once set - nothing set is ever folded away.
+- **The "..." menu when tasks are read-only (#3143):** from 768px wide, view and filter are buttons of their own in the head. Whoever may only read tasks (a paired wall tablet, `tasks: read`) has nothing else in the menu, so the "..." button is not shown.
 - **Filter button and sheet:** below 390px wide the filter button moves into the "..." menu, and the count stands on the "..." button and in the menu entry instead (#2425): three buttons left the title too narrow. The count on the filter button and its active colour mark departures from the default only (status "open" is the resting state and counts as nothing; any other status selection, the empty one included, counts). "Reset filters" in the sheet restores that default. The sheet lists the filters first, folds category and tag while nothing in them is chosen, and ends with a separate "View" section for grouping and "Show scheduled".
 - **The note is a note (#731):** the free-text field is six rows, not two, and the read view renders it as Markdown through the same `renderMarkdownLight()` the notes module and the dashboard use — so a checklist, a heading or a bold word looks the same wherever it appears. The editor carries the same `.md-toolbar` the notes module does — not a copy of it but the shared component both draw from, so a checkbox written in a task is the same characters as one written in a note. The toolbar appears when its field takes the focus and then stays; it is one horizontally scrolling row and a single tab stop (`role="toolbar"` with a roving `tabindex`: Shift+Tab from the field enters it, the arrow keys move, Home/End jump).
 - **Tappable checklists in the description (#917, v2.52.0):** the rendered `- [ ]` boxes are real
@@ -6228,7 +6269,7 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
 - Multiple lists in parallel
 - **List menu in four groups:** checked items ("To pantry", "Remove checked" - shown while something is checked, with the same permission checks as the bulk pill), the list itself (rename, duplicate, import from the meal plan, send), master data (categories, stores) and delete. The bulk pill stays the shortcut in the moment of ticking; the menu is the permanent place.
 - Items: name, category, quantity, checkbox
-- **Price estimate and cost line (#1003):** an item without a typed price shows its `estimated_price_cents` as an estimate, ticked or not. A quiet line at the end of the list shows what is still to buy, what is in the cart and the total; it updates as items are ticked or priced and stays hidden while no item has a price.
+- **Price estimate and cost line (#1003):** an item without a typed price shows its `estimated_price_cents` as an estimate, ticked or not. A quiet line at the end of the list shows what is still to buy, what is in the cart and the total; it updates as items are ticked or priced and stays hidden while no item has a price. The three amounts are set apart by spacing, without separator glyphs, so none is stranded when the line wraps (#3277).
 - Grouping by category (aisle logic)
 - Integration with meal plan: "Add ingredients to shopping list" transfers with source reference
 - **Bulk import from meal plan (v1.3.0):** a "From meal plan" action (in the list header until v2.2.3, since then in the chip row's overflow menu) opens a date-range dialog (defaults to the next 7 days) and imports the ingredients of every planned meal in that range into the active list. Repeated ingredients are aggregated before insertion — numeric quantities with a matching unit are summed, purely textual quantities collapse to a `N × …` note. Already-transferred ingredients are skipped via the existing `on_shopping_list` flag (`POST /api/v1/shopping/:listId/import-meal-plan`). **Since R23 (D2)** the import follows the one kitchen duplicate rule (see *Kitchen handover rule* under Kitchen transfer): an open item of the same normalised name on the target list skips the row, meals planned from a recipe bring the recipe's ingredients (materialised into `meal_ingredients` on import, read without a copy in the preview), and the answer carries `added_ids` and `ingredient_ids` for the undo in the toast. The preview counts new rows and rows that "are already on the list".
@@ -6436,6 +6477,8 @@ Three details make this work:
 - **No `timeMin` on a full resync.** Without `singleEvents`, the time window is matched against the *series start*, not its occurrences, so a weekly series begun in 2019 would fall out of the request entirely. Dropping the lower bound costs nothing in volume — one master replaces all of its instances.
 - Masters are processed before their deviations regardless of the order Google returns them, since an exception needs its master row to attach the `EXDATE` to. A moved occurrence becomes a standalone event and its *original* date is excluded from the series; the `EXDATE` lines Google carries on the master itself are read as well.
 
+**Events that cannot be saved (#3529):** an event whose upsert fails is counted per calendar in `sync_config` (`google_failed_events`). The `syncToken` waits for it for up to three runs, so Google sends the same changes again. After that the token advances. Each run fetches up to 20 failed events that its answer did not contain with `events.get` and tries them again. The stored version stays until the event saves; only an event Google no longer has (404, 410, `cancelled`) is removed. A series that saves after the token had moved on clears it once, so the next run reads the whole calendar and its changed occurrences are taken out of the series. All pages of an answer are read before anything is stored, because a series and its changed occurrences can be on different pages. The events are then stored in portions of 50 with a pause in between, so a large calendar does not hold up other requests; if the calendar is deselected in a pause (even if it is selected again right away), the run leaves it and stores no sync position for it; if the connection is replaced, the whole run stops. A full read reaches one year ahead and leaves later changed occurrences alone. Until all are saved, `lastError` names their number.
+
 **Migrating existing data (migration v110):** the stored `syncToken` belongs to the old request parameters and is cleared, which makes the first run a full resync. That run folds the previously stored occurrences back into their series: rows the user never touched are removed because the master covers them, while a row carrying an assignment or its own colour is turned into a standalone **local** event with its date excluded from the series — the user's work survives without the appointment appearing twice. The merge runs only on a full resync, where every genuine exception is present in the same response and therefore distinguishable from a leftover; on a delta run nothing is retired. Nothing is guessed from id patterns, and no data is touched by the migration itself.
 
 Because a series now carries the master id, moving it to another calendar and changing its repeat rule work for imported series too — previously both were rejected with `400`, since they addressed a single instance.
@@ -6507,7 +6550,7 @@ Responsive grid with colored sticky notes. Phones use one readable column; wider
 - **Customizable categories:** a "Manage categories" button in the toolbar opens the shared `yuvomi-category-manager` modal to add, rename, recolor, reorder, and delete contact categories (predefined set localized with per-category icons and tones, custom categories added inline). Each row shows its own mark — the same full-tone disc the contact list draws, so the row is the preview — and opens a seven-tone palette on demand; the palette is a `radiogroup` with arrow-key navigation. Deletion is blocked while a category is in use or when it is the last one — see [Contact Categories data model](#contact-categories-migration-v84)
 - **A linked household member outranks their category:** a contact with `family_user_id` shows that member's photo or initials in their **own** avatar colour, not the category disc — the same person, the same colour, everywhere (see the identity-colour rule in DESIGN.md). `GET /api/v1/contacts` and `GET /api/v1/contacts/:id` carry `family_display_name`, `family_avatar_color` and `family_avatar_data` for that purpose; they are `NULL` on unlinked contacts. Because the avatar colour is freely chosen, the initials take a computed readable ink rather than the fixed one used over curated tones
 - **A contact and its birthday lead to each other (R21, v2.79.0):** `GET /api/v1/contacts`, `GET /api/v1/contacts/:id` and the answer of `PUT /api/v1/contacts/:id` carry `birthday_id`, the birthday imported from this contact (`birthdays.contact_id`, one per contact), `NULL` without one. Birthdays belong to the `calendar` module, so a caller who may not read it always gets `NULL`: the id would tell who is in the birthday list. The contact's birthday line then offers "Show in birthdays" (`/birthdays?open=<id>`), and a birthday with a `contact_id` offers "Show contact" next to its date; each link appears only when the viewer may open the other module.
-- **Linking a birthday to a contact (R22, D7):** the birthday dialog offers "Link to contact" (the contacts without a linked birthday, plus "None"), and `POST /api/v1/birthdays` / `PUT /api/v1/birthdays/:id` accept `contact_id` (`null` unlinks, omitted keeps the link, the stored value is accepted unchanged). Linking needs read access to Contacts as well (`contacts:read` for tokens), else 403 `cross_module_access`; an unknown or hidden contact is 400 `birthdays_selected_contact_not_found`; a contact that already carries another birthday is 409 `birthdays_contact_linked` (the partial unique index of migration 90 holds the same); a household member's birthday (`family_user_id`) cannot be linked (400 `birthdays_member_not_linkable`). The check and the write run synchronously without an `await` in between. `GET /api/v1/birthdays` adds `contact_name` to a linked entry and, for an unlinked one whose name matches exactly one unlinked contact (case and outer spaces ignored), `suggested_contact_id` - the detail then shows a quiet "Contact" row with "Link"; both only for callers who may read Contacts. Contacts carry `birthday_link_date`/`birthday_link_year_unknown`, the linked entry's date, which the contact's birthday line shows when the contact has no date of its own. Linking never copies or follows a date (#2124 stays separate). `GET /api/v1/birthdays/import/candidates` marks contacts without a date with `already_imported` as well. **Same day, other name (R23, G5-P2):** when no birthday matches the contact's name, a contact with a birth date gets `suggested_birthday_id` plus `suggested_birthday_name` for exactly one unlinked, non-member birthday on the same month and day (and the same year when both know it; a placeholder year 2000 or 1604 counts as unknown). The detail row then asks "Link to X?" instead of offering "Add to birthdays", and the import candidates carry the same two fields for an unimported contact (name match first, then date): the row shows "Link" instead of a checkbox, which would have created a second entry for the same person. A suggestion, not a lock - twins can still be added by hand (`sameDateBirthday()`/`birthdayLinkSuggestion()` in `server/services/birthdays.js`).
+- **Linking a birthday to a contact (R22, D7):** the birthday dialog offers "Link to contact" (the contacts without a linked birthday, plus "None"), and `POST /api/v1/birthdays` / `PUT /api/v1/birthdays/:id` accept `contact_id` (`null` unlinks, omitted keeps the link, the stored value is accepted unchanged). Linking needs read access to Contacts as well (`contacts:read` for tokens), else 403 `cross_module_access`; an unknown or hidden contact is 400 `birthdays_selected_contact_not_found`; a contact that already carries another birthday is 409 `birthdays_contact_linked` (the partial unique index of migration 90 holds the same); a household member's birthday (`family_user_id`) cannot be linked (400 `birthdays_member_not_linkable`). The check and the write run synchronously without an `await` in between. `GET /api/v1/birthdays` adds `contact_name` to a linked entry and, for an unlinked one whose name matches exactly one unlinked contact (case and outer spaces ignored), `suggested_contact_id` - the detail then shows a quiet "Contact" row with "Link"; both only for callers who may read Contacts. Contacts carry `birthday_link_date`/`birthday_link_year_unknown`, the linked entry's date, which the contact's birthday line shows when the contact has no date of its own. Linking by hand never copies or follows a date; only an imported birthday follows its contact (see Birthdays). `GET /api/v1/birthdays/import/candidates` marks contacts without a date with `already_imported` as well. **Same day, other name (R23, G5-P2):** when no birthday matches the contact's name, a contact with a birth date gets `suggested_birthday_id` plus `suggested_birthday_name` for exactly one unlinked, non-member birthday on the same month and day (and the same year when both know it; a placeholder year 2000 or 1604 counts as unknown). The detail row then asks "Link to X?" instead of offering "Add to birthdays", and the import candidates carry the same two fields for an unimported contact (name match first, then date): the row shows "Link" instead of a checkbox, which would have created a second entry for the same person. A suggestion, not a lock - twins can still be added by hand (`sameDateBirthday()`/`birthdayLinkSuggestion()` in `server/services/birthdays.js`).
 - **Multi-value fields:** multiple phones, emails, and addresses per contact, each with a label (mobile, work, home, etc.) and optional `isPrimary` flag
 - **Additional fields:** organization, job_title, birthday, website, photo, nickname
 - **Photo in list and card (#2128):** no contact answer carries the image, only `has_photo` - list, detail and the answers of `PUT`, `POST` and `POST /import` (#3329); the card loads it lazily from `GET /api/v1/contacts/:id/photo`, which answers the raw bytes with `Content-Type`, an `ETag` (content hash) and `Cache-Control: private, no-cache` (`304` on a matching `If-None-Match`). `404 contacts_no_photo` when there is none, `422 contacts_photo_unreadable` when the stored value is no readable image. `POST`/`PUT` accept `photo` (`null` or `""` clears it) and refuse `contacts_photo_too_large`, `contacts_photo_not_an_image` or `contacts_photo_type_mismatch` (bytes do not match the declared type); the dialog offers no picker yet.
@@ -6993,6 +7036,15 @@ The shape stays stable in every case - a blocked module yields an empty list, ne
   stand in the secondary colour. A month without planned entries stays one list without
   sub-headings, and so does a future month, which is planned as a whole and says so in the title of
   the balance. Search results and the grouping by responsible person are not sectioned.
+- **By day (#1889):** a switch in the list's tools menu, next to "By responsible" and remembered on
+  the device like it; only one of the two is on at a time. The booked entries then stand under one
+  heading per day, newest day first, each with that day's income and expenses, added up in the
+  browser from the rows shown, so the category, responsible-person and account filters change the
+  sums too. They count what the month's cards count: a transfer is listed under its day but adds to
+  neither sum, a loan payment does. "Planned" stays above the days and is in no sum, so in the
+  running month the days add up to less than the cards while a booked entry is dated after today.
+  Entries keep the chosen order within their day. "Expenses only" leaves the income sum out. Search
+  results and a future month are not grouped, and the switch is not offered without a booked entry.
 - **One time axis for the module (v1.64.0):** the header slot is never emptied, only rewritten. Tabs without a time frame (Accounts, Subscriptions, Loans, Shared expenses) show a quiet context line in place of the stepper ("Current balances", "All active subscriptions", "All loans", "All groups") instead of leaving a gap that read as "the month I picked still applies". The Statistics tab no longer builds a second period picker of its own: it uses the shared header stepper, and its Week/Month/Year switcher now only picks the resolution the stepper moves in. Both ends are reconciled on a tab switch in either direction, so a March picked on the Budget tab no longer reappears as July under Statistics, and a week stepped into August carries that month back. Month and year are formatted exactly as on the Budget tab (`July 2026`, `2026`); week bounds come from the server, so the week logic exists once. `TAB_CAPS` remains the single source and gained two fields for this (`note`, `range`).
 - **One switcher, one behaviour layer (v1.64.0):** the module had four looks for the same question — a tinted capsule, a square accent-filled rectangle inside a rounded container, a white tile and an outlined pill — and two of those bars carried `role="group"`, so the arrow-key navigation learned on Budget and Statistics was silently lost on Loans and Shared expenses. All of them now use the shared segmented control, extracted from the Statistics switcher, at the shared touch size (`--target-base`); since v2.0.0 it is `.segmented` in `panel.css`. `wireTablist` gained a `mode`: `tabs` switches a view (`role="tablist"`, `aria-selected`), `select` picks one value from a filter bar (`role="radiogroup"`, `aria-checked`). Loan status, group status and the account colour picker all run through it, so the colour picker gained arrow-key navigation as a side effect. The guard for this is written as a rule over the whole module — no `role="group"` whose children report a selection state, and every `tablist`/`radiogroup` bar found in the markup must be wired to `wireTablist` — replacing an allow-list of three selectors that had not seen the two offending bars.
 - **Contrast never depends on the data (v1.64.0):** subscription monograms drew text and surface from the *same* brand colour (a solid tone on a lightened version of itself), so the ratio was purely a matter of which brands a household happens to track: ten WCAG AA failures across seven seeded brands, down to 1.83:1, with no way for a user to fix it other than changing the brand colour. The brand now carries the surface and the border while the label comes from the text token (measured 12.9:1 light, 10.7:1 dark). The same mechanism sat unnoticed in the account tile (`--account-accent` as both icon and fill) and was fixed with it. The rule is guarded: a data colour — one fed in from JS via `style="--x:…"`, as opposed to a token from `tokens.css` — may not supply both foreground and background of the same surface.
@@ -7039,6 +7091,7 @@ Personal birthday tracker with automatic calendar integration.
 - **Localized event title (#631, #632):** the stored title and description follow the **household data language** (Settings → Account → Appearance → Language, `sync_config.language`). Earlier they were written in English and only translated while rendering, which covered the web UI and nothing else - the REST API, the ICS export feed, the CalDAV/Google outbound sync and the FTS index all read the stored row and showed `Birthday: Oma` in a German household. Server-side translation reuses the same `public/locales/*.json` the client loads, read as data by `server/utils/i18n.js` (no module import across the `public/`↔`server/` layer boundary). The client-side translation in `public/utils/birthday-event.ts` stays as the override for members whose display language differs from the household's. Because the description embeds a formatted date, it follows `date_format` as well; changing language, region or date format re-titles the existing events in the same request
 - **Configurable reminder:** customizable reminder offset per birthday with preset options (none, at time, 15 min, 1 h, 1 d, 2 d, 1 w, 2 w) and a fully custom interval (amount + unit). Reminder time calculated from offset; auto-dismissed when the birthday passes. **A dismissed reminder stays dismissed (#1163):** the sync that keeps a birthday's reminder in step reuses the row for the same time, dismissed or not, and replaces it only when the time itself changes - a different lead time, a changed date, or next year's birthday. It used to look for an undismissed row only, delete the dismissed one and insert the same reminder again, so the reminder was back within a minute and could be pushed a second time
 - **Import from contacts:** a toolbar action opens a selection dialog listing contacts (from CardDAV sync, vCard import, or local entry) that carry a `BDAY`/birthday. The user picks individual contacts via checkboxes; each import creates a birthday linked to its source contact (`contact_id`). Idempotent — already-imported contacts are shown with a check mark and "already added" badge and cannot be re-selected. Contacts without a stored birthday are listed separately for manual completion. Manual entry stays available for anyone not in an address book. Photos are not carried over (contact photos are raw vCard base64, not the data-URL format birthdays expect)
+- **An imported birthday follows its contact (#2124):** when the date of the contact changes (`PUT /api/v1/contacts/:id`, or a date the CardDAV sync writes to the contact), the imported birthday takes over date and "year unknown", and its calendar entry and reminder move in the same request. One direction only: nothing flows back to the contact, and the name does not follow. It ends once somebody changes the date, "year unknown" or the link in Birthdays; editing notes, photo, name, name day or reminder does not end it. The dialog sends the date only when it was changed there, so a date the contact moved meanwhile stays. It also ends when the CardDAV sync adopts a local contact by phone number or email and replaces its date with a different one: a shared landline can match another person. A date removed from the contact, or one that is no real day, leaves the birthday as it is (a later date reaches it again), a deleted contact leaves it as a local entry. A birthday linked by hand and a household member's birthday do not follow. Migration 298 marks an existing imported birthday only when it was never written after its creation and still equals the contact; all others keep their own date. The follow is the household's rule, not the editor's: it also applies when the person saving the contact has no calendar access, and it changes nothing about who sees the birthday (`followContactBirthday()` in `server/services/birthdays.js`)
 - Search filter by name
 - **Deletion is undo-based** (5-second toast) rather than confirmation-gated, matching Notes, Contacts and Recipes: a birthday is a date with no history and nothing cascades from it. The server delete is held back until the undo window closes, so "Undo" prevents it instead of trying to recreate the record afterwards
 - API: `GET /api/v1/birthdays`, `GET /api/v1/birthdays/upcoming`, `GET /api/v1/birthdays/import/candidates`, `GET /api/v1/birthdays/:id`, `POST /api/v1/birthdays`, `POST /api/v1/birthdays/import`, `PUT /api/v1/birthdays/:id`, `DELETE /api/v1/birthdays/:id`
@@ -7472,7 +7525,7 @@ heading that a bar above it already names is not shown at all; it stays as `.sr-
 document outline survives.
 
 ### Icons
-- Lucide is the single icon family, self-hosted as `public/lucide.min.js`; placeholders are `<i data-lucide="…">` and are replaced by `lucide.createIcons({ el: container })` after insertion.
+- Lucide is the single icon family, self-hosted as `/lucide.min.js`, which the build copies from the pinned npm package `lucide`; placeholders are `<i data-lucide="…">` and are replaced by `lucide.createIcons({ el: container })` after insertion.
 - Four sizes, one name each, declared as `--icon-*` in `tokens.css` and applied through the utility classes in `layout.css`: `icon-sm` 12px (inline markers in running text, chips), `icon-md` 16px (default: buttons, list rows), `icon-lg` 20px (emphasised actions, toolbars), `icon-xl` 24px (FAB, empty state, dialog head).
 - Sizes are never set inline. A `style="width:…"` on an icon bypasses the scale and drifts; `test:frontend-audit` guards both the absence of inline sizing and that no two classes resolve to the same value.
 

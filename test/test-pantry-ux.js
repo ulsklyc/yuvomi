@@ -49,7 +49,7 @@ function makeNode() {
 }
 
 global.window = { matchMedia: () => ({ matches: false }), addEventListener() {}, yuvomi: {} };
-// maybeShowSwipeHint() (utils/swipe-row.js) liest den Pfad: seit R16 2b traegt
+// maybeShowSwipeHint() (utils/swipe-row.ts) liest den Pfad: seit R16 2b traegt
 // auch die Vorratsliste den Wisch, also braucht das Mini-DOM eine Adresse.
 global.location = { pathname: '/pantry' };
 global.document = {
@@ -547,7 +547,7 @@ test('R16: die Vorratszeile liegt auf einer Wisch-Buehne - Zeilenende loescht, S
   assert.equal(optionen.card, '.pantry-row');
   assert.equal(optionen.leading, undefined, 'nur eine Seite: am Zeilenanfang gibt es nichts zu erledigen');
   assert.equal(optionen.trailing.reveal, '.swipe-reveal--delete');
-  assert.notEqual(optionen.trailing.flyOut, true, 'die Karte federt zurueck - removeItem() blendet aus und holt sie beim Undo wieder');
+  assert.equal(optionen.trailing.flyOut, true, 'die Zeile geht - die Flaeche laeuft zur vollen Breite, bevor sie zusammenklappt (#1804)');
   for (const zone of ['.pantry-stepper', '.pantry-row__cart']) {
     assert.ok(optionen.ignore.split(',').map((s) => s.trim()).includes(zone), `${zone} ist Ausnahmezone`);
   }
@@ -1832,7 +1832,7 @@ function takeHandle(closed = []) {
   };
 }
 
-/** The module mark of utils/toast-show.js: the loader's stub re-exports this very module (only showToast is a stand-in). */
+/** The module mark of utils/toast-show.ts: the loader's stub re-exports this very module (only showToast is a stand-in). */
 const toastShow = await import('../public/utils/toast-show.ts');
 
 test('#1891: the item dialog has "Take an amount" under quantity and unit for a batch with stock, not for an empty one or a new item', () => {

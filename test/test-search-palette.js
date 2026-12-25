@@ -15,13 +15,13 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
   NEW_ACTIONS, markSegments, paletteCommands, paletteMatches,
 } from '../public/utils/search-sections.ts';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const router = routerSource();
@@ -43,15 +43,15 @@ test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () =
   // Der AUFRUFER muss den Helfer auch hereinreichen - sonst ist der Zweig oben
   // tot, und der Test bliebe gruen.
   assert.ok(/import \{[^}]*\bzonedDateKey\b[^}]*\} from '\/shared\/timezone\.(?:js|ts)'/.test(router),
-    'router.js holt den Tagesschluessel der Anzeigezone nicht');
+    'shell/router/search-results.ts holt den Tagesschluessel der Anzeigezone nicht');
   assert.ok(/const fmt = \{[^}]*\bdateKey: zonedDateKey\b[^}]*\}/.test(router), 'fmt traegt keinen dateKey');
-  assert.ok(router.includes('route: (item) => section.route(item, fmt)'),
+  assert.ok(router.includes('go: (item) => navigate(section.route(item, fmt))'),
     'die Sektion bekommt die Helfer nicht, wenn ihr Ziel gebaut wird');
 });
 
 test('R24 G0 P1-1: ein Geburtstagstermin heisst in der Suche wie im Kalender, nicht "Birthday: <Name>"', async () => {
   // Der Termin steht sprachneutral in calendar_events (#524). Die Zeile nimmt
-  // den Titel aus `fmt.eventTitle`, und router.js reicht dafuer dieselbe
+  // den Titel aus `fmt.eventTitle`, und shell/router/search-results.ts reicht dafuer dieselbe
   // Uebersetzung herein wie Kalender und Uebersicht.
   const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.ts');
   const events = SEARCH_SECTIONS.find((s) => s.bucket === 'events');
@@ -63,7 +63,7 @@ test('R24 G0 P1-1: ein Geburtstagstermin heisst in der Suche wie im Kalender, ni
   assert.equal(events.label(hit), 'Birthday: Emma', 'ohne Helfer bleibt der Titel stehen');
 
   assert.ok(/import \{ localizeBirthdayEvent \} from '\/utils\/birthday-event\.(?:js|ts)'/.test(router),
-    'router.js holt die Geburtstags-Uebersetzung nicht');
+    'shell/router/search-results.ts holt die Geburtstags-Uebersetzung nicht');
   assert.ok(/const fmt = \{[^}]*\beventTitle: \(item\) => localizeBirthdayEvent\(item\)\.title/.test(router),
     'fmt traegt keinen eventTitle');
   assert.ok(router.includes('title: (item) => (section.label ? section.label(item, fmt) : item.title)'),
@@ -140,7 +140,7 @@ test('jede Anlege-Aktion zeigt auf ein Navigationsziel des Routers und hat ihr N
   }
 });
 
-/** Der Rumpf einer Funktion in router.js - bis zur naechsten Funktion gleicher Tiefe. */
+/** Der Rumpf einer Funktion in router.ts - bis zur naechsten Funktion gleicher Tiefe. */
 function body(name, until) {
   const start = router.indexOf(name);
   assert.ok(start >= 0, `${name} nicht gefunden`);
@@ -232,9 +232,9 @@ test('R14: im Palettenfeld steht EIN X - das native Leeren ist aus', async () =>
  * ENTER OEFFNET DEN ERSTEN TREFFER (Re-Critique 2026-09-28, A1 P1-1).
  * ⌘K, "kal", Enter: der Pfad blieb `/`, die Palette offen - der Tastenhandler
  * kannte nur Pfeiltasten, und die schoben den Fokus aus dem Feld. Gefahren
- * wird der echte Handler aus utils/palette-combobox.js gegen einen kleinsten
+ * wird der echte Handler aus utils/palette-combobox.ts gegen einen kleinsten
  * Stub (`querySelectorAll`, `setAttribute`, `click`, mehr fasst er nicht an);
- * der Textteil haelt die Verdrahtung in router.js, denn ein Handler, den
+ * der Textteil haelt die Verdrahtung in shell/router/search-palette.ts, denn ein Handler, den
  * niemand aufruft, waere sonst gruen.
  */
 class Stub {
@@ -413,7 +413,7 @@ test('R19/R22: die leere Palette zeigt "Zuletzt besucht", gemerkt werden nur Ort
   assert.match(hint, /paletteRowsSection\(t\(recent\.length \? 'search\.recentLabel' : 'search\.goTo'\)/, 'eine benannte Gruppe in der Bauart der Treffer');
   assert.equal(de.search.recentLabel, 'Zuletzt besucht');
   for (const call of router.match(/rememberRecent\([^;]*\);/g) ?? []) {
-    assert.match(call, /\{ route: item\.route, module: item\.module \}/, `nur Ziel und Modul: ${call}`);
+    assert.match(call, /\{ route: (item|place)\.route, module: \1\.module \}/, `nur Ziel und Modul: ${call}`);
   }
   const make = router.slice(router.indexOf('function makeSection('), router.indexOf('// 1. GEHE ZU'));
   assert.match(make, /remember = false/, 'Datentreffer merken sich nicht (Standard aus)');

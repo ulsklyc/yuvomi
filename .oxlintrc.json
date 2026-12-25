@@ -14,7 +14,6 @@
   ],
   "ignorePatterns": [
     "public/vendor/**",
-    "public/lucide.min.js",
     "dist/**",
     "**/node_modules/**",
     ".claude/**",
@@ -785,7 +784,7 @@
     },
     {
       "files": [
-        "public/components/modal.js"
+        "public/components/modal/lifecycle.ts"
       ],
       "rules": {
         "yv/modal-token": "off"
@@ -793,7 +792,7 @@
     },
     {
       "files": [
-        "public/router.js"
+        "public/router.ts"
       ],
       "rules": {
         "yv/shell-global": "off"

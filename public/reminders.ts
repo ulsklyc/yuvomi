@@ -448,7 +448,7 @@ async function dismissReminder(id: number) {
 async function poll({ fresh = false } = {}) {
   try {
     const wall = wallShowsOn();
-    // Geteilt mit der Uebersicht (fetchPendingReminders in utils/dashboard-widgets.js):
+    // Geteilt mit der Uebersicht (fetchPendingReminders in utils/dashboard-widgets.ts):
     // beim Start ging dieselbe Frage sonst zweimal hinaus. Das Intervall fragt ohnehin neu.
     const data = await fetchPendingReminders(dashboardRequest('/reminders/pending', { wall }), { get: (path: string) => api.get(path), fresh });
     // Persoenlich gefragt, ueber einer Wand angekommen (jemand ist waehrend

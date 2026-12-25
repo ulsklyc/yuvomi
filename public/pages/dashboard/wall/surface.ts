@@ -1,7 +1,7 @@
 import { t, formatTime } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { exitWallMode } from '/utils/wall-mode.ts';
-import { renderWallTimer, wireWallTimer } from '/components/wall-timer.js';
+import { renderWallTimer, wireWallTimer } from '/components/wall-timer.ts';
 import { isOverlayOpen, pushOverlay, dropOverlay } from '/utils/overlay-history.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { WALL_AWAKE_MS, WALL_ROW_CAP, renderClockWidget } from '../clock.ts';
@@ -18,7 +18,7 @@ import { draw, foreign } from '../markup.ts';
  * es gab keinen Eintrag und keinen `popstate`-Handler, in der installierten App
  * schloss die Geste die App, und beim naechsten Start stand die Wand wieder da.
  * Sie meldet sich deshalb im Overlay-Register an wie jeder Dialog - derselbe
- * EINE Marker (utils/overlay-history.js), keine zweite Buchhaltung.
+ * EINE Marker (utils/overlay-history.ts), keine zweite Buchhaltung.
  *
  * Angemeldet wird, solange die Flaeche STEHT, nicht beim Einschalten: der Modus
  * ist gemerkt und steht nach einem Neustart ohne jeden Klick wieder da. Auch
@@ -157,7 +157,7 @@ function renderWallError() {
  * Startknoepfe stehen daneben und ruhen genauso leise, aber sichtbar. Damit
  * ein Tipp, der die Wand nur wecken
  * sollte, keinen Timer startet, weckt der erste Zeiger auf eine schlafende
- * Wand dort nur (wall-timer.js).
+ * Wand dort nur (wall-timer.ts).
  */
 export function renderWallSurface(data: WallData | null, weather: WeatherData | null | undefined, { failed = false, loading = false, updatedAt = null, now = new Date(), screensaverEnabled = false, isDisplay = false }: { failed?: boolean; loading?: boolean; updatedAt?: Date | null; now?: Date; screensaverEnabled?: boolean; isDisplay?: boolean } = {}) {
   // Der Kuechentimer (#844). Er wird auch im Lade- und Fehlerzustand gebaut: er
@@ -169,7 +169,7 @@ export function renderWallSurface(data: WallData | null, weather: WeatherData | 
   // einem vollen Tag schob sie den Fuss samt „Timer abbrechen" und Ausstieg
   // unter den Bildrand. Solange sie steht, nimmt das Programm eine Zeile
   // weniger, und „+N weitere" zaehlt sie mit. Der Start und das Ende rufen
-  // ohnehin `rerender()` (wall-timer.js), der Deckel folgt also von selbst.
+  // ohnehin `rerender()` (wall-timer.ts), der Deckel folgt also von selbst.
   const cap = timer.display ? WALL_ROW_CAP - 1 : WALL_ROW_CAP;
   const model = failed || loading ? null : buildTodayCockpitModel(data, [], { cap, now, groupOverdue: false, isDisplay, ...wallTimelineOptions(data, now) });
 
@@ -191,7 +191,7 @@ export function renderWallSurface(data: WallData | null, weather: WeatherData | 
     ? html`<p class="wall__updated">${t('dashboard.updatedAt', { time: formatTime(updatedAt) })}</p>`
     : html`<p class="wall__updated"></p>`;
 
-  // Anzeige und Startknoepfe des Timers baut components/wall-timer.js als String: fremdes Markup.
+  // Anzeige und Startknoepfe des Timers baut components/wall-timer.ts als String: fremdes Markup.
   return html`
     <div class="wall" id="wall-surface" tabindex="-1" aria-label=${t('settings.wallModeLabel')} role="region">
       ${renderClockWidget({ wall: true })}
@@ -241,7 +241,7 @@ function wireWallSurface(container: ParentNode, rerender: () => void, signal: Ab
   wireWallTimer(wall, rerender, signal, { announce: announceDashboard });
 
   wall.querySelector('#wall-screensaver-start')?.addEventListener('click', async () => {
-    const { preview } = await import('/components/photo-screensaver.js');
+    const { preview } = await import('/components/photo-screensaver.ts');
     if (!await preview()) showToast(t('dashboard.wallScreensaverNone'), 'default');
   }, { signal });
 }

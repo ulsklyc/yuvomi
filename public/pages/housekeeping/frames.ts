@@ -10,7 +10,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { sentenceParts } from '/utils/interval-sentence.ts';
 
 /* DER INTERVALL-SATZ ALS LIT-ZWILLING von `intervalSentenceHtml()`
- * (utils/interval-sentence.js) fuer den Fall dieser Seite: ein Satzschluessel,
+ * (utils/interval-sentence.ts) fuer den Fall dieser Seite: ein Satzschluessel,
  * keine Einheitenwahl. Die Woerter kommen aus demselben `sentenceParts()`; der
  * Dokument-Listener des Helfers setzt sie beim Tippen wie gehabt neu. Der
  * String-Helfer nimmt das Zahlfeld als Markup-Text, hier ist es eine Vorlage.

@@ -23,6 +23,8 @@ export interface Birthday {
   reminder_custom_amount?: string | number | null;
   reminder_custom_unit?: string | null;
   contact_id?: number | null;
+  /** 1 while the date is taken over from the linked contact (#2124). */
+  date_follows_contact?: number;
   /** The name of the linked contact (routes/birthdays.js). */
   contact_name?: string | null;
   /** One unlinked contact of the same name, with read access to contacts. */
@@ -62,10 +64,10 @@ export interface ReminderFields {
   reminder_custom_unit?: string;
 }
 
-/** The handle of the list and detail column (utils/master-detail.js). */
+/** The handle of the list and detail column (utils/master-detail.ts). */
 export type MasterDetail = ReturnType<typeof mountMasterDetail>;
 
-/** The search field of the page head (utils/page-search.js). */
+/** The search field of the page head (utils/page-search.ts). */
 type PageSearch = ReturnType<typeof wirePageSearch>;
 
 /** The one state of the page: the data the list shows and the module state of its parts. */

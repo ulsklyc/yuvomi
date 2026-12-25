@@ -3,8 +3,9 @@
  */
 
 import { api } from '/api.js';
+import { t } from '/i18n.js';
 import { showToast } from '/utils/toast-show.ts';
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { pantryMod, pantryHooks, state, intents, unknownStock, QUANTITY_DEBOUNCE_MS, settledAt } from './state.ts';
 import { quantityOf, withIntent } from './format.ts';
@@ -12,10 +13,33 @@ import { readOnly, liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
-import { settleUnknownStock, markStockUnknown, stockOutcomeOpen, writeErrorSentence } from './stock.ts';
+import {
+  settleUnknownStock, markStockUnknown, stockOutcomeOpen, writeErrorSentence,
+  versionOf, isVersionConflict, versionConflictData, applyConflictBatch,
+} from './stock.ts';
 import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, type PantryRunningWrite } from './write-queue.ts';
 import { parkStep, unparkStep } from './outbox.ts';
-import type { PantryIntent, PantryItem } from './types.ts';
+import type { PantryIntent, PantryItem, PantryOpenStep } from './types.ts';
+
+/** Whether a 409 conflict payload matches `(quantity, version)`. */
+function conflictMatches(data: { quantity?: number | string | null; version?: unknown }, quantity: number, version: number): boolean {
+  return versionOf(data) === version
+    && normalizePantryQuantity(data.quantity, { fallback: NaN }) === quantity;
+}
+
+/**
+ * Finds the open predecessor step in `sent` whose landing explains a 409
+ * conflict payload (`quantity` and `version` both match). Returns null when
+ * none fits (another device changed the batch).
+ */
+function matchOpenPredecessor(sent: PantryOpenStep[], data: { quantity?: number | string | null; version?: unknown }): PantryOpenStep | null {
+  const version = versionOf(data);
+  if (version == null) return null;
+  const quantity = normalizePantryQuantity(data.quantity, { fallback: NaN });
+  if (!Number.isFinite(quantity)) return null;
+  const matches = sent.filter((entry) => entry.version === version && entry.quantity === quantity);
+  return matches.length ? matches[matches.length - 1] : null;
+}
 
 /**
  * Optimistischer ±-Schritt. Der PATCH wird entprellt, damit mehrfaches Tippen
@@ -46,14 +70,41 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
   // finds the intent settled or replaced and stops - one PATCH per step.
   const running: PantryRunningWrite = { kind: 'step', seq };
   // The step's write failed: the intent falls, the row shows the server stock.
-  const fail = (err: unknown) => {
+  // `hasKeepaliveResend`: a keepalive resend went out beside this PATCH and may
+  // have landed even when this original request failed with a non-open status.
+  const fail = (err: unknown, hasKeepaliveResend = false) => {
+    const conflict = isVersionConflict(err);
+    const conflictData = versionConflictData(err);
+    const current = state.items.find((i) => i.id === item.id);
+    if (conflict && current && conflictData) applyConflictBatch(current, conflictData);
+
     const aktuell = intents.get(item.id);
     if (aktuell?.seq !== seq) {
+      if (conflict) {
+        // Another device changed the batch (an open predecessor that landed was
+        // already handled before reaching fail()). The newer step was counted
+        // from stale stock too: drop it, re-read as for an unknown stock, and
+        // tell the user (#3388).
+        markStockUnknown(item.id);
+        const rowNow = liveRow(item.id, row);
+        if (!rowNow) return;
+        if (current) refreshRowQuantity(rowNow, withIntent(current));
+        if (renderFilters().wasReset) pantryHooks.renderList!();
+        showToast(t('pantry.stepDropped', { name: current?.name ?? item.name }), 'warning');
+        return;
+      }
       // A later tap replaced this step and holds it in its target. Whether it
       // was booked decides what that step counts from, so what went out is
-      // noted for the next booking's answer to tell (landedOn, #3417). Only
-      // what went out: a step given up while it still read sent nothing.
-      if (running.quantity != null && stockOutcomeOpen(err)) intent.sent.push(running.quantity);
+      // noted for the next booking's answer to tell (landedOn, #3417) and for
+      // the next step's 409 check (#3388). Carrying this entry in `intent.sent`
+      // also marks the newer step as carrying an open predecessor (#3388/1): if
+      // the newer step fails even without a timeout, the batch is marked unknown.
+      if (running.quantity != null && (stockOutcomeOpen(err) || hasKeepaliveResend)) {
+        intent.sent.push({
+          quantity: running.quantity,
+          version: running.expectedVersion != null ? running.expectedVersion + 1 : null,
+        });
+      }
       return;
     }
     // DIE ABSICHT FAELLT, mehr passiert nicht. Was die Zeile danach zeigt,
@@ -63,24 +114,18 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // What this page parked for the step on a pagehide falls with it (#3339/3):
     // the user hears it failed, and no later load may write it.
     unparkStep(item.id);
-    // Given up by the queue (#3339/2), or its answer lost or unreadable
-    // (#3417): written or not, nobody knows; the list asks the server, and
-    // the next step counts from what it holds. Also with
-    // the row out of view (a filter, a search). Not for a step a later tap
-    // replaced (the return above): that one is absolute and holds this one,
-    // and its write settles the batch; a read and a shift by the stock read
-    // would count this step twice where it landed late.
-    // A step before this one may have been booked without an answer (#3417):
-    // nobody settles that any more once this step falls, so the list asks too.
-    if (stockOutcomeOpen(err) || intent.sent.length) markStockUnknown(item.id);
-    const current = state.items.find((i) => i.id === item.id);
+    // Given up by the queue (#3339/2), its answer lost or unreadable (#3417),
+    // refused with 409 (#3388), or carrying an open predecessor (#3388/1):
+    // re-read from the server so the row and next step match what is stored.
+    if (conflict || stockOutcomeOpen(err) || intent.sent.length) markStockUnknown(item.id);
     // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
     // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
     const rowNow = liveRow(item.id, row);
     if (!rowNow) return;
     if (current) refreshRowQuantity(rowNow, withIntent(current));
     if (renderFilters().wasReset) pantryHooks.renderList!();
-    showToast(writeErrorSentence(err), 'danger');
+    if (conflict) showToast(t('pantry.stepDropped', { name: current?.name ?? item.name }), 'warning');
+    else showToast(writeErrorSentence(err), 'danger');
   };
   // Whether this step's write is in the batch's queue already (the timer ran, or a flush).
   let queued = false;
@@ -115,7 +160,9 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // What the intent says NOW, not at the tap: a take or an undo that went
       // first has moved it by what it changed (applyServerQuantity).
       sending = own.quantity;
+      let expectedVersion = own.baseVersion;
       running.quantity = sending;
+      running.expectedVersion = expectedVersion;
       running.keepalive = own.keepalive;
       sentWithKeepalive = own.keepalive;
       // The step goes out, so the page lives: what it parked for this batch on
@@ -124,7 +171,51 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       unparkStep(item.id);
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
-      const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true, signal } : { signal });
+      const patchOpts = own.keepalive ? { keepalive: true, signal } : { signal };
+      const patchBody = (ver: number | null) => (ver != null ? { quantity: sending, expected_version: ver } : { quantity: sending });
+      let res;
+      try {
+        res = await api.patch(`/pantry/${item.id}`, patchBody(expectedVersion), patchOpts);
+      } catch (err) {
+        if (signal.aborted) throw err;
+        const conflictData = versionConflictData(err);
+        if (!conflictData) throw err;
+        // Our own keepalive resend (sendAlongside) landed before this original
+        // PATCH, leaving the exact quantity and version we sent: treat it as
+        // the confirmed receipt instead of a conflict (#3388).
+        if (running.keepalive && !sentWithKeepalive && expectedVersion != null
+          && conflictMatches(conflictData, sending, expectedVersion + 1)) {
+          res = { data: conflictData };
+        } else {
+          // An open predecessor in `own.sent` landed after its answer was lost
+          // or timed out: rebase onto it and retry once against the version it
+          // left (this step's `sending` already holds that predecessor).
+          const matched = matchOpenPredecessor(own.sent, conflictData);
+          if (!matched) throw err;
+          const current = state.items.find((i) => i.id === item.id);
+          if (current) {
+            current.quantity = matched.quantity;
+            if (matched.version != null) current.version = matched.version;
+          }
+          settledAt.set(item.id, pantryMod._pantryLoadSeq);
+          const latest = intents.get(item.id);
+          if (latest) {
+            latest.base = matched.quantity;
+            latest.baseVersion = matched.version;
+          }
+          own.sent.length = 0;
+          // A still-newer tap replaced this step meanwhile: it will send from
+          // the confirmed predecessor's version, so skip the redundant retry.
+          if (latest?.seq !== seq) return;
+          expectedVersion = latest.baseVersion;
+          running.expectedVersion = expectedVersion;
+          res = await api.patch(`/pantry/${item.id}`, patchBody(expectedVersion), patchOpts);
+        }
+      }
+      // Given up by the queue meanwhile (#3339/2): later writes of the batch
+      // may already have run, so a late answer that slipped past abort must
+      // not touch state or a newer intent.
+      if (signal.aborted) return;
       // A 200 whose body broke off comes out of apiFetch() as `null`: booked
       // or not, nothing was read. An open outcome, as for take and undo (#3417).
       if (!res?.data) throw Object.assign(new Error('The step answered without a readable receipt.'), { status: 0 });
@@ -133,18 +224,26 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei
       // zurueckfaellt.
       const aktuell = intents.get(item.id);
-      // NUR die Menge aus der Antwort. Sie ist ein Schnappschuss vom Zeitpunkt
-      // DIESES Schreibvorgangs und fuer nichts anderes autoritativ - hat jemand
-      // Name, Ort oder Notiz geaendert, holt die naechste Auffrischung das.
+      // NUR die Menge (und Version) aus der Antwort. Sie ist ein Schnappschuss
+      // vom Zeitpunkt DIESES Schreibvorgangs und fuer nichts anderes autoritativ
+      // - hat jemand Name, Ort oder Notiz geaendert, holt die naechste
+      // Auffrischung das.
       const bestaetigt = normalizePantryQuantity(res.data?.quantity, { fallback: sending });
+      const freshVersion = versionOf(res.data);
       const current = state.items.find((i) => i.id === item.id);
-      if (current) current.quantity = bestaetigt;
+      if (current) {
+        current.quantity = bestaetigt;
+        if (freshVersion != null) current.version = freshVersion;
+      }
       settledAt.set(item.id, pantryMod._pantryLoadSeq);
       if (aktuell?.seq !== seq) {
         // The later step's target holds this one, and the stock now does too:
         // it counts from here, or a take or an undo between the two would move
         // it by this step a second time (rebaseWaitingStep, #3339/8).
-        if (aktuell) aktuell.base = bestaetigt;
+        if (aktuell) {
+          aktuell.base = bestaetigt;
+          if (freshVersion != null) aktuell.baseVersion = freshVersion;
+        }
         // Confirmed: whatever was open before this write is settled by it.
         intent.sent.length = 0;
         return;
@@ -157,13 +256,14 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     } catch (err) {
       // Aborted by the queue's timeout: the queue reports that (below).
       if (signal.aborted) throw err;
-      fail(err);
+      const hasKeepaliveResend = Boolean(running.keepalive && !sentWithKeepalive);
+      fail(err, hasKeepaliveResend);
       // A keepalive resend of the same value went out beside this request
       // (flush, #3339/1) and may have landed: the step's outcome is open, not
       // failed. The list reads the batch instead of keeping the stock from
       // before, or the next step would count from that and lose this one.
       // Once is enough: fail() marked it already where the answer was open.
-      if (running.keepalive && !sentWithKeepalive && !unknownStock.has(item.id)) markStockUnknown(item.id);
+      if (hasKeepaliveResend && !unknownStock.has(item.id)) markStockUnknown(item.id);
     }
   }, running).catch((err) => {
     // The queue gave the write up: the body never got to its own catch.
@@ -174,6 +274,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
   });
   const timer = setTimeout(send, pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
 
+  const sourceItem = stateItem(item.id) ?? item;
   const intent: PantryIntent = {
     quantity: next,
     seq,
@@ -185,7 +286,8 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // tap keeps the base of the first (#3339/8): the state may have changed
     // meanwhile by a load that settled nothing, and its stock is not what
     // the first step counted from.
-    base: vorher ? vorher.base : Number(stateItem(item.id)?.quantity ?? item.quantity),
+    base: vorher ? vorher.base : Number(sourceItem.quantity),
+    baseVersion: vorher ? vorher.baseVersion : versionOf(sourceItem),
     sent: vorher ? vorher.sent : [],
     // `flush` schickt den gedebouncten Wert sofort ab, wenn die Seite
     // verschwindet, mit keepalive. Auch er steht in der Warteschlange der
@@ -209,9 +311,12 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       if (own === running && !own.keepalive && own.quantity != null && writesBehind(item.id) === 0) {
         own.keepalive = true;
         const quantity = own.quantity;
+        const resendBody = own.expectedVersion != null
+          ? { quantity, expected_version: own.expectedVersion }
+          : { quantity };
         // Given up after the timeout, the resend may have landed or not: the
         // batch is unknown, like after any open outcome (#3339/2).
-        sendAlongside(item.id, (signal) => api.patch(`/pantry/${item.id}`, { quantity }, { keepalive: true, signal }))
+        sendAlongside(item.id, (signal) => api.patch(`/pantry/${item.id}`, resendBody, { keepalive: true, signal }))
           .catch((err) => { if (writeTimedOut(err)) markStockUnknown(item.id); });
         return;
       }
@@ -230,6 +335,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
         parkStep({
           batch: item.id,
           base: intent.base,
+          ...(intent.baseVersion != null ? { baseVersion: intent.baseVersion } : {}),
           net: Math.round((intent.quantity - intent.base) * 100) / 100,
           booking: { kind: ahead.kind, amount: ahead.amount },
           unit: String(stateItem(item.id)?.unit ?? item.unit ?? ''),
@@ -258,7 +364,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
  * Timer feuerte dann nie, die UI hatte den neuen Wert aber schon optimistisch
  * gezeigt - beim nächsten Öffnen stand der alte Bestand da, ohne jede Meldung.
  *
- * Dasselbe Muster wie `bindDeleteFlush` in utils/ux.js (Audit F-13): einmal
+ * Dasselbe Muster wie `bindDeleteFlush` in utils/undo-delete.ts (Audit F-13): einmal
  * global gebunden, `pagehide` deckt Tab-Schließen, Reload und den
  * App-Wechsel auf iOS ab.
  */

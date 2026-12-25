@@ -232,7 +232,7 @@ export const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /* DIE STUNDENHOEHE STEHT IN tokens.css UND NUR DORT - `hourOffset()` und die
  * Scroll-Regel zur laufenden Stunde kommen aus dem geteilten Zeitraster
- * (utils/time-grid.js), das auch der Schichtplan nutzt. Die Tagesansicht ist
+ * (utils/time-grid.ts), das auch der Schichtplan nutzt. Die Tagesansicht ist
  * dichter (40px statt 56px), aber sie sagt das in ihrem eigenen CSS -
  * `.day-view` ueberschreibt --cal-hour-height mit --cal-hour-height-day, und
  * alles darin folgt automatisch. JS kennt die Dichte gar nicht. */

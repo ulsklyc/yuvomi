@@ -24,14 +24,14 @@ import { maybeMountFasting } from './views/fasting-mount.ts';
 import { maybeMountOverview } from './views/overview.ts';
 import { navigate } from '/shell/navigation.ts';
 
-/** One row of the area list (utils/health-tabs.js). */
+/** One row of the area list (utils/health-tabs.ts). */
 type HealthArea = ReturnType<typeof HEALTH_AREAS>[number];
 
 // ========================================================
 // NAVIGATION: UEBERSICHT + ALLE BEREICHE (R10 G1)
 // ========================================================
 //
-// Die neun Tabs sind weg. Die Seite ist Liste + Detail (utils/master-detail.js):
+// Die neun Tabs sind weg. Die Seite ist Liste + Detail (utils/master-detail.ts):
 //
 //   - LISTE: „Übersicht" und darunter „Alle Bereiche" - je Zeile Icon, Name und
 //     der letzte Wert/Status des Bereichs (Muster Apple Health „Durchsuchen").
@@ -88,7 +88,7 @@ export function syncHealthHeader() {
   const title = pushed && area ? t(area.labelKey) : t('nav.health');
   const heading = toolbar.querySelector('.page-toolbar__title');
   // NUR SCHREIBEN, WENN SICH ETWAS ÄNDERT: der Kopf-Beobachter der Shell
-  // (ux.js) sieht jede Mutation in diesem Teilbaum und misst neu.
+  // (collapsing-header.ts) sieht jede Mutation in diesem Teilbaum und misst neu.
   if (heading && heading.textContent !== title) heading.textContent = title;
   const back = toolbar.querySelector<HTMLElement>('.health-toolbar__back');
   if (back && back.hidden === pushed) back.hidden = !pushed;
@@ -137,7 +137,7 @@ function syncDetailHead() {
 /* DER NEUE BEREICH BLENDET EIN - IN JEDER BREITE (R14 P11, R16 Bewegung).
  * Schmal schaltete der Wechsel nur `hidden` um; seit R14 blendete er dort,
  * am Desktop schnitt die Detailspalte weiter hart. Jetzt ueber den geteilten
- * Helfer (utils/content-swap.js). Zwischen zwei Bereichen nur Deckkraft: sie
+ * Helfer (utils/content-swap.ts). Zwischen zwei Bereichen nur Deckkraft: sie
  * stehen untereinander in einer Liste, eine Seitwaertsrichtung gibt es nicht.
  *
  * SCHMAL IST DER BEREICH EINE EBENE TIEFER (R18): dort ersetzt er die

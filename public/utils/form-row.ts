@@ -52,8 +52,8 @@
  */
 
 import { esc } from '/utils/html.ts';
+import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 
-type AttrValue = string | number | boolean | null | undefined;
 type AttrMap = Record<string, AttrValue>;
 type FormRowsOptions = { className?: string; attrs?: AttrMap };
 type FormRowOptions = {
@@ -84,13 +84,6 @@ type FormCompositeInput = {
 };
 type FormCompositePart = FormCompositeInput | { separator: string };
 type FormCompositeOptions = { labelledBy?: string; parts?: FormCompositePart[]; unit?: string; className?: string };
-
-function attrsHtml(attrs: AttrMap | null | undefined): string {
-  return Object.entries(attrs ?? {})
-    .filter(([, value]) => value !== false && value != null)
-    .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
-    .join('');
-}
 
 const classes = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ');
 

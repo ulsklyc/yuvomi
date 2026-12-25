@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { selectModal, refocusAfterRender } from '/components/modal.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
@@ -126,7 +126,7 @@ export async function moveMeal(
  * Einzeltermin, alles ab hier oder ganze Serie. Der Editor stellt sie ueber
  * sich selbst (askOverModal), die Karte direkt.
  */
-export function mealDeleteScopeQuestion() {
+export function mealDeleteScopeQuestion(): Parameters<typeof selectModal> {
   return [t('meals.deleteRecurringTitle'), [
     { value: 'single', label: t('meals.deleteScopeSingle') },
     { value: 'future', label: t('meals.deleteScopeFuture') },
@@ -194,12 +194,12 @@ export async function deleteMeal(mealId: number, { scope }: { scope?: string } =
 // --------------------------------------------------------
 
 export async function transferMeal(mealId: number, btn: HTMLButtonElement | null) {
-  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js): der
+  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.ts): der
   // Knopf fehlt ohne beide Rechte, und der Handler loest den Aufruf dann auch
   // nicht aus.
   if (!mayTransferMealToShopping(mealId)) return;
   // Vorprüfung, Listenwahl und die Antwort auf „es gibt keine Liste" liegen im
-  // geteilten Baustein (utils/kitchen-transfer.js).
+  // geteilten Baustein (utils/kitchen-transfer.ts).
   const target = await resolveShoppingTarget(state.lists);
   if (!target) return;
 

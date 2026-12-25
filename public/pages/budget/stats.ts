@@ -8,7 +8,7 @@ import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
 import { dateRangeText, dateText } from '/utils/date-format.ts';
 import { renderSkeletonChart } from '/utils/skeleton.ts';
-import { growBars, drawChartOnce } from '/utils/ux.js';
+import { growBars, drawChartOnce } from '/utils/chart-motion.ts';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
 import { CHART, chartX, chartY, chartGridMarkup, chartXLabelsMarkup, calmDomain } from '/utils/chart.ts';
 import { formatMoneyAxis, formatSignedAmount, sharePercent, roundToCurrency } from '/utils/money.ts';
@@ -292,7 +292,7 @@ function renderBodyContent(body: HTMLElement): void {
 // keinen Kontrast gegen die Kartenfläche. Die Zahl der Segmente ist auf
 // DONUT_SEGMENTS begrenzt, damit sich keine zwei Segmente dieselbe Farbe teilen.
 // Die Palette steht seit der Critique 2026-10-16 an EINER Stelle
-// (utils/budget-category-colors.js): Uebersicht und Plan faerben mit ihr.
+// (utils/budget-category-colors.ts): Uebersicht und Plan faerben mit ihr.
 const DONUT_COLORS = CATEGORY_SERIES_COLORS;
 const DONUT_SEGMENTS = DONUT_COLORS.length;
 
@@ -331,7 +331,7 @@ function previousPeriodLabel(prev: StatsData | null | undefined): string {
  * Wegfall ist genau die Veraenderung, nach der man hier sucht. */
 /* EINE FARBE JE KATEGORIE IN BEIDEN DIAGRAMMEN (R14 P8, A5 P2-8) - und seit
  * der Critique 2026-10-16 in jeder Budget-Ansicht: `categoryColorIndex` kommt
- * aus utils/budget-category-colors.js, dieselbe Zuordnung wie Uebersicht und
+ * aus utils/budget-category-colors.ts, dieselbe Zuordnung wie Uebersicht und
  * Plan (groesste Ausgabe zuerst, jenseits der Palette die Sammelscheibe). */
 
 /* DIE RICHTUNG STEHT IM BLOCK, NICHT IM VORZEICHEN (Critique R24
@@ -534,7 +534,7 @@ function renderDonut(): void {
         </svg>
       </div>
     </div>`);
-  // Der Ring fuellt sich einmal, beim ersten Erscheinen (ux.js, drawChartOnce).
+  // Der Ring fuellt sich einmal, beim ersten Erscheinen (chart-motion.ts, drawChartOnce).
   drawChartOnce('budget-stats-donut', { arcs: host.querySelectorAll('.budget-stats__donut circle') });
 }
 
@@ -573,7 +573,7 @@ function renderTrendChart(): void {
   // MOBIL EINE HOEHERE FLAECHE (Critique R17). Die Geometrie skaliert mit der
   // Breite: 600x200 wurden bei 390px Fenster 324x108 - eine Kurve, die zwischen
   // zwei Gitterlinien kaum Hub hat. Unter 640px rechnet das Diagramm auf
-  // 600x300 (dieselben Raender, utils/chart.js `geo`) und steht damit bei
+  // 600x300 (dieselben Raender, utils/chart.ts `geo`) und steht damit bei
   // mindestens 160px. Entschieden beim Zeichnen, wie die uebrigen Flaechen.
   const geo = trendGeometry();
   // HEUTE TEILT DIE KURVE (Critique R17). Aufsummiert lief sie durchgezogen bis
@@ -599,7 +599,7 @@ function renderTrendChart(): void {
   const sum = (arr: number[]) => arr.reduce((a, b) => a + b, 0);
   const pointKey = cumulative ? 'budget.statsPointLabelCumulative' : 'budget.statsPointLabel';
 
-  // DIE ACHSE STEHT JETZT IM BILD (utils/chart.js).
+  // DIE ACHSE STEHT JETZT IM BILD (utils/chart.ts).
   //
   // Hier stand: „Achsenbeschriftung liegt als HTML außerhalb des SVG, weil
   // preserveAspectRatio='none' jeden Text im SVG verzerren würde." Der Satz war
@@ -686,14 +686,14 @@ function renderTrendChart(): void {
     </div>`);
   // Der Gutter folgt dem breitesten Achsenwert (#1607): "₩6,000,000" ist breiter
   // als die Mindestbreite, die an "5.550 €" bemessen ist. Gemessen wird ohne
-  // Aufruf von hier: `watchChartGutters()` (utils/chart.js) sieht das SVG, sobald
+  // Aufruf von hier: `watchChartGutters()` (utils/chart.ts) sieht das SVG, sobald
   // es im Dokument steht (#1722).
   // Die Ableselinie startet am beschrifteten Punkt, solange der Zeitraum
   // laeuft: sonst nannte sie den letzten Tag MIT Eintrag (auch einen geplanten
   // nach heute), und unter Punkt und Legende stand eine dritte Zahl.
   wireTrendPoints(host, shown, pointKey, s, todayIndex >= 0 ? markIndex : null);
   // Die Kurven zeichnen sich einmal ein, beim ersten Erscheinen - nicht bei
-  // jedem Zeitraum (ux.js, drawChartOnce). Raster und Achse stehen.
+  // jedem Zeitraum (chart-motion.ts, drawChartOnce). Raster und Achse stehen.
   drawChartOnce('budget-stats-trend', { lines: host.querySelector('.budget-stats__lines') });
 }
 
@@ -749,7 +749,7 @@ function futureStartIndex(periods: string[], today: string): number {
 /**
  * Die ruhige Achse des Verlaufs: drei Linien, ganzzahlige Schritte (die
  * Geldachse beschriftet ohne Nachkommastellen). Regel und Begruendung stehen
- * an `calmDomain` (utils/chart.js) - die Aktivitaet der Gesundheit nutzt sie auch.
+ * an `calmDomain` (utils/chart.ts) - die Aktivitaet der Gesundheit nutzt sie auch.
  * @param {number} max  groesster Datenwert
  * @returns {{ max: number, step: number, steps: 2 }}
  */

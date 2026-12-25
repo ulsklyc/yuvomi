@@ -10,12 +10,16 @@ import { dateText, dateRangeText } from '/utils/date-format.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { weekdayIndex } from '/utils/health-meds.ts';
-import { SYMPTOM_TYPES, symptomType, PHASE, cycleRing, MIN_HISTORY_GAPS, isTypicalCycleLength, predictSymptomLikelihood, peakPainDay, daysBetween } from '/shared/health-cycle.js';
+import { SYMPTOM_TYPES, symptomType, PHASE } from '/shared/health-cycle/vocabulary.ts';
+import { cycleRing } from '/shared/health-cycle/calendar.ts';
+import { MIN_HISTORY_GAPS, isTypicalCycleLength, daysBetween } from '/shared/health-cycle/stats.ts';
+import { predictSymptomLikelihood } from '/shared/health-cycle/symptoms.ts';
+import { peakPainDay } from '/shared/health-cycle/bleeding-pain.ts';
 import { fmtNum } from '../format.ts';
 import { CYCLE_PHASE_COLOR, CYCLE_PHASE_LABEL_KEYS, CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleOpenPeriod, cycleSettings, isOwnCycleView } from './cycle-model.ts';
 import type { CyclePmsWindow, CyclePrediction, CyclePregnancyValues, CycleStatsValues } from './cycle-model.ts';
 
-/** Der Ring aus cycleRing() - cycleRing()s JSDoc lässt `ovulationConfirmed` weg (health-cycle.js). */
+/** Der Ring aus cycleRing() - cycleRing()s JSDoc lässt `ovulationConfirmed` weg (health-cycle/). */
 interface CycleRingShape {
   total: number;
   segments: Array<{ phase: string; start: number; end: number }>;
@@ -158,7 +162,7 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
   // ueber ALLE SYMPTOM_TYPES (nicht nur das im Trends-Bereich gewaehlte) - EIN
   // Durchlauf fuer diesen Render, nicht pro Fall neu. predictSymptomLikelihood()
   // rekonstruiert die Zyklen aus Perioden/Logs bei JEDEM Aufruf (siehe
-  // symptomCyclePattern()/reconstructCycles() in health-cycle.js); 20 Aufrufe
+  // symptomCyclePattern()/reconstructCycles() in health-cycle/); 20 Aufrufe
   // pro Render sind bei den ueblichen Datenmengen (Dutzende Perioden, Hunderte
   // Tages-Logs) unkritisch, aber unnoetig oefter als einmal wiederholt -
   // dasselbe Muster wie pmsWindow() dort, das ebenfalls ueber alle Symptome
@@ -270,7 +274,7 @@ function cyclePolar(cx: number, cy: number, r: number, frac: number) {
 }
 
 export function cycleRingMarkup(prediction: CyclePrediction) {
-  const ring = cycleRing(prediction) as CycleRingShape;
+  const ring = cycleRing(prediction as Parameters<typeof cycleRing>[0]) as CycleRingShape;
   const CX = 110, CY = 110, R = 86, SW = 20;
   const C = 2 * Math.PI * R;
 

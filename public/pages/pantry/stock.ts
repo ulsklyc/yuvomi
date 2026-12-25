@@ -16,8 +16,37 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
-import type { PantryIntent } from './types.ts';
-import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep, stillParked } from './outbox.ts';
+import type { PantryIntent, PantryItem } from './types.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking, expectedVersionAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep, stillParked } from './outbox.ts';
+
+/** Positive integer `version` of a batch, or null when unversioned. */
+export function versionOf(item: { version?: unknown } | null | undefined): number | null {
+  return typeof item?.version === 'number' && Number.isInteger(item.version) && item.version >= 1
+    ? item.version
+    : null;
+}
+
+/** Whether `err` is an optimistic-concurrency refusal (409 `pantry_item_changed`, #3388). */
+export function isVersionConflict(err: unknown): boolean {
+  const e = err as { status?: number; data?: { reason?: string } } | null;
+  return e?.status === 409 && e?.data?.reason === 'pantry_item_changed';
+}
+
+/** The current batch carried on a 409 `pantry_item_changed` response, or null. */
+export function versionConflictData(err: unknown): { quantity?: number | string | null; version?: unknown } | null {
+  if (!isVersionConflict(err)) return null;
+  const batch = (err as { data?: { data?: { quantity?: number | string | null; version?: unknown } } }).data?.data;
+  return batch && typeof batch === 'object' ? batch : null;
+}
+
+/** Applies the server's quantity and version from a 409 conflict payload onto the local batch. */
+export function applyConflictBatch(item: PantryItem, data: { quantity?: number | string | null; version?: unknown }): void {
+  if (data.quantity !== undefined) {
+    item.quantity = normalizePantryQuantity(data.quantity, { fallback: Number(item.quantity) });
+  }
+  const version = versionOf(data);
+  if (version != null) item.version = version;
+}
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -45,23 +74,26 @@ import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooO
  * @param {PantryBooking} booking what the server booked: the `taken` of a take, the amount of an undo
  * @returns {boolean} whether the waiting step fell
  */
-export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined, booking: PantryBooking): boolean {
+export function applyServerQuantity(id: number, data: { quantity?: number | string | null; version?: unknown } | null | undefined, booking: PantryBooking): boolean {
   const current = stateItem(id);
   if (!current) return false;
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
+  const freshVersion = versionOf(data);
+  if (freshVersion != null) current.version = freshVersion;
   unknownStock.delete(id);
   settledAt.set(id, pantryMod._pantryLoadSeq);
   const waiting = intents.get(id);
   if (waiting?.sent.length) {
-    const before = landedOn(waiting, booking, Number(current.quantity));
+    const before = landedOn(waiting, booking, Number(current.quantity), freshVersion);
     if (before === null) {
       markStockUnknown(id);
       return true;
     }
     waiting.base = before;
+    waiting.baseVersion = freshVersion;
     waiting.sent.length = 0;
   }
-  rebaseWaitingStep(id, Number(current.quantity));
+  rebaseWaitingStep(id, Number(current.quantity), versionOf(current));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
   if (renderFilters().wasReset) pantryHooks.renderList!();
@@ -76,41 +108,50 @@ interface PantryBooking {
 
 /**
  * The stock a booking found, where steps sent before it got no answer
- * (#3417): the stock the waiting step was counted from, or a value one of
- * them sent - whichever the booking turns into `fresh`, its answer. 250 g, a
- * step sends 150 and its answer is lost, 30 are taken: 120 left says the step
- * was booked, 220 says it was not. `null` where none fits (someone else
- * booked too), or where several do and the answer does not tell them apart
- * (an undo that hit the maximum).
+ * (#3417, #3388): `(base, baseVersion)` or an entry in `sent` - whichever the
+ * booking turns into `(fresh, freshVersion)`. 250 g (v1), a step sends 150
+ * (producing v2) and its answer is lost, 30 are taken: (120, v3) says the step
+ * was booked, (220, v2) says it was not. `null` where none fits (someone else
+ * booked too, or an ABA sequence bumped the version past `candidate.version + 1`),
+ * or where several quantities fit without versions to tell them apart (an undo
+ * that hit the maximum on an unversioned server).
  *
- * Numbers only, no version. Two cases pass here that only the server could
- * refuse (#3388): another device that sets the stock to exactly a value sent
- * (150, the step not booked: it counts as booked, and the next step writes 20
- * instead of 0), and a PATCH that arrives after its timeout, behind the next
- * step (150 over the 50 of that step).
+ * Boundary of an integer version counter: if a sent step was NOT booked and
+ * another device happened to hit the exact same stock in a single write (same
+ * quantity AND same single version bump), both leave the same `(quantity, version)`.
+ * Multi-write sequences, ABA, and late PATCHes arriving after a timeout are all
+ * refused.
  */
-function landedOn(waiting: PantryIntent, booking: PantryBooking, fresh: number): number | null {
+function landedOn(waiting: PantryIntent, booking: PantryBooking, fresh: number, freshVersion: number | null): number | null {
   // A take answers with what it really took, so adding it back is exact, also
   // at 0. An undo is cut off at the maximum by the server: compare after it.
-  const fits = (stock: number) => (booking.kind === 'take'
+  const fitsQty = (stock: number) => (booking.kind === 'take'
     ? stock === normalizePantryQuantity(fresh + booking.amount)
     : normalizePantryQuantity(stock + booking.amount) === fresh);
-  const stocks = new Set([waiting.base, ...waiting.sent].filter(fits));
+  const candidates = [{ quantity: waiting.base, version: waiting.baseVersion }, ...waiting.sent];
+  const stocks = new Set(
+    candidates
+      .filter((c) => fitsQty(c.quantity) && (freshVersion == null || c.version == null || c.version + 1 === freshVersion))
+      .map((c) => c.quantity),
+  );
   return stocks.size === 1 ? [...stocks][0] : null;
 }
 
 /**
  * A step still waiting for its write, put on a stock the server confirmed:
  * the stock plus the steps the user tapped since the stock the step was
- * counted from (`quantity - base`), and that stock is its new base.
+ * counted from (`quantity - base`), and that stock (and its version) is its
+ * new base.
  * @param {number} id
  * @param {number} fresh
+ * @param {number | null} freshVersion
  */
-function rebaseWaitingStep(id: number, fresh: number): void {
+function rebaseWaitingStep(id: number, fresh: number, freshVersion: number | null): void {
   const waiting = intents.get(id);
   if (!waiting) return;
   waiting.quantity = normalizePantryQuantity(fresh + (waiting.quantity - waiting.base), { fallback: waiting.quantity });
   waiting.base = fresh;
+  waiting.baseVersion = freshVersion;
 }
 
 /**
@@ -154,7 +195,7 @@ export function settleUnknownStock(id: number, load?: number): void {
   unknownStock.delete(id);
   const current = stateItem(id);
   if (!current || !intents.has(id)) return;
-  rebaseWaitingStep(id, Number(current.quantity));
+  rebaseWaitingStep(id, Number(current.quantity), versionOf(current));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current));
 }
@@ -280,36 +321,56 @@ export function replayParkedSteps(now: number = Date.now()): void {
       continue;
     }
     if (isNotice(entry) || parkedTooOld(entry, now) || entry.unit !== String(current.unit ?? '')
-      || !bookingLanded(entry, current.quantity)) {
+      || !bookingLanded(entry, current.quantity, current.version)) {
       drop(entry.batch, current.name);
       continue;
     }
     const quantity = normalizePantryQuantity(stockAfterBooking(entry) + entry.net, { fallback: Number(current.quantity) });
+    const expectedVersion = expectedVersionAfterBooking(entry) ?? versionOf(current);
     queueWrite(entry.batch, async (signal) => {
       // keepalive: its entry is out of storage already, so a page that ends
-      // now must not take the request with it.
-      const res = await api.patch(`/pantry/${entry.batch}`, { quantity }, { keepalive: true, signal });
+      // now must not take the request with it. Send `expected_version` (#3388)
+      // so a write landing between the load and this replay is refused.
+      const body = expectedVersion != null ? { quantity, expected_version: expectedVersion } : { quantity };
+      const res = await api.patch(`/pantry/${entry.batch}`, body, { keepalive: true, signal });
+      if (signal.aborted) return;
+      if (!res?.data) throw Object.assign(new Error('The parked step answered without a readable receipt.'), { status: 0 });
       const item = stateItem(entry.batch);
       if (!item) return;
-      item.quantity = normalizePantryQuantity(res?.data?.quantity, { fallback: quantity });
+      item.quantity = normalizePantryQuantity(res.data.quantity, { fallback: quantity });
+      const freshVersion = versionOf(res.data);
+      if (freshVersion != null) item.version = freshVersion;
       settledAt.set(entry.batch, pantryMod._pantryLoadSeq);
       // A tap while the replay was on its way counted from the stock before
       // it: put it on what the replay wrote, as any confirmed booking does
       // (applyServerQuantity), or it writes over the rescued step.
-      rebaseWaitingStep(entry.batch, Number(item.quantity));
+      rebaseWaitingStep(entry.batch, Number(item.quantity), versionOf(item));
       const row = liveRow(entry.batch, null);
       if (row) refreshRowQuantity(row, withIntent(item));
       if (renderFilters().wasReset) pantryHooks.renderList!();
-    }, { kind: 'step', quantity, keepalive: true }).catch((err) => {
+    }, { kind: 'step', quantity, expectedVersion, keepalive: true }).catch((err) => {
       // Refused by the rate limit in front of every route: nothing booked,
       // the entry waits for the next load, as a step waits after a 429.
       if (err?.status === 429) {
         restoreParkedStep(entry);
         return;
       }
-      // Written or not, nobody knows (a timeout, a lost answer, a 5xx): the
-      // list asks the server, and the next step counts from what it holds.
-      if (stockOutcomeOpen(err)) markStockUnknown(entry.batch);
+      // Refused by optimistic concurrency (#3388): apply the current batch
+      // from the 409 and re-read as for an unknown stock.
+      const conflictData = versionConflictData(err);
+      if (conflictData) {
+        const item = stateItem(entry.batch);
+        if (item) {
+          applyConflictBatch(item, conflictData);
+          const row = liveRow(entry.batch, null);
+          if (row) refreshRowQuantity(row, withIntent(item));
+        }
+        markStockUnknown(entry.batch);
+      } else if (stockOutcomeOpen(err)) {
+        // Written or not, nobody knows (a timeout, a lost answer, a 5xx): the
+        // list asks the server, and the next step counts from what it holds.
+        markStockUnknown(entry.batch);
+      }
       // Not only that something failed: the rescued change is gone, check the stock.
       drop(entry.batch, current.name);
     });

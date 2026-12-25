@@ -369,7 +369,7 @@ test('R16: beim Schliessen fallen Deckkraft und Groesse schon im beforetoggle', 
 });
 
 test('R14: Wachsen mit Token-Kurve, bei reduzierter Bewegung nur die Blende', async () => {
-  const { readFile } = await import('node:fs/promises');
+  const { readFile } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const css = await readFile(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
@@ -422,7 +422,7 @@ test('R16: ein Werkzeug des Kopfs antwortet als Menue-Eintrag UND als direkter K
   // Klick ueber den Helfer. Ein `closest('.popover-menu__item[data-action...')`
   // mit vollem Namen oder ganz ohne trifft den direkten Knopf nie; ein
   // Praefix-Selektor (`^=`) gehoert einem Zeilenmenue und bleibt erlaubt.
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const dir = new URL('../public/pages/', import.meta.url);
   const offenders = [];
   let carriers = 0;
@@ -438,7 +438,7 @@ test('R16: ein Werkzeug des Kopfs antwortet als Menue-Eintrag UND als direkter K
   assert.deepEqual(offenders, [],
     'Diese Klick-Handler treffen nur den Menue-Eintrag. Baut das Menue einen einzigen Eintrag '
     + '(von Haus aus oder weil Rechte es kuerzen), steht dort ein Knopf, der nichts tut - '
-    + '`pageToolsActionEl(e.target, name)` aus utils/popover-menu.js nehmen.');
+    + '`pageToolsActionEl(e.target, name)` aus utils/popover-menu.ts nehmen.');
 });
 
 // D1 (Critique 2026-10-16): der Standard-Ausloeser ist die EINE Haut der

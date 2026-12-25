@@ -81,7 +81,7 @@ function listenerContainer() {
     scrollTop: 0,
     observe() {}, disconnect() {},
     // Seit R23 S11 setzt die Agenda ihre Tage IN die Liste (`#agenda-view`,
-    // utils/row-fill.js) - der Stub haengt sie an denselben Text.
+    // utils/row-fill.ts) - der Stub haengt sie an denselben Text.
     insertAdjacentHTML: (_pos, chunk) => { html += chunk; },
   });
   return {
@@ -257,7 +257,7 @@ test('availableLayers(): enthaelt die waste-Zeile nur, wenn wasteEnabled() true 
 
 // -------------------------------------------------------------------------
 // Der Schalter der Waste-Ebene und ihr eigener Abruf, am echten Aufrufer:
-// das Filterblatt (openCalendarFilters ueber utils/filter-sheet.js, ein
+// das Filterblatt (openCalendarFilters ueber utils/filter-sheet.ts, ein
 // Umlegen und der Reset-Knopf), die Wiederherstellung beim Seitenstart
 // (restoreLayers) und loadRange() mit einem api-Stub.
 // -------------------------------------------------------------------------

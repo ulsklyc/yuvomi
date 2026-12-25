@@ -87,7 +87,7 @@ export function renderRecipePane(id: string | number, body: HTMLElement) {
   if (!recipe) return false;
   // EIN ANDERES REZEPT IN DER SPALTE beendet, was noch auf eine Antwort
   // wartet, um aufzugehen (#1997). Die Auswahl schreibt `?open=` per
-  // push/replaceState am Router vorbei (utils/master-detail.js), und das sieht
+  // push/replaceState am Router vorbei (utils/master-detail.ts), und das sieht
   // der Oeffnungswunsch nicht; der alte Token verglich die Adresse mit
   // (Lehre Budget 2b, writeTabToUrl). Dasselbe Rezept neu gezeichnet bleibt
   // ein Wunsch. Das ENDE der Auswahl beendet ihn ebenso: endPaneWish() am

@@ -26,7 +26,7 @@ export function birthdayAdvancedTopics(withContact: boolean) {
     t('reminders.sectionTitle'),
   ].filter(Boolean);
   try {
-    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics);
+    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics as string[]);
   } catch {
     return topics.join(', ');
   }

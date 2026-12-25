@@ -1,0 +1,361 @@
+/* Part of layout.css, which lists the parts in cascade order. */
+@layer legacy {
+/* --------------------------------------------------------
+ * Page FAB - Schwebender Erstellen-Button (alle Breakpoints)
+ *
+ * Einheitlicher runder Plus-Button auf allen Unterseiten.
+ * Mobile: über der Bottom-Nav. Desktop: unten rechts im Content.
+ * Toolbar-"Neu"-Buttons werden überall versteckt.
+ * -------------------------------------------------------- */
+@keyframes fab-in {
+  from  { transform: scale(0.5) translateY(12px); opacity: 0; }
+  65%   { transform: scale(1.07) translateY(-2px); opacity: 1; }
+  to    { transform: scale(1)   translateY(0);    opacity: 1; }
+}
+
+/* Wohnort des FAB: ein Shell-Kind neben dem Scrollport, kein Kind von ihm.
+ *
+ * Der FAB ist fixiert, hing aber im Modul-Root und damit im scrollenden
+ * `.app-content`. Ein fixiertes Kind eines Scrollers ist auf iOS nicht
+ * verlässlich viewport-fest (Compositor-Layer des Scrollers) - dieselbe Falle,
+ * die die Bottom-Nav schon aus `position: fixed` geholt hat, siehe dort. Es war
+ * das letzte fixierte Element im Scrollport (#634).
+ *
+ * Die Layer selbst trägt KEIN Layout: 0×0 an der Shell-Ecke. Sichtbar ist allein
+ * ihr fixiertes Kind, dessen Geometrie unverändert aus den --fab-*-Tokens kommt.
+ * Bewusst kein z-index → kein eigener Stacking-Context, die Reihenfolge
+ * gegenüber Nav/Modal/Toast bleibt exakt die alte.
+ *
+ * HIER STAND `--module-accent: var(--active-module-accent, ...)`, damit der FAB
+ * den Ton der offenen Route bekam - die Vererbung über den Modul-Root endet an
+ * dieser Layer. Mit der Eine-Stimme-Regel liest weder der Knopf noch sein
+ * Speed-Dial den Modulton, und ein Token ohne Leser ist eine Einladung, das
+ * alte Muster zurückzuholen. */
+.fab-layer {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+}
+
+/* Die Verankerung des FAB - einmal, für den Knopf UND für die Gruppe.
+ *
+ * Ein Speed-Dial ist ein FAB mit ausklappbarer Liste, und die Liste muss mit
+ * ihm wandern. Deshalb trägt in diesem Fall die Gruppe die Fixierung und der
+ * Knopf darin gibt seine ab (siehe `.page-fab-group`) - die Geometrie steht
+ * aber weiterhin nur an DIESER Stelle. Die zweite Handschrift war genau der
+ * Weg, auf dem sie auseinanderlief: das Dashboard schrieb 52px von Hand und
+ * kannte die Touch-Stufe von --fab-size (tokens.css) dadurch nicht. */
+.page-fab,
+.page-fab-group {
+  position: fixed;
+  /* Geometrie aus tokens.css (--fab-size / --fab-offset-bottom): der Freiraum
+   * unter Listen (--fab-safe-zone, oben an `.app-content`) leitet sich daraus
+   * ab und kann so nicht mehr vom FAB wegdriften. */
+  bottom: var(--fab-offset-bottom);
+  /* LOGISCHE Achse, nicht `right`. Die Kapsel reserviert ihr Ende ueber
+   * `padding-inline-end`, und das kippt unter `dir="rtl"` nach links. Ein
+   * physisches `right` liesse den Knopf dort auf dem ERSTEN Tab liegen,
+   * waehrend die reservierte Luecke auf der anderen Seite leer steht (Codex-
+   * Review zu PR #719). Betroffen waren ar und fa, also zwei der 24 Locales. */
+  inset-inline-end: var(--space-4);
+  z-index: calc(var(--z-nav) - 1);
+}
+
+/* Solange die Bottom-Nav steht, sitzt der FAB IN ihrer Kapsel statt darueber.
+ * Er ist fixiert, sein enthaltender Block ist damit der Viewport - deshalb
+ * rechnet --nav-capsule-inset dieselbe Zentrierung nach, die die Kapsel ueber
+ * `margin-inline: auto` bekommt, plus --nav-fab-inset: hinten derselbe Abstand
+ * zur Kante wie oben und unten, konzentrisch in der Rundung (vorher 4px hinten
+ * gegen 6px oben/unten, Nav-Polish 2026-10-15).
+ * Wer die Kapselbreite aendert, aendert beide: der Wert steht einmal.
+ *
+ * z-index UEBER der Nav (statt darunter): der Knopf liegt jetzt auf dem Glas,
+ * nicht daneben. Das Sheet und der Toast bleiben darueber, ihre Stufen sind
+ * hoeher als --z-nav. */
+@media (max-width: 1023px) {
+  .page-fab,
+  .page-fab-group {
+    inset-inline-end: calc(var(--nav-capsule-inset) + var(--nav-fab-inset));
+    z-index: calc(var(--z-nav) + 1);
+  }
+}
+
+/* DIE KAPSEL MINIMIERT SICH BEIM LESEN (R19, iOS-26-Muster; Entscheidung Ulas
+ * 2026-10-16). Abwaerts gescrollt (utils/nav-minimize.ts watchNavMinimize) blenden die
+ * Labels aus, die Kapsel wird flacher (--nav-height-minimized: 64 -> 56px
+ * Touch), der FAB bleibt und rueckt konzentrisch nach. Aufwaerts, oben und am
+ * Seitenende faehrt sie wieder aus; Fokus in der Kapsel holt sie sofort ganz
+ * zurueck (Tastatur sieht immer Labels).
+ *
+ * DIE ZIELE BLEIBEN: ein Tab ist auch minimiert ein volles Ziel hoch
+ * (`.nav-item { min-height: --target-lg }`, die Kapsel hat 54px Innenhoehe),
+ * und sein Name bleibt im Baum - die Labels werden unsichtbar, nicht entfernt.
+ *
+ * KEIN LAYOUT-SHIFT: die Kapsel liegt ausser Fluss, die Unterkante steht
+ * still, und --nav-bottom-height rechnet weiter mit der ausgefahrenen Hoehe
+ * (watchNavCapsuleHeight misst minimiert nicht). Nachlauf, Toasts und das
+ * Mehr-Blatt bleiben stehen. Nur der FAB rueckt per `translate` um die halbe
+ * Hoehendifferenz nach unten und zur Endkante - derselbe Abstand rundum wie
+ * ausgefahren, nur kleiner (8 -> 4px).
+ *
+ * Reduzierte Bewegung: derselbe Zustandswechsel ohne Gleiten (unten). */
+@media (max-width: 1023px) {
+  /* Mit `.nav-bottom` davor: glass.css laedt spaeter und setzt an
+   * `.nav-bottom__items` die Uebergaenge von Flaeche und Schatten - gleiche
+   * Spezifitaet, also gewann es, und Hoehe wie Breite schalteten hart. */
+  .nav-bottom .nav-bottom__items {
+    transition:
+      background-color var(--transition-fast),
+      box-shadow var(--transition-fast),
+      min-height var(--duration-md) var(--ease-out),
+      inline-size var(--duration-md) var(--ease-out),
+      scale var(--duration-md) var(--ease-out);
+  }
+
+  .nav-bottom .nav-item__label {
+    max-block-size: 3em;
+    transition:
+      opacity var(--duration-sm) var(--ease-out),
+      max-block-size var(--duration-md) var(--ease-out);
+  }
+
+  .nav-bottom--minimized:not(:focus-within) .nav-bottom__items {
+    min-height: var(--nav-height-minimized);
+  }
+
+  /* Ohne Label steht die Mulde in der Mitte - die Fuge zum Label faellt mit. */
+  .nav-bottom--minimized:not(:focus-within) .nav-item {
+    row-gap: 0;
+  }
+
+  .nav-bottom--minimized:not(:focus-within) .nav-item__label {
+    max-block-size: 0;
+    overflow: hidden;
+    opacity: 0;
+  }
+
+  /* DIE PILLE (R20, Entscheidung Ulas 2026-10-17; iOS 26 Tab-Bar-Minimize).
+   * Minimiert schrumpft die Kapsel an ihrer Startkante auf das aktive Ziel
+   * (`.nav-item--pill`): Polster + Ziel + Polster, gemessen an der
+   * ausgefahrenen Kapsel (watchNavMinimize, utils/nav-minimize.ts). Vorher wurde sie nur
+   * flacher und gab 8px frei; jetzt liegt rechts daneben bis zum FAB Inhalt.
+   *
+   * WAS SICH BEWEGT: die Breite der Kapsel (Layout nur in ihrem eigenen,
+   * ausser Fluss liegenden Teilbaum - fuenf Ziele), das aktive Ziel per
+   * `translate` und die Deckkraft der uebrigen. KEIN LAYOUT-SHIFT: die
+   * Startkante steht (beide Raender explizit statt `auto`, sonst zentrierte
+   * die schmale Pille sich am Tablet), und die Tabs bleiben auf ihrer
+   * gemessenen Breite stehen, minimiert UND auf dem Rueckweg (`--settling`) -
+   * ein mitschrumpfender Flex-Slot liesse sie wandern. Die Kapsel schneidet
+   * ab, was ueber ihre Kante steht; die ausgeblendeten Tabs nehmen keinen
+   * Treffer (`visibility`). Ein Tipp auf die Pille faehrt sie aus.
+   * Reduzierte Bewegung: derselbe Wechsel ohne Gleiten (Block unten). */
+  .nav-bottom__items {
+    margin-inline: max(0px, (100% - var(--nav-capsule-max)) / 2) auto;
+  }
+
+  .nav-bottom .nav-item {
+    transition:
+      color var(--transition-fast),
+      opacity var(--duration-sm) var(--ease-out),
+      visibility var(--duration-sm),
+      translate var(--duration-md) var(--ease-out),
+      scale var(--duration-md) var(--ease-out);
+  }
+
+  /* NUR WO `translate` GILT (Review R20): ohne die Eigenschaft schrumpfte die
+   * Kapsel, das aktive Ziel bliebe auf seinem Platz und fiele aus dem Schnitt -
+   * die Pille stuende leer. Ohne sie minimiert die Kapsel wie in R19: flacher,
+   * ohne Labels, in voller Breite. An der Untergrenze (Chrome 105, Firefox 115,
+   * Safari 15.4) kennt jeder Browser `translate` und `overflow: clip`; die
+   * Weiche greift dort immer und bindet die Pille an ihre Voraussetzung statt
+   * an eine Versionsannahme (test:old-browser-fallbacks). */
+  @supports (translate: 0) {
+    .nav-bottom--minimized:not(:focus-within) .nav-bottom__items {
+      inline-size: var(--nav-pill-width, 100%);
+    }
+
+    :is(.nav-bottom--minimized, .nav-bottom--settling) .nav-bottom__items {
+      overflow: clip;
+    }
+
+    :is(.nav-bottom--minimized, .nav-bottom--settling) .nav-item {
+      flex: none;
+      inline-size: var(--nav-item-width, auto);
+    }
+
+    .nav-bottom--minimized:not(:focus-within) .nav-item:not(.nav-item--pill) {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .nav-bottom--minimized:not(:focus-within) .nav-item--pill {
+      translate: var(--nav-pill-shift, 0px) 0;
+    }
+
+    /* FLACHER PER `scale`, NICHT PER HOEHE (Critique R21). Die Hoehe zog die
+     * Zone mit: die Kapsel steht unten fest, also wanderte ihre Oberkante -
+     * gemessen ein Layout-Shift je Frame (Quellen `.nav-bottom__items`,
+     * `.nav-bottom`), 0,0013 je Ein- und Ausfahren, unter reduzierter Bewegung
+     * in einem Schritt 0,017 je Wechsel. Jetzt behaelt die Kapsel ihre
+     * Layout-Hoehe und wird von der Unterkante aus gestaucht (Compositor, kein
+     * Layout); die Ziele strecken sich um denselben Faktor zurueck, Zeichen
+     * und Trefferflaeche bleiben 1:1. Den Faktor misst utils/nav-minimize.ts
+     * (measureNavPill) an der ausgefahrenen Kapsel. Die Rundung steht dabei
+     * um 1/8 gestaucht - an einer Pille kaum zu sehen. Ohne `scale` (der
+     * @supports-Rahmen) bleibt die Hoehe der Rueckfall von oben. */
+    .nav-bottom--minimized:not(:focus-within) .nav-bottom__items {
+      min-height: var(--nav-height-mobile);
+      scale: 1 var(--nav-flat-scale, 1);
+      transform-origin: 50% 100%;
+    }
+
+    .nav-bottom--minimized:not(:focus-within) .nav-item {
+      scale: 1 var(--nav-flat-unscale, 1);
+    }
+
+    /* Die Tab-Pille der Leiste zeigt den Ort; in der Pille sagt es das Ziel
+     * selbst (Akzent, gefuelltes Zeichen) - eine zweite Flaeche darin stuende
+     * auf der alten Hoehe und Stelle. */
+    .nav-bottom--minimized:not(:focus-within) .nav-bottom__indicator {
+      opacity: 0;
+    }
+  }
+
+  .page-fab:not(.page-fab-group > .page-fab),
+  .page-fab-group {
+    --nav-fab-shift: calc((var(--nav-capsule-height, var(--nav-height-mobile)) - var(--nav-height-minimized)) / 2);
+    transition:
+      transform var(--transition-base),
+      background-color var(--transition-fast),
+      translate var(--duration-md) var(--ease-out);
+  }
+
+  html.nav-minimized:not(:has(.nav-bottom:focus-within)) .page-fab:not(.page-fab-group > .page-fab),
+  html.nav-minimized:not(:has(.nav-bottom:focus-within)) .page-fab-group {
+    translate: var(--nav-fab-shift) var(--nav-fab-shift);
+  }
+
+  html.nav-minimized:not(:has(.nav-bottom:focus-within)) [dir="rtl"] .page-fab:not(.page-fab-group > .page-fab),
+  html.nav-minimized:not(:has(.nav-bottom:focus-within)) [dir="rtl"] .page-fab-group,
+  html[dir="rtl"].nav-minimized:not(:has(.nav-bottom:focus-within)) .page-fab:not(.page-fab-group > .page-fab),
+  html[dir="rtl"].nav-minimized:not(:has(.nav-bottom:focus-within)) .page-fab-group {
+    translate: calc(-1 * var(--nav-fab-shift)) var(--nav-fab-shift);
+  }
+}
+
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .nav-bottom .nav-bottom__items,
+  .nav-bottom .nav-item,
+  .nav-bottom .nav-item__label,
+  .page-fab:not(.page-fab-group > .page-fab),
+  .page-fab-group {
+    transition: none;
+  }
+}
+
+/* Der FAB einer Speed-Dial-Gruppe positioniert sich nicht selbst: er ist das
+ * einzige Kind im Fluss, die Gruppe schrumpft dadurch exakt auf seine Fläche,
+ * und die Aktionsliste hängt absolut darüber, ohne die Gruppe aufzublähen.
+ * Das ersetzt das frühere `pointer-events: none` am Kasten - ein Kasten, der
+ * nur so gross ist wie der Knopf, fängt nichts ab, was ihm nicht gehört. */
+.page-fab-group {
+  display: flex;
+}
+
+.page-fab-group > .page-fab {
+  position: static;
+}
+
+.page-fab {
+  width: var(--fab-size);
+  height: var(--fab-size);
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+  /* Specular über die Inset-Tokens, nicht als rohe rgba: sie tragen den Faktor
+   * --glass-inset-strength, der unter prefers-reduced-transparency und
+   * prefers-contrast auf 0 fällt. Der rohe Wert überlebte den Schalter genau
+   * dort, wo dieser Fallback greift - ohne backdrop-filter überschreibt
+   * glass.css die Zeile nicht. Der Fallback bleibt bewusst eine Stufe schwächer
+   * als der Glaspfad (medium statt strong): dort trägt die Kante das Material,
+   * hier nur die Kapselform. */
+  box-shadow: var(--shadow-lg), var(--glass-inset-medium), var(--glass-inset-bottom-base);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  transition: transform var(--transition-base), background-color var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+  animation: fab-in var(--duration-xl) var(--ease-out) backwards;
+}
+
+.page-fab:hover {
+  background-color: color-mix(in srgb, var(--color-accent) 85%, black);
+}
+
+.page-fab:active {
+  transform: scale(var(--press-scale-sm));
+}
+
+/* AUSNAHME vom Fokusring-Token (tokens.css §7b), und die einzige mit einer
+ * optischen Begründung: der FAB ist selbst akzentfarben. Ein Ring im
+ * Modulakzent läge Farbe auf Farbe und wäre unsichtbar. Er wird deshalb
+ * invertiert - heller Ring direkt am Knopf, der Akzent als äußerer Halo per
+ * box-shadow. Überschrieben wird nur die FARBE, Breite und Offset kommen aus
+ * den Tokens: so wandert der FAB mit, wenn der Ring app-weit dicker wird. */
+.page-fab:focus-visible {
+  --focus-ring-color: var(--color-bg);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 4px var(--color-accent);
+}
+
+/* Long Loop: FAB-Animation nach N Aufrufen deaktivieren */
+html.fab-anim-done .page-fab {
+  animation: none;
+}
+
+/* `fab-in` IST DIE ANKUNFT EINES FAB, NICHT JEDER SEITE (R18). Der Knopf ist
+ * je Seite ein neuer Knoten; die Einfahrt spielte deshalb bei jedem
+ * Tab-Wechsel, obwohl an derselben Stelle eben noch einer stand. Der Router
+ * setzt `fab-steady`, wenn die Vorseite einen FAB hatte (holdFabAcrossSwap) -
+ * beim Kaltstart und nach einer Seite ohne FAB faehrt er weiter ein. */
+html.fab-steady .page-fab {
+  animation: none;
+}
+
+/* HIER STAND `.page-fab--retracted` (#634).
+ *
+ * Der FAB fuhr beim Abwärtsscrollen weg, um die Zeilenaktion freizugeben, über
+ * der er sonst lag (bis 53.2% Überdeckung, Critique 2026-07-30). Diese
+ * Begründung war schon entfallen, bevor der Mechanismus fiel: `--fab-safe-zone`
+ * verkürzt den Scrollport, sodass bei JEDEM Scrollstand nichts Bedienbares mehr
+ * unter dem FAB liegt (0 Überdeckungen nachgemessen). Übrig blieb Sicht-Komfort
+ * beim Scrollen - zu wenig für den Preis, den er hatte: der Zustand hing an
+ * einer Klasse, die nur ein weiteres Scroll-Ereignis wieder abnahm, und ein
+ * einziges Abwärts-Delta ohne Nutzergeste (iOS-Adressleiste, Scroll-Anchoring
+ * beim Nachladen einer Liste) machte die Primäraktion des Moduls unerreichbar.
+ *
+ * Kein Ersatz nötig, und keiner erwünscht: --fab-safe-zone trägt den Freiraum
+ * bereits, und der FAB darf nichts mehr haben, was ihn verschwinden lässt.
+ * test-frontend-audit.js hält das fest. */
+
+/* Desktop: FAB Position anpassen (keine Bottom-Nav) und etwas kleiner */
+@media (min-width: 1024px) {
+  .page-fab,
+  .page-fab-group {
+    bottom: var(--space-8);
+    right: var(--space-8);
+  }
+
+  .page-fab {
+    width: var(--target-lg);
+    height: var(--target-lg);
+  }
+}
+
+}

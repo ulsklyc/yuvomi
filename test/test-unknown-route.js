@@ -6,7 +6,7 @@
  * "App-Name · App-Name". Jetzt fuehrt er auf den naechsten bekannten Vorfahren,
  * die tote Adresse verlaesst die History, und ein Hinweis sagt es einmal.
  *
- * router.js ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
+ * router.ts ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
  * ihre Wirkung stehen deshalb in `public/utils/unknown-route.ts` und laufen
  * hier als Programm. Seit #1640 laeuft auch `navigate()` selbst, seit #1657
  * als importiertes Modul (public/utils/router-navigate.ts): der Helfer
@@ -19,10 +19,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeDocument } from './fake-dom.js';
-import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const load = () => import('../public/utils/unknown-route.ts');
 // navigate() steht seit #1657 in einem eigenen Modul. Der Verdrahtungsteil liest
@@ -437,7 +437,7 @@ test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit
   const router = routerSource();
   assert.match(router, /const PAGE_LEFT = new DOMException\('[^']+', 'AbortError'\);/, 'der Abbruchgrund der Seite fehlt');
   assert.doesNotMatch(router, /_pageController\?\.abort\(\)/, 'ein Seitenabbruch ohne festen Grund');
-  assert.equal((router.match(/_pageController\?\.abort\(PAGE_LEFT\)/g) ?? []).length, 2);
+  assert.equal((router.match(/_pageController\?\.abort\(PAGE_LEFT\)/g) ?? []).length, 3, 'Seitenwechsel, ueberholte Navigation, endPage()');
   assert.doesNotMatch(navigateSrc, /running\?\.abort\(\)/, 'eine ueberholte Navigation bricht ohne festen Grund ab');
   assert.match(navigateSrc, /running\?\.abort\(NAVIGATION_SUPERSEDED\);/);
   assert.match(navigateSrc, /new DOMException\('[^']+', 'AbortError'\)/, 'derselbe Name AbortError - wer err.name prueft, sieht keinen Unterschied');
@@ -525,7 +525,7 @@ test('eine Zeile im Seiteninhalt mit data-route gehoert der Seite, nicht der Lei
 test('der Router verdrahtet die Leisten einmal ueber wireNavLinks und bindet keine Klicks an [data-route]', () => {
   const router = routerSource();
   assert.equal(router.match(/wireNavLinks\(/g)?.length, 1);
-  assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, moreSheet\], navLinkActions\);/);
+  assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, sheet\?\.moreSheet\], navLinkActions\);/);
   const loops = [...router.matchAll(/querySelectorAll\('\[data-route\]'\)\.forEach\(\(el\) => \{([\s\S]*?)\n {2}\}\);/g)].map((m) => m[1]);
   assert.ok(loops.length > 0, 'Reichweite: die Schleife in updateNav() ist lesbar');
   assert.ok(loops.every((body) => !body.includes('addEventListener')), 'ein Neuaufbau bindet wieder Klicks, auch an Zeilen der Seite');
@@ -805,7 +805,7 @@ test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
   assert.deepEqual(dead, [], 'navigate() auf eine Adresse, die es nicht gibt');
 });
 
-// Die Gegenseite im Router (router.js laesst sich nicht importieren): ein
+// Die Gegenseite im Router (router.ts laesst sich nicht importieren): ein
 // ueberholtes Seitenmodul rendert nach seinem Laden nichts, sein Blatt geht
 // wieder, und eine schon getauschte Seite verliert ihr Signal.
 test('renderPage: ein ueberholtes Ziel rendert nach dem Laden nichts, sein Blatt geht wieder', () => {
@@ -814,7 +814,7 @@ test('renderPage: ein ueberholtes Ziel rendert nach dem Laden nichts, sein Blatt
   assert.match(render, /^async function renderPage\(route, previousPath = null, scrollTarget = 0, \{ signal = null, onSwap = null \} = \{\}\)/);
   // Seit Review #2049 endet schon das Warten auf Modul und Blatt mit dem
   // Abbruch (unlessAborted), nicht erst die Frage danach.
-  assert.match(render, /style\.ready,\s*\]\);[\s\S]{0,600}?const loaded = await unlessAborted\(loading, signal\);\s*if \(!loaded \|\| signal\?\.aborted\) \{\s*style\.abandon\(\);\s*return false;\s*\}/,
+  assert.match(render, /style\.ready,\s*\]\);[\s\S]{0,600}?const loaded = await unlessAborted\(loading, signal\);\s*if \(!loaded \|\| signal\?\.aborted \|\| accountDocument\.isLeft\(\)\) \{\s*style\.abandon\(\);\s*return false;\s*\}/,
     'nach importPage/style.ready fragt renderPage nicht, ob es ueberholt ist - oder wartet blank darauf');
   // R20: mit festem Grund (PAGE_LEFT) - sonst haelt der Stapel der Ausnahme den alten Baum.
   assert.match(render, /signal\?\.addEventListener\('abort', \(\) => _pageController\?\.abort\(PAGE_LEFT\), \{ once: true \}\);\s*const \{ transition, finished \} = await swapPage/);
