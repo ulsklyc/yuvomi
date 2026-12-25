@@ -8,14 +8,13 @@
  *           (`required`/`minlength` ohne `novalidate`).
  *        3. Das SMTP-Blatt speicherte Port 99999 und den Absender "keine-mail"
  *           und zeigte den englischen Text von nodemailer.
- *        Gemessen werden die reinen Regeln (als Programm), beim SMTP-Blatt auch ihre
- *        Verdrahtung; das Konto-Blatt selbst faehrt test:settings-account-browser.
+ *        Gemessen werden die reinen Regeln (als Programm); die Blaetter selbst fahren
+ *        test:settings-account-browser und test:settings-admin-sheets-browser.
  * Ausfuehren: npm run test:account-form-errors
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { settingsLeafSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -28,7 +27,6 @@ const account = {
   ...await import('../public/settings/pages/personal-account/profile.ts'),
 };
 const { __test: smtp } = await import('../public/settings/pages/admin-email.ts');
-const smtpSrc = settingsLeafSource('../public/settings/pages/admin-email.ts');
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const keyIn = (key) => key.split('.').reduce((node, part) => node?.[part], de);
 
@@ -79,13 +77,6 @@ test('SMTP: der Test nennt den Fall in der Sprache der Seite, nie den Text von n
   }
   assert.equal(smtp.testFailureKey('__proto__'), 'email.testFailedUnknown');
   assert.equal(smtp.testFailureKey(undefined), 'email.testFailedUnknown');
-  assert.doesNotMatch(smtpSrc, /res\?\.error|error\?\.message/, 'der Text des Servers kam bis auf die Seite');
-  assert.match(smtpSrc, /error\?\.data\?\.reason === 'email_no_recipient'\) showNoRecipient\(\)/,
-    'ohne eigene Adresse verweist der Test auf Konto -> E-Mail');
-  assert.match(smtpSrc, /link\.href = ACCOUNT_PATH;/);
-  assert.match(smtpSrc, /const ACCOUNT_PATH = '\/settings\/personal\/account';/);
-  // Vor dem Speichern UND vor dem Test geprueft.
-  assert.equal((smtpSrc.match(/if \(!validate\(\)\) return;/g) ?? []).length, 2);
 });
 
 // #3311: die Verlaufskarte zeichnet sich auch dann neu, wenn gerade neue

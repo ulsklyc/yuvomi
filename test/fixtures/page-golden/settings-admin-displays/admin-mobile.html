@@ -436,7 +436,7 @@
                       </code>
                     </li>
                   </ol>
-                  <ul class="settings-cards" id="display-list">
+                  <ul class="settings-cards" data-popover-menus="true" id="display-list">
                     <li class="settings-card" data-display="8">
                       <h3 class="settings-card__title">
                         matrix wall
@@ -444,16 +444,19 @@
                       <p class="form-hint">
                         Gekoppelt
                       </p>
-                      <ul class="settings-members">
-                        <li class="settings-members__item">
-                          <span class="settings-members__name">
-                            Unbenanntes Gerät
-                          </span>
-                          <span class="form-hint">
-                            Noch nie verbunden
-                          </span>
-                          <button class="btn btn--secondary btn--sm" data-device="1" data-display-revoke="8" type="button">
-                            Widerrufen
+                      <ul class="row-divided settings-members">
+                        <li class="settings-member">
+                          <div class="settings-member__info">
+                            <span class="settings-member__name">
+                              Unbenanntes Gerät
+                            </span>
+                            <span class="settings-member__meta">
+                              Noch nie verbunden
+                            </span>
+                          </div>
+                          <button aria-label="Widerrufen" class="row-action" data-device="1" data-display-revoke="8" type="button">
+                            <i aria-hidden="true" data-lucide="ban">
+                            </i>
                           </button>
                         </li>
                       </ul>

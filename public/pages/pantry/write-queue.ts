@@ -211,7 +211,7 @@ function hiddenMs(): number {
 }
 
 /** Follows the page's visibility from the first write on (bfcache included: pagehide/pageshow). */
-function watchVisibility(): void {
+export function watchVisibility(): void {
   if (watching || typeof document === 'undefined') return;
   watching = true;
   if (document.visibilityState === 'hidden') pageHidden();
@@ -232,6 +232,11 @@ function pageShown(): void {
   if (hiddenSince == null) return;
   hiddenTotal += clock() - hiddenSince;
   hiddenSince = null;
+}
+
+/** Whether the user can see the page now: from pagehide on not, until it is shown again. */
+export function pageInView(): boolean {
+  return hiddenSince == null && document.visibilityState !== 'hidden';
 }
 
 /** Where the batch stands in the machine (see the head of this file). */
