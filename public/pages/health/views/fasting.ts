@@ -196,7 +196,7 @@ function wireFilters(view: FastingView, container: HTMLElement) {
 function openFastingSettings(view: FastingView, reload: () => Promise<unknown>) {
   openModal({
     title: `${t('health.fasting.title')} - ${t('nav.settings')}`,
-    mount(modalBody) { draw(modalBody, html`<div data-fasting-preferences>${foreign(fastingPreferencesHtml(view.state?.settings || {}))}</div>`); },
+    mount(modalBody) { draw(modalBody, html`<div data-fasting-preferences>${fastingPreferencesHtml(view.state?.settings || {})}</div>`); },
     dirtyGuard: false,
     initialFocus: 'none',
     onSave: (panel) => {
@@ -306,7 +306,7 @@ function renderBody(view: FastingView, stats: FastingStats | null | undefined, s
   // Satz und Knoepfe (`fasting-hero--idle`, health.css).
   const idle = !active && !last;
   draw(body, html`<section class="metric-card fasting-hero${idle ? ' fasting-hero--idle' : ''}">
-    <h3 class="u-section-title" data-fasting-clock-label></h3>${foreign(fastingClockSwitchHtml())}
+    <h3 class="u-section-title" data-fasting-clock-label></h3>${fastingClockSwitchHtml()}
     <div class="fasting-dial fasting-dial--segmented" data-fasting-progress><div data-fasting-segments></div><div class="fasting-dial__content"><div class="fasting-hero__timer" data-fasting-timer>00:00:00</div><span class="fasting-dial__days" data-fasting-days></span></div></div>
     <p class="sr-only" role="status" aria-live="polite" data-fasting-announcement></p>
     ${active ? html`<p class="fasting-hero__remaining" data-fasting-remaining></p><p class="fasting-hero__meta">${t('health.fasting.startedAt', { date: fastingStamp(active.start_at, active.start_tzid) })}</p>${active.goal_minutes ? html`<p class="fasting-hero__meta" data-fasting-target>${t('health.fasting.targetAt', { date: fastingStamp(new Date(Date.parse(active.start_at) + active.goal_minutes * 60000).toISOString(), active.start_tzid) })}</p>` : nothing}` : nothing}
@@ -315,10 +315,10 @@ function renderBody(view: FastingView, stats: FastingStats | null | undefined, s
          leerem Ring. Ohne laufendes Fasten traegt die Bereit-Karte die
          Ziel-Leiste; die Wahl gilt sofort fuer den naechsten Start (der FAB
          „Fasten starten" nimmt sie, R23 D14). */ nothing}
-    ${writable && !active ? html`<div class="fasting-hero__goal" data-fasting-goal-host>${foreign(fastingGoalHtml(state.settings || {}, { compact: true }))}<p class="form-hint" role="status" data-fasting-preferences-status></p></div>` : nothing}
+    ${writable && !active ? html`<div class="fasting-hero__goal" data-fasting-goal-host>${fastingGoalHtml(state.settings || {}, { compact: true })}<p class="form-hint" role="status" data-fasting-preferences-status></p></div>` : nothing}
     ${writable ? html`<div class="fasting-hero__actions">${active ? html`<button class="btn btn--primary" type="button" data-fasting-action>${t('health.fasting.finish')}</button>` : nothing}${active ? html`<button class="btn btn--secondary" type="button" data-fasting-edit-start>${t('health.fasting.editStart')}</button>` : html`<button class="btn btn--secondary" type="button" data-fasting-earlier>${t('health.fasting.earlier')}</button>`}${foreign(fastingMoreMenuHtml({ backfill: !sections.empty }))}</div>` : html`<p class="form-hint">${t('health.fasting.readOnly')}</p>`}
     <p class="form-hint" role="alert" data-fasting-error></p>
-    ${state.settings?.zone_mode === 'educational' ? foreign(fastingEducationMarkup()) : nothing}
+    ${state.settings?.zone_mode === 'educational' ? fastingEducationMarkup() : nothing}
   </section>
   ${sections.stats ? foreign(renderFastingStats(stats, { error: statsError })) : nothing}
   ${/* DER NACHTRAG STEHT AM VERLAUF (R22, D12; Critique a5 P2). Als FAB
