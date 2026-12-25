@@ -3268,11 +3268,20 @@
                         <span class="task-comment__when">
                           10.03. 17:45 · bearbeitet
                         </span>
-                        <div class="task-comment__actions">
-                          <button aria-label="Kommentar löschen" class="row-action row-action--danger" title="Kommentar löschen" type="button">
-                            <i aria-hidden="true" data-lucide="trash-2">
+                        <div class="task-comment__actions" data-popover-menus="true">
+                          <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für member, 10.03. 17:45 · bearbeitet" class="popover-menu__trigger row-action row-action--more" popovertarget="task-comment-menu-1" title="Weitere Aktionen für member, 10.03. 17:45 · bearbeitet" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                             </i>
                           </button>
+                          <div class="popover-menu" id="task-comment-menu-1" popover role="menu">
+                            <button class="popover-menu__item popover-menu__item--danger" data-action="delete-comment" role="menuitem" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                              </i>
+                              <span>
+                                Löschen
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                       <div class="task-comment__text">
@@ -3290,15 +3299,24 @@
                         <span class="task-comment__when">
                           11.03. 09:05
                         </span>
-                        <div class="task-comment__actions">
+                        <div class="task-comment__actions" data-popover-menus="true">
                           <button aria-label="Kommentar bearbeiten" class="row-action" title="Kommentar bearbeiten" type="button">
                             <i aria-hidden="true" data-lucide="pencil">
                             </i>
                           </button>
-                          <button aria-label="Kommentar löschen" class="row-action row-action--danger" title="Kommentar löschen" type="button">
-                            <i aria-hidden="true" data-lucide="trash-2">
+                          <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Admin, 11.03. 09:05" class="popover-menu__trigger row-action row-action--more" popovertarget="task-comment-menu-2" title="Weitere Aktionen für Admin, 11.03. 09:05" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                             </i>
                           </button>
+                          <div class="popover-menu" id="task-comment-menu-2" popover role="menu">
+                            <button class="popover-menu__item popover-menu__item--danger" data-action="delete-comment" role="menuitem" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                              </i>
+                              <span>
+                                Löschen
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                       <div class="task-comment__text">
