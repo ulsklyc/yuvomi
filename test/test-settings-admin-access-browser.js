@@ -54,7 +54,7 @@ after(async () => { await harness?.close(); }, HOOK);
 const DAY = 86_400_000;
 const inMs = (/** @type {number} */ ms) => new Date(Date.now() + ms).toISOString();
 /** A moment as the app writes it. @param {string} iso */
-const when = (iso) => /** @type {Promise<string>} */ (sheet.page.evaluate(`import('/utils/date-format.js').then(({ dateTimeText }) => dateTimeText(new Date(${JSON.stringify(iso)})))`));
+const when = (iso) => /** @type {Promise<string>} */ (sheet.page.evaluate(async (path, at) => (await import(path)).dateTimeText(new Date(at)), '/utils/date-format.js', iso));
 /** What has the focus: its id, its row, or its tag. */
 const focused = () => sheet.page.evaluate(() => {
   const el = /** @type {HTMLElement | null} */ (document.activeElement);
@@ -184,9 +184,9 @@ test('a list that could not be read says so and is read again', async () => {
 test('a new token starts with ninety days and a limit', async () => {
   await openApi();
   const days = async (/** @type {number} */ count) => {
-    const until = new Date();
-    until.setDate(until.getDate() + count);
-    return sheet.t('settings.apiTokenValidityUntil', { date: (await when(until.toISOString())).slice(0, 10) });
+    // The day in the zone of the page, not of the test: its calendar moves on, its clock stays.
+    const until = await sheet.page.evaluate((n) => { const at = new Date(); at.setDate(at.getDate() + n); return at.toISOString(); }, count);
+    return sheet.t('settings.apiTokenValidityUntil', { date: (await when(until)).slice(0, 10) });
   };
   const hint = async () => (await sheet.described('#api-token-validity'))[0] ?? null;
   assert.deepEqual([(await sheet.see('#api-token-validity'))?.value, (await sheet.see('#api-token-expires-row'))?.shown], ['90', false]);
@@ -259,7 +259,7 @@ test('a token without a name, a module or a valid date is not sent', async () =>
   await sheet.page.$eval('#api-token-expires', (el) => { /** @type {any} */ (el).value = '2099-03-04T05:06'; });
   sheet.answer('POST /auth/api-tokens', { data: token(9, 'Home'), token: 'secret' });
   await sheet.submit(FORM);
-  assert.equal((await sheet.writes())[0].body.expires_at, new Date('2099-03-04T05:06').toISOString());
+  assert.equal((await sheet.writes())[0].body.expires_at, '2099-03-04T04:06:00.000Z', 'the page lives in Berlin (component-harness.js), wherever the test runs');
   await sheet.toast();
   assert.deepEqual([(await sheet.see('#api-token-expires'))?.value, (await sheet.see('#api-token-expires-row'))?.shown, await errorOf('#api-token-error')], ['', false, null]);
 });
