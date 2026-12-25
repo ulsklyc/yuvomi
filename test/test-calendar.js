@@ -4951,7 +4951,7 @@ test('calendar.js enthaelt keinen Gedankenstrich - weder im UI-Text noch im Komm
 // --------------------------------------------------------
 test('Blockgrammatik: eine Kante, ein Ink-Rezept, Titel oben, Glyphen in der Tinte', () => {
   const rules = [...eachRule(calendarCss)];
-  const body = (selector) => rules.filter((r) => r.selector.trim() === selector).map((r) => r.body).join(';');
+  const body = (/** @type {string} */ selector) => rules.filter((r) => r.selector.trim() === selector).map((r) => r.body).join(';');
   for (const selector of ['.month-day__event', '.week-event', '.day-event', '.allday-event', '.agenda-event__body']) {
     assert(/border-inline-start:\s*var\(--cal-event-edge\) solid var\(--ev-color/.test(body(selector)),
       `${selector}: die Terminfarbe steht nicht als Kante aus --cal-event-edge`);
@@ -7449,7 +7449,7 @@ test('R21 S9b: Monatschip und Monatsband teilen ein Polster von mindestens 3px',
   const pad = /--cal-chip-pad-block:\s*(\d+)px/.exec(tokens);
   assert(pad && Number(pad[1]) >= 3, `--cal-chip-pad-block fehlt oder ist kleiner als 3px: ${pad?.[1]}`);
   const rules = [...eachRule(calendarCss)];
-  const body = (selector) => rules.filter((r) => r.selector.trim() === selector).map((r) => r.body).join(';');
+  const body = (/** @type {string} */ selector) => rules.filter((r) => r.selector.trim() === selector).map((r) => r.body).join(';');
   for (const selector of ['.month-day__event', '.month-day .cal-task-chip']) {
     assert(/(?:^|;)\s*padding:\s*var\(--cal-chip-pad-block\) var\(--space-1\)/.test(body(selector)),
       `${selector}: das Polster kommt nicht aus --cal-chip-pad-block`);
@@ -7701,6 +7701,140 @@ test('R24 S13: der klebende Wochentitel deckt die Zeitzeile, die unter ihm durch
   assert(rule, 'Regel fehlt');
   assert(/position:\s*sticky/.test(/** @type {NonNullable<typeof rule>} */ (rule).body), 'der Titel klebt nicht');
   assert(/background:\s*inherit/.test(/** @type {NonNullable<typeof rule>} */ (rule).body), 'ohne Flaeche laeuft die Zeitzeile durch den Titel');
+});
+
+// --------------------------------------------------------
+// Issue #1561: Person marks on the month chip (one segment per assigned person)
+// --------------------------------------------------------
+test('issue #1561: month chips and bands render one person-mark segment per assigned person', () => {
+  const single = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 101,
+    title: 'Soccer',
+    start_datetime: '2026-10-14T16:00:00',
+    end_datetime: '2026-10-14T17:00:00',
+    all_day: 0,
+    color: '#F59E0B',
+    assigned_to: 2,
+    assigned_users: [{ id: 2, display_name: 'Anna', color: '#059669' }],
+  }));
+  const multi = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 102,
+    title: 'Trip',
+    start_datetime: '2026-10-14T18:00:00',
+    end_datetime: '2026-10-14T19:00:00',
+    all_day: 0,
+    color: '#F59E0B',
+    assigned_to: 3,
+    assigned_users: [
+      { id: 2, display_name: 'Anna', color: '#059669' },
+      { id: 3, display_name: 'Ben', color: '#3B82F6' },
+      { id: 4, display_name: 'Cara', color: '#EC4899' },
+    ],
+  }));
+  const unassigned = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 103,
+    title: 'Holiday prep',
+    start_datetime: '2026-10-14T10:00:00',
+    end_datetime: '2026-10-14T11:00:00',
+    all_day: 0,
+    assigned_users: [],
+  }));
+  const bandEv = bandEvent(104, '2026-10-13', '2026-10-15', {
+    title: 'Family trip',
+    color: '#F59E0B',
+    assigned_to: 3,
+    assigned_users: [
+      { id: 2, display_name: 'Anna', color: '#059669' },
+      { id: 3, display_name: 'Ben', color: '#3B82F6' },
+    ],
+  });
+
+  const markColors = (/** @type {string} */ html) => [...html.matchAll(/class="cal-person-marks__seg" style="--mark-color:([^"]*)"/g)].map((m) => m[1]);
+  const chipHtmlOf = (/** @type {string} */ cellHtml, /** @type {number} */ id) => {
+    const match = new RegExp(`<div class="month-day__event"[^>]*data-id="${id}"[\\s\\S]*?</div>`).exec(cellHtml);
+    return match ? match[0] : '';
+  };
+
+  withMonthState({ events: [single, multi, unassigned] }, () => {
+    const desktop = calendarHelpers.renderMonthDay('2026-10-14', true, { split: false });
+    const phone = calendarHelpers.renderMonthDay('2026-10-14', true, { split: true });
+
+    for (const [label, html] of [['desktop', desktop], ['phone', phone]]) {
+      const singleChip = chipHtmlOf(html, 101);
+      assert(singleChip.includes('class="cal-person-marks" aria-hidden="true"'), `${label}: single assignee shows marks`);
+      assert(JSON.stringify(markColors(singleChip)) === JSON.stringify(['#059669']), `${label}: single assignee uses member color`);
+      assert(/title="[^"]*Anna/.test(singleChip), `${label}: single assignee name stays in title`);
+      assert(/<span>Soccer<\/span><\/div>$/.test(singleChip.trim()), `${label}: title span remains last child`);
+
+      const multiChip = chipHtmlOf(html, 102);
+      assert(JSON.stringify(markColors(multiChip)) === JSON.stringify(['#3B82F6', '#059669', '#EC4899']), `${label}: multi-assignee marks put primary first`);
+      assert(/title="[^"]*Anna, Ben, Cara/.test(multiChip), `${label}: all assignee names stay in title`);
+      assert(/<span>Trip<\/span><\/div>$/.test(multiChip.trim()), `${label}: multi-assignee title span remains last child`);
+
+      const noneChip = chipHtmlOf(html, 103);
+      assert(noneChip && !noneChip.includes('cal-person-marks'), `${label}: unassigned event renders no marks`);
+    }
+  });
+
+  const band = segmentsFor([bandEv], bandDays('2026-10-12')).bands[0];
+  const bandHtml = calendarHelpers.monthBandsHtml({ bands: [band] });
+  assert(bandHtml.includes('class="cal-person-marks" aria-hidden="true"'), 'multi-day month band shows marks');
+  assert(JSON.stringify(markColors(bandHtml)) === JSON.stringify(['#3B82F6', '#059669']), 'multi-day month band puts primary assignee first');
+  assert(/title="[^"]*Anna, Ben/.test(bandHtml), 'multi-day month band keeps assignee names in title');
+});
+
+test('issue #1561: person-mark colors are sanitized strictly as #RRGGBB', () => {
+  const dirty = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 201,
+    title: 'Untrusted',
+    start_datetime: '2026-10-14T12:00:00',
+    end_datetime: '2026-10-14T13:00:00',
+    all_day: 0,
+    color: '#F59E0B',
+    assigned_users: [
+      { id: 1, display_name: 'One', color: 'red;position:fixed' },
+      { id: 2, display_name: 'Two', color: '#fff' },
+      { id: 3, display_name: 'Three', color: '" onclick="alert(1)' },
+      { id: 4, display_name: 'Four', color: null },
+      { id: 5, display_name: 'Five', color: '#0891B2' },
+    ],
+  }));
+
+  withMonthState({ events: [dirty] }, () => {
+    const html = calendarHelpers.renderMonthDay('2026-10-14', true);
+    const colors = [...html.matchAll(/class="cal-person-marks__seg" style="--mark-color:([^"]*)"/g)].map((m) => m[1]);
+    assert(JSON.stringify(colors) === JSON.stringify(['#8E8E93', '#8E8E93', '#8E8E93', '#8E8E93', '#0891B2']),
+      `unsafe or missing colors fall back to #8E8E93, got ${JSON.stringify(colors)}`);
+    const marks = /<span class="cal-person-marks"[\s\S]*?<\/span><\/span>/.exec(html)?.[0] ?? '';
+    assert(marks && !marks.includes('position:fixed') && !marks.includes('onclick='), 'no style or attribute injection in person marks');
+  });
+});
+
+test('issue #1561: person-mark CSS costs 0px height, keeps theme contrast, and stays visible in phone titles mode', () => {
+  const rules = [...eachRule(calendarCss)];
+  const body = (/** @type {string} */ selector) => rules.filter((r) => r.selector.trim() === selector).map((r) => r.body).join(';');
+
+  const chip = body('.month-day__event');
+  assert(/position:\s*relative/.test(chip), '.month-day__event must establish containing block for marks');
+
+  const marks = body('.cal-person-marks');
+  assert(marks, '.cal-person-marks rule missing');
+  assert(/position:\s*absolute/.test(marks), 'marks must be out of flow so cell height and +N stay unchanged');
+  assert(/inset-inline:\s*0/.test(marks) && /inset-block-end:\s*0/.test(marks), 'marks must pin to logical bottom edge');
+  assert(/height:\s*var\(--space-0h\)/.test(marks), 'marks must be 2px (--space-0h) tall');
+  assert(/display:\s*flex/.test(marks) && /gap:\s*var\(--space-px\)/.test(marks), 'marks must use flex segments with 1px gap');
+  assert(/background:\s*var\(--color-surface-work\)/.test(marks), 'marks backing must use theme surface token');
+  assert(/box-shadow:\s*0 calc\(-1 \* var\(--space-px\)\) 0 0 var\(--color-surface-work\)/.test(marks),
+    'marks must keep a 1px theme-aware top separator against chip tint');
+  assert(/pointer-events:\s*none/.test(marks), 'marks must not intercept chip clicks');
+
+  const seg = body('.cal-person-marks__seg');
+  assert(seg, '.cal-person-marks__seg rule missing');
+  assert(/flex:\s*1 1 0/.test(seg) && /min-width:\s*0/.test(seg), 'segments must share width equally');
+  assert(/background:\s*var\(--mark-color\)/.test(seg), 'segment must paint --mark-color');
+
+  const titlesHidden = rules.filter((r) => /month-view--titles/.test(r.selector) && /cal-person-marks/.test(r.selector) && /display:\s*none/.test(r.body));
+  assert(titlesHidden.length === 0, 'phone titles mode must keep person marks visible');
 });
 
 // --------------------------------------------------------

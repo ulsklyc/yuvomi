@@ -203,6 +203,7 @@
  * AA deutlich, der Ink-Mix bleibt deshalb bei 35 %. */
 .month-day__event {
   --ev-color: var(--color-accent);
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -233,6 +234,24 @@
   transition: background-color var(--transition-fast);
 }
 
+
+.cal-person-marks {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  gap: var(--space-px);
+  height: var(--space-0h);
+  background: var(--color-surface-work);
+  box-shadow: 0 calc(-1 * var(--space-px)) 0 0 var(--color-surface-work);
+  pointer-events: none;
+}
+
+.cal-person-marks__seg {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--mark-color);
+}
 
 .month-day__event:hover {
   background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
