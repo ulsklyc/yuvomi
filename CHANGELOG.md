@@ -46,6 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **Settings -> API access moves an expired token on its own** (#1683). A token that expires while
+  the page is open now changes to "Revoked or expired" without a reload; the list is also read again
+  when you return to the tab. "Revoke" for tokens and wall tablets is now the same icon button as in
+  other lists. "Remove" for a revoked wall tablet is behind the row's "More" button, and its buttons
+  no longer wrap onto a second line on a phone.
 - **Delete sits behind the row's "More" button in the remaining lists** (#1800). Task comments,
   the fasting history, calendar subscriptions, revoked or expired API tokens, lab values and
   medication schedules no longer show a trash can in every row. Open "More" and choose Delete
@@ -58,12 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
-- **A running budget series no longer stores a category and subcategory that do not belong
-  together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category next to an unrelated
-  stored subcategory and dropped a subcategory that did not fit, both silently. Such a pair is now
-  refused with `entry_subcategory_invalid`, as `PUT /api/v1/budget/{id}` does. `subcategory: null`
-  keeps the stored subcategory of a running series too; until now it chose the first one of the
-  category.
+- **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
+  and down there closed the bar, and reaching the end opened it again at once.
 - **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
   over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
   to discard the changes. The other way round it was the same. A mouse press now closes it only when
@@ -153,6 +154,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
   "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
   click could miss the button. The buttons below the goal on the fasting page stay in place too.
+- **A running budget series no longer stores a category and subcategory that do not belong
+  together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category next to an unrelated
+  stored subcategory and dropped a subcategory that did not fit, both silently. Such a pair is now
+  refused with `entry_subcategory_invalid`, as `PUT /api/v1/budget/{id}` does. `subcategory: null`
+  keeps the stored subcategory of a running series too; until now it chose the first one of the
+  category.
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
