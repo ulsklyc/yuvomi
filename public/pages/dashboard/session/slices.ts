@@ -15,12 +15,19 @@ export function installSlices(ses: OverviewSession): void {
   // bleibt sonst undefined = „noch nie geladen"; der stille Refresh setzt ihn
   // zurueck und holt neu). Ein Fehler lässt die Kachel auf ihren
   // Onboarding-Empty fallen, statt das Dashboard zu kippen.
+  //
+  // `user_id` muss mit, sonst liefert die Route auch Perioden, die ein anderes
+  // Mitglied mit `visibility: family` geteilt hat (#3703, wie #3501 in Health):
+  // ist eine geteilte neuer als die eigene, zaehlt die Kachel von ihr statt von
+  // der eigenen. Ohne bekannte eigene Id wird nichts gefragt.
   ses.ensureCycleSlice = async function ensureCycleSlice() {
     if (ses.data.cycle !== undefined) return;
     if (isModuleDisabled('health')) return;
+    const ownId = ses.user?.id;
+    if (ownId == null) { ses.data.cycle = null; return; }
     try {
       const [periodsRes, settingsRes] = await Promise.all([
-        api.get('/health/cycle/periods'),
+        api.get(`/health/cycle/periods?user_id=${encodeURIComponent(ownId)}`),
         api.get('/health/cycle/settings').catch(() => ({ data: {} })),
       ]);
       ses.data.cycle = { periods: periodsRes.data || [], settings: settingsRes.data || {} };

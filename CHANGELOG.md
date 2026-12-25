@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **The overview's cycle tile no longer counts from a period another member shared** (#3703). When
+  another member shared a newer period with the household, the tile showed their cycle day instead
+  of your own. It now asks for your own periods only, as the Health area list already does.
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
 - **The status ring of a finished or started task reacts to the mouse again** (#3700). It takes the
