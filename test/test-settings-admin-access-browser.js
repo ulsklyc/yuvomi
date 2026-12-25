@@ -80,6 +80,7 @@ async function openMenu(trigger, entry) {
   }), trigger);
   await sheet.click(trigger);
   await sheet.until('the menu stands', (sel) => document.querySelector(sel)?.checkVisibility(), entry);
+  await sheet.until('its button says so', (sel) => document.querySelector(sel)?.getAttribute('aria-expanded') === 'true', trigger);
 }
 /** Opens the menu of a row and chooses its entry. @param {string} trigger @param {string} entry */
 async function choose(trigger, entry) {
@@ -195,7 +196,7 @@ test('a new token starts with ninety days and a limit', async () => {
   await sheet.choose('#api-token-validity', 'never');
   assert.equal(await hint(), await sheet.t('settings.apiTokenValidityNeverHint'));
   await sheet.choose('#api-token-validity', 'custom');
-  assert.deepEqual([await hint(), (await sheet.see('#api-token-expires-row'))?.shown], [null, true]);
+  assert.deepEqual([await hint(), (await sheet.see('#api-token-validity-hint'))?.shown, (await sheet.see('#api-token-expires-row'))?.shown], [null, false, true]);
   await sheet.choose('#api-token-validity', '365');
   assert.equal((await sheet.see('#api-token-expires-row'))?.shown, false);
 
@@ -469,14 +470,19 @@ test('a tablet has its card: its devices, the photos and its own settings', asyn
   });
   assert.deepEqual(await chosen(7), ['21', '7', '60', false, true]);
   assert.deepEqual((await chosen(8)).slice(0, 2), ['22', '6'], 'the defaults, until a first save');
+  assert.equal((await chosen(8))[2], '300', 'five minutes, not the first step of the list');
   assert.deepEqual([await sheet.see(`${CARD(7)} [data-display-local-hint]`), (await sheet.see(`${CARD(8)} [data-display-local-hint]`))?.text], [null, await sheet.t('settings.displayDeviceSettingsLocal')]);
 
   assert.equal((await sheet.see('#display-areas-hint'))?.text, await sheet.t('settings.displaysAreasHint', { areas: `${await sheet.t('settings.apiTokenScopeModules.calendar')}, ${await sheet.t('settings.apiTokenScopeModules.tasks')} und ${await sheet.t('settings.apiTokenScopeModules.weather')}` }));
+  assert.equal(await sheet.page.$eval('#display-areas-hint', (el) => /** @type {HTMLElement} */ (el).hidden), false);
   assert.equal((await sheet.see('#display-pair-address'))?.text, `${new URL(sheet.page.url()).origin}/pair`);
   assert.equal((await sheet.see('#display-wall-mode-link'))?.attrs.href, '/settings/personal/device');
   const [lead, more] = await folded();
   assert.equal(lead, await sheet.t('settings.displaysLead'));
   assert.ok(more.startsWith(await sheet.t('settings.displaysMore')), more);
+
+  await openDisplays([{ ...displays()[0], devices: [devices()[2]] }]);
+  assert.equal((await texts(`${CARD(7)} > .form-hint`))[0], await sheet.t('settings.displayNotPaired'), 'a revoked device pairs nothing');
 });
 
 test('no tablet is one answer, a list nobody could read is another', async () => {

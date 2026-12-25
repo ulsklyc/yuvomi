@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
+  and down there closed the bar, and reaching the end opened it again at once.
 - **Selecting text in a dialog no longer closes it** (#3636). A press inside a dialog that was released
   over the dimmed area around it counted as a click on that area: the dialog closed, or asked whether
   to discard the changes. The other way round it was the same. A mouse press now closes it only when
@@ -137,6 +139,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **A backup target can no longer be emptied by saving too early.** "Save" in the WebDAV card worked
+  before the stored values had been loaded, and then replaced the target with the empty form. The
+  button now waits until the values are there.
 - **An update of a birthday over the API that sends an empty birth date no longer erases the stored
   one** (#3470). An empty date now counts as not sent, and "year unknown" can no longer be switched
   off without a date that has its year.
@@ -157,6 +162,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
   "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
   click could miss the button. The buttons below the goal on the fasting page stay in place too.
+- **A running budget series no longer stores a category and subcategory that do not belong
+  together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category next to an unrelated
+  stored subcategory and dropped a subcategory that did not fit, both silently. Such a pair is now
+  refused with `entry_subcategory_invalid`, as `PUT /api/v1/budget/{id}` does. `subcategory: null`
+  keeps the stored subcategory of a running series too; until now it chose the first one of the
+  category.
 - **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
   (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
   without one. It now says why the list is missing and offers another try.
@@ -165,6 +176,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   token the server still calls active is asked for up to ten times as intended, also when tokens are
   created or revoked in between. Cancelling the question before revoking or removing a token, or a
   failure after it, gives the focus back to its row even if the list was redrawn behind it.
+- **On a shared device, personal choices no longer carry over to the next member** (#3588). The
+  recently used task filters, both "Assigned to me" switches, the person filter and waste types of
+  the calendar and the people in the shift overview are now kept per account. What was stored
+  before goes to the member who is signed in when the update arrives; if nobody is, the next
+  sign-in starts fresh. A birthday import, tour repeat or settings note that is still pending ends
+  with the session.
 - **On a shared device, the next account starts with a freshly loaded app** (#3585). When someone
   else signs in, whether after signing out or after a session has ended, Yuvomi now reloads once and
   shows only what belongs to that account. Signing in again with the same account goes on as before.
