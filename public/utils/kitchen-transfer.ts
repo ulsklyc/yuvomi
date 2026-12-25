@@ -62,12 +62,16 @@ type MissingShoppingListOptions = { beforeLeave?: (() => void) | null };
 
 type ShoppingListTarget = { id: number; name: string };
 
-type TransferCounts = { added: number; skipped?: number; list: string };
+type TransferCounts = { added: number; updated?: number; skipped?: number; list: string };
+
+/** An item whose amount the transfer raised (#2877). */
+type RaisedItem = { id: number; before: string | null; after: string };
 
 type TransferAnnouncement = {
   message: string;
   addedIds?: number[];
   ingredientIds?: number[];
+  updatedItems?: RaisedItem[];
   onUndone?: (() => void | Promise<void>) | null;
 };
 
@@ -285,9 +289,12 @@ export function mountMissingShoppingList(target: HTMLElement | null, opts?: Miss
  * @param successKey  Erfolgssatz des Moduls mit `count` und `list`
  * @param counts
  */
-export function transferMessage(successKey: string, { added, skipped = 0, list }: TransferCounts): string {
-  const done = t(successKey, { count: added, list });
-  return skipped > 0 ? `${done} ${t('kitchen.transferSkipped', { count: skipped })}` : done;
+export function transferMessage(successKey: string, { added, updated = 0, skipped = 0, list }: TransferCounts): string {
+  return [
+    added > 0 || !updated ? t(successKey, { count: added, list }) : '',
+    updated > 0 ? t('kitchen.transferUpdated', { number: updated }) : '',
+    skipped > 0 ? t('kitchen.transferSkipped', { count: skipped }) : '',
+  ].filter(Boolean).join(' ');
 }
 
 /**
@@ -318,7 +325,7 @@ export function transferMessage(successKey: string, { added, skipped = 0, list }
  *                                    Ansicht neu (der Essensplan etwa zeigt die
  *                                    Zutaten wieder als offen).
  */
-export function announceTransfer({ message, addedIds = [], ingredientIds = [], onUndone }: TransferAnnouncement = {} as TransferAnnouncement): void {
+export function announceTransfer({ message, addedIds = [], ingredientIds = [], updatedItems = [], onUndone }: TransferAnnouncement = {} as TransferAnnouncement): void {
   refreshKitchenBadges();
 
   const ids = Array.isArray(addedIds) ? addedIds.filter((id) => Number.isFinite(Number(id))) : [];
@@ -328,17 +335,21 @@ export function announceTransfer({ message, addedIds = [], ingredientIds = [], o
   // von vornherein ein anderer war.
   const ingredient_ids = Array.isArray(ingredientIds) ? ingredientIds.filter((id) => Number.isFinite(Number(id))) : [];
   const canUndo = mayWritePath('/shopping/items/undo-transfer');
-  const undo = canUndo && ids.length
+  const undo = canUndo && (ids.length || updatedItems.length)
     ? async () => {
         try {
-          await api.post('/shopping/items/undo-transfer', ingredient_ids.length ? { ids, ingredient_ids } : { ids });
+          await api.post('/shopping/items/undo-transfer', {
+            ids,
+            ...(ingredient_ids.length ? { ingredient_ids } : {}),
+            ...(updatedItems.length ? { updated_items: updatedItems } : {}),
+          });
           refreshKitchenBadges();
           await onUndone?.();
           // Zählfrei: die Anzahl stand eine Sekunde vorher im Toast, den der
           // Nutzer gerade angetippt hat. Ein zweiter Zähler wäre ein Key mit
           // _one/_few/_two-Kategorien über 23 Locales - für eine Bestätigung,
           // die nichts Neues sagt.
-          window.yuvomi?.showToast(t('kitchen.transferUndone'), 'info');
+          window.yuvomi?.showToast(t(ids.length ? 'kitchen.transferUndone' : 'kitchen.transferAmountsUndone'), 'info');
         } catch (err) {
           window.yuvomi?.showToast(errorSentence(err), 'danger');
         }

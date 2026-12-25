@@ -70,6 +70,7 @@ export function openMealPlanImport(container: HTMLElement) {
           const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true });
           const transferred = Number(data.data?.transferred) || 0;
           const added = Number(data.data?.added) || 0;
+          const updated = Number(data.data?.updated) || 0;
           const skipped = Number(data.data?.skipped) || 0;
           const meals = Number(data.data?.meals) || 0;
           // Zwei Zahlachsen, eine Pluralmechanik: t() dekliniert nur über
@@ -86,7 +87,8 @@ export function openMealPlanImport(container: HTMLElement) {
               mealsText: t('shopping.importMealsPreviewMeals', { count: meals }),
             }));
           }
-          if (skipped) parts.push(t(added ? 'shopping.importMealsPreviewSkipped' : 'kitchen.transferAllPresent', { count: skipped }));
+          if (updated) parts.push(t('shopping.importMealsPreviewUpdated', { number: updated }));
+          if (skipped) parts.push(t(added || updated ? 'shopping.importMealsPreviewSkipped' : 'kitchen.transferAllPresent', { count: skipped }));
           previewEl.textContent = transferred ? parts.join(' ') : t('shopping.importMealsEmpty');
         } catch (err) {
           // Ein Zeitraum mit mehr Zutaten, als ein Rueckgaengig fasst (#2810,
@@ -112,7 +114,7 @@ export function openMealPlanImport(container: HTMLElement) {
             if (previewEl) previewEl.textContent = t('shopping.importMealsEmpty');
             return;
           }
-          if (!data.data.added) {
+          if (!data.data.added && !data.data.updated) {
             closeModal({ force: true, context: modalContext });
             showToast(t('kitchen.transferAllPresent'), 'info');
             return;
@@ -131,10 +133,11 @@ export function openMealPlanImport(container: HTMLElement) {
           const listName = state.lists.find((l) => l.id === listId)?.name ?? '';
           announceTransfer({
             message: transferMessage('meals.transferSuccess', {
-              added: Number(data.data.added) || 0, skipped: Number(data.data.skipped) || 0, list: listName,
+              added: Number(data.data.added) || 0, updated: Number(data.data.updated) || 0, skipped: Number(data.data.skipped) || 0, list: listName,
             }),
             addedIds: data.data.added_ids ?? [],
             ingredientIds: data.data.ingredient_ids ?? [],
+            updatedItems: data.data.updated_items ?? [],
             onUndone: async () => {
               if (state.activeListId !== listId) return;
               await Promise.all([loadLists(), loadItems(listId)]);

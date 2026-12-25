@@ -673,6 +673,7 @@ const STEPS = [
 ];
 
 // Written against fd2ff4b8b, before the refactor: test/contacts-meals-answers-expected.js.
+// Changed since: a transfer answers `updated` and `updated_items` (#2877).
 
 /** Runs the table and returns each row's answer, normalized. */
 async function runTable() {
