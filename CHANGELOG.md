@@ -139,6 +139,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#3553). When a proxy answered with its login page, Settings showed the default menu under
   Navigation and every module as active under Active modules; the next change saved that over the
   stored choice. Both pages now say that the settings could not be loaded.
+- **A backup target can no longer be emptied by saving too early.** "Save" in the WebDAV card worked
+  before the stored values had been loaded, and then replaced the target with the empty form. The
+  button now waits until the values are there.
 - **An update of a birthday over the API that sends an empty birth date no longer erases the stored
   one** (#3470). An empty date now counts as not sent, and "year unknown" can no longer be switched
   off without a date that has its year.
