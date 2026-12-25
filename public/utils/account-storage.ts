@@ -18,12 +18,15 @@ const FORMERLY_DEVICE_KEYS = [
   'yuvomi:schedule:overview:people',
 ];
 
-/** sessionStorage-Merker, die einmal etwas ausloesen. */
-const SESSION_MARKS = [
-  'yuvomi:birthdays:autoImport',
-  'yuvomi-replay-tour',
-  'yuvomi:settings:notice',
-];
+// Die Merker der sessionStorage, die einmal etwas ausloesen. Wer einen setzt
+// oder liest, nimmt den Namen von hier - so raeumt das Sitzungsende jeden auf.
+/** Kontakte -> Geburtstage: den Import dort gleich oeffnen. */
+export const BIRTHDAY_IMPORT_MARK = 'yuvomi:birthdays:autoImport';
+/** Hilfe -> Uebersicht: den Rundgang noch einmal zeigen. */
+export const REPLAY_TOUR_MARK = 'yuvomi-replay-tour';
+/** Einstellungen -> Konto-Blatt: ein Hinweis, warum man dort gelandet ist. */
+export const SETTINGS_NOTICE_MARK = 'yuvomi:settings:notice';
+const SESSION_MARKS = [BIRTHDAY_IMPORT_MARK, REPLAY_TOUR_MARK, SETTINGS_NOTICE_MARK];
 
 /** Der Speicherschluessel je Nutzer; ohne angemeldeten Nutzer wird nichts gemerkt. */
 export function accountKey(base: string, userId: number | null | undefined): string | null {
