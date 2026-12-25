@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **The budget tile on the overview names your own categories** (#3420). A category the household
+  created itself appeared under its internal key, for example `hund_katze`, even after renaming it.
+  `GET /api/v1/dashboard` now also returns the name (`categoryName`, `topExpenseCategoryName`); the
+  key stays as it was.
 - **Settings no longer list a CalDAV account twice** (#3625). On the calendar synchronisation and
   reminder list sheets, two reloads that overlapped, for example "Sync now" while a list was still
   being read, showed every account twice. Each account now appears once, as of the reload that

@@ -256,11 +256,8 @@ export const dashboardSchemas = {
     },
     required: ['id', 'name', 'url', 'can_edit'],
   },
-  // Not required on DashboardResponse: the rest of `budget` (income, expenses,
-  // balance, entryCount, savingsGoal) stays undocumented for now (DashboardResponse's
-  // own description still calls `budget` out as outside the contract), only
-  // `topExpenseCategory`/`topExpenseCategoryName`/`topExpenseAmount`/`topExpenses`
-  // are given here (#3420) because they gained a field a client needs documented.
+  // Only the top expenses of `budget` are part of the contract (#3420); income, expenses,
+  // balance, entryCount and savingsGoal are not.
   DashboardBudgetTopExpense: {
     type: 'object',
     properties: {
@@ -516,7 +513,7 @@ export const dashboardSchemas = {
   },
   DashboardResponse: {
     type: 'object',
-    description: 'Every field listed here stays in the response without access to its module, in its empty form; only `shoppingTile` comes and goes. Depending on module access the response can carry further fields that are not listed here (at the moment `budget`, `health` and `fasting`): they are no part of this contract, and a client ignores what it does not know.',
+    description: 'Every field listed here stays in the response without access to its module, in its empty form; only `shoppingTile` comes and goes. Depending on module access the response can carry further fields that are not listed here (at the moment `health` and `fasting`): they are no part of this contract, and a client ignores what it does not know. Of `budget` only the `topExpense*` fields are part of it.',
     additionalProperties: true,
     properties: {
       users: { type: 'array', items: { $ref: '#/components/schemas/DashboardUser' } },
