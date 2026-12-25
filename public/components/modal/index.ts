@@ -37,7 +37,7 @@ registerDialogOpenProbe(() => Boolean(modal.overlay));
 export { closeModal, confirmModal, openModal } from './dialog.ts';
 export { swapFieldsKeepingDirtyBase } from './dirty.ts';
 export { dialogInitialFocus } from './focus-trap.ts';
-export { beginModalOpen, captureModalContext, captureOpenContext, isModalContextCurrent, isOwnModalOpen } from './lifecycle.ts';
+export { beginModalOpen, captureModalContext, isOwnModalOpen } from './lifecycle.ts';
 export { askOverModal, confirmOverModal, promptModal, selectModal } from './questions.ts';
 export type { DialogHandle, DialogLifecycle, ModalOptions } from './types.ts';
 export { whenModalClosed } from './waiters.ts';

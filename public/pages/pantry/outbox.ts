@@ -32,7 +32,7 @@
  * A STEP SENT WHILE THE PAGE CLOSES (#3594) parks a notice too: nobody may be
  * left to read its answer. It carries what was sent (quantity, expected
  * version) and the step's number. A living page that reads the answer, or
- * tells the user the failure itself, removes it. Left behind, the next load
+ * tells the failure on a pantry in view (#3719), removes it. Left behind, the next load
  * says nothing if the batch holds that quantity one version on (quantity alone
  * where no version is known), and tells the change as dropped otherwise.
  *

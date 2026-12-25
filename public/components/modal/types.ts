@@ -21,8 +21,7 @@ export interface DialogLifecycle { signal: AbortSignal }
  *   away changes. Resolves like closeModal().
  * - `isOpen()` is true while this dialog is the open one, not while it closes.
  * Successor of captureModalContext()/isOwnModalOpen()/closeModal({ context }) for a
- * caller that opened the dialog itself; the token API stays until the last page
- * moved (MODAL-TOKEN).
+ * caller that opened the dialog itself.
  */
 export interface DialogHandle {
   signal: AbortSignal;

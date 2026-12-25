@@ -76,6 +76,7 @@
       "balance": 0,
       "entryCount": 0,
       "topExpenseCategory": null,
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 0,
       "topExpenses": [],
       "savingsGoal": null
