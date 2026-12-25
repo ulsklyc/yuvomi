@@ -125,6 +125,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and refuses fields it does not know, instead of ignoring them.
 - **A tap behind an open sheet only closes it** (#3574). On a touch screen the same tap also hit the
   page under the sheet, so closing an event in the calendar selected another day.
+- **The API now checks `local_calendar_id` when a series is split** (#3630). The `following`
+  route lists the field in the API document and refuses a value that is not a whole number above
+  zero.
 - **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
   the finished fast stayed open, and saving there was refused.
 - **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**
