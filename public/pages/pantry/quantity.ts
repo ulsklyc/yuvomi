@@ -17,7 +17,7 @@ import {
   settleUnknownStock, markStockUnknown, stockOutcomeOpen, writeErrorSentence,
   versionOf, isVersionConflict, versionConflictData, applyConflictBatch,
 } from './stock.ts';
-import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, type PantryRunningWrite } from './write-queue.ts';
+import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, pageInView, watchVisibility, type PantryRunningWrite } from './write-queue.ts';
 import { parkStep, unparkStep, unparkSent } from './outbox.ts';
 import type { PantryIntent, PantryItem, PantryOpenStep } from './types.ts';
 
@@ -47,10 +47,10 @@ function matchOpenPredecessor(sent: PantryOpenStep[], data: { quantity?: number 
  * notice of another.
  */
 function closingNotice(batch: number, seq: number) {
-  // A keepalive resend whose answer is not read yet, and whether the PATCH
-  // beside it failed meanwhile with its outcome open.
+  // Whether the keepalive resend is still on its way, and whether the user has
+  // heard meanwhile that the PATCH beside it failed.
   let resendOut = false;
-  let brokeOff = false;
+  let heard = false;
   /** The answer was read, or its failure told. */
   const read = () => unparkSent(batch, seq);
   return {
@@ -63,37 +63,35 @@ function closingNotice(batch: number, seq: number) {
       });
     },
     /**
-     * The step failed and the user hears it: what this page parked for the
-     * batch is void. Not while a resend is still out and the request only broke
-     * off: a page on its way down sees that too, and the notice stays.
+     * The step failed: what this page parked for the batch is void once the
+     * user has heard it (#3719). `seen`: the message came up on a pantry in
+     * view. Nobody reads the message of a page that is away: the notice stays,
+     * rather told twice than never. While a resend is out and the outcome of
+     * the PATCH is open, the resend decides.
      */
-    failed(err: unknown) {
-      if (resendOut && stockOutcomeOpen(err)) brokeOff = true;
-      else unparkStep(batch);
+    failed(err: unknown, seen: boolean) {
+      if (resendOut && stockOutcomeOpen(err)) heard = seen;
+      else if (seen) unparkStep(batch);
     },
     /** The same value once more with keepalive, beside the PATCH in flight (#3339/1). */
     resend(body: { quantity: number; expected_version?: number }) {
       resendOut = true;
       sendAlongside(batch, (signal) => api.patch(`/pantry/${batch}`, body, { keepalive: true, signal }))
         .then((res) => {
-          // A body that broke off (`null`) was not read.
-          if (!(res as { data?: unknown } | null)?.data) return;
           resendOut = false;
-          read();
+          // A body that broke off (`null`) was not read.
+          if ((res as { data?: unknown } | null)?.data || heard) read();
         })
         .catch((err) => {
           // Given up after the timeout, the resend may have landed or not: the
           // batch is unknown, like after any open outcome (#3339/2). Not while
           // the PATCH beside it is still out: marking drops the step, and the
           // PATCH would then fail unheard. Its own end marks the batch.
-          if (writeTimedOut(err)) {
-            if (runningWrite(batch)?.seq !== seq) markStockUnknown(batch);
-          } else if (stockOutcomeOpen(err)) return;
-          // Refused, or given up on a page that lives (only visible time counts).
-          // The PATCH beside it still decides, unless it broke off already: then
-          // the user has heard that failure.
+          if (writeTimedOut(err) && runningWrite(batch)?.seq !== seq) markStockUnknown(batch);
+          // However it ended, the PATCH beside it still decides, unless that
+          // failed already and the user has heard it.
           resendOut = false;
-          if (brokeOff) read();
+          if (heard) read();
         });
     },
   };
@@ -172,15 +170,16 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // gemerkten Ruecksprungwert mehr, der dabei veralten koennte.
     intents.delete(item.id);
     // What this page parked for the step on a pagehide falls with it (#3339/3):
-    // the user hears it failed, and no later load may write it.
-    notice.failed(err);
+    // the user hears it failed, and no later load may write it. If the message
+    // below comes up where nobody sees it, the notice stays (#3719).
+    const rowNow = liveRow(item.id, row);
+    notice.failed(err, rowNow != null && pageInView());
     // Given up by the queue (#3339/2), its answer lost or unreadable (#3417),
     // refused with 409 (#3388), or carrying an open predecessor (#3388/1):
     // re-read from the server so the row and next step match what is stored.
     if (conflict || stockOutcomeOpen(err) || intent.sent.length) markStockUnknown(item.id);
     // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
     // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
-    const rowNow = liveRow(item.id, row);
     if (!rowNow) return;
     if (current) refreshRowQuantity(rowNow, withIntent(current));
     if (renderFilters().wasReset) pantryHooks.renderList!();
@@ -440,6 +439,9 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
 function bindQuantityFlush() {
   if (pantryMod._quantityFlushBound) return;
   pantryMod._quantityFlushBound = true;
+  // Before the flush: it may start the first write of this document, and that
+  // write has to know already that the page went (pageInView, #3719).
+  watchVisibility();
   window.addEventListener('pagehide', () => {
     for (const intent of [...intents.values()]) intent.flush?.();
   });
