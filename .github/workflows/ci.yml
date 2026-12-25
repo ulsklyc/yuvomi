@@ -228,10 +228,13 @@ jobs:
           suite() { npm run --ignore-scripts "$1" || failed="$failed $1"; }
           suite test:component-harness          # one module in an empty page
           suite test:datepicker-browser         # finger, keys, focus and month change of the date picker
+          suite test:document-attach-browser    # the attachment field and its document picker
           suite test:install-wall-browser       # install banner, kitchen timer and screensaver over time
           suite test:managers-browser           # tag manager and category manager over real nodes
           suite test:modal-signal-browser       # the dialog signal of modal.js
           suite test:paperless-folders-browser  # Paperless folders against a loopback Paperless
+          suite test:detail-view-browser       # shared read view: sheet, popover, detail column and the way into the form
+          suite test:paperless-components-browser  # tag dialog, folder list and folder editor of Paperless
           suite test:paperless-tags-browser     # the live tag editor of Paperless
           suite test:passkey-card-browser       # focus and status line of the passkey card
           suite test:quick-links-browser        # the quick-links manager

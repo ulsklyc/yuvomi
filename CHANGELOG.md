@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Going back out of the document picker no longer shows an error.** In a form with attachments,
+  the back gesture closed "Select document" and then reported that something went wrong. It now
+  closes the picker like "Cancel" does and leaves the attachments as they were.
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
 - **The status ring of a finished or started task reacts to the mouse again** (#3700). It takes the
@@ -153,6 +156,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page says so and shows the current amount. `PATCH /api/v1/pantry/{itemId}` accepts the optional
   `expected_version` for this and answers 409 with the current item; clients that do not send it
   work as before.
+- **A pantry step sent while the page closes is no longer lost without a word** (#3594). If the
+  server refused it, nobody was there to read the answer. The next visit to the pantry now says
+  so, unless the stock already shows the change.
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
@@ -164,6 +170,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
   "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
   click could miss the button. The buttons below the goal on the fasting page stay in place too.
+- **The overview no longer saves its default arrangement over your own when the settings could not be
+  read** (#3599). "Customize" now reads them again first and stays closed if that fails. An "Undo"
+  that does not reach the server no longer shows the old arrangement as if it were stored.
 - **A running budget series no longer stores a category and subcategory that do not belong
   together** (#3558). `PUT /api/v1/budget/{id}/series` accepted a new category next to an unrelated
   stored subcategory and dropped a subcategory that did not fit, both silently. Such a pair is now
