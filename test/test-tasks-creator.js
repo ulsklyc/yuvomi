@@ -465,7 +465,7 @@ test('ein gemerktes Set nennt auch einen deaktivierten Ersteller (Chip-Label aus
 // (creatorDetailRow). Ein Ein-Personen-Haushalt zeigt ihn nie.
 
 const { setHouseholdSize } = await import('../public/utils/household.ts');
-const { __test: taskDetail } = await import('../public/components/task-detail.ts');
+const { taskDetailInternals: taskDetail } = await import('./task-detail-internals.js');
 
 /** setHouseholdSize spiegelt an `document.documentElement` - mehr DOM braucht es nicht. */
 function householdOf(/** @type {number} */ size) {

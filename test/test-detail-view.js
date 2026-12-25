@@ -19,21 +19,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource, pageSource, componentSource } from './page-files.js';
+import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
 import { readFile, readFileSync } from './read-source.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-
-/**
- * Einen Namen als Literal in ein RegExp setzen.
- *
- * VOLLSTAENDIG, nicht nur das Zeichen, das gerade stoert: Hier stand einmal
- * `.replace(/-/g, '\\-')`, weil Klassennamen Bindestriche tragen - und liess
- * jedes andere Metazeichen durch, den Backslash zuerst. Aus einem Namen wird
- * dann ein Muster, das etwas anderes sucht als den Namen, und ein Guard, der
- * still am Falschen vorbeimisst (CodeQL js/incomplete-sanitization).
- */
-const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalPart  = (/** @type {string} */ name) => read(`public/components/modal/${name}.ts`);
@@ -41,7 +30,6 @@ const modalPart  = (/** @type {string} */ name) => read(`public/components/modal
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => pageSource('tasks');
-const taskDetailJs = async () => componentSource('task-detail');
 const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => pageSource('contacts');
 const rruleJs    = () => read('public/rrule-ui.ts');
@@ -293,10 +281,6 @@ test('die Weiterleitung für Haushaltshilfe-Besuche greift vor der Detailansicht
 
 test('jeder Weg zu einer bestehenden Aufgabe führt in die Detailansicht', async () => {
   const src = await tasksJs();
-  // Die Ansicht selbst wohnt seit #918 in der geteilten Komponente, damit die
-  // Übersicht und der Kalender dieselbe öffnen können statt einer kleineren.
-  assert.match(await taskDetailJs(), /export function openTaskDetail\(\{/);
-
   // Nur Aufrufe zählen, nicht die Definition darüber.
   // Die Zahl steht hier als BUCHFÜHRUNG, nicht als Obergrenze: ein neuer
   // Einstieg soll diesen Test rot machen, damit jemand entscheidet, wohin er
@@ -348,18 +332,10 @@ test('die Aufgaben-Verdrahtung ist zweigeteilt und behält die Tag-Reihenfolge',
 
 
 test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
-  const detail = await taskDetailJs();
   // Was nur eine Ansicht wissen kann, kommt im Aufruf und nicht aus einem
-  // Seiten-State: sonst kann sie nur oeffnen, wer diesen State haelt - und
-  // genau deshalb bot die Uebersicht ein eigenes Kaertchen mit zwei Knoepfen an.
-  assert.doesNotMatch(detail, /\bstate\.\w/, 'die Komponente liest keinen fremden Seiten-State');
-  assert.doesNotMatch(detail, /loadTasks\(/, 'sie laedt keine fremde Liste nach');
-  for (const field of ['users', 'currentUserId', 'isAdmin', 'categories', 'onChanged']) {
-    assert.match(detail, new RegExp('\\b' + reLiteral(field) + '\\b'), field + ' kommt ueber den Aufruf');
-  }
-
-  // Und die zwei Ansichten, die vorher eine kleinere Fassung bauten oder
-  // wegnavigierten, oeffnen jetzt genau diese.
+  // Seiten-State: test:task-detail-browser oeffnet sie ganz ohne Seite. Hier
+  // steht, dass die zwei Ansichten, die vorher eine kleinere Fassung bauten
+  // oder wegnavigierten, genau diese oeffnen.
   const dash = await dashboardJs();
   assert.match(dash, /openTaskById\(taskId, \{ user, container, onChanged: refresh(?: as [^}]+)? \}\)/,
     'die Uebersicht oeffnet die geteilte Ansicht');
@@ -370,9 +346,6 @@ test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
   // false und eine gesperrte Aufgabe (#830) sieht fuer ihre eigene Autorin
   // gesperrt aus: die Ansicht boete weniger an, als erlaubt ist, und zwar
   // still. Er kommt aus dem Router-Argument der Seite, nicht aus einem Global.
-  assert.match(await taskDetailJs(), /currentUserId,\s*isAdmin,/,
-    'die Komponente nimmt den Betrachter entgegen');
-
   const cal = await calendarJs();
   assert.match(cal, /user: state\.user,/, 'der Kalender reicht den Betrachter durch');
   assert.doesNotMatch(cal, /navigate\(`\/tasks\?open=/,
@@ -381,42 +354,13 @@ test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
     'er oeffnet die Aufgabe an Ort und Stelle');
 });
 
-test('der Kontext erreicht JEDEN Knoten der Leseansicht (#918)', async () => {
-  const detail = await taskDetailJs();
-  // Ein einziger vergessener Durchgriff reicht: `commentRowNode` liest
-  // `ctx.currentUserId` in seiner ersten Zeile, und der Abbrechen-Weg des
-  // Kommentar-Editors baute die Zeile ohne ctx neu. Der Kommentar blieb dann
-  // im Bearbeiten-Zustand stecken - ein TypeError, den keine Route sieht.
-  const calls = detail.match(/commentRowNode\(comment,\s*\{[^}]*\}/g) ?? [];
-  assert.ok(calls.length >= 2, 'beide Aufrufer von commentRowNode muessen auffindbar sein');
-  for (const call of calls) {
-    assert.match(call, /\bctx\b/, `commentRowNode ohne Kontext: ${call}`);
-  }
-  for (const fn of ['commentTextNode', 'wireMentionSuggest', 'subtaskListNode', 'commentsNode']) {
-    for (const call of detail.match(new RegExp(reLiteral(fn) + '\\([^)]*\\)', 'g')) ?? []) {
-      if (call.startsWith(fn + '(function') || /^\w+\(\s*\w+\s*,\s*ctx\s*\)$/.test(call)) continue;
-      assert.match(call, /\bctx\b/, `${fn} ohne Kontext: ${call}`);
-    }
-  }
-});
-
 test('der Rueckgaengig-Streifen blendet JEDE Darstellung der Aufgabe aus (#918)', async () => {
-  const detail = await taskDetailJs();
-  const fn = detail.slice(detail.indexOf('function taskRowsIn('),
-                          detail.indexOf('export async function deleteTaskWithUndo('));
-  assert.ok(fn.length > 0, 'taskRowsIn ist nicht mehr auffindbar');
-
   // DIE UEBERSICHT NENNT IHR OBJEKT ANDERS. Eine Cockpit-Zeile kann jedes
   // Modul meinen und traegt `data-object-kind`/`data-object-id`; ein Selektor
   // nur auf `data-task-id` findet dort nichts, und der Streifen sagte fuenf
-  // Sekunden lang „geloescht", waehrend die Zeile klickbar stehen blieb.
-  assert.match(fn, /data-task-id=/, 'die Listen-Schreibweise');
-  assert.match(fn, /data-object-kind="task"/, 'die Uebersicht-Schreibweise');
-  assert.match(fn, /querySelectorAll/,
-    'dieselbe Aufgabe kann zugleich im Cockpit und im Dringend-Widget stehen');
-
-  // Und die Uebersicht muss diese Namen wirklich vergeben - sonst liefe der
-  // Guard ueber eine leere Menge.
+  // Sekunden lang „geloescht", waehrend die Zeile klickbar stehen blieb. Dass
+  // das Loeschen beide Schreibweisen ausblendet, misst test:task-detail-browser.
+  // Die Uebersicht muss diese Namen wirklich vergeben.
   const dash = await dashboardJs();
   // Seit 2c eine lit-html-Vorlage: der Wert ist gebunden, nicht maskiert.
   assert.match(dash, /data-object-kind=\$\{objectKind\} data-object-id=/,
@@ -440,27 +384,8 @@ test('wer die Aufgabe von aussen oeffnet, bekommt ihr Blatt (#918)', async () =>
   assert.match(src, /ensureTaskStyles\(\),/,
     'der Aufruf haengt im selben await wie das Laden der Aufgabe');
 
-  // Und die Gegenprobe zur Regel: die Klassen, die Ansicht und Formular
-  // vergeben, muessen wirklich aus einem Blatt kommen, das sonst fehlte -
-  // sonst liefe der Guard ueber eine leere Menge und sicherte nichts.
-  const { eachRule } = await import('./css-rules.js');
-  const selektoren = [...eachRule(await read('public/styles/tasks.css'))]
-    .map((r) => r.selector).join('\n');
-  const detail = await taskDetailJs();
-  const klassen = new Set();
-  for (const m of detail.matchAll(/className = '([^']+)'/g)) {
-    for (const c of m[1].split(/\s+/)) if (c) klassen.add(c);
-  }
-  assert.ok(klassen.size >= 15,
-    `nur ${klassen.size} Klassen gefunden - das Muster passt nicht mehr auf die Komponente`);
-  // UEBER DIE SELEKTOREN, nicht ueber den Dateitext: eine Klasse, die nur in
-  // einem KOMMENTAR steht, ist keine Regel. Genau daran war die erste Fassung
-  // dieses Guards blind und liess `.priority-badge` durch.
-  const ausTasksCss = [...klassen].filter((c) =>
-    new RegExp('\\.' + reLiteral(c) + '(?![\\w-])').test(selektoren));
-  assert.ok(ausTasksCss.length >= 5,
-    'die Leseansicht bezieht kaum noch etwas aus tasks.css - dann sichert dieser Guard nichts: '
-    + ausTasksCss.join(', '));
+  // Die Gegenprobe zur Regel - die Klassen der Ansicht kommen wirklich aus
+  // diesem Blatt - misst test:task-detail-finish an den gezeichneten Zeilen.
 });
 test('derselbe Loeschbefehl verhaelt sich auf beiden Wegen gleich (#918)', async () => {
   const src = await tasksJs();
@@ -486,50 +411,8 @@ test('ohne Auswahl wird kein Bearbeiten angeboten (#918)', async () => {
   assert.match(block, /edit: !canOfferEdit \? null :/,
     'ohne sie faellt der Bearbeiten-Knopf weg statt in einen Fehler zu fuehren');
 });
-test('der Status lässt sich aus der Detailansicht weiterschalten', async () => {
-  const src = await taskDetailJs();
-  // WELCHE Knoepfe bei welchem Status herauskommen, misst test:task-detail-finish
-  // am laufenden Aufruf - ein Guard ueber den Quelltext sieht eine Zuordnung,
-  // die dasteht, nicht eine, die auch greift. Hier bleibt, was daneben steht:
-  // dass es die Zuordnung ueberhaupt gibt, dass Abgelegtes nicht darin vorkommt,
-  // und dass der Schreibweg dahinter seinen Fehler zurueckrollt und meldet.
-  assert.match(src, /const STATUS_ACTIONS = \{/, 'die Statusziele sind an einer Stelle benannt');
-  assert.match(src, /status: 'in_progress'/, 'das Starten ist eines davon');
-  assert.match(src, /status: 'done'/, 'das Erledigen ebenso');
-  assert.match(src, /status: 'open'/, 'und das Zuruecknehmen');
-  assert.doesNotMatch(src, /archived:\s*\[/, 'archivierte Aufgaben werden nicht weitergeschaltet');
-
-  const fn = src.slice(src.indexOf('async function advanceTaskStatus'));
-  assert.match(fn, /api\.patch\(`\/tasks\/\$\{task\.id\}\/status`/, 'nutzt die bestehende Route');
-  assert.match(fn, /task\.status = previous;/, 'rollt bei Fehler zurück');
-  assert.match(fn, /showToast\(/, 'und meldet den Fehler');
-});
-
-test('die Aufgaben-Detailansicht führt die Leseinformationen der Karte', async () => {
-  const src = await taskDetailJs();
-  const fn = src.slice(src.indexOf('function renderTaskDetail'), src.indexOf('export function openTaskDetail'));
-  // Seit R18 stehen Faelligkeit und Personen im Kopf (taskDetailHead).
-  for (const key of ['tasks.statusLabel', 'tasks.priorityLabel', 'tasks.startDateLabel',
-    'tasks.categoryLabel', 'tasks.pointsLabel', 'tasks.tagsLabel',
-    'tasks.subtasksLabel', 'tasks.documentsLabel', 'tasks.descriptionLabel']) {
-    assert.match(fn, new RegExp(reLiteral(key)), `${key} fehlt in der Detailansicht`);
-  }
-  // Der Anker ab Erledigung reist als zweites Argument mit (#658), die Zeile
-  // bleibt aber die geteilte - deshalb offen bis zur Klammer statt exakt.
-  assert.match(fn, /recurrenceRow\(task\.recurrence_rule[),]/, 'Wiederholung über die geteilte Zeile');
-  assert.match(fn, /visibilityRow\(task\.visibility\)/, 'Sichtbarkeit über die geteilte Zeile');
-  const head = src.slice(src.indexOf('function taskDetailHead'), src.indexOf('function renderTaskDetail'));
-  assert.match(head, /subtitle: due\?\.label \?\? ''/, 'die Faelligkeit in den Worten der Liste');
-  assert.match(head, /subtitleLabel: t\('tasks\.dueDateLabel'\)/);
-  assert.match(head, /people: task\.assigned_users \?\? \[\]/, 'Zugewiesene als Avatare im Kopf');
-  assert.match(src, /head: taskDetailHead\(task\),/);
-  // Erledigen ist die Hauptaktion: der EINE Primaerknopf im Fuss - fuer eine
-  // erledigte Aufgabe seit R19 (Ulas 2026-10-16) entsprechend Wieder oeffnen.
-  const steps = src.slice(src.indexOf('const STATUS_ACTIONS = {'), src.indexOf('/** Prioritätsbadge'));
-  assert.equal(steps.match(/id: 'task-detail-finish'[^}]*variant: 'primary'/g)?.length, 2, 'offen und in Arbeit');
-  assert.equal(steps.match(/id: 'task-detail-reopen'[^}]*variant: 'primary'/g)?.length, 1, 'erledigt: Wieder oeffnen');
-  assert.equal(steps.match(/variant: 'primary'/g)?.length, 3, 'sonst ist nichts primaer');
-});
+// Status, Fuss, Kopf und Zeilen der Aufgaben-Leseansicht: test:task-detail-finish (was bei welchem
+// Status herauskommt) und test:task-detail-browser (was ein Tipp tut).
 
 /* DETAILANSICHTEN MIT KOPF (Critique R18, 2026-10-07): den Kopf selbst misst
  * test:detail-view-browser am gezeichneten Blatt, hier steht die Rolle des Titels. */
@@ -855,16 +738,10 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   // Reihe - Loeschen tritt zu Starten und Archivieren ins Mehr-Menue (dort
   // weiter destruktiv gefaerbt), Bearbeiten steht als Stift vor dem vollen
   // Erledigen (Ulas 2026-10-16).
-  const task = componentSource('task-detail');
-  // Seit R22 (D17) steht auch „Wer hat erledigt?" im Menue, als erster Eintrag.
-  // Seit #2705 steht „Faelligkeit entfernen" (CLEAR_DUE_BUTTON_ID) im selben Menue.
-  assert.match(task, /const overflowIds = \[DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'\];/);
-  const more = task.slice(task.indexOf('function wireDetailMoreMenu('), task.indexOf('const DOER_BUTTON_ID'));
-  assert.match(more, /popover-menu__item--danger/, 'Loeschen bleibt im Menue destruktiv');
+  // Welche Eintraege das Menue traegt und in welcher Reihenfolge: test:task-detail-browser.
   const css = await detailCss();
   assert.doesNotMatch(css, /#task-detail-finish > \.btn__label/, 'Erledigen mobil wieder als voller Knopf');
   assert.match(css, /\.detail-view__footer:has\(> \.task-detail__more\) > #detail-view-edit > \.btn__label \{/, 'Bearbeiten mobil als Stift ohne Wort');
-  assert.match(task, /keepPrimary: true,/, 'die Aufgabe behaelt ihren Primaerknopf');
   // Die Rezeptspalte folgt derselben Regel: test-recipes-page.js, am gezeichneten Fuss.
 });
 

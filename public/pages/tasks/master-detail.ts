@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.ts';
 import { normalizeTagList } from '/utils/task-fields.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { openTaskDetail } from '/components/task-detail.ts';
+import { openTaskDetail } from '/components/task-detail/index.ts';
 import { taskState, state } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';

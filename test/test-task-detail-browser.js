@@ -20,7 +20,7 @@ import { appStylesheets } from './page-golden.js';
 
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
-const MODULE = '/components/task-detail.js';
+const MODULE = '/components/task-detail/index.js';
 const DETAIL = '/components/detail-view/index.js';
 const PERMISSIONS = '/permissions.js';
 const MARKUP = '<img src=x onerror="window.__xss=1">&amp;';
@@ -262,7 +262,7 @@ test('steps: the button turns into a field, Enter adds one after another, Escape
     await until((sel) => document.activeElement?.matches(sel) && document.querySelector(sel).value === '', field);
   }
   assert.deepEqual(sent.map((s) => s[2]), [{ title: 'Knives', parent_task_id: 7 }, { title: 'Plates', parent_task_id: 7 }]);
-  assert.deepEqual(await components.page.$$eval('.detail-subtasks > *', (els) => els.map((el) => el.dataset?.subtaskId ?? el.tagName)), ['11', '12', '20', '21', 'BUTTON', 'FORM'], 'new steps stand before the button');
+  assert.deepEqual(await components.page.$$eval('.detail-subtasks > *', (els) => els.map((el) => /** @type {HTMLElement} */ (el).dataset.subtaskId ?? el.tagName)), ['11', '12', '20', '21', 'BUTTON', 'FORM'], 'new steps stand before the button');
   await components.page.keyboard.press('Escape');
   assert.match(await focused() ?? '', /detail-subtask--add/);
   assert.deepEqual([await components.page.$eval('.detail-subtask-compose', (el) => /** @type {HTMLElement} */ (el).hidden), await sheetStands()], [true, true]);
@@ -504,6 +504,7 @@ test('footer: "Done by" opens the people over the menu button, and a person fini
   await click(MORE);
   await click('#task-detail-more-7 [role="menuitem"]');
   await until(() => document.querySelector('#task-detail-doer-7')?.matches(':popover-open'));
+  assert.equal(await attr('#task-detail-done-by', 'aria-label'), await said('tasks.doneByPick', { title: MARKUP }));
   assert.deepEqual(await entries('#task-detail-doer-7'), ['Ada', 'Leo Berg', 'Lea'].map((name) => [name, false, true]));
   assert.equal(await components.page.evaluate(() => {
     const people = /** @type {HTMLElement} */ (document.querySelector('#task-detail-doer-7')).getBoundingClientRect();
