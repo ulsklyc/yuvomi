@@ -558,7 +558,9 @@ export function stylesheet(rel, cssText) {
       const fallback = rest.length ? inner.slice(inner.indexOf(',') + 1).trim() : null;
       const token = rootTokens().get(name);
       const found = el ? customProperty(el, name, env, state) : (token == null ? null : { value: token, from: null });
-      if (found) out += resolveVars(found.value, found.from, env, state, depth + 1);
+      // Eine Custom Property, in der ein `var()` ohne Ersatz offen bleibt, ist im Browser ungueltig: dann gilt der Rueckfall.
+      const inserted = found && resolveVars(found.value, found.from, env, state, depth + 1);
+      if (inserted != null && !(fallback != null && inserted.includes('var(--'))) out += inserted;
       else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1);
       else out += `var(${name})`;
       i = end + 1;

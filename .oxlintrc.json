@@ -475,6 +475,20 @@
         ],
         "yv/stagger-host": [
           "error"
+        ],
+        "yv/money-number": [
+          "error"
+        ],
+        "yv/decimal-swap": [
+          "error",
+          {
+            "selector": "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.value=/^[.,]$/][arguments.1.value=/^[.,]$/]",
+            "message": "DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.regex.pattern=/^(\\\\?[.,]|\\[\\\\?[.,]\\])$/][arguments.1.value=/^[.,]$/]",
+            "message": "DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region."
+          }
         ]
       }
     },
@@ -758,6 +772,22 @@
     },
     {
       "files": [
+        "public/pages/budget/**",
+        "public/pages/subscriptions/**",
+        "public/pages/split-expenses/**"
+      ],
+      "rules": {
+        "yv/money-format": [
+          "error",
+          {
+            "selector": "Property[key.name='style'][value.value='currency']",
+            "message": "MONEY-FORMAT: an amount in the budget goes through formatMoney()/formatSignedAmount() (public/utils/money.ts), one sign convention."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/utils/timezone.js"
       ],
       "rules": {
@@ -824,6 +854,14 @@
       ],
       "rules": {
         "yv/enter-ime": "off"
+      }
+    },
+    {
+      "files": [
+        "public/utils/money.ts"
+      ],
+      "rules": {
+        "yv/decimal-swap": "off"
       }
     },
     {

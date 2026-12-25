@@ -1545,6 +1545,8 @@ test('R18: die umgestellten Inhaltsklassen der Uebersicht stehen auf der Lese-Le
     }
     assert.equal(px(sheet('dashboard.css').value(el, 'font-size', { env: { viewport: 1440 } })), LADDER[step], `${selector}: ${step}`);
   }
+  // Die Spur der Sparquote ist eine Mulde: dunkel war sie ein Loch in der Karte (R19).
+  assert.equal(sheet('dashboard.css').value(elementOf(budget, '.budget-widget__share'), 'background', { env: { viewport: 390 } }), token('--color-fill-well'));
   // Kein Fett auf den Nebenwerten: semibold traegt die Zahl, bold bleibt Kennzahl und Avatar.
   for (const selector of ['.budget-widget__savings strong', '.budget-widget__flow-item > strong']) {
     for (const viewport of [390, 1440]) {

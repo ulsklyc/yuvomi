@@ -19,6 +19,7 @@ import { germanText } from './german-text.mjs';
 import { litBinding, litContainer, litEsc, litUnsafe, litUrl } from './lit-template.mjs';
 import { peopleList, peopleListActive } from './people-list.mjs';
 import { sharedDom } from './shared-dom.mjs';
+import { moneyNumber } from './money-number.mjs';
 import { staggerHost } from './stagger-host.mjs';
 import { taskStatus } from './task-status.mjs';
 
@@ -43,4 +44,5 @@ export const CODE_RULES = {
   'zone-formatter': zoneFormatter,
   'enter-ime': enterIme,
   'stagger-host': staggerHost,
+  'money-number': moneyNumber,
 };

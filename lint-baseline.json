@@ -382,7 +382,6 @@
  "test/coverage-report.mjs\toxlint/no-unused-vars": 1,
  "test/test-backup-webdav.js\toxlint/max-lines-per-function": 1,
  "test/test-backup-webdav.js\toxlint/no-unused-vars": 1,
- "test/test-browser-loader.mjs\toxlint/no-useless-escape": 5,
  "test/test-budget-accounts.js\toxlint/no-unused-vars": 5,
  "test/test-budget-entries-routes.js\toxlint/max-lines": 1,
  "test/test-budget-entries-routes.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 1,

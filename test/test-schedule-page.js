@@ -8,6 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withSchedule, shiftTypeRow, deferred, settle } from './schedule-harness.js';
+import { stylesheet, hasState, at as fenster, DESKTOP, PHONE } from './css-cascade.js';
 
 /**
  * Das erste Element unter `root`, das `selector` trifft - Pflicht.
@@ -607,6 +608,19 @@ test('ein Reiterwechsel meldet dem Router den eigenen Scrollstand, derselbe Reit
     assert.equal(await index.update({ path: '/schedule/patterns' }), 'own-scroll');
     await settle(20);
     assert.equal(await index.update({ path: '/schedule/patterns' }), true);
+  });
+});
+
+// #2440/#2443: `--period-inline` stellt den Zeitraum neben den Titel. Beim Schichtplan stehen dort drei Werkzeuge -
+// unter 768px nimmt er deshalb eine eigene Zeile, darueber teilt er sie mit dem Titel.
+test('der Zeitraum steht unter 768px in seiner eigenen Zeile, darueber neben dem Titel', async () => {
+  const css = stylesheet('../public/styles/schedule.css', "@import url('/styles/layout.css');\n@import url('/styles/schedule.css');");
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, (page) => {
+    const nav = at(page.container, '.schedule-nav');
+    const basis = (/** @type {typeof PHONE} */ env) => css.value(nav, 'flex-basis', { env, state: hasState() });
+    for (const env of [PHONE, fenster(DESKTOP, { width: 767 })]) assert.equal(basis(env), '100%', `bei ${env.viewport}px eine eigene Zeile`);
+    assert.equal(css.value(nav, 'flex-grow', { env: fenster(DESKTOP, { width: 768 }), state: hasState() }), '0', 'neben dem Titel nimmt er nur, was er braucht (--period-inline)');
+    for (const env of [fenster(DESKTOP, { width: 768 }), DESKTOP]) assert.notEqual(basis(env), '100%', `bei ${env.viewport}px neben dem Titel`);
   });
 });
 

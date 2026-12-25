@@ -59,3 +59,9 @@ test('revert-layer gibt den Wert der Schicht darunter zurueck, auch aus einer Ku
 test('Custom Properties folgen denselben Schichten', () => {
   assert.equal(value('@layer legacy { #i.t { --w: 1px } } @layer pages { .t { --w: 2px; width: var(--w) } }'), '2px');
 });
+
+test('eine Custom Property mit offenem var() ist ungueltig: dann gilt der Rueckfall des Lesers', () => {
+  const css = '.t { --a: var(--nirgends) 2px; width: var(--a, 1px) }';
+  assert.equal(value(css), '1px');
+  assert.equal(value('.t { --leer: ; --a: var(--leer) 2px; width: var(--a, 1px) }')?.trim(), '2px', 'leer ist gueltig, das ist nicht dasselbe wie nicht gesetzt');
+});
