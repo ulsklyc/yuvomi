@@ -175,7 +175,8 @@ function installDocument() {
 }
 
 installDocument();
-const { openModal, closeModal, dockNextModal } = await import('../public/components/modal.js');
+const { openModal, closeModal } = await import('../public/components/modal.js');
+const { dockNextModal } = await import('../public/components/modal/dock.ts');
 const { overlayHost } = await import('../public/utils/overlay-host.ts');
 
 async function fresh() {

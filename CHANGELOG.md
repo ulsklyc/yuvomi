@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Going back out of the document picker no longer shows an error.** In a form with attachments,
+  the back gesture closed "Select document" and then reported that something went wrong. It now
+  closes the picker like "Cancel" does and leaves the attachments as they were.
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
 - **The status ring of a finished or started task reacts to the mouse again** (#3700). It takes the

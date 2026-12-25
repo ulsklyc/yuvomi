@@ -1234,7 +1234,7 @@ test('jedes benutzte Design-Token ist auch definiert', () => {
     for (const m of src.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) defined.add(m[1]);
     // Zur Laufzeit gesetzte Properties (--active-module-accent u.a.) sind
     // definiert, nur eben nicht im Stylesheet.
-    for (const m of src.matchAll(/setProperty\(\s*['"`](--[a-zA-Z0-9_-]+)/g)) setFromJs.add(m[1]);
+    for (const m of src.matchAll(/(?:setProperty|styleProps)\(\s*['"`](--[a-zA-Z0-9_-]+)/g)) setFromJs.add(m[1]);
     for (const m of src.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)(\$\{)?\s*(,)?/g)) {
       // `var(--chart-series-${i})` ist ein zusammengesetzter Name; welches
       // Glied dabei herauskommt, weiss erst die Laufzeit.
@@ -19137,7 +19137,7 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
 /**
  * Fassaden, die den Dialog schliessen, ohne aus `modal.js` zu kommen.
  *
- * `closeDetailView()` in `components/detail-view.ts` delegiert an `closeModal()`
+ * `closeDetailView()` in `components/detail-view/index.ts` delegiert an `closeModal()`
  * (dort am Ende von `closeDetailView`), und `task-detail.ts` importiert es -
  * fuer den Guard sah dieser Weg nach gar keinem Schliessen aus (Review zu
  * #1070).
