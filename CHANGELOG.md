@@ -180,6 +180,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **The status line under a health area shows only your own data** (#3501). When another
+  household member had a newer shared entry in vital signs, medication, cycle, labs or
+  activity, the line under the area's name could show their value as if it were yours.
+  The five lines now ask for your own account, as the overview does, and stay empty while
+  your account is not known yet.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on

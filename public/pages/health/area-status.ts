@@ -60,12 +60,18 @@ function cycleStatusText(periods: CyclePeriodRow[], settings: Partial<CycleSetti
   return t('health.cycle.bubble.line1', { day: prediction.cycleDay, phase });
 }
 
+/** The signed-in user's id, or null while it is not known yet. */
+function ownUserId(): number | null {
+  return healthState.healthUser?.id ?? overview.meId ?? null;
+}
 
 /** Query string for the signed-in user's own data (excludes shared entries). */
 function ownQuery() {
-  const id = healthState.healthUser?.id ?? overview.meId;
-  return id != null ? `?user_id=${encodeURIComponent(id)}` : '';
+  return `?user_id=${encodeURIComponent(String(ownUserId()))}`;
 }
+
+/** Areas whose status read must carry the own user id, else shared entries leak in. */
+const OWN_STATUS = new Set(['vitals', 'cycle', 'meds', 'labs', 'activity']);
 
 const AREA_STATUS = {
   async vitals() {
@@ -77,7 +83,7 @@ const AREA_STATUS = {
       api.get('/health/cycle/logs' + ownQuery()),
     ]);
     let settings = {};
-    try { settings = (await api.get('/health/cycle/settings' + ownQuery())).data || {}; } catch { settings = {}; }
+    try { settings = (await api.get('/health/cycle/settings')).data || {}; } catch { settings = {}; }
     return cycleStatusText(periods.data, settings, logs.data);
   },
   async fasting() {
@@ -155,6 +161,9 @@ export async function refreshAreaStatus(id: string) {
   const load = AREA_STATUS[id as keyof typeof AREA_STATUS];
   if (!load || !isAvailableArea(id)) return;
   if (healthPersonIsOther(healthState.healthUser?.id)) { setAreaStatus(id, ''); return; }
+  // Ohne eigene Kennung keine Abfrage: ohne user_id braechte sie auch die
+  // geteilten Eintraege anderer Mitglieder.
+  if (OWN_STATUS.has(id) && ownUserId() == null) { setAreaStatus(id, ''); return; }
   const gen = healthState._statusGen;
   let text = '';
   try {

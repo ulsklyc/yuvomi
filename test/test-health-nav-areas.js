@@ -750,3 +750,68 @@ test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dass
   assert.equal(norm(markupOf(formRowsTemplate([formRowTemplate({ ...zeile, control: foreign(steuer) })], { className: 'x-traeger' }))),
     norm(formRowsHtml([formRowHtml(zeile)], { className: 'x-traeger' })), 'der Traeger');
 });
+
+// Die Statuszeile unter jedem Bereich zeigt die eigenen Daten, auch wenn ein
+// anderes Haushaltsmitglied einen neueren geteilten Eintrag hat. Ohne bekannte
+// eigene Kennung fragt sie gar nicht erst: ohne user_id braechte der Server die
+// geteilten Eintraege mit.
+test('R24 S13: die Statuszeile je Bereich fragt die eigene Kennung und zeigt keine geteilten Eintraege', async () => {
+  const heute = heuteKey();
+  const vorTagen = (/** @type {number} */ n) => addLocalDays(heute, -n);
+  /** @type {(container: FakeEl) => Record<string, string>} */
+  const status = (container) => Object.fromEntries(container.querySelectorAll('[data-health-area-status]')
+    .map((el) => [el.getAttribute('data-health-area-status'), el.textContent]));
+  const antworten = {
+    '/health/vitals?user_id=1': { data: [{ id: 1, user_id: 1, type: 'weight', value_num: 70, unit: 'kg', measured_at: `${vorTagen(10)}T07:00` }] },
+    '/health/medications?user_id=1': { data: [{ id: 2, user_id: 1, name: 'Ibuprofen', active: 1 }] },
+    '/health/cycle/periods?user_id=1': { data: [{ id: 3, user_id: 1, start_date: vorTagen(2), end_date: null }] },
+    '/health/cycle/logs?user_id=1': { data: [] },
+    '/health/cycle/settings': { data: { enabled: 1 } },
+    '/health/labs?user_id=1': { data: [{ id: 4, user_id: 1, report_date: vorTagen(10), results: [{ id: 41, analyte: 'Ferritin', value_num: 24, unit: 'ng/ml', flag: 'low' }] }] },
+    '/health/activities?user_id=1': { data: [{ id: 5, user_id: 1, type: 'eigenlauf', performed_at: `${vorTagen(10)}T08:00` }] },
+    '/health/prevention/due': { data: [] },
+    '/health/nutrition/summary': { data: { totals: {} } },
+    // Ohne user_id mischt der Server die geteilten Eintraege des anderen Mitglieds dazu.
+    '/health/vitals': { data: [{ id: 11, user_id: 2, type: 'weight', value_num: 95, unit: 'kg', measured_at: `${vorTagen(1)}T07:00` }] },
+    '/health/medications': { data: [{ id: 12, user_id: 2, name: 'Novalgin', active: 1 }] },
+    '/health/cycle/periods': { data: [{ id: 13, user_id: 2, start_date: vorTagen(1), end_date: null }] },
+    '/health/cycle/logs': { data: [] },
+    '/health/labs': { data: [{ id: 14, user_id: 2, report_date: vorTagen(1), results: [1, 2, 3, 4, 5].map((id) => ({ id: 100 + id, analyte: 'Ferritin', value_num: 10, unit: 'ng/ml', flag: 'low' })) }] },
+    '/health/activities': { data: [{ id: 15, user_id: 2, type: 'fremdlauf', performed_at: `${vorTagen(1)}T08:00` }] },
+  };
+  // Ein Bereich, nicht die Uebersicht: so laden alle fuenf Zeilen ueber AREA_STATUS.
+  await withHealth({ route: '/health/labs', width: 1280, answers: antworten }, ({ container, asked }) => {
+    const zeilen = status(container);
+    assert.match(zeilen.vitals, /\b70\b/, 'Vitalwerte: der eigene Wert');
+    assert.doesNotMatch(zeilen.vitals, /\b95\b/, 'Vitalwerte: nicht der neuere geteilte Wert');
+    assert.equal(zeilen.meds, 'Ibuprofen', 'Medikamente: nur das eigene');
+    assert.match(zeilen.cycle, /"day":3/, 'Zyklus: der eigene Zyklustag');
+    assert.doesNotMatch(zeilen.cycle, /"day":2/, 'Zyklus: nicht der geteilte Zyklustag');
+    assert.match(zeilen.labs, /abnormalBadge\{"count":1\}/, 'Labor: der eigene Befund');
+    assert.doesNotMatch(zeilen.labs, /abnormalBadge\{"count":5\}/, 'Labor: nicht der geteilte Befund');
+    assert.match(zeilen.activity, /eigenlauf/, 'Aktivitaet: die eigene Einheit');
+    assert.doesNotMatch(zeilen.activity, /fremdlauf/, 'Aktivitaet: nicht die geteilte Einheit');
+    for (const pfad of ['/health/vitals?user_id=1', '/health/medications?user_id=1', '/health/cycle/periods?user_id=1', '/health/cycle/logs?user_id=1', '/health/labs?user_id=1', '/health/activities?user_id=1']) {
+      assert.ok(asked.includes(pfad), `die Zeile fragt mit user_id (${pfad})`);
+    }
+    assert.ok(asked.includes('/health/cycle/settings'), 'die Zyklus-Einstellungen gelten dem Konto, ohne user_id');
+    assert.ok(!asked.some((p) => p.startsWith('/health/cycle/settings?')), 'die Zyklus-Einstellungen tragen keine user_id');
+  });
+  // Ohne eigene Kennung bleiben die fuenf Zeilen leer und fragen nicht.
+  const FUENF = ['/health/vitals', '/health/medications', '/health/cycle/periods', '/health/cycle/logs', '/health/labs', '/health/activities'];
+  const { overview } = await import('../public/pages/health/views/overview-model.ts');
+  const vorher = overview.meId;
+  overview.meId = null;
+  try {
+    await withHealth({ route: '/health/prevention', width: 1280, user: /** @type {any} */ ({ role: 'admin', display_name: 'Ada' }), answers: antworten }, ({ container, asked }) => {
+      const zeilen = status(container);
+      for (const [id, name] of [['vitals', 'Vitalwerte'], ['meds', 'Medikamente'], ['cycle', 'Zyklus'], ['labs', 'Labor'], ['activity', 'Aktivitaet']]) {
+        assert.equal(zeilen[id], '', `${name}: ohne eigene Kennung bleibt die Zeile leer`);
+      }
+      const angefragt = asked.filter((p) => FUENF.some((base) => p === base || p.startsWith(`${base}?`)));
+      assert.deepEqual(angefragt, [], 'ohne eigene Kennung wird keine der fuenf Zeilen angefragt');
+    });
+  } finally {
+    overview.meId = vorher;
+  }
+});
