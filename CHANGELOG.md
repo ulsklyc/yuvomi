@@ -62,6 +62,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saving another member's account no longer waits for this device's push subscription** (#3311).
   With notifications available, changing a member or signing out their devices could take up to a
   quarter of a second longer than needed. Only changes to your own sign-in need that lookup.
+- **A late answer in Calendar sync no longer takes you back from another page** (#3626). When Apple,
+  Google or Outlook answered slowly and you had moved on, for example to Notes, connecting,
+  disconnecting or syncing an account opened the calendar settings again. The message about the
+  result still appears.
 - **"Sync now" no longer reports success when holidays could not be fetched** (#3621). When
   OpenHolidays could not be reached, Settings said that the holidays were synced and showed a new
   sync time. It now says that not all holidays could be loaded, also after saving a new region, and
@@ -96,6 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   iCloud note is hidden while you move the events into a calendar that does not upload there. In the API,
   `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
   and refuses fields it does not know, instead of ignoring them.
+- **A tap behind an open sheet only closes it** (#3574). On a touch screen the same tap also hit the
+  page under the sheet, so closing an event in the calendar selected another day.
 - **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
   the finished fast stayed open, and saving there was refused.
 - **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**

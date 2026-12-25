@@ -741,6 +741,40 @@ test('apple: a connected calendar syncs and says what failed last; credentials f
 
 // ------------------------------------------------------------------------- the way back
 
+test('google, outlook and apple: an answer that comes after the sheet was left says so and draws nothing (#3626)', async () => {
+  const yes = () => sheet.answerQuestion(true);
+  /** @type {Array<[string, string, () => Promise<unknown>]>} */
+  const actions = [
+    ['POST /calendar/apple/connect', 'success', async () => {
+      await sheet.fill('#apple-caldav-url', 'https://caldav.icloud.test');
+      await sheet.fill('#apple-username', 'anna@icloud.test');
+      await sheet.fill('#apple-password', 'abcd');
+      await sheet.submit(`${APPLE} form`);
+    }],
+    ['DELETE /calendar/apple/disconnect', 'default', async () => { await press(APPLE, 'settings.disconnect'); await yes(); }],
+    ['DELETE /calendar/google/disconnect', 'default', async () => { await press(GOOGLE, 'settings.disconnect'); await yes(); }],
+    ['POST /calendar/outlook/sync', 'success', () => press(O_CARD, 'settings.syncNow')],
+    ['GET /calendar/outlook/accounts/5/calendars', 'success', () => press(O_CARD, 'settings.caldavRefreshCalendars')],
+    ['DELETE /calendar/outlook/accounts/5', 'default', async () => { await press(O_CARD, 'common.delete'); await yes(); }],
+  ];
+  for (const [call, tone, act] of actions) {
+    const linked = call !== 'POST /calendar/apple/connect';
+    sheet.answer('GET /calendar/google/calendars', { data: [] });
+    sheet.answer('GET /calendar/outlook/accounts/5/calendars', { data: [] });
+    await openSync({ google: LINKED, outlook: { configured: true, accounts: [OUT] }, apple: { configured: linked, connected: linked }, more: true });
+    await sheet.until('the Outlook card stands', (sel) => document.querySelector(sel), O_CARD);
+    sheet.answer(call, { ok: true, data: [] });
+    await sheet.hold(call.split(' ')[1]);
+    await act();
+    await sheet.until(`${call} waits`, () => /** @type {any} */ (window).__settingsHeld() === 1);
+    await sheet.page.evaluate(() => { history.pushState(null, '', '/notes'); });
+    await sheet.release();
+    assert.equal((await sheet.toast())[0], tone, call);
+    await pause();
+    assert.deepEqual(await sheet.navigated(), [], call);
+  }
+});
+
 test('the way back from OAuth: the banner says how it went, the providers open, the address is cleared', async () => {
   for (const [query, key, role, card] of [
     ['sync_ok=google', 'settings.syncSuccessGoogle', 'status', GOOGLE], ['sync_ok=outlook', 'settings.syncSuccessOutlook', 'status', OUTLOOK],
