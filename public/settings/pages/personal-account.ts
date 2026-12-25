@@ -13,6 +13,7 @@ import { renderPasskeyCard } from '/settings/passkeys.ts';
 import { renderSignInChanges, signInChangesCard } from '/settings/sign-in-changes.ts';
 import { bindSignedInDevices, signedInDevicesCardHtml } from '/settings/signed-in-devices.ts';
 import { clearSession, navigate } from '/shell/navigation.ts';
+import { SETTINGS_NOTICE_MARK } from '/utils/account-storage.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 import { bindOidc, consumeOidcNotice, oidcCard, type OidcState } from './personal-account/oidc.ts';
@@ -21,16 +22,14 @@ import { bindProfile, profileCard } from './personal-account/profile.ts';
 import { bindOtherSessions, otherSessionsCard } from './personal-account/sessions.ts';
 import { bindTwoFactor, twoFactorCard, type TwoFactorState } from './personal-account/two-factor.ts';
 
-const SETTINGS_NOTICE_KEY = 'yuvomi:settings:notice';
-
 // Einmaliger Zugriffs-Hinweis: wurde ein Mitglied von einem unzulässigen Blatt
 // hierher umgeleitet, hinterlässt der Controller eine Notiz, die wir genau
 // einmal konsumieren und als barrierefreien Banner anzeigen.
 function consumeAccessNotice() {
   let notice = null;
   try {
-    notice = sessionStorage.getItem(SETTINGS_NOTICE_KEY);
-    if (notice) sessionStorage.removeItem(SETTINGS_NOTICE_KEY);
+    notice = sessionStorage.getItem(SETTINGS_NOTICE_MARK);
+    if (notice) sessionStorage.removeItem(SETTINGS_NOTICE_MARK);
   } catch {
     return null;
   }

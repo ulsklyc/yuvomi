@@ -246,7 +246,8 @@ const fastenSeite = ({ active = null, history = [FASTEN], canWrite = true } = {}
   },
   writes: { post: async () => ({ data: { active: { ...LAUFEND } } }), put: async () => ({ data: {} }), patch: async () => ({ data: {} }) },
 });
-const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('.popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
+/** Das "..." des Rings; jede Verlaufszeile hat ihr eigenes (#1800). */
+const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('#fasting-more-menu .popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
 
 test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startknopf, Nachtragen steht an EINER Stelle', async () => {
   // Leer: der Nachtrag ist die Aktion des Leerzustands, nicht ein Menuepunkt.

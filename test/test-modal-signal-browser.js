@@ -550,6 +550,43 @@ test('in use: a form without a change closes without a question', async () => {
   await noDialog();
 });
 
+/** Presses the mouse at one place and releases it at another. @param {[number, number]} from @param {[number, number]} to */
+async function drag(from, to) {
+  const { mouse } = components.page;
+  await mouse.move(...from);
+  await mouse.down();
+  await mouse.move(...to, { steps: 3 });
+  await mouse.up();
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
+}
+/** The middle of the field and a place on the backdrop. @returns {Promise<{ field: [number, number], backdrop: [number, number] }>} */
+const places = () => components.page.evaluate(/** @returns {{ field: [number, number], backdrop: [number, number] }} */ () => {
+  const field = /** @type {HTMLElement} */ (document.querySelector('#a-field')).getBoundingClientRect();
+  const panel = /** @type {HTMLElement} */ (document.querySelector('.modal-panel')).getBoundingClientRect();
+  return { field: [field.x + field.width / 2, field.y + field.height / 2], backdrop: [panel.x / 2, panel.y + panel.height / 2] };
+});
+/** A dialog on its way out does not count. */
+const openDialogs = () => components.page.evaluate(() => document.querySelectorAll('dialog.modal-overlay:not(.modal-overlay--closing)').length);
+
+test('in use: a press in the dialog released on the backdrop leaves it open, a click on the backdrop closes it (#3636)', async () => {
+  await openForm();
+  // The panel has to stand still: the places are read once.
+  await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 400); }));
+  const { field, backdrop } = await places();
+  await drag(field, backdrop);
+  assert.equal(await openDialogs(), 1, 'open without a change');
+  await drag(backdrop, field);
+  assert.equal(await openDialogs(), 1, 'open when the press began on the backdrop and ended in the dialog');
+  await components.page.focus('#a-field');
+  await components.page.keyboard.type('er');
+  await drag(field, backdrop);
+  assert.equal(await openDialogs(), 1, 'open with a change, and no question');
+  await components.page.mouse.click(...backdrop);
+  await question();
+  await answer('confirm-modal-ok');
+  await noDialog();
+});
+
 test('in use: going back closes the dialog and stays on the page, a changed form asks first, every time', async () => {
   const path = () => components.page.evaluate(() => window.location.pathname);
   await openForm();
