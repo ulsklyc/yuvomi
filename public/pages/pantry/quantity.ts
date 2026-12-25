@@ -88,7 +88,15 @@ function closingNotice(batch: number, seq: number) {
           // PATCH would then fail unheard. Its own end marks the batch.
           if (writeTimedOut(err)) {
             if (runningWrite(batch)?.seq !== seq) markStockUnknown(batch);
-          } else if (stockOutcomeOpen(err)) return;
+            // A true break-off (status 0, #3719/#3720): the keepalive request
+            // never got an answer, so a page on its way down would see the
+            // same - the notice has to wait for the PATCH beside it to decide.
+            // `stockOutcomeOpen()` is the wrong question here: it also counts a
+            // 5xx/408/429 as "open" for the RETRY logic elsewhere (a write that
+            // may have landed despite the error), but for the resend an answer
+            // of ANY status means the page is alive and has been told - only a
+            // true break-off leaves the outcome unseen.
+          } else if (err?.status === 0) return;
           // Refused, or given up on a page that lives (only visible time counts).
           // The PATCH beside it still decides, unless it broke off already: then
           // the user has heard that failure.

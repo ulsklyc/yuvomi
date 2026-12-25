@@ -63,6 +63,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **A pantry step answered with a server error while the page was closing is no longer told twice**
+  (#3719, #3720). Closing the page while a quantity step was in flight sends it again with keepalive,
+  so nobody is left to read its answer if the connection breaks. If that resend's own request came back
+  with a real server error instead of a broken connection, the leftover notice stayed behind and told
+  the same failure again on the next load.
 - **The navigation bar on phones no longer flutters at the end of a page** (#3577). A short swipe up
   and down there closed the bar, and reaching the end opened it again at once.
 - **The status ring of a finished or started task reacts to the mouse again** (#3700). It takes the

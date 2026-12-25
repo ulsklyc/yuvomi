@@ -886,6 +886,38 @@ test('#3594: the PATCH breaks off while the resend beside it is out: the notice 
   }
 });
 
+test('#3719/#3720: both the PATCH and the resend answer with a 5xx on a page that lives: no notice stays', async () => {
+  try {
+    const { page, server, first } = await sentBeforePagehide();
+    const resend = gate();
+    server.hold.patch = resend;
+    P.intents.get(BUTTER_ID).flush();
+    assert.deepEqual(sentOf(), [[150, 1]]);
+    // The PATCH answers first, with a 5xx - a real answer, not a break-off: the
+    // page is alive, and the failure is told at once (danger toast). The notice
+    // still stays parked, because the resend is out and 5xx counts as an open
+    // outcome for THAT check (stockOutcomeOpen) - deliberately cautious, since a
+    // write that errors might still have landed.
+    server.refuse.patch = 500;
+    first.release();
+    await until(() => page.toasts.length === 1 && server.open === 1, 'the PATCH to be refused');
+    await drain();
+    assert.deepEqual(page.toasts.map((/** @type {any} */ t) => t.type), ['danger'], 'the PATCH failure was told already');
+    assert.deepEqual(sentOf(), [[150, 1]], 'the notice stays: the resend still decides');
+    // The resend answers too, also with a 5xx: it is a real answer as well, so
+    // the page has been told everything this batch's write could say. The
+    // leftover notice has to go now - a later load must not tell this failure
+    // again (#3719/#3720).
+    server.refuse.patch = 500;
+    resend.release();
+    await until(quiet(server), 'the resend to be refused');
+    await drain();
+    assert.deepEqual(parked(), [], 'a 5xx answer settles the resend; the notice does not wait for a break-off that never came');
+  } finally {
+    cleanup();
+  }
+});
+
 test('#3594: both requests hang and are given up on a page that lives: the failure was told, no notice stays', async () => {
   WQ.setWriteTimeoutMsForTest(300); // room for flush() below: the PATCH has to be out still
   try {
