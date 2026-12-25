@@ -298,6 +298,7 @@ test('contacts: an account is added and changed in a dialog; a change keeps the 
   await sheet.until('the dialog opens', () => document.querySelector('dialog[open] #cardav-account-form'));
   assert.equal(await sheet.see('#cardav-password-keep'), null);
   assert.deepEqual((await sheet.see('#cardav-password')).attrs.autocomplete, 'new-password');
+  await sheet.says('#cardav-account-form > .settings-form-note', await sheet.t('settings.cardavCredentialsTrustHint'));
   await sheet.submit('#cardav-account-form');
   assert.ok(await sheet.fieldError('#cardav-name'));
   assert.ok(await sheet.fieldError('#cardav-password'), 'a new account needs one');
