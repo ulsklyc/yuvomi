@@ -424,17 +424,6 @@
             "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
           }
         ],
-        "yv/modal-token": [
-          "error",
-          {
-            "selector": "CallExpression[callee.type='Identifier'][callee.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
-          },
-          {
-            "selector": "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
-          }
-        ],
         "yv/shell-global": [
           "error",
           {
@@ -822,14 +811,6 @@
         "yv/rights-sql": "off",
         "yv/rights-module": "off",
         "yv/rights-row": "off"
-      }
-    },
-    {
-      "files": [
-        "public/components/modal/lifecycle.ts"
-      ],
-      "rules": {
-        "yv/modal-token": "off"
       }
     },
     {

@@ -2124,3 +2124,19 @@ test('U2: jedes Blatt ueber der Uebersicht ruft eine Anlegen-Funktion, die sein 
     await assert.doesNotReject(open({ user: null, onChanged: () => {}, signal: AbortSignal.abort() }), `${route}: das Blatt ruft eine Funktion, die sein Modul nicht exportiert`);
   }
 });
+
+test('Budget-Kachel: eine eigene Kategorie steht mit ihrem Namen, eine eingebaute uebersetzt (#3420)', () => {
+  const amounts = { income: 0, expenses: 130, balance: -130, entryCount: 2 };
+  const own = { category: 'hund_katze', categoryName: 'Tiere', amount: 80 };
+  const builtIn = { category: 'housing', categoryName: 'Housing / Home', amount: 50 };
+  for (const [size, budget] of /** @type {[string, any][]} */ ([
+    ['1x2', { ...amounts, topExpenses: [own, builtIn] }],
+    ['1x1', { ...amounts, topExpenseCategory: own.category, topExpenseCategoryName: own.categoryName, topExpenseAmount: own.amount }],
+  ])) {
+    const html = markupOf(renderBudgetWidget(budget, 'EUR', size));
+    assert.match(html, /Tiere/, size);
+    assert.doesNotMatch(html, /hund_katze|Housing \/ Home/, size);
+  }
+  const gone = markupOf(renderBudgetWidget({ ...amounts, topExpenses: [{ ...own, categoryName: null }] }, 'EUR', '1x1'));
+  assert.match(gone, /hund_katze/, 'ohne Namen bleibt der Schluessel');
+});

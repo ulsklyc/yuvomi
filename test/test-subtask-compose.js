@@ -42,7 +42,7 @@ globalThis.document.documentElement.classList = {
 };
 
 const { modalInternals } = takesFakes(await import('./modal-internals.js'));
-const { openTaskDetail } = await import('../public/components/task-detail.ts');
+const { openTaskDetail } = await import('./task-detail-internals.js');
 
 // --------------------------------------------------------
 // Der Trap: Enter gehoert dem Formular des Feldes
@@ -204,22 +204,22 @@ function eingabezeile() {
   assert.ok(gesehen, 'die Leseansicht wurde gar nicht geoeffnet');
   const section = gesehen.sections.find((s) => s?.label === 'tasks.subtasksLabel');
   assert.ok(section?.node, 'die Leseansicht fuehrt keinen Teilaufgaben-Abschnitt');
-  const form = section.node.childNodes.find((n) => n.tagName === 'form');
+  const form = section.node.children.find((n) => n.localName === 'form');
   assert.ok(form, 'die Eingabezeile ist kein <form> mehr');
   return form;
 }
 
 test('die Eingabezeile fuehrt neben dem Feld einen beschrifteten Absende-Knopf', () => {
   const form = eingabezeile();
-  const input = form.childNodes.find((n) => n.tagName === 'input');
+  const input = form.children.find((n) => n.localName === 'input');
   assert.ok(input, 'das Feld fehlt');
 
-  const submit = form.childNodes.find((n) => n.tagName === 'button' && n.type === 'submit');
+  const submit = form.children.find((n) => n.localName === 'button' && n.type === 'submit');
   assert.ok(submit,
     'die Eingabezeile hat keinen button[type="submit"] - ohne ihn gibt es auf dem Telefon keinen sichtbaren Weg, '
     + 'die Teilaufgabe anzulegen, und der Focus-Trap des Blatts findet nur fremde Knoepfe');
   assert.equal(submit.textContent, 'common.add', 'der Knopf traegt seinen Namen als sichtbaren Text aus t()');
-  assert.ok(form.childNodes.indexOf(input) < form.childNodes.indexOf(submit), 'der Knopf steht hinter dem Feld');
+  assert.ok(form.children.indexOf(input) < form.children.indexOf(submit), 'der Knopf steht hinter dem Feld');
 });
 
 // --------------------------------------------------------
@@ -229,7 +229,7 @@ test('die Eingabezeile fuehrt neben dem Feld einen beschrifteten Absende-Knopf',
 const { sheet, elementOf, token, DESKTOP } = await import('./css-cascade.js');
 /** Was am Element in der Desktop-Umgebung gilt. */
 const gilt = (/** @type {string} */ blatt, /** @type {any} */ el, /** @type {string} */ prop, opts = {}) => sheet(blatt).value(el, prop, { env: DESKTOP, ...opts });
-/** Ein Knoten der Leseansicht (mini-dom) als Markup mit seinen echten Klassen, fuer die Kaskade. */
+/** Ein Knoten der Leseansicht als Markup mit seinen echten Klassen, fuer die Kaskade. */
 const klassen = (/** @type {any} */ n) => String(n?.className ?? '');
 
 /** Die Abschnitte der echten Leseansicht. */
@@ -269,16 +269,16 @@ test('R24: die Prioritaet ist in der Leseansicht ein Wert wie Status und Kategor
 
 test('R24: der Kommentar ist EINE Zeile mit dem Senden-Pfeil im Feld, ohne Ziehgriff', () => {
   const sec = leseansicht({}).find((s) => s?.label === 'tasks.commentsLabel');
-  const form = knoten(sec.node, (n) => n.tagName === 'form');
+  const form = knoten(sec.node, (n) => n.localName === 'form');
   assert.ok(form, 'das Kommentarformular fehlt');
   const box = knoten(form, (n) => n.className === 'task-comments__field');
-  const feld = knoten(box, (n) => n.tagName === 'textarea');
-  const senden = knoten(box, (n) => n.tagName === 'button');
-  assert.equal(feld?.rows, 1, 'einzeilig, waechst beim Tippen');
+  const feld = knoten(box, (n) => n.localName === 'textarea');
+  const senden = knoten(box, (n) => n.localName === 'button');
+  assert.equal(feld?.getAttribute('rows'), '1', 'einzeilig, waechst beim Tippen');
   assert.ok(senden, 'der Senden-Knopf steht IM Feldtraeger, nicht in einer eigenen Zeile darunter');
   assert.equal(senden.type, 'submit');
   assert.equal(senden.getAttribute('aria-label'), 'tasks.commentSubmit', 'der Pfeil traegt seinen Namen');
-  assert.deepEqual(form.childNodes.filter((n) => n.tagName === 'button'), [], 'kein zweiter Knopf neben dem Feld');
+  assert.deepEqual(form.children.filter((n) => n.localName === 'button'), [], 'kein zweiter Knopf neben dem Feld');
   // Das Feld, wie die Leseansicht es zeichnet (Tag und Klassen aus dem echten Knoten).
   const baum = `<form><div class="${klassen(box)}"><textarea class="${klassen(feld)}"></textarea><button class="${klassen(senden)}"></button></div></form>`;
   const textfeld = elementOf(baum, 'textarea');
@@ -357,44 +357,5 @@ test('R24 S13: der Kommentar-Hinweis passt am Telefon in jeder Sprache in die Ze
   assert.deepEqual(zuLang, [], 'laenger als 30 Zeichen laeuft am Telefon in die Ellipse');
 });
 
-/* Codex an #2364: Cmd/Strg+Enter ruft `requestSubmit()` - der gesperrte
- * Senden-Pfeil haelt das nicht auf. Ein zweiter Druck (oder die
- * Tastenwiederholung), waehrend der erste Kommentar noch speichert, schickte
- * denselben Kommentar noch einmal, samt Erwaehnungs-Mitteilungen. */
-test('R24: ein zweites Cmd+Enter, waehrend der Kommentar speichert, schickt ihn nicht noch einmal', async () => {
-  const { MiniElement } = await import('./mini-dom.js');
-  const vorher = MiniElement.prototype.addEventListener;
-  MiniElement.prototype.addEventListener = function (typ, handler) {
-    this.listener = typ;
-    ((this.handlers ??= {})[typ] ??= []).push(handler);
-  };
-  const posts = [];
-  let fertig;
-  const zuvor = globalThis.__apiStub;
-  globalThis.__apiStub = {
-    get: async () => ({ data: [] }),
-    post: (path, body) => { posts.push([path, body]); return new Promise((r) => { fertig = r; }); },
-  };
-  try {
-    const sec = leseansicht({}).find((s) => s?.label === 'tasks.commentsLabel');
-    const form = knoten(sec.node, (n) => n.tagName === 'form');
-    const feld = knoten(form, (n) => n.tagName === 'textarea');
-    form.requestSubmit = () => form.handlers.submit.forEach((h) => h({ preventDefault() {} }));
-    feld.value = 'Bin dabei @Alex';
-    const cmdEnter = () => feld.handlers.keydown.forEach((h) => h({ key: 'Enter', metaKey: true, isComposing: false, keyCode: 13, preventDefault() {} }));
-    cmdEnter();
-    cmdEnter();
-    cmdEnter();
-    await new Promise((r) => setImmediate(r));
-    assert.equal(posts.length, 1, 'jeder Druck schickte denselben Kommentar noch einmal');
-    fertig({ data: {} });
-    for (let i = 0; i < 4; i += 1) await new Promise((r) => setImmediate(r));
-    feld.value = 'Zweiter';
-    cmdEnter();
-    await new Promise((r) => setImmediate(r));
-    assert.equal(posts.length, 2, 'nach dem Speichern geht der naechste Kommentar wieder');
-  } finally {
-    MiniElement.prototype.addEventListener = vorher;
-    globalThis.__apiStub = zuvor;
-  }
-});
+// Ein zweites Cmd/Strg+Enter, waehrend der Kommentar speichert, schickt ihn nicht noch einmal
+// (Codex an #2364): test:task-detail-browser.

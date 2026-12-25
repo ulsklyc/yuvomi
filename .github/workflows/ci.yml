@@ -233,7 +233,8 @@ jobs:
           suite test:managers-browser           # tag manager and category manager over real nodes
           suite test:modal-signal-browser       # the dialog signal of modal.js
           suite test:paperless-folders-browser  # Paperless folders against a loopback Paperless
-          suite test:detail-view-browser       # shared read view: sheet, popover, detail column and the way into the form
+          suite test:detail-view-browser        # shared read view: sheet, popover, detail column and the way into the form
+          suite test:task-detail-browser        # read view of a task: steps, note, conversation, footer menus
           suite test:paperless-components-browser  # tag dialog, folder list and folder editor of Paperless
           suite test:paperless-tags-browser     # the live tag editor of Paperless
           suite test:passkey-card-browser       # focus and status line of the passkey card
@@ -246,6 +247,8 @@ jobs:
           suite test:settings-modules-browser   # settings: personal module sections, weather, notifications
           suite test:settings-module-sheets-browser # settings: household module sections, health, kitchen, calendar
           suite test:settings-module-lists-browser  # settings: navigation, active modules, install
+          suite test:settings-admin-access-browser  # settings: API tokens, wall tablets, both lists at 375 px
+          suite test:settings-admin-family-browser  # settings: members, their order, invitations, two-factor
           suite test:settings-admin-sheets-browser  # settings: mail, photos, system
           suite test:settings-admin-backup-browser  # settings: backup, restore, database key, WebDAV
           suite test:settings-admin-permissions-browser  # settings: the rights of a role and of a member

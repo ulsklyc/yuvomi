@@ -506,22 +506,6 @@ const DB_HANDLE = 'DB-SINGLETON: a service reads the module-wide connection with
 const DB_SELECTOR = { selector: "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]", message: DB_HANDLE };
 const DB_HOME = ['server/services/**', 'server/authorize/**'];
 
-// MODAL-TOKEN (Phase 3, plan E4; a baseline that only sinks, ends with Phase 4): the lifecycle
-// of the shared dialog is one AbortSignal (components/modal.js): `onSave(panel, { signal })`
-// for what hangs on an open dialog, `beginModalOpen()` for a dialog that opens after an
-// answer. The token API it replaced, `captureOpenContext()` + `isModalContextCurrent()`, stays
-// a thin view of the same signal for the files of the baseline until Phase 4 moves them page
-// by page; a new call is red. components/modal/lifecycle.ts, where both are defined, is the exception.
-// Blind: a call through an alias that is not one of the two names (`const current =
-// isModalContextCurrent`), a computed member (`modal['captureOpenContext']`).
-const MODAL_TOKEN = 'MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle.';
-const MODAL_TOKEN_NAMES = '/^(captureOpenContext|isModalContextCurrent)$/';
-const MODAL_TOKEN_SELECTORS = [
-  { selector: `CallExpression[callee.type='Identifier'][callee.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },
-  { selector: `CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },
-];
-const MODAL_HOME = 'public/components/modal/lifecycle.ts';
-
 // SHELL-GLOBAL (phase 4, B2, decision E2; a baseline that only sinks, ends with Phase 4): a page
 // imports the shell from public/shell/ instead of reading window.yuvomi (or its alias oikos). An
 // import is an edge dependency-cruiser, knip and tsc see; the global is not. The router defines
@@ -639,7 +623,6 @@ export const RULES = [
   { rule: 'account-active', tag: 'ACCOUNT-ACTIVE', on: SERVER, selectors: ACCOUNT_ACTIVE_SELECTORS },
   { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
   { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
-  { rule: 'modal-token', tag: 'MODAL-TOKEN', on: ['public/**'], selectors: MODAL_TOKEN_SELECTORS },
   { rule: 'shell-global', tag: 'SHELL-GLOBAL', on: ['public/**'], selectors: SHELL_GLOBAL_SELECTORS },
   // F16, package 5: the server text guards that needed more than a selector, written as code in
   // scripts/oxlint-rules/ (each file's head says what it keeps and what it does not see).
@@ -706,7 +689,6 @@ export function exceptions(senders) {
     // The migrations are frozen and book no history (#1836).
     { files: ['server/migrations/**'], off: ['task-status'] },
     // Where the token is defined, as a view of the dialog signal (Phase 3, E4).
-    { files: [MODAL_HOME], off: ['modal-token'] },
     // The router defines the global, as a view on public/shell/ (Phase 4, B2).
     { files: [SHELL_HOME], off: ['shell-global'] },
     // The frontend's one clock, and the script that runs before every module (#829, #2234).

@@ -1,6 +1,6 @@
 /**
  * Test: Admin reset member layout UI in member settings (#1560)
- * Purpose: Verifies public/settings/pages/admin-family.ts:
+ * Purpose: Verifies public/settings/member-layout-reset.ts and the row of admin-family/members.ts:
  *            - renders the reset layout menu item for active members (including self)
  *              and omits it for former (deactivated) members;
  *            - clicking opens confirmModal naming the person and explaining what is reset;
@@ -15,7 +15,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { __test: family } = await import('../public/settings/pages/admin-family.ts');
+const { memberRow } = await import('../public/settings/pages/admin-family/members.ts');
+const { bindResetLayoutButtons } = await import('../public/settings/member-layout-reset.ts');
+const { markupOf } = await import('./lit-markup.js');
 const { getPreferences, resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
 
 /** @type {any} */
@@ -77,20 +79,20 @@ function fakeContainer(buttons) {
   };
 }
 
-test('memberHtml shows reset-member-layout for active members (including self) and hides it for former members', () => {
-  const otherRow = family.memberHtml(member(2, 'Alice'), 1, { orderable: true, aligned: true });
+test('memberRow shows reset-member-layout for active members (including self) and hides it for former members', () => {
+  const otherRow = markupOf(memberRow(member(2, 'Alice'), 1, { orderable: true, aligned: true }));
   assert.match(otherRow, /data-action="reset-member-layout"/);
   assert.match(otherRow, /data-reset-layout="2"/);
   assert.match(otherRow, /data-name="Alice"/);
   assert.match(otherRow, /data-action="remove-member"/);
 
-  const selfRow = family.memberHtml(member(1, 'Mara', { role: 'admin' }), 1, { orderable: true, aligned: true });
+  const selfRow = markupOf(memberRow(member(1, 'Mara', { role: 'admin' }), 1, { orderable: true, aligned: true }));
   assert.match(selfRow, /data-action="reset-member-layout"/);
   assert.match(selfRow, /data-reset-layout="1"/);
   assert.match(selfRow, /data-name="Mara"/);
   assert.doesNotMatch(selfRow, /data-action="remove-member"/);
 
-  const formerRow = family.memberHtml(member(3, 'Former', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { aligned: true });
+  const formerRow = markupOf(memberRow(member(3, 'Former', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { aligned: true }));
   assert.doesNotMatch(formerRow, /data-action="reset-member-layout"/);
   assert.match(formerRow, /data-action="remove-member"/);
 });
@@ -114,7 +116,7 @@ test('cancelling confirmation does not call the API or show a toast', async () =
   try {
     const buttons = [fakeButton({ resetLayout: '2', name: 'Alice' })];
     const container = fakeContainer(buttons);
-    family.bindResetLayoutButtons(/** @type {any} */ (container), { id: 1, role: 'admin' });
+    bindResetLayoutButtons(/** @type {any} */ (container), { id: 1 });
     await buttons[0].click();
 
     assert.equal(confirms.length, 1);
@@ -155,7 +157,7 @@ test('confirming calls reset-layout endpoint and shows success toast; self updat
 
   try {
     const otherBtns = [fakeButton({ resetLayout: '2', name: 'Alice' })];
-    family.bindResetLayoutButtons(/** @type {any} */ (fakeContainer(otherBtns)), { id: 1, role: 'admin' });
+    bindResetLayoutButtons(/** @type {any} */ (fakeContainer(otherBtns)), { id: 1 });
     await otherBtns[0].click();
 
     assert.deepEqual(posts, [{ path: '/preferences/users/2/reset-layout', body: undefined }]);
@@ -164,7 +166,7 @@ test('confirming calls reset-layout endpoint and shows success toast; self updat
     assert.equal(dropped.length, 0);
 
     const selfBtns = [fakeButton({ resetLayout: '1', name: 'Admin' })];
-    family.bindResetLayoutButtons(/** @type {any} */ (fakeContainer(selfBtns)), { id: 1, role: 'admin' });
+    bindResetLayoutButtons(/** @type {any} */ (fakeContainer(selfBtns)), { id: 1 });
     await selfBtns[0].click();
 
     assert.deepEqual(posts[1], { path: '/preferences/users/1/reset-layout', body: undefined });
@@ -196,7 +198,7 @@ test('shows danger toast on API error', async () => {
 
   try {
     const buttons = [fakeButton({ resetLayout: '2', name: 'Alice' })];
-    family.bindResetLayoutButtons(/** @type {any} */ (fakeContainer(buttons)), { id: 1, role: 'admin' });
+    bindResetLayoutButtons(/** @type {any} */ (fakeContainer(buttons)), { id: 1 });
     await buttons[0].click();
 
     assert.equal(toasts.length, 1);
@@ -232,7 +234,7 @@ async function resetWithLoadedPreferences({ id, fails = false }) {
     resetPreferencesCache();
     assert.deepEqual(await getPreferences(), old);
     const buttons = [fakeButton({ resetLayout: String(id), name: 'Someone' })];
-    family.bindResetLayoutButtons(/** @type {any} */ (fakeContainer(buttons)), { id: 1, role: 'admin' });
+    bindResetLayoutButtons(/** @type {any} */ (fakeContainer(buttons)), { id: 1 });
     await buttons[0].click();
     return { preferences: await getPreferences(), reads, old, fresh };
   } finally {

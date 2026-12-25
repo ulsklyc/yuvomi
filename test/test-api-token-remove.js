@@ -22,10 +22,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { settingsLeafSource } from './page-files.js';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
-import { installMiniDom, MiniElement } from './mini-dom.js';
+import { installMiniDom, MiniElement, MiniText } from './mini-dom.js';
+import { markupOf, miniDomTakesLitNodes } from './lit-markup.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'api-token-remove',
@@ -305,6 +305,7 @@ test('der Katalog nennt beide Routen mit ihrer Absage, und DELETE bleibt der Wid
 // Oberflaeche: API-Zugang
 // --------------------------------------------------------
 const restoreDom = installMiniDom();
+miniDomTakesLitNodes({ MiniElement, MiniText });
 test.after(restoreDom);
 const page = await import('../public/settings/pages/admin-api.ts');
 
@@ -438,36 +439,17 @@ test('ein Tokenname mit Markup bleibt Text, auch am Entfernen-Knopf', () => {
   const container = fakeContainer();
   page.renderApiTokenList(container, [{ ...TOKENS[2], name: '"><img src=x onerror=alert(1)>' }]);
   const html = container.nodes['#api-token-inactive-list'].innerHTML;
-  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /settings-member__name">"&gt;&lt;img src=x onerror=alert\(1\)&gt;<\/span>/);
+  assert.match(html, /data-name="&quot;>/, 'the quote does not end the attribute');
   assert.match(html, /data-remove-api-token="3"/);
 });
 
-const read = (rel) => settingsLeafSource(rel);
-
-test('die Seite: zwei Abschnitte mit Titel, Entfernen fragt vorher und liest den Grund der Absage', () => {
-  const source = read('../public/settings/pages/admin-api.ts');
-  const section = source.slice(source.indexOf('id="api-token-inactive-section"'));
-  assert.match(section, /^id="api-token-inactive-section" hidden>\s*<h2 class="settings-section__title">\$\{t\('settings\.apiTokensInactiveTitle'\)\}<\/h2>/,
-    'der zweite Abschnitt traegt den Abschnittstitel der Einstellungsseiten und startet verborgen');
-  assert.equal(source.match(/<section class="settings-section"/g).length, 2);
-
-  const handler = source.slice(source.indexOf("closest('[data-remove-api-token]')"));
-  const call = handler.slice(handler.indexOf('confirmModal('), handler.indexOf('api.post('));
-  assert.match(call, /settings\.apiTokenRemoveConfirm/);
-  assert.match(call, /danger: true/);
-  assert.match(call, /detail: t\('settings\.apiTokenRemoveDetail'\)/);
-  assert.match(handler, /api\.post\(`\/auth\/api-tokens\/\$\{id\}\/remove`/);
-  assert.match(handler, /reason === 'api_token_active'/);
-  assert.match(handler, /settings\.apiTokenRemoveActive/);
-  // Kein Rueckgaengig: die Zeile samt Hash ist weg.
-  assert.doesNotMatch(handler, /scheduleUndoableDelete|undo/i);
-});
-
-test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile, mit Rueckfrage und Grund', async () => {
+// Die Rueckfragen, die Absagen und das Nachladen beider Blaetter: test-settings-admin-access-browser.js.
+test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile', async () => {
   const displaysPage = await import('../public/settings/pages/admin-displays.ts');
   const display = { id: 8, display_name: 'Flur' };
-  const pairedHtml = displaysPage.__test.renderDevice(display, { id: 1, label: 'Kueche', last_seen_at: null, revoked_at: null });
-  const revokedHtml = displaysPage.__test.renderDevice(display, { id: 2, label: 'Alt', last_seen_at: null, revoked_at: '2026-10-01T08:00:00Z' });
+  const pairedHtml = markupOf(displaysPage.__test.renderDevice(display, { id: 1, label: 'Kueche', last_seen_at: null, revoked_at: null }));
+  const revokedHtml = markupOf(displaysPage.__test.renderDevice(display, { id: 2, label: 'Alt', last_seen_at: null, revoked_at: '2026-10-01T08:00:00Z' }));
 
   assert.match(pairedHtml, /class="settings-member"/);
   assert.match(pairedHtml, /class="settings-member__info"/);
@@ -480,17 +462,6 @@ test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile, mit Rueckf
   assert.match(revokedHtml, /data-device="2"/);
   assert.match(revokedHtml, /popover-menu__item--danger/);
   assert.doesNotMatch(revokedHtml, /data-display-revoke|btn--secondary|btn--ghost|settings-members__item/);
-
-  const source = read('../public/settings/pages/admin-displays.ts');
-  const handler = source.slice(source.indexOf("closest('[data-display-remove-device]')"), source.indexOf("closest('[data-display-delete]')"));
-  const call = handler.slice(handler.indexOf('confirmModal('), handler.indexOf('api.post('));
-  assert.match(call, /danger: true/);
-  assert.match(call, /detail: t\('settings\.displayRemoveDeviceDetail'\)/);
-  assert.match(handler, /\/devices\/\$\{remove\.dataset\.device\}\/remove`/);
-  assert.match(handler, /reason === 'display_device_active'/);
-  assert.match(handler, /settings\.displayRemoveDeviceActive/);
-  assert.match(source, /installPopoverMenus\(list\)/);
-  assert.match(source, /class="settings-members row-divided"/);
 });
 
 test('earliestActiveTokenExpiry: waehlt den naechsten kuenftigen Ablauf aktiver Tokens', () => {
@@ -509,55 +480,55 @@ test('earliestActiveTokenExpiry: waehlt den naechsten kuenftigen Ablauf aktiver 
   assert.equal(page.earliestActiveTokenExpiry(items.slice(0, 4), NOW), null);
 });
 
+/**
+ * @param {any[]} initial
+ * @param {(path: string) => Promise<any>} apiGet
+ */
+const makeHarness = (initial, apiGet) => {
+  const container = fakeContainer();
+  const list = /** @type {MiniElement & { isConnected: boolean }} */ (container.nodes['#api-token-list']);
+  list.isConnected = true;
+  let currentTime = NOW;
+  let tokens = [...initial];
+  let nextTimerId = 1;
+  /** @type {Map<number, { fn: () => void, delay: number }>} */
+  const timers = new Map();
+  /** @type {Map<string, () => void>} */
+  const listeners = new Map();
+  const doc = {
+    visibilityState: 'hidden',
+    addEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { listeners.set(type, fn); },
+    removeEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
+  };
+  const ctrl = page.__test.bindTokenFreshness(container, {
+    list,
+    getTokens: () => tokens,
+    setTokens: (/** @type {any[]} */ next) => { tokens = next; },
+    apiGet,
+    doc,
+    now: () => currentTime,
+    schedule: (/** @type {() => void} */ fn, /** @type {number} */ delay) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    cancel: (/** @type {unknown} */ id) => { timers.delete(/** @type {number} */ (id)); },
+  });
+  return {
+    container,
+    list,
+    doc,
+    timers,
+    listeners,
+    ctrl,
+    getTokens: () => tokens,
+    setTokens: (/** @type {any[]} */ next) => { tokens = next; },
+    setTime: (/** @type {number} */ value) => { currentTime = value; },
+  };
+};
+
 test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Stale-Guard', async () => {
   assert.equal(typeof page.__test.bindTokenFreshness, 'function');
-  /**
-   * @param {any[]} initial
-   * @param {(path: string) => Promise<any>} apiGet
-   */
-  const makeHarness = (initial, apiGet) => {
-    const container = fakeContainer();
-    const list = /** @type {MiniElement & { isConnected: boolean }} */ (container.nodes['#api-token-list']);
-    list.isConnected = true;
-    let currentTime = NOW;
-    let tokens = [...initial];
-    let nextTimerId = 1;
-    /** @type {Map<number, { fn: () => void, delay: number }>} */
-    const timers = new Map();
-    /** @type {Map<string, () => void>} */
-    const listeners = new Map();
-    const doc = {
-      visibilityState: 'hidden',
-      addEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { listeners.set(type, fn); },
-      removeEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
-    };
-    const ctrl = page.__test.bindTokenFreshness(container, {
-      list,
-      getTokens: () => tokens,
-      setTokens: (/** @type {any[]} */ next) => { tokens = next; },
-      apiGet,
-      doc,
-      now: () => currentTime,
-      schedule: (/** @type {() => void} */ fn, /** @type {number} */ delay) => {
-        const id = nextTimerId++;
-        timers.set(id, { fn, delay });
-        return id;
-      },
-      cancel: (/** @type {unknown} */ id) => { timers.delete(/** @type {number} */ (id)); },
-    });
-    return {
-      container,
-      list,
-      doc,
-      timers,
-      listeners,
-      ctrl,
-      getTokens: () => tokens,
-      setTokens: (/** @type {any[]} */ next) => { tokens = next; },
-      setTime: (/** @type {number} */ value) => { currentTime = value; },
-    };
-  };
-
   // Far-future expiry is clamped to MAX_TIMEOUT_MS and reschedules without fetching.
   const farExpiry = new Date(NOW + page.MAX_TIMEOUT_MS + 10_000).toISOString();
   let calls = 0;
@@ -648,7 +619,7 @@ test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Sta
     await new Promise((r) => setImmediate(r));
   };
   await fire();
-  late.container.nodes[':popover-open'] = /** @type {any} */ ({});
+  late.container.nodes[':popover-open'] = /** @type {any} */ ({ addEventListener() {}, removeEventListener() {} });
   await fire();
   assert.equal(late.getTokens()[0].active, true, 'the open menu keeps its row');
   delete late.container.nodes[':popover-open'];
@@ -703,6 +674,65 @@ test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Sta
   await new Promise((r) => setImmediate(r));
   assert.equal(vis.listeners.size, 0);
   assert.deepEqual(vis.getTokens().map((t) => t.id), [33]);
+});
+
+/** Runs the one timer that is planned, at its time. @param {ReturnType<typeof makeHarness>} page_ @param {number} time */
+async function ring(page_, time) {
+  const [timer] = page_.timers.values();
+  page_.timers.clear();
+  page_.setTime(time + timer.delay);
+  timer.fn();
+  await new Promise((r) => setImmediate(r));
+  return time + timer.delay;
+}
+
+test('a retry counts when it asks, not when it is planned (#3709)', async () => {
+  const past = new Date(NOW - 1_000).toISOString();
+  let asked = 0;
+  const overdue = { ...TOKENS[0], id: 40, expires_at: past, active: true };
+  const list = makeHarness([overdue], async () => { asked += 1; return { data: [overdue] }; });
+  for (let change = 0; change < page.MAX_RETRIES * 2; change += 1) list.ctrl.sync();
+  assert.equal(list.timers.size, 1, 'local changes use up nothing');
+  let time = NOW;
+  while (list.timers.size) time = await ring(list, time);
+  assert.equal(asked, page.MAX_RETRIES, 'and the budget still ends');
+  list.ctrl.dispose();
+});
+
+test('an answer held back by an open menu is asked for again when the menu closes (#3709)', async () => {
+  let asked = 0;
+  const next = { ...TOKENS[0], id: 51, name: 'Elsewhere', active: true };
+  const list = makeHarness([{ ...TOKENS[0], id: 50, active: true }], async () => { asked += 1; return { data: [next] }; });
+  /** @type {Set<(event: { newState: string }) => void>} */
+  const heard = new Set();
+  const menu = {
+    addEventListener: (/** @type {string} */ type, /** @type {any} */ fn) => { assert.equal(type, 'toggle'); heard.add(fn); },
+    removeEventListener: (/** @type {string} */ _type, /** @type {any} */ fn) => { heard.delete(fn); },
+  };
+  const toggled = async (/** @type {string} */ newState) => {
+    for (const fn of [...heard]) fn({ newState });
+    await new Promise((r) => setImmediate(r));
+  };
+  const back = async () => { list.listeners.get('visibilitychange')?.(); await new Promise((r) => setImmediate(r)); };
+  list.doc.visibilityState = 'visible';
+  list.container.nodes[':popover-open'] = /** @type {any} */ (menu);
+  await back();
+  await back();
+  assert.deepEqual([asked, list.getTokens()[0].id, heard.size], [2, 50, 1], 'one ear on the menu, however often it was in the way');
+  // The browser tells of the opening late, the answer may be faster.
+  await toggled('open');
+  assert.equal(asked, 2);
+  delete list.container.nodes[':popover-open'];
+  await toggled('closed');
+  assert.deepEqual([asked, list.getTokens()[0].id, heard.size], [3, 51, 0]);
+
+  // A sheet that was left does not ask any more.
+  list.container.nodes[':popover-open'] = /** @type {any} */ (menu);
+  list.setTokens([]);
+  await back();
+  list.ctrl.dispose();
+  await toggled('closed');
+  assert.deepEqual([asked, heard.size], [4, 0]);
 });
 
 test('jeder neue Satz steht in jeder Sprache, uebersetzt und ohne Gedankenstrich', () => {
