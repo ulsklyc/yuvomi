@@ -156,6 +156,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page says so and shows the current amount. `PATCH /api/v1/pantry/{itemId}` accepts the optional
   `expected_version` for this and answers 409 with the current item; clients that do not send it
   work as before.
+- **A pantry step sent while the page closes is no longer lost without a word** (#3594). If the
+  server refused it, nobody was there to read the answer. The next visit to the pantry now says
+  so, unless the stock already shows the change.
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.

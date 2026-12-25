@@ -17,7 +17,7 @@ import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
 import type { PantryIntent, PantryItem } from './types.ts';
-import { takeParkedSteps, bookingLanded, stockAfterBooking, expectedVersionAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep, stillParked } from './outbox.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking, expectedVersionAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep, stillParked, sentLanded } from './outbox.ts';
 
 /** Positive integer `version` of a batch, or null when unversioned. */
 export function versionOf(item: { version?: unknown } | null | undefined): number | null {
@@ -313,10 +313,16 @@ export function replayParkedSteps(now: number = Date.now()): void {
     fell.set(id, name);
     if (decided) tell();
   };
-  for (const entry of entries) {
+  // A step sent as its page closed that the stock shows as landed (#3594) is
+  // done: not told, and no second step beside another entry of its batch.
+  const open = entries.filter((e) => {
+    const item = stateItem(e.batch);
+    return !item || !sentLanded(e, item.quantity, versionOf(item));
+  });
+  for (const entry of open) {
     const current = stateItem(entry.batch);
     if (!current) continue;
-    if (entries.some((e) => e !== entry && e.batch === entry.batch) || stillParked(entry.batch, pantryMod._userId)) {
+    if (open.some((e) => e !== entry && e.batch === entry.batch) || stillParked(entry.batch, pantryMod._userId)) {
       drop(entry.batch, current.name);
       continue;
     }
