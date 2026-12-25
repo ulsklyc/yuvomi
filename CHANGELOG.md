@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
+- **On a wall tablet, the note steps beside the clock instead of dropping onto the programme**
+  (#1955). Where a message would cover the time or date and there is room next to them for the
+  whole message at its normal width, it now moves sideways and stays at the top; at 768 px this
+  keeps the wall mode note off the first programme row. If both sides are free it takes the right
+  one, in right-to-left languages the left one. Phones have no such room and behave as before, and
+  so do messages outside the wall.
 - **A swiped row follows your finger, and a quick flick is enough** (#1804). The row moves with
   the finger up to the width of its action and only then resists. A short, fast flick triggers the
   action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger

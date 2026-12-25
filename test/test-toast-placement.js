@@ -857,6 +857,94 @@ test('#1917, jede Geometrie ohne Dialog: im Bild, und keine Sperrzone verdeckt, 
   assert.ok(moved > 300, `Reichweite: nur ${moved} von 3000 Geometrien bewegten den Stapel`);
 });
 
+/*
+ * #1955: bei 768x1024 wich der Hinweis der Uhr nach UNTEN aus, auf die erste
+ * Programmzeile, obwohl rechts neben der Uhr Platz war. Ohne Dialog tritt er
+ * jetzt zuerst zur Seite - nur, wenn er in seiner vollen Breite mit Abstand
+ * neben die Zone passt, sonst bleibt es bei der senkrechten Lage.
+ */
+const wallTablet = (overrides = {}) => {
+  const stack = box(16, 194, 380, 66);
+  return wallPhone({
+    viewport: { width: 768, height: 1024 },
+    stack,
+    dockedHeight: stack.height,
+    dockedWidth: stack.width,
+    dockedCenter: 384,
+    primary: stack,
+    keepout: [box(23, 23, 300, 70), box(97, 23, 210, 30), box(900, 23, 722, 101)],
+    sidestep: 'right',
+    ...overrides,
+  });
+};
+
+test('#1955: neben der Uhr ist Platz - der Stapel tritt zur Seite und bleibt in seiner Zeile (768x1024)', () => {
+  const decision = chooseToastPlacement(wallTablet());
+  assert.deepEqual(decision, { top: 16, left: 335, covers: false }, 'rechts neben die Uhr, mit Abstand');
+});
+
+test('#1955: in RTL gespiegelt - die Uhr steht rechts, der Stapel tritt nach links', () => {
+  const decision = chooseToastPlacement(wallTablet({
+    keepout: [box(23, 445, 300, 70), box(97, 535, 210, 30), box(900, 23, 722, 101)],
+    sidestep: 'left',
+  }));
+  assert.deepEqual(decision, { top: 16, left: 53, covers: false });
+});
+
+test('#1955: sind beide Seiten frei, gewinnt die Seite der Schreibrichtung am Zeilenende', () => {
+  const narrow = {
+    viewport: { width: 1280, height: 800 },
+    stack: box(16, 450, 380, 66),
+    dockedCenter: 640,
+    keepout: [box(16, 600, 80, 70)],
+  };
+  assert.equal(chooseToastPlacement(wallTablet(narrow))?.left, 692, 'LTR: rechts');
+  assert.equal(chooseToastPlacement(wallTablet({ ...narrow, sidestep: 'left' }))?.left, 208, 'RTL: links');
+});
+
+test('#1955: passt nicht der ganze Stapel in voller Breite daneben, bleibt er bei der senkrechten Lage', () => {
+  // Ein Pixel zu wenig neben der Uhr: 768 - 12 - 380 = 376, die Uhr endet bei 365.
+  const tight = wallTablet({ keepout: [box(23, 23, 342, 70)] });
+  const decision = chooseToastPlacement(tight);
+  assert.deepEqual(decision, chooseToastPlacement({ ...tight, sidestep: null }));
+  assert.equal(decision?.top, 105);
+  assert.equal(decision?.left, undefined);
+  // Und das Telefon: nie ein gequetschter Toast neben der Uhr.
+  const phone = wallPhone({ sidestep: 'right' });
+  assert.deepEqual(chooseToastPlacement(phone), chooseToastPlacement(wallPhone()));
+});
+
+test('#1955, jede Geometrie: der Schritt zur Seite bleibt im Bild und frei, sonst gilt genau die alte Lage', () => {
+  const rnd = lcg(1955);
+  const between = (/** @type {number} */ a, /** @type {number} */ b) => a + (b - a) * rnd();
+  let sideways = 0;
+  for (let i = 0; i < 3000; i += 1) {
+    const vw = Math.round(between(320, 1600));
+    const vh = Math.round(between(320, 1100));
+    const width = Math.min(380, vw - 32);
+    const h = between(40, 200);
+    const stack = box(16, (vw - width) / 2, width, h);
+    const keepout = [box(16, rnd() < 0.5 ? 16 : vw - 316, between(100, 300), between(40, 120))];
+    const input = {
+      viewport: { width: vw, height: vh }, gap: 12, safeTop: 0, safeBottom: 0,
+      stack, dockedHeight: h, dockedWidth: width, dockedCenter: vw / 2, primary: stack,
+      dialogs: [], zones: [], keepout,
+    };
+    const before = chooseToastPlacement(input);
+    const after = chooseToastPlacement({ ...input, sidestep: rnd() < 0.5 ? 'left' : 'right' });
+    if (after?.left === undefined) {
+      assert.deepEqual(after, before, `#${i}`);
+      continue;
+    }
+    sideways += 1;
+    const r = box(after.top, after.left, width, h);
+    assert.equal(after.top, 16, `#${i}: nur seitwaerts`);
+    assert.ok(r.left >= 12 && r.right <= vw - 12, `#${i}: Rand ${r.left}..${r.right} in ${vw}`);
+    assert.ok(keepout.every((z) => !intersects(r, z)), `#${i}: auf der Sperrzone`);
+  }
+  assert.ok(sideways > 300, `Reichweite: nur ${sideways}`);
+});
+
 const KEEPOUT_ATTR = KEEPOUT_SELECTOR.replace(/^\[|\]$/g, '');
 
 /** Die Wand bei 390x844: Uhr oben links, Fuss klebt unten, Hinweis auf der Uhr. */
@@ -919,6 +1007,43 @@ test('#1917: unter einem modalen Dialog zaehlen die Sperrzonen nicht', () => {
   const scene = wallScene({ modal: true });
   const decision = withDom(scene, () => placeToastStack(scene.stack), PHONE);
   assert.equal(decision, null, 'der Hintergrund des Dialogs deckt Uhr und Fuss ab');
+});
+
+/** Die Wand bei 768x1024: Uhr am Zeilenanfang, der Hinweis mittig darueber. */
+function tabletScene({ rtl = false, popover = false } = {}) {
+  const scene = /** @type {any} */ (wallScene());
+  const x = (/** @type {number} */ left, /** @type {number} */ width) => (rtl ? 768 - left - width : left);
+  scene.time.rectBox = box(23, x(23, 300), 300, 70);
+  scene.date.rectBox = box(97, x(23, 210), 210, 30);
+  scene.foot.rectBox = box(900, 23, 722, 101);
+  // Die scrollende Huelle so gross wie das Bild: sie beschneidet die Zonen.
+  scene.body.children[0].rectBox = box(0, 0, 768, 1024);
+  scene.stack.rectBox = box(16, 194, 380, 66);
+  scene.toast.rectBox = scene.stack.rectBox;
+  if (popover) {
+    // Ein nicht modales Popover weit weg vom Stapel.
+    scene.body.add(new FakeEl('div', { attrs: { role: 'dialog' }, rect: /** @type {any} */ (box(500, 100, 200, 100)) }));
+  }
+  const viewport = { clientWidth: 768, clientHeight: 1024, dir: rtl ? 'rtl' : 'ltr' };
+  const decision = withDom(scene, () => placeToastStack(scene.stack), viewport);
+  return {
+    decision,
+    top: parseFloat(scene.stack.props.get('--toast-dock-top')),
+    center: parseFloat(scene.stack.props.get('--toast-dock-center')),
+    width: parseFloat(scene.stack.props.get('--toast-dock-width')),
+  };
+}
+
+test('#1955: placeToastStack setzt die Mitte neben der Uhr, in RTL gespiegelt', () => {
+  const ltr = tabletScene();
+  assert.deepEqual([ltr.top, ltr.center, ltr.width], [16, 525, 380]);
+  const rtl = tabletScene({ rtl: true });
+  assert.deepEqual([rtl.top, rtl.center, rtl.width], [16, 243, 380]);
+});
+
+test('#1955: mit offenem Dialog tritt der Stapel nicht zur Seite', () => {
+  const { top, center } = tabletScene({ popover: true });
+  assert.deepEqual([top, center], [139, 384], 'senkrecht unter das Datum, wie bisher');
 });
 
 // --------------------------------------------------------
