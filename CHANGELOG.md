@@ -166,6 +166,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
+- **One contact with an impossible date no longer stops the birthday import** (#3596). CardDAV can
+  hand over a date such as `1990-00-00`; then no birthday was imported at all, and `1980-02-31` was
+  stored as it stood. Such a contact is now listed among those without a birthday and skipped, and
+  the others are imported.
 - **The area list in Health no longer shows another member's entry as your own** (#3501). The line
   under Vitals, Cycle, Medications, Labs or Activity could name what someone else shares with the
   household, or what you record for them, when it was newer than yours.
