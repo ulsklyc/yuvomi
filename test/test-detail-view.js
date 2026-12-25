@@ -113,11 +113,10 @@ test('im Sheet steht Bearbeiten als Hauptaktion unten, Löschen zurückgenommen 
 // modal.js: das Fundament
 // --------------------------------------------------------
 
-test('modal.js exportiert die Bausteine des Pane-Wechsels', async () => {
+test('der Dialog hat die Bausteine des Pane-Wechsels', async () => {
   assert.match(await modalPart('dirty'), /export function refreshDirtySnapshot\(/);
   assert.match(await modalPart('footer'), /export function mountFooter\(/);
   const door = await modalPart('index');
-  for (const name of ['refreshDirtySnapshot', 'mountFooter', 'updateHeaderAction']) assert.match(door, new RegExp(`^export \\{[^}]*\\b${name}\\b`, 'm'), name);
   assert.match(door, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
   assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
   assert.match(await modalPart('footer'), /export function updateHeaderAction\(/);

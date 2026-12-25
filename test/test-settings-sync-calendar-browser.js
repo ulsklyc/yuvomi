@@ -797,7 +797,7 @@ test('default people: a count that arrives after the page is left, or behind ano
   sheet.answer(`GET ${ENDPOINT}`, { data: { count: 3, token: 'abc', moved: [] } });
   for (const leave of [
     "import('/components/modal.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
-    "import('/components/modal.js').then((m) => m.leaveModalRoute())",
+    "import('/components/modal/lifecycle.js').then((m) => m.leaveModalRoute())",
   ]) {
     await openSync();
     await sheet.hold(ENDPOINT);

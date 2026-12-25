@@ -5,7 +5,8 @@
  */
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { mountFooter, openModal, updateHeaderAction } from '/components/modal.js';
+import { openModal } from '/components/modal.js';
+import { mountFooter, updateHeaderAction } from '/components/modal/footer.ts';
 import { draw, elementsOf } from '/utils/lit-draw.ts';
 import { detailFooterEl, withPrimaryEdit } from './footer.ts';
 import { switchToForm } from './form-switch.ts';

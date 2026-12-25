@@ -33,6 +33,8 @@ import { openComponentPage } from './component-harness.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const MODAL = '/components/modal.js';
+/** The part the router imports: page signal and route change. */
+const LIFECYCLE = '/components/modal/lifecycle.js';
 
 /** @type {Awaited<ReturnType<typeof startHarness>>} */
 let harness;
@@ -65,8 +67,8 @@ afterEach(async (t) => {
     document.getElementById('main-content')?.remove();
     // A case that bound a page signal and failed before unbinding it must not
     // leave every later context aborted.
-    (await import(modalPath)).bindModalsToPage?.(null);
-  }, home, MODAL);
+    (await import(modalPath)).bindModalsToPage(null);
+  }, home, LIFECYCLE);
   await components.clear();
   assert.deepEqual(components.takeErrors(), [], 'the page reported errors');
 });
@@ -87,7 +89,7 @@ function inPage(fn, ...args) {
   // A CDP expression like components.render(): the app's CSP forbids eval in
   // the page, and the harness keeps that CSP.
   const expression = `(async () => {
-    const modal = await import(${JSON.stringify(MODAL)});
+    const modal = { ...await import(${JSON.stringify(MODAL)}), ...await import(${JSON.stringify(LIFECYCLE)}) };
     return (${fn.toString()})(modal, ...${JSON.stringify(args)});
   })()`;
   return /** @type {Promise<T>} */ (components.page.evaluate(expression));
@@ -629,7 +631,7 @@ function withFasting(fn, args) {
       document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
     }
     if (!document.getElementById('main-content')) document.body.insertAdjacentHTML('beforeend', '<div id="main-content"><section class="page-a"></section></div>');
-    const modal = await import(${JSON.stringify(MODAL)});
+    const modal = { ...await import(${JSON.stringify(MODAL)}), ...await import(${JSON.stringify(LIFECYCLE)}) };
     const fasting = await import('/components/fasting-controls.js');
     return (${fn.toString()})(fasting, modal, ${JSON.stringify(args ?? null)});
   })()`;

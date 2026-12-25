@@ -120,7 +120,8 @@ const pointerClick = (target, pointerType = 'mouse') => makeEvent('click', { tar
 /** Ein per Tastatur ausgeloester Klick: leere Zeigerart, detail 0. */
 const keyboardClick = (target) => makeEvent('click', { target, pointerType: '', detail: 0 });
 
-const { armPointerDeadTime, openModal, closeModal, whenModalClosed, captureModalContext, captureOpenContext, isModalContextCurrent, askOverModal, isOwnModalOpen } = await import('../public/components/modal.js');
+const { armPointerDeadTime } = await import('../public/components/modal/dead-time.ts');
+const { openModal, closeModal, whenModalClosed, captureModalContext, captureOpenContext, isModalContextCurrent, askOverModal, isOwnModalOpen } = await import('../public/components/modal.js');
 
 // --------------------------------------------------------
 // 1) Die Sperre selbst - mit eigener Uhr, ohne openModal

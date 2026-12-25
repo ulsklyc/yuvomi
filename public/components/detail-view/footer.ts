@@ -2,11 +2,11 @@
  * Module: the footer of a read view (phase 4, R3, lit-html)
  * Purpose: the actions of the entry as one row of buttons, edit as the one primary button at its end,
  *          rare actions behind one menu.
- * Dependencies: /i18n.js, /components/modal.js (dockNextModal), /utils/popover-menu.ts, ./close.ts
+ * Dependencies: /i18n.js, /components/modal/dock.ts, /utils/popover-menu.ts, ./close.ts
  */
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { dockNextModal } from '/components/modal.js';
+import { dockNextModal } from '/components/modal/dock.ts';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { closeDetailView } from './close.ts';

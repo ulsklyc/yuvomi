@@ -37,7 +37,7 @@ import { emptyStateEl, mountLoadError } from '/utils/empty-state.ts';
 import { t } from '/i18n.js';
 import { swapContent } from '/utils/content-swap.ts';
 import { setBulkPill, clearBulkPill, setBulkPane } from '/utils/bulk-pill.ts';
-import { dockNextModal } from '/components/modal.js';
+import { dockNextModal } from '/components/modal/dock.ts';
 import { onceOverlaysClosed } from '/utils/overlay-history.ts';
 
 type DetailId = string | number | null | undefined;
