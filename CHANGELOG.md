@@ -135,6 +135,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   created itself appeared under its internal key, for example `hund_katze`, even after renaming it.
   `GET /api/v1/dashboard` now also returns the name (`categoryName`, `topExpenseCategoryName`); the
   key stays as it was.
+- **Switching an event between all-day and timed reaches Google Calendar again** (#3409). Yuvomi sent
+  only the new kind of start and end, Google kept the old one next to it and refused the event with
+  "Invalid start time."
 - **The price summary under a shopping list no longer leaves a separator dot at a line end**
   (#3277). On a phone the line wraps, and a dot stayed behind or started the next line. The
   three amounts are now set apart by space alone.
@@ -170,6 +173,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
+- **One contact with an impossible date no longer stops the birthday import** (#3596). CardDAV can
+  hand over a date such as `1990-00-00`; then no birthday was imported at all, and `1980-02-31` was
+  stored as it stood. Such a contact is now listed among those without a birthday and skipped, and
+  the others are imported.
 - **The area list in Health no longer shows another member's entry as your own** (#3501). The line
   under Vitals, Cycle, Medications, Labs or Activity could name what someone else shares with the
   household, or what you record for them, when it was newer than yours.
