@@ -123,7 +123,9 @@ function appleConnectForm(): HTMLElement {
       })}
     </div>
     <div id="apple-connect-error" class="form-error" role="alert" hidden></div>
-    <button type="submit" class="btn btn--primary" id="apple-connect-btn">${t('settings.appleConnectBtn')}</button>
+    <div class="settings-form-actions">
+      <button type="submit" class="btn btn--primary" id="apple-connect-btn">${t('settings.appleConnectBtn')}</button>
+    </div>
   </form>`) as HTMLFormElement[];
   return form;
 }
