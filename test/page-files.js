@@ -198,6 +198,13 @@ export function settingsLeafSource(path) {
     .replace(/\basync\(/g, 'async (');
 }
 
+/** One settings sheet read as a whole: `<name>.ts`, then its parts in `<name>/`. @param {string} name @returns {string} */
+export function settingsSheetSource(name) {
+  const parts = join(PAGES_DIR, '../settings/pages', name);
+  const files = existsSync(parts) ? readdirSync(parts).sort().map((file) => `${name}/${file}`) : [];
+  return [`${name}.ts`, ...files].map(settingsLeafSource).join('\n');
+}
+
 /**
  * TRANSITIONAL (goes with healthSource and componentSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
@@ -264,7 +271,7 @@ const HEALTH_PART_ORDER = [
   'state.ts', 'types.ts', 'common.ts', 'access.ts', 'vitals-state.ts', 'charts.ts', 'panels.ts', 'fab.ts', 'detail-chrome.ts',
   'areas-nav.ts', 'area-status.ts', 'index.ts', 'views/vitals.ts', 'ui-parts.ts', 'views/vitals-cards.ts',
   'undo-delete.ts', 'views/vital-sheet.ts', 'views/vital-chart.ts', 'dialogs/vital.ts', 'reload.ts', 'format.ts',
-  'views/meds-model.ts', 'views/meds.ts', 'views/meds-doses.ts', 'dialogs/med-log.ts', 'dialogs/med.ts',
+  'views/meds-model.ts', 'views/meds.ts', 'views/meds-doses.ts', 'views/meds-history.ts', 'dialogs/med-log.ts', 'dialogs/med.ts',
   'views/labs-model.ts', 'views/labs.ts', 'dialogs/lab.ts', 'views/activity-model.ts', 'views/activity.ts',
   'dialogs/activity.ts', 'views/prevention-model.ts', 'views/prevention.ts', 'dialogs/prevention.ts',
   'views/nutrition-model.ts', 'views/nutrition.ts', 'dialogs/nutrition.ts', 'views/overview-model.ts',

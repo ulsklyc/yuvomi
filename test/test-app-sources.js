@@ -58,7 +58,7 @@ test('each floor stands close to the tree and bites', () => {
 });
 
 test('the directories are derived, and a new folder is among them', () => {
-  assert.deepEqual(appSourceDirs('settings'), ['settings', 'settings/pages', 'settings/pages/personal-account', 'settings/pages/personal-appearance', 'settings/shell']);
+  assert.deepEqual(appSourceDirs('settings'), ['settings', 'settings/pages', 'settings/pages/modules-active', 'settings/pages/modules-calendar', 'settings/pages/modules-navigation', 'settings/pages/personal-account', 'settings/pages/personal-appearance', 'settings/pages/sync-calendar', 'settings/shell']);
 });
 
 test('TypeScript without its types keeps every line where it was', () => {

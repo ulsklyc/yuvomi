@@ -23,7 +23,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { installGlobals, settle, stage } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, orCleanUp } from './overview-harness/stage.js';
 import { parseHtml } from './fake-dom.js';
 import { mountedMarkup } from './lit-markup.js';
 
@@ -129,14 +129,25 @@ export async function renderBirthdays({
     __motionStub: (/** @type {string} */ name, /** @type {any} */ target, /** @type {any} */ opts) => { motion.push([name, target, opts]); },
     __undoStub: (/** @type {{ commit: (o?: unknown) => Promise<void> }} */ opts) => { undos.push(opts); },
   });
-  setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
-  const page = await import('../public/pages/birthdays/index.ts');
-  pageState = page.__test.state;
-  pageStart ??= structuredClone({ ...pageState, _container: null, _md: null, _search: null });
-  Object.assign(pageState, structuredClone(pageStart));
   const controller = new AbortController();
-  const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
-  await settle(40);
+  const restore = async () => {
+    for (const undo of undos.splice(0)) await undo.commit({ keepalive: false });
+    controller.abort();
+    if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  const { page, rendering } = await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+    const page = await import('../public/pages/birthdays/index.ts');
+    pageState = page.__test.state;
+    pageStart ??= structuredClone({ ...pageState, _container: null, _md: null, _search: null });
+    Object.assign(pageState, structuredClone(pageStart));
+    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await settle(40);
+    return { page, rendering };
+  });
   return {
     container, doc: s.doc, asked, opened, sheets, motion, stage: s, state: pageState, rendering, birthdays: page.__test,
     /**
@@ -150,14 +161,7 @@ export async function renderBirthdays({
       await settle(20);
       return /** @type {FakeElement} */ (el);
     },
-    async restore() {
-      for (const undo of undos.splice(0)) await undo.commit({ keepalive: false });
-      controller.abort();
-      if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

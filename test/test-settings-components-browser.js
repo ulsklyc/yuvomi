@@ -280,7 +280,15 @@ const kitchen = async (fields = {}) => {
   await components.render('/settings/pages/modules-kitchen.js', async (root, mod) => {
     const win = /** @type {any} */ (window);
     win.__toasts = [];
-    win.yuvomi = { showToast: (/** @type {string} */ text, /** @type {string} */ kind) => win.__toasts.push([text, kind]) };
+    for (const id of ['toast-container-polite', 'toast-container-assertive']) {
+      document.getElementById(id)?.remove();
+      const region = Object.assign(document.createElement('div'), { id });
+      document.body.append(region);
+      new MutationObserver((records) => records.forEach(({ addedNodes }) => addedNodes.forEach((node) => {
+        const el = /** @type {Element} */ (node);
+        if (el.classList?.contains('toast')) win.__toasts.push([el.querySelector('span')?.textContent, [...el.classList].find((name) => name.startsWith('toast--'))?.slice('toast--'.length)]);
+      }))).observe(region, { childList: true });
+    }
     await mod.render(root, { user: { id: 1, role: 'admin' } });
   });
 };
