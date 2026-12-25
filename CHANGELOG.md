@@ -97,6 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   iCloud note is hidden while you move the events into a calendar that does not upload there. In the API,
   `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
   and refuses fields it does not know, instead of ignoring them.
+- **A tap behind an open sheet only closes it** (#3574). On a touch screen the same tap also hit the
+  page under the sheet, so closing an event in the calendar selected another day.
 - **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
   the finished fast stayed open, and saving there was refused.
 - **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**
