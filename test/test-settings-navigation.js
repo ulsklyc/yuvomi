@@ -795,6 +795,40 @@ test('Einstellungen: ein Sofort-Schalter im Formular hinterlaesst keinen offenen
   });
 });
 
+// #3454: Im Kalender ein Datum gewaehlt (kein Tippen) meldet den offenen Stand
+// trotzdem an. `<yuvomi-datepicker>` schreibt den Wert programmatisch ins
+// Textfeld und dispatcht dann selbst 'input'/'change' auf SICH (_emit() in
+// datepicker.js) - beide untrusted, weil dispatchEvent() das nicht anders
+// kann. `mark()` wies bislang JEDES untrusted-Ereignis ab, egal von wo: das
+// trifft auch einen echten Griff in den Kalender. Die programmatische Seite
+// (Profil laden, ein Blatt neu zeichnen) ruft dagegen NIE _emit() - der
+// value-Setter des Elements emittiert nicht (siehe set value() in
+// datepicker.js) - also ist jedes 'change'/'input' DIESES Elements schon
+// Nutzerarbeit, nie ein programmatischer Wert.
+test('Einstellungen: ein im Kalender gewaehltes Datum (kein Tippen) meldet den offenen Stand an (#3454)', async () => {
+  await withGuardEnv(async (/** @type {any} */ { guard, leave }) => {
+    const { container, form, fire } = guardFakes();
+    guard.watchLeafForms(container);
+    const datepickerField = { tagName: 'YUVOMI-DATEPICKER', closest: (/** @type {any} */ sel) => (sel === 'form' ? form : null) };
+    fire('change', datepickerField, false);
+    assert.equal(leave.hasLeaveGuard(), true,
+      '<yuvomi-datepicker> dispatcht nur auf echte Nutzerwahl hin (_emit()) - auch untrusted zaehlt es als Arbeit');
+  });
+});
+
+// Gegenprobe zum Test darueber: ein programmatisch gesetzter Wert (API-Laden,
+// Neuzeichnen) geht NIE ueber _emit() und loest also gar kein Ereignis aus -
+// trifft die Oberflaeche trotzdem eines von aussen (ein fremdes untrusted
+// 'change', nicht vom Element selbst dispatcht), bleibt die alte Regel.
+test('Einstellungen: ein fremdes untrusted-Ereignis bleibt abgewiesen, auch wenn es ein Formularfeld trifft (#3454, Gegenprobe)', async () => {
+  await withGuardEnv(async (/** @type {any} */ { guard, leave }) => {
+    const { container, field, fire } = guardFakes();
+    guard.watchLeafForms(container);
+    fire('change', field(), false);
+    assert.equal(leave.hasLeaveGuard(), false, 'ein normales Feld bleibt bei der alten Regel: untrusted = programmatisch');
+  });
+});
+
 // R24 (E11): die Rechte-Matrix speichert jede Wahl sofort und hat keinen
 // Entwurf mehr - sie meldet nichts an, und es gibt nichts zu verlieren. Der
 // Weg fuer Blaetter ohne Formular (`trackLeafEdits`, R15 A7 P1-1) hatte damit
