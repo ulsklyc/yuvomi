@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "El servidor rechazó el inicio de sesión. Comprueba el nombre de usuario y la contraseña.",
         "remoteErrorStatus": "El servidor respondió con el estado {{status}}.",
         "remoteErrorUnreachable": "No se puede acceder al servidor. Comprueba la dirección y si el servidor está en marcha.",
+        "remoteErrorRedirect": "El servidor remite a una dirección sin cifrar (http). Yuvomi no la sigue porque el servidor está configurado con https.",
         "remoteErrorFailed": "La solicitud al servidor ha fallado.",
         "caldavErrorAccountChanged": "La cuenta acaba de cambiarse en otro lugar. Vuelve a guardar.",
         "caldavErrorAccountGone": "Esta cuenta de CalDAV ya no existe.",

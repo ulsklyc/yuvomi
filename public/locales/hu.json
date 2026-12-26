@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "A szerver elutasította a bejelentkezést. Ellenőrizd a felhasználónevet és a jelszót.",
         "remoteErrorStatus": "A szerver {{status}} állapottal válaszolt.",
         "remoteErrorUnreachable": "A szerver nem érhető el. Ellenőrizd a címet, és hogy fut-e a szerver.",
+        "remoteErrorRedirect": "A kiszolgáló titkosítatlan címre (http) mutat. A Yuvomi ezt nem követi, mert a kiszolgáló https címmel van megadva.",
         "remoteErrorFailed": "A szerverhez intézett kérés sikertelen.",
         "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra.",
         "caldavErrorAccountGone": "Ez a CalDAV-fiók már nem létezik.",

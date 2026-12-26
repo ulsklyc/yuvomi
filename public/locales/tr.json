@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "Sunucu oturum açmayı reddetti. Kullanıcı adını ve parolayı kontrol edin.",
         "remoteErrorStatus": "Sunucu {{status}} durumuyla yanıt verdi.",
         "remoteErrorUnreachable": "Sunucuya ulaşılamıyor. Adresi ve sunucunun çalışıp çalışmadığını kontrol edin.",
+        "remoteErrorRedirect": "Sunucu şifrelenmemiş bir adrese (http) yönlendiriyor. Sunucu https ile girildiği için Yuvomi bu adrese gitmez.",
         "remoteErrorFailed": "Sunucuya yapılan istek başarısız oldu.",
         "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin.",
         "caldavErrorAccountGone": "Bu CalDAV hesabı artık yok.",

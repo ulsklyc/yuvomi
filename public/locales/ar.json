@@ -4061,6 +4061,7 @@
         "remoteErrorAuthFailed": "رفض الخادم تسجيل الدخول. تحقق من اسم المستخدم وكلمة المرور.",
         "remoteErrorStatus": "أجاب الخادم بالحالة {{status}}.",
         "remoteErrorUnreachable": "تعذر الوصول إلى الخادم. تحقق من العنوان ومن أن الخادم يعمل.",
+        "remoteErrorRedirect": "يحيل الخادم إلى عنوان غير مشفّر (http). لا يتبعه Yuvomi لأن الخادم مُدخل بعنوان https.",
         "remoteErrorFailed": "فشل الطلب إلى الخادم.",
         "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى.",
         "caldavErrorAccountGone": "حساب CalDAV هذا لم يعد موجودًا.",

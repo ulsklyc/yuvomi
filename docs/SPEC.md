@@ -3633,17 +3633,23 @@ UNIQUE constraint: `(base_url, org_id)` — allows multiple Papra organizations 
 **DMS integration:** Admins connect a DMS instance (Paperless-ngx or Papra), then search it and **link** existing DMS documents into the Documents module as `external`/`dms` references (no duplication of the binary), or **push** a local or WebDAV-backed document into the DMS. Only `storage_backend = 'dms'` means a document is already stored in the DMS. All DMS operations (account management, search, link, push) are **admin-only**; searching the DMS is gated because it would otherwise bypass the per-document `restricted`/`private` visibility boundaries. Linked documents are previewed/downloaded by proxying the DMS live. The adapter layer (`server/services/dms/`) is provider-pluggable; Paperless-ngx and Papra are the two built-in adapters. For **Paperless-ngx**, a search term carrying an `asn:` prefix (e.g. `asn:123`, `asn 123`, `asn#123`) is resolved as an exact **Archive Serial Number (ASN)** lookup (`?archive_serial_number=`) instead of a full-text query, so a stamped ASN maps straight to the single matching document rather than a noisy title/content result set. A **bare number** is ambiguous (it may be a stamped ASN, but equally a street number, year or invoice number in the title), so it runs both queries in parallel and returns the ASN hit first, followed by the deduplicated full-text results, capped at the requested limit. A failing ASN lookup does not fail the search: the full-text results still come back.
 
 **Target validation (#809):** the account's `base_url` is checked before every outbound request, in
-`server/services/dms/guard.js`. Every adapter method routes through it — including Papra's
-`testConnection()`, which builds its own request and would otherwise be the one gap. `DMS_ALLOW_PRIVATE_NETWORK`
-governs it and defaults to `true`, like the switches for the WebDAV backup and Immich: a DMS is
-self-hosted by definition and normally sits on the same LAN or Docker network, so shipping this as an
-opt-in would have cut off virtually every existing connection. Only an explicit `false` or `0` turns
-the guard on; a typo leaves a working setup working. When on, the hostname is checked against the
-blocklist before DNS and **every** resolved address is validated, so one public address next to a
-private one does not pass. This is a pre-flight check of the configured URL, not the per-connection
-anti-rebinding lookup `server/utils/http.js` provides: the adapters need `FormData` and `res.json()`,
-which `safeRequest()` does not offer, and global `fetch()` has no per-connection `lookup`. That
-residual gap is documented in the module header.
+`server/services/dms/guard.js`, and `server/utils/remote-fetch.js` checks the address of every connection
+again when it is made, redirects included. The adapters have no other way out: `createDmsFetch()` is their
+`fetch()`. `DMS_ALLOW_PRIVATE_NETWORK` governs private targets and defaults to `true`, like the switches for
+the WebDAV backup and Immich: a DMS is self-hosted by definition and normally sits on the same LAN or Docker
+network, so shipping this as an opt-in would have cut off virtually every existing connection. Only an
+explicit `false` or `0` limits the connection to public targets; a typo leaves a working setup working. Then
+the hostname is checked against the blocklist before DNS and **every** resolved address is validated, so one
+public address next to a private one does not pass. Whatever the switch says, a link-local address is no
+target, a DMS on a public address cannot redirect into the private network, and one entered with `https` is
+never asked over `http`. CalDAV, CardDAV and the iCloud connection use the same `remote-fetch.js` without the
+switch. Without it (or with the switch at its default) the first DNS answer of a run decides whether the
+entered server stands at home or outside, and its name is then asked only at addresses of that kind: one
+with a public and a private address is asked at the private one. An address with an embedded IPv4 (DNS64,
+`64:ff9b::/96`) is judged by that IPv4, except with `DMS_ALLOW_PRIVATE_NETWORK=false`, which refuses
+such an address altogether. The limit: whoever lets the name of their server resolve to a
+private address from the start of a run counts as a server at home; only `DMS_ALLOW_PRIVATE_NETWORK=false`
+closes that, and CalDAV and CardDAV have no such switch.
 
 ### Paperless saved-view folders
 

@@ -3947,6 +3947,7 @@
         "remoteErrorAuthFailed": "Сервер отклонил вход. Проверьте имя пользователя и пароль.",
         "remoteErrorStatus": "Сервер ответил со статусом {{status}}.",
         "remoteErrorUnreachable": "Сервер недоступен. Проверьте адрес и работает ли сервер.",
+        "remoteErrorRedirect": "Сервер направляет на незашифрованный адрес (http). Yuvomi не переходит по нему, потому что сервер указан с https.",
         "remoteErrorFailed": "Запрос к серверу не удался.",
         "caldavErrorAccountChanged": "Учётную запись только что изменили в другом месте. Сохраните ещё раз.",
         "caldavErrorAccountGone": "Этой учётной записи CalDAV больше нет.",

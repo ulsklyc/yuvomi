@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "Máy chủ đã từ chối đăng nhập. Hãy kiểm tra tên người dùng và mật khẩu.",
         "remoteErrorStatus": "Máy chủ đã trả lời với trạng thái {{status}}.",
         "remoteErrorUnreachable": "Không thể kết nối tới máy chủ. Hãy kiểm tra địa chỉ và máy chủ có đang chạy không.",
+        "remoteErrorRedirect": "Máy chủ chuyển đến một địa chỉ không mã hóa (http). Yuvomi không đi theo vì máy chủ được nhập với https.",
         "remoteErrorFailed": "Yêu cầu tới máy chủ đã thất bại.",
         "caldavErrorAccountChanged": "Tài khoản vừa được thay đổi ở nơi khác. Vui lòng lưu lại.",
         "caldavErrorAccountGone": "Tài khoản CalDAV này không còn tồn tại.",

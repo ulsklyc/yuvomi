@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "De server heeft de aanmelding geweigerd. Controleer gebruikersnaam en wachtwoord.",
         "remoteErrorStatus": "De server antwoordde met status {{status}}.",
         "remoteErrorUnreachable": "De server is niet bereikbaar. Controleer het adres en of de server draait.",
+        "remoteErrorRedirect": "De server verwijst naar een onversleuteld adres (http). Yuvomi volgt dat niet, omdat de server met https is ingevoerd.",
         "remoteErrorFailed": "Het verzoek aan de server is mislukt.",
         "caldavErrorAccountChanged": "Het account is zojuist elders gewijzigd. Sla opnieuw op.",
         "caldavErrorAccountGone": "Dit CalDAV-account bestaat niet meer.",

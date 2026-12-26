@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "Serveren avviste påloggingen. Sjekk brukernavn og passord.",
         "remoteErrorStatus": "Serveren svarte med status {{status}}.",
         "remoteErrorUnreachable": "Serveren kan ikke nås. Sjekk adressen og om serveren kjører.",
+        "remoteErrorRedirect": "Serveren viser til en ukryptert adresse (http). Yuvomi følger den ikke, fordi serveren er lagt inn med https.",
         "remoteErrorFailed": "Forespørselen til serveren mislyktes.",
         "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt.",
         "caldavErrorAccountGone": "Denne CalDAV-kontoen finnes ikke lenger.",

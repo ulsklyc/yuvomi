@@ -3739,6 +3739,7 @@
         "remoteErrorAuthFailed": "سرور ورود را رد کرد. نام کاربری و رمز عبور را بررسی کنید.",
         "remoteErrorStatus": "سرور با وضعیت {{status}} پاسخ داد.",
         "remoteErrorUnreachable": "سرور در دسترس نیست. نشانی را بررسی کنید و اینکه سرور در حال اجراست.",
+        "remoteErrorRedirect": "سرور به یک نشانی رمزنگاری‌نشده (http) ارجاع می‌دهد. Yuvomi آن را دنبال نمی‌کند، چون سرور با https وارد شده است.",
         "remoteErrorFailed": "درخواست به سرور ناموفق بود.",
         "caldavErrorAccountChanged": "این حساب همین حالا جای دیگری تغییر کرد. لطفاً دوباره ذخیره کنید.",
         "caldavErrorAccountGone": "این حساب CalDAV دیگر وجود ندارد.",

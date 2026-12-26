@@ -3965,6 +3965,7 @@
         "remoteErrorAuthFailed": "Serwer odrzucił logowanie. Sprawdź nazwę użytkownika i hasło.",
         "remoteErrorStatus": "Serwer odpowiedział statusem {{status}}.",
         "remoteErrorUnreachable": "Serwer jest nieosiągalny. Sprawdź adres i czy serwer działa.",
+        "remoteErrorRedirect": "Serwer kieruje na nieszyfrowany adres (http). Yuvomi go nie używa, ponieważ serwer podano z https.",
         "remoteErrorFailed": "Żądanie do serwera nie powiodło się.",
         "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie.",
         "caldavErrorAccountGone": "To konto CalDAV już nie istnieje.",

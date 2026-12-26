@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "The server rejected the sign-in. Check the username and password.",
         "remoteErrorStatus": "The server answered with status {{status}}.",
         "remoteErrorUnreachable": "The server cannot be reached. Check the address and whether the server is running.",
+        "remoteErrorRedirect": "The server points to an unencrypted address (http). Yuvomi does not follow it, because the server is entered with https.",
         "remoteErrorFailed": "The request to the server failed.",
         "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again.",
         "caldavErrorAccountGone": "This CalDAV account no longer exists.",

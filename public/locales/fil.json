@@ -3739,6 +3739,7 @@
         "remoteErrorAuthFailed": "Tinanggihan ng server ang pag-sign in. Suriin ang username at password.",
         "remoteErrorStatus": "Sumagot ang server ng status na {{status}}.",
         "remoteErrorUnreachable": "Hindi maabot ang server. Suriin ang address at kung tumatakbo ang server.",
+        "remoteErrorRedirect": "Itinuturo ng server ang isang address na hindi naka-encrypt (http). Hindi ito sinusundan ng Yuvomi dahil https ang inilagay para sa server.",
         "remoteErrorFailed": "Nabigo ang kahilingan sa server.",
         "caldavErrorAccountChanged": "Kababago lang ng account sa ibang lugar. Pakisave muli.",
         "caldavErrorAccountGone": "Wala na ang CalDAV account na ito.",

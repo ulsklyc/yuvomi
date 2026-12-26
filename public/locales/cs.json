@@ -3839,6 +3839,7 @@
         "remoteErrorAuthFailed": "Server odmítl přihlášení. Zkontrolujte uživatelské jméno a heslo.",
         "remoteErrorStatus": "Server odpověděl stavem {{status}}.",
         "remoteErrorUnreachable": "Server není dostupný. Zkontrolujte adresu a zda server běží.",
+        "remoteErrorRedirect": "Server odkazuje na nešifrovanou adresu (http). Yuvomi ji nepoužije, protože server je zadán s https.",
         "remoteErrorFailed": "Požadavek na server selhal.",
         "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu.",
         "caldavErrorAccountGone": "Tento účet CalDAV už neexistuje.",

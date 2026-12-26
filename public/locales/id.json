@@ -3739,6 +3739,7 @@
         "remoteErrorAuthFailed": "Server menolak proses masuk. Periksa nama pengguna dan kata sandi.",
         "remoteErrorStatus": "Server menjawab dengan status {{status}}.",
         "remoteErrorUnreachable": "Server tidak dapat dijangkau. Periksa alamat dan apakah server sedang berjalan.",
+        "remoteErrorRedirect": "Server mengarahkan ke alamat yang tidak terenkripsi (http). Yuvomi tidak mengikutinya karena server dimasukkan dengan https.",
         "remoteErrorFailed": "Permintaan ke server gagal.",
         "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi.",
         "caldavErrorAccountGone": "Akun CalDAV ini sudah tidak ada.",

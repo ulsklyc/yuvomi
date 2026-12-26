@@ -748,8 +748,9 @@ const ICS_NAME = '`calendar_subscription_name_invalid` (400, `name` is empty or 
 // A refusal of the foreign server comes as its class, never its text (Phase 0
 // section H, remoteFailure in server/utils/http.js).
 const REMOTE_FAILURE = 'a refusal of the server answers 502 with `remote_auth_failed` (HTTP 401/403), '
-  + '`remote_http_status` (another HTTP status, `params.status`), `remote_unreachable` (network, TLS or timeout) '
-  + 'or `remote_failed`, the class in `detail` (`HTTP 401`, `ECONNREFUSED`, `timeout`), never the server\'s text';
+  + '`remote_http_status` (another HTTP status, `params.status`), `remote_unreachable` (network, TLS or timeout), '
+  + '`remote_redirect_refused` (entered with https, the server leads to http on another host) '
+  + 'or `remote_failed`, the class in `detail` (`HTTP 401`, `ECONNREFUSED`, `timeout`, `redirect`), never the server\'s text';
 
 const CASE_REASONS = {
   '/api/v1/calendar/caldav/accounts': {

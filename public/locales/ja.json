@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "サーバーがサインインを拒否しました。ユーザー名とパスワードを確認してください。",
         "remoteErrorStatus": "サーバーはステータス {{status}} で応答しました。",
         "remoteErrorUnreachable": "サーバーに接続できません。アドレスとサーバーが稼働しているかを確認してください。",
+        "remoteErrorRedirect": "サーバーが暗号化されていないアドレス（http）を指しています。サーバーは https で登録されているため、Yuvomi はそのアドレスに接続しません。",
         "remoteErrorFailed": "サーバーへのリクエストに失敗しました。",
         "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
         "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",

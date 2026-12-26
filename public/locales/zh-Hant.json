@@ -3721,6 +3721,7 @@
         "remoteErrorAuthFailed": "伺服器拒絕了登入。請檢查使用者名稱和密碼。",
         "remoteErrorStatus": "伺服器回應的狀態為 {{status}}。",
         "remoteErrorUnreachable": "無法連線到伺服器。請檢查位址以及伺服器是否正在執行。",
+        "remoteErrorRedirect": "伺服器指向未加密的位址 (http)。由於伺服器是以 https 輸入，Yuvomi 不會連線到該位址。",
         "remoteErrorFailed": "對伺服器的請求失敗。",
         "caldavErrorAccountChanged": "此帳戶剛在其他地方被變更。請再儲存一次。",
         "caldavErrorAccountGone": "此 CalDAV 帳戶已不存在。",
