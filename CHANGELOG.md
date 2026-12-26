@@ -56,6 +56,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
   Caps Lock note at sign-in use a darker warning tone.
 - **The pin of a note names its note for screen readers** (#1506).
+- **More refusals show a translated sentence instead of the server's English one** (#1669): changing
+  someone else's event series, deleting a household member's contact, taking back someone else's
+  reward decision, and fasting without the right to it.
 
 ## [2.102.0] - 2026-12-26
 
