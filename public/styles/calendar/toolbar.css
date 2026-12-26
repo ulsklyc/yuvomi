@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Kalender-Toolbar (Navigation + Ansichts-Umschalter)
  * -------------------------------------------------------- */
@@ -43,6 +43,17 @@
 @media (min-width: 768px) {
   .cal-toolbar__label {
     flex: 0 1 15rem;
+  }
+}
+
+/* From 1024px the period is the title of the head: size, weight, least width and edge come from
+ * `.page-toolbar--period-as-title` (typography.css, layout/page-toolbar.css). */
+@media (min-width: 1024px) {
+  .cal-toolbar__label {
+    min-width: revert-layer;
+    font-size: revert-layer;
+    font-weight: revert-layer;
+    text-align: revert-layer;
   }
 }
 

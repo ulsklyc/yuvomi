@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { componentSource, pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
 import { isStylePart } from '../scripts/build/css-parts.ts';
@@ -2096,10 +2096,7 @@ const PENDING = {
   // sichtbaren Zeilenaktionen und jede Textkapsel in einer Zeile rot.
   // Leer seit R24 S10: die Leiste des Dokumentbetrachters traegt Knoepfe mit
   // Wort (G4-Dokumente-P3-3), keine geliehenen `.row-action` mehr.
-  // Bestand, erst seit dem Umbau auf lit-html sichtbar (Phase 4, R2): die Zeile eines
-  // Kalender-Abos zeigt Abgleichen, Stift und Papierkorb. Der alte Bau setzte jeden Knopf in
-  // einer eigenen Anweisung zusammen, dort endete fuer den Scanner je eine Zone.
-  'row-action-count': { 'public/settings/pages/personal-calendar-subscriptions.ts': 1 },
+  'row-action-count': {},
   'row-text-capsule': {},
   // --- R21 (Critique 2026-10-21), D10 Zeilen-Endzone, nur nach UNTEN. ---
   // Leer seit #2152: die Verwalter (Abo-Kategorien und Zahlungsarten, Familie)
@@ -2108,8 +2105,7 @@ const PENDING = {
   // #2152 ist er dort ein `.row-action.list-row__drag` und damit gezaehlt.
   // Gegen den Stand vor R21 rot gesehen: Einkauf (Griff vor dem Mehr-Knopf).
   'row-endzone-order': {},
-  // Bestand: dieselben Verwalter-, Formular- und Kommentarzeilen mit Stift und
-  // Papierkorb wie row-danger-visible; dazu zwei benannte Ausnahmen in
+  // Was bleibt, ist keine Zeile mit zwei Handlungen: zwei benannte Ausnahmen in
   // documents.js - die Leiste der KARTE (renderActions: Auge, Herunterladen;
   // in der Zeile blendet documents.css das Auge aus) und die Werkzeugleiste
   // des Betrachters (wie row-action-count) - und housekeeping.js, wo zwei
@@ -2118,12 +2114,9 @@ const PENDING = {
   // #2152: Tag-Verwalter und Abo-Verwalter fuehren Umbenennen und Loeschen im
   // Mehr-Knopf.
   'row-primary-count': {
-    'public/components/task-detail.ts': 1,
     'public/pages/documents/dialogs/viewer.ts': 1,
     'public/pages/documents/views/card.ts': 1,
-    'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping/views/staff.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
   'row-chevron-with-menu': {},
@@ -2140,16 +2133,10 @@ const PENDING = {
   // ueber ihren Mehr-Knopf. R19 Schritt 4: der Kategorien-Verwalter auch.
   // #2152: Tag-Verwalter, Abo-Verwalter, Familie (Mitglied entfernen,
   // Einladung widerrufen) ebenso.
-  'row-danger-visible': {
-    'public/components/task-detail.ts': 1,
-    'public/pages/contacts/dialogs/form-parts.ts': 1,
-    'public/pages/health/dialogs/lab.ts': 1,
-    'public/pages/health/dialogs/med.ts': 1,
-    'public/pages/health/views/fasting.ts': 1,
-    'public/settings/pages/admin-api.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
-    'public/utils/ingredient-row.ts': 1,
-  },
+  // #1800: Kommentare, Fasten-Verlauf, Abos, API-Tokens, Laborwerte und
+  // Einnahmeplan loeschen ueber den Mehr-Knopf. Leer seit der Entscheidung zu
+  // den Eingabezeilen (EXCEPTIONS unten): ab hier ist jede neue rot.
+  'row-danger-visible': {},
   'search-field': {},
   'list-rows': {
     // Die drei Selektoren von `.list-rows` selbst. Kein Markup rendert die
@@ -2264,6 +2251,20 @@ const RULES = {
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
 };
 
+/**
+ * Benannte Ausnahmen, kein Bestand: sie bleiben, weil DESIGN.md sie nennt.
+ * Eine neue Zeile hier braucht dort einen Satz.
+ * @type {Record<string, Record<string, number>>}
+ */
+const EXCEPTIONS = {
+  // D10: Eingabezeilen im offenen Formular (Telefon und E-Mail am Kontakt, Zutat) behalten ihr
+  // sichtbares x, es nimmt nur eine noch nicht gespeicherte Eingabe weg (Ulas 2026-12-25, #1800).
+  'row-danger-visible': {
+    'public/pages/contacts/dialogs/form-parts.ts': 1,
+    'public/utils/ingredient-row.ts': 1,
+  },
+};
+
 function census(rule) {
   const { files, scan } = RULES[rule];
   const out = {};
@@ -2297,7 +2298,7 @@ for (const rule of Object.keys(RULES)) {
     const pending = PENDING[rule];
     const problems = [];
     for (const [file, hits] of Object.entries(census(rule))) {
-      const allowed = pending[file] ?? 0;
+      const allowed = (pending[file] ?? 0) + (EXCEPTIONS[rule]?.[file] ?? 0);
       if (hits.length > allowed) {
         problems.push(`${file}: ${hits.length} Funde, erlaubt ${allowed}\n    `
           + hits.map((h) => `${h.line ? `:${h.line} ` : ''}${h.what}`).join('\n    '));
@@ -2309,11 +2310,11 @@ for (const rule of Object.keys(RULES)) {
   test(`${rule}: die Ausnahmeliste ist aktuell (sinkt nur; rot = ein Fix wirkt, Integration streicht)`, () => {
     const now = census(rule);
     const stale = [];
-    for (const [file, allowed] of Object.entries(PENDING[rule])) {
+    for (const [file, allowed] of [...Object.entries(PENDING[rule]), ...Object.entries(EXCEPTIONS[rule] ?? {})]) {
       const count = now[file]?.length ?? 0;
       if (count < allowed) stale.push(`${file}: ${allowed} -> ${count}${count === 0 ? ' (Zeile loeschen)' : ''}`);
     }
-    assert.deepEqual(stale, [], `PENDING['${rule}'] nachziehen:\n  ${stale.join('\n  ')}`);
+    assert.deepEqual(stale, [], `PENDING/EXCEPTIONS['${rule}'] nachziehen:\n  ${stale.join('\n  ')}`);
   });
 }
 
@@ -2930,9 +2931,7 @@ test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie 
 });
 
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
-  const view = componentSource('detail-view');
-  assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
-  assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
+  // Das Falten selbst misst test:detail-view-browser.
   assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
   // Die Rezepte: test-recipes-page.js, am Leseblatt.
 });

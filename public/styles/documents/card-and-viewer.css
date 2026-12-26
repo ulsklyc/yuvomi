@@ -895,6 +895,13 @@
     font-size: var(--text-sm);
   }
 
+  /* The label darkens under the pointer like every quiet button (layout/buttons.css, #3704). */
+  @media (hover: hover) {
+    .document-viewer__info-toggle:hover {
+      color: revert-layer;
+    }
+  }
+
   .document-viewer__meta .document-viewer__info-chevron {
     display: block;
     width: var(--space-4);

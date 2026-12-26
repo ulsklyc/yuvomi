@@ -17,6 +17,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { litDocument, nodesMarkup } from './lit-markup.js';
 import { routerSource } from './page-files.js';
 import { installGlobals, PlainEvent, settle, withStage } from './overview-harness/stage.js';
 
@@ -28,8 +29,8 @@ const page = await import('../public/settings/pages/admin-displays.ts');
 async function pageHtml() {
   let html = '';
   const container = {
-    replaceChildren() { html = ''; },
-    insertAdjacentHTML(_where, chunk) { html += chunk; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { html = nodesMarkup(nodes); },
     querySelector: () => null,
   };
   await page.render(/** @type {any} */ (container));

@@ -79,6 +79,7 @@ export {
   markTodoOutboundForRoutes as markTodoOutbound,
   recurrenceFollowupTargetForRoutes as recurrenceFollowupTarget,
   handOverForeignSeriesForRoutes as handOverForeignSeries,
+  holdsForeignMaster,
   takeBackForeignSeriesForRoutes as takeBackForeignSeries,
 } from './caldav-todo-outbound/queue.js';
 export {
