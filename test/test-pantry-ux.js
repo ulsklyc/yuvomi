@@ -1927,7 +1927,7 @@ test('#1891: taking 0.5 l sends the amount, the row and the product total follow
       if (path.endsWith('/take')) {
         // The user moves to another module while the take runs: its receipt keeps the mark from before.
         toastShow.endModuleFeedback();
-        return { data: { ...dachboden, quantity: dachboden.quantity - body.amount }, taken: body.amount };
+        return { data: { data: { ...dachboden, quantity: dachboden.quantity - body.amount }, taken: body.amount }, replayed: false };
       }
       return { data: { ...dachboden, quantity: dachboden.quantity + body.amount } };
     },
@@ -1995,7 +1995,7 @@ test('#1891: more than is in stock is said before the tap, and after it the toas
     post: async (/** @type {string} */ path, /** @type {any} */ body) => {
       sent.push([path, body]);
       return path.endsWith('/take')
-        ? { data: { ...itemOf(1), quantity: 0 }, taken: 2 }
+        ? { data: { data: { ...itemOf(1), quantity: 0 }, taken: 2 }, replayed: false }
         : { data: { ...itemOf(1), quantity: 2 } };
     },
   };
@@ -2108,7 +2108,7 @@ test('#1891: the amount is read in the writing of the household, not of the brow
   G.__apiStub = {
     post: async (/** @type {string} */ _path, /** @type {any} */ body) => {
       sent.push(body.amount);
-      return { data: { ...itemOf(1), quantity: 1 }, taken: body.amount };
+      return { data: { data: { ...itemOf(1), quantity: 1 }, taken: body.amount }, replayed: false };
     },
   };
   G.__closeModal = () => true;
@@ -2177,7 +2177,7 @@ test('#1891: one Idempotency-Key per dialog - kept when the answer never came, n
     const { panel, on } = takePanel({ '#pantry-take-amount': '0.5' });
     opened[0].onSave(panel);
     const submit = async () => { await on['#pantry-take-form submit']({ preventDefault() {} }); await settled(); };
-    answers.push(fail(0), fail(503), fail(409, { reason: 'idempotency_in_progress' }), fail(400), () => ({ data: { ...itemOf(1), quantity: 1.5 }, taken: 0.5 }));
+    answers.push(fail(0), fail(503), fail(409, { reason: 'idempotency_in_progress' }), fail(400), () => ({ data: { data: { ...itemOf(1), quantity: 1.5 }, taken: 0.5 }, replayed: false }));
     await submit();
     const first = sent[0].key;
     assert.match(first, /^[0-9a-f]{32}$/, 'a key goes with the first take');
@@ -2195,7 +2195,7 @@ test('#1891: one Idempotency-Key per dialog - kept when the answer never came, n
     P.openTakeModal(itemOf(1));
     const second = takePanel({ '#pantry-take-amount': '0.5' });
     opened[1].onSave(second.panel);
-    answers.push(fail(0), () => ({ data: { ...itemOf(1), quantity: 1 }, taken: 1 }));
+    answers.push(fail(0), () => ({ data: { data: { ...itemOf(1), quantity: 1 }, taken: 1 }, replayed: false }));
     await second.on['#pantry-take-form submit']({ preventDefault() {} });
     await settled();
     const open = sent[5].key;
@@ -2223,7 +2223,7 @@ test('#1891: taking exactly what is there says "used up"; a batch deleted meanwh
   G.__apiStub = {
     post: async () => {
       if (gone) throw Object.assign(new Error('gone'), { status: 404, data: { error: 'Item not found.' } });
-      return { data: { ...itemOf(1), quantity: 0 }, taken: 2 };
+      return { data: { data: { ...itemOf(1), quantity: 0 }, taken: 2 }, replayed: false };
     },
     get: async (/** @type {string} */ path) => { calls.push(`GET ${path}`); return { data: [], products: [], locations: [], categories: [] }; },
   };

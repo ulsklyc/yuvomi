@@ -85,9 +85,7 @@ export function openTakeModal(item: PantryItem) {
   // One Idempotency-Key per dialog (#2069, the rule of a dose): a second tap
   // after an answer that never came sends the same key, and the server answers
   // with the first take instead of taking a second time.
-  // `openKey`: the key of the last try whose outcome stayed open, so that the
-  // answer to its retry is known to be maybe a replay (submitTake).
-  const attempt: { key: string; amount: number | null; openKey: string | null } = { key: randomIdempotencyKey(), amount: null, openKey: null };
+  const attempt: { key: string; amount: number | null } = { key: randomIdempotencyKey(), amount: null };
   /**
    * This dialog's own handle from openModal() (#3059): the answer closes this
    * dialog and no other, the successor of captureModalContext(). Set before the
@@ -167,10 +165,10 @@ function takeAmountOf(input: HTMLInputElement | null) {
 /**
  * Sends the amount; the server subtracts.
  * @param {HTMLElement} panel
- * @param {{ key: string, amount: number | null, openKey?: string | null }} [attempt] the dialog's key (openTakeModal)
+ * @param {{ key: string, amount: number | null }} [attempt] the dialog's key (openTakeModal)
  * @param {DialogHandle | null} [dialog] the take dialog's handle (openTakeModal)
  */
-export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: { key: string; amount: number | null; openKey?: string | null } = { key: randomIdempotencyKey(), amount: null }, dialog: DialogHandle | null = null) {
+export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: { key: string; amount: number | null } = { key: randomIdempotencyKey(), amount: null }, dialog: DialogHandle | null = null) {
   // A dialog overtaken by a change of rights: the POST would end in a 403.
   if (readOnly()) return;
   const form = panel.querySelector<HTMLFormElement>('#pantry-take-form');
@@ -211,21 +209,21 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     // In the batch's queue (#3307): after a step's PATCH already on its way,
     // and with the state updated before the next write of the batch starts.
     // The retry of a try whose outcome stayed open, with its key: if the first
-    // try was booked, the server answers with ITS receipt (Idempotent-Replayed),
-    // a snapshot from before every write since, and what the waiting step was
-    // counted from is unknown again. `taken` in it still holds; the quantity
-    // is read from the server instead (#3307).
-    const mayBeReplay = attempt.openKey === attempt.key;
+    // try was booked, the server answers with ITS receipt and says so
+    // (`replayed`, #3339/6), a snapshot from before every write since, and what
+    // the waiting step was counted from is unknown again. `taken` in it still
+    // holds; the quantity is read from the server instead (#3307). Was the
+    // first try not booked, the retry is an ordinary take.
     const res = await queueBooking(item.id, { kind: 'take', amount }, async (signal) => {
       try {
-        const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key }, signal });
+        const { data: answer, replayed } = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key }, signal, withReplay: true });
         if (signal.aborted) return answer;
         // A 200 whose body broke off on the way comes out of apiFetch() as
-        // `null` (#3307): the take may be booked, and nothing was read. An open
+        // `data: null` (#3307): the take may be booked, and nothing was read. An open
         // outcome (status 0) like the recipe's take (#3288): the dialog stays,
         // and the next tap sends the same key.
         if (!answer?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
-        if (mayBeReplay) {
+        if (replayed) {
           stepFell = markStockUnknown(item.id);
         } else {
           stepFell = applyServerQuantity(item.id, answer.data, { kind: 'take', amount: normalizePantryQuantity(answer.taken, { fallback: 0 }) });
@@ -291,10 +289,8 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     if (writeTimedOut(err)) stepFell = markStockUnknown(item.id);
     // An answer that never came (network, 5xx, still running): the take may
     // have been booked, so a second tap keeps the key. Any other refusal
-    // booked nothing, and a new tap is a new take. A 429 keeps the key but
-    // books nothing either: its retry is no possible replay (#3339/12).
+    // booked nothing, and a new tap is a new take.
     if (!outcomeUnknown(err as { status?: number })) attempt.key = randomIdempotencyKey();
-    else if (stockOutcomeOpen(err)) attempt.openKey = attempt.key;
     failed(err, stepFell);
     // The batch is gone (deleted elsewhere): the list shows what is there.
     if ((err as { status?: number })?.status === 404) {
