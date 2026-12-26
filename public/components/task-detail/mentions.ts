@@ -80,6 +80,10 @@ export function wireMentionSuggest(field: HTMLTextAreaElement, ctx: CommentConte
   // NEUEN Position ein (aus „@Ann" mit Cursor hinter dem zweiten Zeichen wurde
   // „@Anna nn"), und am Textanfang verschluckte sie stumm den Zeilenumbruch.
   field.addEventListener('keyup', (e) => {
+    // While the list is open, keydown keeps ArrowUp and ArrowDown from moving
+    // the caret: they move the choice, and sync() would put it back on the
+    // first name (#3713). The other keys do move the caret.
+    if (box && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) sync();
   });
   field.addEventListener('click', sync);

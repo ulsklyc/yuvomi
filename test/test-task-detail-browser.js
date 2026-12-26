@@ -443,16 +443,18 @@ test('mentions: an @ offers the people, arrows choose, Enter takes one, and the 
   await components.page.keyboard.type(' @l');
   assert.deepEqual(await offered(), [['Leo Berg', 'true', true], ['Lea', 'false', false]]);
   assert.deepEqual(await components.page.$eval('.task-comment__suggest', (el) => [el.getAttribute('role'), el.parentElement?.className]), ['listbox', 'task-comments__field']);
-  const down = (/** @type {'ArrowDown' | 'ArrowUp'} */ key) => components.page.keyboard.down(key);
+  const down = (/** @type {'ArrowDown' | 'ArrowUp'} */ key) => components.page.keyboard.press(key);
   await down('ArrowDown');
   assert.deepEqual(await offered(), [['Leo Berg', 'false', false], ['Lea', 'true', true]]);
   await down('ArrowDown');
   assert.equal((await offered())[0][2], true, 'round and round');
   await down('ArrowUp');
-  // Taken with the arrow still down: its release reads the caret again.
+  assert.equal((await offered())[1][2], true, 'and back round');
+  await down('ArrowUp');
+  // Taken with the arrow still down: its release reads the caret again and must not reopen the list.
+  await components.page.keyboard.down('ArrowDown');
   await components.page.keyboard.press('Enter');
   await components.page.keyboard.up('ArrowDown');
-  await components.page.keyboard.up('ArrowUp');
   const value = () => components.page.$eval(area, (el) => { const a = /** @type {HTMLTextAreaElement} */ (el); return [a.value, a.selectionStart]; });
   const [text, caret] = await value();
   assert.deepEqual([String(text).trimEnd(), caret, await count('.task-comment__suggest')], ['mail a@l @Lea', String(text).length, 0]);
