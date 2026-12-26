@@ -18,14 +18,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   password in `.env`, the account counted as not set up. Apple's usual address is now the default;
   an address you set comes first. **Installations with name and password but no address start
   syncing with this update, in both directions.**
+- **A member who only set an availability status can be deleted again** (#3745). That status alone
+  counted as something others still need, so the account was deactivated instead. It now goes with
+  the account.
+- **Extensions show their texts in Portuguese (Brazil) and Traditional Chinese** (#3744). Their
+  `pt-BR.json` and `zh-Hant.json` were skipped.
 - **Deleting a changed occurrence no longer deletes its whole CalDAV or iCloud series unasked**
   (#3760). An occurrence that was moved or renamed on its own shares one entry with its series at
   the provider, and deleting it took the series along. Yuvomi now offers to delete the whole series
   and asks first; if you may not delete the series, it says so. Integrations get 409 with reason
   `calendar_foreign_series_occurrence`. Deleting the series removes its changed occurrences at once.
+- **An event without a start date is not saved** (#3714). After clearing the date, an all-day event
+  was saved with the old one, and a timed event failed without saying why. The empty field is now
+  marked, for new and existing events.
+- **"Edit" in the menu of a task opens the form** (#3736). It opened the read view, where "Edit" had
+  to be chosen a second time. Tapping the title still opens the read view.
+- **A wall tablet can tick a task off after opening it** (#3353). The opened task offered nothing
+  there. It now has "Done by ...", which asks who did it, as the task list already does.
 - **A deleted occurrence stays deleted when its series goes to CalDAV or iCloud** (#3761). The first
   upload left the deleted days out, so they were back in the calendar there. A series uploaded
   before this update keeps them; delete those days there.
+- **A reminder that rings again makes itself heard in Firefox and Safari** (#3734). While its first
+  notification was still on screen, those browsers replaced it silently.
+- **The buttons that revoke access say what they end** (#3699). In Settings, each names its API token
+  or wall tablet for screen readers, and the question before a tablet is cut off names it too.
 - **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
   in Health and the row of today's birthday now show the same surface under the pointer as every
   other row, and today's birthday also shows the press. On a phone-sized window the details button
