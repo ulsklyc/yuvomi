@@ -460,7 +460,7 @@ export function registerTaskReadRoutes(router: any) {
     FROM tasks t
     LEFT JOIN users u ON t.assigned_to = u.id
     LEFT JOIN users cu ON t.created_by = cu.id
-    WHERE ${taskScopeWhere('t', { includeFuture: !!include_future })}
+    WHERE ${taskScopeWhere('t', { includeFuture: !!include_future, indexParent: false })}
   `;
     const params = [];
 
@@ -557,7 +557,9 @@ export function registerTaskReadRoutes(router: any) {
       CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1
                       WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
       t.due_date ASC NULLS LAST,
-      t.created_at DESC
+      t.created_at DESC,
+      -- Ties stand in creation order, whichever index the filters pick.
+      t.id ASC
   `;
 
     const rows = db.get().prepare(sql).all(...params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
