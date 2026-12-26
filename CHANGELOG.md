@@ -8,8 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **Split expenses** (#3740). Settlements, recurring expenses and member changes stay with the
-  group whose dialog you opened, even if a delayed search selects another group.
+- **Split expenses** (#3740). New expenses, settlements, recurring expenses and member changes stay
+  with the group whose dialog you opened, even if a delayed search selects another group.
 
 ## [2.102.0] - 2026-12-26
 

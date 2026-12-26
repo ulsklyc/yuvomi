@@ -159,6 +159,7 @@ function switchGroup() {
 }
 
 for (const { name, open, path, fields } of [
+  { name: 'expense', open: () => split.openExpenseModal(null), path: 'expenses', fields: { payer_id: '1', title: 'Hotel' } },
   { name: 'settlement', open: split.openSettlementModal, path: 'settlements', fields: { payer_id: '1', payee_id: '3' } },
   { name: 'recurring', open: () => split.openRecurringModal(null), path: 'recurring', fields: { payer_id: '1', frequency: 'monthly', next_run_date: '2099-01-01' } },
   { name: 'member', open: split.openMemberModal, path: 'members', fields: { member_ref: 'user:4', role: 'guest' } },
@@ -187,6 +188,25 @@ test('#3740: editing a group keeps an existing admin and adds only the new membe
   assert.deepEqual(gesendet[1].daten, { user_id: 4, role: 'guest' });
 });
 
+test('#3740: a guest created from the member dialog joins the group of that dialog', async () => {
+  const { panel } = formular({ formId: '#split-guest-form' });
+  panel.formDaten = () => ({ display_name: 'Sam' });
+  const fromMemberDialog = async () => {
+    const page = /** @type {{ __openModal: (opts: { onSave: (panel: unknown) => void }) => void }} */ (/** @type {unknown} */ (globalThis));
+    const next = page.__openModal;
+    let toGuest = () => {};
+    page.__openModal = (opts) => opts.onSave({
+      querySelector: (/** @type {string} */ sel) => sel === '#split-new-guest'
+        ? { addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ fn) => { toGuest = fn; } } : null,
+    });
+    try { await split.openMemberModal(); } finally { page.__openModal = next; }
+    switchGroup();
+    toGuest();
+  };
+  const { gesendet } = await speichern(fromMemberDialog, panel);
+  assert.deepEqual(gesendet.map(({ pfad }) => pfad), ['/split-expenses/groups/2/guests']);
+});
+
 test('#3740: no dialog opens with stale members while the new group loads', async () => {
   const before = { ...split.state };
   Object.assign(split.state, {
@@ -205,6 +225,11 @@ test('#3740: no dialog opens with stale members while the new group loads', asyn
     split.openGuestModal();
     split.openSettlementModal();
     split.openRecurringModal(null);
+    split.openExpenseModal();
+    assert.deepEqual(opened, []);
+    // Loaded now, but the expense belongs to the group before: these are not its members.
+    split.state.activityGroupId = 5;
+    split.openExpenseModal({ id: 7, group_id: 2, title: 'Hotel', amount: '12.00', currency: 'EUR', splits: [] });
     assert.deepEqual(opened, []);
   } finally {
     clearPermissions();

@@ -64,7 +64,7 @@ export async function openMemberModal() {
     `),
     onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-member')?.addEventListener('click', () => closeModal());
-      panel.querySelector('#split-new-guest')?.addEventListener('click', () => openGuestModal());
+      panel.querySelector('#split-new-guest')?.addEventListener('click', () => openGuestModal(groupId));
       panel.querySelector('#split-member-form')?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         if (readOnly()) return;
@@ -91,8 +91,8 @@ export async function openMemberModal() {
   });
 }
 
-export function openGuestModal() {
-  const groupId = loadedGroupId();
+/** The member dialog passes its own group on: the page behind may have gone to another (#3740). */
+export function openGuestModal(groupId = loadedGroupId()) {
   if (readOnly() || !groupId) return;
   openSharedModal({
     title: t('splitExpenses.createGuest'),
