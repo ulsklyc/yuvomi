@@ -1,20 +1,20 @@
+import { html, nothing } from 'lit-html';
 import { recipeProviders } from '/api.js';
 import { t } from '/i18n.js';
+import { draw, elementsOf, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 import { captureModalContext, closeModal, confirmModal, openModal, refocusAfterRender } from '/components/modal.js';
 import {
-  createInlineError,
   createRetryState,
   createStatusSummary,
-  settingRowHtml,
-  settingSwitchRowHtml,
+  formRowTemplate,
+  settingRowTemplate,
+  settingSwitchRowTemplate,
 } from '/settings/components.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
-import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
-
-/** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */
-import { esc, REQUIRED_MARK } from '/utils/html.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 type RecipeProviderAccount = {
@@ -54,10 +54,6 @@ function builtInMealTypeLabel(mealType: string) {
 // recipes.sourceMealie/sourceTandoor in jeder Locale unübersetzt bleiben).
 function providerLabel(provider: string) {
   return provider === 'tandoor' ? 'Tandoor' : 'Mealie';
-}
-
-function showToast(message: string, tone = 'default') {
-  window.yuvomi?.showToast(message, tone);
 }
 
 /* DER SATZ DER APP, NIE DER DES SERVERS (#1909). Bis dahin zeigte jeder
@@ -139,8 +135,7 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
     ? preferences.meal_type_names
     : {};
 
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.sectionMeals')}</h2>
       <!-- EIN FORMULAR-DIALEKT (R19, Critique 2026-10-16): hier stand eine
@@ -153,23 +148,23 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
            Hinweis als Gruppenfuss. -->
       <h3 class="settings-card__title settings-group__title">${t('settings.mealTypesLabel')}</h3>
       <div class="row-carrier settings-group meal-type-toggles" id="meal-type-toggles">
-        ${MEAL_TYPES.map((mealType) => settingSwitchRowHtml({
+        ${MEAL_TYPES.map((mealType) => settingSwitchRowTemplate({
           label: builtInMealTypeLabel(mealType),
           checked: visibleMealTypes.includes(mealType),
           attrs: { value: mealType },
-        })).join('')}
+        }))}
       </div>
       <p class="form-hint settings-group__footer">${t('settings.mealTypesHint')}</p>
       <h3 class="settings-card__title settings-group__title">${t('settings.mealTypeNamesLabel')}</h3>
       <div class="row-carrier settings-group meal-type-names" id="meal-type-names">
-        ${MEAL_TYPES.map((mealType) => settingRowHtml({
+        ${MEAL_TYPES.map((mealType) => settingRowTemplate({
           label: builtInMealTypeLabel(mealType),
           labelFor: `meal-name-${mealType}`,
-          control: `<input class="form-input" type="text" id="meal-name-${mealType}"
+          control: html`<input class="form-input" type="text" id="meal-name-${mealType}"
                      data-meal-name="${mealType}" maxlength="${MAX_MEAL_TYPE_NAME}"
-                     value="${esc(mealTypeNames[mealType] ?? '')}"
-                     placeholder="${esc(builtInMealTypeLabel(mealType))}">`,
-        })).join('')}
+                     ${fieldDefault(mealTypeNames[mealType] ?? '')}
+                     placeholder="${builtInMealTypeLabel(mealType)}">`,
+        }))}
       </div>
       <p class="form-hint settings-group__footer">${t('settings.mealTypeNamesHint')}</p>
       <p class="form-hint settings-group__footer">${t('settings.kitchenExternalHint')}</p>
@@ -181,7 +176,7 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
         <p class="settings-card-description">${t('settings.recipeProvidersDescription')}</p>
         <div id="recipe-provider-accounts" class="settings-sync-accounts"></div>
         <div class="settings-form-actions">
-          <button type="button" class="btn btn--primary" id="recipe-provider-add-account-btn">
+          <button type="button" class="btn btn--primary" id="recipe-provider-add-account-btn" @click=${() => openProviderAddModal(container)}>
             ${t('settings.recipeProviderAddAccount')}
           </button>
         </div>
@@ -190,167 +185,151 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
   `);
 }
 
-function renderProviderAccount(container: HTMLElement, account: RecipeProviderAccount, refresh: () => Promise<unknown>) {
-  const card = document.createElement('article');
-  card.className = 'caldav-account-item';
+type Refresh = () => Promise<unknown>;
 
-  const details = [providerLabel(account.provider), lastSyncDetail(account.lastSync), account.baseUrl];
-  if (account.lastError) details.push(t('settings.recipeProviderLastError', { message: lastErrorSentence(account) }));
-
-  const syncBtn = document.createElement('button');
-  syncBtn.type = 'button';
-  syncBtn.className = 'btn btn--secondary btn--sm';
-  syncBtn.textContent = t('settings.syncNow');
-  syncBtn.addEventListener('click', async () => {
-    syncBtn.disabled = true;
-    try {
-      // syncAccount() wirft nie bei einem fehlgeschlagenen Provider-Abruf (Netzwerk/
-      // Auth) - der Fehler steckt dann in result.data.failed/error, HTTP bleibt 200.
-      // Nur ein echter Request-Fehler (Server down, 500) landet im catch.
-      //
-      // Der Toast sagt den Satz der App, nie den Text des Abrufs (#1909): der
-      // ist der rohe Fehler des Adapters, englisch. Die Ursache steht nach dem
-      // Nachladen gleich darunter an der Karte des Kontos, als Satz ihres
-      // Falls (lastErrorSentence).
-      const res = await recipeProviders.syncAccount(account.id);
-      if (res.data?.failed) {
-        showToast(t('settings.recipeProviderSyncFailed'), 'danger');
-      } else {
-        showToast(t('settings.recipeProviderSyncSuccess'), 'success');
-      }
-      await refresh();
-    } catch (err) {
-      showToast(errorSentence(err, 'settings.recipeProviderSyncFailed'), 'danger');
-      // Das Konto gibt es nicht mehr: die Liste kommt frisch, statt eine Karte
-      // stehen zu lassen, deren Knopf beim naechsten Versuch genauso scheitert.
-      if (isGone(err)) await refresh();
-      else syncBtn.disabled = false;
-    }
-  });
-
-  card.appendChild(createStatusSummary({
-    title: account.name,
-    status: account.lastError
-      ? t('settings.notConnected')
-      : (account.lastSync ? t('settings.connected') : t('settings.notConnected')),
-    details,
-    action: syncBtn,
-    tone: account.lastError ? 'danger' : (account.lastSync ? 'success' : 'neutral'),
-  }));
-
-  const actions = document.createElement('div');
-  actions.className = 'caldav-account-actions';
-
-  const editLinkBtn = document.createElement('button');
-  editLinkBtn.type = 'button';
-  editLinkBtn.className = 'btn btn--ghost btn--sm';
-  editLinkBtn.textContent = t('settings.recipeProviderEditLink');
-  editLinkBtn.addEventListener('click', () => openProviderLinkModal(account, refresh));
-  actions.appendChild(editLinkBtn);
-
-  const enableBtn = document.createElement('button');
-  enableBtn.type = 'button';
-  enableBtn.className = 'btn btn--ghost btn--sm';
-  enableBtn.textContent = account.enabled ? t('settings.recipeProviderDisable') : t('settings.recipeProviderEnable');
-  enableBtn.addEventListener('click', async () => {
-    enableBtn.disabled = true;
-    try {
-      await recipeProviders.updateAccount(account.id, { enabled: !account.enabled });
-      await refresh();
-    } catch (err) {
-      showToast(errorSentence(err), 'danger');
-      if (isGone(err)) await refresh();
-      else enableBtn.disabled = false;
-    }
-  });
-  actions.appendChild(enableBtn);
-
-  const deleteBtn = document.createElement('button');
-  deleteBtn.type = 'button';
-  deleteBtn.className = 'btn btn--danger-outline btn--sm';
-  deleteBtn.textContent = t('common.delete');
-  deleteBtn.addEventListener('click', async () => {
-    // Löschen des Accounts löscht per FK-Kaskade auch alle von ihm gespiegelten
-    // Rezepte - der Hinweis nennt das explizit, sonst verschwinden Rezepte
-    // scheinbar grundlos aus dem Essensplan.
-    const confirmed = await confirmModal(
-      t('settings.disconnectAccountConfirmTitle', { name: account.name }),
-      {
-        detail: t('settings.recipeProviderDeleteAccountConfirm', { count: account.recipeCount ?? 0 }),
-        confirmLabel: t('common.delete'),
-        danger: true,
-      },
-    );
-    if (!confirmed) return;
-    try {
-      await deleteAccountUnlessGone(account.id);
-      showToast(t('settings.recipeProviderAccountDeleted'), 'success');
-      await refresh();
-      refocusAfterRender();
-    } catch (err) {
-      showToast(errorSentence(err), 'danger');
-    }
-  });
-  actions.appendChild(deleteBtn);
-
-  card.appendChild(actions);
-  container.appendChild(card);
+/** Schreibt fuer ein Konto: der Knopf wartet, ein Fehler gibt ihn frei. Gibt es das Konto nicht mehr,
+ *  kommt die Liste frisch, statt eine Karte stehen zu lassen, deren Knopf genauso scheitert. */
+async function accountAction(event: Event, refresh: Refresh, action: () => Promise<unknown>, failed?: string) {
+  const button = event.currentTarget as HTMLButtonElement;
+  button.disabled = true;
+  try {
+    await action();
+    await refresh();
+  } catch (err) {
+    showToast(errorSentence(err, failed), 'danger');
+    if (isGone(err)) await refresh();
+    else button.disabled = false;
+  }
 }
 
-function openProviderLinkModal(account: ProviderAccountLink, refresh: () => Promise<unknown>) {
+/**
+ * syncAccount() wirft nie bei einem fehlgeschlagenen Provider-Abruf (Netzwerk/
+ * Auth) - der Fehler steckt dann in result.data.failed/error, HTTP bleibt 200.
+ * Nur ein echter Request-Fehler (Server down, 500) wirft.
+ *
+ * Der Toast sagt den Satz der App, nie den Text des Abrufs (#1909): der
+ * ist der rohe Fehler des Adapters, englisch. Die Ursache steht nach dem
+ * Nachladen gleich darunter an der Karte des Kontos, als Satz ihres
+ * Falls (lastErrorSentence).
+ */
+async function syncProvider(id: number) {
+  const res = await recipeProviders.syncAccount(id);
+  if (res.data?.failed) showToast(t('settings.recipeProviderSyncFailed'), 'danger');
+  else showToast(t('settings.recipeProviderSyncSuccess'), 'success');
+}
+
+async function deleteProvider(account: RecipeProviderAccount, refresh: Refresh) {
+  // Löschen des Accounts löscht per FK-Kaskade auch alle von ihm gespiegelten
+  // Rezepte - der Hinweis nennt das explizit, sonst verschwinden Rezepte
+  // scheinbar grundlos aus dem Essensplan.
+  const confirmed = await confirmModal(
+    t('settings.disconnectAccountConfirmTitle', { name: account.name }),
+    {
+      detail: t('settings.recipeProviderDeleteAccountConfirm', { count: account.recipeCount ?? 0 }),
+      confirmLabel: t('common.delete'),
+      danger: true,
+    },
+  );
+  if (!confirmed) return;
+  try {
+    await deleteAccountUnlessGone(account.id);
+    showToast(t('settings.recipeProviderAccountDeleted'), 'success');
+    await refresh();
+    refocusAfterRender();
+  } catch (err) {
+    showToast(errorSentence(err), 'danger');
+  }
+}
+
+function providerCard(account: RecipeProviderAccount, refresh: Refresh): Markup {
+  const details = [providerLabel(account.provider), lastSyncDetail(account.lastSync), account.baseUrl];
+  if (account.lastError) details.push(t('settings.recipeProviderLastError', { message: lastErrorSentence(account) }));
+  const sync = (event: Event) => accountAction(event, refresh, () => syncProvider(account.id), 'settings.recipeProviderSyncFailed');
+  const toggle = (event: Event) => accountAction(event, refresh, () => recipeProviders.updateAccount(account.id, { enabled: !account.enabled }));
+  const connected = !account.lastError && account.lastSync;
+
+  return html`<article class="caldav-account-item">${createStatusSummary({
+    title: account.name,
+    status: t(connected ? 'settings.connected' : 'settings.notConnected'),
+    details,
+    action: elementsOf(html`<button type="button" class="btn btn--secondary btn--sm" @click=${sync}>${t('settings.syncNow')}</button>`)[0],
+    tone: account.lastError ? 'danger' : (account.lastSync ? 'success' : 'neutral'),
+  })}<div class="caldav-account-actions"
+    ><button type="button" class="btn btn--ghost btn--sm" @click=${() => openProviderLinkModal(account, refresh)}>${t('settings.recipeProviderEditLink')}</button
+    ><button type="button" class="btn btn--ghost btn--sm" @click=${toggle}>${t(account.enabled ? 'settings.recipeProviderDisable' : 'settings.recipeProviderEnable')}</button
+    ><button type="button" class="btn btn--danger-outline btn--sm" @click=${() => deleteProvider(account, refresh)}>${t('common.delete')}</button
+  ></div></article>`;
+}
+
+/** Eine Zeile der beiden Dialoge (R19, B7): der Hinweis unter ihrem Etikett traegt die Id `<id>-hint`. */
+const dialogField = ({ id, label, control, hint = '', required = false, field = true }: {
+  id: string; label: string; control: Markup; hint?: string; required?: boolean; field?: boolean;
+}): Markup => formRowTemplate({
+  label, labelFor: id, labelExtra: required ? foreign(REQUIRED_MARK) : nothing,
+  description: hint, descriptionId: `${id}-hint`, control, field,
+});
+
+/** Eine Meldung im Dialog, unter seinen Feldern. */
+function dialogError(form: HTMLElement, message: string | null) {
+  const line = form.querySelector<HTMLElement>('.form-error')!;
+  if (message !== null) line.textContent = message;
+  line.hidden = message === null;
+}
+
+const fieldText = (form: HTMLElement, id: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!.value;
+
+function openProviderLinkModal(account: ProviderAccountLink, refresh: Refresh) {
   openModal({
     title: t('settings.recipeProviderEditLink'),
     size: 'sm',
-    content: `
-      <form id="recipe-provider-link-form" novalidate autocomplete="off">
-        ${/* Derselbe Zeilen-Dialekt wie die Blaetter (R19, B7). */ ''}
-        ${formRowsHtml(formRowHtml({
-          label: t('settings.recipeProviderExternalUrlLabel'), labelFor: 'recipe-provider-link-external-url', field: true,
-          description: t('settings.recipeProviderExternalUrlHint', { provider: providerLabel(account.provider) }),
-          descriptionId: 'recipe-provider-link-external-url-hint',
-          control: `<input class="form-input" type="url" id="recipe-provider-link-external-url" aria-describedby="recipe-provider-link-external-url-hint" placeholder="https://cook.example.com" value="${esc(account.externalUrl ?? '')}" />`,
-        }))}
+    mount: (body: HTMLElement) => draw(body, html`
+      <form id="recipe-provider-link-form" novalidate autocomplete="off" @submit=${(event: Event) => saveProviderLink(event, account.id, refresh)}>
+        <div class="form-rows">${dialogField({
+          id: 'recipe-provider-link-external-url', label: t('settings.recipeProviderExternalUrlLabel'),
+          hint: t('settings.recipeProviderExternalUrlHint', { provider: providerLabel(account.provider) }),
+          control: html`<input class="form-input" type="url" id="recipe-provider-link-external-url" aria-describedby="recipe-provider-link-external-url-hint" placeholder="https://cook.example.com" ${fieldDefault(account.externalUrl ?? '')} />`,
+        })}</div>
         <div id="recipe-provider-link-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" id="recipe-provider-link-cancel">${t('common.cancel')}</button>
+          <button type="button" class="btn btn--secondary" id="recipe-provider-link-cancel" @click=${() => closeModal({ force: true })}>${t('common.cancel')}</button>
           <button type="submit" class="btn btn--primary">${t('common.save')}</button>
         </div>
-      </form>
-    `,
-    onSave: (panel) => {
-      const form = panel.querySelector('#recipe-provider-link-form');
-      const errorEl = panel.querySelector('#recipe-provider-link-error');
-      panel.querySelector('#recipe-provider-link-cancel')?.addEventListener('click', () => closeModal({ force: true }));
-
-      form.addEventListener('submit', async (e: Event) => {
-        e.preventDefault();
-        errorEl.hidden = true;
-        const external_url = panel.querySelector('#recipe-provider-link-external-url').value.trim();
-        // Geschlossen wird nur dieser Dialog, nicht einer, der waehrend der
-        // Anfrage aufgegangen ist (#1997).
-        const modalContext = captureModalContext();
-        try {
-          await recipeProviders.updateAccount(account.id, { external_url });
-          closeModal({ force: true, context: modalContext });
-          showToast(t('settings.recipeProviderAccountUpdated'), 'success');
-          await refresh();
-          refocusAfterRender();
-        } catch (err) {
-          // Das Konto gibt es nicht mehr: an seinem Link ist nichts mehr zu
-          // aendern. Der Dialog geht zu, der Toast sagt warum, die Liste kommt frisch.
-          if (isGone(err)) {
-            closeModal({ force: true, context: modalContext });
-            showToast(errorSentence(err), 'danger');
-            await refresh();
-            refocusAfterRender();
-            return;
-          }
-          errorEl.textContent = errorSentence(err);
-          errorEl.hidden = false;
-        }
-      });
-    },
+      </form>`),
   });
+}
+
+async function saveProviderLink(event: Event, id: number, refresh: Refresh) {
+  event.preventDefault();
+  const form = event.currentTarget as HTMLFormElement;
+  dialogError(form, null);
+  const external_url = fieldText(form, 'recipe-provider-link-external-url').trim();
+  // Geschlossen wird nur dieser Dialog, nicht einer, der waehrend der
+  // Anfrage aufgegangen ist (#1997).
+  const modalContext = captureModalContext();
+  try {
+    await recipeProviders.updateAccount(id, { external_url });
+    closeModal({ force: true, context: modalContext });
+    showToast(t('settings.recipeProviderAccountUpdated'), 'success');
+    await refresh();
+    refocusAfterRender();
+  } catch (err) {
+    // Das Konto gibt es nicht mehr: an seinem Link ist nichts mehr zu
+    // aendern. Der Dialog geht zu, der Toast sagt warum, die Liste kommt frisch.
+    if (isGone(err)) {
+      closeModal({ force: true, context: modalContext });
+      showToast(errorSentence(err), 'danger');
+      await refresh();
+      refocusAfterRender();
+      return;
+    }
+    dialogError(form, errorSentence(err));
+  }
+}
+
+function renderAccounts(listEl: HTMLElement, accounts: RecipeProviderAccount[], refresh: Refresh) {
+  draw(listEl, accounts.length
+    ? html`${accounts.map((account) => providerCard(account, refresh))}`
+    : html`<p class="form-hint">${t('settings.recipeProvidersEmptyState')}</p>`);
 }
 
 async function loadProviderAccounts(container: HTMLElement) {
@@ -369,120 +348,94 @@ async function loadProviderAccounts(container: HTMLElement) {
     const res = await recipeProviders.getStatus();
     accounts = res.data || [];
   } catch (err) {
-    listEl.appendChild(createRetryState({
+    draw(listEl, html`${createRetryState({
       message: loadErrorSentence(err) ?? t('common.errorGeneric'),
       onRetry: reload,
-    }));
+    })}`);
     return;
   }
 
-  if (accounts.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'form-hint';
-    empty.textContent = t('settings.recipeProvidersEmptyState');
-    listEl.appendChild(empty);
-    return;
-  }
-
-  for (const account of accounts) renderProviderAccount(listEl, account, reload);
+  renderAccounts(listEl, accounts, reload);
 }
 
-function bindProviderAddButton(container: HTMLElement) {
-  const addBtn = container.querySelector('#recipe-provider-add-account-btn');
-  if (!addBtn) return;
-  addBtn.addEventListener('click', () => {
-    openModal({
-      title: t('settings.recipeProviderAddAccount'),
-      size: 'sm',
-      content: `
-        <form id="recipe-provider-add-form" novalidate autocomplete="off">
-          ${/* DER DIALOG SPRICHT DENSELBEN DIALEKT (R19, B7): Zeilen im
-               Traeger, Hinweise unter ihrer Zeile. */ ''}
-          ${formRowsHtml([
-            formRowHtml({
-              label: t('settings.recipeProviderTypeLabel'), labelFor: 'recipe-provider-select',
-              control: `<select class="form-input" id="recipe-provider-select">
-                <option value="mealie">Mealie</option>
-                <option value="tandoor">Tandoor</option>
-              </select>`,
-            }),
-            formRowHtml({
-              label: t('settings.recipeProviderNameLabel'), labelFor: 'recipe-provider-name', labelExtra: REQUIRED_MARK, field: true,
-              control: '<input class="form-input" type="text" id="recipe-provider-name" required maxlength="100" />',
-            }),
-            formRowHtml({
-              label: t('settings.recipeProviderUrlLabel'), labelFor: 'recipe-provider-url', labelExtra: REQUIRED_MARK, field: true,
-              description: t('settings.recipeProviderUrlHint'), descriptionId: 'recipe-provider-url-hint',
-              control: '<input class="form-input" type="url" id="recipe-provider-url" required aria-describedby="recipe-provider-url-hint" placeholder="https://cook.example.com" />',
-            }),
-            formRowHtml({
-              label: t('settings.recipeProviderExternalUrlLabel'), labelFor: 'recipe-provider-external-url', field: true,
-              description: t('settings.recipeProviderExternalUrlHint', { provider: 'Mealie' }), descriptionId: 'recipe-provider-external-url-hint',
-              control: '<input class="form-input" type="url" id="recipe-provider-external-url" aria-describedby="recipe-provider-external-url-hint" placeholder="https://cook.example.com" />',
-            }),
-            formRowHtml({
-              label: t('settings.recipeProviderTokenLabel'), labelFor: 'recipe-provider-token', labelExtra: REQUIRED_MARK, field: true,
-              description: t('settings.recipeProviderTokenHintMealie'), descriptionId: 'recipe-provider-token-hint',
-              control: '<input class="form-input" type="password" id="recipe-provider-token" required autocomplete="new-password" aria-describedby="recipe-provider-token-hint" />',
-            }),
-          ])}
-          <div id="recipe-provider-add-error" class="form-error" role="alert" hidden></div>
-          <div class="modal-panel__footer modal-panel__footer--plain">
-            <button type="button" class="btn btn--secondary" id="recipe-provider-add-cancel">${t('common.cancel')}</button>
-            <button type="submit" class="btn btn--primary">${t('common.add')}</button>
-          </div>
-        </form>
-      `,
-      onSave: (panel) => {
-        const form = panel.querySelector('#recipe-provider-add-form');
-        const errorEl = panel.querySelector('#recipe-provider-add-error');
-        const providerSelect = panel.querySelector('#recipe-provider-select');
-        const externalUrlHint = panel.querySelector('#recipe-provider-external-url-hint');
-        const tokenHint = panel.querySelector('#recipe-provider-token-hint');
-        panel.querySelector('#recipe-provider-add-cancel')?.addEventListener('click', () => closeModal({ force: true }));
+/* Name/URL/externe URL/Token haben dieselbe Form für jeden Provider -
+ * nur der Token-Hinweis und der "Öffnen in ..."-Text unterscheiden sich,
+ * je nachdem, wo der Nutzer den API-Token erzeugt. */
+const tokenHint = (provider: string) => t(provider === 'tandoor' ? 'settings.recipeProviderTokenHintTandoor' : 'settings.recipeProviderTokenHintMealie');
+const externalUrlHint = (provider: string) => t('settings.recipeProviderExternalUrlHint', { provider: providerLabel(provider) });
 
-        // Name/URL/externe URL/Token haben dieselbe Form für jeden Provider -
-        // nur der Token-Hinweis und der "Öffnen in ..."-Text unterscheiden sich,
-        // je nachdem, wo der Nutzer den API-Token erzeugt.
-        providerSelect.addEventListener('change', () => {
-          const label = providerLabel(providerSelect.value);
-          tokenHint.textContent = providerSelect.value === 'tandoor'
-            ? t('settings.recipeProviderTokenHintTandoor')
-            : t('settings.recipeProviderTokenHintMealie');
-          externalUrlHint.textContent = t('settings.recipeProviderExternalUrlHint', { provider: label });
-        });
+function followProvider(event: Event) {
+  const select = event.currentTarget as HTMLSelectElement;
+  select.form!.querySelector('#recipe-provider-token-hint')!.textContent = tokenHint(select.value);
+  select.form!.querySelector('#recipe-provider-external-url-hint')!.textContent = externalUrlHint(select.value);
+}
 
-        form.addEventListener('submit', async (e: Event) => {
-          e.preventDefault();
-          errorEl.hidden = true;
-
-          const provider = providerSelect.value;
-          const name = panel.querySelector('#recipe-provider-name').value.trim();
-          const base_url = panel.querySelector('#recipe-provider-url').value.trim();
-          const external_url = panel.querySelector('#recipe-provider-external-url').value.trim();
-          const api_token = panel.querySelector('#recipe-provider-token').value;
-
-          if (!name || !base_url || !api_token) {
-            errorEl.textContent = t('common.requiredFields');
-            errorEl.hidden = false;
-            return;
-          }
-
-          const modalContext = captureModalContext();
-          try {
-            await recipeProviders.createAccount({ provider, name, base_url, external_url, api_token });
-            closeModal({ force: true, context: modalContext });
-            showToast(t('settings.recipeProviderAccountAdded'), 'success');
-            await loadProviderAccounts(container);
-            refocusAfterRender();
-          } catch (err) {
-            errorEl.textContent = errorSentence(err);
-            errorEl.hidden = false;
-          }
-        });
-      },
-    });
+function openProviderAddModal(container: HTMLElement) {
+  openModal({
+    title: t('settings.recipeProviderAddAccount'),
+    size: 'sm',
+    // DER DIALOG SPRICHT DENSELBEN DIALEKT (R19, B7): Zeilen im
+    // Traeger, Hinweise unter ihrer Zeile.
+    mount: (body: HTMLElement) => draw(body, html`
+      <form id="recipe-provider-add-form" novalidate autocomplete="off" @submit=${(event: Event) => addProvider(event, container)}>
+        <div class="form-rows">${[
+          dialogField({
+            id: 'recipe-provider-select', label: t('settings.recipeProviderTypeLabel'), field: false,
+            control: html`<select class="form-input" id="recipe-provider-select" @change=${followProvider}>
+              <option value="mealie">Mealie</option>
+              <option value="tandoor">Tandoor</option>
+            </select>`,
+          }),
+          dialogField({
+            id: 'recipe-provider-name', label: t('settings.recipeProviderNameLabel'), required: true,
+            control: html`<input class="form-input" type="text" id="recipe-provider-name" required maxlength="100" />`,
+          }),
+          dialogField({
+            id: 'recipe-provider-url', label: t('settings.recipeProviderUrlLabel'), required: true, hint: t('settings.recipeProviderUrlHint'),
+            control: html`<input class="form-input" type="url" id="recipe-provider-url" required aria-describedby="recipe-provider-url-hint" placeholder="https://cook.example.com" />`,
+          }),
+          dialogField({
+            id: 'recipe-provider-external-url', label: t('settings.recipeProviderExternalUrlLabel'), hint: externalUrlHint('mealie'),
+            control: html`<input class="form-input" type="url" id="recipe-provider-external-url" aria-describedby="recipe-provider-external-url-hint" placeholder="https://cook.example.com" />`,
+          }),
+          dialogField({
+            id: 'recipe-provider-token', label: t('settings.recipeProviderTokenLabel'), required: true, hint: tokenHint('mealie'),
+            control: html`<input class="form-input" type="password" id="recipe-provider-token" required autocomplete="new-password" aria-describedby="recipe-provider-token-hint" />`,
+          }),
+        ]}</div>
+        <div id="recipe-provider-add-error" class="form-error" role="alert" hidden></div>
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          <button type="button" class="btn btn--secondary" id="recipe-provider-add-cancel" @click=${() => closeModal({ force: true })}>${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${t('common.add')}</button>
+        </div>
+      </form>`),
   });
+}
+
+async function addProvider(event: Event, container: HTMLElement) {
+  event.preventDefault();
+  const form = event.currentTarget as HTMLFormElement;
+  dialogError(form, null);
+  const provider = fieldText(form, 'recipe-provider-select');
+  const name = fieldText(form, 'recipe-provider-name').trim();
+  const base_url = fieldText(form, 'recipe-provider-url').trim();
+  const external_url = fieldText(form, 'recipe-provider-external-url').trim();
+  const api_token = fieldText(form, 'recipe-provider-token');
+  if (!name || !base_url || !api_token) {
+    dialogError(form, t('common.requiredFields'));
+    return;
+  }
+
+  const modalContext = captureModalContext();
+  try {
+    await recipeProviders.createAccount({ provider, name, base_url, external_url, api_token });
+    closeModal({ force: true, context: modalContext });
+    showToast(t('settings.recipeProviderAccountAdded'), 'success');
+    await loadProviderAccounts(container);
+    refocusAfterRender();
+  } catch (err) {
+    dialogError(form, errorSentence(err));
+  }
 }
 
 function bindEvents(container: HTMLElement) {
@@ -503,7 +456,7 @@ function bindEvents(container: HTMLElement) {
       inputs.forEach((input) => {
         input.checked = persistedMealTypes.includes(input.value);
       });
-      window.yuvomi?.showToast(t('settings.mealTypesMinOne'), 'danger');
+      showToast(t('settings.mealTypesMinOne'), 'danger');
       return;
     }
 
@@ -514,9 +467,9 @@ function bindEvents(container: HTMLElement) {
         persistedMealTypes,
         () => savePreferences({ visible_meal_types: checkedMealTypes }),
       );
-      window.yuvomi?.showToast(t('settings.mealTypesSaved'), 'success');
+      showToast(t('settings.mealTypesSaved'), 'success');
     } catch (error) {
-      window.yuvomi?.showToast(errorSentence(error), 'danger');
+      showToast(errorSentence(error), 'danger');
     }
   });
 
@@ -544,10 +497,10 @@ function bindEvents(container: HTMLElement) {
       // was wirklich gespeichert ist, statt der eingetippten Leerzeichen.
       nameInputs.forEach((i) => { i.value = names[i.dataset.mealName!] ?? ''; });
       persistedNames = names;
-      window.yuvomi?.showToast(t('settings.mealTypeNamesSaved'), 'success');
+      showToast(t('settings.mealTypeNamesSaved'), 'success');
     } catch (error) {
       nameInputs.forEach((i) => { i.value = persistedNames[i.dataset.mealName!] ?? ''; });
-      window.yuvomi?.showToast(errorSentence(error), 'danger');
+      showToast(errorSentence(error), 'danger');
     } finally {
       nameInputs.forEach((i) => { i.disabled = false; });
     }
@@ -559,10 +512,5 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   const preferences = await getPreferences();
   renderPage(container, preferences);
   bindEvents(container);
-  bindProviderAddButton(container);
   await loadProviderAccounts(container);
 }
-
-// #1997: die beiden Dialoge der Rezeptquellen, bis in ihren Speichern-Weg;
-// #1909: dazu die Karte eines Kontos, bis in die catch-Zweige ihrer Knoepfe.
-export const __test = { openProviderLinkModal, bindProviderAddButton, renderProviderAccount };

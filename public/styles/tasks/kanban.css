@@ -1,0 +1,534 @@
+/* Part of tasks.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Kanban-Board
+ * -------------------------------------------------------- */
+.kanban-board {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  min-height: 60vh;
+}
+
+/* VIER Spalten, nicht drei. KANBAN_COLS() in pages/tasks.js fuehrt offen,
+ * laufend, erledigt und abgelegt; hier stand `repeat(3, 1fr)`, also fiel die
+ * vierte in eine zweite Rasterzeile unter die erste Spalte. Weil eine
+ * Rasterzeile ihre Hoehe von ihrer hoechsten Zelle nimmt, wanderte "Abgelegt"
+ * mit jeder erledigten Aufgabe weiter nach unten - das Desktop-Symptom aus
+ * #1250. Die Drei-Spalten-Regel stammt aus dem Redesign vom Maerz, die vierte
+ * Spalte kam Ende April dazu: die Spalte wurde ergaenzt, das Layout nicht.
+ *
+ * Zwei Stufen statt einer: vier Spalten waeren ab 640px je rund 160px breit,
+ * und eine Aufgabenkarte traegt dort Titel, Faelligkeit und Personen.
+ * `minmax(0, 1fr)` statt `1fr`, weil ein langer Titel ohne Leerzeichen die
+ * Spalte sonst ueber ihren Anteil hinaus aufzieht. */
+@media (min-width: 640px) {
+  .kanban-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .kanban-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* DIE LEERE ABLAGE IST NUR IHR KOPF BREIT (Critique R24, G2-Aufgaben-P3-1;
+   * tasks.js `kanbanBoard`). Drei arbeitende Spalten teilen sich den Rest,
+   * die Ablage bleibt Ablegeziel ("Hierher ziehen" erscheint beim Ziehen). */
+  .kanban-board:has(> .kanban-col--vacant) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) max-content;
+  }
+}
+
+/* DIE SPALTE IST EINE MULDE, DIE KARTEN LIEGEN DARAUF (R18, 2026-10-07).
+ * Sie stand auf --color-surface-2: hell #FBFAF7 unter weissen Karten, 1,04:1 -
+ * Karte und Spalte waren gleich hell, die Karten hielt nur ihr Schatten.
+ * --color-board-well (tokens.css) ist hell die Stufe der Mulde (#EDEAE3,
+ * Karte 1,20:1 darueber) und dunkel die Stufe unter der Buehne (#0F0E0D,
+ * Karte 1,32:1 darueber) - in beiden Themes liegt die Karte HELLER als ihr
+ * Grund. */
+.kanban-col {
+  background-color: var(--color-board-well);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  min-height: 200px;
+}
+
+/* Eine zugeklappte Spalte ist nur noch ihr Kopf (#1250) - ohne das behielte sie
+ * ihre 200px und waere fast so hoch wie mit ein paar Karten darin, das
+ * Zuklappen also folgenlos. `min-height: auto` statt `0`: der Kopf traegt seine
+ * eigene Hoehe, und die soll er behalten. */
+.kanban-col--collapsed {
+  min-height: auto;
+}
+
+/* Der Kopf traegt die Gruppen-Grammatik aus list-row.css (.list-group__toggle,
+ * .list-group__chevron) - hier steht nur, was das Brett davon abweichend
+ * braucht: der Knopf fuellt die Zeile bis zum Zaehler. */
+.kanban-col__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+
+/* ALLE KOEPFE GLEICH HOCH (A3 P2-1). Der Erledigt-Kopf traegt als einziger
+ * eine Aktion; als 44px-Knopf stand er 70 statt 50px hoch, Titel und erste
+ * Karte rutschten 20px unter die Flucht der Nachbarn. Jetzt haelt jeder Kopf
+ * die Hoehe der kompakten Aktion (--target-sm) plus Polster, ob er sie
+ * traegt oder nicht - die Flucht haengt nicht mehr am Inhalt. */
+.kanban-col__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: calc(var(--target-sm) + 2 * var(--space-3) + 1.5px);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1.5px solid var(--color-border);
+}
+
+/* .kanban-col__title — Typografie via .nav-section-label-Schicht (Sentence-Case, Critique P2); Farbe inline (Spalten-Accent) */
+
+/* „Alles Erledigte archivieren" (#1250): steht hinter dem Zaehler und darf
+   weder schrumpfen noch den Titel verdraengen - der Titelknopf traegt flex: 1.
+   Sichtbar kompakt (--target-sm), getroffen voll: `::before` waechst auf
+   --target-base und bleibt im Polster des Kopfs (A3 P2-1). */
+.row-action.kanban-col__action {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--target-sm);
+  height: var(--target-sm);
+  min-width: var(--target-sm);
+  min-height: var(--target-sm);
+  margin-inline-start: var(--space-1);
+}
+
+.row-action.kanban-col__action::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--target-sm) - var(--target-base)) / 2);
+  border-radius: var(--radius-full);
+}
+
+.kanban-col__count {
+  /* AA-lesbar (disabled/neutral-300 fiel durch — Critique) */
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.kanban-col__body {
+  flex: 1;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 80px;
+  transition: background-color var(--transition-fast);
+}
+
+.kanban-card {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-3);
+  cursor: grab;
+  user-select: none;
+  transition: box-shadow var(--transition-fast), opacity var(--transition-fast),
+              transform var(--transition-fast);
+}
+
+.kanban-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+/* Die drei Zustände eines Zugs heißen seit #808 auch hier, wie sie überall im
+ * Haus heißen: SortableJS setzt `sortable-chosen` auf die aufgenommene Karte,
+ * `sortable-ghost` auf den Platzhalter an der Zielstelle und `sortable-drag`
+ * auf das mitgeführte Abbild. Vorher trug das Board eigene Namen für dieselben
+ * drei Dinge, weil es einen eigenen Drag hatte. */
+.kanban-card.sortable-chosen {
+  cursor: grabbing;
+}
+
+/* Der Platzhalter zeigt, WO die Karte landet - er ist die Zielmarke, die vorher
+ * ein eigenes leeres div (`.kanban-drop-placeholder`) und eine eingefärbte
+ * Spalte übernommen haben. Seit R23 (N3) ist er der geteilte leere Platz aus
+ * layout.css (`.sortable-ghost`), kein blasses Duplikat der Karte. */
+.kanban-card.sortable-drag {
+  box-shadow: var(--shadow-xl);
+  transform: rotate(2deg) scale(1.03);
+  transition: none;
+}
+
+/* Dasselbe Zurücknehmen-Muster wie die Listenkarte (#1230). Die Deckung hat hier
+ * nur unter prefers-reduced-motion gegriffen - stagger() liess sonst ein
+ * Inline-`opacity: 1` stehen -, und dort lag jeder Text der Karte bei 1,8 bis
+ * 3,6:1. Die Kante ersetzt den Schatten: eine vertiefte Karte hebt sich nicht -
+ * auch nicht unter dem Zeiger. `.kanban-card:hover` (0-2-0) gab ihr sonst den
+ * Schatten einer aktiven Karte zurück (Codex an #1230); die Hover-Fassung steht
+ * deshalb in derselben Regel und schlägt ihn bei gleicher Spezifität durch die
+ * spätere Stelle. */
+.kanban-card--done,
+.kanban-card--done:hover {
+  background-color: var(--color-surface-receded);
+  box-shadow: 0 0 0 var(--space-px) var(--color-border-receded);
+}
+
+.kanban-card--done .kanban-card__meta,
+.kanban-card--done .due-date {
+  color: var(--color-text-receded);
+}
+
+.kanban-card__title {
+  /* Typografie via .u-row-title (Zeilentitel, R23 N2).
+   * <button>: einziger Tastaturzugang zu den Kartendetails — die Karte selbst
+   * ist ein Drag-Div und damit nicht fokussierbar. */
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: start;
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-2);
+  /* EIN TITEL OHNE LEERZEICHEN BRICHT IN DER KARTE UM (#1607). Ohne diese Zeile
+   * hat ein langes Wort - eine Adresse, ein zusammengesetztes Wort, 200 mal
+   * derselbe Buchstabe - keine Stelle, an der es umbrechen darf, und lief aus
+   * der Karte: gemessen 2092px Titel in einer 188px breiten Spalte, quer ueber
+   * die Nachbarspalten. Normale Titel brechen weiter an ihren Leerzeichen;
+   * mitten im Wort wird nur getrennt, wenn es allein keine Zeile fuellt.
+   * In der mobilen Zeile (unten, `nowrap` mit Ellipse) greift das nicht.
+   * Mit Silbentrennung davor (test:typography, W1): ein langes Wort, das die
+   * Sprache der Oberflaeche kennt, bekommt seinen Strich an einer Silbengrenze,
+   * und `anywhere` bleibt die letzte Stufe fuer alles ohne Trennstelle. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.kanban-card--done .kanban-card__title {
+  text-decoration: line-through;
+  color: var(--color-text-secondary);
+}
+
+.kanban-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.kanban-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+}
+
+/* DAS VERB STEHT IM KNOPF (Critique R24, G2-Aufgaben-P3-4): "Starten",
+ * "Erledigen", "Wieder oeffnen" - vorher ein 24px-Kreis mit wechselndem
+ * Zeichen und dem Verb nur im Tooltip. Die Kapsel bleibt so niedrig wie
+ * vorher (24px), die Trefferflaeche waechst per ::before auf 44. */
+.kanban-card__status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+              border-color var(--transition-fast);
+  flex-shrink: 0;
+  position: relative;
+}
+
+/* KOMPAKT AUSSEHEN, VOLL TREFFEN (Rezept aus tokens.css, Musterfall
+ * `.widget__link`): der Kreis bleibt 24px, weil er in der
+ * Kartenfusszeile neben dem Avatarstapel steht, aber die Trefferflaeche
+ * dehnt sich per ::before auf --target-base (44px Zeiger, 48px Finger). Bis
+ * zur Critique 2026-09-26 war die 24px-Box die ganze Flaeche - die kleinste
+ * Handlung auf dem Brett. Das Pseudo-Element wird nicht geclippt: weder der
+ * Knopf noch die Karte tragen `overflow` (die Falle aus
+ * reference-overflow-clips-target-pseudo), und die 12px Kartenpolsterung
+ * nehmen den Ueberstand von 10-12px auf. */
+.kanban-card__status-btn::before {
+  content: '';
+  position: absolute;
+  inset-block: calc((100% - var(--target-base)) / 2);
+  inset-inline: calc(-1 * var(--space-1));
+  border-radius: var(--radius-full);
+}
+
+.kanban-card__status-btn:hover {
+  background-color: var(--color-accent-light);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.kanban-card__status-btn svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  pointer-events: none;
+}
+
+/* MOBIL BLAETTERT DAS BRETT (R9 M2, Re-Critique 2026-09-27 A3 P2-7).
+ *
+ * Gemessen 390x844 vorher: vier Spalten untereinander, „In Bearbeitung" bei
+ * y=1561, Karten 106px gegen 63px einer Listenzeile. Jetzt eine Spalte je
+ * Seite, nebeneinander in einem Scroll-Snap-Traeger (`mandatory` ist hier
+ * unschaedlich: jede Seite ist genau so breit wie der Traeger, es gibt keinen
+ * Inhalt zwischen zwei Rastpunkten). `scroll-snap-stop: always` haelt einen
+ * schnellen Wisch auf der naechsten Spalte, statt ueber sie hinwegzurutschen.
+ * Die Punkte (`.kanban-pager`, tasks.js) sagen, welche Spalte gerade steht.
+ * Die Karten werden so flach wie eine Listenzeile: Avatar und Statusknopf
+ * ruecken neben Titel und Metazeile statt in eine eigene Fusszeile. */
+.kanban-pager {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .kanban-board {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    min-height: 0;
+  }
+
+  .kanban-board::-webkit-scrollbar {
+    display: none;
+  }
+
+  .kanban-col {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .kanban-pager {
+    display: flex;
+    justify-content: center;
+    margin-block-end: var(--space-1);
+  }
+
+  /* TEXT-REITER STATT PUNKTE (Critique R24, G2-Aufgaben-P3-4): jeder nennt
+   * seine Spalte und ihre Zahl. Form der Reiter-Kapsel (E3, sub-tabs.css):
+   * Text sekundaer, der aktuelle getoent im Modulton, ohne Ring. Passt die
+   * Zeile nicht (lange Sprachen), scrollt sie waagerecht. */
+  .kanban-pager {
+    justify-content: flex-start;
+    gap: var(--space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-block-end: var(--space-2);
+  }
+
+  .kanban-pager::-webkit-scrollbar {
+    display: none;
+  }
+
+  .kanban-pager__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1h);
+    flex-shrink: 0;
+    min-height: var(--target-md);
+    padding: 0 var(--space-3);
+    border: none;
+    border-radius: var(--radius-full);
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+  }
+
+  .kanban-pager__count {
+    color: var(--color-text-tertiary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kanban-pager__tab[aria-current='true'] {
+    background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), transparent);
+    color: var(--color-text-primary);
+  }
+
+  .kanban-pager__tab:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset-inset);
+  }
+
+  .kanban-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: var(--space-2);
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .kanban-card__title {
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kanban-card__meta {
+    grid-column: 1;
+    grid-row: 2;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+    min-width: 0;
+    margin-bottom: 0;
+    overflow: hidden;
+  }
+
+  .kanban-card__meta:empty {
+    display: none;
+  }
+
+  /* Die Etiketten gehen wie in der Listenzeile (unter 420px Zeilenbreite):
+   * als Filter-Knopf tragen sie eine Trefferhoehe, die die Metazeile auf 35px
+   * streckte - die Karte waere wieder hoeher als eine Zeile. */
+  .kanban-card__meta > .task-tag {
+    display: none;
+  }
+
+  .kanban-card__footer {
+    display: contents;
+  }
+
+  .kanban-card__footer > .avatar-stack {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .kanban-card__footer > span:empty {
+    display: none;
+  }
+
+  .kanban-card__status-btn {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    /* Mobil ist die Karte eine Zeile: das Verb kostete dem Titel 90px
+     * ("Schreibtisch aufrae..."). Dort bleibt der Kreis mit Zeichen, das Verb
+     * sagt der Name (`aria-label`) - die Spalte darueber nennt den Stand. */
+    width: 24px;
+    padding: 0;
+  }
+
+  .kanban-card__status-verb {
+    display: none;
+  }
+}
+
+/* Leere Spalte: ruhiger Hinweis, dass hier (noch) nichts liegt - statt einer
+ * stummen Lücke (Audit P3). Beim Ziehen einer Karte wird die Spalte zur sichtbaren
+ * Ablagefläche ("Hierher ziehen"), damit auch leere Spalten als Ziel erkennbar
+ * sind - die icon-only-Statusbuttons bleiben die tastaturfreundliche Alternative. */
+/* "N WEITERE ANZEIGEN" AM ENDE EINER GEDECKELTEN SPALTE (R22, D17;
+ * tasks.js KANBAN_COL_CAP). Eine ruhige Textzeile in Kartenbreite, keine
+ * Karte: sie ist eine Handlung, kein Objekt - deshalb ohne Flaeche und
+ * Schatten, in der Sekundaerfarbe, getoent erst unter dem Zeiger. Touch-Ziel
+ * wie jede Zeile (`--target-base`). */
+.kanban-col__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: var(--target-base);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .kanban-col__more:hover {
+    background-color: var(--color-surface-2);
+  }
+}
+
+.kanban-col__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 64px;
+  padding: var(--space-3);
+  /* IN RUHE OHNE STRICHRAHMEN (R18): die leere Spalte ist schon eine Mulde -
+   * ein gestrichelter Kasten darin war ein Kasten im Kasten und las sich als
+   * Ablageziel, auch wenn niemand zog. Die Kante steht transparent (kein
+   * Sprung), und erst der laufende Zug faerbt sie (Regel darunter). */
+  border: var(--space-px) dashed transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  transition: border-color var(--transition-fast), color var(--transition-fast),
+              background-color var(--transition-fast);
+}
+
+.kanban-col__empty-drop {
+  display: none;
+}
+
+/* Während ein Karten-Drag läuft: leere Spalten laden aktiv zum Ablegen ein.
+ * Die Frage "wird gerade gezogen?" beantwortet das DOM selbst - `sortable-chosen`
+ * hängt an der aufgenommenen Karte und verschwindet mit ihr. Vorher setzte der
+ * eigene Drag-Code dafür eine Klasse am Board und musste sie in jedem Ausgang
+ * wieder abräumen, auch im folgenlosen; ein vergessener Pfad hätte die Spalten
+ * für immer leuchten lassen.
+ * Modul-Akzent (grün auf der Aufgaben-Seite), damit die Affordanz zur restlichen
+ * Modulfarbe passt statt zum globalen Akzent. */
+.kanban-board:has(.sortable-chosen) .kanban-col__empty {
+  border-color: var(--module-accent, var(--color-accent));
+  color: var(--module-accent, var(--color-accent));
+  background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), transparent);
+}
+
+.kanban-board:has(.sortable-chosen) .kanban-col__empty-idle {
+  display: none;
+}
+
+.kanban-board:has(.sortable-chosen) .kanban-col__empty-drop {
+  display: inline;
+}
+
+}

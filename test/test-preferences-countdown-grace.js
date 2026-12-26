@@ -17,6 +17,7 @@ import http from 'node:http';
 import test from 'node:test';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { createPreferencesApp } from './preferences-app.js';
+import { litDocument } from './lit-markup.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'preferences-countdown-grace-test-secret';
@@ -154,38 +155,17 @@ test('das Einstellungsformular fällt auf denselben Standard zurück wie der Ser
     const { render } = await import('../public/settings/pages/modules-countdowns.ts');
     resetPreferencesCache();
 
-    let markup = '';
-    let onSubmit = null;
-    // Das Feld speichert seit R17 auch beim Verlassen (blur/Enter/Escape) - die
-    // Attrappe nimmt die Zuhoerer an; geprueft wird weiter der Absende-Weg.
-    const input = {
-      value: '', disabled: false, readOnly: false, isConnected: true,
-      addEventListener() {}, setAttribute() {}, removeAttribute() {},
-    };
-    const elements = {
-      '#countdown-grace-days-form': {
-        addEventListener: (type, handler) => { if (type === 'submit') onSubmit = handler; },
-        querySelector: () => ({ disabled: false, isConnected: true }),
-      },
-      '#countdown-grace-days': input,
-      '#countdown-grace-days-error': { hidden: true, textContent: '' },
-    };
-    const container = {
-      replaceChildren: () => { markup = ''; },
-      insertAdjacentHTML: (_position, html) => { markup += html; },
-      querySelector: (selector) => elements[selector] ?? null,
-    };
+    const container = /** @type {any} */ (litDocument.createElement('div'));
+    await render(container, { user: null });
 
-    await render(/** @type {any} */ (container), { user: null });
-
-    const field = markup.match(/id="countdown-grace-days"[^>]*value="([^"]*)"/);
-    assert.ok(field, 'das Nachfrist-Feld fehlt im Markup');
-    assert.equal(Number(field[1]), DEFAULT_OVERDUE_GRACE_DAYS,
+    const input = container.querySelector('#countdown-grace-days');
+    assert.ok(input, 'das Nachfrist-Feld fehlt im Markup');
+    assert.equal(Number(input.getAttribute('value')), DEFAULT_OVERDUE_GRACE_DAYS,
       'das Feld zeigt ohne gespeicherten Wert eine andere Nachfrist als der Server');
 
-    assert.equal(typeof onSubmit, 'function', 'das Formular ist nicht gebunden');
     input.value = String(DEFAULT_OVERDUE_GRACE_DAYS);
-    await onSubmit({ preventDefault() {} });
+    container.querySelector('#countdown-grace-days-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
     assert.deepEqual(saved, [],
       'den Server-Standard abzuschicken ist keine Änderung - das Formular hielt einen anderen Stand für gespeichert');
   } finally {

@@ -806,6 +806,14 @@ async function route(req, res, server) {
     return serveStatic(res, resolve(projectRoot(), 'public', 'styles', 'tokens.css'), 'text/css; charset=utf-8');
   }
 
+  // tokens.css ist in der Quelle eine Liste ihrer Teile (@import); der Build
+  // fuegt sie zusammen, der Installer liest die Quelle und reicht jedes Teil aus.
+  // Das Muster laesst nur einen Dateinamen zu, keinen Pfad.
+  const tokenPart = req.method === 'GET' ? /^\/styles\/tokens\/([a-z-]+\.css)$/.exec(url.pathname) : null;
+  if (tokenPart) {
+    return serveStatic(res, resolve(projectRoot(), 'public', 'styles', 'tokens', tokenPart[1]), 'text/css; charset=utf-8');
+  }
+
   // HIER STAND EINE /fonts/-ROUTE. Sie lieferte Plus Jakarta Sans aus
   // public/fonts, damit der Installer dieselbe Schrift trug wie die App. Mit dem
   // HIG-Redesign ist die Schrift aus der App gefallen: public/ enthaelt kein

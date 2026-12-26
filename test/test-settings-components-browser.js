@@ -219,11 +219,12 @@ test('the assignee menu names who applies, offers everyone, and saves a press; a
 test('a place search that fails says so at its field; the next one clears it and offers its hits, and a press takes one', async () => {
   const GEOCODE = '/api/v1/weather/geocode';
   components.stub('GET', GEOCODE, { data: null, reason: 'upstream_error' });
-  await components.render('/settings/weather-location.js', (root, mod) => {
-    root.insertAdjacentHTML('beforeend', mod.weatherLocationFieldsHtml({ scope: 'w', values: {} }));
+  await components.render('/settings/weather-location.js', async (root, mod, litDraw) => {
+    const { draw } = await import(litDraw);
+    draw(root, mod.weatherLocationFields({ scope: 'w', values: {} }));
     mod.bindWeatherLocationEvents(root, 'w');
     /** @type {HTMLInputElement} */ (root.querySelector('#w-place')).value = 'Halle';
-  });
+  }, '/utils/lit-draw.js');
   const read = () => components.page.evaluate(() => {
     const value = (/** @type {string} */ sel) => /** @type {HTMLInputElement} */ (document.querySelector(sel)).value;
     const list = /** @type {HTMLElement} */ (document.querySelector('#w-place-results'));
@@ -279,7 +280,15 @@ const kitchen = async (fields = {}) => {
   await components.render('/settings/pages/modules-kitchen.js', async (root, mod) => {
     const win = /** @type {any} */ (window);
     win.__toasts = [];
-    win.yuvomi = { showToast: (/** @type {string} */ text, /** @type {string} */ kind) => win.__toasts.push([text, kind]) };
+    for (const id of ['toast-container-polite', 'toast-container-assertive']) {
+      document.getElementById(id)?.remove();
+      const region = Object.assign(document.createElement('div'), { id });
+      document.body.append(region);
+      new MutationObserver((records) => records.forEach(({ addedNodes }) => addedNodes.forEach((node) => {
+        const el = /** @type {Element} */ (node);
+        if (el.classList?.contains('toast')) win.__toasts.push([el.querySelector('span')?.textContent, [...el.classList].find((name) => name.startsWith('toast--'))?.slice('toast--'.length)]);
+      }))).observe(region, { childList: true });
+    }
     await mod.render(root, { user: { id: 1, role: 'admin' } });
   });
 };

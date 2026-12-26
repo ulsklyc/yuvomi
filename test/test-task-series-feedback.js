@@ -51,7 +51,7 @@ globalThis.window.yuvomi = /** @type {any} */ ({
 
 const { seriesDoneText, repeatsElsewhere } = await import('../public/utils/task-fields.ts');
 const { nowFields } = await import('../public/shared/timezone.ts');
-const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.ts');
+const { openTaskDetail, taskDetailInternals: detail } = await import('./task-detail-internals.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 // Ein Tag im LAUFENDEN Jahr der Haushaltszone und einer im naechsten: der

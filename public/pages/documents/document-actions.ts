@@ -142,7 +142,7 @@ export async function runDocumentAction(action: string, doc: FamilyDocument) {
   }
   if (action === 'push-dms') {
     if (!state.dmsAccounts.length) return;
-    let accountId = state.dmsAccounts[0].id;
+    let accountId: number | string | null = state.dmsAccounts[0].id;
     if (state.dmsAccounts.length > 1) {
       // Bei mehreren DMS-Konten Ziel auswählen lassen (promise-basiertes Auswahl-Modal
       // ohne Dirty-Check, Abbruch → null).

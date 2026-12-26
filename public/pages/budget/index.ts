@@ -11,8 +11,9 @@ import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { setFallbackCurrency } from '/utils/money.ts';
+import { normalizeBudgetMonthStart } from '/shared/budget-period.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { EXPENSES_ONLY_KEY, GROUP_RESPONSIBLE_KEY } from './constants.ts';
+import { EXPENSES_ONLY_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY } from './constants.ts';
 import { state, budgetMod, budgetHooks } from './state.ts';
 import { tabFromQuery, writeTabToUrl } from './tabs.ts';
 import { readOnlyLatch } from './read-only.ts';
@@ -58,11 +59,15 @@ export async function render(container: HTMLElement, { user }: { user?: { access
       state.currency = prefsRes.data?.currency ?? 'EUR';
       setFallbackCurrency(state.currency);
       state.budgetMode = prefsRes.data?.budget_mode === 'personal' ? 'personal' : 'shared';
+      state.budgetMonthStart = normalizeBudgetMonthStart(prefsRes.data?.budget_month_start);
+      // Which month is the running one is only known now (#2063).
+      state.month = currentMonth();
       state.members = Array.isArray(usersRes.data) ? usersRes.data : (usersRes.data?.users ?? []);
     } catch { /* Fallback auf EUR */ }
   }
   state.expensesOnly = localStorage.getItem(EXPENSES_ONLY_KEY) === '1';
   state.groupByResponsible = localStorage.getItem(GROUP_RESPONSIBLE_KEY) === '1';
+  state.groupByDay = !state.groupByResponsible && localStorage.getItem(GROUP_DAY_KEY) === '1';
 
   setHtml(container, html`
     <div class="budget-page app-page app-page--reading page-measure--narrow" data-composition="reading">

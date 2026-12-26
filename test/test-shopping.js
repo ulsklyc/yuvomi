@@ -4,11 +4,11 @@
  * Ausführen: node test-shopping.js
  */
 
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { url } from '../server/api/formats.ts';
 import { aggregateMealIngredients, parseQuantity } from '../server/services/shopping-import.js';
+import { readFileSync } from './read-source.js';
 
 let passed = 0;
 let failed = 0;

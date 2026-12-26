@@ -19,7 +19,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { renderMarkdownLight } from '../public/utils/html.ts';
 import {
   toggleChecklistLine,
@@ -27,6 +27,7 @@ import {
   splitKeepingLineEndings,
 } from '../public/shared/markdown-checklist.ts';
 import { pageSource } from './page-files.js';
+import { readFile } from './read-source.js';
 
 // --------------------------------------------------------------------------
 // Die geteilte Regel
@@ -182,45 +183,8 @@ test('das Dashboard rendert Notizen NICHT interaktiv', async () => {
   }
 });
 
-/* DIESER GUARD STAND FRUEHER ANDERSHERUM.
- *
- * Er hielt fest, dass die Aufgaben ihre Beschreibung NICHT interaktiv rendern -
- * und die Begruendung war "sie haben keinen zeilengenauen Rueckschreibweg".
- * Das war eine Aussage ueber den STAND, nicht ueber die Absicht: mit #917 haben
- * sie einen (PATCH /tasks/:id/check, dieselbe Regel aus markdown-checklist.js).
- * Die Bedingung, die wirklich gilt, ist eine andere und steht unveraendert im
- * Renderer: interaktiv darf nur, wer den VOLLSTAENDIGEN Text zeigt. Genau die
- * prueft der Guard jetzt - das Dashboard darueber faellt weiterhin darunter.
- *
- * Die eigenen Faelle der Aufgaben liegen in test-tasks-checklist.js. */
-test('die Aufgaben rendern ihre Notiz interaktiv - sie zeigen den ganzen Text', async () => {
-  // Die Leseansicht wohnt seit #918 in der geteilten Komponente. Die Bedingung
-  // bleibt dieselbe - sie zeigt den vollstaendigen Text und kennt die Id -,
-  // und sie gilt jetzt auch dort, wo die Uebersicht die Aufgabe oeffnet.
-  const src = await readFile(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
-  // DER GANZE RUMPF, NICHT DER AUFRUF-AUSSCHNITT. Hier stand
-  // `/renderMarkdownLight\([^)]*\)/`, und `[^)]*` bricht an der ersten
-  // schliessenden Klammer ab: seit die Optionen ein `t('...')` enthalten
-  // (#467), endete der Ausschnitt vor `interactive` und der Guard meldete eine
-  // richtige Aenderung als Fehler (PR #1252). Ein Ausdruck, der an der
-  // Formatierung seines Prueflings haengt, misst frueher oder spaeter etwas
-  // anderes als gemeint.
-  const fn = src.slice(src.indexOf('function descriptionNode('));
-  const body = fn.slice(0, fn.indexOf('\n}\n'));
-  assert.match(body, /renderMarkdownLight\(/, 'die Aufgaben rendern ihre Beschreibung');
-  assert.match(body, /interactive:\s*true/,
-    'die Detailansicht kennt die Aufgaben-Id und zeigt den vollen Text - sie darf');
-  // SIE DARF, WENN SIE AUCH ZURUECKSCHREIBEN DARF. Bei `tasks: read` wird aus
-  // dem Kaestchen ein Zustandszeichen: `PATCH /tasks/:id/check` verlangt
-  // Schreibrecht, und ein Haken, der optimistisch umspringt und nach dem 403
-  // zurueckfaellt, ist die schlechtere Auskunft als gar kein Bedienelement.
-  assert.match(body, /isNavModuleReadOnly\('tasks'\)/,
-    'die Freischaltung haengt am Modulrecht');
-  assert.match(body, /stateLabels/,
-    'und ohne das Recht traegt das Kaestchen den Zustand, statt zu verschwinden');
-});
-
-
+// Die Aufgaben rendern ihre Notiz interaktiv, weil sie den ganzen Text zeigen (#917), und ohne
+// Schreibrecht als Zeichen: test:task-detail-browser und test:module-readonly-ui.
 
 test('typography.css macht das Bedienelement bedienbar', async () => {
   const css = await readFile(new URL('../public/styles/typography.css', import.meta.url), 'utf8');

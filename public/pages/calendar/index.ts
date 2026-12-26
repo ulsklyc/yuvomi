@@ -201,7 +201,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   toolbarEl.inert = false;
   applyEventFormPreferences(prefsRes.data, documentOptionsRes.data);
   restoreLayers();
-  state.wasteVisibleTypeIds = restoreWasteTypeFilter();
+  state.wasteVisibleTypeIds = restoreWasteTypeFilter(user?.id);
   // Gegen 'compact' geprueft (R23 D14): wer nie umgeschaltet hat, sieht Bloecke;
   // wer die Chips bewusst gewaehlt hat, behaelt sie.
   state.scheduleDisplay = localStorage.getItem(SCHEDULE_DISPLAY_KEY) === 'compact' ? 'compact' : 'blocks';
@@ -211,7 +211,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   state.currentUserId = user?.id ?? null;
   state.user          = user ?? null;
   state.assignedToMe  = restoreAssignedToMe(state.user);
-  state.people = restorePeopleFilter(state.users);
+  state.people = restorePeopleFilter(state.users, state.user?.id);
   state.hiddenSources = restoreHiddenSources(state.user?.id);
 
   calState._miniMonth = null;
