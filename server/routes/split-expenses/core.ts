@@ -7,14 +7,15 @@
 
 import crypto from 'node:crypto';
 import * as db from '../../db.js';
+import { withTx } from '../../db/tx.ts';
 import { hashPassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import {
-  documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer as accountDocumentViewer, loadDocumentLinks,
+  documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer as accountDocumentViewer, loadDocumentLinks, replaceDocumentLinks,
 } from '../../services/document-links.js';
 import {
-  decorateMoney, insertExpenseLedger, minorToDecimal, parseMoneyToMinor, storedMinor,
+  buildSplits, decorateMoney, insertExpenseLedger, membershipRefusal, minorToDecimal, parseMoneyToMinor, storedMinor,
 } from '../../services/split-expenses.js';
 import { syncBirthdayArtifacts } from '../../services/birthdays.js';
 import { memberOrderSql } from '../../services/household-members.js';
@@ -68,6 +69,24 @@ export function parseBudgetCategory(value: unknown, keep = null) {
   if (keep !== null && key === keep) return key;
   const known = db.get().prepare("SELECT 1 FROM budget_categories WHERE key = ? AND type = 'expense'").get(key);
   if (!known) throw new Refusal(400, 'Unknown budget category.', 'unknown_budget_category');
+  return key;
+}
+
+/**
+ * Die Unterkategorie zur Budget-Kategorie einer Ausgabe (#2592), dieselbe Regel
+ * wie parseBudgetCategory: ein Schluessel aus budget_subcategories DIESER
+ * Kategorie oder NULL. Weggelassen bleibt sie stehen, solange die Kategorie
+ * stehen bleibt - mit einer anderen Kategorie faellt sie. `keep` ist die
+ * gespeicherte Zeile; ihr unveraendertes Paar geht ungeprueft durch.
+ */
+export function parseBudgetSubcategory(value: unknown, category: string | null, keep: { budget_category?: string | null, budget_subcategory?: string | null } | null = null) {
+  const kept = keep && (keep.budget_category ?? null) === category ? keep.budget_subcategory ?? null : null;
+  if (value === undefined) return kept;
+  if (value === null || value === '') return null;
+  const key = String(value);
+  if (kept !== null && key === kept) return key;
+  const known = category && db.get().prepare('SELECT 1 FROM budget_subcategories WHERE category_key = ? AND key = ?').get(category, key);
+  if (!known) throw new Refusal(400, 'Unknown budget subcategory.', 'unknown_budget_subcategory');
   return key;
 }
 
@@ -309,6 +328,9 @@ export function sendRefusal(res: any, err: any) {
     ...(err.extra || {}),
   });
 }
+
+/** Not in the group: the caller, the payer or a participant. Answered like any Refusal. */
+export class MembershipRefusal extends Refusal {}
 
 /**
  * The answer of a write whose catch gets both our own refusals and whatever the
@@ -665,4 +687,54 @@ export function normalizeSplitDefaults(body: Record<string, any>, groupId: numbe
     seen.add(uid);
   }
   return { method, config: entries.length ? JSON.stringify(entries) : null };
+}
+
+/**
+ * Eine Ausgabe anlegen: alle Pruefungen und Schreibvorgaenge von
+ * POST /groups/:id/expenses, fuer diese Route und fuer die Uebergabe beim
+ * Anlegen einer Buchung (POST /budget mit `split`, #2592). Synchron, in der
+ * Transaktion des Aufrufers: jede Abweisung wirft (Refusal, SplitInputError,
+ * Dokument-Verknuepfung) und rollt alles mit ihr zurueck.
+ * @returns die id der neuen Ausgabe
+ */
+export function createExpense(req: any, groupId: number, body: Record<string, any>): number {
+  const group = requireGroupAccess(groupId, req);
+  if (!group) throw new MembershipRefusal(404, 'Group not found.');
+  const archived = archivedRefusal(groupId);
+  if (archived) throw archived;
+  const parsed = parseExpenseBody(body, group.default_currency);
+  const budgetCategory = parseBudgetCategory(body.budget_category);
+  const budgetSubcategory = parseBudgetSubcategory(body.budget_subcategory, budgetCategory);
+  const payerId = Number(body.payer_id || userId(req));
+  // Eine Liste oder nichts (Schema, #2810).
+  const participants = body.participants ?? [payerId];
+  const refusal = membershipRefusal(db.get(), groupId, payerId, participants);
+  if (refusal) throw new MembershipRefusal(400, refusal);
+  const splits = buildSplits({
+    method: parsed.method,
+    amountMinor: parsed.convertedAmountMinor,
+    currency: parsed.convertedCurrency,
+    participants,
+    splits: body.splits,
+  });
+  return withTx(db.get(), () => {
+    const result = db.get().prepare(`
+      INSERT INTO expenses
+        (group_id, title, description, amount_minor, currency, converted_amount_minor, converted_currency, exchange_snapshot, payer_id, category, budget_category, budget_subcategory, split_method, expense_date, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(groupId, parsed.title, parsed.description, parsed.amountMinor, parsed.currency, parsed.convertedAmountMinor, parsed.convertedCurrency, storedSnapshot(body.exchange_snapshot), payerId, parsed.category, budgetCategory, budgetSubcategory, parsed.method, parsed.expenseDate, userId(req));
+    const expense = db.get().prepare('SELECT * FROM expenses WHERE id = ?').get(result.lastInsertRowid);
+    replaceExpenseSplits(db.get(), expense, splits);
+    // Belege (#583): nur sichtbare Dokumente, sonst liesse sich über geratene
+    // IDs der Name eines fremden Dokuments auslesen.
+    replaceDocumentLinks(db.get(), {
+      ...EXPENSE_ATTACHMENTS,
+      ownerId: expense.id,
+      documentIds: body.attachment_document_ids,
+      viewer: documentViewer(req),
+      extraValues: { kind: 'receipt' },
+    });
+    activity(groupId, userId(req), 'expense_created', 'expense', expense.id, expenseSnapshot(parsed.title, parsed.amountMinor, parsed.currency));
+    return Number(expense.id);
+  });
 }

@@ -20,7 +20,8 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { prefillSplitExpense } from '/pages/split-expenses/index.ts';
+import { idempotentHeaders } from '/utils/health-meds.ts';
+import { entrySplitFields, prefillSplitExpense, rememberGroup, wireEntrySplit } from '/pages/split-expenses/index.ts';
 import { defaultDateInPeriod, todayKey } from '/shared/date.ts';
 import { budgetPeriod } from '/shared/budget-period.ts';
 import { currencySymbol, parseAmountInput } from '/utils/money.ts';
@@ -201,7 +202,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
            war die einzige Zahl des Moduls ohne Waehrung. Sie steht als Suffix
            im Feld, in Sekundaerfarbe; die Ziffern tragen das Gewicht. */ nothing}
       <div class="budget-amount-field">
-        <input class="form-input budget-amount-input" id="bm-amount" ${amountAttrs(entryCurrency, absAmount)}
+        <input class="form-input budget-amount-input" id="bm-amount" name="amount" ${amountAttrs(entryCurrency, absAmount)}
                aria-describedby="bm-amount-unit" required>
         <span class="budget-amount-field__unit" id="bm-amount-unit">${currencySymbol(entryCurrency)}</span>
       </div>
@@ -242,6 +243,8 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
       </div>
       ${accountField}
     </div>
+
+    ${isEdit ? nothing : entrySplitFields()}
 
     <div class="js-entry-field">
       ${advancedSectionMarkup(html`
@@ -371,6 +374,8 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           date: entry!.date,
           currency: accountCurrency(entry!.account_id),
           participantIds: (entry!.responsible_users ?? []).map((u: any) => u.id),
+          category: entry!.category,
+          subcategory: entry!.subcategory as string,
         });
         await closeModal({ force: true });
         state.activeTab = 'split-expenses';
@@ -383,6 +388,15 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
       // Oberkante sprang von y134 auf y24. Die Hoehe, die er einmal hatte,
       // bleibt sein Mindestmass; ein kuerzerer Typ laesst unten Luft statt
       // die Felder unter dem Finger zu verschieben.
+      const entrySplit = isEdit ? null : wireEntrySplit(panel, {
+        userId: budgetMod._user?.id,
+        applies: () => currentType === 'expense' && !panel.querySelector('#bm-recurring').checked && !panel.querySelector('#bm-confirm-first').checked,
+        currency: () => entryDialogCurrency(panel),
+      });
+      for (const id of ['#bm-recurring', '#bm-confirm-first', '#bm-account']) {
+        panel.querySelector(id)?.addEventListener('change', () => entrySplit?.sync());
+      }
+
       const holdHeight = () => {
         const sheet = panel.closest?.('.modal-panel') ?? panel;
         const height = sheet.getBoundingClientRect?.().height ?? 0;
@@ -405,6 +419,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           ? t('common.add')
           : (isEdit ? t('common.save') : t('common.add'));
         if (type !== 'loan') updateCategoryOptions();
+        entrySplit?.sync();
       };
 
       const updateCategoryOptions = (preferredCategory = '') => {
@@ -565,6 +580,9 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         refocusAfterRender();
       });
 
+      // A second tap after a lost answer creates nothing twice (#2592).
+      const createHeaders = idempotentHeaders();
+
       panel.querySelector('#bm-save').addEventListener('click', async () => {
         // Der Riegel am ANDEREN Ende: ein Rechtewechsel erreicht auch einen
         // offenen Dialog, und das Speichern ueberspringt dann den Schreibvorgang,
@@ -608,6 +626,9 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           // (#1742). Eine einzeln korrigierte erste Buchung darf dahinter liegen.
           end: recurring ? { date: endDate, inOrder: isEdit && (endDate ?? '') === curEndDate } : null,
         }))) return;
+
+        const split = entrySplit?.payload() ?? null;
+        if (split === false) return;
 
         const amount = currentType === 'expense' ? -absVal : absVal;
 
@@ -658,13 +679,16 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             if (receipts) body.attachment_document_ids = await receipts.commit();
             return body;
           };
+          if (split) body.split = split;
           if (mode === 'create') {
-            const res = await api.post('/budget', await withReceipts());
+            const payload = await withReceipts();
+            const res = await api.post('/budget', payload, { headers: createHeaders(payload) });
+            if (split) rememberGroup(split.group_id, budgetMod._user?.id);
             state.entries.unshift(res.data);
             await reloadAfterSave(() => reloadMonth());
             closeModal({ force: true, context: modalContext });
             redrawEntries();
-            showToast(t('budget.addedToast'), 'success');
+            showToast(t(split ? 'budget.addedSplitToast' : 'budget.addedToast'), 'success');
           } else if (entry!.recurrence_parent_id || (entry!.is_recurring && recurring)) {
             // Buchung einer Serie - eine Instanz ODER die erste Buchung selbst:
             // Nutzer fragen, ob nur diese oder alle zukünftigen. Seit #1035 ist

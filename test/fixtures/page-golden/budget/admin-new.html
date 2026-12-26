@@ -7,6 +7,7 @@
 # GET /api/v1/budget?month=2026-03&scope=mine 200
 # GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
+# GET /api/v1/split-expenses/groups 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--reading budget-page page-measure--narrow" data-composition="reading">
     <div class="budget-nav page-toolbar page-toolbar--narrow page-toolbar--period page-toolbar--period-inline page-toolbar--wrap">
@@ -714,7 +715,7 @@
           </span>
         </label>
         <div class="budget-amount-field">
-          <input :value aria-describedby="bm-amount-unit" autocomplete="off" class="budget-amount-input form-input" id="bm-amount" inputmode="decimal" placeholder="0,00" required spellcheck="false" type="text">
+          <input :value aria-describedby="bm-amount-unit" autocomplete="off" class="budget-amount-input form-input" id="bm-amount" inputmode="decimal" name="amount" placeholder="0,00" required spellcheck="false" type="text">
           <span class="budget-amount-field__unit" id="bm-amount-unit">
             €
           </span>
@@ -810,6 +811,72 @@
               </div>
             </div>
           </yuvomi-datepicker>
+        </div>
+      </div>
+      <div class="form-group" id="bm-split">
+        <div class="form-switch">
+          <label class="toggle-row toggle-row--switch">
+            <span class="toggle-row__label">
+              Diese Ausgabe aufteilen
+            </span>
+            <span class="toggle">
+              <input aria-describedby="bm-split-toggle-hint" id="bm-split-on" role="switch" type="checkbox">
+              <span aria-hidden="true" class="toggle__track">
+              </span>
+            </span>
+          </label>
+          <p class="form-hint form-switch__hint" id="bm-split-toggle-hint">
+            Legt zusätzlich eine geteilte Ausgabe an. Gespeichert wird nur, wenn beides gespeichert werden kann. Alle in der Gruppe sehen Titel, Betrag, Datum und Kategorie.
+          </p>
+        </div>
+        <div class="split-form" hidden id="bm-split-fields">
+          <input data-dirty-ignore name="currency" type="hidden" value="EUR">
+          <label class="form-field">
+            <span class="form-label">
+              Gruppe
+            </span>
+            <select class="form-input" data-dirty-ignore id="bm-split-group">
+              <option :selected value="2">
+                golden.group
+              </option>
+              <option value="3">
+                golden.split.trip
+              </option>
+            </select>
+          </label>
+          <div class="split-form-row">
+            <label class="form-field">
+              <span class="form-label">
+                Bezahlt von
+              </span>
+              <select class="form-input" id="bm-split-payer">
+              </select>
+            </label>
+            <label class="form-field">
+              <span class="form-label">
+                Aufteilung
+              </span>
+              <select class="form-input" name="split_method">
+                <option :selected value="equal">
+                  Gleich
+                </option>
+                <option value="percentage">
+                  Prozent
+                </option>
+                <option value="exact">
+                  Exakter Betrag
+                </option>
+                <option value="shares">
+                  Anteile
+                </option>
+              </select>
+            </label>
+          </div>
+          <div id="bm-split-participants">
+          </div>
+          <p class="form-hint" id="split-method-hint">
+            Alle zahlen den gleichen Anteil.
+          </p>
         </div>
       </div>
       <div class="js-entry-field">

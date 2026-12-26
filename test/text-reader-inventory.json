@@ -239,6 +239,7 @@
   "test-sidebar-pinned.js": {"class":"M","sBlocks":1,"targets":["public/router.ts","public/shell/"],"fate":"falls-with:public/router.ts"},
   "test-sortable-reorder.js": {"class":"V","sBlocks":0,"targets":["public/styles/category-manager.css","public/styles/dashboard.css","public/styles/fasting-controls.css","public/styles/layout.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-split-recurring-ui.js": {"class":"V","sBlocks":0,"targets":["public/styles/split-expenses.css","public/styles/tokens.css"],"fate":"stays:cascade"},
+  "test-split-while-creating-browser.js": {"class":"V","sBlocks":0,"targets":["public/","public/styles/"],"fate":"stays:executed"},
   "test-sso-only.js": {"class":"M","sBlocks":5,"targets":["public/pages/login/index.ts","server/index.js"],"fate":"falls-with:public/pages/login/index.ts"},
   "test-start-handoff.js": {"class":"M","sBlocks":5,"targets":["public/pages/dashboard/","public/pages/health/","public/router.ts","public/shell/"],"fate":"falls-with:public/router.ts"},
   "test-startup-preload.js": {"class":"M","sBlocks":9,"targets":["public/","public/components/datepicker/index.ts","public/i18n.ts","public/index.html","public/lang-init.js","public/router.ts","public/styles/","public/styles/layout.css","public/utils/component-style.ts"],"fate":"falls-with:public/index.html"},

@@ -797,49 +797,61 @@
             </select>
           </label>
         </div>
-        <div aria-labelledby="split-participants-label" class="form-field split-participants user-ms" data-ms-name="participants" role="group">
-          <span class="form-label" id="split-participants-label">
-            Teilnehmende
-            <span aria-hidden="true" class="required-marker">
-              *
-            </span>
+        <label class="form-field" hidden>
+          <span class="form-label">
+            Unterkategorie
           </span>
-          <div class="split-participant-list user-ms__options">
-            <div class="split-participant-row" data-participant-row="1">
-              <label class="user-ms__option">
-                <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="1">
-                <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
-                  A
-                </span>
-                <span class="user-ms__name">
-                  Admin
-                </span>
-              </label>
-              <input :value aria-label="Admin Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_1" placeholder>
-            </div>
-            <div class="split-participant-row" data-participant-row="2">
-              <label class="user-ms__option">
-                <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="2">
-                <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
-                  ME
-                </span>
-                <span class="user-ms__name">
-                  member
-                </span>
-              </label>
-              <input :value aria-label="member Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_2" placeholder>
-            </div>
-            <div class="split-participant-row" data-participant-row="3">
-              <label class="user-ms__option">
-                <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="3">
-                <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
-                  CH
-                </span>
-                <span class="user-ms__name">
-                  child
-                </span>
-              </label>
-              <input :value aria-label="child Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_3" placeholder>
+          <select class="form-input" name="budget_subcategory">
+            <option :selected value>
+              Ohne Unterkategorie
+            </option>
+          </select>
+        </label>
+        <div id="split-participants-mount">
+          <div aria-labelledby="split-participants-label" class="form-field split-participants user-ms" data-ms-name="participants" role="group">
+            <span class="form-label" id="split-participants-label">
+              Teilnehmende
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </span>
+            <div class="split-participant-list user-ms__options">
+              <div class="split-participant-row" data-participant-row="1">
+                <label class="user-ms__option">
+                  <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="1">
+                  <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                    A
+                  </span>
+                  <span class="user-ms__name">
+                    Admin
+                  </span>
+                </label>
+                <input :value aria-label="Admin Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_1" placeholder>
+              </div>
+              <div class="split-participant-row" data-participant-row="2">
+                <label class="user-ms__option">
+                  <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="2">
+                  <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                    ME
+                  </span>
+                  <span class="user-ms__name">
+                    member
+                  </span>
+                </label>
+                <input :value aria-label="member Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_2" placeholder>
+              </div>
+              <div class="split-participant-row" data-participant-row="3">
+                <label class="user-ms__option">
+                  <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="3">
+                  <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    CH
+                  </span>
+                  <span class="user-ms__name">
+                    child
+                  </span>
+                </label>
+                <input :value aria-label="child Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_3" placeholder>
+              </div>
             </div>
           </div>
         </div>
