@@ -11,7 +11,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
-import { ingredientRowHTML } from '/utils/ingredient-row.ts';
+import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { state } from '../state.ts';
 import { MEAL_TYPES, mealCategories } from '../common.ts';
 import { cookPicker } from './meal-cook.ts';
@@ -85,6 +85,7 @@ export function recipeIngredientsToRows(panel: HTMLElement, ingredients: MealIng
       category: ing.category ?? DEFAULT_CATEGORY_NAME,
       categories: mealCategories(),
     })).join(''));
+    numberIngredientRows(list);
     if (window.lucide) window.lucide.createIcons({ el: list });
   }
   block.querySelector('.meal-recipe-ingredients__head')?.remove();
