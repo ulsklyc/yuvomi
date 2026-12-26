@@ -1318,6 +1318,7 @@
         "errorCalendarOrderChanged": "Nagbago na ang mga kalendaryo sa pansamantala.",
         "errorDeleteFeedAdminOnly": "Ine-export ang kalendaryong ito. Admin lang ang makakapag-delete nito.",
         "errorEventGone": "Wala na ang pangyayaring ito.",
+        "errorForeignOccurrence": "Ang binagong kaganapang ito ay bahagi ng serye sa isang naka-sync na kalendaryo at hindi ito matatanggal nang mag-isa rito. Tanggalin ito sa kalendaryong pinagmulan nito.",
         "errorSelectedCalendarGone": "Wala na ang napiling kalendaryo.",
         "errorMoveTargetSame": "Pumili ng ibang calendar na ililipat ang mga event.",
         "errorSeriesNoOccurrence": "Sa pag-uulit na ito, walang kahit isang pangyayari mula sa petsa ng simula.",

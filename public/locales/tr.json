@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "Bu arada takvimler değişti.",
         "errorDeleteFeedAdminOnly": "Bu takvim dışa aktarılıyor. Yalnızca bir yönetici silebilir.",
         "errorEventGone": "Bu etkinlik artık yok.",
+        "errorForeignOccurrence": "Bu değiştirilmiş etkinlik, eşitlenmiş bir takvimdeki seriye ait ve burada tek başına silinemez. Geldiği takvimde silin.",
         "errorSelectedCalendarGone": "Seçilen takvim artık yok.",
         "errorMoveTargetSame": "Etkinlikleri taşımak için başka bir takvim seçin.",
         "errorSeriesNoOccurrence": "Bu tekrarla başlangıç tarihinden itibaren hiç etkinlik olmazdı.",

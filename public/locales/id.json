@@ -1318,6 +1318,7 @@
         "errorCalendarOrderChanged": "Kalender telah berubah sementara itu.",
         "errorDeleteFeedAdminOnly": "Kalender ini sedang diekspor. Hanya admin yang dapat menghapusnya.",
         "errorEventGone": "Acara ini sudah tidak ada.",
+        "errorForeignOccurrence": "Acara yang diubah ini bagian dari rangkaian di kalender tersinkron dan tidak dapat dihapus sendiri di sini. Hapus di kalender asalnya.",
         "errorSelectedCalendarGone": "Kalender yang dipilih sudah tidak ada.",
         "errorMoveTargetSame": "Pilih kalender lain untuk memindahkan acara.",
         "errorSeriesNoOccurrence": "Dengan pengulangan ini tidak akan ada satu acara pun sejak tanggal mulai.",

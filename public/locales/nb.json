@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "Kalenderne er endret i mellomtiden.",
         "errorDeleteFeedAdminOnly": "Denne kalenderen eksporteres. Bare en administrator kan slette den.",
         "errorEventGone": "Denne avtalen finnes ikke lenger.",
+        "errorForeignOccurrence": "Denne endrede hendelsen tilhører en serie i en synkronisert kalender og kan ikke slettes alene her. Slett den i kalenderen den kommer fra.",
         "errorSelectedCalendarGone": "Den valgte kalenderen finnes ikke lenger.",
         "errorMoveTargetSame": "Velg en annen kalender å flytte hendelsene til.",
         "errorSeriesNoOccurrence": "Med denne gjentakelsen ville det ikke vært en eneste avtale fra startdatoen.",
