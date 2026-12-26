@@ -43,9 +43,15 @@ function pushDeletion() {
     .catch((err) => log.warn('Löschung vorgemerkt, Sofortversuch fehlgeschlagen:', err.message));
 }
 
-function deleteEventRows(ids: number[], req: any, cloneOptions: any) {
-  const row = db.get().prepare('SELECT * FROM calendar_events WHERE id = ?');
-  for (const id of ids) deleteEventWithOccurrences(db.get(), row.get(id), getUserId(req), cloneOptions);
+/**
+ * Deletes the rows this person could delete one by one. The others go with the
+ * next sync, once the provider has really removed the object.
+ */
+function deletePermittedRows(ids: number[], req: any, cloneOptions: any) {
+  for (const id of ids) {
+    const row = loadVisibleEvent(id, req);
+    if (row && mayEditEventNow(req, row)) deleteEventWithOccurrences(db.get(), row, getUserId(req), cloneOptions);
+  }
 }
 
 export function registerSeriesRoutes(router: any) {
@@ -189,7 +195,7 @@ export function registerSeriesRoutes(router: any) {
         const queued = queueEventDeletion(db.get(), event);
         // The changed occurrences lie in the same object at the provider and go
         // with it; left here they would stay on screen until the next sync.
-        if (queued) deleteEventRows(occurrencesInObjectOf(db.get(), event), req, cloneOptions);
+        if (queued) deletePermittedRows(occurrencesInObjectOf(db.get(), event), req, cloneOptions);
         if (!deleteEventWithOccurrences(db.get(), event, getUserId(req), cloneOptions)) {
           throw new RefusedAfterUploadError(sendEventGone);
         }

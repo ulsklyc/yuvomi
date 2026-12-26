@@ -154,6 +154,25 @@ for (const provider of PROVIDERS) {
     assert.ok(!dav.objectNames(url).includes('series.ics'));
   });
 
+  test(`${name}: an occurrence this person may not delete waits for the provider`, async () => {
+    const { url } = await connect(provider, { 'series.ics': object(SERIES, changed('20350312'), changed('20350319')) });
+    const [hidden, open] = db.prepare("SELECT id FROM calendar_events WHERE external_calendar_id LIKE 's@t::%' ORDER BY 1").all().map((/** @type {any} */ r) => r.id);
+    db.prepare("UPDATE calendar_events SET visibility = 'private', created_by = 1 WHERE id = ?").run(hidden);
+    db.prepare("UPDATE calendar_events SET created_by = 2 WHERE id = ? OR external_calendar_id = 's@t'").run(open);
+    dav.refuse({ method: 'DELETE', status: 503 });
+    actor = KIM;
+    assert.equal((await call('DELETE', `/${byUid('s@t').id}`)).status, 204);
+    await waitForExternalJobs();
+    await service.sync();
+    const left = () => db.prepare("SELECT id FROM calendar_events WHERE external_calendar_id LIKE 's@t%'").all().map((/** @type {any} */ r) => r.id);
+    assert.deepEqual(left(), [hidden], 'the hidden one stays while the object lies there');
+    dav.allowAll();
+    await service.sync();
+    await service.sync();
+    assert.ok(!dav.objectNames(url).includes('series.ics'));
+    assert.deepEqual(left(), [], 'gone at the provider, gone here');
+  });
+
   test(`${name}: an object with occurrences only is not deleted through one of them`, async () => {
     const { url } = await connect(provider, { 'invite.ics': object(changed('20350312'), changed('20350319')) });
     const first = byUid('s@t::%');
