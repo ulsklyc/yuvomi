@@ -182,6 +182,10 @@ function rememberFailure(database, recurring) {
 // ganzen Lauf: eine einzige unbuchbare Serie rollte alle zurueck, kein Termin
 // rueckte vor, und jede Stunde scheiterte der Lauf an derselben Serie neu.
 //
+// A run books at most 100 dates, and everybody gets a turn: first the oldest date
+// of each account in each group, then the second oldest of each, and so on. By
+// date alone, one long backlog would keep the rent of everybody else waiting.
+//
 // `book` ist die Naht fuer den Test der Fehlerrichtung, sonst immer
 // generateRecurringExpense.
 /**
@@ -196,7 +200,7 @@ function processDueRecurringExpenses(database, today, book = generateRecurringEx
     FROM recurring_expenses r
     JOIN expense_groups g ON g.id = r.group_id
     WHERE r.paused_at IS NULL AND r.next_run_date <= ? AND g.status = 'active'
-    ORDER BY r.next_run_date ASC, r.id ASC
+    ORDER BY ROW_NUMBER() OVER (PARTITION BY r.group_id, r.created_by ORDER BY r.next_run_date, r.id), r.next_run_date, r.id
     LIMIT 100
   `).all(day);
   const result = { generated: 0, paused: 0, failed: 0 };

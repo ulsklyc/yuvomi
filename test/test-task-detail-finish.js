@@ -11,12 +11,12 @@
  *        zu sehen - die Uebersichtszeile sieht nach dem ersten Tipp genauso aus
  *        wie davor, also wirkte der Tipp verschluckt (#1251).
  *
- * WARUM ALS VERHALTENSTEST UND NICHT ALS TEXTGUARD. `test:detail-view` liest
- * task-detail.ts als Quelltext und haelt fest, dass die Ansicht ueberhaupt
+ * WARUM ALS VERHALTENSTEST UND NICHT ALS TEXTGUARD. `test:detail-view` las
+ * die Ansicht bis Phase 4 als Quelltext und hielt fest, dass sie ueberhaupt
  * Statusknoepfe baut - genau deshalb sah sie den Fehler nicht: die Knoepfe gab
  * es, sie standen nur nie gleichzeitig zur Verfuegung. Gemessen wird hier
  * deshalb, was bei einem GEGEBENEN Status herauskommt. Der Loader-Stub von
- * /components/detail-view.ts reicht die Optionen dafuer an
+ * /components/detail-view/index.ts reicht die Optionen dafuer an
  * globalThis.__openDetailView durch.
  *
  * Ausfuehren: npm run test:task-detail-finish
@@ -43,7 +43,7 @@ globalThis.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
 
-const { openTaskDetail, __test: detailTest } = await import('../public/components/task-detail.ts');
+const { openTaskDetail, taskDetailInternals: detailTest } = await import('./task-detail-internals.js');
 
 const BASIS = { id: 7, title: 'Tisch decken', visibility: 'all', created_by: 2, subtasks: [] };
 
@@ -87,7 +87,7 @@ test('eine offene Aufgabe bietet das Erledigen direkt an, nicht erst nach dem St
 // Bis R19 stand Erledigen VOR Starten, weil "vorn" die Hauptaktion hiess.
 // Seit Ulas' Entscheidung (2026-10-16) ist Erledigen der gefuellte
 // Primaerknopf, und der steht in jedem Fuss am ENDE (withPrimaryEdit,
-// detail-view.ts) - Starten ist ein leiser Knopf davor.
+// components/detail-view) - Starten ist ein leiser Knopf davor.
 test('die Reihenfolge stellt das Erledigen als Hauptaktion hinter das Starten', () => {
   const ids = zieleVon(aktionenBei('open'));
   assert.ok(ids.indexOf('task-detail-finish') > ids.indexOf('task-detail-start'),
@@ -98,6 +98,7 @@ test('die Reihenfolge stellt das Erledigen als Hauptaktion hinter das Starten', 
 // gefuellte Knopf, Bearbeiten tritt zurueck - die benannte Ausnahme von
 // "Bearbeiten ist ueberall primaer". Gemessen wird die Option, die die Ansicht
 // an openDetailView gibt, und welcher Knopf je Status primaer ist.
+/** @returns {any} */
 function optionenBei(status, extra = {}) {
   let gesehen = null;
   globalThis.__openDetailView = (options) => { gesehen = options; };
@@ -258,108 +259,49 @@ test('die Personenwahl im Detail folgt der Schwelle der Zeile', () => {
     .includes('task-detail-done-by'), 'und an einer abgelegten auch nicht');
 });
 
-test('ein Eintrag der Personenwahl erledigt die Aufgabe fuer genau diese Person', async () => {
-  // Kleine Knoten statt mini-dom: gemessen wird die Verdrahtung (Ausloeser,
-  // Panel, Eintrag), nicht das Rendern.
-  const el = (tag) => {
-    const node = {
-      tag, id: '', className: '', dataset: {}, attrs: {}, children: [], listeners: {}, disabled: false,
-      classList: { list: new Set(), add(...c) { c.forEach((x) => this.list.add(x)); }, remove() {} },
-      setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); },
-      getAttribute(k) { return this.attrs[k] ?? null; },
-      append(...n) { this.children.push(...n); },
-      appendChild(n) { this.children.push(n); return n; },
-      addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
-      set textContent(v) { this._text = v; },
-      get textContent() { return this._text ?? ''; },
-    };
-    return node;
-  };
-  const footer = el('div');
-  const button = el('button');
-  button.id = 'task-detail-done-by';
-  button.parentElement = footer;
-  let panel = null;
-  button.after = (node) => { panel = node; };
-  const vorher = { createElement: globalThis.document.createElement, getElementById: globalThis.document.getElementById };
-  globalThis.document.getElementById = (id) => (id === button.id ? button : null);
-  let geschrieben = null;
-  globalThis.__apiStub = { patch: async (url, body) => { geschrieben = { url, body }; return { data: null }; } };
-  globalThis.window = globalThis.window ?? {};
-  globalThis.window.yuvomi = { showToast() {} };
-  const pane = { querySelector: (sel) => (sel === '#task-detail-done-by' ? button : null) };
+// Was ein Eintrag der Personenwahl schreibt, und dass „Erledigt von ..." als erster Eintrag im
+// Mehr-Menue die Personen ueber dem Mehr-Knopf oeffnet (R22 D17): test:task-detail-browser.
 
-  let aktionen = null;
-  // Die Abschnitte baut die Ansicht noch mit mini-dom; erst danach - wenn sie
-  // die Aktionen abgibt - gelten die kleinen Knoten, die ihre Listener merken.
-  globalThis.__openDetailView = (options) => {
-    aktionen = options.actions;
-    globalThis.document.createElement = (tag) => el(tag);
-  };
-  try {
-    openTaskDetail({ task: { ...BASIS, status: 'open' }, currentUserId: 2, users: [ANNA, BEA], pane });
-    assert.ok(aktionen.some((a) => a.id === 'task-detail-done-by'));
-    assert.equal(button.getAttribute('aria-haspopup'), 'menu', 'der Ausloeser kuendigt ein Menue an');
-    assert.ok(panel, 'das Menue wurde neben den Ausloeser gehaengt');
-    assert.equal(button.getAttribute('popovertarget'), panel.id, 'und der Ausloeser oeffnet genau dieses');
-    assert.match(button.getAttribute('aria-label'), /Tisch decken|doneByPick/, 'sein Name nennt die Aufgabe');
-    const bea = panel.children.find((item) => item.dataset.id === String(BEA.id));
-    assert.ok(bea, 'jede Person steht als Eintrag im Menue');
-    await bea.listeners.click[0]();
-    assert.deepEqual(geschrieben, { url: '/tasks/7/status', body: { status: 'done', done_by_user_id: BEA.id } },
-      'der Eintrag erledigt fuer die gewaehlte Person, nicht fuer die angemeldete');
-  } finally {
-    globalThis.document.createElement = vorher.createElement;
-    globalThis.document.getElementById = vorher.getElementById;
-    delete globalThis.__openDetailView;
-    delete globalThis.__apiStub;
-  }
+test('die Leseansicht fuehrt, was die Karte sagt: Zeilen in ihrer Reihenfolge, Faelligkeit und Personen im Kopf', () => {
+  const opts = optionenBei('open', {
+    priority: 'high', start_date: '2026-11-01', due_date: '2026-11-12', due_time: '18:00', category: 'garden', points: 3, tags: ['a'],
+    description: 'x', documents: [{ id: 1, name: 'Zettel', mime_type: 'image/png' }], assigned_users: [{ id: 2, display_name: 'Bea' }], is_recurring: 1,
+  });
+  const labels = opts.sections.filter((/** @type {any} */ s) => s && (s.node || s.value)).map((/** @type {any} */ s) => s.label);
+  assert.deepEqual(labels, ['tasks.statusLabel', 'tasks.priorityLabel', 'tasks.startDateLabel', 'tasks.categoryLabel', 'tasks.pointsLabel', 'tasks.tagsLabel',
+    'tasks.subtasksLabel', 'tasks.documentsLabel', 'tasks.descriptionLabel', 'tasks.historySeriesTitle', 'tasks.commentsLabel']);
+  assert.ok(opts.head.subtitle, 'die Faelligkeit in den Worten der Liste');
+  assert.equal(opts.head.subtitleLabel, 'tasks.dueDateLabel');
+  assert.deepEqual(opts.head.people.map((/** @type {any} */ p) => p.display_name), ['Bea']);
 });
 
-// R22 D17 (Critique 2026-10-22, a2 P3): der Personenknopf stand als Icon ohne
-// Wort hinter dem Primaerknopf „Erledigen". Er steht jetzt als erster Eintrag
-// MIT Wort im Mehr-Menue des Fusses, und die Personen gehen ueber dem
-// Mehr-Knopf auf - nicht am verborgenen Personenknopf (Rechteck 0/0).
-test('R22 D17: „Erledigt von ..." steht im Mehr-Menue und oeffnet die Personen ueber dem Mehr-Knopf', () => {
-  const node = (id = '') => ({
-    id, dataset: {}, attrs: {}, children: [], listeners: {}, disabled: false, parentElement: null,
-    classList: { list: new Set(), add(...c) { c.forEach((x) => this.list.add(x)); }, contains(c) { return this.list.has(c); } },
-    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; },
-    append(...n) { this.children.push(...n); }, appendChild(n) { this.children.push(n); return n; },
-    addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
-    querySelector() { return null; }, set textContent(v) { this._text = v; }, get textContent() { return this._text ?? ''; },
-  });
-  const footer = { dataset: {}, addEventListener() {} };
-  const more = node('task-detail-more');
-  more.parentElement = footer;
-  more.getBoundingClientRect = () => ({ left: 700, top: 740, right: 744, bottom: 784 });
-  let menu = null;
-  more.after = (n) => { menu = n; };
-  const doer = node('task-detail-done-by');
-  doer.setAttribute('popovertarget', 'task-detail-doer-7');
-  const start = node('task-detail-start');
-  const people = { dataset: {}, opened: 0, matches: () => false, showPopover() { this.opened += 1; this.at = { ...this.dataset }; } };
-  const byId = { '#task-detail-more': more, '#task-detail-done-by': doer, '#task-detail-start': start };
-  const pane = { querySelector: (sel) => byId[sel] ?? null };
-  const vorher = { createElement: globalThis.document.createElement, getElementById: globalThis.document.getElementById };
-  globalThis.document.createElement = () => node();
-  globalThis.document.getElementById = (id) => (id === 'task-detail-doer-7' ? people : null);
-  let gestartet = 0;
-  start.click = () => { gestartet += 1; };
+test('die Leseansicht bezieht ihr Aussehen aus tasks.css - wer sie von aussen oeffnet, braucht das Blatt (#918)', async () => {
+  const { eachRule } = await import('./css-rules.js');
+  const { readFileSync } = await import('./read-source.js');
+  const selectors = [...eachRule(readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8'))].map((r) => r.selector).join('\n');
+  const nodes = optionenBei('open', { priority: 'high', tags: ['a'], description: 'x', documents: [{ id: 1, name: 'Zettel', mime_type: 'image/png' }, { id: 2, name: 'Brief' }] })
+    .sections.map((/** @type {any} */ s) => s?.node).filter(Boolean);
+  const classes = new Set(nodes.flatMap((/** @type {any} */ n) => [n, ...n.querySelectorAll('*')]).flatMap((/** @type {any} */ n) => n.className.split(/\s+/)).filter(Boolean));
+  const styled = [...classes].filter((c) => new RegExp(`\\.${c}(?![\\w-])`).test(selectors));
+  assert.ok(styled.length >= 10, `kaum noch etwas aus tasks.css: ${styled.join(', ')}`);
+});
+
+test('R18: ein Haken in der Beschreibung quittiert im Tipp, nicht erst nach der Antwort', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const seen = [];
+  const box = { dataset: { mdLine: '0', mdChecked: '0' }, setAttribute() {}, closest: () => null };
+  g.__acknowledgeCheckStub = (/** @type {any} */ el, /** @type {any} */ opts) => { seen.push([el === box, opts]); };
+  let answer = (/** @type {any} */ _res) => {};
+  g.__apiStub = { patch: () => new Promise((r) => { answer = r; }) };
   try {
-    detailTest.wireDetailMoreMenu({ id: 7, title: 'Tisch decken' }, [detailTest.DOER_BUTTON_ID, 'task-detail-start'], pane);
-    assert.ok(menu, 'das Mehr-Menue wurde gebaut');
-    const [first, second] = menu.children;
-    assert.match(first.children[1].textContent, /tasks\.doneByMenuItem|Erledigt von/, 'der erste Eintrag traegt das Wort');
-    assert.equal(first.children[0].dataset.lucide, 'user-round-check');
-    assert.ok(doer.classList.contains('task-detail__overflow'), 'der Icon-Knopf im Fuss tritt zurueck');
-    first.listeners.click[0]();
-    assert.equal(people.opened, 1, 'der Eintrag oeffnet die Personen');
-    assert.deepEqual(people.at, { anchorX: '700', anchorY: '736', anchorAbove: '' }, 'ueber dem Mehr-Knopf, an seiner Anfangskante');
-    second.listeners.click[0]();
-    assert.equal(gestartet, 1, 'die uebrigen Eintraege loesen weiter ihren Knopf aus');
+    const running = detailTest.toggleDescriptionCheck({ id: 7, description: '- [ ] Milch' }, /** @type {any} */ (box));
+    assert.deepEqual(seen, [[true, { checked: true }]]);
+    answer({ data: { description: '- [x] Milch' } });
+    await running;
+    assert.equal(seen.length, 1);
   } finally {
-    globalThis.document.createElement = vorher.createElement;
-    globalThis.document.getElementById = vorher.getElementById;
+    delete g.__acknowledgeCheckStub;
+    delete g.__apiStub;
   }
 });

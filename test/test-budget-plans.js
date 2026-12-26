@@ -23,8 +23,7 @@ const database = db.get();
 // Das Urteil (over/met) liefert computePlanProgress nur fuer den LAUFENDEN Monat (#1005),
 // also laeuft die Suite darauf - sonst pruefte sie eine Zusicherung, die es dort nicht gibt.
 const helpers = await import('../server/routes/budget/helpers.js');
-const { thisMonthLocalKey } = helpers;
-const MONTH = thisMonthLocalKey();
+const MONTH = helpers.todayLocalDateKey().slice(0, 7);
 const PAST_MONTH = '2026-01';
 // Die Logik-Tests rechnen bewusst ueber den ganzen Haushalt - ausdruecklich,
 // denn ohne Kontext wirft computePlanProgress (fail-closed, #659).

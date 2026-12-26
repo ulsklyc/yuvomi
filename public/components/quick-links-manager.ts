@@ -56,9 +56,7 @@
  * LIFECYCLE: the dialog signal of components/modal.js (E4). The first list is
  * an open wish (`beginModalOpen()`, also the request's signal); a form hands
  * back only while its own dialog signal stands; the return to the manager is a
- * new open wish that a route change or any other dialog ends. No token
- * (`captureOpenContext`/`isModalContextCurrent`) any more - the lint rule
- * MODAL-TOKEN keeps it that way.
+ * new open wish that a route change or any other dialog ends.
  */
 
 import { html, render, nothing } from 'lit-html';

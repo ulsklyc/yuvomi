@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { state, mealsHooks } from '../state.ts';
 import { MEAL_TYPES } from '../common.ts';

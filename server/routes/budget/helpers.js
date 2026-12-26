@@ -28,6 +28,8 @@ import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../.
 import { newNonMembers } from '../../services/household-members.js';
 import { MAX_INTERVAL_COUNT } from '../../../public/shared/budget-recurrence.ts';
 import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.ts';
+import { budgetMonthOf, budgetPeriod } from '../../../public/shared/budget-period.ts';
+import { budgetMonthStart } from '../../services/budget-month-start.js';
 import { ACCOUNT_TYPE_KEYS, LOAN_DIRECTIONS, RECURRENCE_INTERVAL_KEYS, STATS_RANGES as STATS_RANGE_KEYS } from '../../services/budget-fields.js';
 
 // --------------------------------------------------------
@@ -635,63 +637,22 @@ export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const STATS_RANGES = new Set(STATS_RANGE_KEYS);
 
 function ymd(d) { return d.toISOString().slice(0, 10); }        // YYYY-MM-DD (UTC)
-function ym(d)  { return d.toISOString().slice(0, 7);  }        // YYYY-MM   (UTC)
 
 export function todayLocalDateKey() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function thisMonthLocalKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
 /**
- * Leitet Zeitraum, Vorperiode und lückenlose Bucket-Keys aus range+anchor ab.
- * @param {'week'|'month'|'year'} range
- * @param {string} anchor  YYYY-MM-DD
+ * The day that picks the running period where a request names none. Off the
+ * calendar month the period turns on payday, which is the household's day
+ * (#2063); with start day 1 these readers keep the server clock they had.
+ * @param {any} database
+ * @param {number} startDay
+ * @returns {string} YYYY-MM-DD
  */
-export function computeStatsRange(range, anchor) {
-  if (!STATS_RANGES.has(range)) throw new Error('invalid range');
-  if (!DATE_RE.test(anchor)) throw new Error('invalid anchor');
-  const a = new Date(`${anchor}T00:00:00Z`);
-  if (Number.isNaN(a.getTime())) throw new Error('invalid anchor');
-
-  if (range === 'week') {
-    const dow = (a.getUTCDay() + 6) % 7; // Mo=0 .. So=6
-    const start = new Date(a); start.setUTCDate(a.getUTCDate() - dow);
-    const end   = new Date(start); end.setUTCDate(start.getUTCDate() + 6);
-    const prevS = new Date(start); prevS.setUTCDate(start.getUTCDate() - 7);
-    const prevE = new Date(start); prevE.setUTCDate(start.getUTCDate() - 1);
-    const bucketKeys = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(start); d.setUTCDate(start.getUTCDate() + i);
-      bucketKeys.push(ymd(d));
-    }
-    return { range, from: ymd(start), to: ymd(end), prevFrom: ymd(prevS), prevTo: ymd(prevE), granularity: 'day', bucketKeys };
-  }
-
-  if (range === 'month') {
-    const y = a.getUTCFullYear(), m = a.getUTCMonth();
-    const start = new Date(Date.UTC(y, m, 1));
-    const end   = new Date(Date.UTC(y, m + 1, 0));
-    const prevS = new Date(Date.UTC(y, m - 1, 1));
-    const prevE = new Date(Date.UTC(y, m, 0));
-    const bucketKeys = [];
-    for (let d = 1; d <= end.getUTCDate(); d++) bucketKeys.push(ymd(new Date(Date.UTC(y, m, d))));
-    return { range, from: ymd(start), to: ymd(end), prevFrom: ymd(prevS), prevTo: ymd(prevE), granularity: 'day', bucketKeys };
-  }
-
-  // year
-  const y = a.getUTCFullYear();
-  const bucketKeys = [];
-  for (let mo = 0; mo < 12; mo++) bucketKeys.push(ym(new Date(Date.UTC(y, mo, 1))));
-  return {
-    range, from: `${y}-01-01`, to: `${y}-12-31`,
-    prevFrom: `${y - 1}-01-01`, prevTo: `${y - 1}-12-31`,
-    granularity: 'month', bucketKeys,
-  };
+export function budgetToday(database, startDay) {
+  return startDay === 1 ? todayLocalDateKey() : todayKey(database);
 }
 
 function slugify(value) {
@@ -840,12 +801,28 @@ export function dueDateInMonth(ym, dueDay) {
 }
 
 /**
+ * The budget month an installment of contract month `ym` belongs to: with a due
+ * day the one that day falls in, without one the budget month of the same name
+ * (#2063). `nextInstallmentDate` books the installment inside it.
+ * @param {string | null} ym  YYYY-MM
+ * @param {unknown} dueDay
+ * @param {number} startDay
+ * @returns {string | null}
+ */
+function dueBudgetMonth(ym, dueDay, startDay) {
+  if (!ym) return null;
+  const onDueDay = dueDateInMonth(ym, dueDay);
+  return onDueDay ? budgetMonthOf(onDueDay, startDay) : ym;
+}
+
+/**
  * Das Datum, das ein Darlehen fuer seine naechste Rate nennt (`next_due_date`).
  *
  * Mit Faelligkeitstag ist es dieser Tag im Faelligkeitsmonat (#1631) - keine
  * Frage an die Uhr. Ohne Faelligkeitstag kennt das Darlehen nur den Monat, und
- * dann entscheidet der Monat des Haushalts (#1741):
- *   - liegt der Faelligkeitsmonat VOR dem laufenden, ist es dessen Erster. Wer
+ * dann entscheidet der Budgetmonat des Haushalts (#1741, #2063):
+ *   - liegt der Faelligkeitsmonat VOR dem laufenden, ist es dessen Erster - oder,
+ *     wenn der Budgetmonat dieses Namens erst spaeter beginnt, sein erster Tag. Wer
  *     ein Darlehen von 2022 nachtraegt, bucht die Raten sonst alle in den Monat
  *     des Tippens. Der Erste ist die Konvention, die "bereits gezahlte Raten"
  *     (`seedPaidInstallments`) ohne Faelligkeitstag schon benutzen - eine
@@ -856,14 +833,17 @@ export function dueDateInMonth(ym, dueDay) {
  * @param {string} ym       Faelligkeitsmonat "YYYY-MM"
  * @param {unknown} dueDay  1 bis 31 oder kein Faelligkeitstag
  * @param {string} today    Tagesschluessel des Haushalts (`todayKey(db)`), nie der UTC-Tag
+ * @param {number} startDay Starttag des Budgetmonats
  * @returns {string|null}   "YYYY-MM-DD" oder null
  */
-function nextInstallmentDate(ym, dueDay, today) {
+function nextInstallmentDate(ym, dueDay, today, startDay) {
   const onDueDay = dueDateInMonth(ym, dueDay);
   if (onDueDay) return onDueDay;
   if (dueDay != null) return null;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym ?? ''))) return null;
-  return ym < String(today ?? '').slice(0, 7) ? `${ym}-01` : null;
+  if (ym >= budgetMonthOf(String(today ?? ''), startDay)) return null;
+  const first = `${ym}-01`;
+  return budgetMonthOf(first, startDay) === ym ? first : budgetPeriod(ym, startDay).from;
 }
 
 export function cents(value) {
@@ -1051,7 +1031,11 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
   // Haushalts faellig ist, mindestens die naechste ungebuchte. Wer Raten nicht
   // nachgetragen hat, steht im Vertrag trotzdem dort, wo der Kalender ihn
   // hinstellt - die Zinsbindung endet nicht spaeter, weil Buchungen fehlen.
-  const currentMonth = String(today ?? '').slice(0, 7);
+  // `start_month` and `due_day` are calendar facts of the contract and stay so. A
+  // loan without a due day only knows months, and those are budget months (#2063).
+  const startDay = budgetMonthStart(db.get());
+  const { due_day: dueDay } = /** @type {{ due_day?: number | null }} */ (loan);
+  const currentMonth = dueDay == null ? budgetMonthOf(String(today ?? ''), startDay) : String(today ?? '').slice(0, 7);
   const lagMonths = Math.max(0, monthsBetween(addMonths(loan.start_month, paidInstallments), currentMonth));
   const interest = loanInterestSummary(loan, payments, paidInstallments + 1 + lagMonths);
   const installmentAmount = interest ? interest.monthly_payment : cents(loan.total_amount / loan.installment_count);
@@ -1110,15 +1094,15 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
     // Der Monat der letzten Rate (#1706), aus DERSELBEN Restlaufzeit gerechnet:
     // die naechste Faelligkeit plus die noch faelligen Raten. Null, wenn nichts
     // mehr offen ist oder die Restlaufzeit selbst keine Antwort hat.
-    projected_end_month: projectedEndMonth,
+    projected_end_month: dueBudgetMonth(projectedEndMonth, dueDay, startDay),
     is_settled: settled,
     next_installment_number: !settled ? paidInstallments + 1 : null,
-    next_due_month: nextDueMonth,
+    next_due_month: dueBudgetMonth(nextDueMonth, dueDay, startDay),
     // Der Tag dazu (#1631), wenn das Darlehen einen nennt. Ohne Faelligkeitstag
-    // der Erste des Monats, sobald dieser vorbei ist (#1741), sonst null, und
+    // ein Tag des Budgetmonats, sobald dieser vorbei ist (#1741, #2063), sonst null, und
     // "Als bezahlt markieren" bleibt bei heute. Die Oberflaeche reicht den Wert
     // als paid_date durch, statt selbst zu rechnen.
-    next_due_date: nextDueMonth ? nextInstallmentDate(nextDueMonth, loan.due_day, today) : null,
+    next_due_date: nextDueMonth ? nextInstallmentDate(nextDueMonth, loan.due_day, today, startDay) : null,
     interest,
     payments,
   };
@@ -1168,7 +1152,9 @@ function loanInterestSummary(loan, payments = [], currentInstallment = payments.
       followupRate: loan.followup_rate,
     }, currentInstallment),
     remaining_after_binding: calc.remainingAfterBinding,
-    binding_end_month: loan.fixed_period_months ? addMonths(loan.start_month, loan.fixed_period_months) : null,
+    binding_end_month: loan.fixed_period_months
+      ? dueBudgetMonth(addMonths(loan.start_month, loan.fixed_period_months), loan.due_day, budgetMonthStart(db.get()))
+      : null,
   };
 }
 
