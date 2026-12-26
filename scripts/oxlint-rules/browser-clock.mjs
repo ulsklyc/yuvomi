@@ -65,9 +65,7 @@ const isValue = (node) => { const n = bare(node); return /^(Identifier|MemberExp
  * @type {Record<string, string>}
  */
 export const KNOWN = {
-  // A dose taken now is sent with the device's time; write and read path move together.
-  'public/utils/health-meds.ts#toLocalStamp': '#3705',
-  // The name of an upload folder; harmless, named in the same issue.
+  // The name of an upload folder; harmless, named in this issue.
   'public/utils/folder-upload.ts#formatFolderUploadTimestamp': '#3705',
 };
 
