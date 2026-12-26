@@ -76,6 +76,10 @@ export function calendarSources(d, viewerId, { reader = null } = {}) {
     FROM calendar_events e
     ${SOURCE_CALENDAR_JOIN}
     WHERE src.id IS NOT NULL AND e.subscription_id IS NULL
+      -- Only these four can resolve to a source; most events have none, and
+      -- asking them first spares the three lookups of the join.
+      AND (e.outbound_move_to IS NOT NULL OR e.calendar_ref_id IS NOT NULL
+        OR e.target_google_calendar_id IS NOT NULL OR e.target_caldav_calendar_url IS NOT NULL)
       AND ${readerVisibleWhere(reader ?? personReader(viewerId), 'events', 'e', '@viewer')}
   `).all({ viewer: viewerId }).map((row) => ({ key: `cal:${row.id}`, name: row.name, color: row.color ?? null }));
   const subscriptions = d.prepare(`

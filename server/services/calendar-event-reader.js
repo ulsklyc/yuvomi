@@ -9,7 +9,7 @@
 import { localCalendarColorSql, localCalendarIdSql } from './local-calendars.js';
 
 import {
-  ASSIGNED_USERS_SQL, expandRecurringEvents, loadEventExceptions, MAX_EXPANSION_ITERATIONS,
+  ASSIGNED_USERS_SQL, eventWindowSql, expandRecurringEvents, loadEventExceptions, MAX_EXPANSION_ITERATIONS,
   SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN,
 } from './calendar-events.js';
 import { resolveEventRows } from './calendar-occurrence-overrides.js';
@@ -239,6 +239,24 @@ function eventAudience(userId, household, reader) {
 }
 
 /**
+ * `storedToInstantMs` in one zone, converting each stored value once per read:
+ * filtering and sorting ask for the same start many times over.
+ * @param {string} tz  IANA zone of the household
+ * @returns {(value: string) => number|null}
+ */
+function instantReader(tz) {
+  const known = new Map();
+  return (/** @type {string} */ value) => {
+    let ms = known.get(value);
+    if (ms === undefined) {
+      ms = storedToInstantMs(value, tz);
+      known.set(value, ms);
+    }
+    return ms;
+  };
+}
+
+/**
  * Loads upcoming calendar rows for the dashboard, calendar route, and MCP.
  * windowDays defaults to the dashboard's 90 days; null keeps the future open.
  * Each series contributes at most limit eligible occurrences before merging.
@@ -255,6 +273,7 @@ export function getUpcomingEvents(d, {
   const selection = calendarSelectionSql(calendars);
   const tz      = householdTimeZone(d);
   const nowDate = todayKey(d, now);
+  const instantMs = instantReader(tz);
   // fromToday: ganztägige Sichtbarkeit heutiger Termine (Dashboard-Widget) -
   // gerechnet wird ab Mitternacht der Haushaltszone, nicht ab Mitternacht UTC.
   const filterFromMs = fromToday
@@ -281,6 +300,7 @@ export function getUpcomingEvents(d, {
     : 'DATE(e.start_datetime) BETWEEN ? AND ?';
   const singleParams = fromToday ? [future, sqlFrom] : [sqlFrom, future];
   const expandFrom = fromToday ? shiftDateKey(nowDate, -7) : sqlFrom;
+  const reachable = eventWindowSql(sqlFrom, future, { reach: fromToday ? 'end' : 'start' });
 
   const rawEvents = d.prepare(`
     SELECT ${eventProjectionSql(d, 'e', BODY_FREE_EVENT_COLUMNS)},
@@ -310,7 +330,8 @@ export function getUpcomingEvents(d, {
     LEFT JOIN ics_subscriptions isub ON isub.id = e.subscription_id
     LEFT JOIN birthdays bd ON bd.calendar_event_id = e.id
     LEFT JOIN birthdays nd ON nd.name_day_calendar_event_id = e.id
-    WHERE (
+    WHERE ${reachable.sql}
+    AND (
       (e.recurrence_rule IS NULL AND ${singleWhere})
       OR
       (e.recurrence_rule IS NOT NULL AND DATE(e.start_datetime) <= ?)
@@ -318,12 +339,11 @@ export function getUpcomingEvents(d, {
     AND ${audience.where}${birthdaySql}${selection.sql}
     -- Vom Anbieter abgesagt (#2499): steht nur im Kalender, durchgestrichen.
     AND ${notCancelledEventSql(d)}
-    ORDER BY e.start_datetime ASC
-  `).all(...singleParams, future, ...audience.params, ...selection.params);
+    ORDER BY +e.start_datetime ASC, e.id
+  `).all(...reachable.params, ...singleParams, future, ...audience.params, ...selection.params);
 
-  const startInstant = (event) => storedToInstantMs(
+  const startInstant = (event) => instantMs(
     event.all_day ? event.start_datetime.slice(0, 10) : event.start_datetime,
-    tz,
   );
   // Bis wann ein Termin reicht, als Zeitpunkt: ganztaegig bis zur Mitternacht
   // NACH seinem letzten Tag (inklusives Ende, wie `getEventsOverlappingDays`),
@@ -333,9 +353,9 @@ export function getUpcomingEvents(d, {
     if (event.all_day || !start.includes('T')) {
       const startKey = start.slice(0, 10);
       const endKey = event.end_datetime ? String(event.end_datetime).slice(0, 10) : startKey;
-      return storedToInstantMs(shiftDateKey(endKey > startKey ? endKey : startKey, 1), tz);
+      return instantMs(shiftDateKey(endKey > startKey ? endKey : startKey, 1));
     }
-    return storedToInstantMs(event.end_datetime || start, tz);
+    return instantMs(event.end_datetime || start);
   };
   const isUpcoming = (event) => {
     // Verglichen werden ZEITPUNKTE, nicht Strings. In start_datetime liegen
@@ -397,7 +417,7 @@ export function getUpcomingEvents(d, {
   const nowMs = now.getTime();
   const hasEnded = (event) => {
     if (!keepEnded || event.all_day) return false;
-    const endMs = storedToInstantMs(event.end_datetime || event.start_datetime, tz);
+    const endMs = instantMs(event.end_datetime || event.start_datetime);
     return endMs !== null && endMs <= nowMs;
   };
   const sorted = expandAndResolveEventRows(d, candidates, expandFrom, future, {
@@ -461,6 +481,7 @@ export function getEventsOverlappingDays(d, {
   const selection = calendarSelectionSql(calendars);
   const tz = householdTimeZone(d);
   const toKey = shiftDateKey(fromKey, days);          // exklusiv
+  const instantMs = instantReader(tz);
   const windowStartMs = new Date(localToUTC(`${fromKey}T00:00:00`, tz)).getTime();
   const windowEndMs = new Date(localToUTC(`${toKey}T00:00:00`, tz)).getTime();
   // Ein Tag Rand gegen den UTC-Tag von `DATE()` (#824); die Serien werden eine
@@ -469,6 +490,7 @@ export function getEventsOverlappingDays(d, {
   const sqlFrom = shiftDateKey(fromKey, -1);
   const sqlTo = toKey;
   const expandFrom = shiftDateKey(fromKey, -7);
+  const reachable = eventWindowSql(sqlFrom, sqlTo);
 
   const rawEvents = d.prepare(`
     SELECT ${eventProjectionSql(d, 'e', BODY_FREE_EVENT_COLUMNS)},
@@ -490,7 +512,8 @@ export function getEventsOverlappingDays(d, {
     LEFT JOIN ics_subscriptions isub ON isub.id = e.subscription_id
     LEFT JOIN birthdays bd ON bd.calendar_event_id = e.id
     LEFT JOIN birthdays nd ON nd.name_day_calendar_event_id = e.id
-    WHERE (
+    WHERE ${reachable.sql}
+    AND (
       (e.recurrence_rule IS NULL
         AND DATE(e.start_datetime) <= ?
         AND DATE(COALESCE(e.end_datetime, e.start_datetime)) >= ?)
@@ -500,23 +523,23 @@ export function getEventsOverlappingDays(d, {
     AND ${audience.where}${birthdaySql}${selection.sql}
     -- Vom Anbieter abgesagt (#2499): steht nur im Kalender, durchgestrichen.
     AND ${notCancelledEventSql(d)}
-    ORDER BY e.start_datetime ASC
-  `).all(sqlTo, sqlFrom, sqlTo, ...audience.params, ...selection.params);
+    ORDER BY +e.start_datetime ASC, e.id
+  `).all(...reachable.params, sqlTo, sqlFrom, sqlTo, ...audience.params, ...selection.params);
 
   const isAllDay = (event) => Boolean(event.all_day) || !String(event.start_datetime).includes('T');
   const overlaps = (event) => {
     const allDay = isAllDay(event);
     const startKey = String(event.start_datetime).slice(0, 10);
-    const startMs = storedToInstantMs(allDay ? startKey : event.start_datetime, tz);
+    const startMs = instantMs(allDay ? startKey : event.start_datetime);
     if (startMs === null) return false;
     let endMs;
     if (allDay) {
       // Ganztaegig endet INKLUSIV (wie im Kalender): der Termin reicht bis zur
       // Mitternacht NACH seinem letzten Tag.
       const endKey = event.end_datetime ? String(event.end_datetime).slice(0, 10) : startKey;
-      endMs = storedToInstantMs(shiftDateKey(endKey > startKey ? endKey : startKey, 1), tz);
+      endMs = instantMs(shiftDateKey(endKey > startKey ? endKey : startKey, 1));
     } else {
-      endMs = event.end_datetime ? storedToInstantMs(event.end_datetime, tz) : null;
+      endMs = event.end_datetime ? instantMs(event.end_datetime) : null;
       if (endMs === null || endMs < startMs) endMs = startMs;
     }
     if (startMs >= windowEndMs) return false;
@@ -535,7 +558,7 @@ export function getEventsOverlappingDays(d, {
     .filter(overlaps)
     .filter((event) => isAssignedTo(event, assignedTo))
     .filter(matchesBirthday)
-    .sort((a, b) => (storedToInstantMs(isAllDay(a) ? String(a.start_datetime).slice(0, 10) : a.start_datetime, tz) ?? 0)
-      - (storedToInstantMs(isAllDay(b) ? String(b.start_datetime).slice(0, 10) : b.start_datetime, tz) ?? 0))
+    .sort((a, b) => (instantMs(isAllDay(a) ? String(a.start_datetime).slice(0, 10) : a.start_datetime) ?? 0)
+      - (instantMs(isAllDay(b) ? String(b.start_datetime).slice(0, 10) : b.start_datetime) ?? 0))
     .slice(0, limit);
 }

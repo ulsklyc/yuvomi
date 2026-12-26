@@ -10,6 +10,7 @@ import {
   ensureDefaultCalendar,
   localCalendarById,
   localCalendarIdSql,
+  localCalendarIdForAllSql,
   regenerateCalendarFeedToken,
   releaseCopiedCalendarColor,
   restoreInheritedImportColors,
@@ -78,10 +79,15 @@ function sendValidationErrors(res, results) {
 /** @param {import('../../authorize/index.ts').RowReader} reader */
 function loadCalendars(database, reader) {
   ensureDefaultCalendar(database);
+  // One pass over the events for all calendars, not one per calendar.
   return database.prepare(`
-    SELECT lc.*,
-           (SELECT COUNT(*) FROM calendar_events e WHERE ${localCalendarIdSql()} = lc.id AND ${readerVisibleWhere(reader, 'events', 'e', '@viewerId')}) AS event_count
+    SELECT lc.*, IFNULL(counted.n, 0) AS event_count
     FROM local_calendars lc
+    LEFT JOIN (
+      SELECT ${localCalendarIdForAllSql()} AS calendar_id, COUNT(*) AS n
+      FROM calendar_events e WHERE ${readerVisibleWhere(reader, 'events', 'e', '@viewerId')}
+      GROUP BY calendar_id
+    ) counted ON counted.calendar_id = lc.id
     ORDER BY lc.sort_order ASC, lc.name COLLATE NOCASE ASC, lc.id ASC
   `).all({ viewerId: reader.userId });
 }

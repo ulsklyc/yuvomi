@@ -125,15 +125,26 @@ export {
 /** The single membership resolver: authored events only, default applied on read.
  * SQL form lets feeds, counts and event projections use the exact same rule.
  */
-export function localCalendarIdSql(alias = 'e') {
+export function localCalendarIdSql(alias = 'e', ownedByNobody = `NOT EXISTS (SELECT 1 FROM birthdays b
+      WHERE b.calendar_event_id = ${alias}.id OR b.name_day_calendar_event_id = ${alias}.id)
+    AND NOT EXISTS (SELECT 1 FROM housekeeping_work_sessions h WHERE h.calendar_event_id = ${alias}.id)`) {
   return `(CASE WHEN ${alias}.external_source = 'local'
     AND ${alias}.target_google_calendar_id IS NULL
     AND ${alias}.target_caldav_account_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM birthdays b
-      WHERE b.calendar_event_id = ${alias}.id OR b.name_day_calendar_event_id = ${alias}.id)
-    AND NOT EXISTS (SELECT 1 FROM housekeeping_work_sessions h WHERE h.calendar_event_id = ${alias}.id)
+    AND ${ownedByNobody}
     THEN COALESCE(${alias}.local_calendar_id,
       (SELECT id FROM local_calendars WHERE is_default = 1)) END)`;
+}
+
+/**
+ * localCalendarIdSql() for a read over ALL events: the events that birthdays and
+ * work sessions own are listed once per statement, not looked up per event.
+ */
+export function localCalendarIdForAllSql(alias = 'e') {
+  return localCalendarIdSql(alias, `${alias}.id NOT IN (
+    SELECT calendar_event_id FROM birthdays WHERE calendar_event_id IS NOT NULL
+    UNION ALL SELECT name_day_calendar_event_id FROM birthdays WHERE name_day_calendar_event_id IS NOT NULL
+    UNION ALL SELECT calendar_event_id FROM housekeeping_work_sessions WHERE calendar_event_id IS NOT NULL)`);
 }
 
 /** Preserve the original event colours until a household has multiple local calendars. */

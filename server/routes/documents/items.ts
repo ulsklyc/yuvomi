@@ -461,7 +461,8 @@ function registerDocumentListCreateRoutes(router: any) {
         ${folderClause}
         ${expiringClause}
       GROUP BY d.id
-      ORDER BY d.updated_at DESC
+      -- Equal times in id order, whichever index reads the rows.
+      ORDER BY d.updated_at DESC, d.id ASC
     `).all(params);
     res.json({ data: rows.map(normalizeDocument) });
   });

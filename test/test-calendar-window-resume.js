@@ -201,3 +201,36 @@ test('the cost of reading a series does not depend on how long ago it began', ()
     assert.ok(steps(row(rule)) < 200, `${rule}: ${steps(row(rule))} questions to the rule`);
   }
 });
+
+// Die Fensterabfrage liest ueber Indizes statt jeden je gespeicherten Termin.
+const { eventWindowSql } = await import('../server/services/calendar-events.js');
+const { getEventsOverlappingDays } = await import('../server/services/calendar-event-reader.js');
+const plan = (/** @type {string} */ sql, /** @type {unknown[]} */ ...params) => db.prepare(`EXPLAIN QUERY PLAN ${sql}`)
+  .all(...params).map((/** @type {{ detail: string }} */ row) => row.detail).join('\n');
+
+test('das Fenster findet, was hineinreicht, und liest nur das', () => {
+  const single = (/** @type {string} */ title, /** @type {string} */ start, /** @type {string|null} */ end) => insertSeries({ title, start, end: /** @type {any} */ (end), rule: /** @type {any} */ (null) }).id;
+  const longTrip = single('seit 2019 unterwegs', '2019-03-01T10:00', '2031-06-02T10:00');
+  const margin = single('UTC-Tag daneben', '2031-05-31T23:00-05:00', null);
+  const endless = single('ohne Ende, lange her', '2019-05-05T10:00', null);
+  const over = single('lange vorbei', '2019-05-05T10:00', '2019-05-05T11:00');
+
+  const found = (/** @type {{ endless?: boolean }} */ options = {}) => {
+    const { sql, params } = eventWindowSql('2031-06-01', '2031-06-07', options);
+    const query = `SELECT e.id FROM calendar_events e WHERE ${sql}`;
+    assert.match(plan(query, ...params), /idx_calendar_single_end/);
+    assert.doesNotMatch(plan(query, ...params), /SCAN e\b/);
+    return new Set(db.prepare(query).all(...params).map((/** @type {{ id: number }} */ row) => row.id));
+  };
+
+  const overlap = found();
+  assert.deepEqual([longTrip, margin, endless, over].map((/** @type {number} */ id) => overlap.has(id)), [true, true, false, false]);
+  // GET /calendar liefert Termine ohne Ende von jeher, wie alt auch immer.
+  assert.equal(found({ endless: true }).has(endless), true);
+  const strip = getEventsOverlappingDays(db, { userId: 1, fromKey: '2031-06-01', days: 7 }).map((/** @type {any} */ row) => row.id);
+  assert.equal(strip.includes(longTrip) && strip.includes(margin), true);
+});
+
+test('ein offenes oder unlesbares Ende der Frage schliesst nichts aus', () => {
+  assert.deepEqual(eventWindowSql('abc', '9999-12-31', { reach: 'start' }).params, ['', '~']);
+});
