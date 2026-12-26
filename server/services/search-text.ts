@@ -50,20 +50,28 @@ export function foldSearchText(text: unknown): string {
   return foldLikeIndex(text).replace(/ß/g, 'ss');
 }
 
+const NARROW_WORDS = 32;
+
 /**
  * Spares a table search the rows that cannot match: SQL drops an ASCII text
  * that lacks one of the words, where lower() folds as foldSearchText() does.
  * Any other text (and one with a NUL, where length() stops) stays for the
  * matcher to decide. Weaker than the matcher by design: it never replaces it.
+ * Only the first NARROW_WORDS words narrow: SQLite refuses an expression deeper
+ * than 1000, and the matcher checks every word anyway.
  * Bind the returned words to the named parameters `word0`, `word1`, ...
- * @param column  SQL expression of the one searched text
+ * Several columns are searched as one text: a word holds no space, so it stands
+ * in the joined text only if it stands in one of them (as the matcher joins them).
+ * @param columns  SQL expression of the searched text, or one per searched field
  */
-export function narrowByWords(column: string, words: readonly string[] = []): { sql: string; params: Record<string, string> } {
+export function narrowByWords(columns: string | readonly string[], words: readonly string[] = []): { sql: string; params: Record<string, string> } {
   if (!words.length) return { sql: '1=1', params: {} };
-  const all = words.map((_, i) => `instr(lower(${column}), @word${i}) > 0`).join(' AND ');
+  const narrowing = words.slice(0, NARROW_WORDS);
+  const column = typeof columns === 'string' ? columns : columns.map((c) => `ifnull(${c}, '')`).join(" || ' ' || ");
+  const all = narrowing.map((_, i) => `instr(lower(${column}), @word${i}) > 0`).join(' AND ');
   return {
     sql: `(length(${column}) <> length(CAST(${column} AS BLOB)) OR (${all}))`,
-    params: Object.fromEntries(words.map((word, i) => [`word${i}`, word])),
+    params: Object.fromEntries(narrowing.map((word, i) => [`word${i}`, word])),
   };
 }
 
@@ -138,7 +146,7 @@ export function withExcerpt(row: SearchRow, q: unknown, texts: readonly unknown[
 }
 
 /** Die ersten `limit` Zeilen, deren Felder passen - Reihenfolge aus dem SQL. */
-export function firstMatches<T>(rows: readonly T[], matches: SearchMatcher, fieldsOf: (row: T) => unknown[], limit: number): T[] {
+export function firstMatches<T>(rows: Iterable<T>, matches: SearchMatcher, fieldsOf: (row: T) => unknown[], limit: number): T[] {
   const out: T[] = [];
   for (const row of rows) {
     if (matches(...fieldsOf(row))) out.push(row);

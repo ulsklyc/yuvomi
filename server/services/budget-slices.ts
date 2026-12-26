@@ -301,6 +301,6 @@ export function budgetSearchSlice(db: Database, actor: SearchActor, query: Table
       FROM budget_entries b
       WHERE ${budgetDetailsVisibleWhere('b', '@userId', { mode })} AND ${narrow.sql}
       ORDER BY b.date DESC, b.id DESC
-    `).all({ ...narrow.params, ...(mode === 'personal' ? { userId } : {}) }) as SearchRow[], matches, (b) => [b.title], limit)
+    `).iterate({ ...narrow.params, ...(mode === 'personal' ? { userId } : {}) }) as Iterable<SearchRow>, matches, (b) => [b.title], limit)
     .map((b) => pick(b, ['id', 'title', 'amount', 'date']));
 }

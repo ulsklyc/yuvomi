@@ -666,6 +666,49 @@ test('Tabellensuche: Budget im persoenlichen Modus nur, wo der Betrachter den ZW
   }
 });
 
+test('Tabellensuche: SQL narrows over every searched field and leaves folding to the matcher', () => {
+  const ins = db.prepare(`INSERT INTO inventory_items (name, brand, model, notes, status) VALUES (?, ?, ?, ?, 'active')`);
+  ins.run('Vrfa alpha', 'Vrfbrand', null, null);
+  ins.run('Vrfa bravo', null, null, 'Vrfbrand in notes');
+  ins.run('Vrfa charlie', 'Vrfbränd', null, null);
+  ins.run('Vrfa delta\u0000vrfbrand', null, null, null);
+  ins.run('Vrfa echo', null, null, null);
+  const hits = runTableSearch(db, 'vrfa vrfbrand', Number(uid)).inventory.map((i) => i.title.slice(0, 10).trim());
+  assert(JSON.stringify(hits) === JSON.stringify(['Vrfa alpha', 'Vrfa bravo', 'Vrfa charl', 'Vrfa delta']), JSON.stringify(hits));
+  db.prepare("DELETE FROM inventory_items WHERE name LIKE 'Vrfa%'").run();
+});
+
+test('The vocabulary is read once for a query, whatever its words and ß/ss spellings', () => {
+  const prepare = db.prepare;
+  let reads = 0;
+  db.prepare = (/** @type {string} */ sql) => {
+    const statement = prepare.call(db, sql);
+    if (/FROM temp\.search_vocab\s+WHERE/.test(sql)) {
+      return /** @type {any} */ ({ all: (/** @type {any[]} */ ...args) => { reads += 1; return statement.all(...args); } });
+    }
+    return statement;
+  };
+  try {
+    buildMatchQuery('strasse milch garten', { database: db });
+  } finally {
+    db.prepare = prepare;
+  }
+  assert(reads === 1, `${reads} vocabulary reads`);
+});
+
+test('A query with more words than one expression holds still finds word parts', () => {
+  const insert = db.prepare(`INSERT INTO notes (title, content, created_by) VALUES ('Yzvollmilch', 'x', ?)`);
+  const { lastInsertRowid } = insert.run(uid);
+  const match = buildMatchQuery(Array(120).fill('vollmilch').join(' '), { database: db });
+  assert(String(match).includes('"yzvollmilch"'), String(match).slice(0, 200));
+  db.prepare('DELETE FROM notes WHERE id = ?').run(lastInsertRowid);
+});
+
+test('Tabellensuche: more words than one SQL expression holds still answer', () => {
+  const words = Array(1200).fill('milch').join(' ');
+  assert(runTableSearch(db, words, Number(uid)).recipes.length === runTableSearch(db, 'milch', Number(uid)).recipes.length);
+});
+
 test('Tabellensuche deckelt bei SEARCH_LIMIT je Trefferart', () => {
   const ins = full.prepare('INSERT INTO pantry_items (name) VALUES (?)');
   for (let i = 0; i < 8; i++) ins.run(`Dosentomaten ${i}`);

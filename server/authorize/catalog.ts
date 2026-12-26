@@ -52,6 +52,7 @@ type Statement = {
   all(...params: unknown[]): unknown[];
   get(...params: unknown[]): unknown;
   run(...params: unknown[]): { changes: number | bigint };
+  iterate(...params: unknown[]): Iterable<unknown>;
 };
 
 /** A database connection (better-sqlite3 in production, node:sqlite in tests). */

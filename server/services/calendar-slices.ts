@@ -44,7 +44,7 @@ import { visibleWhere } from '../authorize/index.ts';
 import * as eventReader from './calendar-event-reader.js';
 import { notBirthdayEventSql } from './household-modules.js';
 import type { IndexSearchQuery, SearchActor, SearchRow, TableSearchQuery } from './search-text.ts';
-import { SEARCH_LIMIT, firstMatches, pick, withExcerpt } from './search-text.ts';
+import { SEARCH_LIMIT, firstMatches, narrowByWords, pick, withExcerpt } from './search-text.ts';
 import {
   EVENT_SEARCH_CANDIDATES, PAST_SINGLE_EVENT_SQL, birthdayFieldsByEvent, eventSearchWindow,
   resolveEventSearchRows, upcomingEventsFirst,
@@ -352,12 +352,14 @@ export function calendarSearchSlice(
 export function birthdaysSearchSlice(db: Database, _actor: SearchActor, query: TableSearchQuery): SearchRow[] {
   const { text: q, matches } = query;
   const limit = SEARCH_LIMIT;
+  const narrow = narrowByWords(['b.name', 'b.notes'], query.words);
   // Geburtstage: Haushaltsbesitz, Rechte-Modul `calendar` (siehe BUCKET_MODULE).
   return firstMatches(db.prepare(`
       SELECT b.id, b.name AS title, b.birth_date, b.notes, b.year_unknown
       FROM birthdays b
+      WHERE ${narrow.sql}
       ORDER BY b.name COLLATE NOCASE ASC, b.id ASC
-    `).all() as SearchRow[], matches, (b) => [b.title, b.notes], limit)
+    `).iterate(narrow.params) as Iterable<SearchRow>, matches, (b) => [b.title, b.notes], limit)
     // `year_unknown` (#2095): birth_date traegt dann das Platzhalterjahr.
     .map((b) => withExcerpt({ ...pick(b, ['id', 'title', 'birth_date']), year_unknown: b.year_unknown === 1 }, q, [b.notes]));
 }

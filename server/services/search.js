@@ -96,22 +96,50 @@ export function escapeLike(text) {
   return String(text).replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
-/** Index-Woerter, die das Suchwort (in einer seiner ß/ss-Schreibungen) enthalten. */
-function infixTerms(database, token) {
-  const folded = foldLikeIndex(token);
-  if ([...folded].length < INFIX_MIN_LENGTH) return [];
+/**
+ * Index words that hold one of these spellings, shortest first. ONE pass over the
+ * vocabulary for the whole query: a pass walks every word's postings, so one per
+ * word and per ß/ss spelling cost the same time again each.
+ * @param {Database} database
+ * @param {string[]} spellings
+ */
+function vocabTerms(database, spellings) {
+  if (!spellings.length) return [];
   ensureSearchVocab(database);
-  const stmt = database.prepare(`
-    SELECT term FROM temp.search_vocab
-    WHERE term LIKE @pattern ESCAPE '\\'
+  // SQL only preselects (infixTerms() decides per spelling), so a query with more
+  // words than one expression may hold reads the whole vocabulary.
+  const narrow = spellings.length <= 100;
+  const where = narrow ? spellings.map(() => "term LIKE ? ESCAPE '\\'").join(' OR ') : '1';
+  const patterns = narrow ? spellings.map((v) => `%${escapeLike(v)}%`) : [];
+  return database.prepare(`
+    SELECT term FROM temp.search_vocab WHERE ${where}
     ORDER BY length(term) ASC, term ASC
-    LIMIT @cap
-  `);
+  `).all(...patterns).map((row) => /** @type {{ term: string }} */ (row).term);
+}
+
+/**
+ * The ß/ss spellings under which a query word is looked for inside index words.
+ * @param {string} token
+ */
+function infixSpellings(token) {
+  const folded = foldLikeIndex(token);
+  return [...folded].length < INFIX_MIN_LENGTH ? [] : [...eszettVariants(folded)];
+}
+
+/**
+ * Index-Woerter, die das Suchwort (in einer seiner ß/ss-Schreibungen) enthalten.
+ * @param {string[]} words
+ * @param {string[]} spellings
+ */
+function infixTerms(words, spellings) {
   const terms = new Set();
-  for (const variant of eszettVariants(folded)) {
-    for (const row of stmt.all({ pattern: `%${escapeLike(variant)}%`, cap: INFIX_TERM_CAP })) {
-      if (terms.size >= INFIX_TERM_CAP) break;
-      terms.add(row.term);
+  for (const variant of spellings) {
+    let taken = 0;
+    for (const term of words) {
+      if (terms.size >= INFIX_TERM_CAP || taken >= INFIX_TERM_CAP) break;
+      if (!term.includes(variant)) continue;
+      terms.add(term);
+      taken += 1;
     }
   }
   return [...terms];
@@ -135,9 +163,11 @@ export function buildMatchQuery(q, { database = null } = {}) {
   const tokens = queryTokens(q);
   if (!tokens.length) return null;
   const phrase = (v) => `"${v.replace(/"/g, '""')}"`;
-  return tokens.map((t) => {
+  const spellings = tokens.map((t) => (database ? infixSpellings(t) : []));
+  const words = database ? vocabTerms(database, spellings.flat()) : [];
+  return tokens.map((t, i) => {
     const branches = [...eszettVariants(t)].map((v) => `${phrase(v)}*`);
-    if (database) branches.push(...infixTerms(database, t).map(phrase));
+    branches.push(...infixTerms(words, spellings[i]).map(phrase));
     const clause = branches.join(' OR ');
     return clause.includes(' OR ') ? `(${clause})` : clause;
   }).join(' AND ');
