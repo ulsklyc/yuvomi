@@ -35,6 +35,7 @@ export const state: BudgetPageState = {
   loanSort: null,              // 'start' | 'rate' | 'balance'; null = noch nicht gelesen (loanSort())
   ledgerSort: null,            // 'date' | 'amount'; null = noch nicht gelesen (ledgerSort())
   currency:    'EUR',
+  budgetMonthStart: 1,        // day the budget month starts on (#2063)
   budgetMode:  'shared',      // 'shared' (Altverhalten) | 'personal' (#476/#505)
   members:     [],            // Haushaltsmitglieder fuer den Zustaendigen-Picker (#1057)
   responsibleFilterId: null,  // aktiver Zustaendigen-Filter der Liste (#1057)

@@ -26,6 +26,10 @@
  * the browser loader that loads app modules for a suite is not one either.
  * One line per suite and path: `<suite>\t<path>`, a directory with "/" at the end.
  *
+ * A stylesheet goes through the join of the build (test/read-source.js calls
+ * scripts/build/css-parts.ts): the join is passed over, the suite is the reader, and its
+ * line names the sheet, not the parts.
+ *
  * WHO CALLED. The caller comes from V8's call sites (Error.prepareStackTrace), not
  * from the text of a stack trace, so a changed trace format or source maps do not
  * move it. If this Node hands out no call sites, the preload throws when it loads:
@@ -47,14 +51,17 @@ if (out && suite) {
   const self = fileURLToPath(import.meta.url);
   const root = join(resolve(process.env.TEXT_READER_TRACE_ROOT ?? fileURLToPath(new URL('..', import.meta.url))), sep);
   const tests = join(root, 'test', sep);
+  // Joins a cut stylesheet for the suites (test/read-source.js) and for the build.
+  const cssJoin = join(root, 'scripts', 'build', 'css-parts.ts');
   const append = fs.appendFileSync.bind(fs);
   fs.mkdirSync(out, { recursive: true });
   const file = join(out, `${suite}.${process.pid}.tsv`);
   /** @type {Set<string>} */
   const seen = new Set();
 
-  /** The file that called the read: the first call site that is neither Node nor this module. */
+  /** The file that called the read: the first call site that is neither Node, this module nor the join. */
   const callerOf = () => {
+    let joined = false;
     const prepare = Error.prepareStackTrace;
     try {
       Error.prepareStackTrace = (_error, sites) => sites;
@@ -66,9 +73,10 @@ if (out && suite) {
         const name = site.getFileName();
         if (!name || name.startsWith('node:')) continue;
         const path = name.startsWith('file://') ? fileURLToPath(name) : name;
-        if (path !== self) return path;
+        if (path === cssJoin) joined = true;
+        else if (path !== self) return { path, joined };
       }
-      return '';
+      return { path: '', joined };
     } finally {
       Error.prepareStackTrace = prepare;
     }
@@ -92,7 +100,9 @@ if (out && suite) {
     const rel = path.slice(root.length).split(sep).join('/').replace(/\/+$/, '') + (directory ? '/' : '');
     if (!/^(?:public|server)\//.test(rel) || seen.has(rel)) return;
     const caller = callerOf();
-    if (!caller.startsWith(tests) || caller.endsWith('test-browser-loader.mjs')) return;
+    if (!caller.path.startsWith(tests) || caller.path.endsWith('test-browser-loader.mjs')) return;
+    // The parts of a cut sheet stand in the inventory under the sheet, which the join read first.
+    if (caller.joined && /^public\/styles\/[^/]+\//.test(rel)) return;
     seen.add(rel);
     append(file, `${suite}\t${rel}\n`);
   };

@@ -7,9 +7,32 @@
  */
 import crypto from 'node:crypto';
 import { createLogger } from '../logger.js';
+import { emailMatchKey } from '../utils/email-match.js';
 
 const log = createLogger('PasswordReset');
 const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+/**
+ * Ends the open reset link of an account: with a new password, a sign-out
+ * elsewhere, a new address.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number} userId
+ */
+export function endResetLinks(db, userId) {
+  db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
+}
+
+/**
+ * The link was sent to the address the account had. If that is no longer its
+ * address, the link in the old mailbox ends. Called where the address is written.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number} userId
+ * @param {unknown} before
+ * @param {unknown} after
+ */
+export function endResetLinksOnNewAddress(db, userId, before, after) {
+  if (emailMatchKey(before) !== emailMatchKey(after)) endResetLinks(db, userId);
+}
 
 export function createPasswordResetService({ now = () => Date.now() } = {}) {
   function hash(token) {
@@ -22,7 +45,7 @@ export function createPasswordResetService({ now = () => Date.now() } = {}) {
    */
   function createToken(db, userId) {
     // One active token per user: drop any prior ones first.
-    db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
+    endResetLinks(db, userId);
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = now() + TOKEN_TTL_MS;
     db.prepare(

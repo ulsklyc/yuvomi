@@ -11,7 +11,7 @@ import { hashPassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import {
-  documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer, loadDocumentLinks,
+  documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer as accountDocumentViewer, loadDocumentLinks,
 } from '../../services/document-links.js';
 import {
   decorateMoney, insertExpenseLedger, minorToDecimal, parseMoneyToMinor, storedMinor,
@@ -21,7 +21,7 @@ import { memberOrderSql } from '../../services/household-members.js';
 import { EMAIL_IN_USE_MESSAGE, emailsTakenByOtherAccounts } from '../../services/contact-identity.js';
 import { todayKey } from '../../utils/timezone.js';
 import { sqlInList } from '../../utils/sql-in-list.ts';
-import { SPLIT_METHODS } from '../../services/split-expense-fields.js';
+import { MAX_EXCHANGE_SNAPSHOT, SPLIT_METHODS } from '../../services/split-expense-fields.js';
 
 /**
  * A path id as the number the schema checked: plain decimal digits with an
@@ -97,6 +97,17 @@ export function isSplitGuest(req: any) {
 }
 
 /**
+ * Who looks at the receipts here. A guest account does not reach the documents
+ * module (server/split-guest-scope.js), so it neither links a document nor learns
+ * the name of one: `null`, like a member without the right to read documents.
+ * Every route of shared expenses asks this one, not the shared function.
+ */
+export function documentViewer(req: any) {
+  const viewer = accountDocumentViewer(req);
+  return viewer.readsDocuments && isSplitGuest(req) ? { ...viewer, readsDocuments: false } : viewer;
+}
+
+/**
  * Ein Ausgaben-Gast legt keine Gruppe an. Ein Recht ohne Zeilenbezug und
  * deshalb VOR validateRequest() (#2810): ein Gast bekommt 403, auch mit einem
  * kaputten Rumpf. Die einzige Stelle der Regel fuer POST /groups.
@@ -162,11 +173,21 @@ export function expenseSnapshot(title: string | null, amountMinor: number, curre
  * ist ein Objekt - `false`, `0`, `""` und alle uebrigen Nicht-Objekte weist das
  * Schema mit 400 ab (bis v2.93 wurden die drei falsy Werte zu "null").
  * Bestandszeilen mit "null" bleiben, wie sie sind.
+ *
+ * Every list of expenses carries it, so it is small: a rate, its source, a date.
+ * One stored larger than that stays when it is sent back unchanged - an edit
+ * sends the whole expense.
  * @param {unknown} value
+ * @param {string | null} [stored] what the expense has now
  * @returns {string | null}
  */
-export function storedSnapshot(value: unknown) {
-  return value == null ? null : JSON.stringify(value);
+export function storedSnapshot(value: unknown, stored: string | null = null) {
+  if (value == null) return null;
+  const text = JSON.stringify(value);
+  if (text.length > MAX_EXCHANGE_SNAPSHOT && text !== stored) {
+    throw new Refusal(400, `exchange_snapshot must be at most ${MAX_EXCHANGE_SNAPSHOT} characters long.`);
+  }
+  return text;
 }
 
 export function groupSelectWhere(where: string) {
