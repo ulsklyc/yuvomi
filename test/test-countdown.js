@@ -91,6 +91,30 @@ function seedTask({
   `).run(title, status, due, createdBy, visibility, countdown, archivedAt).lastInsertRowid;
 }
 
+test('the countdown card reads its events and documents through an index (migration 302)', () => {
+  const statements = /** @type {string[]} */ ([]);
+  const db = get();
+  const prepare = db.prepare;
+  db.prepare = (/** @type {string} */ sql) => { statements.push(sql); return prepare.call(db, sql); };
+  try {
+    getCountdowns(db, { userId: ALICE, todayKey: '2026-03-11' });
+  } finally {
+    db.prepare = prepare;
+  }
+  const plan = (/** @type {string} */ fragment) => {
+    const sql = String(statements.find((s) => s.includes(fragment))).replace(/--.*$/gm, '');
+    const names = [...sql.matchAll(/@(\w+)/g)].map((m) => [m[1], 1]);
+    const marks = (sql.match(/\?/g) ?? []).map(() => 1);
+    const binds = names.length ? [Object.fromEntries(names)] : marks;
+    return db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...binds).map((/** @type {any} */ row) => row.detail).join(' | ');
+  };
+  assert.match(plan('e.countdown = 1'), /idx_calendar_countdown/);
+  assert.match(plan('FROM family_documents'), /idx_family_documents_status/);
+  const columns = db.prepare("SELECT name FROM pragma_index_info('idx_family_documents_status')").all().map((/** @type {any} */ c) => c.name);
+  assert.deepEqual(columns.slice(0, 3), ['status', 'updated_at', 'id']);
+  assert.ok(columns.includes('expires_at') && columns.includes('created_by'));
+});
+
 function reset() {
   get().prepare('DELETE FROM calendar_events').run();
   get().prepare('DELETE FROM tasks').run();
