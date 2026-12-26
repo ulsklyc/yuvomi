@@ -28,7 +28,7 @@ import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../.
 import { newNonMembers } from '../../services/household-members.js';
 import { MAX_INTERVAL_COUNT } from '../../../public/shared/budget-recurrence.ts';
 import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.ts';
-import { budgetMonthOf } from '../../../public/shared/budget-period.ts';
+import { budgetMonthOf, budgetPeriod } from '../../../public/shared/budget-period.ts';
 import { budgetMonthStart } from '../../services/budget-month-start.js';
 import { ACCOUNT_TYPE_KEYS, LOAN_DIRECTIONS, RECURRENCE_INTERVAL_KEYS, STATS_RANGES as STATS_RANGE_KEYS } from '../../services/budget-fields.js';
 
@@ -643,11 +643,6 @@ export function todayLocalDateKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function thisMonthLocalKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
 /**
  * The day that picks the running period where a request names none. Off the
  * calendar month the period turns on payday, which is the household's day
@@ -806,8 +801,9 @@ export function dueDateInMonth(ym, dueDay) {
 }
 
 /**
- * The budget month a due date of calendar month `ym` falls in; without a due
- * day, that of the 1st, where such an installment is booked.
+ * The budget month an installment of contract month `ym` belongs to: with a due
+ * day the one that day falls in, without one the budget month of the same name
+ * (#2063). `nextInstallmentDate` books the installment inside it.
  * @param {string | null} ym  YYYY-MM
  * @param {unknown} dueDay
  * @param {number} startDay
@@ -815,7 +811,8 @@ export function dueDateInMonth(ym, dueDay) {
  */
 function dueBudgetMonth(ym, dueDay, startDay) {
   if (!ym) return null;
-  return budgetMonthOf(dueDateInMonth(ym, dueDay) ?? `${ym}-01`, startDay);
+  const onDueDay = dueDateInMonth(ym, dueDay);
+  return onDueDay ? budgetMonthOf(onDueDay, startDay) : ym;
 }
 
 /**
@@ -823,8 +820,9 @@ function dueBudgetMonth(ym, dueDay, startDay) {
  *
  * Mit Faelligkeitstag ist es dieser Tag im Faelligkeitsmonat (#1631) - keine
  * Frage an die Uhr. Ohne Faelligkeitstag kennt das Darlehen nur den Monat, und
- * dann entscheidet der Monat des Haushalts (#1741):
- *   - liegt der Faelligkeitsmonat VOR dem laufenden, ist es dessen Erster. Wer
+ * dann entscheidet der Budgetmonat des Haushalts (#1741, #2063):
+ *   - liegt der Faelligkeitsmonat VOR dem laufenden, ist es dessen Erster - oder,
+ *     wenn der Budgetmonat dieses Namens erst spaeter beginnt, sein erster Tag. Wer
  *     ein Darlehen von 2022 nachtraegt, bucht die Raten sonst alle in den Monat
  *     des Tippens. Der Erste ist die Konvention, die "bereits gezahlte Raten"
  *     (`seedPaidInstallments`) ohne Faelligkeitstag schon benutzen - eine
@@ -835,14 +833,17 @@ function dueBudgetMonth(ym, dueDay, startDay) {
  * @param {string} ym       Faelligkeitsmonat "YYYY-MM"
  * @param {unknown} dueDay  1 bis 31 oder kein Faelligkeitstag
  * @param {string} today    Tagesschluessel des Haushalts (`todayKey(db)`), nie der UTC-Tag
+ * @param {number} startDay Starttag des Budgetmonats
  * @returns {string|null}   "YYYY-MM-DD" oder null
  */
-function nextInstallmentDate(ym, dueDay, today) {
+function nextInstallmentDate(ym, dueDay, today, startDay) {
   const onDueDay = dueDateInMonth(ym, dueDay);
   if (onDueDay) return onDueDay;
   if (dueDay != null) return null;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym ?? ''))) return null;
-  return ym < String(today ?? '').slice(0, 7) ? `${ym}-01` : null;
+  if (ym >= budgetMonthOf(String(today ?? ''), startDay)) return null;
+  const first = `${ym}-01`;
+  return budgetMonthOf(first, startDay) === ym ? first : budgetPeriod(ym, startDay).from;
 }
 
 export function cents(value) {
@@ -1030,7 +1031,11 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
   // Haushalts faellig ist, mindestens die naechste ungebuchte. Wer Raten nicht
   // nachgetragen hat, steht im Vertrag trotzdem dort, wo der Kalender ihn
   // hinstellt - die Zinsbindung endet nicht spaeter, weil Buchungen fehlen.
-  const currentMonth = String(today ?? '').slice(0, 7);
+  // `start_month` and `due_day` are calendar facts of the contract and stay so. A
+  // loan without a due day only knows months, and those are budget months (#2063).
+  const startDay = budgetMonthStart(db.get());
+  const { due_day: dueDay } = /** @type {{ due_day?: number | null }} */ (loan);
+  const currentMonth = dueDay == null ? budgetMonthOf(String(today ?? ''), startDay) : String(today ?? '').slice(0, 7);
   const lagMonths = Math.max(0, monthsBetween(addMonths(loan.start_month, paidInstallments), currentMonth));
   const interest = loanInterestSummary(loan, payments, paidInstallments + 1 + lagMonths);
   const installmentAmount = interest ? interest.monthly_payment : cents(loan.total_amount / loan.installment_count);
@@ -1056,10 +1061,6 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
   const currency = loan.currency || baseCurrency;
   const rate = currency === baseCurrency ? 1 : loanRate(loan);
 
-  // `start_month` and `due_day` are calendar facts of the contract and stay so.
-  // The months REPORTED are the budget months those due dates fall in (#2063).
-  const startDay = budgetMonthStart(db.get());
-  const { due_day: dueDay } = /** @type {{ due_day?: number | null }} */ (loan);
   const nextDueMonth = !settled ? addMonths(loan.start_month, paidInstallments) : null;
 
   // Restlaufzeit, die dem Geld folgt (#964); ohne Zinsteil ist die Planzahl die
@@ -1101,7 +1102,7 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
     // der Erste des Monats, sobald dieser vorbei ist (#1741), sonst null, und
     // "Als bezahlt markieren" bleibt bei heute. Die Oberflaeche reicht den Wert
     // als paid_date durch, statt selbst zu rechnen.
-    next_due_date: nextDueMonth ? nextInstallmentDate(nextDueMonth, loan.due_day, today) : null,
+    next_due_date: nextDueMonth ? nextInstallmentDate(nextDueMonth, loan.due_day, today, startDay) : null,
     interest,
     payments,
   };

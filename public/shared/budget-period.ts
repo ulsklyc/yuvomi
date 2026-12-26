@@ -61,6 +61,12 @@ export function budgetMonthOf(dateKey: string, startDay: number = DEFAULT_BUDGET
   return started ? shiftMonth(month, 1) : month;
 }
 
+/** What an answer says about the days it covers: the last one is a day that exists. */
+export function budgetPeriodDays(month: string, startDay: number = DEFAULT_BUDGET_MONTH_START): { from: string; to: string } {
+  const { from, end } = budgetPeriod(month, startDay);
+  return { from, to: end };
+}
+
 /** The calendar months (YYYY-MM) a budget month touches: one, or two. */
 export function budgetPeriodCalendarMonths(month: string, startDay: number = DEFAULT_BUDGET_MONTH_START): string[] {
   const { from, end } = budgetPeriod(month, startDay);

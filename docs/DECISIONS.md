@@ -1487,8 +1487,14 @@ Discussions #1481 and #2039 asked for a month that runs from payday to payday (#
 - **The running period turns on the household's day.** Off the calendar month, a request without a
   month takes the household time zone's day.
 - **Calendar facts stay calendar facts.** Booking dates, a loan's first month and due day and a
-  subscription's payment date are not rewritten; only the month they are listed under changes. A loan
-  without a due day is listed under the period that holds the 1st, where its installment is booked.
+  subscription's payment date are not rewritten; only the month they are listed under changes. The
+  loan contract, the dates of a recurring series, housekeeping, allowances and the monthly subscription
+  budget keep counting calendar months.
+- **A loan without a due day counts in budget months.** It knows a month and no day, so its installment
+  belongs to the budget month of the same name and is booked there: today while that month runs or is
+  still to come, a day inside it once it is over.
+- **The server says which days it summed.** `period` in the summary and the plan is what the page shows
+  beside the name, so a page left open across a change of the day never names other days than its figures.
 
 ### Where the rule lives
 

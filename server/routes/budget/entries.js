@@ -12,7 +12,7 @@ import { withTx } from '../../db/tx.ts';
 import { str, oneOf, date as validateDate, num, rrule, MAX_TITLE, MONTH_RE } from '../../api/formats.ts';
 import { normalizeBudgetVisibility, BUDGET_MASKED_CATEGORY } from '../../authorize/index.ts';
 import { resolveExportRange } from './ranges.js';
-import { budgetPeriod, budgetMonthOf, budgetPeriodCalendarMonths } from '../../../public/shared/budget-period.ts';
+import { budgetPeriod, budgetPeriodDays, budgetMonthOf, budgetPeriodCalendarMonths } from '../../../public/shared/budget-period.ts';
 import { budgetMonthStart } from '../../services/budget-month-start.js';
 import { todayKey } from '../../utils/timezone.js';
 import { foldSearchText } from '../../services/search.js';
@@ -169,6 +169,8 @@ router.get('/summary', validateRequest(), (req, res) => {
   res.json({
     data: {
       month,
+      // The days summed (#2063): the page shows these, not its own reckoning.
+      period: budgetPeriodDays(month, startDay),
       income:     totals.income   || 0,
       expenses:   totals.expenses || 0,
       balance:    totals.balance  || 0,

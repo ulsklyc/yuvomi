@@ -7,7 +7,7 @@ import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as db from '../../db.js';
 import { num, collectErrors } from '../../api/formats.ts';
-import { budgetPeriod, budgetMonthOf } from '../../../public/shared/budget-period.ts';
+import { budgetPeriod, budgetPeriodDays, budgetMonthOf } from '../../../public/shared/budget-period.ts';
 import { budgetMonthStart } from '../../services/budget-month-start.js';
 import {
   bookedOnly, cents, budgetToday, validExpenseCategoryKeys, budgetFilter, budgetCategoryExpr,
@@ -131,7 +131,7 @@ export function computePlanProgress(database, month, context) {
     income,
   } : null;
 
-  return { month, isCurrentMonth, plans, savings, totalPlanned, totalActual };
+  return { month, period: budgetPeriodDays(month, startDay), isCurrentMonth, plans, savings, totalPlanned, totalActual };
 }
 
 /**

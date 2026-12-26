@@ -223,3 +223,110 @@ test('the current period is the household\'s: just before and on the start day i
     assert.equal(csv.includes('2026-10-27'), month === '2026-11', `export rows ${now}`);
   }
 });
+
+// --------------------------------------------------------------------------
+// The rules decided in the review of #3676
+// --------------------------------------------------------------------------
+
+/** Runs `fn` with the household's clock and start day set, and puts both back. */
+async function on(/** @type {string} */ day, /** @type {number} */ startDay, /** @type {() => Promise<void>} */ fn) {
+  mock.timers.setTime(Date.parse(`${day}T12:00:00Z`));
+  assert.equal((await call(admin, 'PUT', '/preferences', { timezone: 'UTC', budget_month_start: startDay })).status, 200);
+  try { await fn(); } finally {
+    assert.equal((await call(admin, 'PUT', '/preferences', { budget_month_start: 1 })).status, 200);
+  }
+}
+/** Books the next installment the way the card does (loanPaymentDate). */
+async function payNext(/** @type {any} */ loan, /** @type {string} */ today) {
+  const res = await call(admin, 'POST', `/budget/loans/${loan.id}/payments`, { paid_date: loan.next_due_date || today });
+  assert.equal(res.status, 201, res.text);
+  return res.data;
+}
+
+test('a loan without a due day: the installment is booked in the budget month the card names', async () => {
+  for (const [today, startDay, start, dates] of /** @type {[string, number, string, string[]][]} */ ([
+    // Running month first, then the one after it: nothing is over, so both are today.
+    ['2026-10-28', 27, '2026-11', ['2026-10-28']],
+    ['2026-10-10', 6, '2026-10', ['2026-10-10']],
+    // Over: a day inside the named month, the 1st where the month holds it.
+    ['2026-10-28', 27, '2026-09', ['2026-09-01', '2026-10-01', '2026-10-28']],
+    ['2026-11-10', 6, '2026-09', ['2026-09-06', '2026-10-06', '2026-11-10']],
+    ['2026-11-03', 6, '2026-09', ['2026-09-06', '2026-11-03']],
+    ['2026-11-10', 1, '2026-09', ['2026-09-01', '2026-10-01', '2026-11-10']],
+  ])) {
+    await on(today, startDay, async () => {
+      const where = `start ${startDay}, ${today}`;
+      const created = await call(admin, 'POST', '/budget/loans', { title: 'none', borrower: 'bank', total_amount: 1200, installment_count: 12, start_month: start });
+      assert.equal(created.status, 201, created.text);
+      let loan = created.data;
+      let month = start;
+      for (const date of dates) {
+        assert.equal(loan.next_due_month, month, `${where}: the card names the month the installment is counted in`);
+        const { payment, loan: after } = await payNext(loan, today);
+        assert.equal(payment.paid_date, date, where);
+        assert.equal(budgetMonthOf(payment.paid_date, startDay), month, `${where}: booked where the card says`);
+        const listed = (await call(admin, 'GET', `/budget?month=${month}`)).data;
+        assert.ok(listed.some((/** @type {any} */ e) => e.id === payment.budget_entry_id), `${where}: ${month} lists it`);
+        loan = after;
+        month = budgetPeriod(month, 1).end.slice(0, 7) === '2026-12' ? '2027-01' : `2026-${String(Number(month.slice(5)) + 1).padStart(2, '0')}`;
+      }
+    });
+  }
+});
+
+test('a loan without a due day ends in the month of its last installment, counted from the running budget month', async () => {
+  await on('2026-10-28', 27, async () => {
+    const create = async (/** @type {string} */ start) => (await call(admin, 'POST', '/budget/loans', {
+      title: 'end', borrower: 'bank', total_amount: 300, installment_count: 3, start_month: start,
+    })).data;
+    assert.equal((await create('2026-11')).projected_end_month, '2027-01');
+    assert.equal((await create('2026-10')).projected_end_month, '2027-01', 'October is over: its installment is paid in November at the earliest');
+    const fixed = await call(admin, 'POST', '/budget/loans', {
+      title: 'fixed', borrower: 'bank', principal: 12000, start_month: '2026-11', interest_mode: 'fixed_then_variable',
+      fixed_rate: 3, followup_rate: 4, fixed_period_months: 12, term_months: 60, initial_repayment_rate: 3,
+    });
+    assert.equal(fixed.status, 201, fixed.text);
+    assert.equal(fixed.data.interest.binding_end_month, '2027-11');
+  });
+});
+
+test('summary and plan say which days they sum, on the calendar month too', async () => {
+  for (const [startDay, period] of /** @type {[number, { from: string, to: string }][]} */ ([
+    [27, { from: '2026-09-27', to: '2026-10-26' }],
+    [6, { from: '2026-10-06', to: '2026-11-05' }],
+    [1, { from: '2026-10-01', to: '2026-10-31' }],
+  ])) {
+    await on('2026-10-28', startDay, async () => {
+      assert.deepEqual((await call(admin, 'GET', '/budget/summary?month=2026-10')).data.period, period);
+      assert.deepEqual((await call(admin, 'GET', '/budget/plans?month=2026-10')).data.period, period);
+    });
+  }
+});
+
+test('start day 6 over HTTP: every reader counts 6 December to 5 January as December', async () => {
+  await on('2027-01-03', 6, async () => {
+    const days = ['2026-12-05', '2026-12-06', '2026-12-31', '2027-01-05', '2027-01-06'];
+    const ids = [];
+    for (const [i, date] of days.entries()) {
+      const res = await call(admin, 'POST', '/budget', { title: 'turn', amount: -(10 ** i), category: 'food', date });
+      assert.equal(res.status, 201, res.text);
+      ids.push(res.data.id);
+    }
+    const mine = (/** @type {any[]} */ rows) => rows.filter((e) => e.title === 'turn').map((e) => e.date).sort();
+    assert.deepEqual(mine((await call(admin, 'GET', '/budget?month=2026-12')).data), days.slice(1, 4));
+    assert.deepEqual(mine((await call(admin, 'GET', '/budget')).data), days.slice(1, 4), '3 January is still December');
+    assert.equal((await call(admin, 'GET', '/budget/summary')).data.month, '2026-12');
+    assert.equal((await call(admin, 'GET', '/budget/plans')).data.month, '2026-12');
+    const spent = async (/** @type {string} */ path) => (await call(admin, 'GET', path)).data;
+    const rows = (await spent('/budget?month=2026-12')).filter((/** @type {any} */ e) => !e.is_pending && !e.expected && e.amount < 0 && !e.transfer_entry_id);
+    const listed = rows.reduce((/** @type {number} */ sum, /** @type {any} */ e) => sum + e.amount, 0);
+    assert.equal((await spent('/budget/summary?month=2026-12')).expenses, listed, 'the total is the sum of the list');
+    const year = await spent('/budget/stats?range=year&anchor=2027-01-03');
+    assert.deepEqual([year.from, year.to], ['2026-01-06', '2027-01-05'], '3 January 2027 is in the budget year 2026');
+    assert.equal(year.series.at(-1).period, '2026-12');
+    assert.equal(year.series.at(-1).expenses, listed);
+    const csv = (await call(admin, 'GET', '/budget/export')).text;
+    assert.equal(csv.split('\n').filter((line) => line.includes('turn')).length, 3);
+    for (const id of ids) assert.equal((await call(admin, 'DELETE', `/budget/${id}`)).status, 204);
+  });
+});
