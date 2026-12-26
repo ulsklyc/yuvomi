@@ -270,6 +270,24 @@ deletions cannot be learned at all. Tracked as #1002.
   also updates differently, so one button would mean something different on each. Settings says
   when a newer version is out; the update itself stays outside the app, with the tools of the
   install route.
+- **A permanent link to Homebox** ([D#3694](https://github.com/ulsklyc/yuvomi/discussions/3694)) is *not here*, for the reason this section
+  opens with: every connection to another service has to be kept working for as long as it
+  exists. Recipe sources are the exception. What works is a one-time transfer: a script with an
+  API token limited to the inventory reads the Homebox items and creates them in Yuvomi.
+- **A built-in connection to Bring!** ([D#2463](https://github.com/ulsklyc/yuvomi/discussions/2463), [D#3692](https://github.com/ulsklyc/yuvomi/discussions/3692)) is *not here*, for the
+  same reason. The way that is open is a small bridge with an API token limited to shopping, which
+  reads the open items and passes them on. Pushing them to an address the household chooses is
+  open as #2502 and would make such a bridge simpler.
+- **Ready-drawn images for e-ink panels** ([#2888](https://github.com/ulsklyc/yuvomi/issues/2888)) are *not here*. Rendering them would
+  bring an image library, font shaping for 27 languages and a layout per panel size and card into
+  the server, all of it to be maintained for hardware nobody here can test. A small service next
+  to Yuvomi can read `/api/v1` with a token limited to the areas it needs and serve the PNG with an
+  ETag, so the panel still makes one plain GET.
+- **A legacy build or a lite wall page for old tablets** ([D#3186](https://github.com/ulsklyc/yuvomi/discussions/3186)), such as an iPad that
+  stops at iOS 12, is *not here*. Either one would bring back a second set of code for old
+  browsers, which was removed on purpose, and every change to the wall would have to be made and
+  checked twice. A small service that reads the overview through the API and serves plain HTML
+  works today; a guide with an example is open as #3796.
 
 ---
 
@@ -385,3 +403,31 @@ argument.
   the household chose. *Opens with:* a third parser for a foreign format. The CSV bank import
   tracked as #1000 is the likely first candidate, and that is where a fuzzing setup would be
   added.
+
+---
+
+## 5. Inside the app
+
+These requests need no outside service. They are about Yuvomi's own pages and data, and each was
+answered in its thread with the reason given here.
+
+- **A separate kiosk mode** with rotating panels ([#2887](https://github.com/ulsklyc/yuvomi/issues/2887)). A wall is open to everyone in
+  the room, so budget figures, health curves and lab values do not belong there, and a second
+  surface next to wall mode would have to be kept in step with it for the same screen. What exists
+  is a paired wall tablet with wall mode; an arrangement of its own per paired display is open as
+  #1833.
+- **A second main navigation** with five sections, as the default or as an option
+  ([D#3695](https://github.com/ulsklyc/yuvomi/discussions/3695)). Every page, guide and test would have to serve both. "Mobile navigation"
+  under Settings → Modules → Navigation takes three destinations of each person's choice between
+  Overview and More.
+- **Overview tiles dragged to any size** ([D#966](https://github.com/ulsklyc/yuvomi/discussions/966)). The sizes stay a fixed set: Small, Wide,
+  Tall and Square. Since v2.82.0 a tile is as tall as what it shows, with the chosen size as the
+  upper limit, and a height dragged by hand would work against that. Tiles can be moved by dragging
+  the grip in "Customize".
+- **A free-text unit in the pantry** ([#3276](https://github.com/ulsklyc/yuvomi/issues/3276)). It cannot be converted, it splits one
+  product into several because a product is its name plus its unit, and it has no singular and
+  plural in the other languages. The fixed list can still grow: tube, roll, box and portion came in
+  that way (#2607), and a counting unit that is missing in practice is worth an issue that names it.
+- **HTML, SVG, audio and video files in Documents** ([D#3080](https://github.com/ulsklyc/yuvomi/discussions/3080)). HTML and SVG can carry
+  scripts; an upload is held in memory as a whole, and media files would fill every backup. ODT, ODS
+  and ODP can go in and are open as #3797. ZIP archives are not decided.
