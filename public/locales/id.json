@@ -3323,6 +3323,9 @@
         "budgetModeHint": "Anggaran pribadi memungkinkan setiap anggota menyimpan entri pribadi dan hanya membagikan yang menjadi milik seluruh rumah tangga.",
         "budgetModePersonalLabel": "Aktifkan anggaran pribadi dengan entri bersama",
         "budgetModeSaved": "Mode anggaran disimpan",
+        "budgetMonthStartHint": "Bulan yang mulai tanggal 1 sampai 15 dinamai menurut bulan awalnya, tanggal 16 sampai 28 menurut bulan akhirnya. Mengubah tanggal ini mengelompokkan ulang catatan dan perbandingan rencana tanpa mengubah data tersimpan.",
+        "budgetMonthStartLabel": "Hari mulai bulan anggaran",
+        "budgetMonthStartSaved": "Hari mulai disimpan",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Tujuan unggah",
         "documentStorageDestinationHint": "Menghubungkan penyedia tidak otomatis memilihnya. Pilihan ini berlaku untuk unggahan berikutnya.",
@@ -4980,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Kategori ini masih digunakan ({{count}}).",
+        "errorStillInUse": "Kategori ini masih digunakan.",
         "errorLast": "Kategori terakhir tidak dapat dihapus.",
         "errorExists": "Kategori ini sudah ada.",
         "errorSubInUse": "Subkategori ini masih digunakan ({{count}}).",
@@ -6844,6 +6848,7 @@
         "errorBookingGone": "Transaksi ini sudah tidak ada.",
         "errorBookingAlreadyLinked": "Transaksi ini sudah ditautkan.",
         "errorLocationExists": "Lokasi ini sudah ada di sini. Pilih nama lain.",
+        "errorHoldsItemsOfOthers": "Ada barang milik orang lain di sini. Kamu tidak punya izin untuk menghapusnya.",
         "errorLocationGone": "Lokasi ini sudah tidak ada.",
         "errorCategoryGone": "Kategori ini sudah tidak ada.",
         "editItem": "Ubah barang"

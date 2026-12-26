@@ -40,9 +40,9 @@ member sees on day one (#869, shipped in v2.62.0), the wall display (#913).
 
 - **Decided.** One vocabulary for "who may see this row", normalised on read, never by
   migration - [entry 5](DECISIONS.md#5-one-visibility-vocabulary), from #699 and PR #1019.
-- **Open.** The shared labels in the interface, then the read adapters module by module; a
-  `visibility` column for notes (#699), where the default has to stay open so that an update
-  hides nothing anybody already wrote.
+- **Open.** The shared labels in the interface, then the read adapters module by module. Notes have
+  their own `visibility` since #1514, open by
+  default.
 
 ## Notifications that follow events
 
@@ -136,8 +136,7 @@ this list.
 - Themes: the font half, after the colour half has shipped (#972).
 
 Already tickets, since 2 September 2026: bank export import with a saved mapping (#1000),
-per-month budget plans (#1001), the health change feed (#1002), a price on a shopping item
-(#1003).
+per-month budget plans (#1001), and the health change feed (#1002).
 
 Since 7 October 2026: an owner on a calendar connection (#1761), Google contacts over CardDAV
 (#1764), a picture on a reward (#1755) - and, from threads that were never on this list, the week

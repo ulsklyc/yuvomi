@@ -100,7 +100,7 @@ const STUBS = {
       // Text; Platzhalter werden wie im Original eingesetzt, unbekannte bleiben.
       const dict = globalThis.__tDict;
       if (dict && Object.prototype.hasOwnProperty.call(dict, key)) {
-        return String(dict[key]).replace(/\{\{(\w+)\}\}/g, (m, name) => (values && name in values ? String(values[name]) : m));
+        return String(dict[key]).replace(/[{][{]([a-zA-Z0-9_]+)[}][}]/g, (m, name) => (values && name in values ? String(values[name]) : m));
       }
       if (!values || Object.keys(values).length === 0) return key;
       return key + JSON.stringify(values);
@@ -298,16 +298,12 @@ const STUBS = {
         : swap()
     );
     export const captureModalContext = () => globalThis.__modalContextId?.() ?? 'test-modal-context';
-    // Wie das Original: ein Platz in der Reihe der Oeffnungswuensche, und nur
-    // der neueste gilt (#1997, Codex an #2132). Der Kontext selbst bleibt der
-    // von captureModalContext().
-    let openIntent = 0;
-    export const captureOpenContext = () => ({ openContext: captureModalContext(), intent: ++openIntent });
-    // Der Oeffnungswunsch mit Signal (Phase 3, E4), aus denselben Zutaten wie
-    // captureOpenContext oben: er faellt bei einem neueren Wunsch und wenn
-    // __modalContextId wechselt (ein anderer Dialog, eine andere Seite) - beim
-    // Lesen, wie das Original Route und Seitenwurzel. Wer einen Abbruch selbst
+    // Der Oeffnungswunsch mit Signal (Phase 3, E4): ein Platz in der Reihe der
+    // Wuensche, nur der neueste gilt (#1997, Codex an #2132). Er faellt bei einem
+    // neueren Wunsch und wenn __modalContextId wechselt (ein anderer Dialog, eine
+    // andere Seite) - beim Lesen. Wer einen Abbruch selbst
     // ausloesen will, bekommt den Controller ueber globalThis.__modalWish.
+    let openIntent = 0;
     export const beginModalOpen = () => {
       const intent = ++openIntent;
       const openContext = captureModalContext();
@@ -321,15 +317,6 @@ const STUBS = {
         addEventListener: (...args) => controller.signal.addEventListener(...args),
         removeEventListener: (...args) => controller.signal.removeEventListener(...args),
       };
-    };
-    export const isModalContextCurrent = (context) => {
-      if (context && typeof context === 'object' && 'openContext' in context) {
-        if (context.intent !== openIntent) return false;
-        context = context.openContext;
-      }
-      return globalThis.__modalContextId?.() === undefined
-        ? true
-        : globalThis.__modalContextId() === context;
     };
     // Ob der festgehaltene Dialog noch offen ist (#1997). Wer die spaete
     // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das

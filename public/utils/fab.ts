@@ -18,12 +18,28 @@
  * niemals im Seiten-Container, und deshalb kommt seine Farbe aus
  * `--active-module-accent` statt aus dem `--module-accent` des Page-Roots.
  * Styling lebt in layout.css (.page-fab). Icon-Default: plus (Lucide rendert
- * 24px). Nach dem Einfügen einmal `lucide.createIcons({ el })` aufrufen.
+ * 24px). createPageFab() liefert das Zeichen fertig gezeichnet (#3415), ein
+ * anderes setzt setPageFabAction({ icon }). Nur der String aus pageFabHtml()
+ * braucht nach dem Einfügen noch `lucide.createIcons({ el })`.
  */
+
+import { iconElement } from './lucide-icons.ts';
 
 type PageFabOptions = { id?: string; label?: string; icon?: string; dockLabel?: string };
 type PageFabCreateOptions = PageFabOptions & { onClick?: () => unknown };
-type PageFabActionOptions = { label?: string; onClick?: (() => unknown) | null; hidden?: boolean; dockLabel?: string };
+type PageFabActionOptions = { label?: string; onClick?: (() => unknown) | null; hidden?: boolean; dockLabel?: string; icon?: string };
+
+/**
+ * Das Zeichen des FAB als fertiges `<svg>`, mit denselben Klassen und
+ * Attributen, die `createIcons` aus einem Platzhalter macht. Ohne Lucide oder
+ * bei unbekanntem Namen bleibt der Platzhalter stehen.
+ */
+function fabGlyph(icon: string): Element {
+  const glyph = iconElement(icon, { class: `lucide lucide-${icon}` }) ?? document.createElement('i');
+  glyph.setAttribute('data-lucide', icon);
+  glyph.setAttribute('aria-hidden', 'true');
+  return glyph;
+}
 
 /**
  * ZWEI BESCHRIFTUNGEN, ZWEI ROLLEN. `label` ist das ausführliche `aria-label`
@@ -79,10 +95,7 @@ export function createPageFab({ id = 'page-fab', label = '', icon = 'plus', onCl
   fab.id = id;
   if (label) fab.setAttribute('aria-label', label);
   if (dockLabel) fab.dataset.dockLabel = dockLabel;
-  const glyph = document.createElement('i');
-  glyph.dataset.lucide = icon;
-  glyph.setAttribute('aria-hidden', 'true');
-  fab.appendChild(glyph);
+  fab.appendChild(fabGlyph(icon));
   if (onClick) fab.addEventListener('click', onClick);
   return fab;
 }
@@ -103,11 +116,11 @@ export function findPageFab(id: string): HTMLElement | null {
  * Kontext-FAB aktualisieren: Aktion, Label und Sichtbarkeit je aktivem Tab.
  * `hidden: true` blendet den FAB auf Tabs ohne Erstellen-Aktion aus und entfernt
  * die Aktion, sodass auch der `n`-Shortcut (klickt `.page-fab`) dort ins Leere läuft.
- * @param fab
- * @param [options]
+ * `icon` zeichnet ein anderes Zeichen; ohne die Angabe bleibt das bisherige.
  */
-export function setPageFabAction(fab: HTMLElement | null | undefined, { label = '', onClick = null, hidden = false, dockLabel = '' }: PageFabActionOptions = {}): void {
+export function setPageFabAction(fab: HTMLElement | null | undefined, { label = '', onClick = null, hidden = false, dockLabel = '', icon = '' }: PageFabActionOptions = {}): void {
   if (!fab) return;
+  if (icon) fab.querySelector('[data-lucide]')?.replaceWith(fabGlyph(icon));
   // `.page-fab { display: flex }` überschreibt das HTML-[hidden]-Attribut, daher
   // zusätzlich inline display togglen. `hidden` bleibt gesetzt (Screenreader).
   fab.hidden = hidden;

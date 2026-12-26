@@ -105,6 +105,11 @@ export function hasQueuedWrite(id: number): boolean {
   return batches.has(id);
 }
 
+/** Resolves once what is queued for the batch now has ended; more may have been queued since. */
+export function queuedWritesEnd(id: number): Promise<void> {
+  return batches.get(id)?.tail ?? Promise.resolve();
+}
+
 /** The write the batch has on its way, or null. */
 export function runningWrite(id: number): PantryRunningWrite | null {
   return batches.get(id)?.running ?? null;
@@ -211,7 +216,7 @@ function hiddenMs(): number {
 }
 
 /** Follows the page's visibility from the first write on (bfcache included: pagehide/pageshow). */
-function watchVisibility(): void {
+export function watchVisibility(): void {
   if (watching || typeof document === 'undefined') return;
   watching = true;
   if (document.visibilityState === 'hidden') pageHidden();
@@ -229,9 +234,24 @@ function pageHidden(): void {
 
 /** The page is in view again: the hidden span ends and counts. */
 function pageShown(): void {
-  if (hiddenSince == null) return;
+  // `pageshow` also fires in a tab behind another one: not in view yet, the
+  // visibilitychange follows (#3722).
+  if (hiddenSince == null || document.visibilityState === 'hidden') return;
   hiddenTotal += clock() - hiddenSince;
   hiddenSince = null;
+  for (const back of backInView) back();
+}
+
+/** Called each time the page comes back into view (#3722). */
+const backInView: Array<() => void> = [];
+export function onBackInView(fn: () => void): void {
+  watchVisibility();
+  backInView.push(fn);
+}
+
+/** Whether the user can see the page now: from pagehide on not, until it is shown again. */
+export function pageInView(): boolean {
+  return hiddenSince == null && document.visibilityState !== 'hidden';
 }
 
 /** Where the batch stands in the machine (see the head of this file). */

@@ -17,6 +17,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { state, inventoryState } from '../state.ts';
+import { budgetMonthOf } from '/shared/budget-period.ts';
 import { categoryOptions, locationOptions, CONDITIONS, STATUSES, DOCUMENT_CATEGORIES, itemCurrency, categoryTracksOdometer, readOnly, mayChangeItem } from '../common.ts';
 import { trackedDateRow, updateWarrantyStatus, wireTrackedDateRows } from './tracked-dates.ts';
 import { photoField, wirePhoto } from './item-photo.ts';
@@ -99,7 +100,7 @@ function wireItemForm(panel: HTMLElement, context: ItemFormContext) {
     panel.querySelector('[data-action="add-booking"]')!.addEventListener('click', async () => {
       const picked = await openBookingPicker(panel, {
         includeRole: true,
-        initialMonth: item.purchase_date ? item.purchase_date.slice(0, 7) : undefined,
+        initialMonth: item.purchase_date ? budgetMonthOf(item.purchase_date, inventoryState._budgetMonthStart) : undefined,
       });
       if (!picked) return;
       const owner = inventoryState._container;

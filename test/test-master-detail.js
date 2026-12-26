@@ -1023,8 +1023,7 @@ test('Re-Kritik P1: Starten, Archivieren und Loeschen einer Aufgabe stehen in je
   const show = all.filter((r) => r.selector.trim() === '.detail-view__footer > .task-detail__more');
   assert.equal(show.length, 1, 'eine Regel fuer den Mehr-Knopf, keine Ausblendung am Desktop daneben');
   assert.ok(!show[0].at.length && /display:\s*inline-flex/.test(show[0].body), 'der Mehr-Knopf steht in jeder Breite');
-  const src = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
-  assert.match(src, /wireDetailMoreMenu\(task, overflowIds, pane\)/, 'das Menue wird auch in der Spalte verdrahtet');
+  // Dass das Menue auch in der Spalte verdrahtet ist: test:page-golden (components-tasks).
 });
 
 test('splitViewDetailHtml: benannte Spalte mit Leerzustand und leerem Koerper, Nutzertext escaped', () => {

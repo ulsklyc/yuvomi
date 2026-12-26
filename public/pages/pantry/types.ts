@@ -7,6 +7,7 @@
  */
 
 import type { renderList } from './views/list.ts';
+import type { PantryStepKey } from './outbox.ts';
 
 /** A batch (`pantry_items`), with the product's minimum and its place's name and icon. */
 export interface PantryItem {
@@ -116,6 +117,8 @@ export interface PantryIntent {
    * settled row starts a new one.
    */
   sent: PantryOpenStep[];
+  /** What the step is parked under, with the steps it replaced while they were open (#3722). */
+  key: PantryStepKey;
   flush: () => void;
 }
 

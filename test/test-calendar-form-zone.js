@@ -458,3 +458,26 @@ test('Termin speichern - der Termin steht danach nach seinem Beginn in state.eve
     state.events = vorher;
   }
 });
+
+// --------------------------------------------------------------------------
+// Unabhaengige Felder melden sich zusammen (Critique R19)
+// --------------------------------------------------------------------------
+
+test('ein Termin ohne Titel, der vor seinem Beginn endet, nennt beide Fehler auf einmal und schickt nichts', async () => {
+  const panel = openDialog(null, /** @type {any} */ ({ date: '2026-10-14' }));
+  panel.querySelector('#modal-title').value = '';
+  Object.assign(panel.querySelector('#modal-end-date'), { value: '2026-10-13' });
+  Object.assign(panel.querySelector('#modal-start-date'), { value: '2026-10-14' });
+  /** @type {string[]} */
+  const marks = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__apiStub = Object.fromEntries(['get', 'post', 'put', 'patch', 'delete'].map((m) => [m, async (/** @type {string} */ path) => { throw new Error(`${m} ${path}`); }]));
+  g.__rruleValues = { recurrence_rule: null, valid_until: true };
+  g.__reportFieldError = (/** @type {FakeEl} */ input) => marks.push(String(input.id));
+  try {
+    await calendar.saveEvent(/** @type {any} */ (panel), 'create', null, [], null);
+  } finally {
+    delete g.__apiStub; delete g.__rruleValues; delete g.__reportFieldError;
+  }
+  assert.deepEqual(marks, ['modal-title', 'modal-end-date']);
+});

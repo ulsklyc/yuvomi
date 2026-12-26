@@ -14,7 +14,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -42,8 +41,6 @@ const withLitDocument = (fn) => {
   Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
   try { return fn(); } finally { Object.defineProperty(globalThis, 'document', /** @type {PropertyDescriptor} */ (own)); }
 };
-
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 const KONTAKT = {
   id: 42, name: 'Dr. Anna Weber', category: 'doctor', phone: '+49 231 4452210',
@@ -158,13 +155,9 @@ test('das mobile Blatt bekommt dieselbe Karte mit Schnellaktionen wie die Spalte
 // Dass beim Befoerdern genau das Blatt des Eintrags zugeht, misst test:detail-view-browser.
 test('die Leseansichten mit Blatt und Spalte nennen ihren Eintrag', () => {
   // Die Leseansichten mit Blatt UND Spalte nennen ihren Schluessel; die der
-  // Kontakte misst test:contacts-page am Tipp auf die Zeile.
-  for (const [file, pattern] of [
-    ['../public/components/task-detail.ts', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
-    ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
-  ]) {
-    assert.match(file === 'inventory' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
-  }
+  // Kontakte misst test:contacts-page am Tipp auf die Zeile, die der Aufgaben
+  // test:tasks-split.
+  assert.match(pageSource('inventory'), /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/, 'die Leseansicht nennt ihren Eintrag (key)');
 });
 
 // ── R10 L8: Kontaktfilter am Desktop ──────────────────────────────────────
@@ -432,6 +425,10 @@ test('R22 D7: gleichnamiger Geburtstag - der Kontakt zeigt den Hinweis mit "Verk
 
     setPermissions({ admin: false, modules: { calendar: 'read' }, widgets: {}, capabilities: {} });
     assert.equal(hintOf(SAME), null, 'calendar: read - nichts zu tun, also keine Zeile');
+    setPermissions({ admin: false, modules: { calendar: 'write' }, widgets: {}, capabilities: { calendar_edit_others: 'none' } });
+    assert.equal(hintOf(SAME), null, 'ohne das Recht an Fremdem: wem der Geburtstag gehoert, weiss der Kontakt nicht');
+    const guarded = contacts.renderContactDetail(SAME).find((/** @type {any} */ r) => r?.icon === 'cake' && r.label === 'contacts.birthdayLabel');
+    assert.equal(guarded?.action ?? null, null, 'und kein "Hinzufuegen", das eine zweite Zeile anlegte');
     setPermissions({ admin: false, modules: { calendar: 'write' }, widgets: {}, capabilities: {} });
     yuvomi.isModuleDisabled = (key) => key === 'birthdays';
     assert.equal(hintOf(SAME), null, 'haushaltweit abgeschaltet');

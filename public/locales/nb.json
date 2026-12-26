@@ -3342,6 +3342,9 @@
         "budgetModeHint": "Personlige budsjetter lar hvert medlem beholde private oppføringer og bare dele det som tilhører hele husholdningen.",
         "budgetModePersonalLabel": "Aktiver personlige budsjetter med delte oppføringer",
         "budgetModeSaved": "Budsjettmodus lagret",
+        "budgetMonthStartHint": "En måned som starter 1. til 15., får navnet til måneden den starter i, 16. til 28. til måneden den slutter i. Endrer du dagen, grupperes poster og sammenligninger med planen på nytt, uten at lagrede data endres.",
+        "budgetMonthStartLabel": "Startdag for budsjettmåneden",
+        "budgetMonthStartSaved": "Startdag lagret",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Opplastingsdestinasjon",
         "documentStorageDestinationHint": "Å koble til en leverandør velger den ikke. Dette valget gjelder for fremtidige opplastinger.",
@@ -4980,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Denne kategorien er fortsatt i bruk ({{count}}).",
+        "errorStillInUse": "Denne kategorien er fortsatt i bruk.",
         "errorLast": "Den siste kategorien kan ikke slettes.",
         "errorExists": "Denne kategorien eksisterer allerede.",
         "errorSubInUse": "Denne underkategorien er fortsatt i bruk ({{count}}).",
@@ -6844,6 +6848,7 @@
         "errorBookingGone": "Denne bestillingen finnes ikke lenger.",
         "errorBookingAlreadyLinked": "Denne bestillingen er allerede koblet.",
         "errorLocationExists": "Denne lokasjonen finnes allerede her. Velg et annet navn.",
+        "errorHoldsItemsOfOthers": "Her ligger det elementer som tilhører andre. Du har ikke tillatelse til å slette.",
         "errorLocationGone": "Denne lokasjonen finnes ikke lenger.",
         "errorCategoryGone": "Denne kategorien finnes ikke lenger.",
         "editItem": "Rediger element"

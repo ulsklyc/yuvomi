@@ -421,6 +421,28 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
   }
 });
 
+test('ein neuer Eintrag beginnt mit "jetzt" in der Haushaltszone, nicht in der des Geraets (#829)', async (t) => {
+  // Der Server liest den Wert als Wanduhr des Haushalts: aus der Geraeteuhr gebaut
+  // stuende der Eintrag auf Reisen um die Zonendifferenz daneben, oft am falschen Tag.
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-06-15T10:30:00Z') });
+  const oeffner = { vital: () => health.openVitalModal({}), activity: () => health.openActivityModal(null), nutrition: () => health.openNutritionModal(null) };
+  for (const [zone, jetzt] of [['Pacific/Kiritimati', '2026-06-16T00:30'], ['Pacific/Pago_Pago', '2026-06-14T23:30']]) {
+    setDisplayTimeZone(zone);
+    try {
+      await withHealth({ route: '/health/meds', width: 1280, answers: {} }, async ({ opened }) => {
+        for (const [name, oeffne] of Object.entries(oeffner)) {
+          const vorher = opened.length;
+          oeffne();
+          await zug();
+          assert.equal(opened.length, vorher + 1, `Reichweite: ${name} oeffnet`);
+          assert.equal(formular(opened).panel.querySelector('yuvomi-datepicker[type="datetime"]')?.getAttribute('value'), jetzt, `${name} in ${zone}`);
+        }
+      });
+    } finally { setDisplayTimeZone(null); }
+  }
+});
+
 /** Vitalwerte der letzten Tage: Gewicht und Blutdruck mit Puls. */
 const VITALWERTE = () => [
   { id: 21, user_id: 1, type: 'weight', value_num: 65.2, unit: 'kg', measured_at: `${addLocalDays(heuteKey(), -3)}T07:00` },
@@ -750,4 +772,100 @@ test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dass
   const zeile = { label: 'A', labelFor: 'x-feld', control: steuer };
   assert.equal(norm(markupOf(formRowsTemplate([formRowTemplate({ ...zeile, control: foreign(steuer) })], { className: 'x-traeger' }))),
     norm(formRowsHtml([formRowHtml(zeile)], { className: 'x-traeger' })), 'der Traeger');
+});
+
+// #3501: the status lines of the area list are about the signed-in account
+// --------------------------------------------------------
+/**
+ * A household of two as the area routes answer it (#3501): with `user_id` the rows of
+ * that person, without it the own rows and what the other member shares - and the
+ * shared rows are the newer ones in every area.
+ * @param {{ shares?: boolean }} [options]
+ */
+function twoMembers({ shares = true } = {}) {
+  const today = heuteKey();
+  /** @param {number} id @param {number} age @param {Record<string, unknown>} fields */
+  const row = (id, age, fields) => {
+    const day = addLocalDays(today, -age);
+    return { id, user_id: id, measured_at: `${day}T07:00`, performed_at: `${day}T07:00`, report_date: day, start_date: day, end_date: day, ...fields };
+  };
+  /** @param {object} own @param {object} shared */
+  const route = (own, shared) => (/** @type {string} */ path) => {
+    const person = new URLSearchParams(path.split('?')[1] ?? '').get('user_id');
+    const rows = person === '1' ? [own] : person === '2' ? [shared] : shares ? [own, shared] : [own];
+    return { data: structuredClone(rows) };
+  };
+  return {
+    '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Ben' }] },
+    '/health/vitals': route(row(1, 40, { type: 'weight', value_num: 70, unit: 'kg' }), row(2, 2, { type: 'weight', value_num: 95, unit: 'kg' })),
+    '/health/medications': route(row(1, 40, { name: 'Ownol', active: 1, end_date: null, schedules: [], logs: [] }), row(2, 2, { name: 'Foreignol', active: 1, end_date: null, schedules: [], logs: [] })),
+    '/health/cycle/periods': route(row(1, 20, {}), row(2, 2, {})),
+    '/health/cycle/logs': route(row(1, 20, { flow: 'medium' }), row(2, 2, { flow: 'medium' })),
+    '/health/cycle/settings': { data: {} },
+    '/health/labs': route(row(1, 40, { results: [] }), row(2, 2, { results: [] })),
+    '/health/activities': route(row(1, 40, { type: 'running' }), row(2, 2, { type: 'cycling' })),
+  };
+}
+
+const OWN_AREAS = ['vitals', 'cycle', 'meds', 'labs', 'activity'];
+/** The list routes behind those five lines; the cycle settings are own by themselves. */
+const OWN_LISTS = /^\/health\/(vitals|cycle\/periods|cycle\/logs|medications|labs|activities)(\?|$)/;
+const KEINE_ZEILEN = Object.fromEntries(OWN_AREAS.map((area) => [area, '']));
+/** @param {FakeEl} container */
+const statusLines = (container) => Object.fromEntries(OWN_AREAS.map((area) => [area,
+  /** @type {FakeEl} */ (container.querySelector(`[data-health-area-status="${area}"]`)).textContent]));
+
+/** The five lines while the other member shares nothing: what they have to say. */
+async function ownStatusLines() {
+  healthState._activeArea = null;
+  const lines = await withHealth({ route: '/health/nutrition', width: 1280, answers: twoMembers({ shares: false }) },
+    ({ container }) => statusLines(container));
+  assert.ok(Object.values(lines).every(Boolean), `every line says something: ${JSON.stringify(lines)}`);
+  return lines;
+}
+
+test('#3501: the area list shows the own entry, not the newer one another member shares', async () => {
+  const own = await ownStatusLines();
+  // /health/nutrition: the list asks for all five itself. /health: three come from the overview.
+  for (const route of ['/health/nutrition', '/health']) {
+    healthState._activeArea = null;
+    await withHealth({ route, width: 1280, answers: twoMembers() }, ({ container, asked }) => {
+      assert.deepEqual(statusLines(container), own, route);
+      // The text does not turn on every read (cycle logs), so the requests are held too.
+      const lists = asked.filter((path) => OWN_LISTS.test(path));
+      assert.equal(new Set(lists.map((path) => path.split('?')[0])).size, 6, `${route}: all six lists asked`);
+      assert.deepEqual(lists.filter((path) => !/[?&]user_id=1(&|$)/.test(path)), [], `${route}: each with the own id`);
+    });
+  }
+});
+
+test('#3501: another person in the switcher empties the lines, back to myself they are my own again', async () => {
+  const own = await ownStatusLines();
+  const { writeHealthPerson, HEALTH_PERSON_EVENT } = await import('../public/utils/health-person.ts');
+  healthState._activeArea = null;
+  await withHealth({ route: '/health/nutrition', width: 1280, answers: twoMembers() }, async ({ container }) => {
+    // In a browser window is globalThis; on this stage the event has to be handed to it.
+    const choose = async (/** @type {number} */ person) => {
+      writeHealthPerson(1, person);
+      window.dispatchEvent(/** @type {any} */ ({ type: HEALTH_PERSON_EVENT }));
+      await zug();
+    };
+    await choose(2);
+    assert.deepEqual(statusLines(container), KEINE_ZEILEN);
+    await choose(1);
+    assert.deepEqual(statusLines(container), own);
+  });
+});
+
+test('#3501: without the own id the five lines stay empty instead of asking for everyone', async () => {
+  const user = /** @type {any} */ ({ display_name: 'Ada' });
+  for (const route of ['/health/nutrition', '/health']) {
+    healthState._activeArea = null;
+    await withHealth({ route, width: 1280, user, answers: twoMembers() }, ({ container, asked }) => {
+      assert.deepEqual(statusLines(container), KEINE_ZEILEN, route);
+      if (route !== '/health') {
+        assert.deepEqual(asked.filter((path) => OWN_LISTS.test(path)), [], 'no list request');
+      }
+    });
+  }
 });

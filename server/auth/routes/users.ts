@@ -15,7 +15,8 @@ import { withTx } from '../../db/tx.ts';
 import { csrfMiddleware } from '../../middleware/csrf.js';
 import { createLogger } from '../../logger.js';
 import { activeAccountSql, isActiveAccount, memberOrderSql } from '../../services/household-members.js';
-import { RemovalRefused, removeUser } from '../../services/user-removal.js';
+import { memberDetailsFor } from '../../services/member-details.js';
+import { RemovalRefused, removeUser, renewFeedAddresses } from '../../services/user-removal.js';
 import { isDisplayAccount } from '../../services/display-accounts.js';
 import { syncFastingRemindersForUser } from '../../services/fasting-reminders.js';
 import { revokePaymentTasksForUsers } from '../../services/payment-task-audience.js';
@@ -152,7 +153,7 @@ export function buildUserListRoute(targetRouter: TargetRouter, { requireAuth }: 
         WHERE NOT EXISTS (SELECT 1 FROM display_accounts da WHERE da.user_id = users.id)
         ORDER BY ${activeAccountSql('users')} DESC, ${memberOrderSql('users')}
       `).all();
-    res.json({ data: users.map(publicUser) });
+    res.json({ data: users.map(publicUser).map(memberDetailsFor(req)) });
   });
 }
 
@@ -484,6 +485,8 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
           const hadPasskeys = passkeys.count(database, userId) > 0;
           database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
           invalidateUserSessions(userId, req.sessionID, database, true);
+          // Not for the own account: that is a password change like any other.
+          if (userId !== req.authUserId) renewFeedAddresses(database, userId);
           if (hadPasskeys) recordSignInChange(database, userId, 'passkeys_removed', userAgent, actor);
           // Ein Passwort fuer ein Konto, das keins hatte, ist ein neuer Anmeldeweg.
           const kind = !passwordChanged ? 'password_removed' : alreadySsoOnly ? 'password_set' : 'password_changed';

@@ -3305,6 +3305,9 @@
         "budgetModeHint": "個人予算では、各メンバーが非公開の項目を持ち、世帯全体に関わるものだけを共有できます。",
         "budgetModePersonalLabel": "共有項目付きの個人予算を有効にする",
         "budgetModeSaved": "予算モードを保存しました",
+        "budgetMonthStartHint": "1日〜15日に始まる月は開始する月の名前、16日〜28日に始まる月は終了する月の名前になります。開始日を変えると記録と予算との比較が区切り直されるだけで、保存されたデータは変わりません。",
+        "budgetMonthStartLabel": "予算月の開始日",
+        "budgetMonthStartSaved": "開始日を保存しました",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "アップロード先",
         "documentStorageDestinationHint": "プロバイダーを接続しても、保存先として選択されるわけではありません。この選択は今後のアップロードに適用されます。",
@@ -4980,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "このカテゴリーはまだ使用されています（{{count}}）。",
+        "errorStillInUse": "このカテゴリーはまだ使用されています。",
         "errorLast": "最後のカテゴリーは削除できません。",
         "errorExists": "このカテゴリーはすでに存在します。",
         "errorSubInUse": "このサブカテゴリーはまだ使用されています（{{count}}）。",
@@ -6844,6 +6848,7 @@
         "errorBookingGone": "この取引はもうありません。",
         "errorBookingAlreadyLinked": "この取引はすでに関連付けられています。",
         "errorLocationExists": "この場所はすでにここにあります。別の名前を選んでください。",
+        "errorHoldsItemsOfOthers": "ここには他の人の持ち物があります。削除する権限がありません。",
         "errorLocationGone": "この場所はもう存在しません。",
         "errorCategoryGone": "このカテゴリーはもう存在しません。",
         "editItem": "持ち物を編集"

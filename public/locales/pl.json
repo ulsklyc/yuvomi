@@ -3535,6 +3535,9 @@
         "budgetModeHint": "Budżety osobiste pozwalają każdemu członkowi zachować prywatne wpisy i udostępniać tylko to, co dotyczy całego gospodarstwa.",
         "budgetModePersonalLabel": "Włącz budżety osobiste ze wspólnymi wpisami",
         "budgetModeSaved": "Zapisano tryb budżetu",
+        "budgetMonthStartHint": "Miesiąc zaczynający się od 1. do 15. dnia nosi nazwę miesiąca, w którym się zaczyna, od 16. do 28. dnia tego, w którym się kończy. Zmiana dnia grupuje na nowo wpisy i porównania z planem, zapisane dane się nie zmieniają.",
+        "budgetMonthStartLabel": "Dzień rozpoczęcia miesiąca budżetowego",
+        "budgetMonthStartSaved": "Zapisano dzień rozpoczęcia",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Miejsce przesyłania",
         "documentStorageDestinationHint": "Samo połączenie z dostawcą nie powoduje jego wybrania. Ten wybór będzie stosowany przy kolejnych przesyłaniach.",
@@ -5240,6 +5243,7 @@
     },
     "category": {
         "errorInUse": "Ta kategoria jest nadal używana ({{count}}).",
+        "errorStillInUse": "Ta kategoria jest nadal używana.",
         "errorLast": "Nie można usunąć ostatniej kategorii.",
         "errorExists": "Ta kategoria już istnieje.",
         "errorSubInUse": "Ta podkategoria jest nadal używana ({{count}}).",
@@ -7186,6 +7190,7 @@
         "errorBookingGone": "Ta transakcja już nie istnieje.",
         "errorBookingAlreadyLinked": "Ta transakcja jest już powiązana.",
         "errorLocationExists": "To miejsce już tu istnieje. Wybierz inną nazwę.",
+        "errorHoldsItemsOfOthers": "Znajdują się tu przedmioty innych osób. Nie masz uprawnień do usunięcia.",
         "errorLocationGone": "To miejsce już nie istnieje.",
         "errorCategoryGone": "Ta kategoria już nie istnieje.",
         "editItem": "Edytuj przedmiot"

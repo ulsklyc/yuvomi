@@ -3360,6 +3360,9 @@
         "budgetModeHint": "Persönliche Budgets: Jedes Mitglied hat eigene private Einträge und teilt nur, was den ganzen Haushalt betrifft.",
         "budgetModePersonalLabel": "Persönliche Budgets mit geteilten Einträgen aktivieren",
         "budgetModeSaved": "Budget-Modus gespeichert",
+        "budgetMonthStartHint": "Beginnt der Monat am 1. bis 15., heißt er nach dem Monat, in dem er beginnt, am 16. bis 28. nach dem Monat, in dem er endet. Ein neuer Starttag gruppiert Buchungen und Planvergleiche neu, gespeicherte Daten bleiben unverändert.",
+        "budgetMonthStartLabel": "Starttag des Budgetmonats",
+        "budgetMonthStartSaved": "Starttag gespeichert",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Upload-Ziel",
         "documentStorageDestinationHint": "Das Verbinden eines Anbieters aktiviert ihn nicht. Diese Auswahl gilt für zukünftige Uploads.",
@@ -4980,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Diese Kategorie wird noch verwendet ({{count}}).",
+        "errorStillInUse": "Diese Kategorie wird noch verwendet.",
         "errorLast": "Die letzte Kategorie kann nicht gelöscht werden.",
         "errorExists": "Diese Kategorie existiert bereits.",
         "errorSubInUse": "Diese Unterkategorie wird noch verwendet ({{count}}).",
@@ -6844,6 +6848,7 @@
         "errorBookingGone": "Diese Buchung gibt es nicht mehr.",
         "errorBookingAlreadyLinked": "Diese Buchung ist bereits verknüpft.",
         "errorLocationExists": "Diesen Ort gibt es hier schon. Wähle einen anderen Namen.",
+        "errorHoldsItemsOfOthers": "Hier liegen Gegenstände von anderen. Zum Löschen fehlt dir das Recht.",
         "errorLocationGone": "Diesen Ort gibt es nicht mehr.",
         "errorCategoryGone": "Diese Kategorie gibt es nicht mehr.",
         "editItem": "Gegenstand bearbeiten"
