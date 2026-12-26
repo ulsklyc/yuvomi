@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to skip the code. Signing in with a password and changing your passkeys ask for it as before.
 
 ### Fixed
+- **Deleted occurrences of a series no longer reappear in Google Calendar** (#3762). Sending a
+  series to Google Calendar now includes its excluded dates as `EXDATE` lines on both the first
+  upload and every later update, matching the event's format (all-day date, event time zone, or
+  UTC) and sorting and deduplicating entries. Active moved or edited override instances from Google
+  or linked local replacements are skipped so they are not cancelled.
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific
   password in `.env`, the account counted as not set up. Apple's usual address is now the default;
   an address you set comes first. **Installations with name and password but no address start
