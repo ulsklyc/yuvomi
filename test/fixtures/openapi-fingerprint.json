@@ -23,7 +23,7 @@
 ["paths /api/v1/auth/passkeys/register/verify","bedf6bf557a0ca3ebe4ad73a5c7edf8e3ce64822a542096e5d43d15b8280801c"],
 ["paths /api/v1/auth/passkeys/{id}","a73b8c0f095440f3ec375d264aa88ef0a4dc03c7bf9a01be1ba0fe0ba818452a"],
 ["paths /api/v1/auth/passkeys/login/options","699bfc4f392560e07c85bc40f130eb49418a92ff9c5e4ba311c290c119d0f281"],
-["paths /api/v1/auth/passkeys/login/verify","1a3842e0b536f4951e9503625ff87dee02e282034088c463e066e12703a675cd"],
+["paths /api/v1/auth/passkeys/login/verify","ade1be602263a270f3acc8697ef0e02721600371476e9529e3484ebe6dcc68d8"],
 ["paths /api/v1/auth/login","f98424ab5d9c7e2690b52ed211d6585446dfcca9fd5fbd7c6f352699f471ec19"],
 ["paths /api/v1/auth/2fa/verify","dba3c01d9391af441db4eab495b5b33dd3494d192ef37b484d58df5e0a96f42c"],
 ["paths /api/v1/auth/2fa","710ad2cf641325787d90a95f62a8ae34a8d3d4eedb02f916d69ccbcf5dada5eb"],

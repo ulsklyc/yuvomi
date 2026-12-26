@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Changing pages takes less work**, most of all when leaving a long list such as documents or
   inventory. A style rule that changed nothing on screen made the browser restyle the whole page
   twice on every change.
+- **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
+  passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
+  sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
+  to skip the code. Signing in with a password and changing your passkeys ask for it as before.
+
+### Fixed
+- **iCloud sync works without its address being entered** (#3743). With only name and app-specific
+  password in `.env`, the account counted as not set up. Apple's usual address is now the default;
+  an address you set comes first. **Installations with name and password but no address start
+  syncing with this update, in both directions.**
 
 ## [2.102.0] - 2026-12-26
 
