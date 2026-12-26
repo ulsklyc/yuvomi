@@ -3740,6 +3740,18 @@ describe('ein Wert steht nach dem Sync einmal da, auch wenn er hier anders heiss
     assert.deepStrictEqual(valuesOf('contact_emails'), ['ina@example.org']);
   });
 
+  it('dieselbe Hauptnummer und Hauptadresse in anderer Schreibweise ist kein zweiter Wert', async () => {
+    const id = conn.prepare("INSERT INTO contacts (name, phone, email) VALUES ('Ole Schreibweise', '+49 30 12345678', 'Ole@example.org')").run().lastInsertRowid;
+    conn.prepare("INSERT INTO contact_phones (contact_id, label, value, is_primary, value_e164) VALUES (?, 'home', '+49 30 12345678', 1, '+493012345678')").run(id);
+    conn.prepare("INSERT INTO contact_emails (contact_id, label, value, is_primary) VALUES (?, 'other', 'Ole@example.org', 1)").run(id);
+    const card = vcf('dup-spelling', 'FN:Ole Schreibweise', 'TEL;TYPE=HOME,VOICE:+49 (30) 1234-5678', 'TEL;TYPE=CELL:+49 170 7777777', 'EMAIL;TYPE=INTERNET:ole@example.org');
+    assert.strictEqual(await merge(card), id, 'Vorbedingung: der Sync findet den Kontakt');
+    await merge(card);
+    const valuesOf = (/** @type {string} */ table) => conn.prepare(`SELECT value FROM ${table} WHERE contact_id = ? ORDER BY id`).pluck().all(id);
+    assert.deepStrictEqual(valuesOf('contact_phones'), ['+49 30 12345678', '+49 170 7777777']);
+    assert.deepStrictEqual(valuesOf('contact_emails'), ['Ole@example.org']);
+  });
+
   it('eine Nummer unter zwei Bezeichnungen behält beide, auch beim zweiten Sync', async () => {
     const card = vcf('dup-two-labels', 'FN:Lea Doppelt', 'TEL;TYPE=HOME,VOICE:+49 30 6666666', 'TEL;TYPE=FAX:+49 30 6666666');
     const id = await merge(card);

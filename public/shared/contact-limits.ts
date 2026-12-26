@@ -20,6 +20,9 @@ export const CONTACT_PHONE_MAX_LENGTH = 100;
 /** Hoechstlaenge einer E-Mail-Adresse in `emails[]` (Zeichen). */
 export const CONTACT_EMAIL_MAX_LENGTH = 255;
 
+/** Hoechstlaenge der Einzelfelder `email` und `name` (Zeichen); enger als die Liste. */
+export const CONTACT_FIELD_MAX_LENGTH = 200;
+
 /** Die Form, die eine E-Mail-Adresse in `emails[]` haben muss. */
 export const CONTACT_EMAIL_PATTERN = /^.+@.+$/;
 

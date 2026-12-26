@@ -11,7 +11,7 @@ import { str, oneOf, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from 
 import { uniqueKey } from '../utils/category-slug.js';
 import { composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.ts';
 import {
-  CONTACT_PHONE_MAX_LENGTH, CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_PATTERN,
+  CONTACT_PHONE_MAX_LENGTH, CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_PATTERN, CONTACT_FIELD_MAX_LENGTH,
   CONTACT_LIST_MAX_ENTRIES, CONTACT_LABEL_MAX_LENGTH,
 } from '../../public/shared/contact-limits.ts';
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
@@ -661,10 +661,10 @@ router.get('/', validateRequest(), (req, res) => {
 function prepareContact(body) {
   // Strukturierte Namensteile haben Vorrang vor einem mitgesendeten `name` (#535).
   const nameParts = readNameParts(body);
-  const vName    = limitedStr(nameParts.displayName ?? body.name, 'name', MAX_TITLE, { reason: 'contacts_name_too_long' }, true);
+  const vName    = limitedStr(nameParts.displayName ?? body.name, 'name', CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_name_too_long' }, true);
   const vCat     = oneOf(body.category || FALLBACK_CATEGORY, validContactCategoryKeys(), 'category');
   const vPhone   = limitedStr(body.phone,   'phone',   CONTACT_PHONE_MAX_LENGTH, { reason: 'contacts_phone_too_long' });
-  const vEmail   = limitedStr(body.email,   'email',   MAX_TITLE, { reason: 'contacts_email_too_long' });
+  const vEmail   = limitedStr(body.email,   'email',   CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_email_too_long' });
   const vAddress = limitedStr(body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' });
   const vNotes   = limitedStr(body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' });
   // Geburtstag (ISO YYYY-MM-DD, optional) - u. a. aus vCard-BDAY beim Import.
@@ -848,11 +848,11 @@ router.put('/:id', validateRequest(), (req, res) => {
 
   const checks = [];
   if (nameParts.provided)              checks.push(...namePartChecks(nameParts.parts));
-  if (req.body.name     !== undefined) checks.push(limitedStr(req.body.name, 'name', MAX_TITLE, { reason: 'contacts_name_too_long' }));
+  if (req.body.name     !== undefined) checks.push(limitedStr(req.body.name, 'name', CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_name_too_long' }));
   const vCat = req.body.category !== undefined ? oneOf(req.body.category, validContactCategoryKeys(), 'category') : null;
   if (vCat) checks.push(vCat);
   if (req.body.phone    !== undefined) checks.push(limitedStr(req.body.phone,   'phone',   CONTACT_PHONE_MAX_LENGTH, { reason: 'contacts_phone_too_long' }));
-  if (req.body.email    !== undefined) checks.push(limitedStr(req.body.email,   'email',   MAX_TITLE, { reason: 'contacts_email_too_long' }));
+  if (req.body.email    !== undefined) checks.push(limitedStr(req.body.email,   'email',   CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_email_too_long' }));
   if (req.body.address  !== undefined) checks.push(limitedStr(req.body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' }));
   if (req.body.notes    !== undefined) checks.push(limitedStr(req.body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' }));
   const vPhoto = validateContactPhoto(req.body.photo);

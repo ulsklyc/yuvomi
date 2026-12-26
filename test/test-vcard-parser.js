@@ -284,6 +284,19 @@ test('parseVCard: Einzelwert und Liste nennen denselben ersten Wert, ein unguelt
   assert.deepEqual(only.emails, []);
 });
 
+test('parseVCard gibt dem Einzelfeld und dem Ersatznamen nichts, woran der Server den Kontakt abweist', () => {
+  const long = `${'e'.repeat(208)}@x.de`;
+  const c = parseVCard(cardOf('FN:Ada', `EMAIL:${long}`, 'EMAIL:ada@example.com'));
+  assert.equal(c.email, 'ada@example.com', 'das Einzelfeld traegt 200 Zeichen, die Liste 255');
+  assert.deepEqual(c.emails.map((e) => e.value), [long, 'ada@example.com']);
+  assert.equal(parseVCard(cardOf(`ORG:${'F'.repeat(300)}`)).name?.length, 200);
+});
+
+test('parseVCard liest eine Zeile ohne Doppelpunkt nicht mit der naechsten zusammen', () => {
+  const c = parseVCard(cardOf('FN:Ada', 'TEL;TYPE=HOME', 'EMAIL:ada@example.com'));
+  assert.deepEqual([c.phone, c.phones, c.email], [null, [], 'ada@example.com']);
+});
+
 test('parseVCard haelt Nummern auseinander, die sich nur in Buchstaben unterscheiden', () => {
   const c = parseVCard(cardOf('FN:Ada', 'TEL:1-800-FLOWERS', 'TEL:1-800-TAXI', 'TEL:030 12 ext 3', 'TEL:030 123', 'TEL:(030) 12/3', 'TEL:030.123'));
   assert.deepEqual(c.phones.map((p) => p.value), ['1-800-FLOWERS', '1-800-TAXI', '030 12 ext 3', '030 123']);

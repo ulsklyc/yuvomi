@@ -9,7 +9,7 @@
 
 import { composeDisplayName, normalizeNameParts } from '../shared/contact-name.ts';
 import {
-  CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_PATTERN, CONTACT_LABEL_MAX_LENGTH,
+  CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_PATTERN, CONTACT_FIELD_MAX_LENGTH, CONTACT_LABEL_MAX_LENGTH,
   CONTACT_LIST_MAX_ENTRIES, CONTACT_PHONE_MAX_LENGTH,
 } from '../shared/contact-limits.ts';
 
@@ -290,7 +290,7 @@ export function parseVCard(text: string, opts: VCardOptions = {}): ParsedVCard {
   // Liefert { params, value } jeder Zeile einer Property; params ohne
   // fuehrendes ';'.
   const getFields = (prop: string): VCardField[] => {
-    const re = new RegExp(`^${PROPERTY_GROUP}${prop}(;[^:]*)?:(.*)$`, 'gim');
+    const re = new RegExp(`^${PROPERTY_GROUP}${prop}(;[^:\\n]*)?:(.*)$`, 'gim');
     return [...unfolded.matchAll(re)].map((m) => ({ params: m[1] ? m[1].slice(1) : '', value: m[2].trim() }));
   };
   const getField = (prop: string): VCardField | null => getFields(prop)[0] ?? null;
@@ -335,16 +335,17 @@ export function parseVCard(text: string, opts: VCardOptions = {}): ParsedVCard {
     (v) => v.length <= CONTACT_PHONE_MAX_LENGTH);
   const emails = acceptedValues(mails, (v) => v.toLowerCase(),
     (v) => v.length <= CONTACT_EMAIL_MAX_LENGTH && CONTACT_EMAIL_PATTERN.test(v));
-  // Der Einzelwert ist der erste der Liste; ohne gueltigen der rohe erste, wie vorher.
+  // Der Einzelwert ist der erste der Liste, den sein Feld fasst; ohne einen der rohe erste, wie vorher.
   const phone = phones[0]?.value ?? tels[0]?.value ?? null;
-  const email = emails[0]?.value ?? mails[0]?.value ?? null;
+  const email = emails.find((entry) => entry.value.length <= CONTACT_FIELD_MAX_LENGTH)?.value ?? mails[0]?.value ?? null;
 
   // Anzeigename einheitlich aus N; FN nur als Fallback (#535). Eine Karte ohne
   // beides (Google schreibt so Firmen und gemerkte Adressen) heisst wie im
   // Adressbuch, aus dem sie kommt: nach Firma, sonst E-Mail. Eine blosse Nummer
   // ist kein Name.
   const company = unescapeVCard(splitUnescaped(getRaw('ORG') ?? '', ';')[0]).trim();
-  const name = composeDisplayName(nameParts) || get('FN') || company || email || null;
+  const name = composeDisplayName(nameParts) || get('FN')
+    || (company || email || '').slice(0, CONTACT_FIELD_MAX_LENGTH) || null;
 
   // ADR: ;;street;city;region;postal;country
   const adrRaw = get('ADR');
