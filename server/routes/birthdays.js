@@ -5,6 +5,7 @@ import { withTx } from '../db/tx.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { collectErrors, date as validateDate, oneOf, str, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
+import { todayKey } from '../utils/timezone.js';
 import { mayChangeRecord, mayReadModule, sendNotOwner } from '../authorize/index.ts';
 import {
   deleteBirthdayArtifacts,
@@ -178,8 +179,10 @@ function loadBirthday(id) {
 
 
 function sortHydrated(rows) {
+  const from = new Date();
+  const today = todayKey(db.get(), from);
   return rows
-    .map((row) => hydrateBirthday(db.get(), row))
+    .map((row) => hydrateBirthday(db.get(), row, from, today))
     .sort((a, b) => a.days_until - b.days_until || a.name.localeCompare(b.name));
 }
 

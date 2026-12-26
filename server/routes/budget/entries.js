@@ -127,7 +127,7 @@ router.get('/summary', validateRequest(), (req, res) => {
            SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END) AS expenses,
            SUM(amount) AS total
     FROM budget_entries
-    WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()} AND transfer_entry_id IS NULL
+    WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()} AND +transfer_entry_id IS NULL
     -- GROUP BY 1, nicht GROUP BY category: bei gleichnamigem Output-Alias
     -- gewinnt in SQLite die ECHTE Spalte, und dann gruppierte die Auswertung
     -- weiter nach der unmaskierten Kategorie - der Sammel-Bucket bliebe leer.
@@ -152,7 +152,7 @@ router.get('/summary', validateRequest(), (req, res) => {
            COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END), 0) AS income,
            COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END), 0) AS expenses
     FROM budget_entries
-    WHERE date BETWEEN ? AND ?${filter.clause} AND is_pending = 1 AND transfer_entry_id IS NULL
+    WHERE date BETWEEN ? AND ?${filter.clause} AND is_pending = 1 AND +transfer_entry_id IS NULL
   `).get(from, to, ...filter.params);
 
   // ABO-ZAHLUNGEN DER FOLGEMONATE GEHOEREN IN DIESELBE ZAHL (#1844). Sie

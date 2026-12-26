@@ -155,7 +155,7 @@ export function budgetOverviewSlice(
       FROM budget_entries
       -- Erwartete, noch unbestaetigte Buchungen zaehlen nicht mit (#637), wie in
       -- Uebersicht, Statistik, Plan und Kontostand.
-      WHERE date BETWEEN ? AND ?${ownerClause} AND is_pending = 0 AND transfer_entry_id IS NULL
+      WHERE date BETWEEN ? AND ?${ownerClause} AND is_pending = 0 AND +transfer_entry_id IS NULL
     `).get(from, to, ...ownerParams) as TotalsRow | undefined;
 
     // The largest expense categories, not only the largest one: the tall budget
@@ -178,7 +178,7 @@ export function budgetOverviewSlice(
       SELECT be.category, bc.name AS category_name, SUM(be.amount) AS amount
       FROM budget_entries be
       LEFT JOIN budget_categories bc ON bc.key = be.category
-      WHERE be.amount < 0 AND be.date BETWEEN ? AND ?${ownerClause} AND be.is_pending = 0 AND be.transfer_entry_id IS NULL
+      WHERE be.amount < 0 AND be.date BETWEEN ? AND ?${ownerClause} AND be.is_pending = 0 AND +be.transfer_entry_id IS NULL
       GROUP BY be.category, bc.name
       -- Two categories with the same sum: the name decides, not the scan order.
       ORDER BY ABS(SUM(be.amount)) DESC, be.category ASC
