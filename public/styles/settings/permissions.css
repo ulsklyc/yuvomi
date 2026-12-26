@@ -1,0 +1,306 @@
+/* Part of settings.css, which lists the parts in cascade order. */
+@layer pages {
+/* ── DMS accounts ─────────────────────────────────────────── */
+
+.dms-account-list {
+  list-style: none;
+  margin: 0 0 var(--space-4) 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dms-account-empty {
+  padding: var(--space-2) 0;
+}
+
+.dms-account-meta {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ── Rollen & Rechte (Permissions-Matrix, #467) ───────────────────────────── */
+
+/* KEIN NEGATIVER RAND OBEN (R23 S11). Er stammt aus der Zeit, als ein
+ * Abschnittstitel darueber stand; seit der Blattkopf zentral steht, ist die
+ * Einleitung das erste Kind des Blatts, und ihr -8px kollabierte erst mit dem
+ * Kopfrand, wenn das Skelett wich: das ganze Blatt rutschte 8px hoch
+ * (Load-Shift 0,0068 mobil, 0,0022 Desktop, 4x CPU). Jetzt beginnt das Blatt
+ * mit dem Kopfabstand wie jedes andere. */
+.settings-section__intro {
+  margin: 0 0 var(--space-4);
+  max-width: 60ch;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+/* Modus-Umschalter (Rolle / Mitglied): der Kanon-Umschalter `.segmented`
+ * (panel.css) samt `.settings-segmented`; hier steht nur sein Abstand zur
+ * Subjekt-Auswahl darunter (R14). */
+.perm-mode {
+  margin-bottom: var(--space-4);
+}
+
+/* Subjekt-Auswahl (Rollen-/Mitglieder-Chips)
+ *
+ * EINE SCROLLENDE ZEILE (R24 S13, Critique G6-Einst-P2-3). Sieben Rollen
+ * brachen am Telefon in drei Zeilen (390px: y254/310/366), und das erste
+ * Recht stand erst nach 170px Chips. Jetzt dieselbe Form wie jede Chipreihe
+ * (`.page-chip-row`, layout.css): eine Zeile, die waagerecht scrollt, mit
+ * den Fade-Kanten aus wireScrollFade (admin-permissions.ts). Am Desktop
+ * passen Rollen und Mitglieder ohnehin in eine Zeile. Das Polster laesst
+ * dem Fokusring Luft - ein waagerechter Scroller clippt senkrecht mit. */
+.perm-subjects {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-block: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.perm-subjects::-webkit-scrollbar {
+  display: none;
+}
+
+.perm-subjects > * {
+  flex-shrink: 0;
+}
+
+.perm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-md);
+  padding: var(--space-1) var(--space-3);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-work);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.perm-chip:hover { border-color: var(--color-accent); color: var(--color-text-primary); }
+
+.perm-chip.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-light);
+  color: var(--color-accent);
+}
+
+.perm-chip__avatar {
+  display: inline-grid;
+  place-items: center;
+  /* 24px, nicht 22px (#1607): zwei Hangul- oder Han-Zeichen sind bei 12px
+   * Schrift zusammen 24px breit und liefen in der 22px-Scheibe ueber den Rand. */
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  color: var(--color-text-on-accent);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.perm-chip__avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.perm-chip__badge {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Matrix */
+.perm-matrix__head { margin-bottom: var(--space-4); }
+
+.perm-matrix__subject {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.perm-matrix__hint {
+  margin: var(--space-1) 0 0;
+  max-width: 60ch;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.perm-empty { padding: var(--space-6) 0; }
+
+/* Fokussierte Spalte: Label und Control nah beieinander statt breit gestreckt. */
+.perm-matrix { max-width: 640px; }
+
+/* Abweichungs-Überblick: die Form einer Rolle auf einen Blick. */
+.perm-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-3);
+}
+
+.perm-summary--full {
+  align-items: center;
+  color: var(--color-success);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.perm-summary__lead {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.perm-summary__chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.perm-summary__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: var(--space-px) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-work);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.perm-summary__dot { width: 7px; height: 7px; border-radius: var(--radius-full); flex-shrink: 0; }
+
+/* EINE ZEILENGRUPPE (R24, E11; Critique G6-Familie-P2-2). Die Matrix war ein
+ * eingelassener Kasten mit Dreier-Segmenten je Modul, Zweier-Segmenten je
+ * Widget und einer dritten Segmentform je Zusatzrecht - 4166px am Laptop. Jetzt
+ * traegt sie die Form jeder Einstellungsgruppe (`row-carrier settings-group`):
+ * je Modul eine Optionszeile mit der Stufe als Wert rechts, Widgets und
+ * Zusatzrechte in derselben Form in der aufgeklappten Zeile, eingerueckt. */
+/* Gruppe, Widgets und Zusatzrechte tragen `.settings-group` (die Zeilen sind
+ * ihre direkten Kinder und nehmen so die Zeilenform der Einstellungen); ihren
+ * Abstand nach unten setzt nur die aeussere Gruppe. */
+.perm-list .settings-group { margin-bottom: 0; }
+
+.perm-modgroup + .perm-modgroup { border-top: var(--space-px) solid var(--color-border-subtle); }
+
+/* DIE MATRIX RECHNET NUR, WAS IN SICHT IST (R23 S11; wie die Agenda,
+ * calendar.css). Ab der zweiten Gruppe ueberspringt der Browser, was ausser
+ * Sicht steht; `auto` merkt sich danach die echte Hoehe. Eingeklappt ist eine
+ * Gruppe seit R24 nur noch ihre Zeile. Der Fokusring einer Zeile darf ueber
+ * die Gruppenkante (overflow-clip-margin). */
+@supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+  .perm-modgroup + .perm-modgroup {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto var(--target-lg);
+    overflow-clip-margin: var(--space-2);
+  }
+}
+
+.perm-modgroup__more {
+  padding-inline-start: var(--space-4);
+  padding-block-end: var(--space-2);
+}
+
+.perm-modgroup__more .perm-row,
+.perm-modgroup--general .perm-row {
+  border-top: var(--space-px) solid var(--color-border-subtle);
+}
+
+/* Die Ueberschriften in der Gruppe sind Gruppierungslabels (12/600,
+ * Satzschreibung), keine Abschnittstitel. */
+.perm-modgroup__capabilities-title,
+.perm-modgroup--general .perm-modgroup__general-title {
+  margin: 0;
+  padding: var(--space-3) 0 var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.perm-modgroup--general .perm-modgroup__general-title { padding-inline: var(--space-4); }
+
+/* Gesperrtes Widget (Modul ohne Zugriff): die Zeile bleibt lesbar, der Wert
+ * tritt zurueck - die Beschreibung sagt, warum. */
+.perm-row.is-locked .settings-setting-row__control { opacity: 0.55; }
+
+/* „Widgets und weitere Rechte ⌄" unter dem Modulnamen: ein Textknopf in
+ * Akzenttinte, das Ziel so hoch wie eine Zeile (Trefferflaeche per ::before,
+ * tokens.css), das Zeichen dreht beim Aufklappen. */
+.perm-row__more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-start: var(--space-0h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.perm-row__more::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--target-base) - 1lh) / -2) calc(-1 * var(--space-2));
+}
+
+.perm-row__more svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  transition: transform var(--transition-fast);
+}
+
+.perm-row__more[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* Kein Speichern-Fuss mehr (R24, E11): jede Wahl wirkt sofort. Es bleibt
+ * „Auf Standard zuruecksetzen" am Ende der Liste. */
+.perm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+.perm-adminnote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  /* Randlose Karte auf dem Grouped-Grund (tokens.css, Kasten-in-Kasten). */
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+}
+
+.perm-adminnote p { margin: 0; font-size: var(--text-sm); }
+
+/* Die Chips der Rollen und Mitglieder sind am Finger ein volles Ziel (Critique
+   2026-07-27: 32px). `pointer: coarse` deckt das Tablet im Querformat. */
+@media (max-width: 1023px), (pointer: coarse) {
+  .perm-chip { min-height: var(--target-base); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perm-chip,
+  .perm-row__more svg { transition: none; }
+}
+
+}

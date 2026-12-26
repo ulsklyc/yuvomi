@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Monat auf Mobile: ZWEI FASSUNGEN, und der Schalter dazwischen wohnt im
  * Filter-Blatt (Darstellung -> "Termintitel", calendar.js).

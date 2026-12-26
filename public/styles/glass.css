@@ -14,7 +14,7 @@
  *   deckt Safari < 18 (nur webkit-Prefix) und moderne Browser ab.
  */
 
-@layer legacy {
+@layer components {
 
 /* ================================================================
  * 1. Bottom Navigation — Glass Bar
@@ -1077,4 +1077,4 @@ textarea.form-input {
       var(--glass-shadow-md);
   }
 }
-} /* @layer legacy */
+} /* @layer components */

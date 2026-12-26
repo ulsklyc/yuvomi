@@ -23,6 +23,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   leave the screen shrunk into the top-left corner because the sliding tab indicator briefly
   extended past the bar width. The bottom navigation bar now clips horizontal overflow while
   keeping its vertical shadow intact.
+- **Deleting a changed occurrence no longer deletes its whole CalDAV or iCloud series unasked**
+  (#3760). An occurrence that was moved or renamed on its own shares one entry with its series at
+  the provider, and deleting it took the series along. Yuvomi now offers to delete the whole series
+  and asks first; if you may not delete the series, it says so. Integrations get 409 with reason
+  `calendar_foreign_series_occurrence`. Deleting the series removes its changed occurrences at once.
+- **A deleted occurrence stays deleted when its series goes to CalDAV or iCloud** (#3761). The first
+  upload left the deleted days out, so they were back in the calendar there. A series uploaded
+  before this update keeps them; delete those days there.
+- **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
+  in Health and the row of today's birthday now show the same surface under the pointer as every
+  other row, and today's birthday also shows the press. On a phone-sized window the details button
+  of a document darkens its label under the pointer.
 
 ## [2.102.0] - 2026-12-26
 
