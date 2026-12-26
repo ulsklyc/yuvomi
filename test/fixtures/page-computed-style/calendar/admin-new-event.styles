@@ -8104,6 +8104,15 @@ dialog#shared-modal-overlay.modal-overlay
                 span
                   box-sizing: border-box
                   user-select: text
+              p#modal-visibility-icloud-hint.form-hint
+                display: none
+                box-sizing: border-box
+                margin-top: 0px
+                margin-bottom: 0px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                line-height: 19.11px
             div.form-group
               display: flex
               box-sizing: border-box

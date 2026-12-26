@@ -30,5 +30,5 @@
   ],
   "ignore": ["public/vendor/**", "test/fixtures/lint/**"],
   "ignoreDependencies": ["oxlint", "dependency-cruiser", "@swc/core", "knip", "lucide", "pdfjs-dist"],
-  "ignoreBinaries": ["jq"]
+  "ignoreBinaries": ["jq", "openssl"]
 }
