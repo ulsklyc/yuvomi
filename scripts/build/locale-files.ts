@@ -5,13 +5,10 @@
  *          file gets the German text for each key it lacks and is marked
  *          complete; public/i18n.ts then leaves German unread. public/locales
  *          stays as it is (the server and `npm run dev` read it unchanged).
- * Abhaengigkeiten: node:fs, ./vite-plugins.ts, vite (Typen)
+ *          The copy step writes these texts (vite-plugins.ts, `copiedContent`), so the
+ *          version in the address (file-versions.ts) is the one of the shipped file.
+ * Dependencies: none
  */
-
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { Plugin } from 'vite';
-import { copiedFiles } from './vite-plugins.ts';
 
 type Tree = Record<string, unknown>;
 const isTree = (value: unknown): value is Tree => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -30,24 +27,4 @@ export function fillFrom(own: Tree, fallback: Tree): Tree {
 /** The text of a shipped language file: filled from German and marked. */
 export function completeLocale(own: Tree, fallback: Tree): string {
   return `${JSON.stringify({ ...fillFrom(own, fallback), _complete: true }, null, 2)}\n`;
-}
-
-export function localeFilesPlugin(publicDir: string): Plugin {
-  return {
-    name: 'yuvomi:locale-files',
-    apply: 'build',
-    // After the plain copy of staticCopyPlugin, which writes the same files.
-    writeBundle: {
-      order: 'post',
-      sequential: true,
-      handler(options) {
-        const read = (rel: string) => JSON.parse(readFileSync(join(publicDir, rel), 'utf8')) as Tree;
-        const german = read('locales/de.json');
-        for (const rel of copiedFiles(publicDir)) {
-          if (!/^locales\/[^/]+\.json$/.test(rel) || rel === 'locales/de.json') continue;
-          writeFileSync(join(String(options.dir), rel), completeLocale(read(rel), german));
-        }
-      },
-    },
-  };
 }

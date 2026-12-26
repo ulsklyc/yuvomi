@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The app downloads less when it starts.** In every language but German it no longer loads the
   German texts beside its own (about 100 KB), and the check for a new version no longer fetches all
   release notes (about 180 KB). Integrations can ask `GET /api/v1/changelog?releases=0` for the same.
+- **A start no longer asks the server for files that did not change.** Stylesheets, start scripts
+  and language files now have an address that changes with their content, so the browser keeps them
+  until a release changes them. A page you open for the first time also waits less: what it needs
+  is fetched ahead while the app is idle.
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
   sign-in was turned on. With an older passkey the code is still asked; remove it and add it again

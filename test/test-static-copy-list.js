@@ -97,7 +97,8 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   // Gebaut: dieselben Adressen in derselben Reihenfolge - Vite hat keines davon
   // gebuendelt oder gehasht (sonst kaeme die Kaskade aus einer anderen Datei).
   const source = refsOf(readFileSync(PUBLIC + 'index.html', 'utf8'));
-  const built = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => !url.startsWith('/assets/'));
+  // The build adds `?v=<content hash>` (scripts/build/file-versions.ts); the file is the same.
+  const built = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => !url.startsWith('/assets/')).map((url) => url.split('?')[0]);
   assert.deepEqual(built, source, 'dist/index.html laedt andere Blaetter, Icons oder Skripte als die Quelle');
   const hashed = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => url.startsWith('/assets/'));
   assert.deepEqual(hashed, [], 'Vite hat Tags aus <head> verarbeitet, die die Kopierliste liefert');

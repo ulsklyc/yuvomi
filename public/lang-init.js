@@ -114,7 +114,13 @@
     hint.rel = 'preload';
     hint.as = 'fetch';
     hint.crossOrigin = 'anonymous';
-    hint.href = '/locales/' + locale + '.json';
+    var href = '/locales/' + locale + '.json';
+    // Die Adresse, die i18n.js fragt (utils/asset-url.ts): der Build legt die
+    // Versionen als JSON-Block vor dieses Skript.
+    // Gesucht statt geparst: ein kaputter Block darf den Hinweis nicht kosten.
+    var block = document.getElementById ? document.getElementById('yuvomi-file-versions') : null;
+    var found = block && String(block.textContent).match('"' + href + '":"([A-Za-z0-9_-]{12})"');
+    hint.href = found ? href + '?v=' + found[1] : href;
     document.head.appendChild(hint);
   } catch (e) { /* nur ein Hinweis: i18n.js laedt die Datei ohnehin */ }
 })();
