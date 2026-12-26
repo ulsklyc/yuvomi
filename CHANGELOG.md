@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to be chosen a second time. Tapping the title still opens the read view.
 - **A wall tablet can tick a task off after opening it** (#3353). The opened task offered nothing
   there. It now has "Done by ...", which asks who did it, as the task list already does.
+- **A folder uploaded in the documents is named after the household's day** (#3748). When a folder has
+  no name of its own, Yuvomi names it after the date, and took that from the clock of the device.
 - **A deleted occurrence stays deleted when its series goes to CalDAV or iCloud** (#3761). The first
   upload left the deleted days out, so they were back in the calendar there. A series uploaded
   before this update keeps them; delete those days there.
