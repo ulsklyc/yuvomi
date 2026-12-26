@@ -3,7 +3,8 @@
  */
 
 import { t, formatMonthYear } from '/i18n.js';
-import { dateText } from '/utils/date-format.ts';
+import { budgetPeriod, budgetMonthOf } from '/shared/budget-period.ts';
+import { dateText, budgetRangeText, withBudgetRange } from '/utils/date-format.ts';
 import { toLocalDateKey, parseLocalDateKey, addLocalDays, todayKey } from '/shared/date.ts';
 import { formatMoney, formatSignedAmount } from '/utils/money.ts';
 import { fitMetricLeads, trendValence, trendIcon } from '/utils/metric-card.ts';
@@ -112,7 +113,31 @@ export function addMonths(ym: string, n: number): string {
 // sprang das Budget in der Nacht zum Monatsersten in einer anderen Zone einen
 // Monat zu frueh oder zu spaet um (#829, Nachlese #851).
 export function currentMonth() {
-  return todayKey().slice(0, 7);
+  return monthOfDay(todayKey());
+}
+
+/** The budget month (YYYY-MM) a day falls in, by the household's start day. */
+export function monthOfDay(dateKey: string): string {
+  return budgetMonthOf(dateKey, state.budgetMonthStart);
+}
+
+/** The days behind a month's name; '' while it is the calendar month. */
+export function periodRangeText(ym: string): string {
+  return budgetRangeText(ym, state.budgetMonthStart);
+}
+
+/** The days behind the head of the statistics: of the month or of the year; a week is its own days. */
+export function reportRangeText(): string {
+  const month = monthOfDay(state.reportAnchor);
+  if (state.range === 'month') return periodRangeText(month);
+  if (state.range !== 'year') return '';
+  const year = month.slice(0, 4);
+  return budgetRangeText(`${year}-01`, state.budgetMonthStart, `${year}-12`);
+}
+
+/** A budget month named in running text: its name, and its days beside it (#2063). */
+export function formatBudgetMonth(ym: string): string {
+  return withBudgetRange(formatMonthLabel(ym), ym, state.budgetMonthStart);
 }
 
 /** Liegt der ganze Monat nach heute? Dann ist jede seiner Buchungen erwartet. */
@@ -129,12 +154,17 @@ export function isUpcomingEntry(entry: BudgetEntry): boolean {
 // Monatserste. So landet ein Wechsel Budget → Berichte im gewählten Monat,
 // ohne bei „Woche" auf einen willkürlichen Tag zu springen.
 export function anchorForMonth(ym: string): string {
-  return ym === currentMonth() ? todayKey() : `${ym}-01`;
+  return ym === currentMonth() ? todayKey() : budgetPeriod(ym, state.budgetMonthStart).from;
 }
 
 // Ein Schritt in der Auflösung des jeweiligen Tabs.
 export function stepAnchor(anchor: string, range: string, dir: number): string {
   if (range === 'week') return addLocalDays(anchor, 7 * dir);
+  // Off the calendar month the step is made in budget months, not in dates.
+  if (state.budgetMonthStart !== 1) {
+    const month = addMonths(monthOfDay(anchor), range === 'month' ? dir : 12 * dir);
+    return budgetPeriod(month, state.budgetMonthStart).from;
+  }
   const d = parseLocalDateKey(anchor);
   if (range === 'month') d.setMonth(d.getMonth() + dir);
   else d.setFullYear(d.getFullYear() + dir);
@@ -147,8 +177,8 @@ export function stepAnchor(anchor: string, range: string, dir: number): string {
 // über Tabwechsel hinweg stehen, statt zwischendurch auf das Ankerdatum
 // zurückzufallen - ein einzelner Tag im Kopf las sich wie eine Tagesansicht.
 export function reportPeriodLabel() {
-  if (state.range === 'year') return String(parseLocalDateKey(state.reportAnchor).getFullYear());
-  if (state.range === 'month') return formatMonthLabel(state.reportAnchor.slice(0, 7));
+  if (state.range === 'year') return monthOfDay(state.reportAnchor).slice(0, 4);
+  if (state.range === 'month') return formatMonthLabel(monthOfDay(state.reportAnchor));
   return state.reportPeriod;
 }
 
@@ -193,7 +223,7 @@ export function summaryWith(summary: BudgetSummary | null, entries: BudgetEntry[
   for (const e of entries) {
     const amount = Number(e?.amount);
     if (!Number.isFinite(amount) || e.transfer_entry_id) continue;
-    if (summary.month && String(e.date ?? '').slice(0, 7) !== summary.month) continue;
+    if (summary.month && monthOfDay(String(e.date ?? '')) !== summary.month) continue;
     const income = amount > 0 ? amount : 0;
     const expenses = amount < 0 ? amount : 0;
     if (e.is_pending) {

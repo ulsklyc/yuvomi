@@ -325,6 +325,7 @@ const GET_STATES = {
       disabled_modules: '["budget","health"]',
       housekeeping_payment_tasks: '1',
       budget_mode: 'personal',
+      budget_month_start: '27',
       calendar_default_duration: '45',
       health_cycle_enabled: '0',
       rewards_require_approval: '0',
@@ -378,6 +379,7 @@ const GET_STATES = {
       disabled_modules: '{broken',
       housekeeping_payment_tasks: 'true',
       budget_mode: 'both',
+      budget_month_start: '40',
       calendar_default_duration: 'abc',
       health_cycle_enabled: 'no',
       rewards_require_approval: '',
@@ -433,7 +435,7 @@ const HOUSEHOLD_KEYS = [
   'region', 'household_timezone', 'household_timezone_hint_dismissed', 'language', 'app_name',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
   'dashboard_widgets', 'dashboard_today_glance', 'module_order', // fossils, household-wide last stage
-  'disabled_modules', 'housekeeping_payment_tasks', 'budget_mode', 'calendar_default_duration',
+  'disabled_modules', 'housekeeping_payment_tasks', 'budget_mode', 'budget_month_start', 'calendar_default_duration',
   'health_cycle_enabled', 'rewards_require_approval', 'tasks_subtasks_expanded', 'tasks_show_creator',
   'tasks_default_points', 'tasks_late_decay_enabled', 'countdown_grace_days', 'schedule_hidden_templates',
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_city', 'weather_units', 'weather_auto_locate',
@@ -443,7 +445,7 @@ const HOUSEHOLD_KEYS = [
 const PERSONAL_KEYS = Object.keys(personalValid('x', 0)).map((key) => key.replace(/:user:x$/, ''));
 
 test('the valid and the invalid GET seed set every storage key of the route', () => {
-  assert.equal(HOUSEHOLD_KEYS.length, 42);
+  assert.equal(HOUSEHOLD_KEYS.length, 43);
   assert.equal(PERSONAL_KEYS.length, 20);
   for (const state of ['valid', 'invalid']) {
     const keys = Object.keys(GET_STATES[state].seed);
@@ -532,6 +534,8 @@ const PUT_CASES = [
   // --- budget_mode, region, timezone, language, app_name --------------------
   { name: 'budget_mode valid', body: { budget_mode: 'personal' } },
   { name: 'budget_mode invalid', body: { budget_mode: 'both' } },
+  { name: 'budget_month_start valid', body: { budget_month_start: 27 } },
+  { name: 'budget_month_start too large', body: { budget_month_start: 29 } },
   { name: 'region valid', body: { region: 'fr-CA' } },
   { name: 'region custom', body: { region: 'custom' } },
   { name: 'region null', body: { region: null }, seed: { region: 'de-DE' } },
@@ -759,7 +763,7 @@ for (const { name, body, seed = {} } of PUT_CASES) {
 const CHECK_ORDER = [
   'schedule_hidden_templates', 'timezone_hint_dismissed',
   'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start',
-  'budget_mode', 'region', 'timezone', 'language', 'app_name',
+  'budget_mode', 'budget_month_start', 'region', 'timezone', 'language', 'app_name',
   'dashboard_widgets', 'dashboard_widgets_phone', 'dashboard_today_glance',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
   'disabled_modules', 'hidden_modules', 'module_order', 'mobile_nav_order',
@@ -1064,8 +1068,8 @@ const SINGLE_FIELD_CASES = Object.groupBy(
 
 const catalogByField = () => new Map(settingsCatalog().map((entry) => [entry.field, entry]));
 
-test('registry: the measured fields are what this suite expects (54 PUT fields, the route views)', () => {
-  assert.equal(PUT_FIELDS.length, 54, PUT_FIELDS.join(', '));
+test('registry: the measured fields are what this suite expects (55 PUT fields, the route views)', () => {
+  assert.equal(PUT_FIELDS.length, 55, PUT_FIELDS.join(', '));
   for (const field of PUT_FIELDS) assert.ok(SINGLE_FIELD_CASES[field]?.length, `a single-field case for ${field}`);
   for (const view of ROUTE_VIEWS) assert.ok(GET_FIELDS.includes(view), view);
 });

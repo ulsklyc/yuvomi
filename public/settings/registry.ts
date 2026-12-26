@@ -734,6 +734,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.budgetModeHint',
     options: [
       'settings.budgetModePersonalLabel',
+      'settings.budgetMonthStartLabel',
     ],
     adminOnly: true,
     loader: () => import('/settings/pages/modules-options.ts'),
