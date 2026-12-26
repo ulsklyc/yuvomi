@@ -314,6 +314,7 @@
   "test-recurring-scope.js": "locale JSON",
   "test-restore-drill.js": "corpus databases under the temp directory",
   "test-rewards-ui.js": "locale JSON",
+  "test-router-page-paths.js": "the route table through its module, existence of the page files and the page list in dist/index.html",
   "test-rrule-ui.js": "locale JSON",
   "test-search-permissions.js": "locale JSON",
   "test-seed-demo-pdfs.js": "a key file under the temp directory; pdf.js is imported, not read",
