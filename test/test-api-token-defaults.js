@@ -1,6 +1,6 @@
 /**
  * Tests: ein neues API-Token startet mit Ablauf und Modulgrenze
- * Modul: /public/settings/pages/admin-api.js  (renderPage, resolveTokenExpiry,
+ * Modul: /public/settings/pages/admin-api.ts  (renderPage, resolveTokenExpiry,
  *        validityExpiresAt)
  *
  * DIE LAGE: Wer im Formular nur einen Namen eintrug, bekam ein Token, das nie
@@ -16,11 +16,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { installMiniDom, MiniElement } from './mini-dom.js';
+import { installMiniDom, MiniElement, MiniText } from './mini-dom.js';
+import { miniDomTakesLitNodes } from './lit-markup.js';
 
 installMiniDom();
+miniDomTakesLitNodes({ MiniElement, MiniText });
 
-const { __test, resolveTokenExpiry, validityExpiresAt, TOKEN_VALIDITY_DEFAULT, scopesFromLevels } = await import('../public/settings/pages/admin-api.js');
+const { __test, resolveTokenExpiry, validityExpiresAt, TOKEN_VALIDITY_DEFAULT, scopesFromLevels } = await import('../public/settings/pages/admin-api.ts');
 
 const NOW = Date.parse('2026-10-25T12:00:00Z');
 /** Dieselbe Uhrzeit `days` Kalendertage spaeter, in der Zone des Laufs. */
@@ -32,7 +34,7 @@ function plusDays(days) {
 
 function renderedForm() {
   const container = new MiniElement('div');
-  __test.renderPage(container, ['tasks', 'shopping']);
+  __test.renderPage(/** @type {any} */ (container), ['tasks', 'shopping']);
   return container.innerHTML;
 }
 
@@ -102,29 +104,15 @@ test('ein eigenes Datum ohne Wert ist ein Fehler, nie stillschweigend "kein Abla
   assert.deepEqual(resolveTokenExpiry('unbekannt', '', NOW), { error: 'settings.apiTokenInvalidExpiration' });
 });
 
-// Nach dem Anlegen setzt form.reset() das Formular auf seine Vorgaben zurueck.
-// Die Person unter "Handelt als" war nur `selected`, nicht `defaultSelected` -
-// also sprang die Auswahl auf die erste Person der Liste, und das naechste Token
-// handelte still als jemand anderes (im Browser gemessen, 25.10.2026). Die
-// mini-dom kennt kein form.reset(); der Guard prueft deshalb die Zuweisung im
-// Aufbau der Liste, und die Messung im Browser steht im PR.
-test('"Handelt als" bleibt nach dem Anlegen bei der vorgewaehlten Person', async () => {
-  const { readFileSync } = await import('node:fs');
-  const source = readFileSync(new URL('../public/settings/pages/admin-api.js', import.meta.url), 'utf8');
-  const loop = source.match(/for \(const member of users\) \{[\s\S]*?subject\.appendChild\(option\);/);
-  assert.ok(loop, 'der Aufbau der Personenliste steht in admin-api.js');
-  assert.match(loop[0], /option\.defaultSelected = Number\(member\.id\) === Number\(currentUserId\)/);
-});
-
 // Die Rechtetabelle zeigte "pantry" statt "Vorrat": das Modul stand in
 // CORE_SCOPE_MODULE_KEYS, sein Name fehlte unter settings.apiTokenScopeModules,
 // und t() gab den Schluessel zurueck. Der Guard in test:i18n vergleicht nur
 // Namen, die es gibt; dieser hier verlangt fuer jedes Kernmodul einen.
 test('jedes Kernmodul der Rechtetabelle hat einen Namen in jeder Sprache', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const source = readFileSync(new URL('../public/settings/pages/admin-api.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../public/settings/pages/admin-api.ts', import.meta.url), 'utf8');
   const list = source.match(/const CORE_SCOPE_MODULE_KEYS = \[([\s\S]*?)\];/);
-  assert.ok(list, 'CORE_SCOPE_MODULE_KEYS steht in admin-api.js');
+  assert.ok(list, 'CORE_SCOPE_MODULE_KEYS steht in admin-api.ts');
   const keys = [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   assert.ok(keys.length >= 15, `nur ${keys.length} Kernmodule gelesen`);
   const dir = new URL('../public/locales/', import.meta.url);

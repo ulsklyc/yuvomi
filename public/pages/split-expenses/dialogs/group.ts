@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';

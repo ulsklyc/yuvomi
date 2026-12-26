@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';

@@ -29,6 +29,7 @@ const dbmod = await import('../server/db.js');
 const db = dbmod.get();
 const outbound = await import('../server/services/calendar-outbound.js');
 const caldavOutbound = await import('../server/services/caldav-outbound.js');
+const { appleCredentials } = await import('../server/services/apple-credentials.js');
 const { icsFieldsForEvent, filenameFromUrl } = caldavOutbound;
 const { patchICSEvent, countVEvents, unfoldICS, foldICSLine } =
   await import('../server/utils/ics-patch.js');
@@ -821,7 +822,7 @@ test('ein gewechselter CalDAV-Zielkalender wird als Umzug vorgemerkt', () => {
 
 test('Apple kennt keinen Zielkalender und damit keinen Umzug', () => {
   reset();
-  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('apple_caldav_url','https://caldav.icloud.com')").run();
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('apple_username','someone'), ('apple_app_password','placeholder')").run();
   const calRefId = db.prepare(`
     INSERT INTO external_calendars (source, external_id, name, color)
     VALUES ('apple', ?, 'iCloud', '#FC3C44') RETURNING id
@@ -833,7 +834,58 @@ test('Apple kennt keinen Zielkalender und damit keinen Umzug', () => {
   const row = reload(before.id);
   assert.equal(row.outbound_dirty, 1);
   assert.equal(row.outbound_move_to, null);
-  db.prepare("DELETE FROM sync_config WHERE key = 'apple_caldav_url'").run();
+  db.prepare("DELETE FROM sync_config WHERE key IN ('apple_username', 'apple_app_password')").run();
+});
+
+/**
+ * Runs `fn` with exactly these APPLE_* variables and an empty stored connection.
+ * @template T @param {Record<string, string | undefined>} env @param {() => T} fn @returns {T}
+ */
+function withAppleEnv(env, fn) {
+  const names = ['APPLE_CALDAV_URL', 'APPLE_USERNAME', 'APPLE_APP_SPECIFIC_PASSWORD'];
+  const before = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const clear = () => db.prepare("DELETE FROM sync_config WHERE key IN ('apple_caldav_url', 'apple_username', 'apple_app_password')").run();
+  for (const name of names) {
+    if (env[name] === undefined) delete process.env[name];
+    else process.env[name] = env[name];
+  }
+  clear();
+  try { return fn(); } finally {
+    clear();
+    for (const name of names) {
+      if (before[name] === undefined) delete process.env[name];
+      else process.env[name] = before[name];
+    }
+  }
+}
+
+test('Apple: name and password are enough, the address has a default (#3743)', async () => {
+  reset();
+  const apple = await import('../server/services/apple-calendar.js');
+  const event = insertSyncedEvent({ uid: 'apple-default@t', calRefId: /** @type {any} */ (null), source: 'apple', objectUrl: /** @type {any} */ (`${CAL_URL}apple-default.ics`) });
+  const login = { APPLE_USERNAME: 'someone', APPLE_APP_SPECIFIC_PASSWORD: 'placeholder' };
+  const addressOf = async (/** @type {Record<string, string>} */ env, /** @type {string} */ stored = '') => withAppleEnv(env, () => {
+    if (stored) apple.saveCredentials(db, stored, 'someone', 'placeholder');
+    return appleCredentials(db)?.url;
+  });
+
+  assert.equal(withAppleEnv(login, () => apple.getStatus(db).configured), true, 'as install.sh writes it');
+  assert.equal(withAppleEnv(login, () => outbound.queueEventDeletion(db, event)), true, 'the deletion goes out as well');
+  assert.equal(await addressOf(login), 'https://caldav.icloud.com');
+  assert.equal(await addressOf({ ...login, APPLE_CALDAV_URL: 'https://dav.example/' }), 'https://dav.example/', 'a set address wins');
+  assert.equal(await addressOf({ ...login, APPLE_CALDAV_URL: 'https://dav.example/' }, 'https://stored.example/'), 'https://stored.example/', 'a stored one wins over both');
+});
+
+test('Apple: without name and password nothing waits for a server, default address or not (#3743)', async () => {
+  reset();
+  const apple = await import('../server/services/apple-calendar.js');
+  const event = insertSyncedEvent({ uid: 'apple-none@t', calRefId: /** @type {any} */ (null), source: 'apple', objectUrl: /** @type {any} */ (`${CAL_URL}apple-none.ics`) });
+  for (const env of [{}, { APPLE_CALDAV_URL: 'https://caldav.icloud.com' }, { APPLE_USERNAME: 'someone' }]) {
+    withAppleEnv(env, () => {
+      assert.equal(apple.getStatus(db).configured, false, JSON.stringify(env));
+      assert.equal(outbound.queueEventDeletion(db, event), false, `no deletion waits: ${JSON.stringify(env)}`);
+    });
+  }
 });
 
 // ── Löschungen ausführen ────────────────────────────────────────────────────────

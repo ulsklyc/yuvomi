@@ -3,7 +3,7 @@
  * Part of the housekeeping page; the entry and the order of the parts: housekeeping/index.ts.
  */
 
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { state } from './state.ts';
 
 // --------------------------------------------------------

@@ -2,7 +2,7 @@
  * Test: Schnellzugriffe (#469)
  * Zweck: Die vier Zusicherungen, an denen dieses Feature hängt:
  *        1. eine Adresse wird normalisiert ODER abgelehnt, und `javascript:`
- *           gehört zur zweiten Gruppe (public/shared/quick-link-url.js),
+ *           gehört zur zweiten Gruppe (public/shared/quick-link-url.ts),
  *        2. eine private Kachel ist für niemanden sonst da - auch nicht für
  *           einen Admin, und auch nicht auf der Leitung,
  *        3. ändern darf sie, wem sie gehört; eine geteilte zusätzlich der Admin,
@@ -20,7 +20,7 @@ import express from 'express';
 const dbmod = await import('../server/db.js');
 const { default: quickLinksRouter, listQuickLinksFor } = await import('../server/routes/quick-links.js');
 const { normalizeQuickLinkUrl, quickLinkHost, MAX_QUICK_LINK_URL_LENGTH } =
-  await import('../public/shared/quick-link-url.js');
+  await import('../public/shared/quick-link-url.ts');
 const { MAX_ICON_DATA_LENGTH, MAX_QUICK_LINKS } = await import('../server/routes/quick-links.js');
 const db = dbmod.get();
 
@@ -176,7 +176,7 @@ test('das Kachelbild ist gedeckelt - die Reihe ist keine Ablage', async () => {
   // DER WERT STEHT HIER FEST UND WIRD VON HAND NACHGEZOGEN. Ohne diese Zeile
   // prueft der Test nur relativ zur Konstante und bliebe gruen, wenn jemand sie
   // auf 50 MB setzt - gemessen, als der Deckel probeweise auf die alten 512 KB
-  // zurueckging. Die 128 KB sind an dem bemessen, was utils/avatar-crop.js
+  // zurueckging. Die 128 KB sind an dem bemessen, was utils/avatar-crop.ts
   // liefert (256x256 JPEG q=0.88, also 20-40 KB als Data-URL); wer sie anhebt,
   // vergroessert jede Uebersichts-Antwort und soll das hier begruenden.
   assert.equal(MAX_ICON_DATA_LENGTH, 128 * 1024, 'Deckel geaendert - Begruendung pruefen');

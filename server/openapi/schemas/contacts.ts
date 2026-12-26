@@ -68,6 +68,7 @@ const CONTACT_PROPERTIES = {
   family_display_name: { type: ['string', 'null'], description: 'Name of `family_user_id`, null without one.' },
   family_avatar_color: { type: ['string', 'null'], description: 'Identity colour of `family_user_id`, null without one.' },
   family_avatar_data: { type: ['string', 'null'], description: 'Picture of `family_user_id` as stored (a data URL, or null without one or without a picture).' },
+  family_active: flag('The account behind `family_user_id` is active. Such a contact cannot be deleted here (403 `family_member_contact`); 0 for a deactivated account and for a contact without one.'),
   carddav_account_id: { type: ['integer', 'null'], description: 'The CardDAV account this contact syncs with, null for one that does not (including a contact whose account was later removed).' },
   carddav_uid: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed. Cleared when the contact disappears from the server and the sync keeps it as a local contact.' },
   carddav_addressbook_url: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed. Cleared when the contact disappears from the server and the sync keeps it as a local contact.' },
@@ -96,7 +97,7 @@ export const contactsSchemas = {
     type: 'object',
     description: 'A contact as the list answers it (no `phones`, `emails` or `addresses` - GET /contacts/{id} loads those).',
     properties: CONTACT_PROPERTIES,
-    required: ['id', 'name', 'category', 'birthday_year_unknown', 'has_photo', 'created_at', 'updated_at'],
+    required: ['id', 'name', 'category', 'birthday_year_unknown', 'has_photo', 'family_active', 'created_at', 'updated_at'],
   },
   Contact: {
     type: 'object',

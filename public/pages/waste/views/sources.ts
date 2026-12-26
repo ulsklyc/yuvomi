@@ -4,14 +4,14 @@
  */
 
 import { t } from '/i18n.js';
-import { dateRangeText } from '/utils/date-format.js';
+import { dateRangeText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
-import { redrawList } from '/utils/list-motion.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { emptyStateHTML } from '/utils/empty-state.ts';
+import { redrawList } from '/utils/list-motion.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { state, wasteState, wasteHooks } from '../state.ts';
 import { readOnly } from '../common.ts';
 import type { WasteSource } from '../types.ts';

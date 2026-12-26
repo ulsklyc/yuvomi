@@ -3,9 +3,9 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { recipeSupportsMealType, recipeAllowsMealType } from '/shared/recipe-meal-types.js';
-import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
-import { MEAL_TYPE_KEYS } from '/utils/meal-types.js';
+import { recipeSupportsMealType, recipeAllowsMealType } from '/shared/recipe-meal-types.ts';
+import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
+import { MEAL_TYPE_KEYS } from '/utils/meal-types.ts';
 import { addDays } from './common.ts';
 import type { Meal, Recipe } from './types.ts';
 

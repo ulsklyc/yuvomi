@@ -1249,3 +1249,25 @@ test('Kaufhistorie: estimated_price_cents liefert den zuletzt gezahlten Preis (#
   const gepatcht = (await call('PATCH', `/items/${zweiter.id}`, { quantity: '500g' })).body.data;
   assert.equal(gepatcht.estimated_price_cents, 349);
 });
+
+test('a category name with a NUL character does not break the lists', async () => {
+  const list = await newList('Odd names');
+  assert.equal((await call('POST', `/${list}/items`, { name: 'Milk' })).status, 201);
+  // Stored before the schema refused it, first in the order of the shop.
+  const name = 'Odd\u0000name';
+  const id = db.prepare("INSERT INTO shopping_categories (name, icon, sort_order) VALUES (?, 'tag', -1)").run(name).lastInsertRowid;
+  db.prepare("INSERT INTO shopping_items (list_id, name, category) VALUES (?, 'Nut', ?)").run(list, name);
+  const items = await call('GET', `/${list}/items`);
+  assert.equal(items.status, 200, JSON.stringify(items.body));
+  assert.deepEqual(items.body.data.map((/** @type {any} */ i) => i.name), ['Nut', 'Milk']);
+
+  for (const [method, path] of [['POST', '/categories'], ['PUT', `/categories/${id}`]]) {
+    const refused = await call(method, path, { name: 'x\u0000' });
+    assert.equal(refused.status, 400, `${method} ${path}`);
+    assert.deepEqual(refused.body.fields, [{ path: 'body/name', rule: 'pattern' }], JSON.stringify(refused.body));
+  }
+  // The stored one can still be renamed.
+  assert.equal((await call('PUT', `/categories/${id}`, { name: "Baker's" })).status, 200);
+  assert.deepEqual((await call('GET', `/${list}/items`)).body.data.map((/** @type {any} */ i) => i.name), ['Nut', 'Milk']);
+  assert.equal((await call('DELETE', `/categories/${id}`)).status, 200);
+});

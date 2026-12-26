@@ -62,7 +62,7 @@ import { buildOpenApiSpec } from '../server/openapi.js';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { compareVersions } from '../public/utils/version.js';
+import { compareVersions } from '../public/utils/version.ts';
 import { CLIENT_OPERATIONS } from './openapi-client-operations.js';
 import { buildClientContract, SNAPSHOT_FILE } from './openapi-client-contract-snapshot.js';
 

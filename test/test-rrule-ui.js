@@ -1,5 +1,5 @@
 /**
- * Test: Wiederholungsfelder der Oberfläche (public/rrule-ui.js, #756)
+ * Test: Wiederholungsfelder der Oberfläche (public/rrule-ui.ts, #756)
  *
  * Der Anlassfall: Ein per CalDAV eingelesener Serientermin verlor seine
  * Wiederholung, sobald man in Yuvomi irgendein anderes Feld änderte - und der
@@ -29,7 +29,7 @@ const {
   parseRRule, buildRRule, describeRRule, renderRRuleFields, getRRuleValues,
   bindRRuleEvents, monthEndHintText,
 } =
-  await import('../public/rrule-ui.js');
+  await import('../public/rrule-ui.ts');
 
 // --------------------------------------------------------
 // Ein DOM-Ersatz, klein genug zum Lesen: getRRuleValues fragt ausschließlich per
@@ -810,7 +810,7 @@ test('ohne Startdatum wird kein Tag erfunden (#1607)', () => {
 // --------------------------------------------------------
 
 test('seriesEndsBeforeStart erkennt ein Ende vor dem Starttag, nicht am Starttag (#1607)', async () => {
-  const { seriesEndsBeforeStart } = await import('../public/utils/recurrence-scope.js');
+  const { seriesEndsBeforeStart } = await import('../public/utils/recurrence-scope.ts');
   assert.equal(typeof seriesEndsBeforeStart, 'function', 'die Pruefung fehlt');
   const { endsBeforeStart } = await import('../server/services/recurrence.js');
   const faelle = [
@@ -841,4 +841,11 @@ test('jede Sprache hat den Satz fuer ein Serienende vor dem Start (#1607)', asyn
     const text = JSON.parse(readFileSync(new URL(datei, dir), 'utf8')).calendar?.recurrenceEndBeforeStart;
     assert.ok(typeof text === 'string' && text.length > 5, `${datei} hat keinen Text fuer das Serienende vor dem Start`);
   }
+});
+
+test('das Ende der Serie traegt den geteilten Datumswaehler, kein natives Feld (#442)', () => {
+  const html = renderRRuleFields('event', 'FREQ=WEEKLY;UNTIL=20260930', { expandsFromStart: false, allowCount: true });
+  assert.match(html, /<yuvomi-datepicker [^>]*id="event-rrule-until"/);
+  assert.equal(/<yuvomi-datepicker [^>]*id="event-rrule-until"[^>]*>/.exec(html)?.[0].includes('type="date"'), true);
+  assert.equal(html.includes('<input type="date"'), false);
 });

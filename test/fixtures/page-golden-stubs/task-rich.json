@@ -1,0 +1,229 @@
+{
+ "_why": "GET /tasks/26, its comments and its series history after a weekly series with a checklist, two tags, two documents and two comments was written through the routes (capture server at FROZEN_NOW; the timestamps SQLite wrote on the real clock pinned to the golden week; the history holds the task and the one that followed it). test/test-page-golden-stubs.js writes it again and holds each answer here against its route.",
+ "task": {
+  "data": {
+   "id": 26,
+   "title": "goldkiwi task assigned three",
+   "description": "golden.task.note\n- [ ] golden.check.open\n- [x] golden.check.done",
+   "category": "household",
+   "priority": "low",
+   "status": "open",
+   "due_date": "2026-03-09",
+   "due_time": null,
+   "assigned_to": 3,
+   "created_by": 1,
+   "is_recurring": 1,
+   "recurrence_rule": "FREQ=WEEKLY",
+   "parent_task_id": null,
+   "created_at": "2026-03-09T09:30:26Z",
+   "updated_at": "2026-03-11T08:00:00Z",
+   "start_date": null,
+   "external_uid": null,
+   "external_source": "local",
+   "external_account_id": null,
+   "points": 0,
+   "visibility": "all",
+   "external_object_url": null,
+   "outbound_dirty": 0,
+   "outbound_attempts": 0,
+   "recurrence_origin_id": null,
+   "recurrence_from_completion": 0,
+   "archived_at": null,
+   "target_caldav_account_id": null,
+   "target_caldav_list_url": null,
+   "countdown": 0,
+   "locked": 0,
+   "recurrence_series_id": null,
+   "sort_order": null,
+   "seen_on_server": 0,
+   "rotation_mode": null,
+   "rotation_last_user": null,
+   "rotation_last_position": null,
+   "external_rrule": null,
+   "assigned_name": "child",
+   "assigned_color": "#D97706",
+   "assigned_avatar": null,
+   "created_by_name": "Admin",
+   "created_by_color": "#DB2777",
+   "created_by_avatar": null,
+   "assigned_users": [
+    {
+     "id": 3,
+     "display_name": "child",
+     "color": "#D97706",
+     "avatar_data": null
+    },
+    {
+     "id": 2,
+     "display_name": "member",
+     "color": "#059669",
+     "avatar_data": null
+    },
+    {
+     "id": 1,
+     "display_name": "Admin",
+     "color": "#DB2777",
+     "avatar_data": null
+    }
+   ],
+   "subtasks": [
+    {
+     "id": 27,
+     "title": "goldkiwi task subtask",
+     "description": null,
+     "category": "household",
+     "priority": "low",
+     "status": "open",
+     "due_date": "2026-03-07",
+     "due_time": null,
+     "assigned_to": null,
+     "created_by": 1,
+     "is_recurring": 0,
+     "recurrence_rule": null,
+     "parent_task_id": 26,
+     "created_at": "2026-03-09T09:30:27Z",
+     "updated_at": "2026-03-09T09:30:27Z",
+     "start_date": null,
+     "external_uid": null,
+     "external_source": "local",
+     "external_account_id": null,
+     "points": 0,
+     "visibility": "all",
+     "external_object_url": null,
+     "outbound_dirty": 0,
+     "outbound_attempts": 0,
+     "recurrence_origin_id": null,
+     "recurrence_from_completion": 0,
+     "archived_at": null,
+     "target_caldav_account_id": null,
+     "target_caldav_list_url": null,
+     "countdown": 0,
+     "locked": 0,
+     "recurrence_series_id": null,
+     "sort_order": null,
+     "seen_on_server": 0,
+     "rotation_mode": null,
+     "rotation_last_user": null,
+     "rotation_last_position": null,
+     "external_rrule": null,
+     "assigned_name": null,
+     "assigned_color": null,
+     "assigned_avatar": null,
+     "created_by_name": "Admin",
+     "created_by_color": "#DB2777",
+     "created_by_avatar": null,
+     "assigned_users": [
+      {
+       "id": 3,
+       "display_name": "child",
+       "color": "#D97706",
+       "avatar_data": null
+      }
+     ],
+     "tags": [],
+     "rotation_pool": null,
+     "rotation_next_user": null
+    }
+   ],
+   "document_count": 2,
+   "documents": [
+    {
+     "id": 19,
+     "name": "goldkiwi document tie x",
+     "category": "other",
+     "original_name": "golden.txt",
+     "mime_type": "text/plain",
+     "file_size": 0,
+     "storage_backend": "local",
+     "linked_at": "2026-03-11T08:00:00Z"
+    },
+    {
+     "id": 20,
+     "name": "goldkiwi document tie y",
+     "category": "other",
+     "original_name": "golden.txt",
+     "mime_type": "text/plain",
+     "file_size": 0,
+     "storage_backend": "local",
+     "linked_at": "2026-03-11T08:00:00Z"
+    }
+   ],
+   "tags": [
+    "golden-other",
+    "golden-tag"
+   ],
+   "rotation_pool": null,
+   "rotation_next_user": null
+  }
+ },
+ "comments": {
+  "data": [
+   {
+    "id": 1,
+    "task_id": 26,
+    "user_id": 2,
+    "comment": "golden.comment.member @Admin",
+    "created_at": "2026-03-10T16:20:00Z",
+    "updated_at": "2026-03-10T16:45:00Z",
+    "author_name": "member",
+    "author_color": "#059669"
+   },
+   {
+    "id": 2,
+    "task_id": 26,
+    "user_id": 1,
+    "comment": "golden.comment.admin",
+    "created_at": "2026-03-11T08:05:00Z",
+    "updated_at": null,
+    "author_name": "Admin",
+    "author_color": "#DB2777"
+   }
+  ]
+ },
+ "completions": {
+  "data": [
+   {
+    "id": 9,
+    "task_id": 42,
+    "series_id": 26,
+    "completed_at": "2026-03-04T17:00:00Z",
+    "user_id": 1,
+    "user_name": "Admin",
+    "user_color": "#DB2777",
+    "user_avatar": null,
+    "done_by_user_id": 2,
+    "source": null,
+    "person_user_id": 2,
+    "person_name": "member",
+    "person_color": "#059669",
+    "person_avatar": null,
+    "title": "goldkiwi task assigned three",
+    "category": "household",
+    "points": 0,
+    "is_recurring": 1,
+    "visibility": "all"
+   },
+   {
+    "id": 7,
+    "task_id": 26,
+    "series_id": 26,
+    "completed_at": "2026-02-25T18:30:00Z",
+    "user_id": 1,
+    "user_name": "Admin",
+    "user_color": "#DB2777",
+    "user_avatar": null,
+    "done_by_user_id": null,
+    "source": null,
+    "person_user_id": 1,
+    "person_name": "Admin",
+    "person_color": "#DB2777",
+    "person_avatar": null,
+    "title": "goldkiwi task assigned three",
+    "category": "household",
+    "points": 0,
+    "is_recurring": 1,
+    "visibility": "all"
+   }
+  ]
+ }
+}

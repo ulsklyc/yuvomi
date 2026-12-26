@@ -7,7 +7,7 @@
  *            Serie);
  *          - das OpenAPI-Dokument (server/openapi/paths/splitexpenses.js), dessen
  *            Schemata validateRequest() vor dem Handler prueft.
- *        Die Waehrungen stehen in public/shared/currency-codes.js (eine Liste
+ *        Die Waehrungen stehen in public/shared/currency-codes.ts (eine Liste
  *        fuer Server und Browser, #841). Diese Datei importiert nichts:
  *        server/openapi.js muss ohne node_modules ladbar bleiben
  *        (Paketvertrag), und die Routen-Datei zieht express und die Datenbank
@@ -46,6 +46,12 @@ export const MAX_GUEST_PHONE = 100;
 
 /** Laenge der E-Mail-Adresse eines neuen Gastes (nach trim gezaehlt). */
 export const MAX_GUEST_EMAIL = 200;
+
+/** Length of `exchange_snapshot` as JSON text. */
+export const MAX_EXCHANGE_SNAPSHOT = 2000;
+
+/** First dates of a series: not before 2000. Refuses the years, the route reads the date. */
+export const SERIES_START_PATTERN = '^(?![01]\\d{3}-)';
 
 /** Laenge eines Cursorteils (`before_date`, `before_at`) der Listen. */
 export const MAX_CURSOR_TEXT = 64;

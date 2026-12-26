@@ -2,9 +2,9 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { isImeComposing } from '/utils/ux.js';
+import { isImeComposing } from '/utils/tactile.ts';
 import { t } from '/i18n.js';
-import { normalizeTagList } from '/utils/task-fields.js';
+import { normalizeTagList } from '/utils/task-fields.ts';
 import { taskState } from '../state.ts';
 /** Zeichnet die Chips des Tag-Editors neu. */
 export function renderTagChips(container: HTMLElement) {

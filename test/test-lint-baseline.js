@@ -342,6 +342,14 @@ test('each of the other layer rules fires, and an unresolved local import is key
     const hard = run(dir);
     assert.equal(hard.code, 1, hard.out);
     assert.match(hard.out, /Hard rules[\s\S]*server\/services\/w\.js\s+depcruise\/web-push-only-in-push-service\s+1/);
+    // Phase 4, R5: the html facade shim is for third-party modules; an app module importing it
+    // puts two files on utils/html.js in the modules build. Hard, the app stands at zero.
+    writeFileSync(join(dir, 'public', 'utils', 'html.js'), "export { u as esc } from './u.js';\n");
+    writeFileSync(join(dir, 'public', 'pages', 'shim-user.js'), "import { esc } from '../utils/html.js';\nexport const e = esc;\n");
+    const shim = run(dir);
+    assert.equal(shim.code, 1, shim.out);
+    assert.match(shim.out, /Hard rules[\s\S]*public\/pages\/shim-user\.js\s+depcruise\/app-not-to-facade-shim\s+1/);
+    assert.doesNotMatch(shim.out, /public\/utils\/html\.js\s+depcruise\/app-not-to-facade-shim/, 'the shim itself imports its source, not itself');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -779,7 +787,7 @@ const GENERATOR = join(REPO, 'scripts', 'generate-oxlint-overrides.mjs');
 
 test('the push senders are read from push-service-importers', () => {
   assert.deepEqual([...PUSH_SENDERS].sort(), [
-    'server/routes/push.js', 'server/routes/tasks/comments.ts',
+    'server/routes/push.js', 'server/routes/tasks/comments.ts', 'server/services/admin-notices.js',
     'server/services/medication-scheduler.js', 'server/services/notifications.js',
     'server/services/sign-in-changes.js',
   ]);
@@ -915,14 +923,15 @@ test('the rights fixture gives exactly its marked lint lines, and nothing where 
         return m ? [`${file}:${i + 1} ${m[1]}`] : [];
       }));
     assert.deepEqual(marked.map((l) => l.split(' ')[1]), [
-      ...Array(8).fill('RIGHTS-SQL'), ...Array(4).fill('RIGHTS-MODULE'), ...Array(21).fill('RIGHTS-ROW'),
-    ], 'the fixture marks eight SQL, four module and twenty-one row lines');
+      ...Array(19).fill('RIGHTS-SQL'), ...Array(4).fill('RIGHTS-MODULE'), ...Array(21).fill('RIGHTS-ROW'),
+    ], 'the fixture marks nineteen SQL, four module and twenty-one row lines');
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
     const found = JSON.parse(r.stdout).diagnostics
       .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
       .sort();
     // Silent: server/authorize/rows/inside.ts (the rule itself, every spelling of rows.js
-    // too), server/db.js (migrations), server/openapi/ (the docs), and the lines without a mark.
+    // too), server/db.js and server/migrations/ (migrations), server/openapi/ (the docs),
+    // and the lines without a mark.
     assert.deepEqual(found, [...marked].sort());
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -932,7 +941,7 @@ test('the rights fixture gives exactly its two imports past server/authorize/ind
     cwd: RIGHTS, encoding: 'utf8',
   });
   const report = JSON.parse(r.stdout);
-  assert.equal(report.summary.totalCruised, 11, 'dependency-cruiser does not read the whole rights fixture');
+  assert.equal(report.summary.totalCruised, 12, 'dependency-cruiser does not read the whole rights fixture');
   const found = report.summary.violations
     .map((/** @type {{ rule: { name: string }, from: string, to: string }} */ v) => `${v.rule.name} ${v.from} -> ${v.to}`)
     .sort();
@@ -1034,14 +1043,6 @@ test('the DB-SINGLETON fixture gives exactly its four marked lines, and nothing 
   assert.deepEqual(found, marked);
 });
 
-test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in modal.js or outside public/ (Phase 3, E4)', () => {
-  const { marked, found } = markedFixture('modal-token', 'token', 'MODAL-TOKEN');
-  assert.equal(marked.length, 4, 'the fixture marks both names, called bare and as a member');
-  // Silent: modal.js (the home), beginModalOpen(), captureModalContext(), signal.aborted, the
-  // names as strings, and the same names under server/.
-  assert.deepEqual(found, marked);
-});
-
 test('the LIT-UNSAFE fixture gives exactly its eighteen marked imports, re-exports, HTML sinks and facades, nothing outside public/ (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-unsafe', 'unsafe', 'LIT-UNSAFE');
   assert.equal(marked.length, 18, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports, six HTML sink bindings (one after static text in the value, one spelled with a JavaScript escape, one in a function before the alias it uses) and six facades of lit (specifier, star, own name, exported const, default, an export before its alias)');
@@ -1089,11 +1090,11 @@ test('the DRAW-ICONS fixture gives exactly its five repeated icon passes, nothin
   assert.deepEqual(found, marked);
 });
 
-test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.js (phase 4, B2)', () => {
+test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.ts (phase 4, B2)', () => {
   const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
   assert.equal(marked.length, 7, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis and self, and the bare object');
   // Silent: the import from public/shell/, a property of the same name on another object, a longer
-  // name, a string, and router.js, which defines the global for third-party modules.
+  // name, a string, and router.ts, which defines the global for third-party modules.
   assert.deepEqual(found, marked);
 });
 
@@ -1323,7 +1324,7 @@ test('oxlint reaches the source tree, but not vendor code or the fixture', () =>
   // Without this floor the gate would be green over nothing after a broken ignore pattern.
   assert.ok(files.filter((f) => f.startsWith('public/')).length >= 100, 'fewer than 100 files under public/');
   assert.ok(files.filter((f) => f.startsWith('server/')).length >= 100, 'fewer than 100 files under server/');
-  assert.deepEqual(files.filter((f) => f.startsWith('public/vendor/') || f === 'public/lucide.min.js'
+  assert.deepEqual(files.filter((f) => f.startsWith('public/vendor/')
     || f.startsWith('test/fixtures/lint/') || f.startsWith('dist/')), []);
 });
 

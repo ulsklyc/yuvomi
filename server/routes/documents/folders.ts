@@ -13,7 +13,7 @@ import { sqlInList } from '../../utils/sql-in-list.ts';
 import { budgetDetailsVisibleWhere, mayReadModule, resolveBudgetMode, visibleWhere } from '../../authorize/index.ts';
 import { documentDeleteIsActive, lockDocumentDeletes, unlockDocumentDeletes } from '../../services/document-deletion-lock.js';
 import { StorageError, deleteDocumentContent } from '../../services/document-storage.js';
-import { subtreeIds, folderMoveIssue, MAX_FOLDER_DEPTH } from '../../../public/shared/folder-tree.js';
+import { subtreeIds, folderMoveIssue, MAX_FOLDER_DEPTH } from '../../../public/shared/folder-tree.ts';
 import {
   activeFolderTreeDeletes,
   allFolders,

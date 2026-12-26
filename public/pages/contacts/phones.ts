@@ -3,7 +3,7 @@
  */
 
 import { t } from '/i18n.js';
-import { getPhoneFormatter, createAsYouType } from '/utils/phone.js';
+import { getPhoneFormatter, createAsYouType } from '/utils/phone.ts';
 import { state } from './state.ts';
 
 // Progressive Enhancement der Telefon-Anzeige: formatiert sichtbare Nummern und

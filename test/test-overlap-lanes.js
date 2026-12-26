@@ -4,7 +4,7 @@
  *        Wochenansicht neben wem steht. Erwartungswerte sind von Hand
  *        gerechnet, nicht aus der Funktion abgelesen.
  * Ausfuehren: node --test test/test-overlap-lanes.js
- * Dependencies: public/utils/overlap-lanes.js
+ * Dependencies: public/utils/overlap-lanes.ts
  *
  * Die Verdrahtung (woher der Kalender Rang und Personen nimmt, und dass
  * Schichtplan-Blöcke die alte Packung behalten) misst test-calendar.js am
@@ -19,7 +19,7 @@ import {
   assignLanesByPerson,
   memberRank,
   overlapGroups,
-} from '../public/utils/overlap-lanes.js';
+} from '../public/utils/overlap-lanes.ts';
 
 // Drei Mitglieder in der Reihenfolge der Liste. Die IDs laufen bewusst GEGEN
 // die Reihenfolge und die Namen gegen beide: wer heimlich nach ID oder Name

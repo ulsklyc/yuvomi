@@ -5,7 +5,7 @@
  * Part of the housekeeping page; the entry and the order of the parts: housekeeping/index.ts.
  */
 
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import type { HousekeepingHooks, HousekeepingModuleState, HousekeepingPageState } from './types.ts';
 
 export const state: HousekeepingPageState = {

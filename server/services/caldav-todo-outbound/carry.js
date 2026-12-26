@@ -38,6 +38,8 @@ export function pendingShoppingMoves(conn, listId) {
 
 /**
  * Konten, in deren (eingeschaltete) Liste ein Objekt mitgenommen werden soll.
+ * Ein Lesefehler heisst "keine" (#3181): nur der Sofortversuch fragt, die
+ * Mitnahme wartet dann auf den vollen Lauf.
  * @param {Connection} conn
  */
 export function accountsWithPendingShoppingMoves(conn) {
@@ -53,7 +55,7 @@ export function accountsWithPendingShoppingMoves(conn) {
          AND i.outbound_move = 1
     `).all().map((r) => r.account_id).filter(Boolean);
   } catch (err) {
-    log.warn(`Pending shopping moves are not readable (${err.message}); treating them as none.`);
+    log.warn(`Pending shopping moves are not readable (${err.message}); the immediate attempt skips them.`);
     return [];
   }
 }

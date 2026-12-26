@@ -107,7 +107,7 @@ export const REMINDER_ORIGINS = {
   cycle_period:           { titleKey: 'health.cycle.title',     url: '/health' },
   cycle_log_nudge:        { titleKey: 'health.cycle.title',     url: '/health' },
   // '/schedule/patterns', nicht bloss '/schedule' (S-10, UX-Audit): Schedule
-  // hat inzwischen einen Tab-Deep-Link (public/utils/schedule-tabs.js), anders
+  // hat inzwischen einen Tab-Deep-Link (public/utils/schedule-tabs.ts), anders
   // als die obige Budget-Begruendung das fuer Abonnements noch feststellt -
   // die Planung ist der Tab, auf dem sowohl die eigene Schicht (Heute-Karte)
   // als auch ihre Ausnahmen/Zusatzschichten stehen.
@@ -307,6 +307,10 @@ function reminderPayload(reminder, locale, dateFormat) {
     body,
     url,
     tag: `reminder-${reminder.id}`,
+    // The row keeps its id when its time moves (#3734): the message for the new
+    // time replaces the one still on screen, and has to alert again. A time that
+    // was served is not sent twice, so nothing rings again for the same one.
+    renotify: true,
     priority: 'default',
   };
 }

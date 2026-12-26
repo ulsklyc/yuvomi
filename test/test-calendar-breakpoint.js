@@ -18,6 +18,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { routerSource } from './page-files.js';
+import { elementOf, sheet, hasState, at, DESKTOP, PHONE } from './css-cascade.js';
 
 let phone = false;
 globalThis.window = globalThis.window ?? {};
@@ -182,8 +184,7 @@ test('das Kuerzel f trifft das Suchfeld, das der Kalender rendert', async () => 
   // Der Router ist in Node nicht ladbar (er zieht die ganze Shell), also wird
   // seine f-Aktion gelesen; die Kalenderseite dagegen ZEICHNET ihren Kopf, und
   // gemessen wird, ob darin steht, was die Aktion sucht.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const action = router.match(/key: 'f',[\s\S]*?\} \},/)?.[0] ?? '';
   const ids = [...action.matchAll(/querySelector\('#([\w-]+)'\)/g)].map((m) => m[1]);
   assert.ok(ids.length > 0, 'die f-Aktion sucht ein Element per ID');
@@ -192,4 +193,26 @@ test('das Kuerzel f trifft das Suchfeld, das der Kalender rendert', async () => 
     assert.ok(head.includes(`id="${id}"`), `#${id} rendert der Kalender nicht`);
   }
   assert.match(action, /\.focus\(\)/, 'das Feld bekommt den Fokus - mobil klappt die Lupe per :focus-within auf');
+});
+
+// Die geteilte Regel (layout.css, `.page-toolbar--period`) nimmt eingeklappt Titel und Siegel aus dem Bild. Eine
+// Kopie davon in calendar.css lief schon einmal auseinander. Der Kalender ordnet eingeklappt nur seinen Zeitraum
+// (Stepper samt Ort, Ansichtsmenue); alles andere sieht er in beiden Zustaenden gleich.
+test('eingeklappt aendert calendar.css nur den Zeitraum des Kopfs, nie Titel, Siegel, Werkzeuge oder Aktionen', () => {
+  const css = sheet('calendar.css');
+  const head = (/** @type {string} */ more) => elementOf(`<header class="page-toolbar page-toolbar--wrap page-toolbar--period page-toolbar--period-title cal-toolbar page-toolbar--capped${more}"><span class="module-seal module-seal--head"></span>${calendar.toolbarHtml()}</header>`, 'header');
+  const [open, folded] = [head(''), head(' is-collapsed')];
+  const PROPS = ['display', 'visibility', 'opacity', 'clip-path', 'position', 'width', 'height', 'max-height', 'overflow', 'transform', 'font-size', 'order', 'flex', 'margin-block-start', 'padding-block-start', 'inset'];
+  const own = new Set();
+  for (const env of [PHONE, at(DESKTOP, { width: 834 }), DESKTOP]) {
+    const [before, after] = [open, folded].map((root) => [root, ...root.descendants()]);
+    assert.equal(before.length, after.length);
+    before.forEach((el, i) => {
+      const changed = PROPS.filter((prop) => css.value(el, prop, { env, state: hasState() }) !== css.value(after[i], prop, { env, state: hasState() }));
+      if (!changed.length) return;
+      assert.ok(after[i].closest('.page-toolbar__center'), `${env.viewport}px: .${el.getAttribute('class')} aendert ${changed}`);
+      own.add(el);
+    });
+  }
+  assert.ok(own.size >= 3, `Reichweite: der Zeitraum ordnet sich eingeklappt um (${own.size} Elemente)`);
 });

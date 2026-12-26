@@ -22,7 +22,7 @@ export {
 } from './calendar-occurrence-overrides/core.js';
 export {
   resolveEventRows, loadLinkedOverrides, classifyLocalSeries, isLocallyOwnedSeries,
-  buildRecurrenceCapabilityMap, isEligibleLocalSeries,
+  buildRecurrenceCapabilityMap, isEligibleLocalSeries, assertSlotChildVisible,
 } from './calendar-occurrence-overrides/read.js';
 export {
   upsertOccurrenceOverride, followInboundStartChange,
@@ -31,5 +31,5 @@ export {
   rekeyForHouseholdZoneChange, rekeySeriesAfterUpdate, updateSeriesWithOverrides,
 } from './calendar-occurrence-overrides/series.js';
 export {
-  assertSuccessorHasOccurrence, deleteOccurrence, truncateSeries, splitSeries,
+  assertSuccessorHasOccurrence, deleteEventWithOccurrences, deleteOccurrence, truncateSeries, splitSeries,
 } from './calendar-occurrence-overrides/structure.js';

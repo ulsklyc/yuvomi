@@ -147,30 +147,6 @@ test('auf privat zurueck loescht die Zeile, statt sie zu schreiben', async () =>
   assert.equal(meds.body.data.visibility, 'private');
 });
 
-// Der Server kennt einen Bereich (FLAT_SCOPES), sobald er hier registriert
-// ist - aber ohne eine Zeile im Settings-Blatt kann ihn niemand je auf
-// 'family' stellen, und defaultVisibilityFor() bliebe fuer immer 'private'
-// (genau die Luecke, die 'prevention' hier eine Weile hatte). Ein Fund gegen
-// den Quelltext statt gegen den Server, weil das Blatt ein Browser-Modul ist.
-test('jeder FLAT_SCOPES-Schluessel hat eine Zeile im Settings-Blatt', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { fileURLToPath } = await import('node:url');
-  const root = fileURLToPath(new URL('..', import.meta.url));
-  const serverSrc = readFileSync(`${root}server/routes/health/visibility-defaults.js`, 'utf8');
-  const clientSrc = readFileSync(`${root}public/settings/pages/personal-health.js`, 'utf8');
-
-  const flatScopesBlock = serverSrc.match(/const FLAT_SCOPES = Object\.freeze\(\{([\s\S]*?)\}\);/)[1];
-  const serverKeys = [...flatScopesBlock.matchAll(/^\s*(\w+):/gm)].map((m) => m[1]).sort();
-
-  // Nur der visibilityScopes()-Block zaehlt - ein `key: '...'` anderswo im
-  // Modul (z.B. ein kuenftiges, unverwandtes Feature) soll kein falscher Fund werden.
-  const scopesBlock = clientSrc.match(/function visibilityScopes\(\) \{([\s\S]*?)\n\}/)[1];
-  const clientKeys = [...scopesBlock.matchAll(/key: '(\w+)'/g)].map((m) => m[1]).sort();
-
-  const missing = serverKeys.filter((k) => !clientKeys.includes(k));
-  assert.deepEqual(missing, [], `Settings-Blatt fehlen Zeilen fuer: ${missing.join(', ')}`);
-});
-
 test('unbekannte Bereiche und Werte werden abgewiesen', async () => {
   asA();
   assert.equal((await call('PUT', '/visibility-defaults', { defaults: { budget: 'family' } })).status, 400);

@@ -1,7 +1,7 @@
 /**
  * Modul: Kalender (Calendar)
  * Zweck: Monats-/Wochen-/Tages-/Agenda-Ansicht mit vollem Termin-CRUD
- * Abhängigkeiten: /api.js, /shell/navigation.ts + /shell/modules.ts, /utils/toast-show.js
+ * Abhängigkeiten: /api.js, /shell/navigation.ts + /shell/modules.ts, /utils/toast-show.ts
  *
  * The entry of the calendar page (phase 4, C5). The parts next to this file form layers,
  * listed from the bottom up; a part imports only parts listed before it:
@@ -49,14 +49,14 @@
  */
 
 import { api } from '/api.js';
-import { releaseAddressOnClose } from '/utils/master-detail.js';
+import { releaseAddressOnClose } from '/utils/master-detail.ts';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { wirePeriodSwipe } from '/utils/period-swipe.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { findPageFab } from '/utils/fab.js';
-import { todayKey } from '/shared/timezone.js';
+import { esc } from '/utils/html.ts';
+import { wirePeriodSwipe } from '/utils/period-swipe.ts';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { findPageFab } from '/utils/fab.ts';
+import { todayKey } from '/shared/timezone.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
@@ -97,7 +97,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     <div class="calendar-page app-page app-page--full${sidebarWanted() ? ' has-cal-sidebar' : ''}" id="calendar-page" data-composition="full">
       ${/* DER KOPF STEHT SCHON VOR DEN DATEN, samt Aktions-Slot: die Shell
             dockt den FAB direkt nach dem synchronen Teil an (adoptPageFab in
-            router.js) und findet ihn danach nur noch in der Shell-Ebene, nicht
+            shell/router/fab-dock.ts) und findet ihn danach nur noch in der Shell-Ebene, nicht
             mehr in der Seite. Ohne Slot in diesem Moment blieb er am Desktop
             schwebend (gemessen 2026-09-27: x=1360, unten rechts). Den vollen
             Kopf baut renderToolbar() nach dem Laden und haengt den
@@ -201,7 +201,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   toolbarEl.inert = false;
   applyEventFormPreferences(prefsRes.data, documentOptionsRes.data);
   restoreLayers();
-  state.wasteVisibleTypeIds = restoreWasteTypeFilter();
+  state.wasteVisibleTypeIds = restoreWasteTypeFilter(user?.id);
   // Gegen 'compact' geprueft (R23 D14): wer nie umgeschaltet hat, sieht Bloecke;
   // wer die Chips bewusst gewaehlt hat, behaelt sie.
   state.scheduleDisplay = localStorage.getItem(SCHEDULE_DISPLAY_KEY) === 'compact' ? 'compact' : 'blocks';
@@ -211,7 +211,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   state.currentUserId = user?.id ?? null;
   state.user          = user ?? null;
   state.assignedToMe  = restoreAssignedToMe(state.user);
-  state.people = restorePeopleFilter(state.users);
+  state.people = restorePeopleFilter(state.users, state.user?.id);
   state.hiddenSources = restoreHiddenSources(state.user?.id);
 
   calState._miniMonth = null;
@@ -224,7 +224,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
 
   findPageFab('fab-new-event')?.addEventListener('click', () => openEventModal({ mode: 'create', date: newEventDate() }));
 
-  // Wischen zwischen Zeitraeumen (utils/period-swipe.js). Monat, Woche und Tag
+  // Wischen zwischen Zeitraeumen (utils/period-swipe.ts). Monat, Woche und Tag
   // sind Zeitraeume mit Nachbarn; die Agenda ist eine fortlaufende Liste, die
   // senkrecht gelesen wird, und die Suche hat gar keinen Zeitraum. Die
   // Pfeilknoepfe bleiben der Weg fuer Tastatur und Maus.

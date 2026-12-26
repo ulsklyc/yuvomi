@@ -12,17 +12,17 @@ import { rebuildWall, takeWallFocusIntent } from '../wall/surface.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { carryTileSizes, onPhoneStage } from '../tile-grid.ts';
 import { setCustomizeFabHidden } from '../fab.ts';
-import { swapContent } from '/utils/content-swap.js';
+import { swapContent } from '/utils/content-swap.ts';
 import { createPendingIcons, measurePhoneProgram, replaceProgramSheet } from '../today/program.ts';
 import { wireLinks } from '../links.ts';
 import { wireFastingWidget } from '../tiles/health.ts';
-import { wireRecipeThumbs } from '/utils/recipe-thumb.js';
-import { wireNoteCategoryOverflow } from '/utils/note-category-overflow.js';
+import { wireRecipeThumbs } from '/utils/recipe-thumb.ts';
+import { wireNoteCategoryOverflow } from '/utils/note-category-overflow.ts';
 import { getNumberFormat, t } from '/i18n.js';
 import { wireWeatherRefresh } from '../weather.ts';
-import { enterWallMode } from '/utils/wall-mode.js';
+import { enterWallMode } from '/utils/wall-mode.ts';
 import { openSearch } from '/shell/navigation.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { overviewState } from '../state.ts';
 import { html, nothing } from 'lit-html';
 
@@ -199,7 +199,8 @@ export function installDraw(ses: OverviewSession): void {
       }), 'default', 8000);
       ses.rerender();
     }, { signal: ses.signal });
-    ses.container.querySelector('#dashboard-customize-btn')?.addEventListener('click', () => {
+    ses.container.querySelector('#dashboard-customize-btn')?.addEventListener('click', async () => {
+      if (ses.arrangementUnknown && (!await ses.knowArrangement() || ses.isCustomizing)) return;
       // Nur noch der Einstieg: im Anpassen-Modus gibt es diesen Knopf nicht.
       // Der Fokus geht in die Leiste, die ihn abloest.
       ses.isCustomizing = true;

@@ -17,6 +17,9 @@ import {
   normalizeHostname,
   readPrivateNetworkOptIn,
   createGuardedLookup,
+  isLinkLocalAddress,
+  readPrivateNetworkOptOut,
+  homeTargetLookup,
 } from '../server/utils/ssrf.js';
 
 test('isBlockedAddress: öffentliche IPs sind erlaubt', () => {
@@ -222,3 +225,80 @@ test('createGuardedLookup: allowPrivate überspringt die Validierung', (t, done)
  * Umstand hat (gespeicherte URL, serverseitiger Fetch).
  */
 // Die Module mit gespeicherter *_url-Spalte binden den SSRF-Schutz ein: Lint-Regel SSRF-BOUND (F16).
+
+// --- Ziele im Heimnetz (WebDAV-Backup, Immich, DMS): ab Werk offen, abschaltbar ---
+
+test('isLinkLocalAddress: Link-Local und die Metadaten-Adresse von AWS, sonst nichts', () => {
+  for (const ip of [
+    '169.254.169.254', '169.254.0.1', 'fe80::1', 'fe80::1%en0', '[fe80::1]', 'fd00:ec2::254',
+    '::ffff:169.254.169.254', '::ffff:a9fe:a9fe',
+  ]) {
+    assert.equal(isLinkLocalAddress(ip), true, `${ip} ist Link-Local`);
+  }
+  for (const ip of ['192.168.1.4', '10.0.0.2', '127.0.0.1', '100.100.100.200', 'fd00::1', '::1', '8.8.8.8']) {
+    assert.equal(isLinkLocalAddress(ip), false, `${ip} ist ein moegliches Ziel im Heimnetz`);
+  }
+  assert.equal(isLinkLocalAddress('not-an-ip'), true, 'fail-closed wie isBlockedAddress');
+});
+
+test('readPrivateNetworkOptOut: nur ein ausdrueckliches false/0 schaltet die Sperre ein', () => {
+  const KEY = 'TEST_SSRF_OPT_OUT_FLAG';
+  try {
+    delete process.env[KEY];
+    assert.equal(readPrivateNetworkOptOut(KEY), false);
+    for (const v of ['false', ' FALSE ', '0', ' 0 ']) {
+      process.env[KEY] = v;
+      assert.equal(readPrivateNetworkOptOut(KEY), true, `"${v}" muss sperren`);
+    }
+    // '' reichen Portainer und Unraid fuer ein leeres Feld durch.
+    for (const v of ['true', '1', '', 'flase', 'no']) {
+      process.env[KEY] = v;
+      assert.equal(readPrivateNetworkOptOut(KEY), false, `"${v}" darf eine laufende Anbindung nicht kappen`);
+    }
+  } finally {
+    delete process.env[KEY];
+  }
+});
+
+test('homeTargetLookup: Heimnetz offen, abgeschaltet gesperrt, Link-Local nie', async () => {
+  const KEY = 'TEST_HOME_TARGET_FLAG';
+  const dns = fakeLookup({
+    'nas.example': [{ address: '192.168.1.50', family: 4 }],
+    // So antwortet mDNS: das NAS steht auch unter seiner Link-Local-Adresse.
+    'nas.local': [{ address: 'fe80::1%en0', family: 6 }, { address: '192.168.1.50', family: 4 }],
+    'meta.example': [{ address: '169.254.169.254', family: 4 }],
+    'cloud.example': [{ address: '93.184.216.34', family: 4 }],
+  });
+  /** @typedef {import('node:dns').LookupAddress} Address */
+  const resolve = (/** @type {string} */ host, /** @type {{ fromEnv?: boolean }} */ opts = {}) => new Promise((done) => {
+    homeTargetLookup(KEY, { lookup: dns, ...opts })(host, { all: true }, (/** @type {Error | null} */ err, /** @type {Address[]} */ addresses) => done(err ? err.name : addresses.map((a) => a.address)));
+  });
+  try {
+    delete process.env[KEY];
+    assert.deepEqual(await resolve('nas.example'), ['192.168.1.50']);
+    assert.deepEqual(await resolve('nas.local'), ['192.168.1.50'], 'die Link-Local-Adresse faellt weg, das NAS bleibt');
+    assert.equal(await resolve('meta.example'), 'BlockedAddressError');
+
+    process.env[KEY] = 'false';
+    assert.equal(await resolve('nas.example'), 'BlockedAddressError');
+    assert.deepEqual(await resolve('cloud.example'), ['93.184.216.34']);
+
+    // Eine Adresse aus der Umgebung hat der Betreiber selbst gesetzt.
+    assert.deepEqual(await resolve('nas.example', { fromEnv: true }), ['192.168.1.50']);
+    assert.equal(await resolve('meta.example', { fromEnv: true }), 'BlockedAddressError');
+  } finally {
+    delete process.env[KEY];
+  }
+});
+
+test('homeTargetLookup: Einzeladress-Form liefert die erste erlaubte Adresse', (t, done) => {
+  const lookup = homeTargetLookup('TEST_HOME_TARGET_UNSET', {
+    lookup: fakeLookup({ 'nas.local': [{ address: 'fe80::1', family: 6 }, { address: '10.0.0.5', family: 4 }] }),
+  });
+  lookup('nas.local', {}, (/** @type {Error | null} */ err, /** @type {string} */ address, /** @type {number} */ family) => {
+    assert.equal(err, null);
+    assert.equal(address, '10.0.0.5');
+    assert.equal(family, 4);
+    done();
+  });
+});

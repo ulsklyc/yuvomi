@@ -3,7 +3,7 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import type { VitalsState } from './types.ts';
 
 // Vitalwerte-View-Zustand. Eine einzige Messungs-Liste (alle Typen) je Person;

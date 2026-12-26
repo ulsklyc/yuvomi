@@ -709,11 +709,11 @@ test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', async () =
   // meinen.
   const { inviteService } = await import('../server/services/invites.js');
   await withHousehold(async (/** @type {any} */ db) => {
-    account(db, 'sso-admin', { role: 'admin', sub: 'sub-admin' });
-    const other = account(db, 'anderes-mitglied', { email: 'haupt@example.com' });
+    const issuer = account(db, 'sso-admin', { role: 'admin', sub: 'sub-admin' });
+    const other = account(db, 'anderes-mitglied', { role: 'admin', email: 'haupt@example.com' });
     const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(other).id;
     db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES (?, 'zweit@example.com')").run(contact);
-    const invite = (/** @type {string | null} */ email) => /** @type {any} */ (inviteService).createInvite(db, { email, username: `gast-${++ipCounter}`, displayName: 'Gast' });
+    const invite = (/** @type {string | null} */ email) => /** @type {any} */ (inviteService).createInvite(db, { email, username: `gast-${++ipCounter}`, displayName: 'Gast', createdBy: issuer });
     const isOpen = (/** @type {number} */ id) => db.prepare('SELECT accepted_at FROM invites WHERE id = ?').get(id).accepted_at === null;
 
     await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, async () => {
@@ -728,7 +728,7 @@ test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', async () =
 
       for (const [email, why, expected] of [
         [null, 'ohne Adresse', 'An account without a password needs an email address, so the first SSO sign-in can link it. Ask for a new invitation.'],
-        ['zweit@example.com', 'mit der Zweitadresse eines anderen Mitglieds', 'This email address already belongs to another member, so SSO could not tell the accounts apart. Ask for a new invitation.'],
+        ['zweit@example.com', 'mit der Zweitadresse eines Admins', 'This email address already belongs to another member, so SSO could not tell the accounts apart. Ask for a new invitation.'],
       ]) {
         const bad = invite(email);
         const res = await routerCall('POST', '/invites/accept', { body: { token: bad.token } });
@@ -827,8 +827,8 @@ test('die Sichtbarkeit von sso_only haengt am geltenden Zugang, nicht an der Ses
 test('die Doppelpruefung der Adresse folgt exakt dem Linker', async () => {
   // Eine engere Pruefung waere schlimmer als keine: sie gaebe gruenes Licht fuer
   // genau die Faelle, an denen der Linker spaeter scheitert - andere
-  // Schreibweise, oder dieselbe Adresse als ZWEITadresse eines anderen
-  // Mitglieds. Eine weitere waere eine Absage ohne Grund: Gaeste und schon
+  // Schreibweise, oder dieselbe Adresse als ZWEITadresse eines Admins. (Bei
+  // Mitgliedern zaehlt eine weitere Adresse nicht.) Eine weitere waere eine Absage ohne Grund: Gaeste und schon
   // verknuepfte Konten verknuepft der Linker nie. Beide fragen seit
   // GHSA-6pmj-w42g-g6qv `ssoLinkCandidates`. Geprueft wird die Gleichheit am
   // Verhalten: fuer jede Adresse sagt das Anlegen genau dann nein, wenn die
@@ -837,13 +837,16 @@ test('die Doppelpruefung der Adresse folgt exakt dem Linker', async () => {
     const member = account(db, 'unverknuepft', { email: 'Alpha@Example.com' });
     const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(member).id;
     db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES (?, 'zweit@example.com')").run(contact);
+    const lead = account(db, 'zweiter-admin', { role: 'admin', email: 'lead@example.com' });
+    db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES ((SELECT id FROM contacts WHERE family_user_id = ?), 'zweit-admin@example.com')").run(lead);
     const guest = account(db, 'gast', { email: 'gast@example.com' });
     db.prepare('INSERT INTO split_expense_guest_users (user_id) VALUES (?)').run(guest);
     account(db, 'verknuepft', { sub: 'sub-linked', email: 'verknuepft@example.com' });
   };
   const cases = [
     [' alpha@example.COM ', true, 'andere Schreibweise und Leerraum'],
-    ['zweit@example.com', true, 'Zweitadresse eines Mitglieds'],
+    ['zweit@example.com', false, 'Zweitadresse eines Mitglieds'],
+    ['zweit-admin@example.com', true, 'Zweitadresse eines Admins'],
     ['gast@example.com', false, 'Adresse eines Gasts'],
     ['verknuepft@example.com', false, 'Adresse eines verknuepften Kontos'],
   ];
@@ -918,22 +921,22 @@ test('die Anmeldeseite behaelt einen Weg fuer Gastkonten', () => {
   // Der Server laesst Gaeste der geteilten Ausgaben ausdruecklich weiter herein.
   // Eine Oberflaeche ohne Formular haette diesen Zugang trotzdem unbrauchbar
   // gemacht - der eigene Fix ohne seine Folge (Review zu #849).
-  const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   assert.match(login, /show-password-form/,
     'es gibt keinen Weg, das Formular hervorzuholen');
   assert.match(login, /guestPasswordLogin/);
   // Das Formular wird versteckt, nicht weggelassen: sonst haette der Umschalter
-  // nichts einzublenden.
-  assert.match(login, /id="auth-form" novalidate \$\{!passwordLoginEnabled \? 'hidden' : ''\}/);
+  // nichts einzublenden. Seit Phase 4 R4 eine boolesche lit-Bindung.
+  assert.match(login, /id="auth-form" novalidate \?hidden=\$\{!passwordLoginEnabled\}/);
 });
 
 test('nur die Absage wegen abgeschalteter Anmeldung zeichnet neu', () => {
   // POST /login antwortet auch fuer Konten der Haushaltshilfe mit 403. Ein
   // pauschales Neuzeichnen verschluckte diese dauerhafte Absage und stellte den
   // Nutzer vor dasselbe Formular, ohne ihm je den Grund zu nennen.
-  const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   // Erkannt am Grund, nicht am englischen Text (#1909).
-  assert.match(login, /err\.status === 403 && err\.data\?\.reason === 'password_login_disabled'/);
+  assert.match(login, /err\?\.status === 403 && err\.data\?\.reason === 'password_login_disabled'/);
   assert.match(login, /accountCannotSignIn/,
     'die andere 403-Absage braucht eine eigene Meldung, kein "Verbindungsproblem"');
 });
@@ -947,7 +950,7 @@ test('der neue Schalter erreicht auch ein Unraid-Deployment', () => {
 test('die Anmeldeseite fragt beide Wege in EINEM Aufruf ab', () => {
   // Ein zweiter blockierender Aufruf vor dem ersten Paint waere ein zweiter
   // Grund, warum die Anmeldeseite haengt.
-  const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   assert.match(login, /password_login_enabled/,
     'die Seite liest die Angabe nicht');
   assert.match(login, /!\(ssoEnabled && oidc\?\.password_login_enabled === false\)/,
@@ -1037,7 +1040,7 @@ test('steht der Passwort-Login offen, ist die Gast-Frage gegenstandslos', async 
 test('die Anmeldeseite zeigt den Gast-Knopf nur unter dieser Antwort', () => {
   // Der Server kann richtig antworten, waehrend die Seite die Antwort nicht
   // liest - genau so stand es vor #962 da.
-  const loginSrc = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const loginSrc = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   const flag = loginSrc.match(/const guestPasswordLoginEnabled = ([^;]+);/);
   assert.ok(flag, 'login.js leitet das Flag nicht aus der Server-Antwort ab');
   assert.match(flag[1], /guest_password_login_enabled/,
@@ -1045,7 +1048,7 @@ test('die Anmeldeseite zeigt den Gast-Knopf nur unter dieser Antwort', () => {
 
   // Der Knopf steht INNERHALB der Bedingung: die blosse Anwesenheit beider
   // Namen in der Datei hiesse gar nichts.
-  const block = loginSrc.match(/\$\{guestPasswordLoginEnabled \? `([\s\S]*?)` : ''\}/);
+  const block = loginSrc.match(/\$\{guestPasswordLoginEnabled \? html`([\s\S]*?)` : nothing\}/);
   assert.ok(block, 'der Gast-Knopf haengt an keiner Bedingung');
   assert.match(block[1], /id="show-password-form"/,
     'die Bedingung umschliesst nicht den Gast-Knopf');

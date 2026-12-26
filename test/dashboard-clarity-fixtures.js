@@ -159,7 +159,7 @@ export async function refreshSlices(widgetConfig, old) {
 export async function overviewCarrierMarkup(wrap) {
   const { __test, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
   const { renderBudgetWidget } = await import('../public/pages/dashboard/tiles/budget.ts');
-  const { todayKey } = await import('../public/shared/date.js');
+  const { todayKey } = await import('../public/shared/date.ts');
   const today = todayKey();
   const tasks = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open', due_date: today }));
   /** @type {any} */

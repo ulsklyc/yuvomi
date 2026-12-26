@@ -18,6 +18,7 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import test from 'node:test';
 import Database from 'better-sqlite3-multiple-ciphers';
@@ -311,6 +312,24 @@ test('GET /tags listet die vergebenen Tags mit Häufigkeit', async () => {
     assert.equal(res.status, 200);
     const entry = res.body.data.find((e) => e.tag === marker);
     assert.equal(entry?.count, 2);
+  } finally {
+    await h.close();
+  }
+});
+
+test('GET /tags gibt die Antwort, die der Golden-Stub des Tag-Managers nachstellt', async () => {
+  // test/page-golden/components-tasks.js zeichnet den Tag-Manager mit dieser Antwort, statt
+  // die Seed-Zeilen zu ändern. Die Route schreibt hier dieselben Tags und muss dasselbe
+  // antworten (Form, Zähler, Reihenfolge), sonst zeichnet der Master eine Antwort, die es nicht gibt.
+  const stub = JSON.parse(readFileSync(new URL('./fixtures/page-golden-stubs/task-tags.json', import.meta.url), 'utf8')).tags;
+  const h = await createHarness();
+  try {
+    await h.call('POST', '/', { title: 'Stub A', tags: ['golden-tag', 'golden-other'] });
+    await h.call('POST', '/', { title: 'Stub B', tags: ['golden-tag'] });
+    const res = await h.call('GET', '/tags');
+    assert.equal(res.status, 200);
+    const names = new Set(stub.data.map((/** @type {{ tag: string }} */ e) => e.tag));
+    assert.deepEqual({ data: res.body.data.filter((/** @type {{ tag: string }} */ e) => names.has(e.tag)) }, stub);
   } finally {
     await h.close();
   }

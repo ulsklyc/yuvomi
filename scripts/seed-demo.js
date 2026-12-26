@@ -204,7 +204,7 @@ const WIPE = [
   'budget_entry_attachments',
   // Serien-Definitionen (#1035) haengen per CASCADE am Anker - die greift hier
   // aber nicht, weil der Wipe mit foreign_keys = OFF laeuft.
-  'budget_series_responsibles', 'budget_series',
+  'budget_series_responsibles', 'budget_series', 'budget_series_ended',
   'budget_loan_payments', 'budget_loans', 'budget_recurrence_skipped', 'budget_entries',
   'budget_plans', 'budget_accounts',
   'contact_phones', 'contact_emails', 'contact_addresses', 'contacts',
@@ -755,7 +755,7 @@ const insertPantry = db.prepare(`
   INSERT INTO pantry_items (name, quantity, unit, location_id, category, expires_on, min_quantity, notes, created_by)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `);
-// unit MUSS aus PANTRY_UNITS stammen (public/shared/pantry-units.js) - alles
+// unit MUSS aus PANTRY_UNITS stammen (public/shared/pantry-units.ts) - alles
 // andere fällt beim Speichern still auf 'pcs' zurück.
 // "Fast leer" ist ein Signal, keine Grundfarbe (Critique 2026-10-21, a2): es
 // stand an 10 von 24 Zeilen, weil fast jeder Bestand genau auf seinem Minimum

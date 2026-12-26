@@ -5,8 +5,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { TYPE_PRESETS } from './constants.ts';
 import { state } from './state.ts';
 import { isUnscheduledType, presetLabel } from './common.ts';
@@ -33,7 +33,7 @@ export async function createPresetType(key: string, button: HTMLButtonElement | 
 /**
  * Reorders by swapping sort_order with the adjacent type - no drag library
  * needed, and this is never the only path to reordering (up/down buttons are
- * themselves the keyboard-operable path, matching category-manager.js's
+ * themselves the keyboard-operable path, matching category-manager.ts's
  * "drag is never the only way" convention).
  */
 export async function moveType(id: number, direction: 'up' | 'down') {

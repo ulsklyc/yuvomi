@@ -104,10 +104,12 @@ test('ungescoptes (Legacy-)Token bleibt unberuehrt: Auth-Routen erreichbar', asy
   assert.equal(me.status, 200);
   assert.equal(me.body.user.id, adminId);
 
-  // Und der eigentliche Verwaltungspfad funktioniert weiter (kein Kollateralschaden).
+  // Und der Verwaltungspfad funktioniert weiter (kein Kollateralschaden) - bis
+  // auf das Ausstellen: ein neues Token entsteht nur aus einer Browser-Sitzung.
+  assert.equal((await call('GET', '/api/v1/auth/api-tokens', legacyToken)).status, 200);
   const created = await call('POST', '/api/v1/auth/api-tokens', legacyToken, { name: 'legit' });
-  assert.equal(created.status, 201);
-  assert.equal(created.body.data.scopes, null);
+  assert.equal(created.status, 403);
+  assert.equal(created.body.reason, 'browser_session_required');
 });
 
 test('ohne Token: oeffentliche Weiche greift nicht (401 von requireAuth, nicht 403 vom Gate)', async () => {

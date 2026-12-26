@@ -457,7 +457,7 @@ test('items: replace with tracked_dates or attachment_document_ids as null is a 
 
 test('items: attachment_document_ids holds whole numbers only; a bad element on a replace leaves the links standing', async () => {
   // The app sends the ids it got from the server as numbers
-  // (public/components/document-attach.js, commit()); numbers as text are no form of an own caller.
+  // (public/components/document-attach.ts, commit()); numbers as text are no form of an own caller.
   const doc = newDocument();
   const item = await newItem({ attachment_document_ids: [doc] });
   const links = () => db.prepare('SELECT COUNT(*) AS n FROM inventory_item_documents WHERE item_id = ?').get(item.id).n;
@@ -660,21 +660,21 @@ const FRONTEND_CALLS = [
   ['inventory.js complete without reading', 'POST', I, '/:id/dates/:dateId/complete', { params: { id: '7', dateId: '3' }, body: { performed_on: '2026-11-18', odometer: null, vendor: null, note: 'ok' } }],
   ['inventory.js link a booking', 'POST', I, '/:id/entries', { params: { id: '7' }, body: { entry_id: 12, role: 'maintenance' } }],
   ['inventory.js unlink a booking', 'DELETE', I, '/:id/entries/:entryId', { params: { id: '7', entryId: '12' } }],
-  ['category-manager.js add location', 'POST', L, '/', { body: { name: 'Keller' } }],
-  ['category-manager.js rename location', 'PUT', L, '/:id', { params: { id: '3' }, body: { name: 'Vorratskeller' } }],
-  ['category-manager.js delete location', 'DELETE', L, '/:id', { params: { id: '3' } }],
-  ['category-manager.js reorder locations (numbers)', 'PATCH', L, '/reorder', { body: { order: [5, 3, 1] } }],
-  ['category-manager.js add child location', 'POST', L, '/:parentId/subcategories', { params: { parentId: '3' }, body: { name: 'Regal' } }],
-  ['category-manager.js rename child location', 'PUT', L, '/:parentId/subcategories/:id', { params: { parentId: '3', id: '8' }, body: { name: 'Regal 2' } }],
-  ['category-manager.js delete child location', 'DELETE', L, '/:parentId/subcategories/:id', { params: { parentId: '3', id: '8' } }],
-  ['category-manager.js reorder child locations (numbers)', 'PATCH', L, '/:parentId/subcategories/reorder', { params: { parentId: '3' }, body: { order: [8, 9] } }],
-  ['category-manager.js add category', 'POST', C, '/', { body: { name: 'Werkzeug' } }],
-  ['category-manager.js rename category', 'PUT', C, '/:key', { params: { key: 'tools' }, body: { name: 'Werkzeuge' } }],
-  ['category-manager.js delete category', 'DELETE', C, '/:key', { params: { key: 'tools' } }],
-  ['category-manager.js reorder categories (keys)', 'PATCH', C, '/reorder', { body: { order: ['vehicles', 'other'] } }],
-  ['personal-feeds.js status', 'GET', F, '/', {}],
-  ['personal-feeds.js regenerate', 'POST', F, '/regenerate', {}],
-  ['personal-feeds.js disable', 'DELETE', F, '/', {}],
+  ['category-manager.ts add location', 'POST', L, '/', { body: { name: 'Keller' } }],
+  ['category-manager.ts rename location', 'PUT', L, '/:id', { params: { id: '3' }, body: { name: 'Vorratskeller' } }],
+  ['category-manager.ts delete location', 'DELETE', L, '/:id', { params: { id: '3' } }],
+  ['category-manager.ts reorder locations (numbers)', 'PATCH', L, '/reorder', { body: { order: [5, 3, 1] } }],
+  ['category-manager.ts add child location', 'POST', L, '/:parentId/subcategories', { params: { parentId: '3' }, body: { name: 'Regal' } }],
+  ['category-manager.ts rename child location', 'PUT', L, '/:parentId/subcategories/:id', { params: { parentId: '3', id: '8' }, body: { name: 'Regal 2' } }],
+  ['category-manager.ts delete child location', 'DELETE', L, '/:parentId/subcategories/:id', { params: { parentId: '3', id: '8' } }],
+  ['category-manager.ts reorder child locations (numbers)', 'PATCH', L, '/:parentId/subcategories/reorder', { params: { parentId: '3' }, body: { order: [8, 9] } }],
+  ['category-manager.ts add category', 'POST', C, '/', { body: { name: 'Werkzeug' } }],
+  ['category-manager.ts rename category', 'PUT', C, '/:key', { params: { key: 'tools' }, body: { name: 'Werkzeuge' } }],
+  ['category-manager.ts delete category', 'DELETE', C, '/:key', { params: { key: 'tools' } }],
+  ['category-manager.ts reorder categories (keys)', 'PATCH', C, '/reorder', { body: { order: ['vehicles', 'other'] } }],
+  ['personal-feeds.ts status', 'GET', F, '/', {}],
+  ['personal-feeds.ts regenerate', 'POST', F, '/regenerate', {}],
+  ['personal-feeds.ts disable', 'DELETE', F, '/', {}],
   // Service workers of older app versions: digit text, a legacy form.
   ['legacy inventory.js create (digit text)', 'POST', I, '/', { body: { ...PLAIN_FORM, location_id: '3' } }],
   ['legacy inventory.js edit (digit text)', 'PUT', I, '/:id', { params: { id: '7' }, body: { ...ITEM_FORM, location_id: '3' } }],

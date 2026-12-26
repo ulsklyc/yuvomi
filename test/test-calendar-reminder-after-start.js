@@ -44,7 +44,7 @@ globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: (message, type) => toasts.push({ message, type }) }));
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const recurrenceScope = await import('../public/utils/recurrence-scope.js');
+const recurrenceScope = await import('../public/utils/recurrence-scope.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
@@ -863,7 +863,7 @@ test('die Vorkommens-Anfrage laesst reminder_offsets bei null weg, bei [] nicht'
 // Umrechnung in der Haushaltszone dort genau das bisherige Ergebnis liefert.
 // --------------------------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 
 async function inHouseholdZone(zone, fn) {
   setDisplayTimeZone(zone);

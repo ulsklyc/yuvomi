@@ -3,13 +3,14 @@
  */
 
 import { api } from '/api.js';
-import { collapseOut, expandIn, isImeComposing } from '/utils/ux.js';
+import { collapseOut, expandIn } from '/utils/collapse.ts';
+import { isImeComposing } from '/utils/tactile.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
-import { findPageFab } from '/utils/fab.js';
-import { showToast, feedbackScope } from '/utils/toast-show.js';
+import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
+import { findPageFab } from '/utils/fab.ts';
+import { showToast, feedbackScope } from '/utils/toast-show.ts';
 import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { byRank } from '../model.ts';

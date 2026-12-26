@@ -9,7 +9,7 @@ import type { ChildPart, PartInfo } from 'lit-html/directive.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 class PhotoImage extends Directive {
   constructor(part: PartInfo) {
@@ -86,7 +86,7 @@ export function wirePhoto(panel: HTMLElement, initial: string | null) {
     target.value = '';
     let ImageProblemType: (new (...args: never[]) => Error & { sentence: string }) | null = null;
     try {
-      const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
+      const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.ts');
       ImageProblemType = ImageProblem;
       const cropped = await pickCroppedImage(file, {
         // Nur der Ergebnis-Text ist inventarspezifisch: „Profilbild" wäre

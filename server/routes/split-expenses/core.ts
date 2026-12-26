@@ -11,17 +11,17 @@ import { hashPassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import {
-  documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer, loadDocumentLinks,
+  documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer as accountDocumentViewer, loadDocumentLinks,
 } from '../../services/document-links.js';
 import {
-  decorateMoney, insertExpenseLedger, minorToDecimal, parseMoneyToMinor,
+  decorateMoney, insertExpenseLedger, minorToDecimal, parseMoneyToMinor, storedMinor,
 } from '../../services/split-expenses.js';
 import { syncBirthdayArtifacts } from '../../services/birthdays.js';
 import { memberOrderSql } from '../../services/household-members.js';
 import { EMAIL_IN_USE_MESSAGE, emailsTakenByOtherAccounts } from '../../services/contact-identity.js';
 import { todayKey } from '../../utils/timezone.js';
 import { sqlInList } from '../../utils/sql-in-list.ts';
-import { SPLIT_METHODS } from '../../services/split-expense-fields.js';
+import { MAX_EXCHANGE_SNAPSHOT, SPLIT_METHODS } from '../../services/split-expense-fields.js';
 
 /**
  * A path id as the number the schema checked: plain decimal digits with an
@@ -38,7 +38,7 @@ const avatarColors = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#F
 export const randomAvatarColor = () => avatarColors[Math.floor(Math.random() * avatarColors.length)];
 
 // Derselbe Waehrungsvorrat wie in den Einstellungen und in den Abos - eine
-// Liste fuer Server und Browser (#841, public/shared/currency-codes.js).
+// Liste fuer Server und Browser (#841, public/shared/currency-codes.ts).
 // Die Listen stehen in services/split-expense-fields.js, die auch das
 // OpenAPI-Dokument liest (#2810).
 
@@ -94,6 +94,17 @@ export function splitGuestScope(req: any) {
 
 export function isSplitGuest(req: any) {
   return Boolean(splitGuestScope(req));
+}
+
+/**
+ * Who looks at the receipts here. A guest account does not reach the documents
+ * module (server/split-guest-scope.js), so it neither links a document nor learns
+ * the name of one: `null`, like a member without the right to read documents.
+ * Every route of shared expenses asks this one, not the shared function.
+ */
+export function documentViewer(req: any) {
+  const viewer = accountDocumentViewer(req);
+  return viewer.readsDocuments && isSplitGuest(req) ? { ...viewer, readsDocuments: false } : viewer;
 }
 
 /**
@@ -162,11 +173,21 @@ export function expenseSnapshot(title: string | null, amountMinor: number, curre
  * ist ein Objekt - `false`, `0`, `""` und alle uebrigen Nicht-Objekte weist das
  * Schema mit 400 ab (bis v2.93 wurden die drei falsy Werte zu "null").
  * Bestandszeilen mit "null" bleiben, wie sie sind.
+ *
+ * Every list of expenses carries it, so it is small: a rate, its source, a date.
+ * One stored larger than that stays when it is sent back unchanged - an edit
+ * sends the whole expense.
  * @param {unknown} value
+ * @param {string | null} [stored] what the expense has now
  * @returns {string | null}
  */
-export function storedSnapshot(value: unknown) {
-  return value == null ? null : JSON.stringify(value);
+export function storedSnapshot(value: unknown, stored: string | null = null) {
+  if (value == null) return null;
+  const text = JSON.stringify(value);
+  if (text.length > MAX_EXCHANGE_SNAPSHOT && text !== stored) {
+    throw new Refusal(400, `exchange_snapshot must be at most ${MAX_EXCHANGE_SNAPSHOT} characters long.`);
+  }
+  return text;
 }
 
 export function groupSelectWhere(where: string) {
@@ -486,6 +507,11 @@ export function loadExpense(expenseId: number, req: any) {
 // Belege einer Ausgabe: Tabellen-Adresse für den geteilten Verknüpfungs-Service.
 export const EXPENSE_ATTACHMENTS = { table: 'expense_attachments', ownerColumn: 'expense_id', extraColumns: ['kind'] };
 
+function serializeSplit(row: any) {
+  const amountMinor = storedMinor(row.amount_minor);
+  return { ...row, amount_minor: amountMinor, amount: minorToDecimal(amountMinor, row.currency) };
+}
+
 export function serializeExpense(expense: any, prefetched: any, viewer: any) {
   const splits = prefetched
     ? (prefetched.splits.get(expense.id) || [])
@@ -495,7 +521,7 @@ export function serializeExpense(expense: any, prefetched: any, viewer: any) {
         LEFT JOIN users u ON u.id = s.user_id
         WHERE s.expense_id = ?
         ORDER BY ${memberOrderSql('u')}
-      `).all(expense.id).map((row: any) => ({ ...row, amount: minorToDecimal(row.amount_minor, row.currency) }));
+      `).all(expense.id).map(serializeSplit);
   // Belege laufen über die Sichtbarkeit des Dokumente-Moduls (#583): ein privat
   // abgelegter Beleg bleibt privat, auch wenn die Ausgabe der ganzen Gruppe
   // gehört. Vorher lieferte der Join den Namen an jedes Gruppenmitglied aus.
@@ -534,7 +560,7 @@ export function serializeExpenseList(expenses: any[], viewer: any) {
   `).all(idList.param)) {
     const { expense_id, ...rest } = row;
     if (!splits.has(expense_id)) splits.set(expense_id, []);
-    splits.get(expense_id).push({ ...rest, amount: minorToDecimal(rest.amount_minor, rest.currency) });
+    splits.get(expense_id).push(serializeSplit(rest));
   }
 
   const attachments = loadDocumentLinks(db.get(), { ...EXPENSE_ATTACHMENTS, ownerIds: ids, viewer });

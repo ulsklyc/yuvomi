@@ -596,6 +596,7 @@ const fb = full.prepare(`INSERT INTO users (username, display_name, password_has
 
 full.prepare('INSERT INTO recipes (title, notes, created_by) VALUES (?, ?, ?)').run('Omas Apfelkuchen', 'mit Zimt', fb);
 full.prepare('INSERT INTO recipes (title, notes, created_by) VALUES (?, ?, ?)').run('Linsensuppe', 'Vollmilch statt Sahne', fb);
+full.prepare('INSERT INTO recipes (title, preparation, created_by) VALUES (?, ?, ?)').run('Risotto', 'Langsam abloeschen', fb);
 full.prepare('INSERT INTO pantry_items (name, quantity, unit) VALUES (?, 2, ?)').run('Gemüsebrühe', 'Glas');
 full.prepare("INSERT INTO inventory_items (name, brand, status) VALUES ('Alte Bohrmaschine', 'Bosch', 'sold')").run();
 full.prepare("INSERT INTO inventory_items (name, brand, status) VALUES ('Akku-Bohrmaschine', 'Makita', 'active')").run();
@@ -621,6 +622,7 @@ const titles = (rows) => rows.map((r) => r.title);
 test('Tabellensuche: Wortteil im Titel und in der Notiz (Rezepte)', () => {
   assert(titles(runTableSearch(full, 'kuchen', fa).recipes).includes('Omas Apfelkuchen'), 'kuchen -> Apfelkuchen');
   assert(titles(runTableSearch(full, 'milch', fa).recipes).includes('Linsensuppe'), 'Notiz traegt den Wortteil');
+  assert(titles(runTableSearch(full, 'abloeschen', fa).recipes).includes('Risotto'), 'Zubereitung wird durchsucht (#1751)');
   assert(titles(runTableSearch(full, 'omas kuchen', fa).recipes).length === 1, 'mehrere Woerter: UND');
   assert(runTableSearch(full, 'omas torte', fa).recipes.length === 0, 'ein fehlendes Wort -> kein Treffer');
 });

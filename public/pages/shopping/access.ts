@@ -2,8 +2,8 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { mayWritePath } from '/utils/module-access.js';
-import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.js';
+import { mayWritePath } from '/utils/module-access.ts';
+import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
 // --------------------------------------------------------
@@ -11,7 +11,7 @@ import { isModuleDisabled } from '/shell/modules.ts';
 // --------------------------------------------------------
 
 /**
- * Darf dieses Konto in den Einkauf schreiben? Regel 1 in utils/module-access.js:
+ * Darf dieses Konto in den Einkauf schreiben? Regel 1 in utils/module-access.ts:
  * `!mayWritePath('/shopping')` ist dasselbe Urteil wie
  * `isNavModuleReadOnly('shopping')`. Als Funktion, damit jedes Neuzeichnen neu
  * fragt - ein Rechtewechsel kommt ohne Neuladen an.

@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { renderMarkdownLight } from '../public/utils/html.js';
+import { renderMarkdownLight } from '../public/utils/html.ts';
 
 const NEW_KEYS = ['viewNote', 'modeRead', 'modeEdit', 'modeSwitchLabel', 'readEmpty'];
 

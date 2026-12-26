@@ -140,7 +140,7 @@ function parseMissed(body: Record<string, any>) {
  * Der Termin, auf dem eine angelegte oder verlegte Serie steht (#1748). Mit
  * `skip` und einem Datum vor heute der erste Termin ab heute, gezaehlt mit der
  * Rechnung des Laufs und dem Ankertag des gesetzten Datums - derselben, mit der
- * der Dialog die Frage stellt (public/shared/interval-date.js). Sonst das Datum.
+ * der Dialog die Frage stellt (public/shared/interval-date.ts). Sonst das Datum.
  */
 function startingRunDate(date: string, frequency: string, anchorDay: number, missed: string | null) {
   if (missed !== 'skip') return date;

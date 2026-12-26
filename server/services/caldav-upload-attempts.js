@@ -160,6 +160,21 @@ export function uploadAttemptsAt(conn, { source, kind, uid, collectionUrl }) {
 }
 
 /**
+ * Wirft, wenn die Notizen nicht lesbar sind (#3181). Ein Termin-Lauf fragt das
+ * einmal je Konto, VOR seinem ersten Import: nach den Notizen selbst fragt er
+ * erst beim ersten eigenen Objekt. Was er davor angelegt hätte, bliebe ohne
+ * Prune nie als gesehen markiert und nach einer Löschung am Server für immer
+ * stehen. Merkt sich nichts - der Abruf liest weiter frisch je Objekt.
+ * @param {Connection} conn
+ */
+export function assertUploadNotesReadable(conn) {
+  conn.prepare(`
+    SELECT id, source, account_id, kind, row_id, collection_url, uid, object_url, created_at
+    FROM caldav_upload_attempts LIMIT 1
+  `).get();
+}
+
+/**
  * Gibt es für diese Zeile eine Notiz an diesem Platz dieses Kontos?
  * @param {Connection} conn
  */

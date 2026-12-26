@@ -14,7 +14,6 @@
   ],
   "ignorePatterns": [
     "public/vendor/**",
-    "public/lucide.min.js",
     "dist/**",
     "**/node_modules/**",
     ".claude/**",
@@ -166,12 +165,12 @@
         "yv/rights-sql": [
           "error",
           {
-            "selector": "TemplateElement[value.raw=/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i]",
-            "message": "RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
+            "selector": "TemplateElement[value.raw=/(visibility|\\bscope)\\s*((==?|<>|!=|(NOT\\s+)?IN)\\s*('|\\()|IS(\\s+NOT)?(\\s+DISTINCT\\s+FROM)?\\s*')/i]",
+            "message": "RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
           },
           {
-            "selector": "Literal[value=/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i]",
-            "message": "RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
+            "selector": "Literal[value=/(visibility|\\bscope)\\s*((==?|<>|!=|(NOT\\s+)?IN)\\s*('|\\()|IS(\\s+NOT)?(\\s+DISTINCT\\s+FROM)?\\s*')/i]",
+            "message": "RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
           }
         ],
         "yv/rights-module": [
@@ -425,17 +424,6 @@
             "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
           }
         ],
-        "yv/modal-token": [
-          "error",
-          {
-            "selector": "CallExpression[callee.type='Identifier'][callee.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
-          },
-          {
-            "selector": "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
-          }
-        ],
         "yv/shell-global": [
           "error",
           {
@@ -464,6 +452,32 @@
         ],
         "yv/draw-icons": [
           "error"
+        ],
+        "yv/browser-clock": [
+          "error"
+        ],
+        "yv/zone-formatter": [
+          "error"
+        ],
+        "yv/enter-ime": [
+          "error"
+        ],
+        "yv/stagger-host": [
+          "error"
+        ],
+        "yv/money-number": [
+          "error"
+        ],
+        "yv/decimal-swap": [
+          "error",
+          {
+            "selector": "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.value=/^[.,]$/][arguments.1.value=/^[.,]$/]",
+            "message": "DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.regex.pattern=/^(\\\\?[.,]|\\[\\\\?[.,]\\])$/][arguments.1.value=/^[.,]$/]",
+            "message": "DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region."
+          }
         ]
       }
     },
@@ -747,6 +761,22 @@
     },
     {
       "files": [
+        "public/pages/budget/**",
+        "public/pages/subscriptions/**",
+        "public/pages/split-expenses/**"
+      ],
+      "rules": {
+        "yv/money-format": [
+          "error",
+          {
+            "selector": "Property[key.name='style'][value.value='currency']",
+            "message": "MONEY-FORMAT: an amount in the budget goes through formatMoney()/formatSignedAmount() (public/utils/money.ts), one sign convention."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/utils/timezone.js"
       ],
       "rules": {
@@ -766,8 +796,8 @@
       "files": [
         "server/mcp/tools.js",
         "server/utils/upload-limit.js",
-        "public/utils/upload-limit.js",
-        "public/utils/avatar-crop.js"
+        "public/utils/upload-limit.ts",
+        "public/utils/avatar-crop.ts"
       ],
       "rules": {
         "yv/upload-limit": "off"
@@ -785,18 +815,34 @@
     },
     {
       "files": [
-        "public/components/modal.js"
+        "public/router.ts"
       ],
       "rules": {
-        "yv/modal-token": "off"
+        "yv/shell-global": "off"
       }
     },
     {
       "files": [
-        "public/router.js"
+        "public/night-hours.js"
       ],
       "rules": {
-        "yv/shell-global": "off"
+        "yv/zone-formatter": "off"
+      }
+    },
+    {
+      "files": [
+        "public/utils/master-detail.ts"
+      ],
+      "rules": {
+        "yv/enter-ime": "off"
+      }
+    },
+    {
+      "files": [
+        "public/utils/money.ts"
+      ],
+      "rules": {
+        "yv/decimal-swap": "off"
       }
     },
     {
@@ -1001,11 +1047,11 @@
           "error",
           {
             "selector": "Literal[value=80]",
-            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, shared with the form; no number of its own."
+            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.ts, shared with the form; no number of its own."
           },
           {
             "selector": ":matches(Literal[value=/\\b80\\b/], TemplateElement[value.raw=/\\b80\\b/])",
-            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, shared with the form; no number of its own."
+            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.ts, shared with the form; no number of its own."
           }
         ]
       }
@@ -1109,6 +1155,7 @@
       "files": [
         "server/routes/tasks/comments.ts",
         "server/routes/push.js",
+        "server/services/admin-notices.js",
         "server/services/medication-scheduler.js",
         "server/services/notifications.js",
         "server/services/sign-in-changes.js"
@@ -1133,6 +1180,15 @@
       ],
       "rules": {
         "yv/sync-only": "off"
+      }
+    },
+    {
+      "files": [
+        "public/shared/timezone.ts"
+      ],
+      "rules": {
+        "yv/browser-clock": "off",
+        "yv/zone-formatter": "off"
       }
     },
     {

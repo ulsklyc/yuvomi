@@ -4,10 +4,10 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
-import { normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.js';
+import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferPantryToShopping } from '/utils/kitchen-transfer.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
 import { formatQuantity } from './format.ts';
 import { ensureLists } from './data.ts';
 import type { PantryItem, PantryProductEntry, PantryProductItem, PantryShortfallItem, PantryTransferEntry } from './types.ts';
@@ -48,7 +48,7 @@ export async function sendToShopping(items: Array<PantryItem | PantryProductEntr
   }
 
   // Vorprüfung, Listenwahl und die Antwort auf „es gibt keine Liste" liegen im
-  // geteilten Baustein (utils/kitchen-transfer.js) - dieselbe Abfolge stand
+  // geteilten Baustein (utils/kitchen-transfer.ts) - dieselbe Abfolge stand
   // vorher in allen drei erzeugenden Tabs, mit drei Ergebnissen.
   const target = await resolveShoppingTarget(lists);
   if (!target) return;

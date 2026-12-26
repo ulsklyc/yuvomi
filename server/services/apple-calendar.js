@@ -4,7 +4,7 @@
  * Abhängigkeiten: tsdav (ESM - dynamisch importiert), server/db.js
  *
  * Konfiguration (.env):
- *   APPLE_CALDAV_URL              - z.B. https://caldav.icloud.com
+ *   APPLE_CALDAV_URL              - optional, sonst https://caldav.icloud.com (apple-credentials.js)
  *   APPLE_USERNAME                - Apple-ID E-Mail
  *   APPLE_APP_SPECIFIC_PASSWORD   - App-spezifisches Passwort aus account.apple.com
  *
@@ -18,6 +18,7 @@ import { createLogger } from '../logger.js';
 const log = createLogger('Apple');
 
 import { withTx } from '../db/tx.ts';
+import { appleCredentials } from './apple-credentials.js';
 import { assignNewOverride, calendarDefaultAssignees, reassignDefaultOnCalendarMove } from './sync-assignment.js';
 import { pruneDeletedEvents, countSourceEvents, deleteSourceEvents } from './calendar-prune.js';
 import { readSyncOutcome, withSyncOutcome } from './sync-outcome.js';
@@ -25,7 +26,7 @@ import { runSerializedDb } from '../utils/sync-lock.js';
 import { unfoldLines, parseICS, formatICSDate, tzLocalToUTC, applyDuration, normalizeRecurrenceOverrides, providerStatusOf } from './ics-parser.js';
 import { upsertExternalCalendar } from './external-calendars.js';
 import * as outbound from './calendar-outbound/index.js';
-import { dropUploadAttemptsOf } from './caldav-upload-attempts.js';
+import { assertUploadNotesReadable, dropUploadAttemptsOf } from './caldav-upload-attempts.js';
 import { processPendingDeletions, processPendingUpdates, flushAccount } from './caldav-outbound.js';
 import { rruleLine } from './recurrence.js';
 import { eventDateTimeFields, rruleForDtstart } from '../utils/ics-datetime.js';
@@ -38,6 +39,7 @@ import { authoredAfterInbound, outboundEvent, outboundRecurrenceRule } from './o
 import { icsReading, icsSnapshot, isEcho } from './outbound-echo.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
 import { storeImportedExceptions } from './imported-occurrence-key.js';
+import { uploadExdateLines } from './ics-occurrence-slot.js';
 
 /** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
 
@@ -108,17 +110,8 @@ function cfgDel(conn, key) {
 }
 
 // --------------------------------------------------------
-// Credentials: sync_config hat Vorrang vor .env
+// Credentials: gelesen in apple-credentials.js, sync_config hat Vorrang vor .env
 // --------------------------------------------------------
-
-/** @param {Connection} conn */
-function getCredentials(conn) {
-  const url      = cfgGet(conn, 'apple_caldav_url')      || process.env.APPLE_CALDAV_URL;
-  const username = cfgGet(conn, 'apple_username')         || process.env.APPLE_USERNAME;
-  const password = cfgGet(conn, 'apple_app_password')     || process.env.APPLE_APP_SPECIFIC_PASSWORD;
-  if (!url || !username || !password) return null;
-  return { url, username, password };
-}
 
 /**
  * Lädt diese Verbindung lokale Termine zu iCloud hoch? Genau dann, wenn sie
@@ -130,7 +123,7 @@ function getCredentials(conn) {
  * @param {Connection} conn
  */
 function uploadsLocalEvents(conn) {
-  return getCredentials(conn) !== null;
+  return appleCredentials(conn) !== null;
 }
 
 /** @param {Connection} conn */
@@ -160,9 +153,9 @@ function clearCredentials(conn, { deleteEvents = false } = {}) {
      'apple_last_error', 'apple_last_error_at'].forEach((key) => cfgDel(conn, key));
     // Die Notizen nie gebuchter Uploads gehören zur Verbindung (#1882): ohne
     // sie gibt es keinen Weg mehr zu den Objekten, von denen sie handeln.
-    // Läuft sie über die APPLE_*-Umgebungsvariablen weiter (`getCredentials`),
+    // Läuft sie über die APPLE_*-Umgebungsvariablen weiter (`appleCredentials`),
     // ist nichts getrennt, und die Notizen bleiben der einzige Beleg.
-    if (!getCredentials(conn)) dropUploadAttemptsOf(conn, { source: 'apple' });
+    if (!appleCredentials(conn)) dropUploadAttemptsOf(conn, { source: 'apple' });
     log.info('Disconnected.' + (removed ? ` ${removed} mirrored event(s) removed.` : ''));
     return { removed };
   });
@@ -202,7 +195,7 @@ function getStatus(conn) {
  * @param {Connection} conn
  */
 async function testConnection(conn) {
-  const creds = getCredentials(conn);
+  const creds = appleCredentials(conn);
   if (!creds) throw new Error('[Apple] No credentials configured.');
 
   const client = await createClient(creds);
@@ -271,6 +264,9 @@ function buildICS(conn, event, householdZone = null) {
   // Formular an einer eigenen Serie ohne Zone zuvor zum Datum (#1992).
   if (event.recurrence_rule) {
     lines.push(rruleLine(rruleForDtstart(outboundRecurrenceRule(event), when)));
+    // Ausgenommene Tage gehen mit: ohne sie stuende ein hier geloeschtes
+    // Vorkommen beim Anbieter wieder im Kalender.
+    lines.push(...uploadExdateLines(conn, event, householdZone));
   }
 
   lines.push('END:VEVENT', 'END:VCALENDAR');
@@ -327,7 +323,7 @@ async function runFlushOutbound(conn, { makeClient } = {}) {
   const updates   = outbound.pendingUpdates(conn, 'apple').filter((e) => e.external_object_url);
   // Neu angelegte Termine (#2565): gefragt nur mit Zugangsdaten, genau wie
   // der Lauf (uploadsLocalEvents).
-  const creds = getCredentials(conn);
+  const creds = appleCredentials(conn);
   const waitingUploads = !!creds && collectLocalOutboundEvents(conn).length > 0;
   if (!deletions.length && !updates.length && !waitingUploads) return idle;
   if (!creds) return idle;
@@ -441,7 +437,7 @@ async function sync({ makeClient } = {}) {
 // tsdav spricht dann HTTP mit iCloud.
 /** @param {Connection} conn */
 async function runSync(conn, { makeClient } = {}) {
-  const creds = uploadsLocalEvents(conn) ? getCredentials(conn) : null;
+  const creds = uploadsLocalEvents(conn) ? appleCredentials(conn) : null;
   if (!creds) {
     // `code`: the route answers this own case with its sentence (Phase 0 H).
     throw Object.assign(new Error('[Apple] No credentials configured (neither in DB nor in .env).'), { code: 'apple_not_configured' });
@@ -489,6 +485,9 @@ async function runSync(conn, { makeClient } = {}) {
   const calendarsByUrl  = new Map();
   const ownCalendarUrls = new Set();
 
+  // Vor dem ersten Import (#3181).
+  assertUploadNotesReadable(conn);
+
   for (const cal of syncCalendars) {
     let calObjects;
     try {
@@ -530,6 +529,8 @@ async function runSync(conn, { makeClient } = {}) {
           log.warn(`Skipped VEVENT (${reason}) uid=${uid ?? '(none)'} at ${obj.url ?? '(unknown URL)'}`),
       }));
       for (const ev of parsed) {
+        // Vor dem catch (#3181): eine unlesbare Notiz beendet den Lauf.
+        const unbooked = outbound.isUnbookedOwnUpload(conn, { source: 'apple', uid: ev.uid, calendarUrl: cal.url });
         try {
           // Für den Leer-Guard des Prune zählt jedes gelieferte Objekt; als
           // "iCloud führt diesen Termin noch" (`accountUids`) zählt die UID
@@ -556,8 +557,7 @@ async function runSync(conn, { makeClient } = {}) {
           // keiner Zeile und zählt nicht als gesehen. Sonst hielte er die
           // Zeile fest, die inzwischen woanders Spiegel derselben UID ist und
           // dort auf dem Server gelöscht wurde - so lange, wie er liegt.
-          if (outbound.isUnbookedOwnUpload(conn, { source: 'apple', uid: ev.uid, calendarUrl: cal.url })
-              && !adoptOwn()) continue;
+          if (unbooked && !adoptOwn()) continue;
           accountUids.add(ev.uid);
 
           // Objekt merken: ausgehende Löschungen brauchen die URL, Änderungen
@@ -575,7 +575,9 @@ async function runSync(conn, { makeClient } = {}) {
 
           // Vom Nutzer gelöscht und noch nicht auf dem Server: nicht wieder
           // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
-          if (pendingDeletionUids.has(ev.uid)) continue;
+          // Mit der Serie gehen ihre geänderten Vorkommen aus demselben Objekt.
+          const { uid, seriesUid } = /** @type {{ uid: string, seriesUid?: string }} */ (ev);
+          if (pendingDeletionUids.has(uid) || (seriesUid && pendingDeletionUids.has(seriesUid))) continue;
 
           const selExisting = conn.prepare(
             `SELECT id, outbound_dirty, calendar_ref_id, start_datetime, end_datetime, all_day, recurrence_rule, tzid,

@@ -13,8 +13,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { readdirSync } from 'node:fs';
+import { eachRule, rootBody } from './css-rules.js';
+import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 const STYLE_DIR = new URL('../public/styles/', import.meta.url);
@@ -54,8 +56,8 @@ test('R18: die Shell traegt keinen Backdrop und keinen Verlauf hinter dem opaken
   }
   assert.deepEqual(namedLeftovers, [], 'Reste des gestrichenen Backdrops');
 
-  const router = read('../public/router.js');
-  assert.doesNotMatch(router, /lg-blob|lg-backdrop|lgBackdrop/, 'router.js baut den Backdrop nicht mehr');
+  const router = routerSource();
+  assert.doesNotMatch(router, /lg-blob|lg-backdrop|lgBackdrop/, 'router.ts baut den Backdrop nicht mehr');
 
   let shellRules = 0;
   for (const file of ['layout.css', 'glass.css']) {
@@ -101,7 +103,7 @@ function tokenMap(body) {
   return map;
 }
 
-const LIGHT = tokenMap([...eachRule(TOKENS)].find((r) => r.selector.trim() === ':root' && !r.at.length).body);
+const LIGHT = tokenMap(rootBody(TOKENS));
 const DARK_ATTR = tokenMap([...eachRule(TOKENS)].find((r) => r.selector.trim() === '[data-theme="dark"]').body);
 const DARK_MEDIA = tokenMap([...eachRule(TOKENS)]
   .find((r) => /prefers-color-scheme:\s*dark/.test(r.at.join(' ')) && /:root/.test(r.selector)).body);
@@ -430,7 +432,7 @@ test('R18: das Marken-Lichtfeld steht still, ohne Filter, und faellt unter den a
 
   // Traeger: die Shell der Zugangsseiten, das Ladebild und der Zustand, der
   // das Ladebild ersetzt, wenn die Sitzung gerade nicht pruefbar ist
-  // (Critique R19, utils/session-unreachable.js) - alle drei VOR der App -
+  // (Critique R19, utils/session-unreachable.ts) - alle drei VOR der App -
   // und nichts, was sich bewegt.
   const carriers = [];
   for (const file of styleFiles()) {
@@ -532,13 +534,13 @@ test('R18: auf der Zugangstafel halten Text und Feldkante ihre Schwelle, direkt 
   // `main.auth-page` (test:auth-pages-ui haelt, dass jede Seite so beginnt),
   // und die Versionszeile steht vor dem schliessenden </main>.
   for (const page of ['login', 'setup']) {
-    assert.match(read(`../public/pages/${page}.js`), /<p class="auth-version"[^>]*><\/p>\s*<\/main>/, `${page}.js: Versionszeile in der Tafel`);
+    assert.match(read(`../public/pages/${page}/index.ts`), /<p class="auth-version"[^>]*><\/p>\s*<\/main>/, `${page}.js: Versionszeile in der Tafel`);
   }
 });
 
 /**
  * KEIN TEXT DIREKT AUF DEM FELD, auch im Zustand "Sitzung nicht pruefbar"
- * (utils/session-unreachable.js). Er ersetzt die Shell VOR der App und traegt
+ * (utils/session-unreachable.ts). Er ersetzt die Shell VOR der App und traegt
  * das Feld wie Ladebild und Zugangsseiten; bis v2.91.0 standen Titel, Satz und
  * "Technische Details" ohne Tafel darauf (gemessen hell 4,36:1 und 4,01:1).
  *
@@ -617,4 +619,49 @@ test('R19: der Zustand "Sitzung nicht pruefbar" stellt seinen Text auf die Tafel
   for (const prop of ['border', 'border-radius', 'box-shadow']) {
     assert.equal(baseDecl(LAYOUT, PANEL, prop), baseDecl(AUTH, '.auth-page', prop), `${prop} wie .auth-page`);
   }
+});
+
+/**
+ * WARNTEXT HAELT AA AUF SEINEM EIGENEN GRUND. `--color-warning` traegt Flaeche,
+ * Kante und Zeichen und haelt 4,94:1 auf Weiss - auf der Buehne sind es 4,47,
+ * auf der eigenen Toenung 4,00. Dort steht der Text in `--color-warning-ink`.
+ * Die Tinte liest der Test aus der Regel, den Grund nennt die Liste (er steht
+ * am Vorfahren, nicht an der Regel); `tint` ist eine Toenung aus `--color-warning`.
+ */
+test('Warntext haelt auf seinem Grund in beiden Themes 4,5:1', () => {
+  /** @type {Array<{ sheet: string, selector: string, ground: string, prop?: string, tint?: string, field?: boolean }>} */
+  const places = [
+    { sheet: 'layout/page-toolbar.css', selector: '.page-toolbar__status > .page-toolbar__status-btn', ground: '--color-bg' },
+    { sheet: 'subscriptions.css', selector: '.subscriptions-rate-status--warning', ground: '--color-bg' },
+    { sheet: 'dashboard/module-widgets.css', selector: '.health-widget__refill', ground: '--color-surface', tint: '--tint-surface' },
+    // Anmeldetafel: Glas ueber dem schlechtesten Grund des Lichtfelds.
+    { sheet: 'auth.css', selector: '.auth-capslock', ground: '--glass-bg-elevated', field: true },
+    // CalDAV-Konto: die Karte steht auf `--color-surface-raised`.
+    { sheet: 'settings/rows.css', selector: '.settings-status-summary--warning', ground: '--color-surface-raised', prop: '--settings-status-tone' },
+  ];
+  const mark = { from: tone('--brand-mark-from', 'light').rgb, to: tone('--brand-mark-to', 'light').rgb };
+  const peaks = [...LIGHT.get('--brand-field').matchAll(/var\(--brand-mark-(from|to)\) calc\(var\(--brand-field-opacity\) \* (\d+)%\), transparent\) 0%/g)]
+    .map((m) => ({ ink: m[1] === 'from' ? mark.from : mark.to, share: Number(m[2]) / 100 }));
+  assert.equal(peaks.length, 3, 'drei Kerne gelesen');
+
+  const failures = [];
+  const report = [];
+  for (const { sheet, selector, ground, prop = 'color', tint, field } of places) {
+    const rules = rulesFor(read(`../public/styles/${sheet}`), selector);
+    const ink = rules.map((r) => r.body.match(new RegExp(`(?:^|[;\\s])${prop}\\s*:\\s*var\\((--[\\w-]+)\\)`))?.[1]).filter(Boolean).at(-1);
+    assert.ok(ink, `${selector}: Tinte nicht als Token gelesen`);
+    for (const theme of ['light', 'dark']) {
+      const strength = Number(resolve('--_brand-field-opacity', theme));
+      let under = tone('--color-bg', theme).rgb;
+      if (field) under = peaks.reduce((acc, peak) => over(peak.ink, strength * peak.share, acc), under);
+      const surface = tone(ground, theme);
+      let bg = over(surface.rgb, surface.a, under);
+      if (tint) bg = over(tone('--color-warning', theme).rgb, percent(tint), bg);
+      const ratio = contrast(tone(ink, theme).rgb, bg);
+      report.push(`${theme} ${selector} ${ink} ${ratio.toFixed(2)}`);
+      if (ratio < 4.5) failures.push(`${theme}: ${selector} (${ink}) ${ratio.toFixed(2)}:1 < 4.5`);
+    }
+  }
+  if (process.env.MATERIAL_REPORT) console.log(report.join('\n'));
+  assert.deepEqual(failures, []);
 });

@@ -4,12 +4,12 @@
  */
 
 import { t, formatTime } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { metricGlanceHtml } from '/utils/metric-glance.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { metricGlanceHtml } from '/utils/metric-glance.ts';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { state, housekeepingHooks } from '../state.ts';
 import { amountsHidden, avatarFace, money, scheduleLabel, formatMonthLabel, chartMoney } from '../common.ts';
 import { mayManageWorkers, readOnly } from '../access.ts';

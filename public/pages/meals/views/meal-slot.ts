@@ -5,16 +5,16 @@
 
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { externalHref } from '/utils/html.js';
+import { externalHref } from '/utils/html.ts';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { recipeThumbHtml } from '/utils/recipe-thumb.js';
-import { readRowHintHtml } from '/utils/read-row.js';
+import { recipeThumbHtml } from '/utils/recipe-thumb.ts';
+import { readRowHintHtml } from '/utils/read-row.ts';
 import { dayLongName } from '../common.ts';
 import { mealCanTransfer, readOnly } from '../access.ts';
 import { mealCookMark } from '../cook.ts';
 import type { Meal } from '../types.ts';
-import type { mealTypeList } from '/utils/meal-types.js';
+import type { mealTypeList } from '/utils/meal-types.ts';
 
 type MealTypeEntry = ReturnType<typeof mealTypeList>[number];
 import { isModuleDisabled } from '/shell/modules.ts';

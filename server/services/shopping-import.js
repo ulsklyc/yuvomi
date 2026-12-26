@@ -1,4 +1,4 @@
-import { toAsciiDigits } from '../../public/shared/digits.js';
+import { toAsciiDigits } from '../../public/shared/digits.ts';
 
 /**
  * Zerlegt eine Mengenangabe in Zahl und Einheit. Liefert null, wenn vorne keine

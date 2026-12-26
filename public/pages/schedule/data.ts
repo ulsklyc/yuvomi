@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { setWeekStart } from '/i18n.js';
-import { todayKey, addLocalDays, weekStartIndex, startOfLocalWeekKey } from '/shared/date.js';
+import { todayKey, addLocalDays, weekStartIndex, startOfLocalWeekKey } from '/shared/date.ts';
 import { initialOverviewSelection, loadSavedOverviewSelection, hasSavedOverviewSelection, scheduleMod } from './state.ts';
 import { statisticBounds } from './model.ts';
 import type { SchedulePattern, SchedulePerson } from './types.ts';
@@ -51,8 +51,8 @@ export async function load() {
     ...scheduleMod.overview,
     people: householdMembers.data ?? [],
     selectedIds: initialOverviewSelection({
-      saved: loadSavedOverviewSelection(),
-      hasSaved: hasSavedOverviewSelection(),
+      saved: loadSavedOverviewSelection(scheduleMod.currentUserId),
+      hasSaved: hasSavedOverviewSelection(scheduleMod.currentUserId),
       eligibleIds: (householdMembers.data ?? []).map((person: SchedulePerson) => person.id),
       ownId: scheduleMod.currentUserId,
     }),

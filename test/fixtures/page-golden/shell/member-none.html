@@ -1,0 +1,675 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/changelog 200
+# GET /api/v1/dashboard 200
+# GET /api/v1/modules 200
+# GET /api/v1/preferences 200
+# GET /api/v1/reminders/pending 200
+# GET /api/v1/version 200
+# GET /api/v1/weather?lang=de 200
+<div aria-live="polite" class="offline-banner" hidden id="offline-banner" role="status">
+  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg">
+    <line x1="1" x2="23" y1="1" y2="23">
+    </line>
+    <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55">
+    </path>
+    <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39">
+    </path>
+    <path d="M10.71 5.05A16 16 0 0 1 22.56 9">
+    </path>
+    <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88">
+    </path>
+    <path d="M8.53 16.11a6 6 0 0 1 6.95 0">
+    </path>
+    <line x1="12" x2="12.01" y1="20" y2="20">
+    </line>
+  </svg>
+  <span data-i18n="offline.banner">
+    Offline - Verbindung wird wiederhergestellt…
+  </span>
+</div>
+<div class="app-shell" id="app">
+  <a class="sr-only" href="#main-content">
+    Zum Inhalt springen
+  </a>
+  <nav aria-label="Hauptnavigation" class="nav-sidebar" data-popover-menus="true">
+    <div class="nav-sidebar__logo">
+      <div aria-hidden="true" class="nav-sidebar__logomark">
+        <svg aria-hidden="true" class="brand-mark" fill="none" focusable="false" viewBox="0 0 160 160">
+          <defs>
+            <linearGradient gradientUnits="userSpaceOnUse" id="yuvomi-brand-mark-1" x1="0" x2="160" y1="0" y2="160">
+              <stop class="brand-mark__from" offset="0%">
+              </stop>
+              <stop class="brand-mark__to" offset="100%">
+              </stop>
+            </linearGradient>
+          </defs>
+          <rect fill="url(#yuvomi-brand-mark-1)" height="160" rx="36" width="160">
+          </rect>
+          <g class="brand-mark__circles">
+            <circle cx="64" cy="72" r="27">
+            </circle>
+            <circle cx="100" cy="78" r="25">
+            </circle>
+            <circle cx="80" cy="106" r="24">
+            </circle>
+          </g>
+        </svg>
+      </div>
+      <div class="nav-sidebar__brand-text">
+        <span class="nav-sidebar__brand-name">
+          Yuvomi
+        </span>
+      </div>
+      <div class="nav-sidebar__logo-actions">
+        <button aria-keyshortcuts="Control+K /" aria-label="Suche (Ctrl+K)" class="nav-sidebar__search nav-sidebar__tool" title="Suche (Ctrl+K)" type="button">
+          <svg aria-hidden="true" class="lucide lucide-search" data-lucide="search" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="11" cy="11" r="8">
+            </circle>
+            <path d="m21 21-4.3-4.3">
+            </path>
+          </svg>
+        </button>
+        <button aria-label="Sidebar einklappen" class="nav-sidebar__toggle nav-sidebar__tool" title="Sidebar einklappen" type="button">
+          <svg aria-hidden="true" class="lucide lucide-panel-left-close" data-lucide="panel-left-close" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <rect height="18" rx="2" width="18" x="3" y="3">
+            </rect>
+            <path d="M9 3v18">
+            </path>
+            <path d="m16 15-3-3 3-3">
+            </path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="nav-sidebar__items nav-sidebar__items--liquid u-scroll-fade">
+      <div aria-hidden="true" class="nav-sidebar__indicator" data-placed="1" style="transform: translateY(0px);">
+      </div>
+      <div aria-hidden="true" class="nav-sidebar__hover">
+      </div>
+      <a aria-current="page" aria-label="Übersicht" class="nav-item" data-nav-id="dashboard" data-route="/" href="/" style="--item-module-accent: var(--module-dashboard);" title="Übersicht">
+        <div class="nav-item__icon-wrap">
+          <div class="nav-item__icon-well">
+            <svg aria-hidden="true" class="module-glyph nav-item__icon" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+              <rect height="7.5" rx="2.2" width="7.5" x="3.5" y="3.5">
+              </rect>
+              <rect height="5" rx="2" width="7.5" x="13" y="3.5">
+              </rect>
+              <rect height="10" rx="2.2" width="7.5" x="13" y="10.5">
+              </rect>
+              <rect height="8" rx="2" width="7.5" x="3.5" y="12.5">
+              </rect>
+            </svg>
+          </div>
+        </div>
+        <span class="nav-item__label">
+          Übersicht
+        </span>
+      </a>
+    </div>
+    <a aria-label="Einstellungen" class="nav-item nav-item--pinned-end" data-nav-href="/settings?view=domains" data-nav-id="settings" data-route="/settings" href="/settings?view=domains" style="--item-module-accent: var(--module-settings);" title="Einstellungen">
+      <span aria-hidden="true" class="nav-sidebar__indicator nav-sidebar__indicator--pinned" style="opacity: 0;">
+      </span>
+      <div class="nav-item__icon-wrap">
+        <div class="nav-item__icon-well">
+          <svg aria-hidden="true" class="module-glyph nav-item__icon" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+            </path>
+            <circle cx="12" cy="12" r="3">
+            </circle>
+          </svg>
+        </div>
+      </div>
+      <span class="nav-item__label">
+        Einstellungen
+      </span>
+    </a>
+    <div class="nav-sidebar__account">
+      <button aria-expanded="false" aria-haspopup="menu" aria-label="Konto-Menü, member_none" class="nav-item nav-sidebar__account-trigger popover-menu__trigger" data-base-label="Konto-Menü, member_none" popovertarget="nav-account-menu" title="Konto-Menü, member_none" type="button">
+        <span class="nav-item__icon-wrap">
+          <span aria-hidden="true" class="nav-sidebar__avatar nav-sidebar__avatar--ink" data-initials="MM" style="background-color: rgb(8, 145, 178);">
+          </span>
+        </span>
+        <span class="nav-item__label nav-sidebar__account-name">
+          member_none
+        </span>
+        <svg aria-hidden="true" class="lucide lucide-chevrons-up-down nav-sidebar__account-chevron" data-lucide="chevrons-up-down" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="m7 15 5 5 5-5">
+          </path>
+          <path d="m7 9 5-5 5 5">
+          </path>
+        </svg>
+      </button>
+      <div class="nav-sidebar__account-menu popover-menu" data-placement="top-start" id="nav-account-menu" popover role="menu">
+        <button class="nav-account__availability popover-menu__item" data-action="availability" role="menuitem" type="button">
+          <svg aria-hidden="true" class="icon-md lucide lucide-circle-dot" data-lucide="circle-dot" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="10">
+            </circle>
+            <circle cx="12" cy="12" r="1">
+            </circle>
+          </svg>
+          <span>
+            Verfügbarkeit
+          </span>
+        </button>
+        <button class="nav-account__help popover-menu__item" data-action="help" role="menuitem" type="button">
+          <svg aria-hidden="true" class="icon-md lucide lucide-circle-help" data-lucide="circle-help" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="10">
+            </circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3">
+            </path>
+            <path d="M12 17h.01">
+            </path>
+          </svg>
+          <span>
+            Hilfe
+          </span>
+        </button>
+        <button aria-label="Neuigkeiten" class="nav-item--changelog popover-menu__item" data-action="changelog" role="menuitem" type="button">
+          <svg aria-hidden="true" class="icon-md lucide lucide-history" data-lucide="history" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+            </path>
+            <path d="M3 3v5h5">
+            </path>
+            <path d="M12 7v5l4 2">
+            </path>
+          </svg>
+          <span>
+            Neuigkeiten
+          </span>
+        </button>
+        <div class="popover-menu__separator" role="separator">
+        </div>
+        <button class="nav-account__logout popover-menu__item" data-action="logout" role="menuitem" type="button">
+          <svg aria-hidden="true" class="icon-md lucide lucide-log-out" data-lucide="log-out" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+            </path>
+            <polyline points="16 17 21 12 16 7">
+            </polyline>
+            <line x1="21" x2="9" y1="12" y2="12">
+            </line>
+          </svg>
+          <span>
+            Abmelden
+          </span>
+        </button>
+      </div>
+    </div>
+  </nav>
+  <main class="app-content" id="main-content" tabindex="-1">
+    <div class="page-transition" data-popover-menus="true" style="opacity: 1;">
+      <div class="app-page app-page--dashboard dashboard" data-composition="dashboard">
+        <h1 class="sr-only">
+          Übersicht
+        </h1>
+        <div class="dashboard-shell" id="dashboard-shell">
+          <section class="dashboard-masthead dashboard-masthead--morning">
+            <section class="dashboard-overview">
+              <div class="dashboard-overview__header">
+                <span class="dashboard-overview__date">
+                  Mittwoch, 11. März
+                </span>
+                <h2 class="dashboard-overview__title dashboard-overview__title--morning">
+                  Guten Morgen, member_none
+                </h2>
+                <div class="dashboard-overview__tools">
+                  <button aria-haspopup="dialog" aria-label="Suche" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-search" title="Suche">
+                    <svg aria-hidden="true" class="lucide lucide-search" data-lucide="search" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="11" cy="11" r="8">
+                      </circle>
+                      <path d="m21 21-4.3-4.3">
+                      </path>
+                    </svg>
+                  </button>
+                  <button aria-label="Wand-Modus starten" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-wall-enter" title="Wand-Modus starten">
+                    <svg aria-hidden="true" class="lucide lucide-maximize-2" data-lucide="maximize-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <polyline points="15 3 21 3 21 9">
+                      </polyline>
+                      <polyline points="9 21 3 21 3 15">
+                      </polyline>
+                      <line x1="21" x2="14" y1="3" y2="10">
+                      </line>
+                      <line x1="3" x2="10" y1="21" y2="14">
+                      </line>
+                    </svg>
+                  </button>
+                  <button aria-label="Anpassen" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-customize-btn" title="Anpassen">
+                    <svg aria-hidden="true" class="lucide lucide-settings-2" data-lucide="settings-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M20 7h-9">
+                      </path>
+                      <path d="M14 17H5">
+                      </path>
+                      <circle cx="17" cy="17" r="3">
+                      </circle>
+                      <circle cx="7" cy="7" r="3">
+                      </circle>
+                    </svg>
+                  </button>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Anpassen" class="btn btn--icon btn--secondary dashboard-icon-btn dashboard-tools-btn popover-menu__trigger" popovertarget="dashboard-tools-menu" title="Anpassen" type="button">
+                    <svg aria-hidden="true" class="icon-md lucide lucide-settings-2" data-lucide="settings-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M20 7h-9">
+                      </path>
+                      <path d="M14 17H5">
+                      </path>
+                      <circle cx="17" cy="17" r="3">
+                      </circle>
+                      <circle cx="7" cy="7" r="3">
+                      </circle>
+                    </svg>
+                  </button>
+                  <div class="popover-menu" id="dashboard-tools-menu" popover role="menu">
+                    <button class="popover-menu__item" data-action="dashboard-customize" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="icon-md lucide lucide-layout-grid" data-lucide="layout-grid" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <rect height="7" rx="1" width="7" x="3" y="3">
+                        </rect>
+                        <rect height="7" rx="1" width="7" x="14" y="3">
+                        </rect>
+                        <rect height="7" rx="1" width="7" x="14" y="14">
+                        </rect>
+                        <rect height="7" rx="1" width="7" x="3" y="14">
+                        </rect>
+                      </svg>
+                      <span>
+                        Widgets anpassen
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="dashboard-wall" role="menuitem" type="button">
+                      <svg aria-hidden="true" class="icon-md lucide lucide-maximize-2" data-lucide="maximize-2" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <polyline points="15 3 21 3 21 9">
+                        </polyline>
+                        <polyline points="9 21 3 21 3 15">
+                        </polyline>
+                        <line x1="21" x2="14" y1="3" y2="10">
+                        </line>
+                        <line x1="3" x2="10" y1="21" y2="14">
+                        </line>
+                      </svg>
+                      <span>
+                        Wand-Modus starten
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section aria-labelledby="today-cockpit-title" class="today-cockpit" data-today-stage="wide">
+              <div class="today-cockpit__grid">
+                <div class="today-cockpit__header">
+                  <span aria-hidden="true" class="module-seal today-cockpit__seal">
+                    <svg aria-hidden="true" class="lucide lucide-sun-moon module-glyph" data-lucide="sun-moon" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4">
+                      </path>
+                      <path d="M12 2v2">
+                      </path>
+                      <path d="M12 20v2">
+                      </path>
+                      <path d="m4.9 4.9 1.4 1.4">
+                      </path>
+                      <path d="m17.7 17.7 1.4 1.4">
+                      </path>
+                      <path d="M2 12h2">
+                      </path>
+                      <path d="M20 12h2">
+                      </path>
+                      <path d="m6.3 17.7-1.4 1.4">
+                      </path>
+                      <path d="m19.1 4.9-1.4 1.4">
+                      </path>
+                    </svg>
+                  </span>
+                  <div class="today-cockpit__heading">
+                    <h2 id="today-cockpit-title" tabindex="-1">
+                      Heute wichtig
+                    </h2>
+                  </div>
+                </div>
+                <div class="today-cockpit__rows today-cockpit__rows--next" style="--today-next-cols: 1;">
+                  <div class="today-cockpit-card today-cockpit-card--state">
+                    <span class="module-seal today-cockpit-card__icon">
+                      <svg aria-hidden="true" class="lucide lucide-sparkles module-glyph" data-lucide="sparkles" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z">
+                        </path>
+                        <path d="M20 3v4">
+                        </path>
+                        <path d="M22 5h-4">
+                        </path>
+                        <path d="M4 17v2">
+                        </path>
+                        <path d="M5 18H3">
+                        </path>
+                      </svg>
+                    </span>
+                    <span class="today-cockpit-card__body">
+                      <strong class="today-cockpit-card__value">
+                        Heute frei
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </section>
+          <h2 class="sr-only" id="dashboard-widgets-title">
+            Widgets
+          </h2>
+          <div aria-labelledby="dashboard-widgets-title" class="dashboard__grid" data-tile-stage="wide" id="dashboard-widget-grid" role="region">
+            <div class="widget-size--1x2 widget-wrapper" data-col-lock data-row-fill data-span-rows="108" data-span-sizes="1x1:108,2x1:108,1x2:108,2x2:108" data-widget-id="family" style="--tile-rows: 108; --tile-col: 1; --tile-span-cols: 1; --widget-fill-span: 2;">
+              <div class="widget widget--family" data-span-rows="108" data-span-sizes="1x1:108,2x1:108,1x2:108,2x2:108">
+                <div class="widget__header">
+                  <h3 class="widget__title">
+                    <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-contacts, var(--color-accent));">
+                      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                        <circle cx="9.2" cy="8" r="3.4">
+                        </circle>
+                        <path d="M3 20.5v-1.1a5.2 5.2 0 0 1 5.2-5.2h2a5.2 5.2 0 0 1 5.2 5.2v1.1">
+                        </path>
+                        <path d="M16.4 4.9a3.4 3.4 0 0 1 0 6.2">
+                        </path>
+                        <path d="M17.8 14.4a5.2 5.2 0 0 1 3.2 4.8v1.3">
+                        </path>
+                      </svg>
+                    </span>
+                    <span class="widget__title-text">
+                      Familie
+                    </span>
+                  </h3>
+                </div>
+                <div class="family-widget">
+                  <div class="family-widget__list row-divided widget__rows">
+                    <div class="family-member list-row" data-avail-set="1">
+                      <span class="family-member__face list-row__lead">
+                        <span class="family-widget-avatar" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                          A
+                        </span>
+                      </span>
+                      <span aria-hidden="true" class="family-member__short">
+                        Admin
+                      </span>
+                      <span class="family-member__body list-row__main">
+                        <span class="family-member__name list-row__name">
+                          Admin
+                        </span>
+                        <span class="family-member__status family-member__status--free list-row__meta">
+                          Heute frei
+                        </span>
+                      </span>
+                    </div>
+                    <div class="family-member list-row" data-avail-set="4">
+                      <span class="family-member__face list-row__lead">
+                        <span class="family-widget-avatar" style="background: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                          CA
+                        </span>
+                      </span>
+                      <span aria-hidden="true" class="family-member__short">
+                        caregiver
+                      </span>
+                      <span class="family-member__body list-row__main">
+                        <span class="family-member__name list-row__name">
+                          caregiver
+                        </span>
+                        <span class="family-member__status family-member__status--free list-row__meta">
+                          Heute frei
+                        </span>
+                      </span>
+                    </div>
+                    <div class="family-member list-row" data-avail-set="3">
+                      <span class="family-member__face list-row__lead">
+                        <span class="family-widget-avatar" style="background: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                          CH
+                        </span>
+                      </span>
+                      <span aria-hidden="true" class="family-member__short">
+                        child
+                      </span>
+                      <span class="family-member__body list-row__main">
+                        <span class="family-member__name list-row__name">
+                          child
+                        </span>
+                        <span class="family-member__status family-member__status--free list-row__meta">
+                          Heute frei
+                        </span>
+                      </span>
+                    </div>
+                    <div class="family-member list-row" data-avail-set="2">
+                      <span class="family-member__face list-row__lead">
+                        <span class="family-widget-avatar" data-avail="busy" data-avail-expires="2099-01-01T00:00:00Z" data-avail-note="golden availability note" style="background: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                          ME
+                          <span class="sr-only">
+                            Beschäftigt
+                          </span>
+                        </span>
+                      </span>
+                      <span aria-hidden="true" class="family-member__short">
+                        member
+                      </span>
+                      <span class="family-member__body list-row__main">
+                        <span class="family-member__name list-row__name">
+                          member
+                        </span>
+                        <span class="family-member__status list-row__meta">
+                          Beschäftigt: golden availability note
+                        </span>
+                      </span>
+                    </div>
+                    <div aria-haspopup="dialog" class="family-member family-member--own list-row" data-avail-set="5" role="button" tabindex="0">
+                      <span class="family-member__face list-row__lead">
+                        <span class="family-widget-avatar" style="background: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                          MM
+                        </span>
+                      </span>
+                      <span aria-hidden="true" class="family-member__short">
+                        member_none
+                      </span>
+                      <span class="family-member__body list-row__main">
+                        <span class="family-member__name list-row__name">
+                          member_none
+                        </span>
+                        <span class="family-member__status family-member__status--free list-row__meta">
+                          Heute frei
+                        </span>
+                      </span>
+                    </div>
+                    <div class="family-member list-row" data-avail-set="6">
+                      <span class="family-member__face list-row__lead">
+                        <span class="family-widget-avatar" style="background: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                          MB
+                        </span>
+                      </span>
+                      <span aria-hidden="true" class="family-member__short">
+                        member_read
+                      </span>
+                      <span class="family-member__body list-row__main">
+                        <span class="family-member__name list-row__name">
+                          member_read
+                        </span>
+                        <span class="family-member__status family-member__status--free list-row__meta">
+                          Heute frei
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                  <p class="family-widget__footer">
+                    Heute sind keine Aufgaben verteilt
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <div class="fab-layer" id="fab-layer">
+  </div>
+  <div class="shell-bottom-stack">
+    <div class="bulk-pill-layer" id="bulk-pill-layer">
+    </div>
+    <div aria-live="polite" class="toast-container" id="toast-container-polite">
+    </div>
+    <div aria-live="assertive" class="toast-container" id="toast-container-assertive">
+    </div>
+  </div>
+  <nav aria-label="Navigation" class="nav-bottom">
+    <div class="nav-bottom__items" data-indicator-observed="1">
+      <a aria-current="page" aria-label="Übersicht" class="nav-item" data-nav-id="dashboard" data-route="/" href="/" style="--item-module-accent: var(--module-dashboard);" title="Übersicht">
+        <div class="nav-item__icon-wrap">
+          <div class="nav-item__icon-well">
+            <svg aria-hidden="true" class="module-glyph nav-item__icon" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+              <rect height="7.5" rx="2.2" width="7.5" x="3.5" y="3.5">
+              </rect>
+              <rect height="5" rx="2" width="7.5" x="13" y="3.5">
+              </rect>
+              <rect height="10" rx="2.2" width="7.5" x="13" y="10.5">
+              </rect>
+              <rect height="8" rx="2" width="7.5" x="3.5" y="12.5">
+              </rect>
+            </svg>
+          </div>
+        </div>
+        <span class="nav-item__label">
+          Übersicht
+        </span>
+      </a>
+      <button aria-controls="more-sheet" aria-expanded="false" aria-haspopup="dialog" aria-label="Mehr" class="nav-item nav-item--more" id="more-btn" title="Mehr" type="button">
+        <div class="nav-item__icon-wrap">
+          <div class="nav-item__icon-well">
+            <svg aria-hidden="true" class="module-glyph nav-item__icon" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+              <circle cx="5.5" cy="12" r="1.7">
+              </circle>
+              <circle cx="12" cy="12" r="1.7">
+              </circle>
+              <circle cx="18.5" cy="12" r="1.7">
+              </circle>
+            </svg>
+          </div>
+        </div>
+        <span class="nav-item__label">
+          Mehr
+        </span>
+      </button>
+    </div>
+    <div aria-hidden="true" class="nav-bottom__indicator" style="opacity: 0;">
+    </div>
+  </nav>
+  <div aria-hidden="true" class="more-backdrop" id="more-backdrop">
+  </div>
+  <div aria-hidden="true" aria-label="Mehr" aria-modal="true" class="more-sheet" data-toast-yield id="more-sheet" inert role="dialog">
+    <div aria-hidden="true" class="more-sheet__handle">
+    </div>
+    <button aria-label="Suchen" class="more-sheet__search" id="more-sheet-search" type="button">
+      <svg aria-hidden="true" class="lucide lucide-search more-sheet__search-icon" data-lucide="search" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="11" cy="11" r="8">
+        </circle>
+        <path d="m21 21-4.3-4.3">
+        </path>
+      </svg>
+      <span class="more-sheet__search-placeholder">
+        Suchen
+      </span>
+    </button>
+    <div class="more-sheet__body u-scroll-fade">
+    </div>
+    <div class="more-sheet__foot">
+      <div aria-hidden="true" class="more-sheet__divider">
+      </div>
+      <div class="more-sheet__system" style="--more-system-cols: 4;">
+        <a aria-label="Einstellungen" class="more-action" data-nav-href="/settings?view=domains" data-route="/settings" href="/settings?view=domains">
+          <svg aria-hidden="true" class="lucide lucide-settings more-action__icon" data-lucide="settings" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+            </path>
+            <circle cx="12" cy="12" r="3">
+            </circle>
+          </svg>
+          <span class="more-action__label">
+            Einstellungen
+          </span>
+        </a>
+        <button aria-label="Hilfe" class="more-action more-item--help" type="button">
+          <svg aria-hidden="true" class="lucide lucide-circle-help more-action__icon" data-lucide="circle-help" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="10">
+            </circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3">
+            </path>
+            <path d="M12 17h.01">
+            </path>
+          </svg>
+          <span class="more-action__label">
+            Hilfe
+          </span>
+        </button>
+        <button aria-label="Neuigkeiten" class="more-action more-item--changelog" type="button">
+          <svg aria-hidden="true" class="lucide lucide-history more-action__icon" data-lucide="history" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+            </path>
+            <path d="M3 3v5h5">
+            </path>
+            <path d="M12 7v5l4 2">
+            </path>
+          </svg>
+          <span class="more-action__label">
+            Neuigkeiten
+          </span>
+        </button>
+        <button aria-label="Abmelden" class="more-action more-item--logout" type="button">
+          <svg aria-hidden="true" class="lucide lucide-log-out more-action__icon" data-lucide="log-out" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+            </path>
+            <polyline points="16 17 21 12 16 7">
+            </polyline>
+            <line x1="21" x2="9" y1="12" y2="12">
+            </line>
+          </svg>
+          <span class="more-action__label">
+            Abmelden
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div aria-hidden="true" aria-label="Suche" aria-modal="true" class="search-overlay" id="search-overlay" inert role="dialog">
+    <div class="search-overlay__panel">
+      <div class="search-overlay__header">
+        <input :value aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" aria-label="Suche" class="search-overlay__input" id="search-input" placeholder="Suchen" role="combobox" type="search">
+      </div>
+      <div class="search-overlay__results" id="search-results">
+      </div>
+      <div aria-hidden="true" class="search-overlay__hints">
+        <span class="search-overlay__hint">
+          <kbd class="shortcut-kbd">
+            ↑
+          </kbd>
+          <kbd class="shortcut-kbd">
+            ↓
+          </kbd>
+          Auswählen
+        </span>
+        <span class="search-overlay__hint">
+          <kbd class="shortcut-kbd">
+            ↵
+          </kbd>
+          Öffnen
+        </span>
+        <span class="search-overlay__hint">
+          <kbd class="shortcut-kbd">
+            Esc
+          </kbd>
+          Schließen
+        </span>
+      </div>
+      <p aria-live="polite" class="sr-only" id="search-status" role="status">
+      </p>
+      <button aria-label="Schließen" class="search-overlay__close" id="search-close" type="button">
+        <svg aria-hidden="true" class="lucide lucide-x search-overlay__close-icon" data-lucide="x" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M18 6 6 18">
+          </path>
+          <path d="m6 6 12 12">
+          </path>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div aria-atomic="true" aria-live="polite" class="sr-only" id="route-announcer">
+    Übersicht
+  </div>
+</div>
+<yuvomi-install-prompt>
+</yuvomi-install-prompt>

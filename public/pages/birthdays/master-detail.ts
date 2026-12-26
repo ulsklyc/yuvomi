@@ -2,9 +2,9 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
-import { mountMasterDetail } from '/utils/master-detail.js';
+import { mountMasterDetail } from '/utils/master-detail.ts';
 import { state } from './state.ts';
-import { readOnly } from './common.ts';
+import { mayChangeBirthday } from './common.ts';
 import { openBirthdayModal } from './dialogs/birthday-form.ts';
 import { renderBirthdayPane, openBirthdaySheet } from './views/detail.ts';
 import { openBirthdayFromQueryNarrow } from './deep-link.ts';
@@ -50,7 +50,7 @@ export function mountBirthdaysDetail(signal?: AbortSignal) {
     },
     onEnter: (id) => {
       const birthday = find(id);
-      if (birthday && !readOnly()) openBirthdayModal({ mode: 'edit', birthday });
+      if (birthday && mayChangeBirthday(birthday)) openBirthdayModal({ mode: 'edit', birthday });
     },
   });
   const handle = state._md;

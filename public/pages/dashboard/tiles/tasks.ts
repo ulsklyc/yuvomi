@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { PRIORITY_LABELS, formatDueDate } from '../format.ts';
 import { fillRows, listMoreLine, listRowCap, listTotal, tileSpan } from '../tile-grid.ts';
 import { foreign } from '../markup.ts';

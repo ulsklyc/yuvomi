@@ -7,25 +7,26 @@
 import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, wireBlurValidation, refocusAfterRender, captureModalContext } from '/components/modal.js';
-import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
-import { pathAccess } from '/utils/module-access.js';
-import { canSeeInventoryPrices } from '/permissions.js';
+import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
+import { pathAccess } from '/utils/module-access.ts';
+import { canSeeInventoryPrices } from '/permissions.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { state, inventoryState } from '../state.ts';
+import { budgetMonthOf } from '/shared/budget-period.ts';
 import { categoryOptions, locationOptions, CONDITIONS, STATUSES, DOCUMENT_CATEGORIES, itemCurrency, categoryTracksOdometer, readOnly, mayChangeItem } from '../common.ts';
 import { trackedDateRow, updateWarrantyStatus, wireTrackedDateRows } from './tracked-dates.ts';
 import { photoField, wirePhoto } from './item-photo.ts';
 import type { InventoryItem, PickedBooking } from '../types.ts';
 import { api } from '/api.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { amountToInput } from '/utils/money.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { amountToInput } from '/utils/money.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { loadItems } from '../data.ts';
 import { renderList, removeItem } from '../views/list.ts';
 import { renderLinkedEntries, openBookingPicker } from './booking-picker.ts';
@@ -99,7 +100,7 @@ function wireItemForm(panel: HTMLElement, context: ItemFormContext) {
     panel.querySelector('[data-action="add-booking"]')!.addEventListener('click', async () => {
       const picked = await openBookingPicker(panel, {
         includeRole: true,
-        initialMonth: item.purchase_date ? item.purchase_date.slice(0, 7) : undefined,
+        initialMonth: item.purchase_date ? budgetMonthOf(item.purchase_date, inventoryState._budgetMonthStart) : undefined,
       });
       if (!picked) return;
       const owner = inventoryState._container;
@@ -206,7 +207,7 @@ export function buildItemForm({ mode, item = null }: { mode: 'create' | 'edit'; 
   // der Server keine und antwortet auf jedes Nachschlagen mit 404. Abschnitt
   // und Knoepfe fallen dann weg - "keine verknuepften Buchungen" waere falsch,
   // und "Buchung hinzufuegen" endete im Fehler (Regel 1 in
-  // utils/module-access.js, Muster wie attachmentDetailEntries()).
+  // utils/module-access.ts, Muster wie attachmentDetailEntries()).
   const showsBookings = pathAccess('/budget') !== 'none';
   const photoData = isEdit && edited.photo_data ? edited.photo_data : null;
 
@@ -338,11 +339,11 @@ export function buildItemForm({ mode, item = null }: { mode: 'create' | 'edit'; 
           <label class="form-label" for="inv-attachment-category">${t('inventory.attachmentCategoryLabel')}</label>
           <select id="inv-attachment-category" class="form-input">${documentCategoryOptions}</select>
         </div>
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           attachments: isEdit ? (edited.attachments || []) : [],
           label: t('inventory.attachmentsLabel'),
           hint: t('inventory.attachmentsHint'),
-        }))}`,
+        })}`,
       {
         label: t('modal.moreDetails'),
         hint: t('inventory.moreDetailsHint'),

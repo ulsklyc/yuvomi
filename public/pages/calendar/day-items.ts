@@ -4,7 +4,7 @@
  */
 
 import { t, formatTime } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { state } from './state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarTaskPriority, CalendarWasteOccurrence } from './state.ts';
 import { _dayIndex, eventsOnDay, passesPersonFilters } from './filters-model.ts';
@@ -143,7 +143,7 @@ export function dayGroupIsEmpty({ events, tasks, holidays, schedule, waste }: Om
  * unkodiert, und die id ist eine Zahl. Haushaltshilfe-Besuche bekommen keine
  * - sie oeffnen ihr eigenes Modul, eine Vorwahl darf dorthin nicht fuehren.
  */
-/** Die gewaehlte Zeile der Agenda neben der Detailspalte (utils/master-detail.js). */
+/** Die gewaehlte Zeile der Agenda neben der Detailspalte (utils/master-detail.ts). */
 export const AGENDA_SELECTED_ROW = '[data-md-id][aria-current="true"], [data-md-id] [aria-current="true"]';
 
 export function agendaMdId(ev: CalendarEvent, day: string): string | null {

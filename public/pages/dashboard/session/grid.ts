@@ -1,7 +1,7 @@
 /** The grid hint and the row fill of the overview grid. */
 import type { OverviewSession } from './types.ts';
 import { applyRowFill, gridColumnCount, gridHoleSuggestion, rememberGridHint, renderGridHint, updateWidgetConfig, watchHeadSize, watchTileSizes } from '../tile-grid.ts';
-import { fitMetricLeads } from '/utils/metric-card.js';
+import { fitMetricLeads } from '/utils/metric-card.ts';
 import { playGridShift, restoreFocusAfterRebuild } from '../rebuild.ts';
 import { draw, elementsOf } from '../markup.ts';
 

@@ -35,7 +35,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { parseSync } from 'rolldown/utils';
@@ -43,6 +43,7 @@ import { withoutHtmlComments } from './source-text.js';
 import { DIST, distManifest, readDist } from './dist-build.js';
 import { FACADES, OFFLINE_EXCLUDED, copyEntryFor } from '../scripts/build/static-files.ts';
 import { copiedFiles } from '../scripts/build/vite-plugins.ts';
+import { readFileSync } from './read-source.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 
@@ -124,7 +125,7 @@ const IMPORT_EXCEPTIONS = [
       + '/documents steht nicht auf der Offline-Liste der API (API_CACHE_WHITELIST in sw.js). '
       + 'Precacht haette pdf.js nichts zu zeigen, und allein reichte es ohnehin nicht - Worker '
       + '(1.4 MB) und standard_fonts/ gehoerten dazu. Dieselbe Lage fuer die Vorschaubilder '
-      + '(utils/document-thumbs.js, im selben Chunk gebuendelt): sie rendern die erste Seite aus '
+      + '(utils/document-thumbs.ts, im selben Chunk gebuendelt): sie rendern die erste Seite aus '
       + 'derselben /preview-Datei, die in keinem Cache des Geraets liegen soll. Der Worker legt '
       + 'pdf.js auch beim Oeffnen nicht ab: /vendor/pdfjs/ geht an ihm vorbei (#2634).',
     stillValid: () => !API_CACHE_WHITELIST.some((p) => p === '/documents' || p.startsWith('/documents/')),
@@ -178,7 +179,9 @@ test('der Graph ab den Eintraegen ist vollstaendig precacht (#616)', () => {
   const expired = IMPORT_EXCEPTIONS.filter((ex) => !ex.stillValid());
   assert.deepEqual(expired.map((ex) => ex.dep), [], 'Der Anlass dieser Ausnahme ist weg - die Datei gehoert in den Precache');
   // Jede ausgenommene Seite wird ueberhaupt noch erreicht, sonst ist die Ausnahme tot.
-  const pages = OFFLINE_EXCLUDED.filter((rel) => rel.endsWith('.js'));
+  // Seiten als .js oder .ts (Ordnerseiten und, nach R4, die Zugangsseiten); ein reiner
+  // .js-Filter liess die .ts-Seiten still aus.
+  const pages = OFFLINE_EXCLUDED.filter((rel) => /\.(?:js|ts)$/.test(rel));
   assert.deepEqual(pages.filter((rel) => !skipped.has(rel)), [], 'OFFLINE_EXCLUDED nennt Seiten, die der Graph nicht mehr erreicht');
 });
 
@@ -236,7 +239,7 @@ test('jede Locale-Datei ist dem Worker bekannt', () => {
 });
 
 test('vorab gecacht wird nur die Rueckfallsprache von i18n.js', () => {
-  const i18n = readFileSync(PUBLIC_DIR + 'i18n.js', 'utf8');
+  const i18n = readFileSync(PUBLIC_DIR + 'i18n.ts', 'utf8');
   const fallback = i18n.match(/const DEFAULT_LOCALE = '([\w-]+)';/)?.[1];
   assert.ok(fallback, 'DEFAULT_LOCALE in public/i18n.js nicht gefunden');
   assert.deepEqual(PRECACHED_LOCALES, [`/locales/${fallback}.json`]);

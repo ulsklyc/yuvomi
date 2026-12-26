@@ -1,5 +1,5 @@
 /* --------------------------------------------------------
- * Beleg-Feld (Dokumente anhängen) - /components/document-attach.js
+ * Beleg-Feld (Dokumente anhängen) - /components/document-attach.ts
  *
  * Global geladen, nicht seitenweise: Der Router lädt nur ein Page-CSS je Seite,
  * ein Modul-CSS trüge das Feld also nicht in ein anderes Modul. Genau daran
@@ -12,7 +12,7 @@
  * beantwortet der Modulkopf darueber schon.
  * -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 .doc-attach__chips {
   display: flex;
@@ -407,4 +407,4 @@ a.doc-attach__chip-name:focus-visible {
   background: var(--color-surface);
   font-weight: var(--font-weight-semibold);
 }
-} /* @layer legacy */
+} /* @layer components */

@@ -3,7 +3,7 @@
 Spatial composition standard for Yuvomi application pages and third-party extension modules.
 
 **Visual language** lives in [`DESIGN.md`](../DESIGN.md) and [`public/styles/tokens.css`](../public/styles/tokens.css).  
-**Spatial composition** lives here, in layout primitives, and in [`public/utils/page-layout.js`](../public/utils/page-layout.js).
+**Spatial composition** lives here, in layout primitives, and in [`public/utils/page-layout.ts`](../public/utils/page-layout.ts).
 
 ```text
 DESIGN SYSTEM
@@ -47,15 +47,16 @@ Application
 
 | Mode | Purpose | Width token |
 |------|---------|-------------|
-| `reading` | contacts, recipes, tasks list, forms | `--layout-reading` (~720px) |
+| `reading` | contacts, recipes, birthdays, forms | `--layout-reading` (~720px) |
 | `data` | extension manifests only - no core page (width rule, DESIGN.md) | `--layout-content` (~960px) |
 | `dashboard` | KPI grids, health, analytics | `--layout-wide` (~1200px) |
 | `form` | complex forms inside reading column | `--layout-reading` |
 | `split` | master/detail; stacks on mobile | split rails |
+| `full` | calendar, tasks, notes, schedule, documents, subscriptions, immersive | usable width |
 
 The composition modes are the implementation of three **width regimes** (DESIGN.md, "Die
 Breitenregel", 2026-09-26): *Lesemass* (`reading`, `form`), *Liste + Detail*
-(`.app-page--list-detail` on a reading or full root plus `public/utils/master-detail.js`; the
+(`.app-page--list-detail` on a reading or full root plus `public/utils/master-detail.ts`; the
 detail column appears once the page itself is at least `--layout-split-threshold` wide) and
 *Flaeche* (`full`, `dashboard`). Every page behind the shell is assigned to exactly one of them
 in the table in DESIGN.md; PAGE-017 to PAGE-019 hold table and code together.
@@ -64,7 +65,7 @@ in the table in DESIGN.md; PAGE-017 to PAGE-019 hold table and code together.
 **Columns inside the wide measure** (2026-10-05). A module made of short lists - rewards,
 waste, housekeeping - is not a reading page with an empty right half: it declares `dashboard`
 plus `app-page--columns` on the root and puts its content into `.page-columns`
-(`renderPageColumns()`). The list sits in the first track, capped at `--layout-reading`; from
+(`pageColumnsFrame()`). The list sits in the first track, capped at `--layout-reading`; from
 `--layout-split-threshold` of module surface a side column runs to the module edge
 (`--layout-rail-min` or wider). The header ends at the wide measure in **every** tab of the
 module, so the docked primary action does not move when the tab changes. A tab without a second
@@ -76,10 +77,9 @@ master data with the character of a form, and a readable column (about 612px) is
 width for it; it gets a side column only when the module has a second piece of content that
 belongs there.
 
-Since 2026-10-07 the housekeeping **tasks** tab fills its side column: the two figures "Due" and
-"Done this month" (`taskSummaryHtml()`, the same as on the overview) stand beside the list from
-the split threshold. Below 640px neither the figures nor the track are rendered - the phone
-keeps the plain list.
+The housekeeping **tasks** tab is one as well: the figures "Due" and "Done this month" that stood
+beside the list from 2026-10-07 repeated what the list and the visits tab already say, so since
+#2364 the track stays empty there.
 
 Arbitrary values such as `max-width: 843px` are prohibited.
 
@@ -118,7 +118,7 @@ Third-party modules declare intent; they do not implement geometry:
 }
 ```
 
-The router applies the declaration (`mountExtensionPage` in `public/router.js`): the
+The router applies the declaration (`mountExtensionPage` in `public/shell/router/render-page.ts`): the
 `container` handed to the module's `render()` is the `.app-page--<composition>` root,
 `data-page-width` refines `--page-measure` inside the measured modes, and `context.page`
 carries the normalized values. A module renders header and body into that root; it does not
@@ -154,7 +154,7 @@ Documented exceptions - not forced through composition modes in v1:
 
 ### Layout width tokens
 
-Defined in [`public/styles/tokens.css`](../public/styles/tokens.css):
+Defined in [`public/styles/tokens/scale-and-layout.css`](../public/styles/tokens/scale-and-layout.css), a part of `tokens.css`:
 
 | Token | Default | Role |
 |-------|---------|------|
@@ -166,12 +166,13 @@ Defined in [`public/styles/tokens.css`](../public/styles/tokens.css):
 
 Legacy aliases remain for one release cycle:
 
-- `--content-max-width-narrow` → `--layout-reading`
+- `--content-max-width-narrow`: still the source value, `--layout-reading` reads it; new code uses
+  `--layout-reading`
 - `.page-measure--narrow` → reading mode compat class
 
 ### CSS primitives
 
-Defined in [`public/styles/layout.css`](../public/styles/layout.css):
+Defined in [`public/styles/layout/page-composition.css`](../public/styles/layout/page-composition.css), a part of `layout.css`:
 
 | Class | Role |
 |-------|------|
@@ -209,7 +210,7 @@ module CSS sizing the page.
 
 ### JavaScript helpers
 
-[`public/utils/page-layout.js`](../public/utils/page-layout.js):
+[`public/utils/page-layout.ts`](../public/utils/page-layout.ts):
 
 | Export | Role |
 |--------|------|
@@ -224,6 +225,13 @@ module CSS sizing the page.
 | `renderListSection` | list section with measure cap |
 | `renderMetricBand` | KPI band on the page measure |
 | `renderPageColumns` | `.page-columns` with `main`, optional `rail` and `railFirst` |
+
+These helpers return markup strings. A page drawn with lit-html uses the twins with
+the same elements, classes and attributes: `appPageFrame`, `pageHeaderFrame`, `pageTitleFrame`,
+`pageActionsFrame`, `pageBodyFrame`, `pageSectionFrame` and `listSectionFrame` in
+[`public/utils/page-frame.ts`](../public/utils/page-frame.ts), and `pageColumnsFrame` in
+[`public/utils/page-columns-frame.ts`](../public/utils/page-columns-frame.ts). `test:page-frame` and
+`test:page-columns-frame` hold each pair equal, so a change to one goes into the other.
 
 Modules must not set page width, gutters, or breakpoints. They pass content into these helpers.
 
@@ -246,13 +254,13 @@ Enforced in [`test/test-frontend-audit.js`](../test/test-frontend-audit.js):
 | PAGE-001 | Page has exactly one composition mode |
 | PAGE-002 | PageHeader and PageBody share composition context |
 | PAGE-003 | Primary content does not define arbitrary width |
-| PAGE-004 | Page-level spacing uses layout tokens |
+| PAGE-004 | The layout width tokens and primitives exist and are wired |
 | PAGE-005 | Page does not define local breakpoints (allowlisted exceptions) |
 | PAGE-006 | Page-level negative margins are prohibited |
 | PAGE-006b | A page without a measure does not narrow its header |
 | PAGE-007 | Helpers export the approved layout surface |
 | PAGE-007b | A header keeps its slots as direct children, whatever the options |
-| PAGE-008 | Primary content edges align with declared grid |
+| PAGE-008 | DESIGN.md links this document, and its relative links resolve |
 | PAGE-009 | Responsive transformation follows composition mode |
 | PAGE-010 | Full-bleed regions are explicitly declared (`--bleed`) |
 | PAGE-011 | The exception list does not grow and names only real pages |
@@ -267,7 +275,7 @@ Enforced in [`test/test-frontend-audit.js`](../test/test-frontend-audit.js):
 | PAGE-020 | One outer edge per module: no tab switches `--page-measure` or a header modifier, and a page using `.page-columns` declares `dashboard` and the container |
 
 **Scope: every page behind the app shell.** The audit derives that set from
-`public/router.js` rather than from a list somebody has to remember: a route with
+`public/shell/router/routes.ts` rather than from a list somebody has to remember: a route with
 `requiresAuth: false` renders without navigation and is outside the contract, and
 everything else is inside it. A page added tomorrow is covered on the day it gets
 a route, without anyone adding it anywhere.
@@ -299,7 +307,7 @@ in the production markup says otherwise.
 Open **`/birthdays`** on a wide desktop (1440 / 1920) to see the structure:
 
 ```text
-.app-page--reading
+.app-page--reading.app-page--list-detail.app-page--fold-head
 |- .page-toolbar.page-toolbar--narrow
 |  |- .page-toolbar__title                <- direct children, no rail element:
 |  |- .page-search                           the collapsing header and the
@@ -316,13 +324,13 @@ kept a rail box for `measured` without `narrow`; it made the title a grandchild
 and hid it from the selectors that build the head seal and the dock title, so
 the option and the element are gone (PAGE-007b, and a guard that fails on the
 class names anywhere under `public/`). Do not recreate the wrapper by hand; if a
-page ever needs one, `ux.js` and `typography.css` have to learn to find the
+page ever needs one, `head-seal.ts`, `collapsing-header.ts` and `typography.css` have to learn to find the
 title through it first.
 
 ### Visual regression (phase 2+)
 
 Viewports **390 / 768 / 1024 / 1440 / 1920**: screenshot plus width, alignment and
-overflow checks. Not wired into CI yet.
+overflow checks by hand. CI compares markup and computed style per page instead (job `page-golden`).
 
 ---
 
@@ -331,18 +339,18 @@ overflow checks. Not wired into CI yet.
 | Question | Answer |
 |----------|--------|
 | Is Budget the layout reference? | **No.** There is no reference page. Budget is an offender; the rules are the contract. |
-| Must every page use `page-layout.js`? | Every page behind the app shell must declare a mode. Deep helper migration follows page by page; the three pending pages are named in the guard. |
+| Must every page use `page-layout.ts`? | Every page behind the app shell must declare a mode. Deep helper migration follows page by page; the three pending pages are named in the guard. |
 | Why still `page-toolbar--narrow`? | Large-Title / wrap CSS and the head seal (`:scope > .page-toolbar__title`) key off direct toolbar children. `narrow` holds the row end with a pseudo-element, so no wrapper is needed and those selectors keep working. A `measured` rail box was tried and removed: it put the title one level down. |
 | Why `--layout-*` and `--content-max-width-narrow`? | `--layout-*` is the contract; narrow is a one-cycle alias. |
 | Can extensions invent width? | **No.** Declare `page.composition` and use helpers / `.app-page--*`. |
 | What about shopping / meals / settings / auth? | Documented v1 exceptions - do not force composition modes yet. |
-| How do I review this PR visually? | Open `/birthdays` at 1920px: one reading column, header actions flush with list edge. |
+| How do I review a layout change visually? | Open `/birthdays` at 1920px: list and detail column side by side, the header actions on the page's edge. |
 
 ---
 
 ## Migration checklist
 
-| Wave | Mode | Modules | Status in this PR |
+| Wave | Mode | Modules | Status |
 |------|------|---------|-------------------|
 | Reference | `reading` | **birthdays** | **Done (helpers + CSS)** |
 | A | `reading` | contacts, pantry, recipes | Mode declared |

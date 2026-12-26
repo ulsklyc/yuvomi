@@ -2,7 +2,7 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { formatMoney, currencyFractionDigits } from '/utils/money.js';
+import { formatMoney, currencyFractionDigits } from '/utils/money.ts';
 import { state } from './state.ts';
 import type { ShoppingPriceItem } from './types.ts';
 

@@ -89,11 +89,12 @@ function mintToken(value, subjectId, scopes) {
   db.prepare(`
     INSERT INTO api_tokens (name, token_hash, token_prefix, created_by, subject_user_id, scopes)
     VALUES (?, ?, 'yuvomi_test', 1, ?, ?)
-  `).run(value, crypto.createHash('sha256').update(value).digest('hex'), subjectId, JSON.stringify(scopes));
+  `).run(value, crypto.createHash('sha256').update(value).digest('hex'), subjectId, scopes && JSON.stringify(scopes));
   return client({ Authorization: `Bearer ${value}` });
 }
 const memberToken = mintToken('yuvomi_test_member_contacts_write', MEMBER_ID, ['contacts:write']);
 const adminToken = mintToken('yuvomi_test_admin_contacts_write', 1, ['contacts:write']);
+const fullToken = mintToken('yuvomi_test_admin_no_scopes', 1, null);
 
 function seedAccount(tag) {
   const id = db.prepare(`
@@ -163,9 +164,13 @@ test('Mitglied liest seine Kontakte weiter - der Riegel sitzt nur an der Kontove
   assert.equal(res.status, 200);
 });
 
-test('Admin-Sitzung und Admin-Token mit contacts:write verwalten weiter', async () => {
-  seedAccount('admin-ok');
-  for (const as of [admin, adminToken]) {
+test('Admin-Sitzung und Admin-Token ohne Einschraenkung verwalten weiter, das mit contacts:write nicht', async () => {
+  const { id } = seedAccount('admin-ok');
+  assert.equal((await adminToken('GET', '/contacts')).status, 200, 'die Kontakte selbst liest es');
+  assert.equal((await adminToken('GET', '/contacts/cardav/accounts')).status, 403);
+  assert.equal((await adminToken('DELETE', `/contacts/cardav/accounts/${id}`)).status, 403);
+  assert.ok(accountRow(id), 'Konto steht noch');
+  for (const as of [admin, fullToken]) {
     const list = await as('GET', '/contacts/cardav/accounts');
     assert.equal(list.status, 200);
     assert.ok(list.body.data.some((a) => a.cardavUrl === 'https://dav.example.invalid/admin-ok/'), 'Konto gelistet');

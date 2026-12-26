@@ -11,7 +11,7 @@
    * stehen untereinander, und gescrollt wird nur im Port des Reiters
    * (`.schedule-content.page-scrollport`, in der Uebersicht ihr Raster
    * `#schedule-week-scroll`). Der Kopf liegt damit ausserhalb jedes Ports und
-   * klappt per Klasse ein (utils/ux.js, Architektur 2) - bis R24
+   * klappt per Klasse ein (utils/head-fold.ts, Architektur 2) - bis R24
    * scrollte die Seite selbst (R22 D6), und der Kopf dockte mit negativem
    * `top` an. */
   display: flex;
@@ -85,7 +85,7 @@
  * "Auswertung" tragen keinen Kopf-Knopf; ohne diese Regel war der Kopf dort
  * 13px niedriger (104 statt 117px bei 1280) und die Reiterleiste sprang beim
  * Wechsel - seit R17 beim ersten Wechsel WEG vom Startreiter. Nur mit
- * angedocktem Knopf (ab 1024px, dockFabIntoToolbar in router.js): darunter
+ * angedocktem Knopf (ab 1024px, dockFabIntoToolbar in shell/router/fab-dock.ts): darunter
  * steht der Slot leer und darf keine Zeile oeffnen. */
 @media (min-width: 1024px) {
   .schedule-toolbar > .page-toolbar__actions {
@@ -482,7 +482,7 @@
 
 /* Hier stand `.schedule-override-actions`: zwei Textkapseln je Zeile, unter
  * 640px als eigene zweite Zeile. Seit R18 (2026-10-07) traegt jede Listenzeile
- * EINEN Mehr-Knopf (utils/row-action.js, `rowMenuHtml`), der in der Zeile
+ * EINEN Mehr-Knopf (utils/row-action.ts, `rowMenuHtml`), der in der Zeile
  * bleibt - die Geometrie kommt aus `.row-actions` (layout.css). */
 
 .schedule-statistics,
@@ -1185,7 +1185,7 @@
    * stehen - seit `.schedule-stat-filters` selbst verschwindet, sind sie ohne
    * Wirkung, aber harmlos, und eine von ihnen war ohnehin schon ein gepruefter
    * Guard (test-schedule.js). "Meine Einstellungen" stehen seit R14 im
-   * Einstellungsblatt (settings/pages/personal-schedule.js), das settings.css
+   * Einstellungsblatt (settings/pages/personal-schedule.ts), das settings.css
    * laedt - hier gibt es sie nicht mehr zu verstecken. */
   .schedule-tabs,
   .schedule-stat-filters,

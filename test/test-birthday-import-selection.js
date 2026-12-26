@@ -5,7 +5,7 @@ import { mountedMarkup } from './lit-markup.js';
 
 installMiniDom();
 globalThis.window.yuvomi = { showToast() {} };
-const { setPermissions } = await import('../public/permissions.js');
+const { setPermissions } = await import('../public/permissions.ts');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
 birthdays.setContainerForTest({ querySelector: () => null });

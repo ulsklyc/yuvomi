@@ -5,11 +5,11 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
-import { personChipsHtml } from '/utils/filter-sheet.js';
+import { personChipsHtml } from '/utils/filter-sheet.ts';
 import { state } from '../state.ts';
 import { closeLedgerRoute } from '../route.ts';
 import { fmtPoints, emptyState, icons, balances } from '../common.ts';
@@ -108,7 +108,7 @@ export function renderRecentLedger(): Markup {
 
 export function renderLedger(el: HTMLElement) {
   el.replaceChildren();
-  // EINE PERSONENZEILE (personChipsHtml, utils/filter-sheet.js; Critique R24
+  // EINE PERSONENZEILE (personChipsHtml, utils/filter-sheet.ts; Critique R24
   // G2-Quer-P2-1): Scheibe + Vorname wie im Aufgaben-Verlauf und im Kalender.
   const filterChips = foreign(personChipsHtml({
     filter: 'ledger-member',

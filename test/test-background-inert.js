@@ -1,6 +1,6 @@
 /**
  * Tests: der Hintergrund einer eigenen modalen Ebene wird inert
- * Modul: /public/utils/background-inert.js
+ * Modul: /public/utils/background-inert.ts
  * Ausfuehren: npm run test:background-inert
  *
  * Modern-Web-Guidance-Audit, Befund 10: Ebenen mit `aria-modal="true"`, die
@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { inertOutside } = await import('../public/utils/background-inert.js');
+const { inertOutside } = await import('../public/utils/background-inert.ts');
 
 function el(name, tag = 'DIV', classes = []) {
   const node = {

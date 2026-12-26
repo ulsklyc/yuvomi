@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { birthDateText } from '/utils/birth-date.js';
+import { birthDateText } from '/utils/birth-date.ts';
 import { html, nothing } from 'lit-html';
 import type { Markup } from '/utils/lit-draw.ts';
 import { openModal } from '/components/modal.js';

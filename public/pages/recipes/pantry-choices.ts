@@ -6,9 +6,9 @@ import { api } from '/api.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { t, getNumberFormat } from '/i18n.js';
-import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
-import { pantryQuantityLabel } from '/shared/pantry-units.js';
-import { locationLabel } from '/utils/pantry-locations.js';
+import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
+import { pantryQuantityLabel } from '/shared/pantry-units.ts';
+import { locationLabel } from '/utils/pantry-locations.ts';
 import { state } from './state.ts';
 import type { IngredientMatchAnswer, PantryChoice, Recipe, RecipeIngredient } from './types.ts';
 

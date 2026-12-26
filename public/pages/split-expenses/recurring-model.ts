@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { amountToInput, toStoredNumber } from '/utils/money.js';
+import { amountToInput, toStoredNumber } from '/utils/money.ts';
 import { isArchivedView, readOnly } from './common.ts';
 import type { SplitRecurring } from './types.ts';
 

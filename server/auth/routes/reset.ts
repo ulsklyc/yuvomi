@@ -24,7 +24,9 @@ import { accountIdsByEmail } from '../../utils/email-match.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as passkeys from '../../services/passkeys.js';
 import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
+import { renewFeedAddresses } from '../../services/user-removal.js';
 import { invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest } from '../users-shared.ts';
+import type { AccountLimits } from '../limits.ts';
 
 const log = createLogger('Auth');
 
@@ -34,7 +36,7 @@ type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
  * Baut `buildResetRoutes` mit dem Limiter dieser Ladung der Fassade als
  * Voreinstellung.
  */
-export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimiter: Middleware }) {
+export function createResetRoutes({ passwordResetLimiter, accountLimits }: { passwordResetLimiter: Middleware, accountLimits: AccountLimits }) {
   /**
    * Registriert die öffentlichen Forgot-/Reset-Routen auf dem gegebenen Router.
    * Dependency-Injection für Tests (DB, Email-Service, Reset-Service, baseUrl).
@@ -45,6 +47,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
     resetService = defaultResetService,
     baseUrl = process.env.BASE_URL || '',
     limiter = passwordResetLimiter,
+    requestLimiter = accountLimits.resetRequest as Middleware,
     defer = (fn: () => void) => setImmediate(fn),
     sendSignInChange = sendSignInChangePush,
   }: {
@@ -53,6 +56,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
     resetService?: any,
     baseUrl?: string,
     limiter?: Middleware,
+    requestLimiter?: Middleware,
     defer?: (fn: () => void) => void,
     sendSignInChange?: typeof sendSignInChangePush,
   } = {}) {
@@ -178,7 +182,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       }
     }
 
-    targetRouter.post('/forgot-password', limiter, validateRequest(), (req: any, res: any) => {
+    targetRouter.post('/forgot-password', limiter, validateRequest(), requestLimiter, (req: any, res: any) => {
       try {
         const { identifier } = req.body || {};
         // Erst antworten, dann arbeiten: dieselbe Antwort, dieselbe Zeit, fuer ein
@@ -271,6 +275,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
         if (!resetService.redeemToken(current, token)) return false;
         if (!accountAcceptsReset(current, userId)) return false;
         const removedPasskeys = passkeys.revokeAll(current, userId);
+        renewFeedAddresses(current, userId);
         current.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
         // Lueckenlos (#3002): dass die Passkeys mit fielen, steht eigens im Verlauf.
         if (removedPasskeys > 0) recordSignInChange(current, userId, 'passkeys_removed', req.get('User-Agent'));
@@ -280,6 +285,8 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       if (!written) {
         return res.status(400).json({ error: 'Invalid or expired token.', code: 400 });
       }
+      const { username } = current.prepare('SELECT username FROM users WHERE id = ?').get(userId);
+      accountLimits.clearSignInPassword(username);
       // Best-effort: invalidate existing sessions for this user.
       try { invalidateUserSessions(userId, null as any, current); }
       catch { /* sessions table may not exist in tests */ }

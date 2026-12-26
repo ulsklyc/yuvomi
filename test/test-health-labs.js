@@ -19,7 +19,7 @@ const {
   analyteTrend,
   defaultTrendAnalyte,
   LAB_FLAGS,
-} = await import('../public/utils/health-labs.js');
+} = await import('../public/utils/health-labs.ts');
 
 // --------------------------------------------------------
 // deriveFlag — spiegelt die Server-Ableitung

@@ -14,7 +14,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COPY_LIST, NOT_COPIED, OFFLINE_EXCLUDED, matchesEntry } from '../scripts/build/static-files.ts';
+import { CLASSIC_SCRIPTS, COPY_LIST, FACADES, NOT_COPIED, OFFLINE_EXCLUDED, matchesEntry } from '../scripts/build/static-files.ts';
+import { isStylePart } from '../scripts/build/css-parts.ts';
 import { copiedFiles, sourceFiles } from '../scripts/build/vite-plugins.ts';
 import { withoutHtmlComments } from './source-text.js';
 import { DIST, distModules } from './dist-build.js';
@@ -23,12 +24,14 @@ const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 // Was git kennt oder nicht ignoriert - dieselbe Sicht wie das Kopier-Plugin.
 const files = sourceFiles(PUBLIC);
 
+// Teile eines geschnittenen Blatts (styles/<name>/<teil>.css) gehen in ihrem Blatt auf; dass jedes
+// Teil in einer Liste steht, prueft der Einsetzer selbst (test:css-parts).
 test('jede Datei unter public/ ist gebuendelt, kopiert oder als nicht kopiert benannt', () => {
   const bundled = new Set(distModules().filter((m) => m.startsWith('public/')).map((m) => m.slice('public/'.length)));
   assert.ok(bundled.size >= 250, `nur ${bundled.size} gebuendelte Quellmodule - modules.json wird nicht mehr geschrieben`);
   const notCopied = new Set(NOT_COPIED.map((e) => e.path));
   const copied = new Set(copiedFiles(PUBLIC));
-  const orphans = files.filter((rel) => !bundled.has(rel) && !copied.has(rel) && !notCopied.has(rel));
+  const orphans = files.filter((rel) => !bundled.has(rel) && !copied.has(rel) && !notCopied.has(rel) && !isStylePart(rel));
   assert.deepEqual(orphans, [],
     'Diese Dateien erreicht weder ein `import` noch die Kopierliste (scripts/build/static-files.ts) - '
     + 'sie fehlten in dist/, im Image und im Tarball. Auf die Liste setzen oder nach NOT_COPIED mit Grund');
@@ -49,9 +52,9 @@ test('kein Eintrag der Kopierliste ist leer, jede Ausnahme gibt es', () => {
 const BOTH = [
   {
     file: 'night-hours.js',
-    edge: { from: 'utils/night-hours.js', spec: "import '../night-hours.js';" },
+    edge: { from: 'utils/night-hours.ts', spec: "import '../night-hours.js';" },
     why: 'theme-init.js im <head> fragt die Nachtstunden vor dem ersten Bild (klassisch, also kopiert); '
-      + 'utils/night-hours.js importiert dieselbe Datei fuer die Module (gebuendelt). Beide setzen '
+      + 'utils/night-hours.ts importiert dieselbe Datei fuer die Module (gebuendelt). Beide setzen '
       + 'globalThis.yuvomiNightHours auf dasselbe - vor dem Build lief die Datei ebenfalls zweimal, als Skript und als Modul.',
   },
 ];
@@ -98,4 +101,62 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   assert.deepEqual(built, source, 'dist/index.html laedt andere Blaetter, Icons oder Skripte als die Quelle');
   const hashed = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => url.startsWith('/assets/'));
   assert.deepEqual(hashed, [], 'Vite hat Tags aus <head> verarbeitet, die die Kopierliste liefert');
+});
+
+test('sw.js: genau ein Projekt prueft den Service Worker, mit checkJs und strict', () => {
+  /** @param {string} rel */
+  const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
+  /** @type {Array<{ path: string }>} */
+  const references = json('../tsconfig.json').references;
+  // Der Worker kennt kein DOM. Faellt er aus public/tsconfig.json heraus, ohne dass ein anderes
+  // Projekt ihn nimmt, sinkt die Baseline, weil niemand mehr hinsieht.
+  const naming = references.map((r) => r.path).filter((path) => path.startsWith('./public/'))
+    .filter((path) => json(`../${path}`).files.includes('./sw.js'));
+  assert.deepEqual(naming, ['./public/tsconfig.sw.json'], 'npm run typecheck (tsc --build) erreicht sw.js nicht in genau einem eigenen Projekt');
+  assert.ok(json('../public/tsconfig.json').exclude.includes('./sw.js'), 'public/tsconfig.json prueft sw.js ein zweites Mal, gegen das DOM');
+  const { compilerOptions } = json('../public/tsconfig.sw.json');
+  assert.deepEqual([compilerOptions.checkJs, compilerOptions.strict], [true, true], 'tsconfig.sw.json: checkJs und strict');
+  assert.deepEqual(compilerOptions.lib, ['esnext', 'webworker'], 'tsconfig.sw.json: ein Worker hat kein DOM');
+});
+
+test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierliste und die oberste Ebene', () => {
+  /** @param {string} rel */
+  const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
+  // Das eigene Projekt prueft genau diese Dateien mit checkJs, gegen lib es2015 (die
+  // Typen der APIs); die ES5-Grenze fuer Syntax und APIs setzt test-browser-floor-page.js.
+  const classic = json('../public/tsconfig.classic.json');
+  /** @type {string[]} */
+  const projectFiles = classic.files;
+  assert.deepEqual(projectFiles.filter((f) => f.endsWith('.js')).map((f) => f.replace(/^\.\//, '')).sort(), [...CLASSIC_SCRIPTS].sort(),
+    'public/tsconfig.classic.json prueft andere Dateien als CLASSIC_SCRIPTS (scripts/build/static-files.ts)');
+  assert.equal(classic.compilerOptions.checkJs, true, 'tsconfig.classic.json: checkJs');
+  assert.equal(classic.compilerOptions.strict, true, 'tsconfig.classic.json: strict');
+  assert.deepEqual(classic.compilerOptions.lib, ['es2015', 'dom'], 'tsconfig.classic.json: die Skripte vor der Untergrenze laufen auch auf einem alten Browser, keine API juenger als ES2015');
+  /** @type {Array<{ path: string }>} */
+  const references = json('../tsconfig.json').references;
+  assert.ok(references.some((r) => r.path === './public/tsconfig.classic.json'), 'npm run typecheck (tsc --build) erreicht tsconfig.classic.json nicht');
+  /** @type {string[]} */
+  const appExclude = json('../public/tsconfig.json').exclude;
+  for (const file of CLASSIC_SCRIPTS) {
+    assert.ok(appExclude.includes(`./${file}`), `${file}: public/tsconfig.json prueft es ein zweites Mal, gegen esnext`);
+    assert.match(readFileSync(PUBLIC + file, 'utf8'), /^\/\/ @ts-check\n/, `${file}: ohne // @ts-check in der ersten Zeile`);
+    assert.ok(COPY_LIST.some((entry) => entry.path === file), `${file}: nicht auf der Kopierliste`);
+  }
+  // Was die HTML-Seiten klassisch laden, steht auf der Liste - und umgekehrt.
+  const loaded = new Set();
+  for (const page of ['index.html', 'offline.html', 'browser-too-old.html']) {
+    for (const m of withoutHtmlComments(readFileSync(PUBLIC + page, 'utf8')).matchAll(/<script\b([^>]*)>/gi)) {
+      if (/type="module"/i.test(m[1])) continue;
+      const src = m[1].match(/\bsrc="\/([^"]+)"/i)?.[1];
+      assert.ok(src, `${page}: ein klassisches Skript ohne src: ${m[0]}`);
+      loaded.add(src);
+    }
+  }
+  assert.deepEqual([...loaded].sort(), [...CLASSIC_SCRIPTS, 'lucide.min.js'].sort(),
+    'die HTML-Seiten laden andere klassische Skripte als CLASSIC_SCRIPTS (plus das Icon-Buendel)');
+  // Die oberste Ebene: klassische Skripte, Fassaden, Worker-Vorlage. Ein
+  // App-Modul in JavaScript liegt hier nicht mehr (Phase 4, R4).
+  const expected = [...CLASSIC_SCRIPTS, ...FACADES.filter((f) => !f.includes('/')), 'sw.js'];
+  assert.deepEqual(files.filter((rel) => !rel.includes('/') && rel.endsWith('.js')).sort(), expected.sort(),
+    'ein neues .js auf der obersten Ebene von public/: ein klassisches Skript gehoert nach CLASSIC_SCRIPTS, ein Modul als .ts in einen Ordner');
 });

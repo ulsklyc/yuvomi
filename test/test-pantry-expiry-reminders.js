@@ -34,6 +34,7 @@ const { default: remindersRouter } = await import('../server/routes/reminders.js
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { syncAllPantryExpiryReminders, syncPantryExpiryReminder } = await import('../server/services/pantry-reminders.js');
+const { processDueNotifications } = await import('../server/services/notifications.js');
 const { todayKey: householdToday } = await import('../server/utils/timezone.js');
 const db = dbmod.get();
 
@@ -58,8 +59,8 @@ function addDays(key, days) {
 }
 
 /**
- * Der Vorlauf steht hier als Zahl, nicht als Import: public/utils/pantry-status.js
- * importiert `/shared/date.js` als Browser-Wurzelpfad und laesst sich in Node
+ * Der Vorlauf steht hier als Zahl, nicht als Import: public/utils/pantry-status.ts
+ * importiert `/shared/date.ts` als Browser-Wurzelpfad und laesst sich in Node
  * nicht laden. Diese Suite prueft deshalb den konkreten Wert; dass Client und
  * Server DIESELBE Zahl meinen, haelt der Guard in test/test-frontend-audit.js
  * ("der Vorlauf der Ablauferinnerung ist die Schwelle des Chips") zusammen.
@@ -146,10 +147,10 @@ test('POST mit MHD legt genau eine Erinnerung an, mit dem Vorlauf des Chips', as
   assert.equal(reminder.created_by, A, 'die Meldung gehört dem, der den Artikel eingetragen hat');
   assert.equal(countReminders(res.body.data.id), 1);
 
-  // Der Vorlauf ist die Zahl aus public/utils/pantry-status.js, nicht irgendeine.
+  // Der Vorlauf ist die Zahl aus public/utils/pantry-status.ts, nicht irgendeine.
   assert.equal(reminder.remind_at, `${dateKeyInDays(30)}T09:00`,
     `der Termin muss ${EXPIRY_SOON_DAYS} Tage vor dem MHD liegen`);
-  // Naiv-UTC, kein Zeitzonen-Suffix - sonst rechnet public/utils/reminder-offset.js
+  // Naiv-UTC, kein Zeitzonen-Suffix - sonst rechnet public/utils/reminder-offset.ts
   // einen zweiten Offset obendrauf.
   assert.doesNotMatch(reminder.remind_at, /[zZ]|[+-]\d{2}:?\d{2}$/);
 });
@@ -401,6 +402,41 @@ test('der Voll-Sync fasst eine bereits zugestellte Erinnerung nicht an', () => {
   assert.equal(after.id, before.id, 'die Zeile wurde ersetzt statt in Ruhe gelassen');
   assert.equal(after.pushed_at, '2026-08-01T09:00:00Z', 'zurueckgesetztes pushed_at = dieselbe Meldung nochmal');
   assert.equal(after.dismissed, 1, 'zurueckgesetztes dismissed = das Wegwischen haelt nicht');
+});
+
+test('eine halb zugestellte Meldung, die der Voll-Sync nach hinten zieht, kommt zur neuen Zeit ganz', async () => {
+  const id = db.prepare(
+    "INSERT INTO pantry_items (name, quantity, unit, category, expires_on, created_by) VALUES ('Senfkorn', 1, 'jar', 'Sonstiges', ?, ?)"
+  ).run(dateKeyInDays(20), A).lastInsertRowid;
+  syncAllPantryExpiryReminders(db);
+  const reminder = reminderFor(id);
+
+  db.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+    VALUES (?, 'https://push.example/pantry', 'p', 'a')`).run(A);
+  const channelId = Number(db.prepare(`INSERT INTO notification_channels (provider, name, scope, config_json)
+    VALUES ('ntfy', 'Haushalt', 'household', '{}') RETURNING id`).get().id);
+  let pushes = 0;
+  const deliver = () => processDueNotifications(db, {
+    now: new Date(`${reminderFor(id).remind_at}:30Z`),
+    channelStore: { listEnabledChannelsForUser: () => [{ id: channelId, provider: 'ntfy', scope: 'household' }] },
+    pushService: /** @type {any} */ ({ sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ _user, /** @type {{ tag: string }} */ payload) => {
+      if (payload.tag === `reminder-${reminder.id}`) pushes += 1;
+      return 1;
+    } }),
+    providers: /** @type {any} */ ({ ntfy: { send: async () => { throw new Error('down'); } } }),
+  });
+  await deliver();
+  assert.equal(pushes, 1);
+
+  // Am Router vorbei nach hinten gesetzt: der Lauf zieht die offene Zeile nach.
+  db.prepare('UPDATE pantry_items SET expires_on = ? WHERE id = ?').run(dateKeyInDays(40), id);
+  syncAllPantryExpiryReminders(db);
+  assert.equal(reminderFor(id).id, reminder.id, 'Vorbedingung: dieselbe Zeile, neu terminiert');
+  await deliver();
+  assert.equal(pushes, 2);
+
+  db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(A);
+  db.prepare('DELETE FROM notification_channels WHERE id = ?').run(channelId);
 });
 
 test('der Voll-Sync ist idempotent - zweimal laufen heisst nicht zwei Meldungen', () => {

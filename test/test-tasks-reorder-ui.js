@@ -34,7 +34,7 @@ globalThis.document = globalThis.document ?? {
 };
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 const task = (over = {}) => ({
   id: 1, title: 'X', status: 'open', category: 'household', priority: 'none',

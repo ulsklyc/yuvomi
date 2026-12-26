@@ -32,7 +32,7 @@ global.document = {
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
 const { budgetDoor: budgetUi } = await import('./budget-door.js');
-const { formatMoney, currencySymbol, amountPlaceholder } = await import('../public/utils/money.js');
+const { formatMoney, currencySymbol, amountPlaceholder } = await import('../public/utils/money.ts');
 
 const ACCOUNTS = [
   { id: 1, name: 'Giro', type: 'checking', currency: null, current_balance: 100, starting_balance: 10, archived: 0 },

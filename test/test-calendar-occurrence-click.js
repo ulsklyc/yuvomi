@@ -31,7 +31,7 @@ globalThis.ResizeObserver = globalThis.ResizeObserver ?? class { observe() {} di
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
-const { dayHeadingLabel } = await import('../public/utils/day-label.js');
+const { dayHeadingLabel } = await import('../public/utils/day-label.ts');
 const { installMiniDom } = await import('./mini-dom.js');
 
 const SERIES_ID = 77;

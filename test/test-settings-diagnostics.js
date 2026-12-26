@@ -2,7 +2,7 @@
  * Test suite: the "Diagnostics" section of the admin sheet "System"
  * (Phase 1b section G, the surface of `GET /api/v1/system/diagnostics`).
  *
- * The sheet is rendered through its real entry `render()` against the mini DOM:
+ * The sheet is rendered through its real entry `render()` into a tree DOM:
  * every field of the answer shows up as a row, the button puts one plain text
  * (the same in every language, for a bug report) on the clipboard, a browser
  * without a clipboard gets the text marked in a field instead of a false
@@ -17,43 +17,25 @@
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { installMiniDom, MiniElement, MiniText } from './mini-dom.js';
+import { litDocument } from './lit-document.mjs';
+import { FakeElement } from './fake-dom.js';
 
-installMiniDom();
+// The shared builders draw with lit-html: the sheet runs in the tree DOM lit draws into
+// (test/fake-dom.js), so rows, buttons and listeners are the ones the code made.
+globalThis.document = /** @type {any} */ (litDocument);
+/** The field whose text is marked: fake-dom marks nothing itself. @type {any} */
+let marked = null;
+FakeElement.prototype.select = function select() { marked = this; };
 
-/** The mini DOM only notes THAT a listener hangs; here it has to run. */
-class LiveElement extends MiniElement {
-  nodeType = 1;
-  hidden = false;
-  disabled = false;
-  value = '';
-  /** @type {Record<string, (event?: unknown) => unknown>} */
-  handlers = {};
-  classList = {
-    add: (/** @type {string[]} */ ...names) => { this.className = [this.className, ...names].filter(Boolean).join(' '); },
-  };
-  /** @param {string} type @param {(event?: unknown) => unknown} [fn] */
-  addEventListener(type, fn) { if (fn) this.handlers[type] = fn; }
-  focus() { this.focused = true; }
-  select() { this.selected = true; }
-}
-/** @type {any} */ (globalThis.document).createElement = (/** @type {string} */ tag) => new LiveElement(tag);
-
-/**
- * Every element below `node`, in document order.
- * @param {any} node
- * @returns {Generator<any>}
- */
-function* elements(node) {
-  for (const child of node.childNodes ?? []) {
-    if (child instanceof MiniText || !(child instanceof MiniElement)) continue;
-    yield child;
-    yield* elements(child);
-  }
-}
-const hasClass = (/** @type {any} */ el, /** @type {string} */ name) => el.className.split(/\s+/).includes(name);
-const byClass = (/** @type {any} */ root, /** @type {string} */ name) => [...elements(root)].filter((el) => hasClass(el, name));
-const byTag = (/** @type {any} */ root, /** @type {string} */ tag) => [...elements(root)].filter((el) => el.tagName === tag);
+const byClass = (/** @type {any} */ root, /** @type {string} */ name) => [...root.querySelectorAll(`.${name}`)];
+const byTag = (/** @type {any} */ root, /** @type {string} */ tag) => [...root.querySelectorAll(tag)];
+/** A press, over once what the listeners started is done (lit passes no promise on, so a turn later). @param {any} el */
+const press = async (el) => {
+  el.click();
+  assert.ok(el.lastDispatch.length > 0, 'something listens to the press');
+  await Promise.all(el.lastDispatch);
+  await new Promise((resolve) => setImmediate(resolve));
+};
 /** Intl puts a no-break space between number and unit; a test reads the words. */
 const plain = (/** @type {string} */ text) => text.replace(/[  ]/g, ' ');
 
@@ -69,27 +51,11 @@ function rowsOf(/** @type {any} */ host) {
   return rows;
 }
 
-/**
- * The sheet as the shell hands it over: the markup arrives as a string, and
- * the nodes the sheet asks for by id are live elements. A selector whose id is
- * not in the markup answers null, as a real container would.
- */
+/** The sheet's place in the document, as the shell hands it over. */
 function createContainer() {
-  /** @type {Map<string, LiveElement>} */
-  const nodes = new Map();
-  let markup = '';
-  return {
-    get markup() { return markup; },
-    replaceChildren() { markup = ''; nodes.clear(); },
-    insertAdjacentHTML(/** @type {string} */ _position, /** @type {string} */ html) { markup += html; },
-    querySelector(/** @type {string} */ selector) {
-      const id = /^#([\w-]+)$/.exec(selector)?.[1];
-      if (!id || !markup.includes(`id="${id}"`)) return null;
-      if (!nodes.has(id)) nodes.set(id, new LiveElement('div'));
-      return nodes.get(id);
-    },
-    host() { return this.querySelector('#system-diagnostics-host'); },
-  };
+  const container = litDocument.createElement('div');
+  litDocument.body.replaceChildren(container);
+  return Object.assign(container, { host: () => /** @type {any} */ (container.querySelector('#system-diagnostics-host')) });
 }
 
 const DIAGNOSTICS = {
@@ -157,6 +123,7 @@ let requested = [];
 async function renderSheet({ diagnostics = DIAGNOSTICS, navigator = {}, execCommand = () => false } = {}) {
   toasts = [];
   requested = [];
+  marked = null;
   /** @type {any} */ (globalThis).__apiStub = {
     get: async (/** @type {string} */ path) => {
       requested.push(path);
@@ -177,9 +144,9 @@ async function renderSheet({ diagnostics = DIAGNOSTICS, navigator = {}, execComm
     dispatchEvent() {},
     yuvomi: { showToast: (/** @type {string} */ message, /** @type {string} */ tone) => { toasts.push({ message, tone }); } },
   };
-  const { render } = await import('../public/settings/pages/admin-system.js');
+  const { render } = await import('../public/settings/pages/admin-system.ts');
   const container = createContainer();
-  await render(container, { user: { role: 'admin' } });
+  await render(/** @type {any} */ (container), { user: { role: 'admin' } });
   return container;
 }
 
@@ -245,7 +212,7 @@ test('the button puts the report on the clipboard and says so', async () => {
   assert.ok(button, 'the section has a copy button');
   assert.equal(button.type, 'button');
 
-  await button.handlers.click();
+  await press(button);
 
   assert.deepEqual(written, [REPORT], 'field names and raw values, the same in every language');
   assert.deepEqual(toasts, [{ message: 'settings.diagnosticsCopied', tone: 'success' }]);
@@ -260,18 +227,16 @@ test('without a clipboard the report stands marked in a field, and nothing claim
   const [field] = byTag(host, 'textarea');
   assert.equal(field.hidden, true, 'precondition: the field is hidden before the click');
 
-  await copyButton(host).handlers.click();
+  await press(copyButton(host));
 
   assert.deepEqual(toasts, [], 'no "copied" when nothing was copied, and no second message beside the field');
   assert.equal(field.hidden, false);
   assert.equal(field.value, REPORT);
-  assert.equal(field.selected, true, 'marked, so that it can be copied by hand');
-  assert.equal(field.focused, true);
+  assert.equal(marked, field, 'marked, so that it can be copied by hand');
+  assert.equal(litDocument.activeElement, field);
   assert.equal(field.getAttribute('aria-label'), 'settings.diagnosticsTextLabel');
-  // `id` is a property on a real element; the mini DOM keeps it where it was put.
-  const idOf = (/** @type {any} */ el) => el.id ?? el.getAttribute('id');
   assert.ok(field.getAttribute('aria-describedby'), 'precondition: the field names its description');
-  const hint = [...elements(host)].find((el) => idOf(el) === field.getAttribute('aria-describedby'));
+  const hint = host.querySelector(`#${field.getAttribute('aria-describedby')}`);
   assert.equal(hint?.textContent, 'settings.diagnosticsCopyFailed', 'the field is described by the sentence that says what to do');
   assert.equal(hint?.hidden, false);
 });
@@ -282,7 +247,7 @@ test('without a clipboard the selection way still copies', async () => {
   const container = await renderSheet({ navigator: {}, execCommand: (command) => { commands.push(command); return true; } });
   const host = container.host();
 
-  await copyButton(host).handlers.click();
+  await press(copyButton(host));
 
   assert.deepEqual(commands, ['copy']);
   assert.deepEqual(toasts, [{ message: 'settings.diagnosticsCopied', tone: 'success' }]);
@@ -297,7 +262,7 @@ test('a failed request shows one sentence and a retry, no rows and no copy butto
 
   assert.equal(rowsOf(host).size, 0, 'no empty rows');
   assert.equal(copyButton(host), undefined, 'nothing to copy');
-  const alerts = [...elements(host)].filter((el) => el.getAttribute('role') === 'alert');
+  const alerts = [...host.querySelectorAll('[role="alert"]')];
   assert.deepEqual(alerts.map((el) => el.textContent), ['common.errorServer']);
   const [retry] = byTag(host, 'button');
   assert.equal(retry.textContent, 'settings.retry');
@@ -306,7 +271,7 @@ test('a failed request shows one sentence and a retry, no rows and no copy butto
     'settings.systemVersionValue{"version":"2.89.1"}');
 
   /** @type {any} */ (globalThis).__diagnosticsAnswer = DIAGNOSTICS;
-  await retry.handlers.click();
+  await press(retry);
   assert.equal(rowsOf(host).get('settings.diagnosticsSchemaVersion')?.value, '131', 'the retry brings the rows');
   assert.ok(copyButton(host));
 });
@@ -349,7 +314,7 @@ test('a value the server could not read is "unknown", never "not yet"', async ()
     assert.equal(value(label), 'settings.diagnosticsUnknown', label);
   }
 
-  await copyButton(host).handlers.click();
+  await press(copyButton(host));
   const report = String(/** @type {any} */ (globalThis).__written);
   assert.match(report, /^build_revision: null$/m);
   assert.match(report, /^backup\.local: null$/m);

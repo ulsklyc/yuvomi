@@ -2,7 +2,7 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { scheduleMod } from './state.ts';
 import type { ShiftType } from './types.ts';
 export const userName = (id: number | string | null | undefined): string => scheduleMod.state.users.find((user) => Number(user.id) === Number(id))?.display_name

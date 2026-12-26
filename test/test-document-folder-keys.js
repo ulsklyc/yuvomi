@@ -20,6 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { appSources } from './app-sources.js';
 
 const dbmod = await import('../server/db.js');
 const migration157 = dbmod.MIGRATIONS.find((m) => m.version === 157);
@@ -307,8 +308,7 @@ test('wer einen Modul-Ordner anspricht, nennt seinen Schluessel', () => {
 
   for (const root of roots) {
     const dir = new URL(`../public/${root}/`, import.meta.url);
-    // Rekursiv: eine Seite in ihrem Ordner (public/pages/<modul>/) zaehlt mit.
-    for (const file of readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.(js|ts)$/.test(f))) {
+    for (const file of appSources({ dirs: [root] }).map((f) => f.slice(root.length + 1))) {
       const lines = readFileSync(new URL(file, dir), 'utf8').split('\n');
       lines.forEach((line, i) => {
         const match = line.match(/t\('documents\.(\w+)Folder'\)/);

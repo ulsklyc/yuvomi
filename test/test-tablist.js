@@ -1,6 +1,6 @@
 /**
  * Test: manualActivation option of the shared tablist behaviour layer
- * Modul: /public/utils/tablist.js
+ * Modul: /public/utils/tablist.ts
  *
  * WARUM ALS VERHALTENSTEST UND NICHT ALS TEXTGUARD: Review of #1099, nice to
  * have. Ohne manualActivation aktiviert jeder Pfeiltastendruck den Tab
@@ -17,14 +17,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// wireScrollFade() (utils/ux.js) braucht ResizeObserver/MutationObserver -
+// wireScrollFade() (utils/scroll-fade.ts) braucht ResizeObserver/MutationObserver -
 // no-op-Stubs, dasselbe Prinzip wie global.HTMLElement in test-popover-menu.js.
 global.ResizeObserver = class { observe() {} disconnect() {} };
 global.MutationObserver = class { observe() {} disconnect() {} };
 
-const { wireTablist } = await import('../public/utils/tablist.js');
+const { wireTablist } = await import('../public/utils/tablist.ts');
 
-/** Kleinstes Element, das die Selektorwege/Klassen von tablist.js bedient. */
+/**
+ * Kleinstes Element, das die Selektorwege/Klassen von tablist.ts bedient. Die
+ * Faelle haengen Felder an, darum ist es bewusst ohne feste Form.
+ * @returns {any}
+ */
 function el(tag, { tabId } = {}) {
   const classes = new Set();
   const attrs = {};
@@ -126,7 +130,7 @@ test('without manualActivation (default, every other wireTablist caller), ArrowR
 
 // R16 (Bewegung): der Reiterwechsel nennt seine Richtung in der Reihenfolge der
 // Leiste, damit der neue Inhalt von der Seite kommt, zu der man gewechselt hat
-// (utils/content-swap.js). Vorwaerts +1, rueckwaerts -1 - auch ueber den Umbruch
+// (utils/content-swap.ts). Vorwaerts +1, rueckwaerts -1 - auch ueber den Umbruch
 // der Pfeiltasten hinweg zaehlt die Lage in der Leiste, nicht die Taste.
 test('onChange carries the direction of the switch in tab order', () => {
   const { container, buttons } = makeTablist();
@@ -161,6 +165,7 @@ test('onChange carries the direction of the switch in tab order', () => {
 // strengste Fassung von Einrasten - haelt der aktive Reiter dort, haelt er bei
 // `proximity` erst recht). Die Reiterbreiten sind die gemessenen.
 // ---------------------------------------------------------------------------
+/** @type {Array<[id: string, start: number, end: number]>} */
 const BUDGET_TABS = [
   ['budget', 0, 82], ['accounts', 85, 148], ['plan', 151, 196], ['subscriptions', 199, 309],
   ['loans', 311, 388], ['reports', 391, 463], ['split-expenses', 465, 551],

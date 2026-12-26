@@ -14,12 +14,15 @@
  * `auth.setup(..., zone)` waere gruen, waehrend setup.js die Zone gar nicht
  * uebergibt (genau der Zustand vor dem Fix).
  *
- * Kein jsdom (siehe test/mini-dom.js): die Attrappe unten kennt genau die
- * Knoten, die setup.js anfasst.
+ * Kein jsdom: die Seite zeichnet mit lit-html in das Baum-DOM aus
+ * test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js (seit
+ * Phase 4 R4 ist sie eine lit-Seite; die fruehere Knoten-Attrappe kannte nur
+ * die Ids, die die Seite per querySelector holte).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { stage } from './overview-harness/stage.js';
 
 // Spaeter registrierte Hooks laufen zuerst: `/api.js` geht an die echte Datei,
 // alles andere weiter an test-browser-loader.mjs.
@@ -31,46 +34,25 @@ register(`data:text/javascript,${encodeURIComponent(`
   }
 `)}`);
 
-/* ── Browser-Attrappe ─────────────────────────────────────────────────────── */
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 
-class FakeNode {
-  constructor(found = {}) {
-    this.found = found;
-    this.listeners = {};
-    this.hidden = false;
-    this.value = '';
-    this.textContent = '';
-  }
-  querySelector(selector) { return this.found[selector] ?? null; }
-  addEventListener(type, fn) { this.listeners[type] = fn; }
-  setAttribute() {}
-  appendChild(node) { node.parentNode = this; return node; }
-  insertBefore(node) { node.parentNode = this; return node; }
-  replaceChildren() {}
-  insertAdjacentHTML() {}
-  remove() {}
+/**
+ * Der gezeichnete Knoten zu `selector`; fehlt er, ist das ein Befund, keine Attrappe.
+ * @param {FakeElement} root
+ * @param {string} selector
+ */
+function found(root, selector) {
+  const el = root.querySelector(selector);
+  assert.ok(el, `${selector} ist gezeichnet`);
+  return el;
 }
 
-global.CustomEvent = class CustomEvent {
-  constructor(type, init) { this.type = type; this.detail = init?.detail; }
-};
-global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-global.document = {
-  cookie: '',
-  title: '',
-  querySelector: () => null,
-  createElement: () => new FakeNode(),
-};
 let navigated = [];
-global.window = {
-  dispatchEvent() {},
-  addEventListener() {},
-  yuvomi: { navigate: (...args) => { navigated.push(args); } },
-};
 
 let requests = [];
 let respond = () => ({ status: 200, body: {} });
-global.fetch = async (url, opts = {}) => {
+/** Die Netzschicht des Falls: jede Anfrage an die echte public/api.js landet hier. */
+const fakeFetch = async (/** @type {unknown} */ url, /** @type {{ method?: string, body?: string }} */ opts = {}) => {
   const path = String(url);
   const body = opts.body ? JSON.parse(opts.body) : null;
   if (opts.method === 'POST') requests.push({ path, body });
@@ -83,7 +65,7 @@ global.fetch = async (url, opts = {}) => {
   };
 };
 
-const { render } = await import('../public/pages/setup.js');
+const { render } = await import('../public/pages/setup/index.ts');
 
 /** Die Zone, die der Browser meldet - oder ein Wurf, wenn `zone` ein Error ist. */
 function withBrowserZone(zone, fn) {
@@ -101,39 +83,33 @@ function withBrowserZone(zone, fn) {
 async function submitSetup() {
   requests = [];
   navigated = [];
-  const inputs = {
-    '#username': new FakeNode(),
-    '#display_name': new FakeNode(),
-    '#password': new FakeNode(),
-    '#confirm_password': new FakeNode(),
-  };
-  for (const input of Object.values(inputs)) input.parentNode = new FakeNode();
-  const form = new FakeNode(inputs);
-  form.username = inputs['#username'];
-  form.display_name = inputs['#display_name'];
-  form.password = inputs['#password'];
-  form.confirm_password = inputs['#confirm_password'];
-  form.username.value = 'admin';
-  form.display_name.value = 'Admin';
-  form.password.value = 'password123';
-  form.confirm_password.value = 'password123';
-  const errorEl = new FakeNode();
-  errorEl.hidden = true;
-  const container = new FakeNode({
-    '#setup-form': form,
-    '#setup-error': errorEl,
-    '#setup-btn': new FakeNode({ '.auth-btn__label': new FakeNode() }),
-    '#setup-version': new FakeNode(),
+  // public/api.js liest den CSRF-Token aus `document.cookie` und meldet
+  // Schreibvorgaenge als CustomEvent; beides kennt die Buehne nicht von sich aus.
+  const s = stage({
+    yuvomi: { navigate: async (/** @type {unknown[]} */ ...args) => { navigated.push(args); } },
+    globals: { fetch: fakeFetch, CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } } },
   });
-
-  await render(container);
-  assert.equal(typeof form.listeners.submit, 'function', 'die Seite haengt einen submit-Handler an');
-  await form.listeners.submit({ preventDefault() {} });
-  return {
-    setupCalls: requests.filter((r) => r.path.endsWith('/auth/setup')),
-    loginCalls: requests.filter((r) => r.path.endsWith('/auth/login')),
-    errorEl,
-  };
+  try {
+    s.doc.cookie = '';
+    const container = s.doc.createElement('div');
+    s.doc.body.append(container);
+    await render(container);
+    const form = found(container, '#setup-form');
+    for (const [id, value] of [['#username', 'admin'], ['#display_name', 'Admin'], ['#password', 'password123'], ['#confirm_password', 'password123']]) {
+      found(form, id).value = value;
+    }
+    const errorEl = found(container, '#setup-error');
+    assert.equal((form.listeners.get('submit') ?? []).length, 1, 'die Seite haengt einen submit-Handler an');
+    form.requestSubmit();
+    await Promise.all(form.lastDispatch ?? []);
+    return {
+      setupCalls: requests.filter((r) => r.path.endsWith('/auth/setup')),
+      loginCalls: requests.filter((r) => r.path.endsWith('/auth/login')),
+      errorEl,
+    };
+  } finally {
+    s.restore();
+  }
 }
 
 const ok = (path) => (path.endsWith('/auth/setup')

@@ -11,6 +11,7 @@ import * as appleCalendar from '../../services/apple-calendar.js';
 import { requireAdmin } from '../../auth.js';
 import { secret } from '../../api/formats.ts';
 import { remoteFailure } from '../../utils/http.js';
+import { HttpError } from '../../utils/http-error.js';
 
 const log = createLogger('Calendar');
 const router = express.Router();
@@ -24,6 +25,7 @@ const router = express.Router();
  * group 10b).
  */
 function sendAppleFailure(res, err) {
+  if (err instanceof HttpError) throw err;
   const failure = remoteFailure(err);
   if (!failure) throw err;
   log.error('', err);

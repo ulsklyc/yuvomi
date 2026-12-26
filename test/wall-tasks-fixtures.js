@@ -16,7 +16,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-wall-tasks.js.
  */
 import { mock } from 'node:test';
-import { WIDGET_IDS } from '../public/utils/dashboard-widgets.js';
+import { WIDGET_IDS } from '../public/utils/dashboard-widgets.ts';
 import { elementOf, parseHtml, sheet } from './css-cascade.js';
 import { renderOverview, settle, withStage } from './overview-harness/index.js';
 
@@ -54,15 +54,15 @@ export async function overviewFetches({ wall }) {
 const DUE = { data: [{ id: 5, entity_type: 'task', entity_id: 9, entity_title: 'Steuer abgeben', remind_at: '2026-10-08T09:00:00Z' }] };
 
 /**
- * Die Glocke der Shell (public/reminders.js) und die Uebersicht nacheinander:
+ * Die Glocke der Shell (public/reminders.ts) und die Uebersicht nacheinander:
  * die Glocke startet vor der ersten Zeichnung, fragt nach einer eigenen
  * Aenderung frisch (`refresh`), die Erinnerung wird im Toast weggeklickt, dann
  * wird gezeichnet, im Teilfenster noch einmal, und nach dem Abmelden (`stop`).
  * Geliefert wird je Schritt, wie oft /reminders/pending hinausging.
  */
 export async function bellAndOverview() {
-  const bell = await import('../public/reminders.js');
-  const { forgetPendingReminders } = await import('../public/utils/dashboard-widgets.js');
+  const bell = await import('../public/reminders.ts');
+  const { forgetPendingReminders } = await import('../public/utils/dashboard-widgets.ts');
   forgetPendingReminders();
   /** @param {(() => void) | null} [before] */
   const draw = (before = null) => renderOverview({ user: ADMIN_USER, answers: { '/reminders/pending': DUE }, before });

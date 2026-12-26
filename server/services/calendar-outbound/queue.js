@@ -10,7 +10,10 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
+import { appleCredentials } from '../apple-credentials.js';
 import { isAccountWideRefusal } from '../../utils/caldav-client.js';
+import { HttpError } from '../../utils/http-error.js';
+import { sharedObjectOf } from './shared-object.js';
 import {
   MAX_OUTBOUND_ATTEMPTS, OUTBOUND_SOURCES, mirroredFieldsChanged, outboundFailureAction, sameCalendarUrl,
 } from './policy.js';
@@ -154,23 +157,19 @@ export function hasPendingDeletion(conn, source, eventExternalId, { accountId = 
  * einer Abfrage pro eingehendem Termin, was bei großen Kalendern messbar ist.
  * Für 'caldav' je Konto: die Löschung in einem Konto sagt nichts über den
  * Termin, den ein anderes unter derselben UID führt.
- * Fehlt die Tabelle (gedriftete Datenbank), gilt "keine offenen Löschungen":
- * ein Inbound-Lauf darf daran nicht scheitern.
+ *
+ * Ein Lesefehler wirft (#3181). "Keine offenen Löschungen" wäre hier die
+ * falsche Antwort: der Inbound legte den gelöschten Termin wieder an.
  * @param {Connection} conn
  */
 export function pendingDeletionUids(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingDeletionUids');
   if (!filter) return new Set();
-  try {
-    return new Set(
-      conn.prepare(
-        `SELECT event_external_id FROM calendar_pending_deletions WHERE source = ?${filter.sql}`
-      ).all(source, ...filter.args).map((r) => r.event_external_id)
-    );
-  } catch (err) {
-    log.warn(`Pending deletions are not readable (${err.message}); treating them as none.`);
-    return new Set();
-  }
+  return new Set(
+    conn.prepare(
+      `SELECT event_external_id FROM calendar_pending_deletions WHERE source = ?${filter.sql}`
+    ).all(source, ...filter.args).map((r) => r.event_external_id)
+  );
 }
 
 /**
@@ -196,22 +195,18 @@ export function pendingDeletionUids(conn, source, { accountId = null } = {}) {
  * Liefert der Server zu dem Objekt keinen ETag, bleibt es verdeckt; dann
  * entscheidet die Vorbedingung am DELETE.
  *
+ * Ein Lesefehler wirft wie bei pendingDeletionUids (#3181).
+ *
  * @param {Connection} conn
  * @returns {(uid: string, calendarUrl: string, objectUrl?: string|null, etag?: string|null) => boolean}
  */
 export function pendingDeletionGuard(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingDeletionGuard');
   if (!filter) return () => false;
-  let rows;
-  try {
-    rows = conn.prepare(`
-      SELECT event_external_id, calendar_external_id, object_url, etag
-      FROM calendar_pending_deletions WHERE source = ?${filter.sql}
-    `).all(source, ...filter.args);
-  } catch (err) {
-    log.warn(`Pending deletions are not readable (${err.message}); treating them as none.`);
-    return () => false;
-  }
+  const rows = conn.prepare(`
+    SELECT event_external_id, calendar_external_id, object_url, etag
+    FROM calendar_pending_deletions WHERE source = ?${filter.sql}
+  `).all(source, ...filter.args);
   const byUid = new Map();
   for (const row of rows) {
     if (!byUid.has(row.event_external_id)) byUid.set(row.event_external_id, []);
@@ -758,15 +753,33 @@ function acceptsOutbound(conn, event) {
     if (event.caldav_account_id == null) return false;
     return !!conn.prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(event.caldav_account_id);
   }
-  if (source === 'apple') {
-    return !!(cfg(conn, 'apple_caldav_url') || process.env.APPLE_CALDAV_URL);
-  }
+  // The same question the sync run asks. An address alone is no connection: a
+  // deletion queued without name and password would wait for nobody (#3743).
+  if (source === 'apple') return appleCredentials(conn) !== null;
   return false;
+}
+
+/**
+ * Nähme das Löschen dieses Termins beim Anbieter Termine mit, für die er nicht
+ * steht? Dann ist er ein geändertes Vorkommen einer Serie, die im selben
+ * Kalenderobjekt liegt. Ohne ausgehenden Weg wird nur lokal gelöscht, und es
+ * gibt nichts zu schützen.
+ * @param {Connection} conn
+ * @param {any} event
+ * @returns {{ seriesId: number|null }|null}
+ */
+export function deletionTakesSeries(conn, event) {
+  if (!event?.external_calendar_id || !acceptsOutbound(conn, event)) return null;
+  return sharedObjectOf(conn, event);
 }
 
 /**
  * Merkt ein gerade lokal gelöschtes Event für die Löschung beim Provider vor.
  * Muss VOR dem lokalen DELETE mit der noch vorhandenen Zeile aufgerufen werden.
+ *
+ * Wirft 409 `calendar_foreign_series_occurrence` für ein Vorkommen, dessen
+ * Kalenderobjekt noch andere Termine trägt: gelöscht würde das Objekt, also die
+ * ganze Serie. Der Rufer läuft in einer Transaktion und speichert dann nichts.
  * @param {Connection} conn
  * @returns {boolean} true, wenn ein Tombstone entstanden ist
  */
@@ -781,6 +794,11 @@ export function queueEventDeletion(conn, event) {
     return false;
   }
   if (!acceptsOutbound(conn, event)) return false;
+  if (sharedObjectOf(conn, event)) {
+    throw new HttpError(409, 'This event is one occurrence of a series in a synced calendar. It cannot be deleted on its own; delete the series instead.', {
+      reason: 'calendar_foreign_series_occurrence',
+    });
+  }
 
   const calId = calendarExternalId(conn, event);
   // Ohne Kalender und ohne Objekt-URL gibt es keinen Weg zum entfernten Objekt.

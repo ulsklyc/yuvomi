@@ -6,17 +6,17 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, confirmModal, confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { seriesEndsBeforeStart } from '/utils/recurrence-scope.js';
-import { dateText } from '/utils/date-format.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { esc } from '/utils/html.ts';
+import { seriesEndsBeforeStart } from '/utils/recurrence-scope.ts';
+import { dateText } from '/utils/date-format.ts';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { calHooks, calState } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { localDate } from './dates.ts';
 import { AGENDA_SELECTED_ROW } from './day-items.ts';
 import { reloadCalendarEventsOnly } from './data.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** The part of an API error these helpers read: the HTTP status and the reason the server gives. */
 export interface ApiErrorLike {

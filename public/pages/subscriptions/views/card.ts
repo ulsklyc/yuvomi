@@ -6,10 +6,10 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign, imageSource } from '/utils/lit-draw.ts';
-import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
-import { dateText } from '/utils/date-format.js';
-import { wireSwipeRows } from '/utils/swipe-row.js';
-import { rowActionHtml, rowMenuHtml } from '/utils/row-action.js';
+import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
+import { dateText } from '/utils/date-format.ts';
+import { wireSwipeRows } from '/utils/swipe-row.ts';
+import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { state } from '../state.ts';
 import type { Subscription } from '../types.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, money, readOnly, rowCategoryLabel } from '../common.ts';
@@ -137,8 +137,8 @@ export function renderCard(subscription: Subscription) {
   `;
 }
 
-/** A swipe direction of wireSwipeRows() (utils/swipe-row.js, untyped: its defaults read as `null`). */
-type SwipeAction = { reveal: string; run: (row: HTMLElement) => void };
+/** A swipe direction of wireSwipeRows() (utils/swipe-row.ts). */
+type SwipeAction = { reveal: string; flyOut?: boolean; run: (row: HTMLElement) => unknown };
 type WireSwipeRows = (listEl: Element, options: { card: string; leading?: SwipeAction; trailing?: SwipeAction }) => void;
 
 /**
@@ -146,11 +146,10 @@ type WireSwipeRows = (listEl: Element, options: { card: string; leading?: SwipeA
  * Zeilenanfang traegt die primaere positive Aktion (eine Zahlung buchen), das
  * Zeilenende das Destruktive.
  *
- * KEINE der beiden Richtungen laesst die Zeile hinausfliegen. Beide fuehren
- * ueber eine Bestaetigung, und was danach kommt, entscheidet der Nutzer - eine
- * Zeile, die schon weg ist, waehrend der Dialog noch fragt, hat die Antwort
- * vorweggenommen. Der Knopf daneben ruft dieselbe Funktion, damit die Geste
- * keine zweite Schreibweise derselben Arbeit wird.
+ * Beide sind widerrufbar. Die Zahlung federt zurueck, denn die Zeile bleibt;
+ * das Loeschen nimmt sie weg, also laeuft seine Flaeche zur vollen Breite
+ * (#1804). Der Knopf daneben ruft dieselbe Funktion, damit die Geste keine
+ * zweite Schreibweise derselben Arbeit wird.
  */
 export function wireSubscriptionSwipe(host: Element) {
   (wireSwipeRows as WireSwipeRows)(host, {
@@ -166,9 +165,10 @@ export function wireSubscriptionSwipe(host: Element) {
     },
     trailing: {
       reveal: '.swipe-reveal--delete',
+      flyOut: true,
       run: (row: HTMLElement) => {
         const subscription = subscriptionFor(row);
-        if (subscription) deleteSubscription(subscription);
+        return subscription && deleteSubscription(subscription);
       },
     },
   });

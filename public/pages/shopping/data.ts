@@ -4,8 +4,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { clearBulkPill } from '/utils/bulk-pill.js';
-import { showToast } from '/utils/toast-show.js';
+import { clearBulkPill } from '/utils/bulk-pill.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { shopState, shopHooks, state } from './state.ts';
 import { intents, pendingRemovals, settledAt, _appliedLoad, beginLoad, endLoad, removalHides, clearItems, checkedOf, settleIntents } from './sync.ts';
 import { loadTickedOpen, loadCollapsedCategories } from './storage.ts';
@@ -282,7 +282,7 @@ export async function loadItems(listId: number | null, { prefetched = null }: { 
 
 export async function switchList(listId: number, container: HTMLElement) {
   // Die Pille gehoert zur Teilmenge EINER Liste (dieselbe Regel wie beim
-  // Seitenwechsel in router.js) - eine laufende Frist der alten Liste darf die
+  // Seitenwechsel in shell/router/render-page.ts) - eine laufende Frist der alten Liste darf die
   // neue nicht treffen (#1039).
   resetPillMachine();
   clearBulkPill();

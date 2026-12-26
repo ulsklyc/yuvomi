@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { googleTargetValue, caldavTargetValue, outlookTargetValue } from '/shared/sync-target.js';
+import { googleTargetValue, caldavTargetValue, outlookTargetValue } from '/shared/sync-target.ts';
 import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { localCalendarDisplayName } from './filters-model.ts';

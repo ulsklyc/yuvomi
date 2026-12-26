@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, fieldDefault, isEmptyMarkup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { scheduleMod, scheduleHooks } from '../state.ts';
 import { patternDaysExceedingCycleLength, findOverlappingActivePattern } from '../model.ts';
 import { canWrite, userName } from '../access.ts';
@@ -17,7 +17,7 @@ import { formField, patternFields } from '../form-fields.ts';
 import { patternDaysEditorHtml, updateCycleDayHeadersFor, dayRowFieldsHtml } from '../views/patterns.ts';
 import { wireEditorActions, syncPatternDayGroups, collectPatternDays } from './editor.ts';
 import type { SchedulePattern } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type PatternForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { is_active: HTMLInputElement } };
 

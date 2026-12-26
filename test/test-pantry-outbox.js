@@ -63,7 +63,7 @@ const dbmod = await import('../server/db.js');
 const { default: pantryRouter } = await import('../server/routes/pantry.js');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
-const { MAX_PANTRY_QUANTITY } = await import('../public/shared/pantry-units.js');
+const { MAX_PANTRY_QUANTITY } = await import('../public/shared/pantry-units.ts');
 const db = dbmod.get();
 const USER = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('owner', 'Owner', 'x', 'member')").run().lastInsertRowid;
 const app = express();
@@ -152,4 +152,24 @@ test('#3339/3: a session that ends (a 401, also the quiet one of the start) take
     assert.equal(storage.has(OUTBOX), !gone, String(run));
   }
   storage.clear();
+});
+
+test('#3388: bookingLanded enforces baseVersion + 1 when baseVersion is set, closing ABA', () => {
+  const versioned = {
+    batch: 7, base: 220, baseVersion: 2, net: -100,
+    booking: { kind: 'undo', amount: 30 }, unit: 'g', at: 1000, user: 4, page: 'p1',
+  };
+  assert.equal(O.expectedVersionAfterBooking(versioned), 3);
+  assert.equal(O.bookingLanded(versioned, 250, 3), true, 'exact stock and single version bump match');
+  assert.equal(O.bookingLanded(versioned, 250, 5), false, 'ABA (same stock, higher version) is rejected');
+  assert.equal(O.bookingLanded(versioned, 250, 2), false, 'unchanged version is rejected');
+  assert.equal(O.bookingLanded(versioned, 250, undefined), false, 'missing version is rejected when baseVersion is set');
+  assert.equal(O.bookingLanded(versioned, 220, 3), false, 'wrong stock is rejected even with matching version');
+
+  const legacy = {
+    batch: 7, base: 220, net: -100,
+    booking: { kind: 'undo', amount: 30 }, unit: 'g', at: 1000, user: 4, page: 'p1',
+  };
+  assert.equal(O.expectedVersionAfterBooking(legacy), null);
+  assert.equal(O.bookingLanded(legacy, 250, 5), true, 'legacy entry without baseVersion falls back to stock comparison');
 });

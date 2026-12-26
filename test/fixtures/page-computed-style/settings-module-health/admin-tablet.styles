@@ -1945,7 +1945,7 @@ main#component-root
                 user-select: none
                 color: rgb(29, 27, 23)
                 font-weight: 600
-          header.settings-leaf-header.settings-leaf-header--jump
+          header.settings-leaf-header
             display: grid
             box-sizing: border-box
             margin-top: 20px

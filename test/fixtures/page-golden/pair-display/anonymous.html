@@ -1,0 +1,70 @@
+
+<main id="component-root">
+  <main class="auth-page" id="main-content">
+    <div class="auth-hero auth-hero--compact">
+      <span aria-hidden="true" class="auth-hero__mark">
+        <svg aria-hidden="true" class="brand-mark" fill="none" focusable="false" viewBox="0 0 160 160">
+          <defs>
+            <linearGradient gradientUnits="userSpaceOnUse" id="yuvomi-brand-mark-1" x1="0" x2="160" y1="0" y2="160">
+              <stop class="brand-mark__from" offset="0%">
+              </stop>
+              <stop class="brand-mark__to" offset="100%">
+              </stop>
+            </linearGradient>
+          </defs>
+          <rect fill="url(#yuvomi-brand-mark-1)" height="160" rx="36" width="160">
+          </rect>
+          <g class="brand-mark__circles">
+            <circle cx="64" cy="72" r="27">
+            </circle>
+            <circle cx="100" cy="78" r="25">
+            </circle>
+            <circle cx="80" cy="106" r="24">
+            </circle>
+          </g>
+        </svg>
+      </span>
+      <p class="auth-hero__title">
+        Yuvomi
+      </p>
+    </div>
+    <div class="auth-card card card--padded">
+      <h1 class="auth-card__title">
+        Tablet koppeln
+      </h1>
+      <p class="auth-card__intro">
+        Gib den Kopplungscode ein, den die Einstellungen anzeigen.
+      </p>
+      <form autocomplete="off" class="auth-form" id="pair-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="pair-code">
+            Kopplungscode
+          </label>
+          <input :value autocapitalize="characters" autocorrect="off" class="form-input" id="pair-code" inputmode="text" maxlength="14" required spellcheck="false" type="text">
+          <p class="form-hint">
+            Zehn Zeichen, Groß- und Kleinschreibung egal.
+          </p>
+          <div class="form-error" hidden id="pair-error" role="alert" tabindex="-1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pair-label">
+            Name dieses Geräts
+          </label>
+          <input :value class="form-input" id="pair-label" maxlength="120" type="text">
+          <p class="form-hint">
+            Hilft später zu erkennen, welches Gerät gemeint ist.
+          </p>
+        </div>
+        <button class="auth-form__submit btn btn--primary" type="submit">
+          Koppeln
+        </button>
+      </form>
+      <p class="auth-form__forgot">
+        <a data-link href="/login">
+          Zurück zur Anmeldung
+        </a>
+      </p>
+    </div>
+  </main>
+</main>

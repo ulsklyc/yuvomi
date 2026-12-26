@@ -216,6 +216,12 @@ export function authenticateApiToken(req: TokenRequest) {
       -- also ist ein Token eines Ehemaligen ein Geheimnis in seiner Hand, auch
       -- wenn es als ein anderes Konto handelt.
       AND ${activeAccountSql('creator')}
+      -- Fuer ein ANDERES Konto handelt es nur, solange der Aussteller
+      -- Administrator ist: nur der darf es ausstellen. Das eigene Token bleibt
+      -- und traegt die Rolle, die sein Subjekt jetzt hat. Die Herabstufung
+      -- widerruft (users-shared.ts, revokeIssuedAccess); diese Zeile haelt es
+      -- auch fuer eine Zeile aus einer Sicherung.
+      AND (creator.id = subject.id OR creator.role = 'admin')
     WHERE t.token_hash = ?
       AND ${apiTokenUsableSql('t')}
   `).get(tokenHash);

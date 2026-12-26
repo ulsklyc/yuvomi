@@ -55,6 +55,8 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');
+const { deleteCategory, renameCategory } = await import('../public/components/category-manager/mutations.ts');
+const { rowActionsHtml } = await import('../public/components/category-manager/markup.ts');
 
 const item = (over = {}) => ({
   id: 10, list_id: 1, name: 'Milch', quantity: '1', category: 'Sonstiges', is_checked: 0,
@@ -395,7 +397,7 @@ test('Der offene Dialog bekommt die frische Auswahl: Kategorie, Zielliste und La
  * Einen Artikel loeschen und das Undo-Fenster ablaufen lassen.
  *
  * Der Loader ersetzt `scheduleUndoableDelete` durch einen Stub, der `commit`
- * und `restore` herausgibt. `ablauf` tut damit, was `finish` in utils/ux.js
+ * und `restore` herausgibt. `ablauf` tut damit, was `finish` in utils/undo-delete.ts
  * tut: commit, und bei einem Wurf restore mit dem Fehler - beim Verlassen der
  * Seite (`keepalive`) ohne restore. Die vier Zeilen dort faehrt diese Suite
  * also NICHT selbst.
@@ -603,7 +605,7 @@ function speicherFuellen() {
  * Die aktive Liste ueber den delegierten Klick-Handler der Seite loeschen
  * (`data-action="delete-list"`), samt Rueckfrage (der Loader sagt Ja) und dem
  * Wechsel auf die Nachbarliste. Das Undo-Fenster ist derselbe Stub wie beim
- * Artikel: `ablauf` tut, was `finish` in utils/ux.js tut.
+ * Artikel: `ablauf` tut, was `finish` in utils/undo-delete.ts tut.
  */
 async function listeLoeschen({ keepalive = false } = {}) {
   const handlers = {};
@@ -758,7 +760,7 @@ for (const [name, err, satz, laedtNach] of [
 async function imVerwalterLoeschen(open, zeile) {
   const { manager, ereignisse } = await verwalterOeffnen(open);
   manager._cats = [zeile, { id: 99, name: 'Bleibt' }];
-  await manager._delete(String(zeile.id));
+  await deleteCategory(manager, String(zeile.id));
   // Der Zuhoerer der Seite laedt asynchron nach; das Ereignis wartet nicht auf ihn.
   for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
   return { ereignisse, zeilen: manager._cats.map((c) => c.id) };
@@ -850,11 +852,11 @@ for (const v of VERWALTER) {
       const form = { dataset: { group: '' }, querySelector: (sel) => (sel === 'input' ? input : null) };
       await manager._onSubmit({ preventDefault() {}, target: { closest: (sel) => (sel === '.cat-add-form' ? form : null) } });
       globalThis.__promptModal = () => 'Anders';
-      try { await manager._rename(String(v.zeile.id)); } finally { delete globalThis.__promptModal; }
+      try { await renameCategory(manager, String(v.zeile.id)); } finally { delete globalThis.__promptModal; }
       // Seit R19 stehen die vier Aktionen im Mehr-Menue der Zeile (hoechstens
       // zwei sichtbare Zeilenaktionen plus Mehr) - ihr Name ist der Text des
       // Menueeintrags, nicht mehr das aria-label eines Icon-Knopfs.
-      knopfnamen = [...manager._rowActionsHtml('Anders', { isFirst: true, isLast: true })
+      knopfnamen = [...rowActionsHtml(manager, 'Anders', { isFirst: true, isLast: true })
         .matchAll(/role="menuitem"[^>]*>\s*<i [^>]*><\/i>\s*<span>([a-zA-Z.]+)\{/g)].map((m) => m[1]);
       for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
     });

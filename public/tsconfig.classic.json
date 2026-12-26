@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "es2015",
+    "lib": ["es2015", "dom"],
+    "types": [],
+    "allowJs": true, "checkJs": true, "strict": true, "noEmit": true, "incremental": false, "skipLibCheck": true
+  },
+  "files": [
+    "./browser-floor.js",
+    "./night-hours.js",
+    "./theme-init.js",
+    "./lang-init.js",
+    "./static-page-title.js",
+    "./boot-fetch.js",
+    "./lucide-scope.js",
+    "../types/globals.d.ts"
+  ]
+}

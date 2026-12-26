@@ -17,9 +17,9 @@ import assert from 'node:assert/strict';
 import { withBudget, entryRow, settle } from './budget-harness.js';
 import { stylesheet, token, sheet, elementOf, DESKTOP, PHONE } from './css-cascade.js';
 import { mediaQueries } from './overview-harness/stage.js';
-import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.js';
-import { sharePercent } from '../public/utils/money.js';
-import { contrastRatio } from '../public/utils/contrast.js';
+import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.ts';
+import { sharePercent } from '../public/utils/money.ts';
+import { contrastRatio } from '../public/utils/contrast.ts';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
@@ -263,6 +263,39 @@ test('die Statistik wiederholt die Uebersicht nicht: Vergleich je Kategorie gege
     assert.match(text(trend), /\+200,00 €/);
     assert.match(text($(page, '.budget-stats__compare-note')), /budget\.statsCompareNote\{"period":"September 2026"\}/);
   });
+});
+
+test('#2063: off the calendar month the comparison note names the previous period with its days', async () => {
+  const answers = { '/preferences': { data: { currency: 'EUR', budget_month_start: 27 } } };
+  const months = { '2026-10': { ...OKTOBER, from: '2026-09-27', to: '2026-10-26' }, '2026-09': { ...SEPTEMBER, from: '2026-08-27', to: '2026-09-26' } };
+  await withStats(months, async (page) => {
+    assert.match(text($(page, '.budget-stats__compare-note')), /September 2026 \([^)]*27[^)]*-[^)]*26[^)]*\)/);
+  }, { answers });
+});
+
+test('#2063: the budget year stands with its days, in the head and in the comparison; the stats answer decides them', async () => {
+  const yearOf = (/** @type {string} */ from, /** @type {string} */ to) => ({ ...OKTOBER, range: 'year', from, to });
+  const answers = {
+    // The page still believes in the calendar month: the start day changed after it was opened.
+    '/preferences': { data: { currency: 'EUR', budget_month_start: 1 } },
+    '/budget/stats': (/** @type {string} */ path) => {
+      const q = new URL(path, 'http://x').searchParams;
+      if (q.get('range') !== 'year') return { data: { ...structuredClone(OKTOBER), from: '2026-09-27', to: '2026-10-26' } };
+      return { data: (q.get('anchor') ?? '') < '2025-12-27' ? yearOf('2024-12-27', '2025-12-26') : yearOf('2025-12-27', '2026-12-26') };
+    },
+  };
+  await withStats(MONATE, async (page) => {
+    const head = () => text($(page, '#budget-label'));
+    assert.match(head(), /^Oktober 2026\s.*27.*26/, head());
+    await page.tap('[data-stats-range="year"]');
+    await page.quiet();
+    assert.match(head(), /^2026\s.*2025-12-27.*2026-12-26/, head());
+    assert.match(text($(page, '.budget-stats__compare-note')), /2025 \([^)]*2024[^)]*2025[^)]*\)/);
+    // On the phone the label is 96px between the arrows and the days of a year take 140px on one line.
+    const css = stylesheet('../public/styles/budget.css');
+    assert.equal(css.value($(page, '.budget-nav__days'), 'white-space', { env: PHONE }), 'normal');
+    assert.equal(css.value($(page, '.budget-nav__days'), 'white-space', { env: DESKTOP }), 'nowrap');
+  }, { answers });
 });
 
 test('jeder Block misst nach seinem eigenen Maximum; Betraege stehen ohne Vorzeichen', async () => {

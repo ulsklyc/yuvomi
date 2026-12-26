@@ -1,13 +1,13 @@
 import { html, nothing } from 'lit-html';
 import { t, formatTime, getLocale, getNumberFormat } from '/i18n.js';
-import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
-import { relativeDateLabel } from '/utils/day-label.js';
-import { initials } from '/utils/initials.js';
-import { todayKey as householdToday } from '/shared/date.js';
+import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
+import { relativeDateLabel } from '/utils/day-label.ts';
+import { initials } from '/utils/initials.ts';
+import { todayKey as householdToday } from '/shared/date.ts';
 import { findSettingsLeaf } from '/settings/registry.ts';
-import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
-import { MODULE_ICON } from '/nav-icons.js';
-import { shiftTypeLabel } from '/utils/shift-label.js';
+import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
+import { MODULE_ICON } from '/nav-icons.ts';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } from '../events.ts';
 import { TILE_PARTS, tileSpan } from '../tile-grid.ts';
 import { widgetHeader } from '../tile-parts.ts';
@@ -147,7 +147,7 @@ function familyNameList(names: string[]) {
 
 /* „VERWALTEN" FUEHRT AN EIN FESTES BLATT, ODER NIRGENDWOHIN (Re-Critique
  * 2026-09-27, A7 P1-1). Der Link zeigte auf `/settings`, und die Wurzel stellt
- * das zuletzt besuchte Blatt wieder her (pages/settings.js): nach einem Besuch
+ * das zuletzt besuchte Blatt wieder her (pages/settings/index.ts): nach einem Besuch
  * der Darstellung landete „Verwalten" dort. Das Ziel ist deshalb das Blatt
  * selbst, und ob es erscheint, entscheidet DERSELBE Guard, der das Blatt
  * oeffnet (`findSettingsLeaf`) - wer es nicht oeffnen darf, bekaeme sonst einen
@@ -178,7 +178,7 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
   // kommen vom Server; der Client prueft kein Verfallsdatum mehr.
   const availByUser = new Map<number, AvailabilityRow>(
     (Array.isArray(data?.familyStatuses) ? data.familyStatuses : [])
-      .map((/** @type {import('/components/availability-modal.js').AvailabilityRow} */ r) => [r.user_id, r])
+      .map((/** @type {import('/components/availability-modal.ts').AvailabilityRow} */ r) => [r.user_id, r])
   );
   // Eigene Termine je Mitglied (#1449): die Liste der Kachel ist bei fuenf
   // Kommenden gedeckelt und traegt deren „nur meine". Ein aelterer Server ohne

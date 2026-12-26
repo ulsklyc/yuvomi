@@ -2,7 +2,7 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
+import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { state } from './state.ts';
 import { checkedOf, heldRows } from './sync.ts';
 import type { ShoppingItem } from './types.ts';

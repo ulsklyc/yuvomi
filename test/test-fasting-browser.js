@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// A closed dialog says the server answered, not that the page behind it is drawn again:
+// the button of the next step may come one answer later.
 async function clickFasting(page, selector) {
+  await page.waitForSelector(selector);
   const exposed = await page.$eval(selector, async (el) => {
     el.scrollIntoView({ block: 'center', behavior: 'instant' });
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -13,7 +16,7 @@ async function clickFasting(page, selector) {
 // "Fasten starten" ist seit R23 D14 der FAB der Gesundheit (nur ohne laufendes
 // Fasten und nur bei mir); im Ring steht `[data-fasting-action]` nur noch als
 // "Beenden". Angedockt traegt der FAB seinen Satz in `data-action-label`,
-// schwebend im `aria-label` (utils/fab.js fabActionLabel).
+// schwebend im `aria-label` (utils/fab.ts fabActionLabel).
 const FAB = '#health-fab:not([hidden])';
 const fabLabel = (page) => page.$eval(FAB, (el) => el.dataset.actionLabel || el.getAttribute('aria-label'));
 const MORE = '[popovertarget="fasting-more-menu"]';
@@ -31,8 +34,11 @@ async function openFastingSettings(page) {
   await page.waitForSelector('.modal-panel [data-fasting-preferences] [data-fasting-preset]');
   await settle(page);
 }
+// Im Dokument geklickt, nicht per Maus: die Einstellungen speichern sofort, und
+// ist die Antwort da, waechst das Blatt - der Knopf rueckte 39px hoch, waehrend
+// die Maus noch auf seine alte Mitte zielte, und das Blatt blieb offen.
 async function closeFastingSettings(page) {
-  await page.click('.modal-panel [data-action="close-modal"]');
+  await page.$eval('.modal-panel [data-action="close-modal"]', (/** @type {any} */ el) => el.click());
   await page.waitForFunction(() => !document.querySelector('.modal-panel'));
 }
 import { mkdirSync } from 'node:fs';
@@ -71,6 +77,41 @@ test('overlapping fasting renders discard stale responses and keep one timer', a
     });
     assert.equal(count, 1);
     await page.close();
+  } finally { await harness.close(); }
+});
+
+// The settings save by themselves, and whoever changes one closes the sheet right after:
+// the button still stands where it was when the answer arrives (#3557). The ready card on
+// the page has the same line, above its own buttons.
+test('the answer to a saved setting moves neither the close button of the sheet nor the buttons of the card', async () => {
+  const harness = await startHarness();
+  const CARD = '[data-fasting-goal-host]', EARLIER = '[data-fasting-earlier]', CLOSE = '.modal-panel [data-action="close-modal"]';
+  try {
+    for (const device of ['desktop', 'mobile']) {
+      await harness.reset();
+      const page = await openPage(harness, { device, locale: 'cs' });
+      const centre = (/** @type {string} */ selector) => page.$eval(selector, (/** @type {Element} */ el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      // The line gets its text and its place in one step: no need to wait any longer.
+      const saved = (/** @type {string} */ scope) => page.waitForFunction((/** @type {string} */ s) => document.querySelector(`${s} [data-fasting-preferences-status]`)?.textContent === 'Uloženo', {}, scope);
+      await gotoRoute(page, '/health/fasting');
+      await page.waitForSelector(EARLIER);
+      const earlier = await centre(EARLIER);
+      await page.click(`${CARD} [data-fasting-preset="12"]`);
+      await saved(CARD);
+      assert.deepEqual(await centre(EARLIER), earlier, `${device}: the button below the goal`);
+
+      await openFastingSettings(page);
+      const close = await centre(CLOSE);
+      await page.select('.modal-panel [data-fasting-zone-mode]', 'educational');
+      await saved('.modal-panel');
+      assert.deepEqual(await centre(CLOSE), close, `${device}: the close button`);
+      await page.mouse.click(close.x, close.y);
+      await page.waitForFunction(() => !document.querySelector('.modal-panel'));
+      await page.close();
+    }
   } finally { await harness.close(); }
 });
 

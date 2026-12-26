@@ -76,6 +76,7 @@ const EXPECTED = [
   'PATCH /schedules/:id',
   'DELETE /schedules/:id',
   'GET /medications/:id/logs',
+  'GET /logs',
   'POST /medications/:id/logs',
   // Korrigieren und Zuruecknehmen (#701): take/skip waren zwei Einbahnstrassen,
   // und die falsche Uhrzeit stand auch im Export.

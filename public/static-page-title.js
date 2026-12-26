@@ -1,3 +1,4 @@
+// @ts-check
 // Der <title> der statischen Seiten in ihrer Sprache (browser-too-old.html,
 // offline.html). Beide tragen ihre Texte fest auf Deutsch und Englisch, je in
 // einem Block `<div class="copy" lang="xx" data-title="...">`; welcher Block

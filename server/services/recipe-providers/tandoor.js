@@ -17,7 +17,7 @@
  *               server/utils/ssrf.js, ./categorize.js
  */
 import { categorizeIngredient } from './categorize.js';
-import { servingsFrom } from './markup-text.js';
+import { numberedSteps, servingsFrom } from './markup-text.js';
 import { safeRequest } from '../../utils/http.js';
 import { createGuardedLookup } from '../../utils/ssrf.js';
 // Opt-in RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK: one place for both adapters and
@@ -85,12 +85,39 @@ function flattenIngredient(ing) {
   return { name, quantity, category };
 }
 
+// Step.instructions_markdown is HTML with the step's `{{ ingredients[n] }}`
+// templates already resolved, the numbers and plurals left as two Vue tags
+// (cookbook/helper/template_helper.py). Stripped as tags they would take the
+// quantities with them, so they become text first; markupToText() does the rest
+// and decodes the escaped attribute values.
+/** @param {string} html */
+function fillTemplateTags(html) {
+  const attr = (/** @type {string} */ attrs, /** @type {string} */ name) => new RegExp(`(?:^|\\s)${name}=(["'])(.*?)\\1`).exec(attrs)?.[2] ?? '';
+  return html
+    .replace(/<scalable-number\b([^>]*)>(?:<\/scalable-number>)?/g, (/** @type {string} */ _m, /** @type {string} */ attrs) => {
+      const value = Number.parseFloat(attr(attrs, 'v-bind:number'));
+      return Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '';
+    })
+    .replace(/<plural-name\b([^>]*)>(?:<\/plural-name>)?/g, (/** @type {string} */ _m, /** @type {string} */ attrs) => (
+      attr(attrs, 'v-bind:amount') === '1.0' ? attr(attrs, 'singular') : attr(attrs, 'plural')
+    ));
+}
+
+// Tandoor's steps carry `name` (shown as a header unless show_as_header is off)
+// and the instruction. A step without instruction is an ingredient group, not a
+// step of the method - its name alone is not one either.
+function toSourceStep(/** @type {any} */ step) {
+  const text = fillTemplateTags(String(step.instructions_markdown ?? step.instruction ?? ''));
+  return { title: text.trim() && step.show_as_header !== false ? step.name : '', text };
+}
+
 export class TandoorAdapter {
   constructor(account) {
     this.provider = 'tandoor';
     // Stand der Abbildung getRecipe() -> recipes (siehe MealieAdapter): 1 =
-    // Portionen aus `servings` (#2355). Bestandsspiegel holen sie einmal nach.
-    this.mirrorFormat = 1;
+    // Portionen aus `servings` (#2355), 2 = Zubereitung aus den steps (#1751).
+    // Bestandsspiegel holen sie einmal nach.
+    this.mirrorFormat = 2;
     this.base = String(account.base_url || '').replace(/\/+$/, '');
     this.token = account.api_token;
     this.linkBase = String(account.external_url || account.base_url || '').replace(/\/+$/, '');
@@ -169,6 +196,7 @@ export class TandoorAdapter {
       slug: detail.image || null,
       title: detail.name,
       notes: detail.description || null,
+      preparation: numberedSteps((detail.steps || []).map(toSourceStep)),
       hasImage: Boolean(detail.image),
       servings: servingsFrom(detail.servings),
       ingredients,

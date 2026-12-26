@@ -5,7 +5,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { renderMarkdownLight } from '/utils/html.js';
+import { renderMarkdownLight } from '/utils/html.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import { CHECKLIST_OPTS, categoryScopeLabel } from '../common.ts';
 import type { Note, NoteCategory } from '../types.ts';

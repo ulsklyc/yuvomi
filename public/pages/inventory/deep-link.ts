@@ -49,7 +49,7 @@ function revealItem(id: string | number) {
 }
 
 /**
- * Unter der Schwelle: das Blatt eines Gegenstands (utils/master-detail.js,
+ * Unter der Schwelle: das Blatt eines Gegenstands (utils/master-detail.ts,
  * `openNarrow`). openItemDetail() laedt erst den Verlauf - das Signal des
  * Bausteins bricht ab, wenn in der Zeit Zurueck gedrueckt, das Fenster breit
  * oder die Seite verlassen wurde; dann geht kein altes Blatt mehr auf.
@@ -61,7 +61,7 @@ export function openItemNarrow(id: string | number, _trigger?: unknown, { signal
 }
 
 /**
- * Die Darstellung hat gewechselt (utils/master-detail.js, `onModeChange`).
+ * Die Darstellung hat gewechselt (utils/master-detail.ts, `onModeChange`).
  *
  * Ein `?open=` vom Telefon oeffnet nichts (kein Blatt beim Laden), der
  * Baustein merkt sich die ID. Wird das Fenster breiter, zeichnet er das

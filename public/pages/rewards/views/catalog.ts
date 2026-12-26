@@ -7,7 +7,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { rowActionHtml } from '/utils/row-action.js';
+import { rowActionHtml } from '/utils/row-action.ts';
 import { state } from '../state.ts';
 import { isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, emptyState, icons, balances, redeemVerb } from '../common.ts';
 import { openRedeemModal } from '../dialogs/redeem.ts';

@@ -72,7 +72,7 @@ function syncReminder(item) {
 
   // Bereits vergangene Erinnerungstermine nicht anlegen (Design-Doc §4): sonst
   // nagt ein zurückdatiertes Altgerät sofort nach dem Anlegen. remind_at ist
-  // naiv-UTC (siehe public/utils/reminder-offset.js) - ein 'Z'-Suffix macht den
+  // naiv-UTC (siehe public/utils/reminder-offset.ts) - ein 'Z'-Suffix macht den
   // Vergleich gegen Date.now() korrekt statt einen zweiten Zeitzonen-Offset einzuführen.
   if (new Date(`${remindAt}Z`).getTime() <= Date.now()) return;
 

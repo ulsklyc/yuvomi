@@ -3,15 +3,15 @@
  */
 
 import { api } from '/api.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
-import { collapseRow } from '/utils/list-motion.js';
+import { collapseRow } from '/utils/list-motion.ts';
 import { state } from './state.ts';
-import { readOnly } from './common.ts';
+import { mayChangeBirthday } from './common.ts';
 import { updateBirthdayBadge } from './data.ts';
 import { renderList } from './views/list.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Löschen mit Undo statt Bestätigungsdialog: ein Geburtstag ist ein Datum ohne
 // Verlauf und hängt an nichts, was mitgelöscht würde. Damit folgt das Modul
@@ -23,10 +23,10 @@ import { showToast } from '/utils/toast-show.js';
 // Undo nur den lokalen State wieder her — der Eintrag war serverseitig weg und
 // verschwand beim nächsten Reload still.
 export function deleteBirthday(id: number) {
-  if (readOnly()) return;
   const index = state.birthdays.findIndex((b) => b.id === id);
   if (index === -1) return;
   const birthday = state.birthdays[index];
+  if (!mayChangeBirthday(birthday)) return;
 
   state.birthdays = state.birthdays.filter((b) => b.id !== id);
   updateBirthdayBadge();

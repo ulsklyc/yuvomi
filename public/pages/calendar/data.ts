@@ -5,17 +5,17 @@
 
 import { api } from '/api.js';
 import { setWeekStart } from '/i18n.js';
-import { weekStartIndex, addLocalDays } from '/shared/date.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.js';
+import { weekStartIndex, addLocalDays } from '/shared/date.ts';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.ts';
 import { calHooks, calState, calendarLoads, state, wasteLoads } from './state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarPreferences, CalendarScheduleEntry, CalendarScheduleWarning, CalendarTask, CalendarWasteOccurrence } from './state.ts';
 import { addDays, getRangeForView } from './dates.ts';
 import { UP_NEXT_DAYS, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { filterTasksForCalendar } from './day-items.ts';
 import { scheduleCrossesMidnight } from './overlays.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // API

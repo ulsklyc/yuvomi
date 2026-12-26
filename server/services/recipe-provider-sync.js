@@ -74,7 +74,7 @@ export class RecipeProviderAccountGoneError extends Error {
 /**
  * Der gespeicherte Sync-Stand eines Spiegel-Rezepts (#2363): Providers updatedAt,
  * bei einem Adapter mit `mirrorFormat` mit angehaengter Formatnummer. Spiegelt
- * ein Adapter nach einem Update mehr Felder (Mealie: Schritte in notes), passt
+ * ein Adapter nach einem Update mehr Felder (Mealie: Schritte in preparation), passt
  * der alte Stand nicht mehr, und jedes Bestandsrezept wird genau einmal neu
  * geholt - ohne Migration. Der Wert ist auch die Bildversion (?v=, ETag in
  * routes/recipes.js); dort ist er nur ein undurchsichtiger Schluessel, der
@@ -175,11 +175,11 @@ async function syncAccount(conn, account) {
   }
 
   const insRecipe = conn.prepare(`
-    INSERT INTO recipes (title, notes, recipe_url, created_by, provider_account_id, provider_recipe_id, provider_updated_at, provider_slug, provider_has_image, servings)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO recipes (title, notes, preparation, recipe_url, created_by, provider_account_id, provider_recipe_id, provider_updated_at, provider_slug, provider_has_image, servings)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const updRecipe = conn.prepare(`
-    UPDATE recipes SET title = ?, notes = ?, recipe_url = ?, provider_updated_at = ?, provider_slug = ?, provider_has_image = ?, servings = ? WHERE id = ?
+    UPDATE recipes SET title = ?, notes = ?, preparation = ?, recipe_url = ?, provider_updated_at = ?, provider_slug = ?, provider_has_image = ?, servings = ? WHERE id = ?
   `);
   const updUrl = conn.prepare('UPDATE recipes SET recipe_url = ? WHERE id = ?');
   const delIngredients = conn.prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?');
@@ -212,12 +212,12 @@ async function syncAccount(conn, account) {
       const servings = detail.servings ?? null;
       let id;
       if (current) {
-        updRecipe.run(detail.title, detail.notes || null, recipeUrl, syncStamp(adapter, detail.updatedAt), detail.slug, hasImage, servings, current.id);
+        updRecipe.run(detail.title, detail.notes || null, detail.preparation || null, recipeUrl, syncStamp(adapter, detail.updatedAt), detail.slug, hasImage, servings, current.id);
         id = current.id;
         updated++;
       } else {
         const result = insRecipe.run(
-          detail.title, detail.notes || null, recipeUrl,
+          detail.title, detail.notes || null, detail.preparation || null, recipeUrl,
           account.created_by, account.id, detail.id, syncStamp(adapter, detail.updatedAt), detail.slug, hasImage, servings,
         );
         id = Number(result.lastInsertRowid);

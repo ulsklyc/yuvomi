@@ -115,6 +115,7 @@ test('GET /workers: can_manage folgt derselben Grenze wie POST /worker (#1976-Ne
     [MEM, false, 'Mitglied mit Schreibrecht am Modul'],
     [MEM_READ, false, 'Mitglied mit Leserecht'],
     [TOKEN_READ, false, 'Admin-Token mit nur housekeeping:read'],
+    [{ ...TOKEN_READ, authScopes: ['housekeeping:write'] }, false, 'Admin-Token mit housekeeping:write'],
     [{ id: ADMIN, role: 'admin', moduleAccess: { housekeeping: 'read' } }, false, 'Admin, dem das Modul nur lesend zusteht'],
   ];
   for (const [as, erwartet, wer] of faelle) {
@@ -166,7 +167,7 @@ test('POST /worker: Admin legt Tages-Worker an -> 201 und erscheint in /workers'
 });
 
 // Re-Critique 2026-09-28 (P9): ein neues Profil ohne eigene Farbwahl bekommt
-// die Vorgabe der geteilten Startpalette (utils/color.js USER_COLOR_DEFAULT),
+// die Vorgabe der geteilten Startpalette (utils/color.ts USER_COLOR_DEFAULT),
 // nicht mehr #7C3AED - im Dark exakt die Flaeche des Primaerknopfs. Ein
 // bestehendes Profil behaelt beim Speichern ohne Farbfeld seine Farbe.
 test('POST /worker: neues Profil ohne Farbwahl -> Startpalette statt Markenviolett; Bestand bleibt', async () => {
@@ -881,6 +882,8 @@ test('ein verschobener Besuch wird zum Provider nachgezogen', async () => {
   // Event ohne Kalenderzuordnung hoch und stellt die Zeile danach auf 'apple'.
   // Ab da erreicht ihn nur noch outbound_dirty (#632).
   setConfig('apple_caldav_url', 'https://caldav.icloud.com/');
+  setConfig('apple_username', 'someone');
+  setConfig('apple_app_password', 'placeholder');
   const row = db.prepare('SELECT calendar_event_id FROM housekeeping_work_sessions WHERE id = ?').get(LOCALIZED_SESSION);
   db.prepare(`
     UPDATE calendar_events
@@ -1956,7 +1959,7 @@ test('Umstellnacht: zwei zonenlose Besuche bleiben zwei Zeitpunkte - der spaeter
 ));
 
 test('Sekundenbruchteile: eine zonenlose Zeile behaelt ihren Zeitpunkt auf die Millisekunde (Review)', () => atHouseholdClock(
-  // Die Umrechner in shared/timezone.js rechneten den Bruchteil einer zonenlosen
+  // Die Umrechner in shared/timezone.ts rechneten den Bruchteil einer zonenlosen
   // Zeile doppelt (#1658): '…T23:59:59.900' kam im UTC-Haushalt als 00:00:00.800 des
   // Folgetags heraus - nicht mehr heute, nicht mehr in diesem Monat, und
   // '…T10:00:00.600' galt als spaeter als '…T10:00:01.000Z'.

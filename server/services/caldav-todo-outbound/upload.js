@@ -85,6 +85,10 @@ function todoAttemptState(conn, module, attempt) {
  *
  * Der Beleg ist die lokale Notiz, nicht die UID. Frisch je Objekt gefragt: die
  * Zeile kann fallen, während der Lauf noch den Server liest.
+ *
+ * Ein Lesefehler wirft (#3181): "keine Notiz" holte einen gelöschten Eintrag
+ * zurück. Der Aufrufer fragt VOR seinem catch je Eintrag - ein dort
+ * übersprungener zählte nicht als gesehen, und der Prune löschte seine Zeile.
  * @param {Connection} conn
  */
 export function isUnbookedOwnUpload(conn, module, uid, listUrl) {
@@ -105,13 +109,7 @@ export function isUnbookedOwnUpload(conn, module, uid, listUrl) {
   const own = !!parsed && ['task', 'item'].includes(parsed.kind) && parsed.installation !== null;
   const kinds = own && parsed.kind === 'task' ? ['task', 'item'] : ['item'];
   moduleDef(module);
-  let attempts;
-  try {
-    attempts = kinds.flatMap((kind) => uploadAttemptsAt(conn, { source: 'caldav', kind, uid, collectionUrl: listUrl }));
-  } catch (err) {
-    log.warn(`Upload notes are not readable (${err.message}); treating them as none.`);
-    return false;
-  }
+  const attempts = kinds.flatMap((kind) => uploadAttemptsAt(conn, { source: 'caldav', kind, uid, collectionUrl: listUrl }));
   return attempts.some(
     (attempt) => todoAttemptState(conn, attempt.kind === 'item' ? 'shopping' : 'tasks', attempt) !== 'mirrored'
   );
@@ -130,18 +128,12 @@ export function isUnbookedOwnUpload(conn, module, uid, listUrl) {
  * der Prune darf die Zeile deshalb nicht vorher abräumen.
  *
  * Dieselbe Frage wie dort an die Zeile, aus dem Stand von jetzt; Notizen der
- * Art `task` zählen nie.
+ * Art `task` zählen nie. Ein Lesefehler wirft wie bei isUnbookedOwnUpload
+ * (#3181): mit "nein" räumte der Prune die Zeile ab.
  * @param {Connection} conn
  */
 export function leftoverHoldsCarriedItem(conn, uid, listUrl) {
-  let attempts;
-  try {
-    attempts = uploadAttemptsAt(conn, { source: 'caldav', kind: 'item', uid, collectionUrl: listUrl });
-  } catch (err) {
-    log.warn(`Upload notes are not readable (${err.message}); treating them as none.`);
-    return false;
-  }
-  return attempts.some((attempt) => {
+  return uploadAttemptsAt(conn, { source: 'caldav', kind: 'item', uid, collectionUrl: listUrl }).some((attempt) => {
     const row = reloadRow(conn, 'shopping', attempt.row_id);
     return !!row && row.external_source === 'caldav' && row.external_uid === attempt.uid;
   });

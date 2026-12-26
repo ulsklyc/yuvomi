@@ -284,9 +284,8 @@ test('#2375: was die Metrik listet oder die Umrechnung kennt, geht durch und ble
     { type: 'temp', value_num: 37, unit: 'C' }, { type: 'temp', value_num: 98, unit: 'f' },
     { type: 'spo2', value_num: 97, unit: '%' }, { type: 'sleep', value_num: 7.5, unit: 'h' },
     { type: 'bp', value_num: 120, value_num2: 80, unit: 'mmHg' }, { type: 'bp', value_num: 120, value_num2: 80, unit: 'MMHG' },
-    // `unit` bleibt optional, und ein Typ ohne Metrik hat keine Einheitenliste.
+    // `unit` bleibt optional (#2429: die Grenzen gelten dann in der ersten Einheit).
     { type: 'mood', value_num: 3 }, { type: 'weight', value_num: 80 },
-    { type: 'hr', value_num: 60, unit: 'bpm' },
   ]) {
     const res = await call('POST', '/vitals', { ...body, measured_at: at });
     assert.equal(res.status, 201, JSON.stringify(body));
@@ -380,6 +379,77 @@ test('#2375: PATCH auf einer gueltigen Zeile prueft die Einheit und den Typwechs
   res = await call('PATCH', `/vitals/${id}`, { type: 'temp' });
   assert.deepEqual([res.status, res.body.reason], [400, 'health_vital_unit_invalid'], 'kg ist keine Temperatur');
   res = await call('PATCH', `/vitals/${id}`, { type: 'temp', unit: '°C', value_num: 37 });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+});
+
+// #2429: die Grenzen stehen je Einheit, und eine Messung ohne Einheit fand
+// keine - 6500 (kg) wurde gespeichert. Sie wird jetzt in der ersten Einheit der
+// Messart GEPRUEFT; gespeichert bleibt, was kam (keine Einheit).
+test('#2429: ohne Einheit gelten die Grenzen der ersten Einheit, gespeichert wird keine', async () => {
+  asA();
+  const at = '2026-06-05T08:00';
+  const before = db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n;
+  for (const body of [
+    { type: 'weight', value_num: 6500 },
+    { type: 'weight', value_num: 6500, unit: null },
+    { type: 'weight', value_num: 6500, unit: '' },
+    { type: 'weight', value_num: 6500, unit: '   ' },
+    { type: 'weight', value_num: 0 },
+    { type: 'temp', value_num: 98.6 },
+    { type: 'glucose', value_num: 5000 },
+    { type: 'glucose', value_num: 5.5 },
+  ]) {
+    const res = await call('POST', '/vitals', { ...body, measured_at: at });
+    assert.deepEqual([res.status, res.body.reason], [400, 'health_vital_out_of_range'], JSON.stringify(body));
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n, before, 'nichts geschrieben');
+  const named = await call('POST', '/vitals', { type: 'glucose', value_num: 5.5, measured_at: at });
+  assert.match(named.body.error, /no unit.*mg\/dL/i, 'der Aufrufer erfaehrt, in welcher Einheit geprueft wurde');
+  for (const body of [
+    { type: 'weight', value_num: 80 }, { type: 'temp', value_num: 37 }, { type: 'glucose', value_num: 95 },
+    { type: 'height', value_num: 180 }, { type: 'bp', value_num: 120, value_num2: 80 },
+  ]) {
+    const res = await call('POST', '/vitals', { ...body, measured_at: at });
+    assert.deepEqual([res.status, res.body.data?.unit], [201, null], JSON.stringify(body));
+  }
+});
+
+test('#2429: PATCH ohne Einheit prueft die Grenzen, eine Altzeile bleibt bearbeitbar', async () => {
+  asA();
+  const row = db.prepare(`INSERT INTO health_vitals (user_id, type, value_num, measured_at) VALUES (?, 'weight', 6500, '2020-03-01T08:00')`)
+    .run(userA).lastInsertRowid;
+  let res = await call('PATCH', `/vitals/${row}`, { value_num: 6500, note: 'Bestand' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  res = await call('PATCH', `/vitals/${row}`, { value_num: 6600 });
+  assert.deepEqual([res.status, res.body.reason], [400, 'health_vital_out_of_range']);
+
+  // Die Einheit zu leeren macht aus 1500 lb ein Gewicht, das niemand hat.
+  const lb = await call('POST', '/vitals', { type: 'weight', value_num: 1500, unit: 'lb', measured_at: '2026-06-05T08:00' });
+  res = await call('PATCH', `/vitals/${lb.body.data.id}`, { unit: null });
+  assert.deepEqual([res.status, res.body.reason], [400, 'health_vital_out_of_range']);
+});
+
+// #2429: `type` war freier Text. "Weight" oder "hr" wurden gespeichert und von
+// keiner Ansicht je gezeigt.
+test('#2429: POST und PATCH nehmen nur eine bekannte Messart, Altzeilen bleiben bearbeitbar', async () => {
+  asA();
+  const at = '2026-06-05T08:00';
+  const before = db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n;
+  for (const type of ['hr', 'Weight', 'constructor', '__proto__']) {
+    const res = await call('POST', '/vitals', { type, value_num: 60, measured_at: at });
+    // POST: die Liste steht im Schema, die Absage kommt vor der Route.
+    assert.deepEqual([res.status, res.body.reason, res.body.fields], [400, 'validation', [{ path: 'body/type', rule: 'enum' }]], type);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n, before, 'nichts geschrieben');
+
+  const created = await call('POST', '/vitals', { type: 'weight', value_num: 80, unit: 'kg', measured_at: at });
+  let res = await call('PATCH', `/vitals/${created.body.data.id}`, { type: 'hr' });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /type must be one of: bp, glucose, weight/);
+
+  const old = db.prepare(`INSERT INTO health_vitals (user_id, type, value_num, unit, measured_at) VALUES (?, 'hr', 60, 'bpm', '2020-03-01T08:00')`)
+    .run(userA).lastInsertRowid;
+  res = await call('PATCH', `/vitals/${old}`, { type: 'hr', value_num: 61, note: 'Bestand' });
   assert.equal(res.status, 200, JSON.stringify(res.body));
 });
 
@@ -1622,12 +1692,12 @@ test('Invalid-ID: nicht-numerische IDs liefern 400 auf allen :id-Routen', async 
 
 test('Vitals: GET from/to grenzt auf Zeitfenster ein', async () => {
   asA();
-  await call('POST', '/vitals', { type: 'hr', value_num: 60, measured_at: '2027-07-01T08:00', note: 'flt-in-hr' });
-  await call('POST', '/vitals', { type: 'hr', value_num: 61, measured_at: '2027-07-20T08:00', note: 'flt-out-hr' });
-  const r = await call('GET', '/vitals?type=hr&from=2027-07-01T00:00&to=2027-07-10T00:00');
+  await call('POST', '/vitals', { type: 'weight', value_num: 60, measured_at: '2027-07-01T08:00', note: 'flt-in-v' });
+  await call('POST', '/vitals', { type: 'weight', value_num: 61, measured_at: '2027-07-20T08:00', note: 'flt-out-v' });
+  const r = await call('GET', '/vitals?type=weight&from=2027-07-01T00:00&to=2027-07-10T00:00');
   const notes = r.body.data.map((x) => x.note);
-  assert.ok(notes.includes('flt-in-hr'));
-  assert.ok(!notes.includes('flt-out-hr'));
+  assert.ok(notes.includes('flt-in-v'));
+  assert.ok(!notes.includes('flt-out-v'));
 });
 
 test('Medications: PATCH aktualisiert alle Kopf-Felder + Bool-Flags', async () => {
@@ -2632,4 +2702,151 @@ test('B9: caregivers - whole answers and the table after each write', async () =
     for (const row of saved) db.prepare('INSERT INTO health_care_grants (subject_id, caregiver_id) VALUES (?, ?)').run(row.subject_id, row.caregiver_id);
     for (const id of [d, e, f, g]) db.prepare('DELETE FROM users WHERE id = ?').run(id);
   }
+});
+
+// --------------------------------------------------------
+// Einnahmeprotokoll: zurueckblaettern (#2879)
+// --------------------------------------------------------
+
+const logUser = (/** @type {string} */ name) => Number(db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
+  VALUES (?, ?, '$2b$12$x', 'member')`).run(name, name).lastInsertRowid);
+const logMed = (/** @type {number} */ userId, /** @type {string} */ visibility, createdAt = '2020-01-01T00:00:00Z') => Number(db.prepare(
+  'INSERT INTO medications (user_id, name, visibility, created_at) VALUES (?, ?, ?, ?)',
+).run(userId, `med-${visibility}`, visibility, createdAt).lastInsertRowid);
+/** @type {(medId: number, at: string | null, status?: string, scheduleId?: number | null) => number} */
+const logRow = (medId, at, status = 'pending', scheduleId = null) => Number(db.prepare(
+  'INSERT INTO medication_logs (medication_id, schedule_id, scheduled_at, status) VALUES (?, ?, ?, ?)',
+).run(medId, scheduleId, at, status).lastInsertRowid);
+const as = (/** @type {number} */ userId) => { session = { userId, role: 'member' }; };
+
+/** Alle Seiten ab `before`, wie "Aeltere Eintraege anzeigen" sie holt. */
+/** @param {string} query @param {number} [limit] @param {string | null} [before] @returns {Promise<any[]>} */
+async function allPages(query, limit = 4, before = null) {
+  const rows = [];
+  let cursor = before;
+  do {
+    const res = await call('GET', `/logs?limit=${limit}${query}${cursor ? `&before=${encodeURIComponent(cursor)}` : ''}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.ok(res.body.data.length <= limit, 'nie mehr als eine Seite');
+    rows.push(...res.body.data);
+    cursor = res.body.next_cursor;
+  } while (cursor);
+  return rows;
+}
+
+test('#2879: das Protokoll laesst sich ohne Grenze und ohne Luecken zurueckblaettern', async () => {
+  const owner = logUser('pager');
+  const med = logMed(owner, 'private');
+  const other = logMed(owner, 'private');
+  const ids = [];
+  // Zwei Eintraege je Zeitpunkt: die Seitengrenze faellt mitten in einen Gleichstand.
+  for (let day = 1; day <= 15; day += 1) {
+    const at = `2025-03-${String(day).padStart(2, '0')}T08:00`;
+    ids.push(logRow(med, at, 'taken'), logRow(other, at, 'skipped'));
+  }
+  as(owner);
+  const rows = await allPages(`&user_id=${owner}`, 5);
+  assert.deepEqual(rows.map((r) => r.id), [...ids].reverse(), 'neueste zuerst, jeder genau einmal');
+
+  const first = await call('GET', `/logs?user_id=${owner}`);
+  assert.equal(first.body.data.length, 20, 'ohne limit eine Seite von 20');
+
+  // Ein neuer Eintrag zwischen zwei Seiten verschiebt nichts.
+  const page = await call('GET', `/logs?user_id=${owner}&limit=5`);
+  logRow(med, '2025-04-01T08:00', 'taken');
+  const rest = await allPages(`&user_id=${owner}`, 5, page.body.next_cursor);
+  assert.deepEqual([...page.body.data, ...rest].map((r) => r.id), [...ids].reverse());
+
+  assert.equal((await call('GET', '/logs?limit=101')).status, 400);
+  assert.equal((await call('GET', '/logs?before=gestern')).status, 400);
+});
+
+test('#2879: keine Seite zeigt, was der Betrachter nicht lesen darf', async () => {
+  const owner = logUser('owner-2879');
+  const member = logUser('member-2879');
+  const carer = logUser('carer-2879');
+  const open = logMed(owner, 'family');
+  const secret = logMed(owner, 'private');
+  /** @type {number[]} */
+  const openIds = [];
+  /** @type {number[]} */
+  const secretIds = [];
+  for (let day = 1; day <= 9; day += 1) {
+    openIds.push(logRow(open, `2025-05-0${day}T08:00`));
+    secretIds.push(logRow(secret, `2025-05-0${day}T09:00`));
+  }
+  const sorted = (/** @type {any[]} */ rows) => rows.map((r) => r.id).sort((a, b) => a - b);
+
+  as(member);
+  assert.deepEqual(sorted(await allPages(`&user_id=${owner}`, 2)), openIds);
+  const unfiltered = sorted(await allPages('', 2));
+  assert.equal(unfiltered.filter((id) => secretIds.includes(id)).length, 0, 'auch ohne user_id nichts Privates');
+  // Ein Cursor ist nur eine Stelle: von einem privaten Eintrag aus gibt es trotzdem nur Offenes.
+  const forged = await allPages(`&user_id=${owner}`, 2, `2025-05-09T09:00_${secretIds.at(-1)}`);
+  assert.deepEqual(sorted(forged), openIds);
+
+  db.prepare('INSERT INTO health_care_grants (subject_id, caregiver_id) VALUES (?, ?)').run(owner, carer);
+  as(carer);
+  const page = await call('GET', `/logs?user_id=${owner}&limit=4`);
+  assert.ok(page.body.data.some((/** @type {any} */ r) => secretIds.includes(r.id)), 'die Betreuung sieht auch Privates');
+  // Entzogen zwischen zwei Seiten: die naechste kennt das Recht nicht mehr.
+  db.prepare('DELETE FROM health_care_grants WHERE caregiver_id = ?').run(carer);
+  const after = await allPages(`&user_id=${owner}`, 4, page.body.next_cursor);
+  assert.ok(after.length > 0);
+  assert.equal(after.filter((r) => secretIds.includes(r.id)).length, 0);
+});
+
+test('#2879: verpasst ist nur eine geplante Dosis, die nach ihrem Tag noch offen ist', async () => {
+  const { todayKey } = await import('../server/utils/timezone.js');
+  const { addLocalDays } = await import('../public/shared/date.ts');
+  const owner = logUser('missed-2879');
+  const med = logMed(owner, 'private');
+  as(owner);
+  const setZone = db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('household_timezone', ?)");
+  const missed = async () => new Map((await allPages(`&user_id=${owner}`, 100)).map((r) => [r.id, r.missed]));
+  try {
+    // 25 Stunden auseinander: was "heute" ist, sagt allein die Haushaltszone.
+    for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+      setZone.run(zone);
+      db.prepare('DELETE FROM medication_logs WHERE medication_id = ?').run(med);
+      const today = todayKey(db);
+      const stillDue = logRow(med, `${today}T00:00`);
+      const yesterday = logRow(med, `${addLocalDays(today, -1)}T23:59`);
+      const result = await missed();
+      assert.equal(result.get(stillDue), false, `${zone}: heute steht noch aus`);
+      assert.equal(result.get(yesterday), true, `${zone}: gestern ist verpasst`);
+    }
+
+    setZone.run('Europe/Berlin');
+    db.prepare('DELETE FROM medication_logs WHERE medication_id = ?').run(med);
+    const taken = logRow(med, '2025-06-01T08:00', 'taken');
+    const skipped = logRow(med, '2025-06-02T08:00', 'skipped');
+    const asNeeded = logRow(med, null);
+    // Angelegt am 10.06. um 15:00 Berlin: die Zeile fuer 08:00 desselben Tages war nie faellig.
+    const late = logMed(owner, 'private', '2025-06-10T13:00:00Z');
+    const beforeStart = logRow(late, '2025-06-10T08:00');
+    const afterStart = logRow(late, '2025-06-10T20:00');
+    const schedule = Number(db.prepare(`INSERT INTO medication_schedules
+      (medication_id, time_of_day, start_date, end_date, created_at)
+      VALUES (?, '08:00', '2025-06-05', '2025-06-20', '2020-01-01T00:00:00Z')`).run(med).lastInsertRowid);
+    const beforeSchedule = logRow(med, '2025-06-04T08:00', 'pending', schedule);
+    const inSchedule = logRow(med, '2025-06-05T08:00', 'pending', schedule);
+    const afterSchedule = logRow(med, '2025-06-21T08:00', 'pending', schedule);
+
+    const result = await missed();
+    assert.deepEqual(
+      [taken, skipped, asNeeded, beforeStart, afterStart, beforeSchedule, inSchedule, afterSchedule].map((id) => result.get(id)),
+      [false, false, false, false, true, false, true, false],
+    );
+  } finally {
+    db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+  }
+});
+
+test('#2879: nach dem letzten Einnahmetag des Medikaments ist nichts verpasst (#1942)', async () => {
+  const { isMissedDose } = await import('../server/services/medication-missed.ts');
+  const context = { todayKey: '2026-10-05', timeZone: 'Europe/Berlin', medication: { end_date: '2026-09-30' } };
+  const at = (/** @type {string} */ scheduled_at) => isMissedDose({ status: 'pending', scheduled_at }, context);
+  assert.equal(at('2026-09-30T08:00'), true);
+  assert.equal(at('2026-10-01T08:00'), false);
 });

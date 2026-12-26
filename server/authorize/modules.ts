@@ -188,7 +188,7 @@ export function moduleAccessVerdict(
   return MODULE_ACCESS_ALLOW;
 }
 
-type Action = 'read' | 'write' | 'manage' | 'receive';
+type Action = 'read' | 'write' | 'manage' | 'administer' | 'receive';
 type Verdict = Readonly<{ allowed: boolean; reason: string | null }>;
 type Resource = { module: string } | { household: true };
 
@@ -232,14 +232,20 @@ const DEVICE_CREDENTIAL: Verdict = Object.freeze({ allowed: false, reason: 'devi
  * member, and the person may be an admin, only not from this device - and
  * `admin_required` for everyone else. `actor == null`: `no_actor`.
  *
- * 'manage' on a module, any other action on the household and any other
+ * 'administer' on `{ household: true }` is 'manage' plus one condition: the
+ * credential carries no scopes. Scopes name modules, not the administration that
+ * lives under them, so a scoped token of an admin gets the reason `scope`. The
+ * gate of the settings routes asks it (requireAdmin); a rule about the data of a
+ * module (someone else's locked task, a paid visit) stays with 'manage'.
+ *
+ * 'manage' and 'administer' on a module, any other action on the household and any other
  * resource throw, so nobody uses them silently.
  */
 export function authorize(actor: Actor | null, action: Action, resource: Resource): Verdict {
-  if (action === 'manage') {
+  if (action === 'manage' || action === 'administer') {
     if ((resource as { household?: unknown } | null)?.household !== true) notImplemented(action, resource);
     if (actor == null) return NO_ACTOR;
-    if (managesHousehold(actor.role)) return ALLOWED;
+    if (managesHousehold(actor.role)) return action === 'administer' && actor.scopes != null ? SCOPE : ALLOWED;
     return actor.deviceId != null ? DEVICE_CREDENTIAL : ADMIN_REQUIRED;
   }
   const key = (resource as { module?: unknown } | null)?.module;

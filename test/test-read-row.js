@@ -7,7 +7,7 @@
  *        Tipp tut: mit Schreibrecht steht „Bearbeiten" am Zeilenknopf, bei
  *        `read` fiel der Zusatz weg und nichts ersetzte ihn.
  *
- *        Jetzt ein Baustein (public/utils/read-row.js):
+ *        Jetzt ein Baustein (public/utils/read-row.ts):
  *          - `readRowHtml({ value })` escaped selbst; fertiges Markup muss als
  *            `valueHtml` ausdruecklich benannt werden, beides zusammen wirft.
  *          - Ein Satz (`common.showDetails`) fuer alle drei Seiten: als
@@ -37,8 +37,8 @@ installMiniDom();
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.innerWidth = 1280;
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { readRowHtml, readRowHintHtml, readRowHintEl, readDetailsLabel } = await import('../public/utils/read-row.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+const { readRowHtml, readRowHintHtml, readRowHintEl, readDetailsLabel } = await import('../public/utils/read-row.ts');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry/index.ts');

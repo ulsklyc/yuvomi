@@ -24,6 +24,20 @@ function testMoneyParsing() {
 }
 
 function testSplitAllocation() {
+  // A stored series can carry any weight, and products beyond 2^53 must stay
+  // exact: every share is a whole number and all add up to the amount.
+  for (const shares of [[1e308], [1e308, 1e308], [1e308, 1, 1], [1_000_000, 999_999, 1]]) {
+    for (const amountMinor of [100, Number.MAX_SAFE_INTEGER]) {
+      const participants = shares.map((_, i) => i + 1);
+      /** @type {any[]} */
+      const rows = service.buildSplits({
+        method: 'shares', amountMinor, currency: 'EUR', participants, splits: /** @type {any} */ (shares.map((n, i) => ({ user_id: i + 1, shares: n }))),
+      });
+      assert.ok(rows.every((row) => Number.isSafeInteger(row.amount_minor) && row.amount_minor >= 0), `${shares} of ${amountMinor}: ${JSON.stringify(rows)}`);
+      assert.equal(rows.reduce((sum, row) => sum + BigInt(row.amount_minor), 0n), BigInt(amountMinor), `${shares} of ${amountMinor}`);
+    }
+  }
+
   assert.deepEqual(
     service.buildSplits({ method: 'equal', amountMinor: 100, currency: 'EUR', participants: [1, 2, 3] }),
     [

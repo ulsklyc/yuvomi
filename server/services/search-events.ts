@@ -129,7 +129,7 @@ export function upcomingEventsFirst<T extends { start_datetime?: unknown; id?: u
  * DER GEBURTSTAGSTERMIN TRAEGT SEINEN NAMEN (R24, Critique G0 P1-1). Der Termin
  * steht mit dem sprachneutralen Titel "Birthday: <Name>" in calendar_events
  * (#524); Kalender und Uebersicht uebersetzen ihn ueber `birthday_name`
- * (public/utils/birthday-event.js). Die globale Suche lieferte das Feld nicht,
+ * (public/utils/birthday-event.ts). Die globale Suche lieferte das Feld nicht,
  * und Palette wie mobile Suche zeigten "Birthday: Emma" auf Deutsch. Dieselben
  * Felder wie `serializeEvent()` (routes/calendar/helpers.js), mit derselben
  * Regel fuer das unbekannte Geburtsjahr. Eine Abfrage fuer die (hoechstens

@@ -19,7 +19,7 @@ import {
   parseSyncTargetValue,
   buildSyncTargetOptions,
   assigneeSyncTarget,
-} from '../public/shared/sync-target.js';
+} from '../public/shared/sync-target.ts';
 
 const LABELS = { local: 'Lokal', google: 'Google', caldav: 'CalDAV', outlook: 'Outlook', unavailable: 'Nicht verfügbar' };
 

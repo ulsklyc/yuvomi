@@ -8,15 +8,15 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import * as nodeAssert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
-import { addLocalDays, toLocalDateKey } from '../public/shared/date.js';
+import { addLocalDays, toLocalDateKey } from '../public/shared/date.ts';
 import { eachRule } from './css-rules.js';
 import { elementOf, px, select, sheet, token } from './css-cascade.js';
 import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
 const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 
@@ -54,7 +54,7 @@ register(`data:text/javascript,${encodeURIComponent(`
   export async function resolve(spec, ctx, next) {
     if (!ctx.parentURL?.endsWith('/pages/dashboard/session/customize.ts')) return next(spec, ctx);
     if (spec === '../dialogs/widget-options.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('import * as real from ' + JSON.stringify(options) + '; export const openWidgetOptions = (...a) => (globalThis.__openWidgetOptionsStub ?? real.openWidgetOptions)(...a);') };
-    if (spec === '/utils/sortable.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const makeSortable = async (...a) => (globalThis.__makeSortableStub ?? (await import("/utils/sortable.js")).makeSortable)(...a);') };
+    if (spec === '/utils/sortable.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const makeSortable = async (...a) => (globalThis.__makeSortableStub ?? (await import("/utils/sortable.ts")).makeSortable)(...a);') };
     return next(spec, ctx);
   }`)}`);
 
@@ -176,7 +176,7 @@ test('Der Speed-Dial bietet nur an, was der Betrachter anlegen darf (#1208)', as
   // Wandtablett, wo ALLE vier Eintraege ins Leere fuehren - dessen Module stehen
   // samt und sonders auf `read`.
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {} });
   const voll = markupOf(__test.renderFab());
@@ -273,7 +273,7 @@ test('Today-Highlights wählt die Mahlzeit passend zur Tageszeit', async () => {
  * Zone und Uhr stehen still (Europe/Berlin, Juli = UTC+2), ohne `await`
  * zwischen Stellen und Zuruecksetzen - die Tests laufen verschraenkt. */
 test('Today-Highlights: ein geplanter Snack erscheint (#2206)', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
 
   // Ab hier synchron.
@@ -412,11 +412,11 @@ test('formatDueDate: „Morgen fällig" erfindet ohne due_time keine Uhrzeit', a
  * ueber "heute"/"morgen".
  *
  * Der Test setzt die Zone ueber DENSELBEN Spezifizierer, den dashboard.js
- * benutzt (`/shared/timezone.js`) - ueber den Repo-Pfad importiert waere es eine
+ * benutzt (`/shared/timezone.ts`) - ueber den Repo-Pfad importiert waere es eine
  * zweite Modulinstanz mit eigenem Zonen-Cache, und der Test liefe an seinem
  * eigenen Gegenstand vorbei. */
 test('formatDueDate liest due_date/due_time in der Anzeigezone, nicht im Browser', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const p2 = (n) => String(n).padStart(2, '0');
   const stamp = (f) => `${f.year}-${p2(f.month)}-${p2(f.day)}`;
@@ -502,7 +502,7 @@ test('formatDueDate liest due_date/due_time in der Anzeigezone, nicht im Browser
  * uebergaebe einer anderen Probe eine gestellte Uhr und eine fremde Zone.
  */
 test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
 
   // Ab hier synchron.
@@ -583,7 +583,7 @@ test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', as
  * also ein Instant mit eigener Zone: ein Geraet in einer anderen Zone nannte
  * denselben Termin „Heute", waehrend er im Haushalt morgen liegt. Anders als bei
  * `formatDueDate` wird hier wirklich UMGERECHNET, denn ein Instant traegt seine
- * Zone selbst - das ist der Unterschied, den shared/timezone.js fuehrt.
+ * Zone selbst - das ist der Unterschied, den shared/timezone.ts fuehrt.
  *
  * Geprueft wird die EIGENSCHAFT ueber ein Raster, nicht ein konstruierter
  * Einzelfall: „das Label heisst genau dann heute, wenn der Tag des Zeitpunkts in
@@ -592,7 +592,7 @@ test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', as
  * heute, also unterschied er die Fassungen nicht. Ein Raster ueber zwei Tage
  * trifft die Abweichung zwangslaeufig, sobald die Zonen auseinanderliegen. */
 test('relativeDateLabel benennt einen Zeitpunkt in der Anzeigezone', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const shiftDay = (key, days) => {
     const [y, m, d] = key.split('-').map(Number);
@@ -651,7 +651,7 @@ test('relativeDateLabel benennt einen Zeitpunkt in der Anzeigezone', async () =>
  * gab), sondern an den Stellen, die vorher ein Date daraus bauten. Ein Test auf
  * die Funktion allein waere gruen und blind gewesen - gemessen, nicht vermutet. */
 test('die Termin-Auswahl "heute" folgt der Anzeigezone, nicht dem Browser', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
   try {
     for (const zone of ['Pacific/Honolulu', 'Pacific/Kiritimati']) {
@@ -680,7 +680,7 @@ test('die Termin-Auswahl "heute" folgt der Anzeigezone, nicht dem Browser', asyn
 });
 
 test('relativeDateLabel benennt einen Datums-Key ohne ihn umzurechnen', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
   try {
     for (const zone of ['Pacific/Honolulu', 'Pacific/Kiritimati']) {
@@ -845,7 +845,7 @@ function todayAt(hour, minute = 0) {
  */
 async function withSheetEnv({ perms = { admin: true }, disabled = [] } = {}, fn) {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const prevWindow = global.window;
   global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: (m) => disabled.includes(m) } }));
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {}, ...perms });
@@ -1018,7 +1018,7 @@ test('Heute-Blatt: die Coda faellt, wenn alles Offene erledigt ist', () => withS
  * sondern davor. Die Zone ist hier fest auf Honolulu gestellt, damit der Fall
  * auch in einer CI in UTC rot werden kann. */
 test('Heute-Blatt: die Haushaltshilfe sortiert nach der Haushaltsuhr, nicht nach UTC', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   await withSheetEnv({}, (__test) => {
     tz.setDisplayTimeZone('Pacific/Honolulu');
     try {
@@ -2719,7 +2719,7 @@ test('Wand-Modus: der Fehlerzustand trägt keinen Retry-Knopf, aber die Uhr', as
  * am Fuss. Der Name kommt aus dem Modul, das ihn liest, nicht aus dem Test. */
 test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Kachel-Uhr nicht (#1917)', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { KEEPOUT_SELECTOR } = await import('../public/utils/toast-placement.js');
+  const { KEEPOUT_SELECTOR } = await import('../public/utils/toast-placement.ts');
   const attr = KEEPOUT_SELECTOR.replace(/^\[|\]$/g, '');
   nodeAssert.match(attr, /^data-[\w-]+$/, 'Reichweite: die Lage liest ein Attribut');
   await withWallWindow(() => {
@@ -2747,7 +2747,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
  * zeigt das Programm eine Zeile weniger, und „+N weitere" zaehlt sie mit. */
 test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.js');
+  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.ts');
   const store = new Map();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
@@ -2825,7 +2825,7 @@ test('Wand-Modus: „Wer heute dran ist" zählt den ganzen Tag, nicht nur die si
 
 test('Wand-Modus: „Wer heute dran ist" entfällt im Solo-Haushalt', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
+  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
   const prevDocument = global.document;
   global.document = { documentElement: { classList: { toggle() {}, add() {}, remove() {} } } };
   try {
@@ -2870,9 +2870,9 @@ test('Wand-Modus und Cockpit erzählen denselben Tag (ein Modell, zwei Formen)',
 });
 
 test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', async () => {
-  const { isWallNight, isWallRoute } = await import('../public/utils/wall-mode.js');
+  const { isWallNight, isWallRoute } = await import('../public/utils/wall-mode.ts');
   // Die Vorgabe der Nachtstunden; je Geraet waehlbar seit #2234 (test:screensaver-device).
-  const { NIGHT_FROM_DEFAULT, NIGHT_TO_DEFAULT } = await import('../public/utils/night-hours.js');
+  const { NIGHT_FROM_DEFAULT, NIGHT_TO_DEFAULT } = await import('../public/utils/night-hours.ts');
   const at = (h, m = 0) => new Date(2026, 7, 11, h, m);
   const probe = [
     [21, 59, false], [22, 0, true], [23, 30, true],
@@ -2898,12 +2898,12 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  * „Hell" setzt `light`), und `syncWallMode` las `wasNight` aus dem Attribut -
  * Nacht und schon Nacht, also kein Zweig, und die helle Flaeche blieb bis
  * 06:00. Nachgespielt wird die Reihenfolge mit einer Stub-Wurzel: theme-init
- * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.js,
+ * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.ts,
  * Initialisierung), dann der echte `syncWallMode` samt Minutentakt.
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
-  const wall = await import('../public/utils/wall-mode.js');
-  const tz = await import('/shared/timezone.js');
+  const wall = await import('../public/utils/wall-mode.ts');
+  const tz = await import('/shared/timezone.ts');
   const themeInit = readFileSync(new URL('../public/theme-init.js', import.meta.url), 'utf8');
 
   function makeStorage(entries) {
@@ -2974,7 +2974,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
         storage, makeStorage({}), globalThis.document, globalThis.location, deviceNight,
       );
       nodeAssert.ok(root.hasAttribute('data-wall-night'), 'Vorbedingung: theme-init setzt nachts data-wall-night');
-      // 2. Router-Init: das gespeicherte Theme noch einmal (router.js, Initialisierung)
+      // 2. Router-Init: das gespeicherte Theme noch einmal (router.ts, Initialisierung)
       if (stored === 'dark' || stored === 'light') root.setAttribute('data-theme', stored);
       else root.removeAttribute('data-theme');
       // 3. syncWallMode aus der Navigation, danach ein Minutentakt in der Nacht
@@ -3007,7 +3007,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
 });
 
 // --------------------------------------------------------
-// Widget-Konfiguration (public/utils/dashboard-widgets.js)
+// Widget-Konfiguration (public/utils/dashboard-widgets.ts)
 //
 // ANLASS: `normalizeDashboardConfig` sortiert eine inzwischen neu bekannte
 // Widget-Id an ihrer Default-Position ein, nicht hinten. Bis 2026-09-23 hing
@@ -3016,7 +3016,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
 // dicht, die Einsortierung bleibt der Ort, an dem ein Neuzugang erscheint.
 // --------------------------------------------------------
 
-const widgets = await import('../public/utils/dashboard-widgets.js');
+const widgets = await import('../public/utils/dashboard-widgets.ts');
 
 // Ein Bestandslayout, dem genau `missing` fehlt - sonst der unveraenderte
 // Default, so wie es ein Haushalt gespeichert hat, bevor es diese Id gab.
@@ -3101,7 +3101,8 @@ test('Widget-Optionen reisen durch die Normalisierung, ohne dass sie jemand kenn
   ));
   const merged = widgets.normalizeDashboardConfig(gespeichert);
   const tasks = merged.find((w) => w.id === 'tasks');
-  assert(tasks.options?.categories?.[0] === 'household', 'die Auswahl ist unterwegs verlorengegangen');
+  // options ist eine freie Form (Record<string, unknown>); diese Suite setzt categories als string[].
+  assert(/** @type {string[] | undefined} */ (tasks?.options?.categories)?.[0] === 'household', 'die Auswahl ist unterwegs verlorengegangen');
   assert(tasks.options?.erfunden === true,
     'eine unbekannte Option muss durchgehen - sonst steht hier eine zweite Registry');
   // Und ein Widget ohne Optionen bekommt keine leere Klammer angehaengt.
@@ -3293,7 +3294,7 @@ const DEMO_ALLE = [['tasks', 1, 93], ['calendar', 1, 86], ['meals', 2, 58], ['sh
   ['notes', 1, 153], ['weather', 2, 45], ['clock', 2, 42], ['quicklinks', 2, 42]].map(span);
 
 test('U1 b: rowFillSpans - nach rechts waechst nur, was Breite in Inhalt umsetzt', () => {
-  nodeAssert.equal(typeof widgets.rowFillSpans, 'function', 'rowFillSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.rowFillSpans, 'function', 'rowFillSpans fehlt in utils/dashboard-widgets.ts');
   // Notizen (2 Spalten) neben einem freien Rest: ohne `wide` waechst nichts.
   const items = [kachel('notes', 2, 20), kachel('weather', 2, 30)];
   nodeAssert.deepEqual([...widgets.rowFillSpans(items, 3)], [], 'Breite ohne Inhalt ist Leere quer (DW-P2-6)');
@@ -3316,7 +3317,7 @@ test('U1 b, F9: rowFillSpans holes - schmal und breit in ein Loch, auch in ein l
 });
 
 test('U1 b: columnFillSpans fuellt nur ein echtes Loch, kein Spaltenende', () => {
-  nodeAssert.equal(typeof widgets.columnFillSpans, 'function', 'columnFillSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.columnFillSpans, 'function', 'columnFillSpans fehlt in utils/dashboard-widgets.ts');
   // a ist hoeher als b, darunter c ueber beide: b waechst bis an c.
   nodeAssert.deepEqual([...widgets.columnFillSpans([kachel('a', 1, 10), kachel('b', 1, 4), kachel('c', 2, 3)], 2)], [['b', 10]]);
   // Ohne c ist es das Ende der Spalte: keine Hoehe ohne Inhalt.
@@ -3326,7 +3327,7 @@ test('U1 b: columnFillSpans fuellt nur ein echtes Loch, kein Spaltenende', () =>
 });
 
 test('U1 b: fillGridSpans - kein Loch im Demo-Haushalt (Erwachsene, Kind, alle Kacheln) bei 2, 3 und 4 Spalten', () => {
-  nodeAssert.equal(typeof widgets.fillGridSpans, 'function', 'fillGridSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.fillGridSpans, 'function', 'fillGridSpans fehlt in utils/dashboard-widgets.ts');
   for (const [name, items] of [['Seed', DEMO_SEED], ['Kind', DEMO_KIND], ['alle', DEMO_ALLE]]) {
     for (const cols of [2, 3, 4]) {
       const filled = widgets.fillGridSpans(items, cols);
@@ -3713,7 +3714,7 @@ test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft 
 // --------------------------------------------------------
 
 test('U1 b: contentSpanRows - Zeilen aus den Daten, die Groesse ist die Obergrenze, leer ist eine Zeile', () => {
-  nodeAssert.equal(typeof widgets.contentSpanRows, 'function', 'contentSpanRows fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.contentSpanRows, 'function', 'contentSpanRows fehlt in utils/dashboard-widgets.ts');
   const g = widgets.TILE_GEOMETRY;
   const spurenFuer = (px) => Math.ceil(px / g.unit - 1e-6);
   // Aequivalenz gegen die Datenzeilen: fuer jede Zahl an Eintraegen, jede
@@ -3822,7 +3823,7 @@ test('U1 b: jede Listenkachel meldet die Spuren ihrer gezeichneten Zeilen (data-
  * weitere geladene Zeilen - und "+N weitere" zaehlt herunter. Die Spanne bleibt
  * die ohne Zusatzzeilen (keine Rueckkopplung in die Packung). */
 test('U14: fillRowCount - so viele Zusatzzeilen, wie ganz in die zugeteilten Spuren passen', () => {
-  nodeAssert.equal(typeof widgets.fillRowCount, 'function', 'fillRowCount fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.fillRowCount, 'function', 'fillRowCount fehlt in utils/dashboard-widgets.ts');
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 59), 0, 'nicht gestreckt: keine');
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 60), 1);
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 80), 2, 'eine angeschnittene Zeile steht nicht');
@@ -4142,7 +4143,7 @@ test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten
   // Der naechste Aufbau zeichnet gleich mit diesem Deckel. Die Geometrie ist
   // die gemessene von oben (390x844: Kapsel ab y772, erste Zeile y226, 64px,
   // "+N weitere" 48px); die Fensterhoehe 811 hat nur dieser Fall.
-  const { toLocalDateKey: dayKey } = await import('../public/shared/date.js');
+  const { toLocalDateKey: dayKey } = await import('../public/shared/date.ts');
   const data = { urgentTasks: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', due_date: dayKey(new Date()), assigned_users: [] })), upcomingEvents: [] };
   /** @type {string[]} */
   const log = [];
@@ -4434,7 +4435,7 @@ test('das Schedule-Widget wird an der periodischen Refresh-Stelle zurueckgesetzt
 });
 
 test('das Schedule-Widget ist in der Anpassen-Standardliste als Opt-in eingetragen', async () => {
-  const widgets = await import('../public/utils/dashboard-widgets.js');
+  const widgets = await import('../public/utils/dashboard-widgets.ts');
   assert(widgets.WIDGET_IDS.includes('schedule'), 'WIDGET_IDS fehlt schedule');
   assert(widgets.DEFAULT_HIDDEN_WIDGETS.has('schedule'),
     'schedule muss wie rewards/health/housekeeping erst im Anpassen-Tray auftauchen, nicht ab Werk sichtbar sein');
@@ -4452,7 +4453,7 @@ test('das Schedule-Widget ist in der Anpassen-Standardliste als Opt-in eingetrag
 // --------------------------------------------------------
 
 test('die Schedule-Kachel defaultet auf 1x2 wie family, nicht auf 1x1', async () => {
-  const widgets = await import('../public/utils/dashboard-widgets.js');
+  const widgets = await import('../public/utils/dashboard-widgets.ts');
   nodeAssert.equal(widgets.defaultWidgetSize('schedule'), '1x2',
     'eine Mitglieder-Liste braucht Hoehe, nicht Breite (PR #930 review)');
 });
@@ -4549,7 +4550,7 @@ test('Kennzahlreihe fuehrt mit den Modulen, die sonst kein Widget zeigen', async
 });
 
 test('Kennzahlreihe ist eine Zeile, kein Block', async () => {
-  const widgets = await import('../public/utils/dashboard-widgets.js');
+  const widgets = await import('../public/utils/dashboard-widgets.ts');
   // 671px hoch fuer vier Zahlen war der Anlass; die Mitteilung zum Bau sagte
   // „in der Hoehe, die ein Widget-Kopf kostet".
   assert(widgets.defaultWidgetSize('metrics') === '2x1',
@@ -4665,7 +4666,7 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
   globalThis.ResizeObserver = class { observe() {} unobserve() {} };
   try {
-    const { fitMetricLeads } = await import('../public/utils/metric-card.js');
+    const { fitMetricLeads } = await import('../public/utils/metric-card.ts');
     const asked = [];
     fitMetricLeads({ querySelectorAll: (selector) => { asked.push(selector); return []; } });
     assert(asked.length === 1 && asked[0].split(',').map((x) => x.trim()).includes('.metric-card--tile > .metric-card__value'),
@@ -5152,7 +5153,7 @@ test('rebuildWall gibt screensaverEnabled an renderWallSurface weiter (Verdrahtu
 // Hier laeuft deshalb die echte Seite gegen eine Attrappe des Containers, und
 // der Knopf, den `wireWallSurface` findet, ist der aus dem Markup, das die Seite
 // gerade geschrieben hat: ein Handler an einer anderen ID bleibt ungebunden.
-// `preview()` ist das echte aus components/photo-screensaver.js; gesteuert wird
+// `preview()` ist das echte aus components/photo-screensaver.ts; gesteuert wird
 // nur, was die Fotoroute antwortet.
 //
 // Der Fall haelt seine Globals ueber mehrere `await` und wartet deshalb zuerst
@@ -5297,7 +5298,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     asked.length = 0;
     await clicks[0]({ detail: 1 });
     nodeAssert.ok(asked.includes('/screensaver/photos'), 'der Klick ruft preview() - die Fotoroute wurde gefragt');
-    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.js)');
+    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.ts)');
 
     // preview() meldet true (ein Foto): kein zweiter Toast.
     photos = { data: { enabled: true, photos: [{ id: 'p1', takenAt: null }] } };
@@ -5832,7 +5833,7 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
   } });
   try {
     const { __test } = await import('../public/pages/dashboard/index.ts');
-    const hint = await import('../public/utils/dashboard-layout-hint.js');
+    const hint = await import('../public/utils/dashboard-layout-hint.ts');
     const user = /** @type {DashboardUser} */ ({ display_name: 'Linda Johnson' });
 
     // 1. Die Form: Kopfband mit Datum, Gruss und Werkzeugen, darunter das
@@ -5912,6 +5913,11 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
     const [click] = shell.listeners.get('click') ?? [];
     const [keydown] = grid.listeners.get('keydown') ?? [];
     nodeAssert.ok(click && keydown && sortable, 'Reichweite: Leisten, Tastatur und Ziehen sind verdrahtet');
+    // Gezogen wird die Kachel, und nur an ihrem Griff (DW-P2-3); kein natives Drag-and-Drop daneben.
+    const tile = (await import('./fake-dom.js')).parseHtml(markupOf(__test.renderWidgetWrapper(cfg[3], (await import('lit-html')).html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 }))).children[0];
+    nodeAssert.ok(tile.matches(sortable.draggable), 'die Kachel ist ziehbar');
+    nodeAssert.deepEqual(tile.querySelectorAll('*').filter((/** @type {any} */ el) => el.matches(sortable.handle)).map((/** @type {any} */ el) => el.hasAttribute('data-widget-drag-handle')), [true], 'am Griff, nicht an der ganzen Kachel');
+    nodeAssert.deepEqual([...grid.listeners.keys(), ...shell.listeners.keys()].filter((/** @type {string} */ type) => /^(drag|drop$|touch)/.test(type)), [], 'kein zweiter Drag');
     const wrapper = (/** @type {string} */ id) => grid.children.find((/** @type {any} */ el) => el.dataset.widgetId === id);
     /** @param {Record<string, string>} attrs @param {{ menu?: boolean }} [where] */
     const button = (attrs, { menu = false } = {}) => {
@@ -6198,7 +6204,7 @@ test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 
   // Die Zahl passt weiter per fitMetricLeads - auch wenn sie nur ins Polster
   // der Kachel laeuft (gemessen "-196,14 €" 10px vor der Kante in 158px): die
   // Karte selbst laeuft dann nicht ueber, die Box der Zahl schon.
-  const { fitMetricLeads } = await import('../public/utils/metric-card.js');
+  const { fitMetricLeads } = await import('../public/utils/metric-card.ts');
   const savedObserver = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
   let callback = null;
   globalThis.ResizeObserver = class { constructor(cb) { callback = cb; } observe() {} unobserve() {} };
@@ -6237,7 +6243,7 @@ test('Review p11 (B4): eine Erweiterungs-Kachel wird nach Groesse oder Option ne
   // Der echte Aufrufer: eine Groessen-Geste zeichnet die Erweiterungs-Kachel
   // neu, haengt sie ueber wireFreshTiles ein, und ihr Modul zeichnet in der
   // neuen Groesse. Die Uhr daneben bleibt stehen.
-  const { setExtensionModules, getExtensionModules } = await import('../public/utils/extension-widgets.js');
+  const { setExtensionModules, getExtensionModules } = await import('../public/utils/extension-widgets.ts');
   const modulesBefore = getExtensionModules();
   /** @type {string[]} */
   const drawnAs = [];
@@ -6640,8 +6646,8 @@ test('2c: lazyImage() setzt src nur fuer eine data:image/...-URL, sonst gar kein
 test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup), bei anderen nicht', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const { sameMarkup } = await import('../public/utils/lit-draw.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-  const { nowFields } = await import('../public/shared/timezone.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+  const { nowFields } = await import('../public/shared/timezone.ts');
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
@@ -6711,6 +6717,16 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
     if (savedWindow) Object.defineProperty(globalThis, 'window', savedWindow);
     else Reflect.deleteProperty(globalThis, 'window');
   }
+});
+
+test('#2063: the budget tile names the days it sums when the month is not the calendar month', async () => {
+  const { __test } = /** @type {any} */ (await import('../public/pages/dashboard/index.ts'));
+  const data = { entryCount: 1, income: 10, expenses: 5, balance: 5 };
+  const range = markupOf(__test.renderBudgetWidget({ ...data, period: { from: '2026-10-27', to: '2026-11-26' } }, 'EUR', '1x1'));
+  nodeAssert.match(range, /dayRangeLabel.{1,30}2026-10-27.{1,20}2026-11-26/);
+  const plain = markupOf(__test.renderBudgetWidget(data, 'EUR', '1x1'));
+  nodeAssert.equal(plain.includes('2026-10-27'), false);
+  nodeAssert.equal(plain.includes('monthlyBalance</span>'), true, 'the headline stands alone');
 });
 
 await Promise.all(pendingTests);

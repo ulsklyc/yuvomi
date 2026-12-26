@@ -5,19 +5,19 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
-import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.js';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
+import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.ts';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { dateText } from '/utils/date-format.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
-import { todayKey } from '/shared/date.js';
-import { amountFieldHtml } from '/utils/amount-field.js';
-import { keptConversion } from '/utils/split-conversion.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { todayKey } from '/shared/date.ts';
+import { amountFieldHtml } from '/utils/amount-field.ts';
+import { keptConversion } from '/utils/split-conversion.ts';
 import { state, splitHooks } from '../state.ts';
 import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly } from '../common.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
@@ -156,12 +156,12 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
         ${advancedSectionMarkup(html`
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${expense?.description || ''}></textarea></label>
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           attachments: isEdit ? (expense!.attachments || []) : [],
           label: t('splitExpenses.receiptsLabel'),
           hint: t('splitExpenses.receiptsHint'),
           icon: 'receipt',
-        }))}`, {
+        })}`, {
           hint: t('splitExpenses.moreDetailsHint'),
           open: isEdit && (Boolean(expense!.description) || (expense!.attachments?.length ?? 0) > 0),
         })}

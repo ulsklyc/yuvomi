@@ -49,7 +49,7 @@ const { createCalendarApp } = await import('./calendar-app.js');
 const {
   calendarOccurrenceDeleteTarget,
   calendarOccurrenceMutationTarget,
-} = await import('../public/utils/recurrence-scope.js');
+} = await import('../public/utils/recurrence-scope.ts');
 const db = dbmod.get();
 
 // Die Standard-Personen eines Kalenders stehen seit #1897 in der Join-Tabelle
@@ -1462,16 +1462,16 @@ test('PATCH /subscriptions/:id — 400/404/403/Happy', async () => {
 });
 
 test('DELETE /subscriptions/:id — 400/404/403/204', async () => {
-  const subId = db.prepare("INSERT INTO ics_subscriptions (name, url, color, created_by, shared) VALUES ('ToDelete','https://x/d.ics','#0000FF',2,0)").run().lastInsertRowid;
+  const subId = db.prepare("INSERT INTO ics_subscriptions (name, url, color, created_by, shared) VALUES ('ToDelete','https://x/d.ics','#0000FF',2,1)").run().lastInsertRowid;
   assert.equal((await call('DELETE', '/subscriptions/abc')).status, 400);
   assert.equal((await call('DELETE', '/subscriptions/999999')).status, 404);
-  assert.equal((await call('DELETE', `/subscriptions/${subId}`, { actor: TOM })).status, 403);
+  assert.equal((await call('DELETE', `/subscriptions/${subId}`, { actor: TOM })).status, 403, 'ein geteiltes kennt er; ein privates waere 404 (test:household-visibility)');
   assert.equal((await call('DELETE', `/subscriptions/${subId}`, { actor: MARIA })).status, 204);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ics_subscriptions WHERE id=?').get(subId).n, 0);
 });
 
 test('DELETE /subscriptions/:id - Mitglieds-Token neben einer Admin-Sitzung 403, die Admin-Sitzung allein 204', async () => {
-  const subId = db.prepare("INSERT INTO ics_subscriptions (name, url, color, created_by, shared) VALUES ('TokenProbe','https://x/t.ics','#0000FF',2,0)").run().lastInsertRowid;
+  const subId = db.prepare("INSERT INTO ics_subscriptions (name, url, color, created_by, shared) VALUES ('TokenProbe','https://x/t.ics','#0000FF',2,1)").run().lastInsertRowid;
   const withToken = await call('DELETE', `/subscriptions/${subId}`, {
     actor: { ...TOM, cookieSession: { userId: ADMIN.id, role: 'admin' } },
   });
@@ -1848,7 +1848,13 @@ test('POST / — CalDAV-Ziel wird gespeichert', async () => {
 // hat. Bis dahin entging er dem Kalenderfilter, der ihn fuer einen eigenen hielt.
 // `source_calendar_ref_id` loest die Quelle ueber das Ziel auf - und JEDER
 // Lesepfad, der Termine an die Kalenderseite gibt, muss es liefern.
+/** Der Termin-Dialog bietet nur eingeschaltete Kalender der Auswahl an; ein anderer ist kein neues Ziel. */
+function offerGoogle(/** @type {string} */ calendarId) {
+  db.prepare('INSERT OR IGNORE INTO google_calendar_selection (calendar_id, name, enabled) VALUES (?, ?, 1)').run(calendarId, calendarId);
+}
+
 test('source_calendar_ref_id - das Ziel vertritt die Quelle, bis der Sync sie setzt (#1064)', async () => {
+  offerGoogle('ziel-1064@group.calendar.google.com');
   const google = db.prepare("INSERT INTO external_calendars (source, external_id, name, color) VALUES ('google', 'ziel-1064@group.calendar.google.com', 'Arbeit 1064', '#aa3300') RETURNING id").get().id;
   const caldav = db.prepare("INSERT INTO external_calendars (source, external_id, name) VALUES ('caldav', 'https://dav.test/ziel-1064/', 'Verein 1064') RETURNING id").get().id;
 
@@ -1910,6 +1916,7 @@ test('source_calendar_ref_id - das Ziel vertritt die Quelle, bis der Sync sie se
 
   const eigen = insertEvent({ title: 'Quellziel eigen', start_datetime: '2035-06-02T10:00' });
   assert.equal((await call('GET', `/${eigen}`)).body.data.source_calendar_ref_id, null, 'ein eigener Termin hat keine Quelle');
+  offerGoogle('nie-synchronisiert@example.com');
   const unbekannt = await call('POST', '/', { body: {
     title: 'Quellziel unbekannt', start_datetime: '2035-06-02T11:00', target_google_calendar_id: 'nie-synchronisiert@example.com',
   } });
@@ -2259,6 +2266,7 @@ test('PUT /:id - the linked occurrences follow the calendar the upload save find
 });
 
 test('PUT /:id - a local calendar next to a sync target set during the upload is refused (#2940)', async () => {
+  offerGoogle('family@group.calendar.google.com');
   const kalenderB = Number(db.prepare("INSERT INTO local_calendars (name) VALUES ('2940 exklusiv')").run().lastInsertRowid);
   const id = insertEvent({ title: 'PUT-UPLOAD-EXCLUSIVE', start_datetime: '2041-05-01T09:00' });
   const dataUrl = `data:text/plain;base64,${Buffer.from('exklusiv').toString('base64')}`;
@@ -2816,6 +2824,7 @@ test('PUT .../following - a series made private during the upload answers 404 (#
 });
 
 test('PUT .../following - a sync target set during the upload refuses the local calendar (#2956)', async () => {
+  offerGoogle('family@group.calendar.google.com');
   const kalender = Number(db.prepare("INSERT INTO local_calendars (name) VALUES ('2956 Folge')").run().lastInsertRowid);
   const seriesId = insertEvent({ title: 'FOLLOW-UPLOAD-TARGET', start_datetime: '2059-03-01T09:00', recurrence_rule: 'FREQ=DAILY' });
   const before = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
@@ -3664,6 +3673,72 @@ test('PUT /:seriesId/occurrences/:recurrenceId uses whole-series visibility righ
   ).get(seriesId).count, 1);
 });
 
+// Ein Vorkommen traegt eine eigene Sichtbarkeit. Wer es nicht sieht, bekommt auf
+// jedem Weg dieselbe 404 wie auf eine unsichtbare Serie - nicht dessen Inhalt,
+// auch wenn die Serie selbst sichtbar ist, und auch nicht als Administrator (#474).
+test('a hidden occurrence of a visible series answers 404 on every occurrence route', async () => {
+  const seriesId = insertEvent({
+    title: 'OCC-HIDDEN-SERIES', start_datetime: '2058-03-04T09:00', recurrence_rule: 'FREQ=WEEKLY',
+    created_by: TOM.id, visibility: 'all',
+  });
+  /** @param {string} day @param {any} body */
+  const hide = async (day, body) => {
+    const res = await call('PUT', `/${seriesId}/occurrences/${day}`, /** @type {any} */ ({ actor: TOM, body }));
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    return Number(res.body.data.id);
+  };
+  const first = await hide('2058-03-04', { title: 'OCC-HIDDEN-FIRST', visibility: 'private' });
+  const middle = await hide('2058-03-18', { title: 'OCC-HIDDEN-MIDDLE', visibility: 'private', ...uploadBody('occ-hidden') });
+  const assignees = await hide('2058-03-25', { title: 'OCC-HIDDEN-ASSIGNEES', visibility: 'assignees', assigned_to: [ADMIN.id] });
+  const state = () => JSON.stringify([
+    db.prepare('SELECT * FROM calendar_events WHERE id = ? OR recurrence_parent_id = ? ORDER BY id').all(seriesId, seriesId),
+    db.prepare('SELECT * FROM calendar_event_exceptions WHERE event_id = ? ORDER BY exception_date').all(seriesId),
+  ]);
+  const before = state();
+
+  for (const [actorNow, day] of /** @type {[any, string][]} */ ([
+    [MARIA, '2058-03-04'], [MARIA, '2058-03-18'], [MARIA, '2058-03-25'], [ADMIN, '2058-03-18'],
+  ])) {
+    for (const [method, suffix, body] of /** @type {[string, string, any][]} */ ([
+      ['PUT', '', { countdown: true }],
+      ['PUT', '', { visibility: 'all' }],
+      ['PUT', '', { remove_attachment: true }],
+      ['PUT', '/following', { color: '#112233' }],
+      ['DELETE', '', undefined],
+      ['DELETE', '/following', undefined],
+    ])) {
+      const res = await call(method, `/${seriesId}/occurrences/${day}${suffix}`, /** @type {any} */ ({ actor: actorNow, body }));
+      assert.deepEqual([res.status, res.body], [404, SERIES_GONE], `${method} ${day}${suffix} ${JSON.stringify(body)}`);
+    }
+  }
+  assert.equal(state(), before, 'nichts geaendert');
+  for (const id of [first, middle, assignees]) {
+    assert.equal((await call('GET', `/${id}`, { actor: MARIA })).status, 404);
+  }
+  const listed = await call('GET', '/?from=2058-03-01&to=2058-03-31', { actor: MARIA });
+  assert.doesNotMatch(JSON.stringify(listed.body), /OCC-HIDDEN-(FIRST|MIDDLE|ASSIGNEES)/);
+
+  // Gegenprobe: die sichtbaren Vorkommen bleiben aenderbar, und wer das
+  // Vorkommen sieht, aendert es wie bisher.
+  assert.equal((await call('PUT', `/${seriesId}/occurrences/2058-03-11`, /** @type {any} */ ({ actor: MARIA, body: { title: 'offen' } }))).status, 200);
+  assert.equal((await call('PUT', `/${seriesId}/occurrences/2058-03-25`, /** @type {any} */ ({ actor: ADMIN, body: { countdown: true } }))).status, 200);
+  assert.equal((await call('PUT', `/${seriesId}/occurrences/2058-03-18`, /** @type {any} */ ({ actor: TOM, body: { countdown: true } }))).status, 200);
+  assert.equal((await call('DELETE', `/${seriesId}/occurrences/2058-03-04`, { actor: TOM })).status, 204);
+});
+
+test('an occurrence hidden while an attachment is uploaded answers 404', async () => {
+  const seriesId = insertEvent({
+    title: 'OCC-UPLOAD-HIDDEN', start_datetime: '2058-05-01T09:00', recurrence_rule: 'FREQ=DAILY',
+    created_by: TOM.id, visibility: 'all',
+  });
+  const answer = await duringUpload('drive-occ-hidden',
+    () => call('PUT', `/${seriesId}/occurrences/2058-05-03`, /** @type {any} */ ({ actor: MARIA, body: { title: 'Maria', ...uploadBody('occ-hidden-late') } })),
+    async () => {
+      assert.equal((await call('PUT', `/${seriesId}/occurrences/2058-05-03`, /** @type {any} */ ({ actor: TOM, body: { visibility: 'private' } }))).status, 200);
+    });
+  assert.deepEqual([answer.status, answer.body], [404, SERIES_GONE]);
+});
+
 test('generic child-id PUT and DELETE cannot bypass occurrence routing or metadata', async () => {
   for (const method of ['PUT', 'DELETE']) {
     for (const [label, requestActor, expectedStatus, expectedReason] of [
@@ -3970,7 +4045,7 @@ test('Outlook calendar enabling reports an override conflict and preserves disab
 
 test('restored Outlook write access never sends existing linked children through legacy mutations', async () => {
   const { requestCalendarOccurrenceMutation, requestCalendarOccurrenceDelete } =
-    await import('../public/utils/recurrence-scope.js');
+    await import('../public/utils/recurrence-scope.ts');
   const accountId = db.prepare(`INSERT INTO outlook_accounts
     (name, access_token, refresh_token, auto_sync_calendar_id, owner_user_id)
     VALUES ('Restored write access', 'token', 'refresh', 'restored-cal', 2)`).run().lastInsertRowid;
@@ -4314,6 +4389,7 @@ test('following route copies inherited attachment bytes into an independently ow
 });
 
 test('first-slot target detachment clones inherited attachments for every standalone orphan', async () => {
+  offerGoogle('family@example.test');
   const fs = await import('node:fs/promises');
   const os = await import('node:os');
   const path = await import('node:path');
@@ -4435,6 +4511,7 @@ test('first-slot target detachment clones inherited attachments for every standa
 });
 
 test('whole-series target detachment also clones an inherited orphan attachment', async () => {
+  offerGoogle('whole-series@example.test');
   const originalBytes = Buffer.from('whole-series orphan attachment');
   const created = await call('POST', '/', {
     actor: MARIA,
@@ -5287,6 +5364,7 @@ test('first-slot following update returns and accepts the exact orphan confirmat
 });
 
 test('whole-series outbound transition confirms detachment before setting the target', async () => {
+  offerGoogle('family@test');
   const seriesId = insertEvent({
     title: 'Outbound detach route',
     start_datetime: '2046-11-01T09:00:00',
@@ -5319,6 +5397,7 @@ test('whole-series outbound transition confirms detachment before setting the ta
 });
 
 test('following route validates and persists a selected target with exact future-child detachment', async () => {
+  offerGoogle('family@test');
   const seriesId = insertEvent({
     title: 'Following target route',
     start_datetime: '2046-11-10T09:00:00',
@@ -5348,6 +5427,10 @@ test('following route validates and persists a selected target with exact future
 });
 
 test('first-slot following target selection delegates through exact detachment confirmation', async () => {
+  db.prepare(`INSERT OR IGNORE INTO outlook_accounts (id, name, ms_user_id, email, access_token, refresh_token)
+    VALUES (9, 'Nine', 'ms-user-9', 'nine@example.test', 'tok', 'ref')`).run();
+  db.prepare(`INSERT OR IGNORE INTO outlook_calendar_selection (account_id, calendar_id, calendar_name, can_edit, enabled)
+    VALUES (9, 'calendar-9', 'Nine', 1, 1)`).run();
   const seriesId = insertEvent({
     title: 'First target delegation',
     start_datetime: '2046-11-15T09:00:00',

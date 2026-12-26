@@ -163,16 +163,14 @@ test('getRecipe: kein Bild → hasImage=false, keine Notes → notes=null', asyn
   assert.equal(recipe.notes, null);
 });
 
-// #2363: Yuvomi-Rezepte haben kein Schrittfeld, nur `notes` (Klartext, im
-// Frontend per textContent + white-space: pre-wrap, kein Markdown). Mealies
-// recipeInstructions landen deshalb als nummerierte Liste unter der
-// Beschreibung; ein Schritttitel steht mit Doppelpunkt vor dem Text.
+// #2363, #1751: Mealies recipeInstructions landen als nummerierte Liste in
+// `preparation` (Klartext), die Beschreibung bleibt allein in `notes`.
 /** @param {Record<string, any>} extra */
 function mealieDetail(extra) {
   return { id: 'id-s', name: 'Mit Schritten', slug: 'mit-schritten', updatedAt: 't1', image: null, recipeIngredient: [], ...extra };
 }
 
-test('getRecipe: Beschreibung + recipeInstructions → notes mit nummerierten Schritten (#2363)', async () => {
+test('getRecipe: Beschreibung + recipeInstructions → preparation mit nummerierten Schritten (#2363)', async () => {
   mockHandler((req, res) => sendJson(res, mealieDetail({
     description: 'Omas Rezept',
     recipeInstructions: [
@@ -184,16 +182,18 @@ test('getRecipe: Beschreibung + recipeInstructions → notes mit nummerierten Sc
   })));
   const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
   // Seit #2822 ist `title` ein Abschnitt und steht als eigene Zeile vor dem Schritt.
-  assert.equal(recipe.notes, 'Omas Rezept\n\nTeig\n1. Mehl und Eier verrühren.\n2. Ruhen lassen.\nDann ausrollen.\n3. Backen');
+  assert.equal(recipe.notes, 'Omas Rezept');
+  assert.equal(recipe.preparation, 'Teig\n1. Mehl und Eier verrühren.\n2. Ruhen lassen.\nDann ausrollen.\n3. Backen');
 });
 
-test('getRecipe: nur recipeInstructions ohne Beschreibung → notes nur mit Schritten (#2363)', async () => {
+test('getRecipe: nur recipeInstructions ohne Beschreibung → preparation statt notes (#2363)', async () => {
   mockHandler((req, res) => sendJson(res, mealieDetail({
     description: '',
     recipeInstructions: [{ text: 'Alles mischen.' }, { text: 'Servieren.' }],
   })));
   const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
-  assert.equal(recipe.notes, '1. Alles mischen.\n2. Servieren.');
+  assert.equal(recipe.notes, null);
+  assert.equal(recipe.preparation, '1. Alles mischen.\n2. Servieren.');
 });
 
 test('getRecipe: nur Beschreibung, leere oder fehlende Schritte → notes = Beschreibung bzw. null (#2363)', async () => {
@@ -219,7 +219,7 @@ test('getRecipe: Abschnitt (title) als eigene Zeile, Schrittueberschrift (summar
     ],
   })));
   const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
-  assert.equal(recipe.notes, 'Dough\n1. Preheat oven: Preheat to 180 °C.\n2. Bake base: Bake 20 minutes.\nFilling\n3. Mix everything.\n4. Rest');
+  assert.equal(recipe.preparation, 'Dough\n1. Preheat oven: Preheat to 180 °C.\n2. Bake base: Bake 20 minutes.\nFilling\n3. Mix everything.\n4. Rest');
 });
 
 test('getRecipe: derselbe Abschnitt auf Folgeschritten steht nur einmal (#2822)', async () => {
@@ -232,11 +232,11 @@ test('getRecipe: derselbe Abschnitt auf Folgeschritten steht nur einmal (#2822)'
     ],
   })));
   const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
-  assert.equal(recipe.notes, 'Dough\n1. Mix.\n2. Knead.\nFilling\n3. Stir.');
+  assert.equal(recipe.preparation, 'Dough\n1. Mix.\n2. Knead.\nFilling\n3. Stir.');
 });
 
-test('MealieAdapter: mirrorFormat >= 4, damit Bestandsspiegel Notizen, verknuepfte Rezepte und Abschnitte einmal nachholen (#2822, #2823, #2875)', () => {
-  assert.ok(new MealieAdapter(account).mirrorFormat >= 4);
+test('MealieAdapter: mirrorFormat >= 5, damit Bestandsspiegel Notizen, verknuepfte Rezepte und Abschnitte einmal nachholen (#2822, #2823, #2875)', () => {
+  assert.ok(new MealieAdapter(account).mirrorFormat >= 5);
 });
 
 test('MealieAdapter nennt ein mirrorFormat, damit Bestandsrezepte die Schritte einmal nachholen (#2363)', () => {
@@ -259,9 +259,8 @@ test('getRecipe: HTML und Markdown aus Mealie-Schritten werden Klartext, Bilder 
     ],
   })));
   const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
-  assert.equal(recipe.notes, [
-    'Omas Lieblingsgericht & schnell',
-    '',
+  assert.equal(recipe.notes, 'Omas Lieblingsgericht & schnell');
+  assert.equal(recipe.preparation, [
     '1. Zwiebeln fein würfeln & anbraten.',
     '- Salz',
     '- Pfeffer',
@@ -274,7 +273,7 @@ test('getRecipe: HTML und Markdown aus Mealie-Schritten werden Klartext, Bilder 
     '3. Servieren',
     'Mit Rezeptidee (https://example.com/idee) und frischem Brot.',
   ].join('\n'));
-  assert.doesNotMatch(recipe.notes, /<img|api\/media|&amp;|&nbsp;|\*\*/);
+  assert.doesNotMatch(recipe.preparation, /<img|api\/media|&amp;|&nbsp;|\*\*/);
 });
 
 // #2558 (Review): ein einzelner Ersetzungsdurchgang laesst aus verschachtelten
@@ -306,7 +305,7 @@ test('getRecipe: Klartext bleibt Klartext - "<" im Text, Escapes, Wort_mit_Unter
     recipeInstructions: [{ text: '2 < 3 Eier, \\*nicht\\* mehr; vom snake_case_teig 2*3 Stück, 180&deg;C' }],
   })));
   const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
-  assert.equal(recipe.notes, '1. 2 < 3 Eier, *nicht* mehr; vom snake_case_teig 2*3 Stück, 180°C');
+  assert.equal(recipe.preparation, '1. 2 < 3 Eier, *nicht* mehr; vom snake_case_teig 2*3 Stück, 180°C');
 });
 
 // #2558 / #2355: die Portionen des Quellrezepts sind die Basis des Portions-

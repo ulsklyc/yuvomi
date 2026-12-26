@@ -18,6 +18,7 @@ import { serializeScopes, normalizeScopes } from '../../scopes.js';
 import { requireAdmin } from '../../middleware/require-admin.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { API_TOKEN_NAME_MAX } from '../../services/auth-fields.js';
+import { requireBrowserSession } from '../require-auth.ts';
 import { API_TOKEN_PREFIX, apiTokenUsableSql, hashApiToken, publicApiToken } from '../tokens.ts';
 
 type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
@@ -52,7 +53,7 @@ export function buildApiTokenRoutes(targetRouter: TargetRouter, { requireAuth }:
     res.json({ data: rows.map(publicApiToken), subjects });
   });
 
-  targetRouter.post('/api-tokens', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), (req: any, res: any) => {
+  targetRouter.post('/api-tokens', requireAuth, requireAdmin, csrfMiddleware, requireBrowserSession('createApiToken'), validateRequest(), (req: any, res: any) => {
     const name = String(req.body.name || '').trim();
     const expiresAt = req.body.expires_at ? String(req.body.expires_at).trim() : null;
 

@@ -17,14 +17,15 @@ export function slugify(value) {
 
 /**
  * Eindeutigen Key für `table` (Spalte `key`) aus `base` ableiten.
- * Bei Kollision wird _2, _3, … angehängt.
+ * Bei Kollision wird _2, _3, … angehängt - auch bei einem Namen, den jedes
+ * Objekt schon trägt (`constructor`): der Key wird in `{}` nachgeschlagen.
  */
 export function uniqueKey(database, table, base) {
   const normalized = slugify(base);
   let key = normalized;
   let i = 2;
   const exists = database.prepare(`SELECT 1 FROM ${table} WHERE key = ?`);
-  while (exists.get(key)) {
+  while (key in Object.prototype || exists.get(key)) {
     key = `${normalized}_${i}`;
     i += 1;
   }

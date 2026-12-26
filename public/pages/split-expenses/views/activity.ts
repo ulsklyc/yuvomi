@@ -5,11 +5,11 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { zonedDateKey } from '/shared/timezone.js';
+import { zonedDateKey } from '/shared/timezone.ts';
 import { state, splitState } from '../state.ts';
 import { isArchivedView, money, paymentParams, readOnly } from '../common.ts';
 import { ACTIVITY_PAGE, activityPath, nextActivityCursor } from '../data.ts';

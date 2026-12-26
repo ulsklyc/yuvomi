@@ -4,6 +4,7 @@
  * Abhaengigkeiten: server/db.js, utils/ssrf.js, notification-providers/guarded-fetch.js
  */
 import { isIP } from 'node:net';
+import { visibleWhere } from '../authorize/index.ts';
 import { isBlockedAddress, isBlockedHostname, normalizeHostname } from '../utils/ssrf.js';
 import { ENV_ALLOW_PRIVATE_NETWORK, isPrivateNetworkAllowed } from './notification-providers/guarded-fetch.js';
 import {
@@ -426,7 +427,7 @@ export function createNotificationChannelStore({ db }) {
     return db.prepare(`
       SELECT * FROM notification_channels
       WHERE enabled = 1
-        AND (scope = 'household' OR user_id = ?)
+        AND ${visibleWhere('notification_channels', '', '?')}
       ORDER BY provider, name, id
     `).all(userId).map((row) => dbRowToChannel(row, { includeSecrets: true }));
   }

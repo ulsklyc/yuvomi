@@ -1,6 +1,6 @@
 /**
  * Test: the lit twins of the page frame (public/utils/page-frame.ts) draw what the string helpers
- * of public/utils/page-layout.js build: renderAppPage, renderPageHeader, renderPageTitle,
+ * of public/utils/page-layout.ts build: renderAppPage, renderPageHeader, renderPageTitle,
  * renderPageActions, renderPageBody, renderPageSection and renderListSection - the same elements,
  * classes, attributes in the same order, and the same slots left out. The test document of
  * lit-markup.js drops the text nodes that are only white space, so the comparison closes up the
@@ -17,7 +17,7 @@ const tight = (markup) => markup.replace(/>\s+</g, '><');
 /** @param {unknown} value */
 const markupOf = (value) => tight(litMarkup(value));
 
-const layout = await import('../public/utils/page-layout.js');
+const layout = await import('../public/utils/page-layout.ts');
 const frame = await import('../public/utils/page-frame.ts');
 const { pageColumnsFrame } = await import('../public/utils/page-columns-frame.ts');
 const { html, nothing } = await import('lit-html');

@@ -5,7 +5,7 @@
 
 import { visibleWhere } from '../../authorize/index.ts';
 import * as db from '../../db.js';
-import { mentionedUserIds } from '../../../public/shared/mentions.js';
+import { mentionedUserIds } from '../../../public/shared/mentions.ts';
 import { actorForUser, authorize, taskReader } from '../../authorize/index.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import { householdMemberSql } from '../../services/household-members.js';
@@ -135,8 +135,8 @@ export function registerCommentRoutes(router: any) {
     const me = req.authUserId || req.session.userId;
     const task = db.get().prepare(`
     SELECT t.id, t.title FROM tasks t
-    WHERE t.id = ? AND ${visibleWhere('tasks', 't', '?')}
-  `).get(pathId(req), me, me);
+    WHERE t.id = ? AND ${visibleWhere('tasks', 't', '@me')}
+  `).get(pathId(req), { me });
     if (!task) return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
 
     // `v.str` trimmt und weist einen Kommentar aus lauter Leerzeichen ab.

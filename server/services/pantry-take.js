@@ -3,7 +3,7 @@
  * Zweck: Die Zutaten eines gekochten Rezepts vom Vorrat abziehen - ueber die
  *        bestaetigten Zuordnungen Zutat -> Produkt des Haushalts (#1314,
  *        #1448 Teil 4) und ueber die Chargen dieses Produkts.
- * Abhaengigkeiten: public/shared/pantry-units.js, public/shared/digits.js,
+ * Abhaengigkeiten: public/shared/pantry-units.ts, public/shared/digits.ts,
  *        server/services/shopping-import.js (parseQuantity),
  *        server/services/pantry-reminders.js
  *
@@ -30,15 +30,15 @@
  * /pantry/import-shopping/undo.
  */
 
-import { asciiDigit, toAsciiDigits } from '../../public/shared/digits.js';
-import { ingredientAmountInPantryUnit, normalizePantryQuantity } from '../../public/shared/pantry-units.js';
+import { asciiDigit, toAsciiDigits } from '../../public/shared/digits.ts';
+import { ingredientAmountInPantryUnit, normalizePantryQuantity } from '../../public/shared/pantry-units.ts';
 import { parseQuantity } from './shopping-import.js';
 import { syncPantryExpiryReminder, resolvePantryAccess } from './pantry-reminders.js';
 import { todayKey as householdToday } from '../utils/timezone.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 import { MAX_PANTRY_TAKE_CHANGES } from '../openapi/array-limits.js';
 
-// Dieselben 18 Zeichen wie utils/scale-quantity.js (#3310) - beide Tabellen
+// Dieselben 18 Zeichen wie utils/scale-quantity.ts (#3310) - beide Tabellen
 // muessen zusammen wachsen, sonst liest „Aus Vorrat nehmen" bei den
 // Portionen der Zutat (Faktor 1, takeRecipeFromPantry() schickt {}) eine
 // Menge, die der Skalierer schon konnte, wieder als no_amount.
@@ -69,7 +69,7 @@ export function parseIngredientAmount(text) {
   // als Dezimalzahl (1), und der Text der Zutat sagt nicht, in welcher Region
   // er geschrieben wurde. Abgezogen wird dann nichts statt das Falsche - wie
   // der Portionen-Skalierer, der eine gruppierte Menge stehen laesst
-  // (utils/scale-quantity.js). „0,250 kg" ist keine Gruppierung. Gemessen
+  // (utils/scale-quantity.ts). „0,250 kg" ist keine Gruppierung. Gemessen
   // wird mit umgeschriebenen Ziffern, aber den ORIGINALEN Trennern: die
   // arabischen sind eindeutig („١٫٢٥٠" ist 1,25, „١٬٢٥٠" ist 1250) und
   // parseQuantity() liest sie richtig - nach toAsciiDigits() saehen sie aus
@@ -182,7 +182,7 @@ export function takeIngredientsFromPantry(database, ingredients) {
     SELECT * FROM pantry_items WHERE product_id = ? AND unit = ?
     ORDER BY CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END, expires_on ASC, id ASC
   `);
-  const write = database.prepare('UPDATE pantry_items SET quantity = ? WHERE id = ?');
+  const write = database.prepare('UPDATE pantry_items SET quantity = ?, version = version + 1 WHERE id = ?');
   // Rechte und „heute" EINMAL fuer den ganzen Lauf (wie /pantry/import-shopping).
   /** @type {any} */
   const access = resolvePantryAccess(database);
@@ -256,7 +256,7 @@ export function takeIngredientsFromPantry(database, ingredients) {
  */
 export function restoreTakenFromPantry(database, changes) {
   const read = database.prepare('SELECT * FROM pantry_items WHERE id = ?');
-  const write = database.prepare('UPDATE pantry_items SET quantity = ? WHERE id = ?');
+  const write = database.prepare('UPDATE pantry_items SET quantity = ?, version = version + 1 WHERE id = ?');
   /** @type {any} */
   const access = resolvePantryAccess(database);
   /** @type {any} */

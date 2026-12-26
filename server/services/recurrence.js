@@ -2,8 +2,10 @@
  * Modul: Wiederholungsregeln (Recurrence)
  * Zweck: RRULE-Subset-Parser (FREQ=DAILY/WEEKLY/MONTHLY, BYDAY, INTERVAL, UNTIL)
  *        + Berechnung des nächsten Fälligkeitsdatums für wiederkehrende Aufgaben
- * Abhängigkeiten: keine
+ * Abhängigkeiten: server/utils/timezone.js
  */
+
+import { utcDateKey } from '../utils/timezone.js';
 
 const DAY_MAP = { MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6, SU: 0 };
 
@@ -394,6 +396,10 @@ function nextOccurrence(baseDateStr, rrule, {
     next.setTime(Date.UTC(year, targetMonth, targetDay));
   }
 
+  // Ein Schritt ueber das Ende des Kalenders hinaus (INTERVAL=99999999999) hat
+  // kein naechstes Vorkommen; `toISOString()` wuerfe darauf.
+  if (Number.isNaN(next.getTime())) return null;
+
   // UNTIL-Grenze prüfen
   if (until && next > until) return null;
 
@@ -503,7 +509,8 @@ function fastForward(fromKey, parsed, notBeforeKey) {
  *
  * Was vor `notBeforeKey` liegt, kann dabei anders aussehen (der Sprungtag
  * selbst ist eventuell kein Vorkommen der Regel) - der Aufrufer wirft es weg.
- * COUNT kennt diese Funktion nicht: wer zaehlen muss, darf nicht springen.
+ * COUNT kennt diese Funktion nicht: wer zaehlen muss, fragt
+ * `resumeCountedSeries()` darunter.
  *
  * @returns {string} YYYY-MM-DD, nie hinter `notBeforeKey`
  */
@@ -531,6 +538,83 @@ function resumeKeyFor(fromKey, parsed, notBeforeKey) {
   }
   const key = jumped.toISOString().slice(0, 10);
   return key > notBeforeKey || key < fromKey ? fromKey : key;
+}
+
+/**
+ * Der Sprung fuer eine Serie mit COUNT: wo die Expansion einsetzen darf UND das
+ * wievielte Vorkommen sie dort schon hinter sich hat.
+ *
+ * Eine Serie mit COUNT wurde bei jedem Lesen ab DTSTART durchgezaehlt, bis zu
+ * 100 000 Schritte; sechs eingelesene Serien mit `COUNT=100000` kosteten jeden
+ * Kalenderabruf knapp zwei Sekunden. Gerechnet wird genau die Folge von
+ * `nextOccurrence()` samt dem Filter von `matchesRRuleByday()`:
+ *
+ *   - DAILY und WEEKLY sind periodisch in Tagen. Je Periode liegt jeder genannte
+ *     Wochentag genau einmal, ohne BYDAY ist es ein Vorkommen.
+ *   - MONTHLY laeuft Monat fuer Monat mit, aber auf Zahlen statt ueber den Text
+ *     der Regel; auch ab dem Jahr 100 ist das kuerzer als die 1000 Schritte,
+ *     die eine Serie ohne COUNT kosten darf.
+ *   - YEARLY springt nicht: hoechstens 2000 Schritte bis heute.
+ *
+ * `iterations` sind die Schleifenschritte, die der Sprung ersetzt - so gilt die
+ * Iterationsgrenze der Expansion an derselben Stelle wie ohne ihn. Festgehalten
+ * wird die Gleichheit in test:calendar-window-resume.
+ *
+ * @param {string} fromKey       DTSTART der Serie (YYYY-MM-DD)
+ * @param {NonNullable<ReturnType<typeof parseRRule>>} parsed
+ * @param {string} notBeforeKey  das Ergebnis liegt nie dahinter
+ * @param {{ utcDiffersFromLocal?: boolean }} [opts]  wie bei `nextOccurrence`
+ * @returns {{ key: string, iterations: number, occurrences: number }|null} null: nicht springen
+ */
+function resumeCountedSeries(fromKey, parsed, notBeforeKey, { utcDiffersFromLocal = false } = {}) {
+  const { freq, interval, byday, bydayOrdinal, bymonthday } = parsed;
+  const fromMs = Date.parse(`${fromKey}T00:00:00Z`);
+  const toMs = Date.parse(`${notBeforeKey}T00:00:00Z`);
+  if (!(toMs > fromMs) || interval < 1) return null;
+
+  if (freq === 'DAILY' || freq === 'WEEKLY') {
+    const period = freq === 'WEEKLY' ? 7 * interval : (byday.length ? 7 : interval);
+    const periods = Math.floor((toMs - fromMs) / 86400000 / period);
+    if (periods < 1) return null;
+    const occurrences = periods * (byday.length ? new Set(byday).size : 1);
+    const key = utcDateKey(new Date(fromMs + periods * period * 86400000));
+    return { key, iterations: occurrences, occurrences };
+  }
+  if (freq !== 'MONTHLY') return null;
+
+  const start = new Date(fromMs);
+  // `Date.UTC` liest die Jahre 0 bis 99 als 1900 bis 1999, und `nextOccurrence`
+  // rechnet damit: diese Folge laeuft ueber die Schleife.
+  if (start.getUTCFullYear() < 100) return null;
+  const startDay = start.getUTCDate();
+  const lastDayOf = (/** @type {number} */ month) => new Date(Date.UTC(0, month + 1, 0)).getUTCDate();
+  const monthEnd = bymonthday === -1 && !utcDiffersFromLocal;
+  const ruleDay = (/** @type {number} */ month) => {
+    if (bydayOrdinal) return nthWeekdayOfMonth(0, month, bydayOrdinal.weekday, bydayOrdinal.ordinal);
+    return monthEnd ? lastDayOf(month) : Math.min(startDay, lastDayOf(month));
+  };
+  const matches = (/** @type {number} */ month, /** @type {number} */ day) => (!monthEnd || day === lastDayOf(month))
+    && (!bydayOrdinal || utcDiffersFromLocal || day === ruleDay(month))
+    && (!byday.length || byday.includes(new Date(Date.UTC(0, month, day)).getUTCDay()));
+
+  // Monate seit Januar 1900: `Date.UTC(0, ...)` meint das Jahr 1900.
+  let month = (start.getUTCFullYear() - 1900) * 12 + start.getUTCMonth();
+  let day = startDay;
+  let iterations = 0;
+  let occurrences = 0;
+  for (;;) {
+    // Liegt DTSTART vor dem Tag der Regel, folgt der Tag im selben Monat.
+    const sameMonth = (bydayOrdinal || monthEnd) && !utcDiffersFromLocal && day < ruleDay(month);
+    const nextMonth = sameMonth ? month : month + interval;
+    const nextDay = ruleDay(nextMonth);
+    if (!(Date.UTC(0, nextMonth, nextDay) <= toMs)) break;
+    iterations++;
+    if (matches(month, day)) occurrences++;
+    month = nextMonth;
+    day = nextDay;
+  }
+  if (!iterations) return null;
+  return { key: utcDateKey(new Date(Date.UTC(0, month, day))), iterations, occurrences };
 }
 
 /**
@@ -891,5 +975,5 @@ function seriesStartFor(dateKey, rrule, { utcDiffersFromLocal = false } = {}) {
 
 export {
   parseRRule, nextOccurrence, nextOccurrenceAfter, nextDueAfterCompletion, matchesRRuleByday,
-  seriesStartFor, hasAnyOccurrence, endsBeforeStart, untilInstantMs, resumeKeyFor,
+  seriesStartFor, hasAnyOccurrence, endsBeforeStart, untilInstantMs, resumeKeyFor, resumeCountedSeries,
 };

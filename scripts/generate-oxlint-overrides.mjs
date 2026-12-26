@@ -101,7 +101,7 @@ const WEBPUSH = 'PUSH-SEND: web-push is called only in server/services/push.js, 
 // (`VISIBILITIES.includes`, `new Set([...]).has`), indexOf, some(), a regex, a level passed through a call first (`String(row.visibility)`,
 // `row.visibility.toLowerCase()`), a list whose first element is no literal, a lookup table keyed by the
 // level (`MAP[row.visibility]`), a comparison in SQL (that is RIGHTS-SQL's).
-const RIGHTS_SQL = 'RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason.';
+const RIGHTS_SQL = 'RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason.';
 const RIGHTS_MODULE = "RIGHTS-MODULE: a module level compared with 'none' outside server/authorize/; ask authorize(actor, 'read' | 'write' | 'receive', { module }).";
 const RIGHTS_ROW = 'RIGHTS-ROW: a visibility level compared in JavaScript outside server/authorize/; ask rowVisible(), householdVisible() or a named rule of server/authorize/index.ts. A write filter or data upkeep, never a read rule, stands in lint-baseline-reasons.json with its reason.';
 /**
@@ -130,11 +130,16 @@ const visibilityAt = (path) => `:matches(${[
 const levelAt = (path) => `[${path}.type='Literal'][${path}.value=/./]`;
 const looseOrStrict = '[operator=/^[!=]==?$/]';
 // Case-insensitive (the `i` flag passes the esquery bridge, measured 13 Nov 2026).
-const sqlVisibility = "/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i";
+// `\b` stands before `scope` only: it keeps `access_scope` out of reach, while a compound
+// visibility column (`default_visibility`) stays in. Matches bare
+// (`scope = 'household'`) and qualified (`nc.scope = 'household'`, `${alias}.scope`).
+// SQLite also compares with `==`, `IS`, `IS NOT` and `IS [NOT] DISTINCT FROM` (#3480). The
+// IS forms count only before a string literal, so `IS NULL`, `IS NOT NULL` and `IS ?` stay silent.
+const sqlVisibility = "/(visibility|\\bscope)\\s*((==?|<>|!=|(NOT\\s+)?IN)\\s*('|\\()|IS(\\s+NOT)?(\\s+DISTINCT\\s+FROM)?\\s*')/i";
 const RIGHTS_SELECTORS = [
-  // `... t.visibility = 'all' ...`, `${alias}.visibility IN ('a', 'b')`, `not in (`, also over a line break
+  // `... t.visibility = 'all' ...`, `scope = 'household'`, `${alias}.visibility IN ('a', 'b')`, `not in (`, also over a line break
   { selector: `TemplateElement[value.raw=${sqlVisibility}]`, message: RIGHTS_SQL },
-  // "... q.visibility <> 'private'"
+  // "... q.visibility <> 'private'", "... nc.scope <> 'personal'"
   { selector: `Literal[value=${sqlVisibility}]`, message: RIGHTS_SQL },
   // perms.modules.health === 'none', resolve(u).modules.tasks != 'none'
   { selector: "BinaryExpression[operator=/^[!=]==?$/][left.type='MemberExpression'][left.object.type='MemberExpression'][left.object.property.name='modules'][right.value='none']", message: RIGHTS_MODULE },
@@ -294,7 +299,7 @@ const STORAGE_REDOS_SELECTORS = [
   { selector: 'Literal[regex.pattern=/(\\\\\\/|-)\\+\\$/]', message: STORAGE_REDOS },
 ];
 // UPLOAD-LIMIT (test-upload-limit.js): the upload limit comes from MAX_UPLOAD_MB
-// (server/utils/upload-limit.js, public/utils/upload-limit.js); a `5 * 1024 * 1024` of its own
+// (server/utils/upload-limit.js, public/utils/upload-limit.ts); a `5 * 1024 * 1024` of its own
 // bypasses it, and a message with a fixed megabyte number tells another limit than the
 // server takes. The numbers that limit something else stand as exceptions.
 const UPLOAD_LIMIT = 'UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes.';
@@ -437,9 +442,9 @@ const CAL_SELECTION_SELECTORS = [
   { selector: `:matches(Literal[value=${CAL_SELECTION_RE}], TemplateElement[value.raw=${CAL_SELECTION_RE}]):not(ForOfStatement[right.type='CallExpression'][right.callee.name='eventCalendars'] *)`, message: CAL_SELECTION },
 ];
 // NOTE-NAME-LIMIT (test-note-categories.js): the server checks a note category name against
-// NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, the one number the
+// NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.ts, the one number the
 // form uses as well; an 80 of its own in server/services/note-categories.js drifts from it.
-const NOTE_NAME = 'NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, shared with the form; no number of its own.';
+const NOTE_NAME = 'NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.ts, shared with the form; no number of its own.';
 const NOTE_NAME_SELECTORS = [
   { selector: 'Literal[value=80]', message: NOTE_NAME },
   { selector: ':matches(Literal[value=/\\b80\\b/], TemplateElement[value.raw=/\\b80\\b/])', message: NOTE_NAME },
@@ -501,22 +506,6 @@ const DB_HANDLE = 'DB-SINGLETON: a service reads the module-wide connection with
 const DB_SELECTOR = { selector: "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]", message: DB_HANDLE };
 const DB_HOME = ['server/services/**', 'server/authorize/**'];
 
-// MODAL-TOKEN (Phase 3, plan E4; a baseline that only sinks, ends with Phase 4): the lifecycle
-// of the shared dialog is one AbortSignal (components/modal.js): `onSave(panel, { signal })`
-// for what hangs on an open dialog, `beginModalOpen()` for a dialog that opens after an
-// answer. The token API it replaced, `captureOpenContext()` + `isModalContextCurrent()`, stays
-// a thin view of the same signal for the files of the baseline until Phase 4 moves them page
-// by page; a new call is red. modal.js, where both are defined, is the exception.
-// Blind: a call through an alias that is not one of the two names (`const current =
-// isModalContextCurrent`), a computed member (`modal['captureOpenContext']`).
-const MODAL_TOKEN = 'MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle.';
-const MODAL_TOKEN_NAMES = '/^(captureOpenContext|isModalContextCurrent)$/';
-const MODAL_TOKEN_SELECTORS = [
-  { selector: `CallExpression[callee.type='Identifier'][callee.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },
-  { selector: `CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },
-];
-const MODAL_HOME = 'public/components/modal.js';
-
 // SHELL-GLOBAL (phase 4, B2, decision E2; a baseline that only sinks, ends with Phase 4): a page
 // imports the shell from public/shell/ instead of reading window.yuvomi (or its alias oikos). An
 // import is an edge dependency-cruiser, knip and tsc see; the global is not. The router defines
@@ -528,7 +517,18 @@ const SHELL_GLOBAL_SELECTORS = [
   { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=false][property.name=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
   { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=true][property.value=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
 ];
-const SHELL_HOME = 'public/router.js';
+const SHELL_HOME = 'public/router.ts';
+
+// Phase 4, R8 (from test/test-budget-ui.js): amounts have one formatter and one reader. A second
+// `style: 'currency'` in the budget was a fourth sign convention; `replace(',', '.')` turns
+// "1,000" under en-US into 1 and does not know eastern digits.
+const MONEY_FORMAT = 'MONEY-FORMAT: an amount in the budget goes through formatMoney()/formatSignedAmount() (public/utils/money.ts), one sign convention.';
+const DECIMAL_SWAP = 'DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region.';
+const SEPARATOR = "[arguments.1.value=/^[.,]$/]";
+const DECIMAL_SWAP_SELECTORS = [
+  { selector: `CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.value=/^[.,]$/]${SEPARATOR}`, message: DECIMAL_SWAP },
+  { selector: `CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.regex.pattern=/^(\\\\?[.,]|\\[\\\\?[.,]\\])$/]${SEPARATOR}`, message: DECIMAL_SWAP },
+];
 
 const isSend = ":matches([callee.property.name='send'], [callee.property.value='send'])";
 const CHANNEL_SELECTORS = [
@@ -623,15 +623,13 @@ export const RULES = [
   { rule: 'account-active', tag: 'ACCOUNT-ACTIVE', on: SERVER, selectors: ACCOUNT_ACTIVE_SELECTORS },
   { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
   { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
-  { rule: 'modal-token', tag: 'MODAL-TOKEN', on: ['public/**'], selectors: MODAL_TOKEN_SELECTORS },
   { rule: 'shell-global', tag: 'SHELL-GLOBAL', on: ['public/**'], selectors: SHELL_GLOBAL_SELECTORS },
   // F16, package 5: the server text guards that needed more than a selector, written as code in
   // scripts/oxlint-rules/ (each file's head says what it keeps and what it does not see).
   // FLOATING-JOB, GET-LATE-WRITE and GET-AWAIT read the call graph of the whole server/ tree
   // (#1532, #1551); PEOPLE-LIST and PEOPLE-LIST-ACTIVE every list of people from users (#1207,
-  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836) and
-  // CAL-UPLOAD-FLAG (#899) are hard; GERMAN-TEXT (#1695) is a debt that only sinks (two German
-  // sentences the line reader before it did not see).
+  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836),
+  // CAL-UPLOAD-FLAG (#899) and GERMAN-TEXT (#1695) are hard.
   { rule: 'floating-job', tag: 'FLOATING-JOB', on: SERVER, selectors: [], code: true },
   { rule: 'get-late-write', tag: 'GET-LATE-WRITE', on: SERVER, selectors: [], code: true },
   { rule: 'get-await', tag: 'GET-AWAIT', on: SERVER, selectors: [], code: true },
@@ -641,7 +639,7 @@ export const RULES = [
   { rule: 'german-text', tag: 'GERMAN-TEXT', on: ['server/routes/**', 'server/settings/**'], selectors: [], code: true },
   { rule: 'cal-upload-flag', tag: 'CAL-UPLOAD-FLAG', on: SERVER, selectors: [], code: true },
   // Phase 3, P3: the template conventions of docs/frontend-templates.md (lit-html), hard from the
-  // start - the probe is their only user (scripts/oxlint-rules/lit-template.mjs).
+  // start (scripts/oxlint-rules/lit-template.mjs).
   { rule: 'lit-unsafe', tag: 'LIT-UNSAFE', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-url', tag: 'LIT-URL', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-esc', tag: 'LIT-ESC', on: ['public/**'], selectors: [], code: true },
@@ -652,6 +650,14 @@ export const RULES = [
   { rule: 'shared-dom', tag: 'SHARED-DOM', on: ['public/shared/**'], selectors: [], code: true },
   // #3337: no createIcons right after a draw on the same container (scripts/oxlint-rules/draw-icons.mjs).
   { rule: 'draw-icons', tag: 'DRAW-ICONS', on: ['public/**'], selectors: [], code: true },
+  // #829: one clock in the frontend, shared/timezone.ts (scripts/oxlint-rules/browser-clock.mjs).
+  { rule: 'browser-clock', tag: 'BROWSER-CLOCK', on: ['public/**'], selectors: [], code: true },
+  { rule: 'zone-formatter', tag: 'ZONE-FORMATTER', on: ['public/**'], selectors: [], code: true },
+  { rule: 'enter-ime', tag: 'ENTER-IME', on: ['public/**'], selectors: [], code: true },
+  { rule: 'stagger-host', tag: 'STAGGER-HOST', on: ['public/**'], selectors: [], code: true },
+  { rule: 'money-number', tag: 'MONEY-NUMBER', on: ['public/**'], selectors: [], code: true },
+  { rule: 'money-format', tag: 'MONEY-FORMAT', on: ['public/pages/budget/**', 'public/pages/subscriptions/**', 'public/pages/split-expenses/**'], selectors: [{ selector: "Property[key.name='style'][value.value='currency']", message: MONEY_FORMAT }] },
+  { rule: 'decimal-swap', tag: 'DECIMAL-SWAP', on: ['public/**'], selectors: DECIMAL_SWAP_SELECTORS },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
@@ -672,7 +678,7 @@ export function exceptions(senders) {
     { files: ['server/services/account-state.js', 'server/services/user-removal.js'], off: ['account-active'] },
     { files: ['server/utils/caldav-client.js'], off: ['caldav-client'] },
     // What limits something else than an upload, and the two homes of the limit.
-    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.js', 'public/utils/avatar-crop.js', 'server/routes/backup.js'], off: ['upload-limit'] },
+    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.ts', 'public/utils/avatar-crop.ts', 'server/routes/backup.js'], off: ['upload-limit'] },
     { files: [CHANNEL_DELIVERY], off: ['channel-send'] },
     { files: senders, off: ['push-send-user'] },
     { files: [PUSH_SERVICE], off: ['push-send-user', 'push-send-web'] },
@@ -682,9 +688,15 @@ export function exceptions(senders) {
     // The migrations are frozen and book no history (#1836).
     { files: ['server/migrations/**'], off: ['task-status'] },
     // Where the token is defined, as a view of the dialog signal (Phase 3, E4).
-    { files: [MODAL_HOME], off: ['modal-token'] },
     // The router defines the global, as a view on public/shell/ (Phase 4, B2).
     { files: [SHELL_HOME], off: ['shell-global'] },
+    // The frontend's one clock, and the script that runs before every module (#829, #2234).
+    { files: ['public/shared/timezone.ts'], off: ['browser-clock', 'zone-formatter'] },
+    { files: ['public/night-hours.js'], off: ['zone-formatter'] },
+    // Its Enter opens a list row; nobody types there.
+    { files: ['public/utils/master-detail.ts'], off: ['enter-ime'] },
+    // The one place that turns a stored decimal into digits.
+    { files: ['public/utils/money.ts'], off: ['decimal-swap'] },
   ];
 }
 

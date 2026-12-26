@@ -4,12 +4,12 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateRangeText } from '/utils/date-format.js';
+import { dateRangeText } from '/utils/date-format.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { shiftTypeLabel } from '/utils/shift-label.js';
-import { addLocalDays } from '/shared/date.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
+import { addLocalDays } from '/shared/date.ts';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { scheduleMod } from '../state.ts';
 import { sameFieldValues } from '../model.ts';
 import { readOnly, userName, canWrite } from '../access.ts';

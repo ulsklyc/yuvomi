@@ -74,7 +74,8 @@ function loadCoverage(covDir, prefixes) {
       const rel = toRel(script.url);
       if (!rel) continue;
       if (!matchesPrefix(rel, prefixes)) continue;
-      if (!rel.endsWith('.js') && !rel.endsWith('.mjs')) continue;
+      // TypeScript runs with its types blanked out (same length), so the offsets of V8 fit the source.
+      if (!/\.(?:m?js|ts)$/.test(rel)) continue;
       if (!perFile.has(rel)) perFile.set(rel, []);
       perFile.get(rel).push(script);
     }

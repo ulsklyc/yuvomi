@@ -48,17 +48,18 @@ export function mirrorTransfer(database, id) {
   const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
   const partner = transferPair(database, entry);
   database.prepare(`UPDATE budget_entries SET amount = ?, title = ?, date = ?,
-    visibility = ?, is_pending = ? WHERE id = ?`)
-    .run(-entry.amount, entry.title, entry.date, entry.visibility, entry.is_pending, partner.id);
+    visibility = ?, is_pending = ?, confirmed_at = ?, covers_until = ?, due_date = ? WHERE id = ?`)
+    .run(-entry.amount, entry.title, entry.date, entry.visibility, entry.is_pending, entry.confirmed_at, entry.covers_until, entry.due_date, partner.id);
 }
 
 export function deleteTransfer(database, entry) {
   return withTx(database, () => {
     const partner = transferPair(database, entry);
     for (const row of [entry, partner]) {
-      if (row.recurrence_parent_id) database.prepare(`
+      // Wie DELETE /:id: eine offene aus einem früheren Rhythmus gibt ihren Tag frei (#3489).
+      if (row.recurrence_parent_id && (row.confirmed_at || !row.covers_until)) database.prepare(`
         INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date) VALUES (?, ?)
-      `).run(row.recurrence_parent_id, row.date);
+      `).run(row.recurrence_parent_id, row.due_date ?? row.date);
     }
     // Deleting a series anchor ends both series and removes their instances.
     if (entry.is_recurring || partner.is_recurring) database.prepare(`

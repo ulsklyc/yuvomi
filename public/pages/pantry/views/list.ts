@@ -7,9 +7,9 @@ import { t } from '/i18n.js';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 // Alias, weil dieses Modul selbst eine `emptyStateEl()`-Funktion hat, die den
 // Renderer mit den Vorrats-Texten füllt.
-import { emptyStateEl as emptyStateComponentEl, searchEmptyEl } from '/utils/empty-state.js';
-import { redrawList } from '/utils/list-motion.js';
-import { locationLabel } from '/utils/pantry-locations.js';
+import { emptyStateEl as emptyStateComponentEl, searchEmptyEl } from '/utils/empty-state.ts';
+import { redrawList } from '/utils/list-motion.ts';
+import { locationLabel } from '/utils/pantry-locations.ts';
 import { pantryMod, state } from '../state.ts';
 import { withIntent } from '../format.ts';
 import { productStock, placeFilterId, visibleItems, flatItems, batchesByProduct, productSections, lowProducts } from '../products.ts';
@@ -24,7 +24,7 @@ import type { PantryItem, PantryListSection, PantryProductEntry } from '../types
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (Artikel angelegt,
  * gespeichert, geloescht): dann zieht die neue Zeile auf, und was dadurch die
- * Stelle wechselt, gleitet (utils/list-motion.js). Filter und Suche zeichnen
+ * Stelle wechselt, gleitet (utils/list-motion.ts). Filter und Suche zeichnen
  * ohne Bewegung neu - dort wechselt die Frage, nicht die Liste, und jede
  * hinzukommende Zeile einzeln aufzuziehen waere Unruhe. */
 export function renderList({ motion = false }: { motion?: boolean } = {}): void {
@@ -118,7 +118,7 @@ export function noResultsEl() {
   const placeName = state.locations.find((loc) => loc.id === place)?.name;
   const filters = state.filter === 'all' ? []
     : place != null ? [placeName ? locationLabel(placeName) : t('pantry.unlocated')]
-      : [t({ expired: 'pantry.filterExpired', soon: 'pantry.filterSoon', low: 'pantry.filterLow' }[state.filter])];
+      : [t({ expired: 'pantry.filterExpired', soon: 'pantry.filterSoon', low: 'pantry.filterLow' }[state.filter]!)];
   return searchEmptyEl({
     query: state.query,
     filters,

@@ -4,16 +4,16 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
-import { isAlreadyDeleted, errorSentence } from '/utils/friendly-error.js';
+import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
+import { isAlreadyDeleted, errorSentence } from '/utils/friendly-error.ts';
 import { readOnly } from './access.ts';
 import { _pendingDeleteIds, state, recipesMod } from './state.ts';
 import { renderRecipeList } from './views/list.ts';
 import { stillShown, reportError } from './errors.ts';
 import { selectOwnRecipe } from './views/select.ts';
 import type { Recipe } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export async function removeRecipe(recipe: Recipe) {
   // Vor dem Ausblenden der Zeile: sonst verschwaende sie, und das
@@ -68,6 +68,7 @@ export async function duplicateRecipe(recipe: Recipe) {
   const copySuffix = t('recipes.copySuffix');
   const title = `${recipe.title} (${copySuffix})`;
   const notes = recipe.notes || null;
+  const preparation = recipe.preparation || null;
   const recipe_url = recipe.recipe_url || null;
   const ingredients = (recipe.ingredients || []).map((ing) => ({
     name: ing.name,
@@ -78,7 +79,7 @@ export async function duplicateRecipe(recipe: Recipe) {
   const owner = recipesMod._container;
   try {
     // Die Kopie nimmt die Portionen mit: ihre Mengen gelten fuer dieselbe Zahl.
-    const res = await api.post('/recipes', { title, notes, recipe_url, servings: recipe.servings ?? null, ingredients });
+    const res = await api.post('/recipes', { title, notes, preparation, recipe_url, servings: recipe.servings ?? null, ingredients });
     state.recipes.push(res.data);
     renderRecipeList();
     // Die Kopie ist das, was man als Naechstes bearbeitet: in der Spalte steht

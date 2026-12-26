@@ -426,14 +426,14 @@ test('Haushaltweit abgeschaltet: die Trefferart faellt, auch fuer den Admin, und
 
 // --------------------------------------------------------------------------
 // Client und Server sprechen ueber dieselben Trefferarten. Die Sektionen der
-// Suchoberflaeche (public/utils/search-sections.js) sind die zweite Stelle,
+// Suchoberflaeche (public/utils/search-sections.ts) sind die zweite Stelle,
 // die eine neue Trefferart kennen muss - fehlt sie dort, liefert der Server
 // Treffer, die niemand sieht, und umgekehrt eine Ueberschrift, die nie kommt.
 // So stand die Entsorgung monatelang in der Antwort, aber in keiner Kachel.
 // --------------------------------------------------------------------------
 test('Die Suchoberflaeche kennt genau die Trefferarten der Antwort, jede mit Siegel und Text', async () => {
-  const { SEARCH_SECTIONS, searchScopeModules, searchResultCount } = await import('../public/utils/search-sections.js');
-  const { MODULE_ICON } = await import('../public/nav-icons.js');
+  const { SEARCH_SECTIONS, searchScopeModules, searchResultCount } = await import('../public/utils/search-sections.ts');
+  const { MODULE_ICON } = await import('../public/nav-icons.ts');
   const { emptySearchResults } = await import('../server/services/search.js');
   const { readFileSync } = await import('node:fs');
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
@@ -553,7 +553,7 @@ test('Health search follows the health lists: a care grant opens the private row
 });
 
 test('An archived task hit says so in its meta line, before the due date', async () => {
-  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.js');
+  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.ts');
   const meta = SEARCH_SECTIONS.find((s) => s.bucket === 'tasks')?.meta;
   assert.ok(meta, 'the task section has a meta line');
   const fmt = { dateText: (/** @type {string} */ d) => `am ${d}`, archivedText: () => 'Archiviert' };

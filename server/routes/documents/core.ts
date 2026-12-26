@@ -121,7 +121,7 @@ export function sendStorageError(res: any, error: any, fallbackMessage: string, 
  * Die Ordner, ueber die eine Baumfrage laeuft.
  *
  * DIE GANZE LISTE UND KEINE TEILABFRAGE: die geteilten Regeln
- * (public/shared/folder-tree.js) rechnen auf einer Liste, nicht auf einer
+ * (public/shared/folder-tree.ts) rechnen auf einer Liste, nicht auf einer
  * Verbindung - das ist der Preis dafuer, dass Browser und Server dieselbe
  * Regel benutzen statt zweier, die auseinanderlaufen. Er ist klein: die Tiefe
  * ist auf fuenf begrenzt, und ein Haushalt fuehrt Dutzende Ordner, nicht

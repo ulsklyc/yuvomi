@@ -4,8 +4,8 @@
 
 import { t } from '/i18n.js';
 import { openModal, refocusAfterRender } from '/components/modal.js';
-import { categoryLabel } from '/utils/shopping-categories.js';
-import '/components/category-manager.js';
+import { categoryLabel } from '/utils/shopping-categories.ts';
+import '/components/category-manager/index.ts';
 import { navigate } from '/shell/navigation.ts';
 import { shopHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';

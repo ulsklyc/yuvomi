@@ -25,13 +25,14 @@
 import { test, before, after } from 'node:test';
 import { register } from 'node:module';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
 import { markupOf } from './lit-markup.js';
+import { readFileSync, styleTags } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -68,7 +69,7 @@ async function editorMarkup() {
 /** @param {string} loc @param {string} editor */
 const page = (loc, editor) => `<!doctype html><html lang="${loc}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${SHEETS.map((name) => `<link rel="stylesheet" href="${pathToFileURL(join(ROOT, 'public/styles', `${name}.css`)).href}">`).join('\n')}
+${styleTags(SHEETS)}
 </head><body>
 ${editor.replaceAll('schedule.showInOverlay', label(loc))}
 </body></html>`;

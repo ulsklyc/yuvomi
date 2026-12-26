@@ -80,7 +80,7 @@ export async function renderOverview({ user = null, dashboard = {}, prefs = {}, 
     __motionStub: (/** @type {string} */ name, /** @type {unknown} */ _host, /** @type {{ direction?: number }} */ opts) => swaps.push([name, opts?.direction]),
   });
   const { render, __test } = await import('../../public/pages/dashboard/index.ts');
-  const { todayKey } = await import('../../public/shared/date.js');
+  const { todayKey } = await import('../../public/shared/date.ts');
   __test.setOverviewMemo(memo ? /** @type {any} */ ({
     key: __test.overviewMemoKey(/** @type {any} */ (user)), at: new Date(), day: todayKey(), data: structuredClone(memo), weatherRes: { data: null }, prefs, lastLoadedAt: new Date(),
   }) : null);

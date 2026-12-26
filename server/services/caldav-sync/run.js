@@ -11,6 +11,7 @@ import {
   assignNewOverride, calendarDefaultAssignees, reassignDefaultOnCalendarMove,
 } from '../sync-assignment.js';
 import { pruneDeletedEvents } from '../calendar-prune.js';
+import { assertUploadNotesReadable } from '../caldav-upload-attempts.js';
 import * as outbound from '../calendar-outbound/index.js';
 import {
   processPendingDeletions, processPendingUpdates, flushAccount, ObjectIndex,
@@ -435,6 +436,8 @@ async function syncAccount(account, makeClient, inbound) {
   // Neu gelesen nach jedem await der Schleife (#2941): eine Löschung
   // während des Abrufs zählt mit, bis zum Schreiben liegt kein await.
   const readDeletionGuard = () => outbound.pendingDeletionGuard(conn, 'caldav', { accountId: account.id });
+  // Vor dem ersten Import (#3181), wie der Wächter oben.
+  assertUploadNotesReadable(conn);
   // Was die Termine dieses Kontos im Lauf zusammentragen (applyInboundEvent).
   /** @type {AccountState} */
   const acc = {
@@ -698,6 +701,8 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
   const { conn, rowForUid, updEvent, insEvent, updProviderStatus, selSeriesRow, createdBy } = inbound;
   const { account, heal } = acc;
   const { selCal, calRefId } = cal;
+  // Vor dem catch (#3181): eine unlesbare Notiz beendet den Lauf des Kontos.
+  const unbooked = outbound.isUnbookedOwnUpload(conn, { source: 'caldav', uid: ev.uid, calendarUrl: selCal.calendar_url });
   try {
     // Für den Leer-Guard des Prune zählt jedes gelieferte Objekt.
     // Ob die UID auch als "der Server führt diesen Termin noch"
@@ -723,7 +728,10 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
     // Ein Auftrag aus einem abgelehnten Umzug verdeckt nur das Objekt
     // in dem Stand, für den er vorgemerkt wurde (#1883).
-    if (acc.awaitsDeletion(ev.uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null)) {
+    // Mit der Serie gehen ihre geänderten Vorkommen aus demselben Objekt.
+    const awaitsDeletion = (/** @type {string} */ uid) =>
+      acc.awaitsDeletion(uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null);
+    if (awaitsDeletion(ev.uid) || (ev.seriesUid && awaitsDeletion(ev.seriesUid))) {
       acc.accountUids.add(ev.uid);
       return;
     }
@@ -757,8 +765,7 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // fest - einen Lauf lang, und so lange der Server sein
     // Entfernen ablehnt, bis zum Ende der Frist der Notiz. Liegt
     // das Objekt am neuen Platz noch, nennt dessen Abruf die UID.
-    if (outbound.isUnbookedOwnUpload(conn, { source: 'caldav', uid: ev.uid, calendarUrl: selCal.calendar_url })
-        && !adoptOwn()) return;
+    if (unbooked && !adoptOwn()) return;
     acc.accountUids.add(ev.uid);
 
     let existing = rowForUid(ev.uid, obj.url ?? null, account.id);

@@ -7,7 +7,9 @@ import express from 'express';
 import * as db from '../../db.js';
 import * as v from '../../api/formats.ts';
 import { defaultVisibilityFor, vitalScopeKey } from './visibility-defaults.js';
-import { vitalLimitError, refuseImpossibleVital, vitalUnitError, refuseVitalUnit } from './vital-limits.js';
+import {
+  vitalLimitError, refuseImpossibleVital, vitalUnitError, refuseVitalUnit, isVitalType, VITAL_TYPE_ERROR,
+} from './vital-limits.js';
 import {
   MAX_UNIT,
   viewerId, pathId, applyUpdate, badRequest,
@@ -39,28 +41,29 @@ router.get('/vitals', validateRequest(), (req, res) => {
 router.post('/vitals', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
   const b = req.body || {};
-  const type       = v.str(b.type, 'type', { max: MAX_TYPE });
   const unit       = v.str(b.unit, 'unit', { max: MAX_UNIT, required: false });
   const measuredAt = v.datetime(b.measured_at, 'measured_at', true, wallClockInput());
   const note       = v.str(b.note, 'note', { max: v.MAX_TEXT, required: false });
-  // Zahlen und Sichtbarkeit prueft das Schema vor der Route (#2810): eine
-  // Zahl oder null, `private`/`family` oder null.
+  // Messart, Zahlen und Sichtbarkeit prueft das Schema vor der Route (#2810,
+  // #2429): ein Typ der Liste, eine Zahl oder null, `private`/`family` oder null.
+  const type       = b.type;
   const valueNum   = b.value_num ?? null;
   const valueNum2  = b.value_num2 ?? null;
   const valueNum3  = b.value_num3 ?? null;
 
-  const errors = v.collectErrors([type, unit, measuredAt, note]);
+  const errors = v.collectErrors([unit, measuredAt, note]);
   if (errors.length) return badRequest(res, errors);
 
-  const accepted = vitalUnitError({ type: type.value, unit: unit.value });
+  const accepted = vitalUnitError({ type, unit: unit.value });
   if (accepted) return refuseVitalUnit(res, accepted);
 
   // Unmoegliches gar nicht erst speichern (Critique R19, vital-limits.js).
-  const impossible = vitalLimitError({
-    type: type.value, unit: unit.value,
+  const measurement = {
+    type, unit: unit.value,
     value_num: valueNum, value_num2: valueNum2, value_num3: valueNum3,
-  });
-  if (impossible) return refuseImpossibleVital(res, impossible);
+  };
+  const impossible = vitalLimitError(measurement);
+  if (impossible) return refuseImpossibleVital(res, impossible, measurement);
 
   // Optionales user_id: eine betreuende Person trägt für die betreute ein (#584).
   const owner = resolveOwner(req, viewer);
@@ -69,11 +72,11 @@ router.post('/vitals', validateRequest(), (req, res) => {
   const result = db.get().prepare(`
     INSERT INTO health_vitals (user_id, type, value_num, value_num2, value_num3, unit, measured_at, note, visibility)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(owner.ownerId, type.value, valueNum, valueNum2, valueNum3,
+  `).run(owner.ownerId, type, valueNum, valueNum2, valueNum3,
          unit.value, measuredAt.value, note.value,
          // Fehlt das Feld, gilt die Wahl des EIGENTUEMERS fuer diese Metrik
          // (#958) - nicht die der erfassenden Person: die Zeile gehoert ihm.
-         b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, vitalScopeKey(type.value)));
+         b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, vitalScopeKey(type)));
 
   const row = db.get().prepare('SELECT * FROM health_vitals WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json({ data: row });
@@ -106,12 +109,13 @@ router.patch('/vitals/:id', validateRequest(), (req, res) => {
   const errors = v.collectErrors(checks);
   if (errors.length) return badRequest(res, errors);
 
-  // Bestand bleibt bearbeitbar (#2375): die Einheit zaehlt nur, wenn dieser
-  // Aufruf sie oder den Typ aendert, die Grenzen nur, wenn er die Messung
+  // Bestand bleibt bearbeitbar (#2375): Typ (#2429) und Einheit zaehlen nur,
+  // wenn dieser Aufruf sie aendert, die Grenzen nur, wenn er die Messung
   // aendert. Eine Altzeile in "furlong" oder mit 9.000.000 g nimmt so weiter
   // eine Notiz an, auch wenn der Dialog alle Werte unveraendert mitschickt.
   const next = { ...existing, ...fields };
   const changed = (key) => next[key] !== existing[key];
+  if (changed('type') && !isVitalType(next.type)) return badRequest(res, [VITAL_TYPE_ERROR]);
   if (changed('unit') || changed('type')) {
     const accepted = vitalUnitError(next);
     if (accepted) return refuseVitalUnit(res, accepted);
@@ -121,7 +125,7 @@ router.patch('/vitals/:id', validateRequest(), (req, res) => {
   // Diastole, die einzeln ueber die Systole gehoben wird, ist derselbe Fehler.
   if (['type', 'unit', 'value_num', 'value_num2', 'value_num3'].some(changed)) {
     const impossible = vitalLimitError(next);
-    if (impossible) return refuseImpossibleVital(res, impossible);
+    if (impossible) return refuseImpossibleVital(res, impossible, next);
   }
 
   applyUpdate('health_vitals', id, fields);

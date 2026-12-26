@@ -6,9 +6,9 @@
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { todayKey } from '/shared/date.js';
-import { setPageFabAction } from '/utils/fab.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { todayKey } from '/shared/date.ts';
+import { setPageFabAction } from '/utils/fab.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { healthState, healthHooks } from './state.ts';
 import { normalizeHealthPath } from './panels.ts';
 import { canEditFor, cycleCanEdit, readOnly } from './access.ts';

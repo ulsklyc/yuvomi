@@ -5,19 +5,19 @@
 
 import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
-import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { draw, fieldDefault, foreign, namedImage } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
-import { parseAmountInput, amountToInput } from '/utils/money.js';
-import { amountFieldError } from '/utils/amount-field.js';
+import { parseAmountInput, amountToInput } from '/utils/money.ts';
+import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
-import { USER_COLOR_DEFAULT } from '/utils/color.js';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { USER_COLOR_DEFAULT } from '/utils/color.ts';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { state } from '../state.ts';
 import { avatarFace, dialogBody } from '../common.ts';
 import { mayManageWorkers } from '../access.ts';
@@ -239,9 +239,9 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
     // stehen, feuert `change` beim nächsten Griff zu DERSELBEN Datei nicht
     // mehr, und „nochmal anders zuschneiden" täte gar nichts.
     avatarFile!.value = '';
-    let ImageProblemType: typeof import('/utils/avatar-crop.js').ImageProblem | null = null;
+    let ImageProblemType: typeof import('/utils/avatar-crop.ts').ImageProblem | null = null;
     try {
-      const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
+      const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.ts');
       ImageProblemType = ImageProblem;
       const cropped = await pickCroppedImage(file);
       if (cropped === undefined) return; // abgebrochen: bisheriges Bild bleibt

@@ -435,7 +435,7 @@ test('Abfallart-Dialog: der geteilte Farbwaehler statt <input type="color">, die
  * nichts - das weiss openIconPicker() nur ueber `owner`; ohne ihn faellt die
  * Pruefung auf die Seite zurueck, und die ist dieselbe geblieben. */
 test('Abfallart-Dialog: die Symbolauswahl kommt nur, solange der Knopf im Dokument steht (owner)', async () => {
-  const PICKER = '/components/icon-picker.js';
+  const PICKER = '/components/icon-picker.ts';
   const picker = await import(PICKER);
   /** @type {unknown[]} */
   const shown = [];

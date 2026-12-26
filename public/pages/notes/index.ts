@@ -12,8 +12,8 @@
  */
 
 import { api } from '/api.js';
-import { lendPageStyle } from '/utils/component-style.js';
-import { pruneMissingNoteCategoryIds } from '/utils/note-category-filter.js';
+import { lendPageStyle } from '/utils/component-style.ts';
+import { pruneMissingNoteCategoryIds } from '/utils/note-category-filter.ts';
 import { state, notesHooks } from './state.ts';
 import { CHECKLIST_OPTS, readOnly } from './common.ts';
 import { renderNoteCard, pinMarkup, renderAccessMarks } from './views/card.ts';

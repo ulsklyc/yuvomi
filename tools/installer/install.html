@@ -70,6 +70,10 @@
       /* Bahn eines ausgeschalteten Schalters (.toggle__track), wie in der App:
          3:1 gegen die Karte und die Zeile im Hover (WCAG 1.4.11, #1572). */
       --color-switch-off: #88847C;
+      /* Schalterknopf (tokens.css, #1794): hell in BEIDEN Themes, bewusst ohne
+         Dark-Zwilling - mit --color-surface war er im Dark Mode dunkel auf der
+         Bahn. */
+      --color-switch-knob: #FFFFFF;
       --color-text-primary: #1D1B17;
       --color-text-secondary: #63615B;
       --color-text-tertiary: #6B675F;
@@ -81,6 +85,10 @@
       --color-text-placeholder: #6B675F;
       --color-accent: #6C3AED;
       --color-accent-hover: #5B2FD4;
+      /* Flaechen-Rolle der Stimme (tokens.css, #1794): traegt im Dark Mode den
+         weissen Schalterknopf (#7C3AED, 5,70:1) statt des Text-Akzents
+         (#A78BFA, nur 2,72:1). */
+      --color-btn-primary: #6C3AED;
       /* Traegt die Primaerbutton-Mischung der App. Die Rampe INVERTIERT im Dark
          Mode (#FBFAF7 statt #0E0D0B) - dadurch wird der Knopf dort heller statt
          dunkler, und die dunkle Tinte darauf gewinnt Kontrast statt zu verlieren. */
@@ -191,7 +199,7 @@
         --color-border: #47423B; --color-text-primary: #F5F3ED; --color-text-secondary: #B4AEA5;
         --color-text-placeholder: #A9A39A; --color-text-tertiary: #A9A39A;
         --color-border-subtle: #3E3933;
-        --color-accent: #A78BFA; --color-accent-hover: #BCA6FC; --color-ink-on-vivid: #0A0A0C;
+        --color-accent: #A78BFA; --color-accent-hover: #BCA6FC; --color-btn-primary: #7C3AED; --color-ink-on-vivid: #0A0A0C;
         --neutral-950: #FBFAF7; --neutral-500: #948E85; --color-switch-off: #948E85;
         /* Die Feldkante folgt dunkel NICHT der Rampe (tokens.css setzt sie
            eigens auf #857F76); ueber --neutral-500 stand sie hier auf #948E85. */
@@ -662,15 +670,21 @@
       background-color: var(--color-switch-off);
       transition: background-color var(--duration-sm) var(--ease-out);
     }
-    /* Der Knopf traegt den Glanz der App (Specular oben, Schattenkante unten). */
+    /* Der Knopf traegt den Glanz der App (Specular oben, Schattenkante unten)
+       und bleibt in beiden Themes hell (--color-switch-knob, wie layout.css
+       seit #1794): mit --color-surface war er im Dark Mode dunkel auf der
+       Bahn. */
     .toggle__track::after {
       content: ''; position: absolute; top: 3px; inset-inline-start: 3px;
       width: 20px; height: 20px; border-radius: var(--radius-full);
-      background: var(--color-surface);
+      background: var(--color-switch-knob);
       box-shadow: var(--shadow-sm), var(--glass-inset-thumb);
       transition: transform var(--duration-sm) var(--ease-out);
     }
-    .toggle input:checked + .toggle__track { background-color: var(--color-accent); }
+    /* Flaechen-Rolle der Stimme (--color-btn-primary, wie layout.css seit
+       #1794): traegt den weissen Knopf hell mit 6,06:1 und dunkel (#7C3AED)
+       mit 5,70:1 - der Text-Akzent (#A78BFA) kaeme dort nur auf 2,72:1. */
+    .toggle input:checked + .toggle__track { background-color: var(--color-btn-primary); }
     /* Einschalten federt (--ease-glass wie in der App), Ausschalten gleitet
        ruhig zurueck - dieselbe Asymmetrie wie layout.css. */
     .toggle input:checked + .toggle__track::after {
@@ -2053,7 +2067,7 @@
           <label class="toggle-row"><span class="toggle-row__label" data-i18n="email.enable">Enable email sending</span><span class="toggle"><input type="checkbox" role="switch" id="email-enable"><span class="toggle__track" aria-hidden="true"></span></span></label>
           <div class="hint" data-i18n="email.hint">Uses your own SMTP server (mailbox provider, self-hosted, or a transactional service).</div>
           <!-- Die .env gewinnt ueber die Datenbank, und die App sperrt jedes Feld,
-               das die Umgebung setzt (admin-email.js). Wer SMTP in der App testen
+               das die Umgebung setzt (admin-email.ts). Wer SMTP in der App testen
                und nachstellen will, muss das VOR dieser Entscheidung wissen. -->
           <div class="hint" data-i18n="email.appHint">Whatever you enter here is read-only in the app. If you'd rather manage and test SMTP in the app under Settings → Household → Email (SMTP), skip this step.</div>
         </div>
@@ -3662,7 +3676,7 @@ let stepTransition = null;
 
 /**
  * Das Bild wechseln - mit Richtung. Muster wie swapPage der App
- * (public/utils/view-transition.js): die Namen stehen nur waehrend des
+ * (public/utils/view-transition.ts): die Namen stehen nur waehrend des
  * Wechsels (html.step-vt), ein Tipp bricht ab, eine verworfene Transition ist
  * kein Fehler. Ohne View Transition laeuft `update` sofort, und die CSS-
  * Animation am neuen Schritt traegt die Richtung (data-step-dir).

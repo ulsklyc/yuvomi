@@ -4,7 +4,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
+import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
 import { pantryAccess, mayMatchIngredient } from '../access.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 

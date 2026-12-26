@@ -6,7 +6,7 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { state } from './state.ts';
 import type { Meal } from './types.ts';
 

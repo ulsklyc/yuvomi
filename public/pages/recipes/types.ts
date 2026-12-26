@@ -7,8 +7,8 @@
  */
 
 import type { onSplitClick } from './actions.ts';
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { wirePageSearch } from '/utils/page-search.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { wirePageSearch } from '/utils/page-search.ts';
 
 /** An ingredient of a recipe (GET /recipes, `ingredients`), with its household pantry match. */
 export interface RecipeIngredient {
@@ -28,6 +28,8 @@ export interface Recipe {
   id: number;
   title: string;
   notes?: string | null;
+  /** How the dish is made: plain text, one step per line. */
+  preparation?: string | null;
   recipe_url?: string | null;
   servings?: number | null;
   meal_types?: unknown;
@@ -60,10 +62,10 @@ export interface RecipesPageState {
   servingsChoice: Map<number, number>;
 }
 
-/** The handle of list + detail (utils/master-detail.js). */
+/** The handle of list + detail (utils/master-detail.ts). */
 type RecipesMasterDetail = ReturnType<typeof mountMasterDetail>;
 
-/** The handle of the shared search field (utils/page-search.js). */
+/** The handle of the shared search field (utils/page-search.ts). */
 type RecipesSearch = ReturnType<typeof wirePageSearch>;
 
 /** The module lets of recipes.js, now fields of `recipesMod`. */
