@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} به {{payee}}، {{amount}}. برای ثبت به عنوان درآمد در بودجه تأیید کنید یا رد شوید تا دو دفتر جدا بمانند.",
         "addSettlementIncomeLabel": "افزودن پرداخت {{payer}} به {{payee}} به مبلغ {{amount}} به عنوان درآمد بودجه",
         "settlementIncomeDefaultTitle": "تسویه از {{payer}}",
+        "settlementIncomeLoadFailed": "پرداخت ذخیره شد. مرحلهٔ «{{action}}» بارگذاری نشد؛ آن را در بخش «{{section}}» پیدا می‌کنید.",
         "incomeOwner": "مالک",
         "incomeAccount": "حساب",
         "noAccount": "بدون حساب",

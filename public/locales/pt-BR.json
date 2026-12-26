@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} para {{payee}}, {{amount}}. Confirme para adicionar como receita no Orçamento ou pule para manter os registros separados.",
         "addSettlementIncomeLabel": "Adicionar pagamento de {{payer}} para {{payee}} de {{amount}} como receita no orçamento",
         "settlementIncomeDefaultTitle": "Acerto de {{payer}}",
+        "settlementIncomeLoadFailed": "Pagamento salvo. Não foi possível carregar a etapa \"{{action}}\"; você a encontra em \"{{section}}\".",
         "incomeOwner": "Responsável",
         "incomeAccount": "Conta",
         "noAccount": "Sem conta",

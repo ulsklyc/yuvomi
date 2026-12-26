@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} para {{payee}}, {{amount}}. Confirme para adicionar como rendimento no Orçamento ou ignore para manter os registos separados.",
         "addSettlementIncomeLabel": "Adicionar pagamento de {{payer}} para {{payee}} de {{amount}} como rendimento no orçamento",
         "settlementIncomeDefaultTitle": "Liquidação de {{payer}}",
+        "settlementIncomeLoadFailed": "Pagamento guardado. Não foi possível carregar o passo \"{{action}}\"; encontra-o em \"{{section}}\".",
         "incomeOwner": "Titular",
         "incomeAccount": "Conta",
         "noAccount": "Sem conta",

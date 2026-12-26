@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}}から{{payee}}へ{{amount}}。確認すると予算の収入として記録します。スキップすると別々のまま保ちます。",
         "addSettlementIncomeLabel": "{{payer}}から{{payee}}への{{amount}}の支払いを予算の収入として追加",
         "settlementIncomeDefaultTitle": "{{payer}}からの精算",
+        "settlementIncomeLoadFailed": "支払いを保存しました。「{{action}}」の画面を読み込めませんでした。「{{section}}」から開けます。",
         "incomeOwner": "所有者",
         "incomeAccount": "口座",
         "noAccount": "口座なし",

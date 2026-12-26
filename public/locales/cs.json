@@ -4388,6 +4388,7 @@
         "addSettlementIncomeHint": "{{payer}} pro {{payee}}, {{amount}}. Potvrďte pro přidání jako příjem v rozpočtu, nebo přeskočte.",
         "addSettlementIncomeLabel": "Přidat platbu od {{payer}} pro {{payee}} ve výši {{amount}} jako příjem v rozpočtu",
         "settlementIncomeDefaultTitle": "Vyrovnání od {{payer}}",
+        "settlementIncomeLoadFailed": "Platba je uložena. Krok „{{action}}“ se nepodařilo načíst, najdete ho v části „{{section}}“.",
         "incomeOwner": "Vlastník",
         "incomeAccount": "Účet",
         "noAccount": "Bez účtu",

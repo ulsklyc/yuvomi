@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} 付給 {{payee}}，{{amount}}。確認後將記入預算收入，或略過以維持兩個帳本各自獨立。",
         "addSettlementIncomeLabel": "將 {{payer}} 付給 {{payee}} 的 {{amount}} 結算新增為預算收入",
         "settlementIncomeDefaultTitle": "來自 {{payer}} 的結算",
+        "settlementIncomeLoadFailed": "付款已儲存。無法載入「{{action}}」步驟，你可以在「{{section}}」中找到它。",
         "incomeOwner": "擁有者",
         "incomeAccount": "帳戶",
         "noAccount": "無帳戶",

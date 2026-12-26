@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} προς {{payee}}, {{amount}}. Επιβεβαιώστε για προσθήκη ως έσοδο στον προϋπολογισμό ή παραλείψτε.",
         "addSettlementIncomeLabel": "Προσθήκη πληρωμής από {{payer}} προς {{payee}} ποσού {{amount}} ως έσοδο προϋπολογισμού",
         "settlementIncomeDefaultTitle": "Εξόφληση από {{payer}}",
+        "settlementIncomeLoadFailed": "Η πληρωμή αποθηκεύτηκε. Το βήμα «{{action}}» δεν φορτώθηκε· θα το βρείτε στην ενότητα «{{section}}».",
         "incomeOwner": "Κάτοχος",
         "incomeAccount": "Λογαριασμός",
         "noAccount": "Χωρίς λογαριασμό",

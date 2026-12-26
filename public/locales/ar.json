@@ -5236,6 +5236,7 @@
         "addSettlementIncomeHint": "من {{payer}} إلى {{payee}}، {{amount}}. أكّد لإضافتها كدخل في الميزانية أو تخطَّ لإبقاء السجلين منفصلين.",
         "addSettlementIncomeLabel": "إضافة دفعة من {{payer}} إلى {{payee}} بقيمة {{amount}} كدخل في الميزانية",
         "settlementIncomeDefaultTitle": "تسوية من {{payer}}",
+        "settlementIncomeLoadFailed": "تم حفظ الدفعة. تعذّر تحميل خطوة «{{action}}»، وستجدها ضمن «{{section}}».",
         "incomeOwner": "المالك",
         "incomeAccount": "الحساب",
         "noAccount": "بدون حساب",

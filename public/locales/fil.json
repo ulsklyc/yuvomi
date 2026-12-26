@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} patungo kay {{payee}}, {{amount}}. Kumpirmahin para idagdag bilang kita sa Badyet, o laktawan para manatiling hiwalay.",
         "addSettlementIncomeLabel": "Idagdag ang bayad mula kay {{payer}} patungo kay {{payee}} na {{amount}} bilang kita sa badyet",
         "settlementIncomeDefaultTitle": "Bayad mula kay {{payer}}",
+        "settlementIncomeLoadFailed": "Na-save ang bayad. Hindi na-load ang hakbang na \"{{action}}\"; makikita mo ito sa \"{{section}}\".",
         "incomeOwner": "May-ari",
         "incomeAccount": "Account",
         "noAccount": "Walang account",

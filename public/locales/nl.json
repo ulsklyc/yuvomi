@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} aan {{payee}}, {{amount}}. Bevestig om dit als inkomst in het budget toe te voegen, of sla over.",
         "addSettlementIncomeLabel": "Betaling van {{payer}} aan {{payee}} van {{amount}} als budgetinkomst toevoegen",
         "settlementIncomeDefaultTitle": "Afrekening van {{payer}}",
+        "settlementIncomeLoadFailed": "Betaling opgeslagen. De stap \"{{action}}\" kon niet worden geladen; je vindt deze onder \"{{section}}\".",
         "incomeOwner": "Eigenaar",
         "incomeAccount": "Rekening",
         "noAccount": "Geen rekening",

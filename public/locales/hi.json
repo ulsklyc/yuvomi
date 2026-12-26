@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} से {{payee}}, {{amount}}। इसे बजट में आय के रूप में जोड़ने की पुष्टि करें, या दोनों खाते अलग रखने के लिए छोड़ें।",
         "addSettlementIncomeLabel": "{{payer}} से {{payee}} को {{amount}} का भुगतान बजट आय के रूप में जोड़ें",
         "settlementIncomeDefaultTitle": "{{payer}} से भुगतान",
+        "settlementIncomeLoadFailed": "भुगतान सहेजा गया। \"{{action}}\" चरण लोड नहीं हो सका; यह आपको \"{{section}}\" में मिलेगा।",
         "incomeOwner": "स्वामी",
         "incomeAccount": "खाता",
         "noAccount": "कोई खाता नहीं",

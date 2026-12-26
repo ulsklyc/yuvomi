@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} an {{payee}}, {{amount}}. Bestätige, um dies als Einnahme im Budget zu erfassen, oder überspringe den Schritt.",
         "addSettlementIncomeLabel": "Zahlung von {{payer}} an {{payee}} über {{amount}} als Einnahme im Budget anlegen",
         "settlementIncomeDefaultTitle": "Ausgleich von {{payer}}",
+        "settlementIncomeLoadFailed": "Zahlung gespeichert. Der Schritt „{{action}}“ konnte nicht geladen werden, du findest ihn unter „{{section}}“.",
         "incomeOwner": "Person",
         "incomeAccount": "Konto",
         "noAccount": "Kein Konto",

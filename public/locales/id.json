@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} ke {{payee}}, {{amount}}. Konfirmasi untuk mencatatnya sebagai pemasukan di Anggaran, atau lewati agar tetap terpisah.",
         "addSettlementIncomeLabel": "Tambahkan pembayaran dari {{payer}} ke {{payee}} sebesar {{amount}} sebagai pemasukan anggaran",
         "settlementIncomeDefaultTitle": "Pelunasan dari {{payer}}",
+        "settlementIncomeLoadFailed": "Pembayaran disimpan. Langkah \"{{action}}\" tidak dapat dimuat; Anda dapat menemukannya di \"{{section}}\".",
         "incomeOwner": "Pemilik",
         "incomeAccount": "Akun",
         "noAccount": "Tanpa akun",

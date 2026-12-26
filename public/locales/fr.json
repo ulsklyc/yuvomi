@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} à {{payee}}, {{amount}}. Confirmez pour l’ajouter comme revenu dans le budget, ou passez pour garder les deux livres séparés.",
         "addSettlementIncomeLabel": "Ajouter le paiement de {{payer}} à {{payee}} de {{amount}} comme revenu dans le budget",
         "settlementIncomeDefaultTitle": "Règlement de {{payer}}",
+        "settlementIncomeLoadFailed": "Paiement enregistré. L’étape « {{action}} » n’a pas pu être chargée ; vous la trouverez sous « {{section}} ».",
         "incomeOwner": "Titulaire",
         "incomeAccount": "Compte",
         "noAccount": "Aucun compte",

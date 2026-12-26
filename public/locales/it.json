@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} a {{payee}}, {{amount}}. Conferma per aggiungerlo come entrata nel budget oppure salta per tenere i due registri separati.",
         "addSettlementIncomeLabel": "Aggiungi pagamento da {{payer}} a {{payee}} di {{amount}} come entrata nel budget",
         "settlementIncomeDefaultTitle": "Saldo da {{payer}}",
+        "settlementIncomeLoadFailed": "Pagamento salvato. Impossibile caricare il passaggio \"{{action}}\"; lo trovi in \"{{section}}\".",
         "incomeOwner": "Intestatario",
         "incomeAccount": "Conto",
         "noAccount": "Nessun conto",

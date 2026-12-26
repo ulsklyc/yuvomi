@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} 付给 {{payee}}，{{amount}}。确认即可记入预算收入，或跳过以保持两边账本独立。",
         "addSettlementIncomeLabel": "将 {{payer}} 付给 {{payee}} 的 {{amount}} 结算添加为预算收入",
         "settlementIncomeDefaultTitle": "来自 {{payer}} 的结算",
+        "settlementIncomeLoadFailed": "付款已保存。无法加载“{{action}}”步骤，你可以在“{{section}}”中找到它。",
         "incomeOwner": "归属人",
         "incomeAccount": "账户",
         "noAccount": "无账户",

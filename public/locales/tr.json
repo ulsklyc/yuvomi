@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} -> {{payee}}, {{amount}}. Bütçeye gelir olarak eklemek için onaylayın veya iki defteri ayrı tutmak için atlayın.",
         "addSettlementIncomeLabel": "{{payer}} kişisinden {{payee}} kişisine {{amount}} ödemesini bütçe geliri olarak ekle",
         "settlementIncomeDefaultTitle": "{{payer}} ödemesi",
+        "settlementIncomeLoadFailed": "Ödeme kaydedildi. \"{{action}}\" adımı yüklenemedi; \"{{section}}\" bölümünde bulabilirsiniz.",
         "incomeOwner": "Sahip",
         "incomeAccount": "Hesap",
         "noAccount": "Hesap yok",

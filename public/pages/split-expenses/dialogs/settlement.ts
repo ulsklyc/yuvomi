@@ -124,7 +124,7 @@ export function openSettlementModal() {
             ...created,
             payer_name: nameOf(created.payer_id ?? data.payer_id),
             payee_name: nameOf(created.payee_id ?? data.payee_id),
-          });
+          }, { justSaved: true });
         } else if (ownDialog) {
           refocusAfterRender();
         }

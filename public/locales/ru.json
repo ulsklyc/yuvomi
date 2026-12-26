@@ -5106,6 +5106,7 @@
         "addSettlementIncomeHint": "{{payer}} -> {{payee}}, {{amount}}. Подтвердите, чтобы записать это как доход в бюджете, или пропустите.",
         "addSettlementIncomeLabel": "Добавить платёж от {{payer}} к {{payee}} на сумму {{amount}} как доход в бюджет",
         "settlementIncomeDefaultTitle": "Расчёт от {{payer}}",
+        "settlementIncomeLoadFailed": "Платёж сохранён. Не удалось загрузить шаг «{{action}}», он доступен в разделе «{{section}}».",
         "incomeOwner": "Владелец",
         "incomeAccount": "Счёт",
         "noAccount": "Без счёта",

@@ -5106,6 +5106,7 @@
         "addSettlementIncomeHint": "{{payer}} do {{payee}}, {{amount}}. Potwierdź, aby dodać jako przychód w budżecie, albo pomiń.",
         "addSettlementIncomeLabel": "Dodaj płatność od {{payer}} do {{payee}} na kwotę {{amount}} jako przychód w budżecie",
         "settlementIncomeDefaultTitle": "Rozliczenie od {{payer}}",
+        "settlementIncomeLoadFailed": "Płatność zapisana. Nie udało się wczytać kroku „{{action}}”, znajdziesz go w sekcji „{{section}}”.",
         "incomeOwner": "Właściciel",
         "incomeAccount": "Konto",
         "noAccount": "Bez konta",

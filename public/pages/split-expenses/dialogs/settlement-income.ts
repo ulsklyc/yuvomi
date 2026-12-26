@@ -20,6 +20,7 @@ import { html, nothing } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { state, splitHooks } from '../state.ts';
 import { dialogBody, isSplitGuest, paymentParams, readOnly } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
@@ -38,12 +39,28 @@ interface IncomeDefaults {
   categories: Array<{ key: string; name: string }>;
 }
 
-export async function openSettlementIncomeModal(settlement: Settlement) {
+/**
+ * `justSaved`: the step follows a payment that is already stored. When it cannot
+ * load, the user hears that the payment is saved; the global handler's error
+ * would read as a failed payment and invite a second booking.
+ */
+export async function openSettlementIncomeModal(settlement: Settlement, { justSaved = false }: { justSaved?: boolean } = {}) {
   if (readOnly() || isSplitGuest() || !state.activeGroupId || !settlement?.id) return;
   const groupId = state.activeGroupId;
   const signal = beginModalOpen();
   const payeeQuery = settlement.payee_id != null ? `?payee_id=${encodeURIComponent(String(settlement.payee_id))}` : '';
-  const defaultsRes = await api.get(`/split-expenses/groups/${groupId}/settlement-income-defaults${payeeQuery}`);
+  let defaultsRes;
+  try {
+    defaultsRes = await api.get(`/split-expenses/groups/${groupId}/settlement-income-defaults${payeeQuery}`);
+  } catch (err) {
+    // An ended session has its own way (auth:expired).
+    if (!justSaved || (err as { status?: number } | null)?.status === 401) throw err;
+    showToast(t('splitExpenses.settlementIncomeLoadFailed', {
+      action: t('splitExpenses.addSettlementIncome'),
+      section: t('splitExpenses.activity'),
+    }), 'warning', 8000);
+    return;
+  }
   if (signal.aborted) return;
   const defaults: IncomeDefaults | undefined = defaultsRes?.data;
   if (!defaults) return;

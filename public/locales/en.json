@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} to {{payee}}, {{amount}}. Confirm to add this as income in Budget, or skip to keep both ledgers separate.",
         "addSettlementIncomeLabel": "Add payment from {{payer}} to {{payee}} of {{amount}} as budget income",
         "settlementIncomeDefaultTitle": "Settlement from {{payer}}",
+        "settlementIncomeLoadFailed": "Payment saved. The step \"{{action}}\" could not be loaded; you will find it under \"{{section}}\".",
         "incomeOwner": "Owner",
         "incomeAccount": "Account",
         "noAccount": "No account",

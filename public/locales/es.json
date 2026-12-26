@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} a {{payee}}, {{amount}}. Confirma para añadirlo como ingreso en Presupuesto u omite para mantener ambos registros separados.",
         "addSettlementIncomeLabel": "Añadir pago de {{payer}} a {{payee}} de {{amount}} como ingreso en el presupuesto",
         "settlementIncomeDefaultTitle": "Liquidación de {{payer}}",
+        "settlementIncomeLoadFailed": "Pago guardado. No se pudo cargar el paso «{{action}}»; lo encontrarás en «{{section}}».",
         "incomeOwner": "Titular",
         "incomeAccount": "Cuenta",
         "noAccount": "Sin cuenta",

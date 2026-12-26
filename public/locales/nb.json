@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} til {{payee}}, {{amount}}. Bekreft for å legge dette inn som inntekt i budsjettet, eller hopp over.",
         "addSettlementIncomeLabel": "Legg til betaling fra {{payer}} til {{payee}} på {{amount}} som budsjettinntekt",
         "settlementIncomeDefaultTitle": "Oppgjør fra {{payer}}",
+        "settlementIncomeLoadFailed": "Betalingen er lagret. Trinnet «{{action}}» kunne ikke lastes inn, du finner det under «{{section}}».",
         "incomeOwner": "Eier",
         "incomeAccount": "Konto",
         "noAccount": "Ingen konto",

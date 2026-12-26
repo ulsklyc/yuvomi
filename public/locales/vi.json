@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} trả {{payee}}, {{amount}}. Xác nhận để ghi nhận làm thu nhập trong Ngân sách, hoặc bỏ qua để giữ hai sổ tách biệt.",
         "addSettlementIncomeLabel": "Thêm khoản thanh toán từ {{payer}} đến {{payee}} với số tiền {{amount}} làm thu nhập ngân sách",
         "settlementIncomeDefaultTitle": "Tất toán từ {{payer}}",
+        "settlementIncomeLoadFailed": "Đã lưu khoản thanh toán. Không tải được bước \"{{action}}\"; bạn có thể tìm thấy trong mục \"{{section}}\".",
         "incomeOwner": "Chủ sở hữu",
         "incomeAccount": "Tài khoản",
         "noAccount": "Không có tài khoản",

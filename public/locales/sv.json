@@ -4848,6 +4848,7 @@
         "addSettlementIncomeHint": "{{payer}} till {{payee}}, {{amount}}. Bekräfta för att lägga till detta som inkomst i budgeten, eller hoppa över.",
         "addSettlementIncomeLabel": "Lägg till betalning från {{payer}} till {{payee}} på {{amount}} som budgetinkomst",
         "settlementIncomeDefaultTitle": "Reglering från {{payer}}",
+        "settlementIncomeLoadFailed": "Betalningen är sparad. Steget \"{{action}}\" kunde inte läsas in, du hittar det under \"{{section}}\".",
         "incomeOwner": "Ägare",
         "incomeAccount": "Konto",
         "noAccount": "Inget konto",
