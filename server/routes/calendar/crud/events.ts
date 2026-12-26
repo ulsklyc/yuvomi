@@ -34,7 +34,8 @@ import {
   stageDocumentUpload,
 } from '../../../services/document-storage.js';
 import { markEventOutbound, deletionTakesSeries, flushOutbound, waitsForUpload } from '../../../services/calendar-outbound.js';
-import { uploadsLocalEvents } from '../../../services/apple-calendar.js';
+import { icloudRemovalRefusal, uploadsLocalEvents } from '../../../services/apple-calendar.js';
+import { afterAppleEdit } from '../../../services/icloud-removal.js';
 import { SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN } from '../../../services/calendar-events.js';
 import { newNonMembers, nonMemberMessage } from '../../../services/household-members.js';
 import { documentViewer } from '../../../services/document-links.js';
@@ -744,6 +745,26 @@ function eventUpdateTargets(row: any, { vCaldav, vGoogle, vOutlook, vLocalCalend
   };
 }
 
+/** Soll dieses Schreiben den Termin aus iCloud nehmen? Ein schon lokaler ist es bereits. */
+const leavesIcloud = (req: any, row: any) => req.body.remove_from_icloud === true && row.external_source === 'apple';
+
+/** `remove_from_icloud` gegen eine Zeile: eine Absage, oder null. */
+function icloudRemovalCheck(req: any, database: any, row: any) {
+  if (!leavesIcloud(req, row)) return null;
+  if (normalizeVisibility(req.body.visibility, row.visibility) === 'all') {
+    return refuse((r) => r.status(400).json({
+      error: 'remove_from_icloud: an event everyone sees would be uploaded again.', code: 400, reason: 'calendar_icloud_removal_needs_visibility',
+    }));
+  }
+  const refusal = icloudRemovalRefusal(database, row);
+  if (!refusal) return null;
+  return refuse((r) => r.status(409).json(refusal === 'part-of-series' ? {
+    error: 'This occurrence shares its iCloud entry with its series and cannot be removed alone.', code: 409, reason: 'calendar_icloud_part_of_series',
+  } : {
+    error: 'There is no way to this event in iCloud: no connection is set up, or its entry is not known.', code: 409, reason: 'calendar_icloud_not_connected',
+  }));
+}
+
 /** Die ganze Pruefung gegen eine Zeile: die Werte fuer das Schreiben oder eine Absage. */
 function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   const { req, database, recurrence_rule, all_day, replacementRequested, removalRequested } = input;
@@ -781,7 +802,13 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
     recurrence_rule: regelDanach,
   }, zoneOpts.zone);
 
-  const targets = eventUpdateTargets(row, fields);
+  const removalRefusal = icloudRemovalCheck(req, database, row);
+  if (removalRefusal) return removalRefusal;
+  // Aus iCloud entfernt, wird die Zeile lokal, und ein Ziel gaelte wieder. Nur
+  // eines, das diese Anfrage nennt - kein altes, das an ihr bisher ruhte.
+  const targets = eventUpdateTargets(leavesIcloud(req, row) ? {
+    local_calendar_id: row.local_calendar_id,
+  } : row, fields);
   if (fields.localCalendarProvided && (targets.caldavAccountId || targets.googleTargetId)) {
     return refuse((r) => r.status(400).json({ error: 'Choose either a sync target or a local calendar.', code: 400 }));
   }
@@ -1004,6 +1031,7 @@ function applyEventUpdate(
     previous: { visibility: stored.visibility },
     attachmentSet: replacementRequested,
   });
+  afterAppleEdit(db.get(), stored, { remove: req.body.remove_from_icloud, mayWidenAttachment: rights.mayWidenAttachment });
   return stored;
 }
 
@@ -1212,8 +1240,12 @@ function registerEventUpdateRoute(router: any) {
 
       // Ein lokaler Termin, der erst jetzt ein Sync-Ziel bekam oder noch auf
       // seinen Upload wartet, geht ebenfalls sofort hinauf (#2565).
-      if (pending || waitsForUpload(updated)) {
+      const leaving = leavesIcloud(req, rowBeforeWrite ?? event);
+      if (pending || waitsForUpload(updated) || leaving || req.body.remove_from_icloud === false) {
         flushOutbound()
+          // Erst wenn iCloud ihn hergegeben hat, wartet er auf den Upload zu
+          // einem Ziel, das diese Anfrage nennt.
+          .then(() => (leaving && waitsForUpload(loadUpdatedEvent(id)) ? flushOutbound() : null))
           .catch((e) => log.warn('Änderung vorgemerkt, Sofortversuch fehlgeschlagen:', e.message));
       }
     } catch (err) {

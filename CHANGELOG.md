@@ -14,7 +14,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Split Expenses, which now asks for the group. Split expenses can carry a budget subcategory, and
   category and subcategory travel with the handover.
 
+### Fixed
+- **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
+  open before the members were loaded and then tick the whole household. A double tap or a retry in
+  it now creates one split expense, and a failed save says so.
+- **Split expenses** (#3740). New expenses, settlements, recurring expenses and member changes stay
+  with the group whose dialog you opened, even if a delayed search selects another group.
+- **A budget category can be deleted once its split expenses are deleted.** They still counted as in
+  use, although nothing was left to see, so the category could never be removed.
+
+## [2.103.0] - 2026-12-27
+
 ### Changed
+- **The Apple Calendar connection uploads only events that all family members can see.** Private
+  events and events for assignees only stay in Yuvomi. To have such events on your own devices, add
+  your calendar server as a CalDAV account and choose it as the event's sync target.
+- **An event that is already in iCloud can be removed there.** It stays in iCloud when you limit who
+  can see it, and the event form then offers to remove it; the event itself stays in Yuvomi. An
+  occurrence that is changed on a device now takes over who can see its series, when that is not
+  everyone.
+- **A calendar, contact or document server on a public address can no longer forward to a name in
+  your home network.** If yours does, enter the home network address itself in the account. Files
+  above 128 MB are no longer fetched from Paperless-ngx or Papra, and a server name with both a
+  public and a private address is contacted only at the private one.
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
   sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
@@ -25,25 +47,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   password in `.env`, the account counted as not set up. Apple's usual address is now the default;
   an address you set comes first. **Installations with name and password but no address start
   syncing with this update, in both directions.**
+- **A member who only set an availability status can be deleted again** (#3745). That status alone
+  counted as something others still need, so the account was deactivated instead. It now goes with
+  the account.
+- **Extensions show their texts in Portuguese (Brazil) and Traditional Chinese** (#3744). Their
+  `pt-BR.json` and `zh-Hant.json` were skipped.
 - **Deleting a changed occurrence no longer deletes its whole CalDAV or iCloud series unasked**
   (#3760). An occurrence that was moved or renamed on its own shares one entry with its series at
   the provider, and deleting it took the series along. Yuvomi now offers to delete the whole series
   and asks first; if you may not delete the series, it says so. Integrations get 409 with reason
   `calendar_foreign_series_occurrence`. Deleting the series removes its changed occurrences at once.
-- **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
-  open before the members were loaded and then tick the whole household. A double tap or a retry in
-  it now creates one split expense, and a failed save says so.
-- **Split expenses** (#3740). New expenses, settlements, recurring expenses and member changes stay
-  with the group whose dialog you opened, even if a delayed search selects another group.
+- **An event without a start date is not saved** (#3714). After clearing the date, an all-day event
+  was saved with the old one, and a timed event failed without saying why. The empty field is now
+  marked, for new and existing events.
+- **"Edit" in the menu of a task opens the form** (#3736). It opened the read view, where "Edit" had
+  to be chosen a second time. Tapping the title still opens the read view.
+- **A wall tablet can tick a task off after opening it** (#3353). The opened task offered nothing
+  there. It now has "Done by ...", which asks who did it, as the task list already does.
 - **A deleted occurrence stays deleted when its series goes to CalDAV or iCloud** (#3761). The first
   upload left the deleted days out, so they were back in the calendar there. A series uploaded
   before this update keeps them; delete those days there.
-- **A budget category can be deleted once its split expenses are deleted.** They still counted as in
-  use, although nothing was left to see, so the category could never be removed.
+- **A reminder that rings again makes itself heard in Firefox and Safari** (#3734). While its first
+  notification was still on screen, those browsers replaced it silently.
+- **The buttons that revoke access say what they end** (#3699). In Settings, each names its API token
+  or wall tablet for screen readers, and the question before a tablet is cut off names it too.
 - **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
   in Health and the row of today's birthday now show the same surface under the pointer as every
   other row, and today's birthday also shows the press. On a phone-sized window the details button
   of a document darkens its label under the pointer.
+- **Four warnings are easier to read in the light theme.** The overlapping-shifts note in the calendar
+  header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
+  Caps Lock note at sign-in use a darker warning tone.
+
+### Security
+- **Connections to calendar, contact and document servers check the address of every connection,
+  redirects included.** A server on a public address can no longer send Yuvomi into the home
+  network, link-local addresses are never contacted, and an account entered with `https` is never
+  asked over `http`. Servers in the home network keep working as before.
 
 ## [2.102.0] - 2026-12-26
 

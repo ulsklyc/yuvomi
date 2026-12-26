@@ -25,9 +25,11 @@ interface FooterMenuItem {
 }
 
 /** Macht aus einem Knopf des Fusses den Ausloeser eines Menues und stellt das Menue daneben. */
-function attachMenu(button: HTMLElement, { id, label, className, items }: { id: string; label: string; className: string; items: FooterMenuItem[] }) {
-  button.classList.add('btn--icon', 'popover-menu__trigger', className);
-  for (const [name, value] of Object.entries({ 'aria-label': label, title: label, 'aria-haspopup': 'menu', 'aria-expanded': 'false', popovertarget: id })) button.setAttribute(name, value);
+function attachMenu(button: HTMLElement, { id, label, className, items }: { id: string; label?: string; className: string; items: FooterMenuItem[] }) {
+  button.classList.add('popover-menu__trigger', className);
+  // Without `label` the button keeps the word it shows, and that word is its name.
+  if (label) button.classList.add('btn--icon');
+  for (const [name, value] of Object.entries({ ...(label ? { 'aria-label': label, title: label } : {}), 'aria-haspopup': 'menu', 'aria-expanded': 'false', popovertarget: id })) button.setAttribute(name, value);
   draw(button, html`<div class="popover-menu" id="${id}" popover role="menu">${items.map((item) => html`<button type="button" class="${
     // Loeschen bleibt im Menue als destruktiv erkennbar.
     item.danger ? 'popover-menu__item popover-menu__item--danger' : 'popover-menu__item'}" role="menuitem"
@@ -87,21 +89,25 @@ export function wireDetailMoreMenu(task: Pick<DetailTask, 'id' | 'title'>, overf
  * DIESELBE SCHWELLE WIE IN DER ZEILE (renderDoerPicker): offen, nicht
  * abgelegt, und mindestens zwei Menschen zur Auswahl - ein Menue mit einem
  * Eintrag fragt nichts.
+ *
+ * ON A PAIRED WALL TABLET (#3353) naming the person is the only way to tick off: one person
+ * is enough there, and `displayPeople` holds whoever the server lets tick off (#1209).
  */
-export function doerChoices(task: Pick<DetailTask, 'status'>, ctx: Pick<TaskDetailContext, 'users'>, archived: boolean): TaskPerson[] {
+export function doerChoices(task: Pick<DetailTask, 'status'>, ctx: Pick<TaskDetailContext, 'users' | 'displayPeople'>, archived: boolean): TaskPerson[] {
   if (archived || task.status === 'done') return [];
+  if (ctx.displayPeople) return ctx.displayPeople;
   if (isNavModuleReadOnly('tasks')) return [];
   const members = (ctx.users ?? []).filter((u) => u && u.id != null);
   return members.length >= 2 ? members : [];
 }
 
-export function wireDetailDoerMenu(task: Pick<DetailTask, 'id' | 'title'>, doers: TaskPerson[], ctx: WriteContext, close: DetailClose, pane: FooterRoot | null = null) {
+export function wireDetailDoerMenu(task: Pick<DetailTask, 'id' | 'title'>, doers: TaskPerson[], ctx: WriteContext & Pick<TaskDetailContext, 'displayPeople'>, close: DetailClose, pane: FooterRoot | null = null) {
   const root: FooterRoot = pane ?? document;
   const button = root.querySelector?.<HTMLButtonElement>(`#${DOER_BUTTON_ID}`);
   if (!button) return;
   attachMenu(button, {
     id: `task-detail-doer-${task.id}`,
-    label: t('tasks.doneByPick', { title: task.title }),
+    label: ctx.displayPeople ? undefined : t('tasks.doneByPick', { title: task.title }),
     className: 'task-detail__doer',
     items: doers.map((person) => ({ icon: 'user-round', name: person.display_name ?? '', person: person.id, onClick: () => completeFor(task, person, button, ctx, close) })),
   });

@@ -18,7 +18,7 @@ import { EXIT_HOLD_MS, reloadWithRowMotion } from './row-motion.ts';
 import { toggleTaskStatus, acknowledgeStatusToggle, taskSnapshot, toggleFailedSentence, completeTaskFor } from './status-toggle.ts';
 import { handleRenameSubtask, handleDeleteSubtask } from './dialogs/task-save.ts';
 import { toggleTaskSelection } from './bulk.ts';
-import { openTaskView, openTaskSheet } from './master-detail.ts';
+import { openTaskView, openTaskSheet, openTaskForm } from './master-detail.ts';
 
 /** Eine Seite der Wischgeste, wie `wireSwipeRows` sie aufruft. */
 interface SwipeSide {
@@ -407,7 +407,7 @@ export function wireTaskList(container: HTMLElement) {
       else await openTaskSheet(id!, container);
     }
 
-    if (action === 'edit-task') await openTaskSheet(id!, container);
+    if (action === 'edit-task') await openTaskForm(id!, container);
 
     if (action === 'archive-task' || action === 'unarchive-task') {
       const archive = action === 'archive-task';
