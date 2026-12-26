@@ -176,7 +176,7 @@ test('Karte: ihre Flaeche ist die Kartenflaeche der App', () => {
   assert.equal(css.value(card, 'background-color'), css.resolve('var(--color-surface)'));
 });
 
-// Die Hilfe bietet den Rundgang erneut an. router.js laesst sich nicht
+// Die Hilfe bietet den Rundgang erneut an. router.ts laesst sich nicht
 // importieren (siehe test/router-navigate-harness.js), showHelpModal() hat
 // keinen Ausgang: bis dahin bleibt hier der Text-Leser. Die Seite der
 // Uebersicht, die den Wunsch einloest, misst der Test oben.
@@ -184,7 +184,7 @@ test('Hilfe: der Knopf merkt den Wunsch zum Rundgang und fuehrt zur Uebersicht',
   const router = routerSource();
   const help = router.slice(router.indexOf('function showHelpModal()'), router.indexOf('function showHelpModal()') + 6000);
   assert.match(help, /data-help-tour/);
-  assert.match(help, /sessionStorage\.setItem\('yuvomi-replay-tour', '1'\)/);
+  assert.match(help, /sessionStorage\.setItem\(REPLAY_TOUR_MARK, '1'\)/);
   assert.match(help, /navigate\('\/'\);/);
 });
 

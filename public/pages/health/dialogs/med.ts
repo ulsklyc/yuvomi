@@ -10,7 +10,8 @@ import { live } from 'lit-html/directives/live.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
-import { rowActionHtml } from '/utils/row-action.ts';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { formRowsHtml } from '/utils/form-row.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { daysMaskToIndices, indicesToDaysMask, WEEKDAY_COUNT } from '/utils/health-meds.ts';
@@ -85,6 +86,11 @@ export function openMedModal(med: MedDialogRow | null) {
             toggleRowHtml({ label: t('health.meds.field.active'), control: 'switch', checked: med == null || Boolean(med.active), attrs: { id: 'med-active' } }),
             toggleRowHtml({ label: t('health.meds.field.prn'), control: 'switch', checked: Boolean(med?.prn), attrs: { id: 'med-prn' } }),
           ]))}
+          <div class="form-field">
+            <label class="form-label" for="med-end-date">${t('health.meds.field.endDate')}</label>
+            <yuvomi-datepicker id="med-end-date" type="date" value="${val(med?.end_date)}"></yuvomi-datepicker>
+            <p class="form-hint">${t('health.meds.field.endDateHint')}</p>
+          </div>
           <!-- Nur fuer Bedarfsmedikamente sichtbar (#700): ein Mindestabstand an
                einem Medikament mit Zeitplan waere eine zweite, widersprechende
                Auskunft darueber, wann die naechste Dosis ansteht. -->
@@ -174,6 +180,13 @@ export function openMedModal(med: MedDialogRow | null) {
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
+        // An unreadable date reads as empty from the picker: saving would drop
+        // the stored end date without a word (#1942).
+        const endField = panel.querySelector('#med-end-date');
+        if (!endField?.value && endField?.querySelector?.('input')?.value.trim()) {
+          reportFieldError(endField, t('health.meds.endDateInvalid'));
+          return;
+        }
         const body = collectMedBody(panel);
         if (!body) {
           reportFieldError(panel.querySelector('#med-name'), t('health.meds.nameRequired'));
@@ -224,6 +237,7 @@ function collectMedBody(panel: HTMLElement) {
     note: str('#med-note'),
     visibility: panel.querySelector<HTMLSelectElement>('#med-visibility')?.value || 'private',
     active: panel.querySelector<HTMLInputElement>('#med-active')?.checked ? 1 : 0,
+    end_date: panel.querySelector<HTMLInputElement>('#med-end-date')?.value || null,
     prn: isPrn ? 1 : 0,
     // Faellt der Haken, raeumen die beiden Felder mit ab - sie stehen dann zwar
     // noch ausgefuellt hinter `display: none`, beschreiben aber nichts mehr.
@@ -302,12 +316,17 @@ function schedRowMarkup(s: SchedRow) {
     <li class="health-sched-row" data-schedule-id="${s.id}">
       <span class="health-sched-row__time">${s.time_of_day}</span>
       <span class="health-sched-row__days">${daysLabel}${doseText}</span>
-      ${foreign(rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: `${s.time_of_day}, ${daysLabel}` }), attrs: { 'data-sched-del': s.id } }))}
+      ${foreign(rowMenuHtml({
+        id: `med-sched-menu-${s.id}`,
+        label: t('common.moreActionsNamed', { name: `${s.time_of_day}, ${daysLabel}` }),
+        items: [{ action: 'sched-del', icon: 'trash-2', label: t('common.delete'), danger: true, attrs: { 'data-sched-del': s.id } }],
+      }))}
     </li>`;
 }
 
 function wireSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: ScheduleDraft[] | null = null) {
   const host = panel.querySelector('#med-sched-editor')!;
+  installPopoverMenus(host as HTMLElement);
   const isDraft = !med?.id;
 
   host.querySelectorAll('.health-weekday').forEach((btn) =>

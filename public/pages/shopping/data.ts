@@ -282,7 +282,7 @@ export async function loadItems(listId: number | null, { prefetched = null }: { 
 
 export async function switchList(listId: number, container: HTMLElement) {
   // Die Pille gehoert zur Teilmenge EINER Liste (dieselbe Regel wie beim
-  // Seitenwechsel in router.js) - eine laufende Frist der alten Liste darf die
+  // Seitenwechsel in shell/router/render-page.ts) - eine laufende Frist der alten Liste darf die
   // neue nicht treffen (#1039).
   resetPillMachine();
   clearBulkPill();

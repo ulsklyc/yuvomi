@@ -1,5 +1,5 @@
 /**
- * The page frame of utils/page-layout.js as lit-html templates: `renderAppPage`,
+ * The page frame of utils/page-layout.ts as lit-html templates: `renderAppPage`,
  * `renderPageHeader`, `renderPageTitle`, `renderPageActions`, `renderPageBody`,
  * `renderPageSection` and `renderListSection`, with the same elements, classes,
  * attribute order and line breaks the string helpers write, so a page shell drawn

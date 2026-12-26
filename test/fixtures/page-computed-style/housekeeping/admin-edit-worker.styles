@@ -692,7 +692,7 @@ dialog#shared-modal-overlay.modal-overlay
       row-gap: 16px
       column-gap: 16px
       user-select: text
-      form#[object HTMLInputElement].housekeeping-worker-form
+      form#housekeeping-worker-form.housekeeping-worker-form
         display: flex
         box-sizing: border-box
         min-width: auto

@@ -22,7 +22,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { apiStub, installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
+import { apiStub, installGlobals, settle, stage, frozenDate, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -106,12 +106,20 @@ export async function renderMeals({
     // das Event von Node traegt `target` nur als Getter.
     Event: PlainEvent,
   });
-  setPermissions({ admin: false, modules: { meals: access, shopping: access, pantry: access }, widgets: {}, capabilities: {} });
-  const { render } = await import('../public/pages/meals/index.ts');
-  pageState = (await import('../public/pages/meals/state.ts')).state;
-  pageStart ??= structuredClone(pageState);
-  await render(/** @type {any} */ (container), { user: /** @type {any} */ ({ id: 1, role: 'admin' }) });
-  await settle(40);
+  const restore = () => {
+    if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { meals: access, shopping: access, pantry: access }, widgets: {}, capabilities: {} });
+    const { render } = await import('../public/pages/meals/index.ts');
+    pageState = (await import('../public/pages/meals/state.ts')).state;
+    pageStart ??= structuredClone(pageState);
+    await render(/** @type {any} */ (container), { user: /** @type {any} */ ({ id: 1, role: 'admin' }) });
+    await settle(40);
+  });
   return {
     container, doc: s.doc, asked: api.asked, opened, stage: s, state: pageState,
     /**
@@ -138,12 +146,7 @@ export async function renderMeals({
       config.onSave?.(panel);
       return { panel, config };
     },
-    restore() {
-      if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

@@ -86,6 +86,7 @@ setConfig('household_timezone', 'Europe/Berlin');
 setConfig('holiday_country', 'DE');
 setConfig('holiday_subdivision', 'DE-BY');
 setConfig('holiday_show_public', '1');
+database().prepare("INSERT INTO google_calendar_selection (calendar_id, name, enabled) VALUES ('fam@group.calendar.google.com', 'Fam', 1)").run();
 database().prepare("INSERT INTO holiday_cache (country, subdivision, year, type, start_date, end_date, name) VALUES ('DE', NULL, 2026, 'public', '2026-12-25', '2026-12-25', 'Weihnachten')").run();
 mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-18T12:00:00Z') });
 

@@ -173,8 +173,8 @@
  * die auch die naechste Bildliste haben wird, keine Eigenheit der Kontakte. */
 
 /* Den Hover-Ton der Zeile setzt glass.css (`.contacts-page .contact-item:hover`).
- * Eine eigene `.contact-item:hover`-Regel stand hier und verlor in `@layer
- * legacy` immer gegen die spezifischere dort; aus `@layer pages` gewaenne sie. */
+ * Eine eigene `.contact-item:hover`-Regel stand hier und verlor immer
+ * gegen die spezifischere dort; aus `@layer pages` gewaenne sie. */
 
 /* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (Modern-Web-Guidance-Audit,
  * Befund 18; Guide defer-rendering-heavy-content). 500 Kontakte sind 22.000
@@ -205,7 +205,7 @@
  * DIE LEISTE IST ENTFALLEN (Critique 2026-08-13). Hier standen `.contacts-
  * selectbar` und ihre zwei Kinder: eine umbrechende Leiste im Fluss der Seite,
  * die im Auswahlmodus rund 120px Chrome über die Liste schob. Die Sammelaktion
- * ist jetzt die geteilte Pille in der unteren Shell-Zone (utils/bulk-pill.js) -
+ * ist jetzt die geteilte Pille in der unteren Shell-Zone (utils/bulk-pill.ts) -
  * derselbe Baustein, dieselbe Sprache und dieselbe Rückfrage wie in Einkauf und
  * Vorrat. Was von der Auswahl hier bleibt, ist die ZEILE: ihre Checkbox, ihre
  * Tönung und der Griff, der im Auswahlmodus weicht.
@@ -417,7 +417,7 @@
 }
 
 /* Das „Mehr"-Menue der Zeile ist seit der Re-Kritik 2026-09-28 der geteilte
- * Baustein `.popover-menu` (utils/popover-menu.js, Stil in layout.css): der
+ * Baustein `.popover-menu` (utils/popover-menu.ts, Stil in layout.css): der
  * Eigenbau hier - Panel, Eintrag, Danger-Eintrag - trug `role="menu"` ohne
  * Menue-Bedienung. Nichts davon braucht noch eine eigene Regel. */
 
@@ -496,8 +496,7 @@
 
 /* Liegt die Fusszeile direkt im Panel (modal.js hebt sie dorthin), gilt die
  * Panel-Fusszeile aus layout.css (`.modal-panel > .modal-panel__footer`): sie
- * steht in `@layer legacy` und schlug die Regel oben dort ueber die
- * Spezifitaet. Aus `@layer pages` gewaenne die Regel oben - `revert-layer` gibt
+ * steht in `@layer components`. Aus `@layer pages` gewaenne die Regel oben - `revert-layer` gibt
  * dieser Lage Rand, Innenabstand und Abstand der aelteren Schicht zurueck. */
 .modal-panel > .contact-modal__footer {
   border: revert-layer;
@@ -814,7 +813,7 @@
 }
 
 /* --------------------------------------------------------
-   Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.js)
+   Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.ts)
 
    Die Geometrie gehoert der Shell (`.split-view` in layout.css) - hier stehen
    nur, was die Kontakte in der Spalte ANDERS tragen: die Karte oben im Detail,

@@ -16,8 +16,8 @@
  * Nur `transform`, Dauer und Kurve aus den Tokens (`--duration-md`,
  * `--ease-out`); unter `prefers-reduced-motion` springt die Liste wie bisher.
  */
-// Relativ (wie utils/sortable.js): dieselbe Modul-URL im Browser, ladbar ohne Loader.
-import { durationToken, easingToken } from './ux.js';
+// Relativ (wie utils/sortable.ts): dieselbe Modul-URL im Browser, ladbar ohne Loader.
+import { durationToken, easingToken } from './motion-tokens.ts';
 
 type FlipRect = { left: number; top: number };
 type FlipLookup<K> = { readonly size?: number; get(key: K): FlipRect | undefined };
@@ -79,7 +79,7 @@ function glide(el: Element, prev: FlipRect | undefined, { duration, easing }: { 
 
 /**
  * Dasselbe fuer Elemente, die bleiben, wie sie sind - ohne Schluessel: die
- * Nachbarn einer Zeile, die ausklappt (`collapseOut` in ux.js). Erste Messung.
+ * Nachbarn einer Zeile, die ausklappt (`collapseOut` in collapse.ts). Erste Messung.
  * @param elements
  */
 export function flipSnapshotElements(elements: Element[]): Map<Element, FlipRect> {

@@ -215,16 +215,16 @@ async function page() {
   globalThis.__apiStub = {
     get: (path) => new Promise((resolve, reject) => { requests.push({ path, resolve, reject }); }),
   };
-  component = await import('../public/components/photo-screensaver.js');
+  component = await import('../public/components/photo-screensaver.ts');
   return component;
 }
 
 // THE SESSION, THROUGH THE ROUTER'S OWN navigate() (#1919). Nobody arms the
 // component by hand here: signing in is `navigate('/', user)` from the sign-in
 // page, a page load with a running session is the auth guard answering
-// `/auth/me` - the real utils/router-navigate.js both times, with the real
+// `/auth/me` - the real utils/router-navigate.ts both times, with the real
 // component as its `armScreensaver`. Only the two ways out are played by hand,
-// because router.js cannot be imported: `auth:expired` as api.js fires it, and
+// because router.ts cannot be imported: `auth:expired` as api.js fires it, and
 // `disarmScreensaver()` as forgetSessionState() calls it.
 const MEMBER = { id: 1, username: 'anna', role: 'member' };
 const DISPLAY = { id: 9, username: 'kitchen', role: 'member', access_scope: 'display' };
@@ -603,7 +603,7 @@ test('signing out takes a showing screensaver down and disarms', async () => {
   gesture();
 });
 
-// router.js cannot be imported (it hangs on the browser), so its half is read:
+// router.ts cannot be imported (it hangs on the browser), so its half is read:
 // forgetSessionState() is the one function both ways out run through, and the
 // router hands the component's own arming to navigate().
 test('the router disarms where every session ends and hands navigate() the arming', () => {
@@ -611,6 +611,6 @@ test('the router disarms where every session ends and hands navigate() the armin
   const forget = router.slice(router.indexOf('function forgetSessionState()'));
   const body = forget.slice(0, forget.indexOf('\n}\n'));
   assert.match(body, /^\s*disarmScreensaver\(\);$/m, 'forgetSessionState() disarms the screensaver');
-  assert.match(router, /import \{[^}]*\barmScreensaver\b[^}]*\bdisarmScreensaver\b[^}]*\} from '\/components\/photo-screensaver\.js';/);
+  assert.match(router, /import \{[^}]*\barmScreensaver\b[^}]*\bdisarmScreensaver\b[^}]*\} from '\/components\/photo-screensaver\.ts';/);
   assert.match(router, /createNavigate\(routerState, \{[^}]*\barmScreensaver\b[^}]*\}\)/);
 });

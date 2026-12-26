@@ -11,7 +11,8 @@ import { addLocalDays, todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { cycleStats, CONTRACEPTION_TYPES } from '/shared/health-cycle.js';
+import { cycleStats } from '/shared/health-cycle/stats.ts';
+import { CONTRACEPTION_TYPES } from '/shared/health-cycle/vocabulary.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { fmtNum } from '../format.ts';
@@ -25,7 +26,7 @@ import { showToast } from '/utils/toast-show.ts';
 // Einstellungs-Modal (persönliche Vorhersage-Parameter)
 // --------------------------------------------------------
 
-// CONTRACEPTION_TYPES kommt aus health-cycle.js
+// CONTRACEPTION_TYPES kommt aus health-cycle/
 // (importiert oben) - dieselbe geschlossene Auswahl, die server/routes/health/
 // cycle.js zur Validierung importiert (CONTRACEPTION_VALUES, davon abgeleitet).
 // 'none' ist ein bewusst gewaehlter Wert ("keine Verhuetung", explizit

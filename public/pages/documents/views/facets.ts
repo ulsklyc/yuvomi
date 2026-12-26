@@ -67,7 +67,7 @@ export function folderOptionLabel(row: { depth: number; folder: { name?: string 
 
 /* Beide Achsen zaehlen auch unter der Suche (Critique 2026-09-25, P2): bei
  * "Keine Treffer" standen links weiter die vollen Zahlen. Die Rechnung selbst
- * wohnt in utils/document-facets.js und laeuft dort als Programm. Die Person
+ * wohnt in utils/document-facets.ts und laeuft dort als Programm. Die Person
  * gehoert zum Geltungsbereich beider Achsen (#1705), sonst fuehrt ein Zaehler ins
  * Leere. */
 export function folderCounts(): Map<string, number> {
@@ -355,5 +355,5 @@ export function renderFolderBrowser(): void {
 }
 
 // Rand-Fade horizontal scrollender Leisten: geteilte has-fade-*-Konvention via
-// wireScrollFade (utils/ux.js, Audit F-06) — Re-Render triggert dessen
+// wireScrollFade (utils/scroll-fade.ts, Audit F-06) — Re-Render triggert dessen
 // MutationObserver, daher hier keine manuellen Update-Aufrufe mehr.

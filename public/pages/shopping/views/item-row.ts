@@ -118,7 +118,7 @@ export function renderItem(item: ShoppingItem): Markup {
   const ro = readOnly();
   const meta = renderItemDetailsMeta(item);
   // ZWEI SICHTBAR, DER REST IM MEHR-KNOPF (Entscheidung 2026-10-07,
-  // utils/row-action.js): Stift und Papierkorb standen in jeder der 23 Zeilen -
+  // utils/row-action.ts): Stift und Papierkorb standen in jeder der 23 Zeilen -
   // drei Dauer-Aktionen neben dem Haken. Bearbeiten und Loeschen sind jetzt
   // Eintraege mit Wort; Loeschen bleibt widerrufbar (Undo-Toast) und per
   // Wischen erreichbar.

@@ -5,7 +5,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { PANTRY_FILTERS, pantryFilterCounts } from '/utils/pantry-status.ts';
 import { pantryMod, state, pendingDeletes } from '../state.ts';

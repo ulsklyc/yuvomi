@@ -25,7 +25,7 @@
  * Dependencies: none
  */
 
-/** The page module the router draws every settings address with (public/router.js ROUTES). */
+/** The page module the router draws every settings address with (public/router.ts ROUTES). */
 export const SETTINGS_MODULE = '/pages/settings/index.js';
 /** The page sheet the router loads for the settings (route module `settings`). */
 export const SETTINGS_STYLE = '/styles/settings.css';

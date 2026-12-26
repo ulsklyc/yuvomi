@@ -362,7 +362,7 @@ const STEPS = [
   () => { setConfig('holiday_country', 'DE'); setConfig('holiday_show_public', '1'); setConfig('holiday_show_school', '0'); },
   ['sync', 'POST', `${PREFS}/holidays/sync`, {}],
   ['sync stored', 'PROBE', () => ({ ...stored('holiday_last_sync', 'holiday_last_sync_scope', 'holiday_retry_scope'), rows: /** @type {any} */ (database().prepare('SELECT COUNT(*) AS n FROM holiday_cache').get()).n })],
-  // An unreachable service: the sync records the gap and answers 200.
+  // An unreachable service: the sync records the gap and answers 200 with `incomplete`.
   holidaysIn('down'),
   ['sync down', 'POST', `${PREFS}/holidays/sync`, {}],
   ['sync down stored', 'PROBE', () => stored('holiday_last_sync_scope', 'holiday_retry_scope')],

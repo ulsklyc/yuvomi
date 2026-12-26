@@ -16,11 +16,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { markupOf, nodesMarkup } from './lit-markup.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -170,7 +171,7 @@ test('getLastHealthRoute: ignoriert ungültige gespeicherte Route', () => {
 });
 
 // --------------------------------------------------------
-// Router-Registrierung (Struktur-Assertions gegen router.js)
+// Router-Registrierung (Struktur-Assertions gegen router.ts)
 // --------------------------------------------------------
 test('router.js registriert alle Health-Routen auf das Health-Seitenmodul', () => {
   const src = routerSource();
@@ -510,7 +511,7 @@ test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
 // Blutdruck + Puls 2 x 270px fuer drei Messungen, Puls in Amber; neun Kacheln
 // in vier Spalten mit drei leeren Zellen, Aktivitaet 170px leer neben vier
 // Kennzahlen; Uebersicht-Kacheln ohne Trendlinie. Nachher: Segment + EIN
-// Stepper (utils/period-stepper.js) in einer Zeile, Diagramme 2 x 200px.
+// Stepper (utils/period-stepper.ts) in einer Zeile, Diagramme 2 x 200px.
 // R24 (Critique G5 P3-4, P3-5). Zyklus vorher: Ring „Nächste Periode: in 22
 // Tagen" + Kachel „Nächste Periode 19.11." nebeneinander. Labor vorher: Verlauf
 // ueber ein natives <select>, Spalte „Bewertung" leer bis auf eine Zeile,
@@ -528,7 +529,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
-const { FLOW_LEVELS } = await import('../public/shared/health-cycle.js');
+const { FLOW_LEVELS } = await import('../public/shared/health-cycle/vocabulary.ts');
 
 /** Ein paar Takte, bis Antworten und Folge-Renders durch sind. */
 const zug = () => settle(20);
@@ -1371,7 +1372,7 @@ test('R18: eine Bereichszeile reserviert ihre Statuszeile - Name mittig, Status 
 });
 
 test('R24 G5 P2-2: der Detailkopf steht ohne eigene Karte auf der Hoehe der Liste, die Uebersicht traegt keinen', async () => {
-  const { readFileSync: lies } = await import('node:fs');
+  const { readFileSync: lies } = await import('./read-source.js');
   const blatt = (/** @type {string} */ f) => lies(new URL(`../public/styles/${f}`, import.meta.url), 'utf8');
   // Der Kopf steht unter layout.css UND health.css, in dieser Reihenfolge.
   const beide = stylesheet('../public/styles/layout.css', `${blatt('layout.css')}\n${blatt('health.css')}`);

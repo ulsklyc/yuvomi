@@ -21,19 +21,22 @@
  * bewusst getrennt: es sind zwei Richtungen, nicht zwei Haelften einer Sache.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
+import { draw, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { dateTimeText } from '/utils/date-format.ts';
-import { esc, REQUIRED_MARK } from '/utils/html.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { captureModalContext, closeModal, confirmModal, openModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { settingRowHtml, settingSwitchRowHtml, fileDropzoneHtml, wireFileDropzone } from '/settings/components.ts';
+import { fileDropzone, formRowTemplate, settingRowTemplate, settingSwitchRowTemplate, wireFileDropzone } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
-import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
-import { rowActionEl } from '/utils/row-action.ts';
 import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
 type CalendarSubscription = {
@@ -58,17 +61,12 @@ function formatSyncTime(value: string | null | undefined): string | null {
   return dateTimeText(date);
 }
 
-function showToast(message: string, tone = 'default') {
-  window.yuvomi?.showToast(message, tone);
-}
-
 // --------------------------------------------------------------------------
 // Page scaffold
 // --------------------------------------------------------------------------
 
 function renderPage(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.ics.title')}</h2>
       <div class="settings-card">
@@ -79,24 +77,24 @@ function renderPage(container: HTMLElement) {
             ${/* EIN FORMULAR-DIALEKT (R19, Einstellungen B7): Adresse, Name,
                  Farbe, Zuweisung und Teilen als Zeilen der Gruppe. */ ''}
             <div class="row-carrier settings-group">
-              ${settingRowHtml({
-                label: t('settings.ics.form.url'), labelFor: 'ics-url', labelExtra: REQUIRED_MARK,
-                control: '<input class="form-input" type="url" id="ics-url" required placeholder="https://..." />',
+              ${settingRowTemplate({
+                label: t('settings.ics.form.url'), labelFor: 'ics-url', labelExtra: foreign(REQUIRED_MARK),
+                control: html`<input class="form-input" type="url" id="ics-url" required placeholder="https://...">`,
               })}
-              ${settingRowHtml({
-                label: t('settings.ics.form.name'), labelFor: 'ics-name', labelExtra: REQUIRED_MARK,
-                control: '<input class="form-input" type="text" id="ics-name" required maxlength="100" />',
+              ${settingRowTemplate({
+                label: t('settings.ics.form.name'), labelFor: 'ics-name', labelExtra: foreign(REQUIRED_MARK),
+                control: html`<input class="form-input" type="text" id="ics-name" required maxlength="100">`,
               })}
-              ${settingRowHtml({
+              ${settingRowTemplate({
                 label: t('settings.ics.form.color'), labelId: 'ics-color-label', stacked: true,
-                control: colorPickerHtml({ id: 'ics-color', value: USER_COLOR_DEFAULT, labelledBy: 'ics-color-label' }),
+                control: foreign(colorPickerHtml({ id: 'ics-color', value: USER_COLOR_DEFAULT, labelledBy: 'ics-color-label' })),
               })}
-              ${settingRowHtml({
+              ${settingRowTemplate({
                 label: t('settings.sync.defaultAssignees'), labelFor: 'ics-assignee',
                 description: t('settings.sync.defaultAssigneesHint'), descriptionId: 'ics-assignee-hint',
-                control: '<span data-assignee-slot="ics-assignee"></span>',
+                control: html`<span data-assignee-slot="ics-assignee"></span>`,
               })}
-              ${settingSwitchRowHtml({
+              ${settingSwitchRowTemplate({
                 label: t('settings.ics.form.shared'),
                 attrs: { id: 'ics-shared' },
               })}
@@ -121,38 +119,38 @@ function renderPage(container: HTMLElement) {
         <form id="cal-import-form" class="settings-form settings-form--compact" novalidate autocomplete="off">
           ${/* Derselbe Dialekt wie das Abo darueber (R19). */ ''}
           <div class="row-carrier settings-group">
-            ${settingRowHtml({
+            ${settingRowTemplate({
               label: t('settings.calendarImport.fileLabel'), labelFor: 'cal-import-file', stacked: true,
-              control: fileDropzoneHtml({
+              control: fileDropzone({
                 id: 'cal-import-dropzone', inputId: 'cal-import-file', accept: '.ics,text/calendar',
                 title: t('settings.calendarImport.dropzoneTitle'), titleTouch: t('settings.calendarImport.dropzoneTitleTouch'),
                 hint: t('settings.calendarImport.dropzoneHint'), icon: 'calendar-plus',
               }),
             })}
-            ${settingRowHtml({
+            ${settingRowTemplate({
               label: t('settings.calendarImport.urlLabel'), labelFor: 'cal-import-url',
               description: t('settings.calendarImport.urlHint'), descriptionId: 'cal-import-url-hint',
-              control: '<input class="form-input" type="url" id="cal-import-url" aria-describedby="cal-import-url-hint" placeholder="https://..." />',
+              control: html`<input class="form-input" type="url" id="cal-import-url" aria-describedby="cal-import-url-hint" placeholder="https://...">`,
             })}
-            ${settingRowHtml({
+            ${settingRowTemplate({
               label: t('settings.calendarImport.colorLabel'), labelId: 'cal-import-color-label', stacked: true,
-              control: colorPickerHtml({ id: 'cal-import-color', value: USER_COLOR_DEFAULT, labelledBy: 'cal-import-color-label' }),
+              control: foreign(colorPickerHtml({ id: 'cal-import-color', value: USER_COLOR_DEFAULT, labelledBy: 'cal-import-color-label' })),
             })}
-            ${settingRowHtml({
+            ${settingRowTemplate({
               label: t('settings.calendarImport.assigneesLabel'), labelFor: 'cal-import-assignees',
               description: t('settings.calendarImport.assigneesHint'), descriptionId: 'cal-import-assignees-hint',
-              control: '<span data-assignee-slot="cal-import-assignees"></span>',
+              control: html`<span data-assignee-slot="cal-import-assignees"></span>`,
             })}
-            ${settingRowHtml({
+            ${settingRowTemplate({
               label: t('settings.calendarImport.targetCalendarLabel'), labelFor: 'cal-import-calendar',
-              control: `<select class="form-input" id="cal-import-calendar">
+              control: html`<select class="form-input" id="cal-import-calendar">
                 <option value="" disabled data-loading>${t('common.loading')}</option>
               </select>`,
             })}
-            ${settingRowHtml({
+            ${settingRowTemplate({
               label: t('settings.calendarImport.newCalendarNameLabel'), labelFor: 'cal-import-new-calendar-name',
-              attrs: { id: 'cal-import-new-calendar-group', hidden: true },
-              control: '<input class="form-input" type="text" id="cal-import-new-calendar-name" maxlength="80" />',
+              id: 'cal-import-new-calendar-group', hidden: true,
+              control: html`<input class="form-input" type="text" id="cal-import-new-calendar-name" maxlength="80">`,
             })}
           </div>
           <div id="cal-import-error" class="form-error" role="alert" hidden></div>
@@ -172,75 +170,36 @@ function renderPage(container: HTMLElement) {
 function renderIcsList(container: HTMLElement, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {
   const listEl = container.querySelector('#ics-accounts');
   if (!listEl) return;
-  listEl.replaceChildren();
-
-  if (subs.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'form-hint';
-    empty.textContent = t('settings.ics.empty');
-    listEl.appendChild(empty);
-    return;
-  }
-
-  const ul = document.createElement('ul');
-  ul.className = 'settings-members';
-  for (const sub of subs) {
-    const li = document.createElement('li');
-    // Dieselbe Zeilen-Grammatik wie die Kalenderauswahl darueber (#732): gleiche
-    // Aufgabe, gleiche Zeile. Die Regel steht in settings.css, hier wird sie nur
-    // angefordert.
-    li.className = 'settings-member settings-member--sync-row';
-
-    const dot = document.createElement('span');
-    dot.className = 'settings-avatar settings-avatar--sm';
-    dot.style.background = sub.color;
-    dot.style.flexShrink = '0';
-    li.appendChild(dot);
-
-    const info = document.createElement('div');
-    info.className = 'settings-member__info';
-
-    const nameLine = document.createElement('span');
-    nameLine.className = 'settings-member__name';
-    nameLine.textContent = sub.name;
-
-    const badge = document.createElement('span');
-    badge.className = `badge ${sub.shared ? 'badge--success' : 'badge--neutral'}`;
-    badge.style.marginLeft = 'var(--space-2)';
-    badge.textContent = sub.shared ? t('settings.ics.badges.shared') : t('settings.ics.badges.private');
-    nameLine.appendChild(badge);
-    info.appendChild(nameLine);
-
-    const meta = document.createElement('span');
-    meta.className = 'settings-member__meta';
-    const formatted = formatSyncTime(sub.last_sync);
-    meta.textContent = formatted
-      ? `${t('settings.ics.status.lastSync')} ${formatted}`
-      : t('settings.ics.status.never');
-    info.appendChild(meta);
-    li.appendChild(info);
-
-    const isOwner = sub.created_by === user?.id || user?.role === 'admin';
-    if (isOwner) {
-      li.appendChild(buildIcsActions(container, sub, subs, user));
-    }
-    ul.appendChild(li);
-  }
-  listEl.appendChild(ul);
-  window.lucide?.createIcons({ el: listEl });
+  installPopoverMenus(listEl as HTMLElement);
+  draw(listEl, subs.length === 0
+    ? html`<p class="form-hint">${t('settings.ics.empty')}</p>`
+    : html`<ul class="settings-members">${subs.map((sub) => subscriptionRow(container, sub, subs, user))}</ul>`);
 }
 
-function buildIcsActions(container: HTMLElement, sub: CalendarSubscription, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {
-  // Zeilenaktionen der Shell (Komponenten-Kanon 2026-09-26): `.row-action`,
-  // Loeschen `--danger`, und jeder Name nennt das Abo - drei Abos mit drei
-  // Knoepfen hiessen vorher neunmal „Bearbeiten"/„Loeschen"/„Synchronisieren".
-  const actions = document.createElement('div');
-  actions.className = 'row-actions';
-  const name = sub.name;
+function subscriptionRow(container: HTMLElement, sub: CalendarSubscription, subs: CalendarSubscription[], user: SettingsUser | null | undefined): Markup {
+  const synced = formatSyncTime(sub.last_sync);
+  const isOwner = sub.created_by === user?.id || user?.role === 'admin';
+  // Dieselbe Zeilen-Grammatik wie die Kalenderauswahl darueber (#732): gleiche
+  // Aufgabe, gleiche Zeile. Die Regel steht in settings.css, hier wird sie nur
+  // angefordert.
+  return html`<li class="settings-member settings-member--sync-row"
+    ><span class="settings-avatar settings-avatar--sm" style=${`background: ${sub.color}; flex-shrink: 0`}></span
+    ><div class="settings-member__info"
+      ><span class="settings-member__name">${sub.name}<span class="badge ${sub.shared ? 'badge--success' : 'badge--neutral'}" style="margin-left: var(--space-2)"
+        >${sub.shared ? t('settings.ics.badges.shared') : t('settings.ics.badges.private')}</span></span
+      ><span class="settings-member__meta">${synced ? `${t('settings.ics.status.lastSync')} ${synced}` : t('settings.ics.status.never')}</span
+    ></div
+    >${isOwner ? subscriptionActions(container, sub, subs, user) : nothing
+  }</li>`;
+}
 
-  const syncBtn = rowActionEl({ icon: 'refresh-cw', label: t('settings.ics.actions.syncNamed', { name }) }) as HTMLButtonElement;
-  syncBtn.addEventListener('click', async () => {
-    syncBtn.disabled = true;
+function subscriptionActions(container: HTMLElement, sub: CalendarSubscription, subs: CalendarSubscription[], user: SettingsUser | null | undefined): Markup {
+  const { name } = sub;
+
+  const sync = async (event: Event) => {
+    // `currentTarget` is gone after the first await.
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
     try {
       const res = await api.post(`/calendar/subscriptions/${sub.id}/sync`, {});
       const idx = subs.findIndex((s) => s.id === sub.id);
@@ -249,20 +208,11 @@ function buildIcsActions(container: HTMLElement, sub: CalendarSubscription, subs
       showToast(t('settings.ics.syncedToast'), 'success');
     } catch (err) {
       showToast(errorSentence(err), 'danger');
-      syncBtn.disabled = false;
+      button.disabled = false;
     }
-  });
-  actions.appendChild(syncBtn);
+  };
 
-  const editBtn = rowActionEl({
-    icon: 'pencil',
-    label: t('common.editNamed', { name }),
-    onClick: () => openIcsEditModal(container, sub, subs, user),
-  });
-  actions.appendChild(editBtn);
-
-  const delBtn = rowActionEl({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name }) });
-  delBtn.addEventListener('click', async () => {
+  const remove = async () => {
     if (!await confirmModal(t('settings.ics.confirm_delete'), {
       danger: true,
       confirmLabel: t('common.delete'),
@@ -281,49 +231,63 @@ function buildIcsActions(container: HTMLElement, sub: CalendarSubscription, subs
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     }
-  });
-  actions.appendChild(delBtn);
+  };
 
-  return actions;
+  // EINE sichtbare Handlung plus Mehr-Knopf (DESIGN.md D10): sichtbar bleibt
+  // Synchronisieren, die Handlung, die es nur an einem Abo gibt.
+  const menu = (event: Event) => {
+    const action = (event.target as Element).closest<HTMLElement>('[data-action]')?.dataset.action;
+    if (action === 'edit-subscription') openIcsEditModal(container, sub, subs, user);
+    else if (action === 'delete-subscription') void remove();
+  };
+  return html`<div class="row-actions" @click=${menu}><button type="button" class="row-action"
+      aria-label="${t('settings.ics.actions.syncNamed', { name })}" @click=${sync}><i data-lucide="refresh-cw" aria-hidden="true"></i></button>${foreign(rowMenuHtml({
+        id: `ics-sub-menu-${sub.id}`,
+        label: t('common.moreActionsNamed', { name }),
+        items: [
+          { action: 'edit-subscription', icon: 'pencil', label: t('common.edit') },
+          { action: 'delete-subscription', icon: 'trash-2', label: t('common.delete'), danger: true },
+        ],
+      }))}</div>`;
 }
 
 function openIcsEditModal(container: HTMLElement, sub: CalendarSubscription, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {
   openModal({
     title: t('settings.ics.actions.edit'),
     size: 'sm',
-    content: `
+    mount: (body: HTMLElement) => draw(body, html`
       <form id="ics-edit-form" class="settings-form" novalidate>
         ${/* DER DIALOG SPRICHT DENSELBEN DIALEKT (R19, B7): Name, Farbe,
              Teilen und Zuweisung als Zeilen im Traeger - vorher Felder unter
              ihren Etiketten und ein Schalter, der neben der Farbe klemmte. */ ''}
-        ${formRowsHtml([
-          formRowHtml({
-            label: t('settings.ics.form.name'), labelFor: 'ics-edit-name', labelExtra: REQUIRED_MARK, field: true,
-            control: `<input class="form-input" type="text" id="ics-edit-name" value="${esc(sub.name)}" required maxlength="100" />`,
+        <div class="form-rows">${[
+          formRowTemplate({
+            label: t('settings.ics.form.name'), labelFor: 'ics-edit-name', labelExtra: foreign(REQUIRED_MARK), field: true,
+            control: html`<input class="form-input" type="text" id="ics-edit-name" ${fieldDefault(sub.name)} required maxlength="100">`,
           }),
-          formRowHtml({
+          formRowTemplate({
             label: t('settings.ics.form.color'), labelId: 'ics-edit-color-label', stacked: true,
-            control: colorPickerHtml({ id: 'ics-edit-color', value: sub.color || USER_COLOR_DEFAULT, labelledBy: 'ics-edit-color-label' }),
+            control: foreign(colorPickerHtml({ id: 'ics-edit-color', value: sub.color || USER_COLOR_DEFAULT, labelledBy: 'ics-edit-color-label' })),
           }),
-          toggleRowHtml({
+          foreign(toggleRowHtml({
             control: 'switch',
             label: t('settings.ics.form.shared'),
             checked: !!sub.shared,
             attrs: { id: 'ics-edit-shared' },
-          }),
-          formRowHtml({
+          })),
+          formRowTemplate({
             label: t('settings.sync.defaultAssignees'), labelFor: 'ics-edit-assignee',
             description: t('settings.sync.defaultAssigneesHint'), descriptionId: 'ics-edit-assignee-hint',
-            control: '<span data-assignee-slot="ics-edit-assignee"></span>',
+            control: html`<span data-assignee-slot="ics-edit-assignee"></span>`,
           }),
-        ])}
+        ]}</div>
         <div id="ics-edit-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button type="button" class="btn btn--secondary" id="ics-edit-cancel">${t('common.cancel')}</button>
           <button type="submit" class="btn btn--primary">${t('settings.ics.actions.save')}</button>
         </div>
       </form>
-    `,
+    `),
     onSave(panel) {
       wireColorPicker(panel);
       // Die Personen laden im Knopf nach - der Dialog oeffnet sofort.
@@ -436,18 +400,8 @@ function bindIcsEvents(container: HTMLElement, subs: CalendarSubscription[], use
 function populateCalendarImportTarget(container: HTMLElement, calendars: LocalCalendar[] = []) {
   const select = container.querySelector<HTMLSelectElement>('#cal-import-calendar');
   if (!select) return;
-  select.replaceChildren();
-  for (const calendar of calendars) {
-    const option = document.createElement('option');
-    option.value = String(calendar.id);
-    option.textContent = calendar.name;
-    if (calendar.is_default) option.selected = true;
-    select.appendChild(option);
-  }
-  const createOption = document.createElement('option');
-  createOption.value = '__new';
-  createOption.textContent = t('settings.calendarImport.createNewCalendar');
-  select.appendChild(createOption);
+  draw(select, html`${calendars.map((calendar) => html`<option value="${calendar.id}" ?selected=${Boolean(calendar.is_default)}>${calendar.name}</option>`)
+  }<option value="__new">${t('settings.calendarImport.createNewCalendar')}</option>`);
   if (!select.value && select.options.length) select.selectedIndex = 0;
 }
 
@@ -621,6 +575,4 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   renderIcsList(container, subs, user);
   bindIcsEvents(container, subs, user);
   bindCalendarImport(container, calendars);
-
-  window.lucide?.createIcons({ el: container });
 }

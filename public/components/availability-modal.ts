@@ -1,5 +1,5 @@
 /** Shared availability status dialog (#1591, #3071), on Dashboard and the
- *  account menu (router.js). Was openAvailabilityModal() in pages/dashboard.js:
+ *  account menu (shell/router/sidebar-account.ts). Was openAvailabilityModal() in pages/dashboard.js:
  *  the account menu path reached it via `await import('/pages/dashboard.js')`,
  *  pulling in the whole overview page just to open one dialog. */
 import { api } from '/api.js';

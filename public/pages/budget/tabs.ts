@@ -65,7 +65,7 @@ export function tabFromQuery(search: string) {
  * Darlehen wechselte, hatte eine Adresse, die einen anderen Reiter nannte.
  * Jetzt schreibt der Wechsel `?tab=` - per replaceState, denn ein Reiter ist
  * kein Ort, zu dem "Zurueck" einzeln fuehren soll. `path` im State, weil der
- * Router ihn bei popstate liest (router.js). Fremde Parameter (`group` aus dem
+ * Router ihn bei popstate liest (shell/router/global-events.ts). Fremde Parameter (`group` aus dem
  * Dashboard-Sprung) bleiben stehen. */
 export function tabSearch(search: string, tab: string) {
   const params = new URLSearchParams(search || '');
@@ -83,8 +83,7 @@ export function writeTabToUrl(tab: string) {
   hist.replaceState({ ...(hist.state ?? {}), path }, '', path);
   // EIN NEUER REITER IST EIN NEUER WUNSCH (Codex an #3349): ein Dialog, der noch
   // auf seine Antwort wartet (beginModalOpen), ginge sonst ueber dem Reiter auf,
-  // zu dem der Nutzer gewechselt ist. replaceState meldet der Router nicht; bis
-  // Stufe C fing der Adressvergleich des Tokens (isModalContextCurrent) das ab.
+  // zu dem der Nutzer gewechselt ist. replaceState meldet der Router nicht.
   // Der neue Wunsch beendet nur wartende Oeffnungen, keinen offenen Dialog.
   beginModalOpen();
 }

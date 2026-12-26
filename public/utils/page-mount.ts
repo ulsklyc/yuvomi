@@ -1,7 +1,7 @@
 /**
  * Modul: Einhaengepunkt der Seite
- * Zweck: Wohin `renderPage()` (router.js) die naechste Seite haengt. Aus
- *        router.js herausgehalten, damit es ohne Browser pruefbar ist:
+ * Zweck: Wohin `renderPage()` (shell/router/render-page.ts) die naechste Seite haengt. Aus
+ *        dem Router herausgehalten, damit es ohne Browser pruefbar ist:
  *        test/test-page-mount.js.
  * Abhaengigkeiten: keine
  *

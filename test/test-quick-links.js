@@ -176,7 +176,7 @@ test('das Kachelbild ist gedeckelt - die Reihe ist keine Ablage', async () => {
   // DER WERT STEHT HIER FEST UND WIRD VON HAND NACHGEZOGEN. Ohne diese Zeile
   // prueft der Test nur relativ zur Konstante und bliebe gruen, wenn jemand sie
   // auf 50 MB setzt - gemessen, als der Deckel probeweise auf die alten 512 KB
-  // zurueckging. Die 128 KB sind an dem bemessen, was utils/avatar-crop.js
+  // zurueckging. Die 128 KB sind an dem bemessen, was utils/avatar-crop.ts
   // liefert (256x256 JPEG q=0.88, also 20-40 KB als Data-URL); wer sie anhebt,
   // vergroessert jede Uebersichts-Antwort und soll das hier begruenden.
   assert.equal(MAX_ICON_DATA_LENGTH, 128 * 1024, 'Deckel geaendert - Begruendung pruefen');

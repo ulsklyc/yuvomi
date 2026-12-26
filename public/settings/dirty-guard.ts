@@ -10,7 +10,7 @@
  * Until then the question was only asked by the links in the shell; Back, the
  * command palette, the tab bar and the more-sheet went past the guard in
  * `navigate()` - and silently threw away the open state. Now the guard registers
- * with the router's leave guard (utils/leave-guard.js) WHILE something is open,
+ * with the router's leave guard (utils/leave-guard.ts) WHILE something is open,
  * and only for as long: without open state the navigation stays without await
  * (see hasLeaveGuard in the router). The prompt is the same as that of the dialog
  * and of the customize mode (danger, "Discard").
@@ -122,13 +122,10 @@ export function watchLeafForms(container: HTMLElement) {
     // Only real inputs: values set programmatically (data from the API, re-renders
     // of a sheet) must not count as user work.
     //
-    // <yuvomi-datepicker> (#3454) is the one exception: a day picked in its
-    // calendar writes the text field programmatically and then dispatches its
-    // own 'input'/'change' on ITSELF (_emit() in components/datepicker.js) -
-    // untrusted like any synthetic event, but never for a programmatic value.
-    // The element's `value` setter (profile load, a sheet re-render) never
-    // calls _emit() - see `set value()` in datepicker.js - so every event it
-    // dispatches already is a real user choice, trusted or not.
+    // <yuvomi-datepicker> (#3454) is the one exception: a choice in its sheet, and typing,
+    // dispatch `input`/`change` on the element itself (`_emit()` in components/datepicker/index.ts),
+    // untrusted like any synthetic event. Its `value` setter dispatches nothing, and a blur only
+    // what really changed (#3453), so each of its events is the user's work.
     const fromDatepicker = (event.target as Element | null)?.tagName === 'YUVOMI-DATEPICKER';
     if (!event.isTrusted && !fromDatepicker) return;
     const form = savableForm(event.target as Element | null);

@@ -93,7 +93,7 @@ test('offline geht vor: ohne Netz ist auch eine 403 keine Absage', async () => {
 test('der Router nimmt die Zuordnung aus dem Modul und hat keine eigene', () => {
   const router = routerSource();
   assert.match(router, /import \{ unhandledErrorSentence \} from '\/utils\/friendly-error\.(?:js|ts)';/);
-  assert.doesNotMatch(router, /function (?:friendlyError|unhandledErrorSentence)\(/, 'router.js hat wieder eine eigene Zuordnung');
+  assert.doesNotMatch(router, /function (?:friendlyError|unhandledErrorSentence)\(/, 'router.ts hat wieder eine eigene Zuordnung');
   assert.ok(isPrecachedSource('/utils/friendly-error.ts'), 'das Modul fehlt in der Shell-Liste des Service Workers (dist/sw.js)');
 });
 
@@ -348,6 +348,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // follow-up 5b): the answer is built in the service; the real answers
     // measure test:shopping-routes, test:meals-routes and test:recipes-routes.
     '../server/services/kitchen-handover.js',
+    // A changed occurrence of a synced series (#3760): refused where the
+    // deletion is queued; the real answer measures test:synced-series-object.
+    '../server/services/calendar-outbound/queue.js',
   ].map(read).join('\n').replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'")
     // A reason the request schema names (`x-reason`, #2810): since group 2A
     // step (b) the address checks of the recipe providers stand only there.

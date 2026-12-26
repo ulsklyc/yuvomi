@@ -1022,7 +1022,7 @@ test('R21 D6 + R24 E9: ohne Messung keine grauen Wells, sondern eine ruhige Zeil
   await inUebersicht(() => {
     const html = markupOf(health.overviewVitalsMarkup());
     assert.doesNotMatch(html, /metric-card__value--empty|metric-card/, 'keine Kachel ohne Wert');
-    assert.match(html, /card-empty-row/, 'die geteilte ruhige Zeile (utils/empty-state.js)');
+    assert.match(html, /card-empty-row/, 'die geteilte ruhige Zeile (utils/empty-state.ts)');
     assert.match(html, /health\.vitals\.emptyTitle/);
     assert.doesNotMatch(html, /data-action="ov-add-vital"/, 'R24 E9: kein zweiter Erfassen-Weg neben dem FAB-Menue');
   }, []);
@@ -1364,10 +1364,10 @@ test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Rast
 // Die Trendzeile als Template (Phase 4, Schritt 2c)
 // --------------------------------------------------------
 // vitals-cards.ts zeichnet die Trendzeile der Kennzahlkarte selbst als
-// Template (deltaMarkup), mit Valenz und Pfeil aus utils/metric-card.js.
+// Template (deltaMarkup), mit Valenz und Pfeil aus utils/metric-card.ts.
 // Diese Probe haelt sie gleich mit trendMarkup(), dem String-Bauteil, das
 // Budget und Statistik weiter nutzen: steigend, fallend, null, Paar-Einheit.
-test('2c: deltaMarkup zeichnet dasselbe wie trendMarkup (utils/metric-card.js)', async () => {
+test('2c: deltaMarkup zeichnet dasselbe wie trendMarkup (utils/metric-card.ts)', async () => {
   const { deltaMarkup } = await import('../public/pages/health/views/vitals-cards.ts');
   const { trendMarkup } = await import('../public/utils/metric-card.ts');
   const { esc } = await import('../public/utils/html.ts');

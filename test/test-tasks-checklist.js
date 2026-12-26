@@ -23,7 +23,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { componentSource, pageSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
 const { createTasksApp } = await import('./tasks-app.js');
@@ -253,22 +253,8 @@ test('ein folgenloser Tap merkt nichts vor', async () => {
 // Die Oberflaeche
 // --------------------------------------------------------------------------
 
-test('die Aufgaben-Detailansicht schaltet die Kaestchen frei', async () => {
-  // Die Ansicht wohnt seit #918 in der geteilten Komponente - und damit gelten
-  // die Kaestchen ueberall, wo eine Aufgabe geoeffnet wird, nicht nur im Modul.
-  const src = componentSource('task-detail');
-  assert.match(src, /interactive:\s*true/, 'die Kaestchen sind Bedienelemente');
-  assert.match(src, /tasks\/\$\{task\.id\}\/check/, 'sie schreiben ueber die schmale Route zurueck');
-  assert.match(src, /note-md-box\[data-md-line\]/, 'ein Klick auf das Kaestchen wird erkannt');
-});
-
-test('der Zeilenindex wird gegen den GESEHENEN Text geprueft', async () => {
-  const src = componentSource('task-detail');
-  assert.match(src, /splitKeepingLineEndings\(task\.description\)\[line \* 2\]/,
-    'expect ist die Gegenprobe zum Index - ohne sie landet ein Haken in der falschen Zeile');
-  assert.match(src, /task\.description = res\.data\.description/,
-    'der lokale Stand kommt aus der Antwort, sonst laeuft expect beim zweiten Tap ins Leere');
-});
+// Dass die Detailansicht die Kaestchen freischaltet, die Zeile gegen den gesehenen Text prueft und
+// den Stand der Antwort uebernimmt, misst test:task-detail-browser am Tipp.
 
 test('Dashboard und Kalender rendern Aufgabentext NICHT interaktiv', async () => {
   // Dieselbe Begruendung wie bei den Notizen: beide zeigen einen Auszug, dessen

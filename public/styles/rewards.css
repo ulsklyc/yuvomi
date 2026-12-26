@@ -20,7 +20,7 @@
 /* EINE TITELZEILE, EINE HOEHE (wie housekeeping.css): Katalog und Buchungen
  * docken am Desktop ihre Kopf-Pille an, die Uebersicht hat keine - ohne
  * Mindesthoehe ruckte der Inhalt bei jedem Tabwechsel. Nur ab 1024px
- * (dockFabIntoToolbar in router.js). */
+ * (dockFabIntoToolbar in shell/router/fab-dock.ts). */
 @media (min-width: 1024px) {
   .rewards-toolbar > .page-toolbar__actions {
     min-height: var(--target-base);
@@ -407,6 +407,10 @@
 .rw-own__value.rw-countup--active { color: var(--color-accent); }
 .rw-own__unit { font-size: var(--text-sm); color: var(--color-text-secondary); }
 .rw-own__goal { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+/* The reward a member saves for (#1359): own card and member dialog. */
+.rw-goal-picker { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.rw-goal-picker__label { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.rw-goal-picker__select { max-width: 20rem; }
 .rw-own__target {
   margin: 0;
   display: flex;

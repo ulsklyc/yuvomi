@@ -180,7 +180,7 @@ const REMINDER_UNIT_TO_INTL: Record<string, string> = {
  * zusammengeklebtes „3" + „Tage" in keiner Sprache sicher traefe. Er kommt
  * aus `formatUnit()` (#1365): Wort und Pluralform aus der UI-Sprache, die Zahl
  * aus der Format-Locale der Region (#521) - wie in `formatFastingDuration()`
- * (utils/health-fasting.js).
+ * (utils/health-fasting.ts).
  *
  * KEIN GESPEICHERTER WERT HEISST „AM TAG", wie im Editor. Bis #1363 schwieg die
  * Leseansicht hier, weil Editor („1 Tag vorher") und Server (am Tag selbst)

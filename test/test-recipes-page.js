@@ -2,7 +2,7 @@
  * Modul: Rezepte als Programm (Phase 4, Rezepte PR 3).
  * Zweck: Die echte `render()` aus public/pages/recipes/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js (test/recipes-harness.js), mit dem ECHTEN
- *        Baustein utils/master-detail.js. Gemessen wird, was die Seite tut: was
+ *        Baustein utils/master-detail.ts. Gemessen wird, was die Seite tut: was
  *        ein abgeschaltetes Modul wegnimmt und nicht mehr abfragt, wann der
  *        Sammelknopf der Zuordnung steht, was unter der Schwelle NICHT
  *        ausgewaehlt wird, was Dialoge zeigen und an den Server schicken.
@@ -11,6 +11,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FakeElement } from './fake-dom.js';
 import { withRecipes, recipeRow, ingredient, settle, RECIPES, PANTRY } from './recipes-harness.js';
 
 /**
@@ -296,6 +297,19 @@ test('Die Suche ist ein Feld im Kopf, und die Trailing-Zone der Kuechen-Leiste t
   });
 });
 
+test('Ein Fall ueber 200 ms: die Zahlen der Kuechen-Leiste kommen, ohne zu den Abrufen der Seite zu zaehlen', async () => {
+  await withRecipes({ summary: { shopping: { open: 4 } } }, async ({ container, asked, bodies, background }) => {
+    const badge = at(container, '.kitchen-tabs-bar [data-tab-id="/shopping"] .sub-tab__badge');
+    const [before, bodiesBefore] = [asked.length, bodies.length];
+    // Die Leiste fragt 200 ms nach dem Zeichnen (refreshKitchenBadges).
+    for (let i = 0; i < 100 && !badge.textContent; i += 1) await new Promise((r) => { setTimeout(r, 20); });
+    assert.equal(badge.textContent, '4', 'der Einkauf traegt seine Zahl');
+    assert.equal(background.length, 1);
+    assert.match(background[0], /^\/kitchen\/summary\?today=/);
+    assert.deepEqual([asked.length, bodies.length], [before, bodiesBefore], 'wer den letzten Abruf der Seite liest, liest nicht den der Leiste');
+  });
+});
+
 // ── Portionen und Formular ──────────────────────────────────────────────────
 
 test('Portionen: der Stepper im Kopf der Zutaten rechnet die Mengen um, Einkaufsliste und Essensplan bekommen die Wahl', async () => {
@@ -424,6 +438,7 @@ test('Loeschen im Formular und ein Sammeldialog ohne Auswahl schliessen MIT forc
   await withRecipes({}, async ({ container, pane, tap, openDialog, closed, asked }) => {
     await tap('#recipes-detail-edit', pane());
     const { panel } = await openDialog();
+    assert.ok(at(panel, '#recipe-delete').classList.contains('btn--danger-outline'));
     await tap('#recipe-delete', panel);
     assert.deepEqual(closed, [{ force: true, context: 'test-modal-context' }]);
     assert.deepEqual(all(container, '.recipe-row-item').filter((row) => row.style.display === 'none').map((row) => row.dataset.id), ['12'], 'seine Zeile ist sofort weg');
@@ -446,4 +461,57 @@ test('Harness: ein Pfad ohne Antwort laesst den Fall scheitern, auch wenn die Se
     await recipes.duplicateRecipe(state.recipes[0]);
   }), /Pfade ohne Antwort: POST \/recipes/);
   assert.equal(PANTRY.products.length, 3);
+});
+
+// ── Aufbau aller Seiten-Harnesses ───────────────────────────────────────────
+
+/** Wer das Zeichnen abwartet, sieht dessen Fehler; die uebrigen reichen `rendering` heraus. */
+const AWAITED = {
+  budget: 'withBudget', documents: 'withDocuments', health: 'withHealth', meals: 'withMeals', notes: 'withNotes', pantry: 'withPantry',
+  recipes: 'withRecipes', rewards: 'withRewards', schedule: 'withSchedule', shopping: 'withShopping', tasks: 'withTasks', waste: 'withWaste',
+};
+const NOT_AWAITED = { birthdays: 'withBirthdays', housekeeping: 'withHousekeeping', inventory: 'withInventory' };
+const HOOKS = ['__apiStub', '__openModal', 'document', 'window'];
+const hooksNow = () => HOOKS.map((name) => /** @type {any} */ (globalThis)[name]);
+
+/**
+ * Der Aufbau scheitert mit `broken`, danach steht kein Global mehr, und die Seite zeichnet wieder.
+ * @param {string} name @param {string} fn @param {() => () => void} sabotage
+ */
+async function failsAndCleansUp(name, fn, sabotage) {
+  const run = (await import(`./${name}-harness.js`))[fn];
+  const before = hooksNow();
+  const undo = sabotage();
+  try {
+    await assert.rejects(run({}, () => assert.fail(`${name}: der Fall laeuft trotz gescheitertem Aufbau`)), /broken/, name);
+  } finally { undo(); }
+  assert.deepEqual(hooksNow().map((v, i) => v === before[i]), HOOKS.map(() => true), `${name}: ${HOOKS.join(', ')} stehen wie vorher`);
+  await run({}, (/** @type {any} */ page) => assert.ok(page.container.children.length > 0, `${name}: der naechste Fall zeichnet`));
+}
+
+test('scheitert schon das erste Zeichnen, raeumt jeder Seiten-Harness auf', async () => {
+  for (const [name, fn] of Object.entries(AWAITED)) {
+    await failsAndCleansUp(name, fn, () => {
+      const { insertBefore } = FakeElement.prototype;
+      FakeElement.prototype.insertBefore = /** @this {any} @param {any[]} args @returns {any} */ function broken(...args) {
+        if (this.parentElement?.id === 'main-content') throw new Error('broken');
+        return insertBefore.apply(this, /** @type {any} */ (args));
+      };
+      return () => { FakeElement.prototype.insertBefore = insertBefore; };
+    });
+  }
+});
+
+test('scheitert der Aufbau vor dem Zeichnen, raeumen auch die Harnesses auf, die es nicht abwarten', async () => {
+  for (const [name, fn] of Object.entries(NOT_AWAITED)) {
+    await failsAndCleansUp(name, fn, () => {
+      const real = globalThis.structuredClone;
+      globalThis.structuredClone = () => { globalThis.structuredClone = real; throw new Error('broken'); };
+      return () => { globalThis.structuredClone = real; };
+    });
+  }
+  const { withContacts } = await import('./contacts-harness.js');
+  const before = hooksNow();
+  await assert.rejects(withContacts({ preset: { get query() { throw new Error('broken'); } } }, () => assert.fail('laeuft')), /broken/);
+  assert.deepEqual(hooksNow().map((v, i) => v === before[i]), HOOKS.map(() => true), 'contacts');
 });

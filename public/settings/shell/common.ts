@@ -5,7 +5,7 @@ import { moduleAccentVar } from '/utils/module-accent.ts';
 import { navigate } from '/shell/navigation.ts';
 import type { SettingsLeaf } from '../registry.ts';
 
-export function createIcon(name: string, className: string): HTMLElement {
+function createIcon(name: string, className: string): HTMLElement {
   const icon = document.createElement('i');
   icon.className = className;
   icon.dataset.lucide = name;
@@ -49,8 +49,13 @@ export function hydrateIcons(container: HTMLElement): void {
   if (window.lucide) window.lucide.createIcons({ el: container });
 }
 
-function bindSpaNavigation(link: HTMLAnchorElement, href: string): void {
-  link.addEventListener('click', (event) => {
+/**
+ * The click of a link inside the settings: a plain one navigates in the app, one with a
+ * modifier or another button stays with the browser. In a template as
+ * `@click=${goTo(href)}` beside `href=${safeUrl(href)}`.
+ */
+export function goTo(href: string): (event: MouseEvent) => void {
+  return (event) => {
     if (
       event.defaultPrevented
       || event.button !== 0
@@ -68,15 +73,7 @@ function bindSpaNavigation(link: HTMLAnchorElement, href: string): void {
     // routes, including browser back and the command palette, which never passed
     // these links (R15 A7 P1-1).
     void navigate(href);
-  });
-}
-
-export function createLink(href: string, className: string): HTMLAnchorElement {
-  const link = document.createElement('a');
-  link.href = href;
-  link.className = className;
-  bindSpaNavigation(link, href);
-  return link;
+  };
 }
 
 /**

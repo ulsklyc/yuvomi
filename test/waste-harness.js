@@ -22,7 +22,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { apiStub, installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
+import { apiStub, installGlobals, settle, stage, frozenDate, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -114,10 +114,17 @@ export async function renderWaste({
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
     Event: PlainEvent,
   });
-  setPermissions({ admin: false, modules: { waste: access }, widgets: {}, capabilities: {} });
-  const { render } = await import('../public/pages/waste/index.ts');
-  await render(/** @type {any} */ (container));
-  await settle(40);
+  const restore = () => {
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { waste: access }, widgets: {}, capabilities: {} });
+    const { render } = await import('../public/pages/waste/index.ts');
+    await render(/** @type {any} */ (container));
+    await settle(40);
+  });
   return {
     container, doc: s.doc, asked: api.asked, sent, opened, stage: s,
     /**
@@ -145,11 +152,7 @@ export async function renderWaste({
       config.onSave?.(panel);
       return { panel, config };
     },
-    restore() {
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

@@ -1,5 +1,5 @@
 /**
- * The page columns of `renderPageColumns()` (utils/page-layout.js) as a lit-html template: the
+ * The page columns of `renderPageColumns()` (utils/page-layout.ts) as a lit-html template: the
  * main column and the rail, the same elements, classes and line breaks the string helper writes,
  * so a page drawn with lit keeps its markup (golden master). The parity test is in
  * test/test-page-columns-frame.js.

@@ -86,7 +86,7 @@ type TransferAnnouncement = {
  * `meals: write` (die Route kippt `on_shopping_list` im Essensplan), fuer das
  * Rezept nur `meals: read` - die zweite Serverausnahme, entschieden am
  * 22.09.2026 (`READ_LEVEL_WRITES` in server/scopes.js, Regel 8 in
- * utils/module-access.js). Die Funktionen hier bilden also nichts selbst ab.
+ * utils/module-access.ts). Die Funktionen hier bilden also nichts selbst ab.
  *
  * Je Quelle eine Funktion mit dem Pfad als LITERAL, statt eines Parameters:
  * `npm run test:module-write-access` liest jede Frage an `mayWritePath()` als

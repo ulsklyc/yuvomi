@@ -48,7 +48,7 @@ export async function sendToShopping(items: Array<PantryItem | PantryProductEntr
   }
 
   // Vorprüfung, Listenwahl und die Antwort auf „es gibt keine Liste" liegen im
-  // geteilten Baustein (utils/kitchen-transfer.js) - dieselbe Abfolge stand
+  // geteilten Baustein (utils/kitchen-transfer.ts) - dieselbe Abfolge stand
   // vorher in allen drei erzeugenden Tabs, mit drei Ergebnissen.
   const target = await resolveShoppingTarget(lists);
   if (!target) return;

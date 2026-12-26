@@ -1,10 +1,14 @@
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw, type Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { caldavTargetValue, SYNC_TARGET_LOCAL } from '/shared/sync-target.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
-import { createRetryState, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { createRetryState, groupedOptionsTemplate, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { navigate } from '/shell/navigation.ts';
 import { hidesPrivacyControls } from '/utils/household.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
@@ -82,46 +86,33 @@ export function reminderTargetOptions(lists: ReminderList[] | null | undefined, 
   return options;
 }
 
-function targetFieldHtml(options: ReminderTargetOption[], current: string) {
-  let html = '';
-  let openGroup: string | null = null;
-  for (const option of options) {
-    if (option.group !== openGroup) {
-      if (openGroup) html += '</optgroup>';
-      openGroup = option.group;
-      if (openGroup) html += `<optgroup label="${esc(openGroup)}">`;
-    }
-    const selected = option.value === current ? ' selected' : '';
-    html += `<option value="${esc(option.value)}"${selected}>${esc(option.label)}</option>`;
-  }
-  if (openGroup) html += '</optgroup>';
-
+function targetField(options: ReminderTargetOption[], current: string) {
   // Eine Zeile der Gruppe (R19, ein Formular-Dialekt).
-  return `
+  return html`
         <div class="row-carrier settings-group">
-          ${settingRowHtml({
+          ${settingRowTemplate({
             label: t('settings.tasksDefaultTargetLabel'), labelFor: 'tasks-default-target',
             description: t('settings.tasksDefaultTargetHint'), descriptionId: 'tasks-default-target-hint',
-            control: `<select id="tasks-default-target" class="form-input" aria-describedby="tasks-default-target-hint">${html}</select>`,
+            control: html`<select id="tasks-default-target" class="form-input" aria-describedby="tasks-default-target-hint">${groupedOptionsTemplate(options, current)}</select>`,
           })}
         </div>
   `;
 }
 
-function visibilityFieldHtml(current: string) {
-  const opt = (v: string) => `<option value="${v}"${current === v ? ' selected' : ''}>${esc(t(`common.visibility.${v}`))}</option>`;
-  return `
+function visibilityField(current: string) {
+  const options = ['all', 'assignees', 'private'].map((value) => ({ value, label: t(`common.visibility.${value}`) }));
+  return html`
         <div class="row-carrier settings-group">
-          ${settingRowHtml({
+          ${settingRowTemplate({
             label: t('settings.tasksDefaultVisibilityLabel'), labelFor: 'tasks-default-visibility',
             description: t('settings.tasksDefaultVisibilityHint'), descriptionId: 'tasks-default-visibility-hint',
-            control: `<select id="tasks-default-visibility" class="form-input" aria-describedby="tasks-default-visibility-hint">${opt('all')}${opt('assignees')}${opt('private')}</select>`,
+            control: html`<select id="tasks-default-visibility" class="form-input" aria-describedby="tasks-default-visibility-hint">${groupedOptionsTemplate(options, current)}</select>`,
           })}
         </div>`;
 }
 
-function lockedFieldHtml(checked: boolean) {
-  return `<div class="row-carrier settings-group">${settingSwitchRowHtml({
+function lockedField(checked: boolean) {
+  return html`<div class="row-carrier settings-group">${settingSwitchRowTemplate({
     label: t('settings.tasksDefaultLockedLabel'),
     description: t('settings.tasksDefaultLockedHint'),
     descriptionId: 'tasks-default-locked-hint',
@@ -130,16 +121,16 @@ function lockedFieldHtml(checked: boolean) {
   })}</div>`;
 }
 
-function emptyStateHtml(user: SettingsUser | null | undefined) {
+function emptyState(user: SettingsUser | null | undefined) {
   const release = user?.role === 'admin'
-    ? `
+    ? html`
         <p class="form-hint">
           ${t('settings.tasksDefaultTargetEmptyAdmin')}
-          <a href="${SYNC_REMINDERS_PATH}" id="tasks-sync-reminders-link">${t('settings.pageSyncReminders')}</a>
+          <a href="${safeUrl(SYNC_REMINDERS_PATH)}" id="tasks-sync-reminders-link">${t('settings.pageSyncReminders')}</a>
         </p>
 `
-    : '';
-  return `        <p class="form-hint">${t('settings.tasksDefaultTargetEmpty')}</p>
+    : nothing;
+  return html`        <p class="form-hint">${t('settings.tasksDefaultTargetEmpty')}</p>
 ${release}`;
 }
 
@@ -157,12 +148,11 @@ function renderPage(container: HTMLElement, preferences: Preferences, lists: Rem
     local: t('tasks.syncTargetLocal'),
     unavailable: t('settings.tasksDefaultTargetUnavailable'),
   }, current) : [];
-  let targetBody = '';
-  if (options.length > 1) targetBody = targetFieldHtml(options, current);
-  else if (lists) targetBody = emptyStateHtml(user);
+  let targetBody: Markup = nothing;
+  if (options.length > 1) targetBody = targetField(options, current);
+  else if (lists) targetBody = emptyState(user);
 
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <!-- Bewusst NICHT der Blatt-Titel: die Shell zeigt ihn bereits darüber,
            und ein h2, das ihn wiederholt, ist eine Überschrift ohne Aussage
@@ -170,9 +160,10 @@ function renderPage(container: HTMLElement, preferences: Preferences, lists: Rem
       <h2 class="settings-section__title">${t('settings.tasksDefaultsTitle')}</h2>
       <div class="settings-card">
         <p class="settings-card-description">${t('settings.tasksDefaultsDescription')}</p>
-        ${hidesPrivacyControls('tasks') ? '' : visibilityFieldHtml(defaultVisibility)}
-        ${hidesPrivacyControls('tasks') ? '' : lockedFieldHtml(defaultLocked)}
-${targetBody}      </div>
+        ${hidesPrivacyControls('tasks') ? nothing : visibilityField(defaultVisibility)}
+        ${hidesPrivacyControls('tasks') ? nothing : lockedField(defaultLocked)}
+        ${targetBody}
+      </div>
     </section>
   `);
 }
@@ -181,9 +172,8 @@ ${targetBody}      </div>
 // abgelehnter Wert nicht sichtbar stehenbleibt.
 function bindEvents(container: HTMLElement) {
   container.querySelector('#tasks-sync-reminders-link')?.addEventListener('click', (event) => {
-    if (!window.yuvomi?.navigate) return;
     event.preventDefault();
-    window.yuvomi.navigate(SYNC_REMINDERS_PATH);
+    void navigate(SYNC_REMINDERS_PATH);
   });
 
   const visibilitySelect = container.querySelector<HTMLSelectElement>('#tasks-default-visibility');
@@ -195,10 +185,10 @@ function bindEvents(container: HTMLElement) {
       try {
         await savePreferences({ tasks_default_visibility: value });
         persistedVisibility = value;
-        window.yuvomi?.showToast(t('settings.tasksDefaultsSaved'), 'success');
+        showToast(t('settings.tasksDefaultsSaved'), 'success');
       } catch (error) {
         visibilitySelect.value = persistedVisibility;
-        window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+        showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
       } finally {
         if (visibilitySelect.isConnected) visibilitySelect.disabled = false;
       }
@@ -212,10 +202,10 @@ function bindEvents(container: HTMLElement) {
       lockedToggle.disabled = true;
       try {
         await savePreferences({ tasks_default_locked: value });
-        window.yuvomi?.showToast(t('settings.tasksDefaultsSaved'), 'success');
+        showToast(t('settings.tasksDefaultsSaved'), 'success');
       } catch (error) {
         lockedToggle.checked = !value;
-        window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+        showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
       } finally {
         if (lockedToggle.isConnected) lockedToggle.disabled = false;
       }
@@ -232,10 +222,10 @@ function bindEvents(container: HTMLElement) {
     try {
       await savePreferences({ tasks_default_target: value });
       persisted = value;
-      window.yuvomi?.showToast(t('settings.tasksDefaultsSaved'), 'success');
+      showToast(t('settings.tasksDefaultsSaved'), 'success');
     } catch (error) {
       targetSelect.value = persisted;
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     } finally {
       if (targetSelect.isConnected) targetSelect.disabled = false;
     }

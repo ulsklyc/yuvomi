@@ -414,7 +414,7 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
     const sameLocation = db.get().prepare(
       'SELECT id, name, quantity, unit, expires_on FROM pantry_items WHERE location_id IS ? ORDER BY id ASC',
     );
-    const bump = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ? WHERE id = ?');
+    const bump = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, version = version + 1 WHERE id = ?');
     const insert = db.get().prepare(`
       INSERT INTO pantry_items (name, quantity, unit, location_id, category, expires_on, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -534,7 +534,7 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
   const result = withTx(db.get(), () => {
     const remove = db.get().prepare('DELETE FROM pantry_items WHERE id = ?');
     const removeReminder = db.get().prepare("DELETE FROM reminders WHERE entity_type = 'pantry_item' AND entity_id = ?");
-    const reduce = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ? WHERE id = ?');
+    const reduce = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, version = version + 1 WHERE id = ?');
     let removed = 0;
     let reduced = 0;
     for (const change of changes) {
@@ -690,7 +690,8 @@ router.put('/:itemId', validateRequest(), (req, res) => {
     db.get().prepare(`
       UPDATE pantry_items
       SET name = ?, quantity = ?, unit = ?, location_id = ?, category = ?,
-          expires_on = ?, min_quantity = CASE WHEN ? THEN ? ELSE min_quantity END, notes = ?
+          expires_on = ?, min_quantity = CASE WHEN ? THEN ? ELSE min_quantity END, notes = ?,
+          version = version + 1
       WHERE id = ?
     `).run(
       values.name, values.quantity, values.unit, values.location_id,
@@ -718,26 +719,35 @@ router.put('/:itemId', validateRequest(), (req, res) => {
 // PATCH /api/v1/pantry/:itemId
 // Teil-Update. Trägt den ±-Stepper der Liste: ein Feld statt eines
 // Vollobjekts, damit ein Tap keine ganze Zeile überschreibt.
+// Optional `expected_version` (#3388): prüft in derselben Transaktion gegen
+// `pantry_items.version` und lehnt veraltete absolute Schreibvorgänge mit 409
+// samt aktuellem Artikel (`data`) ab.
 // Response: { data: PantryItem }
 // --------------------------------------------------------
 router.patch('/:itemId', validateRequest(), (req, res) => {
   const vId = idParam(req.params.itemId, 'itemId');
   if (vId.error) return res.status(400).json({ error: vId.error, code: 400 });
 
-  const item = getItem(vId.value);
-  if (!item) return res.status(404).json({ error: 'Item not found.', code: 404 });
+  const expectedVersion = req.body.expected_version;
 
-  const { values, errors } = validateItemFields(req.body, { partial: true, current: item });
-  if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
+  const outcome = withTx(db.get(), () => {
+    const item = getItem(vId.value);
+    if (!item) return { status: 404 };
 
-  // Die Spaltennamen stammen aus dem festen Schlüsselvorrat von
-  // validateItemFields, nicht aus dem Request-Body - kein Injection-Pfad.
-  const fields = Object.keys(values);
-  if (!fields.length) return res.json({ data: item });
+    const { values, errors } = validateItemFields(req.body, { partial: true, current: item });
+    if (errors.length) return { status: 400, error: errors.join(' ') };
 
-  const updated = withTx(db.get(), () => {
+    if (expectedVersion !== undefined && item.version !== expectedVersion) {
+      return { status: 409, item };
+    }
+
+    // Die Spaltennamen stammen aus dem festen Schlüsselvorrat von
+    // validateItemFields, nicht aus dem Request-Body - kein Injection-Pfad.
+    const fields = Object.keys(values);
+    if (!fields.length) return { status: 200, item };
+
     db.get().prepare(`
-      UPDATE pantry_items SET ${fields.map((f) => `${f} = ?`).join(', ')} WHERE id = ?
+      UPDATE pantry_items SET ${fields.map((f) => `${f} = ?`).join(', ')}, version = version + 1 WHERE id = ?
     `).run(...fields.map((f) => values[f]), item.id);
 
     // The stepper writes only the quantity and leaves the product alone. A
@@ -755,10 +765,21 @@ router.patch('/:itemId', validateRequest(), (req, res) => {
     // nicht in fünf Tagen an sein Ablaufdatum erinnert werden.
     const fresh = getItem(item.id);
     syncReminder(fresh);
-    return fresh;
-  });
+    return { status: 200, item: fresh };
+  }, { immediate: true });
 
-  res.json({ data: updated });
+  if (outcome.status === 404) return res.status(404).json({ error: 'Item not found.', code: 404 });
+  if (outcome.status === 400) return res.status(400).json({ error: outcome.error, code: 400 });
+  if (outcome.status === 409) {
+    return res.status(409).json({
+      error: 'The pantry item changed since you last read it.',
+      code: 409,
+      reason: 'pantry_item_changed',
+      data: outcome.item,
+    });
+  }
+
+  res.json({ data: outcome.item });
 });
 
 /**
@@ -779,7 +800,7 @@ function shiftQuantity(itemId, delta) {
     const before = getItem(itemId);
     if (!before) return null;
     db.get()
-      .prepare('UPDATE pantry_items SET quantity = MIN(?, MAX(0, ROUND(quantity + ?, 2))) WHERE id = ?')
+      .prepare('UPDATE pantry_items SET quantity = MIN(?, MAX(0, ROUND(quantity + ?, 2))), version = version + 1 WHERE id = ?')
       .run(MAX_PANTRY_QUANTITY, delta, itemId);
     const item = getItem(itemId);
     syncReminder(item);

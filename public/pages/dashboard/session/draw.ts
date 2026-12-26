@@ -199,7 +199,8 @@ export function installDraw(ses: OverviewSession): void {
       }), 'default', 8000);
       ses.rerender();
     }, { signal: ses.signal });
-    ses.container.querySelector('#dashboard-customize-btn')?.addEventListener('click', () => {
+    ses.container.querySelector('#dashboard-customize-btn')?.addEventListener('click', async () => {
+      if (ses.arrangementUnknown && (!await ses.knowArrangement() || ses.isCustomizing)) return;
       // Nur noch der Einstieg: im Anpassen-Modus gibt es diesen Knopf nicht.
       // Der Fokus geht in die Leiste, die ihn abloest.
       ses.isCustomizing = true;

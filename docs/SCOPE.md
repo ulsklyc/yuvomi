@@ -196,7 +196,7 @@ deletions cannot be learned at all. Tracked as #1002.
   is a fact about a *product*, and manufacturers change recipes and package sizes. Yuvomi
   would be asking a family to hand-maintain a product catalogue, and a half-filled table
   that looks like an answer is worse than no table. The price on a shopping item is the
-  part that fits, and that part is wanted.
+  part that fits, and that part has shipped (#1003).
 
   **What this does not decline, since #1293:** nutrition itself. A figure a household types
   about its own recipe - this pot serves four, one portion is roughly this much - is a
@@ -215,7 +215,7 @@ deletions cannot be learned at all. Tracked as #1002.
   Several targets do exist for Outlook (`outlook_event_links`, one row per event and account), and
   only because nothing ever comes back from Outlook. CalDAV reads back, and the return path
   recognises an event by its UID alone, without the calendar it came from
-  (`server/services/caldav-sync.js`, the lookup on `external_calendar_id`, the column that holds
+  (`server/services/caldav-sync/run.js`, the lookup on `external_calendar_id`, the column that holds
   the UID): three copies would fall onto one row, and whichever calendar was read last would win.
   Several targets would be a rebuild at the core of the sync, and every one of its conflict cases -
   moving an event, deleting it, editing it in two calendars at once - multiplies with the number of
@@ -281,11 +281,10 @@ that way has cost more than one request a proper answer. What is true splits in 
 - **In the browser: nothing arrives at runtime, and this half is absolute.** Not because
   third-party code is bad, but because a household's browser should load only what its own
   server ships. Since November 2026 the app is built (Vite), and a frontend dependency enters
-  as an npm package with an exact version that the build bundles, listed in the generated
+  as an npm package with an exact version that the build bundles or copies, listed in the generated
   third-party notices; a load from a CDN or any other host at runtime stays excluded
   permanently. Every new browser dependency needs an issue first, because it ends up in every
-  household's browser (the five guarantees in CONTRIBUTING.md, "Hard Constraints"). The hand
-  copies under `public/vendor/` remain until the roadmap moves them.
+  household's browser (the five guarantees in CONTRIBUTING.md, "Hard Constraints").
 - **On the server: small, deliberate, and emphatically not zero.** See `package.json` for
   the current list - it is all infrastructure, and it is chosen rather than accumulated.
 
@@ -294,7 +293,7 @@ well-audited dependencies with a clear purpose"*. That is accurate, and it is al
 the backend does. Writing every specialist domain in-house would make Yuvomi the maintainer
 of leap-month rules, per-country phone formats and PDF rendering, which is worse than
 depending on the people who do that for a living. `libphonenumber` is exactly that trade,
-already made, and vendored on both sides.
+already made: one pinned npm package for the browser and the server.
 
 So a proposal does not have to argue that a dependency is permitted. It has to answer four
 questions:
@@ -302,8 +301,8 @@ questions:
 1. **Would writing it ourselves make Yuvomi the maintainer of a specialist domain?** If
    yes, a vendored library is usually the cheaper long-term answer, not the more expensive
    one.
-2. **Does it run in the browser?** Then it is hand-copied into `public/vendor/` with its
-   license and update steps, or it does not happen.
+2. **Does it run in the browser?** Then it is an npm package with an exact version, bundled by
+   the build and announced in an issue first, or it does not happen.
 3. **Does it need the network at runtime?** Then it is the CDN rule wearing a different
    coat, whoever is hosting the endpoint. "Just fetch today's value once a day" is the
    usual shape this takes, and it is a no for the same reason as the rest.
@@ -378,7 +377,8 @@ argument.
   releases a week a date written down is wrong the next morning, and a plan with dates would
   claim that somebody is planning. *Opens with:* a second maintainer, which is the same
   condition as the first two points, because a date is a promise about somebody's time.
-- **No fuzzing.** Input reaches the server as JSON through Express validators, and the two
+- **No fuzzing.** Input reaches the server as JSON through a schema check on every route
+  (`validateRequest()`), and the two
   parsers for formats written by other machines - ICS and vCard - have their own test suites
   with the malformed cases that were reported. A fuzzing harness earns its place when a parser
   is fed files from arbitrary sources; today those two are fed by calendar and contact servers

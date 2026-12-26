@@ -48,12 +48,13 @@ const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // Dokument, im Browser `document`, hier das von lit-html.
 globalThis.document ??= /** @type {any} */ (litDocument);
 
-const KEY = 'yuvomi:recentTaskFilters';
+const KEY = 'yuvomi:recentTaskFilters:1';
 const emptySet = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
 
 /** Setzt den Bestand, gegen den die gemerkten Sets geprueft werden. */
 function withKnown({ categories = [], tags = [], users = [], loadError = null, fromCache = false } = {}) {
   store.clear();
+  tasks.state.currentUserId = 1;
   tasks.state.categories = categories.map((key) => ({ key, name: key, sort_order: 0 }));
   tasks.state.allTags = tags.map((tag) => ({ tag, count: 1 }));
   tasks.state.users = users.map((id) => ({ id, display_name: `U${id}` }));
@@ -268,7 +269,7 @@ test('derselbe Filter verdraengt sich weiterhin selbst', () => {
 // 54px unter einem 176px-Kopf, die erste Aufgabe stand bei y=287 (A3 P1-2);
 // am Desktop lief das Panel 1156px ueber einer 720px-Liste (A3 P2-8). Jetzt
 // traegt der Kopf EINEN Knopf mit der ZAHL der wirkenden Filter, und alles
-// andere steht beschriftet im Filterblatt (utils/filter-sheet.js).
+// andere steht beschriftet im Filterblatt (utils/filter-sheet.ts).
 //
 // Gemessen wird, WAS Knopf und Blatt anbieten und dass ein Filterwechsel ein
 // offenes Blatt nachzieht, ohne seine Knoten zu tauschen - der Fokus bleibt
@@ -770,7 +771,7 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
 // Das Blatt ist eine Modal-Schicht (Overlay, Unschaerfe, zentriert) und
 // verdeckte am Desktop die Liste, die ein Chip darin live filtert. Ab 1024px
 // haengen die Filter am Knopf, schmaler bleibt das Blatt. GEFAHREN am echten
-// Baustein (utils/filter-sheet.js), mit einem Popover-Knoten, der mitschreibt.
+// Baustein (utils/filter-sheet.ts), mit einem Popover-Knoten, der mitschreibt.
 
 class PopEl {
   constructor() { this.attrs = {}; this.style = {}; this.listeners = {}; this.html = ''; this.calls = []; this.offsetWidth = 360; this.inside = true; this.isConnected = true; this.resetBtn = new PopEl.Btn(); }
@@ -1188,10 +1189,10 @@ test('R17: erreicht die neue Aufgabe die Ansicht nicht (Filter, Brett, fremde Se
 // #1808: ein Wandtablett hat kein „mir"
 // --------------------------------------------------------
 test('am Display: kein Schalter „Mir zugewiesen", und ein gespeicherter Wert wird uebergangen (#1808)', () => {
-  // Im Browser gemessen: der Schluessel liegt im Geraetespeicher, ueberlebt das
-  // Koppeln, und die Seite fragte danach `assigned_to=<Display-Id>` - eine leere
+  // Im Browser gemessen: ein gespeicherter Wert liess die Seite `assigned_to=<Display-Id>` - eine leere
   // Liste bei fuenfzehn offenen Aufgaben.
-  const KEY = 'yuvomi:taskAssignedToMe';
+  const KEY = 'yuvomi:taskAssignedToMe:1';
+  const WALL_KEY = 'yuvomi:taskAssignedToMe:9';
   const vorher = tasks.state.user;
   const showHtml = () => tasks.filterSheetGroups().find((g) => g.heading === 'tasks.filterGroupPerson')?.html ?? '';
   try {
@@ -1206,16 +1207,16 @@ test('am Display: kein Schalter „Mir zugewiesen", und ein gespeicherter Wert w
 
     baseState({ currentUserId: 9 });
     tasks.state.user = { id: 9, access_scope: 'display' };
-    store.set(KEY, '1');
+    store.set(WALL_KEY, '1');
     assert.doesNotMatch(showHtml(), /data-filter-mine/, 'am Display wird der Schalter nicht angeboten');
     tasks.restoreAssignedToMe();
     assert.deepEqual(tasks.state.filters.assigned_to, [], 'der gespeicherte Wert filtert nicht auf das Display-Konto');
     assert.equal(tasks.taskQuery().includes('assigned_to'), false, 'und die Abfrage traegt keine Person');
-    assert.equal(store.get(KEY), '1', 'der Speicher bleibt stehen - die Wahl gehoert dem Menschen an diesem Geraet');
+    assert.equal(store.get(WALL_KEY), '1', 'der Speicher bleibt stehen - das Display schreibt nicht darueber');
     // Der Bestandsabruf schreibt den Schalter bei jedem Laden zurueck. Am Display
     // ist er nie gesetzt - ohne Riegel stuende nach dem ersten Laden '0' im Speicher.
     tasks.persistAssignedToMe();
-    assert.equal(store.get(KEY), '1', 'auch das Zurueckschreiben beim Laden laesst die Wahl des Menschen stehen');
+    assert.equal(store.get(WALL_KEY), '1', 'auch das Zurueckschreiben beim Laden laesst den Wert stehen');
     // Gegenstueck: beim Menschen schreibt derselbe Aufruf weiter.
     baseState();
     tasks.state.user = { id: 1 };

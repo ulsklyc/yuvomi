@@ -65,7 +65,7 @@ export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, on
   `, 'beforeend');
   const overlay = panel.querySelector<LogoPickerOverlay>('.subscriptions-logo-picker-modal')!;
   // Das Abo-Formular darunter ist gesperrt, solange der Picker offen ist
-  // (utils/background-inert.js); freigegeben VOR der Fokus-Rueckgabe.
+  // (utils/background-inert.ts); freigegeben VOR der Fokus-Rueckgabe.
   overlay._releaseBackground = inertOutside(overlay);
   const results = overlay.querySelector<HTMLElement>('#subscription-logo-results')!;
   const input = overlay.querySelector<HTMLInputElement>('#subscription-logo-search-input')!;

@@ -14,6 +14,7 @@ import {
   applyDocumentAccess, attachmentAccessMode, eventAudienceChanged,
 } from '../../authorize/index.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
+import { forgetReminderDeliveries } from '../reminder-delivery-log.js';
 import {
   OVERRIDE_FIELDS, DATE_ONLY_RE, CalendarOccurrenceError, parseOverrideFields, baseOccurrenceFor,
   slotKeyForms, findSlotChild, assertOccurrenceSlotCanBeMutated, resolveOccurrence, hasColumn,
@@ -946,8 +947,11 @@ export function materializeDetachedChild(database, child, master, {
  * wuchs still um eine Stunde. Bleibt `shift` heute 0, obwohl der Anker sich
  * geaendert hat, schreibt die Schleife dieselben Zeitpunkte zurueck; das kostet
  * eine Abfrage und behauptet nichts Falsches.
+ *
+ * Wer in die Zukunft wandert, verliert sein Zustellprotokoll: sonst gaelte ein
+ * schon bedientes Ziel auch fuer die neue Zeit als bedient.
  */
-export function shiftOwnedReminders(database, eventId, oldAnchor, newAnchor, tz) {
+export function shiftOwnedReminders(database, eventId, oldAnchor, newAnchor, tz, nowMs = Date.now()) {
   if (String(oldAnchor ?? '') === String(newAnchor ?? '')) return;
   const shift = reminderShiftMs(oldAnchor, newAnchor, tz);
   if (!Number.isFinite(shift)) return;
@@ -957,7 +961,12 @@ export function shiftOwnedReminders(database, eventId, oldAnchor, newAnchor, tz)
   `).all(eventId);
   const update = database.prepare('UPDATE reminders SET remind_at = ? WHERE id = ?');
   for (const row of rows) {
-    update.run(shiftedRemindAt(row.remind_at, shift), row.id);
+    const next = shiftedRemindAt(row.remind_at, shift);
+    update.run(next, row.id);
+    const instant = remindAtInstantMs(next);
+    if (instant !== remindAtInstantMs(row.remind_at) && instant > nowMs) {
+      forgetReminderDeliveries(database, row.id);
+    }
   }
 }
 
@@ -1012,7 +1021,7 @@ export function followInboundStartChange(database, eventId, oldStart, newStart, 
   `);
   const before = new Map(settledRows.all(eventId)
     .map((row) => [row.id, remindAtInstantMs(row.remind_at)]));
-  shiftOwnedReminders(database, eventId, oldStart, newStart, tz ?? householdTimeZone(database));
+  shiftOwnedReminders(database, eventId, oldStart, newStart, tz ?? householdTimeZone(database), nowMs);
   const rearm = database.prepare(
     'UPDATE reminders SET pushed_at = NULL, dismissed = 0 WHERE id = ?'
   );

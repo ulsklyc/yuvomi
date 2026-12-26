@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';

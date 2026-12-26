@@ -4,7 +4,7 @@
  *        eine Rechnung "wie weit ist der Tag gegen das Ziel". Ohne DOM, ohne
  *        `window.yuvomi` - damit die Zusicherung darueber an einer echten
  *        Modulgrenze haengt und nicht am `__test`-Export der Seite (dieselbe
- *        Begruendung wie bei utils/dashboard-widgets.js).
+ *        Begruendung wie bei utils/dashboard-widgets.ts).
  * Abhaengigkeiten: keine
  *
  * DIE REIHENFOLGE IST DIE DER PACKUNG: Energie, Fett, davon gesaettigte

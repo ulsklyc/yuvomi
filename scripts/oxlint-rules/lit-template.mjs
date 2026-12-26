@@ -45,7 +45,7 @@
  *          value: a binding at its start (after spaces too) goes through safeUrl(), and only a
  *          path, query or fragment may follow it directly (`${safeUrl(x)}:y` or `\t:y` makes a
  *          scheme of a relative "javascript"); static text before a binding must decide the
- *          scheme, by an allowlist (http, https, mailto, tel, or a relative start), never by a
+ *          scheme, by an allowlist (http, https, mailto, tel, webcal, or a relative start), never by a
  *          pattern of bad schemes (`java${x}`, `jav\tascript:`, `&#106;ava` are red); a second binding right after safeUrl() is red; srcset; the to/from/by of
  *          an <set>/<animate> whose static attributeName is href (or holds a character
  *          reference, read as href), before or after it, and
@@ -97,7 +97,7 @@ const HTML_SINK = /^(\.(?:innerHTML|outerHTML)|\.?srcdoc)$/i;
 // URL and decodes character references, so `jav\tascript:` and `&#106;ava` are `javascript`;
 // both fall out of it (a tab or `&` is neither a scheme character nor a delimiter), as does
 // `java${x}`.
-const FIXED_SCHEME = /^(?:https?|mailto|tel):/i;
+const FIXED_SCHEME = /^(?:https?|mailto|tel|webcal):/i;
 const RELATIVE_START = /^[a-z0-9+.-]*[/?#]/i;
 // After a URL from safeUrl() only a path, query or fragment may follow (`${safeUrl(x)}:y`,
 // `${safeUrl(x)}\t:y` turn a relative "javascript" into a scheme), or whitespace that ends the
@@ -112,7 +112,7 @@ const LIT_CORE = /^lit-html$/;
 
 /**
  * Whether an import source names public/utils/safe-url, resolved from the importing file the way
- * the app resolves it: root-absolute (`/utils/safe-url.js`) against the `public/` the file sits
+ * the app resolves it: root-absolute (`/utils/safe-url.ts`) against the `public/` the file sits
  * in, relative against its folder. Another module of the same name is not the checked
  * implementation (Mistral on #3045, #3050).
  * @param {string} source @param {string} filename
@@ -555,7 +555,7 @@ export const litUrl = {
           const next = parts[first + 1];
           const prefix = start.trimStart();
           const decided = FIXED_SCHEME.test(prefix) || RELATIVE_START.test(prefix);
-          if (typeof next === 'number' && !decided) report(next, `the static text "${start.trim()}" before this binding does not fix the scheme of ${value.attr.replace(/^\./, '')} (only http:, https:, mailto:, tel: or a path, query or fragment do, written out plainly); the value can finish it (javascript:). Build the whole URL and bind it once through safeUrl().`);
+          if (typeof next === 'number' && !decided) report(next, `the static text "${start.trim()}" before this binding does not fix the scheme of ${value.attr.replace(/^\./, '')} (only http:, https:, mailto:, tel:, webcal: or a path, query or fragment do, written out plainly); the value can finish it (javascript:). Build the whole URL and bind it once through safeUrl().`);
           continue;
         }
         if (start === undefined) continue;
