@@ -10,7 +10,7 @@
  *          task-tags.json is held the same way in test/test-task-tags.js.
  *
  * PAPERLESS. No Paperless server runs here. The routes run with their real adapter
- * (server/services/dms/paperless.js); only `fetch` to the account's address is answered from
+ * (server/services/dms/paperless.js); only the request to the account's address is answered from
  * UPSTREAM below, in the shape of the Paperless-ngx API. So the stub is held against what
  * adapter and routes make of an upstream answer; UPSTREAM itself is written by hand, as in
  * test/test-paperless-folders.js.
@@ -25,6 +25,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { startGoldenServer } from './golden-server.js';
+import { _setRemoteFetch } from '../server/utils/remote-fetch.js';
 
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
@@ -54,13 +55,12 @@ const UPSTREAM = {
   '/api/tags/': { count: 2, next: null, results: [{ id: 3, name: 'golden.tag.finance' }, { id: 4, name: 'golden.tag.home' }] },
   '/api/saved_views/': { count: 1, next: null, results: [{ id: 9, name: 'golden.saved.view', filter_rules: [] }] },
 };
-const realFetch = globalThis.fetch;
-globalThis.fetch = async (input, init) => {
+_setRemoteFetch(async (input) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
-  if (url.origin !== PAPERLESS) return realFetch(input, init);
+  if (url.origin !== PAPERLESS) throw new Error(`No remote server is stubbed for ${url.origin}.`);
   return url.pathname in UPSTREAM ? Response.json(UPSTREAM[url.pathname]) : Response.json({ detail: 'Not found.' }, { status: 404 });
-};
-after(() => { globalThis.fetch = realFetch; });
+});
+after(() => { _setRemoteFetch(null); });
 
 const golden = await startGoldenServer({ name: 'page-golden-stubs' });
 
