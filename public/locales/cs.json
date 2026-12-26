@@ -1385,6 +1385,7 @@
         "errorCalendarOrderChanged": "Kalendáře se mezitím změnily.",
         "errorDeleteFeedAdminOnly": "Tento kalendář se exportuje. Smazat ho může jen správce.",
         "errorEventGone": "Tento termín už neexistuje.",
+        "errorForeignOccurrence": "Tato upravená událost patří k sérii v synchronizovaném kalendáři a nelze ji zde smazat samostatně. Smažte ji v kalendáři, ze kterého pochází.",
         "errorSelectedCalendarGone": "Vybraný kalendář už neexistuje.",
         "errorMoveTargetSame": "Vyberte jiný kalendář, do kterého se události přesunou.",
         "errorSeriesNoOccurrence": "S tímto opakováním by od data zahájení nebyl žádný termín.",
