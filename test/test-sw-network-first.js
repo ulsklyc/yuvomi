@@ -37,16 +37,17 @@ const ORIGIN = 'https://app.test';
 const RELEASE = SRC.match(/const APP_RELEASE\s*=\s*'([^']+)'/)[1];
 
 class MockResponse {
-  /** @param {any} body @param {{ status?: number, type?: string, contentType?: string | null }} [init] */
-  constructor(body, { status = 200, type = 'basic', contentType = null } = {}) {
+  /** @param {any} body @param {{ status?: number, type?: string, contentType?: string | null, cacheControl?: string | null }} [init] */
+  constructor(body, { status = 200, type = 'basic', contentType = null, cacheControl = null } = {}) {
     this.body = body;
     this.status = status;
     this.ok = status >= 200 && status < 300;
     this.type = type;
     this.contentType = contentType;
-    this.headers = { get: (/** @type {string} */ name) => (String(name).toLowerCase() === 'content-type' ? this.contentType : null) };
+    this.cacheControl = cacheControl;
+    this.headers = { get: (/** @type {string} */ name) => ({ 'content-type': this.contentType, 'cache-control': this.cacheControl })[String(name).toLowerCase()] ?? null };
   }
-  clone() { return new MockResponse(this.body, { status: this.status, type: this.type, contentType: this.contentType }); }
+  clone() { return new MockResponse(this.body, { status: this.status, type: this.type, contentType: this.contentType, cacheControl: this.cacheControl }); }
 }
 
 class MockRequest {
@@ -66,7 +67,12 @@ const keyOf = (req) => {
 class MockCache {
   constructor(fetchImpl) { this.store = new Map(); this.fetchImpl = fetchImpl; this.added = []; }
   async put(req, res) { this.store.set(keyOf(req), res); }
-  async match(req) { return this.store.get(keyOf(req)); }
+  /** @param {any} req @param {{ ignoreSearch?: boolean }} [options] */
+  async match(req, options) {
+    if (!options?.ignoreSearch) return this.store.get(keyOf(req));
+    const path = keyOf(req).split('?')[0];
+    return [...this.store].find(([key]) => key.split('?')[0] === path)?.[1];
+  }
   async delete(req) { return this.store.delete(keyOf(req)); }
   // Wie im Browser: holen, und nur eine gelungene Antwort ablegen.
   async add(req) {
@@ -102,7 +108,7 @@ function heldFetch() {
   return { impl, calls };
 }
 
-function loadSw(fetchImpl) {
+function loadSw(fetchImpl, source = SRC) {
   const cacheStorage = new MockCacheStorage((...a) => fetchImpl(...a));
   const listeners = {};
   const timers = [];
@@ -124,7 +130,7 @@ function loadSw(fetchImpl) {
     clearTimeout: (timer) => { if (timer) timer.cleared = true; },
   };
   sandbox.globalThis = sandbox;
-  runInContext(SRC, createContext(sandbox));
+  runInContext(source, createContext(sandbox));
   return {
     caches: cacheStorage,
     timers,
@@ -658,4 +664,77 @@ test('only the pdf.js folder passes: another file under /vendor/ stays with the 
   for (const path of ['/vendor/other/lib.min.mjs', '/vendor/pdfjs-other/lib.min.mjs']) {
     assert.equal(env.fetchEvent(path).responded, true, path);
   }
+});
+
+// --------------------------------------------------------
+// Versioned addresses (?v=<content hash>): cache-first only on the server's word
+// --------------------------------------------------------
+
+const VERSIONED = '/styles/tasks.css?v=abcdefghijkl';
+const IMMUTABLE = 'private, max-age=31536000, immutable';
+
+/**
+ * A cached answer under `path`, with the Cache-Control the server gave it.
+ * @param {ReturnType<typeof loadSw>} env
+ * @param {string} cacheName
+ * @param {string} path
+ * @param {string} body
+ * @param {string} cacheControl
+ */
+async function keep(env, cacheName, path, body, cacheControl) {
+  const name = `${cacheName}${RELEASE}-sw-network-first-test`;
+  await (await env.caches.open(name)).put(`${ORIGIN}${path}`, new MockResponse(body, { cacheControl }));
+}
+
+test('a versioned address the server called immutable is answered without the network, also in the bypass window', async () => {
+  for (const [cacheName, path] of [[SHELL, VERSIONED], [LOCALES, '/locales/fr.json?v=abcdefghijkl']]) {
+    const net = heldFetch();
+    const env = loadSw(net.impl);
+    await keep(env, cacheName, path, 'vouched', IMMUTABLE);
+    await env.activate();
+    assert.equal((await within(env.fetchEvent(path).result)).body, 'vouched', path);
+    assert.equal(net.calls.length, 0, path);
+  }
+});
+
+test('a versioned address without that word stays network-first (a proxy strips the query, a server mid-deploy)', async () => {
+  const net = heldFetch();
+  const env = loadSw(net.impl);
+  await keep(env, SHELL, VERSIONED, 'unsure', 'no-cache, must-revalidate');
+  const { result } = env.fetchEvent(VERSIONED);
+  await settle();
+  assert.equal(net.calls.length, 1, 'the network is asked first');
+  net.calls[0].resolve(new MockResponse('fresh', { cacheControl: 'no-cache' }));
+  assert.equal((await within(result)).body, 'fresh');
+});
+
+test('another version of a file is never taken for the one asked for while the network answers', async () => {
+  const net = heldFetch();
+  const env = loadSw(net.impl);
+  await keep(env, SHELL, VERSIONED, 'old', IMMUTABLE);
+  const { result } = env.fetchEvent('/styles/tasks.css?v=zzzzzzzzzzzz');
+  await settle();
+  env.expireDeadlines();
+  net.calls[0].resolve(new MockResponse('new'));
+  assert.equal((await within(result)).body, 'new');
+});
+
+test('without a network any version of the file beats none, with and without a version in the address', async () => {
+  const env = loadSw(() => Promise.reject(new TypeError('Failed to fetch')));
+  await keep(env, SHELL, VERSIONED, 'precached', IMMUTABLE);
+  await seed(env, SHELL, '/index.html', 'shell');
+  // offline.html and extensions ask without a version; an open tab of another release with its own.
+  assert.equal((await within(env.fetchEvent('/styles/tasks.css').result)).body, 'precached');
+  assert.equal((await within(env.fetchEvent('/styles/tasks.css?v=zzzzzzzzzzzz').result)).body, 'precached');
+});
+
+test('CACHE_LOCALE stores the language under the address the build gave it', async () => {
+  const src = renderServiceWorker(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), {
+    precache: ['/'], locales: ['/locales/fr.json?v=abcdefghijkl'], release: '1.0.0', revision: 'sw-versioned-test',
+  });
+  /** @type {string[]} */
+  const fetched = [];
+  const env = loadSw(async (/** @type {{ url: string }} */ req) => { fetched.push(req.url); return new MockResponse('fr'); }, src);
+  await env.message({ type: 'CACHE_LOCALE', locale: 'fr' });
+  assert.deepEqual(fetched, ['/locales/fr.json?v=abcdefghijkl']);
 });

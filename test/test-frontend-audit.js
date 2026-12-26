@@ -752,11 +752,11 @@ test('service worker knows every supported locale file', () => {
     .map((file) => file.replace(/\.json$/, ''))
     .sort();
   const appLocalesBlock = sw.match(/^self\.__LOCALES__ = (\[.*\]);$/m)?.[1] ?? '[]';
-  const knownLocales = /** @type {string[]} */ (JSON.parse(appLocalesBlock)).map((p) => p.replace(/^\/locales\/(.+)\.json$/, '$1')).sort();
+  const knownLocales = /** @type {string[]} */ (JSON.parse(appLocalesBlock)).map((p) => p.replace(/^\/locales\/(.+)\.json(?:\?v=[\w-]+)?$/, '$1')).sort();
 
   assert.deepEqual(supportedLocales.sort(), localeFiles, 'SUPPORTED_LOCALES must match public/locales/*.json');
   assert.deepEqual(knownLocales, supportedLocales.sort(), 'Service worker APP_LOCALES must list every supported locale');
-  assert.deepEqual(distPrecache().filter((p) => p.startsWith('/locales/')), ['/locales/de.json'], 'the fallback locale is precached, no other');
+  assert.deepEqual(distPrecache().filter((p) => p.startsWith('/locales/')).map((p) => p.split('?')[0]), ['/locales/de.json'], 'the fallback locale is precached, no other');
 });
 
 test('service worker release caches track package and deployment revisions and include the early locale bootstrap', () => {
@@ -774,7 +774,7 @@ test('service worker release caches track package and deployment revisions and i
   for (const cache of ['shell', 'locales', 'assets', 'api']) {
     assert.match(sw, new RegExp(`yuvomi-${cache}-\\$\\{CACHE_RELEASE\\}`));
   }
-  assert.ok(distPrecache().includes('/lang-init.js'), 'early lang/dir bootstrap must be available offline');
+  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/lang-init.js'), 'early lang/dir bootstrap must be available offline');
 });
 
 test('an announced update stops the router from loading further page modules (#616)', () => {
@@ -16645,7 +16645,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
     assert.ok(at !== -1 && at < html.indexOf('<script src="/theme-init.js"></script>'),
       `${doc} laedt /night-hours.js vor /theme-init.js`);
   }
-  assert.ok(distPrecache().includes('/night-hours.js'), 'im Precache des gebauten Service Workers');
+  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/night-hours.js'), 'im Precache des gebauten Service Workers');
   assert.ok(isPrecachedSource('/utils/night-hours.ts'), 'utils/night-hours.ts liegt in keinem precachten Chunk');
 });
 
@@ -23088,13 +23088,18 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
     assert.ok(start >= 0, `${head} nicht gefunden`);
     return router.slice(start, router.indexOf('\n}\n', start) + 3);
   };
+  /** @type {any[]} */
   const links = [];
   const env = {
     document: { createElement: () => ({}), head: { appendChild: (l) => links.push(l) } },
     allRoutes: () => [{ path: '/tasks', page: '/pages/tasks.js', module: 'tasks' }, { path: '/notes', page: '/pages/notes.js', module: 'notes' }],
     moduleCache: new Map(),
+    // Ohne den Versionsblock des Builds bleibt die Adresse, wie sie ist (utils/asset-url.ts).
+    assetUrl: (/** @type {string} */ path) => path,
     // Im Build die gehashte Datei aus #yuvomi-page-urls (shell/router/page-loader.ts).
     pageModuleUrl: (/** @type {string} */ page) => `/assets${page}`,
+    // What each page imports statically (#yuvomi-page-imports); the two share one chunk.
+    pageImportUrls: (/** @type {string} */ page) => ['/assets/shared.js', `/assets${page}.part.js`],
     shellStale: false,
     navItems: () => [{ path: '/tasks' }, { path: '/notes' }],
     routerState: { currentPath: '/' },
@@ -23106,13 +23111,18 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
   const make = new Function(...Object.keys(env), `
     const _prefetchedPages = new Set();
     const _prefetchedStyles = new Set();
+    const _prefetchedChunks = new Set();
+    ${fn('function preloadPageImports(')}
     ${fn('function prefetchRoute(')}
     ${fn('function warmPrimaryRoutes(')}
     return { prefetchRoute, warmPrimaryRoutes };`);
   const { prefetchRoute, warmPrimaryRoutes } = make(...Object.values(env));
   warmPrimaryRoutes();
-  const warm = links.filter((l) => l.rel === 'modulepreload');
+  const warm = links.filter((l) => l.rel === 'modulepreload' && /\/pages\/\w+\.js$/.test(l.href));
   assert.equal(warm.length, 2, 'beide Hauptziele vorgewaermt');
+  const imports = links.filter((l) => l.rel === 'modulepreload' && !warm.includes(l));
+  assert.deepEqual(imports.map((l) => l.href), ['/assets/shared.js', '/assets/pages/tasks.js.part.js', '/assets/pages/notes.js.part.js'], 'their imports too, a shared one once');
+  assert.ok(imports.every((l) => l.fetchPriority === 'low'), 'at low priority as well');
   assert.deepEqual(warm.map((l) => l.href), ['/assets/pages/tasks.js', '/assets/pages/notes.js'], 'vorgewaermt wird die gebaute Datei, nicht der Quellpfad (der liefert im Build index.html)');
   assert.deepEqual(warm.map((l) => l.fetchPriority), ['low', 'low'], 'das Vorwaermen im Leerlauf laedt mit niedriger Prioritaet');
   links.length = 0;

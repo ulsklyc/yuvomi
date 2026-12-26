@@ -408,15 +408,17 @@ test('das Haltezeichen hat eine Regel im globalen Blatt', () => {
 // 3. Sprache
 // --------------------------------------------------------
 
-test('die Sprachdateien kommen mit dem Start und gleichzeitig', () => {
-  assert.match(head, /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin \/>/, 'die Rueckfallsprache wird nicht vorab angefordert');
-  assert.match(readDist('index.html'), /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin\s*\/>/, 'die gebaute Fassung fragt die Rueckfallsprache nicht mehr unter ihrem Pfad an (markNonModuleTags in scripts/build/vite-plugins.ts)');
+test('die eigene Sprachdatei kommt mit dem Start, die deutsche nicht daneben', () => {
+  // Die gebaute Datei jeder Sprache ist vollstaendig (scripts/build/locale-files.ts):
+  // ein Vorablink auf de.json kostete jede andere Sprache 100 KB.
+  assert.doesNotMatch(head, /locales\/de\.json/);
+  // The version block names the file; no link may load it.
+  assert.doesNotMatch(readDist('index.html'), /<link\b[^>]*locales\/de\.json/);
   const lang = read('lang-init.js');
   assert.match(lang, /hint\.rel = 'preload';[\s\S]*?hint\.as = 'fetch';[\s\S]*?hint\.crossOrigin = 'anonymous';[\s\S]*?'\/locales\/' \+ locale \+ '\.json'/);
-  const i18n = read('i18n.ts');
-  const init = i18n.slice(i18n.indexOf('export async function initI18n'), i18n.indexOf('export function whenI18nReady'));
-  assert.ok(init.indexOf('loadLocale(currentLocale)') < init.indexOf('await loadLocale(DEFAULT_LOCALE)'),
-    'die eigene Sprache wird erst nach der Rueckfallsprache angefragt - eine Rundreise mehr fuer jede Sprache ausser Deutsch');
+  for (const file of readdirSync(new URL('../dist/locales/', import.meta.url))) {
+    if (file !== 'de.json') assert.equal(JSON.parse(readDist(`locales/${file}`))._complete, true, `${file} ist nicht als vollstaendig markiert`);
+  }
 });
 
 /*
@@ -482,4 +484,28 @@ test('lendPageStyle: Termin und Notiz leihen ihr Seitenblatt, bevor ihr Formular
     const body = src.slice(at, src.indexOf('\n}\n', at));
     assert.ok(body.includes(`lendPageStyle('${href}', signal)`), `${fn} leiht ${href} nicht - das Formular stuende ueber der Uebersicht ohne seine Regeln`);
   }
+});
+
+test('warming a page names every chunk its opening waits for', () => {
+  const manifest = distManifest();
+  const { entry, shell, dashboard } = builtStart();
+  const started = new Set([`/${entry.file}`, ...shell, ...dashboard]);
+  const html = readDist('index.html');
+  const block = (/** @type {string} */ id) => JSON.parse(html.match(new RegExp(`<script type="application/json" id="${id}">(.*?)</script>`))?.[1] ?? '{}');
+  const urls = block('yuvomi-page-urls');
+  const { files, pages } = block('yuvomi-page-imports');
+  assert.deepEqual(Object.keys(pages).sort(), Object.keys(urls).sort());
+  let named = 0;
+  for (const [page, url] of Object.entries(urls)) {
+    const listed = new Set(pages[page].map((/** @type {number} */ at) => files[at]));
+    named += listed.size;
+    const key = Object.keys(manifest).find((k) => `/${manifest[k].file}` === url);
+    const queue = [String(key)];
+    for (const at of queue) {
+      for (const dep of manifest[at].imports ?? []) if (!queue.includes(dep)) queue.push(dep);
+    }
+    const needed = queue.slice(1).map((k) => `/${manifest[k].file}`).filter((file) => !started.has(file));
+    assert.deepEqual([...listed].sort(), needed.sort(), page);
+  }
+  assert.ok(named > 20, `only ${named} imports named`);
 });

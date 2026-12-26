@@ -314,6 +314,8 @@ if (process.env.NODE_ENV === 'production' && process.env.ENABLE_API_DOCS !== 'tr
 //
 // HTML + JS + CSS: no-cache (Browser revalidiert via ETag/304, kein stale Content
 //   nach Deployment). Bei unverändertem File → 304 Not Modified ohne Übertragung.
+// Blaetter, Skripte und Sprachdateien unter `?v=<Hash ihres Inhalts>`: ein Jahr
+//   immutable, jede andere Version wie ohne (utils/static-assets.js, Punkt 5).
 // Bilder + Icons + Fonts: 30 Tage immutable (ändern sich praktisch nie).
 // manifest.json: no-cache (PWA-Updates sollen sofort greifen).
 // /sw.js wird direkt darunter als no-store-Antwort gerendert.
@@ -347,6 +349,19 @@ const HASHED_DIR = path.join(STATIC_DIR, 'assets') + path.sep;
 function setStaticHeaders(res, filePath, stat) {
   const ext = path.extname(filePath).toLowerCase();
   const isPwaIcon = /\/icons\/(icon-|apple-touch-icon|favicon)/.test(filePath);
+  // ETag aus dem Inhalt statt aus Groesse und Aenderungszeit (Begruendung in
+  // utils/static-assets.js): der Service Worker revalidiert beim Precache und
+  // verlaesst sich darauf, dass ein gleicher ETag gleichen Inhalt heisst.
+  // Scheitert das Lesen, setzt express.static seinen eigenen wie bisher.
+  let etag = null;
+  try {
+    etag = staticAssets.etagFor(filePath, stat);
+    res.setHeader('ETag', etag);
+  } catch { /* siehe oben */ }
+  const versioned = etag !== null
+    && ['.js', '.mjs', '.css', '.json'].includes(ext)
+    && path.basename(filePath) !== 'sw.js'
+    && staticAssets.isCurrentVersion(res.req.query.v, etag);
   if (filePath.startsWith(HASHED_DIR)) {
     // Gehashte Chunks (und ihre Sourcemaps): der Name wechselt mit dem Inhalt,
     // ein Jahr unveraenderlich. Fassaden (/api.js, /i18n.js, /utils/html.js),
@@ -357,6 +372,10 @@ function setStaticHeaders(res, filePath, stat) {
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   } else if (['.png', '.jpg', '.jpeg', '.ico', '.svg', '.webp', '.woff2', '.woff'].includes(ext)) {
     res.setHeader('Cache-Control', 'public, max-age=2592000, immutable'); // 30 Tage
+  } else if (versioned) {
+    // `private`: ein CDN, das die Abfrage nicht in seinen Schluessel nimmt,
+    // gaebe sonst diesen Inhalt auch unter der naechsten Version aus.
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
   } else {
     // HTML, JS, CSS, JSON und manifest immer revalidieren.
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -370,13 +389,6 @@ function setStaticHeaders(res, filePath, stat) {
   if (ext === '.mjs') {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
   }
-  // ETag aus dem Inhalt statt aus Groesse und Aenderungszeit (Begruendung in
-  // utils/static-assets.js): der Service Worker revalidiert beim Precache und
-  // verlaesst sich darauf, dass ein gleicher ETag gleichen Inhalt heisst.
-  // Scheitert das Lesen, setzt express.static seinen eigenen wie bisher.
-  try {
-    res.setHeader('ETag', staticAssets.etagFor(filePath, stat));
-  } catch { /* siehe oben */ }
 }
 
 // STATIC_BROTLI=off schaltet nur die vorkomprimierte Auslieferung ab; die
