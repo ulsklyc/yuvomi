@@ -73,8 +73,8 @@
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
- * test/fixtures/page-computed-style/<page>/<state>.styles. The move of every
- * stylesheet into `@layer legacy` (D1) and each cut leave them unchanged.
+ * test/fixtures/page-computed-style/<page>/<state>.styles. Moving a rule to another
+ * cascade layer and cutting a stylesheet leave them unchanged.
  *
  * A NEW PAGE needs one file and its masters, nothing else: test/page-golden/<page>.js
  * with `order` (the next free number), `spec` (its states) and, if it reads rows of its

@@ -301,6 +301,13 @@
   animation: dashboard-icon-hint 1.6s var(--ease-out) 3;
 }
 
+/* Under the pointer the edge is the one of every secondary button (`.btn--secondary:hover`, layout/buttons.css). */
+@media (hover: hover) {
+  .dashboard-icon-btn--hint:hover {
+    border-color: revert-layer;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dashboard-icon-btn--hint {
     animation: none;

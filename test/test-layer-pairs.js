@@ -23,11 +23,11 @@ const PHONE = { ...DESKTOP, viewport: 390 };
 
 /** @type {Map<string, ReturnType<typeof stylesheet>>} */
 const pages = new Map();
-/** All sheets of a page as one, the shared ones first. @param {string} page */
+/** All sheets of a page as one, the shared ones first, each with what it imports. @param {string} page */
 function sheetsOf(page) {
   let css = pages.get(page);
   if (!css) {
-    css = stylesheet(`${page}.css`, [...START, page].map((name) => read(`public/styles/${name}.css`).replace(/@import url\([^)]*\);/g, '')).join('\n'));
+    css = stylesheet(`${page}.css`, [...START, page].map((name) => `@import url('/styles/${name}.css');`).join('\n'));
     pages.set(page, css);
   }
   return css;
@@ -48,6 +48,14 @@ function shows(page, html, sel, on, prop, want, env = DESKTOP) {
 
 test('reach: the shared sheets are read from index.html', () => {
   assert.ok(START.length >= 14 && START.includes('list-row') && START.includes('layout'), START.join(', '));
+});
+
+test('reach: a sheet the page imports is part of the cascade', () => {
+  const imported = { settings: 'settings-shell', calendar: 'time-grid', schedule: 'time-grid', dashboard: 'fasting-controls', health: 'fasting-controls', budget: 'split-expenses' };
+  for (const [page, name] of Object.entries(imported)) assert.ok(sheetsOf(page).imports.includes(`${name}.css`), `${page} without ${name}`);
+  assert.ok(sheetsOf('budget').imports.includes('subscriptions.css'));
+  // The names alone prove little: one rule of an imported sheet has to reach its element.
+  assert.equal(sheetsOf('settings').value(elementOf('<div class="settings-page"><a class="settings-shell__skip"></a></div>', 'a'), 'display', { env: DESKTOP }), 'none');
 });
 
 test('a pressed row of the overview shows the press ground, not its resting surface', () => {
@@ -96,6 +104,16 @@ test('the calendar title is a page title from 1024px on and a stepper value belo
   shows('calendar', html, '.cal-toolbar__label', [], 'font-size', 'var(--text-base)', PHONE);
 });
 
+test('the calendar title takes least width and edge from the head from 1024px on', () => {
+  const html = (/** @type {string} */ head) => `<div class="page-toolbar cal-toolbar ${head}"><div class="page-toolbar__center"><span class="period-stepper__value cal-toolbar__label"></span></div></div>`;
+  const at = (/** @type {string} */ head, /** @type {string} */ prop, env = DESKTOP) => sheetsOf('calendar').value(elementOf(html(head), '.cal-toolbar__label'), prop, { env });
+  assert.equal(at('page-toolbar--period-as-title', 'min-width'), null, 'no least width of its own next to the one of the head');
+  assert.equal(at('page-toolbar--period-as-title', 'min-inline-size'), 'auto', 'the head sets --period-title-min once it has measured');
+  assert.equal(at('page-toolbar--period-as-title', 'min-width', PHONE), '7ch', 'reach: below, the sheet of the calendar sets it');
+  assert.equal(at('page-toolbar--period-as-title', 'text-align'), 'start');
+  assert.equal(at('page-toolbar--period-as-title', 'text-align', PHONE), 'center', 'reach: the sheet of the calendar has its own edge');
+});
+
 test('the signs before an agenda title keep the display of the title', () => {
   for (const sign of ['calendar-repeat-icon', 'calendar-reminder-icon']) {
     shows('calendar', `<div class="agenda-event__title"><span class="${sign}"></span></div>`, `.${sign}`, [], 'display', '-webkit-box');
@@ -113,16 +131,51 @@ test('the agenda leaves the space under its last entry to the shell', () => {
   const bottom = (/** @type {string} */ cls) => css.value(elementOf(`<div class="app-shell"><div class="page-scrollport ${cls}"></div></div>`, '.page-scrollport'), 'padding-bottom', { env: PHONE });
   assert.match(String(bottom('')), /--shell-tail/, 'the shell keeps the last entry clear of the navigation');
   assert.match(String(bottom('agenda-view')), /--shell-tail/);
+  assert.equal(bottom('agenda-view'), String(bottom('')).replace('0px', css.resolve('var(--space-2)')), 'and its own share on top');
+});
+
+test('without the rule of the shell the agenda keeps its own space at the end', () => {
+  const css = sheetsOf('calendar');
+  const own = css.resolve('var(--space-2)');
+  assert.equal(css.value(elementOf('<div class="agenda-view page-scrollport"></div>', 'div'), 'padding-bottom', { env: PHONE }), own);
+  // A browser without `:has()` drops the shell rule, so whatever hands the bottom over has to fall with it.
+  const handsOver = css.rules.filter((r) => r.selectors.some((s) => s.includes('.agenda-view')) && r.decls.some((d) => d.prop === 'padding-bottom' && d.value === 'revert-layer'));
+  assert.equal(handsOver.length, 1, 'reach');
+  const condition = ':not(:has(.page-scrollport))';
+  assert.ok(css.rules.some((r) => r.selectors.includes(`.app-shell .page-scrollport${condition}`)), 'the rule of the shell');
+  assert.deepEqual(handsOver[0].selectors, [`.app-shell .agenda-view${condition}`], 'the same condition as the rule of the shell');
+});
+
+test('the option a search hit marks shows the mark on a card and on a switch row', () => {
+  const css = sheetsOf('settings');
+  const at = (/** @type {string} */ html, /** @type {string} */ prop) => css.value(elementOf(html, '.settings-search-target'), prop, { env: DESKTOP });
+  const bare = (/** @type {string} */ prop) => at('<div class="settings-search-target"></div>', prop);
+  for (const prop of ['background-color', 'box-shadow', 'border-radius']) {
+    assert.ok(bare(prop), `reach: ${prop}`);
+    assert.equal(at('<div class="settings-card settings-search-target"></div>', prop), bare(prop), `card { ${prop} }`);
+    assert.equal(at('<div class="settings-group"><div class="settings-setting-row--switch"><label class="toggle-row settings-search-target"></label></div></div>', prop), bare(prop), `switch row { ${prop} }`);
+  }
+});
+
+test('the button the first start points to answers the pointer like every secondary button', () => {
+  const css = sheetsOf('dashboard');
+  const edge = (/** @type {string} */ hint, /** @type {string[]} */ ...on) => {
+    const el = elementOf(`<button class="btn btn--secondary btn--icon dashboard-icon-btn ${hint}"></button>`, 'button');
+    return css.value(el, 'border-top-color', { env: DESKTOP, state: new Map([[el, new Set(on)]]) });
+  };
+  assert.equal(edge('dashboard-icon-btn--hint', 'hover'), edge('', 'hover'));
+  assert.notEqual(edge('dashboard-icon-btn--hint'), edge(''), 'reach: at rest the hint tints the edge');
 });
 
 test('a section title that is only read out takes the jump link look when it gets the focus', () => {
   const html = (/** @type {string} */ cls) => `<h2 class="${cls}sr-only"></h2>`;
   for (const prop of ['color', 'margin-top', 'margin-left']) {
-    const of = (/** @type {string} */ cls) => {
+    const of = (/** @type {string} */ cls, page = 'settings') => {
       const el = elementOf(html(cls), 'h2');
-      return sheetsOf('settings').value(el, prop, { env: DESKTOP, state: new Map([[el, new Set(['focus-visible'])]]) });
+      return sheetsOf(page).value(el, prop, { env: DESKTOP, state: new Map([[el, new Set(['focus-visible'])]]) });
     };
     assert.equal(of('settings-section__title '), of(''), prop);
+    assert.equal(of(''), of('', 'notes'), `${prop}: the sheets of the settings leave the shared look alone`);
   }
 });
 
@@ -175,4 +228,13 @@ test('#3704: the info button of a document darkens under the pointer on the phon
     shows('documents', button, 'button', [], 'color', 'var(--color-text-secondary)', env);
     shows('documents', button, 'button', ['hover'], 'color', 'var(--color-text-primary)', env);
   }
+});
+
+test("#3704: today's birthday that is selected in the split view shows the selection", () => {
+  const row = (/** @type {string} */ cls) => `<div class="split-view"><article class="list-row birthday-item ${cls}" data-md-id="1"></article></div>`;
+  const css = sheetsOf('birthdays');
+  const ground = (/** @type {string} */ cls, /** @type {number} */ width) => css.value(elementOf(row(cls), 'article'), 'background-color', { env: { ...DESKTOP, supports: false, containers: { 'module-surface': width } } });
+  assert.ok(ground('is-selected', 1200), 'reach: the split view colours its selection');
+  assert.equal(ground('birthday-item--today is-selected', 1200), ground('is-selected', 1200));
+  assert.equal(ground('birthday-item--today is-selected', 800), ground('birthday-item--today', 800), 'below the split the tint of the day stays');
 });

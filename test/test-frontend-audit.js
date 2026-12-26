@@ -4148,6 +4148,8 @@ test('ein Scrollport nennt seinen Bodenfreiraum nicht selbst', () => {
 
       for (const decl of rule.body.matchAll(/(^|[;{])\s*(padding(?:-bottom|-block-end)?)\s*:([^;]*)/g)) {
         const [, , prop, wert] = decl;
+        // `revert-layer` legt keinen fest: es gibt den Boden an die Rolle zurueck.
+        if (wert.trim() === 'revert-layer') continue;
         if (prop !== 'padding') {
           verstoesse.push(`${file}: ${rule.selector.trim()} → ${prop}:${wert.trim()}`);
           continue;
