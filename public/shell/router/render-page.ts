@@ -140,8 +140,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
     // Beim Kaltstart gibt es nichts zu ueberblenden.
     const shouldAnimate = Boolean(previousPath);
 
-    // Performance: backdrop-filter während Übergang deaktivieren (Android-Optimierung).
-    // glass.css setzt alle backdrop-filter im app-content auf none solange diese Klasse aktiv ist.
+    // Marke "Wechsel laeuft" auf <html>; sie faellt mit dem Ende der Transition.
     if (shouldAnimate) document.documentElement.classList.add('navigating');
 
     let pageWrapper: HTMLElement | null = null;

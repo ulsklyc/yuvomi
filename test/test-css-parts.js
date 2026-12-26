@@ -158,5 +158,5 @@ test('no CSS file reaches 1500 lines', () => {
 
 test('the number of !important only sinks', () => {
   const found = SOURCES.flatMap(({ file, css }) => (css.replace(/\/\*[\s\S]*?\*\//g, '').match(/!\s*important/g) ?? []).map(() => file));
-  assert.equal(found.length, 15, `a rule wins by its layer, not by !important; if one went, lower the number here: ${found.join(', ')}`);
+  assert.equal(found.length, 13, `a rule wins by its layer, not by !important; if one went, lower the number here: ${found.join(', ')}`);
 });
