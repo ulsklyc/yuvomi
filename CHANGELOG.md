@@ -49,6 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Four warnings are easier to read in the light theme.** The overlapping-shifts note in the calendar
   header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
   Caps Lock note at sign-in use a darker warning tone.
+- **The overview keeps the arrangement and head band that were just saved** (#3701). After saving,
+  resetting, undoing or publishing the household default, leaving the overview and coming back within
+  a minute drew the arrangement from before that save, and the next save wrote it over the new one.
+  On the phone, Cancel after saving or resetting the head band brought back the earlier setting, and
+  the following save stored that. The remembered overview and the saved head band now follow what was
+  last stored.
 
 ## [2.102.0] - 2026-12-26
 

@@ -15,6 +15,23 @@ import { showToast } from '/utils/toast-show.ts';
 import { customizeHasChanges } from '../customize/overview.ts';
 import { childDefaultFor } from '../today/program.ts';
 
+/** The way back is built from the remembered preferences. After a save they have to be
+ * the arrangement that was just stored, or leaving and returning within a minute draws
+ * the one from before the save (#3701). */
+function keepRememberedArrangement(ses: OverviewSession): void {
+  const phone = ses.savedPhoneWidgetConfig;
+  // weatherPrefs carries the whole preferences answer, not only the weather fields.
+  ses.weatherPrefs = {
+    ...(ses.weatherPrefs ?? {}),
+    dashboard_widgets: ses.savedWidgetConfig.map((w) => ({ ...w })),
+    dashboard_today_glance: ses.savedGlanceVisible,
+    dashboard_follows_default: ses.followsDefault,
+    dashboard_widgets_phone: phone ? phone.map(({ id, visible, order }) => ({ id, visible, order })) : null,
+    dashboard_follows_phone_default: ses.followsPhoneDefault,
+  } as OverviewSession['weatherPrefs'];
+  ses.rememberOverview();
+}
+
 /** Reads the arrangement a page could not read, and loads what it needs. False: nothing was read. */
 async function readArrangement(ses: OverviewSession): Promise<boolean> {
   const previousQuery = dashboardQuery(ses.widgetConfig);
@@ -75,10 +92,12 @@ export function installConfig(ses: OverviewSession): void {
       ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(phoneSlim);
       ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
       ses.followsPhoneDefault = false;
+      ses.savedGlanceVisible = ses.glanceVisible;
       ses.widgetConfig = ses.desktopWidgetConfig.map((w) => ({ ...w }));
       ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
       ses.desktopWidgetConfig = null;
       ses.isCustomizing = false;
+      keepRememberedArrangement(ses);
       // Slices fuer Kacheln nachladen, die auf dem Telefon sichtbar sind, aber
       // auf dem Desktop nicht - sonst zeigen sie dauerhaft den Leer-Zustand.
       const phoneSaved = new Set(ses.phoneWidgetConfig.filter((w) => w.visible).map((w) => w.id));
@@ -105,6 +124,7 @@ export function installConfig(ses: OverviewSession): void {
     // Ab jetzt liegt ein eigener Stand vor - die Vorgabe des Haushalts erreicht
     // mich erst wieder, wenn ich ihn loesche.
     ses.followsDefault = false;
+    keepRememberedArrangement(ses);
     rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
     ses.isCustomizing = false;
     // Wird die Zyklus-Kachel gerade erst eingeblendet, ihren owner-only Slice
@@ -135,6 +155,7 @@ export function installConfig(ses: OverviewSession): void {
             await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
             ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
             ses.savedGlanceVisible = ses.glanceVisible;
+            keepRememberedArrangement(ses);
             rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
             if (wasteOptionsBeforeUndo !== JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null)) ses.data.waste = undefined;
             if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
@@ -187,11 +208,13 @@ export function installConfig(ses: OverviewSession): void {
     ses.phoneWidgetConfig = null;
     ses.savedPhoneWidgetConfig = null;
     ses.followsPhoneDefault = true;
+    ses.savedGlanceVisible = ses.glanceVisible;
     if (ses.desktopWidgetConfig !== null) {
       ses.widgetConfig = ses.desktopWidgetConfig.map((w) => ({ ...w }));
       ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
       ses.desktopWidgetConfig = null;
     }
+    keepRememberedArrangement(ses);
     // Skelett-Vorhersage zurueck auf Desktop (#2109).
     if (onPhoneStage()) rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
     ses.isCustomizing = false;
@@ -250,6 +273,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
     ses.savedGlanceVisible = ses.glanceVisible;
     ses.followsDefault = true;
+    keepRememberedArrangement(ses);
     rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
     ses.isCustomizing = false;
     if (ses.widgetConfig.some((w) => w.id === 'cycle' && w.visible)) await ses.ensureCycleSlice();
@@ -277,6 +301,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
         ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
         ses.savedGlanceVisible = ses.glanceVisible;
         ses.followsDefault = false;
+        keepRememberedArrangement(ses);
         rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
         if (wasteOptionsBeforeUndo !== JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null)) ses.data.waste = undefined;
         if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
@@ -322,6 +347,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
     }
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
     ses.savedGlanceVisible = ses.glanceVisible;
+    keepRememberedArrangement(ses);
     rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
     ses.isCustomizing = false;
     // Wie beim Speichern: haben sich mit den Optionen die Parameter der Abfrage

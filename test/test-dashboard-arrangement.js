@@ -2,6 +2,7 @@
  * Module: dashboard - the arrangement a page could not read (#3599)
  * Purpose: with `/preferences` unread the page shows the default arrangement. That default is never written over the
  *          stored one, not kept for the way back, and an undo that fails returns to what the server has.
+ *          After a save, the way back and the phone's saved head band follow what was last stored (#3701).
  * Run: npm run test:dashboard-arrangement
  */
 import { test } from 'node:test';
@@ -113,6 +114,106 @@ test('the offline copy of the service worker does not count as read: it lacks th
 test('a page drawn without the arrangement is not kept for the way back (#3599)', async () => {
   await withUnreadPreferences(async () => { assert.ok(!__test.getOverviewMemo()); });
   await withOverview({ user: ADMIN, prefs: OWN }, () => { assert.ok(__test.getOverviewMemo(), 'Reichweite: a read one is'); });
+});
+
+/** The preferences kept for the way back. They are the whole `/preferences` answer. */
+function rememberedPrefs() {
+  return /** @type {{ dashboard_widgets?: WidgetConfig[], dashboard_today_glance?: boolean, dashboard_follows_default?: boolean, dashboard_widgets_phone?: unknown } | undefined} */ (__test.getOverviewMemo()?.prefs);
+}
+
+/** Notes hidden in the remembered arrangement, or undefined when nothing was kept. */
+function rememberedNotesVisible() {
+  const widgets = rememberedPrefs()?.dashboard_widgets;
+  return Array.isArray(widgets) ? widgets.find((w) => w.id === 'notes')?.visible : undefined;
+}
+
+test('the remembered overview keeps the arrangement that was just saved (#3701)', async () => {
+  /** @type {unknown[][]} */
+  const toasts = [];
+  await withOverview({ user: ADMIN, prefs: { ...OWN, dashboard_today_glance: true }, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) } }, async (page) => {
+    assert.equal(rememberedNotesVisible(), true, 'Reichweite: the page was loaded with notes shown');
+    await page.click('dashboard-customize-btn');
+    hideTile(page, 'notes');
+    await page.settle();
+    await page.click('dashboard-customize-save');
+    assert.equal(rememberedNotesVisible(), false, 'saved: the way back keeps notes hidden');
+    const undo = /** @type {() => Promise<void>} */ (toasts.at(-1)?.[3]);
+    assert.equal(typeof undo, 'function', 'Reichweite: saving offers an undo');
+    await undo();
+    await page.settle();
+    assert.equal(rememberedNotesVisible(), true, 'undone: the way back shows notes again');
+  });
+});
+
+test('the remembered overview keeps the arrangement after a reset and after publishing the default (#3701)', async () => {
+  answerConfirms(true);
+  await withOverview({ user: ADMIN, prefs: { ...OWN, dashboard_today_glance: true } }, async (page) => {
+    await page.click('dashboard-customize-btn');
+    page.doc.querySelector('[data-customize-reset]')?.click();
+    await page.settle();
+    assert.equal(rememberedPrefs()?.dashboard_follows_default, true, 'reset: the way back follows the household default');
+    assert.notEqual(rememberedNotesVisible(), undefined, 'reset: the way back carries an arrangement');
+  });
+  await withOverview({ user: ADMIN, prefs: { ...OWN, dashboard_today_glance: true } }, async (page) => {
+    await page.click('dashboard-customize-btn');
+    hideTile(page, 'notes');
+    await page.settle();
+    const publish = page.doc.querySelector('[data-customize-publish]');
+    assert.ok(publish, 'Reichweite: an admin can publish the household default');
+    publish.click();
+    await page.settle();
+    assert.equal(rememberedNotesVisible(), false, 'published: the way back keeps notes hidden');
+  });
+});
+
+test('on the phone, cancel and a later save keep the head band that was just saved (#3701)', async () => {
+  /** @type {any[]} */
+  const puts = [];
+  await withOverview({
+    user: ADMIN, width: 390,
+    prefs: { ...OWN, dashboard_today_glance: false },
+  }, async (page) => {
+    /** @type {any} */ (globalThis).__apiStub.put = async (/** @type {string} */ _path, /** @type {any} */ body) => { puts.push(body); return { data: {} }; };
+    const band = () => page.html().includes('today-cockpit');
+    assert.equal(band(), false, 'Reichweite: the head band starts hidden');
+    await page.click('dashboard-customize-btn');
+    page.doc.querySelector('[data-glance-show]')?.click();
+    await page.settle();
+    await page.click('dashboard-customize-save');
+    assert.equal(puts.at(-1)?.dashboard_today_glance, true, 'Reichweite: showing the head band is saved');
+    assert.equal(rememberedPrefs()?.dashboard_today_glance, true, 'saved: the way back keeps the head band');
+    await page.click('dashboard-customize-btn');
+    await page.click('dashboard-customize-cancel');
+    assert.equal(band(), true, 'cancel keeps the head band that was saved');
+    await page.click('dashboard-customize-btn');
+    await page.click('dashboard-customize-save');
+    assert.equal(puts.at(-1)?.dashboard_today_glance, true, 'a save with no change writes the head band that is shown');
+  });
+});
+
+test('on the phone, a reset keeps the head band setting that cancel returns to (#3701)', async () => {
+  answerConfirms(true);
+  /** @type {any[]} */
+  const puts = [];
+  await withOverview({
+    user: ADMIN, width: 390,
+    prefs: { ...OWN, dashboard_today_glance: true, dashboard_widgets_phone: [{ id: 'notes', visible: true, order: 0 }] },
+  }, async (page) => {
+    /** @type {any} */ (globalThis).__apiStub.put = async (/** @type {string} */ _path, /** @type {any} */ body) => { puts.push(body); return { data: {} }; };
+    const band = () => page.html().includes('today-cockpit');
+    await page.click('dashboard-customize-btn');
+    page.doc.querySelector('[data-glance-hide]')?.click();
+    await page.settle();
+    page.doc.querySelector('[data-customize-phone-reset]')?.click();
+    await page.settle();
+    assert.equal(puts.at(-1)?.dashboard_today_glance, false, 'Reichweite: the reset writes the hidden head band');
+    assert.equal(band(), false, 'Reichweite: the head band stays hidden after the reset');
+    await page.click('dashboard-customize-btn');
+    await page.click('dashboard-customize-cancel');
+    assert.equal(band(), false, 'cancel after the reset keeps the head band hidden');
+    assert.equal(rememberedPrefs()?.dashboard_today_glance, false, 'reset: the way back keeps the head band hidden');
+    assert.equal(rememberedPrefs()?.dashboard_widgets_phone, null, 'reset: the way back follows the desktop arrangement');
+  });
 });
 
 test('an undo that fails goes back to what is saved, after saving and after resetting (#3599)', async () => {
