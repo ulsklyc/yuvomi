@@ -3,7 +3,7 @@
  * Zweck: Der erste Aufbau einer langen Zeilenliste setzt fuer jede Zeile
  *   einen Platzhalter in ihrer Hoehe, zeichnet sofort nur die Zeilen, die im
  *   Bild stehen, und fuellt den Rest danach in kurzen Tasks auf.
- * Abhängigkeiten: utils/scroll-restore.js (laeuft gerade ein Rueckweg?)
+ * Abhängigkeiten: utils/scroll-restore.ts (laeuft gerade ein Rueckweg?)
  *
  * WARUM (Critique R22-F, F2.1; handoff-3): der Wechsel in die Aufgaben mit 261
  * Eintraegen hielt das alte Bild 276 ms lang (mobil, 4x CPU), der Einkauf mit

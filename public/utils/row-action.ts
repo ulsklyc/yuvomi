@@ -19,11 +19,12 @@
  */
 
 import { esc } from '/utils/html.ts';
+import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.ts';
 
 const TONES = new Set(['danger', 'success']);
 
-type RowActionAttrs = Record<string, string | number | boolean | null | undefined>;
+type RowActionAttrs = Record<string, AttrValue>;
 type RowActionOptions = {
   icon: string;
   label: string;
@@ -55,13 +56,6 @@ type RowMenuOptions = {
   className?: string;
   defer?: boolean;
 };
-
-function attrsHtml(attrs: RowActionAttrs): string {
-  return Object.entries(attrs)
-    .filter(([, value]) => value !== false && value != null)
-    .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
-    .join('');
-}
 
 function className(tone: string, extra: string): string {
   return ['row-action', TONES.has(tone) ? `row-action--${tone}` : '', extra].filter(Boolean).join(' ');

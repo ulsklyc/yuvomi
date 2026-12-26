@@ -35,7 +35,7 @@ import { showToast } from '/utils/toast-show.ts';
  * Sichtbarkeit samt freigegebenen Personen, Erinnerungs-Vorlauf und der
  * Archiv-Status. Wer das Dokument verwalten darf, findet das hinter dem Stift.
  * Fuer alle anderen - `read` aufs Modul oder ein fremdes Dokument - ist der
- * Betrachter die Leseansicht (Regel 9 in utils/module-access.js): die Werte
+ * Betrachter die Leseansicht (Regel 9 in utils/module-access.ts): die Werte
  * stehen dort, wo der Tipp ohnehin landet, mit den Beschriftungen des Dialogs.
  * Name, Kategorie, Ordner, Groesse und Ablauf traegt die Meta-Zeile schon.
  *
@@ -134,7 +134,7 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
   let releasePdfFocus: (() => void) | null = null;
 
   // Teilen über das Teilen-Menü des Geräts (D#1014). Ob es geht, steht beim
-  // Öffnen fest - utils/web-share.js beantwortet Typ und Browser in einer
+  // Öffnen fest - utils/web-share.ts beantwortet Typ und Browser in einer
   // Probe, ohne ein Byte zu laden. Nur dann wird die Datei geholt, und zwar
   // im Hintergrund: der spätere Klick muss DIREKT in navigator.share() münden,
   // ein await zwischen Klick und share() verbraucht auf iOS die transiente
@@ -516,7 +516,7 @@ function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadU
   if (kind === 'image') {
     // DIE BUEHNE IST NIE LEER (Critique R21, a4): mobil stand der Betrachter
     // 300-400 ms ohne Bild und ohne Ladezeichen da, bis die volle Datei kam.
-    // Die Kachel hat ihre Vorschau schon gerastert (utils/document-thumbs.js,
+    // Die Kachel hat ihre Vorschau schon gerastert (utils/document-thumbs.ts,
     // nur im Seitenspeicher) - sie steht als Poster in derselben Zelle, das
     // Ladezeichen darueber, und das Bild blendet darueber, sobald es da ist
     // (wireViewerStage). Ohne Lazy-Laden: im offenen Dialog ist das Bild

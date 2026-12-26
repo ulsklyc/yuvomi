@@ -156,7 +156,7 @@ export function wireViewToggle(container: HTMLElement) {
     btn.addEventListener('click', () => setViewMode(container, btn.dataset.view!));
   });
   // Die Kapsel gleitet zwischen Liste, Kanban und Verlauf
-  // (utils/segment-indicator.js, D8) und folgt `aria-pressed` aus
+  // (utils/segment-indicator.ts, D8) und folgt `aria-pressed` aus
   // syncViewChrome selbst.
   attachSegmentIndicator(toggle);
 }

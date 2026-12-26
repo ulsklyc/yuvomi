@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, confirmModal, refocusAfterRender } from '/components/modal.js';
-import { offerUndo } from '/utils/ux.js';
+import { offerUndo } from '/utils/undo-delete.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { isRedeemable } from '/utils/reward-goal.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

@@ -23,11 +23,11 @@
  *   Zurueck-Pfeil - `inert` wuerfe ihn sonst auf <body>.
  * - Tastatur: drei bzw. vier echte Knoepfe in Lesereihenfolge; Kuerzel sagt
  *   ein Modul ueber `keys` an (`aria-keyshortcuts`), ausgeloest werden sie im
- *   Dispatcher der Shell (router.js).
+ *   Dispatcher der Shell (shell/router/shortcuts.ts).
  *
  * - Blaettern TAUSCHT DEN INHALT GERICHTET (`swapPeriod`, R16 Bewegung): der
  *   neue Zeitraum kommt von der Seite, zu der man blaettert - 8px + Blende,
- *   derselbe Richtungssinn wie das Wischen (utils/period-swipe.js). Vorher
+ *   derselbe Richtungssinn wie das Wischen (utils/period-swipe.ts). Vorher
  *   schnitt jedes Modul hart; nur der Kalender glitt, und nur per Touch.
  *
  * Die Module behalten ihre ids und Klassen (Layout, Tests, Kuerzel haengen
@@ -35,9 +35,9 @@
  * Shell-Regeln haengen (layout.css).
  */
 import { esc } from '/utils/html.ts';
+import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 import { swapContent } from '/utils/content-swap.ts';
 
-type AttrValue = string | number | boolean | null | undefined;
 type Attrs = Record<string, AttrValue>;
 type StepperArrowOptions = { id?: string; label?: string; title?: boolean; keys?: string; attrs?: Attrs };
 type StepperValueOptions = { id?: string; className?: string; text?: string; live?: boolean; attrs?: Attrs };
@@ -49,13 +49,6 @@ type PeriodArrowRoot = {
   addEventListener?: (type: string, listener: (event: KeyboardEvent) => void) => void;
   querySelector?: (selectors: string) => unknown;
 };
-
-function attrsHtml(attrs: Attrs = {}): string {
-  return Object.entries(attrs)
-    .filter(([, value]) => value !== undefined && value !== null && value !== false)
-    .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
-    .join('');
-}
 
 function arrowHtml(dir: 'prev' | 'next', { id, label, title = false, keys, attrs }: StepperArrowOptions = {}): string {
   if (!label) throw new Error(`period-stepper: der Pfeil "${dir}" braucht einen Namen mit Objekt`);
@@ -136,7 +129,7 @@ export function syncPeriodReset(
  * in Schrittrichtung ein. Die EINE Stelle, an der die Stepper-Module ihren
  * Inhaltswechsel einhaengen - die Regeln (kein Endzustand an einer Animation,
  * reduzierte Bewegung, Abbruch durch den naechsten Schritt) stehen in
- * utils/content-swap.js.
+ * utils/content-swap.ts.
  *
  * @param host   Traeger des Zeitraum-Inhalts (ueberlebt den Tausch)
  * @param step         > 0 weiter, < 0 zurueck; beim Reset die Richtung
@@ -171,7 +164,7 @@ export function periodArrowKeys(rtl: boolean = typeof document !== 'undefined' &
  * Am Traeger des Steppers (dem Eltern-Element der Pfeile), je Traeger nur
  * einmal - NICHT am Seitencontainer des Routers: der ueberlebt den
  * Seitenwechsel, und im Kalender gelten die Pfeile schon seitenweit
- * (router.js, SHORTCUTS mit `bareFocusOnly`) - dort schluege jeder Druck
+ * (shell/router/shortcuts.ts, SHORTCUTS mit `bareFocusOnly`) - dort schluege jeder Druck
  * doppelt an.
  *
  * @param root  Traeger der Pfeile

@@ -1,9 +1,11 @@
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
-import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { draw, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
+import { settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { reminderOffsetOptions, pickCustomReminderOffset } from '/utils/schedule-reminder-offset.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 type SchedulePreferences = {
@@ -28,39 +30,39 @@ type SchedulePreferences = {
  * server/index.js nimmt `/schedule/preferences` bewusst aus der Modul-Sperre
  * heraus (S-12) - auch ein Nur-lesen-Mitglied darf sie speichern.
  */
-export const DEFAULT_WEEKLY_HOURS = 40;
+const DEFAULT_WEEKLY_HOURS = 40;
 
-export function scheduleSettingsHtml(preferences: SchedulePreferences = {}) {
+function scheduleSettings(preferences: SchedulePreferences): Markup {
   const offset = preferences.reminderOffsetMinutes ?? null;
   const active = offset != null;
   const overtimeEnabled = preferences.overtimeEnabled !== false;
   const weeklyHours = preferences.weeklyHours ?? DEFAULT_WEEKLY_HOURS;
-  return `
+  return html`
     <section class="settings-section schedule-reminder-settings">
       <!-- Bewusst NICHT der Blatt-Titel: die Shell zeigt ihn bereits darueber
            (Guard in test-typography.js). -->
-      <h2 class="settings-section__title">${esc(t('schedule.mySettings'))}</h2>
+      <h2 class="settings-section__title">${t('schedule.mySettings')}</h2>
       <!-- EIN FORMULAR-DIALEKT (R19, Einstellungen B7): je Thema eine Gruppe
            aus Schalter- und Wertzeile, statt Karten mit Feldern unter ihren
            Etiketten. -->
       <div class="row-carrier settings-group">
-        ${settingSwitchRowHtml({ label: t('schedule.reminderToggle'), checked: active, attrs: { id: 'schedule-reminder-toggle' } })}
-        ${settingRowHtml({
+        ${settingSwitchRowTemplate({ label: t('schedule.reminderToggle'), checked: active, attrs: { id: 'schedule-reminder-toggle' } })}
+        ${settingRowTemplate({
           label: t('schedule.reminderLeadTime'), labelFor: 'schedule-reminder-offset',
           description: t('schedule.reminderHint'), descriptionId: 'schedule-reminder-offset-hint',
-          control: `<select class="form-input" id="schedule-reminder-offset" aria-describedby="schedule-reminder-offset-hint" data-previous-value="${esc(String(offset ?? 15))}"${active ? '' : ' disabled'}>${reminderOffsetOptions(offset)}</select>`,
+          control: html`<select class="form-input" id="schedule-reminder-offset" aria-describedby="schedule-reminder-offset-hint" data-previous-value="${offset ?? 15}" ?disabled=${!active}>${foreign(reminderOffsetOptions(offset))}</select>`,
         })}
       </div>
       <div class="row-carrier settings-group">
-        ${settingSwitchRowHtml({
+        ${settingSwitchRowTemplate({
           label: t('schedule.overtimeTrackingToggle'), checked: overtimeEnabled,
           description: t('schedule.overtimeTrackingHint'), descriptionId: 'schedule-overtime-hint',
           attrs: { id: 'schedule-overtime-toggle' },
         })}
-        ${settingRowHtml({
+        ${settingRowTemplate({
           label: t('schedule.weeklyHoursLabel'), labelFor: 'schedule-weekly-hours',
           description: t('schedule.weeklyHoursHint'), descriptionId: 'schedule-weekly-hours-hint',
-          control: `<input class="form-input" type="number" inputmode="numeric" min="1" max="168" step="1" id="schedule-weekly-hours" value="${esc(String(weeklyHours))}"${overtimeEnabled ? '' : ' disabled'} aria-describedby="schedule-weekly-hours-hint">`,
+          control: html`<input class="form-input" type="number" inputmode="numeric" min="1" max="168" step="1" id="schedule-weekly-hours" ${fieldDefault(String(weeklyHours))} ?disabled=${!overtimeEnabled} aria-describedby="schedule-weekly-hours-hint">`,
         })}
       </div>
     </section>`;
@@ -68,16 +70,16 @@ export function scheduleSettingsHtml(preferences: SchedulePreferences = {}) {
 
 async function save(patch: Partial<SchedulePreferences>): Promise<SchedulePreferences> {
   const result = await api.put('/schedule/preferences', patch);
-  window.yuvomi?.showToast(t('schedule.settingsSaved'), 'success');
+  showToast(t('schedule.settingsSaved'), 'success');
   return result.data ?? {};
 }
 
 // Sofort-Speichern wie jedes Blatt; schlaegt es fehl, springt das Feld auf den
 // letzten gespeicherten Wert zurueck, statt einen abgelehnten Wert stehen zu
 // lassen.
-export function bindScheduleSettings(container: HTMLElement, preferences: SchedulePreferences = {}) {
+function bindScheduleSettings(container: HTMLElement, preferences: SchedulePreferences) {
   let persisted = { ...preferences };
-  const fail = (error: unknown) => window.yuvomi?.showToast(errorSentence(error), 'danger');
+  const fail = (error: unknown) => showToast(errorSentence(error), 'danger');
   const reminderToggle = container.querySelector<HTMLInputElement>('#schedule-reminder-toggle');
   const offsetSelect = container.querySelector<HTMLSelectElement>('#schedule-reminder-offset');
   const overtimeToggle = container.querySelector<HTMLInputElement>('#schedule-overtime-toggle');
@@ -132,7 +134,6 @@ export function bindScheduleSettings(container: HTMLElement, preferences: Schedu
 export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   const preferences = await api.get('/schedule/preferences').then((res) => res.data ?? {}).catch(() => ({}));
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', scheduleSettingsHtml(preferences));
+  draw(container, scheduleSettings(preferences));
   bindScheduleSettings(container, preferences);
 }

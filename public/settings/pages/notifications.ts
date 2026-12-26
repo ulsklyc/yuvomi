@@ -1,15 +1,16 @@
 /**
  * Settings-Seite: Push-Benachrichtigungen (pro Gerät) und Admin-Notification-Channels.
  */
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { pushSupported, pushStatus, enablePush, disablePush, repairPush } from '/push.ts';
 import { api, notifications } from '/api.js';
 import { confirmModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { esc } from '/utils/html.ts';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { getPwaInstallState } from '/utils/pwa-install.ts';
-import { settingSwitchRowHtml } from '/settings/components.ts';
+import { settingSwitchRowTemplate } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
@@ -82,10 +83,6 @@ function usesBaseUrl(provider: string) {
   return Object.hasOwn(channelDefaults(provider).config, 'baseUrl');
 }
 
-function selected(value: unknown, expected: unknown) {
-  return value === expected ? ' selected' : '';
-}
-
 function channelDefaults(provider: string = 'gotify'): NotificationChannel {
   if (provider === 'ntfy') {
     return {
@@ -129,20 +126,19 @@ function channelDefaults(provider: string = 'gotify'): NotificationChannel {
 }
 
 function renderPage(container: HTMLElement, user: SettingsUser | null | undefined) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.pushToggleTitle')}</h2>
       <!-- Zeilen im Traeger (R17, E9): der Schalter mit seinem Hinweis und
            dem Zustand darunter, die Probe als eigene Zeile. Vorher eine Karte,
            in der drei Hinweise UEBER dem Schalter standen, den sie erklaeren. -->
       <div class="row-carrier settings-group">
-        ${settingSwitchRowHtml({
+        ${settingSwitchRowTemplate({
           label: t('settings.pushToggleLabel'),
           disabled: true,
           description: t('settings.pushDeviceDescription'),
           descriptionId: 'push-device-description',
-          extra: `<p class="form-hint" id="push-ios-hint" hidden>${t('settings.pushIosHomescreenHint')}</p>
+          extra: html`<p class="form-hint" id="push-ios-hint" hidden>${t('settings.pushIosHomescreenHint')}</p>
             <p class="form-hint" id="push-status" aria-live="polite">${t('settings.pushChecking')}</p>`,
           attrs: { id: 'push-toggle', 'aria-describedby': 'push-device-description push-status' },
         })}
@@ -165,15 +161,13 @@ function renderChannelShell(container: HTMLElement, user: SettingsUser | null | 
   const section = container.querySelector('#notification-channels-section');
   if (!section) return;
   if (user?.role !== 'admin') {
-    section.replaceChildren();
-    section.insertAdjacentHTML('beforeend', `
+    draw(section, html`
       <h2 class="settings-section__title">${t('settings.notificationChannelsTitle')}</h2>
       <p class="form-hint">${t('settings.notificationChannelAdminOnlyHint')}</p>
     `);
     return;
   }
-  section.replaceChildren();
-  section.insertAdjacentHTML('beforeend', `
+  draw(section, html`
     <h2 class="settings-section__title">${t('settings.notificationChannelsTitle')}</h2>
     <p class="form-hint">${t('settings.notificationChannelsDescription')}</p>
     <div class="settings-form-actions">
@@ -192,29 +186,29 @@ function providerNotReady(providers: NotificationProvider[], providerId: string)
 }
 
 function providerOptions(providers: NotificationProvider[], current: string) {
-  return providers.map((provider) => `
-    <option value="${esc(provider.id)}"${selected(current, provider.id)}>${esc(provider.name)}</option>
-  `).join('');
+  return providers.map((provider) => html`
+    <option value="${provider.id}" ?selected=${current === provider.id}>${provider.name}</option>
+  `);
 }
 
 function renderChannelList(container: HTMLElement, channels: NotificationChannel[], providers: NotificationProvider[] = DEFAULT_PROVIDERS) {
   const list = container.querySelector('#notification-channel-list');
   if (!list) return;
-  list.replaceChildren();
   if (!channels.length) {
     // DER LEERZUSTAND IST DER BAUSTEIN (R23 S11, Critique G6 P2): hier stand
     // ein nackter Hinweissatz, jede andere leere Liste der Einstellungen
     // zeigt den kompakten Leerzustand (modules-navigation.ts). Der Anlegeweg
     // steht darueber im Formular.
-    list.insertAdjacentHTML('beforeend', emptyStateHTML({ compact: true, description: t('settings.notificationChannelEmpty') }));
+    draw(list, html`${foreign(emptyStateHTML({ compact: true, description: t('settings.notificationChannelEmpty') }))}`);
     return;
   }
-  channels.forEach((rawChannel, index) => {
+  draw(list, html`${channels.map((rawChannel, index) => {
     const channel = { ...channelDefaults(rawChannel.provider), ...rawChannel, config: { ...channelDefaults(rawChannel.provider).config, ...(rawChannel.config || {}) } };
     const suffix = channel.id ? `existing-${channel.id}` : `new-${index}`;
     const isNtfy = channel.provider === 'ntfy';
     const isWebhook = channel.provider === 'webhook';
     const isEmail = channel.provider === 'email';
+    const auth = channel.config.authType ?? 'none';
     const hasBaseUrl = usesBaseUrl(channel.provider);
     // `ready === false` kommt nur von einem Provider, der eine Voraussetzung
     // ausserhalb seines Kanals hat. Der Hinweis steht am Formular, nicht hinter
@@ -225,9 +219,9 @@ function renderChannelList(container: HTMLElement, channels: NotificationChannel
     // einblenden - und der Hinweis erschiene erst nach dem Speichern, also
     // genau dann nicht, wenn er gebraucht wird.
     const notReady = providerNotReady(providers, channel.provider);
-    list.insertAdjacentHTML('beforeend', `
-      <form class="settings-card settings-form notification-channel-form" data-channel-index="${index}" data-channel-id="${esc(channel.id ?? '')}" novalidate>
-        <h3 class="settings-card__title">${esc(channel.name || t('settings.notificationChannelAdd'))}</h3>
+    return html`
+      <form class="settings-card settings-form notification-channel-form" data-channel-index="${index}" data-channel-id="${channel.id ?? ''}" novalidate>
+        <h3 class="settings-card__title">${channel.name || t('settings.notificationChannelAdd')}</h3>
         <div class="form-field">
           <label class="form-label" for="notification-provider-${suffix}">${t('settings.notificationChannelProvider')}</label>
           <select class="form-input" id="notification-provider-${suffix}" name="provider">
@@ -236,94 +230,93 @@ function renderChannelList(container: HTMLElement, channels: NotificationChannel
         </div>
         <div class="form-field">
           <label class="form-label" for="notification-name-${suffix}">${t('settings.notificationChannelName')}</label>
-          <input class="form-input" id="notification-name-${suffix}" name="name" value="${esc(channel.name)}" required>
+          <input class="form-input" id="notification-name-${suffix}" name="name" ${fieldDefault(String(channel.name))} required>
         </div>
-        ${toggleRowHtml({
+        ${foreign(toggleRowHtml({
           control: 'switch',
           label: t('settings.notificationChannelEnabled'),
           checked: !!channel.enabled,
           attrs: { name: 'enabled' },
-        })}
+        }))}
         <div class="form-field notification-base-url-field${hasBaseUrl ? '' : ' settings-card--hidden'}">
           <label class="form-label" for="notification-base-url-${suffix}">${t('settings.notificationChannelBaseUrl')}</label>
-          <input class="form-input" id="notification-base-url-${suffix}" name="baseUrl" value="${esc(channel.config.baseUrl ?? '')}"${hasBaseUrl ? ' required' : ''}>
+          <input class="form-input" id="notification-base-url-${suffix}" name="baseUrl" ${fieldDefault(String(channel.config.baseUrl ?? ''))} ?required=${hasBaseUrl}>
         </div>
         <div class="notification-provider-fields notification-provider-fields--gotify${channel.provider === 'gotify' ? '' : ' settings-card--hidden'}">
           <div class="form-field">
             <label class="form-label" for="notification-gotify-token-${suffix}">${t('settings.notificationChannelGotifyToken')}</label>
-            <input class="form-input" id="notification-gotify-token-${suffix}" name="gotifyToken" type="password" autocomplete="new-password" placeholder="${channel.secretSet ? esc(t('settings.notificationChannelSecretKeep')) : ''}">
+            <input class="form-input" id="notification-gotify-token-${suffix}" name="gotifyToken" type="password" autocomplete="new-password" placeholder="${channel.secretSet ? t('settings.notificationChannelSecretKeep') : ''}">
           </div>
           <div class="form-field">
             <label class="form-label" for="notification-gotify-priority-${suffix}">${t('settings.notificationChannelGotifyPriority')}</label>
-            <input class="form-input" id="notification-gotify-priority-${suffix}" name="gotifyPriority" type="number" min="1" max="10" value="${esc(channel.config.priority ?? 5)}">
+            <input class="form-input" id="notification-gotify-priority-${suffix}" name="gotifyPriority" type="number" min="1" max="10" ${fieldDefault(String(channel.config.priority ?? 5))}>
           </div>
         </div>
         <div class="notification-provider-fields notification-provider-fields--webhook${isWebhook ? '' : ' settings-card--hidden'}">
           <div class="form-field">
             <label class="form-label" for="notification-webhook-token-${suffix}">${t('settings.notificationChannelWebhookToken')}</label>
-            <input class="form-input" id="notification-webhook-token-${suffix}" name="webhookToken" type="password" autocomplete="new-password" placeholder="${channel.secretSet ? esc(t('settings.notificationChannelSecretKeep')) : ''}">
+            <input class="form-input" id="notification-webhook-token-${suffix}" name="webhookToken" type="password" autocomplete="new-password" placeholder="${channel.secretSet ? t('settings.notificationChannelSecretKeep') : ''}">
           </div>
           <div class="form-field">
             <label class="form-label" for="notification-webhook-template-${suffix}">${t('settings.notificationChannelWebhookTemplate')}</label>
-            <textarea class="form-input" id="notification-webhook-template-${suffix}" name="webhookTemplate" rows="3" spellcheck="false" placeholder="${esc(t('settings.notificationChannelWebhookTemplatePlaceholder'))}">${esc(channel.config.payloadTemplate ?? '')}</textarea>
+            <textarea class="form-input" id="notification-webhook-template-${suffix}" name="webhookTemplate" rows="3" spellcheck="false" placeholder="${t('settings.notificationChannelWebhookTemplatePlaceholder')}" .defaultValue=${channel.config.payloadTemplate ?? ''}></textarea>
             <p class="form-hint">${t('settings.notificationChannelWebhookTemplateHint')}</p>
           </div>
         </div>
         <div class="notification-provider-fields notification-provider-fields--ntfy${isNtfy ? '' : ' settings-card--hidden'}">
           <div class="form-field">
             <label class="form-label" for="notification-ntfy-topic-${suffix}">${t('settings.notificationChannelNtfyTopic')}</label>
-            <input class="form-input" id="notification-ntfy-topic-${suffix}" name="ntfyTopic" value="${esc(channel.config.topic ?? '')}">
+            <input class="form-input" id="notification-ntfy-topic-${suffix}" name="ntfyTopic" ${fieldDefault(String(channel.config.topic ?? ''))}>
           </div>
           <div class="form-field">
             <label class="form-label" for="notification-ntfy-priority-${suffix}">${t('settings.notificationChannelNtfyPriority')}</label>
             <select class="form-input" id="notification-ntfy-priority-${suffix}" name="ntfyPriority">
-              ${['min', 'low', 'default', 'high', 'urgent'].map((priority) => `<option value="${priority}"${selected(channel.config.priority ?? 'default', priority)}>${priority}</option>`).join('')}
+              ${['min', 'low', 'default', 'high', 'urgent'].map((priority) => html`<option value="${priority}" ?selected=${(channel.config.priority ?? 'default') === priority}>${priority}</option>`)}
             </select>
           </div>
           <div class="form-field">
             <label class="form-label" for="notification-ntfy-auth-${suffix}">${t('settings.notificationChannelNtfyAuth')}</label>
             <select class="form-input" id="notification-ntfy-auth-${suffix}" name="ntfyAuth">
-              <option value="none"${selected(channel.config.authType ?? 'none', 'none')}>${t('settings.notificationChannelNtfyAuthNone')}</option>
-              <option value="token"${selected(channel.config.authType ?? 'none', 'token')}>${t('settings.notificationChannelNtfyAuthToken')}</option>
-              <option value="basic"${selected(channel.config.authType ?? 'none', 'basic')}>${t('settings.notificationChannelNtfyAuthBasic')}</option>
+              <option value="none" ?selected=${auth === 'none'}>${t('settings.notificationChannelNtfyAuthNone')}</option>
+              <option value="token" ?selected=${auth === 'token'}>${t('settings.notificationChannelNtfyAuthToken')}</option>
+              <option value="basic" ?selected=${auth === 'basic'}>${t('settings.notificationChannelNtfyAuthBasic')}</option>
             </select>
           </div>
-          <div class="form-field notification-ntfy-token-field${channel.config.authType === 'token' ? '' : ' settings-card--hidden'}">
+          <div class="form-field notification-ntfy-token-field${auth === 'token' ? '' : ' settings-card--hidden'}">
             <label class="form-label" for="notification-ntfy-token-${suffix}">${t('settings.notificationChannelNtfyToken')}</label>
-            <input class="form-input" id="notification-ntfy-token-${suffix}" name="ntfyToken" type="password" autocomplete="new-password" placeholder="${channel.secretSet ? esc(t('settings.notificationChannelSecretKeep')) : ''}">
+            <input class="form-input" id="notification-ntfy-token-${suffix}" name="ntfyToken" type="password" autocomplete="new-password" placeholder="${channel.secretSet ? t('settings.notificationChannelSecretKeep') : ''}">
           </div>
-          <div class="form-field notification-ntfy-basic-field${channel.config.authType === 'basic' ? '' : ' settings-card--hidden'}">
+          <div class="form-field notification-ntfy-basic-field${auth === 'basic' ? '' : ' settings-card--hidden'}">
             <label class="form-label" for="notification-ntfy-username-${suffix}">${t('settings.notificationChannelNtfyUsername')}</label>
             <input class="form-input" id="notification-ntfy-username-${suffix}" name="ntfyUsername" autocomplete="off">
           </div>
-          <div class="form-field notification-ntfy-basic-field${channel.config.authType === 'basic' ? '' : ' settings-card--hidden'}">
+          <div class="form-field notification-ntfy-basic-field${auth === 'basic' ? '' : ' settings-card--hidden'}">
             <label class="form-label" for="notification-ntfy-password-${suffix}">${t('settings.notificationChannelNtfyPassword')}</label>
-            <input class="form-input" id="notification-ntfy-password-${suffix}" name="ntfyPassword" type="password" autocomplete="new-password" placeholder="${channel.secretSet ? esc(t('settings.notificationChannelSecretKeep')) : ''}">
+            <input class="form-input" id="notification-ntfy-password-${suffix}" name="ntfyPassword" type="password" autocomplete="new-password" placeholder="${channel.secretSet ? t('settings.notificationChannelSecretKeep') : ''}">
           </div>
         </div>
         <div class="notification-provider-fields notification-provider-fields--email${isEmail ? '' : ' settings-card--hidden'}">
           <div class="form-field">
             <label class="form-label" for="notification-email-to-${suffix}">${t('settings.notificationChannelEmailTo')}</label>
-            <input class="form-input" id="notification-email-to-${suffix}" name="emailTo" type="email" autocomplete="email" value="${esc(channel.config.toAddress ?? '')}">
+            <input class="form-input" id="notification-email-to-${suffix}" name="emailTo" type="email" autocomplete="email" ${fieldDefault(String(channel.config.toAddress ?? ''))}>
             <p class="form-hint">${t('settings.notificationChannelEmailToHint')}</p>
           </div>
           <p class="form-hint notification-email-not-ready${notReady ? '' : ' settings-card--hidden'}">${t('settings.notificationChannelEmailNotConfigured')}</p>
         </div>
         <div class="settings-form-actions">
-          ${channel.id ? `<button type="button" class="btn btn--secondary" data-action="test">${t('settings.notificationChannelTest')}</button>` : ''}
-          ${channel.id ? `<button type="button" class="btn btn--danger" data-action="delete">${t('settings.notificationChannelDelete')}</button>` : ''}
+          ${channel.id ? html`<button type="button" class="btn btn--secondary" data-action="test">${t('settings.notificationChannelTest')}</button>` : nothing}
+          ${channel.id ? html`<button type="button" class="btn btn--danger" data-action="delete">${t('settings.notificationChannelDelete')}</button>` : nothing}
           <button type="submit" class="btn btn--primary">${t('settings.notificationChannelSave')}</button>
         </div>
       </form>
-    `);
-  });
+    `;
+  })}`);
   // Den Anfangszustand einmal durchziehen: frisch gerenderte Bloecke tragen
   // zwar ihre Versteckt-Klasse, ihre Felder sind aber noch aktiv - und ein
   // unsichtbares `type="email"` mit Altwert blockiert das Absenden genauso, ob
   // es nun durch einen Wechsel oder durch das erste Rendern dorthin kam.
   list.querySelectorAll<ChannelForm>('.notification-channel-form')
     .forEach((form) => updateProviderVisibility(form, providers));
-  window.lucide?.createIcons({ el: list });
 }
 
 function readChannelForm(form: ChannelForm) {
@@ -505,7 +498,6 @@ async function setupChannelControls(container: HTMLElement, user: SettingsUser |
 export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   try {
     renderPage(container, user);
-    window.lucide?.createIcons({ el: container });
     await setupChannelControls(container, user);
 
     const toggle  = container.querySelector<HTMLInputElement>('#push-toggle')!;
@@ -617,9 +609,3 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     throw error;
   }
 }
-
-// Die Sichtbarkeitslogik ist reine Zustandsarbeit auf einem schmalen
-// DOM-Ausschnitt und damit ohne Browser pruefbar. Sie hat zwei Fehler getragen,
-// die ein Textguard nicht gesehen haette: ein verstecktes `type="email"`, das
-// das Absenden blockiert, und einen Hinweis, der beim Anlegen nie erscheint.
-export const __test = { updateProviderVisibility, setBlockActive, providerNotReady, channelDefaults, usesBaseUrl, readChannelForm, renderChannelList, setupChannelControls };

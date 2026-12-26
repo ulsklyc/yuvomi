@@ -58,7 +58,7 @@ import { VITAL_UNITS } from '../public/shared/vital-units.ts';
 const dbmod = await import('../server/db.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
 const fields = await import('../server/services/health-fields.js');
-const cycleLists = await import('../public/shared/health-cycle.js');
+const cycleLists = await import('../public/shared/health-cycle/vocabulary.ts');
 const nutrition = await import('../public/utils/health-nutrition.ts');
 const { validateBasalTemp } = await import('../server/routes/health/cycle.js');
 const { default: healthRouter } = await import('../server/routes/health.js');
@@ -186,7 +186,7 @@ test('fixture: one row of each kind exists', () => {
   }
 });
 
-test('every route of the health router carries validateRequest(): 85', () => {
+test('every route of the health router carries validateRequest(): 86', () => {
   let routes = 0;
   let checked = 0;
   for (const layer of /** @type {any} */ (healthRouter).stack) {
@@ -196,8 +196,8 @@ test('every route of the health router carries validateRequest(): 85', () => {
       if (inner.route.stack.some((/** @type {any} */ l) => l.name === 'validateRequestMiddleware')) checked++;
     }
   }
-  assert.equal(routes, 85);
-  assert.equal(checked, 85);
+  assert.equal(routes, 86);
+  assert.equal(checked, 86);
 });
 
 // ---------------------------------------------------------------------------
@@ -210,7 +210,7 @@ test('own callers: the lists and their queries', async () => {
     '/medications?active=1', '/labs', '/activities', '/prevention/types', '/prevention/records', '/prevention/due', `/prevention/due?user_id=${ADMIN}`,
     '/nutrition/entries', '/nutrition/summary', `/nutrition/summary?user_id=${ADMIN}`, '/cycle/periods', '/cycle/logs', '/cycle/settings',
     '/cycle/feed', '/caregivers/me', '/caregivers', '/visibility-defaults', '/fasting/state', '/fasting/stats', '/fasting/history?from=2025-01-01&to=2025-12-31',
-    '/fasting/settings', `/medications/${med.id}/schedules`, `/medications/${med.id}/logs?from=2026-09-01&to=2026-09-01T23:59`, `/labs/${report.id}`,
+    '/fasting/settings', '/logs', `/logs?user_id=${ADMIN}&limit=20&before=2026-09-01T08:00_1`, `/medications/${med.id}/schedules`, `/medications/${med.id}/logs?from=2026-09-01&to=2026-09-01T23:59`, `/labs/${report.id}`,
     `/export/vitals?user_id=${ADMIN}&from=2026-08-01&to=2026-09-30`, '/export/activities', '/export/labs', '/export/meds-logs', '/export/nutrition',
     '/export/cycle?from=2026-01-01', '/export/fasting?from=2025-01-01&to=2025-12-31', '/vitals?from=2027-07-01T00:00&to=2027-07-31T23:59',
   ]) accepted(await call('GET', route), `GET ${route}`);

@@ -7,7 +7,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.ts';

@@ -35,6 +35,7 @@
  * services/health-nutrition.js. Erasable TS syntax only.
  */
 
+import { medicationEndedOn } from '../../public/shared/medication-end.ts';
 import type { Database, RowReader } from '../authorize/index.ts';
 import { careAwareClause } from '../authorize/index.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
@@ -118,7 +119,7 @@ export function emptyHealthOverview(): HealthOverview {
 
 const passThrough: SliceGuard = (_name, read) => read();
 
-type MedRow = { id: number; name: unknown; stock_qty: unknown; refill_threshold: unknown };
+type MedRow = { id: number; name: unknown; stock_qty: unknown; refill_threshold: unknown; end_date: string | null };
 type ScheduleRow = { time_of_day: string | null; days_mask: unknown; start_date: string | null; end_date: string | null };
 type LogRow = { status: string } | undefined;
 
@@ -152,12 +153,15 @@ export function healthOverviewSlice(
   // browser paths and cannot load on the server.
   const health = guard('health', (): HealthTile => {
     const meds = db.prepare(`
-      SELECT id, name, stock_qty, refill_threshold
+      SELECT id, name, stock_qty, refill_threshold, end_date
       FROM medications
       WHERE active = 1 AND user_id = ?
       -- A fixed order: of two doses at the same time, nextDose names the first med.
       ORDER BY id ASC
       `).all(userId) as MedRow[];
+    // A course past its last day counts like a switched-off medication (#1942):
+    // no dose, no refill note.
+    const current = meds.filter((med) => !medicationEndedOn(med, todayLocalKey));
     const scheduleStmt = db.prepare(`
       SELECT time_of_day, days_mask, start_date, end_date
       FROM medication_schedules
@@ -173,7 +177,7 @@ export function healthOverviewSlice(
     let dosesSkipped = 0;
     let lowStockCount = 0;
     let nextDose: HealthTile['nextDose'] = null;
-    for (const med of meds) {
+    for (const med of current) {
       if (med.stock_qty != null && Number.isFinite(Number(med.stock_qty))) {
         const stock = Number(med.stock_qty);
         const thr = med.refill_threshold != null && Number.isFinite(Number(med.refill_threshold))
@@ -198,7 +202,7 @@ export function healthOverviewSlice(
       }
     }
     return {
-      hasMeds: meds.length > 0,
+      hasMeds: current.length > 0,
       dosesTotal,
       dosesTaken,
       dosesSkipped,

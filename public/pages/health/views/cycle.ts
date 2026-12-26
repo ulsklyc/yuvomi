@@ -11,7 +11,8 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { toLocalDateKey, parseLocalDateKey, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
-import { predictCycle, pmsWindow } from '/shared/health-cycle.js';
+import { predictCycle } from '/shared/health-cycle/prediction.ts';
+import { pmsWindow } from '/shared/health-cycle/calendar.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthState } from '../state.ts';
@@ -93,7 +94,7 @@ function openCycleSettingsFromQuery({ loc = window.location } = {}) {
   if (params.get('open') !== 'settings') return false;
   params.delete('open');
   const rest = params.toString();
-  // `path` zieht mit: Zurueck liest den Eintrag vor der Adresse (router.js).
+  // `path` zieht mit: Zurueck liest den Eintrag vor der Adresse (shell/router/global-events.ts).
   const url = `${loc.pathname}${rest ? `?${rest}` : ''}${loc.hash ?? ''}`;
   history.replaceState({ ...history.state, path: url }, '', url);
   if (cycle.error || !isOwnCycleView() || !cycleCanEdit()) return false;

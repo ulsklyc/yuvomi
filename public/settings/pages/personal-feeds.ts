@@ -39,14 +39,16 @@
  * ist. Ausschalten fragt wie vorher nach.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { confirmModal } from '/components/modal.js';
-import { createInlineError, settingSwitchRowHtml } from '/settings/components.ts';
+import { createInlineError, settingSwitchRowTemplate } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 
 type FeedWasteType = { id: number; name: string; color?: string | null };
 
@@ -56,10 +58,6 @@ type FeedData = {
   includeBirthdays?: boolean;
   type_ids: number[] | null;
 };
-
-function showToast(message: string, tone = 'default') {
-  window.yuvomi?.showToast(message, tone);
-}
 
 /**
  * Die sechs Feeds, jeder mit seinen Texten. Die Schluessel stehen hier
@@ -176,28 +174,28 @@ export const FEEDS = Object.freeze({
 type Feed = (typeof FEEDS)[keyof typeof FEEDS];
 
 
-function wasteFeedTypeRowsHtml(types: FeedWasteType[], selectedIds: number[] | null) {
-  return types.map((type) => toggleRowHtml({
+function wasteFeedTypeRows(types: FeedWasteType[], selectedIds: number[] | null) {
+  return types.map((type) => foreign(toggleRowHtml({
     control: 'switch',
     label: type.name,
     checked: selectedIds === null || selectedIds.includes(type.id),
     swatchColor: type.color,
     attrs: { 'data-waste-feed-type': String(type.id) },
-  })).join('');
+  })));
 }
 
 /** Was nur ein Feed kennt: Personen im Titel (Kalender), Arten (Entsorgung). */
-function extrasHtml(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteType[]) {
+function extras(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteType[]) {
   if (part === 'calendar') {
-    return `
-    ${settingSwitchRowHtml({
+    return html`
+    ${settingSwitchRowTemplate({
       label: t('settings.feedExportShowAssignees'),
       checked: !!data.showAssignees,
       description: t('settings.feedExportShowAssigneesHint'),
       descriptionId: 'feed-show-assignees-hint',
       attrs: { id: 'feed-show-assignees', 'aria-describedby': 'feed-show-assignees-hint' },
     })}
-    ${settingSwitchRowHtml({
+    ${settingSwitchRowTemplate({
       label: t('settings.feedExportIncludeBirthdays'),
       checked: data.includeBirthdays !== false,
       description: t('settings.feedExportIncludeBirthdaysHint'),
@@ -206,50 +204,49 @@ function extrasHtml(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteTy
     })}`;
   }
   if (part === 'waste' && types.length) {
-    return `
+    return html`
     <div class="settings-setting-row settings-setting-row--stacked">
       <div class="settings-setting-row__copy">
         <span class="settings-setting-row__label">${t('settings.wasteFeedTypesLabel')}</span>
         <p class="settings-setting-row__description">${t('settings.wasteFeedTypesHint')}</p>
       </div>
-      <div class="settings-setting-row__control" id="waste-feed-types">${wasteFeedTypeRowsHtml(types, data.type_ids)}</div>
+      <div class="settings-setting-row__control" id="waste-feed-types">${wasteFeedTypeRows(types, data.type_ids)}</div>
     </div>`;
   }
-  return '';
+  return nothing;
 }
 
 function renderFeed(host: HTMLElement, part: keyof typeof FEEDS, feed: Feed, data: FeedData | null, types: FeedWasteType[]) {
   const on = Boolean(data);
   const urlId = `${part}-feed-url`;
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <!-- EIN TRAEGER, ZEILEN STATT KARTE (R17, E9): abgeschaltet ist der Feed
          genau ein Schalter - dafuer stand eine ganze Karte. Eingeschaltet
          kommen Adresse, Zusaetze und Handlungen als weitere Zeilen dazu. -->
     <div class="row-carrier settings-group">
-      ${settingSwitchRowHtml({
+      ${settingSwitchRowTemplate({
         label: feed.text.title(),
         checked: on,
         description: feed.text.description(),
         descriptionId: `${part}-feed-description`,
         attrs: { 'data-feed-switch': part, 'aria-describedby': `${part}-feed-description` },
       })}
-      ${on ? `
+      ${on ? html`
       <div class="settings-setting-row settings-setting-row--stacked">
         <div class="settings-setting-row__copy">
           <label class="settings-setting-row__label" for="${urlId}">${feed.text.urlLabel()}</label>
         </div>
         <div class="settings-setting-row__control">
-          <input id="${urlId}" class="form-input" type="text" readonly value="${esc(data!.url)}" aria-describedby="${urlId}-hint">
+          <input id="${urlId}" class="form-input" type="text" readonly ${fieldDefault(data!.url)} aria-describedby="${urlId}-hint">
           <p class="form-hint" id="${urlId}-hint">${feed.text.hint()}</p>
           <div class="settings-form-actions">
             <button type="button" class="btn btn--secondary" data-feed-copy>${feed.text.copy()}</button>
-            <a class="btn btn--secondary" href="${esc(data!.url.replace(/^https?:\/\//i, 'webcal://'))}">${feed.text.subscribe()}</a>
+            <a class="btn btn--secondary" href="webcal://${data!.url.replace(/^https?:\/\//i, '')}">${feed.text.subscribe()}</a>
             <button type="button" class="btn btn--secondary" data-feed-regen>${feed.text.regenerate()}</button>
           </div>
         </div>
       </div>
-      ${extrasHtml(part, data!, types)}` : ''}
+      ${extras(part, data!, types)}` : nothing}
     </div>
   `);
 }
@@ -385,5 +382,4 @@ export async function render(container: HTMLElement) {
   const part = FEEDS[container.dataset?.part as keyof typeof FEEDS] ? container.dataset.part as keyof typeof FEEDS : 'calendar';
   container.replaceChildren();
   await loadFeed(container, part);
-  window.lucide?.createIcons({ el: container });
 }

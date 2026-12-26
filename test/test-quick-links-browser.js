@@ -29,7 +29,7 @@
 
 import { test, before, beforeEach, afterEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startHarness, openPage, clickPastDeadTime } from './document-guards-harness.js';
+import { SORTABLE_MODULE, startHarness, openPage, clickPastDeadTime } from './document-guards-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -918,11 +918,11 @@ test('rebuild count: add, edit and delete rebuild the manager once, reorder not 
 
 /**
  * Whether SortableJS holds an instance on the element: `Sortable.get()` of the
- * vendored build the app loads; destroy() empties it.
+ * module the app loads; destroy() empties it.
  * @param {Page} page @param {import('puppeteer').ElementHandle<Element>} list
  */
 async function hasSortable(page, list) {
-  return page.evaluate(async (el, path) => Boolean((await import(path)).default.get(el)), list, '/vendor/sortablejs/sortable.esm.min.js');
+  return page.evaluate(async (el, path) => Boolean((await import(path)).default.get(el)), list, SORTABLE_MODULE);
 }
 
 // Was a regex on the source in test-manager-endzone.js (`onClose: () =>
@@ -932,7 +932,7 @@ test('sortable: a rebuilt manager frees the instance of the old list, closing fr
     await seedLinks(page, THREE.slice(0, 2));
     await openManager(page);
     const first = /** @type {import('puppeteer').ElementHandle<Element>} */ (await page.$(MANAGER));
-    await page.waitForFunction(async (el, path) => Boolean((await import(path)).default.get(el)), {}, first, '/vendor/sortablejs/sortable.esm.min.js');
+    await page.waitForFunction(async (el, path) => Boolean((await import(path)).default.get(el)), {}, first, SORTABLE_MODULE);
 
     await clickIn(page, '#quick-link-add');
     await page.waitForSelector(FORM);
@@ -1058,7 +1058,7 @@ test('drag: a dropped row lands where it was dropped, and the next keyboard step
     await seedLinks(page, [...THREE, { name: 'Delta', url: 'https://delta.example' }]);
     await openManager(page);
     const list = /** @type {import('puppeteer').ElementHandle<Element>} */ (await page.$(MANAGER));
-    await page.waitForFunction(async (el, path) => Boolean((await import(path)).default.get(el)), {}, list, '/vendor/sortablejs/sortable.esm.min.js');
+    await page.waitForFunction(async (el, path) => Boolean((await import(path)).default.get(el)), {}, list, SORTABLE_MODULE);
 
     let saved = page.waitForResponse((res) => isApi(res.request(), 'PUT', '/quick-links/order'));
     await dragRow(page, 'Alpha', 'Charlie');

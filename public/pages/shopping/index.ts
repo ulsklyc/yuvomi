@@ -72,7 +72,7 @@ export async function render(container: HTMLElement, { user, signal: routeSignal
     </div>
   `);
   // Die Kuechen-Leiste gehoert in den SYNCHRONEN Teil des Aufbaus: das neue
-  // Bild der View Transition wird direkt nach ihm aufgenommen (router.js,
+  // Bild der View Transition wird direkt nach ihm aufgenommen (shell/router/render-page.ts,
   // swap). Kam sie erst nach den Daten, fehlte sie dort - die Leiste blendete
   // beim Wechsel Mahlzeiten -> Einkauf aus und sprang nach dem Laden zurueck,
   // statt zu stehen wie in den drei Geschwister-Tabs (Integration Runde 3).

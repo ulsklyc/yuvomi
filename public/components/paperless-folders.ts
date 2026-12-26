@@ -1,32 +1,35 @@
 /** Saved Paperless views in Documents. Files and filters stay in Paperless. */
 import { paperlessControl, paperlessApiError } from '/components/paperless-dom.ts';
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import type { Document, Folder } from '../../types/paperless.d.ts';
 import { openPaperlessTags } from '/components/paperless-tags.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { esc, REQUIRED_MARK } from '/utils/html.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
+import { draw, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.ts';
 import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
-import { openModal, closeModal, confirmOverModal, captureModalContext, isModalContextCurrent, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, confirmOverModal, captureModalContext, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 
 type ConfirmFolderRemoval = (message: string, options: { closeOnConfirm: boolean, confirmLabel: string }) => Promise<boolean>;
 const confirmFolderRemoval = confirmOverModal as unknown as ConfirmFolderRemoval;
 const ROOT = '/documents/dms/paperless';
 const DISPLAY_FIELDS = ['created', 'added', 'modified', 'correspondent', 'document_type', 'tags', 'archive_serial_number', 'filename'];
-function overviewFields(doc: Document, fields: string[]) {
+function overviewFields(doc: Document, fields: string[]): Markup[] {
   return fields.filter((field) => DISPLAY_FIELDS.includes(field)).map((field) => {
     let value = doc.display?.[field];
     if (typeof value === 'string' && ['created', 'added', 'modified'].includes(field)) {
       value = dateText(field === 'created' ? value.slice(0, 10) : value, { year: true }) || null;
     }
-    return `<div class="paperless-folder__field" data-pl-field="${field}"><dt>${esc(t(`documents.paperless.fields.${field}`))}</dt><dd>${esc(value === null || value === undefined || value === '' ? '-' : String(value))}</dd></div>`;
-  }).join('');
+    return html`<div class="paperless-folder__field" data-pl-field="${field}"><dt>${t(`documents.paperless.fields.${field}`)}</dt><dd>${value === null || value === undefined || value === '' ? '-' : String(value)}</dd></div>`;
+  });
 }
 const key = (name: string) => `documents.paperless.${name}`;
-const icons = (el: Element) => window.lucide?.createIcons({ el });
 const ERRORS: Record<string, string> = {
   paperless_view_unsupported: 'unsupported', paperless_unavailable: 'unavailable',
   paperless_folder_not_found: 'gone', paperless_document_not_found: 'gone',
@@ -83,23 +86,21 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
   function drawNav(error: unknown = null) {
     if (!alive()) return;
     sidebar.hidden = !folders.length && !(canManage && accounts.length) && !error;
-    sidebar.replaceChildren();
-    sidebar.insertAdjacentHTML('beforeend', `
+    draw(sidebar, html`
       <div class="documents-folder-browser__head">
-        <h2 class="documents-folder-browser__title">${esc(t(key('title')))}</h2>
-        ${canManage && accounts.length ? `<button class="documents-folder-browser__add" type="button" data-pl-add aria-label="${esc(t(key('add')))}" title="${esc(t(key('add')))}"><i data-lucide="folder-plus" aria-hidden="true"></i></button>` : ''}
+        <h2 class="documents-folder-browser__title">${t(key('title'))}</h2>
+        ${canManage && accounts.length ? html`<button class="documents-folder-browser__add" type="button" data-pl-add aria-label="${t(key('add'))}" title="${t(key('add'))}"><i data-lucide="folder-plus" aria-hidden="true"></i></button>` : nothing}
       </div>
-      ${error ? `<p role="alert">${esc(sentence(error))}</p><button class="btn btn--secondary btn--sm" type="button" data-pl-retry>${esc(t('common.retry'))}</button>` : ''}
+      ${error ? html`<p role="alert">${sentence(error)}</p><button class="btn btn--secondary btn--sm" type="button" data-pl-retry>${t('common.retry')}</button>` : nothing}
       <ul class="documents-folder-browser__list row-carrier">
-        ${folders.map((folder) => `<li class="list-row documents-folder-item${active?.id === folder.id ? ' documents-folder-item--active' : ''}">
+        ${folders.map((folder) => html`<li class="list-row documents-folder-item${active?.id === folder.id ? ' documents-folder-item--active' : ''}">
           <button type="button" class="documents-folder-item__select list-row__main--interactive" data-pl-folder="${folder.id}" aria-current="${active?.id === folder.id ? 'true' : 'false'}">
             <span class="documents-folder-item__icon"><i data-lucide="folder-sync" aria-hidden="true"></i></span>
-            <span class="list-row__name documents-folder-item__name">${esc(folder.name)}</span>
+            <span class="list-row__name documents-folder-item__name">${folder.name}</span>
           </button>
-          ${canManage && folder.can_manage ? rowActionHtml({ icon: 'pencil', label: t(key('editNamed'), { name: folder.name }), attrs: { 'data-pl-edit': folder.id } }) : ''}
-        </li>`).join('')}
+          ${canManage && folder.can_manage ? foreign(rowActionHtml({ icon: 'pencil', label: t(key('editNamed'), { name: folder.name }), attrs: { 'data-pl-edit': folder.id } })) : nothing}
+        </li>`)}
       </ul>`);
-    icons(sidebar);
   }
 
   async function refresh() {
@@ -123,50 +124,46 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
     content.hidden = false;
     onActiveChange(true, folder);
     drawNav();
-    content.replaceChildren();
-    content.insertAdjacentHTML('beforeend', `<p role="status">${esc(t('common.loading'))}</p>`);
+    draw(content, html`<p role="status">${t('common.loading')}</p>`);
     try {
       const result = await api.get(`${ROOT}/folders/${folder.id}/documents?page=${page}`, { signal });
       if (!alive() || mine !== serial) return;
-      content.replaceChildren();
-      content.insertAdjacentHTML('beforeend', `
+      draw(content, html`
         <div class="paperless-folder__head">
-          <h2 class="paperless-folder__title" tabindex="-1">${esc(folder.name)}</h2>
-          <button class="btn btn--secondary btn--sm" type="button" data-pl-refresh>${esc(t(key('refresh')))}</button>
+          <h2 class="paperless-folder__title" tabindex="-1">${folder.name}</h2>
+          <button class="btn btn--secondary btn--sm" type="button" data-pl-refresh>${t(key('refresh'))}</button>
         </div>
-        <p class="form-hint">${esc(t(key('readOnly')))}</p>
-        <p class="form-hint">${esc(t(`documents.visibility.${folder.visibility}`))}</p>
+        <p class="form-hint">${t(key('readOnly'))}</p>
+        <p class="form-hint">${t(`documents.visibility.${folder.visibility}`)}</p>
         <div class="row-carrier paperless-folder__documents">
           ${(result.data || []).map((doc: Document) => {
             const external = /^https?:\/\//i.test(doc.url || '') ? doc.url : null;
-            return `<article class="list-row paperless-folder__document">
+            return html`<article class="list-row paperless-folder__document">
               <i data-lucide="file-text" aria-hidden="true"></i>
-              <div class="paperless-folder__details"><span class="list-row__name">${esc(doc.title)}</span>
-                ${result.meta.display_fields?.length ? `<dl class="paperless-folder__metadata">${overviewFields(doc, result.meta.display_fields)}</dl>` : ''}
+              <div class="paperless-folder__details"><span class="list-row__name">${doc.title}</span>
+                ${result.meta.display_fields?.length ? html`<dl class="paperless-folder__metadata">${overviewFields(doc, result.meta.display_fields)}</dl>` : nothing}
               </div>
               <div class="paperless-folder__actions">
-                <a class="btn btn--secondary btn--sm" target="_blank" rel="noopener noreferrer" href="${esc(paperlessMediaPath(folder.id, doc.id, 'preview'))}">${esc(t(key('preview')))}</a>
-                ${popoverMenuHtml({ ...{ id: `pl-actions-${folder.id}-${doc.id}`, label: t('common.moreActions'), items: [
+                <a class="btn btn--secondary btn--sm" target="_blank" rel="noopener noreferrer" href="${safeUrl(paperlessMediaPath(folder.id, doc.id, 'preview'))}">${t(key('preview'))}</a>
+                ${foreign(popoverMenuHtml({ ...{ id: `pl-actions-${folder.id}-${doc.id}`, label: t('common.moreActions'), items: [
                   { action: 'pl-tags', label: t(key('tags.action')), icon: 'tags', attrs: { 'data-pl-tags': doc.id, 'data-pl-title': doc.title } },
                   { action: 'pl-download', label: t(key('download')), icon: 'download', attrs: { 'data-pl-download': paperlessMediaPath(folder.id, doc.id, 'download') } },
                   ...(external ? [{ action: 'pl-external', label: t(key('openExternal')), icon: 'external-link', attrs: { 'data-pl-external': external } }] : []),
-                ] } })}
+                ] } }))}
               </div>
             </article>`;
-          }).join('')}
+          })}
         </div>
-        ${!result.data?.length ? `<p role="status">${esc(t(key('empty')))}</p>` : ''}
-        <nav class="paperless-folder__pagination" aria-label="${esc(t(key('pagination')))}">
-          <button class="btn btn--secondary btn--sm" type="button" data-pl-prev ${page === 1 ? 'disabled' : ''}>${esc(t(key('previous')))}</button>
-          <span role="status">${esc(t(key('pageInfo'), { page, total: result.meta.count }))}</span>
-          <button class="btn btn--secondary btn--sm" type="button" data-pl-next ${!result.meta.has_more ? 'disabled' : ''}>${esc(t(key('next')))}</button>
+        ${!result.data?.length ? html`<p role="status">${t(key('empty'))}</p>` : nothing}
+        <nav class="paperless-folder__pagination" aria-label="${t(key('pagination'))}">
+          <button class="btn btn--secondary btn--sm" type="button" data-pl-prev ?disabled=${page === 1}>${t(key('previous'))}</button>
+          <span role="status">${t(key('pageInfo'), { page, total: result.meta.count })}</span>
+          <button class="btn btn--secondary btn--sm" type="button" data-pl-next ?disabled=${!result.meta.has_more}>${t(key('next'))}</button>
         </nav>`);
-      icons(content);
       content.querySelector('h2')?.focus({ preventScroll: true });
     } catch (err) {
       if (!alive() || mine !== serial) return;
-      content.replaceChildren();
-      content.insertAdjacentHTML('beforeend', `<h2>${esc(folder.name)}</h2><p role="alert">${esc(sentence(err))}</p><button class="btn btn--secondary" type="button" data-pl-refresh>${esc(t('common.retry'))}</button>`);
+      draw(content, html`<h2>${folder.name}</h2><p role="alert">${sentence(err)}</p><button class="btn btn--secondary" type="button" data-pl-refresh>${t('common.retry')}</button>`);
     }
   }
 
@@ -224,32 +221,32 @@ function createFolderEditor({ canManage, alive, accounts, members, userId, signa
     if (!canManage || !alive()) return;
     openModal({ ...{
       title: t(key(folder ? 'edit' : 'add')), size: 'sm',
-      content: `<form class="document-form" id="paperless-folder-form" novalidate>
-        <div class="form-group"><label class="form-label" for="pl-name">${esc(t(key('name')))}${REQUIRED_MARK}</label><input class="form-input" id="pl-name" required maxlength="200" value="${esc(folder?.name || '')}"></div>
-        ${!folder ? `<div class="form-group"><label class="form-label" for="pl-account">${esc(t(key('account')))}</label><select class="form-input" id="pl-account">${accounts.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label" for="pl-source">${esc(t(key('source')))}</label><select class="form-input" id="pl-source"><option value="view">${esc(t(key('savedViewSource')))}</option><option value="tags">${esc(t(key('tagSource')))}</option></select></div>
-          <div data-pl-view-source class="form-group"><label class="form-label" for="pl-view">${esc(t(key('view')))}${REQUIRED_MARK}</label><select class="form-input" id="pl-view" required disabled></select><button class="btn btn--ghost btn--sm" type="button" data-pl-more-views hidden>${esc(t(key('moreViews')))}</button></div>
+      mount(body: HTMLElement) { draw(body, html`<form class="document-form" id="paperless-folder-form" novalidate>
+        <div class="form-group"><label class="form-label" for="pl-name">${t(key('name'))}${foreign(REQUIRED_MARK)}</label><input class="form-input" id="pl-name" required maxlength="200" ${fieldDefault(folder?.name || '')}></div>
+        ${!folder ? html`<div class="form-group"><label class="form-label" for="pl-account">${t(key('account'))}</label><select class="form-input" id="pl-account">${accounts.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></div>
+          <div class="form-group"><label class="form-label" for="pl-source">${t(key('source'))}</label><select class="form-input" id="pl-source"><option value="view">${t(key('savedViewSource'))}</option><option value="tags">${t(key('tagSource'))}</option></select></div>
+          <div data-pl-view-source class="form-group"><label class="form-label" for="pl-view">${t(key('view'))}${foreign(REQUIRED_MARK)}</label><select class="form-input" id="pl-view" required disabled></select><button class="btn btn--ghost btn--sm" type="button" data-pl-more-views hidden>${t(key('moreViews'))}</button></div>
           <div data-pl-tag-source hidden>
-            <div class="form-group"><label class="form-label" for="pl-tag-match">${esc(t(key('tagMatch')))}</label><select class="form-input" id="pl-tag-match"><option value="all">${esc(t(key('matchAll')))}</option><option value="any">${esc(t(key('matchAny')))}</option></select></div>
-            <p class="form-hint">${esc(t(key('tagFilterHint')))}</p>
-            <div class="form-field"><div class="paperless-tags__filter-list" data-pl-filter-tags role="group" tabindex="-1" aria-label="${esc(t(key('tags.action')))}"></div></div>
-            <button class="btn btn--secondary btn--sm" type="button" data-pl-more-tags hidden>${esc(t(key('tags.more')))}</button>
-            <button class="btn btn--secondary btn--sm" type="button" data-pl-retry-tags hidden>${esc(t('common.retry'))}</button>
-          </div>` : ''}
-        <div class="form-group"><label class="form-label" for="pl-visibility">${esc(t(key('visibility')))}</label><select class="form-input" id="pl-visibility">${['private', 'restricted', 'family'].map((visibility) => `<option value="${visibility}" ${(folder?.visibility || 'private') === visibility ? 'selected' : ''}>${esc(t(`documents.visibility.${visibility}`))}</option>`).join('')}</select></div>
-        <div id="pl-members" hidden>${renderUserMultiSelect(members, folder?.allowed_member_ids || [], 'pl-members', 'documents.allowedMembersLabel')}</div>
-        <label class="form-hint" id="pl-consent" hidden><input type="checkbox" id="pl-confirm"> ${esc(t(key('shareConsent')))}</label>
-        <p class="form-hint" data-pl-source-hint>${esc(t(key(folder?.tag_filter ? 'tagFilterHint' : 'viewHint')))}</p>
+            <div class="form-group"><label class="form-label" for="pl-tag-match">${t(key('tagMatch'))}</label><select class="form-input" id="pl-tag-match"><option value="all">${t(key('matchAll'))}</option><option value="any">${t(key('matchAny'))}</option></select></div>
+            <p class="form-hint">${t(key('tagFilterHint'))}</p>
+            <div class="form-field"><div class="paperless-tags__filter-list" data-pl-filter-tags role="group" tabindex="-1" aria-label="${t(key('tags.action'))}"></div></div>
+            <button class="btn btn--secondary btn--sm" type="button" data-pl-more-tags hidden>${t(key('tags.more'))}</button>
+            <button class="btn btn--secondary btn--sm" type="button" data-pl-retry-tags hidden>${t('common.retry')}</button>
+          </div>` : nothing}
+        <div class="form-group"><label class="form-label" for="pl-visibility">${t(key('visibility'))}</label><select class="form-input" id="pl-visibility">${['private', 'restricted', 'family'].map((visibility) => html`<option value="${visibility}" ?selected=${(folder?.visibility || 'private') === visibility}>${t(`documents.visibility.${visibility}`)}</option>`)}</select></div>
+        <div id="pl-members" hidden>${foreign(renderUserMultiSelect(members, folder?.allowed_member_ids || [], 'pl-members', 'documents.allowedMembersLabel'))}</div>
+        <label class="form-hint" id="pl-consent" hidden><input type="checkbox" id="pl-confirm"> ${t(key('shareConsent'))}</label>
+        <p class="form-hint" data-pl-source-hint>${t(key(folder?.tag_filter ? 'tagFilterHint' : 'viewHint'))}</p>
         <p class="form-error" id="pl-error" role="alert" hidden></p>
         <div class="modal-panel__footer">
-          ${folder ? `<button type="button" class="btn btn--danger-outline" data-pl-remove>${esc(t(key('remove')))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary" ${folder ? '' : 'disabled'}>${esc(t('common.save'))}</button>
+          ${folder ? html`<button type="button" class="btn btn--danger-outline" data-pl-remove>${t(key('remove'))}</button>` : nothing}
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary" ?disabled=${!folder}>${t('common.save')}</button>
         </div>
-      </form>`,
-      onSave(panel: HTMLElement) {
+      </form>`); },
+      onSave(panel: HTMLElement, { signal: shown }: { signal: AbortSignal }) {
         const modalContext = captureModalContext();
-        const current = () => alive() && isModalContextCurrent(modalContext);
+        const current = () => alive() && !shown.aborted;
         const error = paperlessControl<HTMLElement>(panel, '#pl-error');
         const submit = paperlessControl<HTMLButtonElement>(panel, '[type="submit"]');
         bindUserMultiSelect(panel, 'pl-members');
@@ -284,7 +281,7 @@ function createFolderEditor({ canManage, alive, accounts, members, userId, signa
             if (activeFolder()?.id === folder.id) close();
             await reloadAfterSave(() => refresh());
             refocusAfterRender();
-          } catch (err) { if (alive()) window.yuvomi?.showToast(sentence(err), 'danger'); }
+          } catch (err) { if (alive()) showToast(sentence(err), 'danger'); }
         }, options);
         paperlessControl<HTMLFormElement>(panel, 'form').addEventListener('submit', async (event) => {
           event.preventDefault();

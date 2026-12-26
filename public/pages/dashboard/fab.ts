@@ -279,7 +279,7 @@ export const FAB_ACTIONS = () => [
 /* AM DESKTOP IST ANLEGEN EINE ANGEDOCKTE PILLE (R14, A8 P3-2). Die Uebersicht
  * war der einzige schwebende FAB am Desktop - 48x48 unten rechts, nur
  * "Schnellaktionen" als Name -, waehrend jedes andere Modul "+ Nomen" im Kopf
- * traegt. Dieselbe Grenze wie das Andocken der Shell (router.js,
+ * traegt. Dieselbe Grenze wie das Andocken der Shell (shell/router/fab-dock.ts,
  * isDesktopViewport); dieselbe Form (`page-fab--docked`, schon so gerendert,
  * damit ein Neuaufbau des Kopfs nicht auf das Andocken warten muss), dasselbe
  * Menue als Popover. Der Kurzbefehl `n` klickt den `.page-fab` und oeffnet es. */

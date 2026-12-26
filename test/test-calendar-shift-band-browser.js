@@ -15,11 +15,12 @@ import { test, before, after } from 'node:test';
 import { register } from 'node:module';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
+import { styleTags } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -27,7 +28,6 @@ register('./test-browser-loader.mjs', import.meta.url);
 /** @typedef {'ltr' | 'rtl'} Direction */
 /** @typedef {{ name: string, band: boolean, top: number, bottom: number, left: number, right: number, start: number, end: number }} Box */
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'time-grid', 'calendar'];
 const DAY = '2026-09-07';
 const WIDTHS = { desktop: 1280, phone: 375 };
@@ -96,7 +96,7 @@ async function measure(view, device, direction, css = '') {
   const file = join(dir, `${view}-${device}-${direction}.html`);
   writeFileSync(file, `<!doctype html><html lang="${direction === 'rtl' ? 'ar' : 'de'}" dir="${direction}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${SHEETS.map((name) => `<link rel="stylesheet" href="${pathToFileURL(join(ROOT, 'public/styles', `${name}.css`)).href}">`).join('\n')}
+${styleTags(SHEETS)}
 <style>${css}</style></head><body>${await viewMarkup(view, device === 'phone')}</body></html>`);
   const page = await browser.newPage();
   try {

@@ -279,7 +279,7 @@ const ICON_SHAPES: Record<string, IconShapes> = {
 };
 
 /* Die Fabrikform des Satzes. Sie bleibt exportiert, weil `replaceNavIcon`
- * (router.js) ein bestehendes Zeichen ERSETZT statt eines anzulegen und dabei
+ * (shell/router/nav-elements.ts) ein bestehendes Zeichen ERSETZT statt eines anzulegen und dabei
  * die Klassen des alten übernimmt. */
 export const NAV_ICONS = Object.fromEntries(
   Object.keys(ICON_SHAPES).map((name) => [name, () => svgEl(ICON_SHAPES[name]!)]),

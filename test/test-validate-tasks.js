@@ -6,7 +6,7 @@
  *          route, 32) before the handler runs. Held here against the real
  *          router at its real prefix (test/tasks-app.js):
  *            - THE OWN CALLERS: the requests public/pages/tasks.js,
- *              public/components/task-detail.ts, the category and tag
+ *              public/components/task-detail/, the category and tag
  *              managers and the rewards settings send pass - the task form
  *              with its switches as 1/0, `null` in the empty fields and
  *              `sync_target: ''`, and GET /tasks with two values per filter.
@@ -221,7 +221,7 @@ test('the own callers: GET /tasks takes two values for status, priority, assigne
 
 test('the own callers: the detail, the managers and the settings reach the handler', async () => {
   const parent = (await call('POST', '', { json: { title: 'Eltern' } })).body.data.id;
-  // task-detail.ts
+  // components/task-detail
   assert.equal((await call('POST', '', { json: { title: 'Schritt', parent_task_id: parent } })).status, 201);
   assert.equal((await call('PATCH', `/${parent}/status`, { json: { status: 'in_progress' } })).status, 200);
   assert.equal((await call('PATCH', `/${parent}/status`, { json: { status: 'done', done_by_user_id: MEM } })).status, 200);

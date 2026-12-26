@@ -3,15 +3,14 @@
  * Zweck: Einladungstoken aus der URL prüfen und das eigene Konto anlegen.
  * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shell/navigation.ts
  *
- * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
- * utils/auth-ui.js (Kopf, Fehlerfeld, Passwortregel) kommen als fremdes Markup
- * über `foreign()` hinein.
+ * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf, Fehlerfeld und Passwortregel
+ * kommen als Templates aus utils/auth-ui.ts.
  */
 import { html } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, hideAuthError, showAuthError, getStoredAppName } from '/utils/auth-ui.ts';
+import { draw } from '/utils/lit-draw.ts';
+import { authHero, authError, wirePasswordToggle, passwordRule, hideAuthError, showAuthError, getStoredAppName } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
 
 /** Was die Vorschau einer Einladung meldet (GET /auth/invites/preview). */
@@ -40,11 +39,11 @@ export async function render(container: HTMLElement) {
   const token = new URLSearchParams(window.location.search).get('token') || '';
   draw(container, html`
     <main class="auth-page" id="main-content">
-      ${foreign(authHeroHtml({ heading: false }))}
+      ${authHero({ heading: false })}
       <div class="auth-card card card--padded">
         <h1 class="auth-card__title" id="join-title">${t('join.title')}</h1>
         <p class="auth-card__intro" id="join-intro">${t('join.intro')}</p>
-        ${foreign(authErrorHtml('join-error'))}
+        ${authError('join-error')}
         <div class="form-success" id="join-success" role="status" aria-live="polite" hidden></div>
         <form class="auth-form" id="join-form" novalidate>
           <div class="form-group">
@@ -63,7 +62,7 @@ export async function render(container: HTMLElement) {
             <label class="label" for="join-password">${t('join.passwordLabel')}</label>
             <input class="input" type="password" id="join-password" name="password"
               autocomplete="new-password" minlength="8" aria-describedby="join-password-rule" required />
-            ${foreign(passwordRuleHtml('join-password-rule', t('common.passwordMinLength')))}
+            ${passwordRule('join-password-rule', t('common.passwordMinLength'))}
           </div>
           <div class="form-group" id="join-confirm-group">
             <label class="label" for="join-confirm">${t('join.confirmLabel')}</label>
@@ -88,7 +87,7 @@ export async function render(container: HTMLElement) {
   const usernameEl = container.querySelector<HTMLInputElement>('#join-username')!;
   const passwordEl = container.querySelector<HTMLInputElement>('#join-password')!;
   const confirmEl = container.querySelector<HTMLInputElement>('#join-confirm')!;
-  // Das Auge an beiden Passwortfeldern (utils/auth-ui.js): ein NEUES Passwort
+  // Das Auge an beiden Passwortfeldern (utils/auth-ui.ts): ein NEUES Passwort
   // tippte man hier zweimal blind.
   const eye = { show: t('login.showPassword'), hide: t('login.hidePassword') };
   wirePasswordToggle(passwordEl, eye);

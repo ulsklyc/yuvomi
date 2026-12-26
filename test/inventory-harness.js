@@ -5,7 +5,7 @@
  *        aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
  *        (Globals, Timer, Speicher, matchMedia nach Breite), mit der
  *        Netzschicht und den Modal-Haken des Loaders (test/test-browser-loader.mjs)
- *        und dem ECHTEN Baustein utils/master-detail.js. Gemessen wird in der
+ *        und dem ECHTEN Baustein utils/master-detail.ts. Gemessen wird in der
  *        Suite: was gezeichnet ist, was ein Tipp oeffnet, welche Adresse
  *        entsteht, wann die Liste neu steht.
  *
@@ -22,7 +22,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { installGlobals, settle, stage } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, orCleanUp } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -138,14 +138,25 @@ export async function renderInventory({
     // Fall als "gerade geloescht" zurueck (pendingItemDeletes).
     __undoStub: (/** @type {{ commit: () => Promise<void> }} */ opts) => { undos.push(opts); },
   });
-  setPermissions({ admin: false, modules: { inventory: 'write', budget: 'write' }, widgets: {}, capabilities: {} });
-  const page = await import('../public/pages/inventory/index.ts');
-  pageState = page.__test.state;
-  pageStart ??= structuredClone(pageState);
-  Object.assign(pageState, structuredClone(pageStart), { query });
   const controller = new AbortController();
-  const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
-  await settle(40);
+  const restore = async () => {
+    for (const undo of undos.splice(0)) await undo.commit();
+    controller.abort();
+    if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  const { page, rendering } = await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { inventory: 'write', budget: 'write' }, widgets: {}, capabilities: {} });
+    const page = await import('../public/pages/inventory/index.ts');
+    pageState = page.__test.state;
+    pageStart ??= structuredClone(pageState);
+    Object.assign(pageState, structuredClone(pageStart), { query });
+    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await settle(40);
+    return { page, rendering };
+  });
   return {
     container, doc: s.doc, asked, opened, sheets, stage: s, state: pageState, rendering, inventory: page.__test,
     /**
@@ -168,14 +179,7 @@ export async function renderInventory({
       for (const cb of [...observers]) cb();
       await settle(20);
     },
-    async restore() {
-      for (const undo of undos.splice(0)) await undo.commit();
-      controller.abort();
-      if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

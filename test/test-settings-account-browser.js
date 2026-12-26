@@ -169,6 +169,8 @@ test('every setting of the account is a row with its name; the user name is a va
 // ------------------------------------------------------------------ picture
 
 test('the disc is the way to the picture; removing it shows the initials, as text and only with a picture', async () => {
+  await openAccount();
+  assert.equal((await sheet.see('#profile-avatar-remove')).shown, false, 'nothing to remove yet');
   await openAccount({ user: { avatar_data: PICTURE } });
   const remove = await sheet.see('#profile-avatar-remove');
   assert.deepEqual([remove.shown, remove.text], [true, await sheet.t('settings.profilePictureRemove')]);
@@ -480,6 +482,10 @@ test('the single sign-on card shows only where there is one, and lets go only of
   const locked = await sheet.page.evaluate(() => document.querySelector('#oidc-error')?.closest('.settings-card')?.textContent?.replace(/\s+/g, ' ') ?? '');
   assert.ok(locked.includes(await sheet.t('settings.oidcUnlinkNeedsPassword')) && locked.includes('auth.example.org'), locked);
   assert.equal(await sheet.see('#oidc-unlink'), null);
+  // The name of the provider is text, whatever it contains.
+  await openAccount({ oidc: { enabled: true, linked: true, provider: 'auth <i>& co</i>', can_unlink: false } });
+  const named = await sheet.page.evaluate(() => document.querySelector('#oidc-error')?.closest('.settings-card')?.textContent ?? '');
+  assert.ok(named.includes('auth <i>& co</i>'), named);
 
   await openAccount({ oidc: { enabled: true, linked: true, provider: null, can_unlink: true } });
   sheet.answer('DELETE /auth/oidc/link', refusal(undefined, 500), 500);

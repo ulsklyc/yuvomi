@@ -23,10 +23,11 @@
 import test from 'node:test';
 import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -264,7 +265,7 @@ function findLocalRules(source) {
 // Die Kopien aus v2.71, woertlich. Jede muss dem Detektor auffallen - sonst
 // ist er fuer genau die Form blind, die es schon einmal gab.
 const FORMER_COPIES = {
-  'router.js (accountInitials)': "function accountInitials(name) {\n  return String(name || '').trim().split(/\\s+/).map((w) => w[0] ?? '').join('').toUpperCase().slice(0, 2);\n}",
+  'router.ts (accountInitials)': "function accountInitials(name) {\n  return String(name || '').trim().split(/\\s+/).map((w) => w[0] ?? '').join('').toUpperCase().slice(0, 2);\n}",
   'settings/pages/admin-family.ts, admin-permissions.ts': "function initials(name) {\n  if (!name) return '?';\n  return name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();\n}",
   'settings/pages/personal-account.ts': "function initials(name) {\n  if (!name) return '?';\n  return name\n    .split(' ')\n    .map((part) => part[0])\n    .slice(0, 2)\n    .join('')\n    .toUpperCase();\n}",
   'pages/birthdays.js': "function initials(name) {\n  return String(name || '')\n    .split(/\\s+/)\n    .filter(Boolean)\n    .slice(0, 2)\n    .map((part) => part[0]?.toUpperCase() || '')\n    .join('') || '?';\n}",
@@ -311,7 +312,7 @@ const NOT_A_PERSON = {
 
 test('unter public/ steht keine eigene Initialen-Regel mehr', () => {
   const files = appSources({ html: true });
-  assert.ok(files.includes('pages/tasks/index.ts') && files.includes('router.js'), 'der Lauf sieht Seiten und Router');
+  assert.ok(files.includes('pages/tasks/index.ts') && files.includes('router.ts'), 'der Lauf sieht Seiten und Router');
   assert.ok(files.length > 100, `der Lauf sieht den ganzen Baum (${files.length} Dateien)`);
 
   const found = [];
@@ -419,7 +420,7 @@ test('Avatar-Stapel und Personenauswahl (components/user-multi-select.ts)', asyn
   assert.ok(!SHOWS(ums.renderAvatarStack([user], { size: 16 }), '수'), 'unter 20px bleibt die Scheibe ohne Text');
 });
 
-test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
+test('Ueberlappungszeichen (utils/seal-pair.ts)', async () => {
   const { isSoloHousehold } = await import('../public/utils/household.ts');
   const { whoMark } = await import('../public/utils/seal-pair.ts');
   assert.equal(isSoloHousehold(), false, 'ohne gezaehlten Haushalt erscheint das Zeichen');
@@ -428,8 +429,8 @@ test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
   assert.ok(SHOWS(whoMark({ display_name: 'Anna Maria Schmidt' }), 'AS'), 'lateinisch: zwei Buchstaben');
 });
 
-test('Kontozeile der Seitenleiste (router.js)', () => {
-  // router.js laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
+test('Kontozeile der Seitenleiste (router.ts)', () => {
+  // shell/router/sidebar-account.ts laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
   // also laeuft die Funktion selbst: ihr Quelltext, mit dem ECHTEN Helfer.
   const router = routerSource();
   assert.match(router, /^import \{ initials \} from '\/utils\/initials\.(?:js|ts)';$/m, 'der Router laedt den Helfer');
@@ -462,14 +463,14 @@ test('Kontozeile der Seitenleiste (router.js)', () => {
 });
 
 test('Einstellungen: Familie und Rechte', async () => {
-  const family = await import('../public/settings/pages/admin-family.ts');
+  const family = await import('../public/settings/pages/admin-family/avatar.ts');
   const permissions = await import('../public/settings/pages/admin-permissions.ts');
   const user = { id: 1, display_name: MINSU, avatar_color: '#34C759' };
 
-  assertShows(family.__test.avatarHtml(user), '민수', 'Familie');
-  assertShows(permissions.memberChipHtml(user), '민수', 'Rechte');
-  assert.ok(SHOWS(family.__test.avatarHtml({}), '\\?'), 'Familie ohne Namen: ?');
-  assert.ok(SHOWS(permissions.memberChipHtml({ id: 2, display_name: '' }), '\\?'), 'Rechte ohne Namen: ?');
+  assertShows(markupOf(family.avatar(user, 'sm')), '민수', 'Familie');
+  assertShows(markupOf(permissions.memberChip(user)), '민수', 'Rechte');
+  assert.ok(SHOWS(markupOf(family.avatar({}, 'sm')), '\\?'), 'Familie ohne Namen: ?');
+  assert.ok(SHOWS(markupOf(permissions.memberChip({ id: 2, display_name: '' })), '\\?'), 'Rechte ohne Namen: ?');
 });
 
 test('Kalender: die Scheibe im Filterblatt', async () => {
@@ -680,7 +681,7 @@ test('der Haushalt gilt fuer JEDEN Aufruf des Helfers, und nur bis zum Abmelden'
 test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async () => {
   const ums = await import('../public/components/user-multi-select.ts');
   const { whoMark } = await import('../public/utils/seal-pair.ts');
-  const family = await import('../public/settings/pages/admin-family.ts');
+  const family = await import('../public/settings/pages/admin-family/avatar.ts');
   const permissions = await import('../public/settings/pages/admin-permissions.ts');
   const { __test: calendar } = await import('../public/pages/calendar/index.ts');
   const { scheduleDoor: schedule } = await import('./schedule-door.js');
@@ -703,8 +704,8 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     'Stapel 22px': (name) => ums.renderAvatarStack([person(name)], { size: 22 }),
     Personenauswahl: (name) => ums.renderUserMultiSelect([person(name)], [], 'assignees', 'tasks.assignedTo'),
     'Siegel-Avatar': (name) => whoMark(person(name)),
-    'Einstellungen Familie': (name) => family.__test.avatarHtml(person(name)),
-    'Einstellungen Rechte': (name) => permissions.memberChipHtml(person(name)),
+    'Einstellungen Familie': (name) => markupOf(family.avatar(person(name), 'sm')),
+    'Einstellungen Rechte': (name) => markupOf(permissions.memberChip(person(name))),
     'Kalender Filterblatt': (name) => calendar.personFilterChipsHtml([person(name)]),
     'Dienstplan Spur': (name) => withState(schedule.scheduleState(), { users: [{ id: 5, display_name: name }] },
       () => schedule.overviewLaneHeader(5)),

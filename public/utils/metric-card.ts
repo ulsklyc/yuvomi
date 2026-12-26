@@ -94,7 +94,7 @@ export function leadCardClass(): string {
 }
 
 // Die Werte, die fitMetricLeads misst: die fuehrende Karte, die Kurzzeile mit
-// Leitzahl (utils/metric-glance.js) und die Kennzahlkachel der Uebersicht
+// Leitzahl (utils/metric-glance.ts) und die Kennzahlkachel der Uebersicht
 // (`.metric-card--tile`, DW-P2-7) - mobil fuellt sie sich per `auto-fit`, ab
 // 768px steht sie in der Spaltenzahl ihres Hoehenmodells (U15); die Breite der
 // Reihe sagt in beiden Faellen nichts ueber die Breite der Kachel.

@@ -67,8 +67,8 @@
  * stand eine eigene 280px-Breite mit Auto-Rand, die sie ans Zeilenende schob. */
 
 /* AB 1024px (Notizen PR 2, `@layer pages`): darunter traegt der Kanonkopf
- * `.page-toolbar--title-tools` die Titelbasis (layout.css, 1 1 0 mobil). In
- * `legacy` schlug er diese Regel ueber die Spezifitaet; aus `pages` gewaenne
+ * `.page-toolbar--title-tools` die Titelbasis (layout.css, 1 1 0 mobil). Er steht
+ * in `components`; ohne die Grenze gewaenne diese Regel aus `pages`
  * sie gegen ihn - die Grenze haelt dieselbe Aufteilung wie vorher. */
 @media (min-width: 1024px) {
   .notes-toolbar .page-toolbar__title {

@@ -72,7 +72,7 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
         // map-pin wie im Inventar - "archive" war dasselbe Zeichen wie der
         // Vorrat-Tab darueber (A4, P3). Kommt ein zweiter Eintrag dazu, ist es
         // von selbst wieder das Menue.
-        // Regel 7 in utils/module-access.js: der AUFRUFER nimmt den Ausloeser
+        // Regel 7 in utils/module-access.ts: der AUFRUFER nimmt den Ausloeser
         // weg. Bei `pantry: read` endete jede Handlung im Verwalter (anlegen,
         // umbenennen, sortieren, loeschen) im 403.
         items: [{ action: 'manage-locations', label: t('pantry.manageLocations'), icon: 'map-pin' }],
@@ -101,7 +101,7 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
   // was HINTER ihr steht.
   //
   // Hier stand der Slot für die Sammelaktions-Leiste. Sie ist seit Etappe 5
-  // eine Pille in der unteren Shell-Zone (utils/bulk-pill.js) und braucht in
+  // eine Pille in der unteren Shell-Zone (utils/bulk-pill.ts) und braucht in
   // dieser Seite gar keinen Platz mehr - weder im Scroller, wo sie bis
   // 2026-07-30 wegscrollte, noch darüber, wo sie eine Zeile kostete.
   //
@@ -134,7 +134,7 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
   // dieser Aufruf, die der Seite brachte elementsOf() schon mit.
   if (window.lucide) window.lucide.createIcons({ el: container });
 
-  // Geteilter Baustein statt eigenem Input (utils/page-search.js): Lupe,
+  // Geteilter Baustein statt eigenem Input (utils/page-search.ts): Lupe,
   // Leeren-Knopf, `<label for>` und die mobilen Eingabe-Attribute liegen dort
   // einmal. Der Vorrat baute sie privat nach und hatte keines davon; die
   // Beschriftung trug der Placeholder, der beim Tippen verschwindet.

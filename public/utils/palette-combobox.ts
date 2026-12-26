@@ -149,7 +149,7 @@ export function wirePaletteCombobox({ input, listbox }: { input: ComboboxElement
 
   input.addEventListener('keydown', (e) => {
     // Waehrend einer IME-Eingabe gehoert Enter der Komposition. keyCode 229
-    // faengt Safari (wie isImeComposing() in utils/ux.js - dieses Modul bleibt
+    // faengt Safari (wie isImeComposing() in utils/tactile.ts - dieses Modul bleibt
     // ohne Import, test:search-palette laedt es ohne Browser-Loader).
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

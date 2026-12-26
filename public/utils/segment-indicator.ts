@@ -5,7 +5,7 @@
  *        gleitet, waehrend die Worte stehen - Apples Segmented Control.
  *
  * WARUM GETEILT (Re-Critique 2026-09-27, A1 P2-2 / P1 #2): die Kueche hatte
- * die gleitende Kapsel (utils/kitchen-tabs.js), Gesundheit und Schichtplan
+ * die gleitende Kapsel (utils/kitchen-tabs.ts), Gesundheit und Schichtplan
  * nutzen dieselbe `.sub-tabs-bar` und sprangen nur per Farbwechsel, ebenso
  * Budget-Tabs, Kalender-Ansicht, Aufgaben Liste/Kanban und `.segmented`. Drei
  * Auswahl-Bewegungen in einer App. Der Baustein ist hier herausgeloest; die
@@ -246,7 +246,7 @@ export function attachSegmentIndicator(bar: SegmentBarLike | null | undefined, {
 
   function place({ glide: wantGlide = false }: SegmentPlaceOptions = {}): void {
     // DIE LEISTE RAEUMT SICH SELBST AB, sobald sie aus dem Dokument ist
-    // (Codex an #1483; dasselbe Muster wie `wireScrollFade` in utils/ux.js).
+    // (Codex an #1483; dasselbe Muster wie `wireScrollFade` in utils/scroll-fade.ts).
     // Kein Aufrufer mit wiederholtem Rendern haelt den Handle fest -
     // `schedule.renderPage()`, `renderVitalsShell()`, `wireHistoryPeople()`
     // bauen die Leiste neu und verwerfen ihn. Der ResizeObserver beobachtet

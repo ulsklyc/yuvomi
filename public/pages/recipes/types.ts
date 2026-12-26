@@ -62,10 +62,10 @@ export interface RecipesPageState {
   servingsChoice: Map<number, number>;
 }
 
-/** The handle of list + detail (utils/master-detail.js). */
+/** The handle of list + detail (utils/master-detail.ts). */
 type RecipesMasterDetail = ReturnType<typeof mountMasterDetail>;
 
-/** The handle of the shared search field (utils/page-search.js). */
+/** The handle of the shared search field (utils/page-search.ts). */
 type RecipesSearch = ReturnType<typeof wirePageSearch>;
 
 /** The module lets of recipes.js, now fields of `recipesMod`. */
