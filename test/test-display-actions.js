@@ -171,6 +171,10 @@ function addTask(title, visibility = 'all', points = 5) {
   `).get(title, visibility, points).id);
 }
 
+// Vor dem ersten test(): ein await danach ueberlebt den Server (#3217).
+const KATALOG = await admin('POST', '/rewards/catalog', { name: 'Eis', cost: 3 });
+const EIS = KATALOG.body.data.id;
+
 // --------------------------------------------------------
 // Die Naht, an der der Schreibweg ueberhaupt haengt
 // --------------------------------------------------------
@@ -763,9 +767,6 @@ test('jede andere Schreibroute der beiden Module bleibt zu', async () => {
 // --------------------------------------------------------
 // Einloesung beantragen
 // --------------------------------------------------------
-
-const KATALOG = await admin('POST', '/rewards/catalog', { name: 'Eis', cost: 3 });
-const EIS = KATALOG.body.data.id;
 
 test('das Tablett beantragt eine Einloesung fuer die gewaehlte Person', async () => {
   const res = await display('POST', '/rewards/redemptions', { catalog_id: EIS, user_id: LEA });
