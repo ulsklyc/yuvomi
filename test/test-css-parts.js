@@ -148,12 +148,10 @@ const SOURCES = readdirSync(STYLES, { recursive: true }).map(String).filter((f) 
 
 test('no CSS file reaches 1500 lines', () => {
   const LIMIT = 1500;
-  /** @type {Record<string, string>} cut later, with the reason; an entry that is short enough goes */
-  const LATER = { 'settings.css': 'the open settings pull requests of R1 and R2 change it; cut with the layers in the next step of R6' };
   assert.ok(SOURCES.length >= 100, `only ${SOURCES.length} files read`);
   const lines = (/** @type {string} */ css) => css.split('\n').length - 1;
   const long = SOURCES.filter(({ css }) => lines(css) >= LIMIT).map(({ file }) => file);
-  assert.deepEqual(long, Object.keys(LATER), 'cut a long sheet into parts (CONTRIBUTING.md), and strike an exemption that is no longer needed');
+  assert.deepEqual(long, [], 'cut a long sheet into parts (CONTRIBUTING.md)');
 });
 
 test('the number of !important only sinks', () => {
