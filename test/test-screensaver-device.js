@@ -649,6 +649,76 @@ test('the screensaver dims at night without wall mode, and the hour turns it whi
   }
 });
 
+/** Night at the mocked hour, or not. */
+const nightNow = (on) => {
+  const hour = new Date().getUTCHours();
+  if (on) night.setNightHours(hour, (hour + 2) % 24);
+  else night.setNightHours((hour + 3) % 24, (hour + 5) % 24);
+};
+
+test('only during the night hours: by day the idle timer starts nothing, at night it does, untouched (#2590)', async () => {
+  await page();
+  setZone('UTC');
+  assert.equal(prefs.isScreensaverNightOnly(), false, 'off unless chosen');
+  prefs.setScreensaverNightOnly(true);
+  try {
+    assert.equal(pageStorage.getItem('yuvomi-screensaver-night-only'), '1');
+    nightNow(false);
+    gesture();
+    requests.length = 0;
+    mock.timers.tick(300_000);
+    mock.timers.tick(300_000);
+    assert.equal(requests.length, 0, 'day');
+    nightNow(true);
+    mock.timers.tick(300_000);
+    assert.equal(requests.length, 1, 'the night begins without a touch');
+    requests[0].resolve(PHOTOS);
+    await flush();
+    assert.ok(overlay());
+    mock.timers.tick(20_000);
+    assert.ok(overlay(), 'the night goes on');
+    nightNow(false);
+    mock.timers.tick(20_000);
+    assert.equal(overlay(), undefined, 'the night is over: gone at the next photo change');
+    mock.timers.tick(300_000);
+    assert.equal(requests.length, 1, 'and it does not come back by day');
+    nightNow(true);
+    mock.timers.tick(300_000);
+    assert.equal(requests.length, 2, 'the next night it does');
+  } finally {
+    gesture();
+    prefs.setScreensaverNightOnly(false);
+    night.setNightHours(22, 6);
+    setZone(null);
+  }
+  assert.equal(pageStorage.map.has('yuvomi-screensaver-night-only'), false, 'the default leaves no key');
+});
+
+test('only during the night hours: a start by hand works by day and stays, and ends with a night it has seen (#2590)', async () => {
+  await page();
+  setZone('UTC');
+  prefs.setScreensaverNightOnly(true);
+  try {
+    nightNow(false);
+    const start = await startByHand();
+    await start.answer();
+    assert.equal(start.result, true);
+    mock.timers.tick(60_000);
+    assert.ok(overlay(), 'by day it was asked for');
+    nightNow(true);
+    mock.timers.tick(20_000);
+    assert.ok(overlay());
+    nightNow(false);
+    mock.timers.tick(20_000);
+    assert.equal(overlay(), undefined);
+  } finally {
+    gesture();
+    prefs.setScreensaverNightOnly(false);
+    night.setNightHours(22, 6);
+    setZone(null);
+  }
+});
+
 test('the night rule dims photo, clock and caption alike, and glides only with motion allowed', () => {
   const css = read('../public/styles/screensaver.css');
   const rule = css.match(/\.photo-screensaver\[data-night\] img,\s*\.photo-screensaver\[data-night\] p \{([^}]*)\}/);

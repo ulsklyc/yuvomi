@@ -3307,7 +3307,7 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
   assert.ok(section.options);
   const appearance = SETTINGS_SECTIONS.find((s) => s.id === 'personal-appearance');
   assert.ok(appearance?.options);
-  for (const key of ['settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel']) {
+  for (const key of ['settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverNightOnlyLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel']) {
     // Eine Option ist ein Schluessel oder ein Objekt mit `key` (R23: `synonyms`).
     const keyOf = (o) => (typeof o === 'string' ? o : o.key);
     assert.ok(section.options.map(keyOf).includes(key), `${key} im Geraete-Abschnitt`);

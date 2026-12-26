@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The kitchen timer on the wall rings until you turn it off** (#2571). The tones sounded once and
   were easy to miss; they now repeat every ten seconds. A running timer also has "+1 min", so
   6 minutes are 5 plus one tap.
+- **The photo screensaver can stay off on one device, or start only at night** (#2590). Its delay now
+  also offers "Never", and a new switch starts it only during the night hours. Both are set per
+  device, and per wall tablet in Settings. The start button in wall mode works at any hour.
 
 ### Changed
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
