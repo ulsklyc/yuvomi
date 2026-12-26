@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
 import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.ts';
-import { sheet, DESKTOP } from './css-cascade.js';
+import { sheet, stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 
@@ -130,6 +130,22 @@ test('Griff: ein Halten am Griff der Handordnung oeffnet keine Personenauswahl, 
       'an der Zeile oeffnet das Halten die Personenauswahl - sonst maesse der Griff nichts');
     assert.equal(await holdAndRelease(card, grip), false, 'am Griff beginnt das Umsortieren, kein Long-Press');
   });
+});
+
+// Der Ring laedt unter dem Zeiger ein, in jedem Zustand. `.check-ring` steht in
+// list-row.css (`@layer legacy`), die Zustandsfarbe im Seitenblatt (`@layer pages`):
+// sie schlug die Einladung, und erledigt und begonnen blieben stumm (#3700).
+test('#3700: der Statusring laedt am Zeiger in jedem Zustand ein, am Finger behaelt er die Zustandsfarbe', async () => {
+  const css = stylesheet('../public/styles/tasks.css', "@import url('/styles/list-row.css');\n@import url('/styles/tasks.css');");
+  for (const [status, ruhend] of [['done', token('--color-success')], ['in_progress', token('--color-warning')]]) {
+    await withTasks({ tasks: [taskRow({ id: 7, status })] }, async (page) => {
+      const knopf = one(page.container, '.task-card button.task-status-btn');
+      const farbe = (/** @type {typeof PHONE} */ env, /** @type {string[]} */ zustand) => css.value(knopf, 'border-color', { env, pseudo: 'after', state: new Map([[knopf, new Set(zustand)]]) });
+      assert.equal(farbe(DESKTOP, []), ruhend, `${status}: in Ruhe die Zustandsfarbe`);
+      assert.equal(farbe(DESKTOP, ['hover']), css.resolve('var(--module-accent, var(--color-accent))', knopf, { env: DESKTOP }), `${status}: unter dem Zeiger der Modulton`);
+      assert.equal(farbe(PHONE, ['hover']), ruhend, `${status}: am Finger bleibt :hover nach dem Tipp haengen, der Ring nicht`);
+    });
+  }
 });
 
 test('Sammelaktionen: nur im Auswahlmodus und mit Schreibrecht, ueber den Baustein Liste + Detail (D5, R19)', async () => {
@@ -433,6 +449,28 @@ for (const [way, act] of Object.entries(WAYS)) {
 }
 
 // ── Liste + Detail am Seiten-Signal ─────────────────────────────────────────
+
+test('verlaesst jemand die Seite, gehen die Zieh-Instanzen von Liste und Kanban mit (R20)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  for (const search of ['', '?view=kanban']) {
+    const page = new AbortController();
+    /** @type {{ el: unknown }[]} */
+    const made = [];
+    /** @type {unknown[]} */
+    const gone = [];
+    Object.assign(g, { __sortableCalls: made, __sortableDestroyed: gone });
+    try {
+      await withTasks({ signal: page.signal, search, local: [['yuvomi-tasks-group', 'category']] }, async (p) => {
+        await p.quiet();
+        assert.ok(made.length > 0, `Reichweite: ${search || 'die Liste'} haengt das Ziehen ein`);
+        const standing = made.length - gone.length;
+        assert.ok(standing > 0, 'solange die Seite steht, stehen ihre Instanzen');
+        page.abort();
+        assert.equal(made.length - gone.length, 0, `${search || 'Liste'}: eine Instanz ueberlebt das Verlassen und haelt die alte Liste`);
+      });
+    } finally { delete g.__sortableCalls; delete g.__sortableDestroyed; }
+  }
+});
 
 test('Ladefehler: Wiederholen baut mit dem Seiten-Signal neu auf - nach dem Verlassen nichts mehr', async (t) => {
   // Die Seite meldet den Ladefehler in der Konsole - hier gewollt, also leise.
@@ -762,4 +800,18 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
       }
     });
   }
+});
+
+test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, kein natives Feld (#442)', async () => {
+  // Freies Tippen samt Trennzeichen lebt im Bauteil, nicht im Formular.
+  const { markupOf } = /** @type {typeof import('./lit-markup.js')} */ (litMarkup);
+  await withTasks({}, async (page) => {
+    for (const task of [null, taskRow({ id: 7, start_date: '2026-09-01', due_date: '2026-09-02', due_time: '08:30' })]) {
+      const form = page.doc.createElement('div');
+      form.insertAdjacentHTML('beforeend', markupOf(page.tasks.renderModalContent(/** @type {any} */ ({ task, users: [], reminder: null }))));
+      const pickers = Object.fromEntries(form.querySelectorAll('yuvomi-datepicker').map((el) => [el.getAttribute('name'), el.getAttribute('type')]));
+      assert.deepEqual([pickers.start_date, pickers.due_date, pickers.due_time], ['date', 'date', 'time'], task ? 'bearbeiten' : 'neu');
+      assert.deepEqual(form.querySelectorAll('input[type="date"], input[type="time"]').length, 0);
+    }
+  });
 });

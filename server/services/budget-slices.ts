@@ -56,7 +56,7 @@ export type BudgetOverviewOptions = Readonly<{
   month: string;
 }>;
 
-type BudgetTopExpense = { category: unknown; amount: number };
+type BudgetTopExpense = { category: unknown; categoryName: string | null; amount: number };
 
 type BudgetTile = {
   month: string;
@@ -65,6 +65,7 @@ type BudgetTile = {
   balance: number;
   entryCount: number;
   topExpenseCategory: unknown;
+  topExpenseCategoryName: string | null;
   topExpenseAmount: number;
   topExpenses: BudgetTopExpense[];
   savingsGoal?: number | null;
@@ -86,6 +87,7 @@ export function emptyBudgetOverview(month: string): BudgetOverview {
       balance: 0,
       entryCount: 0,
       topExpenseCategory: null,
+      topExpenseCategoryName: null,
       topExpenseAmount: 0,
       topExpenses: [],
       savingsGoal: null,
@@ -106,6 +108,7 @@ export function budgetBlockFailed(month: string): BudgetOverview {
       balance: 0,
       entryCount: 0,
       topExpenseCategory: null,
+      topExpenseCategoryName: null,
       topExpenseAmount: 0,
       topExpenses: [],
     },
@@ -115,7 +118,7 @@ export function budgetBlockFailed(month: string): BudgetOverview {
 const passThrough: SliceGuard = (_name, read) => read();
 
 type TotalsRow = { income: number | null; expenses: number | null; balance: number | null; entry_count: number | null };
-type TopExpenseRow = { category: unknown; amount: number | null };
+type TopExpenseRow = { category: unknown; category_name: string | null; amount: number | null };
 
 /**
  * The budget block of the overview.
@@ -161,13 +164,24 @@ export function budgetOverviewSlice(
     // shows more (U14, height becomes content) - the same grouping, two rows more.
     // The first stays as `topExpenseCategory`/`topExpenseAmount` as well - the flat
     // tile and older clients read exactly these two fields.
+    //
+    // `category_name` (#3420): a category of one's own always has a row in
+    // `budget_categories` under its current name, including after a rename -
+    // unlike the key, the name is read fresh on every answer, not cached
+    // anywhere. A built-in category (`housing`, `food`, ...) has a row there
+    // too (the baseline seed's own, untranslated name), but the client ignores
+    // it: budgetCategoryLabel() in public/pages/dashboard/format.ts translates
+    // a built-in from its key first and only falls back to this name - and then
+    // the key itself - for a category this household made. Deleting a category
+    // leaves the key in past entries with no row to join, so the name is NULL.
     const topExpenses = db.prepare(`
-      SELECT category, SUM(amount) AS amount
-      FROM budget_entries
-      WHERE amount < 0 AND date BETWEEN ? AND ?${ownerClause} AND is_pending = 0 AND transfer_entry_id IS NULL
-      GROUP BY category
+      SELECT be.category, bc.name AS category_name, SUM(be.amount) AS amount
+      FROM budget_entries be
+      LEFT JOIN budget_categories bc ON bc.key = be.category
+      WHERE be.amount < 0 AND be.date BETWEEN ? AND ?${ownerClause} AND be.is_pending = 0 AND be.transfer_entry_id IS NULL
+      GROUP BY be.category, bc.name
       -- Two categories with the same sum: the name decides, not the scan order.
-      ORDER BY ABS(SUM(amount)) DESC, category ASC
+      ORDER BY ABS(SUM(be.amount)) DESC, be.category ASC
       LIMIT 5
     `).all(from, to, ...ownerParams) as TopExpenseRow[];
     const topExpense = topExpenses[0];
@@ -190,8 +204,9 @@ export function budgetOverviewSlice(
         balance: totals?.balance || 0,
         entryCount: totals?.entry_count || 0,
         topExpenseCategory: topExpense?.category || null,
+        topExpenseCategoryName: topExpense?.category_name || null,
         topExpenseAmount: Math.abs(topExpense?.amount || 0),
-        topExpenses: topExpenses.map((row) => ({ category: row.category, amount: Math.abs(row.amount || 0) })),
+        topExpenses: topExpenses.map((row) => ({ category: row.category, categoryName: row.category_name || null, amount: Math.abs(row.amount || 0) })),
         savingsGoal,
       },
     };

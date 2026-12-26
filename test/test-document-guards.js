@@ -356,7 +356,8 @@ test('save confirmations preserve the same editor across repeated gates and keep
         description: document.getElementById('gate-description'),
         closeCount: () => closeCount,
       };
-      modal.refreshDirtySnapshot();
+      const dirtyPart = '/components/modal/dirty.js';
+      (await import(dirtyPart)).refreshDirtySnapshot();
       window.saveGateTest.title.value = 'Unsaved title';
       window.saveGateTest.description.value = 'Unsaved multiline\nnotes';
     });

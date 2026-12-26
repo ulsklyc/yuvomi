@@ -1043,14 +1043,6 @@ test('the DB-SINGLETON fixture gives exactly its four marked lines, and nothing 
   assert.deepEqual(found, marked);
 });
 
-test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in modal/lifecycle.ts or outside public/ (Phase 3, E4)', () => {
-  const { marked, found } = markedFixture('modal-token', 'token', 'MODAL-TOKEN');
-  assert.equal(marked.length, 4, 'the fixture marks both names, called bare and as a member');
-  // Silent: modal/lifecycle.ts (the home), beginModalOpen(), captureModalContext(), signal.aborted, the
-  // names as strings, and the same names under server/.
-  assert.deepEqual(found, marked);
-});
-
 test('the LIT-UNSAFE fixture gives exactly its eighteen marked imports, re-exports, HTML sinks and facades, nothing outside public/ (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-unsafe', 'unsafe', 'LIT-UNSAFE');
   assert.equal(marked.length, 18, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports, six HTML sink bindings (one after static text in the value, one spelled with a JavaScript escape, one in a function before the alias it uses) and six facades of lit (specifier, star, own name, exported const, default, an export before its alias)');

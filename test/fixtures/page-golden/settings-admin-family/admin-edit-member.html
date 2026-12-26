@@ -407,7 +407,7 @@
                   Familienmitglieder
                 </h2>
                 <div class="settings-card" id="members-card">
-                  <ul class="row-divided settings-members" data-order-wired="1" data-popover-menus="true" id="members-list">
+                  <ul class="row-divided settings-members" data-popover-menus="true" id="members-list">
                     <li class="settings-member settings-member--orderable" data-id="1">
                       <div class="settings-avatar settings-avatar--sm" style="background: rgb(219, 39, 119);" title="Admin">
                         A
@@ -423,9 +423,20 @@
                           @admin · Familienmitglied · Systemadministrator
                         </span>
                       </div>
-                      <span aria-hidden="true" class="settings-member__slot">
-                      </span>
-                      <button aria-label="Reihenfolge ändern: Admin Ich, Position 1 von 6" class="row-action settings-member__drag" data-member-handle="1" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Admin" class="popover-menu__trigger row-action row-action--more" popovertarget="settings-member-menu-1" title="Weitere Aktionen für Admin" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="settings-member-menu-1" popover role="menu">
+                        <button class="popover-menu__item" data-action="reset-member-layout" data-name="Admin" data-reset-layout="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                          </i>
+                          <span>
+                            Layout von Admin zurücksetzen
+                          </span>
+                        </button>
+                      </div>
+                      <button aria-label="Reihenfolge ändern: Admin, Position 1 von 6" class="row-action settings-member__drag" data-member-handle="1" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                         <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                         </i>
                       </button>
@@ -447,6 +458,13 @@
                         </i>
                       </button>
                       <div class="popover-menu" id="settings-member-menu-4" popover role="menu">
+                        <button class="popover-menu__item" data-action="reset-member-layout" data-name="caregiver" data-reset-layout="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                          </i>
+                          <span>
+                            Layout von caregiver zurücksetzen
+                          </span>
+                        </button>
                         <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="4" data-name="caregiver" role="menuitem" type="button">
                           <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
                           </i>
@@ -477,6 +495,13 @@
                         </i>
                       </button>
                       <div class="popover-menu" id="settings-member-menu-3" popover role="menu">
+                        <button class="popover-menu__item" data-action="reset-member-layout" data-name="child" data-reset-layout="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                          </i>
+                          <span>
+                            Layout von child zurücksetzen
+                          </span>
+                        </button>
                         <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="3" data-name="child" role="menuitem" type="button">
                           <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
                           </i>
@@ -507,6 +532,13 @@
                         </i>
                       </button>
                       <div class="popover-menu" id="settings-member-menu-9" popover role="menu">
+                        <button class="popover-menu__item" data-action="reset-member-layout" data-name="helper" data-reset-layout="9" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                          </i>
+                          <span>
+                            Layout von helper zurücksetzen
+                          </span>
+                        </button>
                         <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="9" data-name="helper" role="menuitem" type="button">
                           <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
                           </i>
@@ -537,6 +569,13 @@
                         </i>
                       </button>
                       <div class="popover-menu" id="settings-member-menu-2" popover role="menu">
+                        <button class="popover-menu__item" data-action="reset-member-layout" data-name="member" data-reset-layout="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                          </i>
+                          <span>
+                            Layout von member zurücksetzen
+                          </span>
+                        </button>
                         <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="2" data-name="member" role="menuitem" type="button">
                           <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
                           </i>
@@ -567,6 +606,13 @@
                         </i>
                       </button>
                       <div class="popover-menu" id="settings-member-menu-5" popover role="menu">
+                        <button class="popover-menu__item" data-action="reset-member-layout" data-name="member_none" data-reset-layout="5" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                          </i>
+                          <span>
+                            Layout von member_none zurücksetzen
+                          </span>
+                        </button>
                         <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="5" data-name="member_none" role="menuitem" type="button">
                           <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
                           </i>
@@ -597,6 +643,13 @@
                         </i>
                       </button>
                       <div class="popover-menu" id="settings-member-menu-6" popover role="menu">
+                        <button class="popover-menu__item" data-action="reset-member-layout" data-name="member_read" data-reset-layout="6" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                          </i>
+                          <span>
+                            Layout von member_read zurücksetzen
+                          </span>
+                        </button>
                         <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="6" data-name="member_read" role="menuitem" type="button">
                           <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
                           </i>
@@ -627,6 +680,13 @@
                         </i>
                       </button>
                       <div class="popover-menu" id="settings-member-menu-7" popover role="menu">
+                        <button class="popover-menu__item" data-action="reset-member-layout" data-name="split_guest" data-reset-layout="7" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                          </i>
+                          <span>
+                            Layout von split_guest zurücksetzen
+                          </span>
+                        </button>
                         <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="7" data-name="split_guest" role="menuitem" type="button">
                           <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
                           </i>

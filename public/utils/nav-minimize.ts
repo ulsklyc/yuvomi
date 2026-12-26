@@ -59,6 +59,8 @@ export function watchNavCapsuleHeight(items: HTMLElement | null | undefined, roo
  *   - oben (`top` <= 8) und am Ende (Rest <= 2): immer ausgefahren
  *   - abwaerts >= NAV_MINIMIZE_DOWN, und nur aus einer Nutzergeste (`gesture`):
  *     ein Scroll-Restore oder `scrollIntoView` liest nicht
+ *   - nahe am Ende (Rest < NAV_MINIMIZE_REST) minimiert sie nicht mehr: ein
+ *     kurzer Wisch hoch und runter klappte sie ein und am Ende sofort aus (#3577)
  *   - aufwaerts >= NAV_MINIMIZE_UP: ausgefahren, auch im Nachschwung ohne
  *     Geste - sonst bliebe die Kapsel nach einem Wisch an den Anfang klein
  */
@@ -78,13 +80,14 @@ type NavMinimizeHandle = { nav: HTMLElement; expand: () => void; destroy: () => 
 
 
 export const NAV_MINIMIZE_UP = 16;
+export const NAV_MINIMIZE_REST = 240;
 
 export function nextNavMinimized(state: NavMinimizeState, { top, max, delta, gesture }: NavMinimizeStep): NavMinimizeState {
   if (top <= 8 || max - top <= 2) return { minimized: false, travel: 0 };
   if (!delta) return state;
   const travel = Math.sign(delta) === Math.sign(state.travel) ? state.travel + delta : delta;
   if (travel <= -NAV_MINIMIZE_UP) return { minimized: false, travel };
-  if (travel >= NAV_MINIMIZE_DOWN && gesture) return { minimized: true, travel };
+  if (travel >= NAV_MINIMIZE_DOWN && gesture && max - top >= NAV_MINIMIZE_REST) return { minimized: true, travel };
   return { minimized: state.minimized, travel };
 }
 

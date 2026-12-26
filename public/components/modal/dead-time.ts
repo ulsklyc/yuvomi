@@ -60,7 +60,7 @@ const POINTER_ACTIVATION_EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mou
  * ein Browser den Kompatibilitätsklick ohne Zeigerart schickt; nur auf
  * `detail` zu hören ließe `pointerdown` durch, das kein `detail` führt.
  */
-function _isPointerActivation(event: Partial<PointerEvent>): boolean {
+export function isPointerActivation(event: Partial<PointerEvent>): boolean {
   if (typeof event?.pointerType === 'string' && event.pointerType !== '') return true;
   return typeof event?.detail === 'number' && event.detail > 0;
 }
@@ -84,7 +84,7 @@ export function armPointerDeadTime(root: EventTarget, { now = () => performance.
   const openedAt = now();
   const swallow = (event: Event) => {
     if (now() - openedAt >= duration) return;
-    if (!_isPointerActivation(event)) return;
+    if (!isPointerActivation(event)) return;
     event.preventDefault?.();
     event.stopImmediatePropagation?.();
   };
