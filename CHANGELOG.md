@@ -14,12 +14,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Split Expenses, which now asks for the group. Split expenses can carry a budget subcategory, and
   category and subcategory travel with the handover.
 
+### Changed
+- **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
+  passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
+  sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
+  to skip the code. Signing in with a password and changing your passkeys ask for it as before.
+
 ### Fixed
+- **iCloud sync works without its address being entered** (#3743). With only name and app-specific
+  password in `.env`, the account counted as not set up. Apple's usual address is now the default;
+  an address you set comes first. **Installations with name and password but no address start
+  syncing with this update, in both directions.**
+- **Deleting a changed occurrence no longer deletes its whole CalDAV or iCloud series unasked**
+  (#3760). An occurrence that was moved or renamed on its own shares one entry with its series at
+  the provider, and deleting it took the series along. Yuvomi now offers to delete the whole series
+  and asks first; if you may not delete the series, it says so. Integrations get 409 with reason
+  `calendar_foreign_series_occurrence`. Deleting the series removes its changed occurrences at once.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
 - **Split expenses** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
+- **A deleted occurrence stays deleted when its series goes to CalDAV or iCloud** (#3761). The first
+  upload left the deleted days out, so they were back in the calendar there. A series uploaded
+  before this update keeps them; delete those days there.
+- **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
+  in Health and the row of today's birthday now show the same surface under the pointer as every
+  other row, and today's birthday also shows the press. On a phone-sized window the details button
+  of a document darkens its label under the pointer.
 
 ## [2.102.0] - 2026-12-26
 
