@@ -149,7 +149,7 @@ test('tokens stand in two lists, each row with what is known and the one thing t
     `${await sheet.t('settings.apiTokenExpires')}: ${await when('2099-01-02T10:00:00Z')}`,
     `${await sheet.t('settings.apiTokenLastUsed')}: ${await when('2026-10-01T08:00:00Z')}`, await sheet.t('settings.apiTokenActive')].join(' · '));
   assert.deepEqual((await texts(`${PAST} .settings-member__meta`)).map((line) => line.split(' · ').at(-1)), [await sheet.t('settings.apiTokenExpired'), await sheet.t('settings.apiTokenRevoked')]);
-  assert.equal((await sheet.see(REVOKE(1)))?.attrs['aria-label'], await sheet.t('settings.apiTokenRevoke'));
+  assert.equal((await sheet.see(REVOKE(1)))?.attrs['aria-label'], await sheet.t('settings.apiTokenRevokeNamed', { name: 'Calendar <b id="injected">' }));
   assert.equal((await sheet.see(MORE(3)))?.attrs['aria-label'], await sheet.t('common.moreActionsNamed', { name: 'Old' }));
   assert.deepEqual([await sheet.see(REVOKE(3)), await sheet.see(REMOVE(1))], [null, null]);
   assert.equal((await sheet.see('#api-token-inactive-section'))?.shown, true);
@@ -459,7 +459,7 @@ test('a tablet has its card: its devices, the photos and its own settings', asyn
     await sheet.t('settings.displayDeviceLastSeen', { when: await when('2026-10-01T08:00:00Z') }), await sheet.t('settings.displayDeviceNeverSeen'),
     await sheet.t('settings.displayDeviceRevokedAt', { when: await when('2026-10-02T08:00:00Z') }),
   ]);
-  assert.equal((await sheet.see(`${DEVICE(1)} button`))?.attrs['aria-label'], await sheet.t('settings.displayRevokeDevice'));
+  assert.equal((await sheet.see(`${DEVICE(1)} button`))?.attrs['aria-label'], await sheet.t('settings.displayRevokeNamed', { name: 'Hall <b id="injected">' }));
   assert.equal((await sheet.see(`${DEVICE(3)} .popover-menu__trigger`))?.attrs['aria-label'], await sheet.t('common.moreActionsNamed', { name: 'Old' }));
 
   assert.deepEqual([(await sheet.see('#display-screensaver-7'))?.checked, (await sheet.see('#display-screensaver-8'))?.checked], [true, false]);
@@ -601,7 +601,7 @@ test('a device is revoked, then removed, each after a question', async () => {
   const revoke = `${DEVICE(1)} [data-display-revoke]`;
   await press(revoke);
   const asked = await hands.answered(false);
-  for (const part of [await sheet.t('settings.displayRevokeConfirm'), await sheet.t('settings.displayRevokeDetail')]) assert.ok(asked.includes(part), asked);
+  for (const part of [await sheet.t('settings.displayRevokeConfirm', { name: 'Hall <b id="injected">' }), await sheet.t('settings.displayRevokeDetail')]) assert.ok(asked.includes(part), asked);
   assert.deepEqual(sheet.takeWrites(), []);
   const [display] = displays();
   sheet.answer('POST /displays/7/devices/1/revoke', { data: {} });
