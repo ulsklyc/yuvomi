@@ -1111,22 +1111,25 @@ test('The second copy comes while the removal waits: it is not taken out either'
   assert.equal(dav.objectNames(other).length, 1);
 });
 
-test('Only a changed occurrence lies twice: its series is not taken out either', async () => {
-  const other = oneMore();
-  await phoneSeries('phone@test');
-  // An invitation to that one day in the calendar read first, the series in the other.
-  const whole = dav.getObject(url, 'phone.ics').data;
-  dav.removeObject(url, 'phone.ics');
-  dav.putObject(url, 'invite.ics', whole.replace(/BEGIN:VEVENT[\s\S]*?END:VEVENT\r\n/, ''));
-  dav.putObject(other, 'phone.ics', whole);
-  await apple.sync();
-  const [series] = rows();
-  await put(series.id, { visibility: 'private', remove_from_icloud: true });
-  await idle();
-  await apple.sync();
-  await apple.sync();
-  assert.deepEqual([everyone(), rows().length, dav.objectNames(other)], [[], 2, ['phone.ics']]);
-});
+for (const first of ['the invitation', 'the series']) {
+  test(`Only a changed occurrence lies twice, ${first} read first: its series is not taken out either`, async () => {
+    const other = oneMore();
+    await phoneSeries('phone@test');
+    // An invitation to that one day in one calendar, the series in the other.
+    const whole = dav.getObject(url, 'phone.ics').data;
+    dav.removeObject(url, 'phone.ics');
+    const [inviteAt, seriesAt] = first === 'the invitation' ? [url, other] : [other, url];
+    dav.putObject(inviteAt, 'invite.ics', whole.replace(/BEGIN:VEVENT[\s\S]*?END:VEVENT\r\n/, ''));
+    dav.putObject(seriesAt, 'phone.ics', whole);
+    await apple.sync();
+    const [series] = rows();
+    await put(series.id, { visibility: 'private', remove_from_icloud: true });
+    await idle();
+    await apple.sync();
+    await apple.sync();
+    assert.deepEqual([everyone(), rows().length, dav.objectNames(seriesAt).includes('phone.ics')], [[], 2, true]);
+  });
+}
 
 test('Before a run has read every calendar the removal waits for it', async () => {
   const { id } = await twice();

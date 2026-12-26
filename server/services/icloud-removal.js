@@ -240,11 +240,30 @@ export function noteCopies(conn, addresses, { complete }) {
   if (JSON.stringify(copies) !== JSON.stringify(held.copies)) writeHeld(conn, { ...held, copies });
 }
 
+/**
+ * Die geänderten Vorkommen einer Serie, auch solche, deren Zeile die Adresse
+ * eines anderen Objekts trägt: liegt ein Tag zusätzlich als Einladung in einem
+ * zweiten Kalender, steht dort die zuletzt gelesene.
+ * @param {Connection} conn
+ * @param {any} event
+ * @returns {any[]}
+ */
+function occurrencesAnywhere(conn, event) {
+  if (!event.recurrence_rule) return outbound.occurrenceRowsOf(conn, event);
+  const uid = event.external_calendar_id;
+  return /** @type {any[]} */ (conn.prepare(`
+    SELECT * FROM calendar_events
+    WHERE external_source = 'apple' AND id <> ? AND substr(external_calendar_id, 1, length(?) + 2) = ? || '::'
+    ORDER BY id
+  `).all(event.id, uid, uid));
+}
+
 /** Liegt etwas aus dem Objekt dieses Termins noch woanders? null: das weiß noch niemand. */
 function liesElsewhere(/** @type {Connection} */ conn, /** @type {any} */ event) {
   const { copies } = readHeld(conn);
   if (copies === null) return null;
-  return [event, ...outbound.rowsOfSameObject(conn, event)].some((row) => copies.includes(row.external_calendar_id));
+  return [event, ...outbound.rowsOfSameObject(conn, event), ...occurrencesAnywhere(conn, event)]
+    .some((row) => copies.includes(row.external_calendar_id));
 }
 
 /** Ist dieses Konto gerade eingestellt? */
@@ -337,7 +356,7 @@ function followSeries(conn, series, { mayWidenAttachment }) {
   const level = (/** @type {any} */ row) => VISIBILITY_VALUES.indexOf(row.visibility);
   const people = /** @type {any[]} */ (conn.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').all(series.id))
     .map((row) => row.user_id);
-  for (const row of outbound.occurrenceRowsOf(conn, series)) {
+  for (const row of occurrencesAnywhere(conn, series)) {
     const narrowed = !everyoneSees(conn, row.id);
     const chosen = !!row.user_modified && narrowed;
     if (chosen && !sees(conn, row.id, series.created_by)) continue;

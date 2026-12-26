@@ -1406,6 +1406,7 @@ empty); without the field, for example after dragging, the marker stays.
 Making the event visible to everyone withdraws the removal. The changed occurrences take the creator,
 the visibility and the assignees of the series, new ones as well, except where someone chose a
 narrower visibility for one in Yuvomi; one the owner of the series cannot see stays entirely as it is.
+An occurrence that also lies in another calendar, as an invitation to that one day, follows as well.
 A sync target stored earlier at an occurrence is cleared. An occurrence edited in Yuvomi stays private
 when the series is opened again: in doubt, private. While the series itself has changes from Yuvomi,
 a fetch leaves its fields alone but still stores the days iCloud has cancelled or replaced. A calendar
