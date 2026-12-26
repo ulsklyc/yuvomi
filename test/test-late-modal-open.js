@@ -5,7 +5,7 @@
  *         public/pages/birthdays.js,
  *         calendar.js, contacts.js, documents.js, inventory.js, pantry.js,
  *         recipes.js, rewards.js, shopping.js, split-expenses.js, waste.js,
- *         public/settings/pages/admin-family.ts, modules-install.ts,
+ *         public/settings/pages/modules-install.ts,
  *         modules-rewards.ts
  *
  * DAS MUSTER: Viele Dialoge laden erst etwas (den vollen Kontakt, die
@@ -13,8 +13,8 @@
  * schliesst dabei, was im einzigen Modal-Slot liegt, mit force - hat der Nutzer
  * waehrend des Ladens einen anderen Dialog geoeffnet, sind dessen Eingaben weg;
  * hat er die Seite verlassen, geht der Dialog dort auf. Jeder dieser Wege haelt
- * deshalb den Kontext VOR der Anfrage fest (`captureModalContext()`) und
- * oeffnet nur, wenn er danach noch gilt (`isModalContextCurrent()`).
+ * deshalb seinen Oeffnungswunsch VOR der Anfrage fest (`beginModalOpen()`) und
+ * oeffnet nur, wenn er danach noch steht (`!wish.aborted`).
  *
  * WIE GEMESSEN WIRD: Der Loader-Stub von components/modal.js liest den Kontext
  * aus `__modalContextId`. Jeder Fall ruft den ECHTEN Oeffner, stellt den Kontext
@@ -54,7 +54,6 @@ const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
-const { __test: family } = await import('../public/settings/pages/admin-family.ts');
 const { __test: documents } = await import('../public/pages/documents/index.ts');
 const { __test: install } = await import('../public/settings/pages/modules-install.ts');
 const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.ts');
@@ -249,13 +248,6 @@ test('#1997: Abfall - Vorschau eines Zuordnungsprofils', async () => {
   } finally {
     document.createElement = echtesCreate;
   }
-});
-
-test('#1997: Mitglied bearbeiten - die Betreuenden laden erst', async () => {
-  await faehre('Mitglied bearbeiten', {
-    api: { get: async () => ({ data: {} }) },
-    oeffne: () => family.openEditMemberModal({ id: 2, display_name: 'Bo', role: 'member' }, { id: 1, role: 'admin' }, [], makeContainer()),
-  });
 });
 
 // Codex an #2132: tippt der Nutzer A und dann B, bevor eine der Anfragen

@@ -330,6 +330,7 @@ function authOidcPaths() {
       }),
       delete: op({
         summary: 'Remove the OIDC link of the current account',
+        description: 'Also ends the other browser sessions and the signed-in devices of the account. The current session stays.',
         tag: 'Auth',
         stateChanging: true,
         responses: {
@@ -346,7 +347,7 @@ function authOidcPaths() {
         summary: 'Start linking an OIDC account to the current account',
         tag: 'Auth',
         stateChanging: true,
-        description: 'Returns the provider authorization URL for the browser to follow. Deliberately a POST with CSRF protection: as a plain link, a forged request could attach an attacker-owned identity to the signed-in session.',
+        description: 'Returns the provider authorization URL for the browser to follow. Deliberately a POST with CSRF protection: as a plain link, a forged request could attach an attacker-owned identity to the signed-in session. Only a browser session can start it, not an API token.',
         responses: {
           200: { description: 'Authorization URL to follow' },
           404: { description: 'OIDC is not configured' },
@@ -740,6 +741,7 @@ function authUserPaths() {
         tag: 'Auth',
         description: 'Lists every account except wall displays: user administration, and the way clients name a person a record already stores. '
           + 'It is not a picker source: pickers read `GET /api/v1/family/members`. '
+          + '`phone`, `email` and `birth_date` follow the read rights to contacts and calendar, as there. '
           + 'A deactivated account (see `DELETE /api/v1/auth/users/{id}`) stays in this list, sorted after the active ones, '
           + 'with `deactivated_at` set to the moment it was deactivated; the field is `null` for an active account. '
           + 'Within the active and within the deactivated accounts the list follows the household member order (see `GET /api/v1/family/members`): '
@@ -958,7 +960,7 @@ function authDevicePaths() {
     '/api/v1/auth/users/{id}/devices/sign-out': {
       post: op({
         summary: 'Sign a member out of all devices',
-        description: 'Ends the member\'s signed-in devices and browser sessions, for example after a lost phone in a household without passwords. The answer says nothing about what ended: how many devices somebody has stays their own. Integration tokens stay. An administrator signing out themselves keeps the current session.',
+        description: 'Ends the member\'s signed-in devices and browser sessions, for example after a lost phone in a household without passwords. The answer says nothing about what ended: how many devices somebody has stays their own. Integration tokens stay. Calendar feeds that are on get a new address, so subscriptions have to be set up again. An administrator signing out themselves keeps the current session.',
         tag: 'Auth',
         admin: true,
         params: [idParam('id', 'User ID')],
@@ -1065,14 +1067,14 @@ const SSO_ONLY_REASONS = '`members_sso_email_required` (400, an account without 
 const CASE_REASONS = {
   '/api/v1/auth/me/sign-in-changes': { get: '`browser_session_required` (403, only a signed-in browser session can read sign-in changes)' },
   '/api/v1/auth/login': {
-    post: '`account_cannot_sign_in` (403, the account is deactivated or may not sign in), `password_login_disabled` (403, password login is turned off for this instance)',
+    post: '`account_cannot_sign_in` (403, the account is deactivated or may not sign in), `password_login_disabled` (403, password login is turned off for this instance), `json_required` (403, a browser sent a form; it signs in with JSON)',
   },
   '/api/v1/auth/2fa/enable': { post: `${INVALID_CODE}, `
     + '`no_pending_setup` (409, no setup was started), `already_enabled` (409, two-factor authentication is already turned on)' },
   // #1909: was die Anmeldeseite und das Konto-Blatt unterscheiden.
   '/api/v1/auth/2fa/verify': { post: '`two_factor_no_pending_sign_in` (401, no sign-in is waiting for a code, or it has expired), `account_cannot_sign_in` (403, the account is deactivated or may not sign in)' },
   '/api/v1/auth/2fa/setup': { post: '`already_enabled` (409, two-factor authentication is already turned on)' },
-  '/api/v1/auth/oidc/link/start': { post: '`oidc_not_configured` (404, SSO is not set up on this instance), `oidc_already_linked` (409, the account is already linked)' },
+  '/api/v1/auth/oidc/link/start': { post: '`browser_session_required` (403, only a signed-in browser session can link), `oidc_not_configured` (404, SSO is not set up on this instance), `oidc_already_linked` (409, the account is already linked)' },
   '/api/v1/auth/oidc/link': { delete: '`oidc_not_linked` (409, the account is not linked), `oidc_password_required` (409, the account has no password, so the link is its only way in), `last_sso_admin` (409, the last administrator linked to SSO cannot unlink while password login is off)' },
   '/api/v1/auth/2fa/disable': { post: `${INVALID_CODE}, ${NOT_ENABLED}` },
   '/api/v1/auth/2fa/recovery-codes': { post: `${INVALID_CODE}, ${NOT_ENABLED}` },

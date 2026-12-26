@@ -120,7 +120,8 @@ const pointerClick = (target, pointerType = 'mouse') => makeEvent('click', { tar
 /** Ein per Tastatur ausgeloester Klick: leere Zeigerart, detail 0. */
 const keyboardClick = (target) => makeEvent('click', { target, pointerType: '', detail: 0 });
 
-const { armPointerDeadTime, openModal, closeModal, whenModalClosed, captureModalContext, captureOpenContext, isModalContextCurrent, askOverModal, isOwnModalOpen } = await import('../public/components/modal.js');
+const { armPointerDeadTime } = await import('../public/components/modal/dead-time.ts');
+const { openModal, closeModal, whenModalClosed, captureModalContext, beginModalOpen, askOverModal, isOwnModalOpen } = await import('../public/components/modal.js');
 
 // --------------------------------------------------------
 // 1) Die Sperre selbst - mit eigener Uhr, ohne openModal
@@ -288,7 +289,14 @@ function openDialog({ openedAt = 0, pointerDeadTime = true } = {}) {
     get chosen() { return chosen; },
     get closed() { return closed; },
     tap(ms, event = pointerClick(button)) { at(ms); dispatch(overlay, button, event); },
-    backdrop(ms) { at(ms); dispatch(overlay, overlay, pointerClick(overlay)); },
+    // Wie im Browser: erst der Druck, dann der Klick (#3636).
+    backdrop(ms) {
+      at(ms);
+      dispatch(overlay, overlay, makeEvent('mousedown', { target: overlay, detail: 1 }));
+      dispatch(overlay, overlay, pointerClick(overlay));
+    },
+    /** @param {number} ms */
+    backdropWithoutPointer(ms) { at(ms); dispatch(overlay, overlay, keyboardClick(overlay)); },
     escape(ms) { at(ms); document._fire('keydown', makeEvent('keydown', { key: 'Escape' })); },
   };
 }
@@ -323,6 +331,13 @@ test('Escape kommt auch im Fenster an', async () => {
   const dialog = openDialog();
   dialog.escape(60);
   assert.equal(dialog.closed, true, 'Escape blieb waehrend der Totzeit wirkungslos');
+});
+
+test('#3636: ein Klick ohne Zeiger auf den Hintergrund schliesst, auch ohne Druck davor', async () => {
+  installDocument();
+  const dialog = openDialog();
+  dialog.backdropWithoutPointer(500);
+  assert.equal(dialog.closed, true, 'Hilfstechnik klickt ohne mousedown');
 });
 
 test('die Totzeit liegt VOR dem Overlay-Schliesser, nicht dahinter', async () => {
@@ -665,8 +680,8 @@ test('Erfolgsantwort, waehrend der eigene Dialog unter einer Rueckfrage geparkt 
   assert.equal(a.closed, true, 'der gespeicherte Dialog blieb nach dem Abbrechen der Rueckfrage offen');
 });
 
-test('Fehlerantwort, waehrend der eigene Dialog geparkt liegt: isModalContextCurrent sagt schon "nicht aktuell", closeModal({ context }) schliesst ihn beim Zurueckholen', async () => {
-  // Der Fehlerweg der Dokumente fragte vor dem Schliessen isModalContextCurrent().
+test('Fehlerantwort, waehrend der eigene Dialog geparkt liegt: das Signal des Kontexts ist schon gefallen, closeModal({ context }) schliesst ihn beim Zurueckholen', async () => {
+  // Der Fehlerweg der Dokumente fragte vor dem Schliessen, ob der Kontext noch gilt.
   // Die Rueckfrage laeuft selbst durch openModal() und loest den Kontext damit
   // ab - der geparkte Dialog galt als fremd, blieb nach "Abbrechen" offen und
   // zeigte ein Ziel, das es nicht mehr gibt. Beide Haelften stehen hier am echten
@@ -680,7 +695,7 @@ test('Fehlerantwort, waehrend der eigene Dialog geparkt liegt: isModalContextCur
   let frageZuDurchFehler = null;
   await askOverModal(async () => {
     const frage = openDialog({ openedAt: 1000 });
-    aktuellWaehrendGeparkt = isModalContextCurrent(dialog);
+    aktuellWaehrendGeparkt = !dialog.signal.aborted;
     await closeModal({ force: true, context: dialog }); // die 404 kommt an
     frageZuDurchFehler = frage.closed;
     await closeModal({ force: true }); // "Abbrechen"
@@ -713,22 +728,22 @@ test('Oeffnungswuensche: der neueste gilt, in welcher Reihenfolge die Antworten 
   withLocation();
   globalThis.matchMedia = () => ({ matches: true });
   // A antwortet zuerst: A ist abgeloest, B oeffnet.
-  const a = captureOpenContext();
-  const b = captureOpenContext();
-  assert.equal(isModalContextCurrent(a), false, 'A oeffnet, obwohl danach B gewaehlt wurde');
-  assert.equal(isModalContextCurrent(b), true, 'B, der zuletzt gewaehlte, darf nicht oeffnen');
+  const a = beginModalOpen();
+  const b = beginModalOpen();
+  assert.equal(a.aborted, true, 'A oeffnet, obwohl danach B gewaehlt wurde');
+  assert.equal(b.aborted, false, 'B, der zuletzt gewaehlte, darf nicht oeffnen');
   openDialog({ openedAt: 0 });
-  assert.equal(isModalContextCurrent(b), false, 'nach dem Oeffnen gilt die neue Generation');
+  assert.equal(b.aborted, true, 'nach dem Oeffnen gilt der Wunsch weiter');
   // B antwortet zuerst und oeffnet: A kommt danach nicht mehr durch.
-  const c = captureOpenContext();
-  const d = captureOpenContext();
-  assert.equal(isModalContextCurrent(d), true);
+  const c = beginModalOpen();
+  const d = beginModalOpen();
+  assert.equal(d.aborted, false);
   openDialog({ openedAt: 1000 });
-  assert.equal(isModalContextCurrent(c), false, 'der aeltere Wunsch oeffnet ueber dem neueren');
+  assert.equal(c.aborted, true, 'der aeltere Wunsch oeffnet ueber dem neueren');
   // Ein Schliess-Kontext kennt keine Reihe: ein Oeffnungswunsch loest ihn nicht ab.
   const schliessen = captureModalContext();
-  captureOpenContext();
-  assert.equal(isModalContextCurrent(schliessen), true, 'ein Oeffnungswunsch macht einen Schliess-Kontext ungueltig');
+  beginModalOpen();
+  assert.equal(schliessen.signal.aborted, false, 'ein Oeffnungswunsch macht einen Schliess-Kontext ungueltig');
   await closeModal({ force: true });
 });
 

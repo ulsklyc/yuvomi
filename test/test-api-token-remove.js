@@ -22,10 +22,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { settingsLeafSource } from './page-files.js';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
-import { installMiniDom, MiniElement } from './mini-dom.js';
+import { installMiniDom, MiniElement, MiniText } from './mini-dom.js';
+import { markupOf, miniDomTakesLitNodes } from './lit-markup.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'api-token-remove',
@@ -305,6 +305,7 @@ test('der Katalog nennt beide Routen mit ihrer Absage, und DELETE bleibt der Wid
 // Oberflaeche: API-Zugang
 // --------------------------------------------------------
 const restoreDom = installMiniDom();
+miniDomTakesLitNodes({ MiniElement, MiniText });
 test.after(restoreDom);
 const page = await import('../public/settings/pages/admin-api.ts');
 
@@ -361,7 +362,12 @@ test('die Liste teilt sich: aktive oben mit Widerrufen, tote im zweiten Abschnit
     assert.doesNotMatch(active + inactive, /<button[^>]*\sdisabled/, 'kein gesperrter Knopf mehr als Platzhalter');
 
     // Der Kanon der Zeilenaktion (utils/row-action.ts), und der Name nennt das Token.
-    assert.match(inactive, /<button type="button" class="row-action row-action--danger" aria-label="common\.removeNamed\{&quot;name&quot;:&quot;Widerrufen&quot;\}" data-remove-api-token="3"/);
+    assert.match(active, /<button type="button" class="row-action" aria-label="settings\.apiTokenRevoke" data-revoke-api-token="1" data-name="Aktiv"><i data-lucide="ban" aria-hidden="true"><\/i><\/button>/);
+    assert.doesNotMatch(active, /btn--danger-outline|btn--icon/);
+    // #1800: Entfernen steht als Eintrag im Mehr-Knopf der Zeile, der das Token nennt.
+    assert.doesNotMatch(inactive, /row-action--danger/, 'kein dauerhaft sichtbarer Papierkorb');
+    assert.match(inactive, /class="row-action row-action--more popover-menu__trigger"[\s\S]*?aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Widerrufen&quot;\}"/);
+    assert.match(inactive, /<button type="button" role="menuitem"\s+class="popover-menu__item popover-menu__item--danger"\s+data-action="remove-api-token" data-remove-api-token="3"/);
     assert.match(active, /aria-label="settings\.apiTokenRevoke"/);
     // Der Zustand steht weiter in der Zeile: der Abschnitt sagt "nicht mehr", die Zeile sagt warum.
     assert.match(inactive, /settings\.apiTokenRevoked/);
@@ -433,47 +439,300 @@ test('ein Tokenname mit Markup bleibt Text, auch am Entfernen-Knopf', () => {
   const container = fakeContainer();
   page.renderApiTokenList(container, [{ ...TOKENS[2], name: '"><img src=x onerror=alert(1)>' }]);
   const html = container.nodes['#api-token-inactive-list'].innerHTML;
-  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /settings-member__name">"&gt;&lt;img src=x onerror=alert\(1\)&gt;<\/span>/);
+  assert.match(html, /data-name="&quot;>/, 'the quote does not end the attribute');
   assert.match(html, /data-remove-api-token="3"/);
 });
 
-const read = (rel) => settingsLeafSource(rel);
+// Die Rueckfragen, die Absagen und das Nachladen beider Blaetter: test-settings-admin-access-browser.js.
+test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile', async () => {
+  const displaysPage = await import('../public/settings/pages/admin-displays.ts');
+  const display = { id: 8, display_name: 'Flur' };
+  const pairedHtml = markupOf(displaysPage.__test.renderDevice(display, { id: 1, label: 'Kueche', last_seen_at: null, revoked_at: null }));
+  const revokedHtml = markupOf(displaysPage.__test.renderDevice(display, { id: 2, label: 'Alt', last_seen_at: null, revoked_at: '2026-10-01T08:00:00Z' }));
 
-test('die Seite: zwei Abschnitte mit Titel, Entfernen fragt vorher und liest den Grund der Absage', () => {
-  const source = read('../public/settings/pages/admin-api.ts');
-  const section = source.slice(source.indexOf('id="api-token-inactive-section"'));
-  assert.match(section, /^id="api-token-inactive-section" hidden>\s*<h2 class="settings-section__title">\$\{t\('settings\.apiTokensInactiveTitle'\)\}<\/h2>/,
-    'der zweite Abschnitt traegt den Abschnittstitel der Einstellungsseiten und startet verborgen');
-  assert.equal(source.match(/<section class="settings-section"/g).length, 2);
+  assert.match(pairedHtml, /class="settings-member"/);
+  assert.match(pairedHtml, /class="settings-member__info"/);
+  assert.match(pairedHtml, /<button type="button" class="row-action" aria-label="settings\.displayRevokeDevice" data-display-revoke="8" data-device="1"><i data-lucide="ban" aria-hidden="true"><\/i><\/button>/);
+  assert.doesNotMatch(pairedHtml, /data-display-remove-device|btn--secondary|btn--ghost|settings-members__item/);
 
-  const handler = source.slice(source.indexOf("closest('[data-remove-api-token]')"));
-  const call = handler.slice(handler.indexOf('confirmModal('), handler.indexOf('api.post('));
-  assert.match(call, /settings\.apiTokenRemoveConfirm/);
-  assert.match(call, /danger: true/);
-  assert.match(call, /detail: t\('settings\.apiTokenRemoveDetail'\)/);
-  assert.match(handler, /api\.post\(`\/auth\/api-tokens\/\$\{id\}\/remove`/);
-  assert.match(handler, /reason === 'api_token_active'/);
-  assert.match(handler, /settings\.apiTokenRemoveActive/);
-  // Kein Rueckgaengig: die Zeile samt Hash ist weg.
-  assert.doesNotMatch(handler, /scheduleUndoableDelete|undo/i);
+  assert.match(revokedHtml, /class="settings-member"/);
+  assert.match(revokedHtml, /class="row-action row-action--more/);
+  assert.match(revokedHtml, /data-display-remove-device="8"/);
+  assert.match(revokedHtml, /data-device="2"/);
+  assert.match(revokedHtml, /popover-menu__item--danger/);
+  assert.doesNotMatch(revokedHtml, /data-display-revoke|btn--secondary|btn--ghost|settings-members__item/);
 });
 
-test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile, mit Rueckfrage und Grund', () => {
-  const source = read('../public/settings/pages/admin-displays.ts');
-  const row = source.slice(source.indexOf('function renderDevice'), source.indexOf('function renderDisplay('));
-  const [whenRevoked, whenPaired] = row.slice(row.indexOf('${revoked ? `')).split('` : `');
-  assert.match(whenRevoked, /data-display-remove-device=/);
-  assert.doesNotMatch(whenRevoked, /data-display-revoke=/);
-  assert.match(whenPaired, /data-display-revoke=/);
-  assert.doesNotMatch(whenPaired, /data-display-remove-device=/);
+test('earliestActiveTokenExpiry: waehlt den naechsten kuenftigen Ablauf aktiver Tokens', () => {
+  assert.equal(typeof page.earliestActiveTokenExpiry, 'function');
+  assert.equal(page.MAX_TIMEOUT_MS, 2_147_483_647);
+  const items = [
+    { id: 1, expires_at: null, revoked_at: null, active: true },
+    { id: 2, expires_at: '2026-10-06T12:00:00Z', revoked_at: null, active: true },
+    { id: 3, expires_at: '2026-10-06T12:05:00Z', revoked_at: '2026-10-06T11:00:00Z', active: false },
+    { id: 4, expires_at: '2026-10-06T12:02:00Z', revoked_at: null, active: false },
+    { id: 5, expires_at: '2026-10-06T12:10:00Z', revoked_at: null, active: true },
+    { id: 6, expires_at: '2026-10-06T12:03:00Z', revoked_at: null, active: true },
+    { id: 7, expires_at: 'not-a-date', revoked_at: null, active: true },
+  ];
+  assert.equal(page.earliestActiveTokenExpiry(items, NOW), Date.parse('2026-10-06T12:03:00Z'));
+  assert.equal(page.earliestActiveTokenExpiry(items.slice(0, 4), NOW), null);
+});
 
-  const handler = source.slice(source.indexOf("closest('[data-display-remove-device]')"), source.indexOf("closest('[data-display-delete]')"));
-  const call = handler.slice(handler.indexOf('confirmModal('), handler.indexOf('api.post('));
-  assert.match(call, /danger: true/);
-  assert.match(call, /detail: t\('settings\.displayRemoveDeviceDetail'\)/);
-  assert.match(handler, /\/devices\/\$\{remove\.dataset\.device\}\/remove`/);
-  assert.match(handler, /reason === 'display_device_active'/);
-  assert.match(handler, /settings\.displayRemoveDeviceActive/);
+/**
+ * @param {any[]} initial
+ * @param {(path: string) => Promise<any>} apiGet
+ */
+const makeHarness = (initial, apiGet) => {
+  const container = fakeContainer();
+  const list = /** @type {MiniElement & { isConnected: boolean }} */ (container.nodes['#api-token-list']);
+  list.isConnected = true;
+  let currentTime = NOW;
+  let tokens = [...initial];
+  let nextTimerId = 1;
+  /** @type {Map<number, { fn: () => void, delay: number }>} */
+  const timers = new Map();
+  /** @type {Map<string, () => void>} */
+  const listeners = new Map();
+  const doc = {
+    visibilityState: 'hidden',
+    addEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { listeners.set(type, fn); },
+    removeEventListener: (/** @type {string} */ type, /** @type {() => void} */ fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
+  };
+  const ctrl = page.__test.bindTokenFreshness(container, {
+    list,
+    getTokens: () => tokens,
+    setTokens: (/** @type {any[]} */ next) => { tokens = next; },
+    apiGet,
+    doc,
+    now: () => currentTime,
+    schedule: (/** @type {() => void} */ fn, /** @type {number} */ delay) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    cancel: (/** @type {unknown} */ id) => { timers.delete(/** @type {number} */ (id)); },
+  });
+  return {
+    container,
+    list,
+    doc,
+    timers,
+    listeners,
+    ctrl,
+    getTokens: () => tokens,
+    setTokens: (/** @type {any[]} */ next) => { tokens = next; },
+    setTime: (/** @type {number} */ value) => { currentTime = value; },
+  };
+};
+
+test('bindTokenFreshness: Timer, 32-Bit-Clamp, visibilitychange, Cleanup und Stale-Guard', async () => {
+  assert.equal(typeof page.__test.bindTokenFreshness, 'function');
+  // Far-future expiry is clamped to MAX_TIMEOUT_MS and reschedules without fetching.
+  const farExpiry = new Date(NOW + page.MAX_TIMEOUT_MS + 10_000).toISOString();
+  let calls = 0;
+  const far = makeHarness([{ ...TOKENS[0], id: 10, expires_at: farExpiry, active: true }], async () => {
+    calls += 1;
+    return { data: [] };
+  });
+  assert.equal(far.timers.size, 1);
+  const firstFar = [...far.timers.values()][0];
+  assert.equal(firstFar.delay, page.MAX_TIMEOUT_MS);
+  far.setTime(NOW + page.MAX_TIMEOUT_MS);
+  far.timers.clear();
+  firstFar.fn();
+  assert.equal(calls, 0);
+  assert.equal([...far.timers.values()][0].delay, 10_000);
+  far.ctrl.dispose();
+  assert.equal(far.timers.size, 0);
+  assert.equal(far.listeners.size, 0);
+
+  // Exact expiry refreshes, moves token to inactive, and skips clock-skewed <= now tokens.
+  const soonIso = new Date(NOW + 5_000).toISOString();
+  const nextIso = new Date(NOW + 20_000).toISOString();
+  let step = 0;
+  const expiry = makeHarness([
+    { ...TOKENS[0], id: 20, name: 'Bald', expires_at: soonIso, active: true },
+    { ...TOKENS[0], id: 21, name: 'Spaeter', expires_at: nextIso, active: true },
+  ], async () => {
+    step += 1;
+    return {
+      data: [
+        { ...TOKENS[0], id: 20, name: 'Bald', expires_at: soonIso, active: false },
+        { ...TOKENS[0], id: 21, name: 'Spaeter', expires_at: nextIso, active: true },
+      ],
+    };
+  });
+  assert.equal([...expiry.timers.values()][0].delay, 5_000);
+  expiry.setTime(NOW + 5_000);
+  const soonTimer = [...expiry.timers.values()][0];
+  expiry.timers.clear();
+  soonTimer.fn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(step, 1);
+  assert.deepEqual(ids(expiry.container.nodes['#api-token-list'].innerHTML, 'data-api-token-id'), [21]);
+  assert.deepEqual(ids(expiry.container.nodes['#api-token-inactive-list']?.innerHTML ?? '', 'data-api-token-id'), [20]);
+  assert.equal([...expiry.timers.values()][0].delay, 15_000);
+  expiry.ctrl.dispose();
+
+  // Browser clock ahead of server (active: true with expires_at <= now): asked again, but never in a tight loop.
+  let skewCalls = 0;
+  const skewed = makeHarness([
+    { ...TOKENS[0], id: 22, expires_at: soonIso, active: true },
+  ], async () => {
+    skewCalls += 1;
+    return { data: [{ ...TOKENS[0], id: 22, expires_at: soonIso, active: true }] };
+  });
+  skewed.setTime(NOW + 5_000);
+  const skewTimer = [...skewed.timers.values()][0];
+  skewed.timers.clear();
+  skewTimer.fn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(skewCalls, 1);
+  /** @type {number[]} */
+  const waits = [];
+  for (let time = NOW + 5_000; skewed.timers.size; ) {
+    const [retry] = skewed.timers.values();
+    waits.push(retry.delay);
+    skewed.timers.clear();
+    skewed.setTime(time += retry.delay);
+    retry.fn();
+    await new Promise((r) => setImmediate(r));
+  }
+  assert.deepEqual(waits, Array(page.MAX_RETRIES).fill(page.RETRY_MS));
+  assert.equal(skewCalls, 1 + page.MAX_RETRIES);
+  skewed.ctrl.dispose();
+
+  // A failed read is tried again, and an open row menu waits for the next read instead of being drawn away.
+  let reads = 0;
+  const late = makeHarness([{ ...TOKENS[0], id: 23, expires_at: soonIso, active: true }], async () => {
+    reads += 1;
+    if (reads === 1) throw new Error('offline');
+    return { data: [{ ...TOKENS[0], id: 23, expires_at: soonIso, active: false }] };
+  });
+  const fire = async () => {
+    const [timer] = late.timers.values();
+    late.timers.clear();
+    late.setTime(NOW + 5_000 + reads * page.RETRY_MS);
+    timer.fn();
+    await new Promise((r) => setImmediate(r));
+  };
+  await fire();
+  late.container.nodes[':popover-open'] = /** @type {any} */ ({ addEventListener() {}, removeEventListener() {} });
+  await fire();
+  assert.equal(late.getTokens()[0].active, true, 'the open menu keeps its row');
+  delete late.container.nodes[':popover-open'];
+  let kept = 0;
+  /** @type {any} */ (globalThis).__renderKeepingFocus = () => { kept += 1; };
+  // The focus sits on "Revoke" of the row that is about to move to the other list.
+  let rowFocus = 0;
+  /** @type {any} */ (late.doc).activeElement = { closest: () => ({ dataset: { apiTokenId: '23' } }) };
+  late.container.nodes['[data-api-token-id="23"] button'] = /** @type {any} */ ({ focus: () => { rowFocus += 1; } });
+  await fire();
+  delete /** @type {any} */ (globalThis).__renderKeepingFocus;
+  assert.equal(kept, 1, 'the redraw carries the focus');
+  assert.equal(rowFocus, 1, 'a row that moved keeps the focus on its own button');
+  assert.equal(reads, 3);
+  assert.equal(late.getTokens()[0].active, false);
+  assert.equal(late.timers.size, 0);
+  late.ctrl.dispose();
+
+  // visibilitychange only fetches when visible, and out-of-order responses lose to newer ones.
+  /** @type {Array<(value: any) => void>} */
+  const pending = [];
+  const vis = makeHarness([{ ...TOKENS[0], id: 30, expires_at: null, active: true }], () => new Promise((resolve) => {
+    pending.push(resolve);
+  }));
+  vis.doc.visibilityState = 'hidden';
+  vis.listeners.get('visibilitychange')?.();
+  assert.equal(pending.length, 0);
+  vis.doc.visibilityState = 'visible';
+  vis.listeners.get('visibilitychange')?.();
+  vis.listeners.get('visibilitychange')?.();
+  assert.equal(pending.length, 2);
+  pending[1]({ data: [{ ...TOKENS[0], id: 31, name: 'Neu', expires_at: null, active: true }] });
+  await new Promise((r) => setImmediate(r));
+  pending[0]({ data: [{ ...TOKENS[0], id: 32, name: 'Alt', expires_at: null, active: true }] });
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(ids(vis.container.nodes['#api-token-list'].innerHTML, 'data-api-token-id'), [31]);
+
+  // Local mutation sync invalidates an in-flight GET.
+  vis.listeners.get('visibilitychange')?.();
+  assert.equal(pending.length, 3);
+  vis.setTokens([{ ...TOKENS[0], id: 33, name: 'Lokal', expires_at: null, active: true }]);
+  vis.ctrl.sync();
+  pending[2]({ data: [{ ...TOKENS[0], id: 34, name: 'Veraltet', expires_at: null, active: true }] });
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(vis.getTokens().map((t) => t.id), [33]);
+
+  // Detached container cleans up and ignores late responses.
+  vis.listeners.get('visibilitychange')?.();
+  assert.equal(pending.length, 4);
+  vis.list.isConnected = false;
+  pending[3]({ data: [{ ...TOKENS[0], id: 35, name: 'Weg', expires_at: null, active: true }] });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(vis.listeners.size, 0);
+  assert.deepEqual(vis.getTokens().map((t) => t.id), [33]);
+});
+
+/** Runs the one timer that is planned, at its time. @param {ReturnType<typeof makeHarness>} page_ @param {number} time */
+async function ring(page_, time) {
+  const [timer] = page_.timers.values();
+  page_.timers.clear();
+  page_.setTime(time + timer.delay);
+  timer.fn();
+  await new Promise((r) => setImmediate(r));
+  return time + timer.delay;
+}
+
+test('a retry counts when it asks, not when it is planned (#3709)', async () => {
+  const past = new Date(NOW - 1_000).toISOString();
+  let asked = 0;
+  const overdue = { ...TOKENS[0], id: 40, expires_at: past, active: true };
+  const list = makeHarness([overdue], async () => { asked += 1; return { data: [overdue] }; });
+  for (let change = 0; change < page.MAX_RETRIES * 2; change += 1) list.ctrl.sync();
+  assert.equal(list.timers.size, 1, 'local changes use up nothing');
+  let time = NOW;
+  while (list.timers.size) time = await ring(list, time);
+  assert.equal(asked, page.MAX_RETRIES, 'and the budget still ends');
+  list.ctrl.dispose();
+});
+
+test('an answer held back by an open menu is asked for again when the menu closes (#3709)', async () => {
+  let asked = 0;
+  const next = { ...TOKENS[0], id: 51, name: 'Elsewhere', active: true };
+  const list = makeHarness([{ ...TOKENS[0], id: 50, active: true }], async () => { asked += 1; return { data: [next] }; });
+  /** @type {Set<(event: { newState: string }) => void>} */
+  const heard = new Set();
+  const menu = {
+    addEventListener: (/** @type {string} */ type, /** @type {any} */ fn) => { assert.equal(type, 'toggle'); heard.add(fn); },
+    removeEventListener: (/** @type {string} */ _type, /** @type {any} */ fn) => { heard.delete(fn); },
+  };
+  const toggled = async (/** @type {string} */ newState) => {
+    for (const fn of [...heard]) fn({ newState });
+    await new Promise((r) => setImmediate(r));
+  };
+  const back = async () => { list.listeners.get('visibilitychange')?.(); await new Promise((r) => setImmediate(r)); };
+  list.doc.visibilityState = 'visible';
+  list.container.nodes[':popover-open'] = /** @type {any} */ (menu);
+  await back();
+  await back();
+  assert.deepEqual([asked, list.getTokens()[0].id, heard.size], [2, 50, 1], 'one ear on the menu, however often it was in the way');
+  // The browser tells of the opening late, the answer may be faster.
+  await toggled('open');
+  assert.equal(asked, 2);
+  delete list.container.nodes[':popover-open'];
+  await toggled('closed');
+  assert.deepEqual([asked, list.getTokens()[0].id, heard.size], [3, 51, 0]);
+
+  // A sheet that was left does not ask any more.
+  list.container.nodes[':popover-open'] = /** @type {any} */ (menu);
+  list.setTokens([]);
+  await back();
+  list.ctrl.dispose();
+  await toggled('closed');
+  assert.deepEqual([asked, heard.size], [4, 0]);
 });
 
 test('jeder neue Satz steht in jeder Sprache, uebersetzt und ohne Gedankenstrich', () => {

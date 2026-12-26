@@ -19,6 +19,7 @@ import type { Database as ReadDatabase } from '../authorize/index.ts';
 import type { TxDatabase } from '../db/tx.ts';
 import { withTx } from '../db/tx.ts';
 import { nextDueAfterCompletion } from './recurrence.js';
+import { forgetReminderDeliveries } from './reminder-delivery-log.js';
 import { releaseTaskEarnings } from './rewards.js';
 import { syncTaskCompletion } from './task-completions.js';
 import {
@@ -75,6 +76,12 @@ export function countsFromCompletion(task: {
   return task.is_routine ? !routineMovesOn(task.recurrence_rule) : !!task.recurrence_from_completion;
 }
 
+/** The turn a routine due on `due` stands on today: itself while it has not passed, waits, or the series has ended. */
+export function currentTurn(due: string, rule: string | null, today: string): string {
+  if (!rule || due >= today || !routineMovesOn(rule)) return due;
+  return nextDueAfterCompletion({ anchorDate: due, rule, completedOn: today }) ?? due;
+}
+
 /**
  * Move every open routine whose turn has passed on to its current one. Safe to
  * call as often as wanted: a routine that is up to date is left alone.
@@ -89,10 +96,9 @@ export function moveRoutinesOn(d: Database, today: string = todayKey(d)): number
 
   let moved = 0;
   for (const task of behind) {
-    if (!task.recurrence_rule || !routineMovesOn(task.recurrence_rule)) continue;
-    const next = nextDueAfterCompletion({ anchorDate: task.due_date, rule: task.recurrence_rule, completedOn: today });
-    const days = next ? daysBetweenDateKeys(task.due_date, next) : null;
-    if (!next || !days) continue; // the series has ended: it stays on its last day
+    const next = currentTurn(task.due_date, task.recurrence_rule, today);
+    const days = daysBetweenDateKeys(task.due_date, next);
+    if (!days) continue;
     withTx(d, () => {
       const later = (date: string | null) => (date ? shiftDateKey(date, days) : null);
       d.prepare('UPDATE tasks SET due_date = ?, start_date = ? WHERE id = ?')
@@ -126,8 +132,7 @@ function carryReminders(d: Database, taskId: number, days: number): void {
     const at = shiftRemindAt(String(row.remind_at), days, zone);
     if (!at) continue;
     d.prepare('UPDATE reminders SET remind_at = ?, pushed_at = NULL, dismissed = 0 WHERE id = ?').run(at, row.id);
-    // The delivery log is per reminder row and a sent entry is never sent again.
-    d.prepare('DELETE FROM notification_deliveries WHERE reminder_id = ?').run(row.id);
+    forgetReminderDeliveries(d, row.id);
   }
 }
 

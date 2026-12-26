@@ -18,7 +18,7 @@ import '/components/category-manager/index.ts';
 import '/components/tag-manager.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { normalizeTagList } from '/utils/task-fields.ts';
-import { openTaskDetail } from '/components/task-detail.ts';
+import { openTaskDetail } from '/components/task-detail/index.ts';
 import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly, actingAsDisplay } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';

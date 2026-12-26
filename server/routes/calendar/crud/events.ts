@@ -69,8 +69,8 @@ import {
   ATTACHMENT_CHANGE_REFUSAL,
   caldavTarget,
   caldavTargetOffered,
-  googleTarget,
-  outlookTarget,
+  googleTargetOffered,
+  outlookTargetOffered,
   parseAssignedTo,
   setEventAssignments,
   serializeEvent,
@@ -257,8 +257,8 @@ function registerEventCreateRoute(router: any) {
       // Erst die Form, dann der Inhalt: ein Paar aus der eingeschalteten Auswahl (#1860).
       const vCaldavForm = caldavTarget(req.body);
       const vCaldav: any = vCaldavForm.error ? vCaldavForm : caldavTargetOffered(db.get(), vCaldavForm.value as any);
-      const vGoogle = googleTarget(req.body);
-      const vOutlook: any = outlookTarget(req.body);
+      const vGoogle = googleTargetOffered(db.get(), req.body);
+      const vOutlook: any = outlookTargetOffered(db.get(), req.body);
       const vLocalCalendar = validateCalendarId(db.get(), req.body.local_calendar_id);
       // Eine Person ohne Konto lief bis in den Fremdschluessel von
       // `event_assignments` (500); dieselbe Pruefung wie an den Vorkommen (#2810).
@@ -596,12 +596,12 @@ function eventUpdateFields(req: any, row: any, vAttachment: any) {
   if (vCaldav && !vCaldav.error) checks.push(caldavTargetOffered(db.get(), vCaldav.value, row));
   // Google-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
   const googleProvided = req.body.target_google_calendar_id !== undefined;
-  const vGoogle = googleProvided ? googleTarget(req.body) : null;
+  const vGoogle = googleProvided ? googleTargetOffered(db.get(), req.body, row) : null;
   if (vGoogle) checks.push(vGoogle);
   // Outlook-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
   const outlookProvided = req.body.target_outlook_account_id !== undefined
     || req.body.target_outlook_calendar_id !== undefined;
-  const vOutlook: any = outlookProvided ? outlookTarget(req.body) : null;
+  const vOutlook: any = outlookProvided ? outlookTargetOffered(db.get(), req.body, row) : null;
   if (vOutlook) checks.push(vOutlook);
   const localCalendarProvided = req.body.local_calendar_id !== undefined;
   if (localCalendarProvided && resolveLocalCalendarId(db.get(), row.id) === null) {

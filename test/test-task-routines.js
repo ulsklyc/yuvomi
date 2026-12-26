@@ -258,6 +258,33 @@ test('completing keeps who did it, spawns the next turn as a routine and reads b
   assert.equal(row(next.id), undefined, 'taking the tick back takes the next turn back');
 });
 
+test('taking a tick back takes the next turn back, also a monthly one and one that has moved on since', async () => {
+  const next = (/** @type {number} */ id) => db.prepare('SELECT * FROM tasks WHERE recurrence_origin_id = ? AND parent_task_id IS NULL').get(id);
+  const monthly = await routine('Descale again', 'FREQ=MONTHLY', 9);
+  await call('PATCH', `/tasks/${monthly}/status`, { status: 'done' });
+  assert.ok(next(monthly));
+  await call('PATCH', `/tasks/${monthly}/status`, { status: 'open' });
+  assert.equal(next(monthly), undefined, 'the interval counts from the completion, not from the stored switch');
+
+  // Done four days ago: the turn of the day after has passed since and moved on.
+  const daily = await routine('Dishes', 'FREQ=DAILY', 0, { start_date: day(-1) });
+  await call('PATCH', `/tasks/${daily}/status`, { status: 'done' });
+  const spawned = next(daily).id;
+  db.prepare('UPDATE tasks SET due_date = ?, start_date = ? WHERE id = ?').run(day(-4), day(-5), daily);
+  db.prepare('UPDATE tasks SET due_date = ?, start_date = ?, created_at = ? WHERE id = ?').run(day(-3), day(-4), `${day(-4)}T12:00:00Z`, spawned);
+  moveRoutinesOn(db, day());
+  assert.deepEqual([row(spawned).due_date, row(spawned).start_date], [day(), day(-1)], 'precondition: it moved on');
+  await call('PATCH', `/tasks/${daily}/status`, { status: 'open' });
+  assert.equal(next(daily), undefined, 'moving on by itself is nobody\'s edit');
+
+  // A next turn somebody turned into an ordinary task stays.
+  const changed = await routine('Sweep', 'FREQ=DAILY');
+  await call('PATCH', `/tasks/${changed}/status`, { status: 'done' });
+  await call('PUT', `/tasks/${next(changed).id}`, { is_routine: 0 });
+  await call('PATCH', `/tasks/${changed}/status`, { status: 'open' });
+  assert.ok(next(changed), 'the choice is an edit');
+});
+
 test('a longer interval counts from the day it was done and is paid in full', async () => {
   db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('tasks_late_decay_enabled', '1')").run();
   const id = await routine('Filter', 'FREQ=DAILY;INTERVAL=30', 9, { assigned_to: [BEN], points: 10 });
@@ -355,11 +382,11 @@ test('a recurring task from before the migration stays an ordinary task', () => 
     else old.exec(migration.up);
     if (typeof migration.afterUp === 'function') migration.afterUp(old);
   };
-  MIGRATIONS.filter((m) => m.version < 301).forEach(apply);
+  MIGRATIONS.filter((m) => m.version < 302).forEach(apply);
   old.prepare("INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('a', 'a', 'h', '#007AFF', 'admin')").run();
   old.prepare(`INSERT INTO tasks (title, created_by, is_recurring, recurrence_rule, due_date)
     VALUES ('Old', 1, 1, 'FREQ=DAILY', '2020-01-01')`).run();
-  MIGRATIONS.filter((m) => m.version >= 301).forEach(apply);
+  MIGRATIONS.filter((m) => m.version >= 302).forEach(apply);
   assert.equal(moveRoutinesOn(old, day()), 0);
   assert.deepEqual(old.prepare('SELECT is_routine, due_date FROM tasks').get(), { is_routine: 0, due_date: '2020-01-01' });
   old.close();

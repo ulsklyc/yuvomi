@@ -234,6 +234,8 @@ function liveState(el, name) {
   if (name === 'disabled') return el.hasAttribute('disabled');
   // showPopover()/hidePopover() unten setzen und nehmen diese Markierung.
   if (name === 'popover-open') return el.hasAttribute('data-popover-open');
+  // Kommentare (auch die Marken von lit) zaehlen nicht, Text schon - auch Leerraum.
+  if (name === 'empty') return !el.childNodes.some((n) => n instanceof FakeElement || (n.nodeType === 3 && n.textContent !== ''));
   throw new Error(`fake-dom: Pseudoklasse :${name} kennt diese Attrappe nicht`);
 }
 

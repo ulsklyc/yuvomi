@@ -57,6 +57,8 @@ export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['amounts_hidden', 'housekeeping.errorAmountsHidden'],
   // Fremdes aendern ohne `*_edit_others` (R23, D5) - Kalender, Notizen, Inventar.
   ['not_owner', 'common.errorNotOwner'],
+  // Kategorie oder Ort loeschen, in dem Gegenstaende anderer liegen.
+  ['inventory_holds_items_of_others', 'inventory.errorHoldsItemsOfOthers'],
   // Die Handordnung der Aufgaben ohne `tasks_reorder_family` (R23, D15).
   ['reorder_not_allowed', 'tasks.errorReorderNotAllowed'],
   // Die eine Absage jedes Admin-Gates (Phase 2, C2): derselbe Satz wie ohne Grund.

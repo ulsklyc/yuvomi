@@ -11,16 +11,21 @@
  * Wer ihn verpasst, stellt einen neuen aus - und der entwertet den alten.
  */
 
+import { html, nothing } from 'lit-html';
 import { api, auth } from '/api.js';
 import { formatUnit, getLocale, t } from '/i18n.js';
 import { nightHourOptions } from '/settings/night-hour-options.ts';
 import { dateTimeText } from '/utils/date-format.ts';
-import { esc } from '/utils/html.ts';
+import { hintFoldMarkup } from '/utils/fold-markup.ts';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { createRetryState, hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { createRetryState, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '/shared/display-device-settings.ts';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 
 type DisplayDevice = {
   id: number;
@@ -78,48 +83,68 @@ function renderDevice(display: Display, device: DisplayDevice) {
   const seen = formatSeen(device.last_seen_at);
   const revoked = formatSeen(device.revoked_at);
   const label = device.label || t('settings.displayDeviceUnnamed');
-  return `
-    <li class="settings-members__item">
-      <span class="settings-members__name">${esc(label)}</span>
-      <span class="form-hint">${revoked
-        ? esc(t('settings.displayDeviceRevokedAt', { when: revoked }))
-        : esc(seen ? t('settings.displayDeviceLastSeen', { when: seen }) : t('settings.displayDeviceNeverSeen'))}</span>
-      ${revoked ? `
-      <button type="button" class="btn btn--ghost btn--sm"
-              data-display-remove-device="${display.id}" data-device="${device.id}">
-        ${esc(t('settings.displayRemoveDevice'))}
-      </button>` : `
-      <button type="button" class="btn btn--secondary btn--sm"
-              data-display-revoke="${display.id}" data-device="${device.id}">
-        ${esc(t('settings.displayRevokeDevice'))}
-      </button>`}
+  const meta = revoked
+    ? t('settings.displayDeviceRevokedAt', { when: revoked })
+    : (seen ? t('settings.displayDeviceLastSeen', { when: seen }) : t('settings.displayDeviceNeverSeen'));
+  const action = !revoked
+    ? rowActionHtml({
+      icon: 'ban',
+      label: t('settings.displayRevokeDevice'),
+      attrs: { 'data-display-revoke': display.id, 'data-device': device.id },
+    })
+    : rowMenuHtml({
+      id: `display-device-menu-${display.id}-${device.id}`,
+      label: t('common.moreActionsNamed', { name: label }),
+      items: [{
+        action: 'remove-display-device',
+        icon: 'trash-2',
+        danger: true,
+        label: t('settings.displayRemoveDevice'),
+        attrs: { 'data-display-remove-device': display.id, 'data-device': device.id },
+      }],
+    });
+  return html`
+    <li class="settings-member">
+      <div class="settings-member__info">
+        <span class="settings-member__name">${label}</span>
+        <span class="settings-member__meta">${meta}</span>
+      </div>
+      ${foreign(action)}
     </li>`;
 }
-
-
 
 function renderDeviceSettings(display: Display) {
   const settings = normalizeDisplayDeviceSettings(display.device_settings) ?? DISPLAY_DEVICE_DEFAULTS;
   const prefix = `display-options-${display.id}`;
-  return `<form class="settings-form" id="${prefix}-form" data-display-device-settings="${display.id}" data-name="${esc(display.display_name)}" novalidate>
-    <p class="form-hint">${esc(t('settings.displayDeviceSettingsHint'))}</p>
-    ${!display.device_settings ? `<p class="form-hint" data-display-local-hint>${esc(t('settings.displayDeviceSettingsLocal'))}</p>` : ''}
+  const hours = (name: string, label: string, selected: number, other: number) => html`<select class="form-input" name="${name}" aria-label="${label}">${foreign(nightHourOptions(selected, other))}</select>`;
+  return html`<form class="settings-form" id="${prefix}-form" data-display-device-settings="${display.id}" data-name="${display.display_name}" novalidate>
+    <p class="form-hint">${t('settings.displayDeviceSettingsHint')}</p>
+    ${display.device_settings ? nothing : html`<p class="form-hint" data-display-local-hint>${t('settings.displayDeviceSettingsLocal')}</p>`}
     <div class="row-divided settings-group">
-      ${settingRowHtml({ label:t('settings.nightHoursLabel'), labelId:`${prefix}-night-label`,
-        control:`<span class="form-composite" role="group" aria-labelledby="${prefix}-night-label">
-          <select class="form-input" name="night_from" aria-label="${esc(t('settings.nightHoursFrom'))}">${nightHourOptions(settings.night_from, settings.night_until)}</select>
+      ${settingRowTemplate({
+        label: t('settings.nightHoursLabel'), labelId: `${prefix}-night-label`,
+        control: html`<span class="form-composite" role="group" aria-labelledby="${prefix}-night-label">
+          ${hours('night_from', t('settings.nightHoursFrom'), settings.night_from, settings.night_until)}
           <span class="form-composite__sep" aria-hidden="true">-</span>
-          <select class="form-input" name="night_until" aria-label="${esc(t('settings.nightHoursUntil'))}">${nightHourOptions(settings.night_until, settings.night_from)}</select>
-        </span>` })}
-      ${settingRowHtml({ label:t('settings.screensaverIdleLabel'), labelFor:`${prefix}-idle`,
-        control:`<select class="form-input" id="${prefix}-idle" name="idle_seconds">${DISPLAY_IDLE_STEPS.map(seconds => `<option value="${seconds}"${seconds === settings.idle_seconds ? ' selected' : ''}>${esc(formatUnit(seconds / 60, 'minute', { unitDisplay:'long' }))}</option>`).join('')}</select>` })}
-      ${settingSwitchRowHtml({ label:t('settings.screensaverClockLabel'), checked:settings.show_clock,
-        attrs:{id:`${prefix}-clock`, name:'show_clock'} })}
-      ${settingSwitchRowHtml({ label:t('settings.screensaverCoverLabel'), checked:settings.cover_photo,
-        attrs:{id:`${prefix}-cover`, name:'cover_photo'} })}
+          ${hours('night_until', t('settings.nightHoursUntil'), settings.night_until, settings.night_from)}
+        </span>`,
+      })}
+      ${settingRowTemplate({
+        label: t('settings.screensaverIdleLabel'), labelFor: `${prefix}-idle`,
+        control: html`<select class="form-input" id="${prefix}-idle" name="idle_seconds">${DISPLAY_IDLE_STEPS
+          .map((seconds) => html`<option value="${seconds}" ?selected=${seconds === settings.idle_seconds}>${formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' })}</option>`)}</select>`,
+      })}
+      ${settingSwitchRowTemplate({
+        label: t('settings.screensaverClockLabel'), checked: settings.show_clock,
+        attrs: { id: `${prefix}-clock`, name: 'show_clock' },
+      })}
+      ${settingSwitchRowTemplate({
+        label: t('settings.screensaverCoverLabel'), checked: settings.cover_photo,
+        attrs: { id: `${prefix}-cover`, name: 'cover_photo' },
+      })}
     </div>
     <p class="form-hint" role="status" aria-live="polite" data-display-settings-status></p>
-    <div class="settings-form-actions"><button class="btn btn--primary" type="submit">${esc(t('common.save'))}</button></div>
+    <div class="settings-form-actions"><button class="btn btn--primary" type="submit">${t('common.save')}</button></div>
   </form>`;
 }
 
@@ -170,29 +195,25 @@ export function bindDisplayDeviceSettings(list: EventList, { onGone }: { onGone?
   });
 }
 
-// Exported so test:display-screensaver-switch can read the real card.
+/**
+ * A tablet with its devices and settings. Exported so test:display-screensaver-switch can read the real card.
+ *
+ * Whether it shows the photo screensaver (#1766) an administrator decides here, per tablet and off by
+ * default: a display changes no settings itself, and the server bars the photos at the gate. The row
+ * lies in the card already, so its group is `row-divided`, not a carrier - that would be a card in the
+ * card (DESIGN.md, "Folge gleichartiger Zeilen"); `settings-group` only gives it the grid of the row.
+ */
 export function renderDisplay(display: Display) {
-  const active = (display.devices || []).filter((d) => !d.revoked_at);
-  return `
+  const devices = display.devices || [];
+  return html`
     <li class="settings-card" data-display="${display.id}">
-      <h3 class="settings-card__title">${esc(display.display_name)}</h3>
-      <p class="form-hint">${esc(active.length
-        ? t('settings.displayPaired')
-        : t('settings.displayNotPaired'))}</p>
-      <ul class="settings-members">
-        ${(display.devices || []).map((device) => renderDevice(display, device)).join('')}
+      <h3 class="settings-card__title">${display.display_name}</h3>
+      <p class="form-hint">${t(devices.some((d) => !d.revoked_at) ? 'settings.displayPaired' : 'settings.displayNotPaired')}</p>
+      <ul class="settings-members row-divided">
+        ${devices.map((device) => renderDevice(display, device))}
       </ul>
-      <!-- Ob dieses Tablett den Foto-Bildschirmschoner zeigt (#1766). Ein
-           Display aendert keine Einstellungen, also entscheidet es hier ein
-           Administrator, je Display und standardmaessig aus; der Server
-           sperrt die Fotos bei "aus" am Gate. row-divided, nicht
-           row-carrier: die Zeile liegt schon in der Karte, ein eigener
-           Traeger waere eine Karte in der Karte (DESIGN.md, "Folge
-           gleichartiger Zeilen"). settings-group gibt ihr nur das Raster
-           der Einstellungszeile, keine Flaeche. Keine Backticks in diesem
-           Kommentar - er steht im Template-Literal. -->
       <div class="row-divided settings-group">
-      ${settingSwitchRowHtml({
+      ${settingSwitchRowTemplate({
         label: t('settings.displayScreensaverLabel'),
         checked: display.show_screensaver === true,
         icon: 'image',
@@ -207,17 +228,17 @@ export function renderDisplay(display: Display) {
       </div>
       ${renderDeviceSettings(display)}
       <div class="settings-token-output" data-display-code="${display.id}" hidden>
-        <p class="form-label">${esc(t('settings.displayPairingCodeLabel'))}</p>
+        <p class="form-label">${t('settings.displayPairingCodeLabel')}</p>
         <p class="settings-token-output__row"><code data-display-code-value="${display.id}"></code></p>
-        <p class="form-hint">${esc(t('settings.displayPairingCodeHint'))}</p>
+        <p class="form-hint">${t('settings.displayPairingCodeHint')}</p>
       </div>
       <div class="settings-actions">
         <button type="button" class="btn btn--secondary btn--sm" data-display-pair="${display.id}">
-          ${esc(t('settings.displayIssueCode'))}
+          ${t('settings.displayIssueCode')}
         </button>
         <button type="button" class="btn btn--ghost btn--sm" data-display-delete="${display.id}"
-                data-name="${esc(display.display_name)}">
-          ${esc(t('settings.displayDelete'))}
+                data-name="${display.display_name}">
+          ${t('settings.displayDelete')}
         </button>
       </div>
     </li>`;
@@ -226,36 +247,25 @@ export function renderDisplay(display: Display) {
 function renderList(container: HTMLElement, displays: Display[]) {
   const list = container.querySelector('#display-list');
   if (!list) return;
-  if (!displays.length) {
-    list.replaceChildren();
-    list.insertAdjacentHTML('beforeend', `<li class="form-hint">${esc(t('settings.displayEmpty'))}</li>`);
-    return;
-  }
-  list.replaceChildren();
-  list.insertAdjacentHTML('beforeend', displays.map(renderDisplay).join(''));
+  draw(list, displays.length
+    ? html`${displays.map(renderDisplay)}`
+    : html`<li class="form-hint">${t('settings.displayEmpty')}</li>`);
 }
 
 function renderPage(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
-      <!-- KEINE eigene Ueberschrift: die Shell setzt den Blatt-Titel schon
-           darueber, und ein <h2> mit demselben Wort waere er ein zweites Mal
-           (test:typography haelt das fest). settings.displaysTitle traegt
-           weiterhin den Namen in der Navigation. -->
+      ${/* NO heading of its own: the shell sets the title of the leaf above it, and an <h2> with the
+           same word would be that title once more (test:typography). */ ''}
       <div class="settings-card">
-        ${/* Kern vorn, der Rest aufklappbar (R22, D13). Der Absatz zu den
-             Bereichen (#1808) kommt mit der Liste: WELCHE Bereiche ein Tablett
-             zeigt, weiss nur der Server (DISPLAY_SCOPES), und eine zweite
-             Handliste hier bliebe beim naechsten Scope stehen. Bis dahin
-             leer und versteckt. Der Weg zum Wand-Modus dieses Geraets
-             steht am Ende (D13: Wand an zwei Orten, gegenseitig verwiesen). */ ''}
-        ${hintFoldHtml({
+        ${/* The areas (#1808) come with the list: which ones a tablet shows only the server knows
+             (DISPLAY_SCOPES). At the end the way to the wall mode of this device (R22, D13). */ ''}
+        ${hintFoldMarkup({
           lead: t('settings.displaysLead'),
-          moreHtml: `<p class="form-hint">${esc(t('settings.displaysMore'))}</p>
+          more: html`<p class="form-hint">${t('settings.displaysMore')}</p>
             <p class="form-hint" id="display-areas-hint" hidden></p>
-            <p class="form-hint" id="display-wall-mode">${esc(t('settings.displaysWallModeLinkHint'))}
-              <a href="/settings/personal/device" id="display-wall-mode-link">${esc(t('settings.pageDevice'))}</a></p>`,
+            <p class="form-hint" id="display-wall-mode">${t('settings.displaysWallModeLinkHint')}
+              <a href="/settings/personal/device" id="display-wall-mode-link">${t('settings.pageDevice')}</a></p>`,
         })}
         ${/* Der Weg des Tabletts, bevor es einen Code gibt (#2294). Es koppelt
              unter /pair, einer oeffentlichen Route, nicht ueber die
@@ -265,9 +275,9 @@ function renderPage(container: HTMLElement) {
              erst neben einem frischen Code. Dieselbe Ziffernliste wie die
              Google-Einrichtung (settings-provider__steps). */ ''}
         <ol class="settings-provider__steps" id="display-pair-steps">
-          <li>${esc(t('settings.displayPairStepCode'))}</li>
-          <li>${esc(t('settings.displayPairStepOpen'))}
-            <code id="display-pair-address" dir="ltr">${esc(`${window.location.origin}/pair`)}</code></li>
+          <li>${t('settings.displayPairStepCode')}</li>
+          <li>${t('settings.displayPairStepOpen')}
+            <code id="display-pair-address" dir="ltr">${window.location.origin}/pair</code></li>
         </ol>
         <ul class="settings-cards" id="display-list"></ul>
         <form id="display-form" class="settings-form" autocomplete="off" novalidate>
@@ -275,15 +285,15 @@ function renderPage(container: HTMLElement) {
                "Anzeigename" - der Name eines MENSCHEN (admin-family.ts,
                personal-account.ts). Eine Zeile der Gruppe (R19, B7). */ ''}
           <div class="row-carrier settings-group">
-            ${settingRowHtml({
+            ${settingRowTemplate({
               label: t('settings.displayDeviceNameLabel'), labelFor: 'display-name',
               description: t('settings.displayDeviceNameHint'), descriptionId: 'display-name-hint',
-              control: '<input class="form-input" type="text" id="display-name" maxlength="128" required aria-describedby="display-name-hint" />',
+              control: html`<input class="form-input" type="text" id="display-name" maxlength="128" required aria-describedby="display-name-hint" />`,
             })}
           </div>
           <div id="display-error" class="form-error" role="alert" hidden></div>
           <div class="settings-form-actions">
-            <button type="submit" class="btn btn--primary">${esc(t('settings.displayCreate'))}</button>
+            <button type="submit" class="btn btn--primary">${t('settings.displayCreate')}</button>
           </div>
         </form>
       </div>
@@ -341,7 +351,6 @@ async function reload(container: HTMLElement, generation = ++loadsOf(container).
   state.drawn = generation;
   renderAreasHint(container, res.area_modules);
   renderList(container, displays);
-  window.lucide?.createIcons({ el: container });
   return displays;
 }
 
@@ -356,13 +365,14 @@ async function load(container: HTMLElement): Promise<void> {
     await reload(container, generation);
   } catch (err) {
     if (generation < loadsOf(container).drawn) return;
-    // Die Liste ist ein <ul>, der Kasten steht deshalb in einem Eintrag.
-    const item = document.createElement('li');
-    item.append(createRetryState({
-      message: loadErrorSentence(err) ?? t('common.errorGeneric'),
-      onRetry: () => load(container),
-    }));
-    container.querySelector('#display-list')?.replaceChildren(item);
+    const list = container.querySelector('#display-list');
+    // The list is a <ul>, so the box stands in an entry.
+    if (list) {
+      draw(list, html`<li>${createRetryState({
+        message: loadErrorSentence(err) ?? t('common.errorGeneric'),
+        onRetry: () => load(container),
+      })}</li>`);
+    }
   }
 }
 
@@ -390,7 +400,7 @@ export function bindDisplayScreensaverSwitches(list: EventList, errorEl: ErrorBo
     toggle.disabled = true;
     try {
       await api.patch(`/displays/${toggle.dataset.displayScreensaver}`, { show_screensaver: on });
-      window.yuvomi?.showToast(
+      showToast(
         t(on ? 'settings.displayScreensaverOn' : 'settings.displayScreensaverOff', { name: toggle.dataset.name }),
         'success',
       );
@@ -451,6 +461,7 @@ function bindEvents(container: HTMLElement) {
     }
   });
 
+  installPopoverMenus(list);
   bindDisplayScreensaverSwitches(list, errorEl, { onGone: reloadGone });
   bindDisplayDeviceSettings(list, { onGone: (err) => { showError(errorEl, errorSentence(err)); reloadGone(); } });
 
@@ -585,7 +596,6 @@ export async function render(container: HTMLElement) {
   renderPage(container);
   await load(container);
   bindEvents(container);
-  window.lucide?.createIcons({ el: container });
 }
 
-export const __test = { displayAreasText };
+export const __test = { displayAreasText, renderDevice };

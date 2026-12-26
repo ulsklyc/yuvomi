@@ -8,6 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withSchedule, shiftTypeRow, deferred, settle } from './schedule-harness.js';
+import { stylesheet, hasState, at as fenster, DESKTOP, PHONE } from './css-cascade.js';
 
 /**
  * Das erste Element unter `root`, das `selector` trifft - Pflicht.
@@ -21,8 +22,8 @@ const at = (root, selector) => {
   return el;
 };
 
-// Der FAB haengt vor dem Laden des Reiters an der Seite (createPageFab baut
-// sein Plus als Platzhalter). Haelt die Uebersicht ihre Ladung fest, darf er
+// Der FAB haengt vor dem Laden des Reiters an der Seite (createPageFab
+// zeichnet sein Plus selbst, #3415). Haelt die Uebersicht ihre Ladung fest, darf er
 // in der Zwischenzeit kein leerer Knopf sein - Schichtplan PR 2c, Befund der
 // Koordination an #3374.
 test('der FAB traegt sein Plus schon, waehrend der Reiter noch laedt', async () => {
@@ -610,6 +611,19 @@ test('ein Reiterwechsel meldet dem Router den eigenen Scrollstand, derselbe Reit
   });
 });
 
+// #2440/#2443: `--period-inline` stellt den Zeitraum neben den Titel. Beim Schichtplan stehen dort drei Werkzeuge -
+// unter 768px nimmt er deshalb eine eigene Zeile, darueber teilt er sie mit dem Titel.
+test('der Zeitraum steht unter 768px in seiner eigenen Zeile, darueber neben dem Titel', async () => {
+  const css = stylesheet('../public/styles/schedule.css', "@import url('/styles/layout.css');\n@import url('/styles/schedule.css');");
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, (page) => {
+    const nav = at(page.container, '.schedule-nav');
+    const basis = (/** @type {typeof PHONE} */ env) => css.value(nav, 'flex-basis', { env, state: hasState() });
+    for (const env of [PHONE, fenster(DESKTOP, { width: 767 })]) assert.equal(basis(env), '100%', `bei ${env.viewport}px eine eigene Zeile`);
+    assert.equal(css.value(nav, 'flex-grow', { env: fenster(DESKTOP, { width: 768 }), state: hasState() }), '0', 'neben dem Titel nimmt er nur, was er braucht (--period-inline)');
+    for (const env of [fenster(DESKTOP, { width: 768 }), DESKTOP]) assert.notEqual(basis(env), '100%', `bei ${env.viewport}px neben dem Titel`);
+  });
+});
+
 // R24 S7b / R16 / R22: der Kopf der Seite traegt Titel, den Center-Slot und
 // die Reiter; auf der Uebersicht stehen im Slot Zeitraum (zurueck, Wert, vor,
 // dahinter Heute), das Segment Woche/Tag und die Personenwahl - auf jedem
@@ -780,8 +794,8 @@ test('die Uebersicht stellt Bloecke an ihre Uhrzeit, eine Nachtschicht in zwei H
 test('die Uebersicht oeffnet mit der eigenen Spur, ausser es wurde gewaehlt', async () => {
   const cases = /** @type {Array<[Array<[string, string]>, string[], string]>} */ ([
     [[], ['1'], 'nie gewaehlt: die eigene Spur'],
-    [[['yuvomi:schedule:overview:people', '[2]']], ['2'], 'die gespeicherte Wahl gewinnt'],
-    [[['yuvomi:schedule:overview:people', '[]']], [], 'geleert bleibt leer'],
+    [[['yuvomi:schedule:overview:people:1', '[2]']], ['2'], 'die gespeicherte Wahl gewinnt'],
+    [[['yuvomi:schedule:overview:people:1', '[]']], [], 'geleert bleibt leer'],
   ]);
   for (const [local, lanes, label] of cases) {
     await withSchedule({ local, types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/schedule/household-members': { data: PEOPLE }, '/auth/users': { data: PEOPLE } } }, async (page) => {
@@ -794,6 +808,20 @@ test('die Uebersicht oeffnet mit der eigenen Spur, ausser es wurde gewaehlt', as
 // Der Wochenwechsel laedt die naechste Woche (ab dem Vortag, fuer Nachtschichten
 // ueber Mitternacht) und ueberholt eine noch laufende Ladung: deren spaete
 // Antwort zeichnet nicht in die neue Woche.
+// Die eine Regel aus utils/period-stepper.ts, an der Seite (wie test:meals-page, test:housekeeping-page).
+test('"Heute" ruht in der laufenden Woche und erscheint, sobald man weiterblaettert', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, async (page) => {
+    const reset = () => { const el = /** @type {any} */ (at(page.container, '[data-action="overview-week"][data-direction="today"]')); return [el.classList.contains('is-current'), Boolean(el.inert ?? false) || el.hasAttribute('inert')]; };
+    assert.deepEqual(reset(), [true, true]);
+    await page.tap('[data-action="overview-week"][data-direction="next"]');
+    await settle(20);
+    assert.deepEqual(reset(), [false, false], 'eine Woche weiter fuehrt "Heute" zurueck');
+    await page.tap('[data-action="overview-week"][data-direction="today"]');
+    await settle(20);
+    assert.deepEqual(reset(), [true, true]);
+  });
+});
+
 test('der Wochenwechsel laedt die Woche ab dem Vortag und ueberholt eine laufende Ladung', async () => {
   const slow = deferred();
   const late = { date_key: '2026-10-20', user_id: 1, source: 'extra', extra_id: 7, shift_type: { id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00' } };

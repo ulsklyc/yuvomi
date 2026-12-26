@@ -131,6 +131,7 @@ export interface BudgetPageState {
   ledgerSort: string | null;
   currency: string;
   budgetMode: string;
+  budgetMonthStart: number;
   members: BudgetMember[];
   responsibleFilterId: number | string | null;
   groupByResponsible: boolean;

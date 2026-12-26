@@ -1,5 +1,6 @@
 import { t } from '/i18n.js';
 import { shellState } from './state.ts';
+import { REPLAY_TOUR_MARK } from '/utils/account-storage.ts';
 import { triggerPageFab } from '/utils/fab.ts';
 import { navigate } from '/shell/navigation.ts';
 import { getLastHealthRoute } from '/utils/health-tabs.ts';
@@ -262,7 +263,7 @@ export function showHelpModal() {
       </p>`,
     onSave(panel: HTMLElement) {
       panel.querySelector('[data-help-tour]')?.addEventListener('click', () => {
-        try { sessionStorage.setItem('yuvomi-replay-tour', '1'); } catch { /* ohne Speicher kein Rundgang */ }
+        try { sessionStorage.setItem(REPLAY_TOUR_MARK, '1'); } catch { /* ohne Speicher kein Rundgang */ }
         closeModal({ force: true });
         navigate('/');
       });

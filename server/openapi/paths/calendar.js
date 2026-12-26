@@ -251,7 +251,7 @@ function calendarConnectedSourcePaths() {
     '/api/v1/calendar/apple/disconnect': { delete: op({ summary: 'Disconnect Apple Calendar', tag: 'Calendar', admin: true, stateChanging: true, params: [DELETE_EVENTS_PARAM], description: 'Answers 204 without a body (promised since v2.7.1); the number of deleted events comes from `DELETE /calendar/apple/mirrored-events`.', responses: answers({ 204: { description: 'Apple Calendar disconnected' } }) }) },
     '/api/v1/calendar/apple/mirrored-events': { delete: op({ summary: 'Delete locally mirrored Apple events', tag: 'Calendar', admin: true, stateChanging: true }) },
     '/api/v1/calendar/subscriptions': {
-      get: op({ summary: 'List ICS subscriptions', tag: 'Calendar' }),
+      get: op({ summary: 'List ICS subscriptions', tag: 'Calendar', description: 'Your own subscriptions and the shared ones. `url` is included only for who manages the subscription: its owner and, for a shared one, the administrators. A request with scopes never gets it.' }),
       post: op({ summary: 'Create ICS subscription', tag: 'Calendar', stateChanging: true, requestBody: jsonBody('#/components/schemas/IcsSubscriptionCreateInput'), responses: answers({ 201: { description: 'Subscription created' } }), description: DEFAULT_ASSIGNEES_INPUT + ' The subscription is created even when its first fetch fails: the answer is still `201`, with `syncError` (the error text for a named case, otherwise a fixed sentence), `syncReason` (the case, for example `calendar_ics_http_status`, or `null` when the app cannot name it) and, where a number matters, `syncParams` (#2566).' }),
     },
     '/api/v1/calendar/subscriptions/{id}': {
@@ -530,7 +530,7 @@ function calendarEventPaths() {
           stringPathParam('recurrenceId', RECURRENCE_ID_PARAM),
         ],
         stateChanging: true,
-        description: 'Creates or updates a linked replacement for one original slot of an eligible local-only series. Scalar fields, assignments, attachments, and `reminder_offsets` are compared with the expanded series defaults. Saving no actual difference restores the normal series occurrence only when a linked replacement existed for that slot; a slot excluded by a deletion or detached replacement remains excluded.' + ATTACHMENT_RIGHTS + UNREADABLE_INPUT,
+        description: 'Creates or updates a linked replacement for one original slot of an eligible local-only series. Scalar fields, assignments, attachments, and `reminder_offsets` are compared with the expanded series defaults. Saving no actual difference restores the normal series occurrence only when a linked replacement existed for that slot; a slot excluded by a deletion or detached replacement remains excluded. `local_calendar_id` is refused here (400): calendar membership applies to the whole series.' + ATTACHMENT_RIGHTS + UNREADABLE_INPUT,
         requestBody: jsonBody('#/components/schemas/CalendarOccurrenceOnlyMutation'),
         responses: {
           200: {

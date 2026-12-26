@@ -21,11 +21,11 @@ import * as twoFactor from '../../services/two-factor.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as passkeys from '../../services/passkeys.js';
 import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
-import { TWO_FACTOR_WINDOW_MS, type AccountLimits } from '../limits.ts';
+import type { AccountLimits } from '../limits.ts';
 import {
   canSignIn, hasSplitExpenseGuests, invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest,
 } from '../users-shared.ts';
-import { loginPayload, setupAuthSession } from '../require-auth.ts';
+import { beginPendingTwoFactor, loginPayload, setupAuthSession } from '../require-auth.ts';
 
 const log = createLogger('Auth');
 
@@ -222,11 +222,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
         return res.status(403).json({ error: 'Native sign-in is disabled.', code: 403, reason: 'passkey_policy' });
       }
       if (twoFactor.isEnabled(db.get(), user.id)) {
-        // The pending login must have no identity from a previous browser session.
-        await new Promise((resolve, reject) => req.session.regenerate(
-          (error: unknown) => error ? reject(error) : resolve(undefined),
-        ));
-        req.session.pendingTwoFactor = { userId: user.id, expiresAt: Date.now() + TWO_FACTOR_WINDOW_MS };
+        await beginPendingTwoFactor(req, user);
         return res.json({
           twoFactorRequired: true,
           recoveryAvailable: twoFactor.getStatus(db.get(), user.id).recovery_remaining > 0,

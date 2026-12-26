@@ -1226,6 +1226,9 @@ test('Persoenliches: die Glocke der Shell fragt ueber einer Wand die Haushaltsfa
   // die Mikrotasks der Glocke ablaufen lassen (sonst ein Wettlauf, z. B. unter Windows).
   const inflight = [];
   const settle = async () => {
+    // Die Glocke fragt erst einen Mikrotask nach refresh() (fetchPendingReminders):
+    // ohne diesen Schritt ist die Liste noch leer, und gewartet wird auf nichts.
+    await new Promise((resolve) => setImmediate(resolve));
     await Promise.allSettled(inflight.splice(0));
     for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
   };

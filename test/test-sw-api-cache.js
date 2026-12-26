@@ -115,12 +115,24 @@ class MockCacheStorage {
 function loadSw({ fetchImpl, withSession = false, clock = null } = {}) {
   const cacheStorage = new MockCacheStorage();
   const ctl = { fetchImpl: fetchImpl || (async () => new MockResponse('{}', { status: 200 })) };
+  /** @type {Record<string, ((event: any) => void)[]>} */
   const listeners = {};
+  // What the system does with a notification (Notifications API, "show steps"):
+  // one with the tag of a standing one takes its place, and alerts only with `renotify`.
+  /** @type {{ standing: Map<string, string>, alerts: string[] }} */
+  const screen = { standing: new Map(), alerts: [] };
   const self = {
     addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
     skipWaiting() { return Promise.resolve(); },
     clients: { claim() { return Promise.resolve(); }, matchAll() { return Promise.resolve([]); } },
-    registration: { showNotification() { return Promise.resolve(); } },
+    registration: {
+      /** @param {string} title @param {{ tag: string, body: string, renotify?: boolean }} options */
+      async showNotification(title, options) {
+        if (options.renotify && !options.tag) throw new TypeError('renotify needs a tag');
+        if (!screen.standing.has(options.tag) || options.renotify) screen.alerts.push(options.body);
+        screen.standing.set(options.tag, options.body);
+      },
+    },
     location: { origin: ORIGIN },
   };
   const sandbox = {
@@ -142,7 +154,7 @@ function loadSw({ fetchImpl, withSession = false, clock = null } = {}) {
     cacheStorage.caches.set(runInContext('API_CACHE', context), marker);
   }
   return {
-    listeners, caches: cacheStorage,
+    listeners, caches: cacheStorage, screen,
     evaluate: (code) => runInContext(code, context),
     setFetch: (f) => { ctl.fetchImpl = f; },
   };
@@ -1142,4 +1154,34 @@ test('Display: ein Abzug aus der Zeit vor CLEAR_API_CACHE wird verworfen', async
   release(await displayColdServer(clock)(new MockRequest(apiUrl('/auth/me'))));
   await inFlight.result;
   assert.equal(await apiCacheName(sw), undefined);
+});
+
+// --------------------------------------------------------
+// Push: a message in place of one still on screen (#3734)
+// --------------------------------------------------------
+
+/** @param {ReturnType<typeof loadSw>} env @param {object | null} payload */
+async function dispatchPush(env, payload) {
+  /** @type {Promise<unknown> | undefined} */
+  let waited;
+  env.listeners.push[0]({ data: payload && { json: () => payload, text: () => JSON.stringify(payload) }, waitUntil(/** @type {Promise<unknown>} */ p) { waited = p; } });
+  await waited;
+}
+
+test('push: a reminder that rings again takes the place of the old message and alerts', async () => {
+  const env = loadSw();
+  await dispatchPush(env, { title: 'Kalender', body: '14:00', tag: 'reminder-7', renotify: true });
+  await dispatchPush(env, { title: 'Kalender', body: '16:00', tag: 'reminder-7', renotify: true });
+  assert.deepEqual(env.screen.alerts, ['14:00', '16:00']);
+  assert.deepEqual([...env.screen.standing], [['reminder-7', '16:00']], 'the old time does not stay');
+});
+
+test('push: a sender that does not ask for it replaces quietly, and an empty push still shows', async () => {
+  const env = loadSw();
+  await dispatchPush(env, { title: 'Backup', body: 'Monday', tag: 'backup-failure' });
+  await dispatchPush(env, { title: 'Backup', body: 'Tuesday', tag: 'backup-failure' });
+  assert.deepEqual(env.screen.alerts, ['Monday']);
+  assert.deepEqual([...env.screen.standing], [['backup-failure', 'Tuesday']]);
+  await dispatchPush(env, null);
+  assert.equal(env.screen.standing.size, 2);
 });
