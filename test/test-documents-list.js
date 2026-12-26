@@ -13,7 +13,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withDocuments, documentRow, settle } from './documents-harness.js';
+import { withDocuments, documentRow, looseRejections, settle } from './documents-harness.js';
 import { sheet, stylesheet, token, parseHtml, hasState, px, DESKTOP, PHONE } from './css-cascade.js';
 
 const css = sheet('documents.css');
@@ -1019,6 +1019,32 @@ test('?open= oeffnet das Dokument aus der Kachel im Betrachter', async () => {
   });
 });
 
+test('die Seite wird verlassen, waehrend die geloeschte Zeile einklappt - in die abgehaengte Seite wird nichts gezeichnet (#3192)', async () => {
+  for (const leave of [true, false]) {
+    /** @type {string[]} */
+    const collapsing = [];
+    /** @type {any} */
+    let shown = null;
+    await withDocuments({ documents: DOCS, hooks: {
+      __motionStub: (/** @type {string} */ name) => {
+        if (name !== 'collapseRow') return;
+        collapsing.push(name);
+        if (leave) shown.container.remove();
+      },
+    } }, async (page) => {
+      shown = page;
+      const before = page.container.querySelectorAll('.document-row').length;
+      /** @type {FakeEl} */ (page.container.querySelector('.document-row[data-id="1"] [data-action="menu"]')).click();
+      await settle();
+      /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu [data-menu-action="delete"]')).click();
+      await settle(20);
+      assert.equal(collapsing.length, 1, 'die Zeile klappt ein');
+      assert.equal(page.container.querySelectorAll('.document-row').length, leave ? before : before - 1,
+        leave ? 'die verlassene Seite wurde neu gezeichnet' : 'ohne Verlassen zeichnet die Liste neu');
+    });
+  }
+});
+
 test('Rueckgaengig nach dem Loeschen stellt die Sortierung der Liste wieder her, nicht die Namensfolge', async () => {
   const docs = [
     documentRow({ id: 61, name: 'Zebra', original_name: 'z.pdf', updated_at: '2026-09-03T10:00:00' }),
@@ -1050,23 +1076,11 @@ test('die Probe auf die andere Ansicht schluckt eine API-Antwort, aber keinen Pr
     assert.ok(page.container.querySelector('#documents-list .empty-state, #documents-list [class*="empty"]'), 'der Leerzustand der Suche steht');
     await page.search('');
   });
-  /** @type {unknown[]} */
-  const loose = [];
-  const keep = (/** @type {unknown} */ reason) => { loose.push(reason); };
-  const listeners = process.listeners('unhandledRejection');
-  process.removeAllListeners('unhandledRejection');
-  process.on('unhandledRejection', keep);
-  try {
-    await withDocuments({ documents: DOCS, answers: { '/documents?status=archived': () => { throw new TypeError('kaputt'); } } }, async (page) => {
-      await page.search('kassenbon');
-      await settle(20);
-      await page.search('');
-    });
-    await new Promise((resolve) => setImmediate(resolve));
-  } finally {
-    process.off('unhandledRejection', keep);
-    for (const fn of listeners) process.on('unhandledRejection', /** @type {any} */ (fn));
-  }
+  const loose = await looseRejections(() => withDocuments({ documents: DOCS, answers: { '/documents?status=archived': () => { throw new TypeError('kaputt'); } } }, async (page) => {
+    await page.search('kassenbon');
+    await settle(20);
+    await page.search('');
+  }));
   assert.equal(loose.some((reason) => reason instanceof TypeError), true, 'ein Programmierfehler bleibt sichtbar');
 });
 

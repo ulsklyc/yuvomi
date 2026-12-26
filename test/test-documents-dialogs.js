@@ -9,7 +9,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withDocuments, documentRow, settle } from './documents-harness.js';
+import { withDocuments, documentRow, settle, typeInto } from './documents-harness.js';
 import { sheet, px, at, hasState, PHONE, DESKTOP } from './css-cascade.js';
 import { FakeElement } from './fake-dom.js';
 import { markupOf, mountedMarkup } from './lit-markup.js';
@@ -218,10 +218,7 @@ test('DMS: Suchen, keine Treffer und Fehler sind drei Zustaende, und der Fehler 
     assert.equal(results.getAttribute('aria-busy'), 'false');
     fail = true;
     const input = /** @type {any} */ (panel.querySelector('#dms-search'));
-    input.value = 'x';
-    input.dispatchEvent({ type: 'input', bubbles: true });
-    await new Promise((resolve) => { globalThis.setTimeout(resolve, 320); });
-    await settle(20);
+    await typeInto(input, 'x');
     const error = /** @type {FakeEl} */ (results.querySelector('.dms-results__error'));
     assert.ok(error, 'ein Fehler ist kein leeres Ergebnis');
     assert.equal(error.getAttribute('role'), 'alert');
