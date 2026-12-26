@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Changing pages takes less work**, most of all when leaving a long list such as documents or
+  inventory. A style rule that changed nothing on screen made the browser restyle the whole page
+  twice on every change.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added
