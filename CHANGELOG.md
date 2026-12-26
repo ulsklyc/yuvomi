@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The birthdays and inventory lists load faster.** Settings and storage places are read once per
+  request instead of once per row. What the lists show is unchanged.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added

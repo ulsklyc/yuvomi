@@ -855,3 +855,24 @@ test('OpenAPI beschreibt year_unknown an Geburtstag und Kontakt (#2095)', async 
   assert.match(paths['/api/v1/contacts'].post.description, /birthday_year_unknown/);
   assert.match(paths['/api/v1/contacts/{id}'].put.description, /birthday_year_unknown/);
 });
+
+// Every GET syncs every birthday: a household setting is read per run, not per row.
+test('GET /birthdays: the number of settings reads does not grow with the number of birthdays', async (t) => {
+  const settingsReads = async () => {
+    const prepare = db.prepare.bind(db);
+    let count = 0;
+    const spy = t.mock.method(db, 'prepare', (/** @type {string} */ sql) => {
+      if (sql.includes('sync_config')) count += 1;
+      return prepare(sql);
+    });
+    await call('GET', '/');
+    spy.mock.restore();
+    return count;
+  };
+  const add = (/** @type {string} */ name) => db.prepare(`INSERT INTO birthdays (name, birth_date, created_by) VALUES (?, '1990-05-05', ?)`).run(name, USER);
+  add('Settings One');
+  const few = await settingsReads();
+  add('Settings Two');
+  add('Settings Three');
+  assert.equal(await settingsReads(), few);
+});

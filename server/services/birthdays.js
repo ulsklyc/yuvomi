@@ -312,7 +312,26 @@ function deleteCalendarEvent(database, eventId) {
   database.prepare('DELETE FROM calendar_events WHERE id = ?').run(eventId);
 }
 
-function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
+/**
+ * The household settings one sync run reads: each once per run instead of once
+ * per birthday, and only when something asks. Holds for a synchronous run only,
+ * which writes no setting itself; never keep it across requests.
+ *
+ * @param {object} database
+ * @param {Date} from
+ */
+function syncRun(database, from) {
+  let formats;
+  let today;
+  let timeZone;
+  return {
+    formats: () => (formats ??= resolveHouseholdFormats(database)),
+    today: () => (today ??= todayKey(database, from)),
+    timeZone: () => (timeZone ??= householdTimeZone(database)),
+  };
+}
+
+function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typeof syncRun>} */ run, kind = 'birthday') {
   const isNameDay = kind === 'name_day';
   const eventIdField = isNameDay ? 'name_day_calendar_event_id' : 'calendar_event_id';
   const linkedEventId = birthday[eventIdField];
@@ -334,7 +353,7 @@ function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
     return null;
   }
 
-  const { locale, dateFormat } = resolveHouseholdFormats(database);
+  const { locale, dateFormat } = run.formats();
   const payload = {
     title: isNameDay ? nameDayEventTitle(birthday.name, locale) : eventTitle(birthday.name, locale),
     description: isNameDay
@@ -463,14 +482,11 @@ function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
   return result.lastInsertRowid;
 }
 
-function syncBirthdayReminder(database, birthday, from = new Date(), kind = 'birthday') {
+function syncBirthdayReminder(database, birthday, /** @type {ReturnType<typeof syncRun>} */ run, kind = 'birthday') {
   const isNameDay = kind === 'name_day';
   const eventId = isNameDay ? birthday.name_day_calendar_event_id : birthday.calendar_event_id;
   const sourceDate = isNameDay ? `2000-${birthday.name_day}` : birthday.birth_date;
   if (!eventId || (isNameDay && !birthday.name_day)) return null;
-  const today = todayKey(database, from);
-  const tz    = householdTimeZone(database);
-
   if (birthday.reminder_offset === '') {
     database.prepare(`
       DELETE FROM reminders
@@ -480,7 +496,7 @@ function syncBirthdayReminder(database, birthday, from = new Date(), kind = 'bir
   }
 
   const offsetMin = getOffsetMinutes(birthday);
-  const desired = birthdayReminderAt(sourceDate, offsetMin, today, tz);
+  const desired = birthdayReminderAt(sourceDate, offsetMin, run.today(), run.timeZone());
   const existing = database.prepare(`
     SELECT * FROM reminders
     WHERE entity_type = 'event' AND entity_id = ? AND created_by = ?
@@ -511,13 +527,13 @@ function syncBirthdayReminder(database, birthday, from = new Date(), kind = 'bir
   return result.lastInsertRowid;
 }
 
-function syncBirthdayArtifacts(database, birthday, from = new Date()) {
-  const calendarEventId = syncBirthdayCalendarEvent(database, birthday);
+function syncBirthdayArtifacts(database, birthday, from = new Date(), run = syncRun(database, from)) {
+  const calendarEventId = syncBirthdayCalendarEvent(database, birthday, run);
   let refreshed = { ...birthday, calendar_event_id: calendarEventId };
-  syncBirthdayReminder(database, refreshed, from);
-  const nameDayCalendarEventId = syncBirthdayCalendarEvent(database, refreshed, 'name_day');
+  syncBirthdayReminder(database, refreshed, run);
+  const nameDayCalendarEventId = syncBirthdayCalendarEvent(database, refreshed, run, 'name_day');
   refreshed = { ...refreshed, name_day_calendar_event_id: nameDayCalendarEventId };
-  syncBirthdayReminder(database, refreshed, from, 'name_day');
+  syncBirthdayReminder(database, refreshed, run, 'name_day');
   return refreshed;
 }
 
@@ -599,8 +615,8 @@ function retitleBirthdayEvents(database) {
  * steht in sync_config (#829). Ohne Verbindung bliebe es beim Rueckfall auf die
  * Umgebung, und die Uebersicht zaehlte westlich von UTC abends einen Tag zu wenig.
  */
-function hydrateBirthday(database, row, from = new Date()) {
-  const today = todayKey(database, from);
+// A list passes `today` in, so the household time zone is read once for all rows.
+function hydrateBirthday(database, row, from = new Date(), today = todayKey(database, from)) {
   const next_birthday = nextBirthdayDate(row.birth_date, today);
   return {
     ...row,
@@ -668,7 +684,8 @@ function syncAllBirthdayReminders(database, userId, from = new Date()) {
   const birthdays = database.prepare(`
     SELECT * FROM birthdays WHERE created_by = ? ORDER BY birth_date ASC
   `).all(userId);
-  birthdays.forEach((birthday) => syncBirthdayArtifacts(database, birthday, from));
+  const run = syncRun(database, from);
+  birthdays.forEach((birthday) => syncBirthdayArtifacts(database, birthday, from, run));
 }
 
 /**
