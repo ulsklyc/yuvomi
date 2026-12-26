@@ -13,7 +13,15 @@ import { taskVisibleWhere } from '../../authorize/index.ts';
 import type { TaskReader } from '../../authorize/index.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import { todayKey } from '../../utils/timezone.js';
-import { TASK_MAX_POINTS as MAX_POINTS } from '../../services/task-fields.js';
+import { ARCHIVE_STATUS, TASK_MAX_POINTS as MAX_POINTS } from '../../services/task-fields.js';
+import {
+  categoryParam,
+  normalizeCategoryFilter,
+  taskCategoryWhere,
+  taskScopeNeedsToday,
+  taskScopeWhere,
+} from '../../services/task-scope.js';
+import { normalizeTags, tagKey } from '../../utils/task-tags.js';
 
 export const log = createLogger('Tasks');
 
@@ -75,6 +83,105 @@ export function loadTaskCategories() {
  */
 export function todayInHouseholdZone() {
   return todayKey(db.get());
+}
+
+/**
+ * The WHERE clause of GET /api/v1/tasks (alias `t`), without `WHERE`. The list
+ * and the statistics counts (#1753) both read it, so they cannot drift apart.
+ * The positional `params` go first, then `{ me: reader.userId }`.
+ */
+export function taskListWhere(reader: TaskReader, query: any) {
+  const { status, priority, assigned_to, category, tag, include_future, archived } = query;
+  let sql = taskScopeWhere('t', { includeFuture: !!include_future });
+  const params = [];
+
+  // DER TAGESSCHLÜSSEL MUSS ALS ERSTER PARAMETER STEHEN: das Scope-Fragment
+  // sitzt am Anfang der WHERE-Klausel, also vor jedem Filter unten. The viewer
+  // binds by name (@me, the trailing bind object), so it takes no position here.
+  if (taskScopeNeedsToday({ includeFuture: !!include_future })) params.push(todayInHouseholdZone());
+
+  // Status, Priorität und Person nehmen mehrere Werte entgegen und verknüpfen
+  // sie ODER (#671). Anders als bei den Tags unten ist das keine Geschmacks-
+  // frage: eine Aufgabe trägt genau EINE Priorität, ein UND über zwei Werte
+  // wäre also garantiert leer. Gemeldet wurde genau das - "medium und high
+  // zugleich" ging nicht, weil jede Reihe nur einen Wert zuließ.
+  // Zwischen den Gruppen bleibt es UND: jede Reihe engt weiter ein.
+  // Ein einzelner Wert kommt weiterhin als String an (API-Token, Bookmarks).
+  const asList = (v: any) => (v === undefined ? [] : [v].flat().filter((x) => x !== ''));
+
+  // Archiv (#688): eine eigene Achse, kein Status. Ohne Zutun bleibt es
+  // ausgeblendet - eine abgelegte Aufgabe soll sich wie gelöscht anfühlen und
+  // nicht mit ihrem Status („offen") durch jede Liste wandern.
+  //   ?archived=1     - zusätzlich zeigen (Kanban: die Ablage ist dort eine Spalte)
+  //   ?archived=only  - nur das Archiv
+  //   ?status=archived - für Bestandsclients und den Filterchip: das Archiv ist
+  //                      dort ein Wert neben den Status. Es bleibt deshalb auch
+  //                      ODER-verknüpft wie jeder andere Wert dieser Achse -
+  //                      „offen und archiviert" muss beides zeigen, nicht den
+  //                      Schnitt aus beidem.
+  const rawStatuses  = asList(status);
+  const statuses     = rawStatuses.filter((s) => s !== ARCHIVE_STATUS);
+  const statusArchiv = rawStatuses.includes(ARCHIVE_STATUS);
+  const archiveQuery = archived === 'only' ? 'only'
+    : (archived === '1' || archived === 'true' ? 'include' : null);
+
+  if (statuses.length && statusArchiv) {
+    const statusList = sqlInList(statuses);
+    sql += ` AND (t.status IN (${statusList.sql}) OR t.archived_at IS NOT NULL)`;
+    params.push(statusList.param);
+  } else {
+    if (statuses.length) {
+      const statusList = sqlInList(statuses);
+      sql += ` AND t.status IN (${statusList.sql})`;
+      params.push(statusList.param);
+    }
+    if (statusArchiv || archiveQuery === 'only') sql += ' AND t.archived_at IS NOT NULL';
+    else if (!archiveQuery)                      sql += ' AND t.archived_at IS NULL';
+  }
+
+  const priorities = asList(priority);
+  if (priorities.length) {
+    const priorityList = sqlInList(priorities);
+    sql += ` AND t.priority IN (${priorityList.sql})`;
+    params.push(priorityList.param);
+  }
+
+  const assignees = asList(assigned_to).map(Number).filter(Number.isInteger);
+  if (assignees.length) {
+    const assigneeList = sqlInList(assignees);
+    sql += ` AND EXISTS (SELECT 1 FROM task_assignments ta WHERE ta.task_id = t.id
+                         AND ta.user_id IN (${assigneeList.sql}))`;
+    params.push(assigneeList.param);
+  }
+  // MEHRERE KATEGORIEN, ODER-verknüpft - dieselbe Regel wie bei Status,
+  // Priorität und Person (#671), und seit #814 dasselbe Fragment wie in der
+  // Übersicht. Vorher band `?category=a&category=b` das Array von Express in
+  // einen einzigen Platzhalter: der zweite Wert war nicht etwa unwirksam,
+  // die Abfrage kam gar nicht mehr durch.
+  const categories = normalizeCategoryFilter(category);
+  const categoryFragment = taskCategoryWhere('t', categories);
+  if (categoryFragment) { sql += ` AND ${categoryFragment}`; params.push(categoryParam(categories)); }
+  // Tag-Filter ohne Rücksicht auf Groß-/Kleinschreibung: die Werte kommen von
+  // fremden Servern, dort ist „Garten" und „garten" dasselbe Etikett.
+  //
+  // Mehrere Tags verbinden sich mit UND, nicht mit ODER: jeder weitere Filter
+  // in dieser Leiste engt ein (Status UND Priorität UND Person), und ein Tag,
+  // der die Liste plötzlich wachsen ließe, wäre in derselben Reihe ein Bruch.
+  // Jedes `tag`-Vorkommen ist genau EIN Tag, nie eine kommaseparierte Liste.
+  // Der frühere CSV-Komfort war ein Fehler: Express liefert bei einem einzigen
+  // `?tag=` einen String statt eines Arrays, und "Haus, Hof" - ein Tag, den
+  // CATEGORIES ausdrücklich erlaubt - zerfiel dabei in zwei, sodass die Suche
+  // nach ihm garantiert leer ausging.
+  const tagFilters = normalizeTags(tag === undefined ? [] : [tag].flat());
+  for (const value of tagFilters) {
+    sql += ' AND EXISTS (SELECT 1 FROM task_tags tt WHERE tt.task_id = t.id AND tt.tag_key = ?)';
+    params.push(tagKey(value));
+  }
+
+  // Sichtbarkeit (#474): eigene + für alle sichtbare + zugewiesene-sichtbare;
+  // for a paired display only what the whole household sees (the wall rule).
+  sql += ` AND ${taskVisibleWhere(reader, 't')}`;
+  return { sql, params };
 }
 
 /** Punktewert einer Aufgabe auf eine nichtnegative Ganzzahl normalisieren. */

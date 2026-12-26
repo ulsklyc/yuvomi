@@ -9,7 +9,7 @@
 // @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
 import { registerCategoryListRoute, registerCategoryCreateRoutes, registerCategoryEditRoutes } from './categories.ts';
-import { registerFeedRoutes, registerTaskCompletionsRoute, registerMetaRoutes } from './meta.ts';
+import { registerFeedRoutes, registerStatsRoute, registerTaskCompletionsRoute, registerMetaRoutes } from './meta.ts';
 import { registerTagRoutes, registerTagEditRoutes } from './tags.ts';
 import { registerBulkArchiveRoute, registerStatusRoute, registerArchiveCheckRoutes } from './status.ts';
 import { registerReorderRoutes } from './reorder.ts';
@@ -21,6 +21,7 @@ const router = express.Router();
 
 registerCategoryListRoute(router);
 registerFeedRoutes(router);
+registerStatsRoute(router);
 registerTagRoutes(router);
 registerBulkArchiveRoute(router);
 registerTagEditRoutes(router);

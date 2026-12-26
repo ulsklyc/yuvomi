@@ -268,7 +268,7 @@ test('the own callers: the detail, the managers and the settings reach the handl
   // modules-rewards.ts (admin) and the reads of the page.
   assert.equal((await call('GET', '/points/affected?points=5')).status, 200);
   assert.equal((await call('POST', '/points/rebase', { json: { from: 5, to: 8 } })).status, 200);
-  for (const route of ['/meta/options', '/categories', '/tags', '/sync-targets']) {
+  for (const route of ['/meta/options', '/categories', '/tags', '/sync-targets', '/stats?days=7']) {
     assert.equal((await call('GET', route)).status, 200, route);
   }
 });
@@ -599,12 +599,12 @@ test('the own caller: the PUT of tasks.js sends every required field of TaskDocu
   }
 });
 
-test('the document: 32 task operations, each with input answering the 400', () => {
+test('the document: 33 task operations, each with input answering the 400', () => {
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const ops = Object.entries(spec.paths)
     .filter(([path]) => path === '/api/v1/tasks' || path.startsWith('/api/v1/tasks/'))
     .flatMap(([path, item]) => Object.entries(/** @type {Record<string, any>} */ (item)).map(([method, op]) => ({ path, method, op })));
-  assert.equal(ops.length, 32);
+  assert.equal(ops.length, 33);
   for (const { path, method, op } of ops) {
     const where = `${method.toUpperCase()} ${path}`;
     const input = (op.parameters ?? []).some((/** @type {any} */ p) => p.in !== 'header') || op.requestBody;

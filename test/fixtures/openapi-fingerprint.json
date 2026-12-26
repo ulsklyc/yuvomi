@@ -92,6 +92,7 @@
 ["paths /api/v1/tasks","c6487c1086f727e9bffc8f1305f94d5c27cafd626ac2e37153e1fc80db7ea131"],
 ["paths /api/v1/tasks/meta/options","488af7175017bf927b6689af9c09b6352ace6850da830193eeb3e414be36f303"],
 ["paths /api/v1/tasks/completions","2fd1d2720419cb85f3e88ae83d3b9428da9f60b0f9fe95247de544445f0f868e"],
+["paths /api/v1/tasks/stats","2defd97473984f6a4e74af0afc168ca0adfbe1742dfd967260da93b8c5476220"],
 ["paths /api/v1/tasks/points/affected","7f0c462aa4e3bf97b50560e3b2f166b6aa572b6abaa1643ea48c326b79d22bbd"],
 ["paths /api/v1/tasks/points/rebase","0300b92bb583f95c3826d96a255c4d66c8aeb2c7754e2d2833020baab591eb6e"],
 ["paths /api/v1/tasks/categories","45335b7157655b4af36c574e4f99effd5e9cfb3ce7dd7ef965199c1afe9e2dff"],

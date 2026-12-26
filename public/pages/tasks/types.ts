@@ -133,6 +133,16 @@ interface TaskHistoryState {
   userId: number | string | null;
   loading: Promise<unknown> | null;
   error: unknown;
+  /** Length of the statistics range in days (#1753). */
+  days?: number;
+  stats?: TaskStats | null;
+  statsError?: unknown;
+}
+
+/** GET /tasks/stats. */
+interface TaskStats {
+  counts: { open: number; in_progress: number; done: number };
+  days: Array<{ date: string; count: number }>;
 }
 
 /** The data state of the tasks page (`state`, the name the tests reach). */

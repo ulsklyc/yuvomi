@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Task statistics** (#1753). The history view in Tasks shows how many tasks are open, in
+  progress and done, and how many were completed on each of the last 7, 30 or 90 days, counted in
+  the household time zone. Everyone sees only the numbers of tasks they may see.
 ### Changed
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor

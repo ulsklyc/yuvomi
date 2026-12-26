@@ -8,6 +8,7 @@
 # GET /api/v1/tasks/26/comments 200
 # GET /api/v1/tasks/completions?limit=50 200
 # GET /api/v1/tasks/meta/options 200
+# GET /api/v1/tasks/stats?days=30 200
 # GET /api/v1/tasks?status=open 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--full app-page--list-detail is-reading-measure tasks-page tasks-page--split" data-composition="full">
@@ -172,6 +173,472 @@
       </div>
       <div class="split-view tasks-split">
         <div class="page-scrollport split-view__list" data-reorder-wired="1" data-scroll-port="tasks" id="task-list">
+          <section class="task-stats">
+            <dl class="task-stats__counts">
+              <div class="task-stats__count" data-stats-count="open">
+                <dt>
+                  Offen
+                </dt>
+                <dd>
+                  20
+                </dd>
+              </div>
+              <div class="task-stats__count" data-stats-count="in_progress">
+                <dt>
+                  In Bearbeitung
+                </dt>
+                <dd>
+                  0
+                </dd>
+              </div>
+              <div class="task-stats__count" data-stats-count="done">
+                <dt>
+                  Erledigt
+                </dt>
+                <dd>
+                  9
+                </dd>
+              </div>
+            </dl>
+            <div class="task-stats__head">
+              <h2 class="task-stats__title">
+                Erledigt pro Tag
+              </h2>
+              <div aria-label="Zeitraum" class="page-chip-row" role="group">
+                <button aria-pressed="false" class="filter-chip" data-stats-days="7" type="button">
+                  7 Tage
+                </button>
+                <button aria-pressed="true" class="filter-chip filter-chip--active" data-stats-days="30" type="button">
+                  30 Tage
+                </button>
+                <button aria-pressed="false" class="filter-chip" data-stats-days="90" type="button">
+                  90 Tage
+                </button>
+              </div>
+            </div>
+            <svg aria-hidden="true" class="task-stats__chart" preserveAspectRatio="none" viewBox="0 0 300 100">
+              <rect height="0" width="8" x="1" y="100">
+                <title>
+                  10.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="11" y="100">
+                <title>
+                  11.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="21" y="100">
+                <title>
+                  12.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="31" y="100">
+                <title>
+                  13.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="41" y="100">
+                <title>
+                  14.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="51" y="100">
+                <title>
+                  15.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="61" y="100">
+                <title>
+                  16.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="71" y="100">
+                <title>
+                  17.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="81" y="100">
+                <title>
+                  18.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="91" y="100">
+                <title>
+                  19.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="101" y="100">
+                <title>
+                  20.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="111" y="100">
+                <title>
+                  21.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="121" y="100">
+                <title>
+                  22.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="131" y="100">
+                <title>
+                  23.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="141" y="100">
+                <title>
+                  24.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="151" y="100">
+                <title>
+                  25.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="161" y="100">
+                <title>
+                  26.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="171" y="100">
+                <title>
+                  27.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="181" y="100">
+                <title>
+                  28.02.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="191" y="100">
+                <title>
+                  01.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="201" y="100">
+                <title>
+                  02.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="211" y="100">
+                <title>
+                  03.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="221" y="100">
+                <title>
+                  04.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="231" y="100">
+                <title>
+                  05.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="241" y="100">
+                <title>
+                  06.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="251" y="100">
+                <title>
+                  07.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="261" y="100">
+                <title>
+                  08.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="271" y="100">
+                <title>
+                  09.03.: 0
+                </title>
+              </rect>
+              <rect height="0" width="8" x="281" y="100">
+                <title>
+                  10.03.: 0
+                </title>
+              </rect>
+              <rect height="100" width="8" x="291" y="0">
+                <title>
+                  11.03.: 8
+                </title>
+              </rect>
+            </svg>
+            <div aria-hidden="true" class="task-stats__axis">
+              <span>
+                10.02.
+              </span>
+              <span>
+                Höchstwert: 8
+              </span>
+              <span>
+                11.03.
+              </span>
+            </div>
+            <div class="sr-only">
+              <table>
+                <caption>
+                  Erledigt pro Tag
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      Datum
+                    </th>
+                    <th scope="col">
+                      Erledigt
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">
+                      10.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      11.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      12.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      13.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      14.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      15.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      16.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      17.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      18.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      19.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      20.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      21.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      22.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      23.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      24.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      25.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      26.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      27.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      28.02.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      01.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      02.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      03.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      04.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      05.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      06.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      07.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      08.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      09.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      10.03.
+                    </th>
+                    <td>
+                      0
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">
+                      11.03.
+                    </th>
+                    <td>
+                      8
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
           <div aria-label="Nach Person filtern" class="has-fade-end history-people page-chip-row u-scroll-fade" data-person-chips="history-user" role="group">
             <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-filter="history-user" data-value type="button">
               <span>
