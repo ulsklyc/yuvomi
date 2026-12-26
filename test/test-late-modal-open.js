@@ -206,9 +206,9 @@ test('#1997: Einkauf - der Kategorie-Manager wartet auf nichts und geht sofort a
 });
 
 async function mitGruppe(fn) {
-  const vorher = { activeGroupId: split.state.activeGroupId, groups: split.state.groups, meta: split.state.meta };
+  const vorher = { activeGroupId: split.state.activeGroupId, activityGroupId: split.state.activityGroupId, groups: split.state.groups, meta: split.state.meta };
   Object.assign(split.state, {
-    activeGroupId: 4,
+    activeGroupId: 4, activityGroupId: 4,
     meta: { default_currency: 'EUR', group_types: ['household'], currencies: ['EUR'] },
     groups: [{ id: 4, name: 'WG', currency: 'EUR', members: [] }],
   });

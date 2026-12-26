@@ -20,7 +20,7 @@ import { idempotentHeaders } from '/utils/health-meds.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { keptConversion } from '/utils/split-conversion.ts';
 import { state, splitHooks, splitState } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly, subcategoryLabel, wireSubcategory } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, loadedGroupId, money, readOnly, subcategoryLabel, wireSubcategory } from '../common.ts';
 import { rememberGroup } from '../last-group.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
 import { loadGroupData, loadGroups, pendingExpenseDeletes, refreshDashboard, showGroup } from '../data.ts';
@@ -93,7 +93,8 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
   const offered = state.groups;
   let members = state.groupMembers;
   const active = offered.find((g) => g.id === state.activeGroupId);
-  if (!active) return;
+  // Its members have to be loaded, and a stored expense has to be one of this group (#3740).
+  if (!active || active.id !== loadedGroupId() || (expense?.group_id ?? active.id) !== active.id) return;
   let group = active;
   const isEdit = Boolean(expense && expense.id);
   // Eine Vorbelegung aus dem Budget (#1057) verhaelt sich wie eine NEUE Ausgabe,
