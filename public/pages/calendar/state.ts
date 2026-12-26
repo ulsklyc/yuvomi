@@ -12,7 +12,7 @@ import { createCalendarLoadCoordinator } from '/utils/calendar-delete.ts';
 // --------------------------------------------------------
 
 /** The view the calendar page shows. */
-export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
+export type CalendarView = 'month' | 'week' | 'people' | 'day' | 'agenda';
 
 /** The priorities a task can carry (server: TASK_PRIORITIES). */
 export type CalendarTaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
@@ -30,6 +30,7 @@ export interface CalendarUser {
   id: number;
   display_name: string;
   color?: string | null;
+  avatar_color?: string | null;
   avatar_data?: string | null;
 }
 

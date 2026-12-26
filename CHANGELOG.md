@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A People view in the calendar: one column per family member** (#1062). One week with the days
+  as rows, a column per household member and a "Whole family" column for events nobody is assigned
+  to. Every day is shown, a cell has up to five lines and then "+n more", and the "+" in a cell
+  starts an event for that person and day. The person filter decides which columns show. Tablet and
+  desktop only; phones keep the agenda.
 ### Changed
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor

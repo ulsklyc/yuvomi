@@ -6,8 +6,7 @@
 import { swapPeriod } from '/utils/period-stepper.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
-import { VIEWS } from './constants.ts';
-import { currentPeriodStep, neighborCursor } from './dates.ts';
+import { currentPeriodStep, neighborCursor, offeredViews } from './dates.ts';
 import { reloadForView } from './data.ts';
 import { updateLabel } from './period-title.ts';
 import { announceMonthDay, focusMonthCell } from './views/month-keys.ts';
@@ -77,5 +76,5 @@ export function onCalendarCommand(e: CustomEvent<CalendarCommandDetail>): void {
   if (command === 'today') goToday();
   else if (command === 'prev') navigate(-1);
   else if (command === 'next') navigate(1);
-  else if (command === 'view' && VIEWS.includes(view as CalendarView) && view !== state.view) calState.viewTabs?.setActive(view);
+  else if (command === 'view' && offeredViews().includes(view as CalendarView) && view !== state.view) calState.viewTabs?.setActive(view);
 }
