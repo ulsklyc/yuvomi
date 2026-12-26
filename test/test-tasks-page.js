@@ -13,7 +13,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
 import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.ts';
