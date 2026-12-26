@@ -683,6 +683,10 @@ test('errorSentenceWithDetail: die Klasse eines fremden Dienstes im Rahmen, nie 
     assert.ok(sentence.includes(detail), `${reason}: die Klasse steht drin`);
     assert.ok(!sentence.includes('CalDAV server'), `${reason}: nie der englische Satz`);
   }
+  // Ein Server, der auf http fuehrt, HAT geantwortet: nie das nackte Wort, nie "nicht erreichbar".
+  const refused = remote('remote_redirect_refused', 'redirect');
+  assert.equal(errorSentence(refused), 'settings.remoteErrorRedirect');
+  assert.match(errorSentenceWithDetail(refused, FRAME), /^settings\.connectionFailedDetail.*settings\.remoteErrorRedirect/);
   // Ohne Klasse: der Satz des Grundes, nie der englische Satz im Rahmen.
   assert.equal(errorSentenceWithDetail(remote('remote_failed'), FRAME), 'settings.remoteErrorFailed');
   assert.equal(errorSentenceWithDetail(remote('remote_auth_failed'), FRAME), 'settings.remoteErrorAuthFailed');
