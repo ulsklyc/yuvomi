@@ -4,7 +4,7 @@
  *        "reine Anzeige" angelegt wurde. Er bricht die Zusage nicht, aber er
  *        markiert ihren Rand - und der Kopfkommentar von `utils/wall-mode.ts`
  *        haelt seit #844 eine AUFNAHMEREGEL statt einer Ausnahme fest. Diese
- *        Suite prueft die vier Bedingungen dieser Regel am gebauten Markup und
+ *        Suite prueft die vier Bedingungen dieser Regel an der laufenden Wand und
  *        am Modul, nicht am Vorsatz:
  *          (a) navigiert nicht, (b) aendert nichts am Haushalt,
  *          (c) bleibt auf diesem Geraet, (d) ist aus zwei Metern bedienbar.
@@ -16,9 +16,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
-import { componentSource, overviewBuildSource, overviewSyncPart } from './page-files.js';
+import { register } from 'node:module';
+import { DESKTOP, parseHtml, sheet, token } from './css-cascade.js';
+import { withOverview } from './overview-harness/index.js';
+
+register('./test-browser-loader.mjs', import.meta.url);
 
 // Ein localStorage, das sich wie eines verhaelt - der Timer liest und schreibt
 // nichts anderes. Muss VOR dem Import stehen: das Modul greift beim ersten
@@ -34,9 +36,6 @@ const {
   readWallTimer, startWallTimer, clearWallTimer, formatWallTimer,
   renderWallTimer, WALL_TIMER_PRESETS, wireWallTimer,
 } = await import('../public/components/wall-timer.ts');
-
-const SOURCE = componentSource('wall-timer');
-const WALL_MODE = readFileSync(new URL('../public/utils/wall-mode.ts', import.meta.url), 'utf8');
 
 test.beforeEach(() => store.clear());
 
@@ -112,16 +111,21 @@ test('(a) der Timer navigiert nicht - kein Link, keine Route, kein Modal', () =>
   }
 });
 
-test('(b) er aendert nichts am Haushalt - das Modul kennt die API gar nicht', () => {
-  assert.ok(!/from '.*\/api\.js'|api\.(get|post|put|patch|delete)\(|fetch\(/.test(SOURCE),
-    'ein Server-Aufruf im Timer waere ein Zustand, der auf einem zweiten Geraet ankommt');
-});
-
-test('(c) er bleibt auf diesem Geraet - localStorage, wie der Modus selbst', () => {
-  assert.match(SOURCE, /localStorage/, 'der Zustand liegt geraetelokal');
-  // Dieselbe Begruendung wie beim Modus (geteiltes Konto): eine servergespeicherte
-  // Einstellung startete allen Familienmitgliedern den Timer.
-  assert.ok(!/sessionStorage|document\.cookie/.test(SOURCE), 'und nirgends sonst');
+test('(b) er aendert nichts am Haushalt, (c) er bleibt auf diesem Geraet: gespeichert wird EINE Zahl, geschickt nichts', async () => {
+  await withWall({}, async (page) => {
+    const before = [...page.localStore.map.keys()];
+    const asked = page.asked.length;
+    page.tap('[data-wall-timer-start="5"]');
+    await page.settle();
+    assert.deepEqual([...page.localStore.map.keys()].filter((k) => !before.includes(k)), ['yuvomi-wall-timer']);
+    await page.click('wall-timer-stop');
+    assert.deepEqual([...page.localStore.map.keys()], before, 'der Abbruch laesst nichts zurueck');
+    // Die Flaeche baut sich neu und liest dabei ihre Daten; geschrieben wird nichts.
+    const later = page.asked.slice(asked);
+    assert.ok(later.length > 0, 'Reichweite: die Abrufe des Neuaufbaus stehen im Protokoll');
+    assert.deepEqual(later.filter((/** @type {string} */ x) => !x.startsWith('/') || /timer/i.test(x)), []);
+    assert.equal(page.sessionStore.map.size, 0);
+  });
 });
 
 test('(d) er ist aus zwei Metern bedienbar - wenige grosse Ziele, kein Eingabefeld', () => {
@@ -136,144 +140,137 @@ test('(d) er ist aus zwei Metern bedienbar - wenige grosse Ziele, kein Eingabefe
     'ein Menue waere ein zweiter Tipp - und sein offener Zustand ueberlebte den stillen Refresh nicht');
 });
 
-test('die Aufnahmeregel steht dort, wo die anderen Entscheidungen des Modus stehen', () => {
-  // Ein Timer, dessen Begruendung nur im Commit steht, ist beim naechsten
-  // Wunsch wieder eine Einzelfallentscheidung.
-  assert.match(WALL_MODE, /AUFNAHMEREGEL/, 'die Regel steht im Kopf von wall-mode.js');
-  assert.match(WALL_MODE, /#844/, 'und nennt den Fall, der sie ausgeloest hat');
-});
-
 // --------------------------------------------------------
-// Screensaver: der Timer verschwindet nicht hinter einem Foto
+// Der Timer auf der laufenden Wand
 // --------------------------------------------------------
+// Dass der Foto-Screensaver `data-wall-timer` liest und dann nur verschiebt,
+// misst test:screensaver-idle ("a running kitchen timer postpones ...").
 
-test('der Screensaver liest dasselbe Attribut, das der Timer setzt', () => {
-  const screensaver = readFileSync(new URL('../public/components/photo-screensaver.ts', import.meta.url), 'utf8');
-  // EINE Quelle, zwei Leser - wie `data-wall-mode`. Zwei Namen fuer denselben
-  // Zustand liefen beim ersten Umbenennen auseinander, und der Fehler waere ein
-  // Timer, der still hinter einem Bild ablaeuft.
-  assert.match(SOURCE, /data-wall-timer/, 'der Timer setzt das Attribut');
-  assert.match(screensaver, /data-wall-timer/, 'der Screensaver liest es');
+/** Die Toene, ueber die Faelle hinweg EINE Liste: das Modul behaelt seinen Audiokontext. @type {number[]} */
+const rung = [];
 
-  // Die REGEL, nicht die Schreibweise: im Attribut-Zweig wird nicht gestartet.
-  // Die erste Fassung verlangte `return false` unmittelbar dahinter und wurde
-  // rot, als genau dort die Neuplanung dazukam - ein Guard, der beim
-  // Richtigstellen bricht, prueft den Wortlaut statt die Sache.
-  const zweig = screensaver.slice(screensaver.indexOf("hasAttribute('data-wall-timer')"));
-  const block = zweig.slice(0, zweig.indexOf('\n  }') + 4);
-  assert.match(block, /return false/, 'solange das Attribut steht, startet er nicht');
-  assert.ok(!/overlay\s*=|appendChild/.test(block), 'und baut auch kein Overlay');
+/**
+ * Die Uebersicht im Wandmodus. Der Sekundentakt laeuft nur mit `second()`, jeder
+ * Ton der drei Schlaege steht in `rung`.
+ * @param {Record<string, unknown>} options
+ * @param {(page: any) => Promise<void>} fn
+ */
+async function withWall(options, fn) {
+  /** @type {Map<object, () => void>} */
+  const ticks = new Map();
+  rung.length = 0;
+  const param = () => ({ setValueAtTime() {}, linearRampToValueAtTime() {} });
+  class AudioContext {
+    currentTime = 0;
+    destination = {};
+    createOscillator() { return { frequency: {}, connect: (/** @type {unknown} */ x) => x, start: (/** @type {number} */ at) => { rung.push(at); }, stop() {} }; }
+    createGain() { return { gain: param(), connect: (/** @type {unknown} */ x) => x }; }
+  }
+  const [every, drop] = [globalThis.setInterval, globalThis.clearInterval];
+  await withOverview({
+    wall: true, user: { id: 1, role: 'admin', display_name: 'Anna' }, ...options,
+    globals: {
+      setInterval: (/** @type {() => void} */ run, /** @type {number} */ ms) => {
+        if (ms !== 1000) { const h = every(run, ms); h.unref(); return h; }
+        const handle = {}; ticks.set(handle, run); return handle;
+      },
+      clearInterval: (/** @type {any} */ h) => { if (!ticks.delete(h)) drop(h); },
+    },
+    before: () => { /** @type {any} */ (globalThis.window).AudioContext = AudioContext; },
+  }, async (page) => {
+    await fn(Object.assign(page, {
+      ticks, rung,
+      running: () => page.doc.documentElement.hasAttribute('data-wall-timer'),
+      shows: () => page.container.querySelector('.wall__timer-value')?.textContent.trim() ?? null,
+      second: () => { for (const run of [...ticks.values()]) run(); },
+      /** Die Zeit ist um. */
+      expire: () => page.localStore.setItem('yuvomi-wall-timer', String(Date.now() - 1)),
+      /** Ein Tipp auf die wache Wand. */
+      tap: (/** @type {string} */ selector) => {
+        page.container.querySelector('.wall')?.setAttribute('data-wall-awake', '');
+        const btn = page.container.querySelector(selector);
+        assert.ok(btn, `${selector} steht auf der Wand`);
+        btn.dispatchEvent({ type: 'pointerdown', bubbles: true });
+        btn.dispatchEvent({ type: 'click', detail: 1, bubbles: true });
+      },
+    }));
+  });
+}
 
-  // UND ER VERBRAUCHT NICHT SEINEN EINZIGEN VERSUCH (Review zu #844). `start()`
-  // haengt an einem einmaligen Idle-Timeout; ein blosses `return false` liesse
-  // den Screensaver bis zur naechsten Geste aus - auf einem Wandtablet koennen
-  // das Stunden sein. Der Timer darf ihn verschieben, nicht abschalten.
-  assert.match(block, /idleTimer\s*=\s*setTimeout\(\s*start/,
-    'der Attribut-Zweig plant einen neuen Versuch, statt den letzten zu verbrauchen');
+const RUNNING = /** @type {[string, string][]} */ ([['yuvomi-onboarded', '1'], ['yuvomi-wall-timer', String(Date.now() + 5 * 60_000)]]);
+
+test('gestartet, gezaehlt, gelaeutet: der Ton vom Startknopf ueberlebt den Neuaufbau, und es laeutet einmal', async () => {
+  await withWall({}, async (page) => {
+    assert.equal(page.running(), false);
+    page.tap('[data-wall-timer-start="5"]');
+    assert.equal(page.shows(), '05:00', 'die Flaeche ist neu gebaut');
+    assert.equal(page.running(), true, 'der Screensaver legt sich nicht darueber');
+    page.localStore.setItem('yuvomi-wall-timer', String(Date.now() + 61_000));
+    page.second();
+    assert.match(page.shows(), /^01:0[01]$/, 'der Takt schreibt den Rest in die Anzeige');
+    assert.deepEqual(page.rung, []);
+    page.expire();
+    page.second();
+    assert.equal(page.rung.length, 3, 'drei Toene, einmal');
+    assert.equal(page.running(), false, 'mit dem Laeuten faellt das Attribut, nicht erst beim Quittieren');
+    assert.match(page.shows(), /wallTimerDone/);
+    page.second();
+    assert.equal(page.rung.length, 3, 'der Takt ist zu Ende');
+  });
 });
 
-// --------------------------------------------------------
-// Was der Review zu #844 gefunden hat
-// --------------------------------------------------------
-
-test('der Audiokontext lebt ausserhalb des Renders - sonst klingelt es nie', () => {
-  // Er stand in der Closure von wireWallTimer. Der Startknopf legt ihn an und
-  // ruft sofort rerender(), das die Flaeche neu baut: der neue Aufruf besitzt
-  // den Sekundentakt und beginnt mit null, der alte hatte den Knopf und nie
-  // einen Takt. Der Wecker lief jedes Mal auf chime(null).
-  //
-  // Geprueft wird die Modulebene an der Einrueckung: eine Deklaration in einer
-  // Funktion steht eingerueckt.
-  assert.match(SOURCE, /^let audioCtx = null;$/m,
-    'audioCtx wird auf Modulebene gehalten, nicht je Render');
-  assert.ok(!/^\s+let audio(Ctx)? =/m.test(SOURCE),
-    'keine zweite, render-lokale Fassung daneben');
-  assert.match(SOURCE, /chime\(audioCtx\)/, 'und genau der wird beim Ablauf gelaeutet');
+test('Takt und Attribut stehen, bevor die Daten da sind, und mit den Daten laeuft weiter EIN Takt', async () => {
+  await withWall({ hold: true, local: RUNNING }, async (page) => {
+    assert.equal(page.running(), true, 'eine haengende Anfrage laesst den Timer nicht stillstehen');
+    assert.equal(page.ticks.size, 1);
+    page.localStore.setItem('yuvomi-wall-timer', String(Date.now() + 61_000));
+    page.second();
+    assert.match(page.shows(), /^01:0[01]$/);
+    await page.loaded();
+    assert.equal(page.running(), true);
+    assert.equal(page.ticks.size, 1, 'zwei Takte laeuteten beide');
+  });
 });
 
-test('das Attribut wird auch beim Verlassen der Wand zurueckgenommen', () => {
-  // Wer den Wandmodus mit laufendem Timer verlaesst, bricht das Verdrahten ab -
-  // und ausserhalb der Wand verdrahtet niemand mehr, der das Attribut
-  // zuruecknehmen koennte. Es waere fuer den Rest der Sitzung an <html>
-  // haengengeblieben und haette den Screensaver auf JEDER Seite unterdrueckt.
-  const at = SOURCE.indexOf("signal.addEventListener('abort'");
-  assert.ok(at > 0, 'Reichweite: der Abbruch-Pfad wurde gefunden');
-  const abort = SOURCE.slice(at, at + 260);
-  assert.match(abort, /setRunningAttr\(false\)/,
-    'der Abbruch raeumt das Attribut, nicht nur den Takt');
-  // Wie das Beenden heisst, ist gleichgueltig - dass es passiert, nicht.
-  assert.match(abort, /stopTick\(\)|clearInterval/, 'und den Takt weiterhin auch');
+test('wer die Seite oder die Wand mit laufendem Timer verlaesst, nimmt Takt und Attribut mit', async () => {
+  await withWall({ local: RUNNING }, async (page) => {
+    assert.equal(page.running(), true);
+    page.restore();
+    assert.deepEqual([page.running(), page.ticks.size], [false, 0], 'Seite verlassen: der Screensaver bliebe sonst ueberall aus');
+  });
+  await withWall({ local: RUNNING }, async (page) => {
+    await page.click('wall-exit');
+    assert.equal(page.container.querySelector('.wall'), null, 'Vorbedingung: die Uebersicht steht');
+    assert.deepEqual([page.running(), page.ticks.size], [false, 0], 'Wand verlassen');
+  });
 });
 
-test('ein Aufruf raeumt den vorigen Takt ab - sonst laeuten zwei (Review zu #844)', () => {
-  // wireWallTimer wird auf einer Seite MEHRFACH gerufen: einmal auf der
-  // Ladeflaeche und noch einmal, wenn die Daten da sind. Ein Intervall in der
-  // Aufruf-Closure ergaebe zwei Takte, die beim Ablauf beide laeuten und beide
-  // neu zeichnen.
-  assert.match(SOURCE, /^let tick = null;$/m, 'der Takt liegt auf Modulebene');
-  const at = SOURCE.indexOf('export function wireWallTimer');
-  const kopf = SOURCE.slice(at, at + 400);
-  assert.match(kopf, /stopTick\(\)/, 'und wird zu Beginn jedes Aufrufs abgeraeumt');
-  // Vor dem `if (!wall) return`: ein Takt aus einem frueheren Aufruf schriebe
-  // sonst weiter in ein DOM, das es nicht mehr gibt.
-  assert.ok(kopf.indexOf('stopTick()') < kopf.indexOf('if (!wall) return'),
-    'auch dann, wenn diesmal gar keine Flaeche da ist');
-});
-
-test('der Timer wird verdrahtet, bevor auf die Dashboard-Daten gewartet wird', () => {
-  const dash = overviewBuildSource();
-  // Der Timer haengt an nichts, was geladen werden koennte. Stuende seine
-  // Verdrahtung nur hinter dem Laden, waeren Takt und Attribut weg, solange
-  // eine haengende Anfrage laeuft - die Anzeige stuende still und der
-  // Screensaver duerfte sich darueberlegen.
-  // NUR IN render() SELBST, und dort vor dem ersten await. Ein blosses
-  // indexOf ueber die ganze Datei fand den Aufruf in `wireWallSurface`, das
-  // weiter oben im Text steht - und blieb gruen, als die fruehe Verdrahtung
-  // wieder entfernt wurde. Textstelle ist nicht Ausfuehrungsreihenfolge.
-  // render() reicht diesen Teil an phase1() weiter; overviewSyncPart() prueft die Reihenfolge.
-  const bisAwait = overviewSyncPart();
-  assert.ok(bisAwait.length > 0 && bisAwait.length < dash.length, 'Reichweite: der synchrone Teil von render()');
-  assert.match(bisAwait, /wireWallTimer\(/,
-    'die Wandflaeche bekommt ihren Takt, sobald sie im DOM steht - nicht erst, wenn die Daten da sind');
-});
-
-test('auch der Ausstieg wird verdrahtet, bevor auf die Daten gewartet wird', () => {
-  const dash = overviewBuildSource();
-  // Auf der Ladeflaeche ist der Knopf sichtbar. War er dort nicht verdrahtet,
-  // kam bei einer haengenden Anfrage niemand mehr aus dem Wandmodus heraus - in
-  // der installierten PWA ohne Browserleiste heisst das: gar nicht mehr.
-  const bisAwait = overviewSyncPart();
-  assert.match(bisAwait, /wireWallExit\(/, 'der Ausstieg haengt nicht am Datenladen');
-
-  // Und er haengt am Container, nicht am Knopf: `setHtml` tauscht dessen Inhalt
-  // aus, der Container bleibt. Eine Verdrahtung am Knopf waere nach dem zweiten
-  // Rendern wieder tot.
-  const at = dash.indexOf('function wireWallExit');
-  const fn = dash.slice(at, dash.indexOf('\n}', at));
-  assert.match(fn, /container\.addEventListener\(\s*'click'/,
-    'delegiert am Container, damit die eine Verdrahtung beide Renders ueberlebt');
-  assert.ok(!/container\.querySelector\('#wall-exit'\)\?\.addEventListener/.test(fn),
-    'nicht am Knopf selbst');
+test('der Ausstieg geht schon auf der Ladeflaeche und nach jedem Neuaufbau', async () => {
+  const left = (/** @type {any} */ page) => !page.doc.documentElement.hasAttribute('data-wall-mode') && !page.container.querySelector('.wall');
+  await withWall({ hold: true }, async (page) => {
+    assert.ok(page.container.querySelector('#wall-exit'), 'der Knopf ist waehrend des Ladens zu sehen');
+    await page.click('wall-exit');
+    assert.equal(page.doc.documentElement.hasAttribute('data-wall-mode'), false, 'eine haengende Anfrage haelt niemanden in der Wand');
+    await page.loaded();
+    assert.ok(left(page));
+  });
+  await withWall({}, async (page) => {
+    page.tap('[data-wall-timer-start="3"]');
+    await page.click('wall-exit');
+    assert.ok(left(page), 'nach dem Neuaufbau durch den Timer');
+  });
 });
 
 // --------------------------------------------------------
 // Keine unsichtbare aktive Flaeche (Critique 2026-09-23, P2)
 // --------------------------------------------------------
 
-const DASH_CSS = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-
-/** Die letzte Deklaration einer Eigenschaft in den Basisregeln eines Selektors. */
-function restingValue(selector, property) {
-  let value = null;
-  let found = 0;
-  for (const rule of eachRule(DASH_CSS)) {
-    if (rule.at.length) continue;
-    if (!rule.selector.split(',').map((s) => s.trim()).includes(selector)) continue;
-    found += 1;
-    const m = [...rule.body.matchAll(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'g'))].pop();
-    if (m) value = m[1].trim();
-  }
-  return { value, found };
+/** Was ein Startknopf auf der schlafenden Wand traegt. @param {string} property */
+function resting(property) {
+  const root = parseHtml(`<main class="app-content"><section class="wall">${renderWallTimer({ state: 'idle', remainingMs: 0 }).controls}</section></main>`);
+  const button = root.querySelector('.wall__timer-preset');
+  assert.ok(button, 'der Startknopf ist gezeichnet');
+  return sheet('dashboard.css').value(button, property, { env: { ...DESKTOP, containers: { wall: 1180 } } });
 }
 
 test('die Startknoepfe ruhen sichtbar - ein unsichtbarer Knopf ist eine Falle', () => {
@@ -283,25 +280,19 @@ test('die Startknoepfe ruhen sichtbar - ein unsichtbarer Knopf ist eine Falle', 
   // `.impeccable/critique/ignore.md` nennt unsichtbare, klickbare Baender als
   // Defektklasse dieses Repos; Ruhe entsteht durch Kontrast, nicht durch
   // Unsichtbarkeit - der Ausstieg daneben zeigt sein Zeichen in Sekundaerfarbe.
-  const { value: color, found } = restingValue('.wall__timer-preset', 'color');
-  assert.ok(found > 0, 'Reichweite: die Basisregel von .wall__timer-preset wurde gefunden');
-  assert.ok(color, 'die Basisregel setzt eine Textfarbe');
-  assert.ok(!/transparent/.test(color), `im Ruhezustand unsichtbar: color: ${color}`);
-  assert.match(color, /var\(--color-text-(secondary|tertiary)\)/,
-    'leise heisst eine Textstufe aus tokens.css, keine erfundene Deckkraft');
-  const { value: opacity } = restingValue('.wall__timer-preset', 'opacity');
+  const color = resting('color');
+  assert.ok([token('--color-text-secondary'), token('--color-text-tertiary')].includes(color ?? ''),
+    `leise heisst eine Textstufe aus tokens.css, keine erfundene Deckkraft und nicht transparent: ${color}`);
+  const opacity = resting('opacity');
   assert.ok(opacity == null || Number(opacity) > 0, `opacity: ${opacity} waere dieselbe Falle`);
 });
 
 // R24, Critique G1-Wand-P3-1: „3 Min" ... „30 Min" standen als 15px-Text ohne
 // Rand im Fuss - aus zwei Metern kaum zu lesen und kaum als Ziel zu erkennen.
 test('R24: die Startknoepfe ruhen als Kapsel in Body-Groesse', () => {
-  const { value: border } = restingValue('.wall__timer-preset', 'border');
-  assert.match(border ?? '', /var\(--color-border\)/, `die Kapsel hat ihre Haarlinie schon im Ruhezustand: ${border}`);
-  const { value: size } = restingValue('.wall__timer-preset', 'font-size');
-  assert.equal(size, 'var(--type-body)', 'Body 17, nicht Sekundaertext 15');
-  const { value: height } = restingValue('.wall__timer-preset', 'min-height');
-  assert.equal(height, 'var(--target-lg)');
+  assert.equal(resting('border'), `1px solid ${token('--color-border')}`, 'die Kapsel hat ihre Haarlinie schon im Ruhezustand');
+  assert.equal(resting('font-size'), token('--type-body'), 'Body 17, nicht Sekundaertext 15');
+  assert.equal(resting('min-height'), token('--target-lg'));
 });
 
 // Eine Wand aus dem, was wireWallTimer anfasst - kein DOM-Nachbau, sondern die

@@ -32,9 +32,8 @@ services:
       # would send uploads into the container layer as soon as anyone changes
       # that path - and they would be gone on the next pull && up -d.
       - ${DOCUMENT_STORAGE_LOCAL_DIR:-./documents}:${DOCUMENT_STORAGE_LOCAL_PATH:-/documents}:Z
-    # Bewusst die KURZFORM, anders als in docker-compose.yml: dort steht seit
-    # Issue #698 `path:`/`required: false`, damit Git-managed Stacks ohne .env
-    # deployen. podman-compose kennt diese Objektform erst ab 1.2.0 (PR #925,
+    # Bewusst die KURZFORM, wie in docker-compose.yml (Issue #765): die Langform
+    # `path:`/`required: false` kennt podman-compose erst ab 1.2.0 (PR #925,
     # Mai 2024) und stirbt davor am Parsen - RHEL 9 liefert noch 1.0.6 aus. Für
     # den Podman-Pfad kauft die Langform auch nichts: hier legt der Installer
     # die .env immer an, und Git-/GitOps-Oberflächen fahren Docker.

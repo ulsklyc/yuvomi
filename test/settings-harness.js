@@ -52,12 +52,13 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
   // the page's own, which the router adds per route (shell/router/page-style.ts, `/styles/<module>.css`):
   // without settings.css the sidebar never hides and a phone draws the split.
   const styles = [...await appStylesheets(harness.baseUrl), '/styles/settings.css'];
-  const components = await openComponentPage(harness, { device, locale, styles });
+  const components = await openComponentPage(harness, { device, locale, styles, ownWindow: true });
   const { page } = components;
-  // Two pages stand side by side (desktop, phone), and a page behind another runs no
-  // animation frames: the frame's reveal and every waitForFunction (polling 'raf' by
-  // default) would stand still. Bringing the page to the front for each draw left it
-  // hidden now and then, and the suite hung (22 Dec 2026). So both count as in front.
+  // Two pages stand side by side (desktop, phone), and a tab behind another draws hardly
+  // any frames: a transition stood still for the three seconds a case waited (23 Dec 2026,
+  // measured on the CI runner). Bringing the page to the front for each draw left it
+  // hidden now and then, and the suite hung (22 Dec 2026). So each page has a window of
+  // its own, and both count as focused.
   await page.emulateFocusedPage(true);
   // Under everything a case puts over fetch (hold), so that no release() takes it away.
   await page.evaluate(() => {

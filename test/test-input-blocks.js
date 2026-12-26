@@ -13,10 +13,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
+import { readFileSync } from './read-source.js';
 
 const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
 const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
@@ -169,10 +170,10 @@ test('Bild: das Vorschaubild ist der EINE Knopf, das Abzeichen sagt "aenderbar",
 });
 
 test('Dialogregel Erstfokus: dialogInitialFocus - Anlegen das erste Feld, Bearbeiten "edit" (Loader-Stub gleich)', async () => {
-  const src = read('components/modal.js');
+  const src = read('components/modal/focus-trap.ts');
   const body = src.slice(src.indexOf('export function dialogInitialFocus('), src.indexOf('\n}\n', src.indexOf('export function dialogInitialFocus(')));
   // R24 S11: ein Dialog, dessen erstes Pflichtfeld eine Auswahl ist, nennt sie (Selektor).
-  assert.match(body, /export function dialogInitialFocus\(isEdit, required = 'first-field'\) \{\s*return isEdit \? 'edit' : required;/);
+  assert.match(body, /export function dialogInitialFocus\(isEdit: boolean, required = 'first-field'\): string \{\s*return isEdit \? 'edit' : required;/);
   const { dialogInitialFocus } = await import('/components/modal.js');
   assert.equal(dialogInitialFocus(true), 'edit');
   assert.equal(dialogInitialFocus(false), 'first-field');

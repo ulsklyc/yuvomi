@@ -4,9 +4,9 @@
  *        Was die Komponente tut, messen test:managers-browser und test-category-manager-lifecycle.js
  * Ausführen: node test/test-category-manager.js
  */
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {

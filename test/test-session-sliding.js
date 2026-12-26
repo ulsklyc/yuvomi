@@ -38,10 +38,10 @@
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { readAuthSources } from './helpers/auth-sources.js';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
+import { readFileSync } from './read-source.js';
 
 // Die Entscheidung aus D#1242 als Zahl, bewusst NICHT aus dem Servercode
 // importiert: der Test soll die Zusage messen, nicht die Konstante nachsprechen.

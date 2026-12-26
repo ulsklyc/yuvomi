@@ -56,13 +56,13 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { pageSource } from './page-files.js';
 import { getLocale } from '../public/i18n.js';
 import { stylesheet, elementOf, token, DESKTOP } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -79,7 +79,7 @@ const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.ts');
-const { __test: detail } = await import('../public/components/task-detail.ts');
+const { taskDetailInternals: detail } = await import('./task-detail-internals.js');
 const { renderMarkdownLight } = await import('../public/utils/html.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
@@ -247,7 +247,7 @@ test('Zustandszeichen bei `tasks: read`: eine begonnene Aufgabe heisst "In Bearb
       assert.equal(teil.getAttribute('aria-label'), `Tonne: ${key}`, `Teilaufgabe der Liste im Zustand ${status}`);
 
       const ctx = { users: [], currentUserId: 1, isAdmin: false, categories: [], container: null, onChanged: () => {} };
-      const zeile = detail.subtaskListNode(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status }] }), ctx).childNodes[0];
+      const zeile = detail.subtaskListNode(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status }] }), ctx).children[0];
       assert.equal(zeile.getAttribute('aria-label'), `Tonne: ${key}`, `Teilaufgabe der Leseansicht im Zustand ${status}`);
     }
   });
@@ -549,7 +549,7 @@ test('Beschreibungs-Checkliste: bedienbar mit Schreibrecht, Zeichen ohne', () =>
       // Nur-lesen-Nutzer die Auskunft selbst.
       assert.deepEqual(optionen.stateLabels, { checked: 'tasks.statusDone', unchecked: 'tasks.statusOpen' });
       // Der Klick-Weg wird gar nicht erst verdrahtet.
-      assert.equal(knoten.listener, undefined);
+      assert.deepEqual([...knoten.listeners.keys()], []);
     });
   } finally {
     delete globalThis.__renderMarkdownLight;
@@ -561,15 +561,15 @@ test('Teilaufgabe der Leseansicht: Knopf mit Schreibrecht, Zustandszeichen ohne'
   const ctx = { users: [], currentUserId: 1, isAdmin: false, categories: [], container: null, onChanged: () => {} };
 
   withAccess({ tasks: 'write' }, () => {
-    const zeile = detail.subtaskListNode(task, ctx).childNodes[0];
-    assert.equal(zeile.tagName, 'button');
+    const zeile = detail.subtaskListNode(task, ctx).children[0];
+    assert.equal(zeile.localName, 'button');
     assert.equal(zeile.getAttribute('aria-pressed'), 'true', 'ein Knopf, der einen Zustand umschaltet');
     assert.match(zeile.getAttribute('aria-label'), /tasks\.subtaskMarkDone/);
   });
 
   withAccess({ tasks: 'read' }, () => {
-    const zeile = detail.subtaskListNode(task, ctx).childNodes[0];
-    assert.equal(zeile.tagName, 'span',
+    const zeile = detail.subtaskListNode(task, ctx).children[0];
+    assert.equal(zeile.localName, 'span',
       'kein disabled-Knopf: .detail-subtask:disabled heisst in diesem Stylesheet "gerade unterwegs" (cursor: progress)');
     assert.equal(zeile.getAttribute('role'), 'img');
     assert.equal(zeile.getAttribute('aria-pressed'), null, 'nichts wird hier gedrueckt');
@@ -577,7 +577,7 @@ test('Teilaufgabe der Leseansicht: Knopf mit Schreibrecht, Zustandszeichen ohne'
       'die Beschriftung nennt den ZUSTAND, nicht eine Handlung');
     assert.match(zeile.className, /detail-subtask--static/);
     // Und der Anlegen-Knopf darunter faellt ganz weg - er sagt nichts.
-    assert.equal(detail.subtaskListNode(task, ctx).childNodes.length, 1);
+    assert.equal(detail.subtaskListNode(task, ctx).children.length, 1);
   });
 });
 
@@ -1856,7 +1856,7 @@ test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, oh
   }));
   // Die Optik haengt an der Klasse, nicht am Element: die Rolle setzt die
   // Groesse, sonst griffe die UA-Groesse eines h2.
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const typo = readFileSync(new URL('../public/styles/typography.css', import.meta.url), 'utf8');
   assert.ok([...eachRule(typo)].some((r) => r.selector.split(',').map((x) => x.trim()).includes('.note-card__title')
     && /font-size\s*:/.test(r.body)), '.note-card__title bringt seine Schriftgroesse selbst mit');
@@ -2011,7 +2011,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
 
   // Und die Seite ruft es auch: NACH dem Laden der Notizen, sonst suchte der
   // Link in einer leeren Liste.
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const src = readFileSync(new URL('../public/pages/notes/index.ts', import.meta.url), 'utf8');
   const render = src.slice(src.indexOf('export async function render('));
   const loaded = render.indexOf('state.notes = notesRes.data');
@@ -2961,9 +2961,11 @@ test('Jahr unbekannt: der Editor schickt Monat, Tag und die Marke (#2095)', asyn
   assert.equal(ohneJahr.body.year_unknown, true);
   assert.equal(ohneJahr.body.birth_date, '2000-07-18');
 
-  const mitJahr = await geburtstagSpeichern(geburtstag());
+  const mitJahr = await geburtstagSpeichern(geburtstag(), {
+    bedienen: /** @type {any} */ (async (/** @type {any} */ el) => { el['#bd-birth-date'].value = '1950-04-04'; }),
+  });
   assert.equal(mitJahr.body.year_unknown, false);
-  assert.equal(mitJahr.body.birth_date, '1950-04-03');
+  assert.equal(mitJahr.body.birth_date, '1950-04-04');
 
   const { gesendet, toasts, felder } = await geburtstagSpeichern(geburtstag(), {
     roh: true,
@@ -2976,6 +2978,34 @@ test('Jahr unbekannt: der Editor schickt Monat, Tag und die Marke (#2095)', asyn
   // R23 (D8): der Fehler steht am Feld, nicht als Toast.
   assert.deepEqual(felder, [{ feld: '#bd-birth-date-month', text: 'birthdays.yearlessIncomplete' }], JSON.stringify({ felder, toasts }));
   assert.deepEqual(toasts, []);
+});
+
+// #2124: aendert sich das Datum am Kontakt, waehrend der Dialog offen ist, darf
+// eine Notiz es nicht zuruecksetzen - der Server saehe ein von Hand gesetztes
+// Datum und beendete das Folgen.
+test('#2124: das Datum geht nur mit, wenn es im Dialog geaendert wurde', async () => {
+  const notiz = await geburtstagSpeichern(geburtstag(), {
+    bedienen: /** @type {any} */ (async (/** @type {any} */ el) => { el['#bd-notes'].value = 'Kuchen'; }),
+  });
+  assert.equal(notiz.body.notes, 'Kuchen');
+  assert.equal('birth_date' in notiz.body, false);
+  assert.equal('year_unknown' in notiz.body, false);
+
+  const ohneJahr = /** @type {any} */ (geburtstag({ birth_date: '2000-04-03', year_unknown: 1 }));
+  const haken = async (/** @type {any} */ el) => {
+    el['#bd-birth-date-year-unknown'].checked = true;
+    el['#bd-birth-date-month'].value = '04';
+    el['#bd-birth-date-day'].value = '03';
+  };
+  const gleich = await geburtstagSpeichern(ohneJahr, { bedienen: /** @type {any} */ (haken) });
+  assert.equal('birth_date' in gleich.body || 'year_unknown' in gleich.body, false, 'ohne Jahr, unveraendert');
+
+  // Nur der Haken: beide Felder zusammen, der Server braucht das Jahr dazu.
+  const { body } = await geburtstagSpeichern(ohneJahr);
+  assert.deepEqual([body.birth_date, body.year_unknown], ['2000-04-03', false]);
+
+  const neu = await geburtstagSpeichern(geburtstag(), { mode: 'create' });
+  assert.deepEqual([neu.body.birth_date, neu.body.year_unknown], ['1950-04-03', false], 'ein neuer schickt beides immer');
 });
 
 test('Geburtstag: Name und Datum sind Pflicht, der Fehler steht am Feld (R23, D8)', async () => {
@@ -3614,6 +3644,10 @@ test('R8 H9: ein Laborwert laesst sich korrigieren, nicht nur loeschen', async (
   assert.match(zeile, /<li class="list-row health-results-row"[^>]*>\s*<button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="3">\s*<span class="health-results-row__analyte">Ferritin<\/span>/);
   assert.doesNotMatch(zeile, /data-lucide="pencil"|common\.editNamed/, 'kein Stift neben dem Papierkorb');
   assert.match(zeile, /data-result-del="3"/);
+  // #1800: das Loeschen (sofort am Server) steht im Mehr-Knopf, der den Analyten nennt.
+  assert.doesNotMatch(zeile, /row-action--danger/, 'kein dauerhaft sichtbarer Papierkorb');
+  assert.match(zeile, /aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Ferritin&quot;\}"/);
+  assert.match(zeile, /role="menuitem"\s+class="popover-menu__item popover-menu__item--danger"\s+data-action="result-del" data-result-del="3"/);
   // 2c: die Felder tragen den Bestand als Eigenschaft (`.value`), nicht als Attribut -
   // gelesen am gezeichneten Baum.
   /** @param {unknown} vorlage */
@@ -3650,6 +3684,8 @@ async function analytSpeichern(report, { editId = null, felder = {}, badInput = 
   let markup = '';
   const host = {
     ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
     replaceChildren(/** @type {any[]} */ ...nodes) { markup = nodesMarkup(nodes); elemente.clear(); },
     querySelector: (sel) => element(sel),
     querySelectorAll: () => [],
@@ -5452,7 +5488,7 @@ test('Aufgaben-Dokumente ohne Dokumentenrecht: keine Zahl, keine Zeile, kein Lin
     assert.equal(detail.documentListNode(null), null, 'keine Zeile ohne Liste');
     assert.equal(detail.documentListNode([{ id: null, name: null }]), null, 'ein Eintrag ohne ID wird kein Link');
     const node = detail.documentListNode(mitDokumenten.documents);
-    assert.equal(node.childNodes[0].href, '/api/v1/documents/5/preview', 'Gegenfall: mit ID der Link');
+    assert.equal(node.children[0].href, '/api/v1/documents/5/preview', 'Gegenfall: mit ID der Link');
   });
   withAccess({ tasks: 'write', documents: 'none' }, () => {
     assert.equal(detail.documentListNode(mitDokumenten.documents), null,
@@ -5695,9 +5731,10 @@ test('Kanon R5: Aufgabenkarte nennt die Aufgabe an Bearbeiten, Ablegen und Teila
 });
 
 test('Kanon R5: "Teilaufgabe hinzufuegen" traegt kein "+" im Text - beide Knoepfe bringen das Plus-Icon mit', async () => {
-  // In der Detailansicht (task-detail.ts) stand das Icon neben einem Text, der
+  // In der Detailansicht (components/task-detail) stand das Icon neben einem Text, der
   // selbst mit "+ " begann: "+ + Teilaufgabe hinzufuegen".
-  const { readdirSync, readFileSync } = await import('node:fs');
+  const { readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const dir = new URL('../public/locales/', import.meta.url);
   const mitPlus = readdirSync(dir).filter((f) => f.endsWith('.json'))
     .filter((f) => /^\s*\+/.test(JSON.parse(readFileSync(new URL(f, dir), 'utf8')).tasks.subtaskAdd));
@@ -5779,7 +5816,7 @@ test('Kanon R5: Notizkarte nennt die Notiz an Oeffnen und Loeschen', () => {
 });
 
 test('Kanon R5: die Geburtstagsdialoge tragen den Modulton selbst - sie haengen nicht unter der Seite', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const css = readFileSync(new URL('../public/styles/birthdays.css', import.meta.url), 'utf8');
   const setzt = (sel) => [...eachRule(css)].some((r) => r.selector.split(',').map((s) => s.trim()).includes(sel)
     && /--module-accent\s*:\s*var\(--module-birthdays\)/.test(r.body) && r.at.length === 0);

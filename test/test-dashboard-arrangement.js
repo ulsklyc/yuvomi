@@ -1,0 +1,143 @@
+/**
+ * Module: dashboard - the arrangement a page could not read (#3599)
+ * Purpose: with `/preferences` unread the page shows the default arrangement. That default is never written over the
+ *          stored one, not kept for the way back, and an undo that fails returns to what the server has.
+ * Run: npm run test:dashboard-arrangement
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { answerConfirms, hideTile, withOverview } from './overview-harness/index.js';
+
+register('./test-browser-loader.mjs', import.meta.url);
+
+/** @typedef {import('../public/pages/dashboard/widgets.ts').WidgetConfig} WidgetConfig */
+/** @typedef {import('../public/pages/dashboard/session/types.ts').SessionUser} SessionUser */
+
+const { __test } = await import('../public/pages/dashboard/index.ts');
+
+const ADMIN = /** @type {SessionUser} */ (/** @type {Partial<SessionUser>} */ ({ id: 1, role: 'admin', display_name: 'Linda' }));
+
+/** An own layout: notes before tasks, the head band hidden. */
+const OWN = {
+  dashboard_widgets: [{ id: 'notes', visible: true, size: '1x1', order: 0 }, { id: 'tasks', visible: true, size: '2x1', order: 1 }],
+  dashboard_today_glance: false, dashboard_follows_default: false,
+};
+
+/** The page with `/preferences` failing until `answer.prefs` is set; notes what is written and said. */
+async function withUnreadPreferences(/** @type {(page: import('./overview-harness/session.js').OverviewPage, at: { answer: { prefs: any }, puts: any[], toasts: unknown[][] }) => Promise<void>} */ fn, options = {}) {
+  const answer = { prefs: /** @type {any} */ (null) };
+  /** @type {any[]} */
+  const puts = [];
+  /** @type {unknown[][]} */
+  const toasts = [];
+  const answers = { get '/preferences'() { return answer.prefs ? { data: answer.prefs } : Promise.reject(Object.assign(new Error('down'), { status: 500 })); } };
+  await withOverview({ user: ADMIN, answers, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) }, ...options }, async (page) => {
+    /** @type {any} */ (globalThis).__apiStub.put = async (/** @type {string} */ _path, /** @type {any} */ body) => { puts.push(body); return { data: {} }; };
+    await fn(page, { answer, puts, toasts });
+  });
+}
+
+test('an arrangement that could not be read is read before customizing, and never replaced by the default (#3599)', async () => {
+  await withUnreadPreferences(async (page, { answer, puts, toasts }) => {
+    await page.click('dashboard-customize-btn');
+    assert.ok(!page.byId('dashboard-customize-save'), 'still unread: no customizing, so nothing to save');
+    assert.deepEqual(toasts.map(([text, kind]) => [text, kind]), [['common.errorGeneric', 'danger']]);
+
+    answer.prefs = OWN;
+    await page.click('dashboard-customize-btn');
+    assert.ok(page.byId('dashboard-customize-save'), 'read now: customizing opens');
+    await page.click('dashboard-customize-save');
+    assert.equal(puts.length, 1);
+    const written = puts[0].dashboard_widgets.filter((/** @type {WidgetConfig} */ w) => ['notes', 'tasks'].includes(w.id));
+    assert.deepEqual(written.map((/** @type {WidgetConfig} */ w) => [w.id, w.size]), [['notes', '1x1'], ['tasks', '2x1']], 'the own arrangement is written back');
+    assert.equal(puts[0].dashboard_today_glance, false);
+  });
+});
+
+test('a second press while the arrangement is still loading waits for it: the saved filter is asked for (#3599)', async () => {
+  let down = true;
+  let answerWaste = () => {};
+  const waste = new Promise((resolve) => { answerWaste = () => resolve({ data: [] }); });
+  const own = {
+    dashboard_widgets: [{ id: 'calendar', visible: true, size: '2x1', order: 0, options: { scope: 'mine' } }, { id: 'waste', visible: true, size: '1x1', order: 1 }],
+    dashboard_widgets_phone: [{ id: 'tasks', visible: true, order: 0 }], dashboard_follows_default: false,
+  };
+  const answers = {
+    get '/preferences'() { return down ? Promise.reject(new Error('down')) : { data: own }; },
+    '/waste/occurrences/next': waste,
+  };
+  await withOverview({ user: ADMIN, answers, width: 390, yuvomi: { showToast() {} } }, async (page) => {
+    down = false;
+    const first = page.click('dashboard-customize-btn');
+    await page.settle();
+    assert.ok(page.asked.includes('/waste/occurrences/next'), 'Reichweite: the first press is loading');
+    const second = page.click('dashboard-customize-btn');
+    await page.settle();
+    assert.ok(!page.byId('dashboard-customize-save'), 'not customizing before the arrangement is complete');
+    answerWaste();
+    await Promise.all([first, second]);
+    assert.ok(page.byId('dashboard-customize-save'), 'customizing opens');
+    const filtered = page.asked.filter((path) => path.startsWith('/dashboard?') && path.includes('events_scope=mine'));
+    assert.equal(filtered.length, 1, `the overview is asked with the saved filter, once: ${page.asked.join(' ')}`);
+  });
+});
+
+test('two presses share one failed read: one message, and the next press reads again (#3599)', async () => {
+  await withUnreadPreferences(async (page, { answer, toasts }) => {
+    const reads = () => page.asked.filter((path) => path === '/preferences').length;
+    const before = reads();
+    await Promise.all([page.click('dashboard-customize-btn'), page.click('dashboard-customize-btn')]);
+    assert.equal(toasts.length, 1, 'one message for both');
+    assert.equal(reads() - before, 1, 'one read for both');
+    answer.prefs = OWN;
+    await page.click('dashboard-customize-btn');
+    assert.ok(page.byId('dashboard-customize-save'), 'free again: the next press reads and opens');
+  });
+});
+
+test('the offline copy of the service worker does not count as read: it lacks the phone arrangement (#3599)', async () => {
+  let offline = true;
+  const phone = [{ id: 'tasks', visible: true, order: 0 }];
+  const answers = { get '/preferences'() { return offline ? { data: OWN, offlineSnapshot: true } : { data: { ...OWN, dashboard_widgets_phone: phone } }; } };
+  await withOverview({ user: ADMIN, answers, yuvomi: { showToast() {} } }, async (page) => {
+    assert.ok(!__test.getOverviewMemo(), 'not kept for the way back');
+    await page.click('dashboard-customize-btn');
+    assert.ok(!page.byId('dashboard-customize-save'), 'still offline: no customizing');
+    offline = false;
+    await page.click('dashboard-customize-btn');
+    assert.ok(page.byId('dashboard-customize-save'), 'read now: customizing opens');
+  });
+});
+
+test('a page drawn without the arrangement is not kept for the way back (#3599)', async () => {
+  await withUnreadPreferences(async () => { assert.ok(!__test.getOverviewMemo()); });
+  await withOverview({ user: ADMIN, prefs: OWN }, () => { assert.ok(__test.getOverviewMemo(), 'Reichweite: a read one is'); });
+});
+
+test('an undo that fails goes back to what is saved, after saving and after resetting (#3599)', async () => {
+  for (const button of ['save', 'reset']) {
+    answerConfirms(true);
+    /** @type {unknown[][]} */
+    const toasts = [];
+    await withOverview({ user: ADMIN, prefs: OWN, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) } }, async (page) => {
+      const band = () => page.html().includes('today-cockpit');
+      const order = () => page.all('data-widget-id').map((el) => el.dataset.widgetId).join();
+      const own = order();
+      await page.click('dashboard-customize-btn');
+      if (button === 'save') { hideTile(page, 'notes'); await page.settle(); await page.click('dashboard-customize-save'); }
+      else { page.doc.querySelector('[data-customize-reset]')?.click(); await page.settle(); }
+      const stored = order();
+      assert.notEqual(stored, own, `${button}: Reichweite, the arrangement changed`);
+      assert.equal(band(), button === 'reset', `${button}: Reichweite, the default shows the head band, the own arrangement hides it`);
+      const undo = /** @type {() => Promise<void>} */ (toasts.at(-1)?.[3]);
+      assert.equal(typeof undo, 'function', `${button}: offers an undo`);
+      /** @type {any} */ (globalThis).__apiStub.put = async () => { throw new Error('down'); };
+      await undo();
+      await page.settle();
+      assert.equal(order(), stored, `${button}: the page shows what the server has`);
+      assert.equal(band(), button === 'reset', `${button}: the head band too`);
+      assert.deepEqual(toasts.at(-1)?.slice(0, 2), ['common.errorGeneric', 'danger']);
+    });
+  }
+});

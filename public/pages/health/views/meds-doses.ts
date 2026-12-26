@@ -13,7 +13,7 @@ import { addLocalDays, todayKey } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rowMenuHtml } from '/utils/row-action.ts';
-import { computeDueDoses, computeAdherence, medicationCountsToday, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
+import { computeDueDoses, computeAdherence, medicationCurrentOn, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
 import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthState, healthHooks } from '../state.ts';
@@ -23,6 +23,7 @@ import { canEditFor, readOnly } from '../access.ts';
 import { allLogsInRange, allSchedules, findLogForDose, meds } from './meds-model.ts';
 import { overview } from './overview-model.ts';
 import { reportError } from '../reload.ts';
+import { visibleRows } from '../undo-delete.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 export function dueTodayMarkup() {
@@ -173,7 +174,8 @@ function prnScope(scope: string) {
 
 /** Die aktiven Bedarfsmedikamente eines Tabs. */
 export function prnMeds(scope: string) {
-  return prnScope(scope).list.filter((m) => m.prn && medicationCountsToday(m));
+  const today = todayKey();
+  return prnScope(scope).list.filter((m) => m.prn && medicationCurrentOn(m, today));
 }
 
 /** Zeitpunkt lesbar: die Uhrzeit allein nur, wenn sie noch heute liegt. */
@@ -456,19 +458,28 @@ export function adherenceMarkup() {
 
 // Einnahmeprotokoll als aufklappbare Ansicht unter der Adhärenz (Audit R2,
 // A2-22): die aggregierte Zahl bekommt ihre nachlesbaren Belege - bisher gab
-// es das Protokoll nur als CSV-Export.
+// es das Protokoll nur als CSV-Export. Zurueck geht es seitenweise ohne
+// Zeitgrenze (#2879, meds-history.ts).
 export function medLogHistoryMarkup() {
+  if (!meds.list.length) return nothing;
+  const history = meds.history;
   const entries = [];
   for (const m of meds.list) {
-    for (const l of (meds.logsByMed[m.id] || [])) {
+    // Solange die erste Seite nicht da ist (oder ausblieb): das geladene Fenster.
+    const rows: Array<MedicationLogRow & { missed?: boolean }> = history.loaded
+      ? visibleRows('medLogs', history.rows).filter((l) => l.medication_id === m.id)
+      : (meds.logsByMed[m.id] || []);
+    for (const l of rows) {
       entries.push({
-        id: l.id, med: m.name, medId: m.id, scheduleId: l.schedule_id ?? null,
-        at: l.taken_at || l.scheduled_at || l.created_at || '', status: l.status,
+        id: l.id, med: m.name, at: l.taken_at || l.scheduled_at || l.created_at || '', status: l.status,
+        missed: Boolean(l.missed), key: String(l.scheduled_at || l.taken_at || l.created_at || '').slice(0, 16),
       });
     }
   }
-  if (!entries.length) return nothing;
-  entries.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  // Die Reihenfolge des Servers (GET /health/logs), damit eine aeltere Seite
+  // unten anschliesst statt sich einzusortieren.
+  entries.sort((a, b) => b.key.localeCompare(a.key) || b.id - a.id);
+  const shown = history.loaded ? entries : entries.slice(0, 10);
 
   // Dasselbe ausdrueckliche Betreuungsrecht wie beim Buchen und Abhaken gilt
   // auch fuer die Korrektur (#999). Der Server zieht diese Grenze zentral ueber
@@ -476,7 +487,7 @@ export function medLogHistoryMarkup() {
   // bereits geladenen Grant verwenden statt einer engeren Eigentuemerpruefung.
   const own = canEditFor(meds.personId, meds.meId);
 
-  const rows = entries.slice(0, 10).map((e) => {
+  const rows = shown.map((e) => {
     // Uebersprungen und ausstehend sind beide "nicht genommen" und treten
     // gleich weit zurueck; unterscheiden tut sie das Wort daneben.
     const muted = e.status !== 'taken';
@@ -493,33 +504,54 @@ export function medLogHistoryMarkup() {
     // "sonst genommen" und schrieb damit "Genommen" unter jede ausstehende
     // Dosis. Solange es keinen Weg zurueck gab, fiel das kaum auf - seit es
     // einen gibt (#701), waere es die Zeile, die der Korrektur widerspricht.
+    // "Verpasst" entscheidet der Server (#2879): ausstehend und der Tag vorbei.
+    const state = e.missed ? 'missed' : e.status;
     const statusLabel = {
+      missed: t('health.meds.status.missed'),
       skipped: t('health.meds.status.skipped'),
       pending: t('health.meds.log.statusPending'),
-    }[e.status] ?? t('health.meds.status.taken');
-    const icon = { skipped: 'circle-slash', pending: 'circle-dashed' }[e.status] ?? 'check';
+    }[state] ?? t('health.meds.status.taken');
+    const icon = { missed: 'circle-alert', skipped: 'circle-slash', pending: 'circle-dashed' }[state] ?? 'check';
+    const cls = `health-medlog__row${muted ? ' is-muted' : ''}${e.missed ? ' is-missed' : ''}`;
     const body = html`
         <i data-lucide="${icon}" aria-hidden="true"></i>
         <span class="health-medlog__med">${e.med}</span>
         <span class="health-medlog__time">${timeLabel}</span>
         <span class="health-medlog__status">${statusLabel}</span>`;
     if (!own) {
-      return html`<li class="health-medlog__row${muted ? ' is-muted' : ''}">${body}</li>`;
+      return html`<li class=${cls}>${body}</li>`;
     }
-    return html`<li class="health-medlog__row${muted ? ' is-muted' : ''}">
+    return html`<li class=${cls}>
         <button type="button" class="health-medlog__edit" data-medlog-edit="${e.id}"
-                aria-label="${t('health.meds.log.correct', { medication: e.med, time: timeLabel })}">
+                aria-label="${t('health.meds.log.correct', { medication: e.med, time: timeLabel })}, ${statusLabel}">
           ${body}
         </button>
       </li>`;
   });
+
+  let foot: ReturnType<typeof html> | typeof nothing = nothing;
+  if (history.loading && history.loaded && history.next) {
+    // The button stays while the next page loads: it holds the focus and the place in the list.
+    foot = html`<button type="button" class="btn btn--secondary health-medlog__more" aria-disabled="true" data-medlog-older>${t('common.loading')}</button>`;
+  } else if (history.loading) {
+    foot = html`<p class="health-medlog__note" role="status">${t('common.loading')}</p>`;
+  } else if (history.error) {
+    foot = html`<p class="health-medlog__note" role="alert">${t('health.meds.loadError')}</p>
+      <button type="button" class="btn btn--secondary health-medlog__more" data-medlog-older>${t('common.retry')}</button>`;
+  } else if (history.loaded && history.next) {
+    foot = html`<button type="button" class="btn btn--secondary health-medlog__more" data-medlog-older>${t('health.meds.log.showOlder')}</button>`;
+  } else if (history.loaded && !shown.length) {
+    foot = html`<p class="health-medlog__note">${t('health.meds.log.empty')}</p>`;
+  }
+
   return html`
-    <details class="health-medlog">
+    <details class="health-medlog" ?open=${history.open}>
       <summary>
         <span>${t('health.meds.logTitle')}</span>
         <i data-lucide="chevron-down" class="health-medlog__chevron" aria-hidden="true"></i>
       </summary>
       <ul class="health-medlog__list">${rows}</ul>
+      ${foot}
     </details>`;
 }
 

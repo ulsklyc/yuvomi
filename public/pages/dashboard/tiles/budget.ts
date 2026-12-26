@@ -1,18 +1,20 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { dateRangeText } from '/utils/date-format.ts';
 import { budgetCategoryLabel, formatCurrency } from '../format.ts';
 import { LIST_ROWS_TALL, TILE_PARTS, fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';
 
 interface BudgetTopExpense {
   category: string;
+  categoryName?: string | null;
   amount: number;
 }
 
 /** The single top expense: the category and its amount come together or not at all. */
 type BudgetTopExpenseSummary =
-  | { topExpenseCategory?: null | undefined; topExpenseAmount?: number }
-  | { topExpenseCategory: string; topExpenseAmount: number };
+  | { topExpenseCategory?: null | undefined; topExpenseCategoryName?: string | null; topExpenseAmount?: number }
+  | { topExpenseCategory: string; topExpenseCategoryName?: string | null; topExpenseAmount: number };
 
 export type BudgetData = {
   income?: number | null;
@@ -20,6 +22,8 @@ export type BudgetData = {
   balance?: number | null;
   entryCount?: number | null;
   savingsGoal?: number | null;
+  /** The days summed, sent only when the budget month is not the calendar month (#2063). */
+  period?: { from: string; to: string } | null;
   topExpenses?: BudgetTopExpense[] | null;
 } & BudgetTopExpenseSummary;
 
@@ -96,11 +100,11 @@ function renderBudgetTopExpenses(budget: BudgetData | null | undefined, currency
   const cap = listRowCap(size) === LIST_ROWS_TALL ? BUDGET_TOP_TALL : 1;
   const rows = (Array.isArray(budget?.topExpenses) && budget.topExpenses.length
     ? budget.topExpenses
-    : budget?.topExpenseCategory ? [{ category: budget.topExpenseCategory, amount: budget.topExpenseAmount }] : [])
+    : budget?.topExpenseCategory ? [{ category: budget.topExpenseCategory, categoryName: budget.topExpenseCategoryName, amount: budget.topExpenseAmount }] : [])
     .slice(0, cap + (cap > 1 ? fill : 0));
   if (!rows.length) return nothing;
   if (rows.length === 1) {
-    return html`<div class="budget-widget__footer">${t('dashboard.topExpense')}: <strong>${budgetCategoryLabel(rows[0].category)}</strong> · ${formatCurrency(rows[0].amount, currency)}</div>`;
+    return html`<div class="budget-widget__footer">${t('dashboard.topExpense')}: <strong>${budgetCategoryLabel(rows[0].category, rows[0].categoryName)}</strong> · ${formatCurrency(rows[0].amount, currency)}</div>`;
   }
   return html`
     <div class="budget-widget__footer budget-widget__top">
@@ -108,7 +112,7 @@ function renderBudgetTopExpenses(budget: BudgetData | null | undefined, currency
       <ul class="budget-widget__top-list">
         ${rows.map((row, index) => html`
         <li class="budget-widget__top-row" ?data-fill-row=${index >= cap}>
-          <span>${budgetCategoryLabel(row.category)}</span>
+          <span>${budgetCategoryLabel(row.category, row.categoryName)}</span>
           <strong>${formatCurrency(row.amount, currency)}</strong>
         </li>`)}
       </ul>
@@ -152,7 +156,7 @@ export function renderBudgetWidget(budget: BudgetData | null | undefined, curren
     ${widgetHeader('budget', t('nav.budget'), null, BUDGET_MONTH_ROUTE)}
     <div class="budget-widget">
       <div class="budget-widget__headline">
-        <span>${t('dashboard.monthlyBalance')}</span>
+        <span>${t('dashboard.monthlyBalance')}${budget?.period ? ` · ${dateRangeText(budget.period.from, budget.period.to)}` : ''}</span>
         <strong class="budget-widget__balance budget-widget__balance--${balanceTone}">${formatCurrency(balance, currency)}</strong>
       </div>
       ${renderBudgetSavings(budget, balance, income, savingsRate)}

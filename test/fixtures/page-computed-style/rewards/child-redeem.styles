@@ -313,6 +313,72 @@ main#component-root
                     color: rgb(99, 97, 91)
                     font-size: 14px
                     line-height: 20.58px
+                  div.rw-goal-picker
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-direction: column
+                    row-gap: 4px
+                    column-gap: 4px
+                    label.rw-goal-picker__label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(99, 97, 91)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: default
+                    select#rw-goal-card-3.form-input.rw-goal-picker__select
+                      display: block
+                      max-width: 320px
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 32px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-color: rgb(140, 136, 128)
+                      border-right-color: rgb(140, 136, 128)
+                      border-bottom-color: rgb(140, 136, 128)
+                      border-left-color: rgb(140, 136, 128)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgb(255, 255, 255)
+                      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+                      background-size: 16px 16px
+                      background-position: calc(100% - 12px) 50%
+                      background-repeat: no-repeat
+                      text-overflow: ellipsis
+                      appearance: none
+                      line-height: 20.8px
+                      white-space: pre
+                      cursor: default
+                      option
+                        box-sizing: border-box
+                        min-width: 24px
+                        min-height: 24px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        background-color: rgb(255, 255, 255)
+                        align-items: center
+                        row-gap: 8px
+                        column-gap: 8px
+                        white-space: nowrap
+                      option
+                        box-sizing: border-box
+                        min-width: 24px
+                        min-height: 24px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        background-color: rgb(255, 255, 255)
+                        align-items: center
+                        row-gap: 8px
+                        column-gap: 8px
+                        white-space: nowrap
                 div.rw-own__actions
                   display: flex
                   box-sizing: border-box

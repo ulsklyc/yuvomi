@@ -97,6 +97,21 @@ function sidebarState() {
 // Blaetter durchsuchen" (shell part; the registry part stays a Node test).
 // ---------------------------------------------------------------------------
 
+// Several cases wait for a transition or for two frames. On a page that hardly draws they
+// ran into their time limits and measured something in between.
+test('both pages draw frames at full pace, not only the one opened last', async (t) => {
+  for (const [name, frame] of /** @type {Array<[string, typeof settings]>} */ ([['desktop', settings], ['phone', phone]])) {
+    const ms = await frame.page.evaluate(() => new Promise((resolve) => {
+      const start = performance.now();
+      let left = 20;
+      const next = () => { left -= 1; if (left) requestAnimationFrame(next); else resolve(performance.now() - start); };
+      requestAnimationFrame(next);
+    }));
+    t.diagnostic(`${name}: 20 frames in ${Math.round(ms)} ms`);
+    assert.ok(ms < 3000, `${name}: 20 frames took ${Math.round(ms)} ms`);
+  }
+});
+
 test('the sidebar has the one shared search field and lists every sheet while it is empty', async () => {
   await settings.draw(SHEET, { waitFor: NAV });
   const state = await sidebarState();
@@ -535,6 +550,24 @@ test('with a little overflow the index row marks the first group at the very top
   }
 });
 
+/**
+ * Waits until the row is pressed and its transitions are over. If they are not, the case
+ * is red here and says what they did: read on, and it would measure a ground in between.
+ * @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {string} row
+ */
+async function arrived(frame, row) {
+  await frame.page.waitForFunction((sel) => {
+    const el = document.querySelector(sel);
+    return el?.matches(':active') && el.getAnimations().length === 0;
+  }, { polling: 50, timeout: 3000 }, row).catch(async (err) => {
+    const seen = await frame.page.$eval(row, (el) => ({
+      pressed: el.matches(':active'), visibility: document.visibilityState,
+      running: el.getAnimations().map((a) => `${/** @type {CSSTransition} */ (a).transitionProperty}: ${a.playState} at ${a.currentTime} ms${a.pending ? ', pending' : ''}`),
+    }));
+    throw new Error(`the press did not arrive: ${JSON.stringify(seen)}`, { cause: err });
+  });
+}
+
 // The feedback of a press comes from the shared rows (list-row.css, `:active`), one layer
 // below the frame's own sheet: from there the frame's ground would win and a press would
 // show nothing (settings-shell.css, revert-layer).
@@ -547,7 +580,7 @@ test('a pressed row answers at once, in the sidebar and in the list', async () =
     await frame.page.mouse.down();
     try {
       // The ground moves over the pace of the press: read it where it arrives.
-      await frame.page.waitForFunction((sel) => document.querySelector(sel)?.getAnimations().length === 0, { polling: 50, timeout: 3000 }, row).catch(() => {});
+      await arrived(frame, row);
       return { rest, down: await look() };
     } finally {
       // Let go beside the row: a press is no click.
