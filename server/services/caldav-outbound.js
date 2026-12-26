@@ -424,6 +424,7 @@ export async function processPendingDeletions(conn, client, source, objectIndex,
   if (rows.length === 0) return 0;
 
   const index = accountId == null ? null : ObjectIndex.from(objectIndex);
+  const refOfCalendar = conn.prepare('SELECT id FROM external_calendars WHERE source = ? AND external_id = ?');
 
   let done = 0;
   for (const row of rows) {
@@ -440,6 +441,7 @@ export async function processPendingDeletions(conn, client, source, objectIndex,
     if (outbound.sharedObjectOf(conn, {
       external_source: source, external_calendar_id: row.event_external_id,
       external_object_url: row.object_url, caldav_account_id: accountId,
+      calendar_ref_id: refOfCalendar.get(source, row.calendar_external_id)?.id ?? null,
     })) {
       log.warn(`[${label(source)}] The pending deletion of ${row.event_external_id} would remove its whole series, dropping it.`);
       outbound.dropDeletion(conn, row.id);

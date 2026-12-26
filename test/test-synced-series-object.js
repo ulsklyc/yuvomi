@@ -173,6 +173,34 @@ for (const provider of PROVIDERS) {
     assert.deepEqual(left(), [], 'gone at the provider, gone here');
   });
 
+  test(`${name}: a series whose own UID carries the separator can be deleted, its occurrence cannot`, async () => {
+    const uid = 'vendor::meeting';
+    const { url } = await connect(provider, { 'series.ics': object(vevent(uid, 'SUMMARY:Serie', 'DTSTART:20350305T090000Z', 'DTEND:20350305T100000Z', 'RRULE:FREQ=WEEKLY;COUNT=5'), changed('20350312', uid)) });
+    assert.equal(uids('vendor%').length, 2);
+    assert.equal((await call('DELETE', `/${byUid('vendor::meeting::%').id}`)).status, 409);
+    assert.ok(!('foreign_series_occurrence' in (await call('GET', `/${byUid(uid).id}`)).body.data));
+    assert.equal((await call('DELETE', `/${byUid(uid).id}`)).status, 204);
+    await waitForExternalJobs();
+    await service.sync();
+    assert.deepEqual(uids('vendor%'), []);
+    assert.ok(!dav.objectNames(url).includes('series.ics'));
+  });
+
+  test(`${name}: a series without an address in another calendar does not hold a deletion back`, async () => {
+    const alone = object(vevent('s@t::x', 'SUMMARY:Eigenes Objekt', 'DTSTART:20350306T090000Z', 'DTEND:20350306T100000Z'));
+    const { url, accountId } = await connect(provider, { 'alone.ics': alone });
+    const other = db.prepare("INSERT INTO external_calendars (source, external_id, name, color) VALUES (?, 'https://other.test/cal/', 'b', '#112233')").run(source).lastInsertRowid;
+    db.prepare(`
+      INSERT INTO calendar_events (title, start_datetime, created_by, external_source, external_calendar_id, recurrence_rule, calendar_ref_id, caldav_account_id)
+      VALUES ('Serie', '2035-03-05T09:00:00Z', 1, ?, 's@t', 'FREQ=WEEKLY', ?, ?)
+    `).run(source, other, accountId);
+    assert.equal((await call('DELETE', `/${byUid('s@t::x').id}`)).status, 204);
+    await waitForExternalJobs();
+    await service.sync();
+    assert.ok(!dav.objectNames(url).includes('alone.ics'), 'the deletion went out');
+    assert.deepEqual(pending(), []);
+  });
+
   test(`${name}: an object with occurrences only is not deleted through one of them`, async () => {
     const { url } = await connect(provider, { 'invite.ics': object(changed('20350312'), changed('20350319')) });
     const first = byUid('s@t::%');

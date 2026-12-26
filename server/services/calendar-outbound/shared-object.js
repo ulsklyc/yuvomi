@@ -55,7 +55,7 @@ function rowsOfSameObject(conn, event) {
   }));
   return candidates.filter((row) => {
     if (url && row.url) return row.url === url || sameObjectAddress(row.url, url);
-    return event.calendar_ref_id === undefined || row.calendar_ref_id === event.calendar_ref_id;
+    return event.calendar_ref_id == null || row.calendar_ref_id == null || row.calendar_ref_id === event.calendar_ref_id;
   });
 }
 
@@ -69,10 +69,13 @@ function rowsOfSameObject(conn, event) {
  *   `seriesId` is null when the object holds occurrences without their series
  */
 export function sharedObjectOf(conn, event) {
-  const seriesUid = seriesUidOf(event.external_calendar_id);
+  const uid = event.external_calendar_id ?? '';
+  const seriesUid = seriesUidOf(uid);
   if (seriesUid === null) return null;
   const others = rowsOfSameObject(conn, event)
-    .filter((row) => row.uid === seriesUid || isOccurrenceOf(row.uid, seriesUid));
+    // A provider's own UID may carry the separator (`vendor::meeting`): what
+    // hangs below this row belongs to it and makes it the series.
+    .filter((row) => row.uid === seriesUid || (isOccurrenceOf(row.uid, seriesUid) && !isOccurrenceOf(row.uid, uid)));
   if (!others.length) return null;
   return { seriesId: others.find((row) => row.uid === seriesUid)?.id ?? null };
 }
