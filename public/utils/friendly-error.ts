@@ -342,6 +342,14 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Vorrat (#1448): ein Produkt ohne Charge wird geloescht, und im
   // Rueckgaengig-Fenster hat jemand wieder eine Charge eingebucht.
   ['pantry_product_has_batches', 'pantry.errorProductHasStock'],
+  // Ein Produkt bearbeitet, zusammengefuehrt, mit Chargen geloescht (#1448,
+  // Schritt 5): Name und Einheit eines anderen Produkts (die Seite fragt dann
+  // nach dem Zusammenfuehren), verschiedene Einheiten, ein Produkt in sich
+  // selbst, und die Chargen haben sich im Rueckgaengig-Fenster geaendert.
+  ['pantry_product_exists', 'pantry.errorProductExists'],
+  ['pantry_product_unit_mismatch', 'pantry.errorProductUnitMismatch'],
+  ['pantry_product_merge_same', 'pantry.errorProductMergeSame'],
+  ['pantry_product_batches_changed', 'pantry.errorProductBatchesChanged'],
   // Aufgaben (#1909). Die 404 heisst "geloescht oder nicht mehr sichtbar"
   // (privat gestellt) - fuer diese Person ist die Aufgabe in beiden Faellen
   // weg, ein Loeschen mit diesem Grund ist deshalb ein Erfolg.

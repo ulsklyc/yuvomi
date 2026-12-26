@@ -307,24 +307,131 @@ function stockPaths() {
         }),
       })),
     },
+    ...productPaths(),
+  };
+}
+
+/**
+ * A product answer: the product as `products` of `GET /api/v1/pantry` lists it.
+ * @param {string} description
+ * @param {Record<string, unknown>} [extra] further properties beside `data`
+ */
+const PRODUCT_ANSWER = (description, extra = {}) => ({
+  description,
+  content: {
+    'application/json': {
+      schema: {
+        type: 'object',
+        required: ['data', ...Object.keys(extra)],
+        properties: { data: { $ref: '#/components/schemas/PantryProduct' }, ...extra },
+      },
+    },
+  },
+});
+
+/** Editing, merging and deleting a household product (#1448, step 5). */
+function productPaths() {
+  const productId = idParam('productId', 'Product ID, plain decimal digits.');
+  return {
     '/api/v1/pantry/products/{productId}': {
-      delete: op({
-        summary: 'Delete pantry product without batches',
-        description: 'Deletes a household product whose last batch is gone (`batch_count` 0 in `GET /api/v1/pantry`). '
-          + 'A product that still has batches is refused with 409 and `reason` `pantry_product_has_batches`; its batches are never deleted along with it. '
+      patch: withValidationRefusal(op({
+        summary: 'Edit pantry product',
+        description: 'Changes a household product once for all its batches: only the fields sent change, `{}` changes nothing. '
+          + 'A `name`, `unit` or `category` that differs from the product\'s is written to every batch of the product as well (the batch name mirrors the product; '
+          + 'a new category puts every batch into it); a field not sent, or sent unchanged, leaves the batches as they are, so `{ "min_quantity": 5 }` writes no batch; '
+          + 'each batch whose fields change gets a new `version`, so a `PATCH /api/v1/pantry/{itemId}` with an older `expected_version` is refused. '
+          + 'Quantities stay as they are: a unit change relabels, it does not convert. `min_quantity` sets the minimum of the product, `null` clears it. '
+          + 'A `name` empty after trimming spaces, or a category that is not a shopping category, answers 400. '
+          + 'A name (compared trimmed, case-insensitive, with collapsed whitespace) and unit that belong to another product are refused with 409 '
+          + 'and `reason` `pantry_product_exists`, with that other product in `data`: that would merge the two, which `POST /api/v1/pantry/products/{productId}/merge` does on request.',
+        tag: 'Pantry',
+        params: [productId],
+        stateChanging: true,
+        requestBody: body({
+          type: 'object',
+          properties: {
+            name: { type: 'string', maxLength: MAX_TITLE, description: `At most ${MAX_TITLE} characters as sent; empty after trimming spaces is refused.` },
+            unit: { type: 'string', enum: [...PANTRY_UNITS] },
+            category: { type: 'string', description: 'A shopping category name.' },
+            min_quantity: { type: ['number', 'null'], minimum: 0, description: 'Rounded to two decimals, at most 1,000,000; `null` clears the minimum.' },
+          },
+        }),
+        responses: answers(200, 'Product updated', {
+          200: PRODUCT_ANSWER('The product afterwards'),
+          404: apiError('No such product'),
+          409: {
+            description: 'Another product has this name and unit (`pantry_product_exists`); `data` carries it, as `products` of `GET /api/v1/pantry` lists it.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['error', 'code', 'reason', 'data'],
+                  properties: {
+                    error: { type: 'string' },
+                    code: { type: 'integer' },
+                    reason: { type: 'string', enum: ['pantry_product_exists'] },
+                    data: { $ref: '#/components/schemas/PantryProduct' },
+                  },
+                },
+              },
+            },
+          },
+        }),
+      })),
+      delete: withValidationRefusal(op({
+        summary: 'Delete pantry product',
+        description: 'Without `batches`: deletes a household product whose last batch is gone (`batch_count` 0 in `GET /api/v1/pantry`); '
+          + 'a product that still has batches is refused with 409 and `reason` `pantry_product_has_batches`, its batches are never deleted along with it. '
+          + 'With `batches`: deletes the product together with its batches, but only when it has exactly that many; '
+          + 'otherwise 409 and `reason` `pantry_product_batches_changed`, and nothing is deleted. Each batch goes like `DELETE /api/v1/pantry/{itemId}`, with its expiry reminder. '
           + 'The household\'s recipe matches that name the product (`pantry_product_id` on recipe ingredients) are deleted with it; the ingredients stay in their recipes, unmatched.',
         tag: 'Pantry',
-        params: [idParam('productId', 'Product ID, plain decimal digits.')],
+        params: [productId, {
+          name: 'batches',
+          in: 'query',
+          required: false,
+          description: 'The number of batches the product has, as last read (`batch_count`): sent, the product goes with its batches when the number still holds.',
+          schema: { type: 'integer', minimum: 0 },
+        }],
         stateChanging: true,
         responses: {
           204: { description: 'Product deleted' },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: { description: 'Product not found' },
-          409: { description: 'The product still has batches. The response body reason is `pantry_product_has_batches`, `count` the number of batches.' },
+          409: { description: 'The product still has batches (`pantry_product_has_batches`, without `batches`) or a different number of them (`pantry_product_batches_changed`); `count` is the number of batches.' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
-      }),
+      })),
+    },
+    '/api/v1/pantry/products/{productId}/merge': {
+      post: withValidationRefusal(op({
+        summary: 'Merge pantry product into another',
+        description: 'Body: `{ into }`, the product that stays. All batches of the product in the path move to it and take its name and category; '
+          + 'their quantities, places and best-before dates stay, and each one gets a new `version`. '
+          + 'The household\'s recipe matches move along, the product that stays keeps its minimum and takes the other one\'s only when it has none, '
+          + 'and the product in the path is deleted. Both products must have the same unit: otherwise 409 and `reason` `pantry_product_unit_mismatch` '
+          + '(change the unit of one first). A product into itself answers 400 with `reason` `pantry_product_merge_same`. '
+          + 'The answer carries the product that stays, `batches` (how many moved) and `matches` (how many recipe matches moved).',
+        tag: 'Pantry',
+        params: [productId],
+        stateChanging: true,
+        requestBody: body({
+          type: 'object',
+          required: ['into'],
+          properties: {
+            into: { type: 'integer', minimum: 1, maximum: 9007199254740991, description: 'The product that stays.' },
+          },
+        }),
+        responses: answers(200, 'Products merged', {
+          200: PRODUCT_ANSWER('The product that stays, afterwards', {
+            batches: { type: 'integer', description: 'How many batches moved.' },
+            matches: { type: 'integer', description: 'How many recipe matches moved.' },
+          }),
+          404: apiError('One of the two products does not exist'),
+          409: apiError('The two products have different units (`pantry_product_unit_mismatch`)'),
+        }),
+      })),
     },
   };
 }
@@ -457,5 +564,14 @@ const CASE_REASONS = {
   },
   '/api/v1/pantry/{itemId}': {
     patch: ITEM_CHANGED,
+  },
+  // #1448, step 5: editing, merging and deleting a product.
+  '/api/v1/pantry/products/{productId}': {
+    patch: '`pantry_product_exists` (409, another product has this name and unit; `data` carries it, merge instead)',
+    delete: '`pantry_product_has_batches` (409, the product still has batches and `batches` was not sent), '
+      + '`pantry_product_batches_changed` (409, the product has a different number of batches than `batches` says)',
+  },
+  '/api/v1/pantry/products/{productId}/merge': {
+    post: '`pantry_product_unit_mismatch` (409, the two products have different units), `pantry_product_merge_same` (400, a product into itself)',
   },
 };

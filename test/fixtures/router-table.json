@@ -211,6 +211,8 @@
  "POST /api/v1/pantry/import-shopping/undo [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/pantry/take/undo [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/pantry [validateRequestMiddleware, <anonymous>]",
+ "PATCH /api/v1/pantry/products/:productId [validateRequestMiddleware, <anonymous>]",
+ "POST /api/v1/pantry/products/:productId/merge [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/pantry/products/:productId [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/pantry [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/pantry/:itemId [validateRequestMiddleware, <anonymous>]",
