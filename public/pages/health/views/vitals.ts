@@ -13,16 +13,17 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.ts';
+import { countVital, mergeVitalRows, VITAL_LATEST, vitalSpan, vitalsPath } from '/utils/health-vitals-window.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { periodStepperHtml } from '/utils/period-stepper.ts';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
 import { healthState } from '../state.ts';
-import type { AreaState, HealthMember, HealthUser } from '../types.ts';
+import type { AreaState, HealthMember, HealthUser, VitalRow } from '../types.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { RANGE_LABELS, VITAL_RANGES, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor } from '../access.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
-import { vitals } from '../vitals-state.ts';
+import { vitals, vitalPeriodReady } from '../vitals-state.ts';
 import { beginLoad, commitPendingDelete, markPendingDelete, pendingDeletes, withoutPendingDeletes } from '../undo-delete.ts';
 import { restoreOrReload } from '../reload.ts';
 import { refreshHealthFab } from '../fab.ts';
@@ -73,31 +74,90 @@ export function adoptSessionPerson(view: AreaState) {
   if (want != null && want !== view.personId) view.loaded = false;
 }
 
-async function mountVitals() {
+export async function mountVitals() {
   draw(vitals.root!, areaLoadingMarkup('vitals', 'chart'));
 
   try {
     await loadHealthMembers(vitals, healthState.healthUser);
-    await loadVitals();
+    const current = await loadVitals();
+    vitals.loaded = true;
+    if (!current) return;
     vitals.error = false;
   } catch (err) {
     console.error('[Health] vitals mount error:', err);
     vitals.error = err;
+    vitals.loaded = true;
   }
-  vitals.loaded = true;
   renderVitalsShell();
 }
 
+/**
+ * Reads the shown person afresh: the shown period and the newest readings of
+ * every type. Everything held before is dropped.
+ * @returns false when a newer read started meanwhile; that one draws
+ */
 async function loadVitals() {
-  const query = vitals.personId ? `?user_id=${encodeURIComponent(vitals.personId)}` : '';
+  const gen = ++vitals.gen;
+  const person = vitals.personId;
+  const span = vitalSpan(vitals.range, vitals.anchor);
   const load = beginLoad('vitals');
-  const res = await api.get(`/health/vitals${query}`);
-  vitals.rows = withoutPendingDeletes('vitals', res.data || [], load);
+  let res;
+  try {
+    res = await api.get(vitalsPath(person, { span, latest: VITAL_LATEST }));
+  } catch (err) {
+    if (gen !== vitals.gen) return false;
+    throw err;
+  }
+  if (gen !== vitals.gen) return false;
+  vitals.unitCounts = res.unit_counts ?? null;
+  vitals.rows = heldRows(res.data || [], load);
+  vitals.spans = [span];
+  vitals.loadedPerson = person;
+  vitals.deletedSince = 0;
+  return true;
+}
+
+/** An answer without the rows waiting to be deleted, in the counts too. */
+function heldRows(rows: VitalRow[], load: number) {
+  const kept = withoutPendingDeletes('vitals', rows, load);
+  if (kept !== rows) {
+    const shown = new Set(kept);
+    for (const row of rows) if (!shown.has(row)) vitals.unitCounts = countVital(vitals.unitCounts, row, -1);
+  }
+  return kept;
+}
+
+/**
+ * The period just asked for is not held yet: fetch it while the screen stays,
+ * then draw.
+ */
+async function loadPeriod() {
+  // Another person: their full read is on its way and draws itself.
+  if (vitals.loadedPerson !== vitals.personId) return;
+  const gen = vitals.gen;
+  const span = vitalSpan(vitals.range, vitals.anchor);
+  const load = beginLoad('vitals');
+  try {
+    const res = await api.get(vitalsPath(vitals.personId, { span }));
+    if (gen !== vitals.gen) return;
+    vitals.rows = mergeVitalRows(vitals.rows, withoutPendingDeletes('vitals', res.data || [], load));
+    vitals.spans!.push(span);
+  } catch (err) {
+    // Stepped back to a held period meanwhile: nothing is missing on screen.
+    if (gen !== vitals.gen || vitalPeriodReady()) return;
+    console.error('[Health] vitals load error:', err);
+    vitals.error = err;
+  }
+  // A later step may still be on its way; its own answer draws then.
+  if (!vitals.error && !vitalPeriodReady()) return;
+  const step = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null)?.dataset?.step : undefined;
+  renderVitalsShell();
+  if (step) vitals.root?.querySelector<HTMLElement>(`.health-vitals__toolbar [data-step="${step}"]`)?.focus();
 }
 
 /** Der eine Zeitraum-Stepper der Vitalwerte (R24 G5 P2-6): blaettert Kacheln und Diagramm. */
 function vitalStepperMarkup() {
-  const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor }) as unknown as VitalSeries;
+  const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor, unitCounts: vitals.unitCounts }) as unknown as VitalSeries;
   // Markup und Reihenfolge aus dem EINEN Baustein (utils/period-stepper.ts).
   return html`
       <div class="health-vitals__stepper">${foreign(periodStepperHtml({
@@ -109,10 +169,15 @@ function vitalStepperMarkup() {
 
 export function renderVitalsShell() {
   if (!vitals.root?.isConnected) return;
+  if (!vitals.error && !vitalPeriodReady()) {
+    loadPeriod();
+    return;
+  }
   vitals.root.replaceChildren();
 
   if (vitals.error) {
     mountAreaLoadError(vitals, 'vitals', mountVitals);
+    refreshVitalSheet();
     return;
   }
 
@@ -174,7 +239,7 @@ function wireVitals() {
 async function switchPerson() {
   vitals.anchor = todayKey();
   try {
-    await loadVitals();
+    if (!await loadVitals()) return;
     vitals.error = false;
   } catch (err) {
     console.error('[Health] vitals load error:', err);
@@ -187,21 +252,53 @@ async function switchPerson() {
 export function deleteVitalWithUndo(id: number) {
   const idx = vitals.rows.findIndex((r) => r.id === id);
   if (idx === -1) return;
-  const [row] = vitals.rows.splice(idx, 1);
+  const held = vitals.rows;
+  const person = vitals.loadedPerson;
+  const [row] = held.splice(idx, 1);
+  vitals.unitCounts = countVital(vitals.unitCounts, row, -1);
   markPendingDelete('vitals', id);
   renderVitalsShell();
   scheduleUndoableDelete({
-    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitPendingDelete('vitals', id, () => api.delete(`/health/vitals/${id}`, { keepalive })),
-    restore: (err) => restoreOrReload(err, 'health.vitals.saveError', reloadVitals,
-      () => { pendingDeletes.vitals.delete(id); vitals.rows.splice(idx, 0, row); renderVitalsShell(); }),
+    commit: async ({ keepalive }: { keepalive?: boolean } = {}) => {
+      await commitPendingDelete('vitals', id, () => api.delete(`/health/vitals/${id}`, { keepalive }));
+      refillLatest();
+    },
+    restore: (err) => restoreOrReload(err, 'health.vitals.saveError', reloadVitals, () => {
+      pendingDeletes.vitals.delete(id);
+      // Read anew meanwhile: the row goes back to its place by time.
+      if (vitals.rows === held) held.splice(idx, 0, row);
+      else vitals.rows = mergeVitalRows(vitals.rows, [row]);
+      if (vitals.loadedPerson === person) vitals.unitCounts = countVital(vitals.unitCounts, row, 1);
+      renderVitalsShell();
+    }),
     message: t('health.vitals.measurementDeleted'),
   });
+}
+
+/**
+ * Deletes use up the spare readings of the last read; before a list of the
+ * newest could run short, read them again. Nothing on screen changes.
+ */
+async function refillLatest() {
+  vitals.deletedSince += 1;
+  if (!vitals.spans || vitals.deletedSince < VITAL_LATEST / 4) return;
+  vitals.deletedSince = 0;
+  const gen = vitals.gen;
+  const load = beginLoad('vitals');
+  try {
+    const res = await api.get(vitalsPath(vitals.personId, { latest: VITAL_LATEST }));
+    if (gen !== vitals.gen || vitals.loadedPerson !== vitals.personId) return;
+    vitals.unitCounts = res.unit_counts ?? null;
+    vitals.rows = mergeVitalRows(vitals.rows, heldRows(res.data || [], load));
+  } catch (err) {
+    console.error('[Health] vitals refill error:', err);
+  }
 }
 
 /** Werte-Tab neu laden, ohne gewaehlte Metrik und Zeitraum zu verstellen. */
 export async function reloadVitals() {
   try {
-    await loadVitals();
+    if (!await loadVitals()) return;
     vitals.error = false;
   } catch (err) {
     console.error('[Health] vitals reload error:', err);
@@ -213,8 +310,10 @@ export async function reloadVitals() {
 export async function reloadVitalsAfterSave(savedType: string) {
   vitals.selectedType = savedType;
   vitals.anchor = todayKey();
+  // Saved from elsewhere and the page never drawn: it reads when it opens.
+  if (!vitals.root) return;
   try {
-    await loadVitals();
+    if (!await loadVitals()) return;
     vitals.error = false;
   } catch (err) {
     console.error('[Health] vitals reload error:', err);

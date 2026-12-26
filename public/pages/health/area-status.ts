@@ -72,7 +72,8 @@ const NEEDS_OWN_ID = new Set(['vitals', 'cycle', 'meds', 'labs', 'activity']);
 
 const AREA_STATUS = {
   async vitals(own: string) {
-    return vitalsStatusText((await api.get(`/health/vitals${own}`)).data);
+    // Only the newest reading of every type: the line names the newest of all.
+    return vitalsStatusText((await api.get(`/health/vitals${own}&latest=1`)).data);
   },
   async cycle(own: string) {
     const [periods, logs] = await Promise.all([

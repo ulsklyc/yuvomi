@@ -5,6 +5,8 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import type { VitalUnitCount } from '/utils/health-vitals.ts';
+import type { VitalSpan } from '/utils/health-vitals-window.ts';
 import type { mountMasterDetail } from '/utils/master-detail.ts';
 import type { createPageFab } from '/utils/fab.ts';
 
@@ -245,7 +247,17 @@ export interface AreaState {
 }
 
 export interface VitalsState extends AreaState {
+  /** The loaded periods plus the newest readings per type, not the whole history. */
   rows: VitalRow[];
+  /** Readings per type and unit over the whole history (server). */
+  unitCounts: VitalUnitCount[] | null;
+  /** The days `rows` holds completely, and whose; null: nothing to load. */
+  spans: VitalSpan[] | null;
+  loadedPerson: number | null;
+  /** Counts full loads: an answer to an older one is dropped. */
+  gen: number;
+  /** Deletes sent since the last read of the newest readings. */
+  deletedSince: number;
   range: string;
   anchor: string;
   selectedType: string;
@@ -293,6 +305,7 @@ export interface CycleState extends AreaState {
 
 export interface OverviewState extends AreaState {
   vitals: VitalRow[];
+  vitalUnits: VitalUnitCount[] | null;
   meds: MedicationRow[];
   schedulesByMed: Record<number, MedicationScheduleRow[]>;
   logsByMed: Record<number, MedicationLogRow[]>;
@@ -346,6 +359,7 @@ export interface HealthHooks {
   reloadVitalsAfterSave: ((savedType: string) => Promise<void>) | null;
   deleteVitalWithUndo: ((id: number) => void) | null;
   renderVitalsShell: (() => void) | null;
+  retryVitals: (() => Promise<void>) | null;
   reloadMedViews: (() => Promise<void>) | null;
   reloadMeds: (() => Promise<void>) | null;
   renderMedsShell: (() => void) | null;

@@ -155,6 +155,7 @@ export const healthHooks: HealthHooks = {
   reloadVitalsAfterSave: null,
   deleteVitalWithUndo: null,
   renderVitalsShell: null,
+  retryVitals: null,
   reloadMedViews: null,
   reloadMeds: null,
   renderMedsShell: null,

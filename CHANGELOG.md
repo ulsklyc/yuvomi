@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Health opens without loading the whole history of readings.** The vitals page, the health
+  overview and the area list load the readings of the period they show plus the newest ones of each
+  type, and earlier periods when you step back to them. What you see is the same.
+  `GET /api/v1/health/vitals` takes a new `latest` parameter for this; without it the answer is
+  unchanged.
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
   sign-in was turned on. With an older passkey the code is still asked; remove it and add it again

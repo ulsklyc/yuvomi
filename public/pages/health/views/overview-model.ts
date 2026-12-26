@@ -19,6 +19,7 @@ export const overview: OverviewState = {
   personId: null,
   members: [],
   vitals: [],
+  vitalUnits: null,
   meds: [],
   schedulesByMed: {},
   logsByMed: {},

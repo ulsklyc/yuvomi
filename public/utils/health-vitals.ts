@@ -109,6 +109,14 @@ interface VitalSeriesOptions {
   anchor?: string | null;
   weekStartsOn?: number;
   today?: string;
+  /** Readings per type and unit over the whole history, where `rows` holds only a part of it. */
+  unitCounts?: VitalUnitCount[] | null;
+}
+
+export interface VitalUnitCount {
+  type: string;
+  unit: string | null;
+  count: number;
 }
 
 interface VitalAccumulator {
@@ -470,13 +478,13 @@ const CHANNEL_KEYS: readonly VitalChannelKey[] = ['value_num', 'value_num2', 'va
  * waehlbaren (`metric.units`), bei Gleichstand die erste der Liste; kommt
  * keine vor (nur Gramm per API), die erste waehlbare.
  */
-function vitalDisplayUnit(metric: VitalMetricDef | null, rows: VitalRowLike[]): string | null {
+function vitalDisplayUnit(metric: VitalMetricDef | null, rows: Array<VitalRowLike & { count?: number }>): string | null {
   const units = metric?.units ?? [];
   if (units.length < 2) return units[0] ?? null;
   const counts = new Map<string, number>(units.map((u): [string, number] => [u.toLowerCase(), 0]));
   for (const row of rows) {
     const key = row.unit == null ? '' : String(row.unit).trim().toLowerCase();
-    if (counts.has(key)) counts.set(key, counts.get(key)! + 1);
+    if (counts.has(key)) counts.set(key, counts.get(key)! + (row.count ?? 1));
   }
   let best = units[0];
   for (const u of units) if (counts.get(u.toLowerCase())! > counts.get(best.toLowerCase())!) best = u;
@@ -688,13 +696,13 @@ export function buildVitalBuckets(range: string, anchorKey?: string | null, week
  * @returns
  */
 export function computeVitalSeries(rows: VitalRowLike[] | null | undefined, opts: VitalSeriesOptions = {} as VitalSeriesOptions) {
-  const { type, range = 'month', anchor, weekStartsOn = 1, today } = opts;
+  const { type, range = 'month', anchor, weekStartsOn = 1, today, unitCounts } = opts;
   const metric = vitalMetric(type);
   const channels = metric ? metric.channels : ['value_num'];
 
   const ownRows = (Array.isArray(rows) ? rows : []).filter((r) => r && r.type === type) as VitalRowLike[];
   // #2328: vor Delta, Mittelwert und Achse alles in eine Einheit.
-  const unit = vitalDisplayUnit(metric, ownRows);
+  const unit = vitalDisplayUnit(metric, unitCounts ? unitCounts.filter((c) => c.type === type) : ownRows);
   const typeRows = ownRows.map((r) => toDisplayUnit(r, type, unit));
 
   // Kennzahlen: letzter + vorletzter Wert über ALLE Messungen dieses Typs,
