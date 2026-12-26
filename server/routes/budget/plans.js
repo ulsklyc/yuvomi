@@ -7,8 +7,10 @@ import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as db from '../../db.js';
 import { num, collectErrors } from '../../api/formats.ts';
+import { budgetPeriod, budgetPeriodDays, budgetMonthOf } from '../../../public/shared/budget-period.ts';
+import { budgetMonthStart } from '../../services/budget-month-start.js';
 import {
-  bookedOnly, cents, thisMonthLocalKey, validExpenseCategoryKeys, budgetFilter, budgetCategoryExpr,
+  bookedOnly, cents, budgetToday, validExpenseCategoryKeys, budgetFilter, budgetCategoryExpr,
 } from './helpers.js';
 
 const router = express.Router();
@@ -74,9 +76,9 @@ function planContext(context) {
  */
 export function computePlanProgress(database, month, context) {
   const { f, c } = planContext(context);
-  const from = `${month}-01`;
-  const to   = `${month}-31`;
-  const isCurrentMonth = month === thisMonthLocalKey();
+  const startDay = budgetMonthStart(database);
+  const { from, to } = budgetPeriod(month, startDay);
+  const isCurrentMonth = month === budgetMonthOf(budgetToday(database, startDay), startDay);
 
   const planRows = database.prepare('SELECT category, amount FROM budget_plans').all();
   const planMap  = new Map(planRows.map((r) => [r.category, cents(r.amount)]));
@@ -129,7 +131,7 @@ export function computePlanProgress(database, month, context) {
     income,
   } : null;
 
-  return { month, isCurrentMonth, plans, savings, totalPlanned, totalActual };
+  return { month, period: budgetPeriodDays(month, startDay), isCurrentMonth, plans, savings, totalPlanned, totalActual };
 }
 
 /**
@@ -140,7 +142,8 @@ export function computePlanProgress(database, month, context) {
 router.get('/plans', validateRequest(), (req, res) => {
   // `month` is `YYYY-MM` with a month 01-12 or absent: the schema refuses
   // anything else (#2810), the fallback is only the default.
-  const month = req.query.month || thisMonthLocalKey();
+  const startDay = budgetMonthStart(db.get());
+  const month = req.query.month || budgetMonthOf(budgetToday(db.get(), startDay), startDay);
   // Sichtbarkeit/Scope wie Summary und Statistik (#476/#505/#659).
   res.json({
     data: computePlanProgress(db.get(), month, {

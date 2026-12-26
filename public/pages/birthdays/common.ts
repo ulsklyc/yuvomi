@@ -2,14 +2,15 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
-import type { BirthdayAgeFields, BirthdayAvatarFields, BirthdayCountdownFields } from './types.ts';
+import type { Birthday, BirthdayAgeFields, BirthdayAvatarFields, BirthdayCountdownFields } from './types.ts';
 import { t } from '/i18n.js';
 import { dateText, daysFromTodayText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, imageSource } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { initials } from '/utils/initials.ts';
-import { isNavModuleReadOnly } from '/permissions.ts';
+import { canChangeRecord, isNavModuleReadOnly } from '/permissions.ts';
+import { state } from './state.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 
 /**
@@ -30,6 +31,18 @@ import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
  */
 export function readOnly() {
   return isNavModuleReadOnly('birthdays');
+}
+
+/**
+ * Darf ich DIESEN Geburtstag aendern? Ohne `calendar_edit_others` nur, was ich
+ * angelegt habe, und meinen eigenen Geburtstag - dieselbe Regel wie am Server
+ * (`refuseForeignBirthday`). Ein fremder steht als Leseansicht da, wie bei
+ * `calendar: read`.
+ */
+export function mayChangeBirthday(birthday: Pick<Birthday, 'created_by' | 'family_user_id'> | null | undefined) {
+  if (readOnly() || !birthday) return false;
+  const mine = (id: number | null | undefined) => id != null && Number(id) === Number(state._userId);
+  return canChangeRecord('calendar', mine(birthday.created_by) || mine(birthday.family_user_id));
 }
 
 /** The body of a dialog drawn by lit-html (`openModal({ mount })`). */

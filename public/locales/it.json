@@ -3305,6 +3305,9 @@
         "budgetModeHint": "I budget personali permettono a ogni membro di tenere voci private e condividere solo ciò che riguarda tutta la famiglia.",
         "budgetModePersonalLabel": "Attiva i budget personali con voci condivise",
         "budgetModeSaved": "Modalità budget salvata",
+        "budgetMonthStartHint": "Un mese che inizia tra il giorno 1 e il 15 prende il nome del mese in cui inizia, tra il 16 e il 28 quello del mese in cui finisce. Cambiando il giorno, le voci e i confronti con il piano vengono raggruppati di nuovo senza modificare i dati salvati.",
+        "budgetMonthStartLabel": "Giorno di inizio del mese di bilancio",
+        "budgetMonthStartSaved": "Giorno di inizio salvato",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Destinazione di caricamento",
         "documentStorageDestinationHint": "Collegare un servizio non lo seleziona. Questa scelta si applica ai caricamenti futuri.",
@@ -4980,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Questa categoria è ancora in uso ({{count}}).",
+        "errorStillInUse": "Questa categoria è ancora in uso.",
         "errorLast": "Impossibile eliminare l'ultima categoria.",
         "errorExists": "Questa categoria esiste già.",
         "errorSubInUse": "Questa sottocategoria è ancora in uso ({{count}}).",
@@ -6842,6 +6846,7 @@
         "errorBookingGone": "Questo movimento non esiste più.",
         "errorBookingAlreadyLinked": "Questo movimento è già collegato.",
         "errorLocationExists": "Questa posizione esiste già qui. Scegli un altro nome.",
+        "errorHoldsItemsOfOthers": "Qui ci sono oggetti di altre persone. Non hai il permesso di eliminare.",
         "errorLocationGone": "Questa posizione non esiste più.",
         "errorCategoryGone": "Questa categoria non esiste più.",
         "editItem": "Modifica oggetto"
