@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { answerConfirms, hideTile, withOverview } from './overview-harness/index.js';
+import { answerConfirms, hideTile, pressControl, withOverview } from './overview-harness/index.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -213,6 +213,71 @@ test('on the phone, a reset keeps the head band setting that cancel returns to (
     assert.equal(band(), false, 'cancel after the reset keeps the head band hidden');
     assert.equal(rememberedPrefs()?.dashboard_today_glance, false, 'reset: the way back keeps the head band hidden');
     assert.equal(rememberedPrefs()?.dashboard_widgets_phone, null, 'reset: the way back follows the desktop arrangement');
+  });
+});
+
+/** Opens the calendar options and saves `scope`, the way the dialog does. */
+async function saveCalendarScope(page, scope) {
+  let submit = null;
+  const prev = { open: globalThis.__openModal, close: globalThis.__closeModal };
+  const field = (selector) => {
+    if (selector === 'input[name="cal-scope"]:checked') return { value: scope };
+    if (selector === 'input[name="cal-birthdays"]') return { checked: true };
+    if (selector === 'input[name="cal-limit"]:checked') return null;
+    if (selector === '[data-action="cancel"]') return { addEventListener() {} };
+    if (selector === '#widget-options-form') return { addEventListener: (_type, handler) => { submit = handler; } };
+    return null;
+  };
+  globalThis.__openModal = (config) => { config.onSave({ querySelector: field, querySelectorAll: () => [] }); };
+  globalThis.__closeModal = () => true;
+  try {
+    pressControl(page, { widgetOptions: 'calendar' }, { matches: ['[data-widget-options]'] });
+    for (let i = 0; i < 20 && typeof submit !== 'function'; i += 1) await page.settle();
+    assert.equal(typeof submit, 'function', 'Reichweite: the calendar options dialog opened');
+    submit({ preventDefault() {} });
+    await page.settle();
+  } finally {
+    globalThis.__openModal = prev.open;
+    globalThis.__closeModal = prev.close;
+  }
+}
+
+test('the remembered overview keeps the results fetched for the filter that was just saved', async () => {
+  /** @type {unknown[][]} */
+  const toasts = [];
+  const prefs = {
+    dashboard_widgets: [{ id: 'calendar', visible: true, size: '2x1', order: 0 }],
+    dashboard_today_glance: true, dashboard_follows_default: false,
+  };
+  const dashboard = (path) => ({
+    upcomingEvents: [], urgentTasks: [], todayMeals: [], pinnedNotes: [], shoppingLists: [],
+    birthdays: [], countdowns: [], users: [], budget: {}, rewards: {}, health: {}, housekeeping: {},
+    marker: path.includes('events_scope=mine') ? 'mine' : 'all',
+  });
+  await withOverview({ user: ADMIN, prefs, dashboard, answers: { '/calendar/calendars': { sources: [] } }, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) } }, async (page) => {
+    assert.equal(__test.getOverviewMemo()?.data?.marker, 'all', 'Reichweite: the page loaded the unfiltered overview');
+    await page.click('dashboard-customize-btn');
+    await saveCalendarScope(page, 'mine');
+    await page.click('dashboard-customize-save');
+    assert.ok(page.asked.some((path) => path.startsWith('/dashboard') && path.includes('events_scope=mine')), 'Reichweite: saving asks for the new filter');
+    assert.equal(__test.getOverviewMemo()?.data?.marker, 'mine', 'saved: the way back keeps the reloaded results');
+    const undo = /** @type {() => Promise<void>} */ (toasts.at(-1)?.[3]);
+    assert.equal(typeof undo, 'function', 'Reichweite: saving offers an undo');
+    await undo();
+    await page.settle();
+    assert.equal(__test.getOverviewMemo()?.data?.marker, 'all', 'undone: the way back keeps the results of the restored filter');
+  });
+});
+
+test('on the phone, saving while following the household default stops following it', async () => {
+  await withOverview({
+    user: ADMIN, width: 390,
+    prefs: { dashboard_follows_default: true, dashboard_today_glance: true },
+  }, async (page) => {
+    assert.equal(rememberedPrefs()?.dashboard_follows_default, true, 'Reichweite: the page starts on the household default');
+    await page.click('dashboard-customize-btn');
+    await page.click('dashboard-customize-save');
+    assert.equal(rememberedPrefs()?.dashboard_follows_default, false, 'saved: the way back no longer follows the household default');
   });
 });
 

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Returning to the overview within a minute keeps the results of the filter that was just saved.** Saving a calendar scope, resetting the arrangement, undoing either, or publishing the household default reloads the overview when the filter changes. The remembered overview is written again after that reload, so coming back does not draw the previous results under the new filter. Saving or resetting the phone arrangement also records that the account no longer follows the household default, because that write stores the head band.
+
 ## [2.103.0] - 2026-12-27
 
 ### Changed

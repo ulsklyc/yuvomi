@@ -93,6 +93,9 @@ export function installConfig(ses: OverviewSession): void {
       ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
       ses.followsPhoneDefault = false;
       ses.savedGlanceVisible = ses.glanceVisible;
+      // The phone save writes dashboard_today_glance, and a stored glance means
+      // the account no longer follows the household default.
+      ses.followsDefault = false;
       ses.widgetConfig = ses.desktopWidgetConfig.map((w) => ({ ...w }));
       ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
       ses.desktopWidgetConfig = null;
@@ -142,6 +145,9 @@ export function installConfig(ses: OverviewSession): void {
     if (wasteOptionsChanged) ses.data.waste = undefined;
     if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
     await ses.reloadIfQueryChanged(previousQuery);
+    // The memo was written before the reload replaced ses.data. Remember again
+    // so the way back draws the results of the filter that was just saved.
+    ses.rememberOverview();
     ses.rebuildDashboard(ses.widgetConfig);
 
     const changed = !sameWidgetConfig(previousConfig, ses.widgetConfig) || previousGlance !== ses.glanceVisible;
@@ -160,6 +166,7 @@ export function installConfig(ses: OverviewSession): void {
             if (wasteOptionsBeforeUndo !== JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null)) ses.data.waste = undefined;
             if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
             await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
+            ses.rememberOverview();
           } catch {
             ses.showSavedArrangement();
             showToast(t('common.errorGeneric'), 'danger');
@@ -209,6 +216,8 @@ export function installConfig(ses: OverviewSession): void {
     ses.savedPhoneWidgetConfig = null;
     ses.followsPhoneDefault = true;
     ses.savedGlanceVisible = ses.glanceVisible;
+    // The phone reset writes dashboard_today_glance, same as a phone save.
+    ses.followsDefault = false;
     if (ses.desktopWidgetConfig !== null) {
       ses.widgetConfig = ses.desktopWidgetConfig.map((w) => ({ ...w }));
       ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
@@ -287,6 +296,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
     if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
     // Die Vorgabe kann andere Filter tragen als mein geloeschter Stand (#814).
     await ses.reloadIfQueryChanged(previousQuery);
+    ses.rememberOverview();
     ses.rebuildDashboard(ses.widgetConfig);
     // Ein Zurücksetzen ist so umkehrbar wie jedes andere Speichern (#821):
     // der vorherige eigene Stand wird zurückgeschrieben, nicht nachgebaut.
@@ -306,6 +316,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
         if (wasteOptionsBeforeUndo !== JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null)) ses.data.waste = undefined;
         if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
         await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
+        ses.rememberOverview();
       } catch {
         ses.showSavedArrangement();
         showToast(t('common.errorGeneric'), 'danger');
@@ -355,6 +366,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
     // Kachel nach „Als Vorgabe fuer alle" weiter fuenf Termine, obwohl gerade
     // zwoelf veroeffentlicht wurden (#1680) - und „nur meine" weiter alle.
     await ses.reloadIfQueryChanged(previousQuery);
+    ses.rememberOverview();
     ses.rebuildDashboard(ses.widgetConfig);
     showToast(t('dashboard.customizeSetDefaultDone'), 'success');
   };
