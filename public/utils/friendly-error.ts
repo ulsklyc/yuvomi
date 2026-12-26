@@ -454,6 +454,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
   // hochgeladen wurden (#2956): nichts ist gespeichert, nochmal speichern hilft.
   ['calendar_series_changed', 'calendar.errorSeriesChanged'],
+  // Der Haken "Aus iCloud entfernen": in beiden Faellen ist nichts gespeichert.
+  ['calendar_icloud_not_connected', 'calendar.errorIcloudNotConnected'],
+  ['calendar_icloud_part_of_series', 'calendar.errorIcloudPartOfSeries'],
   // Personen einer Sync-Quelle oder eines Imports (#1897, #1221, #1940): die
   // Auswahl bietet nur Mitglieder an, beide Saetze erreicht nur ein veralteter
   // Stand (Person entfernt, Konto geloescht). Die Einkaufsliste nennt, warum

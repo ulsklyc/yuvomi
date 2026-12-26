@@ -1381,6 +1381,50 @@ there is no question on save. With a single local calendar there is no picker, a
 sits under the date and time block while the event stays local (no Google or CalDAV target). The upload goes into the first iCloud calendar that holds events and
 takes new ones (#1840), not blindly into the first one listed; without such a calendar local events
 stay local.
+Only events with `visibility = 'all'` go up; `private` and `assignees` stay local. The condition is
+part of `collectLocalOutboundEvents()`, so it also holds for the fresh read before each upload, for
+booking it afterwards and for adopting an earlier upload. The form shows "stays in Yuvomi" under the
+visibility instead of the upload line. An event that is already in iCloud keeps syncing when its
+visibility is narrowed. `PUT /calendar/{id}` with `remove_from_icloud: true` takes it out
+(`server/services/icloud-removal.js`): one entry in `calendar_pending_deletions` for the whole
+object, and the row stays `external_source = 'apple'` (`icloud_removal_pending` in the answer) until
+the deletion there has succeeded or the object is proven gone. Only then do the row and its changed
+occurrences become local, in the transaction that settles the entry. That the row still exists tells
+such an entry from an ordinary deletion. Until then the prune leaves the rows of the object alone,
+changes made in Yuvomi no longer go up, and a fetch still brings the state from iCloud but never the
+visibility. Only the known state is deleted (`If-Match`); after a 412 the new one is fetched and
+applied first. A 404 counts as gone only in a run that read every calendar, since the event may have
+moved. If the same UID, or that of a changed occurrence, lies under more than one address in the account,
+nothing is deleted and the event stays connected as if iCloud had refused: Yuvomi has one row for it, and
+the copy left there would come back as a new event for everyone. Which UIDs those are is known from the last
+run that read every calendar; until there was one, a removal waits. If iCloud keeps refusing (400 at once, anything else that counts after five attempts), the
+event stays connected with its visibility unchanged and carries `icloud_removal_refused`; the entry
+stays as a marker, and `refusedRemovals` in `GET /calendar/apple/status` counts it for the admin.
+While the marker stands, changes do not go up. `remove_from_icloud: true` asks again, `false` gives
+the removal up and the event syncs again (the form sends it when someone saves with the checkbox left
+empty); without the field, for example after dragging, the marker stays.
+Making the event visible to everyone withdraws the removal. The changed occurrences take the creator,
+the visibility and the assignees of the series, new ones as well, except where someone chose a
+narrower visibility for one in Yuvomi; one the owner of the series cannot see stays entirely as it is.
+A sync target stored earlier at an occurrence is cleared. An occurrence edited in Yuvomi stays private
+when the series is opened again: in doubt, private. While the series itself has changes from Yuvomi,
+a fetch leaves its fields alone but still stores the days iCloud has cancelled or replaced. A calendar
+that can never be read, or an object that keeps answering 5xx, leaves the entry waiting, as with an
+ordinary deletion. The entries belong to one account (server and name, `apple_removals_account` in
+`sync_config`) and outlast a disconnect: with the same account they go on, otherwise private changes
+would go up after reconnecting. While nothing is connected the event does not mention them. Each run and
+each immediate attempt compares the account once iCloud has accepted the credentials, so a mistyped name
+or password changes nothing and a change of the `APPLE_*` variables is seen too; another account ends
+the entries without a request. If a different account was set while the pass signed in, the pass stops.
+An entry made under an account iCloud has not accepted yet belongs to the next one it accepts.
+After another account has run, reconnecting the first one syncs the event again, changes held back until
+then included. Clearing the mirrored events drops them as well; ordinary deletions stay.
+Rows belong to one object by `external_object_url`; the
+`<uid>::` prefix decides only where an address is missing. The form offers the removal as a checkbox
+for this one save, unchecked at first, and sends a sync target with it only when it was changed in
+the dialog. The removal is refused while the visibility is `all` (400), for one changed occurrence
+alone and without a connection (409). Google,
+CalDAV and Outlook targets are named per event and do not depend on the visibility.
 ICS imports deduplicate within the selected calendar: importing the same UID into two local
 calendars intentionally creates one copy in each.
 With exactly one local calendar, event names, the destination picker, and inherited calendar
