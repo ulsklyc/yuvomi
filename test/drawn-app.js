@@ -16,10 +16,11 @@
  * `--loader ./test/test-browser-loader.mjs`.
  */
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { register } from 'node:module';
 import { matchesComplex, parseHtml } from './fake-dom.js';
 import { px, rootTokens, splitTop, stylesheet } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 import { stage } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
