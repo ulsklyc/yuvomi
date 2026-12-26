@@ -604,7 +604,7 @@
         "bulkSelect": "انتخاب چندگانه",
         "selectTaskNamed": "انتخاب {{title}}",
         "bulkSelectedCount": "{{count}} انتخاب‌شده",
-        "bulkMarkDone": "انجام‌شده",
+        "bulkMarkDone": "علامت‌گذاری انجام‌شده",
         "bulkMarkOpen": "باز",
         "bulkArchive": "بایگانی",
         "bulkDelete": "حذف",
@@ -5459,6 +5459,7 @@
             "logTitle": "گزارش مصرف",
             "personsLabel": "شخص",
             "skip": "رد کردن",
+            "overdue": "دیر شده",
             "takeNamed": "مصرف {{name}}",
             "skipNamed": "رد کردن {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "افزودن",
         "bonusDebit": "کسر کردن",
         "notEnoughPoints": "امتیاز کافی برای این جایزه وجود ندارد.",
+        "pointsToGo": "{{points}} باقی مانده",
         "bonusPoints": "امتیازها"
     },
     "datepicker": {

@@ -744,7 +744,7 @@
         "bulkDeleteLabel_two": "حذف مهمتين",
         "bulkDeleteLabel_many": "حذف {{count}} مهمة",
         "bulkDeleted": "تم حذف المهام.",
-        "bulkMarkDone": "منجز",
+        "bulkMarkDone": "تمييز كمنجزة",
         "bulkMarkOpen": "مفتوح",
         "bulkSelect": "تحديد متعدد",
         "bulkSelectedCount": "المحدد: {{count}}",
@@ -5865,6 +5865,7 @@
             "logTitle": "سجل التناول",
             "personsLabel": "الشخص",
             "skip": "تخطّي",
+            "overdue": "متأخرة",
             "takeNamed": "تناول {{name}}",
             "skipNamed": "تخطّي {{name}}",
             "dueToday": {
@@ -7018,6 +7019,7 @@
         "bonusCredit": "إضافة",
         "bonusDebit": "خصم",
         "notEnoughPoints": "لا توجد نقاط كافية لهذه الجائزة.",
+        "pointsToGo": "يتبقى {{points}}",
         "bonusPoints": "النقاط"
     },
     "datepicker": {

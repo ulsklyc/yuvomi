@@ -5459,6 +5459,7 @@
             "logTitle": "Intake log",
             "personsLabel": "Person",
             "skip": "Skip",
+            "overdue": "Overdue",
             "takeNamed": "Take {{name}}",
             "skipNamed": "Skip {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Credit",
         "bonusDebit": "Deduct",
         "notEnoughPoints": "Not enough points for this reward.",
+        "pointsToGo": "{{points}} to go",
         "bonusPoints": "Points"
     },
     "datepicker": {

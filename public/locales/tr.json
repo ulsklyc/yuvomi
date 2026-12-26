@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "{{count}} görevi sil",
         "bulkDeleteLabel_one": "{{count}} görevi sil",
         "bulkDeleted": "Görevler silindi.",
-        "bulkMarkDone": "Tamamlandı",
+        "bulkMarkDone": "Tamamla",
         "bulkMarkOpen": "Açık",
         "bulkSelect": "Çoklu seçim",
         "bulkSelectedCount": "{{count}} seçili",
@@ -5459,6 +5459,7 @@
             "logTitle": "Alım kaydı",
             "personsLabel": "Kişi",
             "skip": "Atla",
+            "overdue": "Gecikti",
             "takeNamed": "{{name}} al",
             "skipNamed": "{{name}} atla",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Ekle",
         "bonusDebit": "Düş",
         "notEnoughPoints": "Bu ödül için yeterli puan yok.",
+        "pointsToGo": "{{points}} eksik",
         "bonusPoints": "Puanlar"
     },
     "datepicker": {

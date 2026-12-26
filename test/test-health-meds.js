@@ -451,6 +451,33 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
   }
 });
 
+const tzModule = await import('/shared/timezone.ts');
+
+test('#1503: eine verpasste Dosis steht als ueberfaellig da, in beiden Listen; kommende und gebuchte nicht', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-06-15T18:00:00Z') });
+  const at = /** @param {string} time */ (time) => /** @type {Parameters<typeof healthHelpers.dueRowMarkup>[0]} */ ({ date: '2026-06-15', medicationId: 1, scheduleId: 2, scheduledAt: `2026-06-15T${time}`, time, dose_qty: 1 });
+  const med = /** @type {Parameters<typeof healthHelpers.dueRowMarkup>[1]} */ ({ id: 1, name: 'Eisen', active: 1, prn: 0 });
+  /** @param {string | null} status */
+  const log = (status) => /** @type {any} */ (status ? { id: 5, status } : null);
+  healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1 });
+  tzModule.setDisplayTimeZone('Europe/Berlin');
+  try {
+    for (const [wo, render] of /** @type {[string, (time: string, status?: string | null) => string][]} */ ([
+      ['Medikamente', (time, status = null) => markupOf(healthHelpers.dueRowMarkup(at(time), med, log(status)))],
+      ['Uebersicht', (time, status = null) => markupOf(healthHelpers.overviewDueRowMarkup(at(time), med, log(status), true))],
+    ])) {
+      // 18:00 UTC ist 20:00 im Haushalt: 19:30 ist dort vorbei, auf der UTC-Uhr noch nicht.
+      assert.match(render('19:30'), /health-dose__time--overdue">19:30\s*<span class="health-dose__overdue">health\.meds\.overdue</, `${wo}: Uhrzeit und Wort`);
+      assert.match(render('19:30', 'pending'), /health\.meds\.overdue/, `${wo}: ein offener Eintrag ist nicht gebucht`);
+      assert.doesNotMatch(render('20:30'), /overdue/, `${wo}: kommende Dosis`);
+      for (const done of ['taken', 'skipped']) assert.doesNotMatch(render('19:30', done), /overdue/, `${wo}: ${done}`);
+    }
+  } finally {
+    tzModule.setDisplayTimeZone(null);
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null });
+  }
+});
+
 // --------------------------------------------------------
 // Einnahmeprotokoll: die Uhrzeit ist die des Haushalts (#1539)
 // --------------------------------------------------------
@@ -460,8 +487,6 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
 // laeuft deshalb in New York, der Haushalt in Berlin. Der Stub von
 // `formatTime` gibt sein Argument als Text zurueck; gelesen wird es ueber
 // `zonedTimeKey`, dieselbe Umrechnung wie im echten `formatTime`.
-
-const tzModule = await import('/shared/timezone.ts');
 
 function medLogTimes(logs) {
   healthHelpers.setViewStateForTest('meds', {

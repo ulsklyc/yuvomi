@@ -5459,6 +5459,7 @@
             "logTitle": "Nhật ký uống thuốc",
             "personsLabel": "Người",
             "skip": "Bỏ qua",
+            "overdue": "Quá giờ",
             "takeNamed": "Uống {{name}}",
             "skipNamed": "Bỏ qua {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Cộng điểm",
         "bonusDebit": "Trừ điểm",
         "notEnoughPoints": "Không đủ điểm cho phần thưởng này.",
+        "pointsToGo": "còn thiếu {{points}}",
         "bonusPoints": "Điểm"
     },
     "datepicker": {

@@ -29,6 +29,10 @@ export async function openRedeemModal(memberId: number | null, presetItemId: num
   const affordable = (state.overview?.catalog || []).filter(isRedeemable);
   if (!affordable.length) { await confirmModal(t('rewards.emptyCatalogMember'), { confirmLabel: t('rewards.gotIt') }); return; }
 
+  // Ohne Vorwahl beginnt der Dialog bei der ersten Praemie, fuer die es reicht (#1503).
+  const chosenItem = presetItemId
+    ?? affordable.find((c) => (c.cost ?? 0) <= balanceOf(Number(defaultMember)))?.id ?? null;
+
   const memberSelect = (isAdmin() && members.length > 1)
     ? html`<div class="form-group">
          <label class="label" for="rw-redeem-member">${t('rewards.member')}</label>
@@ -41,7 +45,7 @@ export async function openRedeemModal(memberId: number | null, presetItemId: num
     <div class="form-group">
       <label class="label" for="rw-redeem-item">${t('rewards.reward')}</label>
       <select class="input" id="rw-redeem-item">
-        ${affordable.map((c) => html`<option value=${c.id} data-cost=${c.cost} ?selected=${c.id === presetItemId}>${c.icon ? `${c.icon} ` : ''}${c.name} - ${pointsLabel(c.cost)}</option>`)}
+        ${affordable.map((c) => html`<option value=${c.id} data-cost=${c.cost} ?selected=${c.id === chosenItem}>${c.icon ? `${c.icon} ` : ''}${c.name} - ${pointsLabel(c.cost)}</option>`)}
       </select>
     </div>`;
 
@@ -81,6 +85,14 @@ export async function openRedeemModal(memberId: number | null, presetItemId: num
         const cost = Number(itemEl.selectedOptions[0]?.dataset.cost || 0);
         const mid = Number(memberEl.value);
         const bal = balanceOf(mid);
+        // WAS NICHT REICHT, SAGT WAS FEHLT (#1503): der Eintrag ist nicht waehlbar
+        // und nennt die fehlenden Punkte. `label` statt Text: den Text haelt lit.
+        for (const option of itemEl.options) {
+          const missing = Number(option.dataset.cost || 0) - bal;
+          option.disabled = missing > 0;
+          if (missing > 0) option.setAttribute('label', `${option.textContent.trim()} (${t('rewards.pointsToGo', { points: pointsLabel(missing) })})`);
+          else option.removeAttribute('label');
+        }
         const after = bal - cost;
         const ok = after >= 0;
         draw(summary, html`

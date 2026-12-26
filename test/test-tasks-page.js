@@ -13,6 +13,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
 import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.ts';
@@ -832,4 +833,15 @@ test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, 
       assert.deepEqual(form.querySelectorAll('input[type="date"], input[type="time"]').length, 0);
     }
   });
+});
+
+test('#1503: die Sammelaktion heisst in jeder Sprache anders als der Zustand "Erledigt" und als das Beenden', () => {
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length >= 27, `Reichweite: ${files.length} Sprachen`);
+  for (const file of files) {
+    const { tasks } = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
+    assert.notEqual(tasks.bulkMarkDone, tasks.statusDone, `${file}: die Aktion nennt sich wie ihr Ergebnis`);
+    assert.notEqual(tasks.bulkMarkDone, tasks.bulkFinish, file);
+  }
 });

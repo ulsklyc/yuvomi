@@ -5459,6 +5459,7 @@
             "logTitle": "Bevételi napló",
             "personsLabel": "Személy",
             "skip": "Kihagyás",
+            "overdue": "Késik",
             "takeNamed": "{{name}} bevétele",
             "skipNamed": "{{name}} kihagyása",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Jóváír",
         "bonusDebit": "Levon",
         "notEnoughPoints": "Nincs elég pont ehhez a jutalomhoz.",
+        "pointsToGo": "még {{points}}",
         "bonusPoints": "Pontok"
     },
     "datepicker": {

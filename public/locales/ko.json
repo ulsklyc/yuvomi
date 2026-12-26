@@ -604,7 +604,7 @@
         "bulkSelect": "여러 개 선택",
         "selectTaskNamed": "{{title}} 선택",
         "bulkSelectedCount": "{{count}}개 선택됨",
-        "bulkMarkDone": "완료",
+        "bulkMarkDone": "완료로 표시",
         "bulkMarkOpen": "미완료",
         "bulkArchive": "보관",
         "bulkDelete": "삭제",
@@ -5459,6 +5459,7 @@
             "logTitle": "복용 기록",
             "personsLabel": "사람",
             "skip": "건너뛰기",
+            "overdue": "시간 지남",
             "takeNamed": "{{name}} 복용",
             "skipNamed": "{{name}} 건너뛰기",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "적립",
         "bonusDebit": "차감",
         "notEnoughPoints": "이 상품에 필요한 포인트가 부족합니다.",
+        "pointsToGo": "{{points}} 부족",
         "bonusPoints": "포인트"
     },
     "datepicker": {

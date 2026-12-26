@@ -5459,6 +5459,7 @@
             "logTitle": "Registro assunzioni",
             "personsLabel": "Persona",
             "skip": "Salta",
+            "overdue": "In ritardo",
             "takeNamed": "Prendi {{name}}",
             "skipNamed": "Salta {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Accredita",
         "bonusDebit": "Detrai",
         "notEnoughPoints": "Punti insufficienti per questo premio.",
+        "pointsToGo": "ancora {{points}}",
         "bonusPoints": "Punti"
     },
     "datepicker": {

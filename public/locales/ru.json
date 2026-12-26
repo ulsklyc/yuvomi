@@ -696,7 +696,7 @@
         "bulkDeleteLabel_few": "Удалить {{count}} задачи",
         "bulkDeleteLabel_many": "Удалить задачи ({{count}})",
         "bulkDeleted": "Задачи удалены.",
-        "bulkMarkDone": "Выполнено",
+        "bulkMarkDone": "Отметить выполненными",
         "bulkMarkOpen": "Открыто",
         "bulkSelect": "Множественный выбор",
         "bulkSelectedCount": "Выбрано: {{count}}",
@@ -5729,6 +5729,7 @@
             "logTitle": "Журнал приёма",
             "personsLabel": "Человек",
             "skip": "Пропустить",
+            "overdue": "Время прошло",
             "takeNamed": "Принять {{name}}",
             "skipNamed": "Пропустить {{name}}",
             "dueToday": {
@@ -6868,6 +6869,7 @@
         "bonusCredit": "Начислить",
         "bonusDebit": "Списать",
         "notEnoughPoints": "Недостаточно баллов для этой награды.",
+        "pointsToGo": "ещё {{points}}",
         "bonusPoints": "Баллы"
     },
     "datepicker": {

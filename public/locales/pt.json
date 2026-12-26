@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "Excluir {{count}} tarefas",
         "bulkDeleteLabel_one": "Excluir {{count}} tarefa",
         "bulkDeleted": "Tarefas excluídas.",
-        "bulkMarkDone": "Concluído",
+        "bulkMarkDone": "Marcar como concluída",
         "bulkMarkOpen": "Aberto",
         "bulkSelect": "Seleção múltipla",
         "bulkSelectedCount": "{{count}} selecionadas",
@@ -5459,6 +5459,7 @@
             "logTitle": "Registo de tomas",
             "personsLabel": "Pessoa",
             "skip": "Ignorar",
+            "overdue": "Atrasada",
             "takeNamed": "Tomar {{name}}",
             "skipNamed": "Ignorar {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Creditar",
         "bonusDebit": "Deduzir",
         "notEnoughPoints": "Pontos insuficientes para este prêmio.",
+        "pointsToGo": "faltam {{points}}",
         "bonusPoints": "Pontos"
     },
     "datepicker": {

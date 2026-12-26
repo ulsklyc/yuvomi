@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "{{count}} 件のタスクを削除",
         "bulkDeleteLabel_one": "{{count}} 件のタスクを削除",
         "bulkDeleted": "タスクを削除しました。",
-        "bulkMarkDone": "完了",
+        "bulkMarkDone": "完了にする",
         "bulkMarkOpen": "未着手",
         "bulkSelect": "複数選択",
         "bulkSelectedCount": "{{count}} 件選択中",
@@ -5459,6 +5459,7 @@
             "logTitle": "服用記録",
             "personsLabel": "人",
             "skip": "スキップ",
+            "overdue": "時間超過",
             "takeNamed": "{{name}} を服用",
             "skipNamed": "{{name}} をスキップ",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "加算する",
         "bonusDebit": "減算する",
         "notEnoughPoints": "この景品にはポイントが足りません。",
+        "pointsToGo": "あと{{points}}",
         "bonusPoints": "ポイント"
     },
     "datepicker": {

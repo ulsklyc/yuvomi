@@ -5600,6 +5600,7 @@
             "logTitle": "Protokol užívání",
             "personsLabel": "Osoba",
             "skip": "Přeskočit",
+            "overdue": "Po termínu",
             "takeNamed": "Užít {{name}}",
             "skipNamed": "Přeskočit {{name}}",
             "dueToday": {
@@ -6727,6 +6728,7 @@
         "bonusCredit": "Připsat",
         "bonusDebit": "Odečíst",
         "notEnoughPoints": "Na tuto odměnu není dost bodů.",
+        "pointsToGo": "ještě {{points}}",
         "bonusPoints": "Body"
     },
     "datepicker": {

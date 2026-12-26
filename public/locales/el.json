@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "Διαγραφή {{count}} εργασιών",
         "bulkDeleteLabel_one": "Διαγραφή {{count}} εργασίας",
         "bulkDeleted": "Οι εργασίες διαγράφηκαν.",
-        "bulkMarkDone": "Ολοκληρώθηκε",
+        "bulkMarkDone": "Ολοκλήρωση",
         "bulkMarkOpen": "Ανοιχτό",
         "bulkSelect": "Πολλαπλή επιλογή",
         "bulkSelectedCount": "{{count}} επιλεγμένες",
@@ -5459,6 +5459,7 @@
             "logTitle": "Ημερολόγιο λήψης",
             "personsLabel": "Άτομο",
             "skip": "Παράλειψη",
+            "overdue": "Καθυστερεί",
             "takeNamed": "Λήψη {{name}}",
             "skipNamed": "Παράλειψη {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Πίστωση",
         "bonusDebit": "Αφαίρεση",
         "notEnoughPoints": "Δεν υπάρχουν αρκετοί πόντοι για αυτό το βραβείο.",
+        "pointsToGo": "ακόμη {{points}}",
         "bonusPoints": "Πόντοι"
     },
     "datepicker": {

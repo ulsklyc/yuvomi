@@ -5729,6 +5729,7 @@
             "logTitle": "Журнал прийому",
             "personsLabel": "Людина",
             "skip": "Пропустити",
+            "overdue": "Час минув",
             "takeNamed": "Прийняти {{name}}",
             "skipNamed": "Пропустити {{name}}",
             "dueToday": {
@@ -6868,6 +6869,7 @@
         "bonusCredit": "Нарахувати",
         "bonusDebit": "Списати",
         "notEnoughPoints": "Недостатньо балів для цієї нагороди.",
+        "pointsToGo": "ще {{points}}",
         "bonusPoints": "Бали"
     },
     "datepicker": {

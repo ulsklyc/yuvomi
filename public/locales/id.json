@@ -604,7 +604,7 @@
         "bulkSelect": "Pilih beberapa",
         "selectTaskNamed": "Pilih {{title}}",
         "bulkSelectedCount": "{{count}} dipilih",
-        "bulkMarkDone": "Selesai",
+        "bulkMarkDone": "Selesaikan",
         "bulkMarkOpen": "Terbuka",
         "bulkArchive": "Arsipkan",
         "bulkDelete": "Hapus",
@@ -5459,6 +5459,7 @@
             "logTitle": "Log konsumsi",
             "personsLabel": "Orang",
             "skip": "Lewati",
+            "overdue": "Terlambat",
             "takeNamed": "Minum {{name}}",
             "skipNamed": "Lewati {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Tambahkan",
         "bonusDebit": "Kurangi",
         "notEnoughPoints": "Poin tidak cukup untuk hadiah ini.",
+        "pointsToGo": "kurang {{points}}",
         "bonusPoints": "Poin"
     },
     "datepicker": {

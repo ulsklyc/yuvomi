@@ -593,14 +593,14 @@
         "bulkArchive": "Arquivar",
         "bulkArchived": "Tarefas arquivadas.",
         "bulkDelete": "Excluir",
-        "bulkFinish": "Concluir",
+        "bulkFinish": "OK",
         "bulkDeleteConfirm": "Excluir {{count}} tarefas permanentemente?",
         "bulkDeleteAsk": "Excluir {{count}} tarefas?",
         "bulkDeleteAsk_one": "Excluir {{count}} tarefa?",
         "bulkDeleteLabel": "Excluir {{count}} tarefas",
         "bulkDeleteLabel_one": "Excluir {{count}} tarefa",
         "bulkDeleted": "Tarefas excluídas.",
-        "bulkMarkDone": "Concluído",
+        "bulkMarkDone": "Marcar como concluída",
         "bulkMarkOpen": "Aberto",
         "bulkSelect": "Seleção múltipla",
         "selectTaskNamed": "Selecionar {{title}}",
@@ -5459,6 +5459,7 @@
             "logTitle": "Registro de doses",
             "personsLabel": "Pessoa",
             "skip": "Ignorar",
+            "overdue": "Atrasada",
             "takeNamed": "Tomar {{name}}",
             "skipNamed": "Pular {{name}}",
             "dueToday": {
@@ -6726,6 +6727,7 @@
         "bonusCredit": "Creditar",
         "bonusDebit": "Descontar",
         "notEnoughPoints": "Pontos insuficientes para este prêmio.",
+        "pointsToGo": "faltam {{points}}",
         "bonusPoints": "Pontos"
     },
     "schedule": {

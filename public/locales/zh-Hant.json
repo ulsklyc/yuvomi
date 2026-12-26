@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "刪除 {{count}} 個任務",
         "bulkDeleteLabel_one": "刪除 {{count}} 個任務",
         "bulkDeleted": "任務已刪除。",
-        "bulkMarkDone": "已完成",
+        "bulkMarkDone": "標記為完成",
         "bulkMarkOpen": "待處理",
         "bulkSelect": "多選",
         "bulkSelectedCount": "已選 {{count}}",
@@ -5459,6 +5459,7 @@
             "logTitle": "服藥記錄",
             "personsLabel": "成員",
             "skip": "跳過",
+            "overdue": "已過時間",
             "takeNamed": "服用 {{name}}",
             "skipNamed": "跳過 {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "增加",
         "bonusDebit": "扣除",
         "notEnoughPoints": "積分不足，無法兌換此獎品。",
+        "pointsToGo": "還差 {{points}}",
         "bonusPoints": "積分"
     },
     "datepicker": {

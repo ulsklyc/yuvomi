@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "Supprimer {{count}} tâches",
         "bulkDeleteLabel_one": "Supprimer {{count}} tâche",
         "bulkDeleted": "Tâches supprimées.",
-        "bulkMarkDone": "Terminé",
+        "bulkMarkDone": "Terminer",
         "bulkMarkOpen": "Ouvert",
         "bulkSelect": "Sélection multiple",
         "bulkSelectedCount": "{{count}} sélectionnées",
@@ -5459,6 +5459,7 @@
             "logTitle": "Journal des prises",
             "personsLabel": "Personne",
             "skip": "Ignorer",
+            "overdue": "En retard",
             "takeNamed": "Prendre {{name}}",
             "skipNamed": "Ignorer {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Créditer",
         "bonusDebit": "Déduire",
         "notEnoughPoints": "Pas assez de points pour cette récompense.",
+        "pointsToGo": "encore {{points}}",
         "bonusPoints": "Points"
     },
     "datepicker": {

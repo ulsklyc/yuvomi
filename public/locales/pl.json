@@ -696,7 +696,7 @@
         "bulkSelect": "Wybór wielokrotny",
         "selectTaskNamed": "Zaznacz: {{title}}",
         "bulkSelectedCount": "{{count}} zaznaczonych",
-        "bulkMarkDone": "Zrobione",
+        "bulkMarkDone": "Oznacz jako zrobione",
         "bulkMarkOpen": "Otwarte",
         "bulkArchive": "Archiwizuj",
         "bulkDelete": "Usuń",
@@ -5729,6 +5729,7 @@
             "logTitle": "Dziennik przyjmowania",
             "personsLabel": "Osoba",
             "skip": "Pomiń",
+            "overdue": "Po czasie",
             "takeNamed": "Przyjmij {{name}}",
             "skipNamed": "Pomiń {{name}}",
             "dueToday": {
@@ -6868,6 +6869,7 @@
         "bonusCredit": "Dodaj",
         "bonusDebit": "Odejmij",
         "notEnoughPoints": "Za mało punktów na tę nagrodę.",
+        "pointsToGo": "jeszcze {{points}}",
         "bonusPoints": "Punkty"
     },
     "datepicker": {

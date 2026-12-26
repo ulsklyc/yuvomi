@@ -5459,6 +5459,7 @@
             "logTitle": "Intagslogg",
             "personsLabel": "Person",
             "skip": "Hoppa över",
+            "overdue": "Försenad",
             "takeNamed": "Ta {{name}}",
             "skipNamed": "Hoppa över {{name}}",
             "dueToday": {
@@ -6572,6 +6573,7 @@
         "bonusCredit": "Lägg till",
         "bonusDebit": "Dra av",
         "notEnoughPoints": "Inte tillräckligt med poäng för den här belöningen.",
+        "pointsToGo": "{{points}} kvar",
         "bonusPoints": "Poäng"
     },
     "datepicker": {
