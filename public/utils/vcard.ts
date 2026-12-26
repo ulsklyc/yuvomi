@@ -333,11 +333,16 @@ export function parseVCard(text: string, opts: VCardOptions = {}): ParsedVCard {
   // Nur Trennzeichen fallen weg: 1-800-FLOWERS und 1-800-TAXI sind zwei Nummern.
   const phones = acceptedValues(tels, (v) => v.replace(/[\s\-/.()[\]]/g, '').toLowerCase() || v,
     (v) => v.length <= CONTACT_PHONE_MAX_LENGTH);
-  const emails = acceptedValues(mails, (v) => v.toLowerCase(),
+  const listed = acceptedValues(mails, (v) => v.toLowerCase(),
     (v) => v.length <= CONTACT_EMAIL_MAX_LENGTH && CONTACT_EMAIL_PATTERN.test(v));
-  // Der Einzelwert ist der erste der Liste, den sein Feld fasst; ohne einen der rohe erste, wie vorher.
-  const phone = phones[0]?.value ?? tels[0]?.value ?? null;
-  const email = emails.find((entry) => entry.value.length <= CONTACT_FIELD_MAX_LENGTH)?.value ?? mails[0]?.value ?? null;
+  // Das Einzelfeld ist enger als die Liste: es nimmt den ersten Eintrag, den es
+  // fasst, und der ist auch der Haupteintrag (das Formular schickt ihn als
+  // Einzelwert zurueck). Ohne einen gilt der erste rohe Wert, der hineinpasst.
+  const fits = (entry: { value: string }) => entry.value.length <= CONTACT_FIELD_MAX_LENGTH;
+  const main = listed.find(fits);
+  const emails = listed.map((entry) => ({ ...entry, isPrimary: entry === (main ?? listed[0]) }));
+  const phone = phones[0]?.value ?? null;
+  const email = main?.value ?? mails.find(fits)?.value ?? null;
 
   // Anzeigename einheitlich aus N; FN nur als Fallback (#535). Eine Karte ohne
   // beides (Google schreibt so Firmen und gemerkte Adressen) heisst wie im
@@ -345,7 +350,8 @@ export function parseVCard(text: string, opts: VCardOptions = {}): ParsedVCard {
   // ist kein Name.
   const company = unescapeVCard(splitUnescaped(getRaw('ORG') ?? '', ';')[0]).trim();
   const name = composeDisplayName(nameParts) || get('FN')
-    || (company || email || '').slice(0, CONTACT_FIELD_MAX_LENGTH) || null;
+    // Der Schnitt laesst kein halbes Zeichen (Surrogat) stehen.
+    || (company || email || mails[0]?.value || '').slice(0, CONTACT_FIELD_MAX_LENGTH).replace(/[\uD800-\uDBFF]$/, '') || null;
 
   // ADR: ;;street;city;region;postal;country
   const adrRaw = get('ADR');

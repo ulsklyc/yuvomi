@@ -1564,19 +1564,22 @@ function updateContactMultiValues(contactId, vcard) {
 
   // Der vCard-Import und das Formular benennen Hauptnummer und Hauptadresse
   // anders als die Karte (`home` gegen `home,voice`). Steht der Wert dort unter
-  // keiner gleichen Bezeichnung, ist der erste Eintrag mit ihm derselbe - nur
-  // der erste: eine Nummer unter zwei Bezeichnungen behaelt die zweite. Verglichen
-  // wird wie beim Finden des Kontakts (findContactByEmailOrPhone): die Nummer
-  // ueber E.164, die Adresse ohne Gross/Klein.
+  // keiner gleichen Bezeichnung, ist EIN Eintrag mit ihm derselbe: der
+  // wortgleiche, sonst der erste in anderer Schreibweise. Nur einer - eine Nummer
+  // unter zwei Bezeichnungen behaelt die zweite. Was hier als derselbe gilt, wird
+  // nicht gespeichert, deshalb enger als beim Finden des Kontakts: E.164 nur fuer
+  // Ziffern und Trennzeichen, denn toE164 laesst eine Durchwahl und Buchstaben fallen.
   const defaultCountry = defaultCountryFromConfig(conn) ?? undefined;
-  const samePhone = (/** @type {string} */ value) => toE164(value, defaultCountry) ?? value;
+  const samePhone = (/** @type {string} */ value) =>
+    (/^[+\d\s\-/.()[\]]+$/.test(value) ? toE164(value, defaultCountry) : null) ?? value;
   const sameEmail = (/** @type {string} */ value) => value.toLowerCase();
   /** @typedef {{ label?: string | null, value: string, is_primary?: number }} LabelledValue */
   const withoutPrimary = (/** @type {LabelledValue[]} */ rows, /** @type {LabelledValue[]} */ list, /** @type {(value: string) => string} */ spelling) =>
     rows.filter((r) => r.is_primary).reduce((rest, primary) => {
       const other = rest.filter((e) => keyOf(e) !== keyOf(primary));
       if (other.length < rest.length) return other;
-      const same = rest.findIndex((e) => spelling(e.value) === spelling(primary.value));
+      const exact = rest.findIndex((e) => e.value === primary.value);
+      const same = exact !== -1 ? exact : rest.findIndex((e) => spelling(e.value) === spelling(primary.value));
       return rest.filter((_, i) => i !== same);
     }, list ?? []);
 

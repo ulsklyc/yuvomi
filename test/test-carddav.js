@@ -3752,6 +3752,67 @@ describe('ein Wert steht nach dem Sync einmal da, auch wenn er hier anders heiss
     assert.deepStrictEqual(valuesOf('contact_emails'), ['Ole@example.org']);
   });
 
+  // Was als "derselbe Wert" gilt, faellt aus der Einfuegeliste - eine andere Nummer darf es nie sein.
+  const rowsAfter = async (/** @type {{ table: string, label: string, value: string, region?: string }} */ primary, /** @type {string[]} */ ...lines) => {
+    const name = `Paul ${primary.table} ${lines.join(' ')}`.replace(/[;:,]/g, ' ');
+    const id = conn.prepare('INSERT INTO contacts (name, carddav_account_id, carddav_uid, carddav_addressbook_url, carddav_origin) VALUES (?, (SELECT id FROM carddav_accounts WHERE name = ?), ?, ?, ?)')
+      .run(name, 't', name, abUrl, 'merged').lastInsertRowid;
+    conn.prepare(`INSERT INTO ${primary.table} (contact_id, label, value, is_primary) VALUES (?, ?, ?, 1)`).run(id, primary.label, primary.value);
+    const before = conn.prepare("SELECT value FROM sync_config WHERE key = 'region'").pluck().get();
+    const setRegion = (/** @type {any} */ region) => (region
+      ? conn.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('region', ?)").run(region)
+      : conn.prepare("DELETE FROM sync_config WHERE key = 'region'").run());
+    setRegion(primary.region);
+    try {
+      const card = vcf(name, `FN:${name}`, ...lines);
+      for (let i = 0; i < 3; i += 1) assert.strictEqual(await merge(card), id);
+    } finally { setRegion(before); }
+    return conn.prepare(`SELECT label || ' ' || value FROM ${primary.table} WHERE contact_id = ? ORDER BY id`).pluck().all(id);
+  };
+  const table = 'contact_phones';
+
+  it('eine Durchwahl ist eine andere Nummer', async () => {
+    assert.deepStrictEqual(
+      await rowsAfter({ table, label: 'home', value: '+49 30 1234567' }, 'TEL;TYPE=WORK,VOICE:+49 30 1234567 ext. 12'),
+      ['home +49 30 1234567', 'work,voice +49 30 1234567 ext. 12'],
+    );
+  });
+
+  it('eine Durchwahl vor der Hauptnummer bleibt, die Hauptnummer steht einmal da', async () => {
+    assert.deepStrictEqual(
+      await rowsAfter({ table, label: 'work', value: '+49 30 1234567' }, 'TEL;TYPE=WORK,VOICE:+49 30 1234567 ext. 12', 'TEL;TYPE=WORK,VOICE:+49 30 1234567'),
+      ['work +49 30 1234567', 'work,voice +49 30 1234567 ext. 12'],
+    );
+  });
+
+  it('der wortgleiche Eintrag geht vor dem mit anderer Schreibweise', async () => {
+    assert.deepStrictEqual(
+      await rowsAfter({ table, label: 'home', value: '+49 30 1234567', region: 'de-DE' }, 'TEL;TYPE=FAX:030 1234567', 'TEL;TYPE=HOME,VOICE:+49 30 1234567'),
+      ['home +49 30 1234567', 'fax 030 1234567'],
+    );
+  });
+
+  it('auch die wortgleiche Adresse geht vor der mit anderem Gross/Klein', async () => {
+    assert.deepStrictEqual(
+      await rowsAfter({ table: 'contact_emails', label: 'other', value: 'Ole@example.org' }, 'EMAIL;TYPE=WORK:ole@example.org', 'EMAIL;TYPE=HOME:Ole@example.org'),
+      ['other Ole@example.org', 'work ole@example.org'],
+    );
+  });
+
+  it('mit gesetzter Region sind 030 und +49 30 eine Nummer', async () => {
+    assert.deepStrictEqual(
+      await rowsAfter({ table, label: 'home', value: '+49 30 1234567', region: 'de-DE' }, 'TEL;TYPE=HOME,VOICE:030 1234567'),
+      ['home +49 30 1234567'],
+    );
+  });
+
+  it('mit gesetzter Region bleiben zwei Buchstabennummern zwei', async () => {
+    assert.deepStrictEqual(
+      await rowsAfter({ table, label: 'home', value: '1-800-FLOWERS', region: 'de-DE' }, 'TEL;TYPE=WORK:1-800-TAXI'),
+      ['home 1-800-FLOWERS', 'work 1-800-TAXI'],
+    );
+  });
+
   it('eine Nummer unter zwei Bezeichnungen behält beide, auch beim zweiten Sync', async () => {
     const card = vcf('dup-two-labels', 'FN:Lea Doppelt', 'TEL;TYPE=HOME,VOICE:+49 30 6666666', 'TEL;TYPE=FAX:+49 30 6666666');
     const id = await merge(card);

@@ -292,6 +292,20 @@ test('parseVCard gibt dem Einzelfeld und dem Ersatznamen nichts, woran der Serve
   assert.equal(parseVCard(cardOf(`ORG:${'F'.repeat(300)}`)).name?.length, 200);
 });
 
+test('parseVCard: Hauptadresse ist die, die auch das Einzelfeld fasst; ein zu langer Rohwert kommt nicht hinein', () => {
+  const long = `${'e'.repeat(208)}@x.de`;
+  const c = parseVCard(cardOf('FN:Ada', `EMAIL:${long}`, 'EMAIL:ada@example.com'));
+  assert.deepEqual(c.emails.filter((e) => e.isPrimary).map((e) => e.value), ['ada@example.com']);
+  const only = parseVCard(cardOf('FN:Ada', `EMAIL:${long}`, `TEL:${'9'.repeat(101)}`));
+  assert.deepEqual([only.email, only.phone, only.phones], [null, null, []]);
+  assert.deepEqual(only.emails.map((e) => [e.value, e.isPrimary]), [[long, true]], 'die Liste behaelt sie');
+  assert.equal(parseVCard(cardOf('FN:Ada', `EMAIL:${'e'.repeat(300)}`, 'EMAIL:kein-at')).email, 'kein-at');
+});
+
+test('parseVCard halbiert im Ersatznamen kein Zeichen', () => {
+  assert.equal(parseVCard(cardOf(`ORG:${'F'.repeat(199)}\u{1F600}x`)).name, 'F'.repeat(199));
+});
+
 test('parseVCard liest eine Zeile ohne Doppelpunkt nicht mit der naechsten zusammen', () => {
   const c = parseVCard(cardOf('FN:Ada', 'TEL;TYPE=HOME', 'EMAIL:ada@example.com'));
   assert.deepEqual([c.phone, c.phones, c.email], [null, [], 'ada@example.com']);
