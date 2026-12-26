@@ -982,6 +982,17 @@ test('#2877 eine Mahlzeit erhoeht die Menge des offenen Artikels nach den Regeln
     ['200 g', null, '200 g', 'skipped'],
     [null, null, null, 'skipped'],
     ['a'.repeat(99), '300 g', 'a'.repeat(99), 'skipped'],
+    // An amount that cannot be read for certain is joined, never added up wrongly.
+    ['1.000 g', '500 g', '1.000 g + 500 g', 'updated'],
+    ['1,000 g', '1,000 g', '2 x 1,000 g', 'updated'],
+    ['1.000 g + 500 g', '500 g', '1.000 g + 1000 g', 'updated'],
+    ['0,250 kg', '0,250 kg', '0.5 kg', 'updated'],
+    ['1 1/2 cup', '1 1/2 cup', '2 x 1 1/2 cup', 'updated'],
+    ['1½ l', '1 l', '1½ l + 1 l', 'updated'],
+    ['2-3', '2-3', '2 x 2-3', 'updated'],
+    ['2 bis 3 Stück', '1 Stück', '2 bis 3 Stück + 1 Stück', 'updated'],
+    ['1 kg 500 g', '1 kg', '1 kg 500 g + 1 kg', 'updated'],
+    ['2 x 500 g', '1 x 500 g', '3 x 500 g', 'updated'],
   ];
   for (const [i, [present, incoming, expected, counted]] of cases.entries()) {
     const list = d2List(`2877-${i}`);
