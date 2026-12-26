@@ -508,6 +508,16 @@ test('#1539: Einnahmeprotokoll mit Geraet in der Haushaltszone - Wanduhrzeit unv
   ]);
 }));
 
+test('#3705: toLocalStamp/parseLogInstant lesen die Haushaltszone, nicht die des Geraets', () => withZones('America/New_York', 'Europe/Berlin', () => {
+  // 2026-08-16T12:00:00Z ist in New York 08:00, in Berlin 14:00.
+  const at = new Date('2026-08-16T12:00:00Z');
+  assert.equal(toLocalStamp(at), '2026-08-16T14:00', 'die Haushaltszone, nicht die Geraetezone');
+  // Hin und zurueck bleibt derselbe Moment, egal welche Zone das Geraet hat.
+  const back = parseLogInstant(toLocalStamp(at));
+  assert.ok(back);
+  assert.equal(back.getTime(), at.getTime());
+}));
+
 // --------------------------------------------------------
 // Einnahmetreue: EIN Zeitraum auf beiden Flaechen (Critique 2026-10-05, R16)
 // --------------------------------------------------------

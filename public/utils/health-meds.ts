@@ -10,6 +10,7 @@
 
 import { parseLocalDateKey, addLocalDays } from '/shared/date.ts';
 import { medicationEndedOn } from '/shared/medication-end.ts';
+import { nowDateTimeValue, wallTimeToInstantMs } from '/shared/timezone.ts';
 
 /** Ein Einnahmeplan, wie die Seite ihn liest. */
 export interface MedicationScheduleLike {
@@ -344,36 +345,33 @@ export function parseLogInstant(value: string | Date | null | undefined): Date |
 
   const local = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
   if (local) {
-    const [, y, mo, d, h, mi, s] = local;
-    return new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s || 0));
+    const ms = wallTimeToInstantMs(raw);
+    return ms == null ? null : new Date(ms);
   }
   const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /**
- * Ein Zeitpunkt als 'YYYY-MM-DDTHH:MM' in Wanduhrzeit.
+ * Ein Zeitpunkt als 'YYYY-MM-DDTHH:MM' in Wanduhrzeit DES HAUSHALTS.
  *
  * Das Gegenstueck zu parseLogInstant fuer den Schreibweg: `toISOString()` waere
  * hier falsch, weil die Route den Wert auf Minuten kuerzt und die Zone dabei
- * verliert - die Einnahme stuende dann mit der UTC-Zahl im Protokoll.
- *
- * Damit ist auch gesagt, was der Countdown NICHT kann: Wanduhrzeit gilt in der
- * Zone des Haushalts (`TZ`, siehe server/utils/timezone.js), so wie
- * `scheduled_at`, `due_time` und der ganze Kalender es halten. Wer eine Dosis in
- * Berlin bucht und sie in New York abliest, liest 12:00 als 12:00. Das ist die
- * Konvention des Hauses und keine Nachlaessigkeit dieser Funktion: ein echter
- * Instant nur fuer `taken_at` haette zwei Formate in einer Spalte und einen
- * Countdown, der zwei Zeitrechnungen vergleicht - teurer als der Fall, den er
- * loest, solange ein Haushalt an einem Ort wohnt.
+ * verliert - die Einnahme stuende dann mit der UTC-Zahl im Protokoll. Ebenso
+ * falsch waeren `getFullYear()`/`getHours()` auf `value` direkt (#3705): das
+ * sind die Felder der GERAETE-Zone, nicht der Haushaltszone, die
+ * `scheduled_at`, `due_time` und der ganze Kalender meinen. Auf einem Geraet
+ * ausserhalb der Haushaltszone waere die Einnahme um den Zonenabstand daneben
+ * gespeichert. `nowDateTimeValue()` (public/shared/timezone.ts) liest die
+ * Anzeigezone und faellt ohne gesetzte Zone auf die Geraete-Zone zurueck -
+ * dieselbe Zone, die `displayTimeZone()` ueberall sonst in dieser Oberflaeche
+ * gilt.
  *
  * @param value
  * @returns
  */
 export function toLocalStamp(value: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
-    + `T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+  return nowDateTimeValue(value);
 }
 
 /**
