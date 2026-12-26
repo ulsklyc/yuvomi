@@ -92,9 +92,11 @@ function startsTheServer(src) {
   return specs.some((spec) => spec.endsWith('server/index.js') || spec.endsWith('server-ready.js'));
 }
 
+/** Alle Suiten unter test/, sortiert; eine Liste fuer jeden Fall hier. */
+const suiteFiles = () => readdirSync(TEST_DIR).filter((f) => f.startsWith('test-') && f.endsWith('.js')).sort();
+
 test('keine Suite, die den Server startet, beendet den Prozess selbst', () => {
-  const offenders = readdirSync(TEST_DIR)
-    .filter((f) => f.startsWith('test-') && f.endsWith('.js'))
+  const offenders = suiteFiles()
     .filter((f) => {
       const src = readFileSync(`${TEST_DIR}/${f}`, 'utf8');
       // Der Kommentar in den drei Suiten NENNT `process.exit(0)` als das, was
@@ -141,8 +143,7 @@ test('der Leser fuer spaetes await trifft den Aufbau nach dem ersten Fall und ni
 });
 
 test('keine Suite, die den Server startet, wartet auf oberster Ebene nach ihrem ersten Fall (#3217)', () => {
-  const servers = readdirSync(TEST_DIR)
-    .filter((f) => f.startsWith('test-') && f.endsWith('.js'))
+  const servers = suiteFiles()
     .map((name) => ({ name, source: readFileSync(join(TEST_DIR, name), 'utf8') }))
     .filter(({ source }) => startsTheServer(source));
   assert.ok(servers.length > 50, `nur ${servers.length} Suiten gefunden - der Leser sieht sie nicht mehr`);
