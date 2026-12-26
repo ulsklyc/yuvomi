@@ -39,8 +39,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -892,7 +892,7 @@ function modalOptionen(fn) {
   return letzte;
 }
 
-/** Die Zeilen als { Beschriftung: Wert oder Knoten } - leere fallen weg wie in detailRowEl. */
+/** Die Zeilen als { Beschriftung: Wert oder Knoten } - leere fallen weg wie in der Leseansicht. */
 function zeilen(sections) {
   const out = {};
   for (const s of sections) {

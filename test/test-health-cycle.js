@@ -8,8 +8,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { markupOf, mountedMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 
 const { FLOW_LEVELS, FLOW_VALUES, flowLevel, SYMPTOM_TYPES, SYMPTOM_VALUES, symptomType, INTENSITY_LEVELS, symptomIntensityLabelKey, normalizeSymptomEntries, MOOD_TYPES, MOOD_VALUES, moodType, PHASE, TYPICAL_CYCLE_RANGE, CERVIX_MUCUS_TYPES, CERVIX_MUCUS_VALUES, TEST_RESULT_VALUES, INTIMACY_TYPES, INTIMACY_VALUES, CONTRACEPTION_TYPES, CONTRACEPTION_VALUES, HORMONAL_CONTRACEPTION_VALUES } = await import('../public/shared/health-cycle/vocabulary.ts');
 const { daysBetween, sortPeriodsAsc, cycleGaps, periodLengths, cycleStats, pregnancyInfo, cycleLengthTrend, isTypicalCycleLength } = await import('../public/shared/health-cycle/stats.ts');
@@ -2493,7 +2494,7 @@ test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', asy
 // Zyklen); diese Probe haelt die beiden Schreibweisen gleich - jede Variante
 // gegen das echte Original, nicht gegen den Stub des Testladers.
 test('2c: advancedSectionTemplate zeichnet dasselbe wie advancedSection (components/modal.js)', async () => {
-  const { advancedSection } = await import('../public/components/modal.js');
+  const { advancedSection } = await import('../public/components/modal/advanced-section.ts');
   const { advancedSectionTemplate } = await import('../public/pages/health/ui-parts.ts');
   const { parseHtml } = await import('./fake-dom.js');
   // Leerraum am Rand eines Textes zeigt der Browser nicht (Block-Elemente); er faellt hier weg.

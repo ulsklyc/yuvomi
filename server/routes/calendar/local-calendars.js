@@ -196,7 +196,8 @@ router.put('/calendars/:id', requireCalendarWrite, validateRequest(), (req, res)
  * DELETE /calendars/:id
  * Body (optional): { mode?: 'move' | 'delete', target_calendar_id?: number }
  *
- * `mode: 'delete'` removes every event the calendar owns along with it.
+ * `mode: 'delete'` removes the events the caller could delete one by one and
+ * moves the rest to the default calendar.
  * Anything else (including no body, for existing callers) moves them - to
  * `target_calendar_id`, or to the default calendar when that is omitted.
  *

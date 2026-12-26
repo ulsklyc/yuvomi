@@ -8,6 +8,7 @@
       "balance": 0,
       "entryCount": 0,
       "topExpenseCategory": null,
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 0,
       "topExpenses": [],
       "savingsGoal": null
@@ -1927,7 +1928,8 @@
           "avatar_data": null,
           "family_role": "child",
           "sort_order": null,
-          "balance": 68
+          "balance": 68,
+          "goal_id": null
         }
       ],
       "participantCount": 2,

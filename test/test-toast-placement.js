@@ -22,7 +22,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,6 +31,7 @@ import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.ts';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const box = (top, left, width, height) => ({
   top, left, width, height, right: left + width, bottom: top + height,
@@ -302,8 +302,9 @@ test('jede Geometrie: im Bild, und keine Bedienleiste verdeckt, wo es eine freie
  * Diese Liste sagt NEIN, bis er hier steht.
  */
 const DIALOG_REGISTRY = {
-  'public/components/modal.js': [{ panel: ['modal-panel__header'] }],
-  'public/components/detail-view.ts': [{ panel: ['modal-panel__footer'], via: 'detailFooterEl(' }],
+  'public/components/modal/dialog.ts': [{ panel: ['modal-panel__header'] }],
+  // Der Fuss kommt aus detail-view/footer.ts; dass er im Popover die Klasse traegt, misst test:detail-view-browser.
+  'public/components/detail-view/popover.ts': [{ none: true, why: 'Leseansicht am Ausloeser: der Fuss (modal-panel__footer) kommt fertig aus detail-view/footer.ts' }],
   'public/components/document-attach.ts': [{ bars: ['doc-attach-picker__header', 'doc-attach-picker__footer'] }],
   'public/components/datepicker/index.ts': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
   'public/pages/budget/dialogs/entry-form.ts': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],

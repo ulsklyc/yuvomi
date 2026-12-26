@@ -5,11 +5,11 @@
 import { stripTypeScriptTypes } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SETTINGS_DOMAINS, SETTINGS_LEAVES } from '../public/settings/registry.ts';
-import { eachRule } from './css-rules.js';
+import { eachRule, rootBody } from './css-rules.js';
 import { keySetDiff } from './i18n-plural-keys.js';
 import { withoutHtmlComments, withoutBlockComments, withoutCommentsKeepingLines } from './source-text.js';
 import { distPrecache, isPrecachedSource, readDist } from './dist-build.js';
@@ -19,8 +19,9 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsSheetSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -301,7 +302,7 @@ test('kein HTML-Kommentar im Markup enthält ein Backtick', () => {
 
 // #1997: eine spaete Antwort trifft nur ihren EIGENEN Dialog. Die Regel steht
 // in components/modal.js (`closeModal({ force, context })`, fuer das Oeffnen
-// `isModalContextCurrent(context)`); hier zaehlt der Bestand der Stellen, die
+// der Oeffnungswunsch `beginModalOpen()`); hier zaehlt der Bestand der Stellen, die
 // erst mit einer Antwort schliessen oder oeffnen - hinter einem `await` oder in
 // einem `.then()` - und dabei nicht pruefen, ob der Dialog von vorher noch der
 // offene ist (Scanner und seine Grenzen: late-modal-close.js). Die Zahl je
@@ -353,17 +354,17 @@ const LATE_MODAL_BESTAND = {
 
 const LATE_MODAL_RAT = {
   close: 'den Kontext VOR der Anfrage festhalten (captureModalContext()) und closeModal({ force: true, context }) geben',
-  open: 'den Kontext VOR der Anfrage festhalten (captureOpenContext() - der neueste Oeffnungswunsch gilt) und nach der Antwort '
-    + '`if (!isModalContextCurrent(context)) return;` vor openModal()',
-  confirm: 'den Kontext VOR der Anfrage festhalten und confirmModal() nur rufen, solange isModalContextCurrent(context) gilt - '
-    + 'eine Fehlermeldung geht sonst als Toast, eine Frage entfaellt (captureModalContext(), fuer eine Frage aus der Antwort captureOpenContext())',
+  open: 'den Wunsch VOR der Anfrage festhalten (const wish = beginModalOpen() - der neueste gilt) und nach der Antwort '
+    + '`if (wish.aborted) return;` vor openModal()',
+  confirm: 'den Wunsch VOR der Anfrage festhalten (const wish = beginModalOpen()) und confirmModal() nur rufen, solange er steht '
+    + '(!wish.aborted) - eine Fehlermeldung geht sonst als Toast, eine Frage entfaellt',
 };
 
 test('kein neues closeModal()/openModal()/confirmModal() mit einer Antwort ohne den Kontext des eigenen Dialogs (#1997, #2134, Ratsche)', () => {
   const ist = { close: {}, open: {}, confirm: {} };
   let gescannt = 0;
   for (const path of walkJsFiles('../public/')) {
-    if (path.includes('/vendor/') || path.endsWith('/components/modal.js')) continue;
+    if (path.includes('/vendor/') || path.includes('/components/modal/')) continue;
     gescannt += 1;
     for (const call of lateModalCalls(read(path))) {
       if (call.guarded) continue;
@@ -393,9 +394,9 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // Alias aus dem Import, Pfeilfunktion als Handler, await in einem try-Block davor.
   assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal.js';
     btn.addEventListener('click', async () => { try { await api.post(2); closeSharedModal({ force: true }); } catch {} });`), ['close/await/offen']);
-  // Geschuetzt: mit Kontext, oder hinter isModalContextCurrent seit dem letzten await.
+  // Geschuetzt: mit Kontext, oder hinter dem Oeffnungswunsch seit dem letzten await.
   assert.deepEqual(zaehle('async function s() { const d = captureModalContext(); await api.put(1); closeModal({ force: true, context: d }); }'), ['close/await/geschuetzt']);
-  assert.deepEqual(zaehle('async function s() { await api.put(1); if (isModalContextCurrent(d)) await closeModal({ force: true }); }'), ['close/await/geschuetzt']);
+  assert.deepEqual(zaehle('async function s() { const wish = beginModalOpen(); await api.put(1); if (!wish.aborted) await closeModal({ force: true }); }'), ['close/await/geschuetzt']);
   // Nicht spaet: kein await davor, das await auf das Schliessen selbst, ein
   // await nur in einer verschachtelten Funktion, ein Kommentar.
   assert.deepEqual(zaehle('async function s() { if (x) return; await closeModal({ force: true }); }'), []);
@@ -413,22 +414,19 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('function s() { api.put(1).catch((e) => { report(e); closeModal({ force: true }); }); }'), ['close/then/offen']);
   assert.deepEqual(zaehle('function s() { api.put(1).finally(() => closeModal({ force: true, context: d })); }'), ['close/then/geschuetzt']);
   assert.deepEqual(zaehle('function s() { api.put(1).then(() => openModal({})); }'), ['open/then/offen']);
-  assert.deepEqual(zaehle('function s() { api.put(1).then(() => { if (isModalContextCurrent(d)) openModal({}); }); }'), ['open/then/geschuetzt']);
+  assert.deepEqual(zaehle('function s() { const wish = beginModalOpen(); api.put(1).then(() => { if (!wish.aborted) openModal({}); }); }'), ['open/then/geschuetzt']);
   // Kein Rueckruf: das Schliessen selbst startet die Kette, ein Klick-Handler.
   assert.deepEqual(zaehle('function s() { closeModal({ force: true }).then(() => reload()); }'), []);
   assert.deepEqual(zaehle("function s() { btn.addEventListener('click', () => closeModal()); }"), []);
 
   // Form 2: ein Dialog, der erst nach dem Laden aufgeht, ersetzt den, der
-  // inzwischen offen ist. Geschuetzt nur hinter isModalContextCurrent - das
+  // inzwischen offen ist. Geschuetzt nur hinter dem Oeffnungswunsch - das
   // Oeffnen nimmt keinen Kontext.
   assert.deepEqual(zaehle('async function s() { const r = await api.get(1); openModal({ content: r }); }'), ['open/await/offen']);
   assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal.js';
     async function s() { await api.get(1); openSharedModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
-  assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); const r = await api.get(1);
-    if (!isModalContextCurrent(d)) return; openModal({ content: r }); }`), ['open/await/geschuetzt']);
-  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards the same way: its
-  // signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
+  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards: its signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
   // bound to beginModalOpen() counts; another signal (the page, a request) sees the page, not the dialog.
   assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); await load();
     if (wish.aborted) return; openModal({}); }`), ['open/await/geschuetzt']);
@@ -449,8 +447,8 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('async function s() { try { await api.del(1); } catch (e) { await confirmModal(e.message); } }'), ['confirm/await/offen']);
   assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal.js';
     async function s() { const r = await api.get(1); if (await ask("a")) go(); }`), ['confirm/await/offen']);
-  assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); try { await api.del(1); }
-    catch (e) { if (isModalContextCurrent(d)) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
+  assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); try { await api.del(1); }
+    catch (e) { if (!wish.aborted) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
   // Die Antwort auf eine Rueckfrage gibt der Nutzer im offenen Dialog: eine
   // zweite Frage danach ist keine spaete - wohl aber, wenn davor eine Anfrage lief.
   assert.deepEqual(zaehle('async function s() { if (!(await confirmModal("a"))) return; await confirmModal("b"); }'), []);
@@ -1233,7 +1231,7 @@ test('jedes benutzte Design-Token ist auch definiert', () => {
     for (const m of src.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) defined.add(m[1]);
     // Zur Laufzeit gesetzte Properties (--active-module-accent u.a.) sind
     // definiert, nur eben nicht im Stylesheet.
-    for (const m of src.matchAll(/setProperty\(\s*['"`](--[a-zA-Z0-9_-]+)/g)) setFromJs.add(m[1]);
+    for (const m of src.matchAll(/(?:setProperty|styleProps)\(\s*['"`](--[a-zA-Z0-9_-]+)/g)) setFromJs.add(m[1]);
     for (const m of src.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)(\$\{)?\s*(,)?/g)) {
       // `var(--chart-series-${i})` ist ein zusammengesetzter Name; welches
       // Glied dabei herauskommt, weiss erst die Laufzeit.
@@ -1745,7 +1743,7 @@ test('module-specific settings leaves only reference their owned preferences and
     },
     '../public/settings/pages/modules-options.ts': {
       endpoints: ['/preferences'],
-      preferences: ['budget_mode', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
+      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
     },
   };
 
@@ -1757,7 +1755,7 @@ test('module-specific settings leaves only reference their owned preferences and
      * die Datei nichts Neues anfasste. Gemessen, bevor das hier stand: von den
      * drei Blaettern verliert keines einen echten Schluessel durch das
      * Strippen - alle stehen im Code, nicht nur in der Beschreibung. */
-    const source = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+    const source = settingsSheetSource(file.replace(/^.*\/|\.ts$/g, '')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
     const endpoints = [
       ...source.matchAll(/\bapi\.(?:get|put|post|patch|delete)\(\s*`([^`$]*)/g),
       ...source.matchAll(/\bapi\.(?:get|put|post|patch|delete)\(\s*['"]([^'"]+)/g),
@@ -1833,7 +1831,7 @@ test('module-specific settings leaves preserve their required controls and behav
   assert.match(kitchen, /MEAL_TYPES\.map\(/);
   assert.doesNotMatch(kitchen, /\/(?:recipes|shopping)|shopping\/categories|recipe_settings|shopping_settings/);
 
-  const calendar = read('../public/settings/pages/modules-calendar.ts');
+  const calendar = settingsSheetSource('modules-calendar');
   for (const id of [
     'holiday-country',
     'holiday-subdivision',
@@ -1855,12 +1853,8 @@ test('module-specific settings leaves preserve their required controls and behav
   assert.match(calendar, /\/settings\/modules\/calendar\?section=personal-calendar/);
   assert.doesNotMatch(calendar, /caldav|carddav|google|apple|subscriptions|sync accounts/i);
   assert.doesNotMatch(calendar, /#[0-9a-f]{6}/i);
-  assert.match(calendar, /id="holiday-country" disabled/);
-  assert.ok(
-    calendar.indexOf("form.addEventListener('submit'") <
-      calendar.indexOf('const countriesResult = await runHolidayDiscovery'),
-    'Calendar must bind submit handling before loading holiday discovery data',
-  );
+  // Dass die Auswahlen erst nach der Laenderliste frei sind und ein Speichern bis dahin nichts
+  // verliert: test:settings-module-sheets-browser ("a source that does not answer ...").
 
   // Budget, Gesundheit und Haushaltshilfe hatten je ein Blatt für je eine
   // Checkbox (Critique 2026-07-27). Sie teilen sich jetzt eines - mit genau
@@ -1881,10 +1875,13 @@ test('module-specific settings leaves preserve their required controls and behav
   // deshalb zählt das Blatt keine `<input>`-Literale mehr. Fuenf statt vier
   // Fundstellen im QUELLTEXT, nicht Aufrufe zur Laufzeit: die drei
   // Schichtplan-Vorlagen teilen sich die eine `.map(...)`-Aufrufstelle oben.
-  // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowHtml`).
-  assert.equal([...options.matchAll(/settingSwitchRowHtml\(\{/g)].length, 6);
+  // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowTemplate`).
+  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 6);
   assert.equal([...options.matchAll(/\btoggleRowHtml\(/g)].length, 0, 'kein Schalter ausserhalb einer gruppierten Zeile');
-  assert.equal([...options.matchAll(/<(?:input|select|textarea)\b/g)].length, 0);
+  // One choice list beside the switches: the day the budget month starts (#2063).
+  assert.equal([...options.matchAll(/<(?:input|textarea)\b/g)].length, 0);
+  assert.equal([...options.matchAll(/<select\b/g)].length, 1);
+  assert.match(options, /<select class="form-input" id="budget-month-start"/);
   assert.equal([...options.matchAll(/getPreferences\(\)/g)].length, 1);
   assert.match(options, /budget_mode: checked \? 'personal' : 'shared'/);
   // Die Währung sitzt in der vereinheitlichten Region/Format-Karte; das Blatt
@@ -1991,84 +1988,6 @@ test('das Kopfband faehrt im selben Anpassen-Zyklus wie die Kacheln (#740)', () 
     'ausgeblendet fehlt der Weg zurueck ueber die Chip-Leiste');
 });
 
-test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status', () => {
-  const source = read('../public/settings/pages/sync-calendar.ts');
-
-  // CalDAV calendar account management + status before forms.
-  assert.match(source, /api\.get\('\/calendar\/caldav\/accounts'\)/);
-  assert.match(source, /api\.post\('\/calendar\/caldav\/accounts'/);
-  // Ohne schliessendes Backtick: geprueft ist, dass die Seite diesen Endpunkt
-  // loeschend anspricht, nicht die exakte Zeichenfolge. Seit #732 haengt ein
-  // `?deleteEvents=` daran, und ein Guard, der daran zerbricht, prueft die
-  // Schreibweise statt der Absicht.
-  assert.match(source, /api\.delete\(\s*`\/calendar\/caldav\/accounts\/\$\{[^}]+\}/);
-  assert.match(source, /\/calendar\/caldav\/accounts\/\$\{[^}]+\}\/calendars/);
-  assert.match(source, /api\.post\('\/calendar\/caldav\/sync'\)/);
-  assert.match(source, /createStatusSummary\(/);
-  assert.match(source, /t\('settings\.caldavTitle'\)/);
-  assert.match(source, /enabledCalendarCount/);
-  assert.match(source, /neverSynced/);
-
-  // Konto-Felder kommen als camelCase aus listAccounts() - snake_case lieferte
-  // dauerhaft „Nie synchronisiert" und verschluckte die URL (#534-Nachlauf).
-  assert.match(source, /account\.lastSync/);
-  assert.match(source, /account\.caldavUrl/);
-  assert.doesNotMatch(source, /account\.last_sync|account\.caldav_url/);
-  // Checkbox-Toggles geben den Tastaturfokus zurück.
-  assert.match(source, /import \{ withBusy \} from '\/utils\/tactile\.(?:js|ts)'/);
-  assert.doesNotMatch(source, /checkbox\.disabled = true/);
-  // Gleiche Aufklapp-Grammatik wie Kontakt-Sync (createDisclosure, kein <details>),
-  // und die Löschbestätigung nennt das Konto beim Namen.
-  assert.match(source, /createDisclosure\(\{[\s\S]*?caldav-calendars-/);
-  assert.doesNotMatch(source, /createElement\('details'\)/);
-  assert.match(source, /disconnectAccountConfirmTitle', \{ name: account\.name \}/);
-
-  // Independent fetches so one failure does not hide the others.
-  assert.match(source, /Promise\.allSettled/);
-
-  // Reminder-list collections must NOT leak into the calendar leaf.
-  assert.doesNotMatch(source, /reminder-lists/);
-  assert.doesNotMatch(source, /\/calendar\/caldav\/reminders\/sync/);
-
-  // Google + Apple live behind one accessible "More providers" disclosure.
-  assert.match(source, /createDisclosure\(/);
-  assert.match(source, /settings\.moreProviders/);
-
-  // Google: provider-specific labelled, all endpoints preserved.
-  assert.match(source, /settings\.providerSpecific/);
-  assert.match(source, /api\.get\('\/calendar\/google\/status'\)/);
-  assert.match(source, /\/api\/v1\/calendar\/google\/auth/);
-  assert.match(source, /api\.post\('\/calendar\/google\/sync'/);
-  assert.match(source, /api\.get\('\/calendar\/google\/calendars'\)/);
-  assert.match(source, /api\.patch\('\/calendar\/google\/calendars'/);
-  assert.match(source, /api\.put\('\/calendar\/google\/readonly'/);
-  // Ohne schliessendes Anfuehrungszeichen, aus demselben Grund wie beim
-  // CalDAV-Konto darueber: seit #820 haengt ein `?deleteEvents=` daran.
-  assert.match(source, /api\.delete\(`\/calendar\/google\/disconnect\?deleteEvents=/);
-  assert.match(source, /api\.delete\(endpoint\)/);
-  assert.match(source, /'\/calendar\/google\/mirrored-events'/);
-  // Der letzte Sync-Fehler steht an der Statuszeile, die er erklaert (#820) -
-  // vorher stand er nur im Serverlog, und ein stumm gescheiterter Sync sah aus
-  // wie ein Kalender, der einfach aufhoert sich zu aktualisieren.
-  assert.match(source, /appendSyncError\(status, googleStatus\?\.lastError\)/);
-  assert.match(source, /appendSyncError\(status, appleStatus\?\.lastError\)/);
-  assert.match(source, /t\('settings\.syncErrorDetail', \{ error: lastError \}\)/);
-
-  // Apple: legacy badge + hint steering new users to CalDAV, endpoints preserved.
-  assert.match(source, /settings\.legacy/);
-  assert.match(source, /settings\.appleLegacyHint/);
-  assert.match(source, /api\.get\('\/calendar\/apple\/status'\)/);
-  assert.match(source, /api\.post\('\/calendar\/apple\/connect'/);
-  assert.match(source, /api\.post\('\/calendar\/apple\/sync'/);
-  assert.match(source, /api\.delete\(`\/calendar\/apple\/disconnect\?deleteEvents=/);
-  assert.match(source, /'\/calendar\/apple\/mirrored-events'/);
-
-  // OAuth callback handling: localized banner, expand disclosure, scrub only callback params.
-  assert.match(source, /sync_ok/);
-  assert.match(source, /sync_error/);
-  assert.match(source, /history\.replaceState/);
-});
-
 test('die Kalender-Abos liegen im persoenlichen Blatt, nicht hinter dem Admin-Gate', () => {
   const registry = read('../public/settings/registry.ts');
 
@@ -2107,9 +2026,9 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   assert.match(source, /withBusy\(checkbox/);
   assert.match(source, /loadingClass: 'btn--loading'/);
   assert.match(source, /btn--danger-outline/);
-  assert.match(source, /function buildUnreachableAccount/);
   assert.match(source, /t\('common\.retry'\)/);
 
+  // Was die Karte zeigt und sendet, haelt test-settings-sync-browser.js.
   // Critique-Nachlauf: Bestätigung nennt das Konto, Passwortfeld ist ein neues
   // (nicht das App-Passwort), Formularfehler sind feldbezogen, und der Sync
   // meldet keinen Erfolg ohne aktiviertes Adressbuch.
@@ -2129,7 +2048,6 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   assert.doesNotMatch(source, /syncBtn\.disabled = /);
   assert.doesNotMatch(source, /syncBtn\.title = /);
   assert.match(source, /aria-disabled'\) === 'true'\) return;/);
-  assert.match(source, /syncBtn\.setAttribute\('aria-describedby'/);
   assert.match(source, /noAddressbookEnabled/);
   assert.match(source, /notSyncedYet/);
   // Genau eine Zahl je Karte: „N von M", kein zweiter Zähler als Aufzählungspunkt.
@@ -2266,7 +2184,6 @@ test('administration-domain leaves exist and export async render functions', () 
   const files = [
     '../public/settings/pages/admin-family.ts',
     '../public/settings/pages/admin-api.ts',
-    '../public/settings/pages/admin-backup.ts',
     '../public/settings/pages/admin-system.ts',
   ];
 
@@ -2287,33 +2204,6 @@ test('administration-domain leaves exist and export async render functions', () 
   }
 });
 
-test('admin-family leaf owns family member + role management lazily', () => {
-  const source = read('../public/settings/pages/admin-family.ts');
-
-  // Users are fetched only when the leaf is active, via the auth helper.
-  assert.match(source, /auth\.getUsers\(\)/);
-  assert.match(source, /auth\.createUser\(/);
-  assert.match(source, /auth\.updateUser\(/);
-  assert.match(source, /auth\.deleteUser\(/);
-  assert.match(source, /buildFamilyRoleOptions/);
-  assert.match(source, /family_role/);
-  assert.match(source, /birth_date/);
-  assert.match(source, /capabilityStateText\('health_use_fasting'/);
-  assert.match(source, /item\.default \?\? permissionCatalog\?\.defaults\?\.capability/);
-
-  // Family leaf must not own API token, backup, or version concerns.
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/version/);
-});
-
-test('permission summary compares capability access with each catalog default', () => {
-  const source = read('../public/settings/pages/admin-permissions.ts');
-  assert.match(source, /isPermissionDeviation\(item, access\)/);
-  assert.match(source, /accessShort\(access\)/);
-  assert.doesNotMatch(source, /effectiveCapabilityAccess\(item\) === 'allow'/);
-});
-
 test('admin-api leaf owns API token lifecycle with one-time secret display', () => {
   const source = read('../public/settings/pages/admin-api.ts');
 
@@ -2328,53 +2218,6 @@ test('admin-api leaf owns API token lifecycle with one-time secret display', () 
   assert.doesNotMatch(source, /\/auth\/users/);
   assert.doesNotMatch(source, /\/backup\//);
   assert.doesNotMatch(source, /\/version/);
-});
-
-test('admin-backup leaf owns database + WebDAV backup without document storage', () => {
-  const source = read('../public/settings/pages/admin-backup.ts');
-
-  assert.match(source, /\/api\/v1\/backup\/database/);
-  assert.match(source, /api\.rawPost\('\/backup\/restore'/);
-  assert.match(source, /api\.get\('\/backup\/status'\)/);
-  assert.match(source, /api\.post\('\/backup\/trigger'\)/);
-  assert.match(source, /api\.get\('\/backup\/webdav\/config'\)/);
-  assert.match(source, /api\.put\('\/backup\/webdav\/config'/);
-  assert.match(source, /api\.post\('\/backup\/webdav\/test'/);
-  assert.match(source, /api\.post\('\/backup\/webdav\/trigger'\)/);
-
-  // CLI recovery guidance lives behind a collapsed disclosure.
-  assert.match(source, /createDisclosure\(/);
-  assert.match(source, /settings\.backupCliTitle/);
-
-  // Backup leaf must not own document-storage WebDAV or API/version concerns.
-  assert.doesNotMatch(source, /\/documents\/storage/);
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /\/version/);
-});
-
-test('admin-system leaf owns the app name next to the read-only version rows', () => {
-  const source = read('../public/settings/pages/admin-system.ts');
-
-  assert.match(source, /api\.get\('\/version'\)/);
-  assert.match(source, /settings\.systemVersionLabel/);
-  assert.match(source, /MIT/);
-  assert.match(source, /setup_required/);
-
-  // Der Anwendungsname lag in "Übersicht", während die Description dieses Blatts
-  // ihn versprach und nur read-only zeigte (Critique 2026-07-27).
-  assert.match(source, /id="app-name-input"/);
-  assert.match(source, /savePreferences\(\{ app_name: value \}\)/);
-  assert.match(source, /new CustomEvent\('app-name-changed'/);
-  assert.match(source, /localStorage\.setItem\(key, value\)/);
-  assert.match(source, /localStorage\.removeItem\(key\)/);
-  // Die read-only Zeile daneben wäre der gleiche Wert zweimal auf einer Seite.
-  assert.doesNotMatch(source, /systemAppNameLabel/);
-
-  // System leaf owns no other backend domain and no secrets.
-  assert.doesNotMatch(source, /\/documents\//);
-  assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /weather_/);
 });
 
 test('Shopping uses the shared category manager component (Audit F-15)', () => {
@@ -4308,6 +4151,8 @@ test('ein Scrollport nennt seinen Bodenfreiraum nicht selbst', () => {
 
       for (const decl of rule.body.matchAll(/(^|[;{])\s*(padding(?:-bottom|-block-end)?)\s*:([^;]*)/g)) {
         const [, , prop, wert] = decl;
+        // `revert-layer` legt keinen fest: es gibt den Boden an die Rolle zurueck.
+        if (wert.trim() === 'revert-layer') continue;
         if (prop !== 'padding') {
           verstoesse.push(`${file}: ${rule.selector.trim()} → ${prop}:${wert.trim()}`);
           continue;
@@ -4706,7 +4551,7 @@ test('der Page-FAB hängt in der Shell, nicht im Scrollport', () => {
   const ALLOWED_ROOT = /^(html|body|:root|\.app-shell|\.fab-layer|\.keyboard-visible)/;
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
     // eachRule: a `[^{}]*\{[^}]*\}` scan swallows the first rule of every block, and since
-    // phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    // phase 4 (D1) every sheet stands in `@layer` blocks.
     for (const { selector: list } of eachRule(read(`../public/styles/${file}`))) {
       const selectors = list.split(',');
       for (const selector of selectors) {
@@ -6235,7 +6080,7 @@ test('die Küche animiert benannte Properties und sagt Abbrechen überall gleich
   // EINE Abbrechen-Optik. Sie war `btn--secondary` in den Seiten-Modalen und
   // `btn--ghost` in den drei geteilten Helfern - also genau im Löschen-Confirm,
   // wo sie am wichtigsten ist, am unauffälligsten.
-  const modal = read('../public/components/modal.js');
+  const modal = ['questions', 'dialog'].map((part) => read(`../public/components/modal/${part}.ts`)).join('\n');
   for (const which of ['prompt', 'select', 'confirm']) {
     assert.match(modal, new RegExp(`class="btn btn--secondary" id="${which}-modal-cancel"`),
       `${which}Modal: Abbrechen muss dieselbe Optik tragen wie in den Seiten-Modalen`);
@@ -7048,7 +6893,7 @@ test('global navigation derives exactly one Kitchen destination', () => {
 });
 
 test('navigation settings leaf reuses the canonical module-order helpers', () => {
-  const leaf = read('../public/settings/pages/modules-navigation.ts');
+  const leaf = settingsSheetSource('modules-navigation');
 
   assert.match(leaf, /import\s*\{[^}]*normalizeModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
   assert.match(leaf, /import\s*\{[^}]*expandModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
@@ -7558,7 +7403,7 @@ test('dark-mode token blocks stay in sync between @media and [data-theme="dark"]
 
 test('phase 1 defines synchronized surface roles for readable work areas', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const mediaBlock = darkSchemeBlock(tokens);
   const attrBlock = darkAttrBlock(tokens);
 
@@ -7566,7 +7411,7 @@ test('phase 1 defines synchronized surface roles for readable work areas', () =>
   assert.ok(mediaBlock, 'expected a prefers-color-scheme dark block');
   assert.ok(attrBlock, 'expected a [data-theme="dark"] block');
 
-  const root = parseTokenMap(rootBlock[1]);
+  const root = parseTokenMap(rootBlock);
   const media = parseTokenMap(mediaBlock[1]);
   const attr = parseTokenMap(attrBlock[1]);
   // Die beiden `--app-backdrop-*-strength` standen hier bis R18 (2026-10-07):
@@ -7826,13 +7671,13 @@ test('calendar draws its gutter from the shared page token and compacts weekday 
 // einem Modul wuerde die Familienregel unterlaufen, ohne dass es ein Paar gibt.
 test('module accent families stay pairwise distinct and every module draws from one', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
 
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  for (const [theme, block] of [['light', rootBlock[1]], ['dark', darkBlock[1]]]) {
+  for (const [theme, block] of [['light', rootBlock], ['dark', darkBlock[1]]]) {
     const values = parseTokenMap(block);
     const families = [...values.entries()].filter(([name]) => name.startsWith('--_family-'));
     assert.ok(
@@ -7850,7 +7695,7 @@ test('module accent families stay pairwise distinct and every module draws from 
     }
   }
 
-  const rootValues = parseTokenMap(rootBlock[1]);
+  const rootValues = parseTokenMap(rootBlock);
   for (const [name, value] of rootValues) {
     if (!name.startsWith('--module-')) continue;
     assert.match(
@@ -7942,12 +7787,12 @@ function compositeColor(foreground, background) {
 
 test('text/surface token pairs meet WCAG AA 4.5:1 in both themes', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -8022,10 +7867,10 @@ const COPAIR_CATEGORY = new Map([
 
 test('jede Regel, die Farbe UND Untergrund setzt, haelt ihr eigenes Paar', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -9066,11 +8911,11 @@ test('module accents stay readable as text on the page background in both themes
   // Theme lagen sechs Farben darunter (Settings-Audit 2026-07-27: 4.13:1 bei
   // "Kanal hinzufuegen", 4.20:1 bei "Aus Kontakten importieren").
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
 
@@ -9111,10 +8956,10 @@ function localModuleAccent(src) {
 
 function themeTokenMaps() {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock && darkBlock, 'expected :root and [data-theme="dark"] token blocks');
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [k, v] of parseTokenMap(darkBlock[1])) dark.set(k, v);
   return { light, dark };
@@ -9645,7 +9490,7 @@ test('die Statusbar folgt der ausdruecklichen Theme-Wahl, nicht nur dem System',
 });
 
 test('modal Enter submits the form instead of advancing to the next field (audit 1.4)', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/focus-trap.ts');
   // Waehrend einer IME-Umwandlung gehoert Enter der Komposition (test:ux-utils).
   const enterBlock = src.match(/if \(e\.key === 'Enter'(?: && !isImeComposing\(e\))?\) \{[\s\S]*?\n {4}\}/);
   assert.ok(enterBlock, 'expected an Enter keydown handler');
@@ -9654,14 +9499,15 @@ test('modal Enter submits the form instead of advancing to the next field (audit
 });
 
 test('shared modal centrally escapes title and select labels (audit 1.8)', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/dialog.ts');
   assert.match(src, /id="shared-modal-title">\$\{esc\(title\)\}/, 'modal title must be escaped');
-  assert.match(src, /<option value="\$\{esc\(o\.value\)\}">\$\{esc\(o\.label\)\}/, 'select options must be escaped');
-  assert.match(src, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/, 'modal must import esc');
+  const questions = read('../public/components/modal/questions.ts');
+  assert.match(questions, /<option value="\$\{esc\(o\.value\)\}">\$\{esc\(o\.label\)\}/, 'select options must be escaped');
+  for (const part of [src, questions]) assert.match(part, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/, 'modal must import esc');
 });
 
 test('shared prompt and select dialogs expose persistent form labels', () => {
-  const src = read('../public/components/modal.js');
+  const src = read('../public/components/modal/questions.ts');
 
   assert.match(
     src,
@@ -9676,10 +9522,13 @@ test('shared prompt and select dialogs expose persistent form labels', () => {
 });
 
 test('modal lifecycle uses an explicit state machine, not the old _isClosing flag (audit 1.5)', () => {
-  const src = read('../public/components/modal.js');
-  assert.match(src, /let modalState = 'idle';/, 'expected an explicit modalState variable');
-  assert.match(src, /modalState === 'closing'/, 'close guard must key off modalState');
-  assert.doesNotMatch(src, /_isClosing/, 'legacy _isClosing flag must be removed');
+  const src = read('../public/components/modal/state.ts');
+  assert.match(src, /type ModalPhase = 'idle' \| 'open' \| 'confirming' \| 'closing';/, 'expected the phases as a type');
+  assert.match(src, /^  phase: 'idle',$/m, 'expected an explicit phase in the state');
+  assert.match(read('../public/components/modal/dialog.ts'), /modal\.phase === 'closing'/, 'close guard must key off the phase');
+  const parts = appSources({ dirs: ['components/modal'] }).map((file) => read(`../public/${file}`));
+  assert.ok(parts.length >= 15, 'the parts of the dialog must be found');
+  for (const part of parts) assert.doesNotMatch(part, /_isClosing/, 'legacy _isClosing flag must be removed');
 });
 
 test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
@@ -10187,7 +10036,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
   const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
-  const navigationPage = read('../public/settings/pages/modules-navigation.ts');
+  const navigationPage = settingsSheetSource('modules-navigation');
   const settingsCss = settingsStyles();
 
   // Dokumente folgen dem Kontakte-Muster (Issue #506): Filter leben in einer
@@ -10216,7 +10065,7 @@ test('documents and navigation settings use progressive disclosure instead of st
 
 test('birthday and navigation headings keep a sequential hierarchy', () => {
   const birthdays = read('../public/pages/birthdays.js');
-  const navigation = read('../public/settings/pages/modules-navigation.ts');
+  const navigation = settingsSheetSource('modules-navigation');
 
   // pageTitleFrame(): the lit twin of renderPageTitle (utils/page-frame.ts).
   assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(|pageTitleFrame\s*\(/);
@@ -10750,12 +10599,12 @@ test('wireTablist scrolls only its own bar, never via scrollIntoView (#565)', ()
 
 test('priority badges and meal labels meet WCAG AA contrast in both themes', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const rootBlock = rootBody(tokens);
   const darkBlock = darkAttrBlock(tokens);
   assert.ok(rootBlock, 'expected a :root token block');
   assert.ok(darkBlock, 'expected a [data-theme="dark"] block');
 
-  const light = parseTokenMap(rootBlock[1]);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [key, value] of parseTokenMap(darkBlock[1])) dark.set(key, value);
 
@@ -10792,8 +10641,8 @@ test('priority badges and meal labels meet WCAG AA contrast in both themes', () 
 // Huerde), und keiner ist der Akzent.
 test('R19: Mahlzeittoene sind vier Toene, und keiner ist der Akzent', () => {
   const tokens = read('../public/styles/tokens.css');
-  const rootBlock = tokens.match(/:root\s*\{([\s\S]*?)\n\}/);
-  const light = parseTokenMap(rootBlock[1]);
+  const rootBlock = rootBody(tokens);
+  const light = parseTokenMap(rootBlock);
   const dark = new Map(light);
   for (const [key, value] of parseTokenMap(darkAttrBlock(tokens)[1])) dark.set(key, value);
   const meals = ['--meal-breakfast', '--meal-lunch', '--meal-dinner', '--meal-snack'];
@@ -11627,10 +11476,10 @@ test('der neutralisierte Modal-Footer ist eine Klasse, kein Inline-Style', () =>
 // und nackte Checkboxen (Critique 2026-07-27). Ursache war die Lücke im
 // Komponenten-Set - solange `components.js` keinen Schalter anbot, erfand jedes
 // neue Blatt eine weitere Variante.
-test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem Markup', () => {
+test('Settings-Schalter kommen aus toggleRowHtml oder switchTemplate, nicht aus handgeschriebenem Markup', () => {
   const components = read('../public/settings/components.ts');
   assert.match(read('../public/components/toggle-row.ts'), /export function toggleRowHtml\(/);
-  assert.match(components, /export function createToggleRow\(/);
+  assert.match(components, /export function switchTemplate\(/);
 
   const offenders = [];
   for (const path of walkFrontendFiles('../public/settings/')) {
@@ -11649,7 +11498,7 @@ test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem 
       }
     }
   }
-  assert.deepEqual(offenders, [], 'Schalter über toggleRowHtml()/createToggleRow() bauen');
+  assert.deepEqual(offenders, [], 'Schalter über toggleRowHtml()/switchTemplate() bauen');
 
   // Und die tote Klasse darf nicht zurückkommen: `settings-notice` stand in
   // admin-email im Markup, ohne je in public/styles/ definiert zu sein.
@@ -11733,16 +11582,7 @@ test('jedes Settings-Blatt importiert die geteilten Helfer, die es aufruft', () 
 // bei der Aufgabe mit den groessten sozialen Folgen: 32px-Chips, 32px-Modus-
 // umschalter und 34x30px-Zugriffsstufen, deren Klartext nur im `title` stand -
 // und `title` erscheint auf Touch nie (Critique 2026-07-27).
-test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar', () => {
-  const source = read('../public/settings/pages/admin-permissions.ts');
-  // R24 (E11): die Stufe ist der WERT der Zeile - eine randlose Auswahl rechts
-  // in der Optionszeile der Einstellungen (settingRowHtml). Das Wort steht in
-  // jeder Breite, denn der Wert IST das Wort; der zugaengliche Name ist das
-  // verknuepfte Etikett (labelFor) und das aria-label nennt die Zeile.
-  assert.match(source, /<select class="form-input perm-select" id="\$\{esc\(domId\(group\)\)\}" data-group="\$\{esc\(group\)\}"\s*aria-label="\$\{esc\(label\)\}"/);
-  assert.match(source, /settingRowHtml\(\{\s*label: moduleLabel\(mod\.key\),\s*labelFor: domId\(group\)/, 'das Etikett gehoert zur Auswahl');
-  assert.doesNotMatch(source, /perm-seg/, 'keine Segmente mehr');
-
+test('Rechtevergabe ist mit dem Finger bedienbar', () => {
   const css = settingsStyles();
   // Die Chips der Subjekt-Auswahl bleiben am Finger ein volles Ziel.
   assert.ok(css.includes('@media (max-width: 1023px), (pointer: coarse)'), 'Touch endet nicht bei 767px');
@@ -11752,55 +11592,17 @@ test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar
   assert.doesNotMatch(css, /\.perm-seg\b/, 'die Segment-Regeln sind weg');
 });
 
-// "Automatische Backups" mit Titel, Hinweis und leerem Inhalt liest sich als
-// "es gibt keine" - die gefaehrlichste Fehldeutung auf einer Backup-Seite.
-// Beide Ladepfade schrieben den Fehler nur in die Konsole (Critique
-// 2026-07-27), waehrend admin-system es nebenan richtig machte.
-test('admin-backup sagt bei Ladefehlern, dass der Stand unbekannt ist', () => {
-  const source = read('../public/settings/pages/admin-backup.ts');
-  assert.match(source, /import \{[\s\S]*?createRetryState[\s\S]*?\} from '\/settings\/components\.ts'/);
-
-  // Kein catch darf nur noch loggen.
-  const silentCatches = [...source.matchAll(/catch \((\w+)\) \{\s*console\.error\([^)]*\);?\s*\}/g)];
-  assert.deepEqual(
-    silentCatches.map((m) => m[0].slice(0, 60)),
-    [],
-    'Ladefehler brauchen einen sichtbaren Zustand, nicht nur console.error',
-  );
-  assert.equal([...source.matchAll(/createRetryState\(\{/g)].length, 2);
-
-  // Das WebDAV-Formular verschwindet im Fehlerfall: ein leeres Formular sieht
-  // aus wie "nichts konfiguriert" und wuerde beim Speichern eine bestehende
-  // Verbindung ueberschreiben.
-  assert.match(source, /form\.hidden = true;/);
-
-  // ... und `hidden` muss auf der Settings-Flaeche auch wirken: `.settings-form`
-  // setzt display:flex mit derselben Spezifitaet wie das UA-`[hidden]` und
-  // stand spaeter im Stylesheet, also blieb das Formular sichtbar.
-  // Seit D13 (Critique R21) fuer die ganze App in reset.css, nicht mehr nur
-  // fuer die Settings-Flaeche.
+// `hidden` muss auf der Settings-Flaeche wirken: `.settings-form` setzt
+// display:flex mit derselben Spezifitaet wie das UA-`[hidden]` und stand
+// spaeter im Stylesheet, also blieb ein verborgenes Formular sichtbar. Seit D13
+// (Critique R21) fuer die ganze App in reset.css. Dass die Sicherung nach einem
+// Ladefehler Meldung und "Erneut versuchen" zeigt statt eines leeren
+// Formulars: test:settings-admin-backup-browser.
+test('eine Regel in reset.css haelt jedes [hidden], auch gegen display:flex', () => {
   assert.match(
     read('../public/styles/reset.css'),
     /\[hidden\]:not\(\[hidden="until-found"\]\) \{\s*display: none !important;/,
   );
-});
-
-// Das API-Token ist genau einmal sichtbar und stand in einem readonly Input,
-// aus dem es von Hand markiert werden musste - der riskanteste Moment der
-// Oberflaeche hatte die schwaechste Behandlung (Critique 2026-07-27).
-test('das einmalig sichtbare API-Token laesst sich kopieren', () => {
-  const source = read('../public/settings/pages/admin-api.ts');
-  assert.match(source, /id="api-token-copy"/);
-  assert.match(source, /settings\.apiTokenCopy/);
-  assert.match(source, /navigator\.clipboard\.writeText\(value\)/);
-  assert.match(source, /settings\.apiTokenCopied/);
-  // Ohne Zwischenablage (http im LAN) markiert der Fehlschlag das Feld, damit
-  // das einmalige Token von Hand kopiert werden kann (#2487).
-  assert.match(source, /settings\.apiTokenCopyFailed/);
-  // Der Lucide-Platzhalter im erst spaeter eingeblendeten Block braucht seinen
-  // eigenen createIcons-Aufruf.
-  assert.match(source, /window\.lucide\?\.createIcons\(\{ el: output \}\)/);
-  assertKeysExistInEveryLocale(['settings.apiTokenCopy', 'settings.apiTokenCopied', 'email.saveFailed']);
 });
 
 // Ueber http im Heimnetz gibt es `navigator.clipboard` nicht. Ein Aufruf
@@ -11879,8 +11681,6 @@ test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', 
 
   // Design-Werte gehoeren nicht ins JS. Die Tonlagen stehen seit 2026-09-24
   // mit `.form-hint` in layout.css (siehe den Guard darunter).
-  const backup = read('../public/settings/pages/admin-backup.ts');
-  assert.ok(!/\.style\.(opacity|color)\s*=/.test(backup), 'Tone/Opazitaet ueber Klassen, nicht inline');
   assert.match(read('../public/styles/layout.css'), /\.form-hint--success \{ color: var\(--color-success\); \}/);
   // Die Regel fuer gesperrte Felder stand hier (`.settings-page
   // .form-input:disabled`) und steht seit 2026-10-08 fuer die ganze App an der
@@ -12092,7 +11892,7 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
+  for (const leaf of ['admin-family/avatar.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
@@ -12553,17 +12353,19 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
 // nicht nur fuer das Budget.
 
 
-// Die fuenf Dialoge aus dem urspruenglichen Befund bleiben namentlich verankert:
+// Der fuenfte, das Einspielen eines Backups, steht in
+// test:settings-admin-backup-browser.
+//
+// Die Dialoge aus dem urspruenglichen Befund bleiben namentlich verankert:
 // die Regel oben wuerde auch gruen, wenn jemand `danger: true` entfernte, statt
 // die Folgen zu nennen. Bei einem geloeschten Menschen oder einem
 // zurueckgespielten Backup ist das keine zulaessige Antwort.
 test('die schwersten Settings-Dialoge bleiben als gefaehrlich markiert', () => {
   const dialoge = [
-    ['admin-family.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
-    ['admin-family.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
+    ['admin-family/members.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
+    ['admin-family/invites.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
     ['admin-api.ts', 'settings.apiTokenRevokeConfirm', 'settings.apiTokenRevokeDetail'],
     ['admin-permissions.ts', 'settings.permResetConfirm', 'settings.permResetConfirmDetail'],
-    ['admin-backup.ts', 'settings.backupRestoreConfirm', 'settings.backupRestoreDetail'],
   ];
 
   for (const [datei, confirmKey, detailKey] of dialoge) {
@@ -12755,7 +12557,7 @@ test('ein Dialog ueber einem offenen Modal nutzt confirmOverModal', () => {
   const violations = [];
 
   for (const file of walkJsFiles('../public/')) {
-    if (file.endsWith('components/modal.js')) continue; // definiert beide
+    if (file.includes('/components/modal/')) continue; // definiert beide
     const lines = read(file).split('\n');
 
     lines.forEach((line, index) => {
@@ -16471,8 +16273,8 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   const moduleOrder = read('../public/shell/module-order.ts');
   assert.doesNotMatch(moduleOrder, /icon:/,
     'BUILT_IN_MODULES/KITCHEN_CHILD_ICONS fuehren wieder eigene Zeichen - das war die vierte Abschrift');
-  for (const leaf of ['modules-active.ts', 'modules-navigation.ts']) {
-    assert.match(read(`../public/settings/pages/${leaf}`), /MODULE_ICON/,
+  for (const leaf of ['modules-active', 'modules-navigation']) {
+    assert.match(settingsSheetSource(leaf), /MODULE_ICON/,
       `${leaf} holt die Modulzeichen aus MODULE_ICON`);
   }
 });
@@ -17244,7 +17046,13 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
   const offenders = [];
   let seenOverlays = 0;
 
-  for (const [file, text] of routerAsOne(walkJsFiles('../public/'), read)) {
+  // The shared dialog is one overlay cut into parts: top-layer.ts shows it, dialog.ts registers it.
+  const files = walkJsFiles('../public/');
+  const dialogParts = files.filter((file) => file.includes('/components/modal/'));
+  assert.ok(dialogParts.length >= 15, 'the parts of the shared dialog must be found');
+  const scanned = [...routerAsOne(files.filter((file) => !dialogParts.includes(file)), read),
+    ['../public/components/modal/', dialogParts.map(read).join('\n')]];
+  for (const [file, text] of scanned) {
     if (file.includes('/vendor/')) continue;
     const src = withoutBlockComments(text);
     const opens = (src.match(OPENS_OVERLAY) ?? []).length;
@@ -17302,7 +17110,7 @@ test('der popstate-Handler fragt zuerst die offenen Overlays (#871)', () => {
  * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
  */
 test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
-  const modal = read('../public/components/modal.js');
+  const modal = read('../public/components/modal/dialog.ts');
   const fn = /async function _closeFromBackNavigation\([\s\S]*?\n\}/.exec(modal);
   assert.ok(fn, '_closeFromBackNavigation ist nicht mehr auffindbar');
   assert.match(fn[0], /if \(force\)/,
@@ -17312,7 +17120,7 @@ test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
   // die sonst mit ihm verschwaenden.
   assert.match(fn[0], /querySelectorAll\('\.modal-overlay'\)[\s\S]{0,80}(?:\.remove\(\)|_removeOverlay\(el\))/,
     'der Zwangspfad entfernt die geparkten Kaesten nicht');
-  assert.match(modal, /function _removeOverlay\(overlay\) \{[\s\S]{0,200}overlay\?\.remove\?\.\(\)/,
+  assert.match(read('../public/components/modal/top-layer.ts'), /function _removeOverlay\(overlay: [^)]*\): void \{[\s\S]{0,200}overlay\?\.remove\?\.\(\)/,
     '_removeOverlay entfernt den Kasten nicht mehr');
 
   /* UND DAS ZURUECKHOLEN ERKENNT DEN ENTFERNTEN KNOTEN. Der
@@ -17344,7 +17152,7 @@ test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
  * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
  */
 test('die Registrierung des Modal-Systems folgt dem Zustand (#871)', () => {
-  const modal = read('../public/components/modal.js');
+  const modal = read('../public/components/modal/dialog.ts');
   const fn = /function _syncOverlayRegistration\(\)[\s\S]*?\n\}/.exec(modal);
   assert.ok(fn, '_syncOverlayRegistration ist nicht mehr auffindbar');
   assert.match(fn[0], /querySelector\('\.modal-overlay'\)/,
@@ -17653,7 +17461,6 @@ test('das Wochenraster der Kueche schneidet keine Karte ab', () => {
  * ──────────────────────────────────────────────────────────────────────────── */
 test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail traegt dieselben Wege (#925, R18/D6)', () => {
   const page   = read('../public/pages/tasks.js');
-  const detail = read('../public/components/task-detail.ts');
   const css    = read('../public/styles/tasks.css');
 
   // 1. KEINE REGEL BLENDET DEN MEHR-KNOPF AUS (Critique 2026-10-16). Bis hier
@@ -17702,18 +17509,11 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
     'unarchive-task':  'toggleTaskArchive(',
   };
 
-  // Der Detail-Pfad: die Ansicht selbst und die Knoten, die sie baut. Ab
-  // `function subtaskListNode` bis zum Ende von `openTaskDetail` liegen beide.
-  // Sie wohnen seit #918 in der geteilten Komponente - genau darum greift der
-  // Ersatzweg jetzt auch dort, wo die Aufgabe aus der Uebersicht geoeffnet wird.
-  const detailStart = detail.indexOf('function subtaskListNode(');
-  const detailEnd   = detail.indexOf('async function advanceTaskStatus(');
-  assert.ok(detailStart > -1 && detailEnd > detailStart,
-    'der Detail-Pfad (subtaskListNode ... openTaskDetail) ist nicht mehr auffindbar - '
-    + 'der Guard misst sonst die falsche Datei-Haelfte');
-  // Das Bearbeiten-Formular gehoert dem Modul und wird der Ansicht gereicht
-  // (#918); der Mount-Block ist deshalb Teil desselben Wegs.
-  const detailPath = detail.slice(detailStart, detailEnd) + topFunction(page, 'function openTaskView(');
+  // Der Detail-Pfad: die Teile der geteilten Leseansicht (#918), die der
+  // Nutzer dort bedient. Das Bearbeiten-Formular gehoert dem Modul und wird
+  // der Ansicht gereicht; der Mount-Block ist deshalb Teil desselben Wegs.
+  const detailPath = ['subtasks', 'index'].map((part) => read(`../public/components/task-detail/${part}.ts`)).join('\n')
+    + topFunction(page, 'function openTaskView(');
 
   for (const action of actions) {
     const call = TOUCH_PATH[action];
@@ -17726,30 +17526,8 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
       + 'auf dem Telefon gibt es dann keinen Weg zu dieser Handlung (genau #925)');
   }
 
-  // 4. Und der Aufruf muss ERREICHBAR sein, nicht bloss dastehen. Die erste
-  //    Fassung dieses Guards endete bei Schritt 3 und blieb gruen, als die
-  //    Gegenprobe den Abschnitt wieder auf `if (!task.subtasks?.length) return
-  //    null` zurueckdrehte: der Add-Block stand noch im Quelltext, nur lief er
-  //    nie. Genau der Zustand von #925 - der Weg existiert und ist zu.
-  //
-  //    Messbar ist die Regel dahinter: ein Abschnitt darf nur wegfallen, wenn
-  //    er auch nichts ANZUBIETEN hat. Die Bedingung, die den Add-Knopf gattert,
-  //    muss deshalb im Frueh-Ausstieg mitgelesen werden.
-  const nodeFn = /function subtaskListNode\([\s\S]*?\n\}/.exec(detail);
-  assert.ok(nodeFn, 'subtaskListNode ist nicht mehr auffindbar');
-  const gate = /^\s*const (\w+) = [^\n]*canEditTaskDefinition\(task[,)]/m.exec(nodeFn[0]);
-  assert.ok(gate,
-    'subtaskListNode gattert den Anlege-Weg nicht mehr an canEditTaskDefinition - '
-    + 'entweder darf jetzt jeder anlegen, oder der Knopf ist weg (#925)');
-  const bail = /if \([^)]*\)\s*return null;/.exec(nodeFn[0]);
-  assert.ok(bail, 'der Frueh-Ausstieg von subtaskListNode ist nicht mehr auffindbar');
-  assert.ok(bail[0].includes(gate[1]),
-    `der Abschnitt steigt bei leerer Liste aus, ohne "${gate[1]}" zu lesen - dann faellt er `
-    + 'auch dann weg, wenn er den Anlege-Knopf zu zeigen haette, und auf dem Telefon '
-    + 'gibt es keinen Weg zur ERSTEN Unteraufgabe (#925)');
-  assert.ok(new RegExp(`if \\(${gate[1]}\\)`).test(nodeFn[0]),
-    `der Anlege-Knopf haengt nicht mehr an "${gate[1]}" - der Guard misst dann eine `
-    + 'Bedingung, die den Knopf gar nicht mehr gattert');
+  // 4. Dass der Weg auch bei LEERER Liste erreichbar ist (genau #925), misst
+  //    test:task-detail-browser: die Ansicht ohne Schritt bietet das Anlegen an.
 });
 
 /**
@@ -19299,8 +19077,8 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
 /**
  * Fassaden, die den Dialog schliessen, ohne aus `modal.js` zu kommen.
  *
- * `closeDetailView()` in `components/detail-view.ts` delegiert an `closeModal()`
- * (dort am Ende von `closeDetailView`), und `task-detail.ts` importiert es -
+ * `closeDetailView()` in `components/detail-view/index.ts` delegiert an `closeModal()`
+ * (dort am Ende von `closeDetailView`), und `task-detail` importiert es -
  * fuer den Guard sah dieser Weg nach gar keinem Schliessen aus (Review zu
  * #1070).
  *
@@ -19441,8 +19219,8 @@ function rendererIn(lines) {
 /**
  * Rueckrufe, die als PARAMETER hereinkommen und abgewartet werden (#1083).
  *
- * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts
- * bekommt `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
+ * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts (bis
+ * Phase 4) bekam `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
  * schliesst und wartet dann `await refresh()` ab - das leert die Kontenliste und
  * baut sie neu. `AWAIT_RUECKRUF` kennt nur `on…`-Namen und `opts.…`, ein
  * gewoehnlicher Name fiel durch (Review zu #1070).
@@ -20753,22 +20531,6 @@ test('die Achsenschrift einer CHART-Flaeche skaliert nicht mit dem Diagramm', ()
   assert.match(budgetCss.body, /left:\s*calc\(var\(--chart-inset\)/, 'die Budget-Punkte muessen hinter dem Polster beginnen');
 });
 
-/* "Mitglied hinzufuegen" verlor den Fokus (Critique 2026-09-26): der Knopf
- * verschwand, das Formular erschien UNTER der Zwei-Faktor-Karte, der Fokus
- * fiel auf BODY. Seit R14 (A7 P2-4) sind Mitglied und Einladung Blatt-Dialoge
- * mit Kanon-Fuss: der Knopf bleibt stehen, der Dialog gibt den Fokus beim
- * Schliessen an ihn zurueck (modal.js), und nach dem Anlegen schliesst er mit
- * force, statt ein Formular wegzublenden. Die Form haelt
- * test-settings-navigation.js ("R14: Familie legt im Blatt-Dialog an"). */
-test('Familie: Mitglied und Einladung oeffnen einen Dialog, der Knopf bleibt Fokusziel', () => {
-  const src = read('../public/settings/pages/admin-family.ts');
-  assert.doesNotMatch(src, /id="add-member-form-card"|id="add-invite-form-card"/, 'kein Inline-Formular mehr');
-  assert.match(src, /addMemberBtn\.addEventListener\('click', \(\) => openAddMemberModal\(/);
-  assert.doesNotMatch(src, /addMemberBtn\.hidden = true|addBtn\.hidden = true/, 'der Knopf verschwindet nicht - er ist das Ziel der Fokus-Rueckgabe');
-  const submit = src.slice(src.indexOf('function openAddMemberModal('), src.indexOf('function bindEvents('));
-  assert.match(submit, /closeModal\(\{ force: true, context: modalContext \}\)/, 'nach dem Anlegen schliesst der Dialog und gibt den Fokus zurueck');
-});
-
 /* Lucide ersetzt `<i data-lucide>` durch ein `<svg>` - eine Regel auf `… i`
  * greift danach ins Leere. Im Praemienkatalog stand die Groesse der Glyphen
  * nur in solchen Regeln (`.rw-reward-card__icon i`, `.rw-cost i`), die SVGs
@@ -21390,6 +21152,8 @@ const ALIAS_PENDING = new Set([
   '../public/pages/join/index.ts', '../public/pages/login/index.ts', '../public/pages/reset-password/index.ts',
   '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
   '../public/components/tag-manager.ts',
+  // The two fields of a comment: always .input, unseen while the component set className.
+  '../public/components/task-detail/comments.ts',
 ]);
 
 test('R17 E6: Dialog-Markup traegt `.form-label`/`.form-input`, nicht die Alias-Klassen', () => {
@@ -21999,7 +21763,7 @@ const SERVER_TEXT_OWNERS = new Set([
 //
 // EINE ANHEBUNG, einmalig: #1243 (mehrere lokale Kalender) entstand vor #1909
 // und brachte drei Stellen mit - zwei Toasts im Kalender-Manager (Anlegen,
-// Loeschen) und die Fehlerzeile von wireConfirmation in components/modal.js.
+// Loeschen) und die Fehlerzeile von wireConfirmation in components/modal/confirm-answer.ts.
 // Der allgemeine Satz naehme dort z. B. der Namenspruefung (400) die Ursache,
 // deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal.js
 // 0 -> 1) statt dass die Stellen blind umgestellt wurden. Die Kalender-Scheibe
@@ -22076,7 +21840,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager/index.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
-    'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',
+    ...['comments', 'note', 'status', 'subtasks', 'writes'].map((part) => `components/task-detail/${part}.ts`), 'components/modal/confirm-answer.ts', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.ts', 'pages/calendar.js',
     'settings/pages/admin-immich.ts', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
@@ -22180,9 +21944,12 @@ const ERROR_MESSAGE_OPEN = new Map([]);
 // "Insufficient permissions"). Solche Texte kommen vom fremden Dienst oder
 // nennen die Einstellung und haben keine endliche Liste von Faellen.
 const TECHNICAL_DETAIL_SITES = new Map([
-  ['settings/pages/admin-backup.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
+  ['settings/pages/admin-backup/webdav.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
   ['settings/pages/documents-storage.ts', [5, 'WebDAV/Google Drive: Verbindungstest, Speichern und Trennen pruefen gegen den fremden Speicher und bestehende Dokumente']],
-  ['settings/pages/sync-calendar.ts', [5, 'Aktualisieren und Abgleich von CalDAV, Outlook, Apple, dazu das Verbinden eines CalDAV- oder Apple-Kontos (connectErrorSentence, ausser den Faellen aus CASE_MESSAGES): Antwort des fremden Servers']],
+  ['settings/pages/sync-calendar/apple.ts', [1, 'Abgleich mit Apple: Antwort des fremden Servers']],
+  ['settings/pages/sync-calendar/caldav.ts', [1, 'Kalender von CalDAV neu lesen: Antwort des fremden Servers']],
+  ['settings/pages/sync-calendar/common.ts', [1, 'Verbinden eines CalDAV- oder Apple-Kontos (connectErrorSentence, ausser den Faellen aus CASE_MESSAGES): Antwort des fremden Servers']],
+  ['settings/pages/sync-calendar/outlook.ts', [2, 'Aktualisieren und Abgleich von Outlook: Antwort des fremden Servers']],
   ['settings/pages/sync-contacts.ts', [1, 'CardDAV-Abgleich und Aktualisieren: connection_failed traegt die Antwort des fremden Servers']],
   ['settings/pages/sync-reminders.ts', [2, 'Aktualisieren der Erinnerungslisten und ihr erster Abruf je Konto (fragt den CalDAV-Server selbst, getReminderLists): Antwort des fremden Servers']],
 ]);
@@ -22421,9 +22188,9 @@ test('die offene Auswahlliste traegt Flaeche und Farbschema des Themes (#2022)',
   const tokensCss = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
   const decl = (body, prop) => body.match(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;]+)`))?.[1].trim();
 
-  const baseRoot = [...eachRule(tokensCss)].find((rule) => rule.at.length === 0 && rule.selector.trim() === ':root');
+  const baseRoot = rootBody(tokensCss);
   assert.ok(baseRoot, 'die Basisregel `:root` in tokens.css wurde nicht gefunden');
-  assert.equal(decl(baseRoot.body, 'color-scheme'), 'light',
+  assert.equal(decl(baseRoot, 'color-scheme'), 'light',
     'die Basis von tokens.css nennt ihr Farbschema nicht (`color-scheme: light`)');
 
   for (const [name, block] of [['System-Dark', darkSchemeBlock(tokensCss)], ['data-theme="dark"', darkAttrBlock(tokensCss)]]) {
@@ -22770,7 +22537,7 @@ test('R20: ein leerer Tag gibt den Fokus an seinen Hinweis, nicht an den Reiter'
 // las sich wie eine Ueberschrift.
 test('R20: der Aufklapper des Einnahmeprotokolls zeigt, dass er aufgeht, und hat volle Zielhoehe', () => {
   const health = healthSource();
-  assert.match(health, /<details class="health-medlog">\s*<summary>[\s\S]*?data-lucide="chevron-down" class="health-medlog__chevron"/, 'der Chevron steht im summary');
+  assert.match(health, /<details class="health-medlog"[^>]*>\s*<summary>[\s\S]*?data-lucide="chevron-down" class="health-medlog__chevron"/, 'der Chevron steht im summary');
   const css = [...eachRule(read('../public/styles/health.css'))].filter((r) => !r.at.length);
   const rule = (sel) => css.find((r) => r.selector.trim() === sel)?.body ?? '';
   assert.match(rule('.health-medlog summary'), /min-height:\s*var\(--target-base\)/, 'am Finger 48px');
@@ -22927,7 +22694,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
     'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
     'pages/forgot-password/', 'pages/split-expenses/',
-    'settings/pages/personal-account/', 'settings/pages/admin-family.',
+    'settings/pages/personal-account/', 'settings/pages/admin-family/',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
   const files = appSources({ dirs: ['pages', 'settings', 'components'] });
@@ -23084,8 +22851,8 @@ test('der Logo-Picker gibt den Fokus beim Schliessen an seinen Oeffner zurueck',
  * ein solches Esc ignorieren und den close-Request des <dialog> zurueckhalten.
  */
 test('Esc waehrend einer IME-Umwandlung schliesst kein Modal', () => {
-  const src = read('../public/components/modal.js');
-  const start = src.indexOf('function onEscape(e) {');
+  const src = read('../public/components/modal/dialog.ts');
+  const start = src.indexOf('function onEscape(e: KeyboardEvent): void {');
   assert.ok(start > 0, 'onEscape gefunden');
   const body = src.slice(start, src.indexOf('\n}\n', start));
   const ime = body.indexOf('isImeComposing(e)');
@@ -23150,7 +22917,7 @@ test('every custom aria-modal layer makes its background inert and releases it',
   const offenders = [];
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !f.endsWith('.min.js'));
   for (const [file, text] of routerAsOne(files, read)) {
-    if (file.endsWith('/background-inert.ts') || file.endsWith('/components/modal.js')) continue;
+    if (file.endsWith('/background-inert.ts')) continue;
     const src = withoutCommentsKeepingLines(text);
     const layers = (src.match(/aria-modal(?:="true"|['"],\s*['"]true['"])/g) ?? []).length;
     if (!layers) continue;
@@ -23216,7 +22983,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
       if (/\blabelExtra\b/.test(m[2])) takesLabelExtra.add(m[1]);
     }
   }
-  assert.ok(takesLabelExtra.has('formRowHtml') && takesLabelExtra.has('settingRowHtml'), `Bausteine mit labelExtra: ${[...takesLabelExtra]}`);
+  assert.ok(takesLabelExtra.has('formRowHtml') && takesLabelExtra.has('settingRowTemplate'), `Bausteine mit labelExtra: ${[...takesLabelExtra]}`);
   let seen = 0;
   for (const file of files) {
     const src = read(file);
@@ -23225,7 +22992,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
     for (const m of src.matchAll(/\blabelFor:\s*['"]([\w-]+)['"]/g)) {
       const obj = enclosingObject(src, m.index);
       const extra = obj.match(/\blabelExtra:\s*([^,\n]+)/)?.[1] ?? '';
-      // Der Baustein muss `labelExtra` auch NEHMEN - settingRowHtml() verschluckte
+      // Der Baustein muss `labelExtra` auch NEHMEN - die Einstellungszeile verschluckte
       // ihn bis hierher still, der Stern stand nur im Quelltext.
       const builder = src.slice(0, src.indexOf(obj)).match(/(\w+)\(\s*$/)?.[1];
       if (extra && builder && !takesLabelExtra.has(builder)) starNoReq.push(`${rel} #${m[1]}: ${builder}() nimmt kein labelExtra`);

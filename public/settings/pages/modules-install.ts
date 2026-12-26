@@ -21,12 +21,15 @@
  * dann den Satz dazu (installErrorText) statt der Ersetzen-Rueckfrage.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { formatUnit, t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
-import { captureOpenContext, confirmModal, isModalContextCurrent } from '/components/modal.js';
+import { draw, elementsOf, fieldDefault, type Markup } from '/utils/lit-draw.ts';
+import { beginModalOpen, confirmModal } from '/components/modal.js';
+import { navigate } from '/shell/navigation.ts';
+import { refreshThirdPartyModules } from '/shell/modules.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
-import { createDisclosure, createRetryState, createStatusSummary, settingRowHtml } from '/settings/components.ts';
+import { createDisclosure, createRetryState, createStatusSummary, settingRowTemplate } from '/settings/components.ts';
 import { installErrorText } from '/settings/module-install-errors.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 
@@ -52,23 +55,18 @@ type InstallErrorData = {
   [key: string]: unknown;
 };
 type InstallError = { status?: number; data?: InstallErrorData };
-type ResultElement = {
-  replaceChildren(...nodes: (Node | string)[]): void;
-  querySelector<E extends Element = HTMLElement>(selector: string): E | null;
-};
 type CardState = {
   body: HTMLElement;
   form: HTMLFormElement;
   button: HTMLButtonElement;
   errorEl: HTMLElement;
   candidatesEl: HTMLElement;
-  resultEl: ResultElement;
+  resultEl: HTMLElement;
   busy: boolean;
   onReset?: () => void;
 };
 
 const ACTIVE_MODULES_PATH = '/settings/modules/active';
-const MODULES_GUIDE_URL = 'https://github.com/ulsklyc/yuvomi/blob/main/MODULES.md';
 const DEFAULT_MAX_ZIP_MB = 20;
 
 // Die Abbildung reason -> Meldung liegt in /settings/module-install-errors.ts,
@@ -122,64 +120,69 @@ function sendInstall(source: InstallSource, options: InstallOptions) {
   return api.rawPost(`/modules/install/zip${installQuery(options)}`, source.file, { 'Content-Type': 'application/zip' });
 }
 
-function pageHtml(maxZipMb: number) {
-  return `
-    <section class="settings-section">
-      <div id="module-install-notice"></div>
-
+/** Eine Karte: ein Weg, sein Formular, darunter die Wahl unter mehreren Modulen und das Ergebnis. */
+function installCard({ kind, icon, title, hint, fields, ready }: {
+  kind: InstallSource['kind']; icon: string; title: string; hint: string; fields: Markup; ready: boolean;
+}): Markup {
+  return html`
       <div class="settings-card settings-backup-card">
         <div class="settings-backup-card__icon">
-          <i data-lucide="github" aria-hidden="true"></i>
+          <i data-lucide="${icon}" aria-hidden="true"></i>
         </div>
-        <div class="settings-backup-card__body" data-install-card="github">
-          <h3 class="settings-card__title">${esc(t('settings.installModuleGithubTitle'))}</h3>
-          <p class="form-hint">${esc(t('settings.installModuleGithubHint'))}</p>
+        <div class="settings-backup-card__body" data-install-card="${kind}">
+          <h3 class="settings-card__title">${title}</h3>
+          <p class="form-hint">${hint}</p>
           <form class="settings-form settings-form--compact" data-install-form novalidate>
-            ${/* EIN FORMULAR-DIALEKT (R19, Einstellungen B7): die Adresse als
-                 Zeile der Gruppe, die Beispiele darunter. */ ''}
+            ${fields}
+            <div class="form-error" role="alert" data-install-error hidden></div>
+            <div class="settings-form-actions">
+              <button type="submit" class="btn btn--primary" data-install-button ?disabled=${!ready}>${t('settings.installModuleButton')}</button>
+            </div>
+          </form>
+          <div data-install-candidates hidden></div>
+          <div class="settings-module-install__result" role="status" data-install-result></div>
+        </div>
+      </div>`;
+}
+
+function installPage(maxZipMb: number): Markup {
+  return html`
+    <section class="settings-section">
+      ${noticeElement()}
+      ${installCard({
+        kind: 'github',
+        icon: 'github',
+        title: t('settings.installModuleGithubTitle'),
+        hint: t('settings.installModuleGithubHint'),
+        ready: true,
+        // EIN FORMULAR-DIALEKT (R19, Einstellungen B7): die Adresse als
+        // Zeile der Gruppe, die Beispiele darunter.
+        fields: html`
             <div class="row-carrier settings-group">
-              ${settingRowHtml({
+              ${settingRowTemplate({
                 label: t('settings.installModuleGithubUrlLabel'), labelFor: 'module-install-url',
                 description: t('settings.installModuleGithubExamples'), descriptionId: 'module-install-url-hint',
-                control: `<input class="form-input" type="url" id="module-install-url" name="url" inputmode="url"
+                control: html`<input class="form-input" type="url" id="module-install-url" name="url" inputmode="url"
                 autocomplete="off" spellcheck="false" autocapitalize="off"
                 placeholder="https://github.com/owner/repo" aria-describedby="module-install-url-hint" />`,
               })}
-            </div>
-            <div class="form-error" role="alert" data-install-error hidden></div>
-            <div class="settings-form-actions">
-              <button type="submit" class="btn btn--primary" data-install-button>${esc(t('settings.installModuleButton'))}</button>
-            </div>
-          </form>
-          <div data-install-candidates hidden></div>
-          <div class="settings-module-install__result" role="status" data-install-result></div>
-        </div>
-      </div>
-
-      <div class="settings-card settings-backup-card">
-        <div class="settings-backup-card__icon">
-          <i data-lucide="file-archive" aria-hidden="true"></i>
-        </div>
-        <div class="settings-backup-card__body" data-install-card="zip">
-          <h3 class="settings-card__title">${esc(t('settings.installModuleZipTitle'))}</h3>
-          <p class="form-hint">${esc(t('settings.installModuleZipHint', { max: maxZipMb }))}</p>
-          <form class="settings-form settings-form--compact" data-install-form novalidate>
+            </div>`,
+      })}
+      ${installCard({
+        kind: 'zip',
+        icon: 'file-archive',
+        title: t('settings.installModuleZipTitle'),
+        hint: t('settings.installModuleZipHint', { max: maxZipMb }),
+        ready: false,
+        fields: html`
             <label class="settings-backup-dropzone" id="module-install-dropzone" for="module-install-file">
               <i data-lucide="upload-cloud" aria-hidden="true"></i>
-              <span><span class="u-pointer-only">${esc(t('settings.installModuleDropzoneTitle'))}</span><span class="u-touch-only">${esc(t('settings.installModuleDropzoneTitleTouch'))}</span></span>
-              <small>${esc(t('settings.installModuleDropzoneHint'))}</small>
+              <span><span class="u-pointer-only">${t('settings.installModuleDropzoneTitle')}</span><span class="u-touch-only">${t('settings.installModuleDropzoneTitleTouch')}</span></span>
+              <small>${t('settings.installModuleDropzoneHint')}</small>
             </label>
             <input class="sr-only" type="file" id="module-install-file" accept=".zip,application/zip" />
-            <div class="settings-backup-file" data-install-file hidden></div>
-            <div class="form-error" role="alert" data-install-error hidden></div>
-            <div class="settings-form-actions">
-              <button type="submit" class="btn btn--primary" data-install-button disabled>${esc(t('settings.installModuleButton'))}</button>
-            </div>
-          </form>
-          <div data-install-candidates hidden></div>
-          <div class="settings-module-install__result" role="status" data-install-result></div>
-        </div>
-      </div>
+            <div class="settings-backup-file" data-install-file hidden></div>`,
+      })}
     </section>
   `;
 }
@@ -239,12 +242,7 @@ const STATUS_KEYS = Object.freeze({
 /** Der Weg von Hand: Ueberschrift, Grund, Hinweis und der Link auf MODULES.md. */
 function manualWayElement(status: InstallPageStatus) {
   const keys = STATUS_KEYS[status];
-  const link = document.createElement('a');
-  link.className = 'btn btn--secondary';
-  link.href = MODULES_GUIDE_URL;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.textContent = t('settings.installModuleManualLink');
+  const [link] = elementsOf(html`<a class="btn btn--secondary" href="https://github.com/ulsklyc/yuvomi/blob/main/MODULES.md" target="_blank" rel="noopener noreferrer">${t('settings.installModuleManualLink')}</a>`);
   return createStatusSummary({
     title: t(keys.title),
     status: t(keys.status),
@@ -339,51 +337,39 @@ export function candidateInstallOptions(options: InstallOptions, candidate: Modu
   return { ...options, path: String(candidate?.path ?? '') };
 }
 
-function successElement(response: InstallResponse | null | undefined) {
+function toActiveModules(event: Event) {
+  event.preventDefault();
+  navigate(ACTIVE_MODULES_PATH);
+}
+
+function installedNotice(response: InstallResponse | null | undefined): Markup {
   const module: InstalledModule = response?.data ?? {};
   const name = moduleDisplayLabel(module as InstalledModule & { id: string }) || module.id || '';
-  const open = document.createElement('a');
-  open.className = 'btn btn--secondary';
-  open.href = ACTIVE_MODULES_PATH;
-  open.dataset.installOpenActive = '';
-  open.textContent = t('settings.installModuleOpenActive');
-  open.addEventListener('click', (event) => {
-    if (!window.yuvomi?.navigate) return;
-    event.preventDefault();
-    window.yuvomi.navigate(ACTIVE_MODULES_PATH);
-  });
-
-  const wrap = document.createElement('div');
-  wrap.appendChild(createStatusSummary({
+  const [open] = elementsOf(html`<a class="btn btn--secondary" href="/settings/modules/active" data-install-open-active @click=${toActiveModules}>${t('settings.installModuleOpenActive')}</a>`);
+  const skipped = Array.isArray(response?.skipped) ? response.skipped.filter((entry) => typeof entry === 'string') : [];
+  const [skippedList] = elementsOf(html`<div
+    ><p class="form-hint">${t('settings.installModuleSkippedHint')}</p
+    ><ul class="settings-module-install__skipped">${skipped.map((path) => html`<li><code>${path}</code></li>`)}</ul
+  ></div>`);
+  return html`<div>${createStatusSummary({
     title: t('settings.installModuleSuccess', { module: moduleWithVersion(name, module.version) }),
     status: successStatus(response),
     tone: 'success',
     action: open,
-  }));
+  })}${skipped.length ? createDisclosure({
+    id: `module-install-skipped-${Date.now()}`,
+    summary: t('settings.installModuleSkippedTitle'),
+    content: skippedList,
+  }) : nothing}</div>`;
+}
 
-  const skipped: string[] = Array.isArray(response?.skipped) ? response!.skipped!.filter((entry: string) => typeof entry === 'string') : [];
-  if (skipped.length) {
-    const content = document.createElement('div');
-    const hint = document.createElement('p');
-    hint.className = 'form-hint';
-    hint.textContent = t('settings.installModuleSkippedHint');
-    const list = document.createElement('ul');
-    list.className = 'settings-module-install__skipped';
-    for (const path of skipped) {
-      const item = document.createElement('li');
-      const code = document.createElement('code');
-      code.textContent = path;
-      item.appendChild(code);
-      list.appendChild(item);
-    }
-    content.append(hint, list);
-    wrap.appendChild(createDisclosure({
-      id: `module-install-skipped-${Date.now()}`,
-      summary: t('settings.installModuleSkippedTitle'),
-      content,
-    }));
-  }
-  return wrap;
+/** Eine Meldung an der Wahl, `null` nimmt sie weg. Sagt, ob die Wahl ueberhaupt dasteht. */
+function showCandidateError(card: CardState, message: string | null) {
+  const line = card.candidatesEl.querySelector<HTMLElement>('[data-candidate-error]');
+  if (!line) return false;
+  if (message !== null) line.textContent = message;
+  line.hidden = message === null;
+  return true;
 }
 
 /**
@@ -394,49 +380,41 @@ function successElement(response: InstallResponse | null | undefined) {
  */
 function showCandidates(card: CardState, source: InstallSource, options: InstallOptions, candidates: ModuleCandidate[]) {
   const group = `module-install-candidate-${card.body.dataset.installCard}`;
-  const fieldset = document.createElement('fieldset');
-  fieldset.className = 'settings-module-candidates';
-  fieldset.insertAdjacentHTML('beforeend', `
-    <legend class="form-label">${esc(t('settings.installModuleCandidatesTitle'))}</legend>
-    <p class="form-hint">${esc(t('settings.installModuleCandidatesHint'))}</p>
-    <div class="settings-module-candidates__list">
-      ${candidates.map((candidate, index) => `
+  const candidate = (entry: ModuleCandidate, index: number) => html`
         <label class="settings-module-candidate">
-          <input type="radio" name="${group}" value="${index}" />
+          <input type="radio" name="${group}" ${fieldDefault(String(index))} />
           <span class="settings-module-candidate__text">
-            <strong>${esc(candidate.name || candidate.id || candidate.path || '')}</strong>
-            <span class="form-hint">${esc(t('settings.installModuleCandidateMeta', {
-    id: candidate.id || '',
-    version: candidate.version || t('settings.installModuleVersionUnknown'),
-    path: candidate.path || '/',
-  }))}</span>
+            <strong>${entry.name || entry.id || entry.path || ''}</strong>
+            <span class="form-hint">${t('settings.installModuleCandidateMeta', {
+              id: entry.id || '',
+              version: entry.version || t('settings.installModuleVersionUnknown'),
+              path: entry.path || '/',
+            })}</span>
           </span>
-        </label>`).join('')}
-    </div>
-    <div class="form-error" role="alert" data-candidate-error hidden></div>
-    <div class="settings-form-actions">
-      <button type="button" class="btn btn--primary" data-install-selected>${esc(t('settings.installModuleSelectedButton'))}</button>
-    </div>
-  `);
-  card.candidatesEl.replaceChildren(fieldset);
-  card.candidatesEl.hidden = false;
-
-  const errorEl = fieldset.querySelector<HTMLElement>('[data-candidate-error]')!;
-  const button = fieldset.querySelector<HTMLButtonElement>('[data-install-selected]')!;
-  fieldset.addEventListener('change', () => { errorEl.hidden = true; });
-  button.addEventListener('click', () => {
+        </label>`;
+  const firstRadio = () => card.candidatesEl.querySelector<HTMLInputElement>('input[type="radio"]');
+  const installChosen = (event: Event) => {
     if (card.busy) return;
-    const chosen = fieldset.querySelector<HTMLInputElement>(`input[name="${group}"]:checked`);
+    const chosen = card.candidatesEl.querySelector<HTMLInputElement>(`input[name="${group}"]:checked`);
     if (!chosen) {
-      errorEl.textContent = t('settings.installModuleCandidateRequired');
-      errorEl.hidden = false;
-      fieldset.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
+      showCandidateError(card, t('settings.installModuleCandidateRequired'));
+      firstRadio()?.focus();
       return;
     }
-    runInstall(card, source, candidateInstallOptions(options, candidates[Number(chosen.value)]), button);
-  });
+    runInstall(card, source, candidateInstallOptions(options, candidates[Number(chosen.value)]), event.currentTarget as HTMLButtonElement);
+  };
+  draw(card.candidatesEl, html`<fieldset class="settings-module-candidates" @change=${() => showCandidateError(card, null)}>
+    <legend class="form-label">${t('settings.installModuleCandidatesTitle')}</legend>
+    <p class="form-hint">${t('settings.installModuleCandidatesHint')}</p>
+    <div class="settings-module-candidates__list">${candidates.map(candidate)}</div>
+    <div class="form-error" role="alert" data-candidate-error hidden></div>
+    <div class="settings-form-actions">
+      <button type="button" class="btn btn--primary" data-install-selected @click=${installChosen}>${t('settings.installModuleSelectedButton')}</button>
+    </div>
+  </fieldset>`);
+  card.candidatesEl.hidden = false;
   // Die Wahl ist jetzt der naechste Schritt: der Fokus geht zur ersten Option.
-  fieldset.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
+  firstRadio()?.focus();
 }
 
 /**
@@ -451,7 +429,7 @@ async function runInstall(card: CardState, source: InstallSource, options: Insta
   // Die Ersetzen-Frage entsteht erst aus der Antwort (#2134): hat der Nutzer
   // inzwischen einen Dialog geoeffnet oder die Seite verlassen, verdraengte
   // confirmModal den Dialog oder ginge dort auf - und ein Ja ersetzte das Modul.
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   let response: InstallResponse | null | undefined;
   try {
     response = await sendInstall(source, options);
@@ -459,7 +437,7 @@ async function runInstall(card: CardState, source: InstallSource, options: Insta
     setBusy(card, false, button);
     const reason = (error as InstallError)?.data?.reason;
     if ((error as InstallError)?.status === 409 && reason === 'exists' && (error as InstallError).data?.existing && !options.overwrite) {
-      if (!isModalContextCurrent(context)) {
+      if (wish.aborted) {
         // Keine Frage, aber der Stand an der Karte: das Modul gibt es schon.
         showError(card, installErrorText(error));
         return;
@@ -476,14 +454,7 @@ async function runInstall(card: CardState, source: InstallSource, options: Insta
       showCandidates(card, source, options, (error as InstallError).data!.candidates!);
       return;
     }
-    if (button !== card.button && button?.isConnected) {
-      const candidateError = card.candidatesEl.querySelector<HTMLElement>('[data-candidate-error]');
-      if (candidateError) {
-        candidateError.textContent = installErrorText(error);
-        candidateError.hidden = false;
-        return;
-      }
-    }
+    if (button !== card.button && button?.isConnected && showCandidateError(card, installErrorText(error))) return;
     showError(card, installErrorText(error));
     return;
   }
@@ -494,16 +465,15 @@ async function runInstall(card: CardState, source: InstallSource, options: Insta
   // Verlassen-Schutz (dirty-guard.js) gibt das Formular am `reset` frei.
   card.form.reset();
   card.onReset?.();
-  card.resultEl.replaceChildren(successElement(response));
-  window.lucide?.createIcons({ el: card.resultEl });
+  draw(card.resultEl, installedNotice(response));
   // "Ausgewaehltes installieren" ist mit der Kandidatenliste verschwunden; ohne
   // Ziel fiele der Fokus auf <body>. Der naechste Schritt ist "Aktive Module
   // oeffnen" (dort wird das Modul eingeschaltet) - also dorthin.
   if (button !== card.button) {
-    card.resultEl.querySelector('[data-install-open-active]')?.focus();
+    card.resultEl.querySelector<HTMLElement>('[data-install-open-active]')?.focus();
   }
   try {
-    await window.yuvomi?.refreshThirdPartyModules?.();
+    await refreshThirdPartyModules();
   } catch (error) {
     console.warn('[Settings] Module catalog refresh failed:', error);
   }
@@ -515,7 +485,7 @@ function bindGithubCard(body: HTMLElement) {
   // Eine geaenderte Adresse macht die Kandidaten der alten wertlos: sie stammen
   // aus einem anderen Archiv, und "Ausgewaehltes installieren" schickte die
   // NEUE Adresse mit einem Pfad aus der alten.
-  input?.addEventListener('input', () => {
+  input.addEventListener('input', () => {
     clearError(card);
     clearCandidates(card);
   });
@@ -557,14 +527,14 @@ function bindZipCard(body: HTMLElement, maxZipMb: number) {
   card.onReset = () => setFile(null);
 
   fileInput.addEventListener('change', () => setFile(fileInput.files?.[0]));
-  dropzone?.addEventListener('dragover', (event) => {
+  dropzone.addEventListener('dragover', (event) => {
     event.preventDefault();
     dropzone.classList.add('settings-backup-dropzone--active');
   });
-  dropzone?.addEventListener('dragleave', () => {
+  dropzone.addEventListener('dragleave', () => {
     dropzone.classList.remove('settings-backup-dropzone--active');
   });
-  dropzone?.addEventListener('drop', (event) => {
+  dropzone.addEventListener('drop', (event) => {
     event.preventDefault();
     dropzone.classList.remove('settings-backup-dropzone--active');
     const file = (event as DragEvent).dataTransfer?.files?.[0];
@@ -597,10 +567,10 @@ export async function render(container: HTMLElement) {
   try {
     info = (await api.get('/modules/install/info'))?.data ?? {};
   } catch (error) {
-    container.appendChild(createRetryState({
+    draw(container, html`${createRetryState({
       message: loadErrorSentence(error) ?? t('settings.loadError'),
       onRetry: () => render(container),
-    }));
+    })}`);
     return;
   }
 
@@ -609,16 +579,14 @@ export async function render(container: HTMLElement) {
   // stattdessen der Weg von Hand (installPageStatus).
   const status = installPageStatus(info);
   if (status) {
-    container.appendChild(manualWayElement(status));
+    draw(container, html`${manualWayElement(status)}`);
     return;
   }
 
   const maxZipMb = Number(info!.maxZipMb) > 0 ? Number(info!.maxZipMb) : DEFAULT_MAX_ZIP_MB;
-  container.insertAdjacentHTML('beforeend', pageHtml(maxZipMb));
-  container.querySelector('#module-install-notice')?.replaceWith(noticeElement());
+  draw(container, installPage(maxZipMb));
   bindGithubCard(container.querySelector<HTMLElement>('[data-install-card="github"]')!);
   bindZipCard(container.querySelector<HTMLElement>('[data-install-card="zip"]')!, maxZipMb);
-  window.lucide?.createIcons({ el: container });
 }
 
 // #2134: der Ablauf einer Karte fuer test-late-modal-open.js (die Ersetzen-Frage nach einer 409).

@@ -110,7 +110,8 @@ export function rewardsOverviewSlice(
     const members = db.prepare(`
       SELECT u.id, u.display_name, u.avatar_color, u.avatar_data, u.family_role,
              ${memberPositionSql('u')} AS sort_order,
-             ${ledgerBalanceSql('points', 'u.id')} AS balance
+             ${ledgerBalanceSql('points', 'u.id')} AS balance,
+             rp.goal_catalog_id AS goal_id
       FROM users u
       JOIN reward_participants rp ON rp.user_id = u.id AND rp.enabled = 1
       WHERE ${MEMBER_FILTER}

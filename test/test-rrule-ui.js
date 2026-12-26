@@ -842,3 +842,10 @@ test('jede Sprache hat den Satz fuer ein Serienende vor dem Start (#1607)', asyn
     assert.ok(typeof text === 'string' && text.length > 5, `${datei} hat keinen Text fuer das Serienende vor dem Start`);
   }
 });
+
+test('das Ende der Serie traegt den geteilten Datumswaehler, kein natives Feld (#442)', () => {
+  const html = renderRRuleFields('event', 'FREQ=WEEKLY;UNTIL=20260930', { expandsFromStart: false, allowCount: true });
+  assert.match(html, /<yuvomi-datepicker [^>]*id="event-rrule-until"/);
+  assert.equal(/<yuvomi-datepicker [^>]*id="event-rrule-until"[^>]*>/.exec(html)?.[0].includes('type="date"'), true);
+  assert.equal(html.includes('<input type="date"'), false);
+});

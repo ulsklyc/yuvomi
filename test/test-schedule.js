@@ -3,7 +3,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import express from 'express';
 import { get } from '../server/db.js';
@@ -11,6 +10,7 @@ import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor 
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
 import { pageSource, routerSource } from './page-files.js';
 import { litDocument, nodesMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
 register('./test-browser-loader.mjs', import.meta.url);
@@ -1695,7 +1695,7 @@ test('scheduleErrorMessage() says the sentence of the case the server names, nev
 // Dass der Wechsel der Art im Schichtplan nichts Ungespeichertes ist, misst
 // test-schedule-dialogs.js; hier nur die Regel des Modals, auf die er baut.
 test('the modal dirty comparison skips fields marked data-dirty-ignore (S-14)', () => {
-  const modalPage = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const modalPage = readFileSync(new URL('../public/components/modal/dirty.ts', import.meta.url), 'utf8');
   const serializeFn = modalPage.slice(modalPage.indexOf('function serializeForm'), modalPage.indexOf('function isFormDirty'));
   assert.match(serializeFn, /:not\(\[data-dirty-ignore\]\)/, 'serializeForm must exclude opted-out fields from the dirty snapshot/comparison');
 });
@@ -3026,7 +3026,7 @@ test('#3130: die Feldzeile bricht per Container-Query in zwei Zeilen, Griff + Na
     const desktop = { env: { ...DESKTOP, containers: { 'schedule-type-fields': 486 } } };
     assert.notEqual(css.value(row, 'display', desktop), 'grid', 'der Desktop-Dialog bleibt einzeilig');
     // Kein Viewport-Breakpoint: ein schmales Fenster allein macht noch kein Raster.
-    assert.notEqual(css.value(row, 'display', { env: { ...PHONE, viewport: 320 } }), 'grid', 'nur die Breite der Liste schaltet um, nicht die des Fensters');
+    assert.notEqual(css.value(row, 'display', { env: { ...PHONE, viewport: 320, containers: { 'schedule-type-fields': 486 } } }), 'grid', 'nur die Breite der Liste schaltet um, nicht die des Fensters');
   } finally {
     state.customFields = savedFields;
   }

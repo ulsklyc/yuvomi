@@ -6,7 +6,7 @@ import { vibrate, acknowledgeCheck } from '/utils/tactile.ts';
 import { wireSwipeRows } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';
-import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail.ts';
+import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail/writes.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { feedbackScope, showToast } from '/utils/toast-show.ts';
 import { taskState, state } from './state.ts';
@@ -18,7 +18,7 @@ import { EXIT_HOLD_MS, reloadWithRowMotion } from './row-motion.ts';
 import { toggleTaskStatus, acknowledgeStatusToggle, taskSnapshot, toggleFailedSentence, completeTaskFor } from './status-toggle.ts';
 import { handleRenameSubtask, handleDeleteSubtask } from './dialogs/task-save.ts';
 import { toggleTaskSelection } from './bulk.ts';
-import { openTaskView, openTaskSheet } from './master-detail.ts';
+import { openTaskView, openTaskSheet, openTaskForm } from './master-detail.ts';
 
 /** Eine Seite der Wischgeste, wie `wireSwipeRows` sie aufruft. */
 interface SwipeSide {
@@ -83,11 +83,11 @@ export function wireSwipeGestures(container: HTMLElement) {
         const taskId = row.dataset.swipeId!;
         const capturedStatus = row.dataset.swipeStatus!;
         const nextStatus = capturedStatus === 'done' ? 'open' : 'done';
-        // Die Karte ist hinausgeflogen, und `resetCard(false)` hat sie eben
-        // ohne Uebergang zurueckgesetzt: unsichtbar halten, bis die Liste neu
-        // steht - sonst blitzt sie fuer den Roundtrip wieder auf, und der
-        // Austritt klappte eine Zeile zusammen, die gerade zurueckkam. Das
-        // Neuzeichnen (auch im Fehlerfall) bringt eine frische Karte.
+        // Die Karte ist hinausgeflogen oder (reduzierte Bewegung) schon wieder
+        // zurueckgesetzt: unsichtbar halten, bis die Liste neu steht - sonst
+        // blitzt sie fuer den Roundtrip wieder auf, und der Austritt klappte
+        // eine Zeile zusammen, die gerade zurueckkam. Das Neuzeichnen (auch im
+        // Fehlerfall) bringt eine frische Karte.
         const card = row.querySelector<HTMLElement>('.task-card');
         if (card) card.style.visibility = 'hidden';
         const before: any = taskSnapshot(taskId);
@@ -147,7 +147,7 @@ export function wireSwipeGestures(container: HTMLElement) {
  * Raster unter 640px): er nahm dem Titel 44px, und sein Ziel lag 0px neben dem
  * Haken - gemessen 7 von 12 Titeln abgeschnitten, Fehlgriff Haken/Picker
  * (Re-Critique 2026-09-27, A3 P1-1). Die Frage bleibt an drei Stellen offen:
- * in der Detailansicht (task-detail.ts), per Long-Press auf die Zeile und per
+ * in der Detailansicht (components/task-detail), per Long-Press auf die Zeile und per
  * Kontextmenue (Rechtsklick, Menue-Taste, Android-Long-Press). Alle drei
  * oeffnen DASSELBE Panel, das renderDoerPicker schon rendert - kein zweites
  * Menue mit eigener Liste, das auseinanderlaufen koennte.
@@ -407,7 +407,7 @@ export function wireTaskList(container: HTMLElement) {
       else await openTaskSheet(id!, container);
     }
 
-    if (action === 'edit-task') await openTaskSheet(id!, container);
+    if (action === 'edit-task') await openTaskForm(id!, container);
 
     if (action === 'archive-task' || action === 'unarchive-task') {
       const archive = action === 'archive-task';

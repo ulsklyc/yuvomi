@@ -9,7 +9,7 @@
  *      (Erledigen, Starten, Ablegen) riefen `closeDetailView()` - das ist in
  *      der Spalte ein blindes `closeModal()` und schloesse ein fremdes, gerade
  *      offenes Modal. Sie muessen das `close` nehmen, das die Ansicht ihnen
- *      reicht (detail-view.ts, openInPane).
+ *      reicht (detail-view/column.ts, openInPane).
  *   2. DIE AUSWAHL UEBERLEBT DAS NEUZEICHNEN DER LISTE. Abhaken, Filter, Suche
  *      zeichnen die Liste neu. Bleibt die Zeile, bleibt die Auswahl; hat sich
  *      die Aufgabe geaendert, malt das Detail neu - ausser die Aenderung kam
@@ -42,11 +42,14 @@ installMiniDom();
 globalThis.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
+// Die Leseansicht, die die Seite selbst oeffnet, zeichnet mit lit-html in `document`.
+/** @type {any} */ (globalThis.document).createDocumentFragment = () => litDocument.createDocumentFragment();
+/** @type {any} */ (globalThis.document).importNode = (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep);
 globalThis.CSS = globalThis.CSS ?? { escape: (v) => String(v) };
 globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {any} */ ({ showToast() {} });
 
-const { openTaskDetail } = await import('../public/components/task-detail.ts');
+const { openTaskDetail } = await import('./task-detail-internals.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { taskHooks } = await import('../public/pages/tasks/state.ts');
 
@@ -89,6 +92,7 @@ function openInPane(extra = {}) {
 test('die Leseansicht reicht Spalte, Abmeldung und Bearbeiten-Weg an detail-view durch', () => {
   const { options, pane, onClose, standalone } = openInPane();
   assert.equal(options.pane, pane, 'ohne `pane` oeffnete sie ein Sheet ueber der Spalte');
+  assert.equal(/** @type {any} */ (options).key, 'task:7', 'ohne Schluessel ginge beim Befoerdern in die Spalte das Blatt des Eintrags nicht zu');
   assert.equal(options.onClose, onClose, 'ohne `onClose` erfaehrt die Liste nicht, dass eine Aktion lief');
   assert.equal(options.edit?.standalone, standalone,
     'ohne `standalone` fehlt in der Spalte der Bearbeiten-Knopf (openInPane baut ihn nur damit)');

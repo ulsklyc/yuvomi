@@ -43,9 +43,9 @@ Yuvomi sends an HTTP `POST` with `Content-Type: application/json`:
 {
   "event": "notification",
   "notification": {
-    "title": "Yuvomi",
+    "title": "Tasks",
     "body": "Take out the bins",
-    "url": "/reminders",
+    "url": "/tasks",
     "tag": "reminder-42",
     "priority": "default"
   },
@@ -99,8 +99,9 @@ Notes:
 - Give the webhook a dedicated, revocable token with only the permissions it
   needs.
 - Treat notification bodies as household data. The receiving service gets the
-  reminder title and, for subscriptions, the name, amount, currency, and next
-  renewal date.
+  reminder title, for subscriptions the name, amount, currency, and next
+  renewal date, and for some modules a name with it, such as the person a
+  health check is for.
 - Rotate a token by entering a replacement in the channel form. Leaving the
   field empty preserves the stored token.
 

@@ -18,21 +18,13 @@ import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
 import { setPermissions } from '../public/permissions.ts';
 import { nodesMarkup } from './lit-markup.js';
+import {
+  event, set, writes, ERWARTET, GRUPPE, ZWEI_KONTEN, FormularDaten, DARLEHEN, ABO, AUSGABE, DAUER, mitAufteilung, mitAbos, mitDarlehen, mitPlan, UMBUCHUNG, mitUmbuchung, seiten, konto, darlehen, buchung, formular, plan, aboTat, aboMeta, gruppeTat, gruppeDialog, mitglied, klick, absenden, feld, ISO_FELDER,
+} from './budget-dialog-fixtures.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
 
-/** Das Ereignis der Buehne (die Harness setzt es fuer die Dauer eines Falls). */
-const event = (/** @type {string} */ type, /** @type {unknown} */ target) => new (/** @type {any} */ (globalThis).Event)(type, { target, bubbles: true });
-
-/** Setzt ein Feld wie eine Eingabe (input und change). */
-const set = (/** @type {FakeEl} */ panel, /** @type {string} */ id, /** @type {string} */ value) => {
-  const el = /** @type {any} */ (panel.querySelector(`#${id}`));
-  assert.ok(el, `Feld #${id} fehlt`);
-  el.value = value;
-  el.dispatchEvent(event('input', el));
-  el.dispatchEvent(event('change', el));
-};
 /** Hakt einen Schalter an oder ab. */
 const check = (/** @type {FakeEl} */ panel, /** @type {string} */ id, on = true) => {
   const el = /** @type {any} */ (panel.querySelector(`#${id}`));
@@ -42,9 +34,6 @@ const check = (/** @type {FakeEl} */ panel, /** @type {string} */ id, on = true)
 };
 /** Die Werte der Optionen einer Auswahl. */
 const options = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => [...panel.querySelectorAll(`#${id} option`)].map((o) => o.getAttribute('value'));
-/** Was die Seite geschrieben hat: [Methode, Pfad, Body]. */
-const writes = (/** @type {Page} */ page) => /** @type {Array<[string, string, any]>} */ (page.bodies);
-
 /** Oeffnet "Neue Buchung" ueber den FAB und zeichnet den Dialog. */
 async function newEntry(/** @type {Page} */ page) {
   const fab = /** @type {FakeEl} */ (page.doc.querySelector('#fab-new-budget'));
@@ -106,7 +95,6 @@ test('#636: die Anzahl reist mit dem Eintrag zum Server, auf 1 bis 99 geklemmt',
 // Bestaetigung vor der Buchung (#637)
 // --------------------------------------------------------
 
-const ERWARTET = entryRow({ id: 41, title: 'Stromabschlag', amount: -84.5, category: 'housing', date: '2026-10-03', is_pending: 1 });
 
 test('#637: eine erwartete Buchung traegt Marke, eigenen Zeilenzustand und Buchen-Knopf - beides gestylt', async () => {
   const css = stylesheet('../public/styles/budget.css');
@@ -328,14 +316,6 @@ test('#1742: ein Ende vor dem Beginn meldet der Dialog am Feld, bevor er schlies
 // Split-Ausgaben: EINE Neu-Aktion, und sie wohnt im Budget-Kopf
 // --------------------------------------------------------
 
-const GRUPPE = {
-  '/split-expenses/groups/1/expenses': { data: [] },
-  '/split-expenses/groups/1/balances': { data: { balances: [], simplified_debts: [] } },
-  '/split-expenses/groups/1/activity': { data: [] },
-  '/split-expenses/groups/1/members': { data: [] },
-  '/split-expenses/groups/1/recurring': { data: [] },
-  '/split-expenses/groups': { data: [{ id: 1, name: 'WG', archived: 0, members: [{ id: 1, name: 'A', user_id: 1 }, { id: 2, name: 'B' }] }] },
-};
 
 test('Split-Ausgaben legt ueber den Budget-Kopf an: der FAB traegt "Ausgabe hinzufuegen" und oeffnet den Dialog der Unterseite; eingebettet kein eigener Knopf', async () => {
   await withBudget({ tab: 'split-expenses', answers: GRUPPE }, async (page) => {
@@ -430,11 +410,98 @@ test('#1648: in beiden Einstiegen schlaegt die Verdrahtung die gezahlten Raten v
   }
 });
 
+// The defaults of a new loan count the way the loan does: in budget months
+// without a due day, in calendar months with one (#2063).
+const loanValue = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => String(/** @type {any} */ (panel.querySelector(`#${id}`)).value);
+
+test('#2063: the suggested paid installments count budget months without a due day, calendar months with one', async () => {
+  // [start day, today, first month, without a due day, on day 10]
+  for (const [startDay, now, start, without, withDay] of /** @type {const} */ ([
+    [6, '2026-11-03', '2026-10', '0', '1'],
+    [6, '2026-11-06', '2026-10', '1', '1'],
+    [27, '2026-10-28', '2026-10', '1', '0'],
+    [27, '2026-10-26', '2026-10', '0', '0'],
+    [1, '2026-11-03', '2026-10', '1', '1'],
+  ])) {
+    for (const [name, options, open] of LOAN_DIALOGS) {
+      const at = `${name}, start day ${startDay}, today ${now}`;
+      await withBudget({ entries: [], ...options, now: `${now}T12:00:00`, preferences: { budget_month_start: startDay } }, async (page) => {
+        const panel = await open(page);
+        set(panel, 'lm-start', start);
+        assert.equal(loanValue(panel, 'lm-paid'), without, `${at}: no due day`);
+        set(panel, 'lm-due-day', '10');
+        assert.equal(loanValue(panel, 'lm-paid'), withDay, `${at}: due day set`);
+        assert.equal(loanValue(panel, 'lm-start'), start, `${at}: a month the user set stays`);
+        set(panel, 'lm-due-day', '');
+        assert.equal(loanValue(panel, 'lm-paid'), without, `${at}: due day cleared`);
+        set(panel, 'lm-paid', '3');
+        set(panel, 'lm-due-day', '10');
+        assert.equal(loanValue(panel, 'lm-paid'), '3', `${at}: a number the user set stays`);
+      });
+    }
+  }
+});
+
+test('#2063: a new loan opens on the running budget month, and on the calendar month once it has a due day', async () => {
+  for (const [startDay, now, without, withDay] of /** @type {const} */ ([
+    [6, '2026-11-03', '2026-10', '2026-11'],
+    [27, '2026-10-28', '2026-11', '2026-10'],
+    [1, '2026-11-03', '2026-11', '2026-11'],
+  ])) {
+    for (const [name, options, open] of LOAN_DIALOGS) {
+      const at = `${name}, start day ${startDay}, today ${now}`;
+      await withBudget({ entries: [], ...options, now: `${now}T12:00:00`, preferences: { budget_month_start: startDay } }, async (page) => {
+        const panel = await open(page);
+        const both = () => [loanValue(panel, 'lm-start'), loanValue(panel, 'lm-paid')];
+        assert.deepEqual(both(), [without, '0'], `${at}: no due day`);
+        set(panel, 'lm-due-day', '10');
+        assert.deepEqual(both(), [withDay, '0'], `${at}: due day set`);
+        set(panel, 'lm-due-day', '');
+        assert.deepEqual(both(), [without, '0'], `${at}: due day cleared`);
+      });
+    }
+  }
+});
+
+test('#2063: a loan added in another month starts in the month shown, whatever its due day', async () => {
+  // With a due day the first month is the calendar month whose due date lies in the month shown.
+  for (const [startDay, dueDays] of /** @type {const} */ ([
+    [28, [['10', '2027-03'], ['28', '2027-02']]],
+    [27, [['10', '2027-03'], ['28', '2027-02'], ['31', '2027-02']]],
+    [16, [['15', '2027-03'], ['16', '2027-02']]],
+    [15, [['15', '2027-03'], ['14', '2027-04']]],
+    [6, [['10', '2027-03'], ['5', '2027-04']]],
+    [1, [['1', '2027-03'], ['31', '2027-03']]],
+  ])) {
+    await withBudget({ entries: [], preferences: { budget_month_start: startDay } }, async (page) => {
+      for (let i = 0; i < 6 && page.state.month < '2027-03'; i += 1) await page.tap('#budget-next');
+      assert.equal(page.state.month, '2027-03', 'precondition: March 2027 is open');
+      const panel = await LOAN_DIALOGS[0][2](page);
+      for (const [dueDay, month] of [['', '2027-03'], ...dueDays, ['', '2027-03']]) {
+        if (dueDay !== loanValue(panel, 'lm-due-day')) set(panel, 'lm-due-day', dueDay);
+        assert.equal(loanValue(panel, 'lm-start'), month, `start day ${startDay}, due day "${dueDay}"`);
+      }
+    });
+  }
+});
+
+test('#2063: a week of the running budget month without today opens a loan like the overview does', async () => {
+  const options = { entries: [], now: '2026-11-03T12:00:00', preferences: { budget_month_start: 6 } };
+  await withBudget(options, async (page) => {
+    (await formular()).openBudgetModal({ mode: 'create', initialType: 'loan', period: { from: '2026-10-12', to: '2026-10-18' } });
+    await settle(20);
+    const panel = await page.dialog();
+    const both = () => [loanValue(panel, 'lm-start'), loanValue(panel, 'lm-paid')];
+    assert.deepEqual(both(), ['2026-10', '0'], 'no due day: the running budget month');
+    set(panel, 'lm-due-day', '10');
+    assert.deepEqual(both(), ['2026-11', '0'], 'a due day: the running calendar month, nothing paid yet');
+  });
+});
+
 // --------------------------------------------------------
 // Umbuchung: zwei verschiedene Konten (#3342 Punkt 2)
 // --------------------------------------------------------
 
-const ZWEI_KONTEN = [accountRow({ id: 3, name: 'Giro' }), accountRow({ id: 4, name: 'Tagesgeld', sort_order: 1 })];
 
 /** Oeffnet "Neue Buchung" mit dem Typ Umbuchung und fuellt Betrag und Datum. */
 async function newTransfer(/** @type {Page} */ page) {
@@ -843,59 +910,6 @@ const spur = (/** @type {Page} */ page) => [
 const neu = (before, after) => { const rest = [...before]; return after.filter((x) => { const i = rest.indexOf(x); if (i >= 0) rest.splice(i, 1); return i < 0; }); };
 /** Was man sieht: Seite und Dialog als Markup, dazu die Meldungen. */
 const bild = (/** @type {Page} */ page) => ({ markup: nodesMarkup([...page.doc.body.children]), toasts: page.toasts.length, fieldErrors: page.fieldErrors.length });
-/** Was `new FormData(form)` im Browser laese: die benannten Felder, ohne gesperrte und nicht gesetzte. */
-class FormularDaten {
-  /** @param {FakeEl} form */
-  constructor(form) {
-    this.felder = [...form.querySelectorAll('[name]')].map((el) => /** @type {any} */ (el))
-      .filter((el) => !el.disabled && (!['checkbox', 'radio'].includes(el.getAttribute('type') ?? '') || el.checked))
-      .map((el) => [el.getAttribute('name'), String(el.value ?? '')]);
-  }
-  [Symbol.iterator]() { return this.felder[Symbol.iterator](); }
-}
-const RATE = { id: 31, installment_number: 4, amount: 100, paid_date: '2026-10-01', budget_entry_id: 77 };
-const DARLEHEN = { id: 9, title: 'Auto', borrower: 'Bank', direction: 'borrowed', status: 'active', currency: 'EUR', interest_mode: 'none', start_month: '2026-07',
-  total_amount: 1200, remaining_amount: 800, paid_amount: 400, paid_installments: 4, installment_count: 12, installment_amount: 100, next_installment_number: 5, next_due_month: '2026-11', is_settled: 0, payments: [RATE] };
-const ABO = { id: 4, name: 'Streaming', amount: 12, currency: 'EUR', billing_cycle: 'monthly', billing_interval: 1, next_payment_date: '2026-11-01', start_date: '2026-01-01', status: 'active', enabled: true, category_id: 1, payment_method_id: 1 };
-const ABO_META = {
-  categories: [{ id: 1, name: 'Musik', color: '#123456', usage_count: 0 }, { id: 2, name: 'Film', color: '#654321', usage_count: 0 }],
-  payment_methods: [{ id: 1, name: 'Karte', usage_count: 0 }, { id: 2, name: 'Bank', usage_count: 0 }], billing_cycles: ['weekly', 'monthly', 'quarterly', 'yearly'], accounts: [],
-};
-const ZAHLUNG = { id: 6, can_reverse: true, reversed_at: null, payer_id: 1, payee_id: 2, payer_name: 'A', payee_name: 'B', amount: '5.00', currency: 'EUR' };
-const AUSGABE = { id: 12, title: 'Pizza', amount: '20.00', currency: 'EUR', payer_id: 1, split_method: 'equal', expense_date: '2026-10-02', splits: [{ user_id: 1, amount: '10.00' }, { user_id: 2, amount: '10.00' }], can_edit: true };
-const DAUER = { id: 13, title: 'Putzen', amount: '20.00', currency: 'EUR', payer_id: 1, split_method: 'equal', frequency: 'monthly', interval_count: 1, next_run_date: '2026-11-02', participants: [1, 2], splits: [], can_edit: true, is_active: 1 };
-const WG = { id: 1, name: 'WG', type: 'household', default_currency: 'EUR', archived: 0, members: [{ id: 1, name: 'A', user_id: 1 }, { id: 2, name: 'B' }] };
-
-const mitAufteilung = () => ({ tab: 'split-expenses', answers: { ...GRUPPE,
-  '/split-expenses/groups': { data: [WG] },
-  '/split-expenses/groups/1/expenses': { data: [AUSGABE] },
-  '/split-expenses/groups/1/recurring': { data: [DAUER] },
-  '/split-expenses/groups/1/activity': { data: [{ id: 1, type: 'settlement', settlement: ZAHLUNG }] },
-  '/split-expenses/groups/1/members': { data: [{ user_id: 1, display_name: 'A', role: 'admin' }, { user_id: 2, display_name: 'B', role: 'guest' }] },
-  '/family/members': { data: [{ id: 1, display_name: 'A' }, { id: 2, display_name: 'B' }, { id: 3, display_name: 'C' }] },
-  '/split-expenses/groups/1/member-candidates': { data: [{ source: 'user', user_id: 3, display_name: 'C' }] },
-} });
-const mitAbos = () => ({ tab: 'subscriptions', answers: {
-  '/budget/subscriptions': { data: { subscriptions: [ABO], summary: { active_count: 1, base_currency: 'EUR', monthly_total: 12, monthly_budget: 0, remaining_budget: null, by_category: [], by_payment_method: [] }, rates: null } },
-  '/budget/subscriptions/meta': { data: ABO_META },
-} });
-const mitDarlehen = () => ({ tab: 'loans', answers: { '/budget/loans': { data: { loans: [DARLEHEN], summary: { active_count: 1, remaining_amount: 800, remaining_installments: 8 } } }, '/budget?loan_id=9': { data: [entryRow({ id: 77, loan_payment_id: 31, loan_id: 9 })] } } });
-const mitPlan = () => ({ tab: 'plan', answers: { '/budget/plans': { data: { plans: [{ category: 'food', planned: 300, actual: 100 }], savings: { planned: 50, actual: 0 }, isCurrentMonth: true } } } });
-
-const UMBUCHUNG = entryRow({ id: 61, title: 'Sparen', amount: -50, account_id: 3, transfer_entry_id: 62, transfer_account_id: 4 });
-const mitUmbuchung = () => ({ answers: { '/budget/transfers/61': { data: { id: 61, title: 'Sparen', from_amount: 50, to_amount: 50, amount: 50, from_account_id: 3, to_account_id: 4, date: '2026-10-06', category: 'financial_other', subcategory: 'saving' } } } });
-
-const seiten = '../public/pages';
-const konto = () => import(`${seiten}/budget/dialogs/account.ts`);
-const darlehen = () => import(`${seiten}/budget/dialogs/loan-save.ts`);
-const buchung = () => import(`${seiten}/budget/entry-actions.ts`);
-const formular = () => import(`${seiten}/budget/dialogs/entry-form.ts`);
-const plan = () => import(`${seiten}/budget/plans.ts`);
-const aboTat = () => import(`${seiten}/subscriptions/actions.ts`);
-const aboMeta = () => import(`${seiten}/subscriptions/dialogs/metadata.ts`);
-const gruppeTat = () => import(`${seiten}/split-expenses/group-actions.ts`);
-const gruppeDialog = () => import(`${seiten}/split-expenses/dialogs/group.ts`);
-const mitglied = () => import(`${seiten}/split-expenses/dialogs/member.ts`);
 
 /**
  * Faehrt `open` mit Schreibrecht, dann `act` nach dem Entzug (traegt `open` ein `fill`: erst leer, dann
@@ -977,24 +991,8 @@ const dialogVon = (/** @type {string} */ name) => async (/** @type {Page} */ pag
   await settle(20);
   return page.dialog();
 };
-// Der Griff traegt seinen Selektor: daraus liest der Vollstaendigkeitsfall unten, was gemessen ist.
-const klick = (/** @type {string} */ selector) => Object.assign(async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
-  const el = /** @type {any} */ (panel.querySelector(selector));
-  assert.ok(el, `${selector} fehlt im Dialog`);
-  el.click();
-}, { selector });
-const absenden = (/** @type {string} */ selector) => Object.assign(async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
-  const form = /** @type {FakeEl} */ (panel.querySelector(selector));
-  assert.ok(form, `${selector} fehlt im Dialog`);
-  form.dispatchEvent(event('submit', form));
-}, { selector });
 /** @template {(page: Page) => Promise<FakeEl>} F @param {F} open @param {(panel: FakeEl) => unknown} fill */
 const gefuellt = (open, fill) => Object.assign((/** @type {Page} */ page) => open(page), { fill });
-const feld = (/** @type {FakeEl} */ panel, /** @type {string} */ selector, /** @type {string} */ value) => {
-  const el = /** @type {any} */ (panel.querySelector(selector));
-  assert.ok(el, `${selector} fehlt im Dialog`);
-  el.value = value;
-};
 
 /** Name, Seite, Dialog oeffnen, Griff, Spur mit Schreibrecht. @type {Array<[string, () => Record<string, unknown>, ((page: Page) => unknown) & { fill?: (panel: FakeEl) => unknown }, ((page: Page, panel: FakeEl) => unknown) & { selector?: string }, string[]]>} */
 const SPEICHERN = [
@@ -1179,7 +1177,6 @@ test('Der Klick auf eine Buchungszeile oeffnet ihr Leseblatt, Bearbeiten nur mit
 // Was ein Dialog zeigt, bevor jemand tippt, und was er beim Wechsel tut
 // --------------------------------------------------------
 
-const ISO_FELDER = { amount: -200, category: 'food', subcategory: META.subcategories.food[1].key, date: '2026-10-05' };
 const feldWert = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => /** @type {any} */ (panel.querySelector(`#${id}`))?.value;
 const platzhalter = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => { const el = /** @type {any} */ (panel.querySelector(`#${id}`)); return el.placeholder ?? el.getAttribute('placeholder'); };
 
