@@ -7,12 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- **Taking from the pantry again after a failed try keeps a quantity change made meanwhile** (#3339).
-  When the first try had taken nothing, "Take" worked the second time, but a change made with plus or
-  minus in between was dropped with a notice. A change that is on its way while you close the page is
-  now also sent again when the page had just re-read the stock.
-
 ## [2.103.0] - 2026-12-27
 
 ### Changed
