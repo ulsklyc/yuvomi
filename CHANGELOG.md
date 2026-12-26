@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tasks can be ticked off on the wall** (#3475). On a paired wall tablet, tap a task in wall mode
   and choose who did it; the points go to that person. Wall mode in a member's own account still
   only shows the day.
+- **The kitchen timer on the wall rings until you turn it off** (#2571). The tones sounded once and
+  were easy to miss; they now repeat every ten seconds. A running timer also has "+1 min", so
+  6 minutes are 5 plus one tap.
 
 ### Changed
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a

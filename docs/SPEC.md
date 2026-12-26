@@ -6260,7 +6260,9 @@ The surface carries four things, in this order: **the time**, large (this is whe
   server-side timer, because a phone suspends the page as soon as the screen locks. The reporter scaled the
   wish back himself, and what remains runs in the browser of the device that hangs on the wall anyway: no
   endpoint, no table, no migration. Its whole state is one number in `localStorage` (the deadline), which is
-  what lets it survive the silent refresh that rebuilds the surface.
+  what lets it survive the silent refresh that rebuilds the surface. Since #2571 the chime repeats every ten
+  seconds until someone turns the timer off (or it is gone on this device), and a running timer has a
+  "+1 min" button, so 6 minutes are 5 plus one tap; there is still no setting and no number pad.
 - The screensaver lays itself over the wall mode after its idle time, exactly as it does over the normal
   dashboard — **except while a timer runs** (v2.60.0): a countdown that expires behind a photo is not a
   timer. It reads the same `data-wall-timer` attribute the timer sets, one source and two readers, and the
