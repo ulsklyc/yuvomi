@@ -149,7 +149,7 @@ const AMOUNT_GOES_ON = new RegExp(
 function isSummable(raw) {
   if (isAmbiguouslyGrouped(raw)) return false;
   const ascii = toAsciiDigits(raw);
-  if (/^[+-]?\d+[.,]{2}/.test(ascii)) return false;
+  if (/^[+-]?[\d.,]*[.,]{2}/.test(ascii)) return false;
   return !AMOUNT_GOES_ON.test(ascii.replace(/^[+-]?[\d.,]*\d\s*/, ''));
 }
 
@@ -158,17 +158,18 @@ const summableAmount = (quantity) => (isSummable(quantity) ? parseQuantity(quant
 
 /**
  * An amount that is not summed, as a count of its text: "1/2 tsp" is one of it,
- * and "3 x 1/2 tsp" - what this file writes for three - is three. Without that
- * the next "1/2 tsp" would not find the ones already counted.
+ * and "3 x 1/2 tsp" - what this file writes for three - is three. "2x can" and
+ * "0.5 x bunch" are read the same way: whatever this file writes has to be read
+ * back as the same thing, or the next meal does not find what is counted.
  * @param {string} quantity
  * @returns {{ times: number, text: string }}
  */
 function countedText(quantity) {
-  const counted = quantity.match(/^(\S+) x (.+)$/i);
-  const times = counted ? Number(toAsciiDigits(counted[1])) : NaN;
-  return counted && Number.isInteger(times) && times > 0 && !summableAmount(counted[2])
-    ? { times, text: counted[2] }
-    : { times: 1, text: quantity };
+  const [, head, text] = quantity.match(/^([^\sx]+)\s*x\s+(.+)$/i) ?? [];
+  if (!text || summableAmount(text)) return { times: 1, text: quantity };
+  // "1.000 x" is as ambiguous as "1.000 g" and stays a text.
+  const times = summableAmount(head)?.unit === '' ? summableAmount(head)?.amount ?? 0 : 0;
+  return times > 0 ? { times, text } : { times: 1, text: quantity };
 }
 
 function formatQuantity(amount, unit) {
@@ -220,7 +221,7 @@ function aggregateMealIngredients(ingredients = []) {
     } else if (!quantity) {
       group.quantity = null;
     } else if (group.count > 1) {
-      group.quantity = `${group.times} x ${text}`;
+      group.quantity = `${formatQuantity(group.times, '')} x ${text}`;
     }
 
     if (ingredient.meal_id != null) group.mealIds.add(ingredient.meal_id);

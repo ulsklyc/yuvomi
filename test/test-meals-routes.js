@@ -1018,6 +1018,11 @@ test('#2877 the same amount from meal after meal keeps growing, also one that is
     ['1.000 g', ['1.000 g', '2 x 1.000 g', '3 x 1.000 g', '4 x 1.000 g', '5 x 1.000 g']],
     ['1/2 TL', ['1/2 TL', '2 x 1/2 TL', '3 x 1/2 TL', '4 x 1/2 TL', '5 x 1/2 TL']],
     ['etwas', ['etwas', '2 x etwas', '3 x etwas', '4 x etwas', '5 x etwas']],
+    ['2x Dose', ['2x Dose', '4 x Dose', '6 x Dose', '8 x Dose', '10 x Dose']],
+    ['0,5 x Bund', ['0,5 x Bund', '1 x Bund', '1.5 x Bund', '2 x Bund', '2.5 x Bund']],
+    ['1.000 x Blatt', ['1.000 x Blatt', '2 x 1.000 x Blatt', '3 x 1.000 x Blatt', '4 x 1.000 x Blatt', '5 x 1.000 x Blatt']],
+    ['2.5...3', ['2.5...3', '2 x 2.5...3', '3 x 2.5...3', '4 x 2.5...3', '5 x 2.5...3']],
+    ['2 Stück', ['2 Stück', '4 stück', '6 stück', '8 stück', '10 stück']],
     ['2 x 500 g', ['2 x 500 g', '4 x 500 g', '6 x 500 g', '8 x 500 g', '10 x 500 g']],
   ];
   for (const [quantity, steps] of /** @type {[string, string[]][]} */ (cases)) {
