@@ -171,8 +171,8 @@ export function trackedDatesDetailNode(item: InventoryItem, onDone: ((trackedDat
 
 /** Detail-Vorschau: eigenes DOM-Element statt Text/Link, gleiche Rolle wie
  *  inventoryDetailListNode fuer die anderen komplexen Zeilen. Kein `node:` in
- *  openDetailView's `sections` erzwingt ein Label/Value-Paar (detailBodyEl
- *  schickt jeden Eintrag durch detailRowEl) - ein eigener Top-Level-Bild-Slot
+ *  openDetailView's `sections` erzwingt ein Label/Value-Paar (bodyMarkup
+ *  schickt jeden Eintrag durch rowMarkup) - ein eigener Top-Level-Bild-Slot
  *  existiert in der geteilten Komponente nicht, deshalb als erste Zeile statt
  *  als Kopfbild. */
 function photoDetailNode(photoData: string | null | undefined) {
@@ -201,7 +201,7 @@ export function attachmentDetailEntries(attachments: ItemAttachment[] | null | u
 
 /**
  * Lese-Zeilen fuer die Detailansicht. Zeilen ohne Inhalt fallen selbst weg
- * (detailRowEl), also keine Fallunterscheidung hier noetig.
+ * (rowMarkup), also keine Fallunterscheidung hier noetig.
  * @returns {Array} Sections fuer openDetailView
  */
 export function renderItemDetail(item: InventoryItem, history: ItemHistory | null, onDoneTrackedDate: ((trackedDate: TrackedDate) => unknown) | null, historyLoadFailed: boolean) {
@@ -214,7 +214,7 @@ export function renderItemDetail(item: InventoryItem, history: ItemHistory | nul
   // GEGLIEDERT STATT DREIZEHN LOSER ZEILEN (R10 L3, A6 P3-3). Oben, was das
   // Ding ist und wo es steht; darunter benannte Gruppen wie die Abschnitte
   // einer Kontaktkarte - Kauf, Garantie und Fristen, Zustand, Belege. Eine
-  // Gruppe ohne Inhalt faellt samt Titel weg (detail-view.ts, detailGroupEl).
+  // Gruppe ohne Inhalt faellt samt Titel weg (detail-view/rows.ts, groupMarkup).
   return [
     { icon: 'image', label: t('inventory.photoLabel'), node: photoDetailNode(item.photo_data) },
     { icon: item.category_icon, label: t('inventory.categoryLabel'), value: itemCategoryLabel(item) },

@@ -338,11 +338,11 @@ export function buildItemForm({ mode, item = null }: { mode: 'create' | 'edit'; 
           <label class="form-label" for="inv-attachment-category">${t('inventory.attachmentCategoryLabel')}</label>
           <select id="inv-attachment-category" class="form-input">${documentCategoryOptions}</select>
         </div>
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           attachments: isEdit ? (edited.attachments || []) : [],
           label: t('inventory.attachmentsLabel'),
           hint: t('inventory.attachmentsHint'),
-        }))}`,
+        })}`,
       {
         label: t('modal.moreDetails'),
         hint: t('inventory.moreDetailsHint'),

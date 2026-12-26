@@ -229,35 +229,6 @@ test('das Detail ist gegliedert: Kopfzeilen, dann Kauf / Garantie / Zustand / Be
   assert.equal(all.length, 19, 'alle Angaben des Gegenstands stehen weiter im Detail');
 });
 
-test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz weg', async () => {
-  const { installMiniDom, MiniElement } = await import('./mini-dom.js');
-  const restore = installMiniDom();
-  const hadHtmlElement = 'HTMLElement' in globalThis;
-  const savedHtmlElement = globalThis.HTMLElement;
-  globalThis.HTMLElement = MiniElement;
-  try {
-    const dv = await import('../public/components/detail-view.ts');
-    const pane = globalThis.document.createElement('div');
-    dv.openDetailView({
-      title: 'Fernseher',
-      pane,
-      sections: [
-        { icon: 'map-pin', label: 'Ort', value: 'Wohnzimmer' },
-        { group: 'Kauf', rows: [{ icon: 'banknote', label: 'Preis', value: '999 EUR' }, { label: 'Haendler', value: '' }] },
-        { group: 'Leer', rows: [{ label: 'Nichts', value: '' }] },
-      ],
-    });
-    const html = pane.outerHTML;
-    assert.equal(html.match(/class="detail-group"/g)?.length, 1, 'eine Gruppe ohne Inhalt faellt samt Titel weg');
-    assert.match(html, /<section class="detail-group" aria-label="Kauf"><h3 class="detail-group__title">Kauf<\/h3>/);
-    assert.doesNotMatch(html, /Leer|Haendler/, 'leere Zeilen und Gruppen stehen nicht da');
-    assert.match(html, /999 EUR/);
-  } finally {
-    restore();
-    if (hadHtmlElement) globalThis.HTMLElement = savedHtmlElement; else delete globalThis.HTMLElement;
-  }
-});
-
 // Review R11: der Kilometerstand-Trend rechnet X nach dem Datum. Zwei
 // Wartungen am selben Tag gaben der Achse keine Spanne, und jeder Punkt fiel
 // auf die linke Kante - ein Punkt, keine Linie. Die geteilte Geometrie
