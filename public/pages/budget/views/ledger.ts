@@ -183,7 +183,8 @@ export function renderEntries(): Markup {
     // unter dem Satz ohnehin als Knopf steht.
     const ro = readOnly();
     return html`${foreign(emptyStateHTML({
-      icon: 'dollar-sign',
+      // Das Zeichen des Moduls, keine Waehrung: der Haushalt rechnet nicht immer in Dollar (#1689).
+      icon: 'wallet',
       title: t('budget.emptyTitle'),
       action: ro ? null : { tone: 'secondary', label: t('budget.emptyAction'), icon: 'plus', attrs: { id: 'empty-cta-budget' } },
     }))}`;

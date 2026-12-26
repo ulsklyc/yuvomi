@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ingredient fields say which ingredient they belong to** (#1507). Screen readers heard "Quantity"
   for every row of a recipe or meal; now each field names its row. "Remove image" in the recipe form
   is only there when there is an image.
+- **The empty budget month no longer shows a dollar sign** (#1689), whatever the currency.
 
 ## [2.102.0] - 2026-12-26
 
