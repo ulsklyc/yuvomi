@@ -1099,7 +1099,7 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
     next_installment_number: !settled ? paidInstallments + 1 : null,
     next_due_month: dueBudgetMonth(nextDueMonth, dueDay, startDay),
     // Der Tag dazu (#1631), wenn das Darlehen einen nennt. Ohne Faelligkeitstag
-    // der Erste des Monats, sobald dieser vorbei ist (#1741), sonst null, und
+    // ein Tag des Budgetmonats, sobald dieser vorbei ist (#1741, #2063), sonst null, und
     // "Als bezahlt markieren" bleibt bei heute. Die Oberflaeche reicht den Wert
     // als paid_date durch, statt selbst zu rechnen.
     next_due_date: nextDueMonth ? nextInstallmentDate(nextDueMonth, loan.due_day, today, startDay) : null,

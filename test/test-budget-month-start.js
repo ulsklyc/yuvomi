@@ -245,13 +245,15 @@ async function payNext(/** @type {any} */ loan, /** @type {string} */ today) {
 
 test('a loan without a due day: the installment is booked in the budget month the card names', async () => {
   for (const [today, startDay, start, dates] of /** @type {[string, number, string, string[]][]} */ ([
-    // Running month first, then the one after it: nothing is over, so both are today.
+    // The month is running: today.
     ['2026-10-28', 27, '2026-11', ['2026-10-28']],
     ['2026-10-10', 6, '2026-10', ['2026-10-10']],
     // Over: a day inside the named month, the 1st where the month holds it.
     ['2026-10-28', 27, '2026-09', ['2026-09-01', '2026-10-01', '2026-10-28']],
     ['2026-11-10', 6, '2026-09', ['2026-09-06', '2026-10-06', '2026-11-10']],
     ['2026-11-03', 6, '2026-09', ['2026-09-06', '2026-11-03']],
+    // Behind across the turn of the year.
+    ['2027-01-20', 16, '2026-12', ['2026-12-01', '2027-01-01', '2027-01-20']],
     ['2026-11-10', 1, '2026-09', ['2026-09-01', '2026-10-01', '2026-11-10']],
   ])) {
     await on(today, startDay, async () => {
@@ -268,10 +270,19 @@ test('a loan without a due day: the installment is booked in the budget month th
         const listed = (await call(admin, 'GET', `/budget?month=${month}`)).data;
         assert.ok(listed.some((/** @type {any} */ e) => e.id === payment.budget_entry_id), `${where}: ${month} lists it`);
         loan = after;
-        month = budgetPeriod(month, 1).end.slice(0, 7) === '2026-12' ? '2027-01' : `2026-${String(Number(month.slice(5)) + 1).padStart(2, '0')}`;
+        month = new Date(Date.parse(`${month}-01T00:00:00Z`) + 32 * 86_400_000).toISOString().slice(0, 7);
       }
     });
   }
+});
+
+test('a loan without a due day, paid ahead of its month, is dated today', async () => {
+  await on('2026-10-20', 27, async () => {
+    const loan = (await call(admin, 'POST', '/budget/loans', { title: 'ahead', borrower: 'bank', total_amount: 1200, installment_count: 12, start_month: '2026-11' })).data;
+    assert.equal(loan.next_due_month, '2026-11');
+    assert.equal(loan.next_due_date, null, 'November starts on 27 October: no day in it is over');
+    assert.equal((await payNext(loan, '2026-10-20')).payment.paid_date, '2026-10-20');
+  });
 });
 
 test('a loan without a due day ends in the month of its last installment, counted from the running budget month', async () => {
@@ -287,6 +298,19 @@ test('a loan without a due day ends in the month of its last installment, counte
     });
     assert.equal(fixed.status, 201, fixed.text);
     assert.equal(fixed.data.interest.binding_end_month, '2027-11');
+    // The second installment is the first on the follow-up rate. It belongs to
+    // November, and November runs from 27 October.
+    const short = await call(admin, 'POST', '/budget/loans', {
+      title: 'short', borrower: 'bank', principal: 12000, start_month: '2026-10', interest_mode: 'fixed_then_variable',
+      fixed_rate: 3, followup_rate: 4, fixed_period_months: 1, term_months: 60, initial_repayment_rate: 3,
+    });
+    assert.equal(short.status, 201, short.text);
+    const rateOn = async (/** @type {string} */ day) => {
+      mock.timers.setTime(Date.parse(`${day}T12:00:00Z`));
+      const { loans } = (await call(admin, 'GET', '/budget/loans')).data;
+      return loans.find((/** @type {any} */ l) => l.id === short.data.id).interest.current_rate;
+    };
+    assert.deepEqual([await rateOn('2026-10-26'), await rateOn('2026-10-27')], [3, 4]);
   });
 });
 

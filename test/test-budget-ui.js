@@ -4060,6 +4060,9 @@ test('#2063: a loan month is named together with its days', () => {
     const card = budgetUi.renderLoanCard(loan);
     assert.match(card, /September 2027 \(.{1,40}2027-08-27.{1,20}2027-09-26/, 'the last installment');
     assert.match(card, /Januar 2027 \(.{1,40}2026-12-27.{1,20}2027-01-26/, 'the end of the fixed rate');
+    const first = (/** @type {number | null} */ due_day) => markupOf(budgetUi.loanReportDetails({ ...loan, start_month: '2026-10', due_day }));
+    assert.match(first(null), /Oktober 2026 \(.{1,40}2026-09-27.{1,20}2026-10-26/, 'the report names the same month as the card');
+    assert.doesNotMatch(first(28), /Oktober 2026 \(/, 'with a due day the first month is a calendar month');
     state.budgetMonthStart = 1;
     assert.equal(budgetUi.loanNextDueLabel(loan), 'Oktober 2026', 'the calendar month needs no range');
   } finally {

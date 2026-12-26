@@ -53,7 +53,9 @@ function followPeriod(period: { from: string }) {
   state.budgetMonthStart = startDay;
   updateLabel();
   syncCurrentButton();
-  void reloadMonth().then((drawn) => { if (drawn && state.activeTab === 'budget') renderBody(); });
+  // This load overtakes a step or a tab change still under way, so it draws for
+  // them, on every tab that shows the month. The start day is settled by then.
+  void reloadMonth().then((loaded) => { if (loaded && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody(); });
 }
 
 export function renderBody() {
@@ -195,7 +197,7 @@ export function renderBody() {
       </button>
     </div>
     <!-- Zusammenfassung -->
-    <div class="metric-grid${expensesOnly ? ' metric-grid--expenses-only' : ' metric-grid--led'}">
+    <div class="metric-grid${expensesOnly ? ' metric-grid--expenses-only' : ' metric-grid--led'}${state.budgetMonthStart === 1 ? '' : ' metric-grid--dated'}">
       ${expensesOnly ? expensesCard : [incomeCard, expensesCard, balanceCard]}
     </div>
     ${transferSummary(s)}

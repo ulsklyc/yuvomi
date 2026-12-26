@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight, summaryOf } from './budget-harness.js';
 import { budgetPeriodDays } from '../public/shared/budget-period.ts';
-import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at } from './css-cascade.js';
+import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at, hasState } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
 import { readFileSync } from './read-source.js';
 
@@ -489,6 +489,62 @@ test('#2063: the plan answers for other days than the page reckons with - head a
     assert.ok(bothDays('2026-10-06', '2026-11-05')(daysOf(page.container)), `days: ${daysOf(page.container)}`);
     assert.deepEqual(page.state.summary.period, { from: '2026-10-06', to: '2026-11-05' }, 'the figures behind the overview are read again');
   });
+});
+
+test('#2063: the plan reveals another start day while the step to the next month is still loading - the step is drawn', async () => {
+  let startDay = 1;
+  /** @type {ReturnType<typeof deferred>[]} */
+  const plans = [];
+  /** @type {ReturnType<typeof deferred> | null} */
+  let step = null;
+  const answers = {
+    '/budget/summary': summaryFrom(() => startDay),
+    '/budget': (/** @type {string} */ path) => {
+      const rows = { data: [MIETE] };
+      if (new URL(path, 'http://x').searchParams.get('month') === '2026-11' && !step) {
+        step = deferred();
+        return step.promise.then(() => rows);
+      }
+      return rows;
+    },
+    '/budget/plans': (/** @type {string} */ path) => {
+      const month = new URL(path, 'http://x').searchParams.get('month') ?? '';
+      const answer = { data: { month, period: budgetPeriodDays(month, startDay), isCurrentMonth: true, plans: [], savings: null, totalPlanned: 0, totalActual: 0 } };
+      const gate = deferred();
+      plans.push(gate);
+      return plans.length === 1 ? gate.promise.then(() => answer) : answer;
+    },
+  };
+  await withBudget({ entries: [MIETE, GEHALT], answers }, async (page) => {
+    startDay = 6;
+    page.tap('[data-tab-id="plan"]');
+    await settle(20);
+    page.tap('#budget-next');
+    await settle(20);
+    assert.ok(step, 'precondition: November is loading');
+    plans[0].resolve();
+    await settle(20);
+    /** @type {any} */ (step).resolve();
+    await page.quiet();
+    assert.equal(page.state.month, '2026-11');
+    assert.match(labelOf(page.container), /^November 2026/, 'the head names the month the page has loaded');
+    assert.ok(bothDays('2026-11-06', '2026-12-05')(daysOf(page.container)), daysOf(page.container));
+    assert.match(String(page.asked.filter((p) => p.startsWith('/budget/plans')).at(-1)), /month=2026-11/, 'and the plan under it is the one of that month');
+  });
+});
+
+test('#2063: beside the ledger the long comparison stands under the figure and leaves the label its line', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  const areas = async (/** @type {number} */ day) => {
+    let value = '';
+    await withBudget({ entries: [MIETE, GEHALT], preferences: { budget_month_start: day }, answers: { '/budget/summary': summaryFrom(() => day) } }, async (page) => {
+      const card = /** @type {FakeEl} */ (page.container.querySelector('.budget-overview__aside .metric-card--income'));
+      value = String(css.value(card, 'grid-template-areas', { env: { ...DESKTOP, containers: { 'budget-page': 1000 } }, state: hasState() })).replace(/\s+/g, ' ');
+    });
+    return value;
+  };
+  assert.equal(await areas(1), '"label trend" "value value"', 'the calendar month keeps its line');
+  assert.equal(await areas(27), '"label" "value" "trend"');
 });
 
 test('Abraeumen: jeder Modulzaehler aus budget/state.ts steht nach einem Fall wieder am Anfang', async () => {

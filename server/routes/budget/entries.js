@@ -71,7 +71,7 @@ function intervalCountCheck(value) {
  * GET /api/v1/budget/summary
  * Monatsübersicht: Einnahmen, Ausgaben, Saldo, Aufschlüsselung nach Kategorie.
  * Query: ?month=YYYY-MM  (default: aktueller Monat), optional &account_id=
- * Response: { data: { month, income, expenses, balance, byCategory: [], transfers, transfers_in? } }
+ * Response: { data: { month, period: { from, to }, income, expenses, balance, byCategory: [], transfers, transfers_in? } }
  *
  * `account_id` grenzt alle Summen auf ein Konto ein, wie die Liste
  * (Re-Critique 2026-10-17): mit gefiltertem Hauptbuch blieben Saldo und

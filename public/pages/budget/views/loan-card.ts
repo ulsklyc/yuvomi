@@ -61,7 +61,7 @@ export function loanInterestMeta(it: LoanInterest, loan: BudgetLoan) {
  * Ein getilgtes Darlehen hat keine naechste Rate.
  *
  * Der Faelligkeitstag entscheidet, nicht das Datum (#1741): ohne Tag nennt der
- * Server fuer eine ueberfaellige Rate den Ersten ihres Monats. Das ist das
+ * Server fuer eine ueberfaellige Rate einen Tag ihres Budgetmonats. Das ist das
  * Datum, auf das gebucht wird, keine Faelligkeit - die Karte bleibt beim Monat.
  */
 export function loanNextDueLabel(loan: BudgetLoan) {
@@ -74,7 +74,7 @@ export function loanNextDueLabel(loan: BudgetLoan) {
  *
  * Mit Faelligkeitstag der Tag IM MONAT, IN DEM DIE RATE FAELLIG IST - egal, ob
  * frueh oder spaet getippt wird: am 2. November fuer den 27. Oktober landet die
- * Buchung im Oktober. Ohne Faelligkeitstag der Erste des Faelligkeitsmonats,
+ * Buchung im Oktober. Ohne Faelligkeitstag ein Tag des Faelligkeitsmonats,
  * wenn dieser schon vorbei ist (#1741: eine nachgetragene Rate von 2022 gehoert
  * nicht in den Monat des Tippens); fuer die Rate des laufenden Monats liefert
  * der Server kein Datum, und es bleibt bei heute - dem Tag des Haushalts
