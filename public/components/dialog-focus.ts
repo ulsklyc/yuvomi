@@ -12,6 +12,7 @@ export interface FocusMemo {
   cls: string | null;
   data: Record<string, string | undefined>;
   rowId: string | null;
+  popoverTarget?: string | null;
 }
 
 interface LastRestore {
@@ -214,6 +215,9 @@ export function rememberFocus(el: (Element & Partial<HTMLElement>) | null): Focu
     // gleich aus - gleicher Tag, gleiche Klasse, gleiches `data-action` - und
     // der Fokus landete nach dem Speichern zuverlaessig auf der ERSTEN Zeile.
     rowId: (el.closest?.('[data-id]') as HTMLElement | null)?.dataset?.id ?? null,
+    // Der Ausloeser eines Zeilenmenues (rowMenuHtml / popoverMenuHtml) traegt
+    // weder `id` noch `data-*`, aber sein eindeutiges `popovertarget` (#3736).
+    popoverTarget: el.getAttribute?.('popovertarget') ?? null,
   };
 }
 
@@ -235,6 +239,17 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   if (memo.id) {
     const byId = document.getElementById(memo.id);
     if (byId) return byId;
+  }
+  if (memo.popoverTarget) {
+    const candidates: HTMLElement[] = [];
+    for (const kandidat of document.getElementsByTagName(memo.tag) as HTMLCollectionOf<HTMLElement>) {
+      if (kandidat.getAttribute?.('popovertarget') === memo.popoverTarget) candidates.push(kandidat);
+    }
+    if (candidates.length === 1) return candidates[0];
+    // Zwei Ausloeser fuer dasselbe Menue (je Breite einer, popover-menu.ts):
+    // ueber die exakte Klasse trennen, sonst gilt es als mehrdeutig.
+    const sameClass = candidates.filter((k) => k.getAttribute?.('class') === memo.cls);
+    if (sameClass.length === 1) return sameClass[0];
   }
   const alle = Object.keys(memo.data);
   if (!alle.length && memo.rowId === null) return null;

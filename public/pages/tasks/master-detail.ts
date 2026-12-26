@@ -11,7 +11,7 @@ import { normalizeTagList } from '/utils/task-fields.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { openTaskDetail } from '/components/task-detail/index.ts';
 import { taskState, state } from './state.ts';
-import { readOnly } from './access.ts';
+import { canEditTaskDefinition, readOnly } from './access.ts';
 import { loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
 import { TASK_DETAIL_PARAM, mdRowIds, visibleMdIds, taskSig, moveSelectionOn, syncSplitHeight } from './pane-sync.ts';
 import { renderModalContent } from './dialogs/task-form.ts';
@@ -106,6 +106,34 @@ export async function openTaskSheet(id: number | string, container: HTMLElement,
     openTaskView(task, reminder, container);
   } catch {
     if (!signal?.aborted) showToast(t('tasks.loadError'), 'danger');
+  }
+}
+
+/**
+ * Direkt das Bearbeiten-Formular einer Aufgabe oeffnen (Zeilenmenue "Bearbeiten", #3736).
+ *
+ * Prueft nach dem Laden erneut `canEditTaskDefinition(task)`: wurde die Aufgabe
+ * zwischen dem Zeichnen der Liste und dem Klick gesperrt, oeffnet die
+ * Leseansicht statt eines Formulars, dessen Speichern scheitern wuerde.
+ */
+export async function openTaskEdit(id: number | string, container: HTMLElement) {
+  if (readOnly()) return;
+  try {
+    const [task, reminder] = await Promise.all([
+      loadTaskForEdit(id),
+      loadReminderForTask(id),
+    ]);
+    if (!task) {
+      showToast(t('tasks.loadError'), 'danger');
+      return;
+    }
+    if (!canEditTaskDefinition(task)) {
+      openTaskView(task, reminder, container);
+      return;
+    }
+    openTaskModal({ task, users: state.users as any, reminder }, container);
+  } catch {
+    showToast(t('tasks.loadError'), 'danger');
   }
 }
 

@@ -815,3 +815,82 @@ test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, 
     }
   });
 });
+
+test('edit-task aus dem Zeilenmenue oeffnet direkt das Formular, open-task weiter die Leseansicht (#3736)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({
+      tasks: [taskRow({ id: 7, title: 'Steuererklaerung' })],
+      answers: { '/tasks/7': { data: taskRow({ id: 7, title: 'Steuererklaerung', description: 'Belege sammeln' }) } },
+    }, async (page) => {
+      const { opened } = await antippen(page, 'edit-task');
+      assert.equal(opened, 1, 'das Formular-Modal geht direkt auf');
+      assert.equal(views.length, 0, 'die Leseansicht wird nicht vorgeschaltet');
+      const opts = /** @type {any} */ (page.opened[0]);
+      assert.equal(opts.title, 'tasks.editTask');
+      const host = page.doc.createElement('div');
+      opts.mount(host);
+      assert.equal(one(host, '#task-id').getAttribute('value'), '7');
+
+      views.length = 0;
+      const afterOpen = await antippen(page, 'open-task');
+      assert.equal(afterOpen.opened, 0, 'der Titel oeffnet kein Formular-Modal');
+      assert.equal(views.length, 1, 'der Titel oeffnet weiter die Leseansicht');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('edit-task faellt bei inzwischen gesperrter Aufgabe auf die Leseansicht zurueck (#3736)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({
+      user: { id: 2, role: 'member' },
+      tasks: [taskRow({ id: 7, created_by: 1, locked: 0 })],
+      answers: { '/tasks/7': { data: taskRow({ id: 7, created_by: 1, locked: 1 }) } },
+    }, async (page) => {
+      const { opened } = await antippen(page, 'edit-task');
+      assert.equal(opened, 0, 'fuer eine gesperrte Aufgabe oeffnet kein Formular');
+      assert.equal(views.length, 1, 'stattdessen oeffnet die Leseansicht');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('edit-task meldet Ladefehler oder fehlende Aufgabe per Toast und oeffnet nichts (#3736)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({
+      tasks: [taskRow({ id: 7 })],
+      answers: { '/tasks/7': () => { throw failure(500); } },
+    }, async (page) => {
+      const { opened } = await antippen(page, 'edit-task');
+      assert.equal(opened, 0);
+      assert.equal(views.length, 0);
+      assert.ok(page.toasts.some((x) => x[0] === 'tasks.loadError' && x[1] === 'danger'));
+    });
+
+    await withTasks({
+      tasks: [taskRow({ id: 7 })],
+      answers: { '/tasks/7': { data: null } },
+    }, async (page) => {
+      const { opened } = await antippen(page, 'edit-task');
+      assert.equal(opened, 0);
+      assert.equal(views.length, 0);
+      assert.ok(page.toasts.some((x) => x[0] === 'tasks.loadError' && x[1] === 'danger'));
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});

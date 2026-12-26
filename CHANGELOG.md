@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to skip the code. Signing in with a password and changing your passkeys ask for it as before.
 
 ### Fixed
+- **Choosing "Edit" in a task row's "More" menu opens the edit form directly** (#3736). It used to
+  open the read view first, requiring a second click on "Edit". Tapping the task title keeps
+  opening the read view. Closing or saving the form returns focus to that row's "More" button,
+  including after the list re-renders, or falls back cleanly when the row is no longer shown.
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific
   password in `.env`, the account counted as not set up. Apple's usual address is now the default;
   an address you set comes first. **Installations with name and password but no address start
