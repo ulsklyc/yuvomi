@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The overview, the reminder check and the upcoming-events list answer faster.** The server looks up
+  its time zone once and converts each appointment time once per request. Answers are unchanged.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added
