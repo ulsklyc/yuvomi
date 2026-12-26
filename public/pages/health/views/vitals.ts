@@ -142,6 +142,8 @@ async function loadPeriod() {
     if (gen !== vitals.gen) return;
     vitals.rows = mergeVitalRows(vitals.rows, withoutPendingDeletes('vitals', res.data || [], load));
     vitals.spans!.push(span);
+    // The step before may have failed; what is shown now is here.
+    if (vitalPeriodReady()) vitals.error = false;
   } catch (err) {
     // Stepped back to a held period meanwhile: nothing is missing on screen.
     if (gen !== vitals.gen || vitalPeriodReady()) return;

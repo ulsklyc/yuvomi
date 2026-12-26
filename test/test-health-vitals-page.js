@@ -555,3 +555,18 @@ test('Teile: nach zwei Personenwechseln gilt die Antwort der zweiten, auch wenn 
     assert.match(offen[0]?.path ?? '', /user_id=3&/, 'und die Seite blaettert weiter bei dieser Person');
   });
 });
+
+test('Teile: kommt der gezeigte Zeitraum noch, bleibt der Ladefehler des davor nicht stehen', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, container, zurueck, karte }) => {
+    zurueck();
+    zurueck();
+    const [november, oktober] = offen.splice(0);
+    november.scheitere(Object.assign(new Error('weg'), { status: 500 }));
+    await zug();
+    assert.match(container.textContent, /health\.vitals\.loadError/, 'der Oktober fehlt noch');
+    oktober.gib([]);
+    await zug();
+    assert.doesNotMatch(container.textContent, /health\.vitals\.loadError/);
+    assert.equal(karte(), '66');
+  });
+});
