@@ -24,6 +24,7 @@ import {
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
 import { seriesReadingZone } from '../../services/calendar-events.js';
 import { ownEventReminderMarks } from '../../services/reminder-flags.js';
+import { icloudRemovalState } from '../../services/icloud-removal.js';
 
 // The event assignment write path lives in a service so the calendar syncs reach
 // it without importing a route; re-exported here for the calendar routes.
@@ -388,6 +389,13 @@ export function refuseUploadWithoutDocumentsWrite(req, res, next) {
   return next();
 }
 
+/** @param {any} context @param {any} event */
+const icloudRemovalOf = (context, event) => {
+  const removal = context?.database && event.external_source === 'apple' ? icloudRemovalState(context.database, event) : null;
+  if (!removal) return {};
+  return removal === 'refused' ? { icloud_removal_refused: true } : { icloud_removal_pending: true };
+};
+
 /**
  * Die Absage von `refuseUploadWithoutDocumentsWrite`, auch fuer den Fall, dass
  * das Schreibrecht erst waehrend des Uploads verloren ging (#2947).
@@ -572,6 +580,8 @@ export function serializeEvent(event, context = null) {
       ? `/api/v1/documents/${documentId}/download`
       : null,
     housekeeping_visit_id: event.housekeeping_visit_id ?? null,
+    // Nur, wenn jemand den Termin aus iCloud nehmen will: es wartet, oder iCloud lehnte ab.
+    ...icloudRemovalOf(context, event),
     ...(metadata ?? {}),
     ...(reminderMarks ? { has_reminder: reminderMarks.has(reminderOwner, metadata?.recurrence_id ?? null) } : {}),
   };

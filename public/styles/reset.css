@@ -4,7 +4,7 @@
  * Abhängigkeiten: tokens.css
  */
 
-@layer legacy {
+@layer reset {
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -115,169 +115,6 @@ img, svg, video {
  * test:frontend-audit. */
 [hidden]:not([hidden="until-found"]) {
   display: none !important;
-}
-
-/* OHNE POPOVER-API BLEIBT EIN POPOVER ZU (#2107).
- *
- * Jedes Menue, das am `popover`-Attribut haengt (`.popover-menu` und die
- * Werkzeugmenues, das Kontextmenue der Dokumente, die Tooltips der
- * Notizkategorien, das Kalenderblatt des Datumsfelds), verlaesst sich fuer
- * den geschlossenen Zustand auf das UA-Blatt: `[popover] { display: none }`.
- * Ein Browser ohne die API (Chrome < 114, Firefox < 125, Safari < 17) hat
- * diese Regel nicht und verwirft jede Autorenregel mit `:popover-open` - auch
- * `.popover-menu:not(:popover-open)`, die einzige, die ein geschlossenes
- * Menue unsichtbar macht. Ergebnis: jedes Panel der Seite stand offen und fing
- * die Klicks darunter ab.
- *
- * Hier wird die UA-Regel genau dort nachgereicht, wo sie fehlt.
- * `@supports selector()` kennt schon die Mindestversion der App.
- *
- * SEIT PHASE 1a E OEFFNEN SIE AUCH DORT (Entscheidung Ulas 09.11.2026): wo die
- * API fehlt, laedt der Router `@oddbird/popover-polyfill`
- * (utils/popover-support.ts). Der kennt `:popover-open` in CSS nicht und setzt
- * am offenen Popover die Klasse `.\:popover-open`. Jede Regel der App, die ein
- * offenes Popover erst zeigt (`display`, Blende, Zeiger), steht deshalb hier
- * noch einmal als Zwilling an dieser Klasse - sonst stuende das Menue offen,
- * aber unsichtbar. Die Zwillinge haben zwei Klassen Spezifitaet und schlagen
- * damit die Grundregeln der Seitenblaetter, die spaeter laden. Der Polyfill
- * hat keinen Top-Layer: `--z-top-layer` (tokens.css) hebt das offene Popover
- * ueber Dialoge und Meldungen. Ohne Top-Layer gilt auch der Containing Block
- * der Seite: in der Desktop-Seitenleiste (`position: fixed` mit
- * `backdrop-filter`) misst sich das Kontomenue an der Leiste statt am Fenster
- * und steht 9px neben seinem Platz mit der API - vollstaendig sichtbar und
- * bedienbar (gemessen in test:built-app-browser), bewusst so gelassen
- * (#2650). test:old-browser-fallbacks verlangt fuer jede `:popover-open`-
- * Regel ihren Zwilling hier. Laedt der Polyfill nicht, traegt kein Element die
- * Klasse, und die Menues bleiben zu wie vorher.
- *
- * `[popover]` hat die Spezifitaet einer Klasse und steht im ersten Blatt nach
- * den Tokens: eine spaetere Regel, die `display` an einer Popover-Klasse setzt,
- * schluege sie. `display` an einem Popover gehoert deshalb nur unter
- * `:popover-open` (das in diesen Browsern mit der ganzen Regel wegfaellt) -
- * test:old-browser-fallbacks haelt beides fest. */
-@supports not selector(:popover-open) {
-  [popover] {
-    display: none;
-  }
-
-  [popover].\:popover-open {
-    display: block;
-    z-index: var(--z-top-layer);
-  }
-
-  .popover-menu.\:popover-open {
-    display: flex;
-  }
-
-  .filter-popover.\:popover-open,
-  .ydp-popover.\:popover-open {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-
-  /* Die Faltzeile (layout.css, "DIE FALTZEILE") bleibt mit offenem
-   * Werkzeugmenue stehen: `:not(:has(:popover-open))`. Unter dem Polyfill gilt
-   * die Pseudoklasse nicht, und ein unbekannter Selektor in `:has()` verwirft
-   * die ganze Regel (gemessen in aktuellem Chromium mit einer unbekannten
-   * Pseudoklasse) - die Zeile faltete nie. Der Zwilling fragt die Klasse ab,
-   * als eigene Regel (nie in derselben Liste wie `:popover-open`). Parste ein
-   * Browser `:has()` noch nachsichtig, gilt dort zusaetzlich die Grundregel
-   * ohne die Menue-Ausnahme; ein offenes Menue haelt die Zeile dann ueber den
-   * Fokus darin (`:not(:focus-within)`).
-   * Wo `:has()` fehlt (Firefox 115), fallen beide weg, und die Zeile bleibt
-   * stehen wie die anderen `:has()`-Details (docs/installation.md). */
-  @media (max-width: 1023px) {
-    .page-toolbar--fold-row.is-collapsed:not(:focus-within):not(:has(input:not(:placeholder-shown))):not(:has(.\:popover-open)) {
-      margin-block-end: calc(-1 * var(--fold-row-h, 0px));
-      translate: 0 calc(-1 * var(--fold-row-h, 0px));
-      pointer-events: none;
-    }
-
-    .page-toolbar--fold-row.is-collapsed:not(:focus-within):not(:has(input:not(:placeholder-shown))):not(:has(.\:popover-open)) > :is(.page-toolbar__center, .page-toolbar__actions, .page-toolbar__tools) {
-      opacity: 0;
-    }
-  }
-}
-
-/* OHNE COLOR-MIX() BLEIBT LESBAR, WAS NUR AN DER TONUNG HING (#2184).
- *
- * Chrome < 111, Firefox < 113 und Safari < 16.2 kennen color-mix() nicht -
- * darunter Wandrahmen mit einer WebView, die sich nicht aktualisieren laesst.
- * Fast jede der rund 270 Stellen traegt ein var(): die Deklaration gilt beim
- * Parsen als gueltig, gewinnt die Kaskade und faellt erst beim Berechnen auf
- * ihren Anfangswert. Eine Flaeche wird durchsichtig, ein `border` verschwindet
- * ganz; ein Zwilling davor (das dvh-Muster) wirkt deshalb nicht.
- *
- * GEZIELT, NICHT VOLLSTAENDIG (Entscheidung 25.10.2026). Die meisten Stellen
- * kosten dort nur Tonung - das ist die Zusage "startet, schlichter" der
- * Browser-Tabelle (docs/installation.md). Hier steht nur, was Information
- * verliert: Schrift, die ohne ihre Flaeche unlesbar wird, eine Auswahl, die
- * nur an der Tonung hing, eine Flaeche, die Inhalt verdecken muss, eine vom
- * Nutzer gewaehlte Farbe ohne andere Spur, eine leere Checkbox ohne Rand.
- * Kalendertermine behalten ihre farbige Kante, Segmente und Reiter ihre eigene
- * Flaeche - die stehen bewusst nicht hier.
- *
- * Nur Token-Werte, keine neue Farbe: Vollton statt Abdunklung, die Tints
- * --color-accent-subtle/-light statt der Modultonung (wie unter
- * prefers-reduced-transparency in glass.css), ein Ring in der Nutzerfarbe
- * statt ihrer Tonung. `:root ` davor, weil die Modulblaetter spaeter laden und
- * ihre color-mix-Regel bei gleicher Spezifitaet gewaenne. Wer color-mix()
- * kennt, sieht den Block nicht. Liste und Wirkung haelt
- * test:old-browser-fallbacks (COLOR_MIX_FALLBACKS). */
-@supports not (color: color-mix(in srgb, red, red)) {
-  /* Schrift auf einer Fuellung. Den Primaerknopf traegt sein Token
-   * (--btn-primary-fill, tokens.css). */
-  :root .page-fab:not(.page-fab--docked) {
-    background-color: var(--color-accent);
-  }
-
-  :root .toast:not(.toast--danger):not(.toast--warning),
-  :root .list-bulkbar {
-    background-color: var(--toast-bg);
-  }
-
-  :root .month-day__holiday,
-  :root .allday-holiday {
-    background: var(--holi-color);
-  }
-
-  /* Flaechen, die Inhalt verdecken. */
-  :root .search-overlay {
-    background-color: var(--color-bg);
-  }
-
-  @media (min-width: 768px) {
-    :root .search-overlay {
-      background-color: var(--color-overlay-glass);
-    }
-  }
-
-  /* Auswahl, die nur an der Tonung hing. */
-  :root .search-result[aria-selected="true"] {
-    background-color: var(--color-accent-subtle);
-  }
-
-  @container module-surface (min-width: 65rem) {
-    :root .split-view [data-md-id].is-selected {
-      background-color: var(--color-accent-subtle);
-    }
-  }
-
-  :root .filter-chip--active {
-    background-color: var(--color-accent-light);
-    border-color: var(--color-accent);
-  }
-
-  :root .dashboard .note-item {
-    background-color: var(--color-fill-well);
-    box-shadow: inset 0 0 0 1.5px var(--note-color, var(--module-notes));
-  }
-
-  /* Die offene Checkbox einer Notiz-Checkliste. */
-  :root .note-md-box {
-    border: 1px solid var(--color-border-control);
-  }
 }
 
 /* `color: inherit` ist hier die WICHTIGSTE Zeile, und sie hat gefehlt: `a` und
@@ -432,14 +269,169 @@ h1, h2, h3, h4, h5, h6 {
   white-space: nowrap;
   border: 0;
 }
-} /* @layer legacy */
+} /* @layer reset */
+
+@layer components {
+/* OHNE POPOVER-API BLEIBT EIN POPOVER ZU (#2107).
+ *
+ * Jedes Menue, das am `popover`-Attribut haengt (`.popover-menu` und die
+ * Werkzeugmenues, das Kontextmenue der Dokumente, die Tooltips der
+ * Notizkategorien, das Kalenderblatt des Datumsfelds), verlaesst sich fuer
+ * den geschlossenen Zustand auf das UA-Blatt: `[popover] { display: none }`.
+ * Ein Browser ohne die API (Chrome < 114, Firefox < 125, Safari < 17) hat
+ * diese Regel nicht und verwirft jede Autorenregel mit `:popover-open` - auch
+ * `.popover-menu:not(:popover-open)`, die einzige, die ein geschlossenes
+ * Menue unsichtbar macht. Ergebnis: jedes Panel der Seite stand offen und fing
+ * die Klicks darunter ab.
+ *
+ * Hier wird die UA-Regel genau dort nachgereicht, wo sie fehlt.
+ * `@supports selector()` kennt schon die Mindestversion der App.
+ *
+ * SEIT PHASE 1a E OEFFNEN SIE AUCH DORT (Entscheidung Ulas 09.11.2026): wo die
+ * API fehlt, laedt der Router `@oddbird/popover-polyfill`
+ * (utils/popover-support.ts). Der kennt `:popover-open` in CSS nicht und setzt
+ * am offenen Popover die Klasse `.\:popover-open`. Jede Regel der App, die ein
+ * offenes Popover erst zeigt (`display`, Blende, Zeiger), steht deshalb hier
+ * noch einmal als Zwilling an dieser Klasse - sonst stuende das Menue offen,
+ * aber unsichtbar. Die Zwillinge haben zwei Klassen Spezifitaet und schlagen
+ * damit die Grundregeln der Seitenblaetter, die spaeter laden. Der Polyfill
+ * hat keinen Top-Layer: `--z-top-layer` (tokens.css) hebt das offene Popover
+ * ueber Dialoge und Meldungen. Ohne Top-Layer gilt auch der Containing Block
+ * der Seite: in der Desktop-Seitenleiste (`position: fixed` mit
+ * `backdrop-filter`) misst sich das Kontomenue an der Leiste statt am Fenster
+ * und steht 9px neben seinem Platz mit der API - vollstaendig sichtbar und
+ * bedienbar (gemessen in test:built-app-browser), bewusst so gelassen
+ * (#2650). test:old-browser-fallbacks verlangt fuer jede `:popover-open`-
+ * Regel ihren Zwilling hier. Laedt der Polyfill nicht, traegt kein Element die
+ * Klasse, und die Menues bleiben zu wie vorher.
+ *
+ * `[popover]` hat die Spezifitaet einer Klasse und steht im ersten Blatt nach
+ * den Tokens: eine spaetere Regel, die `display` an einer Popover-Klasse setzt,
+ * schluege sie. `display` an einem Popover gehoert deshalb nur unter
+ * `:popover-open` (das in diesen Browsern mit der ganzen Regel wegfaellt) -
+ * test:old-browser-fallbacks haelt beides fest. */
+@supports not selector(:popover-open) {
+  [popover] {
+    display: none;
+  }
+
+  [popover].\:popover-open {
+    display: block;
+    z-index: var(--z-top-layer);
+  }
+
+  .popover-menu.\:popover-open {
+    display: flex;
+  }
+
+  .filter-popover.\:popover-open,
+  .ydp-popover.\:popover-open {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  /* Die Faltzeile (layout.css, "DIE FALTZEILE") bleibt mit offenem
+   * Werkzeugmenue stehen: `:not(:has(:popover-open))`. Unter dem Polyfill gilt
+   * die Pseudoklasse nicht, und ein unbekannter Selektor in `:has()` verwirft
+   * die ganze Regel (gemessen in aktuellem Chromium mit einer unbekannten
+   * Pseudoklasse) - die Zeile faltete nie. Der Zwilling fragt die Klasse ab,
+   * als eigene Regel (nie in derselben Liste wie `:popover-open`). Parste ein
+   * Browser `:has()` noch nachsichtig, gilt dort zusaetzlich die Grundregel
+   * ohne die Menue-Ausnahme; ein offenes Menue haelt die Zeile dann ueber den
+   * Fokus darin (`:not(:focus-within)`).
+   * Wo `:has()` fehlt (Firefox 115), fallen beide weg, und die Zeile bleibt
+   * stehen wie die anderen `:has()`-Details (docs/installation.md). */
+  @media (max-width: 1023px) {
+    .page-toolbar--fold-row.is-collapsed:not(:focus-within):not(:has(input:not(:placeholder-shown))):not(:has(.\:popover-open)) {
+      margin-block-end: calc(-1 * var(--fold-row-h, 0px));
+      translate: 0 calc(-1 * var(--fold-row-h, 0px));
+      pointer-events: none;
+    }
+
+    .page-toolbar--fold-row.is-collapsed:not(:focus-within):not(:has(input:not(:placeholder-shown))):not(:has(.\:popover-open)) > :is(.page-toolbar__center, .page-toolbar__actions, .page-toolbar__tools) {
+      opacity: 0;
+    }
+  }
+}
+
+/* OHNE COLOR-MIX() BLEIBT LESBAR, WAS NUR AN DER TONUNG HING (#2184).
+ *
+ * Chrome < 111, Firefox < 113 und Safari < 16.2 kennen color-mix() nicht -
+ * darunter Wandrahmen mit einer WebView, die sich nicht aktualisieren laesst.
+ * Fast jede der rund 270 Stellen traegt ein var(): die Deklaration gilt beim
+ * Parsen als gueltig, gewinnt die Kaskade und faellt erst beim Berechnen auf
+ * ihren Anfangswert. Eine Flaeche wird durchsichtig, ein `border` verschwindet
+ * ganz; ein Zwilling davor (das dvh-Muster) wirkt deshalb nicht.
+ *
+ * GEZIELT, NICHT VOLLSTAENDIG (Entscheidung 25.10.2026). Die meisten Stellen
+ * kosten dort nur Tonung - das ist die Zusage "startet, schlichter" der
+ * Browser-Tabelle (docs/installation.md). Hier steht nur, was Information
+ * verliert: Schrift, die ohne ihre Flaeche unlesbar wird, eine Auswahl, die
+ * nur an der Tonung hing, eine Flaeche, die Inhalt verdecken muss, eine vom
+ * Nutzer gewaehlte Farbe ohne andere Spur, eine leere Checkbox ohne Rand.
+ * Kalendertermine behalten ihre farbige Kante, Segmente und Reiter ihre eigene
+ * Flaeche - die stehen bewusst nicht hier.
+ *
+ * Nur Token-Werte, keine neue Farbe: Vollton statt Abdunklung, die Tints
+ * --color-accent-subtle/-light statt der Modultonung (wie unter
+ * prefers-reduced-transparency in glass.css), ein Ring in der Nutzerfarbe
+ * statt ihrer Tonung. `:root ` davor, weil die Modulblaetter spaeter laden und
+ * ihre color-mix-Regel bei gleicher Spezifitaet gewaenne. Wer color-mix()
+ * kennt, sieht den Block nicht. Liste und Wirkung haelt
+ * test:old-browser-fallbacks (COLOR_MIX_FALLBACKS). */
+@supports not (color: color-mix(in srgb, red, red)) {
+  /* Schrift auf einer Fuellung. Den Primaerknopf traegt sein Token
+   * (--btn-primary-fill, tokens.css). */
+  :root .page-fab:not(.page-fab--docked) {
+    background-color: var(--color-accent);
+  }
+
+  :root .toast:not(.toast--danger):not(.toast--warning),
+  :root .list-bulkbar {
+    background-color: var(--toast-bg);
+  }
+
+  /* Flaechen, die Inhalt verdecken. */
+  :root .search-overlay {
+    background-color: var(--color-bg);
+  }
+
+  @media (min-width: 768px) {
+    :root .search-overlay {
+      background-color: var(--color-overlay-glass);
+    }
+  }
+
+  /* Auswahl, die nur an der Tonung hing. */
+  :root .search-result[aria-selected="true"] {
+    background-color: var(--color-accent-subtle);
+  }
+
+  @container module-surface (min-width: 65rem) {
+    :root .split-view [data-md-id].is-selected {
+      background-color: var(--color-accent-subtle);
+    }
+  }
+
+  :root .filter-chip--active {
+    background-color: var(--color-accent-light);
+    border-color: var(--color-accent);
+  }
+
+  /* Die offene Checkbox einer Notiz-Checkliste. */
+  :root .note-md-box {
+    border: 1px solid var(--color-border-control);
+  }
+}
+} /* @layer components */
 
 /* DIE RUECKFAELLE DER SEITENBLAETTER IN `@layer pages` (Phase 4, Dokumente PR 2b,
  * Geteilte Ausgaben PR 2, Aufgaben PR 2b, Kontakte PR 2, Notizen PR 2, Budget PR 2c,
  * Schichtplan PR 2c).
  * Ein Rueckfall schlaegt seine Quelle ueber die Spezifitaet (`:root` davor) - das
  * geht nur in derselben Schicht: steht das Seitenblatt in `pages`, gewaenne seine
- * Regel gegen jeden Rueckfall aus `legacy`, und `color-mix()` mit `var()` fiele
+ * Regel gegen jeden Rueckfall aus `components`, und `color-mix()` mit `var()` fiele
  * erst beim Berechnen weg (durchsichtig), der Popover-Zwilling verloere gegen
  * die geschlossene Grundregel (offen, aber unsichtbar). Darum stehen sie hier,
  * im selben Blatt wie alle Rueckfaelle, aber in der Schicht ihrer Quelle.
@@ -455,6 +447,23 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 @supports not (color: color-mix(in srgb, red, red)) {
+  :root .month-day__holiday,
+  :root .allday-holiday {
+    background: var(--holi-color);
+  }
+
+  :root .dashboard .note-item {
+    background-color: var(--color-fill-well);
+    box-shadow: inset 0 0 0 1.5px var(--note-color, var(--module-notes));
+  }
+
+  /* Its source drops the shadow under the pointer (glass.css). */
+  @media (hover: hover) {
+    :root .dashboard .note-item:hover {
+      box-shadow: none;
+    }
+  }
+
   :root .dms-result__open {
     background: var(--color-text-secondary);
   }

@@ -211,7 +211,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
   targetRouter.post('/passkeys/login/verify', loginLimiter, passkeyOrigin, validateRequest(), async (req: PasskeyRequest, res: PasskeyResponse) => {
     try {
       if (req.session.passkeyFlow !== true) throw new passkeys.PasskeyVerificationError('challenge_invalid');
-      const { userId } = await passkeys.finishAuthentication(db.get(), req.sessionID, req.body?.credential);
+      const { userId, userVerified, createdAt } = await passkeys.finishAuthentication(db.get(), req.sessionID, req.body?.credential);
       const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(userId);
       if (!user || !canSignIn(db.get(), userId)) {
         log.warn('Passkey sign-in failed', { ip: req.ip, reason: 'account_cannot_sign_in', operation: 'login' });
@@ -221,7 +221,13 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
         log.warn('Passkey sign-in failed', { ip: req.ip, reason: 'passkey_policy', operation: 'login' });
         return res.status(403).json({ error: 'Native sign-in is disabled.', code: 403, reason: 'passkey_policy' });
       }
-      if (twoFactor.isEnabled(db.get(), user.id)) {
+      // A passkey whose user verification the server confirmed is possession plus
+      // PIN or biometrics, so it replaces the code at sign-in (#3568), if it was added
+      // while two-factor was on: adding it took a code then. Otherwise the code stays
+      // due. The session does not record a second-factor proof: changing passkeys
+      // still asks for the code (`recentPasskeyProof`).
+      if (twoFactor.isEnabled(db.get(), user.id)
+        && !(userVerified && twoFactor.wasEnabledBefore(db.get(), user.id, createdAt))) {
         await beginPendingTwoFactor(req, user);
         return res.json({
           twoFactorRequired: true,
