@@ -2327,13 +2327,13 @@ test('CardDAV-Konto anlegen: eine Absage des Servers kommt als Meldung an, nicht
 test('Kontosuche: eine fruehere 404 ueberdeckt keinen spaeteren Netzfehler', async () => {
   const { createCalDAVClient } = await import('../server/utils/caldav-client.js');
   const { remoteFailure } = await import('../server/utils/http.js');
-  const realFetch = globalThis.fetch;
+  const { _setRemoteFetch } = await import('../server/utils/remote-fetch.js');
   let calls = 0;
-  globalThis.fetch = async () => {
+  _setRemoteFetch(async () => {
     calls += 1;
     if (calls === 1) return new Response('', { status: 404, statusText: 'Not Found' });
     throw new TypeError('fetch failed', { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
-  };
+  });
   try {
     const err = await createCalDAVClient({ caldav_url: 'https://dav.example.invalid/', username: 'u', password: 'p' })
       .then(() => null, (e) => e);
@@ -2341,6 +2341,6 @@ test('Kontosuche: eine fruehere 404 ueberdeckt keinen spaeteren Netzfehler', asy
     assert.ok(calls >= 2, `die zweite Anfrage lief (${calls})`);
     assert.deepEqual(remoteFailure(err), { reason: 'remote_unreachable', detail: 'ECONNRESET' });
   } finally {
-    globalThis.fetch = realFetch;
+    _setRemoteFetch(null);
   }
 });

@@ -7,7 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Taking from the pantry again after a failed try keeps a quantity change made meanwhile** (#3339).
+  When the first try had taken nothing, "Take" worked the second time, but a change made with plus or
+  minus in between was dropped with a notice. A change that is on its way while you close the page is
+  now also sent again when the page had just re-read the stock.
+
+## [2.103.0] - 2026-12-27
+
 ### Changed
+- **The Apple Calendar connection uploads only events that all family members can see.** Private
+  events and events for assignees only stay in Yuvomi. To have such events on your own devices, add
+  your calendar server as a CalDAV account and choose it as the event's sync target.
+- **An event that is already in iCloud can be removed there.** It stays in iCloud when you limit who
+  can see it, and the event form then offers to remove it; the event itself stays in Yuvomi. An
+  occurrence that is changed on a device now takes over who can see its series, when that is not
+  everyone.
+- **A calendar, contact or document server on a public address can no longer forward to a name in
+  your home network.** If yours does, enter the home network address itself in the account. Files
+  above 128 MB are no longer fetched from Paperless-ngx or Papra, and a server name with both a
+  public and a private address is contacted only at the private one.
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
   sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
@@ -42,10 +61,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   notification was still on screen, those browsers replaced it silently.
 - **The buttons that revoke access say what they end** (#3699). In Settings, each names its API token
   or wall tablet for screen readers, and the question before a tablet is cut off names it too.
-- **Taking from the pantry again after a failed try keeps a quantity change made meanwhile** (#3339).
-  When the first try had taken nothing, "Take" worked the second time, but a change made with plus or
-  minus in between was dropped with a notice. A change that is on its way while you close the page is
-  now also sent again when the page had just re-read the stock.
 - **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
   in Health and the row of today's birthday now show the same surface under the pointer as every
   other row, and today's birthday also shows the press. On a phone-sized window the details button
@@ -53,6 +68,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Four warnings are easier to read in the light theme.** The overlapping-shifts note in the calendar
   header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
   Caps Lock note at sign-in use a darker warning tone.
+
+### Security
+- **Connections to calendar, contact and document servers check the address of every connection,
+  redirects included.** A server on a public address can no longer send Yuvomi into the home
+  network, link-local addresses are never contacted, and an account entered with `https` is never
+  asked over `http`. Servers in the home network keep working as before.
 
 ## [2.102.0] - 2026-12-26
 
