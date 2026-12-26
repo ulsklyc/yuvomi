@@ -24,8 +24,9 @@ or biometric data. Your authenticator or password manager manages the private ke
    Enter a fresh TOTP or unused recovery code as well if two-factor authentication
    is enabled. Your name input is kept and the pending action continues after confirmation.
    SSO-only accounts must still use their normal SSO sign-in.
-4. Sign out and choose **Sign in with a passkey**. No username is needed. If your
-   account has two-factor authentication enabled, then enter a TOTP or recovery code.
+4. Sign out and choose **Sign in with a passkey**. No username is needed. With
+   two-factor authentication on, a passkey you added after turning it on also replaces the
+   code. A passkey from before still asks for it; remove it and add it again to change that.
 
 You can register up to ten passkeys per account. Use more than one authenticator
 or a passkey provider with a recovery mechanism you understand. Keep your existing
@@ -41,7 +42,8 @@ just as native password sign-in is; the existing external-expense guest exceptio
 still applies. Accounts explicitly configured as SSO-only also cannot enroll or
 use native passkeys, independently of the household-wide switch. A passkey does not
 bypass account deactivation, access restrictions or the SSO-only policy. The
-configured two-factor step applies to passkey, password and SSO sign-in.
+configured two-factor step applies to password and SSO sign-in, and to passkeys added
+before it was turned on.
 Shared-expense guests cannot manage passkeys. A browser with an existing guest
 session can still start a fresh passkey sign-in, which requires valid credential
 proof before changing the signed-in identity. Native device credentials, scoped

@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Agenda-Ansicht
  * -------------------------------------------------------- */
@@ -66,6 +66,13 @@
    * davon, ob überhaupt ein FAB da war - am Zeiger ist er in der Agenda
    * ausgeblendet (`.toolbar-new-btn`), dort waren es 80px für nichts. */
   --scrollport-pad: var(--space-2);
+}
+
+/* In the shell the bottom is the tail of the scrollport. The condition is the one of its rule
+ * (`.app-shell .page-scrollport`, layout/mobile-frame.css): where that rule does not apply, outside
+ * the shell or in a browser without `:has()`, the padding above stays. */
+.app-shell .agenda-view:not(:has(.page-scrollport)) {
+  padding-block-end: revert-layer;
 }
 
 /* Liste + Detail der Agenda (R10 L5; Baustein utils/master-detail.ts). Die

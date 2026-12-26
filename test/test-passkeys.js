@@ -311,14 +311,15 @@ test('HTTP enrollment and sign-in preserve CSRF, session, policy, account and 2F
     assert.ok(normalSession.cookie.originalMaxAge > 5 * 60_000, 'successful proof starts the normal session lifetime');
     assert.equal((await route('/me')).data.user.id,person.id);
     const row = passkeys.list(database,person.id)[0];
-    // A verified passkey must go through the existing second-factor challenge.
+    // A verified passkey is both factors at sign-in (#3568), but no proof of the code itself.
     database.prepare("INSERT INTO user_totp (user_id, secret, confirmed_at) VALUES (?, 'JBSWY3DPEHPK3PXP', '2026-01-01')").run(person.id);
     await route('/logout','POST',{});
     let next = (await route('/passkeys/login/options','POST',{})).data.data;
     response = await route('/passkeys/login/verify','POST',{credential:assertion(next,device,options.user.id,{counter:2})});
     assert.equal(response.status,200);
-    assert.equal(response.data.twoFactorRequired,true);
-    assert.equal((await route('/me')).status,401);
+    assert.equal(response.data.twoFactorRequired,undefined);
+    assert.equal(response.data.user.id,person.id);
+    assert.equal((await route('/me')).data.user.id,person.id);
     assert.equal((await call('/__test/proof')).data.mfaVerifiedAt,undefined);
     await route('/logout','POST',{});
     database.prepare('DELETE FROM user_totp WHERE user_id = ?').run(person.id);
@@ -610,7 +611,7 @@ test('removing a passkey ends other sessions while preserving the current sessio
 });
 
 
-test('enabling TOTP retains passkeys and challenges both password and passkey sign-in', async () => {
+test('#3568: with TOTP on, only a passkey added since then signs in without a code; a password and changing passkeys still need it', async () => {
   const { hashPassword } = await import('../server/utils/password.js');
   const { generateCode } = await import('../server/utils/totp.js');
   const person = user(); const password = 'Parallel-MFA-password-123!';
@@ -640,14 +641,66 @@ test('enabling TOTP retains passkeys and challenges both password and passkey si
     options=(await first.route('/passkeys/login/options','POST',{})).data.data;
     response=await first.route('/passkeys/login/verify','POST',{credential:assertion(options,own.device,own.handle)});
     assert.equal(response.status,200);
-    assert.equal(response.data.twoFactorRequired,true);
+    // It was added before two-factor was on, so no code ever stood behind it.
+    assert.equal(response.data.twoFactorRequired,true,'an older passkey still needs the code');
     assert.equal((await first.route('/me')).status,401);
-    assert.equal((await first.call('/__test/proof')).data.mfaVerifiedAt,undefined);
     assert.equal((await first.route('/2fa/verify','POST',{code:totp})).status,401,'a used code cannot complete sign-in');
     assert.equal((await first.route('/2fa/verify','POST',{code:enabled.data.data.recovery_codes[0]})).status,200);
-    assert.equal((await first.route('/me')).data.user.id,person.id);
     assert.ok((await first.call('/__test/proof')).data.mfaVerifiedAt);
+    const fresh=authenticator();
+    options=(await first.route('/passkeys/register/options','POST',{})).data.data;
+    assert.equal((await first.route('/passkeys/register/verify','POST',{credential:registration(options,fresh),name:'Added with a code'})).status,200);
+    // Added in the same second as the setup counts as older; the clock of the test is that fast.
+    const signIn=async(/** @type {any} */ device,/** @type {number} */ counter)=>{
+      await first.route('/logout','POST',{});
+      const asked=(await first.route('/passkeys/login/options','POST',{})).data.data;
+      return first.route('/passkeys/login/verify','POST',{credential:assertion(asked,device,own.handle,{counter})});
+    };
+    database.prepare('UPDATE user_totp SET confirmed_at=(SELECT created_at FROM user_passkeys WHERE credential_id=?) WHERE user_id=?').run(fresh.id,person.id);
+    assert.equal((await signIn(fresh,1)).data.twoFactorRequired,true);
+    database.prepare("UPDATE user_totp SET confirmed_at='2026-01-02T00:00:00Z' WHERE user_id=?").run(person.id);
+    database.prepare("UPDATE user_passkeys SET created_at='2026-01-01T00:00:00Z' WHERE credential_id=?").run(own.device.id);
+    assert.equal((await signIn(own.device,2)).data.twoFactorRequired,true);
+    response=await signIn(fresh,2);
+    assert.equal(response.data.twoFactorRequired,undefined,'the verified passkey replaces the code');
+    assert.equal((await first.route('/me')).data.user.id,person.id);
+    assert.equal((await first.call('/__test/proof')).data.mfaVerifiedAt,undefined,'no code was given, so none is recorded');
+    // The session is seconds old, and still no way to change a passkey without the code.
+    assert.equal((await first.route('/passkeys/register/options','POST',{})).data.reason,'passkey_reauth_required');
+    assert.equal((await first.route(`/passkeys/${passkeys.list(database,person.id)[0].id}`,'DELETE',{})).data.reason,'passkey_reauth_required');
+    options=(await first.route('/passkeys/reauth/options','POST',{})).data.data;
+    assert.equal((await first.route('/passkeys/reauth/verify','POST',{method:'passkey',credential:assertion(options,fresh,null,{counter:3})})).status,400);
+    options=(await first.route('/passkeys/reauth/options','POST',{})).data.data;
+    assert.equal((await first.route('/passkeys/reauth/verify','POST',{method:'passkey',credential:assertion(options,fresh,null,{counter:4}),code:enabled.data.data.recovery_codes[1]})).status,200);
+    assert.ok((await first.call('/__test/proof')).data.mfaVerifiedAt);
+    assert.equal((await first.route('/passkeys/register/options','POST',{})).status,200);
   } finally {await first.close();await other.close();}
+});
+
+test('#3568: a household that requires two-factor keeps requiring it after a passkey sign-in', async () => {
+  const twoFactor = await import('../server/services/two-factor.js');
+  const { hashPassword } = await import('../server/utils/password.js');
+  const { generateCode } = await import('../server/utils/totp.js');
+  const person = user(); const password = 'Household-duty-password-123!';
+  database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password), person.id);
+  const own = await enroll(person);
+  const {route,close} = await httpFixture();
+  twoFactor.setRequiredForHousehold(database, true);
+  try {
+    let options=(await route('/passkeys/login/options','POST',{})).data.data;
+    assert.equal((await route('/passkeys/login/verify','POST',{credential:assertion(options,own.device,own.handle)})).status,200);
+    let status=(await route('/2fa')).data.data;
+    assert.equal(status.required,true); assert.equal(status.enabled,false,'the passkey does not count as set-up two-factor');
+    const setup=(await route('/2fa/setup','POST',{})).data.data;
+    assert.equal((await route('/2fa/enable','POST',{code:generateCode(setup.secret,Date.now())})).status,200);
+    await route('/logout','POST',{});
+    options=(await route('/passkeys/login/options','POST',{})).data.data;
+    database.prepare("UPDATE user_totp SET confirmed_at='2026-01-01T00:00:00Z' WHERE user_id=?").run(person.id);
+    assert.equal((await route('/passkeys/login/verify','POST',{credential:assertion(options,own.device,own.handle,{counter:2})})).data.user.id,person.id);
+    status=(await route('/2fa')).data.data;
+    assert.equal(status.required,true); assert.equal(status.enabled,true);
+    assert.equal((await route('/2fa/disable','POST',{password,code:generateCode(setup.secret,Date.now()+30_000)})).status,403,'it cannot be switched off');
+  } finally {twoFactor.setRequiredForHousehold(database,false);await close();}
 });
 
 test('removing a passkey asks for the fresh proof before it reads the request: a malformed id without it is 403, not 400', async () => {
@@ -1059,6 +1112,34 @@ test('history and push reflect only committed changes for the affected account',
   } finally {
     await owner.close();
     await other.close();
+  }
+});
+
+// #3311: iPadOS Safari meldet sich als "Macintosh". Wo der User-Agent den Mac
+// nicht beweist, steht nur "Apple" im Verlauf.
+test('#3311: a Macintosh user agent is macOS only when the browser proves a Mac', async () => {
+  const { listSignInChanges, recordSignInChange } = await import('../server/services/sign-in-changes.js');
+  const person = user();
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ';
+  const webkit = `${mac}AppleWebKit/605.1.15 (KHTML, like Gecko) `;
+  const blink = `${mac}AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36`;
+  const cases = [
+    // Safari on a Mac and on an iPad send the same string, and so does a home screen app.
+    [`${webkit}Version/18.1 Safari/605.1.15`, 'Apple'],
+    [webkit.trim(), 'Apple'],
+    // Browsers on iPadOS asking for the desktop site.
+    [`${webkit}CriOS/131.0.0.0 Mobile/15E148 Safari/604.1`, 'Apple'],
+    [`${webkit}FxiOS/133.0 Mobile/15E148 Safari/605.1.15`, 'Apple'],
+    [`${webkit}Version/18.0 Safari/605.1.15 EdgiOS/131.0`, 'Apple'],
+    // Chromium and Gecko engines do not exist on iPadOS.
+    [blink, 'macOS'],
+    [`${blink} Edg/131.0.0.0`, 'macOS'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0', 'macOS'],
+    ['Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', 'iPad'],
+  ];
+  for (const [userAgent, device] of cases) {
+    recordSignInChange(database, person.id, 'password_changed', userAgent);
+    assert.equal(listSignInChanges(database, person.id)[0].device, device, userAgent);
   }
 });
 

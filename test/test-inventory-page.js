@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withInventory, itemRow, ITEMS, settle } from './inventory-harness.js';
-import { markupOf } from './lit-markup.js';
+import { inLitDocument, litDocument, markupOf } from './lit-markup.js';
 import { parseHtml, select } from './fake-dom.js';
 import { sheet, token, px, DESKTOP, PHONE } from './css-cascade.js';
 
@@ -334,23 +334,17 @@ test('E3: am Desktop steht die Detailspalte immer - das Inventar verbirgt sie ni
 });
 
 test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt', async () => {
-  const { installMiniDom, MiniElement } = await import('./mini-dom.js');
-  /** @type {string} */
   let paneHtml = '';
   await withInventory({}, async ({ inventory }) => {
-    const restore = installMiniDom();
-    const hadHtmlElement = 'HTMLElement' in globalThis;
-    const savedHtmlElement = globalThis.HTMLElement;
-    globalThis.HTMLElement = /** @type {any} */ (MiniElement);
+    const { bodyMarkup } = await import('../public/components/detail-view/rows.ts');
+    const saved = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
+    Object.defineProperty(globalThis, 'HTMLElement', { value: litDocument.createElement('div').constructor, configurable: true, writable: true });
     try {
-      const dv = await import('../public/components/detail-view.ts');
-      const pane = globalThis.document.createElement('div');
       const item = { ...itemRow(), notes: 'Ecke links' };
-      dv.openDetailView({ title: 'Fernseher', pane, rowLayout: 'inline', sections: inventory.renderItemDetail(item, { timeline: [] }, () => {}, false) });
-      paneHtml = pane.outerHTML;
+      const sections = inLitDocument(() => inventory.renderItemDetail(item, { timeline: [] }, () => {}, false));
+      paneHtml = markupOf(bodyMarkup({ rowLayout: 'inline', sections }));
     } finally {
-      restore();
-      if (hadHtmlElement) globalThis.HTMLElement = savedHtmlElement; else delete /** @type {any} */ (globalThis).HTMLElement;
+      if (saved) Object.defineProperty(globalThis, 'HTMLElement', saved); else delete /** @type {any} */ (globalThis).HTMLElement;
     }
   });
   const tree = parseHtml(`<div class="inventory-page">${paneHtml}</div>`);
@@ -368,4 +362,42 @@ test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt'
   // `:has(> .detail-row__text > .detail-row__value:not(span))` - mehrstufig,
   // das rechnet test/css-cascade.js nicht. Sie haelt der Stil-Master des
   // Golden Master (grid-column-start/-end je Element der Detailspalte).
+});
+
+// Betraege aus der Zeit der festen Schrittweite 0,01 passen nicht immer ins Raster ihrer Waehrung: eine
+// unbedingte Pruefung sperrte an solchen Gegenstaenden auch Name und Notiz.
+test('Kaufpreis: ein Bestand neben dem Raster bleibt unangetastet speicherbar, neu getippt oder gruppiert wird er am Feld abgewiesen', async () => {
+  for (const [typed, ok] of /** @type {const} */ ([[null, true], ['7,891', false], ['1.200', false]])) {
+    /** @type {string[]} */
+    const fields = [];
+    const globals = { __reportFieldError: (/** @type {any} */ el) => { fields.push(String(el?.id)); } };
+    await withInventory({ items: [itemRow({ purchase_price: 12.345 })], globals }, async (page) => {
+      page.inventory.openItemModal('edit', page.state.items[0]);
+      const config = page.opened.at(-1);
+      page.doc.body.insertAdjacentHTML('beforeend', '<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body"></div></div></div>');
+      const panel = /** @type {any} */ (page.doc.querySelector('.modal-panel'));
+      config.mount(panel.querySelector('.modal-panel__body'));
+      config.onSave(panel);
+      const price = panel.querySelector('#inv-purchase-price');
+      assert.equal(price.value, '12,345', 'ungerundet im Feld');
+      if (typed) price.value = typed;
+      const before = page.asked.length;
+      panel.querySelector('#inv-save').click();
+      await settle(20);
+      const put = page.asked.slice(before).filter((/** @type {string} */ a) => /^PUT /.test(a));
+      assert.deepEqual([fields, put.length], ok ? [[], 1] : [['inv-purchase-price'], 0], String(typed ?? 'unangetastet'));
+    });
+  }
+});
+
+// Critique R21 S9b: der Kaufpreis stand regulaer und sekundaer - ein Betrag traegt ueberall dasselbe Gewicht.
+test('Kaufpreis in der Zeile: semibold und in Textfarbe wie jeder Betrag', async () => {
+  await withInventory({ items: [itemRow({ purchase_price: 12.5 })] }, (page) => {
+    const price = page.container.querySelector('.inventory-row__value');
+    assert.ok(price, 'die Zeile zeigt den Preis');
+    for (const env of [PHONE, DESKTOP]) {
+      assert.equal(css.value(price, 'font-weight', { env }), token('--font-weight-semibold'));
+      assert.ok([null, token('--color-text-primary')].includes(css.value(price, 'color', { env })), 'keine leisere Farbe');
+    }
+  });
 });

@@ -148,6 +148,14 @@ async function openSubscriptions(subs, role = 'admin') {
 }
 const ROW = '#ics-accounts li';
 
+/** Edit and Delete stand behind the row's "More" button (#1800). @param {'edit-subscription' | 'delete-subscription'} action */
+async function chooseInMenu(action) {
+  await sheet.click(`${ROW} .popover-menu__trigger`);
+  const entry = `${ROW} .popover-menu:popover-open [data-action="${action}"]`;
+  await sheet.until('the menu opens', (sel) => document.querySelector(sel), entry);
+  await sheet.click(entry);
+}
+
 test('a calendar is subscribed to from the sheet, by every member, and its state stands in the list', async () => {
   await openSubscriptions([], 'member');
   await sheet.says('#ics-accounts', await sheet.t('settings.ics.empty'));
@@ -176,16 +184,17 @@ test('a calendar is subscribed to from the sheet, by every member, and its state
 test('a subscription is synced, renamed and removed from its row; a removal asks first', async () => {
   await openSubscriptions([HOLIDAYS]);
   assert.ok((await sheet.see(ROW)).text.includes('Feiertage <b>'), 'the name is text');
-  const buttons = await sheet.page.$$eval(`${ROW} button`, (all) => all.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim()));
-  assert.deepEqual(buttons, [await sheet.t('settings.ics.actions.syncNamed', { name: HOLIDAYS.name }), await sheet.t('common.editNamed', { name: HOLIDAYS.name }), await sheet.t('common.deleteNamed', { name: HOLIDAYS.name })]);
-  const action = (/** @type {number} */ n) => sheet.click(`${ROW} button`, n);
+  const buttons = await sheet.page.$$eval(`${ROW} button`, (all) => all.filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label')));
+  assert.deepEqual(buttons, [await sheet.t('settings.ics.actions.syncNamed', { name: HOLIDAYS.name }), await sheet.t('common.moreActionsNamed', { name: HOLIDAYS.name })]);
+  const entries = await sheet.page.$$eval(`${ROW} [role="menuitem"]`, (all) => all.map((b) => b.textContent?.trim()));
+  assert.deepEqual(entries, [await sheet.t('common.edit'), await sheet.t('common.delete')]);
   sheet.answer('POST /calendar/subscriptions/4/sync', { data: { ...HOLIDAYS, last_sync: '2026-10-01T10:00:00Z' } });
-  await action(0);
+  await sheet.click(`${ROW} button`);
   assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.ics.syncedToast')]);
   assert.ok((await sheet.see(ROW)).text.includes(await sheet.t('settings.ics.status.lastSync')));
 
   sheet.takeWrites();
-  await action(1);
+  await chooseInMenu('edit-subscription');
   await sheet.until('the dialog opens', () => document.querySelector('dialog[open] #ics-edit-form'));
   assert.equal((await sheet.see('#ics-edit-name')).value, HOLIDAYS.name);
   await sheet.fill('#ics-edit-name', '');
@@ -200,11 +209,11 @@ test('a subscription is synced, renamed and removed from its row; a removal asks
   await sheet.until('the dialog closes', () => !document.querySelector('dialog[open]'));
 
   sheet.answer('DELETE /calendar/subscriptions/4', { ok: true });
-  await action(2);
+  await chooseInMenu('delete-subscription');
   const asked = await sheet.answerQuestion(false);
   assert.ok(asked.includes(await sheet.t('settings.ics.confirm_delete_detail')));
   assert.deepEqual(sheet.takeWrites(), []);
-  await action(2);
+  await chooseInMenu('delete-subscription');
   await sheet.answerQuestion(true);
   await sheet.toast();
   assert.deepEqual(sheet.takeWrites().map(({ method, path }) => `${method} ${path}`), ['DELETE /calendar/subscriptions/4']);
@@ -213,7 +222,7 @@ test('a subscription is synced, renamed and removed from its row; a removal asks
 
 test('a late answer to an edit closes its own dialog, not the one that is open by then (#1997)', async () => {
   await openSubscriptions([HOLIDAYS]);
-  await sheet.click(`${ROW} button`, 1);
+  await chooseInMenu('edit-subscription');
   await sheet.until('the dialog opens', () => document.querySelector('dialog[open] #ics-edit-form'));
   sheet.answer('PATCH /calendar/subscriptions/4', { data: HOLIDAYS });
   await sheet.hold('/calendar/subscriptions/4');

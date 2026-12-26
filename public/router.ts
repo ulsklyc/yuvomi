@@ -20,7 +20,7 @@ import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown
 import { canAccessNavModule } from '/permissions.ts';
 import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.ts';
 import { whenHistorySettled, historyStepPending, consumeOverlayMarker, closeAllOverlays } from '/utils/overlay-history.ts';
-import { leaveModalRoute } from '/components/modal.js';
+import { leaveModalRoute } from '/components/modal/lifecycle.ts';
 import { syncPreferencesOnce, startSessionPolling, initPushAndReport, stopThirdPartyModulePolling, displaySettingsSync, syncThirdPartyModules } from '/shell/router/session-sync.ts';
 import { loadReminderStyles, offlineSession } from '/shell/router/offline.ts';
 import { init as initReminders, stop as stopReminders } from '/reminders.ts';

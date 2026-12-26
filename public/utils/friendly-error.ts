@@ -57,6 +57,8 @@ export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['amounts_hidden', 'housekeeping.errorAmountsHidden'],
   // Fremdes aendern ohne `*_edit_others` (R23, D5) - Kalender, Notizen, Inventar.
   ['not_owner', 'common.errorNotOwner'],
+  // Kategorie oder Ort loeschen, in dem Gegenstaende anderer liegen.
+  ['inventory_holds_items_of_others', 'inventory.errorHoldsItemsOfOthers'],
   // Die Handordnung der Aufgaben ohne `tasks_reorder_family` (R23, D15).
   ['reorder_not_allowed', 'tasks.errorReorderNotAllowed'],
   // Die eine Absage jedes Admin-Gates (Phase 2, C2): derselbe Satz wie ohne Grund.
@@ -441,6 +443,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // selbst (occurrenceErrorMessage in pages/calendar/series-scope.ts).
   ['calendar_event_not_found', 'calendar.errorEventGone'],
   ['calendar_selected_calendar_not_found', 'calendar.errorSelectedCalendarGone'],
+  // Ein geaendertes Vorkommen einer Serie aus CalDAV oder iCloud: beide liegen
+  // dort in einem Objekt, einzeln loescht der Server es nicht.
+  ['calendar_foreign_series_occurrence', 'calendar.errorForeignOccurrence'],
   // Eine Wiederholung ohne ein einziges Vorkommen ab dem Start (#960) und ein
   // Serienende vor dem Start (#1607): das Formular prueft das zweite selbst,
   // dieser Satz ist derselbe wie dort.

@@ -25,6 +25,7 @@ import { createLogger } from '../logger.js';
 import { householdDisabledModules } from './household-modules.js';
 import { activeAccountSql } from './account-state.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { forgetReminderDeliveries } from './reminder-delivery-log.js';
 
 const log = createLogger('PantryReminders');
 
@@ -539,6 +540,7 @@ export function syncAllPantryExpiryReminders(database, now = new Date()) {
       continue;
     }
     retime.run(target, row.id);
+    forgetReminderDeliveries(database, row.id);
   }
 }
 

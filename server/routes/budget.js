@@ -42,11 +42,10 @@ export default router;
 
 // Öffentliche Export-Fläche unverändert (von Tests + index.js konsumiert).
 export {
-  computeStatsRange,
   generateRecurringInstances, occurrencesPerYear, occurrenceDatesInMonth, effectiveMonthly,
   RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT, normalizeIntervalCount,
   categoryInUseCount, subcategoryInUseCount, categoryCountByType, subcategoryCountForCategory,
 } from './budget/helpers.js';
-export { resolveExportRange } from './budget/entries.js';
+export { computeStatsRange, resolveExportRange } from './budget/ranges.js';
 export { BUDGET_SAVINGS_KEY, computePlanProgress } from './budget/plans.js';
 export { computeStats, statsHandler } from './budget/stats.js';

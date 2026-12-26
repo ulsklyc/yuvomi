@@ -10,6 +10,7 @@ import { setHouseholdSize, setOtherReaders, clearHouseholdSize } from '/utils/ho
 import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.ts';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { forgetParkedSteps } from '/utils/pantry-outbox.ts';
+import { adoptDeviceChoices, dropDeviceChoices, endSessionChoices } from '/utils/account-storage.ts';
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.ts';
 import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.ts';
@@ -139,6 +140,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
       // hier endet - auch der stillen des Starts: angemeldet wird danach
       // vielleicht jemand anderes.
       forgetParkedSteps();
+      endSessionChoices();
       _ownUserId = null;
       if (quietExpiry) throw expired;
       window.dispatchEvent(new CustomEvent('auth:expired'));
@@ -174,6 +176,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
     // Fallback: /auth/me aufrufen um Token zu erneuern
     const meRes = await fetch(`${API_BASE}/auth/me`, { credentials: 'same-origin', cache: 'no-store' });
     if (meRes.status === 401) {
+      endSessionChoices();
       window.dispatchEvent(new CustomEvent('auth:expired'));
       throw Object.assign(new Error('Sitzung abgelaufen.'), { status: 401 });
     }
@@ -415,6 +418,7 @@ const auth = {
     return res;
   },
   login: async (username: string, password: string) => {
+    dropDeviceChoices();
     const res = await api.post('/auth/login', { username, password });
     setPermissions(res?.permissions);
     setHouseholdSize(res?.householdSize);
@@ -459,11 +463,15 @@ const auth = {
       forgetLayoutHint();
       // Und ein im Vorrat geparkter Schritt (#3339/3): er gehoert dieser Sitzung.
       forgetParkedSteps();
+      // Und die einmal wirkenden Merker der Sitzung (#3588).
+      endSessionChoices();
     }
   },
   // opts nur fuer den Start des Routers (`quietExpiry`, siehe apiFetch).
   me: async (opts: ApiOptions = {}) => {
     const res = await api.get('/auth/me', opts);
+    // Vor der ersten Seite dieser Sitzung (#3588).
+    adoptDeviceChoices(res?.user?.id);
     setPermissions(res?.permissions);
     // Neben den Rechten die zweite Angabe, die JEDE Seite braucht und die
     // niemand einzeln holen soll: die Haushaltsgroesse (utils/household.ts).

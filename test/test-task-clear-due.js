@@ -43,7 +43,7 @@ g.document.documentElement.classList = {
 };
 
 const { dueClearBody, ownRemindAts, sentRemindAts, clearTaskDue } = await import('../public/utils/task-due.ts');
-const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.ts');
+const { openTaskDetail, taskDetailInternals: detail } = await import('./task-detail-internals.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
