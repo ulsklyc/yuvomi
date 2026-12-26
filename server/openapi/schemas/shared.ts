@@ -224,6 +224,8 @@ export const sharedSchemas = {
         type: ['string', 'null'],
         description: 'Legacy attachment data URL. Null for attachments linked through attachment_document_id.',
       },
+      icloud_removal_pending: { type: 'boolean', description: 'Only present, and then `true`, while an event of the single iCloud connection waits for iCloud to delete it there (`remove_from_icloud`). Changes no longer go to iCloud.' },
+      icloud_removal_refused: { type: 'boolean', description: 'Only present, and then `true`, after iCloud refused to delete the event and nothing is tried any more. It is still in iCloud, and changes do not go there until `remove_from_icloud` is sent again (`true`: try again, `false`: give the removal up) or everyone may see the event.' },
       has_reminder: {
         ...HAS_REMINDER_FIELD,
         description: `${HAS_REMINDER_FIELD.description} Asked at \`reminder_owner_id\`. A reminder on a series is one row that notifies once, so it is true only at the occurrence the reminder belongs to: the first one that starts at or after it. Present in the answers that know the caller.`,

@@ -1164,6 +1164,7 @@ const F16_FIXTURES = [
   ['note-name-limit', 'limit', 'NOTE-NAME-LIMIT', 4],
   ['upload-content', 'content', 'UPLOAD-CONTENT', 2],
   ['ssrf-bound', 'ssrf', 'SSRF-BOUND', 2],
+  ['remote-fetch', 'remote', 'REMOTE-FETCH', 3],
   ['health-scope', 'scope', 'HEALTH-SCOPE', 2],
   ['member-order', 'order', 'MEMBER-ORDER', 3],
   ['account-active', 'active', 'ACCOUNT-ACTIVE', 4],

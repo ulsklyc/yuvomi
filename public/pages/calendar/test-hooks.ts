@@ -17,7 +17,7 @@ import { passesWasteTypeFilter, renderScheduleChip, renderScheduleTimeBlock, ren
 import { AGENDA_SELECTED_ROW, agendaMdId, eventForChip, filterTasksForCalendar, occurrenceAttr, renderTaskChip, taskChipAriaLabel, tasksOnDay } from './day-items.ts';
 import { fetchWindow } from './data.ts';
 import { afterStartResolution, canonicalReminderOffsets, reminderOffsetFromEvent, reminderOwnerId, renderCalendarReminderSection } from './reminders.ts';
-import { localCalendarUploadsToIcloud, syncLocalCalendarUploadHint } from './sync-targets.ts';
+import { localCalendarUploadsToIcloud, syncLocalCalendarUploadHint, wantsIcloudRemoval } from './sync-targets.ts';
 import { copyText, moveLocalCalendar, openLocalCalendarsModal, renderLocalCalendarRow } from './local-calendars.ts';
 import { availableLayers, buildLayerRowsHtml, calendarFilterParts, openCalendarFilters, persistHiddenSources, personFilterChipsHtml, restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeopleFilter } from './filters-sheet.ts';
 import { calendarSaveErrorMessage, deleteUnlessGone, eventGone, occurrenceErrorMessage, resetIcsEvent, seriesEndConflict } from './series-scope.ts';
@@ -110,7 +110,7 @@ export const __test = {
   restorePeopleFilter,
   restoreAssignedToMe,
   restoreHiddenSources,
-  localCalendarDisplayName, eventLocalCalendarDisplayName, renderLocalCalendarRow, moveLocalCalendar, localCalendarUploadsToIcloud, syncLocalCalendarUploadHint, copyText, openLocalCalendarsModal, localCalendarState: state,
+  localCalendarDisplayName, eventLocalCalendarDisplayName, renderLocalCalendarRow, moveLocalCalendar, localCalendarUploadsToIcloud, syncLocalCalendarUploadHint, wantsIcloudRemoval, copyText, openLocalCalendarsModal, localCalendarState: state,
   persistHiddenSources,
   activeFilterCount,
   UNASSIGNED,
