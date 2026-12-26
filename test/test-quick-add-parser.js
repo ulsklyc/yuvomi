@@ -99,9 +99,38 @@ test('ambiguity rule: bare hours 1-7 default to afternoon (13:00-19:00); 8-12 st
 
   assert.equal(parseQuickDateTime('Anruf um 4', { locale: 'de', today: TODAY }).time, '16:00');
   assert.equal(parseQuickDateTime('Anruf um vier', { locale: 'de', today: TODAY }).time, '16:00');
-  assert.equal(parseQuickDateTime('Anruf um 7 Uhr', { locale: 'de', today: TODAY }).time, '19:00');
   assert.equal(parseQuickDateTime('Anruf um 8 Uhr', { locale: 'de', today: TODAY }).time, '08:00');
-  assert.equal(parseQuickDateTime('Anruf um 4:30', { locale: 'de', today: TODAY }).time, '16:30');
+});
+
+test('de: minutes or "Uhr" make it a clock time, read as written; a bare hour stays afternoon', () => {
+  const time = (/** @type {string} */ text, locale = 'de') => parseQuickDateTime(text, { locale, today: TODAY }).time;
+  assert.equal(time('Schule 7:30'), '07:30');
+  assert.equal(time('Anruf um 4:30'), '04:30');
+  assert.equal(time('Schule 7 Uhr'), '07:00');
+  assert.equal(time('Anruf um 7 Uhr'), '07:00');
+  assert.equal(time('Anruf 7 Uhr abends'), '19:00');
+  assert.equal(time('Anruf um 7'), '19:00');
+  assert.equal(time('Kaffee halb vier'), '15:30');
+  // English names hours on a twelve-hour clock, with minutes too.
+  assert.equal(time('Call at 4:30', 'en'), '16:30');
+  assert.equal(time("Call at 4 o'clock", 'en'), '16:00');
+});
+
+test('de: "Montag morgen" is Monday morning, not tomorrow', () => {
+  const parse = (/** @type {string} */ text) => {
+    const { title, date, time } = parseQuickDateTime(text, { locale: 'de', today: TODAY });
+    return [title, date, time];
+  };
+  assert.deepEqual(parse('Zahnarzt Montag morgen 8 Uhr'), ['Zahnarzt', '2026-03-16', '08:00']);
+  assert.deepEqual(parse('Zahnarzt am Mo. morgen um 7'), ['Zahnarzt', '2026-03-16', '07:00']);
+  assert.deepEqual(parse('Zahnarzt nächsten Freitag Morgen halb 7'), ['Zahnarzt', '2026-03-13', '06:30']);
+  assert.deepEqual(parse('Montag morgen Zahnarzt'), ['Zahnarzt', '2026-03-16', null]);
+  // Alone, or before the weekday, the word still means tomorrow.
+  assert.deepEqual(parse('Zahnarzt morgen um 7'), ['Zahnarzt', '2026-03-11', '19:00']);
+  assert.deepEqual(parse('Zahnarzt morgen 8 Uhr'), ['Zahnarzt', '2026-03-11', '08:00']);
+  assert.equal(parse('Das mache ich so morgen')[1], '2026-03-11');
+  // A repeating morning is no single date, tomorrow least of all.
+  assert.deepEqual(parse('Müll jeden Montag morgen'), ['Müll jeden Montag morgen', null, null]);
 });
 
 test('explicit am/pm, leading zero, 24h times, German Uhr markers, and halb X', () => {

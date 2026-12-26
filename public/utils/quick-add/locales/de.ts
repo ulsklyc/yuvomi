@@ -12,6 +12,7 @@ export const DE_QUICK_ADD: QuickAddLocaleVocab = {
     uebermorgen: 2,
     gestern: -1,
   },
+  weekdayMornings: ['morgen'],
   weekdays: {
     sonntag: 0, so: 0,
     montag: 1, mo: 1,
@@ -77,6 +78,7 @@ export const DE_QUICK_ADD: QuickAddLocaleVocab = {
   },
   amMarkers: ['morgens', 'früh', 'frueh', 'vormittags'],
   pmMarkers: ['nachmittags', 'abends'],
+  clock24: true,
   halfBeforeHour: true,
   halfWord: 'halb',
   numericDateOrder: 'dmy',

@@ -12,6 +12,7 @@ export const EN_QUICK_ADD: QuickAddLocaleVocab = {
     tmr: 1,
     yesterday: -1,
   },
+  weekdayMornings: [],
   weekdays: {
     sunday: 0, sun: 0,
     monday: 1, mon: 1,
@@ -63,6 +64,7 @@ export const EN_QUICK_ADD: QuickAddLocaleVocab = {
   },
   amMarkers: ['am', 'a.m.', 'a.m'],
   pmMarkers: ['pm', 'p.m.', 'p.m'],
+  clock24: false,
   halfBeforeHour: false,
   numericDateOrder: 'mdy',
 };

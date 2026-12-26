@@ -8,6 +8,8 @@ export interface QuickAddLocaleVocab {
   readonly lang: string;
   /** Relative day words -> offset in calendar days from today. */
   readonly relativeDays: Readonly<Record<string, number>>;
+  /** Relative day words that mean "in the morning" right after a weekday ("Montag morgen"). */
+  readonly weekdayMornings: readonly string[];
   /** Full weekday names / abbreviations -> JS getDay() index (0=Sun..6=Sat). */
   readonly weekdays: Readonly<Record<string, number>>;
   /** Short weekday abbreviations that require a trailing dot or leading preposition to avoid false positives. */
@@ -32,6 +34,8 @@ export interface QuickAddLocaleVocab {
   readonly amMarkers: readonly string[];
   /** Afternoon / evening / PM markers. */
   readonly pmMarkers: readonly string[];
+  /** Hours with minutes or an hour word ("7:30", "7 Uhr") are read as written, not as an afternoon. */
+  readonly clock24: boolean;
   /** German "halb vier" = 15:30 style half-hour before the named hour. */
   readonly halfBeforeHour: boolean;
   /** Word meaning "half" for halfBeforeHour. */
