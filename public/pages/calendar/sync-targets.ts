@@ -28,6 +28,18 @@ export type SyncTargetEvent = CalendarEvent & {
 // CalDAV Target Helpers
 // --------------------------------------------------------
 
+/** The target stored at the event, as a value of the picker; empty for none. */
+export function storedSyncTarget(event: SyncTargetEvent | null | undefined): string {
+  if (event?.target_google_calendar_id) return googleTargetValue(event.target_google_calendar_id);
+  if (event?.target_caldav_account_id && event.target_caldav_calendar_url) {
+    return caldavTargetValue(event.target_caldav_account_id, event.target_caldav_calendar_url);
+  }
+  if (event?.target_outlook_account_id && event.target_outlook_calendar_id) {
+    return outlookTargetValue(event.target_outlook_account_id, event.target_outlook_calendar_id);
+  }
+  return '';
+}
+
 export async function loadSyncTargets(selectElement: HTMLSelectElement | null, currentEvent: SyncTargetEvent | null = null) {
   if (!selectElement) return;
 
@@ -196,28 +208,63 @@ export function landsInLocalCalendar(event: CalendarEvent | null | undefined) {
     && !event?.target_google_calendar_id && !event?.target_caldav_account_id;
 }
 
+/**
+ * Laesst sich dieser Termin aus iCloud nehmen? Nur einer der aelteren
+ * Apple-Verbindung, solange sie steht (dieselbe Meldung wie beim Upload). Ein
+ * einzelnes geaendertes Vorkommen nicht: es liegt im Eintrag seiner Serie.
+ */
+export function canLeaveIcloud(event: CalendarEvent | null | undefined) {
+  return event?.external_source === 'apple'
+    && !event.external_calendar_id?.includes('::')
+    && state.localCalendars.some((item) => item.uploads_to_icloud);
+}
+
+/** Zu iCloud geht nur, was alle sehen: die Wahl im Formular, ohne Feld "alle". */
+const visibleToAll = (panel: HTMLElement) =>
+  (panel.querySelector<HTMLSelectElement>('#modal-visibility')?.value || 'all') === 'all';
+
+/** Soll dieses Speichern den Termin aus iCloud nehmen? Nur ein Haken, der zu sehen ist, zaehlt. */
+export function wantsIcloudRemoval(panel: HTMLElement) {
+  return !visibleToAll(panel) && !!panel.querySelector<HTMLInputElement>('#modal-icloud-remove')?.checked;
+}
+
+/** Hat iCloud abgelehnt, und jemand speichert mit dem sichtbaren, leeren Haken? Dann gleicht der Termin wieder ab. */
+export function givesIcloudRemovalUp(panel: HTMLElement, event: { icloud_removal_refused?: boolean } | null | undefined) {
+  return !!event?.icloud_removal_refused && !visibleToAll(panel)
+    && panel.querySelector<HTMLInputElement>('#modal-icloud-remove')?.checked === false;
+}
+
+/**
+ * Was mit dem Termin bei iCloud geschieht, je nach Kalender, Ziel und
+ * Sichtbarkeit: oben "wird hochgeladen", unter der Sichtbarkeit "bleibt in
+ * Yuvomi" oder, liegt er schon dort, der Haken zum Entfernen.
+ */
 export function syncLocalCalendarUploadHint(panel: HTMLElement) {
   const select = panel.querySelector<HTMLSelectElement>('#event-local-calendar');
   const hint = panel.querySelector<HTMLElement>('#event-local-calendar-upload-hint');
-  if (!hint) return;
+  const staysHint = panel.querySelector<HTMLElement>('#modal-visibility-icloud-hint');
+  const removal = panel.querySelector<HTMLElement>('#event-icloud-remove');
+  const shared = visibleToAll(panel);
+  if (removal) removal.hidden = shared;
   // Ohne Kalenderwahl (ein einziger lokaler Kalender) gilt der Standard; ein
   // Google- oder CalDAV-Ziel nimmt den Termin aus dem lokalen Kalender.
-  if (!select) {
-    const target = panel.querySelector<HTMLSelectElement>('#event-sync-target')?.value ?? '';
-    hint.hidden = /^(google|caldav):/.test(target) || !localCalendarUploadsToIcloud(defaultLocalCalendar()?.id);
-    return;
-  }
-  const uploads = localCalendarUploadsToIcloud(select.value);
-  hint.hidden = !uploads;
+  const target = panel.querySelector<HTMLSelectElement>('#event-sync-target')?.value ?? '';
+  const uploads = !/^(google|caldav):/.test(target)
+    && localCalendarUploadsToIcloud(select ? select.value : defaultLocalCalendar()?.id);
+  // "Bleibt in Yuvomi" waere mit einem Outlook-Ziel falsch, also nur ohne Ziel.
+  if (staysHint) staysHint.hidden = !uploads || shared || target !== '';
+  if (!hint) return;
+  hint.hidden = !uploads || !shared;
   // Ein verborgenes Ziel von aria-describedby liest der Screenreader trotzdem
   // vor: der Verweis steht nur, solange die Zeile gilt.
-  if (uploads) select.setAttribute('aria-describedby', hint.id);
-  else select.removeAttribute('aria-describedby');
+  if (!hint.hidden) select?.setAttribute('aria-describedby', hint.id);
+  else select?.removeAttribute('aria-describedby');
 }
 
 export function wireLocalCalendarUploadHint(panel: HTMLElement) {
   const select = panel.querySelector<HTMLSelectElement>('#event-local-calendar');
   select?.addEventListener('change', () => syncLocalCalendarUploadHint(panel));
+  panel.querySelector('#modal-visibility')?.addEventListener('change', () => syncLocalCalendarUploadHint(panel));
   syncLocalCalendarUploadHint(panel);
 }
 
