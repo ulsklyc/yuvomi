@@ -185,24 +185,34 @@ function portionsOf(value, portions) {
 }
 
 /**
+ * Read access to the recipes for /nutrition/entries/from-recipe, before
+ * validateRequest() (#2810): 403 for every body without the right.
+ * @param {any} req
+ * @param {any} res
+ * @param {() => void} next
+ */
+function requireMealsRead(req, res, next) {
+  if (!mayReadModule(req, 'meals')) {
+    return res.status(403).json({ error: 'Read access to the recipes is required.', code: 403, reason: 'cross_module_access' });
+  }
+  return next();
+}
+
+/**
  * POST /nutrition/entries/from-recipe - "I ate this" (#1327).
  * Body: { recipe_id, portions, consumed_at, meal_type?, user_id? }
  *
  * UNTER /health UND NICHT UNTER /recipes: geschrieben wird in das Tagebuch, also
  * misst der Modul-Riegel am Pfad `health: write` - ein Mitglied mit `meals: read`
  * darf sein eigenes Essen erfassen. Das Rezept wird dabei nur gelesen, und
- * dafuer fragt die Route `meals` selbst.
+ * dafuer fragt die Route `meals` selbst (requireMealsRead).
  *
  * DIE ZEILE BEKOMMT ZAHLEN, KEINEN VERWEIS: ein spaeter geaendertes Rezept
  * aendert nicht, was jemand schon gegessen hat.
  */
-router.post('/nutrition/entries/from-recipe', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+router.post('/nutrition/entries/from-recipe', requireMealsRead, validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
   const viewer = viewerId(req);
   const b = req.body;
-
-  if (!mayReadModule(req, 'meals')) {
-    return res.status(403).json({ error: 'Permission denied.', code: 403 });
-  }
 
   const consumedAt = v.datetime(b.consumed_at, 'consumed_at', true, wallClockInput());
   if (consumedAt.error) return badRequest(res, [consumedAt.error]);

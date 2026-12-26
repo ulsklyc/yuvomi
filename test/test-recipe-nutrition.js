@@ -248,8 +248,12 @@ test('reading the recipe needs the meals module, writing the log needs no meals 
   rights = { meals: 'read' };
   assert.equal((await log({ recipe_id: recipe.id, portions: 1 })).status, 201);
   rights = { meals: 'none' };
-  const res = await log({ recipe_id: recipe.id, portions: 1 });
-  assert.equal(res.status, 403);
+  // Before the schema: without the right the answer is 403 for every body, never a 400 naming fields.
+  for (const body of [{ recipe_id: recipe.id, portions: 1 }, { portions: 'many' }, { recipe_id: 999999, portions: 1 }]) {
+    const res = await log(body);
+    assert.equal(res.status, 403, JSON.stringify(body));
+    assert.equal(res.body.reason, 'cross_module_access');
+  }
 });
 
 test('another member sees neither the log nor a trace of it on the recipe', async () => {

@@ -498,7 +498,7 @@
 ["paths /api/v1/health/prevention/records/{id}","7fdb46ead0b0325ac2e54cc78bb47ebdbc7839a9b5a5671cf8eeac776143e2fb"],
 ["paths /api/v1/health/nutrition/targets","0f65829391a85dcfbaa55d6a731dce73c6e1d2e84cbc93b9a0343e51326798fc"],
 ["paths /api/v1/health/nutrition/entries","d7d3cbc0f5ee545584d3c0c6224a6fd48237636e871476fc02ce228b89f169d2"],
-["paths /api/v1/health/nutrition/entries/from-recipe","0463ae45b5690e248b9e8d369fadd8dda61b98e6fe76d194aca332c77c50c1aa"],
+["paths /api/v1/health/nutrition/entries/from-recipe","f63fc4087a22dc86c87085e96346c61826ee51445cd6406ff6d65307ed301359"],
 ["paths /api/v1/health/nutrition/entries/{id}","8bc455901c150f30f100d20390f6a64e770f69b85b59cc8fa23f9abfae20610c"],
 ["paths /api/v1/health/nutrition/summary","01f6426208e76ff5327d76b65ed12beaaf17c974e6b97e6814d997466c181578"],
 ["paths /api/v1/health/export/nutrition","2a06747a83e36d9d32c113a3aec54f8b986d9ebbff8b3246d2c9a81a78510c91"],
