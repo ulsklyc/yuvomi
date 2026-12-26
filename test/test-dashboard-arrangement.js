@@ -216,20 +216,25 @@ test('on the phone, a reset keeps the head band setting that cancel returns to (
   });
 });
 
-/** Opens the calendar options and saves `scope`, the way the dialog does. */
+/**
+ * Opens the calendar options and saves `scope`, the way the dialog does.
+ * @param {import('./overview-harness/session.js').OverviewPage} page
+ * @param {string} scope
+ */
 async function saveCalendarScope(page, scope) {
-  let submit = null;
-  const prev = { open: globalThis.__openModal, close: globalThis.__closeModal };
-  const field = (selector) => {
+  let submit = /** @type {any} */ (null);
+  const stubs = /** @type {any} */ (globalThis);
+  const prev = { open: stubs.__openModal, close: stubs.__closeModal };
+  const field = (/** @type {string} */ selector) => {
     if (selector === 'input[name="cal-scope"]:checked') return { value: scope };
     if (selector === 'input[name="cal-birthdays"]') return { checked: true };
     if (selector === 'input[name="cal-limit"]:checked') return null;
     if (selector === '[data-action="cancel"]') return { addEventListener() {} };
-    if (selector === '#widget-options-form') return { addEventListener: (_type, handler) => { submit = handler; } };
+    if (selector === '#widget-options-form') return { addEventListener: (/** @type {string} */ _type, /** @type {unknown} */ handler) => { submit = handler; } };
     return null;
   };
-  globalThis.__openModal = (config) => { config.onSave({ querySelector: field, querySelectorAll: () => [] }); };
-  globalThis.__closeModal = () => true;
+  stubs.__openModal = (/** @type {any} */ config) => { config.onSave({ querySelector: field, querySelectorAll: () => [] }); };
+  stubs.__closeModal = () => true;
   try {
     pressControl(page, { widgetOptions: 'calendar' }, { matches: ['[data-widget-options]'] });
     for (let i = 0; i < 20 && typeof submit !== 'function'; i += 1) await page.settle();
@@ -237,8 +242,8 @@ async function saveCalendarScope(page, scope) {
     submit({ preventDefault() {} });
     await page.settle();
   } finally {
-    globalThis.__openModal = prev.open;
-    globalThis.__closeModal = prev.close;
+    stubs.__openModal = prev.open;
+    stubs.__closeModal = prev.close;
   }
 }
 
@@ -249,7 +254,7 @@ test('the remembered overview keeps the results fetched for the filter that was 
     dashboard_widgets: [{ id: 'calendar', visible: true, size: '2x1', order: 0 }],
     dashboard_today_glance: true, dashboard_follows_default: false,
   };
-  const dashboard = (path) => ({
+  const dashboard = (/** @type {string} */ path) => ({
     upcomingEvents: [], urgentTasks: [], todayMeals: [], pinnedNotes: [], shoppingLists: [],
     birthdays: [], countdowns: [], users: [], budget: {}, rewards: {}, health: {}, housekeeping: {},
     marker: path.includes('events_scope=mine') ? 'mine' : 'all',
