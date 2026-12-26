@@ -1,121 +1,180 @@
 /**
- * Tests: SortableJS-Integration (Drag-and-Drop-Sortierung)
- * Läuft im Node-Kontext - kein echtes DOM/Drag verfügbar, daher:
- *   - makeSortable() nur in den Guard-Pfaden geprüft (der lazy Vendor-Import
- *     löst einen absoluten Browser-Pfad auf, den es unter Node nicht gibt).
- *   - Komponente/CSS/Vendor/i18n strukturell geprüft, analog test-category-manager.js.
+ * Tests: Sortieren per Ziehen - der Wrapper um SortableJS (public/utils/sortable.ts)
+ *        und die Stellen, die ueber ihn ziehen: Verwalter-Zeilen, Aufgabenboard,
+ *        Uebersicht.
+ *
+ * Statt SortableJS steht eine Attrappe, die nur faengt, womit `Sortable.create()`
+ * gerufen wird: der Wrapper laeuft echt, gemessen werden die Optionen, die bei der
+ * Bibliothek ankommen, und was nach einem Drop geschieht. Das Board laeuft als
+ * gezeichnete Aufgaben-Seite (test/tasks-harness.js), Stylesheets ueber die kleine
+ * Kaskade. Das Ziehen selbst messen test:managers-browser und
+ * test:quick-links-browser im Browser.
+ * Ausfuehren: npm run test:sortable-reorder
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { html } from 'lit-html';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readFileSync, existsSync } from 'node:fs';
-import { pageSource } from './page-files.js';
+import { at, DESKTOP, PHONE, elementOf, parseHtml, sheet, token } from './css-cascade.js';
 import { markupOf } from './lit-markup.js';
-import { appSourceAsJs } from './app-sources.js';
+import { installGlobals } from './overview-harness/stage.js';
+import { readFileSync } from './read-source.js';
+import { taskRow, withTasks } from './tasks-harness.js';
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = (/** @type {string} */ path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-// Minimales Window/Navigator-Mock, wie in test-ux-utils.js: sortable.js importiert
-// vibrate() aus tactile.ts, das window.matchMedia + navigator.vibrate anfasst.
-const vibrateCalls = [];
-global.window = { matchMedia: () => ({ matches: false }) };
-Object.defineProperty(global, 'navigator', {
-  value: { vibrate: (pattern) => vibrateCalls.push(pattern) },
-  writable: true,
-  configurable: true,
-});
+/** @type {Record<string, any>} */
+const seen = /** @type {any} */ (globalThis);
+
+// `sortablejs` wird zur Attrappe. Beide zaehlen mit, sobald sie geladen sind: das
+// Paket und der Wrapper, unter jeder Schreibweise des Imports.
+register(`data:text/javascript,${encodeURIComponent(`
+  const js = (code) => ({ shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(code) });
+  export async function resolve(specifier, context, nextResolve) {
+    if (specifier === 'sortablejs') return js('globalThis.__packageLoaded = true; export default { create: (el, options) => { globalThis.__created.push({ el, options }); return { destroy() {} }; } };');
+    const found = await nextResolve(specifier, context);
+    if (!found.url.endsWith('/public/utils/sortable.ts') || specifier === found.url) return found;
+    return js('globalThis.__sortableLoaded = true; export * from ' + JSON.stringify(found.url) + ';');
+  }
+`)}`);
+
+seen.HTMLElement ??= class {};
+seen.customElements ??= { define() {}, get() {} };
+
+// Vor jeder anderen Seite: danach steht der Zaehler schon.
+const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
+const loadedWithDashboard = Boolean(seen.__sortableLoaded);
 
 const { makeSortable } = await import('../public/utils/sortable.ts');
+const packageWithWrapper = Boolean(seen.__packageLoaded);
 
-// --------------------------------------------------------
-// makeSortable() - Guard-Pfade (kein Vendor-Import ohne DOM/listEl)
-// --------------------------------------------------------
+/**
+ * Ruft den echten Wrapper und liefert, was bei SortableJS ankam.
+ * @param {Parameters<typeof makeSortable>[1]} options
+ * @param {{ reduced?: boolean }} [env]
+ */
+async function created(options, { reduced = false } = {}) {
+  /** @type {unknown[]} */
+  const vibrated = [];
+  const restore = installGlobals({
+    __created: [],
+    window: { matchMedia: (/** @type {string} */ query) => ({ matches: reduced && query.includes('prefers-reduced-motion') }) },
+    navigator: { vibrate: (/** @type {unknown} */ pattern) => { vibrated.push(pattern); return true; } },
+  });
+  const list = {};
+  await makeSortable(list, options);
+  const calls = seen.__created;
+  assert.equal(calls.length, 1, 'der Wrapper ruft Sortable.create() des npm-Pakets einmal');
+  assert.equal(calls[0].el, list);
+  return { options: calls[0].options, vibrated, restore };
+}
 
-test('makeSortable: ohne listEl → null, kein Fehler', async () => {
+// -------------------------------------------------------------- der Wrapper
+
+test('makeSortable: ohne Liste oder ohne onEnd entsteht nichts (der Persistenz-Weg ist Pflicht)', async () => {
   assert.equal(await makeSortable(null, { onEnd: () => {} }), null);
-});
-
-test('makeSortable: ohne onEnd-Callback → null (Persistenz-Callback ist Pflicht)', async () => {
   assert.equal(await makeSortable({}, {}), null);
 });
 
-// --------------------------------------------------------
-// sortable.js - touch-sichere, reduced-motion-bewusste Konfiguration
-// --------------------------------------------------------
-
-const wrapperSource = read('../public/utils/sortable.ts');
-
-test('sortable.js: lädt SortableJS lazy aus dem Vendor-Pfad, kein CDN', () => {
-  assert.match(wrapperSource, /import\(\s*'\/vendor\/sortablejs\/sortable\.esm\.min\.js'\s*\)/);
-  assert.doesNotMatch(wrapperSource, /https?:\/\/(?!github\.com)/, 'kein Runtime-CDN-Verweis erlaubt');
+test('makeSortable: ein Finger zieht erst nach kurzem Halten, die Maus sofort', async () => {
+  const { options, restore } = await created({ onEnd() {} });
+  restore();
+  assert.ok(options.delay >= 100, `Haltezeit ${options.delay} ms - ohne sie naehme Scrollen die Zeile mit`);
+  assert.equal(options.delayOnTouchOnly, true);
+  assert.equal(options.forceFallback, true, 'kein natives Drag-and-Drop daneben');
 });
 
-test('sortable.js: touch-sicher via delay/delayOnTouchOnly', () => {
-  assert.match(wrapperSource, /delay:\s*\d+/);
-  assert.match(wrapperSource, /delayOnTouchOnly:\s*true/);
+test('makeSortable: SortableJS kommt erst mit der ersten Liste, nicht mit dem Wrapper', async () => {
+  assert.equal(packageWithWrapper, false, 'der Import des Wrappers laedt das Paket nicht mit');
+  (await created({ onEnd() {} })).restore();
+  assert.equal(seen.__packageLoaded, true, 'Reichweite: der Zaehler springt an');
 });
 
-test('sortable.js: respektiert prefers-reduced-motion', () => {
-  assert.match(wrapperSource, /prefers-reduced-motion:\s*reduce/);
-  assert.match(wrapperSource, /animation:\s*reduced\s*\?\s*0/);
+test('makeSortable: die Nachbarn weichen sichtbar aus, bei reduzierter Bewegung sofort', async () => {
+  const moving = await created({ onEnd() {} });
+  moving.restore();
+  assert.ok(moving.options.animation > 0);
+  const still = await created({ onEnd() {} }, { reduced: true });
+  still.restore();
+  assert.equal(still.options.animation, 0);
 });
 
-test('sortable.js: nutzt vibrate() aus tactile.ts als Drop-Feedback', () => {
-  assert.match(wrapperSource, /import \{[^}]*\bvibrate\b[^}]*\} from '\.\/tactile\.(?:js|ts)'/);
-  assert.match(wrapperSource, /vibrate\(/);
+test('makeSortable: group und sort kommen bei SortableJS an, sort steht sonst auf wahr', async () => {
+  const board = await created({ onEnd() {}, group: 'brett', sort: false });
+  board.restore();
+  assert.equal(board.options.group, 'brett');
+  assert.equal(board.options.sort, false);
+  const list = await created({ onEnd() {} });
+  list.restore();
+  assert.equal(list.options.sort, true);
+  assert.equal(list.options.group, undefined);
 });
 
-test('sortable.js: definiert ghost/chosen/drag-Klassen für modulweites CSS-Styling', () => {
-  assert.match(wrapperSource, /ghostClass:\s*'sortable-ghost'/);
-  assert.match(wrapperSource, /chosenClass:\s*'sortable-chosen'/);
-  assert.match(wrapperSource, /dragClass:\s*'sortable-drag'/);
+test('makeSortable: Filtern heisst nicht ziehen, nicht: nicht bedienen', async () => {
+  // SortableJS ruft mit seinem Standard ein preventDefault() auf dem
+  // Aufsetz-Ereignis; auf Touch nimmt das dem gefilterten Knopf auch den Klick.
+  const { options, restore } = await created({ onEnd() {}, filter: '.knopf' });
+  restore();
+  assert.equal(options.filter, '.knopf');
+  assert.equal(options.preventOnFilter, false);
 });
 
-// --------------------------------------------------------
-// Vendor-Datei: self-hosted, gepinnt, dokumentiert
-// --------------------------------------------------------
-
-test('vendor: sortable.esm.min.js liegt self-hosted vor und ist dokumentiert', () => {
-  const path = '../public/vendor/sortablejs/sortable.esm.min.js';
-  assert.ok(existsSync(new URL(path, import.meta.url)));
-  const src = read(path);
-  assert.match(src, /SortableJS 1\.15\.7/);
-  assert.match(src, /MIT License/);
-  assert.match(src, /export default/, 'muss ein valides ESM-Default-Export bleiben');
-  // Grobe Minifizierungs-Prüfung: Header-Kommentar (~9 Zeilen) + eine lange Codezeile.
-  assert.ok(src.split('\n').length < 20, 'sollte minifiziert sein (wenige Zeilen)');
+test('makeSortable: der Drop verfaellt nur, wenn Liste UND Platz gleich bleiben - und er ist zu spueren', async () => {
+  // #808: Platz 0 in "Offen" ist nicht Platz 0 in "Erledigt". Eine Bedingung nur
+  // ueber den Index haette den haeufigsten Zug verschluckt.
+  const [a, b] = [{ name: 'a' }, { name: 'b' }];
+  for (const [from, to, oldIndex, newIndex, counts] of /** @type {const} */ ([[a, a, 0, 0, false], [a, a, 0, 1, true], [a, b, 0, 0, true], [a, b, 0, 2, true]])) {
+    /** @type {unknown[]} */
+    const dropped = [];
+    const { options, vibrated, restore } = await created({ onEnd: (evt) => { dropped.push(evt); } });
+    const evt = { item: {}, from, to, oldIndex, newIndex };
+    options.onEnd(evt);
+    restore();
+    const what = `${from.name}[${oldIndex}] -> ${to.name}[${newIndex}]`;
+    assert.deepEqual(dropped, counts ? [evt] : [], what);
+    assert.equal(vibrated.length, counts ? 1 : 0, `${what}: die Rueckmeldung folgt dem Drop`);
+  }
 });
 
-test('vendor: LICENSE und README dokumentieren Version/Quelle', () => {
-  assert.ok(existsSync(new URL('../public/vendor/sortablejs/LICENSE', import.meta.url)));
-  const readme = read('../public/vendor/sortablejs/README.md');
-  assert.match(readme, /1\.15\.7/);
-  assert.match(readme, /sortablejs/);
+// ------------------------------------------- das Bild der gezogenen Zeile
+
+/** Eine Verwalter-Zeile, wie SortableJS sie markiert - die Klassen nennt der Wrapper. */
+async function draggedRow(/** @type {'ghostClass' | 'chosenClass' | 'dragClass'} */ mark, /** @type {string} */ row) {
+  const { options, restore } = await created({ onEnd() {} });
+  restore();
+  assert.ok(options[mark], `der Wrapper nennt ${mark}`);
+  return elementOf(`<ul style="--active-module-accent: #123456"><li class="${row} ${options[mark]}"><button class="${row}__handle"></button></li></ul>`, `.${row}`);
+}
+
+test('Verwalter: die aufgenommene Zeile traegt den Modulton, das Ziehbild Flaeche und Schatten, der Platz ist der geteilte (R23, N3)', async () => {
+  const manager = (/** @type {any} */ el, /** @type {string} */ prop) => sheet('category-manager.css').value(el, prop, { env: DESKTOP });
+  for (const row of ['cat-row', 'cat-subrow']) {
+    const chosen = await draggedRow('chosenClass', row);
+    assert.match(manager(chosen, 'background-color') ?? '', /#123456/, `${row}: der Ton des Moduls, keine feste Farbe`);
+    assert.equal(manager(elementOf(chosen, 'button'), 'cursor'), 'grabbing');
+
+    const image = await draggedRow('dragClass', row);
+    assert.equal(manager(image, 'background-color'), token('--color-surface-elevated'), `${row}: deckend`);
+    assert.equal(manager(image, 'box-shadow'), token('--shadow-md'), `${row}: gehoben`);
+
+    // Der leere Schlitz steht EINMAL in layout.css: Inhalt weg, Umriss da, und
+    // das Blatt des Verwalters redet nicht hinein.
+    const ghost = await draggedRow('ghostClass', row);
+    const plain = elementOf(`<ul><li class="${row}"></li></ul>`, `.${row}`);
+    assert.equal(sheet('layout.css').value(elementOf(ghost, 'button'), 'visibility', { env: DESKTOP }), 'hidden');
+    assert.match(sheet('layout.css').value(ghost, 'outline', { env: DESKTOP }) ?? '', /dashed/);
+    for (const prop of ['opacity', 'outline', 'background-color', 'box-shadow']) assert.equal(manager(ghost, prop), manager(plain, prop), `${row}: ${prop} des Platzes kommt aus layout.css`);
+  }
 });
 
-// --------------------------------------------------------
-// CSS: Drag-States über Tokens, modulweit themed
-// --------------------------------------------------------
-
-const css = read('../public/styles/category-manager.css');
-
-test('category-manager.css: definiert chosen/drag-States, der Platz ist der geteilte (R23, N3)', () => {
-  assert.doesNotMatch(css, /\.cat-row\.sortable-ghost/, 'der leere Platz steht EINMAL in layout.css');
-  assert.match(read('../public/styles/layout.css'), /^\.sortable-ghost \{/m);
-  assert.match(css, /\.cat-row\.sortable-chosen/);
-  assert.match(css, /\.cat-row\.sortable-drag/);
-});
-
-test('category-manager.css: Drag-States nutzen Tokens, keine hartkodierten Farben', () => {
-  const dragBlockMatch = css.match(/\/\* -{5,}[\s\S]*Drag-and-Drop-Sortierung[\s\S]*?\*\/([\s\S]*)$/);
-  assert.ok(dragBlockMatch, 'Drag-and-Drop-Sektion muss vorhanden sein');
-  const dragBlock = dragBlockMatch[1];
-  assert.doesNotMatch(dragBlock, /#[0-9a-fA-F]{3,8}\b/, 'keine hartkodierten Hex-Farben im Drag-Styling');
-  assert.match(dragBlock, /var\(--active-module-accent/);
-});
-
-test('category-manager.css: respektiert prefers-reduced-motion', () => {
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+test('Verwalter: bei reduzierter Bewegung steht die Zeile ohne Uebergang', () => {
+  const reduced = { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': 'reduce' } };
+  for (const row of ['cat-row', 'cat-subrow']) {
+    const el = elementOf(`<ul><li class="${row}"></li></ul>`, `.${row}`);
+    assert.notEqual(sheet('category-manager.css').value(el, 'transition', { env: DESKTOP }) ?? 'none', 'none', `Reichweite: ${row} hat sonst einen`);
+    assert.equal(sheet('category-manager.css').value(el, 'transition', { env: reduced }), 'none');
+  }
 });
 
 // --------------------------------------------------------
@@ -154,195 +213,116 @@ test('locales: reorderAnnounce interpoliert {{name}}, {{position}} und {{total}}
 });
 
 // --------------------------------------------------------
-// Vibrate-Mock tatsächlich genutzt (Sanity: Testsetup selbst funktioniert)
+// Aufgabenboard: Ziehen und Knopf, ein Weg (#808)
 // --------------------------------------------------------
 
-test('Testsetup: vibrate-Mock ist einsatzbereit', () => {
-  assert.equal(vibrateCalls.length, 0); // in diesen Tests nie real ausgelöst (kein DOM-Drag)
-});
-
-// --------------------------------------------------------
-// Verbund mehrerer Listen (#808: Aufgabenboard)
-//
-// Der Wrapper war fuer EINE Liste gebaut, und seine Abbruchbedingung sagte das:
-// gleicher Index heisst "nichts passiert". Sobald Listen in einer `group`
-// zusammenhaengen, stimmt das nicht mehr - Platz 0 in "Offen" ist nicht Platz 0
-// in "Erledigt". Ohne die Erweiterung waere ausgerechnet der haeufigste Zug
-// still verfallen: die oberste Karte in die naechste Spalte.
-// --------------------------------------------------------
-
-/**
- * Der Argument-Block eines Aufrufs, ueber Klammerbalance abgegrenzt.
- *
- * Nicht ueber eine Zeichenzahl: die erste Fassung schnitt 700 Zeichen ab dem
- * Aufruf heraus und wurde rot, als ein Kommentar dazukam - ein Test, der beim
- * Kommentieren bricht, misst die Laenge und nicht die Sache.
- */
-function callBlockOf(source, needle) {
-  const at = source.indexOf(needle);
-  assert.ok(at >= 0, `Reichweite: "${needle}" gefunden`);
-  // Die Klammer des Aufrufs selbst, nicht die naechste im Text danach.
-  const open = source.indexOf('(', at);
-  let depth = 0;
-  for (let i = open; i < source.length; i++) {
-    if (source[i] === '(') depth++;
-    else if (source[i] === ')') { depth--; if (depth === 0) return source.slice(open, i + 1); }
+/** Das gezeichnete Brett mit einer offenen Karte; `calls` sind die Aufrufe des Wrappers je Spalte. */
+async function onBoard(/** @type {(ctx: { page: any, calls: any[], writes: unknown[] }) => unknown} */ fn) {
+  /** @type {any[]} */
+  const calls = seen.__sortableCalls = [];
+  /** @type {unknown[]} */
+  const writes = [];
+  try {
+    await withTasks({
+      search: '?view=kanban', tasks: [taskRow({ id: 7, status: 'open' })],
+      write: (method, path, body) => { writes.push({ method, path, body }); return { data: {} }; },
+    }, async (page) => {
+      await page.quiet();
+      assert.ok(calls.length >= 3, `Reichweite: ${calls.length} Spalten haengen am Wrapper`);
+      await fn({ page, calls: [...calls], writes });
+    });
+  } finally {
+    delete seen.__sortableCalls;
   }
-  return source.slice(open);
 }
 
-/** Faengt die Optionen ab, mit denen der Wrapper Sortable.create() ruft. */
-function onEndOf() {
-  const source = read('../public/utils/sortable.ts');
-  // Der Block der onEnd-Bedingung, ohne dass ein Vendor-Import noetig waere.
-  const at = source.indexOf('onEnd(evt) {');
-  assert.ok(at > 0, 'Reichweite: der onEnd-Block wurde gefunden');
-  return source.slice(at, source.indexOf('},', at));
-}
-
-test('makeSortable: der Drop verfaellt nur, wenn Liste UND Platz gleich bleiben', () => {
-  const block = onEndOf();
-  // Die Bedingung muss beide Haelften tragen. Eine, die nur den Index vergleicht,
-  // wuerde einen Listenwechsel auf gleichem Platz verschlucken.
-  assert.match(block, /evt\.from\s*===\s*evt\.to/, 'die Liste zaehlt mit');
-  assert.match(block, /evt\.oldIndex\s*===\s*evt\.newIndex/, 'und der Platz auch');
-
-  // Und sie muessen UND-verknuepft sein: ein ODER liesse jeden Zug innerhalb
-  // einer Liste verfallen.
-  assert.match(block, /evt\.from === evt\.to && evt\.oldIndex === evt\.newIndex/,
-    'beide Haelften UND-verknuepft - ein ODER haette jede Umsortierung verschluckt');
+test('Board: Karten wechseln die Spalte, eine Reihenfolge in der Spalte gibt es nicht', async () => {
+  await onBoard(({ page, calls }) => {
+    const card = elementOf(page.container, '.kanban-card');
+    const hint = elementOf(page.container, '.kanban-col__empty');
+    for (const { el, opts } of calls) {
+      const zone = el.dataset.dropZone;
+      assert.equal(opts.sort, false, `${zone}: einen Rang speichert das Board nicht, also bietet es keinen an`);
+      assert.ok(opts.group, `${zone}: zwischen den Spalten bleibt der Zug erlaubt`);
+      assert.equal(opts.group, calls[0].opts.group, `${zone}: derselbe Verbund`);
+      assert.ok(card.matches(opts.draggable), `${zone}: die Karte zieht`);
+      assert.ok(!hint.matches(opts.draggable), `${zone}: der Leerzustands-Hinweis nicht`);
+      // Ohne Filter naehme ein langer Druck auf den Weiterschalt-Knopf - den
+      // Tastaturweg des Boards - die Karte auf (Review zu #808).
+      assert.ok(elementOf(card, '.kanban-card__status-btn').matches(opts.filter), `${zone}: der Knopf ist kein Griff`);
+      assert.ok(!elementOf(card, '.kanban-card__title').matches(opts.filter), `${zone}: am Titel nimmt man die Karte auf`);
+    }
+  });
 });
 
-test('makeSortable: reicht group und sort an SortableJS durch', () => {
-  const source = read('../public/utils/sortable.ts');
-  assert.match(appSourceAsJs('utils/sortable.ts'), /makeSortable\(listEl\s*, \{[^)]*group[^)]*sort = true/,
-    'beide sind benannte Optionen mit dokumentiertem Standard');
-  const created = source.slice(source.indexOf('Sortable.create('), source.indexOf('onEnd(evt'));
-  assert.match(created, /^\s*group,\s*$/m, 'group geht an SortableJS');
-  assert.match(created, /^\s*sort,\s*$/m, 'sort ebenfalls');
+test('Board: kein zweiter Drag daneben - weder nativ noch ueber eigene Touch-Zuhoerer', async () => {
+  // Die eigene Touch-Simulation nahm beim Scrollen Karten mit; das native
+  // `draggable` nimmt SortableJS die Geste.
+  await onBoard(({ page }) => {
+    const nodes = [page.doc, page.doc.body, page.container, ...page.container.querySelectorAll('*')];
+    assert.deepEqual(nodes.filter((el) => el.getAttribute?.('draggable') != null).map((el) => el.className), []);
+    const heard = new Set(nodes.flatMap((el) => [...(el.listeners?.entries() ?? [])].filter(([, list]) => list.length).map(([type]) => type)));
+    assert.ok(heard.has('click'), 'Reichweite: die Zuhoerer sind lesbar');
+    assert.deepEqual([...heard].filter((type) => /^(drag|drop$|touch)/.test(type)), []);
+  });
 });
 
-// --------------------------------------------------------
-// Aufgabenboard: kein zweiter Drag daneben (#808)
-// --------------------------------------------------------
-
-test('tasks: das Board zieht ueber den Wrapper, nicht mehr ueber natives DnD', () => {
-  const source = pageSource('tasks');
-  assert.match(source, /makeSortable\(zone, \{/, 'die Spalten haengen am Wrapper');
-
-  // Die eigene Touch-Simulation war der Grund fuer #808: acht Pixel Weg und
-  // KEINE Zeitschwelle - Scrollen ueber einer Karte nahm sie mit. Sie ist weg,
-  // und mit ihr das native draggable, das keine Schwelle kennt.
-  assert.ok(!/draggable="true"/.test(source), 'keine Karte traegt natives draggable mehr');
-  for (const rest of ['dragstart', 'dragover', 'dragleave', 'touchmove', 'kanban-card--ghost']) {
-    assert.ok(!source.includes(rest), `Rueckstand des alten Drags: ${rest}`);
-  }
-});
-
-test('tasks: das Board bietet keine Reihenfolge an, die es nicht speichert', () => {
-  const source = pageSource('tasks');
-  const call = callBlockOf(source, 'makeSortable(zone, {');
-  assert.match(call, /sort:\s*false/,
-    'innerhalb einer Spalte gibt es keinen Rang - eine umsortierte Karte bliebe sonst liegen, bis etwas anderes neu zeichnet');
-  assert.match(call, /group:/, 'zwischen den Spalten bleibt der Zug erlaubt');
-  assert.match(call, /draggable:\s*'\.kanban-card'/,
-    'sonst waere auch der Leerzustands-Hinweis im Spaltenkoerper ziehbar');
-});
-
-test('tasks: Drag-Ende und Weiterschalt-Knopf gehen denselben Weg', () => {
-  const source = pageSource('tasks');
-  // Die Zusage aus dem Kopf von sortable.js. Zwei getrennte Wege, die dasselbe
-  // zu tun behaupten, laufen auseinander, sobald einer einen Sonderfall bekommt -
-  // und der Sonderfall steht hier schon: die vierte Spalte ist die Ablage, kein
-  // Status (#688).
-  // Das Brett (views/kanban.ts): sein onEnd oeffnet einen Block; das der Handordnung (reorder.ts) ruft nur persistTaskOrder.
-  const ende = source.search(/onEnd: \(evt(?:: \w+)?\) => \{/);
-  assert.ok(ende > -1, 'das onEnd des Bretts fehlt');
-  const drop = source.slice(ende, ende + 500);
-  assert.match(drop, /runColumnMove\(/, 'der Drop laeuft durch runColumnMove');
-  const clicks = source.slice(source.indexOf('function wireKanbanClicks'));
-  assert.match(clicks, /runColumnMove\(/, 'der Knopf ebenfalls');
-});
-
-test('tasks: der Weiterschalt-Knopf wird nicht zum Griff (Review zu #808)', () => {
-  const source = pageSource('tasks');
-  const call = callBlockOf(source, 'makeSortable(zone, {');
-  // Der alte Touch-Handler nahm den Knopf ausdruecklich aus; beim Umstellen ging
-  // die Zeile verloren. Ohne Filter kennt SortableJS nur `a` und `img`, also
-  // haette ein langer Druck auf den Knopf die Karte aufgenommen statt sie
-  // weiterzuschalten - ausgerechnet an dem Element, das der Tastaturweg ist.
-  assert.match(call, /filter:\s*'\[data-next-status\]'/,
-    'der Statusknopf ist vom Ziehen ausgenommen');
-});
-
-test('sortable.js: Filtern heisst nicht ziehen, nicht: nicht bedienen', () => {
-  const source = read('../public/utils/sortable.ts');
-  // SortableJS ruft mit seinem Standard ein preventDefault() auf dem
-  // Aufsetz-Ereignis; auf Touch nimmt das dem gefilterten Element auch den
-  // Klick. Ein Knopf, den man vom Ziehen ausnimmt, waere damit tot statt
-  // geschuetzt - und der Filter versprechen genau das nicht.
-  assert.match(source, /preventOnFilter:\s*false/,
-    'ein gefiltertes Element bleibt bedienbar');
+test('Board: Ablegen und Weiterschalt-Knopf schicken dasselbe', async () => {
+  /** @type {unknown[][]} */
+  const sent = [];
+  await onBoard(async ({ page, calls, writes }) => {
+    const target = calls.find((c) => c.el.dataset.dropZone === 'in_progress');
+    target.opts.onEnd({ item: elementOf(page.container, '.kanban-card'), to: target.el });
+    await page.quiet();
+    sent.push(writes);
+  });
+  await onBoard(async ({ page, writes }) => {
+    elementOf(page.container, '.kanban-card__status-btn').click();
+    await page.quiet();
+    sent.push(writes);
+  });
+  assert.deepEqual(sent[0], [{ method: 'PATCH', path: '/tasks/7/status', body: { status: 'in_progress' } }]);
+  assert.deepEqual(sent[1], sent[0]);
+  // Zurueck auf die eigene Spalte ist kein Zug.
+  await onBoard(async ({ page, calls, writes }) => {
+    const own = calls.find((c) => c.el.dataset.dropZone === 'open');
+    own.opts.onEnd({ item: elementOf(page.container, '.kanban-card'), to: own.el });
+    await page.quiet();
+    assert.deepEqual(writes, []);
+  });
 });
 
 // --------------------------------------------------------
 // Uebersicht: Ziehen nach N3 (DW-P2-3, Polish Dashboard-Widgets p5)
 //
-// Die Uebersicht zog als letzte Stelle der App per HTML5-Drag-and-Drop -
-// Quelle als 45-%-Abbild, Browser-Geisterbild, Nachbarn standen still, per
-// Finger ging nichts. Jetzt derselbe Wrapper wie jede Liste: Griff, Schlitz,
-// deckendes Ziehbild, und das Ablegen geht denselben Weg wie Hoch/Runter.
+// Dass Ablegen, Hoch/Runter und Pfeiltaste dieselbe Ordnung legen, ohne die
+// Uebersicht neu zu bauen, und womit sie den Wrapper ruft, haelt test:dashboard
+// ("DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht").
 // --------------------------------------------------------
 
-test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber natives DnD', async () => {
-  const { register } = await import('node:module');
-  register('./test-browser-loader.mjs', import.meta.url);
-  const { __test } = await import('../public/pages/dashboard/index.ts');
-  const lit = await import('lit-html');
-  const html = markupOf(__test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, lit.html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 }));
-  assert.doesNotMatch(html, /\bdraggable\b/, 'das DOM-Attribut schaltet natives Ziehen ein und nimmt SortableJS die Geste');
-  const handles = html.match(/<button[^>]*data-widget-drag-handle[^>]*>/g) ?? [];
-  assert.equal(handles.length, 1, 'genau ein Griff je Kachel');
-  assert.match(handles[0], /aria-keyshortcuts="ArrowUp ArrowDown"/, 'der Griff ist zugleich der Tastaturweg');
+const tile = () => parseHtml(markupOf(dashboard.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 })));
 
-  const source = pageSource('dashboard');
-  assert.match(source, /import\('\/utils\/sortable\.(?:js|ts)'\)/,
-    'erst im Anpassen-Modus geladen - der Startgraph der Uebersicht bleibt ohne sortable.js');
-  // The typed source casts the loaded function before calling it.
-  const callHead = source.match(/makeSortable(?: as MakeSortable\))?\(grid, \{/)?.[0] ?? 'makeSortable(grid, {';
-  const call = callBlockOf(source, callHead);
-  assert.match(call, /handle:\s*'\[data-widget-drag-handle\]'/, 'gezogen wird am Griff, nicht an der ganzen Kachel');
-  assert.match(call, /draggable:\s*'\.widget-wrapper\[data-widget-id\]'/, 'nur Kacheln sind ziehbar');
-  assert.match(call, /onEnd:\s*\(evt\)\s*=>\s*dropWidget\(evt\.item\)/, 'das Ablegen laeuft durch dropWidget');
-  for (const rest of ["addEventListener('dragstart'", "addEventListener('drop'", 'closestWidgetDrop', 'widget-wrapper--drop-', 'widget-wrapper--dragging']) {
-    assert.ok(!source.includes(rest), `Rueckstand des alten Drags: ${rest}`);
+test('Uebersicht: jede Kachel traegt genau einen Griff, der zugleich der Tastaturweg ist, und nichts Natives', () => {
+  const root = tile();
+  const handles = root.querySelectorAll('[data-widget-drag-handle]');
+  assert.equal(handles.length, 1);
+  assert.equal(handles[0].tagName, 'BUTTON');
+  assert.equal(handles[0].getAttribute('aria-keyshortcuts'), 'ArrowUp ArrowDown');
+  assert.equal(root.querySelectorAll('[draggable]').length, 0, 'das DOM-Attribut nimmt SortableJS die Geste');
+});
+
+test('Uebersicht: der Startgraph laedt den Wrapper nicht mit', () => {
+  assert.equal(loadedWithDashboard, false, 'erst der Anpassen-Modus holt utils/sortable.ts');
+  assert.equal(seen.__sortableLoaded, true, 'Reichweite: der Zaehler springt an, sobald jemand ihn laedt');
+});
+
+test('Uebersicht: der Griff steht und zieht auch am Finger, in jeder Breite', () => {
+  // Bis p5 blendete `@media (pointer: coarse)` ihn aus; ohne `touch-action:
+  // none` nimmt der Browser den Zug am Finger als Scroll.
+  for (const env of [DESKTOP, PHONE, at(PHONE, { width: 320 }), at(PHONE, { width: 768 }), at(PHONE, { width: 1024 })]) {
+    const handle = elementOf(tile(), '[data-widget-drag-handle]');
+    const asked = { env: { ...env, containers: { 'dashboard-grid': env.viewport, widget: 300 } } };
+    assert.notEqual(sheet('dashboard.css').value(handle, 'display', asked), 'none', `${env.viewport}px`);
+    assert.equal(sheet('dashboard.css').value(handle, 'touch-action', asked), 'none', `${env.viewport}px`);
   }
-});
-
-test('Uebersicht: Ablegen, Hoch/Runter und Pfeiltaste gehen denselben Weg', () => {
-  const source = pageSource('dashboard');
-  // Die Zusage aus dem Kopf von sortable.js: Ziehen ist nie der einzige Weg,
-  // und beide Wege rufen denselben Persistenz-Pfad.
-  const body = (head) => {
-    const at = source.indexOf(head);
-    assert.ok(at > -1, `Reichweite: ${head}`);
-    return source.slice(at, source.indexOf('\n    };\n', at));
-  };
-  assert.match(body('const placeWidget = '), /reorderWidgetConfig\([\s\S]*patchCustomize\(\)/, 'placeWidget ordnet und patcht');
-  assert.doesNotMatch(body('const placeWidget = '), /rebuildDashboard\(/, 'ein Ablegen baut die Uebersicht nicht neu (DW-P2-1)');
-  assert.match(body('const dropWidget = '), /placeWidget\(/, 'das Ablegen legt ueber placeWidget');
-  assert.match(body('const moveWidget = '), /placeWidget\(/, 'Hoch/Runter und die Pfeiltaste ebenso');
-});
-
-test('Uebersicht: der Griff zieht auch am Finger', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('../public/styles/dashboard.css'))];
-  const handle = rules.filter((r) => /\.widget-edit-controls__handle(?![\w-])/.test(r.selector));
-  assert.ok(handle.length >= 2, 'Reichweite: Griff-Regeln gefunden');
-  // Bis p5 blendete `@media (pointer: coarse)` den Griff aus - am Finger gab es
-  // dann nur Hoch/Runter.
-  const hidden = handle.filter((r) => /display:\s*none/.test(r.body));
-  assert.deepEqual(hidden.map((r) => `${r.at.join(' ')} ${r.selector.trim()}`), [], 'kein Zustand blendet den Griff aus');
-  assert.ok(handle.some((r) => !r.at.length && /touch-action:\s*none/.test(r.body)),
-    'ohne touch-action: none nimmt der Browser den Zug am Finger als Scroll');
 });

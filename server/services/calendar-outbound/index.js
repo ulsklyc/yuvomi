@@ -4,4 +4,5 @@
 // Zyklus (depcruise/no-circular).
 export * from './policy.js';
 export * from './queue.js';
+export * from './shared-object.js';
 export * from './upload.js';

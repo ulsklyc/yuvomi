@@ -104,6 +104,7 @@ export const TILE_PARTS = Object.freeze({
   familyFooter: 28.7,
   rewardsMember: 77.4,
   rewardsMemberCompact: 54.5,
+  rewardsTilesRow: 12,
   rewardsGap: 12,
   rewardsFooter: 52,
   rewardsMore: 19.1,

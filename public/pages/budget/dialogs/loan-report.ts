@@ -10,7 +10,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { accountName } from '../accounts.ts';
-import { formatLoanAmount, formatAmount, formatEntryDate, formatMonthLabel } from '../format.ts';
+import { formatLoanAmount, formatAmount, formatBudgetMonth, formatEntryDate, formatMonthLabel } from '../format.ts';
 import { loanInterestMeta } from '../views/loan-card.ts';
 import { openLoanModal, deleteLoan } from './loan-save.ts';
 import type { BudgetLoan } from '../types.ts';
@@ -122,6 +122,9 @@ export function openLoanReport(loan: BudgetLoan) {
   });
 }
 
+/** With a due day the first month is the contract's calendar month, without one a budget month (#2063). */
+const startMonthLabel = (loan: BudgetLoan) => (loan.due_day == null ? formatBudgetMonth : formatMonthLabel)(loan.start_month as string);
+
 /**
  * Die Angaben des Darlehens-Dialogs, die weder die Karte noch der Bericht
  * sonst trug (#1265 P7): Konto, erster Faelligkeitsmonat, Faelligkeitstag
@@ -134,7 +137,7 @@ export function loanReportDetails(loan: BudgetLoan): Markup {
   const it = loan.interest;
   const rows = [
     [t('budget.loanAccountLabel'), accountName(loan.account_id), false],
-    [t('budget.loanDetailStartMonthLabel'), loan.start_month ? formatMonthLabel(loan.start_month) : '', false],
+    [t('budget.loanDetailStartMonthLabel'), loan.start_month ? startMonthLabel(loan) : '', false],
     [t('budget.loanDueDayLabel'), loan.due_day != null ? getNumberFormat().format(Number(loan.due_day)) : '', false],
     [t('budget.loanInitialRepaymentLabel'), it?.initial_repayment_rate != null
       ? getNumberFormat({ maximumFractionDigits: 2 }).format(Number(it.initial_repayment_rate)) : '', false],

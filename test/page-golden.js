@@ -21,7 +21,7 @@
  *     FROZEN_NOW, seeded Math.random and randomUUID, Intl locale), zone
  *     Europe/Berlin, the app language from `locale`.
  *   - Font: every element is drawn in Liberation Sans (the copy under
- *     public/vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
+ *     /vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
  *     it load), see `pinFont`. A page turns some measurements into markup
  *     (the overview's phone stage draws as many rows as fit above the fold),
  *     and the default fonts of macOS and of the Linux runner differ.
@@ -212,7 +212,7 @@ export function serializeDocument() {
         // field before the calendar's filter button is 24 px wider on the
         // Linux runner than on macOS. Where they land under the real sheets
         // is the computed-style master's business.
-        // The detail view's popover (components/detail-view.ts) is one too, without
+        // The detail view's popover (components/detail-view/index.ts) is one too, without
         // the attribute: placed above its card, its `top` follows every box above
         // the card and its own height, and the meal plan's Saturday card landed
         // 1 px higher on the Linux runner (first CI run of #3197).
@@ -521,7 +521,7 @@ export function serializeComputedStyle(props, inherited) {
   if (root) {
     walk(root, null, 0);
     // Dialogs a state opens live outside the root, and so does the desktop detail view:
-    // components/detail-view.ts puts its popover on the body, not in a dialog, and the
+    // components/detail-view/index.ts puts its popover on the body, not in a dialog, and the
     // detail states drew the style master of the page without it (Codex on #3197).
     for (const dialog of document.querySelectorAll('body > dialog, body > .detail-popover')) walk(dialog, null, 0);
   } else {

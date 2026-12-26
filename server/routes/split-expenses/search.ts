@@ -4,10 +4,9 @@
  */
 
 import * as db from '../../db.js';
-import { documentViewer } from '../../services/document-links.js';
 import { activeAccountSql, memberOrderSql } from '../../services/household-members.js';
 import { validateRequest } from '../../api/validate-request.ts';
-import { groupSelectWhere, serializeExpenseList, splitGuestScope, userId } from './core.ts';
+import { documentViewer, groupSelectWhere, serializeExpenseList, splitGuestScope, userId } from './core.ts';
 
 export function registerSearchRoutes(router: any) {
   router.get('/search', validateRequest(), (req: any, res: any) => {

@@ -101,6 +101,18 @@ async function api(method, path, body) {
   return res.json().catch(() => null);
 }
 
+/**
+ * Wartet, bis das Formular fertig offen ist, also bis der Anfangsfokus im Betrag sitzt.
+ * Er kommt 50 ms nach dem Oeffnen (components/modal/focus-trap.ts) und rollt sein Feld ins Bild.
+ * "Speichern" liegt hier unter dem Bildrand: puppeteer rollt es herein, und kommt der Fokus
+ * zwischen Rollen und Klick, rollt er es wieder hinaus. Auf DAS FELD warten, nicht auf irgendeinen
+ * Fokus im Dialog: `showModal()` setzt sofort selbst einen, vor diesen 50 ms.
+ * @param {import('puppeteer').Page} page
+ */
+async function formIsOpen(page) {
+  await page.waitForFunction(() => document.activeElement?.id === 'bm-amount', { timeout: 5000 });
+}
+
 /** Legt eine Serie an, materialisiert die Monate um heute, bearbeitet das Vorkommen dieses Monats. */
 async function editOccurrenceForAllFuture(seriesFields) {
   const today = todayKey(db);
@@ -127,7 +139,7 @@ async function editOccurrenceForAllFuture(seriesFields) {
     // R24 E1: der Tipp zeigt die Buchung zuerst; Bearbeiten fuehrt in den Editor.
     await page.waitForSelector('#budget-read-edit', { timeout: 5000 });
     await page.click('#budget-read-edit');
-    await page.waitForSelector('#bm-title', { timeout: 5000 });
+    await formIsOpen(page);
     const recurringVisible = await page.$eval('#bm-recurring', (el) => el.closest('.form-group').hidden === false);
     await page.$eval('#bm-title', (el) => { el.value = 'Miete neu'; });
     await page.click('#bm-save');
@@ -215,7 +227,7 @@ async function editAnchor(seriesFields, edit, { choice = 'series', prepare } = {
     // R24 E1: der Tipp zeigt die Buchung zuerst; Bearbeiten fuehrt in den Editor.
     await page.waitForSelector('#budget-read-edit', { timeout: 5000 });
     await page.click('#budget-read-edit');
-    await page.waitForSelector('#bm-title', { timeout: 5000 });
+    await formIsOpen(page);
     await page.evaluate(edit);
     await page.click('#bm-save');
     // Entweder kommt die Umfang-Frage, oder das Formular schliesst ohne sie.
@@ -307,4 +319,32 @@ test('"alle kuenftigen" an der ersten Buchung dreht eine fruehere Serien-Aenderu
   const a = db.prepare('SELECT * FROM budget_entries WHERE id = ?').get(anchor);
   assert.equal(a.recurrence_interval, 'yearly');
   assert.equal(a.title, 'Strom', 'die gebuchte erste Buchung bleibt');
+});
+
+test('eine reine Titelaenderung dreht die Kategorie der Serie nicht zurueck, wenn das Formular eine Unterkategorie vorwaehlt (#3558)', async () => {
+  // Die erste Buchung hat keine Unterkategorie, ihre Kategorie bekommt spaeter genau
+  // eine: das Formular zeigt sie vorgewaehlt. Die Serie ist inzwischen umkategorisiert.
+  const category = (await api('POST', '/categories', { name: 'Verein', type: 'expense' })).data.key;
+  let only = '';
+  const { anchor, asked, sent } = await editAnchor({ category, subcategory: '' }, () => {
+    const field = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (document.getElementById(id));
+    if (!field('bm-subcategory').value) throw new Error('nothing is preselected');
+    field('bm-title').value = 'Strom neu';
+  }, /** @type {any} */ ({
+    prepare: async (/** @type {number} */ id) => {
+      only = (await api('POST', `/categories/${category}/subcategories`, { name: 'Beitrag' })).data.key;
+      const r = await api('PUT', `/${id}/series`, { category: 'housing', subcategory: 'rent_mortgage' });
+      assert.equal(r.data.series.category, 'housing', 'Vorbedingung: die Serie wurde umkategorisiert');
+      const row = db.prepare('SELECT category, subcategory FROM budget_entries WHERE id = ?').get(id);
+      assert.deepEqual({ ...row }, { category, subcategory: '' }, 'Vorbedingung: die gebuchte Buchung blieb');
+    },
+  }));
+  assert.ok(only, 'die Kategorie hat genau eine Unterkategorie');
+  assert.equal(asked, true);
+  const series = sent.filter((w) => w.path.endsWith('/series'));
+  assert.equal(series.length, 1);
+  assert.equal(series[0].body.title, 'Strom neu');
+  assert.ok(!('category' in series[0].body) && !('subcategory' in series[0].body), 'die Vorwahl ist keine Aenderung');
+  const def = seriesRow(anchor);
+  assert.deepEqual([def.title, def.category, def.subcategory], ['Strom neu', 'housing', 'rent_mortgage']);
 });

@@ -405,6 +405,14 @@ function getOne(database, subId) {
   return sub ? withAssignees(database, sub) : undefined;
 }
 
+/**
+ * Who has this subscription in the list (getAll): its owner, and everybody when it is shared.
+ * @param {any} sub @param {any} userId
+ */
+function isKnownTo(sub, userId) {
+  return Boolean(sub.shared) || Number(sub.created_by) === Number(userId);
+}
+
 /** @param {Connection} database */
 function getAll(database, userId) {
   const sets = readAllDefaultAssignees(database, 'subscription');
@@ -676,8 +684,10 @@ async function create(database, userId, { name, url, color, shared, default_assi
 /** @param {Connection} database */
 function update(database, userId, subId, fields, isAdmin) {
   const sub = database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
-  if (!sub) return null;
+  if (!sub || (!isAdmin && !isKnownTo(sub, userId))) return null;
   if (!isAdmin && sub.created_by !== userId) throw new Error('Not authorized.');
+  // Only the owner shares a private one: shared, its address is shown to the administrators.
+  if (fields.shared && !isKnownTo(sub, userId)) throw new Error('Not authorized.');
   const name   = fields.name   !== undefined ? fields.name   : sub.name;
   const color  = fields.color  !== undefined ? fields.color  : sub.color;
   const shared = fields.shared !== undefined ? (fields.shared ? 1 : 0) : sub.shared;
@@ -694,10 +704,10 @@ function update(database, userId, subId, fields, isAdmin) {
 /** @param {Connection} database */
 function remove(database, userId, subId, isAdmin) {
   const sub = database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
-  if (!sub) return false;
+  if (!sub || (!isAdmin && !isKnownTo(sub, userId))) return false;
   if (!isAdmin && sub.created_by !== userId) throw new Error('Not authorized.');
   database.prepare('DELETE FROM ics_subscriptions WHERE id = ?').run(subId);
   return true;
 }
 
-export { sync, getAll, getOne, create, update, remove, importToLocal, ImportRefusedAfterFeed, toLocalRRule, fetchAndParse, normalizeUrl, checkSSRF, isPrivateNetworkAllowed };
+export { isKnownTo, sync, getAll, getOne, create, update, remove, importToLocal, ImportRefusedAfterFeed, toLocalRRule, fetchAndParse, normalizeUrl, checkSSRF, isPrivateNetworkAllowed };

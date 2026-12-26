@@ -1,0 +1,438 @@
+/* Part of budget.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Budgetplan (geplantes/geschätztes Budget, #468)
+ * -------------------------------------------------------- */
+/* Padding und Scroll-Achse kommen aus .budget-tab-panel; die Lesespalte trägt
+ * jetzt der benannte Modifier .budget-tab-panel--reading am selben Element. */
+.budget-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Der Abstand zwischen Sparziel-Karte, Hinweis und Abschnitt gehoert dem
+ * KOERPER: `.budget-plan` hat nur ihn als Kind, sein `gap` griff nie, und die
+ * Ueberschrift „Kategorie-Budgets" klebte an der Karte darueber. */
+#budget-plan-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* KATEGORIEN | SPARZIEL (Critique R16, 2026-10-05). Der Plan stand als einziger
+ * Reiter auf dem Lesemass (720px) neben 276px (1280) bzw. 404px (1440) leerer
+ * Bahn. Ab 960px Container dieselbe Zweispalte wie Uebersicht und Statistik:
+ * links die Kategorie-Budgets auf dem Lesemass, rechts das Sparziel in der
+ * Breite der Seitenleiste. Im Markup bleibt das Sparziel vorn (mobil ueber der
+ * Liste); `dense` setzt die Liste neben es statt darunter, und der Hinweis
+ * eines vergangenen Monats laeuft ueber beide Spalten. */
+@container budget-page (min-width: 960px) {
+  .budget-tab-panel--plan > .budget-plan {
+    max-width: var(--budget-lane);
+  }
+
+  #budget-plan-body {
+    display: grid;
+    grid-auto-flow: row dense;
+    grid-template-columns:
+      minmax(0, var(--page-measure, var(--layout-reading)))
+      clamp(
+        var(--budget-rail-min),
+        calc(100% - var(--page-measure, var(--layout-reading)) - var(--budget-column-gap)),
+        var(--budget-rail-max)
+      );
+    column-gap: var(--budget-column-gap);
+    align-items: start;
+  }
+
+  #budget-plan-body > .budget-plan__historic-note {
+    grid-column: 1 / -1;
+  }
+
+  #budget-plan-body > .budget-plan-savings {
+    grid-column: 2;
+  }
+
+  #budget-plan-body > .budget-plan__section {
+    grid-column: 1;
+  }
+}
+
+/* Sparziel-Karte */
+.budget-plan-savings {
+  --plan-tone-color: var(--module-budget);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-4);
+  text-align: left;
+  background-color: var(--color-surface);
+  /* Randlose Karte auf dem Grouped-Grund. */
+  border: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: box-shadow var(--transition-base), transform var(--transition-base);
+}
+/* Das gesetzte Sparziel bei `budget: read` (#1265 P7): eine Karte, die nur
+ * auskunft gibt. Die Hover-Quittung haengt deshalb per `:not()` am Knopf - eine
+ * Gegenregel am Zeichen verloere, sobald eine spaetere Regel mit gleicher
+ * Spezifitaet dazukommt (dieselbe Lehre wie `.note-card__pin--static`). */
+.budget-plan-savings--static { cursor: default; }
+.budget-plan-savings:not(.budget-plan-savings--static):hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.budget-plan-savings:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+.budget-plan-savings--tone-under { --plan-tone-color: var(--color-success); }
+.budget-plan-savings--tone-near  { --plan-tone-color: var(--color-warning); }
+.budget-plan-savings--tone-over  { --plan-tone-color: var(--color-danger);  }
+
+.budget-plan-savings__ring { position: relative; width: 88px; height: 88px; flex-shrink: 0; }
+.budget-plan-savings__ring svg { width: 100%; height: 100%; display: block; }
+.budget-plan-savings__ring-track { stroke: var(--color-surface-2); }
+.budget-plan-savings__ring-fill {
+  stroke: var(--plan-tone-color);
+  transition: stroke-dasharray var(--transition-slow);
+}
+.budget-plan-savings__ring-pct {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.budget-plan-savings__detail { flex: 1; min-width: 0; }
+.budget-plan-savings__label {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-1);
+}
+.budget-plan-savings__amounts {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.budget-plan-savings__amounts strong { font-size: var(--text-2xl); color: var(--color-text-primary); }
+.budget-plan-savings__amounts span { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.budget-plan-savings__status { margin-top: var(--space-1); font-size: var(--text-sm); font-weight: var(--font-weight-medium); }
+.budget-plan-savings__status--under { color: var(--color-success); }
+.budget-plan-savings__status--near  { color: var(--color-warning); }
+.budget-plan-savings__status--over  { color: var(--color-danger);  }
+.budget-plan-savings__edit { width: 18px; height: 18px; color: var(--color-text-tertiary, var(--color-text-secondary)); flex-shrink: 0; align-self: flex-start; }
+
+/* Sparziel „noch nicht gesetzt" */
+.budget-plan-savings--empty { justify-content: space-between; }
+.budget-plan-savings__prompt { display: flex; align-items: center; gap: var(--space-3); }
+/* Die Absicht der frueheren `> i`-Regel (32px im Modulton), jetzt auf das
+ * <svg>, das Lucide an die Stelle des <i> setzt - die alte Regel griff nie
+ * (R5 p-kit, tote i-Regeln), das Sparschwein stand in 24px und Textfarbe. */
+.budget-plan-savings__prompt > svg { width: 32px; height: 32px; color: var(--module-accent, var(--color-accent)); flex-shrink: 0; }
+.budget-plan-savings__prompt-title { font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
+.budget-plan-savings__prompt-desc { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.budget-plan-savings__prompt-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--module-accent, var(--color-accent));
+  white-space: nowrap;
+}
+.budget-plan-savings__prompt-cta svg { width: 16px; height: 16px; flex: none; }
+
+/* Kategorie-Plan-Abschnitt */
+.budget-plan__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+/* Groesse und Gewicht aus der Bereichs-Ueberschrift (u-section-title) - vorher
+ * ein <h3> in 16px direkt unter dem <h1> der Seite (Sprung h1 -> h3). */
+.budget-plan__section-title { color: var(--color-text-primary); }
+/* Vergangener Monat: der Plan von heute galt damals nicht, deshalb steht statt eines
+   Urteils ein Hinweis (#1005). Ruhiger Ton - eine Erklaerung, keine Warnung. */
+.budget-plan__historic-note {
+  display: flex; align-items: flex-start; gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm); line-height: var(--line-height-base);
+}
+.budget-plan__historic-note svg { flex: none; margin-top: 0.1em; color: var(--color-text-tertiary); }
+.budget-plan__empty { padding: var(--space-6) var(--space-4); }
+
+/* Nur das Layout - Fläche, Radius, Schatten und Trennlinien kommen aus
+ * `.row-carrier` (list-row.css). Vorher trug jede Zeile ihre eigene Karte und
+ * wurde über das `gap` hier getrennt: sieben Objekte statt einer Gruppe, und
+ * sieben Schatten untereinander lesen als Streifen. */
+#budget-plan-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Kategorie-Plan-Zeile. KEINE eigene Fläche, KEIN Radius, KEIN Schatten: das
+ * leistet der Träger. Ein `<button>` darf hier flach sein - die Buttonform-Regel
+ * nimmt ZEILEN ausdrücklich aus (§2, Session 11).
+ *
+ * KEIN `border: none` hier, obwohl ein `<button>` seine Voreinstellung mitbringt:
+ * die Trennlinie des Trägers steht in `.row-carrier > * + *` mit GLEICHER
+ * Spezifität, und dieses Stylesheet lädt später - `none` hätte sie gelöscht.
+ * Gemessen im Dokument als `border-top-width: 0px` über alle sieben Zeilen.
+ * `border-style: none` allein nimmt die Voreinstellung, ohne die Breite oder
+ * die Farbe der Trennlinie anzufassen. */
+.budget-plan-row {
+  --plan-tone-color: var(--color-success);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background-color: transparent;
+  border-radius: 0;
+  cursor: pointer;
+  transition: background-color var(--transition-base);
+}
+/* Bei `budget: read` ein Kasten statt eines Knopfs (#1265 P7): kein Zeiger,
+ * keine Hover-Flaeche - beides verspraeche den Bearbeiten-Dialog. */
+.budget-plan-row--static { cursor: default; }
+.budget-plan-row:not(.budget-plan-row--static):hover { background-color: var(--color-surface-hover); }
+.budget-plan-row:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+.budget-plan-row--tone-near { --plan-tone-color: var(--color-warning); }
+.budget-plan-row--tone-over { --plan-tone-color: var(--color-danger);  }
+
+.budget-plan-row__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+/* UMBRECHEN, NICHT KUERZEN (R19, Critique 2026-10-16): bei 390px blieben dem
+ * Namen neben "371,40 € / 400,00 €" rund 170px, und "Koerperpflege / Gesun..."
+ * und "Freizeit und Unterhalt..." waren gekappt - dieselbe Regel, die die
+ * Statistik daneben schon traegt (`.budget-bar-row__label`). Der Betrag steht
+ * auf der ersten Zeile des Namens (baseline). */
+.budget-plan-row__label { flex: 1 1 auto; min-width: 0; font-weight: var(--font-weight-medium); color: var(--color-text-primary); overflow-wrap: anywhere; hyphens: auto; }
+/* DER BETRAG IN DER GROESSE DER ZEILE, DAS ZIEL LEISER (R24, G4-Budget-P3-6):
+ * "1.620,99 €" ist der Betrag der Zeile (16, semibold, wie jede Buchung), das
+ * Limit dahinter steht wie das Ziel einer Kennzahl ("von 90,00 €") eine Stufe
+ * kleiner in Sekundaerfarbe. Beides in 16 haette bei 390px "Wohnen / Zuhause"
+ * umbrechen lassen; bis R24 stand die ganze Angabe in 14, der Stufe der
+ * Bedienelemente. */
+.budget-plan-row__amounts { font-size: var(--type-caption); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.budget-plan-row__amounts strong { font-size: var(--text-base); color: var(--color-text-primary); font-weight: var(--font-weight-semibold); }
+
+.budget-plan-row__track {
+  height: var(--space-2);
+  /* Mulde statt Loch (R19, siehe .budget-loan-card__progress). */
+  background-color: var(--color-fill-well);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+/* Der Balken traegt die Farbe der KATEGORIE (`--plan-fill`, budget/plans.ts;
+ * Critique 2026-10-16, D9), der Zustand steht in der Fusszeile. Ohne Ausgaben
+ * im Monat hat die Kategorie keine Farbe - der Balken ist dann leer. */
+.budget-plan-row__fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--plan-fill, var(--module-accent));
+  transform: scaleX(var(--plan-scale, 0));
+  transform-origin: left center;
+  transition: transform var(--transition-slow);
+}
+.budget-plan-row__foot { display: flex; align-items: center; gap: var(--space-1); color: var(--plan-tone-color); font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; }
+.budget-plan-row__foot svg { flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-plan-savings,
+  .budget-plan-savings__ring-fill,
+  .budget-plan-row,
+  .budget-plan-row__fill { transition: none; }
+  /* Derselbe Selektor wie die Hover-Regel oben, nicht `:hover` allein: der
+   * `:not()` hebt deren Spezifitaet, und eine schwaechere Ausnahme verloere
+   * trotz spaeterer Stelle - das Sparziel huepfte dann wieder. */
+  .budget-plan-savings:not(.budget-plan-savings--static):hover { transform: none; }
+}
+
+/* Zustaendige einer Buchung (#1057) - Avatare in der Metazeile, klickbar als
+   Filter auf diese Person. Als Button, weil es eine Geste ist und keine
+   Dekoration; die Flaeche bleibt so klein wie die Avatare, deshalb kein
+   Knopf-Aussehen. */
+.budget-responsible-chip {
+  /* Ueber dem Treffpolster des Titels (button.budget-entry__title). */
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+/* Gruppierte Liste (#1057).
+   DIE GRUPPEN SIND NICHT DISJUNKT: eine Buchung mit zwei Zustaendigen steht in
+   beiden. Deshalb traegt der Kopf eine ANZAHL und keine Geldsumme - eine Summe
+   je Gruppe liesse sich addieren, und die Summe waere falsch. */
+.budget-responsible-group + .budget-responsible-group {
+  margin-top: var(--space-4);
+}
+
+.budget-responsible-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.budget-responsible-group__count {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-tertiary);
+}
+
+/* Nach Tagen (#1889): links der Tag, rechts seine beiden Summen mit Wort. Wird
+   es eng, rutschen die Summen unter den Tag, und jede bleibt mit ihrem Wort in
+   einer Zeile. */
+.budget-day-group + .budget-day-group {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.budget-day-group > .budget-entry {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.budget-day-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  background: var(--color-surface-3);
+}
+
+.budget-day-group__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.budget-day-group__sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  margin-inline-start: auto;
+  font-size: var(--text-xs);
+}
+
+.budget-day-group__sum {
+  display: flex;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.budget-day-group__sum dt {
+  color: var(--color-text-secondary);
+}
+
+.budget-day-group__sum dd {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+/* BETRAEGE STEHEN IN GLEICH BREITEN ZIFFERN - im ganzen Modul, an EINER Stelle
+ * (Critique 2026-09-25). Einzelne Klassen trugen `tabular-nums` schon
+ * (Buchungsbetrag, Plan, Kennzahlwert), Konten, Darlehen, Statistik, Abos und
+ * Aufteilung nicht: dort sprangen untereinander stehende Summen je nach
+ * Ziffernform. Die Liste nennt die Traeger, `font-variant-numeric` erbt auf
+ * ihre Kinder. Abos und Aufteilung stehen mit drin, weil sie nur als
+ * Budget-Tabs erscheinen. test-budget-ui.js haelt die Regel: jede Klasse, die
+ * im Markup direkt einen Betrag rendert, muss hier (oder an einer eigenen
+ * tabular-Regel) gedeckt sein. */
+.budget-account__balance,
+.budget-account__meta,
+.budget-account__figures,
+.budget-day-group__sums,
+.budget-loan-card__amounts span,
+.budget-loans__summary,
+.budget-stats__readout,
+.budget-stats__legend-item,
+.metric-card__trend,
+.subscription-card__cost,
+.subscriptions-chart-row > strong,
+.subscriptions-chart-row__share,
+.subscriptions-chart__figure strong,
+.split-expense__amount,
+.split-debt strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ein Betrag als nacktes `<strong>` erbt das Fett des Browsers (700): Abo-
+ * Kosten, Abo-Diagramm und Darlehenskarte standen so eine Stufe ueber jeder
+ * anderen Zahl des Moduls (R24, G4-Budget-P3-6). Das Gewicht der Betragsregel
+ * gilt auch dort. */
+.subscription-card__cost > strong,
+.subscriptions-chart-row > strong,
+.subscriptions-chart__figure strong,
+.split-debt strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.budget-transfer-summary { margin-block-start: var(--space-3); }
+.budget-transfer-summary__flows {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+}
+/* Zwei Zeilen statt zwei Spalten: am Telefon (390px) bleibt jeder Betrag in
+ * einer Zeile, und Eingang/Ausgang lesen sich wie ein Kontoauszug. */
+.budget-transfer-summary__flow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.budget-transfer-summary__flow-label {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+.budget-transfer-summary__flow-value {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.budget-entry__amount--transfer { color: var(--color-text-primary); }
+.budget-entry__indicator--transfer { background-color: var(--color-text-secondary); }
+.budget-entry--upcoming .budget-entry__indicator--transfer { color: var(--color-text-secondary); }
+}

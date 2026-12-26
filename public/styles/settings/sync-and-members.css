@@ -1,0 +1,365 @@
+/* Part of settings.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+   Sync-Karten
+   -------------------------------------------------------- */
+
+/* `settings-sync-header`, `settings-sync-logo` und `settings-sync-info__name`
+   sind mitgegangen: dieselbe Klasse Leiche, 31 Zeilen. */
+
+.settings-sync-info__status {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  margin-top: var(--space-0h);
+}
+
+.settings-sync-info__status--connected {
+  color: var(--color-success);
+}
+
+.settings-sync-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Synchronization-by-data-type leaves (calendar · contacts · reminders) */
+/* minmax(0, 1fr) statt der impliziten max-content-Spalte: Konto-URLs sind ein
+   einziges unumbrechbares Token; ohne die Deckelung wächst die Spalte darüber
+   hinaus und schiebt die Aktionsleiste mobil aus dem Viewport. */
+.settings-sync-accounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.settings-providers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.settings-provider {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.settings-provider__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.settings-provider__name {
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+.settings-provider__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  background: var(--color-surface-work);
+  color: var(--color-text-secondary);
+}
+
+/* "Verbunden" trägt einen Success-Ton; die neutralen Zustände ("Nicht verbunden",
+   "Nicht konfiguriert") bleiben grau - kein Fehler, nur noch nicht eingerichtet. */
+.settings-provider__badge--connected {
+  background: var(--color-success-light);
+  color: var(--color-success-ink);
+}
+
+/* Eigenständige Statuszeile am Kopf eines Provider-Panels (ersetzt die zuvor
+   doppelte "Google Drive"-Überschrift; die Disclosure benennt den Anbieter). */
+.settings-provider__status {
+  display: flex;
+}
+
+/* Ruhiger Info-/Führungshinweis - bewusst KEINE amber Warnbox, damit Hinweise
+   nicht als zweite Warnung neben der echten Backup-Warnung stapeln. */
+.settings-provider-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--line-height-snug);
+}
+
+.settings-provider-note svg {
+  flex: 0 0 auto;
+}
+
+.settings-provider-note a {
+  color: var(--active-module-accent, var(--color-accent));
+  text-decoration: underline;
+}
+
+/* Der Aktivierungs-Hinweis darf etwas mehr Präsenz haben (primärer Text),
+   bleibt aber im ruhigen Ton der Note. */
+.settings-provider-note--hint {
+  color: var(--color-text-primary);
+}
+
+/* Einrichtung eines Anbieters, solange Zugangsdaten fehlen (#2221), und die
+   Kopplung eines Wandtabletts (#2294). Die Schritte haben eine Reihenfolge,
+   deshalb Ziffern - dieselbe Liste wie die Zwei-Faktor-Einrichtung
+   (.settings-2fa__steps). */
+.settings-provider__steps {
+  list-style: decimal;
+  margin: var(--space-3) 0 0;
+  padding-inline-start: var(--space-5);
+  /* Dasselbe Mass wie die Hinweise daneben (.form-hint, 50ch). */
+  max-width: 50ch;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.settings-provider__steps li + li {
+  margin-top: var(--space-2);
+}
+
+.settings-provider__steps code,
+.settings-provider-note code {
+  overflow-wrap: anywhere;
+}
+
+/* Die Rueckrufadresse: Feld und Kopieren in einer Zeile, auf dem Handy
+   untereinander, damit die lange Adresse nicht abgeschnitten wird. */
+.settings-provider__copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.settings-provider__copy-row .form-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-legacy-badge {
+  background: var(--color-warning-light);
+  color: var(--color-warning-ink);
+}
+
+.settings-legacy-hint {
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------
+   Familienmitglieder
+   -------------------------------------------------------- */
+
+/* Die Liste liegt in der Karte und traegt deshalb `.row-divided` (list-row.css):
+ * Haarlinien zwischen den Zeilen, keine zweite Flaeche (R14, A7 P2-4 - die
+ * Zeilen standen vorher mit 12px Luft und ohne Trennung untereinander). */
+.settings-members {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-member {
+  /* Bezug der Trefferflaeche des Namens (`.settings-member__open`). */
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.settings-member__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-member__name {
+  display: block;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-member__meta {
+  display: block;
+  color: var(--color-text-secondary);
+  margin-top: 1px;
+}
+
+/* DER TIPP AUF DIE ZEILE IST BEARBEITEN (R22, D13). Der Name ist der Knopf,
+ * seine Trefferflaeche (`::after`) deckt die ganze Zeile; Mehr und Griff
+ * liegen darueber (`z-index`) und bleiben ihr eigenes Ziel. Die Zeile toent
+ * unter dem Zeiger und beim Druck wie jede Listenzeile (list-row.css). */
+.settings-member__open {
+  max-inline-size: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  /* KEIN `font: inherit` (R24, Critique G6 P2-1): reset.css nimmt dem Knopf
+   * die UA-Schrift schon, und die Kurzschrift setzte die Rolle Zeilentitel
+   * (typography.css) zurueck - Mitglieder standen auf 16/400, die Einladung
+   * darunter (kein Knopf) auf 17/600. Beide sind Zeilen: 16/500. */
+  text-align: start;
+  cursor: pointer;
+}
+
+.settings-member__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.settings-member__open:focus-visible {
+  outline: none;
+}
+
+.settings-member__open:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+  border-radius: var(--radius-sm);
+}
+
+.settings-member > .row-action,
+.settings-member > .settings-member__slot {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .settings-member:has(> .settings-member__info > .settings-member__open:hover) {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+.settings-member:has(> .settings-member__info > .settings-member__open:active) {
+  background-color: var(--color-surface-hover);
+}
+
+/* Der Griff der Haushaltsreihenfolge (#1644). Derselbe Gedanke wie der Griff
+ * der Einkaufszeile (list-row.css, `.list-row__drag`): schmal, aber hoch - die
+ * Zieh-Achse ist vertikal, also braucht er seine Flaeche in der Hoehe, und auf
+ * 375px kostete ein 48er-Quadrat Namensbreite. Die negative Marge nimmt auf
+ * beiden Seiten den Zeilenabstand zurueck: die Greifflaeche bleibt, der Name
+ * verliert nur die Breite des Zeichens. `touch-action: none`, sonst nimmt der
+ * Browser die Geste als Seiten-Scroll und der Zug endet, bevor er beginnt. */
+.settings-member__drag {
+  cursor: grab;
+  touch-action: none;
+  width: auto;
+  min-width: 0;
+  min-height: var(--target-md);
+  padding-inline: var(--space-1);
+  /* Seit #2152 steht der Griff ganz rechts (D10): die Marge nimmt nur den
+   * Abstand zum Mehr-Knopf zurueck, nach aussen ragt er nicht. */
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/* Der freigehaltene Platz des Mehr-Knopfs in der eigenen Zeile (kein
+ * Entfernen): Bearbeiten bleibt in der Spalte der anderen Zeilen. */
+.settings-member__slot {
+  flex-shrink: 0;
+  width: var(--target-lg);
+}
+
+/* Der freigehaltene Platz einer Zeile ohne Position: dieselbe Box, nichts zu
+ * sehen und nichts zu greifen. */
+.settings-member__drag--none {
+  visibility: hidden;
+  cursor: default;
+  touch-action: auto;
+}
+
+.settings-member.sortable-chosen .settings-member__drag {
+  cursor: grabbing;
+}
+
+.settings-member.sortable-chosen {
+  background: color-mix(in srgb, var(--active-module-accent, var(--color-accent)) var(--tint-state), var(--color-surface));
+}
+
+.settings-member.sortable-drag {
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-glass-inner);
+}
+
+/* Ein ehemaliges Konto (#1381) tritt zurueck, bleibt aber lesbar: der Name in
+ * der Sekundaerfarbe, die Marke steht als Text in der Meta-Zeile. */
+.settings-member--former .settings-member__name {
+  color: var(--color-text-secondary);
+}
+
+/* Anlegen ist ein ruhiger Knopf unter der Liste, kein violetter Balken ueber
+ * die volle Breite (R14, A7 P2-4); das Formular kommt als Blatt-Dialog. */
+.settings-add-btn {
+  align-self: flex-start;
+}
+
+/* Einladen und Anlegen nebeneinander unter der Mitgliederliste (R19). */
+.settings-member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* DIE EIGENE ZEILE (R19): "Ich" hinter dem eigenen Namen, leise wie die
+ * Meta-Zeile - wie "(Ich)" in der Familienfreigabe. */
+.settings-member__self {
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.settings-token-output {
+  padding: var(--space-3);
+  /* Inset-Well statt Kasten in der Karte (tokens.css). */
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-well);
+}
+
+/* Eingabe und Kopieren nebeneinander (wie der WebDAV-Reveal-Button). */
+.settings-token-output__row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.settings-token-output__row .form-input { flex: 1; min-width: 0; }
+.settings-token-output__row .btn { flex-shrink: 0; }
+
+@media (max-width: 767px) {
+  .settings-token-output__row { flex-wrap: wrap; }
+  .settings-token-output__row .form-input { flex-basis: 100%; }
+}
+
+/* API-Token Scope-Auswahl */
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  color: var(--color-text-primary);
+}
+
+/* Die Rechte-Grenze ist eine zweite Zeilengruppe derselben Form (R24, E11):
+ * je Modul eine Optionszeile mit der Stufe rechts. Vorher eine graue Tabelle
+ * mit Lesen/Schreiben-Kaestchen. */
+.api-token-scopes {
+  margin-top: var(--space-3);
+}
+
+}

@@ -20,7 +20,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withHousekeeping, visitRow } from './housekeeping-harness.js';
+import { withHousekeeping, visitRow, workerRow } from './housekeeping-harness.js';
 import { markupOf } from './lit-markup.js';
 import { sheet, token, px, at, DESKTOP, PHONE } from './css-cascade.js';
 
@@ -371,6 +371,20 @@ test('der Zeitraum der Berichte bringt sein Layout mit: Zeile mit Seitenpolster,
   });
 });
 
+// Die eine Regel aus utils/period-stepper.ts, an der Seite (#1200): der Reset ruht im laufenden Monat.
+test('der Monatskopf der Berichte: der Reset ruht im laufenden Monat und erscheint daneben', async () => {
+  // Der Bericht nennt den Monat, nach dem gefragt wurde - wie die Route.
+  const visits = (/** @type {string} */ path) => ({ data: { month: new URLSearchParams(path.split('?')[1]).get('month'), visits: [], totals: { pending: 0, paid: 0 } } });
+  await withHousekeeping({ tab: 'reports', answers: { '/housekeeping/visits': visits } }, async (page) => {
+    const reset = () => { const el = one(page.container, '#housekeeping-report-current'); return [el.classList.contains('is-current'), /** @type {any} */ (el).inert ?? el.hasAttribute('inert')]; };
+    assert.deepEqual(reset(), [true, true]);
+    await page.tap('#housekeeping-report-prev');
+    assert.deepEqual(reset(), [false, false], 'einen Monat zurueck fuehrt er heim');
+    await page.tap('#housekeeping-report-current');
+    assert.deepEqual(reset(), [true, true]);
+  });
+});
+
 // R24 (E2): die Kurzzeile "in jeder Breite" ist EIN Baustein mit der mobilen
 // Zeile; panel.css zeigt sie ausserhalb jeder Breitenabfrage.
 test('die Kurzzeile der Berichte steht in jeder Breite', async () => {
@@ -380,4 +394,78 @@ test('die Kurzzeile der Berichte steht in jeder Breite', async () => {
       assert.equal(sheet('panel.css').value(glance, 'display', { env }), 'block', `bei ${env.viewport}px sichtbar`);
     }
   });
+});
+
+// ---------------------------------------------------------------------------
+// Die Saetze: Bestand, Raster, Tarif-Typ
+// ---------------------------------------------------------------------------
+
+/** Was am Feld gemeldet wurde und was hinausging. */
+function mitMeldungen() {
+  /** @type {string[]} */
+  const fields = [];
+  /** @type {any[]} */
+  const bodies = [];
+  return {
+    fields, bodies,
+    options: {
+      write: (/** @type {string} */ _m, /** @type {string} */ _p, /** @type {unknown} */ body) => { bodies.push(body); return { data: {} }; },
+      globals: { __reportFieldError: (/** @type {any} */ el) => { fields.push(String(el?.getAttribute?.('name'))); } },
+    },
+  };
+}
+
+// R21 S9b: "Bearbeiten zeigt 200 statt 200,00".
+test('Saetze der Haushaltshilfe: der Bestand steht in den Stellen der Waehrung, neben dem Raster bleibt er speicherbar, neu getippt nicht', async () => {
+  const value = (/** @type {any} */ panel, /** @type {string} */ name) => panel.querySelector(`[name="${name}"]`)?.value;
+  await withHousekeeping({ tab: 'staff', workers: [workerRow({ daily_rate: 200, hourly_rate: 20 })] }, async (page) => {
+    await page.tap('[data-edit-worker]');
+    const { panel } = page.openDialog();
+    assert.deepEqual([value(panel, 'daily_rate'), value(panel, 'hourly_rate')], ['200,00', '20,00']);
+  });
+  await withHousekeeping({ tab: 'reports', visits: [visitRow({ daily_rate: 200, extras: 5 })] }, async (page) => {
+    await page.tap('[data-edit-visit="31"]');
+    const { panel } = page.openDialog();
+    assert.deepEqual([value(panel, 'daily_rate'), value(panel, 'extras')], ['200,00', '5,00']);
+  });
+
+  /** Reiter, Zeile, Formular, Feld, Bestand. @type {Array<[string, string, string, string, Record<string, unknown>, Record<string, string>]>} */
+  const faelle = [
+    ['staff', '[data-edit-worker]', '#housekeeping-worker-form', 'daily_rate', { workers: [workerRow({ daily_rate: 12.345, hourly_rate: 0 })] }, { rate_type: 'daily' }],
+    ['staff', '[data-edit-worker]', '#housekeeping-worker-form', 'hourly_rate', { workers: [workerRow({ rate_type: 'hourly', daily_rate: 0, hourly_rate: 12.345 })] }, { rate_type: 'hourly' }],
+    ['reports', '[data-edit-visit="31"]', '#housekeeping-visit-form', 'daily_rate', { visits: [visitRow({ daily_rate: 12.345 })] }, { date: '2026-09-02' }],
+    ['reports', '[data-edit-visit="31"]', '#housekeeping-visit-form', 'extras', { visits: [visitRow({ extras: 12.345 })] }, { date: '2026-09-02' }],
+  ];
+  for (const [tab, row, form, field, data, rest] of faelle) {
+    for (const [typed, ok] of /** @type {const} */ ([[null, true], ['7,891', false], ['1.200', false]])) {
+      const m = mitMeldungen();
+      await withHousekeeping({ tab: /** @type {any} */ (tab), ...data, ...m.options }, async (page) => {
+        await page.tap(row);
+        page.openDialog();
+        await page.submit(form, { ...rest, ...(typed ? { [field]: typed } : {}) });
+        const where = `${form} ${field}, ${typed ?? 'unangetastet'}`;
+        assert.deepEqual(m.fields, ok ? [] : [field], where);
+        assert.equal(m.bodies.length, ok ? 1 : 0, where);
+        if (ok) assert.equal(m.bodies[0][field], 12.345, `${where}: nichts gerundet`);
+      });
+    }
+  }
+});
+
+// Ein per `hidden` verstecktes Feld nimmt weiter an der Pruefung des Browsers teil: ein liegengebliebener
+// Tagessatz blockierte das Speichern, ohne dass etwas zu sehen war.
+test('Tarif-Typ: das Feld des anderen Typs ist gesperrt, nicht nur versteckt - beim Oeffnen und nach dem Umschalten', async () => {
+  for (const rate_type of /** @type {const} */ (['daily', 'hourly'])) {
+    await withHousekeeping({ tab: 'staff', workers: [workerRow({ rate_type, hourly_rate: 20 })] }, async (page) => {
+      // Die Seite stellt die Felder NACH openModal() am Panel im Dokument: es muss dann schon stehen.
+      page.opened.push = (/** @type {any[]} */ ...configs) => { const n = Array.prototype.push.apply(page.opened, configs); page.openDialog(); return n; };
+      await page.tap('[data-edit-worker]');
+      const panel = one(page.doc.body, '.modal-panel');
+      const [daily, hourly, type] = ['daily_rate', 'hourly_rate', 'rate_type'].map((n) => /** @type {any} */ (panel.querySelector(`[name="${n}"]`)));
+      assert.deepEqual([Boolean(daily.disabled), Boolean(hourly.disabled)], [rate_type === 'hourly', rate_type === 'daily'], `${rate_type}: beim Oeffnen`);
+      type.value = rate_type === 'daily' ? 'hourly' : 'daily';
+      type.dispatchEvent(/** @type {any} */ ({ type: 'change', target: type }));
+      assert.deepEqual([Boolean(daily.disabled), Boolean(hourly.disabled)], [rate_type === 'daily', rate_type === 'hourly'], `${rate_type}: nach dem Umschalten`);
+    });
+  }
 });

@@ -9,10 +9,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { elementsOf, foreign, type Markup } from '/utils/lit-draw.ts';
-import { esc } from '/utils/html.ts';
 import { toggleRowHtml, type ToggleRowOptions } from '/components/toggle-row.ts';
-import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
-import { formRowHtml } from '/utils/form-row.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 
@@ -91,127 +88,47 @@ export function bindInstantSwitch(
   });
 }
 
-export function createToggleRow(options: ToggleRowOptions): Element | null {
-  return elementsOf(html`${foreign(toggleRowHtml(options))}`)[0] ?? null;
-}
-
-interface SettingRowOptions {
+/**
+ * The switch of `toggleRowHtml({ control: 'switch' })` as a lit-html template, for a row that is
+ * drawn again while its switch stands: the node stays, and with it the focus. The same nodes and
+ * classes (test:settings-navigation holds the two together). The caller writes the `<input>`,
+ * because lit binds no attribute names and the state needs its own bindings.
+ */
+export function switchTemplate({ label, labelVisible = true, className = '', input }: {
   label: string;
-  labelFor?: string | null;
-  labelId?: string | null;
-  labelExtra?: string;
-  description?: string;
-  descriptionId?: string | null;
-  control?: string;
-  extra?: string;
-  stacked?: boolean;
-  field?: boolean;
+  labelVisible?: boolean;
   className?: string;
-  attrs?: Record<string, string | number | boolean | null>;
-}
-
-/**
- * THE GROUPED ROW AS MARKUP (critique 2026-10-07, R17 E9).
- *
- * Until then every option in the settings carried its own card: the Darstellung (appearance) sheet
- * showed ten settings in eight cards (1650px, three of them on the first screen), while "Aktive
- * Module" (active modules) next to it already had the form that Apple's Settings use - ONE carrier
- * per section, with rows inside it that have the label on the left and the control on the right.
- * These two helpers are that row; the carrier is `<div class="row-carrier settings-group">`, and a
- * hint for the whole group sits underneath it as `.settings-group__footer`.
- *
- * `createSettingRow()` below builds the same row as a node; the sheets write their markup as a
- * string, so there is a string form too. Texts (`label`, `description`) go through `esc()`;
- * `control` and `extra` are markup from the caller.
- *
- * @param options.label
- * @param options.labelFor id of the control - then the label is a `<label for>`
- * @param options.labelExtra raw HTML after the label, e.g. `REQUIRED_MARK`
- * @param options.labelId id on the label, for `aria-labelledby` of a group
- * @param options.description secondary line: a hint that concerns THIS row only
- * @param options.descriptionId
- * @param options.control markup of the control
- * @param options.extra markup under the text (error line, hidden extra hint)
- * @param options.stacked the control goes UNDER the text: segments and chip groups, which cannot stand next to a label
- * @param options.field the row carries the field error (see below)
- * @param options.className
- * @param options.attrs
- */
-export function settingRowHtml({
-  label,
-  labelFor = null,
-  labelId = null,
-  labelExtra = '',
-  description = '',
-  descriptionId = null,
-  control = '',
-  extra = '',
-  stacked = false,
-  field = false,
-  className = '',
-  attrs = {},
-}: SettingRowOptions): string {
-  // `field`: the row carries a field error (reportFieldError, components/modal.js) - the message
-  // then stands under the row, across both columns, instead of squeezing the field (layout.css,
-  // `.form-row`).
-  // THE SETTINGS ROW IS A FORM ROW (R18, 2026-10-07): the same building block as in the entry
-  // dialogs (utils/form-row.ts). The classes `settings-setting-row*` stay in front - settings.css
-  // takes the sheet's measures from them - `form-row*` comes along and brings what the row holds:
-  // the borderless select, the date as a value, the composite field.
-  return formRowHtml({
-    label, labelFor, labelId, labelExtra, description, descriptionId, control, extra, stacked, field, className, attrs,
-    variant: 'settings-setting-row',
-  });
-}
-
-interface SettingSwitchRowOptions extends ToggleRowOptions {
-  description?: string;
-  descriptionId?: string | null;
-  extra?: string;
-  rowAttrs?: Record<string, AttrValue>;
-  [option: string]: any;
-}
-
-/**
- * The switch row of a group: `toggleRowHtml({ control: 'switch' })` stays the label and therefore
- * the hit area of the whole row; the secondary line sits BELOW it and outside the label, otherwise a
- * screen reader would read the hint as part of the name. It is linked through `aria-describedby`.
- *
- * Takes the same options as `toggleRowHtml()`, plus `description`, `descriptionId` and `extra`.
- */
-export function settingSwitchRowHtml({ description = '', descriptionId = null, extra = '', rowAttrs = {}, ...toggle }: SettingSwitchRowOptions): string {
-  const attrs = { ...(toggle.attrs ?? {}) };
-  if (description && descriptionId && !attrs['aria-describedby']) attrs['aria-describedby'] = descriptionId;
-  const descriptionHtml = description
-    ? `<p class="settings-setting-row__description"${attrsHtml({ id: descriptionId })}>${esc(String(description))}</p>`
-    : '';
-  return `<div class="settings-setting-row settings-setting-row--switch"${attrsHtml(rowAttrs)}>`
-    + toggleRowHtml({ ...toggle, control: 'switch', attrs })
-    + descriptionHtml
-    + extra
-    + '</div>';
+  input: Markup;
+}): Markup {
+  return html`<label class="${classes('toggle-row toggle-row--switch', className)}"
+    ><span class="${classes('toggle-row__label', !labelVisible && 'sr-only')}">${label}</span
+    ><span class="toggle">${input}<span class="toggle__track" aria-hidden="true"></span></span
+  ></label>`;
 }
 
 /** What a row template takes as control or extra: a template, or foreign markup. */
 type RowContent = unknown;
 
-interface SettingRowTemplateOptions extends Omit<SettingRowOptions, 'labelExtra' | 'control' | 'extra' | 'attrs' | 'className'> {
+interface SettingRowTemplateOptions {
+  label: string;
+  labelFor?: string | null;
+  labelId?: string | null;
   labelExtra?: RowContent;
+  description?: string;
+  descriptionId?: string | null;
   control?: RowContent;
   extra?: RowContent;
+  stacked?: boolean;
+  field?: boolean;
+  className?: string;
   id?: string | null;
   hidden?: boolean;
 }
 
 const classes = (...names: Array<string | false>) => names.filter(Boolean).join(' ');
 
-/**
- * `settingRowHtml()` as a lit-html template, for the sheets drawn with lit: the same nodes and
- * classes (test:settings-row-templates holds the two together). Texts are bound, so a caller
- * passes them raw, without `esc()`. lit binds no attribute names, therefore the row takes the
- * attributes the sheets set (`id`, `hidden`) by name instead of a map.
- */
-export function settingRowTemplate({
+/** The row both templates below draw; `base` holds the class of every part, `settings-setting-row` in front in a sheet. */
+function rowTemplate(base: '' | 'settings-setting-row', {
   label,
   labelFor = null,
   labelId = null,
@@ -222,20 +139,45 @@ export function settingRowTemplate({
   extra = nothing,
   stacked = false,
   field = false,
+  className = '',
   id = null,
   hidden = false,
 }: SettingRowTemplateOptions): Markup {
-  const rowClass = classes('settings-setting-row', stacked && 'settings-setting-row--stacked', 'form-row', stacked && 'form-row--stacked', field && 'form-field');
+  const part = (name: string) => classes(base && `${base}${name}`, `form-row${name}`);
+  const rowClass = classes(base, stacked && base && `${base}--stacked`, 'form-row', stacked && 'form-row--stacked', field && 'form-field', className);
   const name = labelFor
-    ? html`<label class="settings-setting-row__label form-row__label" id=${labelId ?? nothing} for="${labelFor}">${label}${labelExtra}</label>`
-    : html`<span class="settings-setting-row__label form-row__label" id=${labelId ?? nothing}>${label}${labelExtra}</span>`;
+    ? html`<label class="${part('__label')}" id=${labelId ?? nothing} for="${labelFor}">${label}${labelExtra}</label>`
+    : html`<span class="${part('__label')}" id=${labelId ?? nothing}>${label}${labelExtra}</span>`;
   const hint = description
-    ? html`<p class="settings-setting-row__description form-row__description" id=${descriptionId ?? nothing}>${description}</p>`
+    ? html`<p class="${part('__description')}" id=${descriptionId ?? nothing}>${description}</p>`
     : nothing;
   return html`<div class="${rowClass}" id=${id ?? nothing} ?hidden=${hidden}
-    ><div class="settings-setting-row__copy form-row__copy">${name}${hint}${extra}</div
-    ><div class="settings-setting-row__control form-row__control">${control}</div
+    ><div class="${part('__copy')}">${name}${hint}${extra}</div
+    ><div class="${part('__control')}">${control}</div
   ></div>`;
+}
+
+/**
+ * THE GROUPED ROW (critique 2026-10-07, R17 E9): label left, control right. The carrier is
+ * `<div class="row-carrier settings-group">` around the rows of a section; a hint for the whole
+ * group sits underneath it as `.settings-group__footer`.
+ *
+ * It is a form row (R18), the building block of the entry dialogs (utils/form-row.ts): the classes
+ * `settings-setting-row*` stay in front, settings.css takes the sheet's measures from them.
+ * Texts are bound, so a caller passes them raw, without `esc()`. lit binds no attribute names,
+ * therefore the row takes `id` and `hidden` by name.
+ *
+ * `labelFor` makes the label a `<label for>`; without it `labelId` names a group through
+ * `aria-labelledby`. `stacked` puts the control under the text (segments, chips), `field` lets the
+ * row carry the field error (reportFieldError), across both columns.
+ */
+export function settingRowTemplate({ labelExtra = nothing, ...row }: SettingRowTemplateOptions): Markup {
+  return rowTemplate('settings-setting-row', { labelExtra, ...row });
+}
+
+/** `formRowHtml()` (utils/form-row.ts) as a lit-html template: the same row in a dialog of a sheet. */
+export function formRowTemplate({ labelExtra = nothing, ...row }: SettingRowTemplateOptions): Markup {
+  return rowTemplate('', { labelExtra, ...row });
 }
 
 interface SettingSwitchRowTemplateOptions extends Omit<ToggleRowOptions, 'control'> {
@@ -245,9 +187,11 @@ interface SettingSwitchRowTemplateOptions extends Omit<ToggleRowOptions, 'contro
 }
 
 /**
- * `settingSwitchRowHtml()` as a lit-html template. The switch itself is the shared string row
- * (components/toggle-row.ts) and enters as foreign markup: a sheet draws it once and changes it
- * through its properties (`checked`, `disabled`), as before.
+ * The switch row of a group: the switch is the shared string row (components/toggle-row.ts), whose
+ * label is the hit area of the whole row, and enters as foreign markup: a sheet draws it once and
+ * changes it through its properties (`checked`, `disabled`). The secondary line sits BELOW the
+ * label, otherwise a screen reader would read the hint as part of the name; `aria-describedby`
+ * links it.
  */
 export function settingSwitchRowTemplate({ description = '', descriptionId = null, extra = nothing, ...toggle }: SettingSwitchRowTemplateOptions): Markup {
   const attrs = { ...(toggle.attrs ?? {}) };
@@ -282,7 +226,7 @@ export function groupedOptionsTemplate(options: GroupedOption[], current: string
 /**
  * ONE FILE PICKER (critique R23, D8, G6-2): the drop zone of the backup - a large label over the
  * hidden `input[type=file]`, with dropping by drag and the chosen file underneath. The native field
- * ("choose file, none selected") stood next to it as a second dialect. Texts go through `esc()`.
+ * ("choose file, none selected") stood next to it as a second dialect.
  *
  * @param opts.id
  * @param opts.inputId
@@ -292,7 +236,7 @@ export function groupedOptionsTemplate(options: GroupedOption[], current: string
  * @param opts.hint
  * @param opts.icon Lucide icon name
  */
-export function fileDropzoneHtml({ id, inputId, accept, title, titleTouch = title, hint = '', icon = 'upload-cloud' }: {
+export function fileDropzone({ id, inputId, accept, title, titleTouch = title, hint = '', icon = 'upload-cloud' }: {
   id: string;
   inputId: string;
   accept: string;
@@ -300,18 +244,18 @@ export function fileDropzoneHtml({ id, inputId, accept, title, titleTouch = titl
   titleTouch?: string;
   hint?: string;
   icon?: string;
-}): string {
-  return `<label class="settings-backup-dropzone" id="${esc(id)}" for="${esc(inputId)}">`
-    + `<i data-lucide="${esc(icon)}" aria-hidden="true"></i>`
-    + `<span><span class="u-pointer-only">${esc(title)}</span><span class="u-touch-only">${esc(titleTouch)}</span></span>`
-    + (hint ? `<small>${esc(hint)}</small>` : '')
-    + '</label>'
-    + `<input class="sr-only" type="file" id="${esc(inputId)}" accept="${esc(accept)}" />`
-    + `<div class="settings-backup-file" data-dropzone-file="${esc(inputId)}" hidden></div>`;
+}): Markup {
+  return html`<label class="settings-backup-dropzone" id="${id}" for="${inputId}"
+    ><i data-lucide="${icon}" aria-hidden="true"></i
+    ><span><span class="u-pointer-only">${title}</span><span class="u-touch-only">${titleTouch}</span></span
+    >${hint ? html`<small>${hint}</small>` : nothing
+  }</label
+  ><input class="sr-only" type="file" id="${inputId}" accept="${accept}"
+  ><div class="settings-backup-file" data-dropzone-file="${inputId}" hidden></div>`;
 }
 
 /**
- * Wires `fileDropzoneHtml`: dragging highlights the zone, dropping puts the file into the field,
+ * Wires `fileDropzone`: dragging highlights the zone, dropping puts the file into the field,
  * and the chosen file stands under the zone. `onFile(file|null)` gets every change. Returns
  * `reset()` (call it after `form.reset()`).
  */
@@ -372,7 +316,7 @@ export function createSettingRow({ label, description, control }: {
     formControl.setAttribute('aria-describedby', describedBy.join(' '));
   }
 
-  // The same class pairs as `settingRowHtml()` (utils/form-row.ts).
+  // The same class pairs as `settingRowTemplate()` (utils/form-row.ts).
   const title = String(label ?? '');
   const [row] = elementsOf(html`<div class="settings-setting-row form-row"
     ><div class="settings-setting-row__copy form-row__copy"

@@ -6,30 +6,26 @@
  * "App-Name · App-Name". Jetzt fuehrt er auf den naechsten bekannten Vorfahren,
  * die tote Adresse verlaesst die History, und ein Hinweis sagt es einmal.
  *
- * router.ts ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
- * ihre Wirkung stehen deshalb in `public/utils/unknown-route.ts` und laufen
- * hier als Programm. Seit #1640 laeuft auch `navigate()` selbst, seit #1657
- * als importiertes Modul (public/utils/router-navigate.ts): der Helfer
- * test/router-navigate-harness.js gibt ihm aufzeichnende Stellvertreter, und
- * der Teil "navigate() als Programm" misst, wo eine Navigation ENDET. Der
- * aeltere Verdrahtungsteil am Quelltext bleibt daneben stehen.
+ * Drei Schichten, jede laeuft als Programm: die Entscheidung
+ * (`public/utils/unknown-route.ts`), `navigate()` selbst mit aufzeichnenden
+ * Stellvertretern (test/router-navigate-harness.js) - gemessen wird, wo eine
+ * Navigation ENDET -, und die echte Shell (`renderAppShell`, `renderPage`) in
+ * einem Baum aus test/fake-dom.js.
  *
- * Ausfuehren: node --test test/test-unknown-route.js
+ * Ausfuehren: npm run test:unknown-route
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { FakeDocument } from './fake-dom.js';
-import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
-import { appSources } from './app-sources.js';
-import { routerSource } from './page-files.js';
+import { settle as settleShell, withStage } from './overview-harness/stage.js';
+import { useLivePublic } from './live-public-loader.js';
+
+useLivePublic();
 
 const load = () => import('../public/utils/unknown-route.ts');
-// navigate() steht seit #1657 in einem eigenen Modul. Der Verdrahtungsteil liest
-// BEIDE Dateien als einen Text: "genau ein Aufrufer" und "Hinweis genau einmal"
-// gelten ueber den Router samt Modul, nicht nur ueber die Datei, die uebrig blieb.
-const navigateSrc = readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8');
-const routerSrc = `${routerSource()}\n${navigateSrc}`;
 
 const KNOWN = [
   '/login', '/setup', '/pair', '/', '/tasks', '/budget', '/health', '/health/vitals',
@@ -216,103 +212,6 @@ test('nur ein Schraegstrich zu viel: Query und Hash bleiben (Review #1638)', asy
   );
 });
 
-// ─── Die Verdrahtung in navigate() ──────────────────────────────────────────
-// navigate() haengt am Browser; geprueft wird am Quelltext die REIHENFOLGE, an
-// der die Befunde aus dem Review zu #1638 hingen.
-
-function navigateBody() {
-  const start = navigateSrc.indexOf('async function navigate(');
-  const end = navigateSrc.indexOf('\n  return navigate;\n', start);
-  assert.ok(start > 0 && end > start, 'navigate() nicht gefunden');
-  return navigateSrc.slice(start, end);
-}
-const count = (haystack, needle) => haystack.split(needle).length - 1;
-
-test('navigate() loest den Umweg selbst auf: kein verschachteltes navigate, eine Sperre', () => {
-  const body = navigateBody();
-  // Ein un-awaitetes navigate(target) gab im finally die Sperre frei, waehrend
-  // das innere noch lud - ein zweiter Klick startete eine parallele Navigation.
-  assert.equal(count(routerSrc, 'followUnknownPathDetour'), 0, 'der Umweg laeuft wieder ueber ein zweites navigate()');
-  assert.equal(count(body, 'takeDetour('), 2, 'genau zwei Stellen: vor dem Verlassen-Schutz und nach dem zweiten Lookup');
-  const helper = body.indexOf('const takeDetour = ');
-  assert.ok(helper > 0, 'takeDetour nicht gefunden');
-  const helperBody = body.slice(helper, body.indexOf('};', helper));
-  assert.doesNotMatch(helperBody, /navigate\(/, 'takeDetour ruft navigate()');
-  assert.match(helperBody, /path = /, 'takeDetour berichtigt den Pfad dieser Navigation');
-});
-
-test('der Verlassen-Schutz fragt genau einmal, und zwar nach dem berichtigten Ziel', () => {
-  const body = navigateBody();
-  assert.equal(count(body, 'mayLeave('), 1);
-  const early = body.indexOf('takeDetour(userOrPushState)');
-  const guard = body.indexOf('mayLeave(path)');
-  assert.ok(early > 0, 'der fruehe Umweg fehlt');
-  assert.ok(early < guard, 'der Umweg wird erst nach dem Verlassen-Schutz aufgeloest - der fragte dann nach der toten Adresse');
-  // Frueh nur, wenn die Modulliste da ist: angemeldet und Praeferenzen geladen.
-  const condition = body.slice(body.lastIndexOf('if (', early), early);
-  assert.match(condition, /currentUser/);
-  assert.match(condition, /_preferencesLoaded/);
-});
-
-test('bricht der Verlassen-Schutz ab, aendert sich weder Adresse noch erscheint der Hinweis', () => {
-  const body = navigateBody();
-  const guard = body.indexOf('mayLeave(path)');
-  const lock = body.indexOf('isNavigating = true;');
-  assert.ok(guard > 0 && lock > guard);
-  // Alles, was der Umweg an der Welt aendert, steht hinter der Sperre.
-  const replace = body.indexOf('commitDetourAddress(');
-  assert.ok(replace > lock, 'die Adresse wird vor dem Verlassen-Schutz ersetzt');
-  // Vor der Sperre steht `history.replaceState` nur in der DEFINITION des Helfers.
-  const helper = body.indexOf('const commitDetourAddress = ');
-  const beforeLock = body.slice(0, helper) + body.slice(body.indexOf('};', helper), lock);
-  assert.equal(count(beforeLock, 'history.replaceState'), 0);
-  assert.equal(count(beforeLock, 'showToast('), 0);
-  const toast = body.indexOf("showToast(t('common.unknownAddress')");
-  assert.ok(toast > lock, 'der Hinweis steht vor dem Verlassen-Schutz');
-  assert.equal(count(routerSrc, "t('common.unknownAddress')"), 1, 'Hinweis genau einmal');
-  // Im finally: auch die Soft-Navigation (Settings-Blatt) kehrt frueh zurueck.
-  assert.ok(toast > body.lastIndexOf('} finally {'), 'der Hinweis steht nicht im finally - die Soft-Navigation bliebe stumm');
-});
-
-test('der zweite Umweg steht nach dem zweiten Routen-Lookup und vor dem History-Eintrag', () => {
-  const body = navigateBody();
-  const secondLookup = body.indexOf('route = allRoutes().find((r) => r.path === basePath) ?? route;');
-  const late = body.indexOf('takeDetour(pushState)');
-  const push = body.indexOf('history.pushState({ path }');
-  assert.ok(secondLookup > 0, 'zweiter Routen-Lookup nicht gefunden');
-  // Erst nach dem Auth-Guard ist die Modulliste geladen: davor waere beim
-  // Kaltstart jede Erweiterungsroute "unbekannt".
-  assert.ok(late > secondLookup, 'die Pruefung steht vor dem zweiten Lookup');
-  assert.ok(late < push, 'die Pruefung steht hinter dem History-Eintrag der toten Adresse');
-  const block = body.slice(late, late + 700);
-  for (const needle of ['basePath = ', 'currentPath = basePath', 'scrollTarget = ', 'route = ', 'commitDetourAddress(']) {
-    assert.ok(block.includes(needle), `nach dem Umweg fehlt: ${needle}`);
-  }
-});
-
-test('die Adresse des Umwegs: ersetzt bei Kaltstart/Zurueck, sonst als neuer Eintrag', () => {
-  const body = navigateBody();
-  const helper = body.indexOf('const commitDetourAddress = ');
-  assert.ok(helper > 0, 'commitDetourAddress nicht gefunden');
-  const helperBody = body.slice(helper, body.indexOf('};', helper));
-  assert.match(helperBody, /!push && detourAddress/, 'ersetzt wird nur, wenn die tote Adresse der laufende Eintrag ist');
-  assert.match(helperBody, /history\.replaceState\(\{ path \}, '', detourAddress\)/);
-  // Der regulaere Eintrag traegt die berichtigte Adresse samt Hash.
-  // Seit R20 steht sie EINMAL als `address` (dieselbe Adresse ersetzt, statt
-  // einen zweiten Eintrag anzulegen); beide Eintraege lesen sie.
-  assert.equal(count(body, 'const address = detourAddress ?? path;'), 1, 'die berichtigte Adresse steht nicht als address');
-  assert.equal(count(body, "'', address)"), 2, 'pushState und Overlay-replaceState nehmen die berichtigte Adresse');
-});
-
-test('unknownDetourFor() liest allRoutes() und hat genau einen Aufrufer je Entscheidung', () => {
-  const start = routerSrc.indexOf('function unknownDetourFor(');
-  assert.ok(start > 0, 'unknownDetourFor nicht gefunden');
-  const fn = routerSrc.slice(start, routerSrc.indexOf('\n}\n', start));
-  assert.match(fn, /allRoutes\(\)/, 'bekannt ist, was allRoutes() kennt - samt Erweiterungsrouten');
-  assert.equal(count(routerSrc, 'unknownPathDetour('), 1, 'genau ein Aufrufer');
-  assert.equal(count(routerSrc, 'publicPathDetour('), 1, 'genau ein Aufrufer');
-});
-
 // ─── navigate() als Programm (#1640) ────────────────────────────────────────
 // Das echte navigate() mit den Stellvertretern aus router-navigate-harness.js.
 // Gemessen wird, was aussen ankommt: welche Seite gezeichnet wird, was in der
@@ -322,17 +221,118 @@ const MEMBER = { id: 1, access_scope: 'full' };
 const GUEST = { id: 2, access_scope: 'split_guest' };
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 10); });
 
-test('die Routen des Helfers tragen dieselbe Anmeldepflicht wie die Tabelle des Routers', () => {
-  const tableStart = routerSrc.indexOf('const ROUTES = [');
-  const tableEnd = routerSrc.indexOf('ROUTES.push(...SETTINGS_ROUTES);');
-  assert.ok(tableStart > 0 && tableEnd > tableStart, 'Routentabelle nicht gefunden');
-  const real = new Map(
-    [...routerSrc.slice(tableStart, tableEnd).matchAll(/\{ path: '([^']+)',[^}]*?requiresAuth: (true|false)/g)]
-      .map((m) => [m[1], m[2] === 'true']),
-  );
-  for (const path of ['/login', '/setup', '/join', '/pair', '/', '/tasks', '/budget']) {
-    const fixture = HARNESS_ROUTES.find((route) => route.path === path);
-    assert.equal(real.get(path), fixture.requiresAuth, path);
+/**
+ * Die echte Shell einer angemeldeten Sitzung auf `/`.
+ * @param {{ globals?: Record<string, unknown>, media?: Record<string, string> }} options
+ * @param {(page: { doc: FakeDocument, navigated: string[] }) => Promise<void>} fn
+ */
+async function withShell({ globals = {}, media = {} }, fn) {
+  await withStage({
+    media: { ...media },
+    globals: {
+      Element: class {}, HTMLElement: class {}, customElements: { define() {}, get() {} },
+      fetch: async () => ({ ok: true, status: 200, headers: { get: () => null, has: () => false }, json: async () => ({}) }),
+      ...globals,
+    },
+  }, async ({ doc }) => {
+    /** @type {any} */ (doc).cookie = '';
+    // Wie im Browser traegt `className` eines SVG-Elements seinen Wert in `baseVal`.
+    const createNS = doc.createElementNS.bind(doc);
+    doc.createElementNS = (ns, tag) => {
+      const el = createNS(ns, tag);
+      Object.defineProperty(el, 'className', { value: { get baseVal() { return el.getAttribute('class') ?? ''; }, set baseVal(v) { el.setAttribute('class', v); } } });
+      return el;
+    };
+    /** @type {string[]} */
+    const navigated = [];
+    const { registerNavigation } = await import('../public/shell/navigation.ts');
+    const { registerRouterPorts } = await import('../public/shell/router/ports.ts');
+    const { routerState } = await import('../public/shell/router/state.ts');
+    const { navItems } = await import('../public/shell/router/nav-items.ts');
+    const { updateNav, rebuildNavigation } = await import('../public/shell/router/nav-update.ts');
+    const { renderAppShell } = await import('../public/shell/router/app-shell.ts');
+    const { setPermissions } = await import('../public/permissions.ts');
+    routerState.currentUser = { id: 1, role: 'admin', access_scope: 'household' };
+    setPermissions({ admin: true, modules: {} });
+    registerNavigation(/** @type {any} */ ({ navigate: async (/** @type {string} */ path) => { navigated.push(path); } }));
+    registerRouterPorts(/** @type {any} */ ({
+      navItems, updateNav, rebuildNavigation, renderAppShell, buildMoreSheetBody: () => [], initSearch: () => null, syncSidebarAccount() {}, syncSidebarTools() {}, endPage() {},
+      renderError: (/** @type {unknown} */ _host, /** @type {unknown} */ err) => { throw err; },
+    }));
+    const app = doc.createElement('div');
+    app.id = 'app';
+    doc.body.append(app);
+    renderAppShell(/** @type {any} */ (app));
+    await fn({ doc, navigated });
+    await settleShell();
+  });
+}
+
+test('die Routen des Helfers tragen dieselbe Anmeldepflicht wie die Tabelle des Routers', async () => {
+  await withShell({}, async () => {
+    const { allRoutes } = await import('../public/shell/router/routes.ts');
+    const real = new Map(allRoutes().map((r) => [r.path, r.requiresAuth]));
+    for (const { path, requiresAuth } of HARNESS_ROUTES.filter((r) => r.path !== '/settings/appearance')) assert.equal(real.get(path), requiresAuth, path);
+  });
+});
+
+test('bricht der Verlassen-Schutz ab, bleibt alles, wie es war: keine Seite, keine Adresse, kein Hinweis', async () => {
+  const stay = createNavigateHarness({ user: MEMBER, leaveGuard: async () => false });
+  stay.setShell(true);
+  Object.assign(stay.env, { currentPath: '/tasks' });
+  await stay.navigate('/settings/xyz');
+  assert.deepEqual(stay.log.leaveAsked, ['/settings'], 'gefragt wird einmal, nach dem Ziel statt nach der toten Adresse');
+  assert.deepEqual([stay.log.rendered, stay.log.history, stay.log.toasts], [[], [], []]);
+  assert.equal(stay.env.isNavigating, false);
+
+  // Ein Zurueck hat die Adresse schon gewechselt: sie gehoert wieder der Seite, die bleibt.
+  await stay.navigate('/settings/xyz', false);
+  assert.deepEqual([stay.log.rendered, stay.log.history, stay.log.toasts], [[], [['push', '/tasks']], []]);
+});
+
+test('solange die Praeferenzen fehlen, faellt der Umweg erst hinter dem Verlassen-Schutz', async () => {
+  // Ohne sie ist nicht bekannt, welche Module und Erweiterungen es gibt.
+  const { navigate, log } = createNavigateHarness({ user: MEMBER, preferencesLoaded: false, leaveGuard: async () => true });
+  await navigate('/settings/xyz');
+  assert.deepEqual(log.leaveAsked, ['/settings/xyz']);
+  assert.deepEqual(log.rendered, ['/settings']);
+});
+
+test('Zurueck auf eine tote Adresse ersetzt ihren Eintrag, ein Wechsel in der App legt einen mit Query und Hash an', async () => {
+  const back = createNavigateHarness({ user: MEMBER, location: { search: '?view=domain', hash: '#x' } });
+  await back.navigate('/settings/', false);
+  assert.deepEqual(back.log.history, [['replace', '/settings?view=domain#x']]);
+  assert.deepEqual(back.log.toasts, [], 'ein Schraegstrich zu viel ist keine unbekannte Adresse');
+
+  const inApp = createNavigateHarness({ user: MEMBER, location: { pathname: '/tasks' } });
+  await inApp.navigate('/settings/?view=domain#x');
+  assert.deepEqual(inApp.log.history, [['push', '/settings?view=domain#x']]);
+});
+
+test('auch die weiche Navigation innerhalb einer Seite sagt, dass die Adresse unbekannt war', async () => {
+  const { navigate, log, env, setShell } = createNavigateHarness({ user: MEMBER });
+  setShell(true);
+  /** @type {string[]} */
+  const updated = [];
+  Object.assign(env, { currentPath: '/settings/appearance', _renderedModuleName: 'settings', _renderedModule: { update: (/** @type {{ path: string }} */ a) => { updated.push(a.path); return true; } } });
+  await navigate('/settings/xyz');
+  assert.deepEqual(updated, ['/settings']);
+  assert.deepEqual(log.rendered, []);
+  assert.deepEqual(log.toasts, [{ message: 'common.unknownAddress', shown: true }]);
+});
+
+test('Kaltstart auf einer Erweiterung: sie ist erst nach der Anmeldung bekannt und wird dann gezeichnet, ein Pfad darunter fuehrt auf sie', async () => {
+  for (const { address, history } of [{ address: '/m/garden', history: [] }, { address: '/m/garden/beds', history: [['replace', '/m/garden']] }]) {
+    const routes = [...HARNESS_ROUTES];
+    const { navigate, log, env } = createNavigateHarness({
+      routes,
+      me: async () => { routes.push({ path: '/m/garden', requiresAuth: true, module: 'third-party-garden' }); return { user: MEMBER }; },
+    });
+    await navigate(address, false);
+    assert.deepEqual(log.rendered, ['/m/garden'], address);
+    assert.deepEqual(log.history, history, address);
+    assert.equal(env.currentPath, '/m/garden');
+    assert.equal(log.toasts.length, history.length, address);
   }
 });
 
@@ -434,22 +434,71 @@ test('laufende Sitzung: dieselbe Adresse ersetzt den Eintrag, eine andere Query 
 // altem Seitenbaum festhielt - Module tragen ihr letztes Signal in einer
 // Variablen. Nach 44 Wechseln hielt die Uebersicht 52.522 Knoten (live 1.130).
 test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit Stapel', async () => {
-  const router = routerSource();
-  assert.match(router, /const PAGE_LEFT = new DOMException\('[^']+', 'AbortError'\);/, 'der Abbruchgrund der Seite fehlt');
-  assert.doesNotMatch(router, /_pageController\?\.abort\(\)/, 'ein Seitenabbruch ohne festen Grund');
-  assert.equal((router.match(/_pageController\?\.abort\(PAGE_LEFT\)/g) ?? []).length, 3, 'Seitenwechsel, ueberholte Navigation, endPage()');
-  assert.doesNotMatch(navigateSrc, /running\?\.abort\(\)/, 'eine ueberholte Navigation bricht ohne festen Grund ab');
-  assert.match(navigateSrc, /running\?\.abort\(NAVIGATION_SUPERSEDED\);/);
-  assert.match(navigateSrc, /new DOMException\('[^']+', 'AbortError'\)/, 'derselbe Name AbortError - wer err.name prueft, sieht keinen Unterschied');
-  // Wer die alte Seite noch haelt, haelt nur ihre leere Huelle.
-  assert.match(router, /const oldPages = \[\.\.\.content\.children\];[\s\S]{0,200}?content\.replaceChildren\(pageWrapper\);[\s\S]{0,1600}?content\.scrollTop = 0;\s*for \(const old of oldPages\) old\.replaceChildren\(\);/,
-    'die alte Seite bleibt als ganzer Baum haengen');
-  const vt = readFileSync(new URL('../public/utils/view-transition.ts', import.meta.url), 'utf8');
-  assert.match(vt, /oldToolbar\.style\.viewTransitionName = '';\s*oldToolbar = null;/, 'der Tausch-Rueckruf haelt den alten Kopf (und mit ihm den alten Baum)');
-  // Einkauf: dass die Zieh-Instanzen mit der Seite gehen, misst test:shopping-page am Abbruch.
-  for (const [file, destroy] of [['pages/tasks/index.ts', /signal\?\.addEventListener\('abort', \(\) => \{ destroyTaskSortables\(\); destroyKanbanSortables\(\); \}/]]) {
-    assert.match(readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8'), destroy, `${file}: die Zieh-Instanzen ueberleben das Verlassen der Seite`);
+  // Die Seiten legen ihr Signal und ihre Huelle ab, wie ein Modul mit einer Modulvariablen.
+  /** @type {{ signal: AbortSignal, root: import('./fake-dom.js').FakeElement }[]} */
+  const visits = [];
+  await withShell({ globals: { __visits: visits } }, async ({ doc }) => {
+    const { renderPage, endPage } = await import('../public/shell/router/render-page.ts');
+    const page = (/** @type {string} */ name) => /** @type {any} */ ({
+      path: `/${name}`, module: null, requiresAuth: true,
+      page: `data:text/javascript,export const render = (root, { signal }) => { globalThis.__visits.push({ signal, root }); root.insertAdjacentHTML('beforeend', '<p>${name}</p>'); };`,
+    });
+    const main = /** @type {import('./fake-dom.js').FakeElement} */ (doc.querySelector('#main-content'));
+    await renderPage(page('eins'));
+    assert.equal(main.textContent.trim(), 'eins');
+    assert.equal(visits[0].signal.aborted, false);
+    const overtaken = new AbortController();
+    await renderPage(page('zwei'), '/eins', 0, { signal: overtaken.signal });
+    assert.equal(main.textContent.trim(), 'zwei');
+    assert.equal(visits[0].root.children.length, 0, 'wer die alte Seite noch haelt, haelt nur ihre leere Huelle');
+    overtaken.abort();
+    await renderPage(page('drei'), '/zwei');
+    endPage();
+    const reasons = visits.map((v) => v.signal.reason);
+    assert.equal(reasons.length, 3);
+    assert.ok(reasons.every((r) => r === reasons[0]), 'Wechsel, ueberholte Navigation und endPage() geben denselben Grund');
+    assert.equal(reasons[0]?.name, 'AbortError', 'wer err.name prueft, sieht keinen Unterschied');
+  });
+});
+
+test('auch eine ueberholte Navigation bricht mit einem festen Grund ab', async () => {
+  const { navigate, env, setShell } = createNavigateHarness({ user: MEMBER });
+  setShell(true);
+  /** @type {AbortSignal[]} */
+  const signals = [];
+  for (const next of ['/tasks', '/budget']) {
+    Object.assign(env, { currentPath: '/settings', _renderedModuleName: 'settings', _renderedModule: { update: (/** @type {{ signal: AbortSignal }} */ a) => { signals.push(a.signal); return new Promise(() => {}); } } });
+    navigate('/settings/appearance');
+    await settle();
+    await navigate(next);
   }
+  assert.equal(signals.length, 2);
+  assert.ok(signals[0].reason === signals[1].reason, 'jeder Abbruch legt eine neue Ausnahme an');
+  assert.equal(signals[0].reason.name, 'AbortError');
+});
+
+test('der Tausch-Rueckruf der View Transition haelt den alten Kopf nicht fest', async () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc');
+  await withStage({}, async ({ doc }) => {
+    const { swapPage, canViewTransition } = await import('../public/utils/view-transition.ts');
+    /** @type {(() => Promise<void>)[]} */
+    const kept = [];
+    Object.assign(doc, { startViewTransition: (/** @type {() => Promise<void>} */ update) => {
+      kept.push(update);
+      const done = update();
+      return { ready: Promise.resolve(), finished: done, updateCallbackDone: done, skipTransition() {} };
+    } });
+    assert.ok(canViewTransition(), 'Reichweite: der Tausch laeuft durch eine View Transition');
+    /** @type {{ style: Record<string, string> } | null} */
+    let toolbar = { style: {} };
+    const old = new WeakRef(toolbar);
+    const content = { querySelector: () => toolbar };
+    await swapPage(() => { assert.equal(toolbar?.style.viewTransitionName, '', 'der alte Kopf gibt seinen Namen vor dem Tausch ab'); toolbar = null; }, { content, from: '/tasks' });
+    for (let i = 0; i < 5 && old.deref(); i += 1) { await settle(); gc(); }
+    assert.equal(kept.length, 1);
+    assert.ok(!old.deref(), 'der alte Kopf haengt am Rueckruf und mit ihm der alte Baum');
+  });
 });
 
 test('isCurrentAddress: Pfad und Query zaehlen, der Hash nicht', async () => {
@@ -522,16 +571,35 @@ test('eine Zeile im Seiteninhalt mit data-route gehoert der Seite, nicht der Lei
   assert.deepEqual(press('#row span'), [], 'auch nicht nach einem Neuaufbau');
 });
 
-test('der Router verdrahtet die Leisten einmal ueber wireNavLinks und bindet keine Klicks an [data-route]', () => {
-  const router = routerSource();
-  assert.equal(router.match(/wireNavLinks\(/g)?.length, 1);
-  assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, sheet\?\.moreSheet\], navLinkActions\);/);
-  const loops = [...router.matchAll(/querySelectorAll\('\[data-route\]'\)\.forEach\(\(el\) => \{([\s\S]*?)\n {2}\}\);/g)].map((m) => m[1]);
-  assert.ok(loops.length > 0, 'Reichweite: die Schleife in updateNav() ist lesbar');
-  assert.ok(loops.every((body) => !body.includes('addEventListener')), 'ein Neuaufbau bindet wieder Klicks, auch an Zeilen der Seite');
-  const scroll = router.match(/function scrollPageToTop\(\) \{[\s\S]*?\n\}/);
-  assert.ok(scroll, 'scrollPageToTop fehlt');
-  assert.match(scroll[0], /prefers-reduced-motion: reduce\)'\)\.matches \? 'auto' : 'smooth'/, 'reduzierte Bewegung springt nicht');
+test('in der Shell fuehrt der offene Eintrag nach oben, auch nach einem Neuaufbau, und Zeilen der Seite bekommen keinen Klick', async () => {
+  for (const [motion, behavior] of [['no-preference', 'smooth'], ['reduce', 'auto']]) {
+    await withShell({ media: { 'prefers-reduced-motion': motion } }, async ({ doc, navigated }) => {
+      const { rebuildNavigation, updateNav } = await import('../public/shell/router/nav-update.ts');
+      const main = /** @type {import('./fake-dom.js').FakeElement} */ (doc.querySelector('#main-content'));
+      main.insertAdjacentHTML('beforeend', '<a href="/notes" data-route="/notes" id="row"><span>Notiz</span></a>');
+      /** @type {unknown[]} */
+      const scrolls = [];
+      Object.assign(main, { scrollTop: 400, scrollTo: (/** @type {unknown} */ to) => { scrolls.push(to); } });
+      const press = (/** @type {string} */ selector) => {
+        const el = doc.querySelector(selector);
+        assert.ok(el, `${selector} ist gezeichnet`);
+        navigated.length = 0; scrolls.length = 0;
+        el.dispatchEvent({ type: 'click', bubbles: true, cancelable: true });
+      };
+      for (const rebuilds of [0, 1, 2]) {
+        for (const bar of ['.nav-sidebar', '.nav-bottom']) {
+          press(`${bar} [data-route="/"]`);
+          assert.deepEqual([navigated, scrolls], [[], [{ top: 0, behavior }]], `${bar}, ${rebuilds} Neuaufbauten`);
+          press(`${bar} [data-route="/tasks"]`);
+          assert.deepEqual([navigated, scrolls], [['/tasks'], []], `${bar}, ${rebuilds} Neuaufbauten`);
+        }
+        press('#row span');
+        assert.deepEqual([navigated, scrolls], [[], []], 'die Zeile gehoert der Seite');
+        rebuildNavigation();
+        updateNav('/');
+      }
+    });
+  }
 });
 
 /*
@@ -698,15 +766,6 @@ test('ein Sitzungsende geht dem wartenden Tipp vor', async () => {
   assert.equal(log.rendered.at(-1), '/login');
 });
 
-test('laufende Sitzung: bricht der Verlassen-Schutz ab, bleibt alles, wie es war', async () => {
-  const { navigate, log, env } = createNavigateHarness({ user: MEMBER, leaveGuard: async () => false });
-  await navigate('/settings/xyz');
-  assert.deepEqual(log.rendered, []);
-  assert.deepEqual(log.history, []);
-  assert.deepEqual(log.toasts, []);
-  assert.equal(env.isNavigating, false);
-});
-
 test('Kaltstart als Gast: der Hinweis erscheint erst, wenn die Flaeche steht (#1640)', async () => {
   // `/settings/xyz` fuehrt auf `/settings`, die Gast-Weiche weiter auf `/budget`.
   // Lief die Weiche ueber ein zweites navigate(), kam der Hinweis vor dessen
@@ -772,59 +831,95 @@ test('ein eingeschaltetes Modul bleibt beim Kaltstart erreichbar', async () => {
   assert.deepEqual(log.history, []);
 });
 
-// ─── Kein Weg der App fuehrt selbst auf eine unbekannte Adresse ─────────────
-// Seit der Umleitung faellt ein totes Ziel auf: vorher landete es still auf der
-// Uebersicht. `/health/medications` (Zyklus-Tagesprotokoll, "Schmerzmittel")
-// war so eines - die Route heisst `/health/meds`.
+// ─── renderPage(): ueberholt beim Laden und nach dem Tausch ─────────────────
 
-test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
-  const { HEALTH_ROUTES } = await import('../public/utils/health-tabs.ts');
-  const { SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.ts');
+/**
+ * `renderPage()` in der echten Shell. Ein Blatt laedt erst mit `loadStyles()`.
+ * @param {(page: { main: import('./fake-dom.js').FakeElement, sheets: () => string[], loadStyles: () => void, show: (name: string, opts?: { signal?: AbortSignal, body?: string }) => Promise<unknown>, log: string[] }) => Promise<void>} fn
+ */
+async function withPages(fn) {
+  /** @type {string[]} */
+  const log = [];
+  await withShell({ globals: { __log: log } }, async ({ doc }) => {
+    const { renderPage } = await import('../public/shell/router/render-page.ts');
+    const { loadPageStyle } = await import('../public/shell/router/page-style.ts');
+    const links = () => doc.head.querySelectorAll('link').filter((l) => /** @type {any} */ (l).rel === 'stylesheet');
+    const sheets = () => links().map((l) => String(/** @type {any} */ (l).href).split('/').pop() ?? '');
+    let previous = /** @type {string | null} */ (null);
+    await fn({
+      main: /** @type {import('./fake-dom.js').FakeElement} */ (doc.querySelector('#main-content')), sheets, log,
+      loadStyles: () => { for (const l of links()) /** @type {any} */ (l).onload?.(); },
+      show: (name, { signal, body = '' } = {}) => {
+        const done = renderPage(/** @type {any} */ ({
+          path: `/${name}`, module: null, requiresAuth: true, style: `/styles/${name}.css`,
+          page: `data:text/javascript,export const render = async (root) => { globalThis.__log.push('${name}'); root.textContent = '${name}'; ${body} };`,
+        }), previous, 0, { signal: signal ?? null });
+        previous = `/${name}`;
+        return done;
+      },
+    });
+    // Das Blatt der letzten Seite gehoert diesem Dokument, nicht dem naechsten Fall.
+    loadPageStyle(null, '/styles/leer.css').ready.catch(() => {});
+  });
+}
 
-  const tableStart = routerSrc.indexOf('const ROUTES = [');
-  const tableEnd = routerSrc.indexOf('ROUTES.push(...SETTINGS_ROUTES);');
-  assert.ok(tableStart > 0 && tableEnd > tableStart, 'Routentabelle nicht gefunden');
-  const routes = new Set([
-    ...[...routerSrc.slice(tableStart, tableEnd).matchAll(/\{ path: '([^']+)'/g)].map((m) => m[1]),
-    ...HEALTH_ROUTES,
-    ...SCHEDULE_ROUTES,
-  ]);
-  assert.ok(routes.has('/') && routes.has('/settings') && routes.has('/health/meds'), 'Routentabelle unvollstaendig gelesen');
+test('renderPage: ein Ziel, das beim Laden ueberholt wird, rendert nie, und sein Blatt geht wieder', async () => {
+  await withPages(async ({ main, sheets, loadStyles, show, log }) => {
+    const first = show('eins');
+    await settle();
+    assert.deepEqual(log, [], 'die Seite wartet auf ihr Blatt');
+    loadStyles();
+    await first;
+    assert.deepEqual([main.textContent, sheets()], ['eins', ['eins.css']]);
 
-  const files = appSources().map((file) => new URL(`../public/${file}`, import.meta.url));
+    const run = new AbortController();
+    const overtaken = show('zwei', { signal: run.signal });
+    await settle();
+    run.abort();
+    // Das Blatt hat nie geantwortet: gewartet wird nur bis zum Abbruch.
+    assert.equal(await within(overtaken, 500, 'ueberholtes Ziel'), 'fertig');
+    assert.equal(await overtaken, false, 'nichts gezeichnet');
+    assert.deepEqual([main.textContent, sheets(), log], ['eins', ['eins.css'], ['eins']]);
 
-  const targets = [];
-  for (const url of files) {
-    const src = readFileSync(url, 'utf8');
-    for (const m of src.matchAll(/navigate\(\s*['"`](\/[^'"`?#$]*)/g)) {
-      targets.push({ file: url.pathname.split('/public/')[1], path: m[1] });
-    }
-  }
-  assert.ok(targets.length > 30, `zu wenige Ziele gelesen (${targets.length}) - das Muster greift nicht mehr`);
-  const dead = targets.filter(({ path }) => !routes.has(path) && !path.startsWith('/settings/'));
-  assert.deepEqual(dead, [], 'navigate() auf eine Adresse, die es nicht gibt');
+    // Das alte Blatt gilt weiter: dieselbe Seite noch einmal laedt keines, das naechste raeumt es ab.
+    assert.equal(await within(show('eins'), 500, 'stehendes Blatt'), 'fertig');
+    const next = show('drei');
+    await settle();
+    loadStyles();
+    await next;
+    assert.deepEqual([main.textContent, sheets()], ['drei', ['drei.css']]);
+  });
 });
 
-// Die Gegenseite im Router (router.ts laesst sich nicht importieren): ein
-// ueberholtes Seitenmodul rendert nach seinem Laden nichts, sein Blatt geht
-// wieder, und eine schon getauschte Seite verliert ihr Signal.
-test('renderPage: ein ueberholtes Ziel rendert nach dem Laden nichts, sein Blatt geht wieder', () => {
-  const router = routerSource();
-  const render = router.slice(router.indexOf('async function renderPage('));
-  assert.match(render, /^async function renderPage\(route, previousPath = null, scrollTarget = 0, \{ signal = null, onSwap = null \} = \{\}\)/);
-  // Seit Review #2049 endet schon das Warten auf Modul und Blatt mit dem
-  // Abbruch (unlessAborted), nicht erst die Frage danach.
-  assert.match(render, /style\.ready,\s*\]\);[\s\S]{0,600}?const loaded = await unlessAborted\(loading, signal\);\s*if \(!loaded \|\| signal\?\.aborted \|\| accountDocument\.isLeft\(\)\) \{\s*style\.abandon\(\);\s*return false;\s*\}/,
-    'nach importPage/style.ready fragt renderPage nicht, ob es ueberholt ist - oder wartet blank darauf');
-  // R20: mit festem Grund (PAGE_LEFT) - sonst haelt der Stapel der Ausnahme den alten Baum.
-  assert.match(render, /signal\?\.addEventListener\('abort', \(\) => _pageController\?\.abort\(PAGE_LEFT\), \{ once: true \}\);\s*const \{ transition, finished \} = await swapPage/);
-  // Review #2049: auch auf den Rest von render() wartet renderPage nur, bis es
-  // ueberholt ist - ein blankes `await renderPromise` hielt den neueren Tipp auf.
-  assert.doesNotMatch(render.slice(0, render.indexOf('\n}\n')), /await renderPromise/,
-    'renderPage wartet blank auf render() - ein haengender Abruf blockiert den naechsten Tipp');
-  assert.match(render, /if \(!\(await unlessAborted\(renderPromise, signal\)\)\) return true;/,
-    'ueberholt nach dem Tausch: renderPage kehrt zurueck, ohne die Seite fertigzustellen');
-  const style = router.slice(router.indexOf('function loadPageStyle('), router.indexOf('function loadPageStyle(') + 1600);
-  assert.equal((style.match(/abandon:/g) ?? []).length, 3, 'jede Antwort von loadPageStyle() kann ihr Blatt zuruecknehmen');
-  assert.match(style, /abandon: \(\) => \{\s*link\.remove\(\);\s*if \(activePageStyle === link\) activePageStyle = oldLink;/);
+test('renderPage: nach dem Tausch ueberholt kehrt es zurueck, ohne auf die Daten der Seite zu warten', async () => {
+  await withPages(async ({ main, loadStyles, show }) => {
+    const { routerState } = await import('../public/shell/router/state.ts');
+    const run = new AbortController();
+    const first = show('haengt', { signal: run.signal, body: 'await new Promise(() => {});' });
+    await settle();
+    loadStyles();
+    await settle();
+    assert.equal(main.textContent, 'haengt');
+    run.abort();
+    assert.equal(await within(first, 500, 'haengendes render()'), 'fertig');
+    assert.equal(await first, true, 'die Seite steht, ihr Eintrag bleibt');
+    assert.equal(routerState._renderedModule, null, 'sie gilt nicht als fertig');
+  });
+});
+
+// Der letzte Fall der Datei: das Dokument ist danach aufgegeben, und das gilt fuer den Prozess.
+test('renderPage: meldet sich waehrend des Ladens ein anderes Konto an, zeichnet das alte Dokument nichts mehr', async () => {
+  await withPages(async ({ main, loadStyles, show, log, sheets }) => {
+    const { accountDocument } = await import('../public/shell/router/account-document.ts');
+    let reloads = 0;
+    Object.assign(location, { reload: () => { reloads += 1; } });
+    assert.equal(accountDocument.claim({ id: 1 }, '/'), true);
+    const late = show('spaet');
+    await settle();
+    assert.equal(accountDocument.claim({ id: 2 }, '/'), false);
+    loadStyles();
+    assert.equal(await late, false);
+    assert.deepEqual([log, main.textContent.includes('spaet'), sheets()], [[], false, []]);
+    assert.equal(reloads, 1, 'das neue Konto bekommt ein neues Dokument');
+  });
 });

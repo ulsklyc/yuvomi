@@ -1,73 +1,459 @@
 /**
  * Modul: Befehlspalette (Re-Critique 2026-09-28, A1 P2-1/P2-2)
- * Zweck: Die Zusagen der Palette hinter ⌘K, die man nur mit Tippen sieht:
- *   1. SIE FUEHRT ZU ORTEN. "Schichtplan" ergab "Keine Ergebnisse", obwohl der
- *      Hinweis "alle Bereiche" versprach, und die Kacheln kannten vier Module
- *      nicht (Schichtplan, Haushaltshilfe, Belohnungen, Mahlzeiten). Jetzt:
- *      "Gehe zu" aus den sichtbaren Navigationszielen und Einstellungsblaettern,
- *      "Neu anlegen" aus den Anlege-Aktionen, beide VOR den Datentreffern; die
- *      Kacheln sind alle sichtbaren Module.
- *   2. SIE ZEIGT DEN GRUND. "sch" lieferte "Klavier ueben" ohne jede Markierung.
- *      Jetzt steht der getroffene Wortteil in <mark>, ueber dieselbe Faltung wie
- *      der Server (Akzente, ß/ss), und ein Treffer ausserhalb des Titels zeigt
- *      seinen Ausschnitt (`excerpt`, services/search.js).
- * Ausfuehren: node --test test/test-search-palette.js
+ * Zweck: Die Zusagen der Palette hinter ⌘K, die man nur mit Tippen sieht. Die
+ *        Palette laeuft als Programm: die echte Shell (`renderAppShell`) zeichnet
+ *        in den Baum aus test/fake-dom.js, die Navigation, die Rechte, die
+ *        deutsche Sprachdatei und public/api.ts sind echt, nachgestellt sind
+ *        `fetch` und der Dialog. Ein Fall tippt und liest, was dasteht, was
+ *        angesagt wird, welche Anfrage hinausging und wohin ein Treffer fuehrt.
+ *        Daneben die reinen Helfer aus utils/search-sections.ts und
+ *        utils/palette-combobox.ts.
+ *        Den Weg durch den Browser (Tasten, Fokus, Abmelden) misst
+ *        test:router-shell-browser.
+ * Ausfuehren: npm run test:search-palette
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
-  NEW_ACTIONS, markSegments, paletteCommands, paletteMatches,
+  NEW_ACTIONS, RECENT_MAX, SEARCH_SECTIONS, markSegments, paletteCommands, paletteMatches, recentStorageKey,
 } from '../public/utils/search-sections.ts';
-import { routerSource } from './page-files.js';
+import { DESKTOP, PHONE, elementOf, parseHtml, sheet } from './css-cascade.js';
+import { stage, settle } from './overview-harness/stage.js';
+import { useLivePublic } from './live-public-loader.js';
+import { readFileSync } from './read-source.js';
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const router = routerSource();
-const de = JSON.parse(read('../public/locales/de.json'));
+const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 
-test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () => {
+useLivePublic();
+
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
+/** @typedef {{ heading: string, rows: { title: string, marks: string[], meta: string, sealed: boolean, el: FakeElement }[] }} Section */
+
+const text = (/** @type {FakeElement | null} */ el) => (el?.textContent ?? '').trim();
+
+/**
+ * Die Shell mit offener Palette. Uhren bis 300 ms laufen erst mit `elapse()`: so
+ * ist zu sehen, was VOR der Anfrage an den Server dasteht.
+ * @param {{ access?: Record<string, string>, disabled?: string[], here?: string, local?: [string, string][],
+ *   hits?: Record<string, unknown[]>, status?: number, width?: number, openNow?: boolean }} options
+ * @param {(page: any) => unknown} fn
+ */
+async function withPalette({ access, disabled = [], here = 'dashboard', local = [], hits = {}, status = 200, width = 1280, openNow = true }, fn) {
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {string[]} */
+  const navigated = [];
+  /** @type {any[]} */
+  const dialogs = [];
+  /** @type {(() => void)[]} */
+  let waiting = [];
+  const s = stage({
+    width, local,
+    globals: {
+      Element: class {}, HTMLElement: class {},
+      customElements: { define() {}, get() {} },
+      CustomEvent: class { constructor(/** @type {string} */ type) { this.type = type; } },
+      Event: class { constructor(/** @type {string} */ type, init = {}) { this.type = type; Object.assign(this, init); } },
+      __openModal: (/** @type {any} */ options) => { dialogs.push(options); },
+      fetch: async (/** @type {unknown} */ url) => {
+        const path = String(url);
+        if (path.startsWith('/locales/')) return { ok: true, status: 200, json: async () => de };
+        asked.push(decodeURIComponent(path));
+        const body = path.includes('/search?') ? hits : {};
+        return { ok: status < 300, status, headers: { get: () => null, has: () => false }, json: async () => body };
+      },
+    },
+  });
+  const later = globalThis.setTimeout;
+  /** @type {any} */ (globalThis).setTimeout = (/** @type {() => void} */ fn2, /** @type {number} */ ms) => {
+    if (!(ms > 0 && ms <= 300)) return later(fn2, ms);
+    waiting.push(fn2);
+    return fn2;
+  };
+  const dropTimer = globalThis.clearTimeout;
+  /** @type {any} */ (globalThis).clearTimeout = (/** @type {any} */ handle) => { if (typeof handle === 'function') waiting = waiting.filter((w) => w !== handle); else dropTimer(handle); };
+  try {
+    /** @type {any} */ (s.doc).cookie = '';
+    const { setLocale, initI18n } = await import('../public/i18n.ts');
+    await initI18n();
+    await setLocale('de');
+    const { registerNavigation } = await import('../public/shell/navigation.ts');
+    const { registerRouterPorts } = await import('../public/shell/router/ports.ts');
+    const { routerState, shellState } = await import('../public/shell/router/state.ts');
+    const { navItems } = await import('../public/shell/router/nav-items.ts');
+    const { setPermissions } = await import('../public/permissions.ts');
+    const { initSearch } = await import('../public/shell/router/search-palette.ts');
+    const { showHelpModal } = await import('../public/shell/router/shortcuts.ts');
+    const { renderAppShell } = await import('../public/shell/router/app-shell.ts');
+    routerState.currentUser = { id: 1, role: access ? 'member' : 'admin', access_scope: 'household' };
+    routerState._renderedModuleName = here;
+    routerState._disabledModules = new Set(disabled);
+    setPermissions({ admin: !access, modules: access ?? {} });
+    registerNavigation(/** @type {any} */ ({ navigate: async (/** @type {string} */ path) => { navigated.push(path); } }));
+    registerRouterPorts(/** @type {any} */ ({ navItems, showHelpModal, initSearch, buildMoreSheetBody: () => [] }));
+    const app = s.doc.createElement('div');
+    s.doc.body.append(app);
+    renderAppShell(/** @type {any} */ (app));
+    const input = elementOf(app, '#search-input');
+    const results = elementOf(app, '#search-results');
+    /** @returns {Section[]} */
+    const sections = () => results.querySelectorAll('.search-section').map((el) => ({
+      heading: text(el.querySelector('.search-section__heading')),
+      rows: el.querySelectorAll('.search-result').map((row) => ({
+        title: text(row.querySelector('.search-result__title')),
+        marks: row.querySelectorAll('mark').map(text),
+        meta: text(row.querySelector('.search-result__meta')),
+        sealed: row.querySelectorAll('.search-result__seal [data-lucide], .search-result__seal svg').length === 1,
+        el: row,
+      })),
+    }));
+    const page = {
+      app, doc: s.doc, input, results, sections, asked, navigated, dialogs, navItems, store: s.localStore,
+      open: () => { assert.ok(shellState._openSearch, 'die Shell hat die Palette verdrahtet'); shellState._openSearch(); },
+      isOpen: () => elementOf(app, '#search-overlay').classList.contains('search-overlay--visible'),
+      status: () => text(app.querySelector('#search-status')),
+      hint: () => text(results.querySelector('.empty-state')),
+      active: () => { const id = input.getAttribute('aria-activedescendant'); return id ? text(results.querySelector(`#${id} .search-result__title`)) : null; },
+      press: (/** @type {string} */ key) => input.dispatchEvent({ type: 'keydown', key, bubbles: true }),
+      type: (/** @type {string} */ value) => { input.value = value; input.dispatchEvent({ type: 'input', bubbles: true }); },
+      elapse: async () => { const due = waiting; waiting = []; due.forEach((run) => run()); await settle(); },
+      search: async (/** @type {string} */ value) => { page.type(value); await page.elapse(); },
+      row: (/** @type {string} */ heading, /** @type {string} */ title) => {
+        const row = sections().find((sec) => sec.heading === heading)?.rows.find((r) => r.title === title);
+        assert.ok(row, `"${title}" steht unter "${heading}": ${JSON.stringify(sections().map((sec) => [sec.heading, sec.rows.map((r) => r.title)]))}`);
+        return row;
+      },
+    };
+    if (openNow) page.open();
+    await fn(page);
+  } finally {
+    /** @type {any} */ (globalThis).clearTimeout = dropTimer;
+    s.restore();
+  }
+}
+
+/** @param {Section[]} sections */
+const headings = (sections) => sections.map((s) => s.heading);
+const titles = (/** @type {Section | undefined} */ section) => section?.rows.map((r) => r.title) ?? [];
+
+// ------------------------------------------------------- die laufende Palette
+
+test('ein Datentreffer oeffnet seinen Eintrag, der Termin den Kalender an SEINEM Tag (#1607), der Geburtstag traegt seinen Namen (R24)', async () => {
+  const hits = {
+    tasks: [{ id: 5, title: 'Emma abholen', archived_at: '2026-01-01', due_date: '2026-10-14' }],
+    events: [
+      // 22:30 UTC ist in Berlin schon der naechste Tag: der Link folgt der Anzeigezone.
+      { id: 7, title: 'Emma Turnen', start_datetime: '2026-10-14T22:30:00Z' },
+      { id: 3, title: 'Birthday: Emma', birthday_name: 'Emma', birthday_event_kind: 'birthday', start_datetime: '2026-11-02', all_day: 1 },
+    ],
+  };
+  await withPalette({ hits }, async (page) => {
+    const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+    setDisplayTimeZone('Europe/Berlin');
+    await page.search('emma');
+    assert.match(page.row('Aufgaben', 'Emma abholen').meta, /^Archiviert · /);
+    assert.ok(!titles(page.sections().find((/** @type {Section} */ s) => s.heading === 'Kalender')).some((/** @type {string} */ x) => x.includes('Birthday')), 'der sprachneutrale Rohtitel steht nicht da');
+    const birthday = page.sections().find((/** @type {Section} */ s) => s.heading === 'Kalender').rows[1];
+    assert.match(birthday.title, /Geburtstag.*Emma|Emma.*Geburtstag/);
+    page.row('Kalender', 'Emma Turnen').el.click();
+    assert.deepEqual(page.navigated, ['/calendar?open=7&date=2026-10-15']);
+    assert.equal(page.isOpen(), false, 'die Palette geht zu');
+    assert.equal(page.store.getItem(recentStorageKey(1)), null, 'ein Datentreffer wird nicht gemerkt');
+  });
+});
+
+test('Orte stehen ab dem ersten Zeichen und vor der Antwort des Servers, Daten ab dem zweiten', async () => {
+  await withPalette({ hits: { tasks: [{ id: 1, title: 'Kalk entfernen' }] } }, async (page) => {
+    page.type('k');
+    assert.ok(titles(page.sections()[0]).includes('Kalender'));
+    assert.equal(page.active(), page.sections()[0].rows[0].title, 'der erste Treffer ist vorgewaehlt');
+    assert.match(page.status(), /^\d+ /, 'die Zahl der Treffer wird angesagt');
+    await page.elapse();
+    assert.deepEqual(page.asked, [], 'ein Zeichen fragt den Server nicht');
+
+    page.type('kal');
+    assert.deepEqual(headings(page.sections())[0], 'Gehe zu');
+    assert.deepEqual(page.asked, [], 'der Ort steht, bevor gefragt wird');
+    page.type('kalk');
+    await page.elapse();
+    assert.deepEqual(page.asked, ['/api/v1/search?q=kalk'], 'eine Anfrage fuer das ganze Wort');
+    assert.deepEqual(titles(page.sections()[0]), ['Kalk entfernen']);
+    assert.equal(page.active(), 'Kalk entfernen', 'nachgekommene Zeilen sind eingelesen');
+    page.press('Enter');
+    assert.deepEqual(page.navigated, ['/tasks?open=1'], 'Enter oeffnet den markierten Treffer');
+  });
+});
+
+test('ein Zeichen ohne Ort laesst den Hinweis stehen statt einer leeren Flaeche (#1492)', async () => {
+  await withPalette({}, async (page) => {
+    page.type('?');
+    assert.equal(page.hint(), de.search.emptyHint);
+    assert.ok(page.sections().length > 0, 'samt seinen Zeilen');
+    assert.equal(page.status(), '', 'und niemand hoert "Keine Ergebnisse" ueber einem Hinweis');
+    assert.equal(page.active(), null);
+  });
+});
+
+test('Reihenfolge und Zeilen: Gehe zu, Daten, Neu anlegen; der Wortteil ist markiert, der Ausschnitt nennt den Grund', async () => {
+  const hits = { notes: [{ id: 2, title: 'Einkauf', excerpt: 'fuer die Aufgabe am Montag' }], tasks: [{ id: 9, title: 'Aufgabe <b>eins</b>' }] };
+  await withPalette({ hits }, async (page) => {
+    await page.search('aufgabe');
+    const sections = page.sections();
+    assert.deepEqual(headings(sections), ['Gehe zu', 'Aufgaben', 'Notizen', 'Neu anlegen'], 'das haeufigste Ziel ist ein Eintrag, kein Anlegen (R20)');
+    assert.equal(page.status(), `${sections.reduce((n, /** @type {Section} */ s) => n + s.rows.length, 0)} Ergebnisse`);
+    const task = page.row('Aufgaben', 'Aufgabe <b>eins</b>');
+    assert.deepEqual(task.marks, ['Aufgabe']);
+    assert.equal(task.el.querySelector('b'), null, 'ein Titel ist Text, kein Markup');
+    const note = page.row('Notizen', 'Einkauf');
+    assert.equal(note.meta, 'fuer die Aufgabe am Montag', 'ein Treffer ausserhalb des Titels zeigt seinen Ausschnitt');
+    assert.deepEqual(note.marks, ['Aufgabe']);
+    // In den gemischten Gruppen sagt das Siegel, wohin eine Zeile gehoert; eine
+    // Datengruppe traegt es am Kopf.
+    for (const mixed of [sections[0], sections[3]]) assert.ok(mixed.rows.every((r) => r.sealed), `${mixed.heading}: jede Zeile traegt ihr Siegel`);
+    assert.ok(!task.sealed);
+    assert.equal(sections[1].rows[0].el.closest('.search-section')?.querySelectorAll('.search-section__heading .module-seal').length, 1);
+  });
+});
+
+test('eine Anlege-Aktion oeffnet ihre Seite und loest deren Knopf aus - wie der Kurzbefehl n', async () => {
+  await withPalette({}, async (page) => {
+    page.type('termin');
+    let pressed = 0;
+    const fab = page.doc.createElement('button');
+    fab.className = 'page-fab';
+    fab.addEventListener('click', () => { pressed += page.navigated.length; });
+    page.app.append(fab);
+    page.row('Neu anlegen', 'Termin').el.click();
+    await settle();
+    assert.deepEqual(page.navigated, ['/calendar']);
+    assert.equal(pressed, 1, 'der Knopf wird einmal gedrueckt, nachdem die Seite steht');
+    assert.equal(page.store.getItem(recentStorageKey(1)), null, 'ein Befehl ist kein Ort und wird nicht gemerkt');
+  });
+});
+
+test('jede Anlege-Aktion fuehrt zu einem Navigationsziel desselben Moduls und hat ihr Nomen', async () => {
+  await withPalette({}, async ({ navItems }) => {
+    const items = navItems();
+    for (const action of NEW_ACTIONS) {
+      assert.ok(items.some((/** @type {any} */ i) => i.module === action.module && i.path === action.route), `${action.module}: kein Navigationsziel ${action.route}`);
+      const [block, key] = action.labelKey.split('.');
+      assert.equal(typeof de[block]?.[key], 'string', `${action.labelKey} fehlt in de.json`);
+    }
+  });
+});
+
+test('Orte und Aktionen kennen die Rechte: gesperrt und abgeschaltet fehlt, nur lesbar laesst sich nicht anlegen', async () => {
+  await withPalette({ access: { tasks: 'none', notes: 'read' }, disabled: ['shopping', 'pantry'] }, async (page) => {
+    page.type('aufgabe');
+    assert.equal(page.sections().filter((/** @type {Section} */ s) => titles(s).some((/** @type {string} */ x) => /^Aufgaben?$/.test(x))).length, 0);
+    page.type('notiz');
+    assert.ok(titles(page.sections()[0]).includes('Notizen'));
+    assert.ok(!headings(page.sections()).includes('Neu anlegen'));
+    page.type('');
+    const offered = page.sections().flatMap(titles);
+    for (const label of ['Aufgabe', 'Notiz', 'Artikel', 'Einkauf', 'Aufgaben']) assert.ok(!offered.includes(label), `Leerzustand: ${label}`);
+    assert.ok(offered.includes('Termin'), 'Reichweite: was erlaubt ist, steht da');
+  });
+});
+
+test('ohne Treffer fuehrt eine Zeile zur neuen Aufgabe mit diesem Titel, und die Ansage nennt sie', async () => {
+  await withPalette({}, async (page) => {
+    await page.search('zzz Zahnarzt');
+    assert.equal(page.hint(), de.search.noResults);
+    const label = de.search.createTaskNamed.replace('{{title}}', 'zzz Zahnarzt');
+    assert.ok(label.includes('zzz Zahnarzt'));
+    const row = page.row('Neu anlegen', label);
+    assert.ok(row.sealed);
+    assert.ok(page.status().includes(de.search.noResults) && page.status().includes(label), `angesagt: ${page.status()}`);
+    assert.equal(page.active(), label, 'die Zeile ist per Enter erreichbar');
+    row.el.click();
+    await settle();
+    assert.deepEqual(page.navigated, ['/tasks']);
+    // Der Dialog der Seite kommt spaeter: sein Titelfeld nimmt die Eingabe.
+    const overlay = page.doc.createElement('div');
+    overlay.id = 'shared-modal-overlay';
+    const field = page.doc.createElement('input');
+    field.id = 'task-title';
+    overlay.append(field);
+    page.app.append(overlay);
+    await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+    assert.equal(field.value, 'zzz Zahnarzt');
+  });
+  await withPalette({}, async (page) => {
+    await page.search('zzz');
+    const overlay = page.doc.createElement('div');
+    overlay.id = 'shared-modal-overlay';
+    const field = page.doc.createElement('input');
+    field.id = 'task-title';
+    field.value = 'schon getippt';
+    overlay.append(field);
+    page.app.append(overlay);
+    page.sections()[0].rows[0].el.click();
+    await settle();
+    await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+    assert.equal(field.value, 'schon getippt', 'ein angefangenes Feld bleibt');
+  });
+  await withPalette({ access: { tasks: 'read' } }, async (page) => {
+    await page.search('zzz');
+    assert.deepEqual(headings(page.sections()), [], 'wer Aufgaben nur liest, bekommt den Weg nicht angeboten');
+    assert.equal(page.status(), de.search.noResults);
+  });
+});
+
+test('faellt der Server aus, bleiben die Orte stehen und die Ansage sagt es', async () => {
+  await withPalette({ status: 500 }, async (page) => {
+    await page.search('kalender');
+    page.row('Gehe zu', 'Kalender');
+    assert.equal(page.hint(), de.search.error);
+    assert.equal(page.status(), de.search.error);
+    assert.equal(page.active(), 'Kalender', 'die Markierung zeigt auf eine Zeile, die es gibt');
+  });
+});
+
+test('Pfeile bewegen nur die Markierung, der Fokus bleibt im Feld; Schliessen raeumt sie ab', async () => {
+  await withPalette({}, async (page) => {
+    page.input.focus();
+    page.type('k');
+    const first = page.active();
+    page.press('ArrowDown');
+    assert.ok(first && page.active() && page.active() !== first, `die Markierung wandert (${first} -> ${page.active()})`);
+    assert.ok(page.doc.activeElement === page.input, 'der Fokus bleibt im Feld');
+    elementOf(page.app, '#search-close').click();
+    assert.equal(page.isOpen(), false);
+    assert.equal(page.input.value, '');
+    assert.equal(page.input.getAttribute('aria-expanded'), 'false');
+    assert.equal(page.input.getAttribute('aria-activedescendant'), null);
+  });
+});
+
+test('R14: Hilfe, Tastenkombinationen und Neuigkeiten sind Befehle der Palette', async () => {
+  for (const [query, label] of [['hilf', 'Hilfe'], ['tastenk', 'Tastenkombinationen'], ['neuigk', 'Neuigkeiten']]) {
+    await withPalette({}, async (page) => {
+      page.type(query);
+      page.row('Gehe zu', label).el.click();
+      await settle();
+      assert.deepEqual(page.navigated, [], `${label}: ein Befehl laeuft, er steuert keinen Ort an`);
+      assert.equal(page.dialogs.length, 1, `${label}: ein Dialog geht auf`);
+      const { title } = page.dialogs[0];
+      assert.equal(title, label === 'Neuigkeiten' ? 'Änderungsverlauf' : 'Tastenkombinationen');
+      assert.equal(page.store.getItem(recentStorageKey(1)), null, `${label}: kein Ort, nicht gemerkt`);
+    });
+  }
+});
+
+test('der Hinweis verspricht, was die Palette haelt', () => {
+  assert.doesNotMatch(de.search.emptyHint, /alle Bereiche/, 'die Palette durchsucht Eintraege, sie findet Bereiche - "alle Bereiche durchsuchen" war falsch');
+});
+
+// R22 D16 (Critique 2026-10-22, a1 P3): die leere Palette zeigte 19 Kacheln -
+// dieselbe Liste wie die Seitenleiste. Jetzt: zuletzt besuchte Orte und ein
+// paar Anlege-Befehle, beides als Zeilen in der Bauart der Treffer.
+test('R19/R22: die leere Palette zeigt besuchte Orte und wenige Anlege-Befehle, ohne Vorwahl', async () => {
+  const remembered = JSON.stringify([
+    { route: '/notes', module: 'notes' }, { route: '/budget', module: 'budget' }, { route: '/settings/personal/appearance', module: 'settings' },
+    { route: '/settings/gibt-es-nicht', module: 'settings' }, { route: '/calendar', module: 'calendar' },
+  ]);
+  /** @type {[string, string][]} */
+  const local = [[recentStorageKey(1), remembered], [recentStorageKey(2), JSON.stringify([{ route: '/health', module: 'health' }])]];
+  await withPalette({ here: 'notes', local, access: { budget: 'none' } }, async (page) => {
+    const [recent, actions] = page.sections();
+    assert.equal(page.sections().length, 2);
+    assert.equal(recent.heading, 'Zuletzt besucht');
+    assert.equal(recent.rows.length, 2, JSON.stringify(titles(recent)));
+    assert.deepEqual(titles(recent).slice(1), ['Kalender'], 'ohne den offenen Ort, ohne Gesperrtes, ohne Blatt, das es nicht gibt, und nie aus einem fremden Konto');
+    assert.equal(recent.rows[0].meta, 'Einstellungen', 'ein Einstellungsblatt nennt seinen Ort');
+    assert.equal(actions.heading, 'Neu anlegen');
+    assert.ok(actions.rows.length >= 4 && actions.rows.length <= 6, `${actions.rows.length} Befehle`);
+    assert.ok([...recent.rows, ...actions.rows].every((r) => r.sealed), 'jede Zeile traegt das Siegel ihres Moduls');
+    assert.equal(page.active(), null, 'Enter auf ein leeres Feld oeffnet nichts');
+    page.press('ArrowDown');
+    assert.equal(page.active(), titles(recent)[0], 'die Zeilen erreicht der Pfeil');
+    actions.rows[0].el.click();
+    recent.rows[1].el.click();
+    assert.deepEqual(page.navigated, ['/tasks', '/calendar']);
+    const kept = JSON.parse(page.store.getItem(recentStorageKey(1)));
+    assert.deepEqual(kept[0], { route: '/calendar', module: 'calendar' }, 'der Ort rueckt nach vorn');
+    assert.ok(!kept.some((/** @type {any} */ e) => e.module === 'tasks'), 'der Anlege-Befehl ist kein Ort');
+  });
+});
+
+test('R22: ohne besuchte Orte stehen hoechstens fuenf Ziele da, die Uebersicht und der offene Ort nicht', async () => {
+  await withPalette({ here: 'calendar' }, async (page) => {
+    const [places] = page.sections();
+    assert.equal(places.heading, 'Gehe zu');
+    assert.equal(places.rows.length, RECENT_MAX);
+    assert.ok(page.navItems().length > RECENT_MAX + 2, 'Reichweite: es gaebe mehr');
+    assert.ok(!titles(places).includes('Übersicht') && !titles(places).includes('Kalender'));
+  });
+});
+
+test('R19: gemerkt wird aus der Palette nur Ziel und Modul eines Ortes, kein Name', async () => {
+  await withPalette({}, async (page) => {
+    page.type('inventar');
+    page.row('Gehe zu', 'Inventar').el.click();
+    assert.deepEqual(page.navigated, ['/inventory']);
+    assert.deepEqual(JSON.parse(page.store.getItem(recentStorageKey(1))), [{ route: '/inventory', module: 'inventory' }]);
+  });
+});
+
+test('R22: ein Seitenbesuch merkt das Navigationsziel - nie die Uebersicht, die Einstellungen oder einen Datensatz', async () => {
+  await withPalette({ access: { budget: 'none' }, openNow: false }, async (page) => {
+    const { rememberVisitedPlace } = await import('../public/shell/router/search-results.ts');
+    for (const [path, module] of [['/', 'dashboard'], ['/settings', 'settings'], ['/budget', 'budget']]) rememberVisitedPlace(/** @type {any} */ ({ path, module }));
+    assert.equal(page.store.getItem(recentStorageKey(1)), null);
+    rememberVisitedPlace(/** @type {any} */ ({ path: '/notes?open=5', module: 'notes', title: 'Geheim' }));
+    assert.deepEqual(JSON.parse(page.store.getItem(recentStorageKey(1))), [{ route: '/notes', module: 'notes' }]);
+  });
+});
+
+// R20 (Re-Critique 2026-10-17, A1 P1-2): der Kuerzel-Dialog baute sein eigenes
+// Overlay; er oeffnet ueber den geteilten Dialog. Fokus, Esc und Titel dort
+// misst test:router-shell-browser ("4a: ? opens the key list ...").
+test('R19/R20: der Kuerzel-Dialog heisst, was er zeigt, und steht am Zeiger zweispaltig', async () => {
+  for (const [width, title, keys] of /** @type {[number, string, boolean][]} */ ([[1280, 'Tastenkombinationen', true], [390, 'Hilfe', false]])) {
+    await withPalette({ width, openNow: false }, async (page) => {
+      const { showHelpModal } = await import('../public/shell/router/shortcuts.ts');
+      showHelpModal();
+      const [dialog] = page.dialogs;
+      assert.equal(dialog.title, title);
+      assert.equal(dialog.dirtyGuard, false, 'nichts Ungespeichertes - keine Verwerfen-Rueckfrage');
+      const content = parseHtml(dialog.content);
+      const rows = content.querySelectorAll('.help-row').length;
+      assert.equal(content.querySelectorAll('.shortcut-kbd').length, keys ? rows : 0);
+      const list = elementOf(content, '.shortcuts-list');
+      const css = (/** @type {string} */ prop) => sheet('layout.css').value(list, prop, { env: keys ? DESKTOP : PHONE });
+      if (!keys) { assert.equal(css('display'), 'flex'); return; }
+      assert.equal(css('display'), 'grid');
+      assert.match(css('grid-template-columns') ?? '', /^repeat\(2,/);
+      assert.equal(css('grid-auto-flow'), 'column', 'spaltenweise gelesen');
+      assert.equal(css('grid-template-rows'), `repeat(${Math.ceil(rows / 2)}, auto)`, 'die halbe Zeilenzahl je Spalte');
+    });
+  }
+});
+
+test('R14: im Palettenfeld steht EIN X - das native Leeren ist aus', async () => {
+  await withPalette({}, (page) => {
+    assert.equal(page.input.getAttribute('type'), 'search', 'Reichweite: nur dieses Feld bringt ein eigenes X mit');
+    assert.equal(sheet('layout.css').value(page.input, 'display', { env: DESKTOP, pseudo: '-webkit-search-cancel-button' }), 'none');
+  });
+});
+
+// ------------------------------------------------------------ die reinen Helfer
+
+test('ohne Helfer raet die Termin-Sektion weder Tag noch Titel (#1607)', () => {
   // Der Link trug nur die ID. Der Kalender fiel damit auf den Start der
   // Stammzeile zurueck (deepLinkTargetDate), und ein Geburtstag von 1990
   // oeffnete das Jahr 1990. Der Tag kommt aus dem Treffer, in der ANZEIGEZONE:
   // ein synchronisierter Termin liegt als Instant in der Zeile.
-  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.ts');
   const events = SEARCH_SECTIONS.find((s) => s.bucket === 'events');
   const fmt = { dateKey: (value) => `key(${value})` };
   assert.equal(events.route({ id: 7, start_datetime: '2026-10-14' }, fmt), '/calendar?open=7&date=key(2026-10-14)');
   assert.equal(events.route({ id: 7 }, fmt), '/calendar?open=7', 'ohne Start bleibt der Link, wie er war');
   assert.equal(events.route({ id: 7, start_datetime: '2026-10-14' }), '/calendar?open=7',
     'ohne Helfer wird kein Tag geraten');
-
-  // Der AUFRUFER muss den Helfer auch hereinreichen - sonst ist der Zweig oben
-  // tot, und der Test bliebe gruen.
-  assert.ok(/import \{[^}]*\bzonedDateKey\b[^}]*\} from '\/shared\/timezone\.(?:js|ts)'/.test(router),
-    'shell/router/search-results.ts holt den Tagesschluessel der Anzeigezone nicht');
-  assert.ok(/const fmt = \{[^}]*\bdateKey: zonedDateKey\b[^}]*\}/.test(router), 'fmt traegt keinen dateKey');
-  assert.ok(router.includes('go: (item) => navigate(section.route(item, fmt))'),
-    'die Sektion bekommt die Helfer nicht, wenn ihr Ziel gebaut wird');
-});
-
-test('R24 G0 P1-1: ein Geburtstagstermin heisst in der Suche wie im Kalender, nicht "Birthday: <Name>"', async () => {
-  // Der Termin steht sprachneutral in calendar_events (#524). Die Zeile nimmt
-  // den Titel aus `fmt.eventTitle`, und shell/router/search-results.ts reicht dafuer dieselbe
-  // Uebersetzung herein wie Kalender und Uebersicht.
-  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.ts');
-  const events = SEARCH_SECTIONS.find((s) => s.bucket === 'events');
-  assert.equal(typeof events.label, 'function', 'die Termin-Sektion nimmt den Rohtitel');
-  const hit = { id: 3, title: 'Birthday: Emma', birthday_name: 'Emma', birthday_event_kind: 'birthday' };
-  const fmt = { eventTitle: (item) => (item.birthday_name ? `Geburtstag von ${item.birthday_name}` : item.title) };
-  assert.equal(events.label(hit, fmt), 'Geburtstag von Emma');
-  assert.equal(events.label({ id: 4, title: 'Zahnarzt' }, fmt), 'Zahnarzt', 'ein gewoehnlicher Termin bleibt, wie er heisst');
-  assert.equal(events.label(hit), 'Birthday: Emma', 'ohne Helfer bleibt der Titel stehen');
-
-  assert.ok(/import \{ localizeBirthdayEvent \} from '\/utils\/birthday-event\.(?:js|ts)'/.test(router),
-    'shell/router/search-results.ts holt die Geburtstags-Uebersetzung nicht');
-  assert.ok(/const fmt = \{[^}]*\beventTitle: \(item\) => localizeBirthdayEvent\(item\)\.title/.test(router),
-    'fmt traegt keinen eventTitle');
-  assert.ok(router.includes('title: (item) => (section.label ? section.label(item, fmt) : item.title)'),
-    'die Sektion bekommt die Helfer nicht, wenn ihr Titel gebaut wird');
+  assert.equal(events.label({ id: 3, title: 'Birthday: Emma', birthday_name: 'Emma' }), 'Birthday: Emma', 'ohne Helfer bleibt der Titel stehen');
 });
 
 const marked = (segments) => segments.filter((s) => s.mark).map((s) => s.text);
@@ -131,77 +517,7 @@ test('R23: unter drei Zeichen treffen Orte und Einstellungen nur am Wortanfang',
     'jedes WORT zaehlt als Anfang, nicht nur das erste');
 });
 
-test('jede Anlege-Aktion zeigt auf ein Navigationsziel des Routers und hat ihr Nomen', () => {
-  for (const action of NEW_ACTIONS) {
-    assert.match(router, new RegExp(`path: '${action.route}',\\s+label: t\\('nav\\.${action.module}'\\)`),
-      `${action.module}: kein Navigationsziel ${action.route}`);
-    const [block, key] = action.labelKey.split('.');
-    assert.equal(typeof de[block]?.[key], 'string', `${action.labelKey} fehlt in de.json`);
-  }
-});
-
-/** Der Rumpf einer Funktion in router.ts - bis zur naechsten Funktion gleicher Tiefe. */
-function body(name, until) {
-  const start = router.indexOf(name);
-  assert.ok(start >= 0, `${name} nicht gefunden`);
-  const end = router.indexOf(until, start + name.length);
-  return router.slice(start, end > start ? end : undefined);
-}
-
-test('Palette: Kacheln aus allen sichtbaren Zielen, Orte und Aktionen vor den Daten', () => {
-  const hint = body('function renderSearchHint(', '// Der Marker der Zurueck-Geste');
-  assert.match(hint, /navItems\(\)/, 'die Kacheln kommen aus den sichtbaren Navigationszielen');
-  assert.doesNotMatch(hint, /searchScopeModules\(/,
-    'die Kacheln waren die durchsuchten Module - vier sichtbare Ziele fehlten');
-
-  const input = body("input.addEventListener('input'", 'return openSearch;');
-  assert.match(input, /q\.length < 1/, 'Orte erscheinen ab dem ersten Zeichen');
-  assert.match(input, /paletteLocal\(q\)/, 'die Eingabe fragt Orte und Aktionen ohne Server');
-  assert.ok(input.indexOf('paletteLocal(q)') < input.indexOf("api.get(`/search"),
-    'Orte und Aktionen stehen, bevor der Server gefragt wird');
-
-  const render = body('function renderSearchResults(', '\n}\n');
-  assert.match(render, /local\.places[\s\S]*local\.actions[\s\S]*SEARCH_SECTIONS\.forEach/,
-    'Reihenfolge: Gehe zu, Neu anlegen, dann die Datentreffer');
-  assert.match(render, /appendMarked\(titleEl, title\(item\), query\)/, 'der getroffene Wortteil wird im Titel markiert');
-  assert.match(render, /appendMarked\(metaEl,/, '... und in Zweitzeile und Ausschnitt');
-  const mark = body('function appendMarked(', '\n}\n');
-  assert.match(mark, /markSegments\(text, query\)/);
-  assert.match(mark, /createElement\('mark'\)/);
-  assert.doesNotMatch(mark, /innerHTML/);
-  assert.match(render, /item\.excerpt/, 'ein Treffer ausserhalb des Titels zeigt seinen Ausschnitt');
-  assert.match(render, /await navigate\([^)]*\);\s*triggerPageFab\(\)/,
-    'eine Anlege-Aktion oeffnet die Seite und loest ihren FAB aus - wie der Kurzbefehl n');
-});
-
-/**
- * EIN ZEICHEN OHNE ORT LAESST DIE PALETTE NICHT LEER (claude-review an #1492).
- * Unter zwei Zeichen fragt die Palette den Server nicht; findet `paletteLocal`
- * nichts (`?`, `5`, ein Buchstabe ohne Ort), leerte `renderSearchResults` die
- * Flaeche und schrieb nichts hinein - `data` ist dort null, das "Keine
- * Ergebnisse" gehoert der Serverantwort. Dann bleibt der Hinweis mit den
- * Kacheln stehen, bis ein zweites Zeichen die Daten fragt.
- */
-test('ein Zeichen ohne lokalen Treffer zeigt weiter den Hinweis statt einer leeren Flaeche', () => {
-  const input = body("input.addEventListener('input'", 'return openSearch;');
-  const short = input.slice(input.indexOf('if (q.length < 2)'), input.indexOf('searchTimer = setTimeout'));
-  assert.ok(short.length > 0, 'Zweig unter zwei Zeichen nicht gefunden');
-  assert.match(short, /if \(localCount === 0\) \{\s*renderSearchHint\(\);\s*return;/,
-    'ohne Ort und ohne Aktion bleibt der Hinweis stehen');
-  assert.ok(short.indexOf('renderSearchHint()') < short.indexOf('announceCount(localCount)'),
-    'der Hinweis kommt vor der Ansage - sonst hoert Sam "Keine Ergebnisse" ueber einem Hinweis');
-});
-
-test('der Hinweis verspricht, was die Palette haelt', () => {
-  const hint = de.search.emptyHint;
-  assert.doesNotMatch(hint, /alle Bereiche/, 'die Palette durchsucht Eintraege, sie findet Bereiche - "alle Bereiche durchsuchen" war falsch');
-  assert.equal(typeof de.search.goTo, 'string');
-  assert.equal(typeof de.search.newSection, 'string');
-});
-
-// R14 P12 (Re-Critique 2026-09-28, A1 P3-3/P3-6): Hilfe stand am Desktop nur
-// hinter dem Avatar, und im Palettenfeld standen zwei X nebeneinander.
-test('R14: Hilfe, Tastenkombinationen und Neuigkeiten sind Befehle der Palette', () => {
+test('R14: paletteCommands nimmt Befehle unter die Orte', () => {
   const run = () => 'ran';
   const hit = paletteCommands('hilf', {
     places: [], commands: [{ label: 'Hilfe', run }, { label: 'Tastenkombinationen', run }, { label: 'Neuigkeiten', run }],
@@ -209,33 +525,11 @@ test('R14: Hilfe, Tastenkombinationen und Neuigkeiten sind Befehle der Palette',
   assert.deepEqual(hit.places.map((p) => p.label), ['Hilfe'], 'ein Befehl steht unter "Gehe zu", wenn sein Name passt');
   assert.deepEqual(paletteCommands('tasten', { commands: [{ label: 'Tastenkombinationen', run }] }).places.map((p) => p.label),
     ['Tastenkombinationen']);
-  const local = body('function paletteLocal(', '\n}\n');
-  assert.match(local, /label: t\('nav\.help'\), run: \(\) => showHelpModal\(\)/, 'Hilfe oeffnet das Hilfeblatt');
-  assert.match(local, /label: t\('shortcuts\.help'\), run: \(\) => showHelpModal\(\)/, 'die Tastenkombinationen stehen darin');
-  assert.match(local, /label: t\('nav\.changelog'\), run: \(\) => showChangelogModal\(\)/);
-  assert.match(local, /paletteCommands\(q, \{ places, settings, actions, commands \}\)/);
-  const render = body('function renderSearchResults(', '\n}\n');
-  assert.match(render, /go: \(item\) => \(item\.run \? item\.run\(\) : navigate\(item\.route\)\)/,
-    'ein Befehl laeuft, ein Ort wird angesteuert');
-  assert.equal(de.nav.changelog, 'Neuigkeiten', '"Aenderungen" versprach Aenderungen an den eigenen Daten');
-});
-
-test('R14: im Palettenfeld steht EIN X - das native Leeren ist aus', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = read('../public/styles/layout.css');
-  const rule = [...eachRule(css)].find((r) => r.selector.split(',').some((s) => s.trim() === '.search-overlay__input::-webkit-search-cancel-button'));
-  assert.ok(rule, 'die Regel fuer das native Leeren fehlt');
-  assert.match(rule.body, /display:\s*none/);
 });
 
 /*
  * ENTER OEFFNET DEN ERSTEN TREFFER (Re-Critique 2026-09-28, A1 P1-1).
- * ⌘K, "kal", Enter: der Pfad blieb `/`, die Palette offen - der Tastenhandler
- * kannte nur Pfeiltasten, und die schoben den Fokus aus dem Feld. Gefahren
- * wird der echte Handler aus utils/palette-combobox.ts gegen einen kleinsten
- * Stub (`querySelectorAll`, `setAttribute`, `click`, mehr fasst er nicht an);
- * der Textteil haelt die Verdrahtung in shell/router/search-palette.ts, denn ein Handler, den
- * niemand aufruft, waere sonst gruen.
+ * Der Handler aus utils/palette-combobox.ts fuer sich, gegen einen kleinsten Stub.
  */
 class Stub {
   constructor(classes = '', { id = '' } = {}) {
@@ -340,21 +634,6 @@ test('A1 P1-1: im Leerzustand ist nichts vorgewaehlt, die Zeilen erreicht der Pf
   assert.equal(tiles[0].clicks, 1);
 });
 
-test('A1 P1-1: router.js verdrahtet die Combobox nach jedem Rendern der Palette', () => {
-  const init = body('function initSearch(', 'return openSearch;');
-  assert.match(init, /wirePaletteCombobox\(\{ input, listbox: results \}\)/, 'das Suchfeld wird zur Combobox');
-  const hint = body('function renderSearchHint(', '// Der Marker der Zurueck-Geste');
-  assert.match(hint, /combo\.refresh\(\{ preselect: false \}\)/, 'die Zeilen des Leerzustands zaehlen mit, ohne Vorwahl');
-  const input = body("input.addEventListener('input'", 'return openSearch;');
-  const renders = input.match(/renderSearchResults\(/g).length;
-  const refreshes = input.match(/combo\.refresh\(/g)?.length ?? 0;
-  assert.equal(refreshes, renders, 'jedes Rendern liest die Zeilen neu ein - sonst zeigt die Markierung ins Leere');
-  const close = body('function closeSearch(', "if (searchClose)");
-  assert.match(close, /combo\.clear\(\)/);
-  assert.doesNotMatch(init, /hits\[[^\]]*\]\.focus\(\)|\.focus\(\);\s*\} else if \(idx/,
-    'die Pfeile schieben den Fokus nicht mehr aus dem Feld');
-});
-
 // R19 (Critique 2026-10-16, Alex): ⌘K mit leerem Feld zeigte kein „zuletzt
 // geoeffnet". Gemerkt werden ORTE aus der Palette - je Konto, hoechstens
 // fuenf, der neueste zuerst, je Ziel einmal.
@@ -402,57 +681,6 @@ test('R19: beim Abmelden gehen alle Listen, nur diese', async () => {
   forgetAllRecent(storage);
   assert.deepEqual([...store.keys()], ['yuvomi-theme']);
   assert.doesNotThrow(() => forgetAllRecent(null));
-  const forget = router.slice(router.indexOf('function forgetSessionState()'), router.indexOf('// Session abgelaufen'));
-  assert.match(forget, /forgetAllRecent\(safeLocalStorage\(\)\)/, 'forgetSessionState (Abmelden, abgelaufene Sitzung) leert sie');
-});
-
-test('R19/R22: die leere Palette zeigt "Zuletzt besucht", gemerkt werden nur Orte, ohne Namen', () => {
-  const hint = router.slice(router.indexOf('function renderSearchHint()'), router.indexOf('// Der Marker der Zurueck-Geste', router.indexOf('function renderSearchHint()')));
-  assert.match(hint, /visibleRecent\(readRecent\(safeLocalStorage\(\), routerState\.currentUser\?\.id\), recentPlace\(targets\)\)/,
-    'gelesen je Konto, Namen frisch aus Navigation und Einstellungen');
-  assert.match(hint, /paletteRowsSection\(t\(recent\.length \? 'search\.recentLabel' : 'search\.goTo'\)/, 'eine benannte Gruppe in der Bauart der Treffer');
-  assert.equal(de.search.recentLabel, 'Zuletzt besucht');
-  for (const call of router.match(/rememberRecent\([^;]*\);/g) ?? []) {
-    assert.match(call, /\{ route: (item|place)\.route, module: \1\.module \}/, `nur Ziel und Modul: ${call}`);
-  }
-  const make = router.slice(router.indexOf('function makeSection('), router.indexOf('// 1. GEHE ZU'));
-  assert.match(make, /remember = false/, 'Datentreffer merken sich nicht (Standard aus)');
-  const goTo = router.slice(router.indexOf("makeSection(t('search.goTo')"), router.indexOf("makeSection(t('search.newSection')"));
-  assert.match(goTo, /remember: true/, 'nur die Orte');
-  const place = router.slice(router.indexOf('function recentPlace('), router.indexOf('function paletteRowsSection('));
-  assert.match(place, /findSettingsLeaf\(/, 'ein Einstellungsblatt nur, wenn der Betrachter es sehen darf');
-  const rows = router.slice(router.indexOf('function paletteRowsSection('), router.indexOf('/** Text mit markierten Fundstellen'));
-  assert.match(rows, /btn\.className = 'search-result'/, 'dieselbe Zeile wie ein Treffer - die Combobox zaehlt .search-result');
-});
-
-// R19: der Dialog hinter `?` und „Tastenkombinationen" hiess „Hilfe" und
-// zeigte am Desktop nur Kuerzel. Er heisst jetzt, was er zeigt - am Finger
-// (Klartext-Hilfe ohne Kuerzel) bleibt es „Hilfe".
-// R20 (Re-Critique 2026-10-17, A1 P1-2): der Kuerzel-Dialog baute sein eigenes
-// Overlay - `aria-modal` am Grund, Titel als `span`, Esc am Dokument. Der Fokus
-// blieb auf MAIN, Tab lief hinaus, nach dem Schliessen fand er nicht zurueck.
-// Er oeffnet jetzt ueber den geteilten Dialog (Top-Layer, Fokusfalle, Esc,
-// Zurueck-Geste, Fokus-Rueckgabe) und zeigt die Kuerzel am Zeiger zweispaltig.
-test('R20: der Kuerzel-Dialog ist der geteilte Dialog, am Zeiger zweispaltig', () => {
-  const help = router.slice(router.indexOf('function showHelpModal('), router.indexOf('// Update-Hinweis (#490)'));
-  assert.match(help, /openModal\(\{/, 'oeffnet ueber components/modal.js');
-  assert.doesNotMatch(help, /createElement\('div'\)|setAttribute\('aria-modal'|addEventListener\('keydown'/, 'kein eigenes Overlay, kein eigener Esc-Weg');
-  assert.match(help, /dirtyGuard: false/, 'nichts Ungespeichertes - keine Verwerfen-Rueckfrage');
-  assert.match(help, /shortcuts-list--columns/, 'zwei Spalten am Zeiger');
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rule = css.slice(css.indexOf('.shortcuts-list--columns {'), css.indexOf('}', css.indexOf('.shortcuts-list--columns {')));
-  assert.match(rule, /grid-template-columns:\s*repeat\(2,/);
-  assert.match(rule, /grid-auto-flow:\s*column/, 'spaltenweise gelesen');
-});
-
-test('R19: der Kuerzel-Dialog heisst "Tastenkombinationen", die Klartext-Hilfe "Hilfe"', () => {
-  const help = router.slice(router.indexOf('function showHelpModal('), router.indexOf('// Update-Hinweis (#490)'));
-  assert.match(help, /const helpTitle = coarsePointer \? t\('help\.title'\) : t\('shortcuts\.help'\);/);
-  // Seit R20 traegt openModal() den Titel: sichtbare Ueberschrift (h2) und
-  // Name des Dialogs (aria-labelledby) aus derselben Zeichenkette.
-  assert.match(help, /openModal\(\{\s*title: helpTitle,/, 'Ueberschrift und Name des Dialogs');
-  assert.doesNotMatch(help, /t\('help\.title'\)\)/, 'kein fester Titel "Hilfe" mehr im Kopf');
-  assert.equal(de.shortcuts.help, 'Tastenkombinationen');
 });
 
 // R20 (Re-Critique 2026-10-17, A1 P2-4): die Palette ordnete nach der
@@ -480,21 +708,6 @@ test('R20: ein Anfang schlaegt ein Teilstueck, das Verb holt keine Befehle mehr 
   assert.deepEqual(paletteCommands('kal', { actions }).actions.map((a) => a.label), ['Termin'], 'das Modul bleibt ein Weg');
 });
 
-test('R20: Daten vor den Anlege-Befehlen, Siegel an gemischten Zeilen, ohne Treffer „als Aufgabe anlegen"', () => {
-  const render = body('function renderSearchResults(', '// Read-only-Modus für ein Modul anwenden');
-  const goTo = render.indexOf("makeSection(t('search.goTo')");
-  const dataAt = render.indexOf('SEARCH_SECTIONS.forEach');
-  const create = render.indexOf("makeSection(t('search.newSection')");
-  assert.ok(goTo >= 0 && dataAt > goTo && create > dataAt, 'Gehe zu, Daten, Neu anlegen');
-  assert.match(render.slice(goTo, dataAt), /rowSeals: true/, '„Gehe zu" traegt Siegel an den Zeilen');
-  assert.match(render.slice(create), /rowSeals: true/, '„Neu anlegen" auch');
-  assert.match(render, /createTaskFromQuery\(query\)/, 'ohne Treffer der Weg zur neuen Aufgabe');
-  const fn = body('function createTaskFromQuery(', 'function prefillNewTaskTitle(');
-  assert.match(fn, /navModuleAccess\('tasks'\) !== 'write'/, 'nur wer Aufgaben schreiben darf');
-  assert.match(body('function prefillNewTaskTitle(', '/** Text mit markierten Fundstellen'), /if \(!input\.value\)/, 'ein angefangenes Feld bleibt');
-  assert.match(de.search.createTaskNamed, /\{\{title\}\}/);
-});
-
 test('R20: nachkommende Daten lassen die Markierung an ihrer Zeile, nicht an ihrer Nummer', async () => {
   const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.ts');
   const input = new Stub('', { id: 'search-input' });
@@ -517,7 +730,7 @@ test('R20: nachkommende Daten lassen die Markierung an ihrer Zeile, nicht an ihr
 // Codex-Review PR #2053 (P2): ohne Treffer steht „als Aufgabe anlegen" als
 // waehlbare Zeile da, renderSearchResults gab aber 0 zurueck - die Ansage
 // sagte „Keine Ergebnisse" und verschwieg die Zeile, die der Pfeil erreicht.
-test('R20: ohne Treffer nennt die Ansage die Zeile „als Aufgabe anlegen" und zaehlt sie mit', async () => {
+test('R20: ohne Treffer nennt der Ansagetext die Zeile „als Aufgabe anlegen"', async () => {
   const { paletteStatusText } = await import('../public/utils/search-sections.ts');
   assert.equal(typeof paletteStatusText, 'function', 'utils/search-sections.ts exportiert paletteStatusText nicht');
   const tr = (key, params) => (params ? `${key}:${params.count}` : key);
@@ -526,33 +739,4 @@ test('R20: ohne Treffer nennt die Ansage die Zeile „als Aufgabe anlegen" und z
   assert.equal(paletteStatusText(3, {}, tr), 'search.resultCountMany:3');
   assert.equal(paletteStatusText(1, { createLabel: '„Zahnarzt" als Aufgabe anlegen' }, tr),
     'search.noResults „Zahnarzt" als Aufgabe anlegen');
-  const render = body('function renderSearchResults(', '// Read-only-Modus für ein Modul anwenden');
-  assert.match(render, /return createTask \? \{ count: 1, createLabel: createTask\.label \}/,
-    'die Zeile „als Aufgabe anlegen" zaehlt in der Rueckgabe mit');
-  const input = body("input.addEventListener('input'", 'return openSearch;');
-  assert.match(input, /const \{ count, createLabel \} = renderSearchResults\(results, data,/);
-  assert.match(input, /announceCount\(count, \{ createLabel \}\)/, 'die Ansage bekommt die Zeile');
-  assert.match(router, /const announceCount = \(count, opts\) => setStatus\(paletteStatusText\(count, opts, t\)\)/);
-});
-
-// R22 D16 (Critique 2026-10-22, a1 P3): die leere Palette zeigte 19 Kacheln -
-// dieselbe Liste wie die Seitenleiste, 442px am Laptop, 771px am Telefon.
-// Jetzt: zuletzt besuchte Orte (jeder Modulbesuch zaehlt, hoechstens fuenf,
-// der offene Ort nicht) und bis zu fuenf Anlege-Befehle, beides als Zeilen.
-test('R22 D16: die leere Palette zeigt besuchte Orte und Anlege-Befehle als Zeilen, keine Kacheln', () => {
-  const hint = router.slice(router.indexOf('function renderSearchHint()'), router.indexOf('// Der Marker der Zurueck-Geste', router.indexOf('function renderSearchHint()')));
-  assert.doesNotMatch(hint, /search-scope|navItems\(\)\.forEach/, 'keine Kachel je Navigationsziel mehr');
-  assert.match(hint, /\.filter\(\(item\) => item\.module !== here\)/, 'der offene Ort steht nicht in der Liste');
-  assert.match(hint, /\.slice\(0, RECENT_MAX\)/, 'hoechstens fuenf');
-  assert.match(hint, /paletteRowsSection\(t\('search\.newSection'\), actions/, 'die Anlege-Befehle als zweite Gruppe');
-  assert.match(hint, /\.slice\(0, PALETTE_EMPTY_ACTIONS\)/);
-  assert.match(router, /const PALETTE_EMPTY_ACTIONS = [4-6];/, 'vier bis sechs Befehle');
-  assert.match(hint, /navModuleAccess\(action\.module\) === 'write'/, 'nur wo der Betrachter schreiben darf');
-  const visit = router.slice(router.indexOf('function rememberVisitedPlace('), router.indexOf('function safeLocalStorage('));
-  assert.match(visit, /route\.module === 'dashboard'/, 'die Uebersicht ist kein Ziel');
-  assert.match(visit, /navItems\(\)\.find/, 'gemerkt wird das Navigationsziel, nie ein ?open= oder Datensatz');
-  assert.match(router, /routerState\._renderedModuleName = route\.module;\n\s*rememberVisitedPlace\(route\);/, 'nach jedem fertigen Seitenaufbau');
-  const rows = router.slice(router.indexOf('function paletteRowsSection('), router.indexOf('/** Text mit markierten Fundstellen'));
-  assert.match(rows, /search-result--sealed/, 'mit dem Siegel ihres Moduls');
-  assert.match(rows, /if \(remember\) rememberRecent/, 'ein Anlege-Befehl ist kein Ort und wird nicht gemerkt');
 });

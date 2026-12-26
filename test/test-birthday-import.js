@@ -51,6 +51,7 @@ async function call(method, path, body) {
   return { status: res.status, body: json };
 }
 
+/** @param {string} name @param {string | null} [birthday] */
 function addContact(name, birthday = null) {
   return db.prepare(
     "INSERT INTO contacts (name, category, birthday) VALUES (?, 'Sonstiges', ?)",
@@ -164,6 +165,23 @@ test('importBirthdaysFromContacts: überspringt Kontakte ohne Geburtstag und unb
 // --------------------------------------------------------------------------
 // Routen
 // --------------------------------------------------------------------------
+test('#3596: a contact whose date is no real day is skipped, the others are imported', () => {
+  const good = addContact('Real Day', '1985-05-20');
+  const bad = ['1990-00-00', '1980-13-01', '1980-02-31'].map((date) => addContact(`No Day ${date}`, date));
+
+  const { withBirthday, withoutBirthday } = listBirthdayImportCandidates(db);
+  assert.ok(withBirthday.some((c) => c.id === good));
+  for (const id of bad) {
+    assert.ok(!withBirthday.some((c) => c.id === id), 'not offered as one with a birthday');
+    assert.ok(withoutBirthday.some((c) => c.id === id), 'listed as one without');
+  }
+
+  assert.deepEqual(importBirthdaysFromContacts(db, [...bad, good], USER), { imported: 1, skipped: 3 });
+  const linked = db.prepare('SELECT birth_date FROM birthdays WHERE contact_id = ?');
+  assert.equal(linked.get(good).birth_date, '1985-05-20');
+  for (const id of bad) assert.equal(linked.get(id), undefined);
+});
+
 test('GET /import/candidates: liefert getrennte Listen', async () => {
   const withId = addContact('Hilde Route', '1965-06-06');
   const withoutId = addContact('Ida Route', null);

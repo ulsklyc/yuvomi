@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
@@ -19,6 +19,7 @@ import {
   captureScrollPorts,
   restoreScrollPorts,
 } from '../public/utils/scroll-restore.ts';
+import { readFileSync } from './read-source.js';
 
 const routerJs = routerSource();
 const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
@@ -351,7 +352,7 @@ test('the modules with an inner scroll container are the documented nine', () =>
 
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
     // eachRule, not a `([^{}]+)\{([^}]*)\}` scan: that one swallows the first rule of every
-    // block, and since phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    // block, and since phase 4 (D1) every sheet stands in `@layer` blocks.
     for (const { selector, body } of eachRule(readFileSync(new URL(file, styleDir), 'utf8'))) {
       const sel = selector.trim();
       if (!/^\.[a-z-]+-page$/.test(sel)) continue;

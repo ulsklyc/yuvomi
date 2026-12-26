@@ -5,16 +5,16 @@
  *         public/pages/birthdays.js,
  *         calendar.js, contacts.js, documents.js, inventory.js, pantry.js,
  *         recipes.js, rewards.js, shopping.js, split-expenses.js, waste.js,
- *         public/settings/pages/admin-family.ts, modules-health.ts,
- *         modules-install.ts, modules-rewards.ts
+ *         public/settings/pages/modules-install.ts,
+ *         modules-rewards.ts
  *
  * DAS MUSTER: Viele Dialoge laden erst etwas (den vollen Kontakt, die
  * Kandidaten, den Vorrat, eine Komponente) und oeffnen dann. `openModal()`
  * schliesst dabei, was im einzigen Modal-Slot liegt, mit force - hat der Nutzer
  * waehrend des Ladens einen anderen Dialog geoeffnet, sind dessen Eingaben weg;
  * hat er die Seite verlassen, geht der Dialog dort auf. Jeder dieser Wege haelt
- * deshalb den Kontext VOR der Anfrage fest (`captureModalContext()`) und
- * oeffnet nur, wenn er danach noch gilt (`isModalContextCurrent()`).
+ * deshalb seinen Oeffnungswunsch VOR der Anfrage fest (`beginModalOpen()`) und
+ * oeffnet nur, wenn er danach noch steht (`!wish.aborted`).
  *
  * WIE GEMESSEN WIRD: Der Loader-Stub von components/modal.js liest den Kontext
  * aus `__modalContextId`. Jeder Fall ruft den ECHTEN Oeffner, stellt den Kontext
@@ -54,8 +54,6 @@ const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
-const { __test: family } = await import('../public/settings/pages/admin-family.ts');
-const { __test: health } = await import('../public/settings/pages/modules-health.ts');
 const { __test: documents } = await import('../public/pages/documents/index.ts');
 const { __test: install } = await import('../public/settings/pages/modules-install.ts');
 const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.ts');
@@ -252,13 +250,6 @@ test('#1997: Abfall - Vorschau eines Zuordnungsprofils', async () => {
   }
 });
 
-test('#1997: Mitglied bearbeiten - die Betreuenden laden erst', async () => {
-  await faehre('Mitglied bearbeiten', {
-    api: { get: async () => ({ data: {} }) },
-    oeffne: () => family.openEditMemberModal({ id: 2, display_name: 'Bo', role: 'member' }, { id: 1, role: 'admin' }, [], makeContainer()),
-  });
-});
-
 // Codex an #2132: tippt der Nutzer A und dann B, bevor eine der Anfragen
 // zurueck ist, gilt B - in welcher Reihenfolge die Antworten auch kommen. Beide
 // Oeffner fingen sonst dieselbe Generation, die zuerst angekommene Antwort
@@ -313,47 +304,8 @@ test('#1997: Punkteverlauf von A, dann B - offen ist B (Codex an #2132)', async 
   });
 });
 
-// Kein Oeffnen, sondern das Schliessen in einem Helfer: reportError() der
-// Vorsorge-Arten schloss bei "gibt es nicht mehr" den Dialog, der gerade offen
-// war - ohne zu fragen, ob es noch der ist, aus dem gespeichert wurde.
-test('#1997: Vorsorge-Art speichern, die es nicht mehr gibt - geschlossen wird nur der eigene Dialog', async () => {
-  let kontext = 'eigener-dialog';
-  const geschlossen = [];
-  const klicks = {};
-  const felder = {};
-  let optionen = null;
-  globalThis.__modalContextId = () => kontext;
-  globalThis.__openModal = (opts) => { optionen = opts; };
-  globalThis.__closeModal = (opts) => { geschlossen.push(opts ?? {}); return true; };
-  const weg = Object.assign(new Error('gone'), { status: 404, data: { reason: 'health_prevention_type_not_found' } });
-  globalThis.__apiStub = {
-    get: async () => ({ data: [] }),
-    patch: async () => { kontext = 'ein-anderer-dialog'; throw weg; },
-  };
-  try {
-    health.openTypeModal({ id: 8, name: 'Impfung', kind: 'vaccination', icon: 'syringe' });
-    const panel = {
-      querySelector: (sel) => {
-        felder[sel] ??= { value: '', disabled: false, addEventListener(typ, fn) { klicks[`${sel}:${typ}`] = fn; } };
-        return felder[sel];
-      },
-      querySelectorAll: () => [],
-    };
-    optionen.onSave(panel);
-    panel.querySelector('#hpt-name').value = 'Impfung';
-    panel.querySelector('#hpt-kind').value = 'vaccination';
-    await klicks['#health-prevention-type-form:submit']({ preventDefault() {} });
-    await new Promise((r) => setTimeout(r, 0));
-    assert.equal(geschlossen.length, 1, `genau ein Schliessen (${JSON.stringify(geschlossen)})`);
-    assert.equal(geschlossen[0].context, 'eigener-dialog',
-      'geschlossen wird ohne den Kontext von vor der Anfrage - die spaete Antwort traefe den Dialog, der jetzt offen ist');
-  } finally {
-    delete globalThis.__modalContextId;
-    delete globalThis.__openModal;
-    delete globalThis.__closeModal;
-    delete globalThis.__apiStub;
-  }
-});
+// #1997, die Vorsorge-Arten: eine spaete Antwort (gespeichert oder "gibt es nicht mehr") schliesst nur
+// den eigenen Dialog - test:settings-module-sheets-browser.
 
 // #2134: confirmModal() geht durch openModal() und verdraengt genauso, was im
 // Slot liegt. Gefahren wird jede Stelle zweimal: ruhig (die Meldung oder Frage

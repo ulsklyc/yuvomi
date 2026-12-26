@@ -49,7 +49,8 @@ const { __test: subscriptions } = /** @type {any} */ (await import('../public/pa
 // (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
 // browser (test:quick-links-browser, test:component-harness) - see each former case below.
 const { sortableSet } = await import('../public/utils/sortable.ts');
-const { __test: family } = await import('../public/settings/pages/admin-family.ts');
+const { memberRow } = await import('../public/settings/pages/admin-family/members.ts');
+const { inviteRow } = await import('../public/settings/pages/admin-family/invites.ts');
 
 // ---------------------------------------------------------------------------
 // Lesen des Markups
@@ -355,38 +356,43 @@ const member = (id, name, extra = {}) => ({
 });
 
 test('Familie: Mitgliedszeile endet [Mehr][Griff], der Zeilentipp bearbeitet, Entfernen danger im Menue (R22 D13)', () => {
-  const row = family.memberHtml(member(2, 'Zoe', { birth_date: '2010-04-05', phone: '0170 1', email: 'z@x.de' }), 1, { orderable: true, aligned: true });
+  const row = markupOf(memberRow(member(2, 'Zoe', { birth_date: '2010-04-05', phone: '0170 1', email: 'z@x.de' }), 1, { orderable: true, aligned: true }));
   const zone = endzone(row);
   assertD10(zone, { sortable: true }, 'Mitglied');
   assert.deepEqual(zone, ['more', 'handle'], 'kein Stift neben Mehr und Griff');
   // Der Name ist der Knopf der Zeile: er traegt Bearbeiten, seine Flaeche deckt die Zeile (settings.css).
-  assert.match(row, /<button type="button" class="settings-member__name settings-member__open" data-edit-user="2" data-member-name aria-label="[^"]*Zoe[^"]*">Zoe<\/button>/);
+  assert.match(row, /<button type="button" class="settings-member__name settings-member__open" data-member-name data-edit-user="2" aria-label="[^"]*Zoe[^"]*">Zoe<\/button>/);
   assert.doesNotMatch(row, /edit-2|pencil/, 'kein Stift-Zeichen');
   // Der Geburtstag steht nicht in der Zeile, Telefon und Adresse schon.
   assert.doesNotMatch(row, /05\.04|2010|memberBirthday/);
   assert.match(row, /z@x\.de/);
   const items = menuItems(row);
-  assert.deepEqual(items.map((x) => x.action), ['remove-member']);
-  assert.ok(items[0].danger);
-  assert.match(items[0].tag, /data-delete-user="2"/);
+  assert.deepEqual(items.map((x) => x.action), ['reset-member-layout', 'remove-member']);
+  assert.ok(!items[0].danger);
+  assert.match(items[0].tag, /data-reset-layout="2"/);
   assert.match(items[0].tag, /data-name="Zoe"/);
+  assert.ok(items[1].danger);
+  assert.match(items[1].tag, /data-delete-user="2"/);
+  assert.match(items[1].tag, /data-name="Zoe"/);
   assert.doesNotMatch(row, /row-action--danger/);
 });
 
-test('Familie: die eigene Zeile haelt den Platz des Mehr-Knopfs frei, der Griff bleibt zuletzt', () => {
-  const row = family.memberHtml(member(1, 'Mara', { role: 'admin' }), 1, { orderable: true, aligned: true });
-  assert.deepEqual(endzone(row), ['handle']);
+test('Familie: die eigene Zeile hat Layout zuruecksetzen im Mehr-Menue, der Griff bleibt zuletzt', () => {
+  const row = markupOf(memberRow(member(1, 'Mara', { role: 'admin' }), 1, { orderable: true, aligned: true }));
+  assert.deepEqual(endzone(row), ['more', 'handle']);
+  assert.deepEqual(menuItems(row).map((x) => x.action), ['reset-member-layout']);
   assert.match(row, /data-edit-user="1"/, 'auch die eigene Zeile oeffnet per Tipp');
-  assert.ok(row.indexOf('settings-member__slot') < row.indexOf('settings-member__drag'), 'der freie Platz steht vor dem Griff');
-  // Ehemalig: kein Bearbeiten, der Platzhalter des Griffs am Ende.
-  const former = family.memberHtml(member(3, 'Alt', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { orderable: false, aligned: true });
+  assert.ok(row.indexOf('popover-menu__trigger') < row.indexOf('settings-member__drag'), 'das Mehr-Menue steht vor dem Griff');
+  // Ehemalig: kein Bearbeiten, kein Layout-Zuruecksetzen, der Platzhalter des Griffs am Ende.
+  const former = markupOf(memberRow(member(3, 'Alt', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { orderable: false, aligned: true }));
   assert.deepEqual(endzone(former), ['more']);
+  assert.deepEqual(menuItems(former).map((x) => x.action), ['remove-member']);
   assert.doesNotMatch(former, /data-edit-user/, 'Ehemalige lassen sich nicht bearbeiten');
   assert.ok(former.indexOf('popover-menu__trigger') < former.indexOf('settings-member__drag--none'));
 });
 
 test('Familie: Einladung widerrufen steht im Mehr-Menue (danger)', () => {
-  const row = family.inviteHtml({ id: 9, display_name: 'Oma', family_role: 'other', role: 'member', expires_at: '2026-12-01T00:00:00Z' });
+  const row = markupOf(inviteRow({ id: 9, display_name: 'Oma', family_role: 'other', role: 'member', expires_at: '2026-12-01T00:00:00Z' }));
   assert.deepEqual(endzone(row), ['more']);
   const items = menuItems(row);
   assert.deepEqual(items.map((x) => x.action), ['revoke-invite']);
@@ -601,11 +607,15 @@ test('Abos: die Sperre gilt je Liste - ein Zahlungsart-Zug neben einem haengende
 // Einstellungen > Navigation: Reihenfolge der Module (#2180)
 // ---------------------------------------------------------------------------
 
-const navigation = await import('../public/settings/pages/modules-navigation.ts');
+const navRows = await import('../public/settings/pages/modules-navigation/rows.ts');
+const { groupRows } = await import('../public/settings/pages/modules-navigation/view.ts');
+
+/** Die Zeilen einer Gruppe als Markup, wie das Blatt sie zeichnet. @param {any[]} rows */
+const sectionRowsHtml = (rows) => markupOf(groupRows(rows, { rows, mobile: [], busyId: null, savingPlaces: false }));
 
 /** @returns {any} */
 function navRow(id, label, extra = {}) {
-  return { type: 'built-in', id, orderId: id, section: 'plan', label, icon: 'calendar', enabled: true, hidden: false, locked: false, sortable: true, ...extra };
+  return { type: 'built-in', id, orderId: id, section: 1, label, icon: 'calendar', enabled: true, hidden: false, locked: false, sortable: true, ...extra };
 }
 
 /** Jede `<div class="settings-module-row ...">` bis zur naechsten ist eine Zeile. */
@@ -625,7 +635,7 @@ function navEndzone(row) {
 }
 
 test('Navigation: Zeile endet [Ausblenden][Mehr][Griff], kein sichtbares Auf/Ab-Paar mehr (#2180)', () => {
-  const html = navigation.__test.sectionRowsHtml([
+  const html = sectionRowsHtml([
     navRow('dashboard', 'Uebersicht', { locked: true, sortable: false }),
     navRow('calendar', 'Kalender'),
     navRow('tasks', 'Aufgaben'),
@@ -656,14 +666,14 @@ test('Navigation: Zeile endet [Ausblenden][Mehr][Griff], kein sichtbares Auf/Ab-
 });
 
 test('Navigation: allein in der Gruppe - weder Griff noch Menue, aber der Platz bleibt (Augen in einer Spur)', () => {
-  const [row] = navRowsOf(navigation.__test.sectionRowsHtml([navRow('budget', 'Budget')]));
+  const [row] = navRowsOf(sectionRowsHtml([navRow('budget', 'Budget')]));
   assert.deepEqual(navEndzone(row), ['action']);
   assert.equal(menuItems(row).length, 0);
   assert.equal((row.match(/settings-module-row__slot/g) || []).length, 2, 'Platzhalter fuer Mehr und Griff');
 });
 
 test('Navigation: ein Drittmodul ohne Ausblenden endet [Mehr][Griff]', () => {
-  const html = navigation.__test.sectionRowsHtml([
+  const html = sectionRowsHtml([
     navRow('third-party-a', 'Alpha', { type: 'third-party', status: 'x', accent: '' }),
     navRow('third-party-b', 'Beta', { type: 'third-party', status: 'x', accent: '' }),
   ]);
@@ -672,133 +682,21 @@ test('Navigation: ein Drittmodul ohne Ausblenden endet [Mehr][Griff]', () => {
   for (const row of rows) assert.deepEqual(navEndzone(row), ['more', 'handle']);
 });
 
-/** Eine Gruppe aus Attrappen: Zeilen mit Griff, Mehr-Knopf und den zwei Menue-Eintraegen. */
-function navRig(ids, { locked = [] } = {}) {
-  const focused = [];
-  const list = {
-    children: [],
-    appendChild(row) { this.remove(row); this.children.push(row); row.parentElement = this; return row; },
-    insertBefore(row, ref) {
-      this.remove(row);
-      const at = this.children.indexOf(ref);
-      this.children.splice(at < 0 ? this.children.length : at, 0, row);
-      row.parentElement = this;
-      return row;
-    },
-    remove(row) { const i = this.children.indexOf(row); if (i >= 0) this.children.splice(i, 1); },
-    order() { return this.children.map((row) => row.dataset.moduleRowId); },
-  };
-  const rows = new Map();
-  for (const id of [...locked, ...ids]) {
-    const row = { dataset: { moduleRowId: id }, querySelector: () => null };
-    if (!locked.includes(id)) {
-      row.dataset.moduleOrderId = id;
-      row.dataset.moduleName = id.toUpperCase();
-      const parts = {
-        handle: { focus: () => focused.push(`${id}:handle`), setAttribute(name, value) { this[name] = value; } },
-        more: { focus: () => focused.push(`${id}:more`) },
-        up: { dataset: { action: 'module-move-up' }, disabled: false },
-        down: { dataset: { action: 'module-move-down' }, disabled: false },
-      };
-      parts.handle.closest = (sel) => (sel === '[data-module-handle]' ? parts.handle : row);
-      parts.up.closest = () => row;
-      parts.down.closest = () => row;
-      row.querySelector = (sel) => ({
-        '[data-module-handle]': parts.handle,
-        '.row-action--more': parts.more,
-        '[data-action="module-move-up"]': parts.up,
-        '[data-action="module-move-down"]': parts.down,
-      })[sel] ?? null;
-      row.parts = parts;
-    }
-    list.appendChild(row);
-    rows.set(id, row);
+// Pfeiltasten, Mehr-Menue, Fokus, ein Speichern zur Zeit und der Rueckfall bei einem Fehler:
+// test:settings-module-lists-browser. Hier die Rechnung dahinter.
+test('Navigation: ein Schritt bleibt in seiner Gruppe und geht nie ueber eine gesperrte Zeile hinweg (#2180)', () => {
+  const rows = [
+    navRow('dashboard', 'Uebersicht', { locked: true, sortable: false }),
+    navRow('budget', 'Budget', { section: 2 }),
+    ...['calendar', 'tasks', 'notes'].map((id) => navRow(id, id)),
+  ];
+  const order = (/** @type {any[]} */ list) => list.map((row) => row.id);
+  assert.deepEqual(order(navRows.stepRow(rows, 'tasks', -1)), ['dashboard', 'budget', 'tasks', 'calendar', 'notes']);
+  assert.deepEqual(order(navRows.stepRow(rows, 'calendar', 1)), ['dashboard', 'budget', 'tasks', 'calendar', 'notes']);
+  for (const [id, delta] of /** @type {Array<[string, number]>} */ ([['calendar', -1], ['notes', 1], ['budget', 1], ['dashboard', 1], ['gone', 1]])) {
+    assert.equal(navRows.stepRow(rows, id, delta), rows, `${id}: kein Zug, also auch kein Speichern`);
   }
-  const answers = [];
-  const lock = { saving: false, queued: false };
-  const toasts = [];
-  const drained = [];
-  const reorder = navigation.createModuleReorder({
-    save: () => new Promise((resolve, reject) => { answers.push({ order: list.order().join(','), ok: resolve, fail: () => reject(new Error('offline')) }); }),
-    lock,
-    notify: (ok) => toasts.push(ok),
-    afterSave: async () => {
-      if (!lock.queued) return;
-      lock.queued = false;
-      drained.push({ order: list.order().join(','), saving: lock.saving });
-    },
-  });
-  reorder.adopt(/** @type {any} */ (list));
-  const press = (id, key) => reorder.onKeydown(/** @type {any} */ ({ key, target: rows.get(id).parts.handle, preventDefault() {} }));
-  const pick = (id, which) => {
-    const item = rows.get(id).parts[which];
-    return reorder.onClick(/** @type {any} */ ({ target: { closest: () => item } }));
-  };
-  return { list, rows, reorder, focused, answers, lock, toasts, drained, press, pick };
-}
-
-test('Navigation: Pfeiltaste am Griff verschiebt die Zeile, der Fokus bleibt auf dem Griff, Labels ziehen nach', { timeout: 5000 }, async () => {
-  const { list, rows, focused, answers, toasts, press } = navRig(['calendar', 'tasks', 'notes'], { locked: ['dashboard'] });
-  const run = press('tasks', 'ArrowUp');
-  assert.deepEqual(list.order(), ['dashboard', 'tasks', 'calendar', 'notes'], 'nie ueber die gesperrte Zeile hinweg');
-  assert.deepEqual(focused, ['tasks:handle']);
-  assert.equal(answers.length, 1);
-  assert.equal(answers[0].order, 'dashboard,tasks,calendar,notes');
-  answers[0].ok();
-  assert.equal(await run, true);
-  assert.deepEqual(toasts, [true]);
-  assert.match(rows.get('tasks').parts.handle['aria-label'], /reorderPosition\{"index":1,"total":3\}/);
-  assert.equal(rows.get('tasks').parts.up.disabled, true, 'oben angekommen: Nach oben gesperrt');
-  assert.equal(rows.get('calendar').parts.up.disabled, false);
-  // Am oberen Rand passiert nichts, keine Anfrage.
-  assert.equal(press('tasks', 'ArrowUp'), null);
-  assert.equal(answers.length, 1);
-});
-
-test('Navigation: Nach unten aus dem Mehr-Menue gibt den Fokus an den Mehr-Knopf der Zeile', { timeout: 5000 }, async () => {
-  const { list, focused, answers, pick } = navRig(['calendar', 'tasks']);
-  const run = pick('calendar', 'down');
-  assert.deepEqual(list.order(), ['tasks', 'calendar']);
-  assert.deepEqual(focused, ['calendar:more']);
-  answers[0].ok();
-  assert.equal(await run, true);
-});
-
-test('Navigation: ein Zug zur Zeit - waehrend des Speicherns entfaellt ein Schritt, ein Zug per Ziehen wird zurueckgenommen', { timeout: 5000 }, async () => {
-  const { list, rows, answers, press, reorder } = navRig(['a', 'b', 'c']);
-  const first = press('a', 'ArrowDown');
-  assert.deepEqual(list.order(), ['b', 'a', 'c']);
-  assert.equal(press('c', 'ArrowUp'), null, 'der zweite Schritt startet nicht');
-  assert.deepEqual(list.order(), ['b', 'a', 'c']);
-  // Waehrenddessen zieht jemand c nach oben (SortableJS haengt vor onEnd um).
-  list.insertBefore(rows.get('c'), rows.get('b'));
-  assert.equal(await reorder.persist(/** @type {any} */ (list)), null);
-  assert.deepEqual(list.order(), ['b', 'a', 'c'], 'zurueck auf die Folge, die gerade speichert');
-  assert.equal(answers.length, 1, 'kein zweiter Schreibversuch');
-  answers[0].ok();
-  assert.equal(await first, true);
-});
-
-test('Navigation: scheitert das Speichern, steht wieder die gespeicherte Reihenfolge da', { timeout: 5000 }, async () => {
-  const { list, rows, answers, toasts, press, lock } = navRig(['a', 'b', 'c']);
-  const run = press('c', 'ArrowUp');
-  assert.deepEqual(list.order(), ['a', 'c', 'b']);
-  answers[0].fail();
-  assert.equal(await run, false);
-  assert.deepEqual(list.order(), ['a', 'b', 'c']);
-  assert.deepEqual(toasts, [false]);
-  assert.equal(lock.saving, false, 'die Sperre ist wieder frei');
-  assert.match(rows.get('c').parts.handle['aria-label'], /"index":3/, 'das Label sagt wieder die gespeicherte Position');
-});
-
-test('Navigation: eine waehrend des Sortierens gemerkte Ausblendung wird auch nach einem Fehlschlag gespeichert', { timeout: 5000 }, async () => {
-  const { list, answers, press, lock, drained } = navRig(['a', 'b', 'c']);
-  const run = press('c', 'ArrowUp');
-  // Waehrend der Sortier-Save laeuft, blendet jemand ein Modul aus: der Ausblende-Weg merkt sich das nur.
-  lock.queued = true;
-  answers[0].fail();
-  assert.equal(await run, false);
-  assert.deepEqual(list.order(), ['a', 'b', 'c']);
-  assert.deepEqual(drained, [{ order: 'a,b,c', saving: false }], 'nachgeholt, mit der gespeicherten Reihenfolge und freier Sperre');
-  assert.equal(lock.queued, false);
+  // Ziehen zaehlt unter den Zeilen der Gruppe, die gesperrte eingeschlossen.
+  assert.deepEqual(order(navRows.moveRow(rows, 1, 3, 1)), ['dashboard', 'budget', 'notes', 'calendar', 'tasks']);
+  assert.deepEqual(navRows.shownOrder(rows), ['calendar', 'tasks', 'notes', 'budget'], 'gespeichert wird ohne die gesperrte');
 });

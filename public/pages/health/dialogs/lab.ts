@@ -10,7 +10,8 @@ import { live } from 'lit-html/directives/live.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
-import { rowActionHtml } from '/utils/row-action.ts';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
@@ -226,7 +227,7 @@ export function resultEditRowMarkup(r: LabResultRow, { editing = false }: { edit
   const unit = r.unit ? ` ${r.unit}` : '';
   // DIE ZEILE OEFFNET (R23 S11b): Analyt, Wert und Markierung sind der Knopf,
   // der den Wert ins Formular darueber holt - vorher ein Stift neben dem
-  // Papierkorb. Loeschen bleibt das eine zweite Ziel.
+  // Papierkorb. Das zweite Ziel ist der Mehr-Knopf mit "Loeschen" (D10).
   return html`
     <li class="list-row health-results-row${editing ? ' is-editing' : ''}" data-result-id="${r.id}" aria-current=${editing ? 'true' : nothing}>
       <button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="${r.id}">
@@ -234,12 +235,17 @@ export function resultEditRowMarkup(r: LabResultRow, { editing = false }: { edit
         <span class="health-results-row__value">${fmtNum(r.value_num)}${unit}</span>
         <span class="health-results-row__flag">${flagIndicatorMarkup(r.flag)}</span>
       </button>
-      ${foreign(rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: r.analyte }), attrs: { 'data-result-del': r.id! } }))}
+      ${foreign(rowMenuHtml({
+        id: `lab-result-menu-${r.id}`,
+        label: t('common.moreActionsNamed', { name: r.analyte }),
+        items: [{ action: 'result-del', icon: 'trash-2', label: t('common.delete'), danger: true, attrs: { 'data-result-del': r.id! } }],
+      }))}
     </li>`;
 }
 
 function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: LabResultRow | null = null) {
   const host = panel.querySelector('#lab-results-editor')!;
+  installPopoverMenus(host as HTMLElement);
 
   const preview = host.querySelector('#res-flag-preview');
   const valueEl = host.querySelector<HTMLInputElement>('#res-value');

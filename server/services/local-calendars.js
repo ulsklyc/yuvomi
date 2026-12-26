@@ -47,17 +47,13 @@ function localCalendarById(conn, id) {
 
 // Ein gewaehlter Kalender, den es inzwischen nicht mehr gibt, ist ein Fall, den
 // ein Nutzer im Termin-Dialog erreicht (jemand hat ihn in der Verwaltung
-// geloescht): er traegt `reason` (#1909). Eine Kennung, die keine Zahl ist,
-// schickt nur ein Aufrufer der API.
+// geloescht): er traegt `reason` (#1909). Die Form der Kennung prueft das
+// Schema der Route.
 function validateCalendarId(conn, raw, { required = false } = {}) {
   if (raw === undefined || raw === null || raw === '') {
     return { value: required ? null : undefined, error: required ? 'Calendar: choose a valid calendar.' : null };
   }
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id < 1) {
-    return { value: null, error: 'Calendar: choose a valid calendar.' };
-  }
-  const row = localCalendarById(conn, id);
+  const row = localCalendarById(conn, raw);
   if (!row) {
     return { value: null, error: 'Calendar: this calendar no longer exists.', reason: 'calendar_selected_calendar_not_found' };
   }

@@ -162,7 +162,7 @@ export const EVENT_ICON_CATEGORIES = (): EventIconCategory[] => [
 // Flache Liste aller Icons für Kompatibilität (z.B. eventIconName-Validierung)
 const EVENT_ICONS: EventIconOption[] = EVENT_ICON_CATEGORIES().flatMap((cat) => cat.icons);
 
-// `balloon` was added to Lucide after the app's vendored v0.469.0 bundle. Keep
+// `balloon` was added to Lucide after the app's pinned v0.469.0 bundle. Keep
 // this single glyph local instead of turning name-day polish into a full icon
 // library upgrade. Its SVG paths come from Lucide v0.557.0 and are covered by
 // public/vendor/lucide/LICENSE.balloon-v0.557.0.

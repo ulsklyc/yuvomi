@@ -12,7 +12,10 @@ const platforms = [
   [/Android/i, 'Android'],
   [/CrOS/i, 'ChromeOS'],
   [/Windows/i, 'Windows'],
-  [/Macintosh/i, 'macOS'],
+  // iPadOS Safari sends the same "Macintosh" user agent as a Mac (#3311). Only an
+  // engine that iPadOS does not run proves the Mac.
+  [/Macintosh.*(?:Chrome|Firefox)\//i, 'macOS'],
+  [/Macintosh/i, 'Apple'],
   [/Linux/i, 'Linux'],
 ];
 

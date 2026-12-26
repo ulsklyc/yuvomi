@@ -589,7 +589,7 @@ test('jeder Locale-Wert ist Text und nicht leer', () => {
 });
 
 // Kein Locale-Wert traegt HTML. Die Aufrufer setzen t() als Text (textContent,
-// esc() in settingRowHtml); ein Tag in der Uebersetzung steht dann woertlich da.
+// Bindung in settingRowTemplate); ein Tag in der Uebersetzung steht dann woertlich da.
 // Gefunden 25.10.2026: der Apple-Passworthinweis zeigte "<strong>appleid...</strong>"
 // in allen 27 Sprachen. Hervorhebung gehoert ins Markup des Aufrufers, nie in die Locale.
 test('kein Locale-Wert traegt ein HTML-Tag', () => {
@@ -999,7 +999,7 @@ test('der Aufklapper fuer weitere Felder heisst ueberall gleich (Critique R21, D
     assert.equal(reference.has(key), false, `${key} ist ein zweites Wort fuer "Weitere Angaben"`);
   }
   assert.equal(reference.get('modal.moreDetails'), 'Weitere Angaben');
-  const modal = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const modal = readFileSync(new URL('../public/components/modal/advanced-section.ts', import.meta.url), 'utf8');
   assert.match(modal, /label \?\? t\('modal\.moreDetails'\)/, 'der Baustein nennt sich selbst "Weitere Angaben"');
 });
 
@@ -1140,6 +1140,6 @@ test('getWeekStart/setWeekStart: haushaltsweiter Wochenstart fuer Komponenten (#
   const router = withoutCommentsKeepingLines(routerSource());
   const apply = router.slice(router.indexOf('function applyStartPreferences('), router.indexOf('async function syncThirdPartyModules('));
   assert.match(apply, /setWeekStart\(res\.data\.week_start\)/, 'der Router spiegelt week_start beim Start');
-  const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8'));
+  const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar/events.ts', import.meta.url), 'utf8'));
   assert.match(settings, /savePreferences\(\{ week_start: value \}\);\s*setWeekStart\(value\);/, 'die Einstellung spiegelt nach dem Speichern');
 });
