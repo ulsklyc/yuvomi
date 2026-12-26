@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.102.0] - 2026-12-26
+
 ### Added
 - **Admins can reset a member's overview and menu layout** (#1560). In Settings > Household > Family
   members, open "More" on a row and choose "Reset layout"; it asks first and says what changes. The
