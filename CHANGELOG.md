@@ -7,22 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- **Overdue doses, rewards out of reach and the bulk action say what they are** (#1503). A planned
-  dose whose time has passed is marked as overdue, in the medication list and in the overview. When
-  redeeming, a reward that costs too much cannot be picked and says how many points are missing. The
-  bulk action for tasks is named after what it does, no longer like the state "Done".
-- **The document viewer no longer explains unasked why sharing is not possible** (#1511). The reason
-  is the tooltip of "Download", and on a phone it stands behind the category button.
-- **An event from a subscribed calendar says so** (#2424): its source is read-only, changes made here
-  stay in Yuvomi, and whether it was changed here. Both stand in the event view and in its dialog.
-
-### Fixed
-- **The pin of a note names its note for screen readers** (#1506).
-- **More refusals show a translated sentence instead of the server's English one** (#1669): changing
-  someone else's event series, deleting a household member's contact, taking back someone else's
-  reward decision, and fasting without the right to it.
-
 ## [2.103.0] - 2026-12-27
 
 ### Changed
