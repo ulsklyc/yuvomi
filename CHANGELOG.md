@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **The server answers faster.** It now compiles each recurring database query once instead of on
   every request. What it answers is unchanged.
+- **The server starts faster.** The Google library is now loaded the first time Google Calendar or
+  Google Drive is used, not at every start.
 
 ## [2.102.0] - 2026-12-26
 
