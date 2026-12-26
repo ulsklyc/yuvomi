@@ -21,7 +21,7 @@ import { withTx } from '../db/tx.ts';
 import { appleCredentials } from './apple-credentials.js';
 import { assignNewOverride, calendarDefaultAssignees, reassignDefaultOnCalendarMove } from './sync-assignment.js';
 import { pruneDeletedEvents, countSourceEvents, deleteSourceEvents } from './calendar-prune.js';
-import { applyIcloudRemovals, dropMarkersOfLocalEvents, everyoneSees, followRemoval, forgetRemovalAccount, holdRemovalsFor, inheritFromSeries, keepExceptions, noteCopies, removalRefusal } from './icloud-removal.js';
+import { applyIcloudRemovals, everyoneSees, followRemoval, forgetRemovalAccount, holdRemovalsFor, inheritFromSeries, keepExceptions, noteCopies, removalRefusal, rowsMissingWithoutProof } from './icloud-removal.js';
 import { visibleWhere } from '../authorize/index.ts';
 import { readSyncOutcome, withSyncOutcome } from './sync-outcome.js';
 import { runSerializedDb } from '../utils/sync-lock.js';
@@ -822,8 +822,7 @@ async function runSync(conn, { makeClient } = {}) {
   let deletedCount = 0;
   const complete = ownCalendarUrls.size === syncCalendars.length;
   noteCopies(conn, addresses, { complete });
-  const leaving = outbound.rowsLeavingIcloud(conn);
-  const wished = [...outbound.icloudRemovals(conn).values()];
+  const leaving = rowsMissingWithoutProof(conn);
   for (const { calRefId, calendarName, calendarUids } of fetchedCalendars) {
     try {
       const removed = pruneDeletedEvents(conn, {
@@ -837,7 +836,6 @@ async function runSync(conn, { makeClient } = {}) {
       log.error(`Failed to prune deleted events for calendar "${calendarName}":`, err.message);
     }
   }
-  dropMarkersOfLocalEvents(conn, wished);
 
   // --------------------------------------------------------
   // Ausgehende Löschungen und Änderungen (#593). Nach dem Inbound, weil der Weg

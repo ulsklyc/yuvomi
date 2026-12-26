@@ -594,6 +594,17 @@ test('Two entries whose names only look like a series and its occurrence are two
   assert.deepEqual(inCloud(), []);
 });
 
+test('A series and an entry whose name only looks like one of its days are two events', async () => {
+  dav.putObject(url, 'a.ics', vevent('vendor', 'Series', ['RRULE:FREQ=WEEKLY;COUNT=5']));
+  dav.putObject(url, 'b.ics', vevent('vendor::meeting', 'Party'));
+  await apple.sync();
+  const [series, party] = rows();
+  assert.equal((await put(series.id, { visibility: 'private', remove_from_icloud: true })).status, 200);
+  await settled();
+  await apple.sync();
+  assert.deepEqual([rows()[1], inCloud()], [party, ['Party']]);
+});
+
 test('An occurrence someone made private here stays private when everyone sees the series again', async () => {
   const id = await ownSeries();
   const occurrence = rows()[1].id;
@@ -771,8 +782,7 @@ for (const status of [503, 400]) {
         await change(async () => {
           assert.deepEqual(await said(id), [false, false], 'it was meant for the other one');
           await work();
-          // A run also misses the object, which nobody has seen since: the event is local, and nothing is left to send.
-          assert.deepEqual([pending(), dav.seen('DELETE').length, await said(id)], pass === 'run' ? [0, asked, [false, false]] : [1, asked, [false, true]]);
+          assert.deepEqual([pending(), dav.seen('DELETE').length, await said(id)], [1, asked, [false, true]]);
           await put(id, { title: 'Secret' });
           await apple.sync();
           await apple.sync();
@@ -1130,6 +1140,41 @@ for (const first of ['the invitation', 'the series']) {
     assert.deepEqual([everyone(), rows().length, dav.objectNames(seriesAt).includes('phone.ics')], [[], 2, true]);
   });
 }
+
+test('A day that lies twice follows its series also when the same save ends the repetition', async () => {
+  const other = oneMore();
+  await phoneSeries('phone@test');
+  const whole = dav.getObject(url, 'phone.ics').data;
+  dav.putObject(other, 'invite.ics', whole.replace(/BEGIN:VEVENT[\s\S]*?END:VEVENT\r\n/, ''));
+  await apple.sync();
+  const [series] = rows();
+  assert.equal((await put(series.id, { visibility: 'private', recurrence_rule: null, remove_from_icloud: true })).status, 200);
+  await idle();
+  await apple.sync();
+  await apple.sync();
+  assert.deepEqual([everyone(), rows().length, dav.objectNames(url).includes('phone.ics')], [[], 2, true]);
+});
+
+test('A refused removal whose object is missing from one answer keeps its row, and nothing comes back for everyone', async () => {
+  const id = await secretWaiting(400);
+  const [name] = dav.objectNames(url).filter((/** @type {string} */ n) => n !== 'neighbour.ics');
+  const { data } = dav.getObject(url, name);
+  const asked = dav.seen('DELETE').length;
+  dav.removeObject(url, name);
+  await apple.sync();
+  assert.deepEqual([row(id).external_source, await said(id)], ['apple', [false, true]]);
+  dav.putObject(url, name, data);
+  await apple.sync();
+  assert.deepEqual([everyone(), row(id).title, inCloud(), dav.seen('DELETE').length], [[], 'Secret', ['Doctor'], asked]);
+
+  // Really gone: asked for again, the event is local.
+  dav.removeObject(url, name);
+  dav.allowAll();
+  await put(id, { remove_from_icloud: true });
+  await settled();
+  await apple.sync();
+  assert.deepEqual([row(id).external_source, row(id).visibility, pending()], ['local', 'private', 0]);
+});
 
 test('Before a run has read every calendar the removal waits for it', async () => {
   const { id } = await twice();

@@ -243,19 +243,21 @@ export function noteCopies(conn, addresses, { complete }) {
 /**
  * Die geänderten Vorkommen einer Serie, auch solche, deren Zeile die Adresse
  * eines anderen Objekts trägt: liegt ein Tag zusätzlich als Einladung in einem
- * zweiten Kalender, steht dort die zuletzt gelesene.
+ * zweiten Kalender, steht dort die zuletzt gelesene. Ein Vorkommen erkennt man
+ * am Tag hinter der UID (ics-parser.js): `vendor::meeting` ist ein eigener
+ * Termin neben `vendor`. Die Regel zählt nicht, sie kann eben gefallen sein.
  * @param {Connection} conn
  * @param {any} event
  * @returns {any[]}
  */
 function occurrencesAnywhere(conn, event) {
-  if (!event.recurrence_rule) return outbound.occurrenceRowsOf(conn, event);
   const uid = event.external_calendar_id;
   return /** @type {any[]} */ (conn.prepare(`
     SELECT * FROM calendar_events
     WHERE external_source = 'apple' AND id <> ? AND substr(external_calendar_id, 1, length(?) + 2) = ? || '::'
+      AND substr(external_calendar_id, length(?) + 3) GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
     ORDER BY id
-  `).all(event.id, uid, uid));
+  `).all(event.id, uid, uid, uid));
 }
 
 /** Liegt etwas aus dem Objekt dieses Termins noch woanders? null: das weiß noch niemand. */
@@ -545,16 +547,17 @@ function keepAsMarker(/** @type {Connection} */ conn, /** @type {{ id: number, e
 }
 
 /**
- * Ein Merker, dessen Termin das Aufräumen gerade lokal gemacht hat (nie gesehen
- * und nicht geliefert), hat nichts mehr festzuhalten. Ohne Zeile gälte er als
- * gewöhnliches Löschen und ginge hinaus, womöglich an ein anderes Konto.
+ * Zeilen, deren Fehlen im Abruf nichts belegt: ihr Objekt wartet auf das
+ * Löschen von hier, oder es ist aufgegeben und seither hat kein Abruf es
+ * gesehen (forgetSeen). Machte das Aufräumen sie lokal, käme das Objekt mit
+ * dem nächsten Abruf als neuer Termin herein, für alle sichtbar.
  * @param {Connection} conn
- * @param {{ id: number, eventId: number, givenUp: boolean }[]} before die Aufträge vor dem Aufräumen
+ * @returns {Set<number>}
  */
-export function dropMarkersOfLocalEvents(conn, before) {
-  for (const removal of before) {
-    if (removal.givenUp && readEvent(conn, removal.eventId)?.external_source === 'local') outbound.dropDeletion(conn, removal.id);
-  }
+export function rowsMissingWithoutProof(conn) {
+  const waiting = outbound.rowsLeavingIcloud(conn);
+  const unseen = [...outbound.rowsLeavingIcloud(conn, { refused: true })].filter((id) => !readEvent(conn, id).seen_on_server);
+  return new Set([...waiting, ...unseen]);
 }
 
 function giveUp(/** @type {Connection} */ conn, /** @type {any} */ { removal, event }, /** @type {Error} */ err) {

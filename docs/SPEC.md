@@ -1400,13 +1400,14 @@ the copy left there would come back as a new event for everyone. Which UIDs thos
 run that read every calendar; until there was one, a removal waits. If iCloud keeps refusing (400 at once, anything else that counts after five attempts), the
 event stays connected with its visibility unchanged and carries `icloud_removal_refused`; the entry
 stays as a marker, and `refusedRemovals` in `GET /calendar/apple/status` counts it for the admin.
-While the marker stands, changes do not go up. `remove_from_icloud: true` asks again, `false` gives
+While the marker stands, changes do not go up, and until a run has seen the object again its absence proves nothing: the row stays. `remove_from_icloud: true` asks again, `false` gives
 the removal up and the event syncs again (the form sends it when someone saves with the checkbox left
 empty); without the field, for example after dragging, the marker stays.
 Making the event visible to everyone withdraws the removal. The changed occurrences take the creator,
 the visibility and the assignees of the series, new ones as well, except where someone chose a
 narrower visibility for one in Yuvomi; one the owner of the series cannot see stays entirely as it is.
-An occurrence that also lies in another calendar, as an invitation to that one day, follows as well.
+An occurrence that also lies in another calendar, as an invitation to that one day, takes the visibility
+as well; only a row named `<uid>::<YYYY-MM-DD>` counts as one.
 A sync target stored earlier at an occurrence is cleared. An occurrence edited in Yuvomi stays private
 when the series is opened again: in doubt, private. While the series itself has changes from Yuvomi,
 a fetch leaves its fields alone but still stores the days iCloud has cancelled or replaced. A calendar

@@ -52,8 +52,9 @@ export function icloudRemovals(conn, uid = null) {
  * sein), und ihre Änderungen gehen nicht mehr hinauf.
  * @param {Connection} conn
  * @param {{ refused?: boolean }} [options] `refused`: auch die, deren Löschen
- *   aufgegeben ist. Ihr Fehlen zählt wieder, ihre Änderungen gehen weiter nicht
- *   hinauf: jemand wollte sie dort nicht mehr haben.
+ *   aufgegeben ist. Ihr Fehlen zählt wieder, sobald ein Abruf sie gesehen hat
+ *   (rowsMissingWithoutProof), ihre Änderungen gehen weiter nicht hinauf:
+ *   jemand wollte sie dort nicht mehr haben.
  * @returns {Set<number>}
  */
 export function rowsLeavingIcloud(conn, { refused = false } = {}) {
