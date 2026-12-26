@@ -71,7 +71,7 @@ function authPasskeyPaths() {
     },
     '/api/v1/auth/passkeys/login/verify': {
       post: passkeyOp({ summary: "Verify passkey sign-in", tag: 'Auth', auth: false, stateChanging: false,
-        description: "Requires the configured BASE_URL Origin and single-use session-bound credential proof. Returns TwoFactorChallengeResponse when two-factor authentication is enabled. Otherwise returns LoginResponse. passkey_failed (400 or 403), passkey_unavailable (409), passkey_policy and account_cannot_sign_in (403).",
+        description: "Requires the configured BASE_URL Origin and single-use session-bound credential proof. Returns LoginResponse, also when two-factor authentication is enabled, if the passkey was added while it was enabled and the verified result confirms user verification: it then replaces the code. A passkey added before two-factor authentication was enabled returns TwoFactorChallengeResponse. passkey_failed (400 or 403), passkey_unavailable (409), passkey_policy and account_cannot_sign_in (403).",
         requestBody: jsonBody('#/components/schemas/PasskeyLoginRequest'),
         responses: { 200: { description: "Sign-in accepted or second factor required", content: {
           'application/json': { schema: { oneOf: [

@@ -10,6 +10,7 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
+import { appleCredentials } from '../apple-credentials.js';
 import { isAccountWideRefusal } from '../../utils/caldav-client.js';
 import {
   MAX_OUTBOUND_ATTEMPTS, OUTBOUND_SOURCES, mirroredFieldsChanged, outboundFailureAction, sameCalendarUrl,
@@ -750,9 +751,9 @@ function acceptsOutbound(conn, event) {
     if (event.caldav_account_id == null) return false;
     return !!conn.prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(event.caldav_account_id);
   }
-  if (source === 'apple') {
-    return !!(cfg(conn, 'apple_caldav_url') || process.env.APPLE_CALDAV_URL);
-  }
+  // The same question the sync run asks. An address alone is no connection: a
+  // deletion queued without name and password would wait for nobody (#3743).
+  if (source === 'apple') return appleCredentials(conn) !== null;
   return false;
 }
 
