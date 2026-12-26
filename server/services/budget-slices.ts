@@ -38,7 +38,7 @@
 import type { Database, RowReader } from '../authorize/index.ts';
 import { budgetDetailsVisibleWhere, resolveBudgetMode } from '../authorize/index.ts';
 import type { SearchActor, SearchRow, TableSearchQuery } from './search-text.ts';
-import { SEARCH_LIMIT, firstMatches, pick } from './search-text.ts';
+import { SEARCH_LIMIT, firstMatches, narrowByWords, pick } from './search-text.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
 import * as splitExpenses from './split-expenses.js';
 import { budgetPeriod } from '../../public/shared/budget-period.ts';
@@ -295,11 +295,12 @@ export function budgetSearchSlice(db: Database, actor: SearchActor, query: Table
   // den Zweck (#659); fand die Suche sie ueber den Zweck, verriete schon der
   // Treffer, was die Stufe verschweigt. Neueste zuerst.
   const mode = resolveBudgetMode(db);
+  const narrow = narrowByWords('b.title', query.words);
   return firstMatches(db.prepare(`
       SELECT b.id, b.title, b.amount, b.date
       FROM budget_entries b
-      WHERE ${budgetDetailsVisibleWhere('b', '@userId', { mode })}
+      WHERE ${budgetDetailsVisibleWhere('b', '@userId', { mode })} AND ${narrow.sql}
       ORDER BY b.date DESC, b.id DESC
-    `).all(mode === 'personal' ? { userId } : {}) as SearchRow[], matches, (b) => [b.title], limit)
+    `).all({ ...narrow.params, ...(mode === 'personal' ? { userId } : {}) }) as SearchRow[], matches, (b) => [b.title], limit)
     .map((b) => pick(b, ['id', 'title', 'amount', 'date']));
 }

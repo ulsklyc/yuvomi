@@ -12,7 +12,7 @@ import { DATE_RE } from '../../api/formats.ts';
 import {
   expandAndResolveEventRows, getUpcomingEvents, hydrateEventAttachmentBodies,
 } from '../../services/calendar-event-reader.js';
-import { SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN } from '../../services/calendar-events.js';
+import { eventWindowSql, SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN } from '../../services/calendar-events.js';
 import {
   PAST_SINGLE_EVENT_SQL, buildMatchQuery, eventSearchWindow, resolveEventSearchRows,
 } from '../../services/search.js';
@@ -47,6 +47,7 @@ router.get('/', validateRequest(), (req, res) => {
   if (!DATE_RE.test(from) || !DATE_RE.test(to))
     return res.status(400).json({ error: 'from and to must be in YYYY-MM-DD format.', code: 400 });
 
+  const reachable = eventWindowSql(from, to, { endless: true });
   let sql = `
     SELECT e.*,
            u_assigned.display_name AS assigned_name,
@@ -82,7 +83,8 @@ router.get('/', validateRequest(), (req, res) => {
     LEFT JOIN ics_subscriptions isub ON isub.id = e.subscription_id
     LEFT JOIN birthdays bd ON bd.calendar_event_id = e.id
     LEFT JOIN birthdays nd ON nd.name_day_calendar_event_id = e.id
-    WHERE (
+    WHERE ${reachable.sql}
+    AND (
       (e.recurrence_rule IS NULL AND
         DATE(e.start_datetime) <= ? AND
         (e.end_datetime IS NULL OR DATE(e.end_datetime) >= ?))
@@ -91,7 +93,7 @@ router.get('/', validateRequest(), (req, res) => {
     )
     AND ${readerVisibleWhere(reader, 'ics_subscriptions', 'e', '?')}
   `;
-  const params = [to, from, to, ...readerBinds(reader, 'ics_subscriptions')];
+  const params = [...reachable.params, to, from, to, ...readerBinds(reader, 'ics_subscriptions')];
 
   // Sichtbarkeit (#474): eigene + für alle sichtbare + zugewiesene-sichtbare.
   // A paired display reads under the wall rule (rowReader).
@@ -116,7 +118,7 @@ router.get('/', validateRequest(), (req, res) => {
     params.push(req.query.source);
   }
 
-  sql += ' ORDER BY e.start_datetime ASC, e.all_day DESC';
+  sql += ' ORDER BY +e.start_datetime ASC, e.all_day DESC, e.id';
 
   const database = db.get();
   const rawEvents = database.prepare(sql).all(...params);

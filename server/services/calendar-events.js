@@ -65,6 +65,54 @@ export const SOURCE_CALENDAR_COLUMNS = `src.id    AS source_calendar_ref_id,
   src.name  AS source_calendar_name,
   src.color AS source_calendar_color`;
 
+/**
+ * Narrows a window read to the rows that can match it, through indexes instead
+ * of a walk over every event ever stored: all series, plus the single events
+ * whose stored text reaches the window. It only narrows - the caller keeps its
+ * own `DATE()` condition, which this is always weaker than. `DATE()` reads an
+ * instant as its UTC day (#824), at most one day off the written one, hence the
+ * margin. An unreadable day key leaves that side open.
+ *
+ * The caller orders by `+e.start_datetime, ..., e.id`: the order the walk over
+ * idx_calendar_start gave ties, and no invitation to walk that index again.
+ *
+ * @param {string} from  first day of the window, YYYY-MM-DD
+ * @param {string} to    last day of the window
+ * @param {{ reach?: 'end'|'start', endless?: boolean }} [options]
+ *        reach: 'end' for events still running at `from`, 'start' for events
+ *        that must begin in the window. endless: rows without an end count
+ *        however long ago they began.
+ * @returns {{ sql: string, params: string[] }}
+ */
+export function eventWindowSql(from, to, { reach = 'end', endless = false } = {}) {
+  const bound = (/** @type {string} */ key, /** @type {number} */ days, /** @type {string} */ open) => {
+    if (shiftDateKey(key, 0) !== key) return open;
+    const shifted = shiftDateKey(key, days);
+    return /^\d{4}-/.test(shifted) ? shifted : open;
+  };
+  const lo = bound(from, -1, '');
+  const hi = bound(to, 2, '~');
+  const single = 'SELECT id FROM calendar_events WHERE recurrence_rule IS NULL AND';
+  let branches;
+  let params;
+  if (reach === 'start') {
+    branches = [`${single} start_datetime >= ? AND start_datetime < ?`];
+    params = [lo, hi];
+  } else {
+    branches = [
+      `${single} end_datetime >= ? AND start_datetime < ?`,
+      `${single} end_datetime IS NULL AND start_datetime >= ? AND start_datetime < ?`,
+    ];
+    params = [lo, hi, endless ? '' : lo, hi];
+  }
+  return {
+    sql: `e.id IN (
+      ${branches.join('\n      UNION ALL ')}
+      UNION ALL SELECT id FROM calendar_events WHERE recurrence_rule IS NOT NULL)`,
+    params,
+  };
+}
+
 /** Ein Schluessel in alter Form oder ganztaegig: nur das Datum. */
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Die drei Formen des Schluessels (#2034, Format A). */

@@ -25,7 +25,7 @@ CountingDateTimeFormat.prototype = RealDateTimeFormat.prototype;
 CountingDateTimeFormat.supportedLocalesOf = RealDateTimeFormat.supportedLocalesOf;
 Intl.DateTimeFormat = CountingDateTimeFormat;
 
-const { utcToWall, localToUTC } = await import('../server/utils/timezone.js');
+const { utcToWall, localToUTC, isValidTimeZone, serverTimeZone } = await import('../server/utils/timezone.js');
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
 
 const hour = 3600000;
@@ -82,4 +82,44 @@ test('eine ungueltige Zone scheitert jedes Mal und vergiftet den Speicher nicht'
   assert.equal(localToUTC('2031-06-01T10:00:00', 'Mars/Olympus_Mons'), '2031-06-01T10:00:00');
   // Eine gueltige Zone danach rechnet weiter richtig.
   assert.deepEqual(utcToWall('2031-06-01T10:00:00Z', 'Europe/Brussels'), { date: '2031-06-01', time: '12:00:00' });
+});
+
+// Jede Antwort auf "welche Zone" baute zwei Formatierer: bei hunderten
+// Aufrufen je Anfrage der groesste Posten von /dashboard und /reminders/pending.
+test('isValidTimeZone und serverTimeZone bauen beim zweiten Mal keinen Formatierer', () => {
+  const prev = process.env.TZ;
+  try {
+    for (const tz of ['Europe/Brussels', '']) {
+      process.env.TZ = tz;
+      const first = serverTimeZone();
+      assert.equal(isValidTimeZone(first), true);
+      constructed = [];
+      for (let i = 0; i < 20; i++) assert.equal(serverTimeZone(), first);
+      assert.equal(isValidTimeZone(first), true);
+      assert.equal(constructed.length, 0, `TZ="${tz}": ${constructed.length} Formatierer`);
+    }
+  } finally { process.env.TZ = prev; }
+});
+
+test('serverTimeZone folgt einem TZ, das sich im laufenden Prozess aendert', () => {
+  const prev = process.env.TZ;
+  // Was die Laufzeit selbst als Systemzone nennt - `TZ=''` und ein geloeschtes
+  // TZ sind dabei zwei verschiedene Antworten.
+  const system = () => {
+    const zone = new RealDateTimeFormat().resolvedOptions().timeZone;
+    return isValidTimeZone(zone) ? zone : 'UTC'; // `TZ=''` nennt hier Etc/Unknown
+  };
+  try {
+    for (const tz of ['Asia/Kathmandu', 'America/St_Johns', 'Asia/Kathmandu']) {
+      process.env.TZ = tz;
+      assert.equal(serverTimeZone(), tz);
+    }
+    for (const tz of ['', undefined, '', 'Asia/Tokyo', undefined]) {
+      if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+      assert.equal(serverTimeZone(), system(), `TZ=${JSON.stringify(tz)}`);
+    }
+    assert.equal(isValidTimeZone('Nicht/EineZone'), false);
+    assert.equal(isValidTimeZone('Europe/Kiev'), true);
+    assert.equal(isValidTimeZone('Europe/\u212Aiev'), false, 'Kelvin-K ist kein K');
+  } finally { if (prev === undefined) delete process.env.TZ; else process.env.TZ = prev; }
 });

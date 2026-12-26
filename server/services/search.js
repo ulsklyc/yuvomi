@@ -294,9 +294,11 @@ export function runSearch(database, q, userId, { hiddenModules = null, disabledN
  * Nur Felder, die die Zielseite selbst zeigt und durchsucht - Seriennummern,
  * Kontonamen oder Dateiinhalte bleiben aussen vor. */
 
+const tableWords = (/** @type {string} */ q) => queryTokens(q).map(foldSearchText).filter(Boolean);
+
 /** Trifft die Eingabe diese Felder? Jedes Wort muss irgendwo stehen (UND). */
 function tableMatcher(q) {
-  const tokens = queryTokens(q).map(foldSearchText).filter(Boolean);
+  const tokens = tableWords(q);
   if (!tokens.length) return null;
   return (...fields) => {
     const hay = foldSearchText(fields.filter((f) => f != null && f !== '').join(' '));
@@ -318,7 +320,7 @@ export function runTableSearch(database, q, userId, { hiddenModules = null, disa
   if (!matches) return results;
   const allows = bucketFilter({ hiddenModules, disabledNav });
   const actor = { userId };
-  const query = { text: q, matches };
+  const query = { text: q, words: tableWords(q), matches };
 
   if (allows('recipes')) results.recipes = recipesSearchSlice(database, actor, query);
   if (allows('pantry')) results.pantry = pantrySearchSlice(database, actor, query);
