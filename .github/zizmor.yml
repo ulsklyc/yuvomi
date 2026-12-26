@@ -6,9 +6,9 @@
 # Most entries name a whole file: a line number would move with every edit above it and
 # turn the lint job red for an unrelated change. The price: a second finding of the same
 # audit in the same file passes as well, so a new checkout in these files needs the
-# reviewer's eye. The two audits where a second finding would matter most (a dangerous
-# trigger, an expression expanded into a shell) name the line; those lines sit where
-# edits are rare, and a moved line fails loudly, never silently.
+# reviewer's eye. The audit where a second finding would matter most (a dangerous trigger)
+# names the line; it sits where edits are rare, and a moved line fails loudly, never
+# silently.
 rules:
   artipacked:
     ignore:

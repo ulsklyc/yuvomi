@@ -552,7 +552,7 @@ export function joinRouterParts(parts) {
 
 /**
  * The sheets of the settings as one text: the frame (settings-shell.css, `@layer pages`) and
- * what stands in a section (settings.css, `@layer legacy`, which imports the first). One sheet
+ * what stands in a section (settings.css, also `pages`, which imports the first). One sheet
  * until phase 4 R1; a suite that asks for a rule of the settings, or that none is there, asks
  * both, so that a rule that moves between them is not lost from its view.
  * @returns {string}

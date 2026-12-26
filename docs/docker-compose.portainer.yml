@@ -3,11 +3,10 @@
 # No git clone required.
 #
 # Usage:
-#   1. Copy this file and the .env section below to your server
-#   2. Create a .env file next to this compose file (see below)
+#   1. Copy this file to your server
+#   2. Optional: create a .env file next to it with your own values (see below)
 #   3. docker compose -f docker-compose.portainer.yml up -d
-#   4. docker compose -f docker-compose.portainer.yml exec yuvomi node setup.js
-#   5. Open http://<your-host>:3000
+#   4. Open http://<your-host>:3000 and create the admin account there
 #
 # In Portainer there is no .env at all: the stack's environment variables are
 # handed to Compose for ${...} substitution. That is why every variable this
@@ -123,13 +122,17 @@ services:
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
       - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
       - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
-      # Some IdPs (Authentik in its default setup among them) send no
-      # email_verified claim; without this switch they refuse to link accounts.
+      # Some IdPs send no email_verified claim at all; without this switch Yuvomi
+      # does not link their users by email. It does not help when the IdP sends
+      # email_verified: false, as authentik does by default since 2025.10.
       - OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM=${OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM:-false}
       # How Yuvomi authenticates at the token endpoint: client_secret_basic or
       # client_secret_post. Empty picks automatically (basic, unless the IdP
       # offers post only). Only change it when the IdP answers invalid_client.
       - OIDC_TOKEN_AUTH_METHOD=${OIDC_TOKEN_AUTH_METHOD:-}
+      # The old address, only after the same provider moved and kept the
+      # identifiers of its users. Linked accounts move at their next sign-in.
+      - OIDC_PREVIOUS_ISSUER=${OIDC_PREVIOUS_ISSUER:-}
       # Set to false when the IdP serves more people than this household: an
       # SSO sign-in then never creates a new account, it only signs in and
       # links accounts that already exist.

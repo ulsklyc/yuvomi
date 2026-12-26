@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { openDetailView, leaveDetailTo } from '/components/detail-view.ts';
+import { openDetailView, leaveDetailTo } from '/components/detail-view/index.ts';
 import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';

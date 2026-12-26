@@ -85,7 +85,7 @@ Betreiber daraus resultieren.
 
 | Dienst | Code-Stelle | Standard aktiv? | Drittland? | AVV nötig? |
 |---|---|---|---|---|
-| Open-Meteo | `server/routes/weather.js` | ja (Default) | CH — Angemessenheitsbeschluss | nein (siehe 2.1) |
+| Open-Meteo | `server/routes/weather.js` | nein; nur wenn ein Standort hinterlegt ist (Einstellungen oder `WEATHER_LAT`/`WEATHER_LON`), dazu die Ortssuche beim Eintippen | CH — Angemessenheitsbeschluss | nein (siehe 2.1) |
 | OpenWeatherMap | `server/routes/weather.js` | nur wenn `OPENWEATHER_API_KEY` gesetzt | UK — Angemessenheitsbeschluss | empfohlen (siehe 2.2) |
 | CalDAV/CardDAV-Server | `server/services/caldav-sync.js`, `server/services/cardav-sync.js` | nur wenn Nutzer einen Sync konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.3) |
 | Google-Kalender-Sync (REST-API) | `server/services/google-calendar.js` | nur nach OAuth-Verbindung | USA/Google; DPF-Status prüfen | ja (siehe 2.3) |
@@ -93,7 +93,7 @@ Betreiber daraus resultieren.
 | WebDAV-Backup | `server/services/backup-webdav.js` | nur wenn konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.5) |
 | WebDAV-Dokumentspeicher | `server/services/document-storage.js` | nur wenn konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.6) |
 | Google-Drive-Dokumentspeicher | `server/services/google-drive-storage.js` | nur nach OAuth-Verbindung und expliziter Auswahl | USA/Google; DPF-Status prüfen | ja (siehe 2.7) |
-| Abonnement-Integrationen | `server/services/subscription-*` | nur wenn konfiguriert/ausgelöst | abhängig von Fixer, Benachrichtigungs- oder KI-Provider | abhängig vom Provider (siehe 2.8) |
+| Abonnement-Integrationen | `server/services/subscription-*` | nur wenn konfiguriert/ausgelöst | abhängig von Fixer, der Website des Dienstes (Logo-Suche) und dem Benachrichtigungsziel | abhängig vom Provider (siehe 2.8) |
 | MCP-Endpoint (KI-/Agent-Zugriff) | `server/index.js` (Mount `/mcp`), `server/mcp/*` | nur wenn Nutzer ein API-Token erstellt und einen MCP-Client anbindet | **lokaler Client: nein** · Cloud-Client: abhängig vom Anbieter | lokaler Client: nein · Cloud-Client: ggf. gegenüber dem Anbieter (siehe 2.9) |
 | Web Push | `server/services/push.js` | nur wenn ein Nutzer Push auf einem Gerät aktiviert | Push-Dienst des jeweiligen Browsers (Google/Apple/Mozilla) — USA möglich; Inhalte verschlüsselt | nein (siehe 2.10) |
 | Benachrichtigungs-Kanäle (Gotify/ntfy/E-Mail …) | `server/services/notification-channels.js`, `server/services/notification-providers/` | nur wenn ein Admin einen Kanal konfiguriert | abhängig vom Ziel (meist selbst gehostet) | i. d. R. nein (siehe 2.10) |
@@ -103,16 +103,18 @@ Betreiber daraus resultieren.
 | DMS-Anbindung (Paperless-ngx/Papra) | `server/services/dms/` | nur wenn ein DMS verbunden ist | i. d. R. selbst gehostet | i. d. R. nein (siehe 2.14) |
 | ICS-Kalender-Abos | `server/services/ics-subscription.js` | nur wenn ein Nutzer einen Feed abonniert | abhängig vom Feed-Anbieter | nein (siehe 2.15) |
 | Outlook-Push (Microsoft Graph) | `server/services/outlook-calendar.js` | nur wenn alle `MS_*` gesetzt sind **und** ein Konto per OAuth verbunden wurde | USA/Microsoft; DPF-Status prüfen | für private Microsoft-Konten **nicht abschließbar** (siehe 2.16) |
-| Feiertage/Schulferien (OpenHolidays) | `server/services/holidays.js` | nur wenn ein Admin ein Feiertagsland wählt und eine Feiertags-Ebene aktiv ist | Anbieter-Standort selbst prüfen | nein (siehe 2.17) |
+| Feiertage/Schulferien (OpenHolidays) | `server/services/holidays.js` | Feiertage nur, wenn ein Admin ein Land wählt und eine Feiertags-Ebene aktiv ist; die Länderliste schon beim Öffnen der Kalender-Einstellungen | Anbieter-Standort selbst prüfen | nein (siehe 2.17) |
 | Immich-Bildschirmschoner | `server/routes/screensaver.js` | nur wenn `IMMICH_URL` und `IMMICH_API_KEY` gesetzt oder unter Einstellungen → Haushalt → Fotos und Wetter → Immich eingetragen sind | i. d. R. selbst gehostet | i. d. R. nein (siehe 2.18) |
 | Abfall-Modul: ICS-URL-Quellen | `server/services/waste-url-source.js` | nur wenn im Abfall-Modul eine ICS-URL als Quelle abonniert wird | abhängig vom Feed-Anbieter | nein (siehe 2.19) |
 | Gravatar (Profilbild-Import) | `server/services/gravatar.js` | nein; ab Werk aus. Nur wenn `GRAVATAR_BASE_URL` gesetzt ist UND ein Haushaltsmitglied unter Einstellungen → Konto → „Gravatar verwenden" klickt | USA (Automattic) bzw. der gewählte Spiegel; DPF-Status prüfen | nein (siehe 2.20) |
+| Erweiterungsmodule aus GitHub | `server/services/module-github.js` | nein; nur wenn `MODULES_ALLOW_WEB_INSTALL=true` gesetzt ist **und** ein Admin ein Modul per GitHub-Adresse installiert | USA - GitHub/Microsoft; DPF-Status prüfen | nein (keine Nutzerdaten; übertragen werden Server-IP, Repository-Adresse und User-Agent mit der installierten Yuvomi-Version) |
 
 ### 2.1 Open-Meteo (Wetter-Standard)
 
 - **Betreiber:** Open-Meteo (Bruno Ledergerber), Schweiz.
-- **Was wird übertragen:** Geo-Koordinaten oder Ortsname (je nach
-  Benutzer-Einstellung) sowie die IP-Adresse deines Yuvomi-Servers (nicht die
+- **Was wird übertragen:** für die Vorhersage die Geo-Koordinaten des
+  hinterlegten Standorts, für die Ortssuche der eingegebene Ortsname, jeweils
+  mit der IP-Adresse deines Yuvomi-Servers (nicht die
   IP des Endgeräts — die Anfrage geht vom Backend aus).
 - **Endpunkte:** `api.open-meteo.com` für die Vorhersage und
   `geocoding-api.open-meteo.com` für die Ortssuche in den Wetter-Einstellungen
@@ -136,11 +138,14 @@ Betreiber daraus resultieren.
 - **Betreiber:** OpenWeather Ltd., London, Vereinigtes Königreich.
 - **Aktiv nur, wenn:** der Selfhoster die Umgebungsvariable
   `OPENWEATHER_API_KEY` setzt. Ohne Key wird ausschließlich Open-Meteo genutzt.
-- **Was wird übertragen:** Geo-Koordinaten/Ortsname, API-Key, Server-IP.
+- **Was wird übertragen:** Ortsname oder OpenWeather-Orts-ID
+  (`OPENWEATHER_CITY`), Sprache, Einheiten, API-Key, Server-IP; keine
+  Koordinaten. Die Wetter-Icons holt ebenfalls der Server von
+  `openweathermap.org`. Ist ein Standort mit Koordinaten hinterlegt, fragt
+  Yuvomi stattdessen Open-Meteo.
 - **Drittland-Bewertung:** UK — **Angemessenheitsbeschluss
-  2021/1772 vom 28.06.2021**, gültig bis **27.06.2025**; die Kommission hat
-  die Geltung mit Beschluss 2025/650 **um sechs Monate verlängert** und arbeitet
-  an einem neuen Beschluss. Aktualität der Liste prüfen unter
+  2021/1772 vom 28.06.2021**, mit Beschluss
+  C(2025) 8771 vom 19.12.2025 verlängert und gültig bis **27.12.2031**. Aktualität der Liste prüfen unter
   `commission.europa.eu` (siehe Abschnitt 6).
 - **AVV:** Empfohlen — OpenWeather bietet Standard-DPA-Templates an. Wenn du
   OpenWeatherMap aktivierst, lade das DPA herunter und gegenzeichne es vor
@@ -197,7 +202,8 @@ Betreiber daraus resultieren.
   `server/services/oidc.js`; Anmeldung mit Home Assistant (v2.97.0)
   `server/services/homeassistant-auth.js`.
 - **Aktiv nur, wenn:** du eine OIDC-Discovery-URL und Client-Credentials
-  konfigurierst. Standard ist lokales Login.
+  oder für die Anmeldung mit Home Assistant `HOMEASSISTANT_URL` (mit `BASE_URL`
+  oder `OIDC_REDIRECT_URI`) konfigurierst. Standard ist lokales Login.
 - **Was wird übertragen:** Login-Identifier (E-Mail, Username, Subject-ID),
   ggf. Profilfelder (Name, Avatar), IP des Browsers während des Redirects.
 
@@ -242,10 +248,11 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
   | pCloud (CH) | CH/USA | Angemessenheit CH; Region wählen, AVV abschließen |
 - **AVV:** **immer** erforderlich, sobald Personendaten Dritter im Backup
   enthalten sind (also außerhalb der Haushaltsausnahme).
-- **Empfehlung:** Verschlüssele Backups **vor** der Übertragung (Yuvomi bietet
-  Backup-Verschlüsselung in den Einstellungen — aktivieren). Damit wird der
-  WebDAV-Provider zum reinen Speicheranbieter ohne Klartextzugriff. Halte
-  die Verschlüsselungs-Passphrase getrennt vom Backup-Speicherort.
+- **Empfehlung:** Setze `DB_ENCRYPTION_KEY`, bevor du Backups überträgst. Eine eigene
+  Backup-Verschlüsselung in den Einstellungen gibt es nicht: Ist die Datenbank
+  verschlüsselt, ist es auch die Backup-Datei; ohne den Schlüssel landet sie
+  lesbar beim WebDAV-Provider. Bewahre den Schlüssel getrennt vom
+  Backup-Speicherort auf.
 
 ### 2.6 WebDAV-Dokumentspeicher
 
@@ -302,8 +309,11 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 - **Fixer:** Bei gesetztem `FIXER_API_KEY` werden Währungscodes und die
   Server-IP an Fixer übertragen. Namen einzelner Abonnements werden nicht
   gesendet.
-- **Logo-Suche:** Überträgt die konfigurierte öffentliche HTTPS-Website und
-  die Server-IP an den jeweiligen Website-Betreiber. Private, Loopback- und
+- **Logo-Suche:** Ruft die angegebene öffentliche HTTPS-Website ab, dazu die
+  Bildadressen, die sie nennt; die Betreiber sehen die Server-IP. Ist nur ein
+  Dienstname eingetragen, leitet Yuvomi daraus bis zu acht mögliche Domains ab
+  (`.com`, `.io`, `.app`, `.tv`, `.net`, `.org`) und ruft deren Startseiten auf -
+  der Name kann so auch bei unbeteiligten Betreibern ankommen. Private, Loopback- und
   Link-Local-Ziele werden blockiert; Skripte der Website werden nicht
   ausgeführt.
 - **Benachrichtigungsdienste:** Je nach Kanal werden Name, Betrag, Währung und
@@ -398,12 +408,13 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 ### 2.11 E-Mail-Versand (SMTP)
 
 - **Code-Stelle:** `server/services/email.js`; genutzt vom
-  Passwort-Reset-Flow, von Einladungs-Mails, vom SMTP-Verbindungstest und von
-  Abonnement-Benachrichtigungen (Abschnitt 2.8).
+  Passwort-Reset-Flow, von Einladungs-Mails, vom SMTP-Verbindungstest, vom
+  Verschicken einer Einkaufsliste an Mitglieder und von Benachrichtigungs-Kanälen
+  mit Zustellung per E-Mail (alle Erinnerungen, Abschnitte 2.8 und 2.10).
 - **Aktiv nur, wenn:** SMTP konfiguriert ist (Env oder
   Einstellungen → Haushalt → E-Mail).
 - **Was wird übertragen:** Empfänger-Adresse, Betreff/Inhalt der jeweiligen
-  Mail (Reset-Link mit Token, Einladungs-Link, Abo-Erinnerung), Absenderdaten
+  Mail (Reset-Link mit Token, Einladungs-Link, Einkaufsliste, Erinnerungstext), Absenderdaten
   und die IP deines Yuvomi-Servers — an den von dir konfigurierten SMTP-Server.
 - **Drittland/AVV:** abhängig vom Mail-Provider — für EU-Provider
   (Mailbox.org, Posteo, eigener mailcow) unkritisch; bei US-Providern gelten
@@ -500,7 +511,7 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 | Titel — **einschließlich der Anzeigenamen zugewiesener Mitglieder** (`Abendessen (Anna, Ben)`) | ja |
 | Beschreibung/Notizen, als Klartext-Body | ja |
 | Ort | ja, wenn gesetzt |
-| Start/Ende, Ganztags-Kennzeichen, Zeitzone `Europe/Berlin` | ja |
+| Start/Ende, Ganztags-Kennzeichen, Zeitzone des Haushalts | ja |
 | Wiederholungsregel | ja, wenn gesetzt |
 | Teilnehmer, Erinnerungen, Anhänge, Farbe, Termin-Icon, Yuvomi-ID | **nein** |
 
@@ -574,8 +585,9 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 - **Code-Stellen:** `server/services/holidays.js`, Einstellungs-Routen in
   `server/routes/preferences.js` (`/holidays/...`).
 - **Aktiv nur, wenn:** ein Admin ein Feiertagsland wählt **und** mindestens eine
-  der beiden Ebenen (Feiertage, Schulferien) eingeschaltet ist. Ohne Land wird
-  nichts abgerufen. Kein API-Key.
+  der beiden Ebenen (Feiertage, Schulferien) eingeschaltet ist. Ohne Land werden
+  keine Feiertage abgerufen; nur die Länderliste lädt der Server, sobald die
+  Kalender-Einstellungen geöffnet werden. Kein API-Key.
 - **Endpunkt:** `openholidaysapi.org`, abgefragt vom Backend im gemeinsamen
   Sync-Lauf und auf manuellen Anstoß eines Admins; die Antworten liegen in der
   Tabelle `holiday_cache`. Beim Einrichten ruft der Server außerdem die Länder-,
@@ -682,10 +694,14 @@ IP/User-Agent protokolliert.
 - **Fehlgeschlagene/blockierte Login-Versuche** schreiben die **Client-IP**
   (`req.ip`) zusammen mit dem versuchten Benutzernamen und dem Grund
   (`server/auth/routes/login.ts`), ebenso das Erreichen der Grenze je Konto
-  (`server/auth/limits.ts`). Zweck: Erkennung von Brute-Force-/Missbrauchsversuchen
+  (`server/auth/limits.ts`). Fehlgeschlagene zweite Faktoren
+  (`server/auth/routes/two-factor.ts`) und Passkey-Anmeldungen
+  (`server/auth/routes/passkeys.ts`) schreiben ebenfalls die Client-IP, der
+  zweite Faktor dazu die Nutzer-ID. Zweck: Erkennung von Brute-Force-/Missbrauchsversuchen
   (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).
-- Der **globale Error-Handler** (`server/index.js`) loggt **nur das
-  Fehler-Objekt** (Name, Message, Stacktrace) — **keine** Client-IP und
+- Der **globale Error-Handler** (`server/middleware/error-handler.js`) loggt
+  Methode und Routenmuster (nie den Pfad mit Werten oder Token), den Status und
+  das Fehler-Objekt (Name, Message, Stacktrace) - **keine** Client-IP und
   **keinen** User-Agent.
 - Ein User-Agent-String wird durch die App **nicht** geloggt.
 
@@ -782,7 +798,7 @@ konkrete Konfiguration ein und ergänze um eigene Verarbeitungen.
 | 2 | Kalender / Termine | Haushaltskoordination | Art. 6 Abs. 1 lit. b; bei Gesundheitsangaben im Freitext zusätzlich Art. 9 Abs. 2 lit. a | Nutzer, ggf. Eingeladene | Termintitel, Teilnehmer, Ort, Freitext-Notizen (ggf. Gesundheitsangaben) | CalDAV-Server, Google Calendar und/oder Outlook/Microsoft Graph (falls Sync) | <<je nach Anbieter; Google/Microsoft ggf. USA>> | bis Löschung durch Nutzer; Outlook-Push löscht erst im nächsten Sync-Lauf, beim Trennen gar nicht | TLS, AVV (für private Microsoft-Konten nicht abschließbar, siehe 2.16) |
 | 3 | Kontakte / CardDAV | Adressbuch | Art. 6 Abs. 1 lit. b/f | Nutzer, Kontakte | Name, Adresse, Telefon, E-Mail | CardDAV-Server (falls Sync) | <<je nach Anbieter>> | bis Löschung | TLS, AVV |
 | 4 | Wetter | Anzeige Vorhersage | Art. 6 Abs. 1 lit. b | Nutzer | Koordinaten/Ortsname | Open-Meteo (CH); ggf. OpenWeather (UK) | CH/UK Angemessenheit | sofort nach Anfrage | TLS |
-| 5 | Backups | Datensicherung | Art. 6 Abs. 1 lit. f | Nutzer und alle Datensubjekte der App | Vollbackup der DB | <<WebDAV-Provider>> | <<je nach Anbieter>> | <<Aufbewahrungs-Konzept, z. B. 30 Tage rollierend>> | Verschlüsselung vor Upload, AVV |
+| 5 | Backups | Datensicherung | Art. 6 Abs. 1 lit. f | Nutzer und alle Datensubjekte der App | Vollbackup der DB | <<WebDAV-Provider>> | <<je nach Anbieter>> | <<Aufbewahrungs-Konzept, z. B. 30 Tage rollierend>> | Datenbank-Verschlüsselung (`DB_ENCRYPTION_KEY`), AVV |
 | 6 | Dokumentablage | Gemeinsame Ablage und Kalenderanhänge | Art. 6 Abs. 1 lit. b/f | Nutzer und in Dokumenten genannte Personen | Dokumentdateien, Anhänge, Metadaten | <<lokaler Hoster, WebDAV-Provider oder Google Drive, falls aktiv>> | <<je nach Anbieter; Google ggf. USA>> | bis Löschung durch Nutzer, Provider-Papierkorb prüfen | TLS, eigener Pfad, AVV, Drive-ACL-Grenze, separates Backup |
 | 7 | Sicherheits-/Betriebs-Logs | Missbrauchserkennung, Fehlersuche | Art. 6 Abs. 1 lit. f | Nutzer / Login-Versuchende | IP bei fehlgeschlagenen Logins, Fehler-Stacktraces | nur lokal | nein | **max. 30 Tage** | Rotation, Zugangsbeschränkung |
 | 8 | MCP-/KI-Anbindung (falls genutzt) | Zugriff eines angebundenen KI-/Agent-Clients auf Instanzdaten | Art. 6 Abs. 1 lit. a/f; bei Art.-9-Daten zusätzlich Art. 9 Abs. 2 lit. a | Nutzer und in den Daten genannte Personen | je nach Token-Scope: Aufgaben, Termine, Einkauf, ggf. health/housekeeping | lokaler Client: keiner · Cloud: <<Anbieter>> | lokaler Client: nein · Cloud: <<je nach Anbieter>> | bis Token-Widerruf | Token-Scoping (Least Privilege), TLS; bei Cloud: AVV, DPF/SCCs+TIA |
@@ -796,7 +812,7 @@ konkrete Konfiguration ein und ergänze um eigene Verarbeitungen.
 | <<z. B. Hetzner Online GmbH>> | Server-Hosting | <<Datum>> | DE | AVV nach Art. 28; ISO 27001 |
 | <<OpenWeather Ltd.>> | Wetter-API (falls aktiv) | <<Datum>> | UK | Angemessenheit; DPA |
 | <<OIDC-Provider>> | Authentifizierung | <<Datum>> | <<EU/USA>> | <<AVV; ggf. DPF + SCCs>> |
-| <<WebDAV-Provider>> | Backup- und/oder Dokument-Storage | <<Datum>> | <<je nach Anbieter>> | <<AVV; Verschlüsselung für Backups; Zugriffsbeschränkung>> |
+| <<WebDAV-Provider>> | Backup- und/oder Dokument-Storage | <<Datum>> | <<je nach Anbieter>> | <<AVV; Datenbank-Verschlüsselung (`DB_ENCRYPTION_KEY`); Zugriffsbeschränkung>> |
 | <<Google Ireland/Google LLC>> | Google-Drive-Dokumentspeicher (falls aktiv) | <<Datum>> | EU/USA | <<Google-DPA; DPF-Status; ggf. SCCs/TIA; drive.file>> |
 | <<Microsoft Corp.>> | Outlook-Kalender-Push (falls aktiv) | **entfällt — kein AVV für private Konten** | USA | <<DPF-Status; Microsoft-Servicevertrag statt AVV; außerhalb der Haushaltsausnahme CalDAV-Ziel bevorzugen — siehe 2.16>> |
 
@@ -811,8 +827,8 @@ konkrete Konfiguration ein und ergänze um eigene Verarbeitungen.
   <https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en>
 - UK-Angemessenheitsbeschluss 2021/1772:
   <https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32021D1772>
-- Verlängerung 2025/650:
-  <https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32025D0650>
+- Verlängerung bis 27.12.2031, Durchführungsbeschluss C(2025) 8771 vom 19.12.2025
+  (Liste der Angemessenheitsbeschlüsse, siehe oben)
 - CH-Angemessenheitsbeschluss 2000/518/EG:
   <https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32000D0518>
 - EU-US Data Privacy Framework 2023/1795:

@@ -14,6 +14,8 @@ import { emptyShoppingOverview, shoppingOverviewSlice } from '../services/shoppi
 import { emptyMealsOverview, mealsOverviewSlice } from '../services/meals-slices.ts';
 import { emptyNotesOverview, notesOverviewSlice } from '../services/notes-slices.ts';
 import { birthdaysOverviewSlice, emptyBirthdaysOverview } from '../services/birthdays-slices.ts';
+import { budgetMonthOf } from '../../public/shared/budget-period.ts';
+import { budgetMonthStart } from '../services/budget-month-start.js';
 import {
   budgetOverviewSlice, emptyBudgetOverview, emptySplitBalanceOverview, splitBalanceOverviewSlice,
 } from '../services/budget-slices.ts';
@@ -163,7 +165,7 @@ function householdToday(d, now) {
   const householdWall = utcToWall(now.toISOString(), householdTimeZone(d));
   const todayLocalKey = householdWall?.date
     ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const currentMonth = todayLocalKey.slice(0, 7);
+  const currentMonth = budgetMonthOf(todayLocalKey, budgetMonthStart(d));
   return { todayLocalKey, currentMonth };
 }
 

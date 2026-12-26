@@ -232,7 +232,7 @@ export function renderFastingWidget(fasting: FastingData | null | undefined, siz
           <strong class="fasting-widget__timer" data-fasting-timer>00:00:00</strong>
           <span class="fasting-widget__meta" data-fasting-days></span>
         </div>
-        ${foreign(fastingClockSwitchHtml())}
+        ${fastingClockSwitchHtml()}
         ${active ? html`<span class="fasting-widget__remaining" data-fasting-remaining></span>` : nothing}
         <p class="sr-only" role="status" aria-live="polite" data-fasting-announcement></p>
         <div class="fasting-widget__actions">${writable ? html`<button type="button" class="btn btn--secondary btn--sm" data-fasting-widget-action>${t(active ? 'health.fasting.finish' : 'health.fasting.start')}</button>` : html`<p class="form-hint">${t('health.fasting.readOnly')}</p>`}<a href="/health/fasting#history" class="btn btn--ghost btn--sm">${t('health.fasting.history')}</a></div>

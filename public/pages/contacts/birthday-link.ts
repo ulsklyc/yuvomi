@@ -5,9 +5,11 @@
 import type { Contact, DetailRow, DetailRowAction, OnBirthdayLinked } from './types.ts';
 import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { leaveDetailTo } from '/components/detail-view.ts';
+import { leaveDetailTo } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
+import { BIRTHDAY_IMPORT_MARK } from '/utils/account-storage.ts';
 import { mayWritePath, pathAccess } from '/utils/module-access.ts';
+import { canEditOthers } from '/permissions.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
@@ -32,7 +34,7 @@ export function birthdayHref(id: number | string) {
  * dem Anlegen wird aus "Hinzufuegen" an derselben Stelle "Anzeigen"; eine
  * zweite Stelle (Fuss, Karte) haette zwei Wege fuer einen Wert gebaut.
  *
- * Ohne Geburtsdatum gibt es keine Zeile (detailRowEl wirft sie weg) und
+ * Ohne Geburtsdatum gibt es keine Zeile (rowMarkup wirft sie weg) und
  * nichts zu importieren. Angeboten wird nur, was der Server annimmt: die
  * Frage stellt `mayOpenBirthdayImport()` mit dem Pfad, den der Knopf
  * schreibt (`calendar: write`, Modul nicht abgeschaltet). Kontakte-Leserecht
@@ -92,9 +94,13 @@ export function birthdaySuggestionRow(contact: Contact, onLinked: OnBirthdayLink
   };
 }
 
-/** Darf der Hinweis verknuepfen? `PUT /birthdays/:id` gehoert `calendar`. */
+/**
+ * Darf der Hinweis verknuepfen? `PUT /birthdays/:id` gehoert `calendar`. Wem der
+ * Geburtstag gehoert, weiss der Kontakt nicht: ohne das Recht an Fremdem bleibt
+ * der Weg ueber die Geburtstage.
+ */
 function mayLinkBirthday() {
-  return !isModuleDisabled('birthdays') && mayWritePath('/birthdays');
+  return !isModuleDisabled('birthdays') && mayWritePath('/birthdays') && canEditOthers('calendar');
 }
 
 /**
@@ -194,6 +200,6 @@ export function mayOpenBirthdayImport() {
  */
 export function openBirthdayImport() {
   if (!mayOpenBirthdayImport()) return;
-  try { sessionStorage.setItem('yuvomi:birthdays:autoImport', '1'); } catch { /* egal */ }
+  try { sessionStorage.setItem(BIRTHDAY_IMPORT_MARK, '1'); } catch { /* egal */ }
   navigate('/birthdays');
 }

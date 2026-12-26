@@ -8,8 +8,7 @@
  * Zeitraum über den geteilten Kopf-Stepper des Moduls. */
 .budget-stats__trend { height:auto; display:block; }
 /* Die Breite gehoert `svg.chart` (panel.css, calc(100% - var(--chart-inset))):
- * aus `@layer legacy` schlug sie ein `width:100%` hier ueber die Spezifitaet,
- * aus `@layer pages` gewaenne es und naehme der Y-Achse ihr Polster. */
+ * ein `width:100%` hier gewaenne aus `@layer pages` und naehme der Y-Achse ihr Polster. */
 
 /* Oben haelt der Traeger eine Zeile frei: dort steht "Heute" ueber der
  * obersten Gitterlinie (budget/stats.ts `todayMarkerMarkup`), als Ueberlauf des

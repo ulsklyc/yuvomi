@@ -13,7 +13,7 @@ import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { searchEmptyHTML } from '/utils/empty-state.ts';
 import { makeSortable } from '/utils/sortable.ts';
 import { isArchived, formatDueDate, seriesDoneText } from '/utils/task-fields.ts';
-import { setTaskArchived } from '/components/task-detail.ts';
+import { setTaskArchived } from '/components/task-detail/writes.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { feedbackScope, showToast } from '/utils/toast-show.ts';
 import { taskState, taskHooks, state } from '../state.ts';

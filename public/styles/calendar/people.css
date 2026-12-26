@@ -1,6 +1,6 @@
 /* The People view (#1062): days as rows, a column per person. The grid scrolls
  * both ways; the column heads and the date column stay. */
-@layer legacy {
+@layer pages {
   .cal-people {
     --cal-people-date: 4rem;
     flex: 1;
