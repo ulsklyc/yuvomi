@@ -190,7 +190,8 @@ test('#3740: editing a group keeps an existing admin and adds only the new membe
 
 test('#3740: a guest created from the member dialog joins the group of that dialog', async () => {
   const { panel } = formular({ formId: '#split-guest-form' });
-  panel.formDaten = () => ({ display_name: 'Sam' });
+  const values = panel.formDaten();
+  panel.formDaten = () => ({ ...values, display_name: 'Sam' });
   const fromMemberDialog = async () => {
     const page = /** @type {{ __openModal: (opts: { onSave: (panel: unknown) => void }) => void }} */ (/** @type {unknown} */ (globalThis));
     const next = page.__openModal;
@@ -229,7 +230,10 @@ test('#3740: no dialog opens with stale members while the new group loads', asyn
     assert.deepEqual(opened, []);
     // Loaded now, but the expense belongs to the group before: these are not its members.
     split.state.activityGroupId = 5;
-    split.openExpenseModal({ id: 7, group_id: 2, title: 'Hotel', amount: '12.00', currency: 'EUR', splits: [] });
+    split.openExpenseModal({
+      id: 7, group_id: 2, title: 'Hotel', amount: '12.00', currency: 'EUR', splits: [],
+      expense_date: '2099-01-01', created_at: '2099-01-01T08:00:00Z',
+    });
     assert.deepEqual(opened, []);
   } finally {
     clearPermissions();
