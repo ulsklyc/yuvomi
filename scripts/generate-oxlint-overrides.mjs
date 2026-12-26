@@ -628,9 +628,8 @@ export const RULES = [
   // scripts/oxlint-rules/ (each file's head says what it keeps and what it does not see).
   // FLOATING-JOB, GET-LATE-WRITE and GET-AWAIT read the call graph of the whole server/ tree
   // (#1532, #1551); PEOPLE-LIST and PEOPLE-LIST-ACTIVE every list of people from users (#1207,
-  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836) and
-  // CAL-UPLOAD-FLAG (#899) are hard; GERMAN-TEXT (#1695) is a debt that only sinks (two German
-  // sentences the line reader before it did not see).
+  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836),
+  // CAL-UPLOAD-FLAG (#899) and GERMAN-TEXT (#1695) are hard.
   { rule: 'floating-job', tag: 'FLOATING-JOB', on: SERVER, selectors: [], code: true },
   { rule: 'get-late-write', tag: 'GET-LATE-WRITE', on: SERVER, selectors: [], code: true },
   { rule: 'get-await', tag: 'GET-AWAIT', on: SERVER, selectors: [], code: true },
@@ -640,7 +639,7 @@ export const RULES = [
   { rule: 'german-text', tag: 'GERMAN-TEXT', on: ['server/routes/**', 'server/settings/**'], selectors: [], code: true },
   { rule: 'cal-upload-flag', tag: 'CAL-UPLOAD-FLAG', on: SERVER, selectors: [], code: true },
   // Phase 3, P3: the template conventions of docs/frontend-templates.md (lit-html), hard from the
-  // start - the probe is their only user (scripts/oxlint-rules/lit-template.mjs).
+  // start (scripts/oxlint-rules/lit-template.mjs).
   { rule: 'lit-unsafe', tag: 'LIT-UNSAFE', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-url', tag: 'LIT-URL', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-esc', tag: 'LIT-ESC', on: ['public/**'], selectors: [], code: true },

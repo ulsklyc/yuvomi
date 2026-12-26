@@ -151,7 +151,7 @@ einwandfrei und inhaltlich falsch: unser CHANGELOG ist für Entwickler geschrieb
 (Messwerte, Tokennamen, Selektoren) und stand damit im Update-Dialog eines
 Haushalts. Umbrels Maintainer hat den Text vor dem Merge von v2.6.0 von Hand
 ersetzt und gebeten, künftig ihre `AGENTS.md` zu befolgen (Kommentar an PR #5980).
-Die Anleitung dafür steht im Kopf der Datei; **release-prep schreibt sie vor dem
+Die Anleitung dafür steht in `docs/RELEASING.md`; **release-prep schreibt sie vor dem
 Tag**, nicht danach - der Workflow läuft beim Veröffentlichen des Releases.
 
 ## Lokal testen
