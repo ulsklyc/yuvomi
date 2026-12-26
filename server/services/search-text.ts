@@ -27,8 +27,8 @@ export type IndexSearchQuery = Readonly<{ text: string; match: string }>;
 /** Does the input match these fields? Every word must stand somewhere (AND). */
 export type SearchMatcher = (...fields: unknown[]) => boolean;
 
-/** The query of a hit type without an FTS index: the input and its matcher. */
-export type TableSearchQuery = Readonly<{ text: string; matches: SearchMatcher }>;
+/** The query of a hit type without an FTS index: the input, its folded words and its matcher. */
+export type TableSearchQuery = Readonly<{ text: string; words?: readonly string[]; matches: SearchMatcher }>;
 
 export type SearchRow = Record<string, unknown>;
 
@@ -48,6 +48,23 @@ export function foldLikeIndex(text: unknown): string {
  */
 export function foldSearchText(text: unknown): string {
   return foldLikeIndex(text).replace(/ß/g, 'ss');
+}
+
+/**
+ * Spares a table search the rows that cannot match: SQL drops an ASCII text
+ * that lacks one of the words, where lower() folds as foldSearchText() does.
+ * Any other text (and one with a NUL, where length() stops) stays for the
+ * matcher to decide. Weaker than the matcher by design: it never replaces it.
+ * Bind the returned words to the named parameters `word0`, `word1`, ...
+ * @param column  SQL expression of the one searched text
+ */
+export function narrowByWords(column: string, words: readonly string[] = []): { sql: string; params: Record<string, string> } {
+  if (!words.length) return { sql: '1=1', params: {} };
+  const all = words.map((_, i) => `instr(lower(${column}), @word${i}) > 0`).join(' AND ');
+  return {
+    sql: `(length(${column}) <> length(CAST(${column} AS BLOB)) OR (${all}))`,
+    params: Object.fromEntries(words.map((word, i) => [`word${i}`, word])),
+  };
 }
 
 /** Die Woerter der Eingabe, wie buildMatchQuery sie sieht - ohne Satzzeichen. */
