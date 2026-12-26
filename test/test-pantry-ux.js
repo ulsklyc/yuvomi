@@ -771,6 +771,63 @@ test('#1448: die Suche zeigt ein Produkt ganz - ueber den Ort gefunden aufgeklap
   assert.deepEqual(empty.flatMap((s) => s.products.map((p) => p.name)), ['Zahnpasta'], 'das leere Produkt findet sein Name');
 });
 
+test('fuzzy pantry search: subsequences match and consecutive characters rank first', () => {
+  groupedPantry();
+  __test.state.products.push(
+    { id: 14, name: 'Blaubeertorte', unit: 'pcs', category: 'Sonstiges', batch_count: 1, min_quantity: null },
+    { id: 15, name: 'Butterkeks', unit: 'pcs', category: 'Sonstiges', batch_count: 1, min_quantity: null },
+    { id: 16, name: 'Muesli', unit: 'pcs', category: 'Sonstiges', batch_count: 1, min_quantity: 10 },
+  );
+  __test.state.items.push(
+    batch(6, 14, { name: 'Blaubeertorte', category: 'Sonstiges' }),
+    batch(7, 15, { name: 'Butterkeks', category: 'Sonstiges' }),
+    batch(8, 16, { name: 'Muesli', category: 'Sonstiges', quantity: 1, min_quantity: 10 }),
+  );
+
+  // Subsequence: characters need not be adjacent.
+  __test.state.query = 'mlch';
+  assert.deepEqual(__test.visibleItems().map((i) => i.id), [1, 2], 'Milch matches without the i');
+  assert.equal(__test.productSections(__test.visibleItems())[0].products[0].openForSearch, false, 'name hit stays closed');
+
+  // Consecutive run outranks scattered characters in the same category.
+  __test.state.query = 'but';
+  const sonstiges = __test.productSections(__test.visibleItems()).find((s) => s.key === 'Sonstiges');
+  assert.ok(sonstiges);
+  assert.deepEqual(sonstiges.products.map((p) => p.name), ['Butterkeks', 'Blaubeertorte'],
+    'Butterkeks has "but" together; Blaubeertorte only scattered');
+
+  // The section with the stronger hit comes first, even when its category is later.
+  __test.state.query = 'pa';
+  const sections = __test.productSections(__test.visibleItems());
+  assert.deepEqual(sections.map((s) => s.key), ['Sonstiges', 'Haushalt'],
+    'Passata (start, consecutive) beats Zahnpasta (consecutive, mid-word)');
+
+  // Low products follow the same score before out/share order.
+  __test.state.query = 'ml';
+  assert.deepEqual(__test.lowProducts().map((p) => p.name), ['Milch', 'Muesli'],
+    'Milch has "m" and "l" closer together than Muesli');
+
+  // Flat lists (place/status filters) rank by score too.
+  __test.state.filter = 'place:1';
+  __test.state.query = 'br';
+  const flat = __test.flatItems([
+    batch(30, 30, { name: 'Blaubeertorte' }),
+    batch(31, 31, { name: 'Brot' }),
+  ]);
+  assert.deepEqual(flat.map((i) => i.name), ['Brot', 'Blaubeertorte'], 'Brot has "br" consecutive');
+
+  // A fuzzy place match still opens the product; a fuzzy name match does not.
+  __test.state.filter = 'all';
+  __test.state.query = 'dchb';
+  const byPlace = __test.productSections(__test.visibleItems()).flatMap((s) => s.products).find((p) => p.name === 'Milch');
+  assert.ok(byPlace);
+  assert.equal(byPlace.openForSearch, true, 'matched through Dachboden');
+  __test.state.query = 'mlch';
+  const byName = __test.productSections(__test.visibleItems()).flatMap((s) => s.products).find((p) => p.name === 'Milch');
+  assert.ok(byName);
+  assert.equal(byName.openForSearch, false, 'matched through the product name');
+});
+
 test('#1448: ein Produkt mit EINER Charge ist die heutige Zeile, mit ihrem Ort in der Meta-Zeile', () => {
   groupedPantry();
   const butter = __test.productSections(__test.state.items)[0].products[0];

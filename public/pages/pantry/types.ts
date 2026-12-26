@@ -80,6 +80,8 @@ export interface PantryProductEntry {
   batches: PantryItem[];
   stock: PantryStock;
   openForSearch: boolean;
+  /** Fuzzy score of the active search; 0 without one or when nothing matched. */
+  searchScore: number;
 }
 
 /** The page state: what the server said last (never what the user wants, see `intents`). */
