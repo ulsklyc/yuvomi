@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* Der Deckel gehoert dem Blatt, das Scrollen dem Koerper: Griff und Suche
  * bleiben stehen, wo die Hand sie sucht, und nur die Gruppen wandern.
  * `min-block-size: 0` ist Pflicht - ein Flex-Kind schrumpft sonst nicht unter

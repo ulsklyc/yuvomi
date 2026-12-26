@@ -12,7 +12,7 @@
  * beantwortet der Modulkopf darueber schon.
  * -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 .doc-attach__chips {
   display: flex;
@@ -407,4 +407,4 @@ a.doc-attach__chip-name:focus-visible {
   background: var(--color-surface);
   font-weight: var(--font-weight-semibold);
 }
-} /* @layer legacy */
+} /* @layer components */

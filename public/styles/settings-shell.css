@@ -1056,8 +1056,8 @@
   display: none;
 }
 
-/* THE PRESS FEEDBACK COMES FROM THE SHARED ROWS (list-row.css, `:active`). It stands in `@layer legacy`
- * and beat the rules above there by its specificity; from `@layer pages` they would win, and a pressed
+/* THE PRESS FEEDBACK COMES FROM THE SHARED ROWS (list-row.css, `:active`). It stands in
+ * `@layer components`; the rules above win from `@layer pages`, and a pressed
  * row would show nothing. `revert-layer` gives it the ground and the pace of the older layer back. */
 .settings-shell__navigation-link:active,
 .settings-shell__navigation-link--active:active,

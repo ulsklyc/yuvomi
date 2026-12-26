@@ -4546,7 +4546,7 @@ test('der Page-FAB hängt in der Shell, nicht im Scrollport', () => {
   const ALLOWED_ROOT = /^(html|body|:root|\.app-shell|\.fab-layer|\.keyboard-visible)/;
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
     // eachRule: a `[^{}]*\{[^}]*\}` scan swallows the first rule of every block, and since
-    // phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    // phase 4 (D1) every sheet stands in `@layer` blocks.
     for (const { selector: list } of eachRule(read(`../public/styles/${file}`))) {
       const selectors = list.split(',');
       for (const selector of selectors) {

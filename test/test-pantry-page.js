@@ -310,7 +310,7 @@ test('#1448: die schmale Produktzeile bricht mit Status um, ihre Summe nicht in 
   });
 });
 
-// pantry.css liegt in `@layer pages` und schlaegt `.row-action:hover` (layout.css, `legacy`)
+// pantry.css liegt in `@layer pages` und schlaegt `.row-action:hover` (layout.css, `components`)
 // unabhaengig von der Spezifitaet: der Akzent des Warenkorbs braucht seinen Hover selbst.
 test('Der Warenkorb nimmt unter dem Zeiger die Farbe jeder Zeilenaktion an', async () => {
   await withPantry(FULL, (page) => {

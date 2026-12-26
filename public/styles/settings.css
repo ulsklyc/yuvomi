@@ -6,7 +6,7 @@
 
 @import url('/styles/settings-shell.css');
 
-@layer legacy {
+@layer pages {
 
 .settings-setting-row {
   display: grid;
@@ -571,6 +571,13 @@
 .settings-section__title {
   color: var(--color-text-primary);
   margin: 0 0 var(--space-3) var(--space-1);
+}
+
+/* A title that is only spoken shows up with the focus, in the look of the shared rule
+ * (`.sr-only:focus-visible`, layout/fallbacks.css). */
+.settings-section__title.sr-only:focus-visible {
+  margin: revert-layer;
+  color: revert-layer;
 }
 
 /* --------------------------------------------------------
@@ -1698,7 +1705,7 @@
 }
 
 /* Die eigene Schalterleiste der WebDAV-Formulare ist entfallen (R19): der
- * Schalter ist eine Zeile der Gruppe (settingSwitchRowHtml) wie jede andere. */
+ * Schalter ist eine Zeile der Gruppe (settingSwitchRowTemplate) wie jede andere. */
 
 /* Die Betreuer-Auswahl im Mitglied-Dialog: eine Chip-Gruppe mit eigenem
  * Etikett, keine Zeile - sie steht ueber den Zeilen des Dialogs (R19). */
@@ -3313,4 +3320,4 @@
   font-size: var(--text-sm);
 }
 
-} /* @layer legacy */
+} /* @layer pages */

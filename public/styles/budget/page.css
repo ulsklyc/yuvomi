@@ -120,8 +120,8 @@
  * Variante, und die ist die Stimme (Eine-Stimme-Regel). */
 /* Nur breit: unter 1024px legt layout.css den Knopf zwischen die Pfeile des
  * Steppers und nimmt ihm das Polster (`.page-toolbar--period-inline >
- * .page-toolbar__center > .period-stepper__reset`). Aus `@layer legacy`
- * gewann jene Regel ueber die Spezifitaet; aus `@layer pages` gewaenne diese
+ * .page-toolbar__center > .period-stepper__reset`). Jene Regel
+ * steht in `@layer components`; aus `@layer pages` gewaenne diese
  * hier - deshalb steht sie in derselben Grenze wie dort (Budget PR 2c). */
 @media (min-width: 1024px) {
   .budget-nav__today {

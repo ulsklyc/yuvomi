@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Agenda-Ansicht
  * -------------------------------------------------------- */
@@ -53,7 +53,10 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: var(--space-2) var(--space-4);
+  /* No bottom padding here: it is the tail of the scrollport (`.page-scrollport`, layout/mobile-frame.css),
+   * the agenda's own share stands in `--scrollport-pad`. */
+  padding-block-start: var(--space-2);
+  padding-inline: var(--space-4);
   /* Das eigene Bodenpolster - den Freiraum für die fixierten Shell-Flächen legt
    * `.page-scrollport` darauf (layout.css).
    *

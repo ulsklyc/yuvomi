@@ -596,7 +596,7 @@ without this repository's private tooling.
   of this and run in CI - a UI change without complete locales will not pass.
 - Date format: `DD.MM.YYYY` - Time format: `HH:MM` (24h)
 - CSS uses design tokens from `public/styles/tokens.css` - never hardcode values
-- Every stylesheet in `public/styles/` stands in a cascade layer; the order is declared once, as the first rule of `tokens.css`. Until a page moves its rules into their layer, a sheet keeps its rules in `@layer legacy { ... }` after its `@import` lines - an unlayered rule would beat every layered one (`npm run test:layer-boundary`)
+- Every stylesheet in `public/styles/` stands in a cascade layer; the order is declared once, as the first rule of `tokens.css`. The sheets of one page (its folder, its section of the settings) stand in `pages`, the shared parts in `components`, and `reset` and `tokens` hold their own sheets; the block comes after the `@import` lines. A rule of `pages` beats every rule of `components` whatever the specificity, so a page that must let a shared state through (hover, press, focus) says `revert-layer`. An unlayered rule would beat every layered one (`npm run test:layer-boundary`)
 - A large sheet is a list of its parts: `public/styles/layout.css` only imports `public/styles/layout/*.css`, and the build joins them into one file. A new rule goes into the part it belongs to, never into the list; a new part gets its line in the list, at its place in the cascade. No CSS file reaches 1,500 lines, and the number of `!important` only sinks (`npm run test:css-parts`)
 - Pages export a `render()` function, no side effects on import
 
