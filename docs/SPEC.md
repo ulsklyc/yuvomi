@@ -1414,11 +1414,12 @@ ordinary deletion. The entries belong to one account (server and name, `apple_re
 `sync_config`) and outlast a disconnect: with the same account they go on, otherwise private changes
 would go up after reconnecting. While nothing is connected the event does not mention them. Each run and
 each immediate attempt compares the account once iCloud has accepted the credentials, so a mistyped name
-or password changes nothing and a change of the `APPLE_*` variables is seen too; another account ends
-the entries without a request. If a different account was set while the pass signed in, the pass stops.
+or password changes nothing and a change of the `APPLE_*` variables is seen too; another account gives
+the entries up without a request. If a different account was set while the pass signed in, the pass stops.
 An entry made under an account iCloud has not accepted yet belongs to the next one it accepts.
-After another account has run, reconnecting the first one syncs the event again, changes held back until
-then included. Clearing the mirrored events drops them as well; ordinary deletions stay.
+An entry given up this way stays as the marker of a refused removal, because another name can be the same
+account: changes to the event stay in Yuvomi until someone asks for the removal again, withdraws it or
+opens the event for everyone. Clearing the mirrored events drops them as well; ordinary deletions stay.
 Rows belong to one object by `external_object_url`; the
 `<uid>::` prefix decides only where an address is missing. The form offers the removal as a checkbox
 for this one save, unchecked at first, and sends a sync target with it only when it was changed in

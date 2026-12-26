@@ -760,7 +760,7 @@ for (const status of [503, 400]) {
     }],
   ])) {
     for (const [pass, work] of /** @type {[string, () => Promise<unknown>][]} */ ([['run', () => apple.sync()], ['immediate attempt', () => idle()]])) {
-      test(`Another account ${way} ends a ${kind} removal in the next ${pass}, without a request for it`, async () => {
+      test(`Another account ${way} gives a ${kind} removal up in the next ${pass}, without a request for it, and nothing private goes up`, async () => {
         const id = await secretWaiting(status);
         dav.allowAll();
         const asked = dav.seen('DELETE').length;
@@ -771,7 +771,9 @@ for (const status of [503, 400]) {
         await change(async () => {
           assert.deepEqual(await said(id), [false, false], 'it was meant for the other one');
           await work();
-          assert.deepEqual([pending(), dav.seen('DELETE').length], [0, asked]);
+          // A run also misses the object, which nobody has seen since: the event is local, and nothing is left to send.
+          assert.deepEqual([pending(), dav.seen('DELETE').length, await said(id)], pass === 'run' ? [0, asked, [false, false]] : [1, asked, [false, true]]);
+          await put(id, { title: 'Secret' });
           await apple.sync();
           await apple.sync();
         });
@@ -780,6 +782,27 @@ for (const status of [503, 400]) {
       });
     }
   }
+}
+
+for (const status of [503, 400]) {
+  test(`The same account under another name: a ${status === 400 ? 'refused' : 'waiting'} removal is given up, and what was written since does not go up`, async () => {
+    const id = await secretWaiting(status);
+    dav.allowAll();
+    const asked = dav.seen('PUT').length;
+    assert.equal(await connect('someone-else'), 200);
+    await idle();
+    await apple.sync();
+    await put(id, { title: 'More secret' });
+    await idle();
+    await apple.sync();
+    assert.deepEqual([inCloud(), dav.seen('PUT').length, await said(id)], [['Doctor'], asked, [false, true]]);
+    await connect('u');
+    await apple.sync();
+    assert.deepEqual([inCloud(), row(id).title], [['Doctor'], 'More secret'], 'nor after the first name is back');
+    await put(id, { remove_from_icloud: true });
+    await settled();
+    assert.deepEqual([inCloud(), seen()], [[], [['More secret', 'local', 'private', 1]]]);
+  });
 }
 
 test('A removal asked for while iCloud is out of reach belongs to the account of that moment', async () => {
@@ -794,7 +817,7 @@ test('A removal asked for while iCloud is out of reach belongs to the account of
   assert.equal(await connect('someone-else'), 200);
   assert.deepEqual(await said(id), [false, false]);
   await apple.sync();
-  assert.deepEqual([pending(), dav.seen('DELETE').length, inCloud()], [0, asked, ['Doctor']]);
+  assert.deepEqual([pending(), dav.seen('DELETE').length, inCloud(), await said(id)], [1, asked, ['Doctor'], [false, true]]);
 });
 
 for (const status of [503, 400]) {
@@ -838,7 +861,7 @@ test('The same event asked for again under a mistyped name still belongs to the 
   assert.deepEqual([inCloud(), pending(), await said(id)], [['Doctor'], 1, [true, false]]);
 });
 
-test('A removal asked for under a new account goes on there, and the earlier one ends', async () => {
+test('A removal asked for under a new account goes on there, and the earlier one is given up', async () => {
   const [first, second] = [create('First'), create('Second')];
   await apple.sync();
   await apple.sync();
@@ -848,7 +871,7 @@ test('A removal asked for under a new account goes on there, and the earlier one
   apple.saveCredentials(db, dav.url, 'someone-else', 'p');
   await put(second, { visibility: 'private', remove_from_icloud: true });
   await idle();
-  assert.deepEqual([await said(first), await said(second), pending()], [[false, false], [true, false], 1]);
+  assert.deepEqual([await said(first), await said(second), pending()], [[false, true], [true, false], 2]);
 });
 
 for (const [pass, work] of /** @type {[string, (makeClient: any) => Promise<unknown>][]} */ ([

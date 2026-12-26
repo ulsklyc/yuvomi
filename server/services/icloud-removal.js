@@ -169,8 +169,10 @@ function writeHeld(/** @type {Connection} */ conn, /** @type {Held} */ held) {
  *
  * Zu rufen, wo gearbeitet wird, mit den Zugangsdaten, die iCloud gerade
  * angenommen hat: ein Tippfehler ist kein anderes Konto, und die Umgebung kann
- * es ohne Einstellungsseite wechseln. Arbeitet ein anderes, enden sie - dass es
- * ein Objekt nicht kennt, belegt nicht, dass es fort ist.
+ * es ohne Einstellungsseite wechseln. Arbeitet ein anderes, geben sie auf - dass
+ * es ein Objekt nicht kennt, belegt nicht, dass es fort ist. Der Merker bleibt:
+ * ein anderer Name kann dasselbe Konto sein, und fiele er, ginge hinauf, was
+ * seit dem Wunsch hier privat geschrieben wurde.
  *
  * Wurde während der Anmeldung ein anderes eingestellt, wirft sie: dieser
  * Durchgang gehört dem alten und darf nichts mehr entscheiden.
@@ -186,8 +188,7 @@ export function holdRemovalsFor(conn, creds) {
     const ends = (/** @type {{ id: number }} */ removal) => held.account !== account && held.removals.includes(removal.id);
     for (const removal of [...outbound.icloudRemovals(conn).values()].filter(ends)) {
       // Ohne dass in iCloud etwas geschieht.
-      forgetSeen(conn, readEvent(conn, removal.eventId));
-      outbound.dropDeletion(conn, removal.id);
+      keepAsMarker(conn, removal);
     }
     const next = {
       account, removals: [...outbound.icloudRemovals(conn).values()].map((removal) => removal.id),
@@ -518,9 +519,26 @@ function noteRefusal(/** @type {Connection} */ conn, /** @type {any} */ { remova
 }
 
 /** Der Termin bleibt verbunden, der Auftrag bleibt als Merker stehen (leaving.js). */
-function giveUp(/** @type {Connection} */ conn, /** @type {any} */ { removal, event }, /** @type {Error} */ err) {
+function keepAsMarker(/** @type {Connection} */ conn, /** @type {{ id: number, eventId: number }} */ removal) {
   conn.prepare('UPDATE calendar_pending_deletions SET attempts = MAX(attempts, ?) WHERE id = ?')
     .run(outbound.MAX_OUTBOUND_ATTEMPTS, removal.id);
-  forgetSeen(conn, event);
+  forgetSeen(conn, readEvent(conn, removal.eventId));
+}
+
+/**
+ * Ein Merker, dessen Termin das Aufräumen gerade lokal gemacht hat (nie gesehen
+ * und nicht geliefert), hat nichts mehr festzuhalten. Ohne Zeile gälte er als
+ * gewöhnliches Löschen und ginge hinaus, womöglich an ein anderes Konto.
+ * @param {Connection} conn
+ * @param {{ id: number, eventId: number, givenUp: boolean }[]} before die Aufträge vor dem Aufräumen
+ */
+export function dropMarkersOfLocalEvents(conn, before) {
+  for (const removal of before) {
+    if (removal.givenUp && readEvent(conn, removal.eventId)?.external_source === 'local') outbound.dropDeletion(conn, removal.id);
+  }
+}
+
+function giveUp(/** @type {Connection} */ conn, /** @type {any} */ { removal, event }, /** @type {Error} */ err) {
+  keepAsMarker(conn, removal);
   log.error(`Giving up on removing event ${event.id} from iCloud, it stays connected:`, err.message);
 }
