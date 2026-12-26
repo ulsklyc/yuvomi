@@ -19,7 +19,7 @@ import { todayKey } from '/shared/date.ts';
 import { idempotentHeaders } from '/utils/health-meds.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { keptConversion } from '/utils/split-conversion.ts';
-import { state, splitHooks } from '../state.ts';
+import { state, splitHooks, splitState } from '../state.ts';
 import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly, subcategoryLabel, wireSubcategory } from '../common.ts';
 import { rememberGroup } from '../last-group.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
@@ -325,19 +325,20 @@ function wireHandoverGroup(panel: HTMLElement, redrawParticipants: (group: Split
     save.disabled = true;
     state.activeGroupId = groupId;
     state.groupMembers = [];
+    const load = loadGroupData();
+    // A later load, here or on the page, counts instead, even one of the same group.
+    const generation = splitState._activityGeneration;
     try {
-      await loadGroupData();
+      await load;
     } catch (err) {
+      if (generation !== splitState._activityGeneration) return;
       showToast(errorSentence(err), 'danger');
-      // Another group was chosen meanwhile, here or on the page: that one counts.
-      if (Number(select.value) !== groupId || state.activeGroupId !== groupId) return;
       Object.assign(state, shown);
       select.value = String(shown.activeGroupId);
       save.disabled = false;
       return;
     }
-    // Another group was chosen meanwhile: its load draws.
-    if (Number(select.value) !== groupId) return;
+    if (generation !== splitState._activityGeneration) return;
     shown = { activeGroupId: groupId, groupMembers: state.groupMembers, category: state.category };
     splitHooks.renderAll!();
     const group = state.groups.find((g) => g.id === groupId)!;

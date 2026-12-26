@@ -49,6 +49,9 @@ const LAST_GROUP = `yuvomi-split-last-group:${A}`;
 let loseNextAnswer = '';
 // The next member list of a split group fails.
 let failMembers = false;
+// How the next member lists answer, one after the other: how late, and whether they fail.
+/** @type {{ delay: number, fail?: boolean }[]} */
+let memberAnswers = [];
 // How long the answer to GET /split-expenses/groups takes.
 let groupsDelay = 0;
 
@@ -71,6 +74,10 @@ before(async () => {
     if (failMembers && req.method === 'GET' && /^\/split-expenses\/groups\/\d+\/members$/.test(req.path)) {
       failMembers = false;
       return res.status(500).json({ error: 'boom', code: 500 });
+    }
+    if (memberAnswers.length && req.method === 'GET' && /^\/split-expenses\/groups\/\d+\/members$/.test(req.path)) {
+      const { delay, fail } = /** @type {{ delay: number, fail?: boolean }} */ (memberAnswers.shift());
+      return setTimeout(() => (fail ? res.status(500).json({ error: 'boom', code: 500 }) : next()), delay);
     }
     if (req.method === 'POST' && loseNextAnswer && req.path.startsWith(loseNextAnswer)) {
       loseNextAnswer = '';
@@ -409,4 +416,37 @@ test('a group that cannot be loaded in the handover leaves the one before, in th
     return { ...state, ...behind };
   }, { lastGroup: TRIP });
   assert.deepEqual(seen, { group: String(TRIP), members: [Number(A), Number(C)], saveOff: false, active: TRIP, loaded: 2 });
+});
+
+test('a group chosen again while its first load still runs: only the second one counts', async (t) => {
+  t.after(() => { memberAnswers = []; });
+  for (const fail of [true, false]) {
+    wipe();
+    saveEntry();
+    const seen = await withPage(async (page) => {
+      await openHandover(page);
+      const saveOff = () => page.$eval('#split-save-expense', (/** @type {HTMLButtonElement} */ el) => el.disabled);
+      memberAnswers = [{ delay: 500, fail }, { delay: 0 }, { delay: 1500 }];
+      for (const id of [HOME, TRIP, HOME]) {
+        await setValue(page, '#split-handover-group', String(id), 'change');
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      const between = { group: await value(page, '#split-handover-group'), saveOff: await saveOff() };
+      await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#split-save-expense')).disabled), { timeout: 5000 });
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const behind = await page.evaluate(async () => {
+        const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+        return { active: split.activeGroupId, loaded: split.groupMembers.map((/** @type {any} */ m) => Number(m.user_id ?? m.id)) };
+      });
+      return {
+        between,
+        group: await value(page, '#split-handover-group'),
+        members: await page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value))),
+        ...behind,
+      };
+    }, { lastGroup: TRIP });
+    const home = [Number(A), Number(B)];
+    assert.deepEqual(seen, { between: { group: String(HOME), saveOff: true }, group: String(HOME), members: home, active: HOME, loaded: home }, fail ? 'the first one fails' : 'the first one is overtaken');
+  }
 });
