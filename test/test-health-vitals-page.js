@@ -570,3 +570,28 @@ test('Teile: kommt der gezeigte Zeitraum noch, bleibt der Ladefehler des davor n
     assert.equal(karte(), '66');
   });
 });
+
+test('Rueckgaengig nach einem Personenwechsel legt die Messung nicht bei der naechsten Person ab', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, wechsle, karte }) => {
+    /** @type {{ restore: (err?: unknown) => void }[]} */
+    const undos = [];
+    const haken = /** @type {{ __undoStub?: (opts: any) => void }} */ (globalThis);
+    const vorher = haken.__undoStub;
+    haken.__undoStub = (opts) => { undos.push(opts); };
+    try {
+      health.deleteVitalWithUndo(21);
+      wechsle(2);
+      offen.shift().gib([]);
+      await zug();
+      undos[0].restore();
+      await zug();
+      assert.equal(karte(), undefined, 'Ben hat keine Messung');
+      wechsle(1);
+      offen.shift().gib(GEWICHT(21, 66));
+      await zug();
+      assert.equal(karte(), '66', 'bei Ada steht sie wieder');
+    } finally {
+      if (vorher === undefined) delete haken.__undoStub; else haken.__undoStub = vorher;
+    }
+  });
+});

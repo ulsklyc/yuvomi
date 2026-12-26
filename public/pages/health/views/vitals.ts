@@ -267,10 +267,12 @@ export function deleteVitalWithUndo(id: number) {
     },
     restore: (err) => restoreOrReload(err, 'health.vitals.saveError', reloadVitals, () => {
       pendingDeletes.vitals.delete(id);
+      // Another person is shown: their next read brings the row back, not this list.
+      if (vitals.loadedPerson !== person) return;
       // Read anew meanwhile: the row goes back to its place by time.
       if (vitals.rows === held) held.splice(idx, 0, row);
       else vitals.rows = mergeVitalRows(vitals.rows, [row]);
-      if (vitals.loadedPerson === person) vitals.unitCounts = countVital(vitals.unitCounts, row, 1);
+      vitals.unitCounts = countVital(vitals.unitCounts, row, 1);
       renderVitalsShell();
     }),
     message: t('health.vitals.measurementDeleted'),
