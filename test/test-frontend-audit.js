@@ -4151,6 +4151,8 @@ test('ein Scrollport nennt seinen Bodenfreiraum nicht selbst', () => {
 
       for (const decl of rule.body.matchAll(/(^|[;{])\s*(padding(?:-bottom|-block-end)?)\s*:([^;]*)/g)) {
         const [, , prop, wert] = decl;
+        // `revert-layer` legt keinen fest: es gibt den Boden an die Rolle zurueck.
+        if (wert.trim() === 'revert-layer') continue;
         if (prop !== 'padding') {
           verstoesse.push(`${file}: ${rule.selector.trim()} → ${prop}:${wert.trim()}`);
           continue;
@@ -4549,7 +4551,7 @@ test('der Page-FAB hängt in der Shell, nicht im Scrollport', () => {
   const ALLOWED_ROOT = /^(html|body|:root|\.app-shell|\.fab-layer|\.keyboard-visible)/;
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
     // eachRule: a `[^{}]*\{[^}]*\}` scan swallows the first rule of every block, and since
-    // phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    // phase 4 (D1) every sheet stands in `@layer` blocks.
     for (const { selector: list } of eachRule(read(`../public/styles/${file}`))) {
       const selectors = list.split(',');
       for (const selector of selectors) {

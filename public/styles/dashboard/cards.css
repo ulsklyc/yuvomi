@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* Die Kennzahlkachel steht in `:where()`: Material ja, aber mit der
  * Spezifitaet von `.metric-card` - sonst schluege die Flaeche hier den
  * Hover-Ton der Kachel (`.metric-card--tile:hover`, panel.css). */
@@ -16,6 +16,13 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-md);
   min-width: 0;
+}
+
+/* The hover tone of a tile comes from panel.css (`.metric-card--tile:hover`, `@layer components`). */
+@media (hover: hover) {
+  .dashboard :where(.metric-tiles > .metric-card--tile:hover) {
+    background-color: revert-layer;
+  }
 }
 
 /* HIER STAND DAS ABSENDERBAND (v2.6.0 bis 2026-08-17): ein vollbreites

@@ -63,6 +63,11 @@ export interface CalendarEvent {
   created_by?: number;
   provider_status?: string | null;
   external_source?: 'local' | 'google' | 'apple' | 'ics' | 'caldav';
+  /** UID at the provider; a changed occurrence of a mirrored series carries `<uid>::<key>`. */
+  external_calendar_id?: string | null;
+  /** Someone wants it out of iCloud: that waits, or iCloud refused it. Its changes stay here either way. */
+  icloud_removal_pending?: boolean;
+  icloud_removal_refused?: boolean;
   subscription_id?: number | null;
   calendar_ref_id?: number | null;
   source_calendar_ref_id?: number | null;

@@ -89,8 +89,9 @@ function renderDevice(display: Display, device: DisplayDevice) {
   const action = !revoked
     ? rowActionHtml({
       icon: 'ban',
-      label: t('settings.displayRevokeDevice'),
-      attrs: { 'data-display-revoke': display.id, 'data-device': device.id },
+      // The tablet, not the device: only one device of a tablet is active, its label may repeat (#3699).
+      label: t('settings.displayRevokeNamed', { name: display.display_name }),
+      attrs: { 'data-display-revoke': display.id, 'data-device': device.id, 'data-name': display.display_name },
     })
     : rowMenuHtml({
       id: `display-device-menu-${display.id}-${device.id}`,
@@ -508,7 +509,7 @@ function bindEvents(container: HTMLElement) {
       // Die Frage nennt die HANDLUNG, das Detail die FOLGE - getrennt, weil ein
       // Titel beides nicht traegt und „widerrufen" allein nicht verraet, dass
       // das Tablett an der Wand danach leer ist.
-      const ok = await confirmModal(t('settings.displayRevokeConfirm'), {
+      const ok = await confirmModal(t('settings.displayRevokeConfirm', { name: revoke.dataset.name }), {
         danger: true,
         detail: t('settings.displayRevokeDetail'),
       });
