@@ -10,7 +10,7 @@ import { wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { bindDocumentAttachField } from '/components/document-attach.ts';
 import { normalizeTagList } from '/utils/task-fields.ts';
-import { deleteTaskWithUndo } from '/components/task-detail.ts';
+import { deleteTaskWithUndo } from '/components/task-detail/writes.ts';
 import { taskState, state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';
 import { readOnly } from '../access.ts';

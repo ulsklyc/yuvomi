@@ -196,7 +196,7 @@ deletions cannot be learned at all. Tracked as #1002.
   is a fact about a *product*, and manufacturers change recipes and package sizes. Yuvomi
   would be asking a family to hand-maintain a product catalogue, and a half-filled table
   that looks like an answer is worse than no table. The price on a shopping item is the
-  part that fits, and that part is wanted.
+  part that fits, and that part has shipped (#1003).
 
   **What this does not decline, since #1293:** nutrition itself. A figure a household types
   about its own recipe - this pot serves four, one portion is roughly this much - is a
@@ -215,7 +215,7 @@ deletions cannot be learned at all. Tracked as #1002.
   Several targets do exist for Outlook (`outlook_event_links`, one row per event and account), and
   only because nothing ever comes back from Outlook. CalDAV reads back, and the return path
   recognises an event by its UID alone, without the calendar it came from
-  (`server/services/caldav-sync.js`, the lookup on `external_calendar_id`, the column that holds
+  (`server/services/caldav-sync/run.js`, the lookup on `external_calendar_id`, the column that holds
   the UID): three copies would fall onto one row, and whichever calendar was read last would win.
   Several targets would be a rebuild at the core of the sync, and every one of its conflict cases -
   moving an event, deleting it, editing it in two calendars at once - multiplies with the number of
@@ -377,7 +377,8 @@ argument.
   releases a week a date written down is wrong the next morning, and a plan with dates would
   claim that somebody is planning. *Opens with:* a second maintainer, which is the same
   condition as the first two points, because a date is a promise about somebody's time.
-- **No fuzzing.** Input reaches the server as JSON through Express validators, and the two
+- **No fuzzing.** Input reaches the server as JSON through a schema check on every route
+  (`validateRequest()`), and the two
   parsers for formats written by other machines - ICS and vCard - have their own test suites
   with the malformed cases that were reported. A fuzzing harness earns its place when a parser
   is fed files from arbitrary sources; today those two are fed by calendar and contact servers

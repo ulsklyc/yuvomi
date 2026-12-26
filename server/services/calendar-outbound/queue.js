@@ -10,7 +10,10 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
+import { appleCredentials } from '../apple-credentials.js';
 import { isAccountWideRefusal } from '../../utils/caldav-client.js';
+import { HttpError } from '../../utils/http-error.js';
+import { sharedObjectOf } from './shared-object.js';
 import {
   MAX_OUTBOUND_ATTEMPTS, OUTBOUND_SOURCES, mirroredFieldsChanged, outboundFailureAction, sameCalendarUrl,
 } from './policy.js';
@@ -750,15 +753,33 @@ function acceptsOutbound(conn, event) {
     if (event.caldav_account_id == null) return false;
     return !!conn.prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(event.caldav_account_id);
   }
-  if (source === 'apple') {
-    return !!(cfg(conn, 'apple_caldav_url') || process.env.APPLE_CALDAV_URL);
-  }
+  // The same question the sync run asks. An address alone is no connection: a
+  // deletion queued without name and password would wait for nobody (#3743).
+  if (source === 'apple') return appleCredentials(conn) !== null;
   return false;
+}
+
+/**
+ * Nähme das Löschen dieses Termins beim Anbieter Termine mit, für die er nicht
+ * steht? Dann ist er ein geändertes Vorkommen einer Serie, die im selben
+ * Kalenderobjekt liegt. Ohne ausgehenden Weg wird nur lokal gelöscht, und es
+ * gibt nichts zu schützen.
+ * @param {Connection} conn
+ * @param {any} event
+ * @returns {{ seriesId: number|null }|null}
+ */
+export function deletionTakesSeries(conn, event) {
+  if (!event?.external_calendar_id || !acceptsOutbound(conn, event)) return null;
+  return sharedObjectOf(conn, event);
 }
 
 /**
  * Merkt ein gerade lokal gelöschtes Event für die Löschung beim Provider vor.
  * Muss VOR dem lokalen DELETE mit der noch vorhandenen Zeile aufgerufen werden.
+ *
+ * Wirft 409 `calendar_foreign_series_occurrence` für ein Vorkommen, dessen
+ * Kalenderobjekt noch andere Termine trägt: gelöscht würde das Objekt, also die
+ * ganze Serie. Der Rufer läuft in einer Transaktion und speichert dann nichts.
  * @param {Connection} conn
  * @returns {boolean} true, wenn ein Tombstone entstanden ist
  */
@@ -773,6 +794,11 @@ export function queueEventDeletion(conn, event) {
     return false;
   }
   if (!acceptsOutbound(conn, event)) return false;
+  if (sharedObjectOf(conn, event)) {
+    throw new HttpError(409, 'This event is one occurrence of a series in a synced calendar. It cannot be deleted on its own; delete the series instead.', {
+      reason: 'calendar_foreign_series_occurrence',
+    });
+  }
 
   const calId = calendarExternalId(conn, event);
   // Ohne Kalender und ohne Objekt-URL gibt es keinen Weg zum entfernten Objekt.

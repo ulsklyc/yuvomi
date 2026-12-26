@@ -29,7 +29,8 @@ import { litDocument } from './lit-document.mjs';
 // zeichnet (test/fake-dom.js) - Zeilen, Knopf und Zuhörer sind die, die der Code gebaut hat.
 globalThis.document = /** @type {any} */ (litDocument);
 
-const { backupErrorRow, backupStatusTone, backupSuccessOverdue, render } = await import('../public/settings/pages/admin-backup.ts');
+const { render } = await import('../public/settings/pages/admin-backup.ts');
+const { backupErrorRow, backupStatusTone, backupSuccessOverdue } = await import('../public/settings/pages/admin-backup/scheduler.ts');
 const { cronScheduleIntervalMs } = await import('../public/settings/cron-label.ts');
 const { dateTimeText } = await import('../public/utils/date-format.ts');
 const { setDisplayTimeZone, zonedTimeKey } = await import('../public/shared/timezone.ts');
@@ -136,7 +137,7 @@ async function renderCard({ statuses, trigger }) {
     yuvomi: { showToast: (/** @type {string} */ message, /** @type {string} */ tone) => { toasts.push({ message, tone }); } },
   };
   const container = createContainer();
-  await render(/** @type {any} */ (container), { user: { role: 'admin' } });
+  await render(/** @type {any} */ (container));
   return container.info;
 }
 

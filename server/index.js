@@ -47,6 +47,7 @@ import { startScheduler as startRecipeProviderScheduler } from './services/recip
 import { startWasteSourceScheduler } from './services/waste-source-scheduler.js';
 import { emailService } from './services/email.js';
 import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js';
+import { ssoProviderNotice } from './auth/sso-provider.ts';
 import dashboardRouter from './routes/dashboard.js';
 import tasksRouter from './routes/tasks/index.ts';
 import shoppingRouter from './routes/shopping/index.ts';
@@ -915,6 +916,12 @@ const server = app.listen(PORT, BIND_ADDRESS, () => {
   } catch { /* ohne Antwort lieber keine falsche Entwarnung */ }
   const loginWarning = passwordLoginWarning({ hasLinkedSsoAccount: linkedSso });
   if (loginWarning) logYuvomi.warn(loginWarning);
+  // Accounts linked to another provider address, before a later release refuses them.
+  try {
+    for (const line of ssoProviderNotice(db.get())) logYuvomi.warn(line);
+  } catch (err) {
+    logYuvomi.warn('The SSO provider of the accounts could not be checked at the start:', err);
+  }
 
   // Erster Sync nach 10 Sekunden (warten bis DB vollständig initialisiert)
   //

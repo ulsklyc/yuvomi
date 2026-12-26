@@ -14,7 +14,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -42,8 +41,6 @@ const withLitDocument = (fn) => {
   Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
   try { return fn(); } finally { Object.defineProperty(globalThis, 'document', /** @type {PropertyDescriptor} */ (own)); }
 };
-
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 const KONTAKT = {
   id: 42, name: 'Dr. Anna Weber', category: 'doctor', phone: '+49 231 4452210',
@@ -155,87 +152,13 @@ test('das mobile Blatt bekommt dieselbe Karte mit Schnellaktionen wie die Spalte
     'ohne offenes Blatt haengt sie nirgends');
 }));
 
-test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fremdes bleibt', async () => {
-  // Deep-Link unter der Schwelle oeffnet das Blatt; wird das Fenster breiter,
-  // zeichnet der Baustein dieselbe Auswahl in die Spalte. Ohne Abgleich stand
-  // das Detail doppelt da, und das Overlay blockierte die breite Ansicht.
-  const dv = await import('../public/components/detail-view.ts');
-  let sheet = null;
-  let closes = 0;
-  globalThis.__openModal = (o) => { sheet = o; };
-  globalThis.__closeModal = () => { closes += 1; const s = sheet; sheet = null; s?.onClose?.(); };
-  const pane = () => globalThis.document.createElement('div');
-  try {
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [] });
-    assert.ok(sheet, 'unter der Schwelle: ein Blatt');
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    assert.equal(closes, 1, 'dieselbe Auswahl in der Spalte: das Blatt geht zu');
-
-    dv.openDetailView({ title: 'Ben', key: 'contact:7', sections: [] });
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    assert.equal(closes, 1, 'ein Blatt eines ANDEREN Eintrags bleibt stehen');
-    globalThis.__closeModal();
-
-    dv.openDetailView({ title: 'Termin', sections: [] });
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    assert.equal(closes, 2, 'ein Blatt ohne Schluessel (fremdes Modul) bleibt stehen');
-    globalThis.__closeModal();
-
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [] });
-    sheet.onClose(); // X, Escape oder ein fremdes Modal hat es schon ersetzt
-    sheet = { title: 'Fremd' };
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    assert.equal(closes, 3, 'ist das Blatt schon zu, schliesst die Spalte kein fremdes Modal');
-  } finally {
-    delete globalThis.__openModal;
-    delete globalThis.__closeModal;
-  }
+// Dass beim Befoerdern genau das Blatt des Eintrags zugeht, misst test:detail-view-browser.
+test('die Leseansichten mit Blatt und Spalte nennen ihren Eintrag', () => {
   // Die Leseansichten mit Blatt UND Spalte nennen ihren Schluessel; die der
-  // Kontakte misst test:contacts-page am Tipp auf die Zeile.
-  for (const [file, pattern] of [
-    ['../public/components/task-detail.ts', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
-    ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
-  ]) {
-    assert.match(file === 'inventory' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
-  }
+  // Kontakte misst test:contacts-page am Tipp auf die Zeile, die der Aufgaben
+  // test:tasks-split.
+  assert.match(pageSource('inventory'), /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/, 'die Leseansicht nennt ihren Eintrag (key)');
 });
-
-test('in die Spalte befoerdert, aber das Verwerfen abgelehnt: das Blatt bleibt verfolgt', async () => {
-  // Ungespeicherte Aenderungen im Blatt: closeModal() fragt, und wer „nicht
-  // verwerfen" sagt, behaelt das Blatt. Wurde es dabei schon vergessen, schloss
-  // die naechste Befoerderung es nie mehr - es stand ungefuehrt ueber der Spalte.
-  const dv = await import('../public/components/detail-view.ts');
-  let sheet = null;
-  let answer = false;
-  const asked = [];
-  globalThis.__openModal = (o) => { sheet = o; };
-  globalThis.__closeModal = (opts) => {
-    asked.push(opts?.force ?? false);
-    if (!answer) return false;
-    const s = sheet; sheet = null; s?.onClose?.();
-    return true;
-  };
-  const pane = () => globalThis.document.createElement('div');
-  try {
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [] });
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    await new Promise((r) => setTimeout(r, 0));
-    assert.deepEqual(asked, [false], 'gefragt wird, nicht erzwungen - ungespeicherte Aenderungen zaehlen');
-    assert.ok(sheet, 'abgelehnt: das Blatt steht noch');
-    answer = true;
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    await new Promise((r) => setTimeout(r, 0));
-    assert.equal(asked.length, 2, 'die naechste Befoerderung fragt erneut - das Blatt ist noch verfolgt');
-    assert.equal(sheet, null, 'diesmal geht es zu');
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    await new Promise((r) => setTimeout(r, 0));
-    assert.equal(asked.length, 2, 'danach ist nichts mehr zu schliessen');
-  } finally {
-    delete globalThis.__openModal;
-    delete globalThis.__closeModal;
-  }
-});
-
 
 // ── R10 L8: Kontaktfilter am Desktop ──────────────────────────────────────
 
@@ -502,6 +425,10 @@ test('R22 D7: gleichnamiger Geburtstag - der Kontakt zeigt den Hinweis mit "Verk
 
     setPermissions({ admin: false, modules: { calendar: 'read' }, widgets: {}, capabilities: {} });
     assert.equal(hintOf(SAME), null, 'calendar: read - nichts zu tun, also keine Zeile');
+    setPermissions({ admin: false, modules: { calendar: 'write' }, widgets: {}, capabilities: { calendar_edit_others: 'none' } });
+    assert.equal(hintOf(SAME), null, 'ohne das Recht an Fremdem: wem der Geburtstag gehoert, weiss der Kontakt nicht');
+    const guarded = contacts.renderContactDetail(SAME).find((/** @type {any} */ r) => r?.icon === 'cake' && r.label === 'contacts.birthdayLabel');
+    assert.equal(guarded?.action ?? null, null, 'und kein "Hinzufuegen", das eine zweite Zeile anlegte');
     setPermissions({ admin: false, modules: { calendar: 'write' }, widgets: {}, capabilities: {} });
     yuvomi.isModuleDisabled = (key) => key === 'birthdays';
     assert.equal(hintOf(SAME), null, 'haushaltweit abgeschaltet');

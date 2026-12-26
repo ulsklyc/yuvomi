@@ -5,6 +5,7 @@
 
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
+import { taskReader, taskRowVisible } from '../../authorize/index.ts';
 import { uniqueKey } from '../../utils/category-slug.js';
 import * as v from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
@@ -87,7 +88,12 @@ export function registerCategoryEditRoutes(router: any) {
 
     const inUse = taskCategoryInUseCount(cat.key);
     if (inUse > 0) {
-      return res.status(409).json({ error: `Category is in use by ${inUse} task${inUse === 1 ? '' : 's'}.`, code: 409, count: inUse, reason: 'category_in_use' });
+      // The category stays because of every task, the number names the visible ones.
+      const reader = taskReader(req);
+      const count = db.get().prepare('SELECT * FROM tasks WHERE category = ?').all(cat.key)
+        .filter((task: any) => taskRowVisible(db.get(), reader, task)).length;
+      const by = count > 0 ? ` by ${count} task${count === 1 ? '' : 's'}` : '';
+      return res.status(409).json({ error: `Category is in use${by}.`, code: 409, count, reason: 'category_in_use' });
     }
     const total = db.get().prepare('SELECT COUNT(*) AS n FROM task_categories').get().n;
     if (total <= 1) return res.status(409).json({ error: 'Cannot delete the last category.', code: 409, reason: 'category_last' });

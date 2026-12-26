@@ -222,7 +222,7 @@ function placePaths() {
       })),
       delete: op({
         summary: 'Delete an inventory location',
-        description: 'Never blocked. Items and child locations become location-less/parent-less instead of moving. The answer is `{ ok: true, orphanedItems, orphanedChildren }` - not wrapped in `data`.',
+        description: 'Items and child locations become location-less/parent-less instead of moving. The answer is `{ ok: true, orphanedItems, orphanedChildren }` - not wrapped in `data`.',
         tag: 'Inventory',
         params: [pathId('id', 'Location ID')],
         stateChanging: true,
@@ -317,7 +317,7 @@ function placePaths() {
       })),
       delete: withValidationRefusal(op({
         summary: 'Delete an inventory category',
-        description: "Never blocked, except the protected 'other' category (400). Affected items are reassigned to 'other'. The answer is `{ ok: true, reassigned }` - not wrapped in `data`.",
+        description: "The protected 'other' category cannot be deleted (400). Affected items are reassigned to 'other'. The answer is `{ ok: true, reassigned }` - not wrapped in `data`.",
         tag: 'Inventory',
         params: [stringPathParam('key', 'Category key')],
         stateChanging: true,
@@ -482,13 +482,14 @@ const LOC_GONE = '`inventory_location_not_found` (404, the location does not exi
 const CAT_EXISTS = '`category_exists` (409, a category with this name already exists)';
 const CAT_GONE = '`inventory_category_not_found` (404, the category does not exist - deleted)';
 const NOT_OWNER = '`not_owner` (403, without the module\'s `*_edit_others` capability only items you created can be changed or deleted - R23)';
+const NOT_ONLY_YOURS = '`inventory_holds_items_of_others` (403, without the `inventory_edit_others` capability while items of others are in it)';
 const CASE_REASONS = {
   '/api/v1/inventory/locations': { post: LOC_EXISTS },
-  '/api/v1/inventory/locations/{id}': { put: `${LOC_GONE}, ${LOC_EXISTS}`, delete: LOC_GONE },
+  '/api/v1/inventory/locations/{id}': { put: `${LOC_GONE}, ${LOC_EXISTS}`, delete: `${LOC_GONE}, ${NOT_ONLY_YOURS}` },
   '/api/v1/inventory/locations/{parentId}/subcategories': { post: `${LOC_GONE} (the parent location), ${LOC_EXISTS}` },
-  '/api/v1/inventory/locations/{parentId}/subcategories/{id}': { put: `${LOC_GONE}, ${LOC_EXISTS}`, delete: LOC_GONE },
+  '/api/v1/inventory/locations/{parentId}/subcategories/{id}': { put: `${LOC_GONE}, ${LOC_EXISTS}`, delete: `${LOC_GONE}, ${NOT_ONLY_YOURS}` },
   '/api/v1/inventory/categories': { post: CAT_EXISTS },
-  '/api/v1/inventory/categories/{key}': { put: `${CAT_GONE}, ${CAT_EXISTS}`, delete: CAT_GONE },
+  '/api/v1/inventory/categories/{key}': { put: `${CAT_GONE}, ${CAT_EXISTS}`, delete: `${CAT_GONE}, ${NOT_ONLY_YOURS}` },
   '/api/v1/inventory/items': { post: `${LOCATION_GONE}, ${BOOKING_GONE}` },
   '/api/v1/inventory/items/{id}': { get: ITEM_GONE, put: `${ITEM_GONE}, ${LOCATION_GONE}, ${NOT_OWNER}`, delete: `${ITEM_GONE}, ${NOT_OWNER}` },
   '/api/v1/inventory/items/{id}/entries': {

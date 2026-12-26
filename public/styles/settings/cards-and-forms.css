@@ -1,0 +1,326 @@
+/* Part of settings.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+   Banner (Erfolg / Fehler nach OAuth-Callback)
+   -------------------------------------------------------- */
+
+.settings-banner {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.settings-banner .btn {
+  margin-top: var(--space-2);
+}
+
+.settings-banner--success {
+  background: var(--color-success-light);
+  color: var(--color-success-ink);
+  border: var(--space-px) solid var(--color-success);
+}
+
+.settings-banner--error {
+  background: var(--color-danger-light);
+  color: var(--color-danger-ink);
+  border: var(--space-px) solid var(--color-danger);
+}
+
+.settings-banner--info {
+  background: var(--color-info-light);
+  color: var(--color-info-ink);
+  border: var(--space-px) solid var(--color-info);
+}
+
+/* --------------------------------------------------------
+   Sections
+   -------------------------------------------------------- */
+
+.settings-section {
+  margin-bottom: var(--space-8);
+}
+
+.settings-section__title {
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-3) var(--space-1);
+}
+
+/* A title that is only spoken shows up with the focus, in the look of the shared rule
+ * (`.sr-only:focus-visible`, layout/fallbacks.css). */
+.settings-section__title.sr-only:focus-visible {
+  margin: revert-layer;
+  color: revert-layer;
+}
+
+/* --------------------------------------------------------
+   Cards
+   -------------------------------------------------------- */
+
+.settings-card {
+  background-color: var(--color-surface-work);
+  /* Randlose Karte auf dem Grouped-Grund (tokens.css, Kasten-in-Kasten). */
+  border: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4);
+  margin-bottom: var(--space-3);
+  position: relative;
+}
+
+@media (min-width: 1024px) {
+  .settings-card {
+    padding: var(--space-5);
+  }
+}
+
+.settings-card--hidden {
+  display: none;
+}
+
+.settings-card__title {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-primary);
+}
+
+/* The title takes the focus when the last passkey is gone (settings/passkeys.ts). It is no control:
+ * a ring would promise one, as on .modal-panel__title (layout.css). */
+.settings-card__title[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.settings-pwa-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.settings-pwa-card__icon {
+  width: var(--target-base);
+  height: var(--target-base);
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--module-settings);
+  background: var(--color-surface-2);
+}
+
+.settings-pwa-card__icon svg {
+  width: 50%;
+  height: 50%;
+}
+
+.settings-pwa-card__body {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------
+   Avatar
+   -------------------------------------------------------- */
+
+.settings-avatar {
+  width: var(--target-base);
+  height: var(--target-base);
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-on-accent);
+  flex-shrink: 0;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* Initialen auf einer frei gewählten Hintergrundfarbe: weiß war fix, und auf
+   hellen Tönen ergab das gemessene 3,5:1 und 2,8:1 (Critique 2026-07-27).
+   `prefersInkText()` in `/utils/contrast.ts` entscheidet je Farbe; das Token
+   ist laut tokens.css:104 genau dafür da. */
+.settings-avatar--ink,
+.perm-chip__avatar--ink {
+  color: var(--color-ink-on-bright);
+}
+
+.settings-avatar--sm {
+  width: 32px;
+  height: 32px;
+  font-size: var(--text-sm);
+}
+
+.settings-avatar--lg {
+  width: 72px;
+  height: 72px;
+  font-size: var(--text-2xl);
+}
+
+.settings-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.settings-avatar-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-avatar-button {
+  display: block;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.settings-avatar-button:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+/* Tastatur-Fokus braucht einen echten Ring (Audit F-10) — der frühere
+ * Schatten+Lift allein war als Fokus-Indikator nicht verlässlich sichtbar. */
+.settings-avatar-button:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.settings-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+/* Die Symbolknoepfe neben dem Bild (Stift, Papierkorb, Gravatar) sind mit
+ * R24 entfallen: die Scheibe ist die Wahl (`.media-picker`, layout.css),
+ * Entfernen und Gravatar stehen als Text darunter. */
+
+.settings-profile-editor {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.settings-profile-editor__fields {
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .settings-profile-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-avatar-editor {
+    align-items: flex-start;
+  }
+
+  .settings-avatar-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* --------------------------------------------------------
+   Formulare
+   -------------------------------------------------------- */
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-form--compact {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--space-px) solid var(--color-border);
+}
+
+.settings-form-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* DER SPEICHERN-KNOPF SITZT RECHTS IM KARTENFUSS (R17, E8). Gemessen standen
+ * drei Plaetze nebeneinander: 99px linksbuendig (die meisten Karten), 612px
+ * vollbreit ("Passwort speichern" - der Knopf lag nackt in der Flex-Spalte
+ * des Formulars) und rechts klebend im Blatt "Rechte" (`.perm-actions`). Eine
+ * Aktionszeile mit Primaerknopf schliesst jetzt rechts ab, der Primaerknopf
+ * steht im MARKUP zuletzt (Tab-Folge = Bild, kein `order`), Nebenaktionen
+ * davor - dieselbe Ordnung wie im Dialogfuss. Eine Zeile nur aus
+ * Nebenaktionen (Test senden, Export) bleibt am Anfang: sie schliesst nichts
+ * ab. */
+.settings-form-actions:has(> .btn--primary) {
+  justify-content: flex-end;
+}
+
+/* Feldgruppe innerhalb eines Formulars (z. B. Kontaktdaten im Konto-Blatt).
+   Der native Rahmen fällt weg; die Legende muss sich von den Feld-Labels
+   abheben, sonst liest man gleichrangige Beschriftungen statt einer Gruppe. */
+.settings-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.settings-fieldset__legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.form-error {
+  font-size: var(--text-sm);
+  color: var(--color-danger-ink);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-danger-light);
+  border-radius: var(--radius-sm);
+}
+
+/* `.form-hint` samt `--success`/`--danger` steht seit 2026-09-24 in
+   layout.css: fast jedes Modul benutzt sie, und dieses Blatt laedt nur auf
+   den Einstellungen. Hier bleibt nur ihre Zeilenlaenge weiter unten. */
+
+/* Gesperrte Eingabefelder sahen aus wie bediente: es gab keine
+   :disabled-Regel, und `admin-backup.ts` half sich mit einem hartkodierten
+   `style.opacity = '0.6'` für die env-gesteuerten Felder. Die Regel dafür
+   stand bis 2026-10-08 hier (`.settings-page .form-input:disabled`, opacity
+   0.6) und steht jetzt für die ganze App an der Feldhaut in layout.css
+   (`.input:disabled, .form-input:disabled`) - sie gilt weiter für jedes
+   gesperrte Feld der Fläche, auch für die, die ein Blatt während eines
+   laufenden Requests sperrt. */
+
+/* Fließtext lief in Settings über die volle Content-Spalte: bei 1440px
+   gemessene 794-896px (Critique 2026-07-27). Ziel sind 65-75 Zeichen, damit
+   das Auge den nächsten Zeilenanfang wiederfindet.
+
+   Der Wert ist gemessen, nicht geschätzt: `1ch` ist die Breite der Ziffer 0
+   und bei Plus Jakarta Sans mit 10,25px deutlich breiter als ein
+   Durchschnittszeichen deutschen Satztextes (6,7px bei 14px Schriftgrad). Die
+   verbreitete 65ch-Faustregel ergäbe hier 104 Zeichen; 50ch sind 512px und
+   damit rund 76.
+
+   Auf die Settings-Fläche begrenzt: `.form-hint` steht global in
+   layout.css und wird in fast jedem Modul benutzt, deren Spalten hier
+   niemand gemessen hat. */
+.settings-page .form-hint,
+.settings-page .settings-card-description,
+.settings-page .settings-leaf-header__description {
+  max-width: 50ch;
+}
+
+}

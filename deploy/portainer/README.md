@@ -7,7 +7,8 @@
 The template does not carry its own Compose file. It points Portainer at
 `docs/docker-compose.portainer.yml`, the same descriptor as the documented Git/GitOps stack, so a new
 variable or volume only has to land there. The `env` list here only names the fields the form shows:
-the two required secrets, the host port and `BASE_URL`. Everything else keeps the Compose default.
+the two secrets (optional, generated on the first start when left empty), the host port and
+`BASE_URL`. Everything else keeps the Compose default.
 
 Rules, held by `npm run test:installer-schema`:
 

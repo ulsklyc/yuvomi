@@ -9,6 +9,7 @@
 
 import rateLimit from 'express-rate-limit';
 import { createLogger } from '../logger.js';
+import { emailMatchKey } from '../utils/email-match.js';
 
 const log = createLogger('Auth');
 
@@ -27,6 +28,8 @@ export type AccountLimits = {
   ownPassword: Limiter;
   /** Second factor, by account: TOTP and recovery codes alike, sign-in and settings. */
   code: Limiter;
+  /** `POST /forgot-password`, by the submitted name or address: each one is a mail. */
+  resetRequest: Limiter;
   clearSignInPassword: (username: string) => void;
   clearOwnPassword: (userId: number) => void;
   clearCode: (userId: number) => void;
@@ -45,6 +48,7 @@ export type AuthLimiters = {
 };
 
 const LOGIN_REFUSED = { error: 'Zu viele Login-Versuche. Bitte warte kurz.', code: 429 };
+const RESET_REFUSED = { error: 'Zu viele Anfragen. Bitte warte kurz.', code: 429 };
 const CODE_REFUSED = { error: 'Zu viele Versuche. Bitte warte kurz.', code: 429 };
 
 const ACCOUNT_WINDOW_MS = 15 * 60_000;
@@ -107,7 +111,15 @@ function createAccountLimits(): AccountLimits {
     skip: (req) => !req.body?.code || codeAccount(req) === undefined,
   });
 
+  const resetRequest = accountLimiter({
+    max: Math.max(10, perAddress * 2), message: RESET_REFUSED, what: 'reset_request',
+    // Known or not, as for the sign-in: the answer must not tell the two apart.
+    key: (req) => emailMatchKey(req.body.identifier),
+    skip: (req) => !req.body?.identifier,
+  });
+
   return {
+    resetRequest,
     signInPassword,
     ownPassword,
     code,
@@ -149,7 +161,7 @@ export function createAuthLimiters(): AuthLimiters {
     max: parseInt(process.env.RATE_LIMIT_MAX_ATTEMPTS as string) || 5,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: 'Zu viele Anfragen. Bitte warte kurz.', code: 429 },
+    message: RESET_REFUSED,
   });
 
   // Eigener Limiter für den zweiten Faktor (#672). Zählt wie der Reset-Limiter
