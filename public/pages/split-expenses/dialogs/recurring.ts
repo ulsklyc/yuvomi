@@ -14,7 +14,7 @@ import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { state, splitHooks } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, isArchivedView, money, readOnly } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, isArchivedView, loadedGroupId, money, readOnly } from '../common.ts';
 import { defaultSplitValues } from '../split-values.ts';
 import { frequencyLabel, mayActOnRecurring, recurringSplitValues, recurringStateIcon, recurringStateText } from '../recurring-model.ts';
 import { loadGroupData } from '../data.ts';
@@ -73,12 +73,14 @@ function openRecurringReadView(recurring: SplitRecurring) {
  * damit die Ablehnung am Feld steht statt englisch in einer Meldung.
  */
 export function openRecurringModal(recurring: SplitRecurring | null = null) {
+  const groupId = loadedGroupId();
+  if (!groupId) return;
   const isEdit = Boolean(recurring && recurring.id);
   if (isEdit ? !mayActOnRecurring(recurring!) : (readOnly() || isArchivedView())) {
     if (isEdit) openRecurringReadView(recurring!);
     return;
   }
-  const group = state.groups.find((g) => g.id === state.activeGroupId);
+  const group = state.groups.find((g) => g.id === groupId);
   if (!group) return;
   const method = isEdit ? (recurring!.split_method || 'equal') : (group.default_split_method || 'equal');
   const selectedIds = isEdit ? (recurring!.participants || []) : null;
@@ -220,7 +222,7 @@ export function openRecurringModal(recurring: SplitRecurring | null = null) {
           // Nichts geaendert: kein Aufruf, kein Verlaufseintrag "bearbeitet".
           if (isEdit && Object.keys(payload).length === 0) { /* nur schliessen */ }
           else if (isEdit) await api.put(`/split-expenses/recurring/${recurring!.id}`, sent);
-          else await api.post(`/split-expenses/groups/${state.activeGroupId}/recurring`, sent);
+          else await api.post(`/split-expenses/groups/${groupId}/recurring`, sent);
         } catch (err) {
           // Der Termin liegt nicht nach der letzten Buchung (der Server haelt
           // einen gebuchten Tag fest): der Satz dazu steht am Datumsfeld, der

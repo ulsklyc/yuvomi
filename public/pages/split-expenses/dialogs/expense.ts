@@ -19,7 +19,7 @@ import { todayKey } from '/shared/date.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { keptConversion } from '/utils/split-conversion.ts';
 import { state, splitHooks } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, loadedGroupId, money, readOnly } from '../common.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
 import { loadGroupData, pendingExpenseDeletes, refreshDashboard } from '../data.ts';
 import { collectSplitPayload, decimalString, editedExpenses, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireSplitFields } from './split-form.ts';
@@ -86,7 +86,9 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
     return;
   }
   if (!state.activeGroupId) return openGroupModal();
-  const group = state.groups.find((g) => g.id === state.activeGroupId)!;
+  const group = state.groups.find((g) => g.id === state.activeGroupId);
+  // Its members have to be loaded, and a stored expense has to be one of this group (#3740).
+  if (!group || group.id !== loadedGroupId() || (expense?.group_id ?? group.id) !== group.id) return;
   const isEdit = Boolean(expense && expense.id);
   // Eine Vorbelegung aus dem Budget (#1057) verhaelt sich wie eine NEUE Ausgabe,
   // deren Felder schon ausgefuellt sind - nicht wie eine bearbeitete.
@@ -260,7 +262,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
             split_method: data.split_method || 'equal',
             expense_date: data.expense_date ?? '',
           });
-        } else await api.post(`/split-expenses/groups/${state.activeGroupId}/expenses`, payload);
+        } else await api.post(`/split-expenses/groups/${group.id}/expenses`, payload);
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
         const ownDialog = isOwnModalOpen(dialog);

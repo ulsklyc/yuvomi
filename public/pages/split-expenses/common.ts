@@ -34,6 +34,11 @@ export function readOnly() {
   return isNavModuleReadOnly('budget');
 }
 
+// loadGroupData publishes the members and activity for the same group together.
+export function loadedGroupId() {
+  return state.activityGroupId === state.activeGroupId ? state.activeGroupId : null;
+}
+
 /**
  * Der Rumpf eines Dialogs fuer `openModal({ mount })`. Die Vorlage entsteht beim
  * Oeffnen, wie vorher der `content`-String; `mount` zeichnet sie nur noch
