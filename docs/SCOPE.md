@@ -272,14 +272,14 @@ deletions cannot be learned at all. Tracked as #1002.
   install route.
 - **A permanent link to Homebox** ([D#3694](https://github.com/ulsklyc/yuvomi/discussions/3694)) is *not here*, for the reason this section
   opens with: every connection to another service has to be kept working for as long as it
-  exists. Recipe sources are the exception. What works is a one-time transfer: a script with an
-  API token limited to the inventory reads the Homebox items and creates them in Yuvomi.
+  exists. What works is a one-time transfer: a script with an API token limited to the inventory
+  reads the Homebox items and creates them in Yuvomi.
 - **A built-in connection to Bring!** ([D#2463](https://github.com/ulsklyc/yuvomi/discussions/2463), [D#3692](https://github.com/ulsklyc/yuvomi/discussions/3692)) is *not here*, for the
-  same reason. The way that is open is a small bridge with an API token limited to shopping, which
-  reads the open items and passes them on. Pushing them to an address the household chooses is
-  open as #2502 and would make such a bridge simpler.
+  same reason, and it would rest on an unofficial API with stored credentials. The way that is open
+  is a small bridge with an API token limited to shopping, which reads the open items and passes
+  them on. Pushing them to a chosen address is open as #2502 and would make such a bridge simpler.
 - **Ready-drawn images for e-ink panels** ([#2888](https://github.com/ulsklyc/yuvomi/issues/2888)) are *not here*. Rendering them would
-  bring an image library, font shaping for 27 languages and a layout per panel size and card into
+  bring an image library, font shaping for every language and a layout per panel size and card into
   the server, all of it to be maintained for hardware nobody here can test. A small service next
   to Yuvomi can read `/api/v1` with a token limited to the areas it needs and serve the PNG with an
   ETag, so the panel still makes one plain GET.
@@ -287,7 +287,8 @@ deletions cannot be learned at all. Tracked as #1002.
   stops at iOS 12, is *not here*. Either one would bring back a second set of code for old
   browsers, which was removed on purpose, and every change to the wall would have to be made and
   checked twice. A small service that reads the overview through the API and serves plain HTML
-  works today; a guide with an example is open as #3796.
+  works today, on an account without private entries, because a token sees what its account sees; a
+  guide with an example is open as #3796.
 
 ---
 
@@ -408,8 +409,8 @@ argument.
 
 ## 5. Inside the app
 
-These requests need no outside service. They are about Yuvomi's own pages and data, and each was
-answered in its thread with the reason given here.
+These requests need no outside service. They are about Yuvomi's own pages and data, and the answer
+to each is *not this way*: the thread gave the reason or the route named here.
 
 - **A separate kiosk mode** with rotating panels ([#2887](https://github.com/ulsklyc/yuvomi/issues/2887)). A wall is open to everyone in
   the room, so budget figures, health curves and lab values do not belong there, and a second
@@ -423,7 +424,7 @@ answered in its thread with the reason given here.
 - **Overview tiles dragged to any size** ([D#966](https://github.com/ulsklyc/yuvomi/discussions/966)). The sizes stay a fixed set: Small, Wide,
   Tall and Square. Since v2.82.0 a tile is as tall as what it shows, with the chosen size as the
   upper limit, and a height dragged by hand would work against that. Tiles can be moved by dragging
-  the grip in "Customize".
+  the grip in "Customize". The rule is entry 24 in [DECISIONS.md](DECISIONS.md).
 - **A free-text unit in the pantry** ([#3276](https://github.com/ulsklyc/yuvomi/issues/3276)). It cannot be converted, it splits one
   product into several because a product is its name plus its unit, and it has no singular and
   plural in the other languages. The fixed list can still grow: tube, roll, box and portion came in
@@ -431,3 +432,9 @@ answered in its thread with the reason given here.
 - **HTML, SVG, audio and video files in Documents** ([D#3080](https://github.com/ulsklyc/yuvomi/discussions/3080)). HTML and SVG can carry
   scripts; an upload is held in memory as a whole, and media files would fill every backup. ODT, ODS
   and ODP can go in and are open as #3797. ZIP archives are not decided.
+- **An endpoint that sends a notification with free text** ([D#3461](https://github.com/ulsklyc/yuvomi/discussions/3461)). It would let whoever
+  holds the token write to everybody's phone, while a summary only repeats what the person can see
+  anyway. That summary, personal and at a time each member chooses, is open as #3798.
+- **Renaming "Kitchen"** ([D#1077](https://github.com/ulsklyc/yuvomi/discussions/1077)). The need behind it is the short way to the shopping
+  list, and Shopping as its own destination in the phone's bottom bar is open as #2919. Hiding
+  Meals, Recipes and Pantry in your own navigation gives a direct entry today.
