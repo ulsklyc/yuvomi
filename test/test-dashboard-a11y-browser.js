@@ -17,13 +17,17 @@
  *          (4b) das Wecken verschiebt die Startknoepfe nicht (der zweite Tipp
  *              traefe sonst einen anderen),
  *          (6) die Wieder-Einblenden-Chips messen am Zeiger dieselben 40px wie
- *              jedes andere Bedienelement des Anpassen-Modus.
+ *              jedes andere Bedienelement des Anpassen-Modus,
+ *          (7) am gekoppelten Display hakt ein Tipp auf eine Aufgabe ab, nachdem
+ *              die Person gewaehlt ist (#3475); die Wand eines Mitglieds bleibt
+ *              ein Bild.
  * Ausfuehren: npm run test:dashboard-a11y-browser (haengt an test:document-guards)
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, openPage, gotoRoute, settle, clickPastDeadTime, DEVICES, enterDashboardWall } from './document-guards-harness.js';
 
+/** @type {Awaited<ReturnType<typeof startHarness>>} */
 let harness;
 before(async () => { harness = await startHarness(); });
 after(async () => { await harness?.close(); });
@@ -295,4 +299,123 @@ test('(6) die Wieder-Einblenden-Chips messen am Zeiger 40px wie ihre Nachbarn', 
   const low = heights.filter((h) => h < 40);
   assert.deepEqual(low, [], 'Chips unter der Zielgroesse des Zeigers (--target-md)');
   await page.close();
+});
+
+// ---- (7) Ticking a task off on the wall of a paired display (#3475) ----
+
+/**
+ * The wall with two people and two tasks due today, seen by a paired display or by a member.
+ * @param {{ display: boolean }} viewer
+ */
+async function wallWithTasks({ display }) {
+  await harness.reset();
+  const page = await openPage(harness, { device: 'desktop', theme: 'light', locale: 'de' });
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1, hasTouch: true });
+  const answers = await page.evaluate(async () => {
+    const get = async (/** @type {string} */ path) => (await fetch(`/api/v1${path}`)).json();
+    localStorage.setItem('yuvomi-wall-mode', '1');
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    return { me: await get('/auth/me'), dashboard: await get('/dashboard'), today };
+  });
+  const leo = { id: 901, display_name: 'Leo Berg', avatar_color: '#7C3AED' };
+  const emma = { id: 902, display_name: 'Emma Berg', avatar_color: '#0E7490' };
+  const task = (/** @type {number} */ id, /** @type {string} */ title, /** @type {typeof leo} */ who) => ({ id, title, status: 'open', priority: 'none', visibility: 'all', due_date: answers.today, assigned_users: [who] });
+  /** @type {{ sent: any[], done: number[], status: number }} */
+  const state = { sent: [], done: [], status: 200 };
+  if (display) answers.me.user.access_scope = 'display';
+  const overview = () => {
+    const open = [task(71, 'Tisch decken', leo), task(72, 'Müll rausbringen', emma)].filter((x) => !state.done.includes(x.id));
+    return {
+      // The seeded day is full and the wall shows four rows: nothing but the two tasks here.
+      ...Object.fromEntries(Object.entries(answers.dashboard).map(([key, value]) => [key, Array.isArray(value) ? [] : value])),
+      users: [leo, emma], urgentTasks: open,
+      wallTasks: [leo, emma].map((who) => {
+        const mine = open.filter((x) => x.assigned_users[0].id === who.id);
+        return { user_id: who.id, open: mine.map(({ id, title, due_date }) => ({ id, title, due_date })), done: [], open_count: mine.length, done_count: 0 };
+      }),
+    };
+  };
+  page.__yuvomiRequestInterceptor = (/** @type {import('puppeteer').HTTPRequest} */ req) => {
+    const path = new URL(req.url()).pathname.replace('/api/v1', '');
+    const say = (/** @type {unknown} */ body, status = 200) => { req.respond({ status, contentType: 'application/json', body: JSON.stringify(body) }); return true; };
+    if (path === '/auth/me') return say(answers.me);
+    if (path === '/dashboard') return say(overview());
+    if (path === '/displays/people') return say({ data: [{ ...leo, can_tick_off: true }, { ...emma, can_tick_off: false }] });
+    if (/^\/tasks\/\d+\/status$/.test(path)) {
+      state.sent.push([req.method(), path, JSON.parse(String(req.postData()))]);
+      if (state.status !== 200) return say({ error: 'raw server text', code: state.status }, state.status);
+      state.done.push(Number(path.split('/')[2]));
+      return say({ data: { id: Number(path.split('/')[2]), status: 'done' } });
+    }
+    return false;
+  };
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.wall-program__list .wall-row--task', { timeout: 10000 });
+  await settle(page);
+  return { page, state };
+}
+
+/** @param {import('puppeteer').Page} page */
+async function leaveWall(page) {
+  await page.evaluate(() => localStorage.removeItem('yuvomi-wall-mode'));
+  await page.close();
+}
+
+const PROGRAM_ROW = '.wall-program__list .wall-row--task:has([data-task-id="71"])';
+const menuOpen = (/** @type {import('puppeteer').Page} */ page) => page.waitForFunction(() => document.querySelector('#wall-tick-menu')?.matches(':popover-open'));
+
+test('(7) paired display: a tap on a task asks who did it, writes for that person and shows the new day (#3475)', async () => {
+  const { page, state } = await wallWithTasks({ display: true });
+  await page.$eval('.wall', (/** @type {Element} */ w) => w.removeAttribute('data-wall-awake'));
+  // On the seal, not on the title: the whole row is the target.
+  await page.tap(`${PROGRAM_ROW} .wall-row__seal`);
+  await menuOpen(page);
+  const menu = await page.$eval('#wall-tick-menu', (/** @type {Element} */ el) => ({
+    question: el.querySelector('.popover-menu__label')?.textContent ?? '',
+    people: [...el.querySelectorAll('.popover-menu__item')].map((x) => String(x.textContent).trim()),
+  }));
+  assert.match(menu.question, /Tisch decken/, 'the menu names the task');
+  assert.deepEqual(menu.people, ['Leo Berg'], 'only who may tick off here');
+  assert.deepEqual(state.sent, [], 'the tap alone writes nothing');
+
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('#wall-tick-menu')?.matches(':popover-open'));
+  assert.ok(await page.$('.wall'), 'Escape closes the question, not the wall');
+
+  // The same task under the face.
+  const face = '.wall-who__task--tick:has([data-task-id="71"])';
+  const height = await page.$eval(face, (/** @type {Element} */ el) => el.getBoundingClientRect().height);
+  assert.ok(height >= 40, `the row under the face is ${height}px high`);
+  await page.tap(face);
+  await menuOpen(page);
+  await page.tap('#wall-tick-menu [data-id="901"]');
+  await page.waitForFunction(() => !document.querySelector('.wall [data-task-id="71"]'));
+  assert.deepEqual(state.sent, [['PATCH', '/tasks/71/status', { status: 'done', done_by_user_id: 901 }]]);
+  assert.match(await page.$eval('.toast', (/** @type {Element} */ el) => String(el.textContent)), /Leo Berg/);
+  assert.equal(await page.$('.toast__undo'), null, 'a display may not reopen a task');
+  assert.ok(await page.$('.wall [data-task-id="72"]'), 'the other task stays');
+  await leaveWall(page);
+});
+
+test('(7) paired display: a refused write says so in the words of the app and the task stays (#3475)', async () => {
+  const { page, state } = await wallWithTasks({ display: true });
+  state.status = 403;
+  await page.focus(`${PROGRAM_ROW} .wall-tick`);
+  await page.keyboard.press('Enter');
+  await menuOpen(page);
+  await page.click('#wall-tick-menu [data-id="901"]');
+  await page.waitForSelector('.toast');
+  assert.doesNotMatch(await page.$eval('.toast', (/** @type {Element} */ el) => String(el.textContent)), /raw server text/);
+  assert.ok(await page.$('.wall [data-task-id="71"]'));
+  await leaveWall(page);
+});
+
+test('(7) a wall in the session of a member stays a picture (#3475)', async () => {
+  const { page, state } = await wallWithTasks({ display: false });
+  assert.equal(await page.$('.wall .wall-tick'), null);
+  await page.tap('.wall-program__list .wall-row--task');
+  assert.equal(await page.$('#wall-tick-menu'), null);
+  assert.deepEqual(state.sent, []);
+  await leaveWall(page);
 });

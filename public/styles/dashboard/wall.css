@@ -588,6 +588,79 @@
   color: var(--color-text-tertiary);
 }
 
+/* ABHAKEN AM GEKOPPELTEN DISPLAY (#3475). Der Titel ist der Knopf, getroffen
+ * wird die ganze Zeile: ihr Knopf spannt sich ueber sie. */
+.wall-row--tick,
+.wall-who__task--tick {
+  position: relative;
+}
+
+.wall-tick {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wall-tick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+}
+
+.wall-tick:focus-visible {
+  outline: none;
+}
+
+.wall-tick:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.wall-row--tick:active,
+.wall-who__task--tick:active {
+  background-color: var(--color-surface-hover);
+}
+
+/* Die Frage nach der Person steht in der Groesse der Wand, nicht der eines
+ * Zeilenmenues: getippt wird im Stehen, mit einer Hand. */
+.wall-tick-menu .popover-menu__label {
+  font-size: var(--text-base);
+}
+
+.wall-tick-menu .popover-menu__item {
+  min-height: var(--target-lg);
+  font-size: var(--text-lg);
+}
+
+/* Der leere Kreis ist das Gegenstueck zum Haken des Erledigten darunter; er
+ * traegt die Farbe seiner Zeile und senkt sich nachts mit ihr. */
+.wall-who__task--tick {
+  min-height: var(--target-md);
+}
+
+.wall-who__task-open {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.wall-who__task--tick .wall-tick {
+  overflow: hidden;
+}
+
+.wall-who__task--tick .wall-who__task-title {
+  display: block;
+}
+
 /* Alles erledigt: die Marke am Gesicht traegt den Haken statt einer Zahl. */
 .wall-who__count--done {
   min-height: var(--space-8);
