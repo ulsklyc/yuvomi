@@ -12,6 +12,7 @@ import { inertOutside } from '/utils/background-inert.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { setHtml } from '../common.ts';
+import { closeOnBackdrop } from '/components/modal/backdrop.ts';
 
 /** Ein Treffer der Logo-Suche (`/budget/subscriptions/logo-search`). */
 interface LogoOption {
@@ -102,8 +103,8 @@ export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, on
       if (window.lucide) window.lucide.createIcons({ el: overlay });
     }
   };
+  closeOnBackdrop(overlay, close);
   overlay.addEventListener('click', (event: MouseEvent) => {
-    if (event.target === overlay) close();
     const option = (event.target as HTMLElement).closest<HTMLElement>('[data-logo-index]');
     if (!option) return;
     const selected = options[Number(option.dataset.logoIndex)];
