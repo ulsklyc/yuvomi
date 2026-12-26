@@ -7,11 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- **A dose taken now is stored in the household's time, not the device's** (#3705). On a device
-  outside the household's time zone, taking an as-needed dose could record it hours off, possibly on
-  the wrong day, and the "take again in" countdown read the gap in the wrong zone too.
-
 ## [2.103.0] - 2026-12-27
 
 ### Changed
