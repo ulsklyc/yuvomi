@@ -10,6 +10,7 @@
 // Im Browser loest './shared/timezone.ts' von '/i18n.js' aus auf dasselbe auf.
 import { zonedFields } from './shared/timezone.ts';
 import { resolveKoreanParticles } from './shared/korean-particles.ts';
+import { assetUrl } from './utils/asset-url.ts';
 
 /** A locale file: nested keys, the leaves are texts. */
 type Tree = Record<string, any>;
@@ -149,7 +150,7 @@ function resolveLocale(): string {
 
 /** Lade eine Locale-JSON-Datei */
 async function loadLocale(locale: string): Promise<Tree> {
-  const resp = await fetch(`/locales/${locale}.json`);
+  const resp = await fetch(assetUrl(`/locales/${locale}.json`));
   if (!resp.ok) throw new Error(`Failed to load locale: ${locale}`);
   return resp.json();
 }

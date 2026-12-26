@@ -410,7 +410,7 @@ test('das Haltezeichen hat eine Regel im globalen Blatt', () => {
 
 test('die Sprachdateien kommen mit dem Start und gleichzeitig', () => {
   assert.match(head, /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin \/>/, 'die Rueckfallsprache wird nicht vorab angefordert');
-  assert.match(readDist('index.html'), /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin\s*\/>/, 'die gebaute Fassung fragt die Rueckfallsprache nicht mehr unter ihrem Pfad an (markNonModuleTags in scripts/build/vite-plugins.ts)');
+  assert.match(readDist('index.html'), /<link rel="preload" href="\/locales\/de\.json\?v=[\w-]{12}" as="fetch" crossorigin\s*\/>/, 'die gebaute Fassung fragt die Rueckfallsprache nicht mehr unter ihrem Pfad an (markNonModuleTags in scripts/build/vite-plugins.ts)');
   const lang = read('lang-init.js');
   assert.match(lang, /hint\.rel = 'preload';[\s\S]*?hint\.as = 'fetch';[\s\S]*?hint\.crossOrigin = 'anonymous';[\s\S]*?'\/locales\/' \+ locale \+ '\.json'/);
   const i18n = read('i18n.ts');

@@ -11,16 +11,16 @@
  *     and the start page is preloaded at low priority behind the shell;
  *   - module list: dist/.vite/modules.json names every source module in the
  *     bundle (the copy-list guard and the third-party notices read it).
- * Abhaengigkeiten: node:child_process (git ls-files), node:fs, esbuild (CSS-Minify), ../build-third-party-notices.mjs, ./static-files.ts, vite (Typen)
+ * Abhaengigkeiten: node:child_process (git ls-files), node:fs, ../build-third-party-notices.mjs, ./static-files.ts, ./file-versions.ts (CSS-Minify), vite (Typen)
  */
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, sep } from 'node:path';
-import { transformSync as transformWithEsbuild } from 'esbuild';
 import type { Plugin } from 'vite';
 import { writeNotices } from '../build-third-party-notices.mjs';
-import { assertPartsHaveSheet, isStylePart, readStylesheet } from './css-parts.ts';
+import { assertPartsHaveSheet, isStylePart } from './css-parts.ts';
+import { renderStylesheet, versionHtml, versionedFiles, type VersionedFile } from './file-versions.ts';
 import { FACADES, NOT_COPIED, PACKAGE_COPIES, copyEntryFor } from './static-files.ts';
 
 const toPosix = (p: string): string => p.split(sep).join('/');
@@ -112,38 +112,38 @@ export function facadesPlugin(publicDir: string): Plugin {
   };
 }
 
-/** Copies COPY_LIST and PACKAGE_COPIES into the output directory; stylesheets are minified file by file, a cut one joined first. */
-export function staticCopyPlugin(publicDir: string): Plugin {
+/** The versioned files of public/ and the packages, as the build writes them (file-versions.ts). */
+export function versionedBuildFiles(publicDir: string): Map<string, VersionedFile> {
+  const fromPackages = packageFiles(join(publicDir, '..'));
+  return versionedFiles(publicDir, copiedFiles(publicDir), (rel) => {
+    const packageFile = fromPackages.get(rel);
+    return packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel));
+  });
+}
+
+/**
+ * Copies COPY_LIST and PACKAGE_COPIES into the output directory; stylesheets are minified file by file, a cut one joined first.
+ * `versioned`: the imports of a sheet name the versioned address (the default layout).
+ */
+export function staticCopyPlugin(publicDir: string, { versioned = false } = {}): Plugin {
   return {
     name: 'yuvomi:static-copy',
     apply: 'build',
     writeBundle(options) {
       const outDir = String(options.dir);
       const fromPackages = packageFiles(join(publicDir, '..'));
+      const files = versioned ? versionedBuildFiles(publicDir) : new Map<string, VersionedFile>();
       for (const rel of copiedFiles(publicDir)) {
         const target = join(outDir, rel);
         mkdirSync(dirname(target), { recursive: true });
+        const file = files.get(rel);
         if (rel.startsWith('styles/') && rel.endsWith('.css')) {
-          const name = rel.slice(rel.lastIndexOf('/') + 1);
-          // esbuild, not lightningcss (Vite's CSS minifier): lightningcss folds a
-          // hand-written pair `-webkit-backdrop-filter` + `backdrop-filter` into
-          // one line and shortens the @supports condition that names both, and
-          // merges and rewrites declarations elsewhere - 157 losses over the
-          // sheets, no glass in Chrome and Firefox (document-guards probe 12 on
-          // #2631). Safari 15.4, the floor, needs the prefix, the source keeps
-          // both lines by hand, and the minifier must touch neither. esbuild
-          // without a target and with whitespace minification only (its syntax
-          // minifier would still merge adjacent rules with equal bodies) drops
-          // comments and whitespace and nothing else; test:dist-css holds every
-          // declaration and @supports condition against the source.
-          const result = transformWithEsbuild(readStylesheet(join(publicDir, rel)), {
-            loader: 'css', minifyWhitespace: true, minifySyntax: false, charset: 'utf8', sourcemap: 'external', sourcefile: name,
-          });
-          writeFileSync(target, `${result.code.trimEnd()}\n/*# sourceMappingURL=${name}.map */\n`);
-          if (result.map) writeFileSync(`${target}.map`, result.map);
+          const sheet = file ? { code: file.content, map: file.map } : renderStylesheet(publicDir, rel);
+          writeFileSync(target, sheet.code);
+          if (sheet.map) writeFileSync(`${target}.map`, sheet.map);
         } else {
           const packageFile = fromPackages.get(rel);
-          writeFileSync(target, packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel)));
+          writeFileSync(target, file?.content ?? (packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel))));
         }
       }
     },
@@ -250,7 +250,8 @@ export function isPageEntry(pathBelowPages: string): boolean {
 }
 
 /**
- * Two additions to dist/index.html, both read from the finished bundle:
+ * Versioned addresses for the stylesheets, classic scripts and locale files of
+ * dist/index.html (file-versions.ts), and two additions read from the finished bundle:
  *   - `#yuvomi-page-urls`: the table "source path of a page -> built file". The
  *     router uses it only for `modulepreload`; loading a page goes through
  *     `import.meta.glob`. A JSON block is data, not a script: no CSP hash needed.
@@ -296,7 +297,7 @@ export function indexHtmlPlugin(publicDir: string, startPage: string): Plugin {
           }
         }
         return {
-          html,
+          html: versionHtml(html, versionedBuildFiles(publicDir)),
           tags: [
             ...order.map((file) => ({
               tag: 'link',

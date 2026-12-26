@@ -752,11 +752,11 @@ test('service worker knows every supported locale file', () => {
     .map((file) => file.replace(/\.json$/, ''))
     .sort();
   const appLocalesBlock = sw.match(/^self\.__LOCALES__ = (\[.*\]);$/m)?.[1] ?? '[]';
-  const knownLocales = /** @type {string[]} */ (JSON.parse(appLocalesBlock)).map((p) => p.replace(/^\/locales\/(.+)\.json$/, '$1')).sort();
+  const knownLocales = /** @type {string[]} */ (JSON.parse(appLocalesBlock)).map((p) => p.replace(/^\/locales\/(.+)\.json(?:\?v=[\w-]+)?$/, '$1')).sort();
 
   assert.deepEqual(supportedLocales.sort(), localeFiles, 'SUPPORTED_LOCALES must match public/locales/*.json');
   assert.deepEqual(knownLocales, supportedLocales.sort(), 'Service worker APP_LOCALES must list every supported locale');
-  assert.deepEqual(distPrecache().filter((p) => p.startsWith('/locales/')), ['/locales/de.json'], 'the fallback locale is precached, no other');
+  assert.deepEqual(distPrecache().filter((p) => p.startsWith('/locales/')).map((p) => p.split('?')[0]), ['/locales/de.json'], 'the fallback locale is precached, no other');
 });
 
 test('service worker release caches track package and deployment revisions and include the early locale bootstrap', () => {
@@ -774,7 +774,7 @@ test('service worker release caches track package and deployment revisions and i
   for (const cache of ['shell', 'locales', 'assets', 'api']) {
     assert.match(sw, new RegExp(`yuvomi-${cache}-\\$\\{CACHE_RELEASE\\}`));
   }
-  assert.ok(distPrecache().includes('/lang-init.js'), 'early lang/dir bootstrap must be available offline');
+  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/lang-init.js'), 'early lang/dir bootstrap must be available offline');
 });
 
 test('an announced update stops the router from loading further page modules (#616)', () => {
@@ -16643,7 +16643,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
     assert.ok(at !== -1 && at < html.indexOf('<script src="/theme-init.js"></script>'),
       `${doc} laedt /night-hours.js vor /theme-init.js`);
   }
-  assert.ok(distPrecache().includes('/night-hours.js'), 'im Precache des gebauten Service Workers');
+  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/night-hours.js'), 'im Precache des gebauten Service Workers');
   assert.ok(isPrecachedSource('/utils/night-hours.ts'), 'utils/night-hours.ts liegt in keinem precachten Chunk');
 });
 
@@ -23091,6 +23091,8 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
     document: { createElement: () => ({}), head: { appendChild: (l) => links.push(l) } },
     allRoutes: () => [{ path: '/tasks', page: '/pages/tasks.js', module: 'tasks' }, { path: '/notes', page: '/pages/notes.js', module: 'notes' }],
     moduleCache: new Map(),
+    // Ohne den Versionsblock des Builds bleibt die Adresse, wie sie ist (utils/asset-url.ts).
+    assetUrl: (/** @type {string} */ path) => path,
     // Im Build die gehashte Datei aus #yuvomi-page-urls (shell/router/page-loader.ts).
     pageModuleUrl: (/** @type {string} */ page) => `/assets${page}`,
     shellStale: false,

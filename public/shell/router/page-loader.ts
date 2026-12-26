@@ -3,6 +3,7 @@ import type { PageModule } from './state.ts';
 import { allRoutes } from './routes.ts';
 import { preloadStyleImports } from './page-style.ts';
 import { navItems } from './ports.ts';
+import { assetUrl } from '/utils/asset-url.ts';
 
 // --------------------------------------------------------
 // Modul-Cache: verhindert redundante dynamic imports bei Navigation
@@ -154,13 +155,13 @@ export function prefetchRoute(path: string | null | undefined, { now = false, pr
     _prefetchedStyles.add(cssHref);
     const link = document.createElement('link');
     // Die Startroute braucht ihr Blatt SOFORT (Critique R19): `prefetch` legte
-    // es nur in den HTTP-Cache, und weil Blaetter mit `no-cache` ausgeliefert
-    // werden, holte loadPageStyle() es gleich danach ein zweites Mal ueber die
+    // es nur in den HTTP-Cache, und solange Blaetter mit `no-cache` ausgeliefert
+    // wurden, holte loadPageStyle() es gleich danach ein zweites Mal ueber die
     // Leitung (gemessen: dashboard.css zweimal, 57 KB und eine Rundreise).
     // `preload` reicht die Antwort direkt an den <link rel="stylesheet"> weiter.
     link.rel = now ? 'preload' : 'prefetch';
     link.as = 'style';
-    link.href = cssHref;
+    link.href = assetUrl(cssHref);
     document.head.appendChild(link);
     // Die Startroute laedt ihre Importe gleich mit; beim Vorwaermen im
     // Leerlauf genuegt das, was loadPageStyle() beim Aufruf nachholt.

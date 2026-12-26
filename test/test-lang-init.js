@@ -46,9 +46,9 @@ function runLangInit(options = {}) {
  * Fuehrt lang-init.js mit einem <head> aus und liefert die Adressen der
  * Preload-Hinweise, die es anhaengt. `noPreload` setzt den Schalter
  * `data-no-locale-preload` am <html>, wie die statischen Seiten es tun (#2651).
- * @param {{ stored?: string | null, noPreload?: boolean }} [options]
+ * @param {{ stored?: string | null, noPreload?: boolean, versions?: string }} [options]
  */
-function preloadsOf({ stored = null, noPreload = false } = {}) {
+function preloadsOf({ stored = null, noPreload = false, versions = undefined } = {}) {
   /** @type {string[]} */
   const hrefs = [];
   const html = {
@@ -60,6 +60,7 @@ function preloadsOf({ stored = null, noPreload = false } = {}) {
     document: {
       documentElement: html,
       createElement: () => ({}),
+      getElementById: (/** @type {string} */ id) => (id === 'yuvomi-file-versions' && versions !== undefined ? { textContent: versions } : null),
       head: { appendChild: (/** @type {any} */ el) => { if (el.rel === 'preload') hrefs.push(el.href); } },
     },
     navigator: { languages: ['de'] },
@@ -68,6 +69,13 @@ function preloadsOf({ stored = null, noPreload = false } = {}) {
   runInContext(SRC, createContext(sandbox));
   return { lang: html.lang, hrefs };
 }
+
+test('the preload names the address i18n.js fetches: the version from the block of the build', () => {
+  const versions = '{"/locales/fr.json":"abcdefghijkl"}';
+  assert.deepEqual(preloadsOf({ stored: 'fr', versions }).hrefs, ['/locales/fr.json?v=abcdefghijkl']);
+  assert.deepEqual(preloadsOf({ stored: 'it', versions }).hrefs, ['/locales/it.json'], 'a language the block does not name');
+  assert.deepEqual(preloadsOf({ stored: 'fr', versions: 'not json' }).hrefs, ['/locales/fr.json'], 'a broken block costs nothing');
+});
 
 test('die Sprachdatei wird vorab angefordert - ausser die Seite schaltet es ab (#2651)', () => {
   assert.deepEqual(preloadsOf({ stored: 'fr' }), { lang: 'fr', hrefs: ['/locales/fr.json'] }, 'die App: Hinweis fuer fr');
@@ -350,4 +358,19 @@ test('lang-init.js loest `no` und `nn` wie i18n.js auf', () => {
   }
   assert.equal(runLangInit({ languages: ['nn-NO', 'de'] }), 'nb');
   assert.equal(runLangInit({ stored: 'de', languages: ['no'] }), 'de', 'die gemerkte Wahl gewinnt weiter');
+});
+
+test('utils/asset-url.ts and lang-init.js give one address for one file', async () => {
+  const versions = '{"/locales/fr.json":"abcdefghijkl","/styles/tasks.css":"mnopqrstuvwx","/x.css":"javascript:1"}';
+  /** @type {any} */ (globalThis).document = { getElementById: () => ({ textContent: versions }) };
+  try {
+    const { assetUrl } = await import('../public/utils/asset-url.ts');
+    assert.equal(assetUrl('/locales/fr.json'), preloadsOf({ stored: 'fr', versions }).hrefs[0]);
+    assert.equal(assetUrl('/styles/tasks.css'), '/styles/tasks.css?v=mnopqrstuvwx');
+    assert.equal(assetUrl('/api/v1/modules/assets/x/style.css'), '/api/v1/modules/assets/x/style.css');
+    assert.equal(assetUrl('/x.css'), '/x.css', 'only the form the build writes goes into an address');
+    assert.equal(assetUrl('constructor'), 'constructor');
+  } finally {
+    delete /** @type {any} */ (globalThis).document;
+  }
 });
