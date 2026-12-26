@@ -305,10 +305,10 @@ docker compose up -d
 
 Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or install on the host, not even Node.js; the image carries the built app.
 
-> **Pinning a version.** Every release is also published under its exact version (`2.102.0`, never
+> **Pinning a version.** Every release is also published under its exact version (`2.103.0`, never
 > moved). Two tags move: `2.102` follows the latest patch of that minor, `main` the current
 > development state. To pin production to a known-good release,
-> set `image: ghcr.io/ulsklyc/yuvomi:2.102.0` in your compose file and bump it
+> set `image: ghcr.io/ulsklyc/yuvomi:2.103.0` in your compose file and bump it
 > deliberately; `latest` always points at the newest release.
 >
 > **Going back to an earlier release** is the same move in reverse: pin the previous tag and
@@ -324,7 +324,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > image you are about to run is one GitHub built from a release tag of this repository:
 >
 > ```bash
-> cosign verify ghcr.io/ulsklyc/yuvomi:2.102.0 \
+> cosign verify ghcr.io/ulsklyc/yuvomi:2.103.0 \
 >   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 >   --certificate-identity-regexp '^https://github.com/ulsklyc/yuvomi/.github/workflows/docker-publish.yml@refs/tags/v'
 > ```
@@ -333,7 +333,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > anything else means the image is not one this repository released. The `main` tag is
 > signed too, under `refs/heads/main`, which the pattern above deliberately excludes. Tags
 > published before September 2026 carry no signature. Provenance and SBOM travel inside the
-> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.102.0 --format '{{ json .Provenance }}'`.
+> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.103.0 --format '{{ json .Provenance }}'`.
 
 > **Verify a release tarball.** Releases from November 2026 on also carry the app as a tarball,
 > `yuvomi-<version>-dist.tar.gz` (one top-level folder `yuvomi-<version>/`), next to a
@@ -398,7 +398,7 @@ docker compose logs -f
 You should see output like:
 
 ```
-yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Server running on port 3000 | Version 2.102.0"}
+yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Server running on port 3000 | Version 2.103.0"}
 yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Environment: production"}
 yuvomi  | {"ts":"...","level":"info","mod":"Sync","msg":"Auto-sync active every 15 minutes."}
 ```
@@ -1065,9 +1065,14 @@ the same kind, listed in the same table.
 > system, a NAS for the backups and an Immich server normally sit on the same LAN or Docker network
 > as Yuvomi, so blocking private targets by default would break virtually every existing connection.
 > Set a switch to `false` to enforce the same protection the other integrations have; only an
-> explicit `false` or `0` switches it on, so a typo leaves a working setup working. For the backup
-> and Immich, link-local addresses (`169.254.0.0/16`, `fe80::/10`), where cloud hosts serve their
-> credentials, are blocked in every setting.
+> explicit `false` or `0` switches it on, so a typo leaves a working setup working. For the backup,
+> Immich and the document management systems, link-local addresses (`169.254.0.0/16`, `fe80::/10`),
+> where cloud hosts serve their credentials, are blocked in every setting.
+>
+> **Connections that lead home.** A calendar, contact or document management server on a public
+> address cannot forward Yuvomi to an address in your home network. If yours does (split DNS, for
+> example), enter the home network address itself in the account. An account entered with `https://`
+> is never asked over `http://`.
 
 ### Google Calendar Sync (Optional)
 
@@ -1176,6 +1181,11 @@ One-way push **Yuvomi → Outlook.com** for personal Microsoft accounts (outlook
 | `APPLE_CALDAV_URL` | CalDAV server URL. Only needed for a server other than iCloud: name and password are enough to start the sync, in both directions | `https://caldav.icloud.com` | No |
 | `APPLE_USERNAME` | Apple ID email | - | No |
 | `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password (generate at [account.apple.com](https://account.apple.com/) > Sign-In and Security > App-Specific Passwords) | - | No |
+
+This connection uploads only events that everyone in the family can see. Private events and events
+for assignees only stay in Yuvomi. An event that is already in iCloud stays there when you limit who
+can see it; the event form offers to remove it. To have such events on your own devices, add your
+calendar server as a CalDAV account and choose it as the event's sync target.
 
 ### Sync
 
