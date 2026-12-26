@@ -42,6 +42,7 @@ documents are in English; where one is in German, the entry says so.
 ## What else is in this folder
 
 `docs/` is also the source of the website [yuvomi.cloud](https://yuvomi.cloud): GitHub Pages
-serves this folder as it is. The HTML pages, `assets/`, `fonts/`, `screenshots/`, `CNAME`,
+serves this folder as it is. The HTML pages, the logo and icon files, `assets/`, `fonts/`,
+`screenshots/`, `CNAME`,
 `robots.txt`, `sitemap.xml` and the two verification `.txt` files belong to it, so a file that
 is moved here changes a public address.

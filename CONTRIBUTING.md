@@ -55,7 +55,8 @@ Backend dependencies are evaluated case-by-case but must remain minimal. When in
 
 ### Prerequisites
 
-- Node.js 24.12 or newer (the database driver needs Node-API 10; `engines.node` in `package.json` is the single source)
+- Node.js 24.12 or a later 24.x, or 26 and newer (not 25; the database driver needs Node-API 10;
+  `engines.node` in `package.json` is the single source)
 - Git
 
 ### Getting started
@@ -171,7 +172,8 @@ up there, and the `/bin/sh` and process group parts of `test:restore-swap` and
 `npm run typecheck` runs `tsc --build` over five projects (`server/` with `scripts/`,
 `tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, its service
 worker in `public/tsconfig.sw.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
-`erasableSyntaxOnly` and `verbatimModuleSyntax`, and compares the diagnostics with
+`erasableSyntaxOnly` and `verbatimModuleSyntax` (the last two not in the two script projects, which
+hold plain JS), and compares the diagnostics with
 `tsc-baseline.json`, one count per file and error code. The baseline only sinks: a count that
 rises or a new key fails the check, in CI as a required job. A change that fixes types runs
 `node scripts/check-tsc-baseline.ts --update`, which writes back lower counts and nothing else;
@@ -210,8 +212,9 @@ lit escapes already (`LIT-ESC`); no second writer on an element given to `render
 `<template>`/`<textarea>`/contenteditable content), on a repeated attribute or as `value=` on
 `<input>` (`LIT-BINDING`).
 The same script runs dependency-cruiser with the layer rules in `.dependency-cruiser.mjs`: no
-import cycles; `services/`, `utils/`, `middleware/` and `mcp/` never import `routes/`; only four
-named files import `server/services/push.js`, and only that file imports `web-push`; the server
+import cycles; `services/`, `utils/`, `middleware/`, `mcp/` and `api/` never import `routes/`; only the
+files named in the rule `push-service-importers` import `server/services/push.js`, and only that
+file imports `web-push`; the server
 imports nothing from `public/` but `public/shared/` (it reads `public/locales/` as files);
 `public/` never imports `server/`.
 The rights rules keep the visibility rules and the module verdict in `server/authorize/`:
@@ -245,8 +248,7 @@ of `server/`), lists of people past `householdMemberSql()` (`PEOPLE-LIST`, `PEOP
 the latter when the query names `activeAccountSql()`), all five only as listed exceptions with
 their reason; `TASK-STATUS` (a write of `tasks.status` without `syncTaskCompletion()` after it)
 and `CAL-UPLOAD-FLAG` (an UPDATE that makes an event a mirror without `color_modified`), hard;
-and `GERMAN-TEXT` (a German sentence or field name that goes into an API answer), a debt that
-only sinks.
+and `GERMAN-TEXT` (a German sentence or field name that goes into an API answer), hard as well.
 knip (`knip.json`) adds dead code: files no entry point reaches, exports nobody imports, an export
 under two names, packages imported but not listed and listed but not used. Its entry points are the
 server, the router and pages, the three facades, the classic scripts the HTML pages load, the two
@@ -260,7 +262,7 @@ a rule does, not what it replaced. A stylesheet that is split or renamed takes i
 along like any other key (see below): the counts move to the new paths by hand, split across the
 files where the blocks land, and their sum does not rise. In the same job zizmor
 audits `.github/`; a finding that stays is listed in `.github/zizmor.yml` with its reason, per file
-and audit.
+and audit. actionlint checks the workflow syntax there as well.
 Each pattern rule (a tag such as `TX-DRIVER`, the start of its message) is an oxlint rule of its
 own, `yv/<tag in lower case>`, which `scripts/oxlint-tags.mjs` registers as ESLint's
 `no-restricted-syntax`; the baseline still keys it as `no-restricted-syntax/<TAG>`.
@@ -284,8 +286,8 @@ names `no-restricted-syntax` or a pattern rule (`yv/...`) is a hard finding. A f
 along by hand: move them to the new path in `lint-baseline.json` with the same or lower counts.
 
 The `ERROR-TEXT` rule (no text of an exception in a response, see [Backend](#backend)), the
-`RIGHTS-SQL` rule (a write, never a read) and the `RIGHTS-ROW` rule (a write filter or data
-upkeep, never a read rule) keep a list
+`RIGHTS-SQL` rule (a write, never a read), the `RIGHTS-ROW` rule (a write filter or data
+upkeep, never a read rule) and the other rules in `REASONED` of `scripts/check-lint-baseline.ts` keep a list
 of exceptions rather than a debt list: each of its baseline keys needs a reason of at least twenty
 characters under the same key in `lint-baseline-reasons.json` - why the text is our own and behind
 which gate. A reason without a baseline key fails as well, and `--update` drops the reason of a key
@@ -607,7 +609,9 @@ contributors could not see them. They are enforced by `npm run test:frontend-aud
 authority - this section describes what those guards check, it does not replace them.
 
 - **One reading measure per page, and it hangs on the page.** A page declares its width role
-  (`page-measure--narrow` and friends), which sets `--page-measure`; carriers like `.list-group`
+  (one composition mode, `app-page--reading` and friends, see
+  [PAGE-COMPOSITION.md](docs/PAGE-COMPOSITION.md)), which sets `--page-measure`; carriers like
+  `.list-group`
   read that variable instead of carrying a width of their own. A carrier that sets its own width
   makes the page's measure a suggestion.
 - **The clearance under fixed shell surfaces belongs to whatever actually scrolls.** The app has two
