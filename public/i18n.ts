@@ -40,7 +40,11 @@ const VALID_TIME_FORMATS = ['24h', '12h'];
 
 let currentLocale = DEFAULT_LOCALE;
 let translations: Tree = {};
-let fallbackTranslations: Tree = {};
+/** The German file, or null while nothing has needed it. */
+let fallbackTranslations: Tree | null = null;
+// The build writes every German text a language lacks into its shipped file and
+// marks it so (scripts/build/locale-files.ts). Source files (npm run dev) are unmarked.
+const COMPLETE_MARK = '_complete';
 /** Third-party bundles: moduleId -> { defaultLocale, trees: { [locale]: nested } } */
 let extensionLocaleStore: Record<string, ExtensionBundle> = Object.create(null);
 let i18nReady = false;
@@ -154,25 +158,29 @@ async function loadLocale(locale: string): Promise<Tree> {
   return resp.json();
 }
 
+async function loadFallback(): Promise<Tree> {
+  return (fallbackTranslations ??= await loadLocale(DEFAULT_LOCALE));
+}
+
+/** A file together with what its missing keys need: German, unless the file is complete. */
+async function loadWithFallback(locale: string): Promise<Tree> {
+  if (locale === DEFAULT_LOCALE) return loadFallback();
+  const tree = await loadLocale(locale);
+  if (!tree[COMPLETE_MARK]) await loadFallback();
+  return tree;
+}
+
 /** Initialisierung - einmal beim App-Start aufrufen */
 export async function initI18n() {
   currentLocale = resolveLocale();
-  // Beide Dateien GLEICHZEITIG (Critique R19): nacheinander kostete jeder
-  // Sprache ausser Deutsch eine ganze Rundreise vor dem ersten Bild. Der leere
-  // catch haelt eine fehlgeschlagene eigene Datei still, solange noch auf die
-  // Rueckfallsprache gewartet wird; der Fehler kommt unten beim await an.
-  const own = currentLocale !== DEFAULT_LOCALE ? loadLocale(currentLocale) : null;
-  own?.catch(() => {});
-  fallbackTranslations = await loadLocale(DEFAULT_LOCALE);
-  if (own) {
-    try {
-      translations = await own;
-    } catch {
-      translations = fallbackTranslations;
-      currentLocale = DEFAULT_LOCALE;
-    }
-  } else {
-    translations = fallbackTranslations;
+  // Ein Start holt nur die eigene Datei; die deutsche erst, wenn sie fehlt
+  // oder die eigene nicht kommt.
+  fallbackTranslations = null;
+  try {
+    translations = await loadWithFallback(currentLocale);
+  } catch {
+    translations = await loadFallback();
+    currentLocale = DEFAULT_LOCALE;
   }
   applyDocumentLocale(currentLocale);
   keepLocaleOffline(currentLocale);
@@ -227,9 +235,7 @@ let requestedLocale: string | null = null;
 export async function setLocale(locale: string): Promise<void> {
   if (!SUPPORTED_LOCALES.includes(locale)) return;
   requestedLocale = locale;
-  const loaded = locale === DEFAULT_LOCALE
-    ? fallbackTranslations
-    : await loadLocale(locale);
+  const loaded = await loadWithFallback(locale);
   if (requestedLocale !== locale) return;
   localStorage.setItem(STORAGE_KEY, locale);
   currentLocale = locale;
@@ -242,7 +248,7 @@ export async function setLocale(locale: string): Promise<void> {
 }
 
 /** Hilfsfunktion: Dot-Notation in verschachteltem Objekt auflösen */
-function resolve(obj: Tree, key: string): any {
+function resolve(obj: Tree | null, key: string): any {
   return key.split('.').reduce((o: any, k) => (o != null ? o[k] : undefined), obj);
 }
 

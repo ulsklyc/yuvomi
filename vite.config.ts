@@ -23,6 +23,7 @@ import {
   modulesIndexHtmlPlugin,
   staticCopyPlugin,
 } from './scripts/build/vite-plugins.ts';
+import { localeFilesPlugin } from './scripts/build/locale-files.ts';
 import { serviceWorkerPlugin } from './scripts/build/service-worker.ts';
 
 const repoRoot = fileURLToPath(new URL('.', import.meta.url));
@@ -86,6 +87,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
     resolve: { preserveSymlinks: true },
     plugins: modulesLayout ? [
       staticCopyPlugin(publicDir),
+      localeFilesPlugin(publicDir),
       modulesIndexHtmlPlugin(publicDir),
       moduleListPlugin(repoRoot),
       serviceWorkerPlugin(repoRoot, publicDir),
@@ -95,6 +97,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       nonModuleTagsPlugin(),
       facadesPlugin(publicDir),
       staticCopyPlugin(publicDir),
+      localeFilesPlugin(publicDir),
       indexHtmlPlugin(publicDir, 'pages/dashboard/index.ts'),
       moduleListPlugin(repoRoot),
       serviceWorkerPlugin(repoRoot, publicDir),

@@ -408,15 +408,16 @@ test('das Haltezeichen hat eine Regel im globalen Blatt', () => {
 // 3. Sprache
 // --------------------------------------------------------
 
-test('die Sprachdateien kommen mit dem Start und gleichzeitig', () => {
-  assert.match(head, /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin \/>/, 'die Rueckfallsprache wird nicht vorab angefordert');
-  assert.match(readDist('index.html'), /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin\s*\/>/, 'die gebaute Fassung fragt die Rueckfallsprache nicht mehr unter ihrem Pfad an (markNonModuleTags in scripts/build/vite-plugins.ts)');
+test('die eigene Sprachdatei kommt mit dem Start, die deutsche nicht daneben', () => {
+  // Die gebaute Datei jeder Sprache ist vollstaendig (scripts/build/locale-files.ts):
+  // ein Vorablink auf de.json kostete jede andere Sprache 100 KB.
+  assert.doesNotMatch(head, /locales\/de\.json/);
+  assert.doesNotMatch(readDist('index.html'), /locales\/de\.json/);
   const lang = read('lang-init.js');
   assert.match(lang, /hint\.rel = 'preload';[\s\S]*?hint\.as = 'fetch';[\s\S]*?hint\.crossOrigin = 'anonymous';[\s\S]*?'\/locales\/' \+ locale \+ '\.json'/);
-  const i18n = read('i18n.ts');
-  const init = i18n.slice(i18n.indexOf('export async function initI18n'), i18n.indexOf('export function whenI18nReady'));
-  assert.ok(init.indexOf('loadLocale(currentLocale)') < init.indexOf('await loadLocale(DEFAULT_LOCALE)'),
-    'die eigene Sprache wird erst nach der Rueckfallsprache angefragt - eine Rundreise mehr fuer jede Sprache ausser Deutsch');
+  for (const file of readdirSync(new URL('../dist/locales/', import.meta.url))) {
+    if (file !== 'de.json') assert.equal(JSON.parse(readDist(`locales/${file}`))._complete, true, `${file} ist nicht als vollstaendig markiert`);
+  }
 });
 
 /*
