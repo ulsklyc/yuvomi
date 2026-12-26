@@ -63,6 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs across the whole row before it closes. Undo is offered as before.
 
 ### Fixed
+- **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
+  in Health and the row of today's birthday now show the same surface under the pointer as every
+  other row, and today's birthday also shows the press. On a phone-sized window the details button
+  of a document darkens its label under the pointer.
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
   the back gesture closed "Select document" and then reported that something went wrong. It now
   closes the picker like "Cancel" does and leaves the attachments as they were.

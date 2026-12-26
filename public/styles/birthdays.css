@@ -92,6 +92,14 @@
   background: color-mix(in srgb, var(--module-accent) var(--tint-surface), var(--color-surface));
 }
 
+/* Under the pointer the row takes the shared surface (list-row.css, `.list-row:hover`) like every other
+ * one; the press comes from there too (#3704). */
+@media (hover: hover) {
+  .birthday-item--today:hover {
+    background-color: revert-layer;
+  }
+}
+
 /* Die Auswahl der Spaltenform (layout.css, `.split-view [data-md-id].is-selected`)
  * steht in `@layer components`. Aus `@layer pages`
  * gewaenne die Heute-Flaeche gegen sie - `revert-layer` gibt der

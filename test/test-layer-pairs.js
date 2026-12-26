@@ -148,3 +148,31 @@ test('without color-mix() a note of the overview keeps no shadow under the point
   assert.match(String(shadow(false)), /inset/, 'reach: the fallback applies');
   assert.equal(shadow(true), 'none');
 });
+
+// --------------------------------------------------------
+// #3704: four rows and one button answered the pointer with nothing, or with their resting look
+// --------------------------------------------------------
+
+test('#3704: an activity row and a prevention row show the hover ground of every row', () => {
+  for (const row of ['health-activity-row', 'health-prevention-row']) {
+    shows('health', `<ul><li class="list-row ${row}"></li></ul>`, 'li', ['hover'], 'background-color', 'var(--color-surface-hover)');
+    assert.equal(sheetsOf('health').value(elementOf(`<ul><li class="list-row ${row}"></li></ul>`, 'li'), 'background-color', { env: DESKTOP }), null, `${row} has no ground of its own at rest`);
+  }
+});
+
+test('#3704: the row of a birthday today shows the hover ground and the press ground', () => {
+  const row = '<article class="list-row birthday-item birthday-item--today" data-md-id="1"></article>';
+  shows('birthdays', row, 'article', ['hover'], 'background-color', 'var(--color-surface-hover)');
+  shows('birthdays', row, 'article', ['active'], 'background-color', 'var(--color-surface-hover)');
+  shows('birthdays', row, 'article', ['active'], 'transition-duration', 'var(--duration-2xs)');
+  const rest = sheetsOf('birthdays').value(elementOf(row, 'article'), 'background-color', { env: DESKTOP });
+  assert.match(String(rest), /color-mix/, 'at rest the tint of the day stays');
+});
+
+test('#3704: the info button of a document darkens under the pointer on the phone too', () => {
+  const button = '<button class="btn btn--ghost btn--sm document-viewer__info-toggle"></button>';
+  for (const env of [PHONE, { ...PHONE, viewport: 639 }]) {
+    shows('documents', button, 'button', [], 'color', 'var(--color-text-secondary)', env);
+    shows('documents', button, 'button', ['hover'], 'color', 'var(--color-text-primary)', env);
+  }
+});

@@ -1084,7 +1084,8 @@
   .today-cockpit-card--group,
   .today-cockpit__more--link,
   .quick-link-tile,
-  .widget__link
+  .widget__link,
+  .birthday-item--today
 ):active:not(:has(:is(a, button, input, select, textarea, label, summary, [role="button"], [role="checkbox"], [role="switch"]):not(.u-row-title):active)):not(.swipe-row--swiping *):not([class*="--done"], [class*="--checked"], [class*="--archived"], [class*="--paused"], [class*="--inactive"], [class*="--completed"]) {
   background-color: var(--color-surface-hover);
   transition-duration: var(--duration-2xs);
