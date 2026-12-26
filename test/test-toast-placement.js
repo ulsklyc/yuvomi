@@ -1,13 +1,13 @@
 /**
- * Modul: Toast-Lage ueber offenen Dialogen (#1160) - reine Platzierung + Dialog-Register
- * Zweck: Zwei Zusagen von public/utils/toast-placement.ts, die ohne Browser
- *        pruefbar sind.
+ * Modul: Toast-Lage ueber offenen Dialogen (#1160) - Platzierung und Material
+ * Zweck: was public/utils/toast-placement.ts zusagt und ohne Browser
+ *        pruefbar ist.
  *   1. Die Lage, die `chooseToastPlacement` waehlt, liegt IMMER ganz im Bild
  *      (innerhalb der Sicherheitszonen), und sie verdeckt keine Bedienleiste,
  *      solange es irgendeine Lage gibt, die keine verdeckt.
- *   2. Jeder Dialog der App ist hier eingetragen, samt dem Weg, auf dem die
- *      Platzierung seine Bedienleisten findet (Allowlist: ein neuer Dialog ist
- *      rot, bis jemand sagt, wo seine Knoepfe sitzen).
+ *   2. An jedem Dialog, den die Abzuege des Seiten-Golden-Masters zeichnen,
+ *      weicht der Stapel jedem Knopf und jeder Kopf- und Fussleiste.
+ *   3. Das Material von Toast und Sammelpille, ausgerechnet an der Kaskade.
  * Ausfuehren: npm run test:toast-placement
  *
  * ANLASS (Review an #1421): ein Vollbild-Dialog ohne ausgezeichnete Leisten bei
@@ -22,16 +22,16 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
-  chooseToastPlacement, persistentToastMustYield, placeToastStack, KEEPOUT_SELECTOR, listColumnDock,
+  chooseToastPlacement, persistentToastMustYield, placeToastStack, listColumnDock,
+  ACTION_ZONE_SELECTOR, DIALOG_SELECTOR, KEEPOUT_SELECTOR, PANE_SELECTOR, YIELD_SELECTOR,
 } from '../public/utils/toast-placement.ts';
-import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.ts';
-import { eachRule } from './css-rules.js';
-import { appSources } from './app-sources.js';
-import { routerSource } from './page-files.js';
-import { readFileSync } from './read-source.js';
+import { DESKTOP, PHONE as PHONE_ENV, elementOf, parseHtml, px, splitTop } from './css-cascade.js';
+import { MODERN, THEMES, color, eachTheme } from './css-color.js';
+import { appCss, masters, nameOf, snapshot, withShell } from './drawn-app.js';
+import { composite, contrastRatio, luminance } from './text-contrast.js';
+
+const shellCss = appCss();
 
 const box = (top, left, width, height) => ({
   top, left, width, height, right: left + width, bottom: top + height,
@@ -273,164 +273,75 @@ test('jede Geometrie: im Bild, und keine Bedienleiste verdeckt, wo es eine freie
 });
 
 // ------------------------------------------------------------------
-// Das Dialog-Register
+// Jeder gezeichnete Dialog der App
 // ------------------------------------------------------------------
 
 /*
- * JEDER DIALOG DER APP, IN QUELLTEXT-REIHENFOLGE JE DATEI, UND WELCHE LEISTEN ER
- * AUSZEICHNET - gebunden an ihre Klassen, nicht an eine Zahl:
- *
- * `bars`: die Klassen der Elemente, die `data-dialog-actions` tragen (eigene
- *   Kopf- und Fusszeilen). Genau diese, nicht mehr und nicht weniger.
- * `panel`: modal-panel-Leisten, die im Abschnitt stehen muessen; baut ein
- *   Helfer sie, nennt `via` ihn.
- * `none`: ein Dialog ohne Leisten - nur mit Grund (`why`).
- *
- * Seit dem Ersatz-Review an #1421 haengt der Schutz NICHT mehr am Register: die
- * Platzierung nimmt jeden sichtbaren Knopf eines Dialogs immer dazu, und ein
- * fehlendes Auszeichnen bricht nichts mehr. Das Register haelt fest, was
- * ausgezeichnet IST, damit eine Leiste ihre Auszeichnung nicht still verliert.
- *
- * Drei Runden am Review zu #1421 fuehrten hierher. Der Rundgang stand als
- * modal-panel und wurde uebersprungen; dann zaehlte die Pruefung je Datei (zwei
- * Leisten, ein Dialog - eine davon zu loeschen blieb gruen); dann je Dialog, aber
- * als Zahl, und eine Attrappe `<span data-dialog-actions>` hielt sie. Jetzt
- * gehoert zu jedem Dialog der Abschnitt ab seiner Rolle bis zur naechsten, und
- * darin muessen genau die genannten Klassen die Auszeichnung tragen.
- *
- * Eine Denylist ("diese Dialoge sind schlecht") sagte zu jedem neuen Dialog JA.
- * Diese Liste sagt NEIN, bis er hier steht.
+ * JEDER DIALOG, DEN DIE ABZUEGE DES SEITEN-GOLDEN-MASTERS ZEICHNEN, und an jedem seiner Knoepfe das echte
+ * `placeToastStack`: steht der Stapel auf ihm, weicht er. Bis R8 stand hier ein Register, das den Quelltext
+ * jedes Dialogs nach `data-dialog-actions` absuchte. Seit dem Ersatz-Review an #1421 haengt der Schutz nicht
+ * mehr an dieser Auszeichnung, sondern an jedem sichtbaren Knopf - gemessen wird darum er. Klick und Bild
+ * misst test:toast-dialog-browser.
  */
-const DIALOG_REGISTRY = {
-  'public/components/modal/dialog.ts': [{ panel: ['modal-panel__header'] }],
-  // Der Fuss kommt aus detail-view/footer.ts; dass er im Popover die Klasse traegt, misst test:detail-view-browser.
-  'public/components/detail-view/popover.ts': [{ none: true, why: 'Leseansicht am Ausloeser: der Fuss (modal-panel__footer) kommt fertig aus detail-view/footer.ts' }],
-  'public/components/document-attach.ts': [{ bars: ['doc-attach-picker__header', 'doc-attach-picker__footer'] }],
-  'public/components/datepicker/index.ts': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
-  'public/pages/budget/dialogs/entry-form.ts': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],
-  // Das eigene Filter-Popover des Kalenders ist seit D2 (Critique 2026-10-16)
-  // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.ts).
-  'public/pages/calendar/icon-picker.ts': [{ panel: ['modal-panel__header'] }],
-  'public/pages/dashboard/onboarding.ts': [{ bars: ['onboarding-actions'] }],
-  'public/pages/documents/dialogs/dms-link.ts': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
-  'public/pages/inventory/dialogs/booking-picker.ts': [{ bars: ['inventory-booking-picker__header', 'inventory-booking-picker__nav', 'inventory-booking-picker__role-footer'] }],
-  'public/pages/subscriptions/dialogs/logo-picker.ts': [{ bars: ['subscriptions-logo-picker-head', 'subscriptions-logo-search'] }],
-  // R17 (E13): das Filter-Popover am Desktop baut das Filterblatt selbst, fuer
-  // jedes Modul, das es am Knopf oeffnet (Aufgaben, Kalender). Inhalt und Fuss
-  // sind die des Blatts.
-  'public/utils/filter-sheet.ts': [
-    { none: true, why: 'Filter-Popover: Haken und Fuss kommen fertig aus dem Filterblatt, ausgezeichnet wird nichts eigenes' },
-  ],
-  'public/shell/router/app-shell.ts': [
-    { none: true, why: 'Mehr-Blatt: Navigation ohne Kopf- und Fusszeile, seine Links sind selbst die Leisten' },
-    { none: true, why: 'Suche: Feld und Treffer sind selbst die Leisten' },
-    // Der Tastenkuerzel-Dialog (showHelpModal) baut seit R20 (Schritt D) kein
-    // eigenes Panel mehr: er laeuft ueber openModal() und ist damit ein Dialog
-    // von modal.js, dessen modal-panel__header dort steht. Dass er dabei
-    // bleibt, haelt der Test unter dem Register.
-  ],
-};
 
-const MARK = /data-dialog-actions|dataset\.dialogActions\s*=/g;
-const MODAL_PANEL_ZONE = /modal-panel__header|modal-panel__footer|modal-actions/;
-// Ein Attribut-Selektor (`[role="dialog"]`) FRAGT nach Dialogen, er baut
-// keinen: das Popover der Leseansicht laesst so Klicks in einer anderen Ebene
-// durch (Re-Kritik 2026-09-28, E2) und zaehlte sonst als zweiter Dialog.
-// Seit D7 baut das geteilte Modal ein natives `<dialog ...>` - die Rolle ist
-// dort implizit und steht als kein Attribut im Markup, der Dialog zaehlt aber.
-const DIALOG_ROLE = /(?<!\[)role="dialog"|setAttribute\(\s*'role'\s*,\s*'dialog'\s*\)|<dialog\s/g;
-
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
-
-/** Quelltext ohne Kommentare: ein Kommentar baut keinen Dialog und zeichnet nichts aus. */
-function code(file) {
-  return (file === 'router' ? routerSource() : readFileSync(join(ROOT, file), 'utf8'))
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
-}
-
-/** Je Dialog der Abschnitt ab seiner Rolle bis zur naechsten; davor der Vorlauf. */
-function dialogSections(source) {
-  const starts = [...source.matchAll(DIALOG_ROLE)].map((m) => m.index);
-  return {
-    lead: source.slice(0, starts[0] ?? source.length),
-    sections: starts.map((start, i) => source.slice(start, starts[i + 1] ?? source.length)),
-  };
-}
-
-const countMarks = (text) => (text.match(MARK) || []).length;
-
+/** Die Dialoge eines Abzugs mit ihren Knoepfen; ein Dialog in einem anderen zaehlt fuer sich. */
+const DIALOGS = 'dialog, [role="dialog"]';
+const CONTROLS = 'button, a[href], summary, [role="button"]';
 /**
- * Die Klassen der Elemente, die in einem Abschnitt `data-dialog-actions`
- * tragen - aus dem Markup (`<div class="x" data-dialog-actions>`) und aus der
- * DOM-API (`el.className = 'x'; el.dataset.dialogActions = ''`). Ein Element
- * ohne Klasse heisst `(ohne Klasse)` und passt damit zu keinem Eintrag.
+ * Kopf und Fuss eines Dialogs an ihrem BEM-Namen, sofern sie bedient werden; ein Kopf, der nur den Titel
+ * traegt (Symbolwahl), nimmt keinen Klick. Knopfgruppen darin schuetzt der einzelne Knopf. @param {any} el
  */
-function markedBars(section) {
-  const bars = [];
-  for (const [tag] of section.matchAll(/<[a-z][\w-]*\b[^>]*\bdata-dialog-actions\b[^>]*>/g)) {
-    const cls = tag.match(/\bclass="([^"]*)"/)?.[1].trim().split(/\s+/)[0];
-    bars.push(cls || '(ohne Klasse)');
-  }
-  for (const [, variable] of section.matchAll(/\b(\w+)\.dataset\.dialogActions\s*=/g)) {
-    const cls = section.match(new RegExp(`\\b${variable}\\.className\\s*=\\s*'([^']*)'`))?.[1].trim().split(/\s+/)[0];
-    bars.push(cls || '(ohne Klasse)');
-  }
-  return bars.sort();
-}
+const isBar = (el) => el.querySelector(CONTROLS) && /(?:^|\s)[\w-]+__(?:header|footer)(?:\s|$)/.test(el.className);
 
-test('jeder Dialog der App steht im Register, mit dem Weg zu seinen Knoepfen', () => {
-  const found = {};
-  // toast-placement.js liest Rolle und Auszeichnung als Selektoren, es baut keinen Dialog.
-  for (const path of appSources().filter((f) => !f.endsWith('/toast-placement.ts')).map((f) => join(ROOT, 'public', f))) {
-    const file = relative(ROOT, path).split(sep).join('/');
-    const count = dialogSections(code(file)).sections.length;
-    if (count) found[file] = count;
-  }
-  const expected = Object.fromEntries(Object.entries(DIALOG_REGISTRY).map(([k, v]) => [k, v.length]));
-  assert.deepEqual(found, expected,
-    'ein Dialog kam dazu oder fiel weg - im Register eintragen und sagen, wo seine Knoepfe sitzen');
+test('jeder Selektor, an dem die Platzierung Dialog, Leiste und Detailspalte erkennt, trifft etwas Gezeichnetes', async () => {
+  const drawn = await masters(() => true);
+  // `.modal-actions` tragen Rueckfragen (Serie, Ordner loeschen), die kein Abzug zeigt.
+  const parts = splitTop([DIALOG_SELECTOR, PANE_SELECTOR, ACTION_ZONE_SELECTOR, YIELD_SELECTOR].join(', ')).filter((part) => part !== '.modal-actions');
+  assert.deepEqual(parts.filter((part) => !drawn.some((m) => m.root.querySelector(part))), [], 'ein Selektor ohne Ziel schuetzt nichts mehr');
 });
 
-test('jeder Dialog zeichnet genau die Leisten aus, die das Register nennt - nach Klasse', () => {
-  for (const [file, entries] of Object.entries(DIALOG_REGISTRY)) {
-    const source = code(file);
-    const { lead, sections } = dialogSections(source);
-    assert.equal(countMarks(lead), 0, `${file}: data-dialog-actions vor dem ersten Dialog gehoert zu keinem`);
-    entries.forEach((entry, i) => {
-      const section = sections[i] ?? '';
-      const label = `${file}, Dialog ${i + 1}`;
-      assert.deepEqual(markedBars(section), [...(entry.bars ?? [])].sort(),
-        `${label}: diese Elemente tragen data-dialog-actions - das Register nennt andere`);
-      for (const cls of entry.panel ?? []) {
-        if (entry.via) {
-          assert.ok(section.includes(entry.via), `${label}: ruft ${entry.via} nicht auf`);
-          assert.ok(source.includes(cls), `${label}: ${entry.via} baut keine ${cls}`);
-        } else {
-          assert.ok(section.includes(cls), `${label}: als ${cls} gefuehrt, aber ohne diese Leiste`);
+test('jeder gezeichnete Dialog: der Stapel weicht jedem Knopf und jeder Kopf- und Fussleiste', async () => {
+  const seen = new Set();
+  let [controls, bars] = [0, 0];
+  for (const { page, state, root } of await masters(() => true)) {
+    const drawn = /** @type {any} */ (root);
+    const body = drawn.querySelector('body');
+    for (const dialog of drawn.querySelectorAll(DIALOGS)) {
+      // Das Mehr-Blatt weicht nicht dem Stapel, der Stapel weicht ihm ganz (R21, unten).
+      // `.dialog-surface` (Symbolwahl, Avatar-Zuschnitt) oeffnet sich selbst in der Top-Layer, ueber dem Dialog,
+      // in dem der Stapel zu Gast ist (modal/top-layer.ts): dort liegt der Stapel darunter, nie darauf.
+      if (dialog.matches(`${YIELD_SELECTOR}, .dialog-surface`) || dialog.closest('[hidden], [inert]')) continue;
+      const own = [...dialog.descendants()].filter((/** @type {any} */ el) => el.closest(DIALOGS) === dialog && !el.closest('[hidden]') && (el.matches(CONTROLS) || isBar(el)));
+      const key = `${dialog.className}|${own.map((/** @type {any} */ el) => `${el.tag}.${el.className}`).sort().join()}`;
+      if (!own.length || seen.has(key)) continue;
+      seen.add(key);
+      for (const target of own) {
+        // Nur dieses eine Ziel ist zu sehen: kein Nachbar haelt es zufaellig mit frei.
+        // Der Dialog ist fast bildhoch: ueber und unter ihm passt kein Stapel, es entscheidet nur die Zone.
+        const spot = box(600, 560, 160, 40);
+        const tall = box(40, 340, 600, 720);
+        const rects = new Map([[dialog, tall], [target, spot]]);
+        // Eine Leiste zaehlt als ganze Flaeche, nicht nur an ihrem Knopf: der steht hier anderswo.
+        if (!target.matches(CONTROLS)) rects.set(target.querySelector(CONTROLS), box(60, 610, 24, 24));
+        const panel = dialog.querySelector('.modal-panel');
+        if (panel) rects.set(panel, tall);
+        for (const el of [body, ...body.descendants()]) {
+          el.getBoundingClientRect = () => rects.get(el) ?? box(0, 0, 0, 0);
+          el.getClientRects = () => (rects.has(el) ? [rects.get(el)] : []);
+          el.checkVisibility = () => rects.has(el);
         }
+        const stack = new FakeEl('div', { rect: box(590, 450, 380, 66) }).add(new FakeEl('div', { cls: 'toast', rect: box(590, 450, 380, 66) }));
+        const decision = withDom({ body }, () => placeToastStack(stack));
+        const where = `${page}/${state}: ${nameOf(target)} in ${nameOf(dialog)}`;
+        assert.ok(decision, `${where}: der Stapel bleibt darauf stehen`);
+        const width = parseFloat(stack.props.get('--toast-dock-width'));
+        const center = parseFloat(stack.props.get('--toast-dock-center'));
+        assert.ok(!intersects(box(decision.top, center - width / 2, width, 66), spot), `${where}: er liegt noch darauf`);
+        if (target.matches(CONTROLS)) controls += 1; else bars += 1;
       }
-      if (entry.none) assert.ok(entry.why, `${label}: ein Dialog ohne Leisten braucht einen Grund`);
-    });
+    }
   }
-  // Und keine Auszeichnung ausserhalb des Registers.
-  // toast-placement.js liest Rolle und Auszeichnung als Selektoren, es baut keinen Dialog.
-  for (const path of appSources().filter((f) => !f.endsWith('/toast-placement.ts')).map((f) => join(ROOT, 'public', f))) {
-    const file = relative(ROOT, path).split(sep).join('/');
-    if (DIALOG_REGISTRY[file]) continue;
-    assert.equal(countMarks(code(file)), 0, `${file}: traegt data-dialog-actions, baut aber keinen registrierten Dialog`);
-  }
-});
-
-test('der Tastenkuerzel-Dialog laeuft ueber den geteilten Dialog, nicht ueber ein eigenes Panel', () => {
-  const source = code('router');
-  const start = source.indexOf('function showHelpModal(');
-  assert.ok(start >= 0, 'showHelpModal fehlt in shell/router/shortcuts.ts');
-  const next = source.slice(start + 1).search(/\nfunction |\nasync function |\nexport /);
-  const body = source.slice(start, next < 0 ? undefined : start + 1 + next);
-  assert.ok(body.includes('openModal('), 'showHelpModal ruft openModal nicht auf');
-  assert.equal((body.match(DIALOG_ROLE) || []).length, 0,
-    'showHelpModal baut wieder eine eigene Dialog-Rolle - im Register als eigener Dialog des Routers eintragen');
+  assert.ok(seen.size >= 40 && controls >= 200 && bars >= 40, `Reichweite: ${seen.size} Dialoge, ${controls} Knoepfe, ${bars} Leisten`);
 });
 
 // --------------------------------------------------------
@@ -473,27 +384,35 @@ test('M14: ein dauerhafter Toast weicht, sobald seine Lage den Dialog beruehrt',
   assert.equal(persistentToastMustYield({ ...lage4, decision: null }), true);
 });
 
-test('M14: die Toast-Lage nimmt dauerhafte Toasts zurueck, statt sie ueber dem Dialog stehen zu lassen', () => {
-  const src = readFileSync(new URL('../public/utils/toast-placement.ts', import.meta.url), 'utf8');
-  const fn = src.slice(src.indexOf('export function placeToastStack'), src.indexOf('export function watchToastPlacement'));
-  assert.match(fn, /querySelectorAll\(PERSISTENT_TOAST_SELECTOR\)/, 'die Lage kennt die dauerhaften Toasts');
-  assert.match(fn, /persistentToastMustYield\(/, 'und fragt, ob sie weichen muessen');
-  assert.match(fn, /toast\.classList\.add\('toast--tucked'\);\s*toast\.inert = true;/,
-    'zurueckgenommen wie beim Einklappen: unsichtbar und inert, nicht entfernt');
-  assert.ok(PERSISTENT_TOAST_SELECTOR.split(',').map((x) => x.trim()).includes('.toast--reminder'),
-    'die Erinnerung ist ein dauerhafter Toast');
+test('M14: ueber einem Dialog nimmt die Lage die Erinnerung zurueck, eine gewoehnliche Meldung bleibt', () => {
+  for (const reminder of [true, false]) {
+    const sheet = box(89, 13, 364, 755);
+    const dialog = new FakeEl('div', { attrs: { role: 'dialog', 'aria-modal': 'true' }, rect: sheet })
+      .add(new FakeEl('header', { cls: 'modal-panel__header', rect: box(89, 13, 364, 70) }), new FakeEl('button', { rect: box(690, 29, 332, 48) }));
+    const toast = new FakeEl('div', { cls: reminder ? 'toast toast--reminder' : 'toast', rect: box(686, 16, 358, 66) });
+    const stack = new FakeEl('div', { rect: box(686, 16, 358, 66) }).add(toast);
+    const body = new FakeEl('body').add(dialog, stack);
+    const decision = withDom({ body }, () => placeToastStack(stack), PHONE);
+    assert.equal(toast.classList.contains('toast--tucked'), reminder, 'zurueckgenommen wie beim Einklappen');
+    assert.equal(toast.inert, reminder, 'unsichtbar heisst auch unerreichbar');
+    assert.equal(toast.parentElement, stack, 'nicht entfernt: mit dem Schliessen steht sie wieder da');
+    assert.equal(decision == null, reminder);
+  }
 });
 
 test('M14: mobil ist die Erinnerung eine Zeile in Zielgroesse, der Kicker bleibt vorgelesen', () => {
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const mobile = [...eachRule(css)].filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a)));
-  const body = (sel) => mobile.find((r) => r.selector.trim() === sel)?.body ?? '';
-  assert.match(body('.toast.toast--reminder'), /padding-block:\s*0/);
-  assert.match(body('.toast--reminder .toast__reminder-text'), /min-height:\s*var\(--target-base\)/,
-    'die Hoehe ist die Treffflaeche des Knopfs, der die Erinnerung oeffnet');
-  const kicker = body('.toast--reminder .toast__reminder-text strong');
-  assert.match(kicker, /clip:\s*rect\(0,\s*0,\s*0,\s*0\)/);
-  assert.doesNotMatch(kicker, /display:\s*none/);
+  const doc = parseHtml('<html><body><div class="toast toast--reminder"><button class="toast__reminder-text"><strong>x</strong><span>y</span></button></div></body></html>');
+  const [toast, text, kicker] = ['.toast', '.toast__reminder-text', 'strong'].map((sel) => elementOf(doc, sel));
+  const get = (/** @type {any} */ el, /** @type {any} */ prop, env = PHONE_ENV) => shellCss.value(el, prop, { env });
+  const pad = ['padding-block-start', 'padding-block-end'].map((prop) => px(get(toast, prop) ?? '0'));
+  assert.deepEqual(pad, [0, 0], 'das Polster traegt die Treffflaeche');
+  assert.equal(px(get(text, 'min-height')), px(shellCss.resolve('var(--target-base)', text, { env: PHONE_ENV })), 'die Hoehe ist die Treffflaeche des Knopfs, der die Erinnerung oeffnet');
+  // Weggeschnitten, nicht ausgeblendet: der Screenreader liest ihn weiter.
+  assert.match(`${get(kicker, 'clip')} ${get(kicker, 'clip-path')}`, /rect\(0, ?0, ?0, ?0\)|inset\(50%\)/);
+  assert.equal(get(kicker, 'position'), 'absolute');
+  assert.notEqual(get(kicker, 'display'), 'none');
+  assert.notEqual(get(kicker, 'visibility'), 'hidden');
+  assert.doesNotMatch(String(get(kicker, 'clip', DESKTOP)), /rect/, 'am Desktop steht er da');
 });
 
 // --------------------------------------------------------
@@ -507,65 +426,27 @@ test('M14: mobil ist die Erinnerung eine Zeile in Zielgroesse, der Kicker bleibt
 // backdrop-filter -, ist das Shell-Material, nie die Erfolgsfarbe; die Farbe
 // sitzt am Icon. Fehler behalten ihre Vollflaeche.
 
-const STYLE_ORDER = ['tokens.css', 'layout.css', 'glass.css'];
-
-/** Passt ein Selektorteil auf <div class="toast toast--{tone}"> (nur die letzte Stufe)? */
-function matchesToast(part, tone) {
-  const last = part.trim().split(/\s+|>|\+|~/).filter(Boolean).pop() ?? '';
-  const nots = [...last.matchAll(/:not\(([^)]*)\)/g)].map((m) => m[1].trim());
-  const base = last.replace(/:not\([^)]*\)/g, '');
-  const classes = [...base.matchAll(/\.([\w-]+)/g)].map((m) => m[1]);
-  if (!classes.length || base.replace(/\.[\w-]+/g, '') !== '') return false;
-  const own = new Set(['toast', `toast--${tone}`]);
-  if (!classes.every((c) => own.has(c))) return false;
-  return !nots.some((n) => own.has(n.replace(/^\./, '')));
-}
-
-const specificity = (part) => {
-  const last = part.trim().split(/\s+|>|\+|~/).filter(Boolean).pop() ?? '';
-  return (last.match(/\.[\w-]+/g) ?? []).length;
+/** Eine Flaeche des Stapels samt Icon im Dokument, mit ihrer Umgebung. @param {string} cls */
+const surface = (cls) => {
+  const doc = parseHtml(`<html><body><div class="shell-bottom-stack"><div class="${cls}"><i class="toast__icon"></i><span>x</span></div></div></body></html>`);
+  return { html: elementOf(doc, 'html'), el: elementOf(doc, `.${cls.split(' ').join('.')}`), icon: elementOf(doc, '.toast__icon') };
 };
-
-/** Der Hintergrund, der fuer einen Toast des Tons gewinnt. */
-function winningBackground(tone, { supportsBlur }) {
-  let best = null;
-  let order = 0;
-  for (const file of STYLE_ORDER) {
-    const css = readFileSync(new URL(`../public/styles/${file}`, import.meta.url), 'utf8');
-    for (const rule of eachRule(css)) {
-      order += 1;
-      if (rule.at.some((a) => /@media/.test(a))) continue; // Nutzervorlieben (Kontrast, Transparenz) sind eigene Faelle
-      if (rule.at.some((a) => /@supports/.test(a)) && !supportsBlur) continue;
-      const decl = rule.body.match(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/);
-      if (!decl) continue;
-      for (const part of rule.selector.split(',')) {
-        if (!matchesToast(part, tone)) continue;
-        const spec = specificity(part);
-        if (!best || spec > best.spec || (spec === best.spec && order >= best.order)) {
-          best = { spec, order, value: decl[1].trim(), where: `${file}: ${part.trim()}` };
-        }
-      }
-    }
-  }
-  return best;
-}
+/** Mit Glas und ohne: ein Browser ohne `backdrop-filter` nimmt den opaken Rueckfall. */
+const BROWSERS = { 'mit backdrop-filter': MODERN, 'ohne backdrop-filter': { ...MODERN, supports: (/** @type {string} */ c) => !/backdrop-filter/.test(c) } };
 
 test('ein Erfolgs-Toast steht auf dem Shell-Material, das Gruen traegt das Icon', () => {
-  for (const supportsBlur of [true, false]) {
-    const success = winningBackground('success', { supportsBlur });
-    assert.ok(success, 'keine Flaeche fuer den Erfolgs-Toast gefunden - der Guard waere blind');
-    assert.doesNotMatch(success.value, /--color-success/, `Vollflaeche (${success.where}, backdrop ${supportsBlur})`);
-    assert.match(success.value, /--toast-bg/, `nicht das Shell-Material (${success.where})`);
-    const danger = winningBackground('danger', { supportsBlur });
-    assert.match(danger?.value ?? '', /--color-danger/, 'ein Fehler bleibt eine deutliche Flaeche');
+  for (const [browser, base] of Object.entries(BROWSERS)) {
+    const [plain, success, danger] = ['toast', 'toast toast--success', 'toast toast--danger'].map(surface);
+    for (const { name, scheme } of THEMES.filter((t) => !t.choice)) {
+      const env = { ...base, media: { ...base.media, 'prefers-color-scheme': scheme } };
+      const bg = (/** @type {any} */ s) => shellCss.value(s.el, 'background-color', { env });
+      const where = `${name}, ${browser}`;
+      assert.equal(bg(success), bg(plain), `${where}: dieselbe Flaeche wie jede Meldung`);
+      assert.notDeepEqual(color(bg(danger)).slice(0, 3), color(bg(plain)).slice(0, 3), `${where}: ein Fehler bleibt eine deutliche Flaeche`);
+      const [r, g, b] = color(shellCss.value(success.icon, 'color', { env }));
+      assert.ok(g > r && g > b, `${where}: das Haekchen traegt die Erfolgsfarbe (${r}, ${g}, ${b})`);
+    }
   }
-  const glass = readFileSync(new URL('../public/styles/glass.css', import.meta.url), 'utf8');
-  const icon = [...eachRule(glass)].find((r) => r.selector.trim() === '.toast--success .toast__icon');
-  assert.match(icon?.body ?? '', /color:\s*var\(--shell-success-ink\)/, 'das Haekchen traegt die Erfolgsfarbe');
-  const tokens = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  // Seit R16 ist das Material in beiden Themes dunkel: EINE Tinte fuer beide
-  // (die Gegendrehung #0B6B2B fuer den hellen Dunkelmodus-Grund ist entfallen).
-  assert.equal((tokens.match(/--_shell-success-ink:/g) ?? []).length, 1, 'eine Erfolgstinte fuer beide Themes');
 });
 
 // --------------------------------------------------------
@@ -591,6 +472,7 @@ function parseSelector(selector) {
 }
 
 class FakeEl {
+  /** @param {string} tag @param {{ cls?: string, attrs?: Record<string, string>, rect?: any, overflow?: string }} [options] */
   constructor(tag, { cls = '', attrs = {}, rect = null, overflow = 'visible' } = {}) {
     this.tagName = tag.toUpperCase();
     this.cls = new Set(cls.split(' ').filter(Boolean));
@@ -929,81 +811,36 @@ test('#1917: unter einem modalen Dialog zaehlen die Sperrzonen nicht', () => {
 /*
  * Toast und Sammelaktions-Pille standen auf --neutral-800, und das wird im
  * Dunkelmodus hell (#E7E2DA): "Gespeichert" war die hellste Flaeche im Bild.
- * Gerechnet wird aus tokens.css selbst - je Thema die Kette der Variablen bis
- * zum Hexwert, Dunkel per Vorliebe UND per Wahl. Die Zusage: dunkel ist der
- * Grund nie heller als --color-surface-raised, und Schrift und Tinten halten
- * ihren Kontrast gegen den opaken Token UND gegen die 90-%-Glasmischung ueber
- * der Buehne und ueber reinem Weiss (einem Foto darunter).
+ * Die Zusage, je Theme (dunkel per Vorliebe UND per Wahl), mit und ohne Glas: der
+ * Grund ist nie heller als --color-surface-raised, und Schrift und Tinten halten
+ * ihren Kontrast opak, ueber der Buehne und ueber reinem Weiss (einem Foto darunter).
  */
-function tokenScopes() {
-  const css = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const decls = (rule) => Object.fromEntries([...rule.body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);?/g)].map((m) => [m[1], m[2].trim()]));
-  const rules = [...eachRule(css)];
-  const root = Object.assign({}, ...rules.filter((r) => r.selector.trim() === ':root' && !r.at.length).map(decls));
-  const darkPref = rules.filter((r) => r.selector.trim() === ':root:not([data-theme="light"])'
-    && r.at.some((a) => /prefers-color-scheme:\s*dark/.test(a))).map(decls);
-  const darkPick = rules.filter((r) => r.selector.trim() === '[data-theme="dark"]').map(decls);
-  assert.ok(darkPref.length && darkPick.length, 'die beiden Dunkel-Bloecke nicht gefunden - der Guard waere blind');
-  return {
-    light: root,
-    'dunkel per Vorliebe': { ...root, ...Object.assign({}, ...darkPref) },
-    'dunkel per Wahl': { ...root, ...Object.assign({}, ...darkPick) },
-  };
-}
-
-function resolveHex(scope, name, depth = 0) {
-  const value = scope[name];
-  assert.ok(value, `${name} fehlt`);
-  assert.ok(depth < 10, `${name}: Kette zu tief`);
-  const ref = value.match(/^var\((--[\w-]+)\)$/);
-  if (ref) return resolveHex(scope, ref[1], depth + 1);
-  assert.match(value, /^#[0-9a-f]{6}$/i, `${name} = ${value} ist kein Hexwert`);
-  return value;
-}
-
-const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const luminance = (c) => {
-  const [r, g, b] = c.map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a, b) => {
-  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
-  return (x + 0.05) / (y + 0.05);
-};
-const over = (top, under, alpha) => top.map((v, i) => Math.round(v * alpha + under[i] * (1 - alpha)));
-
 test('A1 P2-2: der Toast ist im Dunkeln nicht die hellste Flaeche, und alles darauf bleibt lesbar', () => {
-  for (const [theme, scope] of Object.entries(tokenScopes())) {
-    const bg = rgb(resolveHex(scope, '--_toast-bg'));
-    if (theme !== 'light') {
-      const raised = rgb(resolveHex(scope, '--_color-surface-raised'));
-      assert.ok(luminance(bg) <= luminance(raised) + 1e-9,
-        `${theme}: der Toast (${resolveHex(scope, '--_toast-bg')}) ist heller als --color-surface-raised`);
-    }
-    const stage = rgb(resolveHex(scope, '--_neutral-100'));
-    const grounds = { opak: bg, 'Glas ueber der Buehne': over(bg, stage, 0.9), 'Glas ueber Weiss': over(bg, [255, 255, 255], 0.9) };
-    for (const [where, ground] of Object.entries(grounds)) {
-      const need = [['--_toast-text', 4.5], ['--_toast-text-secondary', 4.5], ['--_shell-danger-ink', 4.5], ['--_shell-success-ink', 3]];
-      for (const [token, min] of need) {
-        const ratio = contrast(rgb(resolveHex(scope, token)), ground);
-        assert.ok(ratio >= min, `${theme}, ${where}: ${token} nur ${ratio.toFixed(2)}:1`);
-      }
+  for (const [browser, base] of Object.entries(BROWSERS)) {
+    for (const cls of ['toast', 'toast toast--success', 'list-bulkbar']) {
+      const { html, el, icon } = surface(cls);
+      eachTheme(html, base, (env, theme) => {
+        const state = snapshot();
+        const read = (/** @type {string} */ value, node = el) => color(shellCss.resolve(value, node, { env, state }));
+        const own = color(shellCss.value(el, 'background-color', { env, state }));
+        const where = `${cls}, ${theme}, ${browser}`;
+        if (theme !== 'hell') {
+          assert.ok(luminance(own) <= luminance(read('var(--color-surface-raised)')) + 1e-9, `${where}: heller als --color-surface-raised`);
+        }
+        // In ganzen Kanaelen, wie der Schirm sie zeigt.
+        const over = (/** @type {number[]} */ under) => composite(own, under).map(Math.round);
+        const grounds = { opak: own.slice(0, 3), 'ueber der Buehne': over(read('var(--color-bg)')), 'ueber einem weissen Foto': over([255, 255, 255]) };
+        const inks = [['Schrift', color(shellCss.value(el, 'color', { env, state })), 4.5], ['Nebenschrift', read('var(--toast-text-secondary)'), 4.5],
+          ['Gefahr', read('var(--shell-danger-ink)'), 4.5], ...(/success/.test(cls) ? [['Haekchen', color(shellCss.value(icon, 'color', { env, state })), 3]] : [])];
+        for (const [on, ground] of Object.entries(grounds)) {
+          for (const [name, ink, min] of /** @type {[string, number[], number][]} */ (inks)) {
+            const ratio = contrastRatio(composite(ink, ground), ground);
+            assert.ok(ratio >= min, `${where}, ${on}: ${name} nur ${ratio.toFixed(2)}:1`);
+          }
+        }
+      });
     }
   }
-  // Und die Flaechen lesen es: Toast und Pille, mit und ohne Glas.
-  const layout = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const glass = readFileSync(new URL('../public/styles/glass.css', import.meta.url), 'utf8');
-  for (const [css, sel] of [[layout, '.toast'], [layout, '.list-bulkbar'], [glass, '.toast.toast--success']]) {
-    const body = [...eachRule(css)].filter((r) => !r.at.length && r.selector.trim() === sel).map((r) => r.body).join(';');
-    assert.match(body, /background-color:\s*var\(--toast-bg\)/, `${sel}: nicht auf dem Shell-Material`);
-    assert.match(body, /(?:^|;|\s)color:\s*var\(--toast-text\)/, `${sel}: nicht mit der Shell-Schrift`);
-  }
-  const shell = [...eachRule(glass)].filter((r) => /\.toast:not\(\.toast--danger\)/.test(r.selector));
-  assert.ok(shell.length >= 2, 'Glas und Reduced-Transparency-Fallback');
-  for (const rule of shell) assert.match(rule.body, /var\(--toast-bg\)/, `${rule.at.join(' ')}: nicht auf --toast-bg`);
 });
 
 // Critique R21 (gemessen 390x844): ueber dem offenen Mehr-Blatt (32-764) gab es
@@ -1012,7 +849,6 @@ test('A1 P2-2: der Toast ist im Dunkeln nicht die hellste Flaeche, und alles dar
 // Stapel ganz - zurueckgenommen, inert, Frist angehalten - und kommt mit dem
 // Schliessen wieder.
 test('R21: vor dem offenen Mehr-Blatt weicht der Stapel ganz und kommt mit dem Schliessen wieder', async () => {
-  const { placeToastStack, YIELD_SELECTOR } = await import('../public/utils/toast-placement.ts');
   const events = [];
   const classes = new Set(['toast']);
   const toast = {
@@ -1054,6 +890,5 @@ test('R21: vor dem offenen Mehr-Blatt weicht der Stapel ganz und kommt mit dem S
   } finally {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
   }
-  const router = routerSource();
-  assert.match(router, /moreSheet\.dataset\.toastYield = '';/, 'das Mehr-Blatt ist keine Flaeche, vor der der Stapel weicht');
+  await withShell({}, ({ $ }) => assert.ok($('.more-sheet').matches(YIELD_SELECTOR), 'das Mehr-Blatt ist keine Flaeche, vor der der Stapel weicht'));
 });

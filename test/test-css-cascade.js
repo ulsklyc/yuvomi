@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { elementOf, stylesheet } from './css-cascade.js';
+import { DESKTOP, elementOf, stylesheet } from './css-cascade.js';
 
 const el = () => elementOf('<div id="i" class="t u"></div>', '.t');
 /** @param {string} css @param {string} [prop] */
@@ -64,4 +64,19 @@ test('eine Custom Property mit offenem var() ist ungueltig: dann gilt der Rueckf
   const css = '.t { --a: var(--nirgends) 2px; width: var(--a, 1px) }';
   assert.equal(value(css), '1px');
   assert.equal(value('.t { --leer: ; --a: var(--leer) 2px; width: var(--a, 1px) }')?.trim(), '2px', 'leer ist gueltig, das ist nicht dasselbe wie nicht gesetzt');
+});
+
+test('eine supports-Funktion beantwortet jede Bedingung einzeln, not/and/or rechnen damit', () => {
+  const css = stylesheet('probe.css', `@layer pages { .t { width: 1px }
+    @supports (height: 1dvh) { .t { width: 2px } }
+    @supports not (translate: 0) { .t { height: 3px } }
+    @supports (height: 1dvh) and (translate: 0) { .t { color: red } }
+    @supports (height: 1dvh) or (translate: 0) { .t { color: blue } } }`);
+  const ask = (/** @type {string[]} */ ...known) => {
+    const env = { ...DESKTOP, supports: (/** @type {string} */ c) => known.some((k) => c.includes(k)) };
+    return ['width', 'height', 'color'].map((prop) => css.value(el(), prop, { env }));
+  };
+  assert.deepEqual(ask(), ['1px', '3px', null]);
+  assert.deepEqual(ask('dvh'), ['2px', '3px', 'blue']);
+  assert.deepEqual(ask('dvh', 'translate'), ['2px', null, 'blue']);
 });
