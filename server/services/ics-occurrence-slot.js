@@ -153,7 +153,7 @@ export function exceptionSlotProp(/** @type {SeriesRow} */ master, /** @type {st
  * Same notation as `eventDateTimeFields()` gives its DTSTART: a zone that is
  * UTC under another name counts as none there, so it does here.
  *
- * @param {ReturnType<typeof import('../db.js').get>} conn
+ * @param {{ prepare: (sql: string) => { all: (...params: any[]) => any[] } }} conn
  * @param {{ id: number, start_datetime: string, all_day: number|boolean, tzid?: string|null, recurrence_rule?: string|null }} event
  * @param {string|null} [householdZone]
  * @returns {string[]}
