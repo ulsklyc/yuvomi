@@ -3675,3 +3675,312 @@ test('4S: ein abgelaufener syncToken (410) wird verworfen, der naechste Lauf gle
   assert.deepEqual(lists.map((p) => p.syncToken ?? null), ['stale', null], 'danach ein voller Abgleich ohne Token');
   assert.equal(token(), 'fresh');
 });
+
+// ── #3762: EXDATEs fuer geloeschte Vorkommen an Google senden ───────────────────
+
+function setHouseholdTz(/** @type {string|null} */ tz) {
+  if (tz === null) db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+  else db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('household_timezone', ?)").run(tz);
+}
+
+function insertException(/** @type {number} */ eventId, /** @type {string} */ key) {
+  db.prepare('INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, ?)').run(eventId, key);
+}
+
+/** @param {Record<string, any>} fields */
+function insertLocalSeries(fields = {}) {
+  const f = {
+    title: 'Wochentermin',
+    start_datetime: '2035-03-03T09:00',
+    end_datetime: '2035-03-03T10:00',
+    all_day: 0,
+    recurrence_rule: 'FREQ=WEEKLY;COUNT=4',
+    tzid: null,
+    target_google_calendar_id: 'family',
+    series_authored: 1,
+    ...fields,
+  };
+  const r = db.prepare(`
+    INSERT INTO calendar_events
+      (title, start_datetime, end_datetime, all_day, recurrence_rule, tzid,
+       external_source, target_google_calendar_id, series_authored, created_by)
+    VALUES (@title, @start_datetime, @end_datetime, @all_day, @recurrence_rule, @tzid,
+       'local', @target_google_calendar_id, @series_authored, 1)
+  `).run(f);
+  return reload(r.lastInsertRowid);
+}
+
+test('#3762: Upload und spaeteres Update einer eigenen Wochenserie senden und behalten EXDATE', async () => {
+  reset();
+  setHouseholdTz('Europe/Berlin');
+  try {
+    __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
+    const series = insertLocalSeries({ recurrence_rule: 'FREQ=WEEKLY;COUNT=4' });
+    insertException(series.id, '2035-03-10T09:00:00');
+
+    // Direkter Aufruf wie im Ticket gemessen.
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, series)).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20350310T090000'],
+    );
+
+    // 1. Erst-Upload (events.insert).
+    const calendar = fakeSyncCalendar('Europe/Berlin');
+    await flushOutbound({ createCalendar: /** @type {any} */ (() => calendar) });
+    assert.equal(calendar.inserts.length, 1);
+    assert.deepEqual(
+      calendar.inserts[0].requestBody.recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20350310T090000'],
+    );
+
+    // 2. Inbound-Echo bringt denselben Tag noch einmal als YYYY-MM-DD (exdatesOf)
+    // und setzt series_authored u. U. auf 0 (Google liefert Offset-Zeitstempel).
+    const calRefId = __test.upsertExternalCalendar(db, 'google', 'family', 'Family', '#4285F4');
+    __test.upsertGoogleEvents(db, [{
+      id: 'created-1',
+      status: 'confirmed',
+      summary: 'Wochentermin',
+      start: { dateTime: '2035-03-03T09:00:00+01:00', timeZone: 'Europe/Berlin' },
+      end: { dateTime: '2035-03-03T10:00:00+01:00', timeZone: 'Europe/Berlin' },
+      recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20350310T090000'],
+    }], calRefId, '#4285F4', {}, { calTimeZone: 'Europe/Berlin' });
+
+    // 3. Spaetere Bearbeitung in Yuvomi (events.patch) darf das EXDATE weder
+    // verlieren noch doppelt senden.
+    db.prepare("UPDATE calendar_events SET title = 'Wochentermin neu', outbound_dirty = 1 WHERE id = ?").run(series.id);
+    /** @type {any[]} */
+    const patches = [];
+    const patchCal = fakeSyncCalendar('Europe/Berlin');
+    patchCal.events.patch = /** @type {any} */ (async (/** @type {any} */ params) => {
+      patches.push(params);
+      return { data: {} };
+    });
+    await __test.processPendingUpdates(db, /** @type {any} */ (patchCal), {});
+    assert.equal(patches.length, 1);
+    assert.deepEqual(
+      patches[0].requestBody.recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20350310T090000'],
+    );
+  } finally {
+    setHouseholdTz(null);
+  }
+});
+
+test('#3762: Ganztags-Serie sendet sortierte, deduplizierte EXDATE;VALUE=DATE-Eintraege', () => {
+  reset();
+  setHouseholdTz('Europe/Berlin');
+  try {
+    const series = insertLocalSeries({
+      all_day: 1,
+      start_datetime: '2035-03-03',
+      end_datetime: '2035-03-03',
+      recurrence_rule: 'FREQ=WEEKLY;COUNT=5',
+    });
+    insertException(series.id, '2035-03-24');
+    insertException(series.id, '2035-03-10');
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, series)).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=5', 'EXDATE;VALUE=DATE:20350310,20350324'],
+    );
+  } finally {
+    setHouseholdTz(null);
+  }
+});
+
+test('#3762: getimte EXDATEs beachten Zeitzone, UTC und DST-Wechsel und sind sortiert', () => {
+  reset();
+  // 1. Europe/Berlin ueber Fruehjahrs-Umstellung (2035-03-25): Wanduhr bleibt 09:00.
+  setHouseholdTz('Europe/Berlin');
+  try {
+    const berlin = insertLocalSeries({
+      start_datetime: '2035-03-18T09:00',
+      end_datetime: '2035-03-18T10:00',
+      recurrence_rule: 'FREQ=WEEKLY;COUNT=4',
+      tzid: 'Europe/Berlin',
+    });
+    // Winter (08:00Z) und Sommer (07:00Z) in umgekehrter Einfuegereihenfolge.
+    insertException(berlin.id, '2035-04-01T07:00:00Z');
+    insertException(berlin.id, '2035-03-25T07:00:00Z');
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, berlin, {}, 'Europe/Berlin')).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20350325T090000,20350401T090000'],
+    );
+
+    // Fruehjahrs-Luecke (2035-03-25T02:30 gibt es in Berlin nicht -> 03:30 CEST).
+    const gap = insertLocalSeries({
+      start_datetime: '2035-03-18T02:30',
+      end_datetime: '2035-03-18T03:00',
+      recurrence_rule: 'FREQ=WEEKLY;COUNT=3',
+      tzid: 'Europe/Berlin',
+    });
+    insertException(gap.id, '2035-03-25');
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, gap, {}, 'Europe/Berlin')).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=3', 'EXDATE;TZID=Europe/Berlin:20350325T033000'],
+    );
+
+    // Herbst-Doppelstunde (2035-10-28T02:30 -> erstes Auftreten 00:30Z = 02:30 CEST).
+    const fallBack = insertLocalSeries({
+      start_datetime: '2035-10-21T02:30',
+      end_datetime: '2035-10-21T03:00',
+      recurrence_rule: 'FREQ=WEEKLY;COUNT=3',
+      tzid: 'Europe/Berlin',
+    });
+    insertException(fallBack.id, '2035-10-28T00:30:00Z');
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, fallBack, {}, 'Europe/Berlin')).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=3', 'EXDATE;TZID=Europe/Berlin:20351028T023000'],
+    );
+
+    // UTC-Zielkalender nutzt UTC-Stempel mit Z statt TZID=UTC.
+    const utc = insertLocalSeries({
+      start_datetime: '2035-03-03T10:00',
+      end_datetime: '2035-03-03T11:00',
+      recurrence_rule: 'FREQ=WEEKLY;COUNT=4',
+    });
+    insertException(utc.id, '2035-03-24T10:00:00');
+    insertException(utc.id, '2035-03-10T10:00:00');
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, utc, {}, 'UTC')).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE:20350310T100000Z,20350324T100000Z'],
+    );
+  } finally {
+    setHouseholdTz(null);
+  }
+});
+
+test('#3762: Google-importiertes verschobenes Vorkommen wird NICHT als EXDATE gesendet', () => {
+  reset();
+  setHouseholdTz('Europe/Berlin');
+  try {
+    const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
+    __test.upsertGoogleEvents(db, [
+      seriesMaster('yoga', {
+        recurrence: ['RRULE:FREQ=WEEKLY;COUNT=5'],
+        start: { dateTime: '2035-03-03T18:00:00Z', timeZone: 'Europe/Berlin' },
+        end: { dateTime: '2035-03-03T19:00:00Z', timeZone: 'Europe/Berlin' },
+      }),
+      // Verschobenes Vorkommen am 10.03. -> bleibt aktiv, darf kein EXDATE bekommen.
+      occurrence('yoga', '20350310T180000Z', {
+        summary: 'Yoga (verschoben)',
+        start: { dateTime: '2035-03-11T18:00:00Z', timeZone: 'Europe/Berlin' },
+        end: { dateTime: '2035-03-11T19:00:00Z', timeZone: 'Europe/Berlin' },
+      }),
+      // Abgesagtes Vorkommen am 17.03. -> kein Override-Termin, EXDATE bleibt erhalten.
+      occurrence('yoga', '20350317T180000Z', { status: 'cancelled' }),
+    ], calRefId, '#4285F4', {}, { calTimeZone: 'Europe/Berlin' });
+
+    const master = googleRows().find((/** @type {any} */ r) => r.external_calendar_id === 'yoga');
+    assert.deepEqual(exceptionDates(master.id), ['2035-03-10', '2035-03-17']);
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, master, {}, 'Europe/Berlin')).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=5', 'EXDATE;TZID=Europe/Berlin:20350317T190000'],
+    );
+  } finally {
+    setHouseholdTz(null);
+  }
+});
+
+test('#3762: Google-Override ueber Mitternacht (UTC vs Ortsdatum) wird NICHT als EXDATE gesendet', () => {
+  reset();
+  setHouseholdTz('Europe/Berlin');
+  try {
+    const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
+    __test.upsertGoogleEvents(db, [
+      seriesMaster('late', {
+        recurrence: ['RRULE:FREQ=DAILY;COUNT=4'],
+        start: { dateTime: '2035-07-09T22:30:00Z', timeZone: 'Europe/Berlin' },
+        end: { dateTime: '2035-07-09T23:00:00Z', timeZone: 'Europe/Berlin' },
+      }),
+      {
+        id: 'late_20350710T223000Z',
+        recurringEventId: 'late',
+        originalStartTime: { dateTime: '2035-07-11T00:30:00+02:00', timeZone: 'Europe/Berlin' },
+        status: 'confirmed',
+        summary: 'Late (moved)',
+        start: { dateTime: '2035-07-11T02:00:00+02:00', timeZone: 'Europe/Berlin' },
+        end: { dateTime: '2035-07-11T02:30:00+02:00', timeZone: 'Europe/Berlin' },
+      },
+    ], calRefId, '#4285F4', {}, { calTimeZone: 'Europe/Berlin' });
+
+    const master = googleRows().find((/** @type {any} */ r) => r.external_calendar_id === 'late');
+    assert.deepEqual(exceptionDates(master.id), ['2035-07-11']);
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, master, {}, 'Europe/Berlin')).recurrence,
+      ['RRULE:FREQ=DAILY;COUNT=4'],
+    );
+  } finally {
+    setHouseholdTz(null);
+  }
+});
+
+test('#3762: verknuepftes lokales Ersatzvorkommen wird NICHT als EXDATE gesendet', () => {
+  reset();
+  setHouseholdTz('Europe/Berlin');
+  try {
+    const series = insertLocalSeries({
+      start_datetime: '2035-03-03T09:00',
+      end_datetime: '2035-03-03T10:00',
+      recurrence_rule: 'FREQ=WEEKLY;COUNT=4',
+    });
+    // Ein verknuepftes Ersatzvorkommen (recurrence_parent_id) fuer den 10.03.,
+    // dazu eine echte Loeschung am 17.03.
+    db.prepare(`
+      INSERT INTO calendar_events
+        (title, start_datetime, end_datetime, all_day, external_source,
+         recurrence_parent_id, recurrence_id, overridden_fields, created_by)
+      VALUES ('Verschoben', '2035-03-10T11:00', '2035-03-10T12:00', 0, 'local',
+         ?, '2035-03-10T09:00:00', '["start_datetime","end_datetime"]', 1)
+    `).run(series.id);
+    insertException(series.id, '2035-03-10T09:00:00');
+    insertException(series.id, '2035-03-17T09:00:00');
+
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, series, {}, 'Europe/Berlin')).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20350317T090000'],
+    );
+  } finally {
+    setHouseholdTz(null);
+  }
+});
+
+test('#3762: ganztaegiges Google-Override wird NICHT als EXDATE gesendet, abgesagter Tag schon', () => {
+  reset();
+  setHouseholdTz('Europe/Berlin');
+  try {
+    const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
+    __test.upsertGoogleEvents(db, [
+      {
+        id: 'trip',
+        status: 'confirmed',
+        summary: 'Ausflug',
+        recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4'],
+        start: { date: '2035-03-03' },
+        end: { date: '2035-03-04' },
+      },
+      {
+        id: 'trip_20350310',
+        recurringEventId: 'trip',
+        originalStartTime: { date: '2035-03-10' },
+        status: 'confirmed',
+        summary: 'Ausflug (Dienstag)',
+        start: { date: '2035-03-12' },
+        end: { date: '2035-03-13' },
+      },
+      {
+        id: 'trip_20350317',
+        recurringEventId: 'trip',
+        originalStartTime: { date: '2035-03-17' },
+        status: 'cancelled',
+      },
+    ], calRefId, '#4285F4', {}, { calTimeZone: 'Europe/Berlin' });
+
+    const master = googleRows().find((/** @type {any} */ r) => r.external_calendar_id === 'trip');
+    assert.deepEqual(
+      /** @type {any} */ (__test.localEventToGoogle(db, master, {}, 'Europe/Berlin')).recurrence,
+      ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;VALUE=DATE:20350317'],
+    );
+  } finally {
+    setHouseholdTz(null);
+  }
+});
