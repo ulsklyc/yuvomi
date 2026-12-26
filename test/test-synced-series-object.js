@@ -1,11 +1,16 @@
 /**
  * Test: one calendar object holds a whole series (CalDAV and iCloud).
  *
- * A changed occurrence is a row of its own in Yuvomi (`<uid>::<key>`), but
+ * Two bugs met here, both on the way out:
+ *
+ *   1. A changed occurrence is a row of its own in Yuvomi (`<uid>::<key>`), but
  *      a component of the series object at the provider. Deleting it deleted the
  *      object, and with it the series. Now `DELETE /calendar/{id}` answers 409
  *      and stores nothing, `GET /calendar/{id}` names the series the app offers
  *      instead, and deleting the series takes its changed occurrences along.
+ *   2. The first upload of an own series wrote the rule without the excluded
+ *      days, so a day deleted in Yuvomi was back at the provider. The EXDATE has
+ *      to be in the form of the DTSTART, otherwise it matches nothing.
  *
  * Real routes and real `sync()` with the tsdav client against
  * test/caldav-fake-server.js. The days lie in 2035.
@@ -196,6 +201,57 @@ for (const provider of PROVIDERS) {
     assert.deepEqual([data.foreign_series_occurrence, data.foreign_series_id], [true, null]);
     assert.equal((await call('DELETE', `/${occurrence.id}`)).status, 409);
   });
+
+  // ── Excluded days in the upload ──────────────────────────────────────────
+
+  const UPLOADS = [
+    { label: 'timed, household zone', body: { start_datetime: '2035-03-05T09:00', end_datetime: '2035-03-05T10:00', recurrence_rule: 'FREQ=WEEKLY;COUNT=5' },
+      exclude: '2035-03-26', dtstart: 'DTSTART;TZID=Europe/Berlin:20350305T090000', exdate: 'EXDATE;TZID=Europe/Berlin:20350326T090000' },
+    { label: 'all day', body: { start_datetime: '2035-03-05', end_datetime: '2035-03-05', all_day: true, recurrence_rule: 'FREQ=WEEKLY;COUNT=5' },
+      exclude: '2035-03-12', dtstart: 'DTSTART;VALUE=DATE:20350305', exdate: 'EXDATE;VALUE=DATE:20350312' },
+    { label: 'own zone, across the clock change', body: { start_datetime: '2035-03-06T00:30:00Z', end_datetime: '2035-03-06T01:30:00Z', recurrence_rule: 'FREQ=WEEKLY;COUNT=5' }, tzid: 'America/New_York',
+      exclude: '2035-03-12', dtstart: 'DTSTART;TZID=America/New_York:20350305T193000', exdate: 'EXDATE;TZID=America/New_York:20350312T193000' },
+    { label: 'start moved onto the rule', body: { start_datetime: '2035-01-15T09:00', end_datetime: '2035-01-15T10:00', recurrence_rule: 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=4' },
+      exclude: '2035-02-28', dtstart: 'DTSTART;TZID=Europe/Berlin:20350131T090000', exdate: 'EXDATE;TZID=Europe/Berlin:20350228T090000' },
+  ];
+
+  for (const { label, body, tzid, exclude, dtstart, exdate } of UPLOADS) {
+    test(`${name}: an excluded day goes out with the series (${label})`, async () => {
+      const { url, target } = await connect(provider);
+      // Written without a target first: the route tries an upload right away.
+      if (source === 'apple') appleCalendar.clearCredentials(db);
+      const created = await call('POST', '/', { title: 'Eigene', ...body });
+      assert.equal(created.status, 201, JSON.stringify(created.body));
+      const id = created.body.data.id;
+      if (tzid) db.prepare('UPDATE calendar_events SET tzid = ? WHERE id = ?').run(tzid, id);
+      const range = '/?from=2035-01-01&to=2035-06-30';
+      const shown = async () => (await call('GET', range)).body.data.filter((/** @type {any} */ e) => e.title === 'Eigene').map((/** @type {any} */ e) => e.start_datetime);
+      const all = await shown();
+      const key = (await call('GET', range)).body.data
+        .find((/** @type {any} */ e) => e.title === 'Eigene' && String(e.recurrence_id).startsWith(exclude)).recurrence_id;
+      const excluded = await call('POST', `/${id}/exceptions`, { recurrence_id: key });
+      assert.equal(excluded.status, 201, JSON.stringify(excluded.body));
+      const here = await shown();
+      assert.equal(here.length, all.length - 1);
+
+      await waitForExternalJobs();
+      if (source === 'apple') appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
+      else db.prepare('UPDATE calendar_events SET target_caldav_account_id = ?, target_caldav_calendar_url = ? WHERE id = ?').run(target.target_caldav_account_id, target.target_caldav_calendar_url, id);
+      await service.sync();
+      const uploaded = dav.objectNames(url).filter((/** @type {string} */ n) => n !== 'n.ics');
+      assert.equal(uploaded.length, 1, 'one object went out');
+      const lines = dav.getObject(url, uploaded[0]).data.split('\r\n');
+      assert.ok(lines.includes(dtstart), lines.filter((/** @type {string} */ l) => l.startsWith('DTSTART')).join(' '));
+      assert.deepEqual(lines.filter((/** @type {string} */ l) => l.startsWith('EXDATE')), [exdate]);
+
+      // What a second reader makes of the object: the same days as here.
+      await service.sync();
+      assert.equal((await shown()).length, here.length, 'the own echo keeps the day out');
+      db.prepare('DELETE FROM calendar_events WHERE id = ?').run(id);
+      await service.sync();
+      assert.equal((await shown()).length, here.length, 'read afresh, the day is out as well');
+    });
+  }
 }
 
 test('a deletion without a way to the provider stays local, also for an occurrence', async () => {
@@ -214,4 +270,23 @@ test('Google: a changed occurrence has an id of its own and is deleted alone', (
   insert.run('abc_20350312T080000Z', null);
   assert.equal(outbound.queueEventDeletion(db, byUid('abc_2035%')), true);
   assert.deepEqual(pending().map((r) => r.event_external_id), ['abc_20350312T080000Z']);
+});
+
+test('replaced occurrence: the detached event and the series stand once each', async () => {
+  const caldav = PROVIDERS[0];
+  const { url, target } = await connect(caldav);
+  const id = (await call('POST', '/', { title: 'Eigene', start_datetime: '2035-03-05T09:00', end_datetime: '2035-03-05T10:00', recurrence_rule: 'FREQ=WEEKLY;COUNT=3' })).body.data.id;
+  const second = (await call('GET', '/?from=2035-03-01&to=2035-03-31')).body.data.filter((/** @type {any} */ e) => e.id === id)[1];
+  const moved = await call('PUT', `/${id}/occurrences/${encodeURIComponent(second.recurrence_id)}`, { start_datetime: '2035-03-13T15:00', end_datetime: '2035-03-13T16:00' });
+  assert.ok(moved.status < 300, JSON.stringify(moved.body));
+  const refused = await call('PUT', `/${id}`, target);
+  assert.equal(refused.status, 409, 'a series with a replacement asks before it gets a target');
+  const confirmed = await call('PUT', `/${id}`, { ...target, confirmed_orphan_count: 1 });
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+  await waitForExternalJobs();
+  await caldavSync.sync();
+  const series = dav.objectNames(url).map((/** @type {string} */ n) => dav.getObject(url, n).data).find((/** @type {string} */ d) => d.includes('RRULE:FREQ=WEEKLY;COUNT=3'));
+  assert.match(series, /EXDATE;TZID=Europe\/Berlin:20350312T090000/);
+  const shown = (await call('GET', '/?from=2035-03-01&to=2035-03-31')).body.data.filter((/** @type {any} */ e) => e.title === 'Eigene').map((/** @type {any} */ e) => e.start_datetime.slice(0, 10)).sort();
+  assert.deepEqual(shown, ['2035-03-05', '2035-03-13', '2035-03-19']);
 });
