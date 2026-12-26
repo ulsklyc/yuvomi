@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Stock: edit, merge and delete a product as a whole** (part 5 of #1448). The "More" menu of a
+  product row now has "Edit product": its name, unit, category and minimum change once for all
+  its batches. A unit change renames the unit and does not convert amounts. Giving a product the
+  name and unit of another one offers to merge the two instead. "Merge into another product" moves
+  the batches and the recipe links into a product with the same unit; that product keeps its
+  minimum and takes the other one's only if it has none. "Delete" on a product with batches asks
+  first, says how many batches go, and deletes them with their expiry reminders, with undo as
+  before. Integrations can call `PATCH /api/v1/pantry/products/{id}`,
+  `POST /api/v1/pantry/products/{id}/merge`, and `DELETE /api/v1/pantry/products/{id}?batches=N`
+  (it deletes only while the product still has exactly N batches).
+
 ### Changed
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor

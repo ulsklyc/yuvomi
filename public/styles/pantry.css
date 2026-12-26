@@ -440,9 +440,9 @@
 
 /* The cart of a product row (#1448, step 3) stands beside the toggle, not
  * inside it. Without a cart (the product is neither low nor out) the empty
- * actions zone takes no room, unless it carries the more button of a product
- * without batches: without a minimum that row has no cart (#2118) but must
- * keep its delete. */
+ * actions zone takes no room, unless it carries the more button: a product
+ * row someone may write keeps its menu (edit, merge, delete; #1448, step 5),
+ * also one without batches and without a minimum, which has no cart (#2118). */
 .pantry-product__actions:not(:has(.pantry-row__cart, .row-action--more)) {
   display: none;
 }

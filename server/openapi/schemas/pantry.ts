@@ -81,6 +81,8 @@ const PANTRY_CATEGORY = {
 };
 
 export const pantrySchemas = {
+  // The product of `products` and of the answers of the product operations (#1448, step 5).
+  PantryProduct: PANTRY_PRODUCT,
   PantryListResponse: {
     type: 'object',
     properties: {

@@ -2259,3 +2259,408 @@ test('#1891: taking exactly what is there says "used up"; a batch deleted meanwh
     resetPantry();
   }
 });
+
+// --------------------------------------------------------
+// #1448, step 5: edit, merge and delete a product as a whole
+// --------------------------------------------------------
+
+/** The actions zone of a product row, as markup. @param {any} el */
+const productActionsOf = (el) => byClass(el, 'pantry-product__actions')[0]?.innerHTML ?? '';
+
+test('#1448/5: the more button of a product row edits, merges (only with a product in the same unit) and deletes', () => {
+  groupedPantry();
+  const [dairy, household] = __test.productSections(__test.state.items);
+  const milk = dairy.products[1];
+  const tooth = household.products[0];
+  const milkMenu = productActionsOf(__test.productEl(milk));
+  assert.match(milkMenu, /row-action row-action--more/, 'the multi-batch row has the more button');
+  assert.match(milkMenu, /data-action="edit-product" data-id="10"/);
+  assert.match(milkMenu, /data-action="delete-product" data-id="10"/);
+  assert.doesNotMatch(milkMenu, /merge-product/, 'no other product in litres: no merge');
+
+  const toothMenu = productActionsOf(__test.emptyProductEl(tooth));
+  assert.match(toothMenu, /data-action="edit-product" data-id="13"/);
+  assert.match(toothMenu, /data-action="merge-product" data-id="13"/, 'Butter is in pieces too');
+  assert.match(toothMenu, /data-action="delete-product" data-id="13"/);
+
+  const target = (/** @type {number} */ id) => __test.state.products.find((/** @type {any} */ p) => p.id === id);
+  assert.deepEqual(__test.mergeTargets(target(13)).map((/** @type {any} */ p) => p.id), [12], 'same unit, not itself');
+  assert.deepEqual(__test.mergeTargets(target(10)), []);
+  __test.pendingProductDeletes.add(12);
+  try {
+    assert.deepEqual(__test.mergeTargets(target(13)), [], 'a product in its undo window is no target');
+  } finally {
+    __test.pendingProductDeletes.clear();
+  }
+
+  setPermissions({ admin: false, modules: { pantry: 'read', shopping: 'write' }, widgets: {}, capabilities: {} });
+  try {
+    assert.doesNotMatch(productActionsOf(__test.productEl(milk)), /row-action--more/, 'read: no menu');
+    __test.onListClick({ target: { closest: () => ({ dataset: { action: 'edit-product', id: '10' } }) } });
+    __test.onListClick({ target: { closest: () => ({ dataset: { action: 'delete-product', id: '10' } }) } });
+    assert.equal(__test.pendingProductDeletes.size, 0, 'the click handler refuses them at read too');
+  } finally {
+    clearPermissions();
+  }
+});
+
+test('#1448/5: deleting a product with batches asks with the count; the batches leave the list in the undo window, the commit sends the count', async () => {
+  groupedPantry();
+  const page = pageStub();
+  const g = /** @type {any} */ (globalThis);
+  let pending = /** @type {any} */ (null);
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {string[]} */
+  const deleted = [];
+  let confirm = false;
+  let reloaded = 0;
+  g.__undoStub = (/** @type {any} */ opts) => { pending = opts; };
+  g.__confirmOverModal = (/** @type {string} */ prompt, /** @type {any} */ opts) => { asked.push(`${prompt} | ${opts.confirmLabel} ${opts.danger} ${opts.detail}`); return confirm; };
+  const apiStub = {
+    delete: async (/** @type {string} */ path) => { deleted.push(path); },
+    get: async () => { reloaded += 1; return { data: __test.state.items, products: __test.state.products, locations: LOCS, categories: CATS }; },
+  };
+  g.__apiStub = apiStub;
+  const yuvomi = G.window.yuvomi;
+  let toast = /** @type {any} */ (null);
+  G.window.yuvomi = { showToast(/** @type {string} */ message, /** @type {string} */ tone) { toast = { message, tone }; } };
+  const milk = () => __test.state.products.find((/** @type {any} */ p) => p.id === 10);
+  try {
+    // Asked first, naming the product and its batches; "Cancel" leaves all as it is.
+    await __test.deleteProduct(milk());
+    assert.deepEqual(asked, ['pantry.deleteProductConfirm{"name":"Milch","count":2} | common.delete true pantry.deleteProductDetail']);
+    assert.equal(pending === null, true, 'cancelled: no undo window');
+    assert.equal(__test.pendingProductDeletes.size + __test.pendingDeletes.size, 0);
+
+    confirm = true;
+    await __test.deleteProduct(milk());
+    assert.equal(pending.message, 'pantry.productDeletedWithBatches{"name":"Milch","count":2}', 'the toast names the batches that go');
+    assert.ok(__test.pendingProductDeletes.has(10));
+    assert.deepEqual([...__test.pendingDeletes].sort(), [1, 2], 'its batches are in the window too');
+    assert.equal(productNames().includes('Milch'), false, 'a redraw in the window does not bring it back');
+    assert.equal(__test.visibleItems().some((/** @type {any} */ i) => i.product_id === 10), false, "the filters count without them");
+    assert.deepEqual(deleted, [], 'nothing sent yet');
+
+    pending.restore();
+    assert.equal(__test.pendingProductDeletes.size + __test.pendingDeletes.size, 0, 'undo gives everything back');
+    assert.ok(productNames().includes('Milch'));
+
+    // The window runs out: the commit says how many batches were confirmed.
+    await __test.deleteProduct(milk());
+    await pending.commit({ keepalive: false });
+    assert.deepEqual(deleted, ['/pantry/products/10?batches=2']);
+    assert.equal(__test.state.products.some((/** @type {any} */ p) => p.id === 10), false);
+    assert.equal(__test.state.items.some((/** @type {any} */ i) => i.product_id === 10), false, 'its batches leave the state');
+    assert.equal(__test.pendingProductDeletes.size + __test.pendingDeletes.size, 0);
+    assert.ok(byClass(page.list, 'pantry-product__toggle').length > 0, 'the rest of the list is drawn');
+
+    // A batch booked meanwhile: the server refuses, the page says why and reloads.
+    groupedPantry();
+    pageStub();
+    g.__apiStub = apiStub;
+    await __test.deleteProduct(milk());
+    pending.restore(Object.assign(new Error('changed'), { status: 409, data: { reason: 'pantry_product_batches_changed', count: 3 } }));
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(toast, { message: 'pantry.errorProductBatchesChanged', tone: 'danger' });
+    assert.equal(reloaded, 1);
+    assert.equal(__test.pendingProductDeletes.size + __test.pendingDeletes.size, 0);
+
+    // Counter-check: a product without batches is not asked about (#2085).
+    asked.length = 0;
+    await __test.deleteProduct(__test.state.products.find((/** @type {any} */ p) => p.id === 13));
+    assert.deepEqual(asked, []);
+    assert.equal(pending.message, 'pantry.deleted');
+    pending.restore();
+  } finally {
+    G.window.yuvomi = yuvomi;
+    __test.pendingDeletes.clear();
+    __test.pendingProductDeletes.clear();
+    delete g.__undoStub;
+    delete g.__confirmOverModal;
+  }
+});
+
+/** A product dialog panel of plain fields, filled by its onSave. */
+function productPanel() {
+  /** @type {Record<string, any>} */
+  const fields = {};
+  /** @type {Record<string, Function>} */
+  const on = {};
+  const panel = {
+    fields,
+    on,
+    querySelector: (/** @type {string} */ sel) => {
+      fields[sel] ??= {
+        value: '', dataset: {}, disabled: false,
+        addEventListener: (/** @type {string} */ type, /** @type {Function} */ fn) => { on[`${sel} ${type}`] = fn; },
+      };
+      return fields[sel];
+    },
+  };
+  return panel;
+}
+
+test('#1448/5: the product dialog sends only what changed; a name and unit another product has offers the merge over the dialog', async () => {
+  groupedPantry();
+  pageStub();
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const opened = [];
+  /** @type {any[]} */
+  const closed = [];
+  g.__openModal = (/** @type {any} */ opts) => {
+    opened.push(opts);
+    return { signal: new AbortController().signal, isOpen: () => true, close: async (/** @type {any} */ o) => { closed.push(o); return true; } };
+  };
+  /** @type {any[]} */
+  const sent = [];
+  let refuse = /** @type {any} */ (null);
+  g.__apiStub = {
+    patch: async (/** @type {string} */ path, /** @type {any} */ body) => {
+      sent.push(['PATCH', path, body]);
+      if (refuse) throw refuse;
+      return { data: {} };
+    },
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => { sent.push(['POST', path, body]); return { data: {}, batches: 2, matches: 0 }; },
+    get: async () => ({ data: __test.state.items, products: __test.state.products, locations: LOCS, categories: CATS }),
+  };
+  /** @type {string[]} */
+  const asked = [];
+  let merge = false;
+  g.__confirmOverModal = (/** @type {string} */ prompt, /** @type {any} */ opts) => { asked.push(`${prompt} | ${opts.confirmLabel}`); return merge; };
+  const yuvomi = G.window.yuvomi;
+  /** @type {any[]} */
+  const toasts = [];
+  G.window.yuvomi = { showToast: (/** @type {string} */ msg, /** @type {string} */ tone) => { toasts.push([msg, tone]); } };
+  const passata = __test.state.products.find((/** @type {any} */ p) => p.id === 11);
+  try {
+    __test.openProductModal(passata);
+    const panel = productPanel();
+    opened[0].onSave(panel);
+    assert.equal(panel.fields['#pantry-product-name'].value, 'Passata');
+    assert.equal(panel.fields['#pantry-product-unit'].value, 'can');
+    assert.equal(panel.fields['#pantry-product-category'].value, 'Sonstiges');
+    assert.equal(panel.fields['#pantry-product-min'].value, '', 'no minimum: the field is empty');
+    assert.equal(typeof panel.on['#pantry-product-form submit'], 'function');
+
+    // Unchanged: nothing is sent, the dialog closes.
+    await __test.saveProduct(panel, passata, { close: async (/** @type {any} */ o) => { closed.push(o); } });
+    assert.deepEqual(sent, []);
+    assert.equal(closed.length, 1);
+
+    // Only the category: the name is not written to every batch.
+    panel.fields['#pantry-product-category'].value = 'Haushalt';
+    await __test.saveProduct(panel, passata, null);
+    assert.deepEqual(sent.at(-1), ['PATCH', '/pantry/products/11', { category: 'Haushalt' }]);
+    assert.deepEqual(toasts.at(-1), ['pantry.productUpdated', 'success']);
+
+    // A minimum in the writing of the household, and a wrong one said at the field.
+    panel.fields['#pantry-product-category'].value = 'Sonstiges';
+    panel.fields['#pantry-product-min'].value = '2';
+    await __test.saveProduct(panel, passata, null);
+    assert.deepEqual(/** @type {any} */ (sent.at(-1))[2], { min_quantity: 2 });
+    const before = sent.length;
+    /** @type {any[]} */
+    const reported = [];
+    g.__reportFieldError = (/** @type {any} */ field, /** @type {string} */ msg) => { reported.push([field, msg]); };
+    panel.fields['#pantry-product-min'].value = 'abc';
+    await __test.saveProduct(panel, passata, null);
+    assert.equal(sent.length, before, 'nothing sent');
+    assert.deepEqual(reported, [[panel.fields['#pantry-product-min'], 'common.fieldNumber']]);
+    panel.fields['#pantry-product-min'].value = '';
+
+    // The name AND the unit of Milch: a merge keeps the units, so none is
+    // offered (the server would refuse it); the clash is said at the name.
+    const milk = __test.state.products.find((/** @type {any} */ p) => p.id === 10);
+    refuse = Object.assign(new Error('exists'), { status: 409, data: { reason: 'pantry_product_exists', data: { ...milk } } });
+    panel.fields['#pantry-product-name'].value = 'milch';
+    panel.fields['#pantry-product-unit'].value = 'l';
+    closed.length = 0;
+    reported.length = 0;
+    await __test.saveProduct(panel, passata, { close: async (/** @type {any} */ o) => { closed.push(o); } });
+    assert.deepEqual(sent.at(-1), ['PATCH', '/pantry/products/11', { name: 'milch', unit: 'l' }]);
+    assert.deepEqual(asked, [], 'no merge offered across units');
+    assert.deepEqual(reported, [[panel.fields['#pantry-product-name'], 'pantry.errorProductExists']]);
+    assert.equal(sent.filter((/** @type {any[]} */ [m]) => m === 'POST').length, 0);
+    assert.equal(closed.length, 0, 'the dialog stays with what was typed');
+    assert.equal(panel.fields['#pantry-product-save'].disabled, false);
+
+    // Another refusal is said as one, without a merge.
+    refuse = Object.assign(new Error('nope'), { status: 404, data: { error: 'Product not found.' } });
+    panel.fields['#pantry-product-name'].value = 'Tomaten';
+    panel.fields['#pantry-product-unit'].value = 'can';
+    asked.length = 0;
+    await __test.saveProduct(panel, passata, null);
+    assert.deepEqual(asked, []);
+    assert.equal(toasts.at(-1)[1], 'danger');
+  } finally {
+    G.window.yuvomi = yuvomi;
+    delete g.__openModal;
+    delete g.__confirmOverModal;
+    delete g.__reportFieldError;
+  }
+});
+
+test('#1448/5: a rename onto a product in the same unit offers the merge over the dialog; not into one in its undo window', async () => {
+  groupedPantry();
+  pageStub();
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const opened = [];
+  g.__openModal = (/** @type {any} */ opts) => { opened.push(opts); return { signal: new AbortController().signal, isOpen: () => true, close: async () => true }; };
+  /** @type {any[]} */
+  const sent = [];
+  const butter = __test.state.products.find((/** @type {any} */ p) => p.id === 12);
+  g.__apiStub = {
+    patch: async (/** @type {string} */ path, /** @type {any} */ body) => {
+      sent.push(['PATCH', path, body]);
+      throw Object.assign(new Error('exists'), { status: 409, data: { reason: 'pantry_product_exists', data: { ...butter } } });
+    },
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => { sent.push(['POST', path, body]); return { data: {}, batches: 0, matches: 0 }; },
+    get: async () => ({ data: __test.state.items, products: __test.state.products, locations: LOCS, categories: CATS }),
+  };
+  /** @type {string[]} */
+  const asked = [];
+  let merge = false;
+  g.__confirmOverModal = (/** @type {string} */ prompt, /** @type {any} */ opts) => { asked.push(`${prompt} | ${opts.confirmLabel} | ${opts.detail}`); return merge; };
+  /** @type {any[]} */
+  const reported = [];
+  g.__reportFieldError = (/** @type {any} */ field, /** @type {string} */ msg) => { reported.push([field, msg]); };
+  const yuvomi = G.window.yuvomi;
+  /** @type {any[]} */
+  const toasts = [];
+  G.window.yuvomi = { showToast: (/** @type {string} */ msg, /** @type {string} */ tone) => { toasts.push([msg, tone]); } };
+  const tooth = __test.state.products.find((/** @type {any} */ p) => p.id === 13);
+  /** @type {any[]} */
+  const closed = [];
+  const handle = { close: async (/** @type {any} */ o) => { closed.push(o); } };
+  try {
+    __test.openProductModal(tooth);
+    const panel = productPanel();
+    opened[0].onSave(panel);
+    panel.fields['#pantry-product-name'].value = 'butter';
+
+    // "Cancel" gives the dialog back with what was typed.
+    await __test.saveProduct(panel, tooth, handle);
+    assert.deepEqual(sent, [['PATCH', '/pantry/products/13', { name: 'butter' }]]);
+    assert.deepEqual(asked, ['pantry.productExistsMerge{"name":"Zahnpasta","target":"Butter"} | pantry.mergeAction | pantry.mergeHint{"name":"Zahnpasta"}']);
+    assert.equal(closed.length, 0);
+    assert.equal(panel.fields['#pantry-product-save'].disabled, false);
+
+    // Confirmed: merged into Butter, and the dialog of the product that is gone closes.
+    merge = true;
+    await __test.saveProduct(panel, tooth, handle);
+    assert.deepEqual(sent.at(-1), ['POST', '/pantry/products/13/merge', { into: 12 }]);
+    assert.deepEqual(toasts.at(-1), ['pantry.merged{"name":"Zahnpasta","target":"Butter"}', 'success']);
+    assert.deepEqual(closed, [{ force: true }]);
+
+    // Butter in its own undo window: no merge into it, the clash is said at the name.
+    asked.length = 0;
+    sent.length = 0;
+    __test.pendingProductDeletes.add(12);
+    await __test.saveProduct(panel, tooth, handle);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(sent.map(([m]) => m), ['PATCH'], 'no merge sent');
+    assert.deepEqual(reported, [[panel.fields['#pantry-product-name'], 'pantry.errorProductExists']]);
+  } finally {
+    __test.pendingProductDeletes.clear();
+    G.window.yuvomi = yuvomi;
+    delete g.__openModal;
+    delete g.__confirmOverModal;
+    delete g.__reportFieldError;
+  }
+});
+
+test('#1448/5: deleting a product while one of its batches is in its own undo window asks, sends and releases only the others', async () => {
+  groupedPantry();
+  pageStub();
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const windows = [];
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {string[]} */
+  const deleted = [];
+  g.__undoStub = (/** @type {any} */ opts) => { windows.push(opts); };
+  g.__confirmOverModal = (/** @type {string} */ prompt) => { asked.push(prompt); return true; };
+  g.__apiStub = { delete: async (/** @type {string} */ path) => { deleted.push(path); } };
+  // Passata has three batches here: one more in the Speisekammer.
+  __test.state.items.push(batch(6, 11, { name: 'Passata', unit: 'can', quantity: 1, location_id: 1, location_name: 'Garage' }));
+  const passata = __test.state.products.find((/** @type {any} */ p) => p.id === 11);
+  try {
+    // The batch 3 is swiped away first; its window is open.
+    __test.wirePantrySwipe(makeNode()).trailing.run({ dataset: { swipeId: '3' } });
+    assert.ok(__test.pendingDeletes.has(3));
+    const [batchWindow] = windows;
+
+    await __test.deleteProduct(passata);
+    assert.deepEqual(asked, ['pantry.deleteProductConfirm{"name":"Passata","count":2}'], 'the batch already gone is not counted');
+    const productWindow = windows.at(-1);
+    assert.equal(productWindow.message, 'pantry.productDeletedWithBatches{"name":"Passata","count":2}');
+    assert.deepEqual([...__test.pendingDeletes].sort(), [3, 4, 6]);
+
+    // Undo of the product releases its two batches, not the one in its own window.
+    productWindow.restore();
+    assert.deepEqual([...__test.pendingDeletes], [3], 'the swiped batch stays in its window');
+    assert.equal(__test.pendingProductDeletes.size, 0);
+
+    // Again, and both windows run out: the batch first, then the product with the two left.
+    await __test.deleteProduct(passata);
+    await batchWindow.commit({ keepalive: false });
+    await windows.at(-1).commit({ keepalive: false });
+    assert.deepEqual(deleted, ['/pantry/3', '/pantry/products/11?batches=2']);
+  } finally {
+    __test.pendingDeletes.clear();
+    __test.pendingProductDeletes.clear();
+    delete g.__undoStub;
+    delete g.__confirmOverModal;
+  }
+});
+
+test('#1448/5: the merge dialog offers the products in the same unit; a refusal says why and reloads the list', async () => {
+  groupedPantry();
+  pageStub();
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const opened = [];
+  g.__openModal = (/** @type {any} */ opts) => { opened.push(opts); return { signal: new AbortController().signal, isOpen: () => true, close: async () => true }; };
+  /** @type {any[]} */
+  const sent = [];
+  let reloads = 0;
+  let refuse = /** @type {any} */ (null);
+  g.__apiStub = {
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => { sent.push([path, body]); if (refuse) throw refuse; return { data: {}, batches: 0, matches: 0 }; },
+    get: async () => { reloads += 1; return { data: __test.state.items, products: __test.state.products, locations: LOCS, categories: CATS }; },
+  };
+  const yuvomi = G.window.yuvomi;
+  /** @type {any[]} */
+  const toasts = [];
+  G.window.yuvomi = { showToast: (/** @type {string} */ msg, /** @type {string} */ tone) => { toasts.push([msg, tone]); } };
+  const product = (/** @type {number} */ id) => __test.state.products.find((/** @type {any} */ p) => p.id === id);
+  try {
+    __test.openMergeModal(product(10));
+    assert.equal(opened.length, 0, 'no product in litres to merge into: no dialog');
+
+    __test.openMergeModal(product(13));
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].title, 'pantry.mergeTitle{"name":"Zahnpasta"}');
+    const panel = productPanel();
+    opened[0].onSave(panel);
+    panel.querySelector('#pantry-merge-target').value = '12';
+    await panel.on['#pantry-merge-form submit']({ preventDefault() {} });
+    assert.deepEqual(sent, [['/pantry/products/13/merge', { into: 12 }]]);
+    assert.deepEqual(toasts.at(-1), ['pantry.merged{"name":"Zahnpasta","target":"Butter"}', 'success']);
+
+    // Another unit meanwhile: the sentence of the app, and the list as the server has it.
+    refuse = Object.assign(new Error('unit'), { status: 409, data: { reason: 'pantry_product_unit_mismatch' } });
+    const loadsBefore = reloads;
+    assert.equal(await __test.mergeProducts(product(13), product(12)), false);
+    await settled();
+    assert.deepEqual(toasts.at(-1), ['pantry.errorProductUnitMismatch', 'danger']);
+    assert.equal(reloads, loadsBefore + 1);
+  } finally {
+    G.window.yuvomi = yuvomi;
+    delete g.__openModal;
+  }
+});
