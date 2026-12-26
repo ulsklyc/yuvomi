@@ -7,22 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- **A new expense can be split while you add it** (#2592). The dialog of a new budget expense has a
-  "Split this expense" switch with group, payer and shares; the entry and the split expense are saved
-  together, or neither is. The group used last is preselected, also when you move a saved entry to
-  Split Expenses, which now asks for the group. Split expenses can carry a budget subcategory, and
-  category and subcategory travel with the handover.
-
-### Fixed
-- **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
-  open before the members were loaded and then tick the whole household. A double tap or a retry in
-  it now creates one split expense, and a failed save says so.
-- **Split expenses** (#3740). New expenses, settlements, recurring expenses and member changes stay
-  with the group whose dialog you opened, even if a delayed search selects another group.
-- **A budget category can be deleted once its split expenses are deleted.** They still counted as in
-  use, although nothing was left to see, so the category could never be removed.
-
 ## [2.103.0] - 2026-12-27
 
 ### Changed
