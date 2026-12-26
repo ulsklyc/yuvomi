@@ -338,3 +338,20 @@ test('PUT /items/:id: photo_data ist volles Replace - weglassen loescht es', asy
   assert.equal(withoutPhoto.status, 200);
   assert.equal(withoutPhoto.body.data.photo_data, null);
 });
+
+test('GET /items: storage places are read once for the list, and every path still shows', async (t) => {
+  const room = makeLocation('Attic');
+  const box = makeLocation('Box', room);
+  await call('POST', '/items', { name: 'Perf tent', location_id: box });
+  await call('POST', '/items', { name: 'Perf stove', location_id: room });
+  const prepare = db.prepare.bind(db);
+  let reads = 0;
+  const spy = t.mock.method(db, 'prepare', (/** @type {string} */ sql) => {
+    if (sql.includes('FROM inventory_locations')) reads += 1;
+    return prepare(sql);
+  });
+  const r = await call('GET', '/items?q=Perf');
+  spy.mock.restore();
+  assert.deepEqual(r.body.data.map((/** @type {{location_path: string}} */ i) => i.location_path), ['Attic', 'Attic · Box']);
+  assert.equal(reads, 1);
+});
