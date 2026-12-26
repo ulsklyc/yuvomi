@@ -377,11 +377,10 @@ argument.
   releases a week a date written down is wrong the next morning, and a plan with dates would
   claim that somebody is planning. *Opens with:* a second maintainer, which is the same
   condition as the first two points, because a date is a promise about somebody's time.
-- **No fuzzing harness.** Input reaches the server as JSON through Express validators, and the two
-  parsers for formats written by other machines - ICS and vCard - have their own test suites
-  with the malformed cases that were reported. A fuzzing harness earns its place when a parser
-  is fed files from arbitrary sources; today those two are fed by calendar and contact servers
-  the household chose. The third one, the CSV bank import (#1000), does read files from
-  arbitrary sources. It runs in the browser of the person who picked the file, and
-  `test:bank-csv` checks it against generated files with a seeded generator and no further
-  dependency. *Opens with:* a parser on the server that is fed files from arbitrary sources.
+- **No fuzzing harness.** Input reaches the server as JSON through a schema check on every route
+  (`validateRequest()`), and the parsers for formats written by other machines have their own
+  test suites with the malformed cases that were reported: ICS and vCard, from the servers,
+  feeds and files a household picks, and the CSV bank import (#1000), which reads its file in
+  the browser. The bank import is also checked against generated files, with a seeded generator
+  and no further dependency (`test:bank-csv`). *Opens with:* a malformed file that gets past
+  those suites and does damage, or a fourth parser for a foreign format.
