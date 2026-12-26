@@ -31,6 +31,7 @@ import {
   todayKey,
   utcToWall,
 } from '../utils/timezone.js';
+import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { createLogger } from '../logger.js';
 import { routineMovesOn } from '../../public/shared/routine.ts';
 
@@ -82,23 +83,56 @@ export function currentTurn(due: string, rule: string | null, today: string): st
   return nextDueAfterCompletion({ anchorDate: due, rule, completedOn: today }) ?? due;
 }
 
+/** How long a due reminder may hold its turn back when nothing sends it (switched off, no scheduler, a failing channel). */
+const RING_FIRST_MS = 5 * 60 * 1000;
+
+/**
+ * A reminder of the passed turn that has just come due and is not sent yet.
+ * "At the due time" without a time is 23:59:59: the turn passes one second
+ * later, and moving it on then would take the reminder away before it ever
+ * rang - on every turn. The next notification run (once a minute) sends it and
+ * notes it as sent, also without any push target; the limit is for the cases
+ * where that note never comes.
+ */
+function waitsToRing(d: Database, taskId: number, now: Date): boolean {
+  const at = remindAtUtcSql('remind_at');
+  return Boolean(d.prepare(`
+    SELECT 1 FROM reminders
+     WHERE entity_type = 'task' AND entity_id = ? AND dismissed = 0 AND pushed_at IS NULL
+       AND ${at} <= ? AND ${at} > ?
+     LIMIT 1
+  `).get(taskId, remindAtCompareKey(now), remindAtCompareKey(new Date(now.getTime() - RING_FIRST_MS))));
+}
+
+/**
+ * The dates a routine is saved with: its current turn, the start date with it.
+ * A dialog left open overnight sends yesterday's turn; stored as sent, the row
+ * would move on once more and take everybody's reminders along a second time.
+ */
+export function savedTurn(due: string, start: string | null, rule: string | null, today: string): { due_date: string; start_date: string | null } {
+  const next = currentTurn(due, rule, today);
+  const days = daysBetweenDateKeys(due, next);
+  return { due_date: next, start_date: start && days ? shiftDateKey(start, days) : start };
+}
+
 /**
  * Move every open routine whose turn has passed on to its current one. Safe to
  * call as often as wanted: a routine that is up to date is left alone.
+ * @param only  just this task (saving one), otherwise all of them
  * @returns how many routines moved
  */
-export function moveRoutinesOn(d: Database, today: string = todayKey(d)): number {
+export function moveRoutinesOn(d: Database, today: string = todayKey(d), now: Date = new Date(), only: number | null = null): number {
   const behind = d.prepare(`
-    SELECT id, due_date, start_date, recurrence_rule FROM tasks
+    SELECT id, status, due_date, start_date, recurrence_rule FROM tasks
      WHERE is_routine = 1 AND due_date < ? AND parent_task_id IS NULL
-       AND status != 'done' AND archived_at IS NULL
-  `).all(today) as { id: number; due_date: string; start_date: string | null; recurrence_rule: string }[];
+       AND status != 'done' AND archived_at IS NULL AND (? IS NULL OR id = ?)
+  `).all(today, only, only) as { id: number; status: string; due_date: string; start_date: string | null; recurrence_rule: string }[];
 
   let moved = 0;
   for (const task of behind) {
     const next = currentTurn(task.due_date, task.recurrence_rule, today);
     const days = daysBetweenDateKeys(task.due_date, next);
-    if (!days) continue;
+    if (!days || waitsToRing(d, task.id, now)) continue;
     // The list was read before: a second process on the same file may have moved
     // or ticked off the row since, and its reminders would be carried twice.
     const took = withTx(d, () => {
@@ -107,8 +141,9 @@ export function moveRoutinesOn(d: Database, today: string = todayKey(d)): number
         WHERE id = ? AND due_date = ? AND status != 'done' AND archived_at IS NULL`)
         .run(next, later(task.start_date), task.id, task.due_date);
       if (!changes) return false;
+      syncTaskCompletion(d, task.id, task.status, 'open', null);
       carryChecklist(d, task.id, later);
-      carryReminders(d, task.id, days);
+      carryReminders(d, task.id, days, today, now);
       return true;
     });
     if (took) moved += 1;
@@ -128,24 +163,37 @@ function carryChecklist(d: Database, taskId: number, later: (date: string | null
   }
 }
 
-/** The reminders keep their distance to the due date and ring again. */
-function carryReminders(d: Database, taskId: number, days: number): void {
+/**
+ * The reminders keep their distance to the due date and ring again - unless the
+ * new time was over before today began. A lead of a day or more on a daily
+ * routine always is: armed again it would ring at midnight, every night. Such a
+ * row moves along silently (a dismissed one stays dismissed) and rings on the
+ * next turn whose time is still to come. A time earlier today is only late.
+ */
+function carryReminders(d: Database, taskId: number, days: number, today: string, now: Date): void {
   const zone = householdTimeZone(d);
   const rows = d.prepare("SELECT id, remind_at FROM reminders WHERE entity_type = 'task' AND entity_id = ?")
     .all(taskId) as { id: number; remind_at: string }[];
   for (const row of rows) {
     const at = shiftRemindAt(String(row.remind_at), days, zone);
     if (!at) continue;
+    if ((utcToWall(`${at}Z`, zone)?.date ?? today) < today) {
+      d.prepare('UPDATE reminders SET remind_at = ?, pushed_at = COALESCE(pushed_at, ?) WHERE id = ?').run(at, now.toISOString(), row.id);
+      continue;
+    }
     d.prepare('UPDATE reminders SET remind_at = ?, pushed_at = NULL, dismissed = 0 WHERE id = ?').run(at, row.id);
     forgetReminderDeliveries(d, row.id);
   }
 }
 
-/** Moves routines on ahead of a request. A failure never blocks the request. */
-export function routineGate(database: () => Database) {
+/**
+ * Moves routines on ahead of a request. A failure never blocks the request.
+ * While a restore runs the database takes no writes, so there is nothing to try.
+ */
+export function routineGate(database: () => Database, isRestoreRunning: () => boolean = () => false) {
   return (_req: unknown, _res: unknown, next: () => void): void => {
     try {
-      moveRoutinesOn(database());
+      if (!isRestoreRunning()) moveRoutinesOn(database());
     } catch (err) {
       log.error('Moving routines on failed:', err instanceof Error ? err.message : String(err));
     }

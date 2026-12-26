@@ -20,6 +20,7 @@ import { reloadIfTaskGone } from '../common.ts';
 import { loadTasks, refreshTags } from '../data.ts';
 import { revealCreatedTask } from '../row-motion.ts';
 import { reminderRemindAtFromForm } from './reminder.ts';
+import { remindAtForSavedDue } from '/utils/reminder-offset.ts';
 
 // --------------------------------------------------------
 // Formular-Handler
@@ -196,7 +197,7 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
     else resetSubmit(t('tasks.reminderLockedNeedsDueDate'));
     return;
   }
-  let remindAt = null;
+  let remindAt: string | null = null;
   if (wantsReminder) {
     if (!dueDate) {
       if (dueDateField) failAt(dueDateField, t('tasks.reminderNeedsDueDate'));
@@ -239,6 +240,7 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
 
   try {
     let savedTaskId = taskId;
+    let savedDue = dueDate;
     if (taskId) {
       // Das Status-Feld hakt genauso ab wie die Checkbox, und der Server legt
       // dabei genauso die Folgeinstanz an (#1620). Ohne den Hinweis schloss das
@@ -247,6 +249,7 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
       // und wie in der Detailansicht haengt der Hinweis am Erledigen selbst:
       // PUT liefert `next_due_date` nur beim Uebergang nach „erledigt".
       const response = await api.put(`/tasks/${taskId}`, body);
+      savedDue = response?.data?.due_date || dueDate;
       const seriesText = body.status === 'done' ? seriesDoneText(response, { title: body.title }) : null;
       // Mit dem Datum gehen ALLE Erinnerungen der Aufgabe (#2705, Trigger aus
       // Migration 292) - auch die anderer Mitglieder, die dieser Dialog nie
@@ -256,6 +259,7 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
     } else {
       const res = await api.post('/tasks', body);
       savedTaskId = res.data?.id;
+      savedDue = res.data?.due_date || dueDate;
       showToast(t('tasks.createdToast'), 'success');
     }
 
@@ -266,7 +270,8 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
     // unveränderten Aufgabe hat er sie auch nicht abgewählt.
     if (savedTaskId) {
       if (canWriteReminder) {
-        if (wantsReminder) {
+        if (remindAt) {
+          if (savedDue !== dueDate) remindAt = remindAtForSavedDue(remindAt, body.due_time, dueDate, savedDue);
           // A number, as the API schema names it: on an edit the id comes from
           // the form field as text (#2810).
           await api.post('/reminders', { entity_type: 'task', entity_id: Number(savedTaskId), remind_at: remindAt });

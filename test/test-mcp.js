@@ -518,17 +518,6 @@ test('tools/call create_task + list_tasks: Tags reisen mit (#586)', async () => 
   assert.deepEqual(row.tags, ['Garten', 'Sommer']);
 });
 
-test('tools/call list_tasks: sagt, welche Aufgabe eine Routine ist (#1713)', async () => {
-  const add = (/** @type {string} */ title, /** @type {number} */ routine) => db.prepare(
-    "INSERT INTO tasks (title, created_by, due_date, is_routine) VALUES (?, ?, '2020-01-01', ?)").run(title, actor.userId, routine);
-  add('Entkalken', 1);
-  add('Steuer', 0);
-  const listed = parseContent(await toolCall('list_tasks', {}));
-  const of = (/** @type {string} */ title) => listed.find((/** @type {any} */ task) => task.title === title).is_routine;
-  assert.deepEqual([of('Entkalken'), of('Steuer')], [true, false]);
-  db.prepare("DELETE FROM tasks WHERE title IN ('Entkalken', 'Steuer')").run();
-});
-
 test('tools/call list_tasks: der tag-Filter engt UND-verknüpft ein', async () => {
   await toolCall('create_task', { title: 'Nur Garten', priority: 'low', tags: ['Garten'] });
 

@@ -582,7 +582,7 @@ app.use('/api/v1', requireAuth);
 app.use('/api/v1', trackAdmittedWrite);
 // Routines whose turn has passed move on before anything reads or writes a task
 // (#1713). One indexed query when there is nothing to do.
-app.use('/api/v1', routineGate(() => db.get()));
+app.use('/api/v1', routineGate(() => db.get(), db.isRestoreRunning));
 // System-Metadaten: authentifiziert, aber bewusst vor Guest-/Token-Scope-Gates
 // wie /version behandelt. Keine Haushaltsdaten, nur upstream Release Notes.
 app.use('/api/v1/changelog', changelogRouter);

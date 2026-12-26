@@ -25,6 +25,19 @@ export function routinePeriodDays(rule: string): number {
 }
 
 /**
+ * The longest lead a reminder can have and still ring: a routine that moves on
+ * reaches a turn only when the one before has passed, so a time further ahead
+ * than the longest gap between two turns is over by then. No limit for a
+ * routine that waits.
+ */
+export function routineLeadLimitDays(rule: string): number {
+  if (!routineMovesOn(rule)) return Infinity;
+  const { freq, interval, days } = parts(rule);
+  if (days === 7) return 1;
+  return freq === 'DAILY' && !days ? interval : 7;
+}
+
+/**
  * Comes round at least once a week: a missed day is let go and the routine moves
  * on to its next turn. Anything longer stays where it is until it is done, and
  * counts its next turn from that day, so a six-monthly chore is not lost.

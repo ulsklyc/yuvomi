@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import test from 'node:test';
+import test, { after, beforeEach, describe } from 'node:test';
 // @ts-expect-error no types ship with the driver
 import Database from 'better-sqlite3-multiple-ciphers';
 
@@ -17,6 +17,7 @@ process.env.SESSION_SECRET = 'task-routines-test-secret';
 process.env.TZ = 'UTC';
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
+const { default: remindersRouter } = await import('../server/routes/reminders.js');
 const { default: tasksRouter } = await import('../server/routes/tasks/index.ts');
 const { moveRoutinesOn, routineGate } = await import('../server/services/routines.ts');
 const { routineMovesOn, routinePeriodDays } = await import('../public/shared/routine.ts');
@@ -48,6 +49,10 @@ const ALICE = addUser('Alice', 'admin');
 const BEN = addUser('Ben', 'member');
 db.prepare('INSERT INTO reward_participants (user_id, enabled) VALUES (?, 1)').run(BEN);
 
+/** The gate of server/index.js stands before every route; a test that needs a passed turn to stay switches it on itself. */
+let gated = false;
+const gate = routineGate(() => db, () => !gated);
+
 const app = await createCalendarApp({
   mount: ['dashboard'],
   auth: (/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
@@ -59,7 +64,7 @@ const app = await createCalendarApp({
     req.sessionModuleAccess = null;
     next();
   },
-  before: [['/api/v1/tasks', tasksRouter]],
+  before: [['/api/v1', gate], ['/api/v1/reminders', remindersRouter], ['/api/v1/tasks', tasksRouter]],
 });
 const server = http.createServer(app);
 await new Promise((r) => server.listen(0, '127.0.0.1', () => r(undefined)));
@@ -335,7 +340,7 @@ test('the overview never counts a routine as overdue', async () => {
   assert.equal((await call('GET', '/dashboard')).body.overdueTaskCount, before);
 });
 
-test('a private routine stays private, its history too', async () => {
+test('a private routine stays private', async () => {
   const id = await routine('Secret', 'FREQ=DAILY', 0, { visibility: 'private' });
   await call('PATCH', `/tasks/${id}/status`, { status: 'done' });
   const next = db.prepare('SELECT id FROM tasks WHERE recurrence_origin_id = ?').get(id);
@@ -394,7 +399,7 @@ test('the list and the board leave routines out, their own view holds only them'
   assert.deepEqual(ids('kanban'), [1]);
   assert.deepEqual(ids('routines'), [2]);
   assert.match(taskQuery(), /include_future=1/);
-  assert.doesNotMatch(taskQuery(), /status=/);
+  assert.deepEqual(new URLSearchParams(taskQuery()).getAll('status'), ['open', 'in_progress'], 'done turns stay on the server');
   state.viewMode = 'list';
 });
 
@@ -445,4 +450,174 @@ test('the calendar shows the recurring task and not the routine', () => {
     { id: 2, status: 'open', due_date: day(), is_routine: 1 },
   ];
   assert.deepEqual(filterTasksForCalendar(tasks).map((/** @type {any} */ task) => task.id), [1]);
+});
+
+describe('moving on, saving and reminders', () => {
+  const remindersOf = (/** @type {number} */ id, /** @type {number} */ user = ALICE) => db.prepare(
+    "SELECT * FROM reminders WHERE entity_type = 'task' AND entity_id = ? AND created_by = ?").all(id, user);
+  const remind = (/** @type {number} */ id, /** @type {string} */ at, /** @type {number} */ user = ALICE) => db.prepare(
+    "INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)").run(id, at, user);
+
+  beforeEach(() => {
+    db.prepare('DELETE FROM reminders').run();
+    db.prepare('DELETE FROM tasks').run();
+    gated = false;
+  });
+  after(() => { gated = false; db.prepare('DELETE FROM push_subscriptions').run(); });
+
+  /**
+   * The scheduler: one run a minute, and a request through the gate ten seconds before each.
+   * @param {string} from @param {string} to @returns {Promise<string[]>} the minutes something rang at
+   */
+  async function minutes(from, to) {
+    db.prepare("INSERT OR IGNORE INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/minutes', 'k', 'a')").run(ALICE);
+    /** @type {string[]} */
+    const rang = [];
+    for (let at = Date.parse(from); at <= Date.parse(to); at += 60_000) {
+      const now = new Date(at);
+      const request = new Date(at - 10_000);
+      moveRoutinesOn(db, todayKey(db, request), request);
+      const pushService = /** @type {any} */ ({ sendPushToUser: async () => { rang.push(now.toISOString().slice(0, 16)); return 1; } });
+      await processDueNotifications(db, { pushService, now });
+    }
+    return rang;
+  }
+
+  test('"at the due time" without a time rings once every night, though the turn passes a second later', async () => {
+    const id = await routine('Lock the door', 'FREQ=DAILY');
+    remind(id, `${day()}T23:59:59`);
+    const rang = await minutes(`${day()}T12:00:30Z`, `${day(3)}T12:00:30Z`);
+    assert.deepEqual(rang, [1, 2, 3].map((n) => `${day(n)}T00:00`));
+    assert.equal(row(id).due_date, day(3), 'and the turn moved on each time');
+  });
+
+  test('without a push target the turn moves on in the next minute, without any run after five', async () => {
+    const id = await routine('Quiet', 'FREQ=DAILY');
+    remind(id, `${day()}T23:59:59`);
+    const at = (/** @type {string} */ time) => new Date(`${day(1)}T${time}Z`);
+    moveRoutinesOn(db, day(1), at('00:00:20'));
+    assert.equal(row(id).due_date, day(), 'the reminder has not gone out yet');
+    db.prepare('DELETE FROM push_subscriptions').run();
+    await processDueNotifications(db, { pushService: /** @type {any} */ ({ sendPushToUser: async () => 0 }), now: at('00:00:30') });
+    moveRoutinesOn(db, day(1), at('00:01:20'));
+    assert.equal(row(id).due_date, day(1));
+    // Nobody notes anything as sent now: the limit lets the turn go.
+    moveRoutinesOn(db, day(2), new Date(`${day(2)}T00:04:00Z`));
+    assert.equal(row(id).due_date, day(1));
+    moveRoutinesOn(db, day(2), new Date(`${day(2)}T00:05:00Z`));
+    assert.equal(row(id).due_date, day(2));
+  });
+
+  test('a lead as long as the interval never rings at midnight, a shorter one rings on its next turn', async () => {
+    const daily = await routine('Daily, a day ahead', 'FREQ=DAILY');
+    remind(daily, `${day(-1)}T18:00:00`);
+    db.prepare('UPDATE reminders SET pushed_at = ?, dismissed = 1').run(`${day(-1)}T18:00:30Z`);
+    assert.deepEqual(await minutes(`${day()}T23:50:30Z`, `${day(2)}T19:00:30Z`), []);
+    assert.deepEqual([row(daily).due_date, remindersOf(daily)[0].remind_at, remindersOf(daily)[0].dismissed],
+      [day(2), `${day(1)}T18:00:00`, 1], 'it moves along silently');
+
+    db.prepare('DELETE FROM tasks').run();
+    db.prepare('DELETE FROM reminders').run();
+    const every = await routine('Every other day, a day ahead', 'FREQ=DAILY;INTERVAL=2');
+    remind(every, `${day(-1)}T18:00:00`);
+    db.prepare('UPDATE reminders SET pushed_at = ?').run(`${day(-1)}T18:00:30Z`);
+    assert.deepEqual(await minutes(`${day()}T23:50:30Z`, `${day(2)}T19:00:30Z`), [`${day(1)}T18:00`]);
+  });
+
+  test('a dialog left open overnight: PUT, a request, POST - nobody\'s reminder moves twice', async () => {
+    const id = await routine('Feed the fish', 'FREQ=DAILY', 0, { start_date: day(-1) });
+    remind(id, `${day()}T17:00:00`, BEN);
+    gated = true;
+    const saved = await call('PUT', `/tasks/${id}`, { title: 'Feed the fishes', due_date: day(-1), start_date: day(-2) });
+    assert.deepEqual([saved.data.due_date, saved.data.start_date], [day(), day(-1)], 'stored and answered as the turn it stands on');
+    await call('GET', '/tasks');
+    assert.equal(remindersOf(id, BEN)[0].remind_at, `${day()}T17:00:00`);
+    const set = await call('POST', '/reminders', { entity_type: 'task', entity_id: id, remind_at: `${saved.data.due_date}T17:45:00` });
+    assert.equal(set.status, 201);
+    await call('GET', '/tasks');
+    assert.deepEqual([row(id).due_date, remindersOf(id)[0].remind_at], [day(), `${day()}T17:45:00`]);
+  });
+
+  test('a locked routine takes a save from a dialog left open overnight', async () => {
+    const id = await routine('Homework', 'FREQ=DAILY', 0, { locked: 1, start_date: day(), assigned_to: [BEN] });
+    const saved = await call('PUT', `/tasks/${id}`, { status: 'in_progress', due_date: day(-1), start_date: day(-1) }, BEN);
+    assert.equal(saved.status, 200, 'the same turn is no other definition');
+  });
+
+  test('a routine created with a passed date starts on its current turn', async () => {
+    gated = true;
+    const made = await call('POST', '/tasks', {
+      title: 'Bins', is_recurring: 1, recurrence_rule: 'FREQ=WEEKLY', is_routine: 1, due_date: day(-10), start_date: day(-11),
+    });
+    assert.deepEqual([made.data.due_date, made.data.start_date], [day(4), day(3)]);
+    await call('POST', '/reminders', { entity_type: 'task', entity_id: made.data.id, remind_at: `${made.data.due_date}T08:00:00` });
+    await call('GET', '/tasks');
+    assert.deepEqual([row(made.data.id).due_date, remindersOf(made.data.id)[0].remind_at], [day(4), `${day(4)}T08:00:00`]);
+  });
+
+  test('an overdue task made a routine answers with today, and its reminders and steps came along', async () => {
+    const made = await call('POST', '/tasks', { title: 'Plants', is_recurring: 1, recurrence_rule: 'FREQ=DAILY', due_date: day(-3) });
+    const step = await call('POST', '/tasks', { title: 'Balcony', parent_task_id: made.data.id, due_date: day(-3) });
+    remind(made.data.id, `${day(-3)}T23:59:59`, BEN);
+    const saved = await call('PUT', `/tasks/${made.data.id}`, { is_routine: 1 });
+    assert.equal(saved.data.due_date, day());
+    assert.equal(remindersOf(made.data.id, BEN)[0].remind_at, `${day()}T23:59:59`);
+    assert.equal(row(step.data.id).due_date, day());
+  });
+
+  test('a done turn is history: saving it keeps the day', async () => {
+    const id = await routine('Was done', 'FREQ=DAILY');
+    db.prepare("UPDATE tasks SET status = 'done', due_date = ? WHERE id = ?").run(day(-4), id);
+    const saved = await call('PUT', `/tasks/${id}`, { due_date: day(-5) });
+    assert.equal(saved.data.due_date, day(-5));
+  });
+
+  test('the gate asks the database nothing while a restore runs', () => {
+    let asked = 0;
+    let passed = 0;
+    const ask = () => { asked += 1; return db; };
+    routineGate(ask, () => true)(null, null, () => { passed += 1; });
+    assert.deepEqual([asked, passed], [0, 1]);
+    routineGate(ask, () => false)(null, null, () => { passed += 1; });
+    assert.deepEqual([asked, passed], [1, 2]);
+  });
+
+  test('a private turn stays out of the "last done" of a visible one', async () => {
+    const id = await routine('Diary', 'FREQ=DAILY', 0, { visibility: 'private' });
+    await call('PATCH', `/tasks/${id}/status`, { status: 'done' });
+    const next = db.prepare('SELECT id FROM tasks WHERE recurrence_origin_id = ?').get(id).id;
+    assert.equal((await call('PUT', `/tasks/${next}`, { visibility: 'all' })).status, 200);
+    assert.equal((await call('GET', `/tasks/${next}`)).data.last_completion.person_name, 'Alice');
+    assert.equal((await call('GET', `/tasks/${next}`, undefined, BEN)).data.last_completion, null);
+    const listed = (await call('GET', '/tasks', undefined, BEN)).data.find((/** @type {any} */ task) => task.id === next);
+    assert.equal(listed.last_completion, null);
+  });
+
+  test('the dialog offers only leads a routine can ring with', async () => {
+    const { limitReminderLeads } = await import('../public/pages/tasks/dialogs/reminder.ts');
+    /** @param {string | null} rule */
+    const offered = (rule, chosen = 'offset_15m') => {
+      const options = ['offset_15m', 'offset_1d', 'offset_2d', 'offset_1w', 'offset_2w'].map((value) => ({ value, hidden: false, disabled: false }));
+      const select = { value: chosen, querySelector: (/** @type {string} */ s) => options.find((o) => s === `option[value="${o.value}"]`) };
+      limitReminderLeads(/** @type {any} */ ({ querySelector: () => select }), rule);
+      return options.filter((o) => !o.hidden && !o.disabled).map((o) => o.value.slice(7)).join(' ');
+    };
+    assert.equal(offered('FREQ=DAILY'), '15m');
+    assert.equal(offered('FREQ=DAILY', 'offset_1d'), '15m 1d', 'a chosen one stays');
+    assert.equal(offered('FREQ=DAILY;INTERVAL=2'), '15m 1d');
+    assert.equal(offered('FREQ=WEEKLY'), '15m 1d 2d');
+    assert.equal(offered('FREQ=WEEKLY;BYDAY=MO,TU'), '15m 1d 2d', 'Monday can still ring on Sunday');
+    assert.equal(offered('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU'), '15m');
+    for (const rule of [null, 'FREQ=MONTHLY', 'FREQ=WEEKLY;INTERVAL=2']) assert.equal(offered(rule), '15m 1d 2d 1w 2w');
+  });
+});
+
+test('the MCP list says which task is a routine', async () => {
+  const { callTool } = await import('../server/mcp/tools.js');
+  const id = await routine('Descale for MCP', 'FREQ=MONTHLY', 40);
+  const plain = await call('POST', '/tasks', { title: 'Taxes for MCP', due_date: day(-40) });
+  const listed = /** @type {any} */ (await callTool(/** @type {any} */ ({ db, actor: { kind: 'token', userId: ALICE, role: 'admin' } }), 'list_tasks', {}));
+  const rows = Array.isArray(listed) ? listed : JSON.parse(listed.content[0].text);
+  const of = (/** @type {number} */ taskId) => rows.find((/** @type {any} */ task) => task.id === taskId).is_routine;
+  assert.deepEqual([of(id), of(plain.data.id)], [true, false]);
 });

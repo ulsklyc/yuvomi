@@ -59,8 +59,12 @@ export function taskQuery(): string {
   // ein Tag mit Komma im Namen am Server nicht in zwei zerfällt; bei den übrigen
   // Achsen, weil sie seit #671 mehrere Werte tragen (ODER-verknüpft).
   // The routines tab (#1713) shows every open routine; the status filter is the list's.
-  if (state.viewMode === 'routines') params.set('include_future', '1');
-  else if (state.viewMode !== 'kanban') state.filters.status.forEach((v) => params.append('status', v));
+  // Done turns stay on the server: there is one more with every turn.
+  if (state.viewMode === 'routines') {
+    params.set('include_future', '1');
+    params.append('status', 'open');
+    params.append('status', 'in_progress');
+  } else if (state.viewMode !== 'kanban') state.filters.status.forEach((v) => params.append('status', v));
   // Im Kanban ist die Ablage eine Spalte — sie muss also mitkommen, obwohl der
   // Server sie sonst ausblendet (#688).
   else params.set('archived', '1');

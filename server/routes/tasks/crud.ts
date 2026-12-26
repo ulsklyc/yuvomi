@@ -53,7 +53,7 @@ import {
   DOC_VISIBLE_SQL,
   loadTaskDocuments,
 } from './core.ts';
-import { routineFields } from '../../services/routines.ts';
+import { moveRoutinesOn, routineFields, savedTurn } from '../../services/routines.ts';
 import { seriesHistory } from '../../services/task-completions.js';
 import { detachSubtasks, subtasksOf } from './detach.ts';
 import {
@@ -655,7 +655,7 @@ export function registerTaskCreateRoute(router: any) {
     if (isRoutine) {
       const routine = routineFields({ parent_task_id, is_recurring, recurrence_rule, due_date }, todayInHouseholdZone());
       if (!routine.ok) return res.status(400).json(routine.refusal);
-      ({ due_date } = routine);
+      ({ due_date, start_date } = savedTurn(routine.due_date, start_date, recurrence_rule, todayInHouseholdZone()));
     }
     // Ohne expliziten Wert greift der Haushalt-Standard (#578) — aber nur für
     // Hauptaufgaben: Subtasks sind Checklisten-Punkte der Elternaufgabe und
@@ -812,6 +812,18 @@ export function registerTaskCreateRoute(router: any) {
   });
 }
 
+/**
+ * The dates an edited routine (#1713) is stored with. Another day than the
+ * stored one becomes the turn it stands on today, and a start date sent with it
+ * moves along. The stored day itself moves on after the write, with its
+ * reminders and checklist; a done or archived turn is history and keeps its day.
+ */
+function resavedTurn(task: any, due: string, start: string | null, rule: string | null, startSent: boolean) {
+  if (due === task.due_date || task.status === 'done' || task.archived_at) return { due_date: due, start_date: start };
+  const turn = savedTurn(due, start, rule, todayInHouseholdZone());
+  return startSent ? turn : { ...turn, start_date: start };
+}
+
 export function registerTaskUpdateRoute(router: any) {
   // --------------------------------------------------------
   // PUT /api/v1/tasks/:id
@@ -869,7 +881,7 @@ export function registerTaskUpdateRoute(router: any) {
         external_source: task.external_source,
       }, todayInHouseholdZone());
       if (!routine.ok) return res.status(400).json(routine.refusal);
-      ({ due_date } = routine);
+      ({ due_date, start_date } = resavedTurn(task, routine.due_date, start_date, recurrence_rule, req.body.start_date !== undefined));
     }
 
     // `status: 'archived'` aus einem Bestandsclient legt ab, statt den Status zu
@@ -1098,6 +1110,8 @@ export function registerTaskUpdateRoute(router: any) {
       if (task.status === 'done' && status !== 'done') {
         undone = discardRecurrenceFollowup(task.id, source);
       }
+
+      if (isRoutine) moveRoutinesOn(db.get(), todayInHouseholdZone(), new Date(), task.id);
 
       // Nur was die Schreibarbeit unten braucht, liegt in der Transaktion: die
       // frische Zeile und ihre Tags (der Feldvergleich kennt tags_key). Das

@@ -795,9 +795,10 @@ export async function processDueNotifications(activeDb, {
   }
 
   // A routine whose turn has passed takes its reminders along (#1713), with or
-  // without anybody opening the app.
+  // without anybody opening the app. One that is due and not sent yet goes out
+  // first, in this run; its routine moves on in the next.
   try {
-    moveRoutinesOn(activeDb, todayKey(activeDb, now));
+    moveRoutinesOn(activeDb, todayKey(activeDb, now), now);
   } catch (err) {
     log.error('Moving routines on failed:', err instanceof Error ? err.message : err);
   }
