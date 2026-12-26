@@ -2946,6 +2946,7 @@
         "holidayPublicLabel": "Show public holidays",
         "holidaySchoolLabel": "Show school holidays",
         "holidaySchoolUnavailable": "No school-holiday data is available for this country.",
+        "holidaySchoolRegionHint": "Without a region, only school holidays that apply in the whole country appear. Choose your region above to see its holidays.",
         "holidayAustraliaObservanceHint": "For Australia, public holidays are shown on their actual dates - substitute days for holidays falling on a weekend differ by state and are not shown.",
         "holidayPublicColor": "Public holiday color",
         "holidaySchoolColor": "School holiday color",

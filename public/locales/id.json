@@ -2927,6 +2927,7 @@
         "holidayPublicLabel": "Tampilkan hari libur",
         "holidaySchoolLabel": "Tampilkan libur sekolah",
         "holidaySchoolUnavailable": "Tidak ada data libur sekolah yang tersedia untuk negara ini.",
+        "holidaySchoolRegionHint": "Tanpa wilayah, hanya libur sekolah yang berlaku di seluruh negara yang muncul. Pilih wilayah Anda di atas untuk melihat liburnya.",
         "holidayAustraliaObservanceHint": "Untuk Australia, hari libur ditampilkan pada tanggal sebenarnya - hari pengganti untuk libur yang jatuh di akhir pekan berbeda di tiap negara bagian dan tidak ditampilkan.",
         "holidayPublicColor": "Warna hari libur",
         "holidaySchoolColor": "Warna libur sekolah",

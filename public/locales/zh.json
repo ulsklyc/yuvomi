@@ -2909,6 +2909,7 @@
         "holidayPublicLabel": "显示法定节假日",
         "holidaySchoolLabel": "显示学校假期",
         "holidaySchoolUnavailable": "该国家没有可用的学校假期数据。",
+        "holidaySchoolRegionHint": "未选择地区时，只会显示适用于全国的学校假期。请在上方选择你的地区，以查看该地区的假期。",
         "holidayAustraliaObservanceHint": "澳大利亚的节假日按实际日期显示。周末节假日的补假日各州规定不同，因此不予显示。",
         "holidayPublicColor": "法定节假日颜色",
         "holidaySchoolColor": "学校假期颜色",

@@ -2909,6 +2909,7 @@
         "holidayPublicLabel": "Mostrar días festivos",
         "holidaySchoolLabel": "Mostrar vacaciones escolares",
         "holidaySchoolUnavailable": "No hay datos de vacaciones escolares disponibles para este país.",
+        "holidaySchoolRegionHint": "Sin una región solo aparecen las vacaciones escolares que rigen en todo el país. Elige arriba tu región para ver las suyas.",
         "holidayAustraliaObservanceHint": "Para Australia, los días festivos se muestran en su fecha real: los días sustitutivos de los festivos que caen en fin de semana varían según el estado y no se muestran.",
         "holidayPublicColor": "Color de días festivos",
         "holidaySchoolColor": "Color de vacaciones escolares",

@@ -3129,6 +3129,7 @@
         "holidayPublicLabel": "Pokaż święta",
         "holidaySchoolLabel": "Pokaż ferie szkolne",
         "holidaySchoolUnavailable": "Dla tego kraju nie są dostępne dane o feriach szkolnych.",
+        "holidaySchoolRegionHint": "Bez regionu widoczne są tylko ferie szkolne obowiązujące w całym kraju. Wybierz powyżej swój region, aby zobaczyć jego ferie.",
         "holidayAustraliaObservanceHint": "W przypadku Australii święta pokazywane są w rzeczywistym terminie - dni zastępcze za święta wypadające w weekend różnią się w zależności od stanu i nie są wyświetlane.",
         "holidayPublicColor": "Kolor świąt",
         "holidaySchoolColor": "Kolor ferii szkolnych",

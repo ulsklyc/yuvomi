@@ -2964,6 +2964,7 @@
         "holidayPublicLabel": "Ipakita ang mga pistang opisyal",
         "holidaySchoolLabel": "Ipakita ang bakasyon sa paaralan",
         "holidaySchoolUnavailable": "Walang available na datos ng bakasyon sa paaralan para sa bansang ito.",
+        "holidaySchoolRegionHint": "Kung walang rehiyon, tanging mga bakasyon sa paaralan na sakop ang buong bansa ang lalabas. Piliin sa itaas ang iyong rehiyon para makita ang mga bakasyon nito.",
         "holidayAustraliaObservanceHint": "Para sa Australia, ipinapakita ang mga pista opisyal sa aktuwal nilang petsa - iba-iba bawat estado ang mga kapalit na araw para sa mga pistang tumatapat sa Sabado o Linggo at hindi ipinapakita ang mga ito.",
         "holidayPublicColor": "Kulay ng pistang opisyal",
         "holidaySchoolColor": "Kulay ng bakasyon sa paaralan",

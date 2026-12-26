@@ -2909,6 +2909,7 @@
         "holidayPublicLabel": "Visa helgdagar",
         "holidaySchoolLabel": "Visa skollov",
         "holidaySchoolUnavailable": "Det finns inga skollovsdata tillgängliga för detta land.",
+        "holidaySchoolRegionHint": "Utan region visas bara skollov som gäller i hela landet. Välj din region ovan för att se loven där.",
         "holidayAustraliaObservanceHint": "För Australien visas helgdagar på sitt faktiska datum - ersättningsdagar för helgdagar som infaller på en helg skiljer sig mellan delstaterna och visas inte.",
         "holidayPublicColor": "Färg för helgdagar",
         "holidaySchoolColor": "Färg för skollov",

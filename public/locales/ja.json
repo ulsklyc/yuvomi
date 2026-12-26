@@ -2909,6 +2909,7 @@
         "holidayPublicLabel": "祝日を表示",
         "holidaySchoolLabel": "学校の休暇を表示",
         "holidaySchoolUnavailable": "この国の学校休暇データはありません。",
+        "holidaySchoolRegionHint": "地域を選ばない場合、国全体に適用される学校の休暇だけが表示されます。お住まいの地域の休暇を表示するには、上で地域を選んでください。",
         "holidayAustraliaObservanceHint": "オーストラリアでは祝日は実際の日付で表示されます。週末に当たる祝日の振替日は州ごとに異なるため表示されません。",
         "holidayPublicColor": "祝日の色",
         "holidaySchoolColor": "学校の休暇の色",
