@@ -180,7 +180,9 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
     return;
   }
 
-  shownEditor = { panel, reportId: report.id };
+  // A closed dialog is already out of the document. Its redraw must not replace
+  // the editor of the form that was opened again.
+  if (panel.isConnected !== false) shownEditor = { panel, reportId: report.id };
   const results = Array.isArray(report.results) ? report.results : [];
   const editing = editId != null ? results.find((r) => r.id === editId) || null : null;
   const list = results.length
@@ -332,7 +334,9 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
         const res = await api.post(`/health/labs/${report.id}/results`, body);
         report.results = [...(report.results || []), res.data];
       }
-      renderResultEditor(panel, report);
+      if (panel.isConnected === false) {
+        if (shownEditor?.reportId === report.id) redrawShownEditor(liveLabReport(report));
+      } else renderResultEditor(panel, report);
       syncLabsAfterResultChange();
     } catch (err) {
       console.error('[Health] lab result add error:', err);

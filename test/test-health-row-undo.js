@@ -4,7 +4,8 @@
  *          moved on: the same form open again (the row has to come back there), the next value half
  *          typed (it has to stay), the whole medication or report deleted (no "no longer exists" for a
  *          row that went with it). A row that is gone for any other reason still says so: the care
- *          grant may be over.
+ *          grant may be over. A save that finishes after the form was closed and opened again must
+ *          not steal that second form, and an unfinished time has to stay while undo redraws.
  * Run: npm run test:health-labs
  */
 import test from 'node:test';
@@ -115,6 +116,193 @@ for (const [name, area] of Object.entries(AREAS)) {
     assert.deepEqual(toasts, []);
   }));
 }
+
+/** A time picker whose visible text can be unfinished while `.value` stays empty. */
+function timePicker() {
+  const inner = { value: '08:00' };
+  return {
+    iso: '08:00',
+    get value() { return this.iso; },
+    set value(next) { this.iso = next || ''; inner.value = this.iso; },
+    querySelector(/** @type {string} */ sel) { return sel === '.ydp__input' ? inner : null; },
+    focus() {},
+    inner,
+  };
+}
+
+test('#3698: undo keeps an unfinished dose time that is not a complete value yet', () => {
+  AREAS['a dose time'].setup();
+  const keep = { api: g.__apiStub, undo: g.__undoStub, open: g.__openModal };
+  /** @type {any} */
+  let undo = null;
+  g.__undoStub = (/** @type {any} */ opts) => { undo = opts; };
+  g.__apiStub = { get: async () => ({ data: [] }), delete: async () => ({}) };
+  /** @type {any} */
+  let picker = timePicker();
+  /** @type {any} */
+  let deleteButtons = [];
+  const host = {
+    ownerDocument: litDocument, dataset: {}, addEventListener() {},
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      const markup = nodesMarkup(nodes);
+      picker = timePicker();
+      deleteButtons = [...markup.matchAll(/data-sched-del="(\d+)"/g)].map((m) => {
+        /** @type {any} */
+        const btn = { dataset: { schedDel: m[1] }, addEventListener: (/** @type {string} */ _t, /** @type {() => void} */ fn) => { btn.click = fn; } };
+        return btn;
+      });
+    },
+    querySelector: (/** @type {string} */ sel) => (sel === '#sched-time' ? picker : sel === '#sched-dose' ? { value: '' } : null),
+    querySelectorAll: (/** @type {string} */ sel) => (sel === '[data-sched-del]' ? deleteButtons : []),
+  };
+  const panel = {
+    isConnected: true,
+    querySelector: (/** @type {string} */ sel) => (sel === '#med-sched-editor' ? host : { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} }),
+    querySelectorAll: () => [],
+  };
+  try {
+    g.__openModal = (/** @type {any} */ opts) => opts.onSave(panel);
+    openMedModal(/** @type {any} */ ({ id: 7, name: 'Vitamin D', active: 1 }));
+    deleteButtons[0].click();
+    picker.iso = '';
+    picker.inner.value = '12:';
+    undo.restore();
+    assert.equal(picker.inner.value, '12:', 'the unfinished time stays in the field');
+  } finally {
+    page.setViewStateForTest('meds', { schedulesByMed: {} });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo; g.__openModal = keep.open;
+  }
+});
+
+test('#3698: a dose time saved on a closed form does not take undo away from the form opened again', async () => {
+  const morning = { id: 11, medication_id: 7, time_of_day: '08:00' };
+  const evening = { id: 12, medication_id: 7, time_of_day: '20:00' };
+  page.setViewStateForTest('meds', { schedulesByMed: { 7: [morning, evening] } });
+  const keep = { api: g.__apiStub, undo: g.__undoStub, open: g.__openModal };
+  /** @type {any} */
+  let undo = null;
+  /** @type {(value: any) => void} */
+  let finishAdd = () => {};
+  g.__undoStub = (/** @type {any} */ opts) => { undo = opts; };
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    delete: async () => ({}),
+    post: () => new Promise((resolve) => { finishAdd = resolve; }),
+  };
+  /** @param {boolean} connected */
+  const make = (connected) => {
+    let markup = '';
+    /** @type {any[]} */
+    let buttons = [];
+    /** @type {any} */
+    let add = null;
+    /** @type {Record<string, any>} */
+    const fields = { '#sched-time': { value: '08:00' }, '#sched-dose': { value: '' } };
+    const host = {
+      ownerDocument: litDocument, dataset: {}, addEventListener() {},
+      replaceChildren(/** @type {any[]} */ ...nodes) {
+        markup = nodesMarkup(nodes);
+        add = { disabled: false, click: () => {}, addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { if (type === 'click') add.click = () => fn({ currentTarget: add }); } };
+        buttons = [...markup.matchAll(/data-sched-del="(\d+)"/g)].map((m) => {
+          /** @type {any} */
+          const btn = { dataset: { schedDel: m[1] }, addEventListener: (/** @type {string} */ _t, /** @type {() => void} */ fn) => { btn.click = fn; } };
+          return btn;
+        });
+      },
+      querySelector: (/** @type {string} */ sel) => (sel === '[data-action="sched-add"]' ? add : fields[sel] ?? null),
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '[data-sched-del]' ? buttons : []),
+    };
+    const panel = { isConnected: connected, querySelector: (/** @type {string} */ sel) => (sel === '#med-sched-editor' ? host : { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} }), querySelectorAll: () => [] };
+    return { panel, press: (/** @type {number} */ i) => buttons[i].click(), add: () => add.click(), shows: (/** @type {number} */ id) => markup.includes(`data-sched-del="${id}"`) };
+  };
+  try {
+    const first = make(true);
+    g.__openModal = (/** @type {any} */ opts) => opts.onSave(first.panel);
+    openMedModal(/** @type {any} */ ({ id: 7, name: 'Vitamin D', active: 1 }));
+    const pending = first.add();
+    first.panel.isConnected = false;
+    const again = make(true);
+    g.__openModal = (/** @type {any} */ opts) => opts.onSave(again.panel);
+    openMedModal(/** @type {any} */ ({ id: 7, name: 'Vitamin D', active: 1 }));
+    again.press(0);
+    assert.equal(again.shows(11), false, 'precondition: the deleted time is hidden');
+    finishAdd({ data: { id: 13, medication_id: 7, time_of_day: '09:00' } });
+    await pending;
+    assert.equal(again.shows(13), true, 'the finished save shows on the form that is open');
+    undo.restore();
+    assert.equal(again.shows(11), true, 'undo puts the time back on the form that is open');
+  } finally {
+    page.setViewStateForTest('meds', { schedulesByMed: {} });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo; g.__openModal = keep.open;
+  }
+});
+
+test('#3698: a lab value saved on a closed form does not take undo away from the form opened again', async () => {
+  const report = { id: 2, report_date: '2026-01-01', results: [{ id: 4, analyte: 'Hb', value_num: 14 }, { id: 5, analyte: 'CRP', value_num: 3 }] };
+  page.setViewStateForTest('labs', { reports: [report], selectedReportId: 2 });
+  const keep = { api: g.__apiStub, undo: g.__undoStub };
+  /** @type {any} */
+  let undo = null;
+  /** @type {(value: any) => void} */
+  let finishAdd = () => {};
+  g.__undoStub = (/** @type {any} */ opts) => { undo = opts; };
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    delete: async () => ({}),
+    post: () => new Promise((resolve) => { finishAdd = resolve; }),
+  };
+  /** @param {boolean} connected */
+  const make = (connected) => {
+    let markup = '';
+    /** @type {any[]} */
+    let buttons = [];
+    /** @type {any} */
+    let add = null;
+    /** @type {Record<string, any>} */
+    const fields = {
+      '#res-analyte': { value: 'Ferritin' },
+      '#res-value': { value: '40', validity: {}, addEventListener() {}, dispatchEvent() {} },
+      '#res-unit': { value: '' },
+      '#res-ref-low': { value: '', addEventListener() {} },
+      '#res-ref-high': { value: '', addEventListener() {} },
+      '#res-flag-preview': { replaceChildren() {} },
+    };
+    const host = {
+      ownerDocument: litDocument, dataset: {}, addEventListener() {},
+      replaceChildren(/** @type {any[]} */ ...nodes) {
+        markup = nodesMarkup(nodes);
+        add = { disabled: false, click: () => {}, addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { if (type === 'click') add.click = () => fn({ currentTarget: add }); } };
+        buttons = [...markup.matchAll(/data-result-del="(\d+)"/g)].map((m) => {
+          /** @type {any} */
+          const btn = { dataset: { resultDel: m[1] }, addEventListener: (/** @type {string} */ _t, /** @type {() => void} */ fn) => { btn.click = fn; } };
+          return btn;
+        });
+      },
+      querySelector: (/** @type {string} */ sel) => (sel === '[data-action="res-add"], [data-action="res-save"]' ? add : fields[sel] ?? null),
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '[data-result-del]' ? buttons : []),
+    };
+    const panel = { isConnected: connected, querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null) };
+    return { panel, press: (/** @type {number} */ i) => buttons[i].click(), add: () => add.click(), shows: (/** @type {number} */ id) => markup.includes(`data-result-del="${id}"`) };
+  };
+  try {
+    const first = make(true);
+    renderResultEditor(/** @type {any} */ (first.panel), labs.reports[0]);
+    const pending = first.add();
+    first.panel.isConnected = false;
+    const again = make(true);
+    renderResultEditor(/** @type {any} */ (again.panel), labs.reports[0]);
+    again.press(0);
+    assert.equal(again.shows(4), false, 'precondition: the deleted value is hidden');
+    finishAdd({ data: { id: 6, analyte: 'Ferritin', value_num: 40 } });
+    await pending;
+    assert.equal(again.shows(6), true, 'the finished save shows on the form that is open');
+    undo.restore();
+    assert.equal(again.shows(4), true, 'undo puts the value back on the form that is open');
+  } finally {
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo;
+  }
+});
 
 test('#3698: a row that is gone for another reason still says so', async () => {
   // Other ids than above: containers 2 and 7 were deleted here.

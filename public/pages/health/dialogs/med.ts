@@ -288,7 +288,9 @@ function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft:
   const host = panel.querySelector('#med-sched-editor');
   if (!host) return;
 
-  shownEditor = med?.id ? { panel, medId: med.id } : null;
+  // A closed dialog is already out of the document. Its redraw must not replace
+  // the editor of the form that was opened again.
+  if (panel.isConnected !== false) shownEditor = med?.id ? { panel, medId: med.id } : null;
   const isDraft = !med?.id;
   // Ein Entwurf hat noch keine id; die Zeile braucht eine zum Loeschen.
   const schedules = isDraft
@@ -377,7 +379,9 @@ function wireSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: S
       const res = await api.post(`/health/medications/${med!.id}/schedules`, body);
       const created = res.data;
       meds.schedulesByMed[med!.id] = [...(meds.schedulesByMed[med!.id] || []), created];
-      renderSchedEditor(panel, med);
+      if (panel.isConnected === false) {
+        if (shownEditor?.medId === med!.id) redrawShownEditor(med!);
+      } else renderSchedEditor(panel, med);
     } catch (err) {
       console.error('[Health] schedule add error:', err);
       addBtn.disabled = false;
