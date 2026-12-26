@@ -133,7 +133,10 @@ writeModule('i18n-mod', {
   'index.js': 'export async function render() {}\n',
   'locales/en.json': JSON.stringify({ menu: 'Menu EN' }),
   'locales/de.json': JSON.stringify({ menu: 'Menu DE' }),
+  'locales/pt-BR.json': JSON.stringify({ menu: 'Menu PT-BR' }),
+  'locales/zh-Hant.json': JSON.stringify({ menu: 'Menu ZH-HANT' }),
   'locales/xx.json': JSON.stringify({ menu: 'Invalid' }),
+  'locales/pt-br.json.bak': '{}',
 });
 
 const VALID_IDS = ['alpha-mod', 'beta-mod', 'omega-mod', 'cap-mod', 'i18n-mod'];
@@ -573,7 +576,7 @@ test('listModules: i18n metadata scans locales/ and filters unsupported codes', 
   const i18nMod = mods.find((m) => m.id === 'i18n-mod');
   assert.ok(i18nMod, 'i18n-mod vorhanden');
   assert.equal(i18nMod.i18n.defaultLocale, 'en');
-  assert.deepEqual(i18nMod.i18n.availableLocales, ['de', 'en']);
+  assert.deepEqual(i18nMod.i18n.availableLocales, ['de', 'en', 'pt-BR', 'zh-Hant']);
   assert.ok(Array.isArray(i18nMod.i18n.coreLocales) && i18nMod.i18n.coreLocales.includes('de'));
 });
 
