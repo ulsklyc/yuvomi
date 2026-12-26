@@ -1415,19 +1415,23 @@ export function listAccounts(includeArchived = false, filter = { clause: '', par
   const f = filter && filter.clause ? filter : { clause: '', params: [] };
   const rows = db.get().prepare(`
     SELECT a.*,
-           a.starting_balance + COALESCE((
-             SELECT SUM(e.amount) FROM budget_entries e
-             WHERE e.account_id = a.id AND e.date <= ?${f.clause}${bookedOnly('e')}
-           ), 0) AS current_balance,
-           a.starting_balance + COALESCE((
-             SELECT SUM(e.amount) FROM budget_entries e
-             WHERE e.account_id = a.id${f.clause}${bookedOnly('e')}
-           ), 0) AS projected_balance,
-           (SELECT COUNT(*) FROM budget_entries e WHERE e.account_id = a.id${f.clause}) AS entry_count
+           a.starting_balance + COALESCE(s.booked, 0)    AS current_balance,
+           a.starting_balance + COALESCE(s.projected, 0) AS projected_balance,
+           COALESCE(s.entries, 0)                        AS entry_count
     FROM budget_accounts a
+    -- One pass over the entries for all three figures of every account.
+    LEFT JOIN (
+      SELECT e.account_id,
+             SUM(e.amount) FILTER (WHERE e.date <= ?${bookedOnly('e')}) AS booked,
+             SUM(e.amount) FILTER (WHERE TRUE${bookedOnly('e')})     AS projected,
+             COUNT(*)                                                AS entries
+      FROM budget_entries e
+      WHERE e.account_id IS NOT NULL${f.clause}
+      GROUP BY e.account_id
+    ) s ON s.account_id = a.id
     WHERE ? = 1 OR a.archived = 0
     ORDER BY a.sort_order ASC, a.name COLLATE NOCASE ASC
-  `).all(today, ...f.params, ...f.params, ...f.params, includeArchived ? 1 : 0);
+  `).all(today, ...f.params, includeArchived ? 1 : 0);
   // Eine Kontohuelle (archived = ACCOUNT_SHELL, siehe DELETE /accounts/:id)
   // sieht nur, wer noch Buchungen daran sieht - fuer alle anderen ist das
   // Konto geloescht, ununterscheidbar von einem echt geloeschten.
