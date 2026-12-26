@@ -992,6 +992,12 @@ test('#2877 eine Mahlzeit erhoeht die Menge des offenen Artikels nach den Regeln
     ['2-3', '2-3', '2 x 2-3', 'updated'],
     ['2 bis 3 Stück', '1 Stück', '2 bis 3 Stück + 1 Stück', 'updated'],
     ['1 kg 500 g', '1 kg', '1 kg 500 g + 1 kg', 'updated'],
+    ['1 kg und 500 g', '1 kg und 500 g', '2 x 1 kg und 500 g', 'updated'],
+    ['1\u20442 kg', '1\u20442 kg', '2 x 1\u20442 kg', 'updated'],
+    ["1'000 g", '500 g', "1'000 g + 500 g", 'updated'],
+    ['2…3', '2…3', '2 x 2…3', 'updated'],
+    ['2...3', '2...3', '2 x 2...3', 'updated'],
+    ['2 से 3', '2 से 3', '2 x 2 से 3', 'updated'],
     ['2 x 500 g', '1 x 500 g', '3 x 500 g', 'updated'],
   ];
   for (const [i, [present, incoming, expected, counted]] of cases.entries()) {
@@ -1004,6 +1010,23 @@ test('#2877 eine Mahlzeit erhoeht die Menge des offenen Artikels nach den Regeln
     assert.equal(data.ingredient_ids.length, 1, 'die Zutat gilt als uebernommen');
     await call('POST', '/shopping/items/undo-transfer', { ids: [], ingredient_ids: data.ingredient_ids, updated_items: data.updated_items });
     assert.deepEqual(openAmounts(list), [present], 'das Undo stellt die alte Menge her');
+  }
+});
+
+test('#2877 the same amount from meal after meal keeps growing, also one that is not summed', async () => {
+  const cases = [
+    ['1.000 g', ['1.000 g', '2 x 1.000 g', '3 x 1.000 g', '4 x 1.000 g', '5 x 1.000 g']],
+    ['1/2 TL', ['1/2 TL', '2 x 1/2 TL', '3 x 1/2 TL', '4 x 1/2 TL', '5 x 1/2 TL']],
+    ['etwas', ['etwas', '2 x etwas', '3 x etwas', '4 x etwas', '5 x etwas']],
+    ['2 x 500 g', ['2 x 500 g', '4 x 500 g', '6 x 500 g', '8 x 500 g', '10 x 500 g']],
+  ];
+  for (const [quantity, steps] of /** @type {[string, string[]][]} */ (cases)) {
+    const list = d2List(`2877-again-${quantity}`);
+    for (const [i, expected] of steps.entries()) {
+      const meal = (await createMeal({ date: '2027-05-04', title: `R${i}`, ingredients: [{ name: 'Hefe', quantity }] })).body.data;
+      await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+      assert.deepEqual(openAmounts(list), [expected], `${quantity}, meal ${i + 1}`);
+    }
   }
 });
 
