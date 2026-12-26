@@ -964,6 +964,7 @@ self.addEventListener('message', (event) => {
 // Web Push
 // --------------------------------------------------------
 self.addEventListener('push', (event) => {
+  /** @type {{ title?: string, body?: string, url?: string, tag?: string, renotify?: boolean }} */
   let payload = {};
   try {
     payload = event.data ? event.data.json() : {};
@@ -978,6 +979,9 @@ self.addEventListener('push', (event) => {
     // (bunte Kachel) wird dort zum weissen Quadrat, darum das Zeichen allein.
     badge: '/icons/badge-96.png',
     tag: payload.tag || 'yuvomi-push',
+    // Only where the sender asks for it (reminders, #3734): a backup that failed
+    // again replaces its message quietly. Firefox and Safari do not know the option.
+    renotify: payload.renotify === true,
     // `/` UND NICHT `/reminders`: diese Route hat es nie gegeben (Critique
     // 2026-08-10). Der Router kannte sie nicht und fiel still auf die
     // Uebersicht zurueck - ein Fallback, der wie ein Ziel aussah. Die Uebersicht

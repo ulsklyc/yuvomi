@@ -450,6 +450,28 @@ for (const [way, act] of Object.entries(WAYS)) {
 
 // ── Liste + Detail am Seiten-Signal ─────────────────────────────────────────
 
+test('verlaesst jemand die Seite, gehen die Zieh-Instanzen von Liste und Kanban mit (R20)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  for (const search of ['', '?view=kanban']) {
+    const page = new AbortController();
+    /** @type {{ el: unknown }[]} */
+    const made = [];
+    /** @type {unknown[]} */
+    const gone = [];
+    Object.assign(g, { __sortableCalls: made, __sortableDestroyed: gone });
+    try {
+      await withTasks({ signal: page.signal, search, local: [['yuvomi-tasks-group', 'category']] }, async (p) => {
+        await p.quiet();
+        assert.ok(made.length > 0, `Reichweite: ${search || 'die Liste'} haengt das Ziehen ein`);
+        const standing = made.length - gone.length;
+        assert.ok(standing > 0, 'solange die Seite steht, stehen ihre Instanzen');
+        page.abort();
+        assert.equal(made.length - gone.length, 0, `${search || 'Liste'}: eine Instanz ueberlebt das Verlassen und haelt die alte Liste`);
+      });
+    } finally { delete g.__sortableCalls; delete g.__sortableDestroyed; }
+  }
+});
+
 test('Ladefehler: Wiederholen baut mit dem Seiten-Signal neu auf - nach dem Verlassen nichts mehr', async (t) => {
   // Die Seite meldet den Ladefehler in der Konsole - hier gewollt, also leise.
   t.mock.method(console, 'error', () => {});
@@ -778,4 +800,18 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
       }
     });
   }
+});
+
+test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, kein natives Feld (#442)', async () => {
+  // Freies Tippen samt Trennzeichen lebt im Bauteil, nicht im Formular.
+  const { markupOf } = /** @type {typeof import('./lit-markup.js')} */ (litMarkup);
+  await withTasks({}, async (page) => {
+    for (const task of [null, taskRow({ id: 7, start_date: '2026-09-01', due_date: '2026-09-02', due_time: '08:30' })]) {
+      const form = page.doc.createElement('div');
+      form.insertAdjacentHTML('beforeend', markupOf(page.tasks.renderModalContent(/** @type {any} */ ({ task, users: [], reminder: null }))));
+      const pickers = Object.fromEntries(form.querySelectorAll('yuvomi-datepicker').map((el) => [el.getAttribute('name'), el.getAttribute('type')]));
+      assert.deepEqual([pickers.start_date, pickers.due_date, pickers.due_time], ['date', 'date', 'time'], task ? 'bearbeiten' : 'neu');
+      assert.deepEqual(form.querySelectorAll('input[type="date"], input[type="time"]').length, 0);
+    }
+  });
 });

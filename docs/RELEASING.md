@@ -65,7 +65,8 @@ the last tag is an interface release.
    ordinary pull request cannot file its entry under a release heading of its own.
 2. **Changelog.** Rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, add a fresh empty
    `## [Unreleased]` above it, keep every bullet. Only Keep-a-Changelog sections (`Added`,
-   `Changed`, `Fixed`, `Removed`, `Security`), one bullet per user-facing change, in English. Do
+   `Changed`, `Fixed`, `Removed`, `Security`; a foundation release adds `Foundation` in front), one
+   bullet per user-facing change, in English. Do
    not touch the file header; `npm run test:changelog` checks the structure, and that no section
    released earlier differs from its tag.
 3. **Service worker.** Nothing to set by hand any more: `npm run build` writes `APP_RELEASE` from
@@ -98,7 +99,9 @@ the last tag is an interface release.
 6. **Umbrel store notes.** Fill `.github/umbrel-release-notes.md` and move its
    `<!-- version: X.Y.Z -->` marker. The publish workflow takes the text verbatim and aborts if the
    marker does not match the release, which is deliberate: a stale note describes an update a
-   household is not getting. The rules for the text are in the head of the file.
+   household is not getting. Write it for the people in the household:
+   short, plain text, no pull request list. The workflow rejects a text under 40 characters and
+   strips HTML comments.
 7. **Cadence.** `npm run check:release-cadence`. Red is an answer, not an obstacle: wait for the
    next Wednesday or Sunday, take the interface change out, or - for a security or data-loss fix that cannot be
    separated from `main` - pass `--hotfix "<reason>"`; the reason is mandatory and printed. A

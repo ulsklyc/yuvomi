@@ -2,14 +2,10 @@
  * Module: the dialog signal of components/modal.js in a real browser (Phase 3, P1)
  * Purpose: hold the lifecycle contract of the shared dialog: a late answer
  *          after the dialog closed renders nothing, the newer open wish wins
- *          in either answer order, a route change and a detached page root
- *          end what the old screen started. Two layers per case:
- *          - `token:` the check every caller has today
- *            (captureModalContext/captureOpenContext + isModalContextCurrent),
- *            characterised so the signal rebuild cannot change it;
- *          - `signal:` the AbortSignal the dialog hands to `content` and
- *            `onSave`, the open wish (`beginModalOpen()`) and the context
- *            (`ctx.signal`) - one mechanism behind both layers (plan E4).
+ *          in either answer order, a navigation ends what the old screen
+ *          started. One mechanism (plan E4): the AbortSignal the dialog hands
+ *          to `content` and `onSave`, the open wish (`beginModalOpen()`) and
+ *          the context (`ctx.signal`).
  * Run: npm run test:modal-signal-browser (builds the test layout first, hangs
  *      in test:document-guards and in the CI job `renderer-browser`).
  *
@@ -33,6 +29,8 @@ import { openComponentPage } from './component-harness.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const MODAL = '/components/modal.js';
+/** The part the router imports: page signal and route change. */
+const LIFECYCLE = '/components/modal/lifecycle.js';
 
 /** @type {Awaited<ReturnType<typeof startHarness>>} */
 let harness;
@@ -65,8 +63,8 @@ afterEach(async (t) => {
     document.getElementById('main-content')?.remove();
     // A case that bound a page signal and failed before unbinding it must not
     // leave every later context aborted.
-    (await import(modalPath)).bindModalsToPage?.(null);
-  }, home, MODAL);
+    (await import(modalPath)).bindModalsToPage(null);
+  }, home, LIFECYCLE);
   await components.clear();
   assert.deepEqual(components.takeErrors(), [], 'the page reported errors');
 });
@@ -87,7 +85,7 @@ function inPage(fn, ...args) {
   // A CDP expression like components.render(): the app's CSP forbids eval in
   // the page, and the harness keeps that CSP.
   const expression = `(async () => {
-    const modal = await import(${JSON.stringify(MODAL)});
+    const modal = { ...await import(${JSON.stringify(MODAL)}), ...await import(${JSON.stringify(LIFECYCLE)}) };
     return (${fn.toString()})(modal, ...${JSON.stringify(args)});
   })()`;
   return /** @type {Promise<T>} */ (components.page.evaluate(expression));
@@ -97,16 +95,16 @@ function inPage(fn, ...args) {
 // 1. A late answer after the dialog closed renders nothing
 // --------------------------------------------------------
 
-test('token: a context taken in a dialog stays current after that dialog closes, until another opens', async () => {
+test('signal: a context taken in a dialog stands after that dialog closes, until another opens', async () => {
   const seen = await inPage(async (modal) => {
     modal.openModal({ title: 'A', content: '<p id="a">A</p>' });
     const ctx = modal.captureModalContext();
     await modal.closeModal({ force: true });
-    const afterClose = modal.isModalContextCurrent(ctx);
+    const afterClose = ctx.signal.aborted;
     modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
-    return { afterClose, afterOther: modal.isModalContextCurrent(ctx) };
+    return { afterClose, afterOther: ctx.signal.aborted };
   });
-  assert.deepEqual(seen, { afterClose: true, afterOther: false });
+  assert.deepEqual(seen, { afterClose: false, afterOther: true });
 });
 
 test('signal: content and onSave get the dialog signal, and it aborts when the dialog closes', async () => {
@@ -175,27 +173,6 @@ test('signal: a parked dialog keeps its signal, a dialog that replaces it aborts
 // --------------------------------------------------------
 
 for (const order of [['first', 'second'], ['second', 'first']]) {
-  test(`token: of two open wishes only the newer opens (answers ${order.join(' then ')})`, async () => {
-    const opened = await inPage(async (modal, answerOrder) => {
-      /** @type {Record<string, (value?: unknown) => void>} */
-      const answer = {};
-      /** @type {string[]} */
-      const titles = [];
-      const wish = (/** @type {string} */ name) => {
-        const ctx = modal.captureOpenContext();
-        return new Promise((resolve) => { answer[name] = resolve; }).then(() => {
-          if (!modal.isModalContextCurrent(ctx)) return;
-          modal.openModal({ title: name, content: `<p>${name}</p>` });
-          titles.push(name);
-        });
-      };
-      const runs = [wish('first'), wish('second')];
-      for (const name of answerOrder) { answer[name](); await runs[name === 'first' ? 0 : 1]; }
-      return titles;
-    }, order);
-    assert.deepEqual(opened, ['second']);
-  });
-
   test(`signal: of two open wishes only the newer opens (answers ${order.join(' then ')})`, async () => {
     const seen = await inPage(async (modal, answerOrder) => {
       /** @type {Record<string, (value?: unknown) => void>} */
@@ -222,15 +199,6 @@ for (const order of [['first', 'second'], ['second', 'first']]) {
   });
 }
 
-test('signal: the context of captureOpenContext() carries the wish signal, and a newer wish aborts it', async () => {
-  const seen = await inPage((modal) => {
-    const older = modal.captureOpenContext();
-    const newer = modal.beginModalOpen();
-    return { isSignal: older.signal instanceof AbortSignal, aborted: older.signal?.aborted, newer: newer?.aborted, current: modal.isModalContextCurrent(older) };
-  });
-  assert.deepEqual(seen, { isSignal: true, aborted: true, newer: false, current: false });
-});
-
 test('signal: any dialog opened after the wish aborts it (the slot changed hands)', async () => {
   const seen = await inPage((modal) => {
     const wish = modal.beginModalOpen();
@@ -245,16 +213,6 @@ test('signal: any dialog opened after the wish aborts it (the slot changed hands
 // 3. A route change ends what the old screen started
 // --------------------------------------------------------
 
-test('token: a route change makes the context stale', async () => {
-  const seen = await inPage((modal) => {
-    const ctx = modal.captureOpenContext();
-    const before = modal.isModalContextCurrent(ctx);
-    history.pushState(null, '', '/tasks');
-    return { before, after: modal.isModalContextCurrent(ctx) };
-  });
-  assert.deepEqual(seen, { before: true, after: false });
-});
-
 test('signal: the page signal the router hands over aborts wish, context and open dialog', async () => {
   const seen = await inPage((modal) => {
     const page = new AbortController();
@@ -264,13 +222,13 @@ test('signal: the page signal the router hands over aborts wish, context and ope
     /** @type {AbortSignal | undefined} */
     let dialog;
     modal.openModal({ title: 'A', content: '<p>A</p>', onSave: (/** @type {any} */ _p, /** @type {any} */ arg) => { dialog = arg?.signal; } });
-    const wishCtx = modal.captureOpenContext();
-    const before = [wishCtx.signal?.aborted, dialog?.aborted];
+    const late = modal.beginModalOpen();
+    const before = [late.aborted, dialog?.aborted];
     page.abort();
     modal.bindModalsToPage(null);
-    return { before, after: [wish.aborted, ctx.signal.aborted, wishCtx.signal.aborted, dialog?.aborted], current: modal.isModalContextCurrent(wishCtx) };
+    return { before, after: [wish.aborted, ctx.signal.aborted, late.aborted, dialog?.aborted] };
   });
-  assert.deepEqual(seen, { before: [false, false], after: [true, true, true, true], current: false });
+  assert.deepEqual(seen, { before: [false, false], after: [true, true, true, true] });
 });
 
 for (const part of ['mount', 'content']) {
@@ -332,47 +290,11 @@ test('signal: a context taken on a page that is already left starts aborted', as
   assert.equal(seen, true);
 });
 
-test('signal: a URL the router never announced still ends the context, as an abort', async () => {
-  const seen = await inPage((modal) => {
-    const ctx = modal.captureModalContext();
-    history.pushState(null, '', '/tasks');
-    const current = modal.isModalContextCurrent(ctx);
-    return { current, aborted: ctx.signal?.aborted, reason: ctx.signal?.reason?.name };
-  });
-  assert.deepEqual(seen, { current: false, aborted: true, reason: 'AbortError' });
-});
-
-// --------------------------------------------------------
-// 4. A detached page root ends what the old page started
-// --------------------------------------------------------
-
-test('token: a detached page root makes the context stale', async () => {
-  const seen = await inPage((modal) => {
-    document.body.insertAdjacentHTML('beforeend', '<div id="main-content"><section id="page-a"></section></div>');
-    const ctx = modal.captureModalContext();
-    const before = modal.isModalContextCurrent(ctx);
-    document.getElementById('page-a')?.remove();
-    return { before, after: modal.isModalContextCurrent(ctx) };
-  });
-  assert.deepEqual(seen, { before: true, after: false });
-});
-
-test('signal: a detached page root aborts the context signal when it is checked', async () => {
-  const seen = await inPage((modal) => {
-    document.body.insertAdjacentHTML('beforeend', '<div id="main-content"><section id="page-a"></section></div>');
-    const ctx = modal.captureModalContext();
-    document.getElementById('page-a')?.remove();
-    modal.isModalContextCurrent(ctx);
-    return ctx.signal?.aborted;
-  });
-  assert.equal(seen, true);
-});
-
 // --------------------------------------------------------
 // #1997 stays: a late close only closes its own dialog
 // --------------------------------------------------------
 
-test('token: closeModal({ context }) of a replaced dialog leaves the newer one open', async () => {
+test('context: closeModal({ context }) of a replaced dialog leaves the newer one open', async () => {
   const seen = await inPage(async (modal) => {
     modal.openModal({ title: 'A', content: '<p id="a">A</p>' });
     const ctx = modal.captureModalContext();
@@ -695,10 +617,13 @@ async function hold(path) {
 function withFasting(fn, args) {
   const expression = `(async () => {
     const w = window;
-    w.__refreshed = 0; w.__undo = null; w.__done = false;
-    w.yuvomi = { showToast: (_m, _t, _d, action) => { w.__undo = action?.onClick ?? null; } };
+    w.__refreshed = 0; w.__done = false;
+    for (const id of ['toast-container-polite', 'toast-container-assertive']) {
+      document.getElementById(id)?.remove();
+      document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
+    }
     if (!document.getElementById('main-content')) document.body.insertAdjacentHTML('beforeend', '<div id="main-content"><section class="page-a"></section></div>');
-    const modal = await import(${JSON.stringify(MODAL)});
+    const modal = { ...await import(${JSON.stringify(MODAL)}), ...await import(${JSON.stringify(LIFECYCLE)}) };
     const fasting = await import('/components/fasting-controls.js');
     return (${fn.toString()})(fasting, modal, ${JSON.stringify(args ?? null)});
   })()`;
@@ -739,7 +664,6 @@ for (const [name, happen] of Object.entries(MEANWHILE)) {
     const drop = await hold('/api/v1/__test/refresh');
     components.stub('GET', '/api/v1/__test/refresh', {});
     await withFasting((f) => { void f.finishFasting({ id: 5, revision: 1 }, () => fetch('/api/v1/__test/refresh')); });
-    await until(() => /** @type {any} */ (window).__undo !== undefined);
     await components.page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
     await inPage(happen);
     await drop();
@@ -786,12 +710,12 @@ test('fasting: left alone, starting sends the fast and adding opens its form', a
 
 test('fasting: the choice of a goal gets the focus back after saving', async () => {
   components.stub('PUT', '/api/v1/health/fasting/settings', { data: { default_goal_minutes: 960 } });
-  await withFasting((f) => {
+  await withFasting(async (f, _modal, drawPath) => {
     const root = document.querySelector('.page-a');
     if (!root) throw new Error('no page');
-    root.insertAdjacentHTML('beforeend', f.fastingGoalHtml({}, { compact: true }));
+    (await import(drawPath)).draw(root, f.fastingGoalHtml({}, { compact: true }));
     f.wireFastingPreferences(root, {});
-  });
+  }, '/utils/lit-draw.js');
   await components.page.focus('[data-fasting-preset="16"]');
   await components.page.keyboard.press('Enter');
   await until(() => document.activeElement?.getAttribute('data-fasting-preset') === '16' && document.activeElement.getAttribute('aria-checked') === 'true');
@@ -815,7 +739,7 @@ test('fasting: undoing the end closes its review', async () => {
   components.stub('PATCH', FAST_PATH, { data: { ...FAST, end_at: null } });
   await withFasting((f) => f.finishFasting({ id: 5, revision: 1 }, async () => { /** @type {any} */ (window).__refreshed++; }));
   assert.equal(await editorOpen(), true);
-  await components.page.evaluate(() => /** @type {any} */ (window).__undo());
+  await components.page.$eval('.toast__undo', (el) => /** @type {HTMLElement} */ (el).click());
   await noDialog();
   assert.equal(await refreshed(), 2);
 });
@@ -824,10 +748,11 @@ test('fasting: undoing the end leaves a dialog alone that opened after the revie
   components.stub('POST', `${FAST_PATH}/finish`, { data: FAST });
   components.stub('PATCH', FAST_PATH, { data: { ...FAST, end_at: null } });
   await withFasting(async (f, modal) => {
-    await f.finishFasting({ id: 5, revision: 1 }, async () => {});
+    await f.finishFasting({ id: 5, revision: 1 }, async () => { /** @type {any} */ (window).__refreshed++; });
     modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
-    await /** @type {any} */ (window).__undo();
+    /** @type {HTMLElement | null} */ (document.querySelector('.toast__undo'))?.click();
   });
+  await until(() => /** @type {any} */ (window).__refreshed === 2);
   assert.equal(await components.page.$('#b') !== null, true);
 });
 

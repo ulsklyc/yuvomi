@@ -3305,6 +3305,9 @@
         "budgetModeHint": "个人预算让每位成员保留私有条目，仅共享与整个家庭相关的内容。",
         "budgetModePersonalLabel": "启用带共享条目的个人预算",
         "budgetModeSaved": "已保存预算模式",
+        "budgetMonthStartHint": "起始日为 1 至 15 日的月份，以开始所在的月份命名；16 至 28 日的月份，以结束所在的月份命名。更改起始日只会重新分组账目与预算对比，不会改动任何已保存的数据。",
+        "budgetMonthStartLabel": "预算月份起始日",
+        "budgetMonthStartSaved": "已保存起始日",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "上传目标",
         "documentStorageDestinationHint": "连接存储服务并不会将其选为目标。此选择仅适用于今后的上传。",
@@ -4980,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "该类别仍在使用中（{{count}}）。",
+        "errorStillInUse": "该类别仍在使用中。",
         "errorLast": "无法删除最后一个类别。",
         "errorExists": "该类别已存在。",
         "errorSubInUse": "该子类别仍在使用中（{{count}}）。",
@@ -6842,6 +6846,7 @@
         "errorBookingGone": "这笔账目已不存在。",
         "errorBookingAlreadyLinked": "这笔账目已关联。",
         "errorLocationExists": "此处已有同名位置。请换一个名称。",
+        "errorHoldsItemsOfOthers": "这里有其他人的物品。你没有删除的权限。",
         "errorLocationGone": "这个位置已不存在。",
         "errorCategoryGone": "这个类别已不存在。",
         "editItem": "编辑物品"

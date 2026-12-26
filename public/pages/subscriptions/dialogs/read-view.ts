@@ -5,7 +5,7 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { subsHooks } from '../state.ts';
 import { money, rowCategoryLabel, rowPaymentMethodLabel } from '../common.ts';
 import { cycleLabel, dueLabel, endInfoLabel, isCompleted, statusMeta } from '../dates.ts';
@@ -18,7 +18,7 @@ import type { Subscription } from '../types.ts';
  * Zahlungsart, Erinnerung und Betrag; nur der Dialog kannte bisher Kategorie
  * (wo eine Beschreibung sie auf der Karte verdraengt), das Konto, unter dem
  * das Abo laeuft, und die Notizen. Die Markenfarbe traegt der Farbstreifen.
- * Leere Zeilen faellt `detailRowEl` selbst weg - die Antwort folgt dem Datensatz.
+ * Leere Zeilen faellt `rowMarkup` selbst weg - die Antwort folgt dem Datensatz.
  */
 export function subscriptionReadSections(subscription: Subscription) {
   const converted = subscription.monthly_base === null

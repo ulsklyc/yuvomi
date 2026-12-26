@@ -44,13 +44,14 @@ export const HARNESS_ROUTES = Object.freeze([
  * @param {boolean} [options.setupRequired]
  * @param {(module: string) => boolean} [options.canAccess]
  * @param {Iterable<string>} [options.disabledModules]
- * @param {{ search?: string, hash?: string }} [options.location]
+ * @param {{ pathname?: string, search?: string, hash?: string }} [options.location]
  * @param {() => Promise<boolean>} [options.leaveGuard] - Verlassen-Schutz; fehlt er, gibt es keinen
  * @param {(route: object) => Promise<void>} [options.onRender] - haelt das Rendern an
  * @param {(route: object) => Promise<void>} [options.onPageRender] - der Rest von
  *   `module.render()` NACH dem Tausch (Daten); haelt die Navigation an, bis er
  *   fertig ist oder sie ueberholt wird
  * @param {() => void} [options.armScreensaver] - die echte Komponente statt der Attrappe (#1919)
+ * @param {typeof HARNESS_ROUTES} [options.routes] - die Routentabelle; Vorgabe HARNESS_ROUTES
  * @param {(route: object) => boolean} [options.failRender] - das Seitenmodul laedt nicht: wie der
  *   catch in renderPage() zeichnet das nur den Fehler in den Inhalt, eine stehende Shell bleibt
  */

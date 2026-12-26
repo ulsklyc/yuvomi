@@ -3624,6 +3624,9 @@
         "budgetModeHint": "تتيح الميزانيات الشخصية لكل فرد الاحتفاظ بإدخالات خاصة ومشاركة ما يخص الأسرة بأكملها فقط.",
         "budgetModePersonalLabel": "تفعيل الميزانيات الشخصية مع الإدخالات المشتركة",
         "budgetModeSaved": "تم حفظ وضع الميزانية",
+        "budgetMonthStartHint": "الشهر الذي يبدأ بين اليوم 1 و15 يحمل اسم الشهر الذي يبدأ فيه، وبين اليوم 16 و28 يحمل اسم الشهر الذي ينتهي فيه. تغيير اليوم يعيد تجميع القيود ومقارنات الخطة دون تغيير أي بيانات محفوظة.",
+        "budgetMonthStartLabel": "يوم بدء شهر الميزانية",
+        "budgetMonthStartSaved": "تم حفظ يوم البدء",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "وجهة الرفع",
         "documentStorageDestinationHint": "لا يؤدي ربط مزوّد إلى تحديده. ينطبق هذا الاختيار على عمليات الرفع المستقبلية.",
@@ -5371,6 +5374,7 @@
     },
     "category": {
         "errorInUse": "لا تزال هذه الفئة قيد الاستخدام ({{count}}).",
+        "errorStillInUse": "لا تزال هذه الفئة قيد الاستخدام.",
         "errorLast": "لا يمكن حذف الفئة الأخيرة.",
         "errorExists": "هذه الفئة موجودة بالفعل.",
         "errorSubInUse": "لا تزال هذه الفئة الفرعية قيد الاستخدام ({{count}}).",
@@ -7357,6 +7361,7 @@
         "errorBookingGone": "هذه المعاملة لم تعد موجودة.",
         "errorBookingAlreadyLinked": "هذه المعاملة مرتبطة بالفعل.",
         "errorLocationExists": "هذا الموقع موجود هنا بالفعل. اختر اسمًا آخر.",
+        "errorHoldsItemsOfOthers": "توجد هنا أغراض تخص آخرين. ليست لديك صلاحية الحذف.",
         "errorLocationGone": "هذا الموقع لم يعد موجودًا.",
         "errorCategoryGone": "هذه الفئة لم تعد موجودة.",
         "editItem": "تعديل الغرض"

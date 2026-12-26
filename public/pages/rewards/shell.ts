@@ -16,7 +16,7 @@ import { renderSkeletonList } from '/utils/skeleton.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { state, rewardsState } from './state.ts';
 import { LEDGER, REWARDS_PATH, isHistoryPath, closeLedgerRoute } from './route.ts';
-import { isAdmin, readOnly, icons, balances, content } from './common.ts';
+import { isAdmin, readOnly, balances, content } from './common.ts';
 import { loadOverview, loadMoney, loadCatalog, loadLedger, loadRecentLedger } from './data.ts';
 import { renderLedger } from './views/ledger.ts';
 import { openBonusModal } from './dialogs/bonus.ts';
@@ -100,7 +100,6 @@ export function renderShell(container: HTMLElement) {
   fab = createPageFab({ id: 'rewards-fab', dockLabel: t('newLabel.rewards') }) as HTMLElement;
   container.querySelector('.rewards-page')!.appendChild(fab);
   updateRewardsFab();
-  icons(container);
 }
 
 /* DAS SKELETT GEHOERT ZUM ERSTEN LADEN, NICHT ZU JEDEM WECHSEL (Critique R16,

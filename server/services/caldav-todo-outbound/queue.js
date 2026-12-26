@@ -702,7 +702,7 @@ function selectedTaskList(conn, accountId, listUrl) {
  * das Zuruecknehmen darf es nicht loeschen.
  * @param {Connection} conn
  */
-function holdsForeignMaster(conn, row) {
+export function holdsForeignMaster(conn, row) {
   return isMirrored(conn, row) && !isOwnUidOfRow(row.external_uid, 'task', row.id);
 }
 

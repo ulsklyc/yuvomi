@@ -42,6 +42,7 @@
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
+      "budget_month_start": 1,
       "calendar_default_duration": 60,
       "calendar_default_reminders": [],
       "calendar_default_assign_me": false,
@@ -134,6 +135,7 @@
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
+      "budget_month_start": 1,
       "calendar_default_duration": 60,
       "calendar_default_reminders": [],
       "calendar_default_assign_me": false,
@@ -328,6 +330,7 @@
       ],
       "housekeeping_payment_tasks": true,
       "budget_mode": "personal",
+      "budget_month_start": 27,
       "calendar_default_duration": 45,
       "calendar_default_reminders": [
        15,
@@ -489,6 +492,7 @@
       ],
       "housekeeping_payment_tasks": true,
       "budget_mode": "personal",
+      "budget_month_start": 27,
       "calendar_default_duration": 45,
       "calendar_default_reminders": [
        15,
@@ -656,6 +660,7 @@
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
+      "budget_month_start": 1,
       "calendar_default_duration": 60,
       "calendar_default_reminders": [
        60
@@ -748,6 +753,7 @@
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
+      "budget_month_start": 1,
       "calendar_default_duration": 60,
       "calendar_default_reminders": [
        60
@@ -894,6 +900,7 @@
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
+      "budget_month_start": 1,
       "calendar_default_duration": 60,
       "calendar_default_reminders": [],
       "calendar_default_assign_me": false,
@@ -1002,6 +1009,7 @@
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
+      "budget_month_start": 1,
       "calendar_default_duration": 60,
       "calendar_default_reminders": [],
       "calendar_default_assign_me": false,
@@ -1146,6 +1154,7 @@
    "mobile_nav_order": [],
    "housekeeping_payment_tasks": false,
    "budget_mode": "shared",
+   "budget_month_start": 1,
    "calendar_default_duration": 60,
    "calendar_default_reminders": [],
    "calendar_default_assign_me": false,
@@ -1224,6 +1233,7 @@
    "mobile_nav_order": [],
    "housekeeping_payment_tasks": false,
    "budget_mode": "shared",
+   "budget_month_start": 1,
    "calendar_default_duration": 60,
    "calendar_default_reminders": [],
    "calendar_default_assign_me": false,
@@ -1833,6 +1843,45 @@
     "rows": {},
     "body": {
      "error": "Invalid budget mode. Allowed: shared, personal",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 403,
+    "rows": {},
+    "body": {
+     "error": "Admin access required.",
+     "code": 403,
+     "reason": "admin_required"
+    }
+   }
+  },
+  "budget_month_start valid": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "budget_month_start": "27"
+    },
+    "changed": {
+     "budget_month_start": 27
+    }
+   },
+   "member": {
+    "status": 403,
+    "rows": {},
+    "body": {
+     "error": "Admin access required.",
+     "code": 403,
+     "reason": "admin_required"
+    }
+   }
+  },
+  "budget_month_start too large": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "budget_month_start must be a whole number from 1 to 28.",
      "code": 400
     }
    },

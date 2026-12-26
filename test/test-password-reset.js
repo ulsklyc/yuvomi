@@ -18,7 +18,9 @@ function makeDb() {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(`
     CREATE TABLE users (deactivated_at TEXT, id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL DEFAULT 'x');
+      password_hash TEXT NOT NULL DEFAULT 'x',
+      calendar_feed_token TEXT, birthday_feed_token TEXT, inventory_deadlines_feed_token TEXT,
+      cycle_feed_token TEXT, schedule_feed_token TEXT, waste_feed_token TEXT);
     CREATE TABLE password_resets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -103,6 +105,7 @@ function makeAuthApp(db, { baseUrl = 'https://oikos.test', sendMail = null } = {
       sendSignInChange: () => {},
       baseUrl,
       limiter: (_req, _res, next) => next(), // bypass rate limiting in tests
+      requestLimiter: (_req, _res, next) => next(),
       // Der Versand laeuft nach der Antwort (Antwortzeit ist kein Konto-Orakel);
       // `drain` wartet darauf, damit die Tests danach zaehlen koennen.
       defer: (fn) => { pending.push(new Promise((r) => setImmediate(() => Promise.resolve(fn()).finally(r)))); },

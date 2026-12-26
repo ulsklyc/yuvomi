@@ -21,10 +21,22 @@ import { createLogger } from '../logger.js';
 
 const log = createLogger('Auth');
 
-/** Was der Store von einer Sitzung liest: nur die Cookie-Laufzeit. */
-type StoredSession = { cookie?: Partial<Record<'maxAge', number | null>> };
+/** What the store reads from a session: the cookie lifetime, and whether somebody is signed in. */
+type StoredSession = { cookie?: Partial<Record<'maxAge', number | null>>, userId?: number | null };
 type StoreCallback = (err?: unknown, session?: unknown) => void;
 type Middleware = (req: any, res: any, next: (err?: unknown) => void) => unknown;
+
+/**
+ * How long a session nobody is signed in to stays: the state of a sign-in on its
+ * way (SSO, passkey, second factor). An hour of standing still, not the ninety
+ * days of a signed-in one - the row is made for anybody who asks.
+ */
+const ANONYMOUS_SESSION_MAX_AGE_MS = 60 * 60_000;
+
+function expiryOf(sess: StoredSession) {
+  const ttl = sess.cookie?.maxAge ?? SESSION_MAX_AGE_MS;
+  return Date.now() + (sess.userId ? ttl : Math.min(ttl, ANONYMOUS_SESSION_MAX_AGE_MS));
+}
 
 // --------------------------------------------------------
 // Session-Store (better-sqlite3, gleiche DB-Instanz wie App)
@@ -32,6 +44,9 @@ type Middleware = (req: any, res: any, next: (err?: unknown) => void) => unknown
 // die separat kompiliert werden müssten und die Fehlerquelle waren).
 // --------------------------------------------------------
 export class BetterSQLiteStore extends session.Store {
+  /** The session objects that have a row: read from it, or saved by this request. */
+  #stored = new WeakSet<object>();
+
   constructor() {
     super();
     // Tabelle anlegen falls nicht vorhanden
@@ -70,6 +85,20 @@ export class BetterSQLiteStore extends session.Store {
     }
   }
 
+  /** express-session turns a row it read into the session of the request here. */
+  createSession(req: any, sess: any) {
+    const loaded = super.createSession(req, sess);
+    this.#stored.add(loaded);
+    return loaded;
+  }
+
+  /**
+   * A NEW session is inserted, a session that has a row is only updated. If that
+   * row is gone, the session was ended while the request ran (signed out
+   * elsewhere, new password, account removed), and saving it must not bring it
+   * back: the write goes nowhere, and the next request is not signed in. That is
+   * no error for the request itself, it was admitted while the session counted.
+   */
   set(sid: string, sess: StoredSession, callback: StoreCallback) {
     // Waehrend eines Restores nimmt die Datenbank keine Schreibzugriffe an
     // (#1431). Nicht still verwerfen: eine Sitzung, die als gespeichert gilt,
@@ -79,11 +108,14 @@ export class BetterSQLiteStore extends session.Store {
     // aus. Der Fehler wird im globalen Fehlerbehandler zu 503.
     if (db.isRestoreRunning()) return callback(restoreInProgressError());
     try {
-      const ttl = sess.cookie?.maxAge ?? SESSION_MAX_AGE_MS;
-      const expiredAt = Date.now() + ttl;
-      db.get()
-        .prepare('INSERT OR REPLACE INTO sessions (sid, sess, expired_at) VALUES (?, ?, ?)')
-        .run(sid, JSON.stringify(sess), expiredAt);
+      const known = this.#stored.has(sess);
+      const { changes } = db.get()
+        .prepare(known
+          ? 'UPDATE sessions SET sess = ?, expired_at = ? WHERE sid = ?'
+          : 'INSERT INTO sessions (sess, expired_at, sid) VALUES (?, ?, ?)')
+        .run(JSON.stringify(sess), expiryOf(sess), sid);
+      if (known && changes === 0) log.debug('A session that ended meanwhile was not saved');
+      this.#stored.add(sess);
       callback(null);
     } catch (err) {
       callback(err);
@@ -104,7 +136,7 @@ export class BetterSQLiteStore extends session.Store {
    * Die Auffrischung des Cookies (#1356) im Store nachtragen: neuer Ablauf in
    * `sess.cookie` (daraus liest `refreshSessionCookieIfDue` die Frist) und in
    * `expired_at`. NUR `UPDATE`: eine Zeile, die inzwischen widerrufen wurde,
-   * bleibt weg - anders als `set()`, das ein `INSERT OR REPLACE` ist.
+   * bleibt weg, wie bei `set()`.
    */
   extendCookie(sid: string, expiresAt: number) {
     db.get()
@@ -125,11 +157,9 @@ export class BetterSQLiteStore extends session.Store {
     // wie sie war (#1431) - statt jeden Seitenaufruf mit 500 zu beenden.
     if (db.isRestoreRunning()) return callback(null);
     try {
-      const ttl = sess.cookie?.maxAge ?? SESSION_MAX_AGE_MS;
-      const expiredAt = Date.now() + ttl;
       db.get()
         .prepare('UPDATE sessions SET expired_at = ? WHERE sid = ?')
-        .run(expiredAt, sid);
+        .run(expiryOf(sess), sid);
       callback(null);
     } catch (err) {
       callback(err);

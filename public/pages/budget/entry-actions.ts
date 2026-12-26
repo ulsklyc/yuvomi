@@ -15,7 +15,7 @@ import { parseAmountInput } from '/utils/money.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetHooks } from './state.ts';
 import { readOnly } from './read-only.ts';
-import { summaryWith } from './format.ts';
+import { summaryWith, monthOfDay } from './format.ts';
 import { rejectAmount, showBudgetError, BUDGET_SAVE_FAILED } from './refusals.ts';
 import { reloadMonth, findEntry } from './data.ts';
 import { collapseEntryThenRedraw, redrawEntries } from './views/ledger.ts';
@@ -152,7 +152,7 @@ export async function deleteEntry(id: number | string) {
       // die Liste einen anderen Monat, und die Buchung gehoert nicht hinein.
       const byDate = (a: BudgetEntry, b: BudgetEntry) => (new Date(b.date) as unknown as number) - (new Date(a.date) as unknown as number);
       let back = false;
-      if (entry && inMonth && String(entry.date ?? '').slice(0, 7) === state.month) {
+      if (entry && inMonth && monthOfDay(String(entry.date ?? '')) === state.month) {
         state.entries = [...state.entries, entry].sort(byDate);
         state.summary = summaryWith(state.summary, [entry], 1);
         back = true;
