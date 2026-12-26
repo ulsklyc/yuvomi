@@ -1,12 +1,13 @@
 /** Tag names and assignment stay live in Paperless, never in a local snapshot. */
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { paperlessControl, paperlessApiError } from '/components/paperless-dom.ts';
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import type { Tag } from '../../types/paperless.d.ts';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { openModal, closeModal, refocusAfterRender, captureModalContext, isModalContextCurrent } from '/components/modal.js';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
+import { openModal, closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 
 const ROOT = '/documents/dms/paperless';
 const key = (name: string) => `documents.paperless.tags.${name}`;
@@ -32,23 +33,23 @@ export interface PaperlessTagsOptions {
 export function openPaperlessTags({ path, title, signal, onSaved = () => {} }: PaperlessTagsOptions) {
   openModal({ ...{
     title: t(key('title'), { name: title }), size: 'sm',
-    content: `<form class="document-form" id="paperless-tags-form" novalidate>
-      <p class="form-hint">${esc(t(key('hint')))}</p>
-      <p role="status" data-pl-tag-status>${esc(t('common.loading'))}</p>
-      ${renderPageSearch({ ...{ id: 'pl-tag-search', label: t(key('search')), clearLabel: t('common.searchClear') } })}
-      <fieldset class="paperless-tags__choices" disabled><legend>${esc(t(key('assigned')))}</legend><div data-pl-tag-list></div></fieldset>
-      <button type="button" class="btn btn--ghost btn--sm" data-pl-tag-more hidden>${esc(t(key('more')))}</button>
-      <p class="form-hint" role="status" data-pl-tag-names-warning hidden>${esc(t('settings.liveFolders.tagNamesUnavailable'))}</p>
+    mount(body: HTMLElement) { draw(body, html`<form class="document-form" id="paperless-tags-form" novalidate>
+      <p class="form-hint">${t(key('hint'))}</p>
+      <p role="status" data-pl-tag-status>${t('common.loading')}</p>
+      ${foreign(renderPageSearch({ ...{ id: 'pl-tag-search', label: t(key('search')), clearLabel: t('common.searchClear') } }))}
+      <fieldset class="paperless-tags__choices" disabled><legend>${t(key('assigned'))}</legend><div data-pl-tag-list></div></fieldset>
+      <button type="button" class="btn btn--ghost btn--sm" data-pl-tag-more hidden>${t(key('more'))}</button>
+      <p class="form-hint" role="status" data-pl-tag-names-warning hidden>${t('settings.liveFolders.tagNamesUnavailable')}</p>
       <p class="form-error" role="alert" data-pl-tag-error hidden></p>
       <div class="modal-panel__footer">
-        <button type="button" class="btn btn--secondary" data-pl-tag-reload>${esc(t('documents.paperless.refresh'))}</button>
-        <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.close'))}</button>
-        <button type="submit" class="btn btn--primary" disabled hidden>${esc(t('common.save'))}</button>
+        <button type="button" class="btn btn--secondary" data-pl-tag-reload>${t('documents.paperless.refresh')}</button>
+        <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.close')}</button>
+        <button type="submit" class="btn btn--primary" disabled hidden>${t('common.save')}</button>
       </div>
-    </form>`,
-    onSave(panel: HTMLElement) {
+    </form>`); },
+    onSave(panel: HTMLElement, { signal: shown }: { signal: AbortSignal }) {
       const context = captureModalContext();
-      const current = () => !signal?.aborted && isModalContextCurrent(context);
+      const current = () => !signal?.aborted && !shown.aborted;
       const form = paperlessControl<HTMLFormElement>(panel, 'form');
       const fieldset = paperlessControl<HTMLFieldSetElement>(panel, 'fieldset');
       const list = paperlessControl<HTMLElement>(panel, '[data-pl-tag-list]');
@@ -81,12 +82,11 @@ export function openPaperlessTags({ path, title, signal, onSaved = () => {} }: P
         more.disabled = value;
         fieldset.disabled = value || !canEdit || !ready;
       }
-      function draw() {
+      function drawTags() {
         namesWarning.hidden = unresolved.size === 0;
         const query = search.value.trim().toLocaleLowerCase();
         const rows = [...tags.values()].filter((tag) => String(tag.name).toLocaleLowerCase().includes(query) || String(tag.id).includes(query));
-        list.replaceChildren();
-        list.insertAdjacentHTML('beforeend', rows.map((tag) => `<label class="paperless-tags__choice"><input type="checkbox" value="${esc(tag.id)}" ${selected.has(tag.id) ? 'checked' : ''} ${editableTagIds !== null && !editableTagIds.includes(tag.id) ? 'disabled' : ''}> <span>${esc(tag.name)}${tag.name === `#${tag.id}` ? '' : ` (#${esc(tag.id)})`}</span></label>`).join(''));
+        draw(list, html`${rows.map((tag) => html`<label class="paperless-tags__choice"><input type="checkbox" ${fieldDefault(String(tag.id))} ?checked=${selected.has(tag.id)} ?disabled=${editableTagIds !== null && !editableTagIds.includes(tag.id)}> <span>${tag.name}${tag.name === `#${tag.id}` ? '' : ` (#${tag.id})`}</span></label>`)}`);
         status.textContent = t(key(selected.size ? 'selection' : 'empty'), { count: selected.size });
       }
       async function catalogue() {
@@ -95,7 +95,7 @@ export function openPaperlessTags({ path, title, signal, onSaved = () => {} }: P
         page++;
         for (const tag of result.data) { tags.set(tag.id, tag); unresolved.delete(tag.id); }
         more.hidden = !result.meta.has_more;
-        draw();
+        drawTags();
       }
       async function load() {
         if (busy || !current()) return;
@@ -119,14 +119,14 @@ export function openPaperlessTags({ path, title, signal, onSaved = () => {} }: P
           searchControl?.setValue('');
           search.disabled = false;
           save.hidden = !canEdit;
-          draw();
+          drawTags();
           if (canEdit) await catalogue();
           if (!current()) return;
           ready = true;
         } catch (err) { if (current()) showError(err); }
         finally { if (current()) lock(false); }
       }
-      const searchControl = wirePageSearch(panel, { id: 'pl-tag-search', onQuery: draw, delay: 0 });
+      const searchControl = wirePageSearch(panel, { id: 'pl-tag-search', onQuery: drawTags, delay: 0 });
       list.addEventListener('change', (event) => {
         const input = event.target as HTMLInputElement | null;
         if (busy || !canEdit || !input || !input.matches('input[type="checkbox"]')) return;

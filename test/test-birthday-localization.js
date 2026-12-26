@@ -520,6 +520,8 @@ test('ein abgelehntes Feld hinterlässt keine Sprache ohne passende Titel', asyn
 // prueft sie, und in einem Peer-Test gesetzt haetten die Folgetests von dessen
 // Ausfuehrung abgehangen (ein einzeln laufender Test waere rot gewesen).
 setConfig('apple_caldav_url', 'https://caldav.example/');
+setConfig('apple_username', 'someone');
+setConfig('apple_app_password', 'placeholder');
 
 function mirrorEvent(eventId) {
   db.prepare(`

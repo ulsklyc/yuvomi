@@ -403,10 +403,10 @@ ${syncTargetField(task)}
         }))}
       </div>
 
-      ${foreign(renderDocumentAttachField({
+      ${renderDocumentAttachField({
         attachments: (task?.documents ?? []).map((doc: any) => ({ document_id: doc.id, name: doc.name, mime_type: doc.mime_type })),
         label: t('tasks.documentsLabel'),
-      }))}
+      })}
 ${countdownTucked ? html`<div class="task-form__tucked">${countdownField}</div>` : nothing}
 ${recurrenceTucked ? html`<div class="task-form__tucked">${foreign(recurrenceHtml)}${rotationSection}</div>` : nothing}
 ${reminderTucked ? html`<div class="task-form__tucked">${reminderSection}</div>` : nothing}`;

@@ -1,0 +1,698 @@
+/* Part of meals.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Desktop: Woche als 7-Spalten-Canvas (Tage = Spalten)
+ * Ersetzt die gestapelte Tages-Liste ab ≥1024px durch ein Wochen-Board —
+ * „Woche auf einen Blick" statt Scrollen. Mobile/Tablet bleiben gestapelt.
+ * Späte Quell-Order: überschreibt die .day-slots-Container-Query bewusst.
+ * -------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .meals-layout {
+    display: grid;
+    /* DIE REZEPTE STEHEN ALS LEISTE UNTER DEM PLAN (R23, D13; Critique G3
+     * "1440 mit Rezeptspalte 4,5 Tage, 1920 Spalte zu"). Als Spalte rechts
+     * kostete sie 272-320px - genau die Breite des sechsten und siebten Tags -,
+     * und weil sie deshalb von selbst einklappte, sobald die Woche nicht
+     * passte, stand sie auf keinem Laptop offen. Unter dem Plan nimmt sie der
+     * Woche keine Breite: die sieben Tage behalten die volle Inhaltsspalte,
+     * die Leiste hat ihre eigene Zeile und scrollt quer. */
+    grid-template-columns: minmax(0, 1fr);
+    /* DIE LEISTE FOLGT DEM PLAN (R24, Critique G3-Mahlzeiten-P2-1). Mit
+     * `minmax(0, 1fr)` nahm die Woche die ganze Resthoehe, und die Leiste
+     * klebte am Fensterboden: 145px leeres Band bei 1440, 325px bei 1920.
+     * `max-content` laesst die Woche so hoch wie ihr Inhalt, `0` erlaubt ihr
+     * zu schrumpfen (dann scrollt sie in sich), und `align-content: start`
+     * haelt beide Zeilen oben zusammen. */
+    grid-template-rows: minmax(0, max-content) auto;
+    align-content: start;
+    /* Die Woche misst sich an der Flaeche (Tageszeilen statt Typspalte
+     * unter 72rem, unten). */
+    container: meals-board / inline-size;
+    gap: var(--space-3);
+    /* Horizontal weiter über --page-inline-pad, sonst überschreibt dieser
+     * Breakpoint den Bleed-Gutter mit dem alten Festwert (Issue #577). */
+    padding-inline: var(--page-inline-pad);
+    padding-block: 0 var(--space-8);
+  }
+
+  /* Board als EIN Grid statt sieben unabhängiger Spalten-Stapel: Spalte 1 ist
+   * die Gutter-Spalte, die jedes Mahlzeit-Typ-Label EINMAL pro Zeile trägt
+   * (statt in jedem der bis zu 28 Slots); Zeile 1 sind die Tagesköpfe.
+   * day-column/day-slots lösen sich via display:contents auf, Köpfe und Slots
+   * platzieren sich über --day-col/--type-row aus dem Renderer — so liegen
+   * alle Frühstücke/Abendessen der Woche auf einer Höhe. Die Mindest-
+   * Spaltenbreite erzwingt ein horizontales Scroll-Fenster mit Scroll-Snap
+   * (≈5 Tage sichtbar) statt der 7-Spalten-Quetsche, die Labels und
+   * Gerichtenamen silbenweise zerhackte (Critique P1). Kein Breakpoint-
+   * Sonderfall für „alle 7 Tage": die Content-Spalte ist über
+   * --page-inline-pad auf --content-max-width (1280px) gedeckelt, lesbare
+   * 7 Spalten passen dort strukturell nie —
+   * das Fenster löst sich von selbst auf, sobald der Platz reicht.
+   *
+   * NACHGERECHNET 2026-07-30, weil der Critique behauptete, das Board zeige „auf
+   * keiner Desktop-Breite eine Woche". Das stimmt so nicht - es hängt an genau
+   * 52px:
+   *
+   *   Bedarf   116 Gutter + 7 × 148 Spalte + 8 × 8 Gap = 1208px
+   *   1920px   Content-Spalte gedeckelt auf 1280 → passt, 7/7 sichtbar, kein Fade
+   *   1440px   1156 verfügbar → 52px fehlen  (has-fade-end, Sonntag angeschnitten)
+   *   1280px    996 verfügbar → 212px fehlen (has-fade-start, Montag ausgescrollt)
+   *
+   * Bei 1440px wäre es mit 140px-Spalten erreichbar (116 + 980 + 56 = 1152 ≤ 1156).
+   * Bei 1280px bräuchte es 117px-Spalten - also 21% schmaler, und damit wieder die
+   * Silbentrennung in den Gerichtenamen, gegen die die Mindestbreite überhaupt
+   * eingeführt wurde. Die 8px bei 1440 gegen ein Regressionsrisiko bei 1280 zu
+   * tauschen, ist eine Struktur-, keine Feinschliff-Entscheidung: die eigentliche
+   * Frage ist, ob eine 7-Tage-Ansicht auf Laptop-Breite die richtige Ansicht ist.
+   *
+   * ENTSCHIEDEN 2026-09-26 (Critique A4 P1, Ulas): 140px. Die 1440er-Breite mit
+   * ausgeklappter Seitenleiste ist die verbreitetste Desktop-Breite, und dort
+   * lag der Montag angeschnitten unter der Gutter-Spalte. 140px brechen
+   * Gerichtenamen noch an Wortgrenzen (die Silbentrennung kam bei ~117px);
+   * 1280px bleibt ein Scroll-Fenster wie zuvor.
+   *
+   *   Bedarf   116 Gutter + 7 × 140 Spalte + 7 × 8 Gap = 1152px
+   *   1440px   1156 verfügbar → passt, 7/7 sichtbar (Rezept-Spalte eingeklappt)
+   *
+   * NACHGEMESSEN 2026-10-05 (Critique R16, „bei 1280 liegt der Sonntag
+   * ausserhalb"), am Demo-Haushalt mit 27 Karten: sieben Spalten in 996px
+   * sind 117,7px je Tag und 83px Titelbreite (heute 105). Abgeschnitten
+   * („…" nach zwei Zeilen) waeren 12 von 27 Titeln statt 2, getrennt 13 von
+   * 49 Woertern statt 3; mit 12px statt 16px Kartenpolster (91px Titel) immer
+   * noch 10 von 27. Sieben Tage ohne Querscroll kosten bei 1280 also fast
+   * jede zweite Karte ihren Namen - das Scroll-Fenster bleibt. Wer es
+   * aufloesen will, baut die Ansicht um (5 + 2 Tage oder eine Tagesliste),
+   * nicht die Spaltenbreite. */
+  .week-grid {
+    display: grid;
+    /* Breit genug für das längste deutsche Typ-Label („Mittagessen" ≈ 84px
+     * bei text-sm/medium) plus Punkt, Lücke und Innenabstand — sonst chopt
+     * der break-word-Backstop das Label wortmittig. */
+    --meal-gutter-width: 116px;
+    grid-template-columns: var(--meal-gutter-width) repeat(7, minmax(140px, 1fr));
+    column-gap: var(--space-2);
+    row-gap: var(--space-2);
+    align-items: stretch;
+    /* Das eigene Bodenpolster als Variable, nicht als `padding-bottom`:
+     * `.page-scrollport` (layout.css) legt den Freiraum der fixierten
+     * Shell-Flächen DARAUF und überschriebe ein direktes Padding hier. */
+    --scrollport-pad: var(--space-3);
+    min-width: 0;
+    /* DIE WOCHE STEHT OBEN, SIE WIRD NICHT GEDEHNT (A4 P1-2). Mit dem
+     * Vorgabewert `normal` streckte das Raster seine Zeilen auf die Hoehe des
+     * Scrollports: gemessen 96px Tageskopf fuer 21px Text und 128px je leerem
+     * Slot statt seiner 72px Mindesthoehe. */
+    align-content: start;
+    /* DIE ZEILE IST SO HOCH WIE IHR INHALT (Critique R17). Der Slot traegt
+     * `min-height: 72px`, und eine `auto`-Zeile nimmt bei einem Item mit
+     * festem `min-height` genau diesen Wert als Untergrenze, nicht die
+     * Inhaltshoehe. Was darueber liegt, bekam die Zeile nur, solange der
+     * Scrollport Platz uebrig hatte: bei 650px Fensterhoehe 102px je Zeile
+     * fuer 139-161px Karte, und weil nichts ueberlief, gab es auch keinen
+     * Scrollweg. Mit `min-content` waechst die Zeile mit der hoechsten Karte
+     * und das Raster scrollt in seinem Scrollport. */
+    grid-auto-rows: min-content;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-left: calc(var(--meal-gutter-width) + var(--space-2));
+    overscroll-behavior-x: contain;
+  }
+
+  .day-column,
+  .day-slots {
+    display: contents;
+  }
+
+  /* Die Ecke oben links. Die Körperzeilen decken die Gutter-Gasse mit ihrem
+   * sticky Label ab, die KOPFZEILE hatte dort gar kein Grid-Item - der erste
+   * Tageskopf scrollte darunter sichtbar durch, während sein Karteninhalt eine
+   * Zeile tiefer korrekt maskiert war (Finish-Review Runde 3). Ein
+   * Pseudo-Element des Grid-Containers ist selbst ein Grid-Item und schliesst
+   * die Lücke ohne Markup-Umbau; es liegt über dem Tageskopf (z-sticky), weil
+   * es ihn genau dort verdecken soll. */
+  .week-grid::before {
+    content: '';
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    left: 0;
+    z-index: calc(var(--z-sticky) + 1);
+    background-color: var(--color-bg);
+  }
+
+  /* Scroll-Affordance des Boards (Critique-Folgebefund): wireScrollFade setzt
+   * die geteilten has-fade-*-Klassen (filter-chip.css). Der End-Anriss zeigt
+   * „rechts liegen weitere Tage" — auch wenn eine Spalte zufällig bündig mit
+   * der Kante abschließt. Die Start-Maske ist hier neutralisiert: sie würde
+   * die sticky Gutter-Labels am linken Rand ausblenden; links übernimmt der
+   * opake Gutter-Hintergrund die Anriss-Rolle. */
+  .week-grid.has-fade-start {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  /* Start-Anriss AM RAIL statt an der Grid-Maske.
+   *
+   * Die Maske oben ist zu Recht neutralisiert - sie würde die sticky
+   * Gutter-Labels ausblenden. Der Kommentar behauptete, „links übernimmt der
+   * opake Gutter-Hintergrund die Anriss-Rolle": tut er nicht, ein opaker Block
+   * sieht aus wie der Tabellenrand. Gemessen war der erste Wochentag dahinter
+   * vollständig unsichtbar, ohne jeden Hinweis (Critique 2026-07-30). Ein
+   * Strich an der rechten Rail-Kante trägt die Rolle wirklich, und zwar nur
+   * solange links etwas liegt.
+   *
+   * Als `box-shadow` gezeichnet, nicht als `border`: der Strich erscheint und
+   * verschwindet beim Scrollen, ein echter Rand würde dabei 1px Layout
+   * verschieben. Die Schatten-Tokens sind fertige Mehrfach-Schatten und als
+   * gerichtete Kante nicht verwendbar, deshalb die Geometrie hier und die Farbe
+   * aus dem Rand-Token. */
+  .week-grid.has-fade-start .week-gutter-label {
+    box-shadow: 1px 0 0 var(--color-border);
+  }
+
+  .week-grid.has-fade-start.has-fade-end {
+    mask-image: linear-gradient(to right, var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+    -webkit-mask-image: linear-gradient(to right, var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+  }
+
+  /* Achse gespiegelt, Werte gleich - Begruendung an den Basisregeln in
+     filter-chip.css. */
+  [dir="rtl"] .week-grid.has-fade-start.has-fade-end {
+    mask-image: linear-gradient(to left, var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+    -webkit-mask-image: linear-gradient(to left, var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+  }
+
+  /* Die Leiste: Titel und Hinweis auf einer Zeile, darunter die Rezepte
+   * nebeneinander in EINEM Traeger, der quer scrollt. Die Haarlinie oben
+   * trennt sie vom Plan, wie vorher die linke Kante. */
+  .recipe-sidebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--space-3);
+    min-height: 0;
+    min-width: 0;
+    border-top: 1px solid var(--color-border-subtle);
+    padding-top: var(--space-2);
+  }
+
+  .recipe-sidebar__title {
+    margin: 0;
+    padding: 0 0 var(--space-2);
+  }
+
+  .recipe-sidebar__hint {
+    margin: 0 0 var(--space-2);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  /* Bis die Rezepte geladen sind, steht die Leiste nicht im Fluss. Leer und
+   * sichtbar lag ihre Oberkante unten an der Flaeche und wanderte beim
+   * Fuellen um ihre Hoehe nach oben - ein Layout-Shift (0,0086 bei 1280). So
+   * erscheint sie mit ihrem Inhalt; das Raster darueber behaelt seine
+   * Oberkante. */
+  .recipe-sidebar:empty {
+    display: none;
+  }
+
+  /* Leerzustand und Liste nehmen die ganze Breite unter der Kopfzeile. */
+  .recipe-sidebar > :not(.recipe-sidebar__title):not(.recipe-sidebar__hint) {
+    grid-column: 1 / -1;
+  }
+
+  /* EIN TRAEGER, N ZEILEN (Critique 2026-08-10, P2 „Karte pro Zeile").
+   *
+   * Die Zeilenlisten-Regel begruendet sich selbst gut: N Raender sind N
+   * Objekte, ein Traeger ist ein Objekt. Der Rail trug bis hierher pro Rezept
+   * eine eigene Flaeche mit eigenem Radius und eigener Kante - ein Stapel
+   * Kaertchen dort, wo eine Liste steht, und ausgerechnet auf einem Screen, auf
+   * dem das Auge schnell scannen soll.
+   *
+   * Der Traeger nimmt die Flaeche und den Radius, `overflow: hidden` beschneidet
+   * die erste und letzte Zeile auf seine Ecken, und getrennt wird ueber den
+   * `+`-Kombinator: eine Haarlinie ZWISCHEN Zeilen, keine um jede. Dasselbe
+   * Muster wie bei `.search-result` (eea2291b). */
+  .recipe-sidebar__list {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--meal-rail-card-width);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    background: var(--color-surface);
+    border-radius: var(--radius-md);
+    /* Der Radius muss die Ecken der Randkarten tatsaechlich beschneiden -
+     * ohne das steht die Fuellung der ersten Karte quadratisch im runden
+     * Traeger. Mit `overflow-x: auto` ist die Achse ohnehin geklemmt. */
+    overflow-y: hidden;
+    --meal-rail-card-width: 13.75rem;
+  }
+
+  .recipe-sidebar__card {
+    display: grid;
+    cursor: grab;
+  }
+
+  /* Der Knopf fuellt die Karte (Re-Kritik 2026-09-28, A4 P1-1): Klick, Tipp
+   * oder Enter plant das Rezept ein, Ziehen am `article` darum bleibt. Das
+   * Polster wandert deshalb von der Karte in den Knopf - sonst laege ein
+   * toter Rand um die Trefferflaeche. */
+  .recipe-sidebar__card-open {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--target-md);
+    padding: var(--space-3);
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+  }
+
+  @media (hover: hover) {
+    .recipe-sidebar__card-open:hover {
+      background-color: var(--color-surface-2);
+    }
+  }
+
+  .recipe-sidebar__card-open:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset-inset);
+  }
+
+  /* Die Trennlinie gehoert der ZWEITEN Zeile, nicht jeder: so hat die erste
+   * keine Kante ueber sich und die letzte keine unter sich, ohne dass eine
+   * Regel `:first-child`/`:last-child` nachpflegen muesste. */
+  .recipe-sidebar__card + .recipe-sidebar__card {
+    border-inline-start: 1px solid var(--color-border-subtle);
+  }
+
+  .recipe-sidebar__card--dragging {
+    opacity: 0.5;
+  }
+
+  /* Bild links, Name und Zutatenzahl daneben (R24): die Kachel sagt, was man
+   * einplant und wie viel dafuer auf die Liste kommt. Ohne Bild bleibt nur die
+   * Textspalte - kein Platzhalter. */
+  .recipe-sidebar__card-open:has(.recipe-sidebar__thumb) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .recipe-sidebar__card-open:has(.recipe-sidebar__thumb) > .recipe-sidebar__card-types {
+    grid-column: 1 / -1;
+  }
+
+  .recipe-sidebar__thumb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--target-lg);
+    height: var(--target-lg);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--color-surface-2);
+    color: var(--color-text-tertiary);
+  }
+
+  .recipe-sidebar__thumb-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .recipe-sidebar__card-text {
+    display: grid;
+    gap: var(--space-0h);
+    min-width: 0;
+  }
+
+  .recipe-sidebar__card-title {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Groesse aus der Rolle Metazeile (typography.css). */
+  .recipe-sidebar__card-meta {
+    color: var(--color-text-secondary);
+  }
+
+  .recipe-sidebar__card-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .day-header {
+    grid-row: 1;
+    grid-column: var(--day-col);
+    /* Snap-Anker des Scroll-Fensters: je Tagesspalte ein Rastpunkt, der hinter
+     * der sticky Gutter-Spalte beginnt (scroll-padding-left oben). */
+    scroll-snap-align: start;
+    /* Kompakter Kopf (Audit F-04): Name+Datum dürfen nicht kollidieren —
+     * Name ellipsiert, Kompakt-Datum (ohne Jahr) bleibt. */
+    padding: var(--space-3) var(--space-1) var(--space-2);
+    gap: var(--space-1);
+    min-width: 0;
+    /* Einzeilig beieinander („Mo 28.09.") statt an die Kanten der Spalte
+     * gedrueckt: Wochentag und Datum sind EINE Angabe (A8 P3-1). */
+    justify-content: flex-start;
+  }
+
+  /* Slots in Grid-Zellen heben: Zeile = Mahlzeit-Typ, Spalte = Wochentag. */
+  .meal-slot {
+    grid-column: var(--day-col);
+    grid-row: var(--type-row);
+  }
+
+  /* DER LEERE SLOT IST EINE RUHIGE MULDE (A4 P1-2). 27 weisse Karten mit
+   * gestrichelter Kante und je einem „+" waren die lauteste Flaeche fuer den
+   * Zustand „nichts geplant". Am Board traegt er nur eine Andeutung der
+   * Kartenflaeche und das tertiaere Plus; die Kante - die Griff- und
+   * Ablage-Affordanz - kommt erst, wenn er gemeint ist: Zeiger darueber,
+   * Tastaturfokus auf dem Plus oder ein Rezept, das darueber gezogen wird
+   * (`--drop-target` darunter traegt dafuer seinen eigenen Rahmen).
+   * Unter `.week-grid`, weil glass.css die Slotflaeche mit
+   * `.meals-page .meal-slot` (zwei Klassen) setzt - eine Klasse allein verlor
+   * dagegen (gemessen: weiss geblieben). */
+  .week-grid .meal-slot--empty {
+    border-color: transparent;
+    background-color: transparent;
+  }
+
+  /* `:not(.meal-slot--static)`: bei `meals: read` (#1265) ist der leere Platz
+   * nur noch Zustand - er traegt kein Plus und nimmt kein Rezept auf. Die
+   * Kante unter dem Zeiger verspraeche beides. */
+  .week-grid .meal-slot--empty:not(.meal-slot--static):hover,
+  .week-grid .meal-slot--empty:not(.meal-slot--static):focus-within {
+    border-color: var(--color-border);
+  }
+
+  /* Slot-eigene Typ-Labels: visuell übernimmt sie die Gutter-Spalte, im
+   * Accessibility-Tree bleiben sie erhalten, damit jeder Slot für
+   * Screenreader benannt bleibt (sr-only-Muster). */
+  .meal-slot__type-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .week-gutter-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    grid-column: 1;
+    grid-row: var(--type-row);
+    align-self: stretch;
+    /* Bleibt beim horizontalen Scrollen stehen; der Hintergrund deckt die
+     * darunter durchlaufenden Tagesspalten ab. */
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: var(--color-bg);
+    color: var(--color-text-secondary);
+    /* Typo-Rolle (Overline-Mikro-Label) kommt aus typography.css — dieselbe
+     * wie beim mobilen .meal-slot__type-label, damit beide Flächen eine
+     * Sprache sprechen. */
+    padding: var(--space-2) var(--space-2) 0 0;
+    align-items: flex-start;
+  }
+
+  .week-gutter-label::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: var(--meal-type-dot, var(--color-text-disabled));
+    flex-shrink: 0;
+    /* Punkt optisch auf die erste Textzeile setzen (Label ist top-aligned). */
+    margin-top: var(--space-1);
+  }
+
+  /* Dieselbe Umbruchregel wie `.meal-slot__type-text` oben. */
+  .week-gutter-label__text {
+    min-width: 0;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
+    overflow-wrap: break-word;
+  }
+
+  .day-header__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .day-header__date {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  /* Karten-Titel im Board: zwei Zeilen statt Einzeiler-Ellipse nach ~5
+   * Zeichen ("Tomat…") - Wiedererkennung vor Kompaktheit.
+   *
+   * MIT SILBENTRENNUNG, WEIL DIE SPALTE SCHMALER IST ALS EIN KOMPOSITUM. Hier
+   * stand, die Mindest-Spaltenbreite (140px) lasse Gerichtenamen an
+   * Wortgrenzen umbrechen. Gemessen bei 1440 und 1280: 105,6px Textbreite
+   * (Karte minus Polster), und „Tomatensuppe" oder „Lammkoteletts" passen
+   * nicht hinein. `hyphens: manual` machte daraus „Tomatensupp / e" und
+   * „Lammkotelett / s" (Re-Critique 2026-09-27, A4). Mit `hyphens: auto` und
+   * der Untergrenze von vier Zeichen je Seite steht dort „Tomaten- / suppe",
+   * „Lammkote- / letts"; break-word bleibt die letzte Stufe. Die Trennung
+   * selbst erbt die Regel von der Basis (`.meal-card__title-text` oben).
+   *
+   * DREI ZEILEN (R24, Critique G3-Mahlzeiten-P3-1): bei zwei standen
+   * „Überba-ckenes…" und „Lammkote-letts mit…" getrennt UND gekuerzt, waehrend
+   * die Reihe ohnehin 83-130px hoch war - die Hoehe war da, nur der Titel
+   * durfte sie nicht nehmen. Die Zeile waechst mit ihrer hoechsten Karte. */
+  .meal-card__title-text {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow-wrap: break-word;
+  }
+
+  /* DIE KARTE IST SO HOCH WIE IHR INHALT (R24 S13-F1, Ulas 29.10.). Bei
+   * 1024x768 stand die Snack-Reihe unter der Falz (Port 611px, Woche 684px).
+   * Zwei Hoehen kamen nicht aus dem Inhalt: die Aktionsleiste trug ihren
+   * Abstand und ihr Polster auch ohne einen Knopf (20px unter einem Titel,
+   * 16 darueber), und der Slot hielt 72px Mindesthoehe - eine leere Reihe war
+   * so hoch wie eine einzeilige Karte. Das Polster der Karte folgt der
+   * Spaltenbreite (128-140px): `--space-3` wie die Kacheln der Leiste.
+   * Gemessen 1024x768: Woche 684 -> 624px in 624px Port, kein Hochscrollen. */
+  .week-grid .meal-slot {
+    min-height: var(--target-lg);
+  }
+
+  .week-grid .meal-card__open {
+    padding: var(--space-3) var(--space-3) 0;
+  }
+
+  .week-grid .meal-card__actions {
+    padding: 0 var(--space-3) var(--space-3);
+  }
+
+  .week-grid .meal-card__actions:not(:has(*)) {
+    margin-top: 0;
+  }
+
+  /* Der Plan ist ein eigener Scrollport mit eigenem Bodenpolster
+   * (`--scrollport-pad`); darunter reicht der Abstand der Kalenderwoche. Nur
+   * ohne Leiste - mit ihr steht die Leiste unten und haelt den Seitenabstand. */
+  .meals-layout--rail-hidden {
+    padding-block-end: var(--space-4);
+  }
+}
+
+/* --------------------------------------------------------
+ * SIEBEN TAGE AUF DEM LAPTOP (R23, D13; Critique G3 "1280 Montag weggescrollt
+ * ohne Zeichen"). Die Typspalte links (116px) plus sieben Tage zu 140px braucht
+ * 1152px; bei 1280 hat die Woche 996px, und das Raster lief als Fenster mit
+ * ausgescrolltem Montag. Unter 72rem Flaeche wandert der Mahlzeittyp aus der
+ * Spalte in eine Zeile UEBER seine Plaetze („● Mittagessen" ueber der Reihe,
+ * wie die Abschnittskoepfe jeder Liste) - die Spalte faellt weg, und sieben
+ * Tage stehen mit mindestens 128px (bei 1280: 134px). Darunter (1024) bleibt
+ * das Fenster, mit Anriss an beiden Kanten statt der Gutter-Linie.
+ * -------------------------------------------------------- */
+@media (min-width: 1024px) {
+  @container meals-board (width < 72rem) {
+    .week-grid {
+      --meal-gutter-width: 0px;
+      /* Die Spalte 1 bleibt als Nullspalte stehen, damit Tage und Plaetze
+       * ihre Nummern (--day-col ab 2) behalten; ihre Luecke gibt der negative
+       * Rand zurueck, damit der Montag an der Titelkante steht. */
+      grid-template-columns: 0 repeat(7, minmax(128px, 1fr));
+      margin-inline-start: calc(-1 * var(--space-2));
+      scroll-padding-left: 0;
+    }
+
+    .week-grid::before {
+      display: none;
+    }
+
+    /* Der Typ als Kopf seiner Reihe: so breit wie sein Wort, ueber den
+     * Plaetzen; beim Querscrollen (1024) bleibt er an der linken Kante. */
+    .week-gutter-label {
+      grid-column: 1 / -1;
+      justify-self: start;
+      align-self: start;
+      align-items: center;
+      padding: 0;
+      margin-inline-start: var(--space-2);
+      background-color: transparent;
+    }
+
+    /* Beim Querscrollen haelt er hinter dem Anriss der Kante (24px), sonst
+     * laege sein Punkt im Verlauf. Nur dann: am Anfang steht er auf der
+     * Titelkante. */
+    .week-grid.has-fade-start .week-gutter-label {
+      left: var(--space-6);
+    }
+
+    .week-gutter-label::before {
+      margin-top: 0;
+    }
+
+    /* DIE TYPZEILE IST SO HOCH WIE IHR WORT (R24 S13-F1): das Etikett trug
+     * 20px Mindesthoehe in 24px Abstand fuer 15px Schrift. Jetzt traegt der
+     * Abstand das Wort (15px) und eine Luecke darunter; ueber ihm bleibt die
+     * Reihenluecke (8px) - mehr Luft ueber dem Kopf als unter ihm. Der
+     * Tageskopf ruht oben auf der Kopfleiste und braucht dort nur `--space-2`. */
+    .week-grid .meal-slot {
+      margin-block-start: var(--space-5);
+    }
+
+    .week-grid .day-header {
+      padding-block-start: var(--space-2);
+    }
+
+    .week-grid.has-fade-start .week-gutter-label {
+      box-shadow: none;
+    }
+
+    .week-grid.has-fade-start {
+      mask-image: linear-gradient(to right, transparent, var(--mask-opaque) var(--space-6));
+      -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-opaque) var(--space-6));
+    }
+
+    [dir="rtl"] .week-grid.has-fade-start {
+      mask-image: linear-gradient(to left, transparent, var(--mask-opaque) var(--space-6));
+      -webkit-mask-image: linear-gradient(to left, transparent, var(--mask-opaque) var(--space-6));
+    }
+
+    .week-grid.has-fade-start.has-fade-end {
+      mask-image: linear-gradient(to right, transparent, var(--mask-opaque) var(--space-6), var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-opaque) var(--space-6), var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+    }
+
+    [dir="rtl"] .week-grid.has-fade-start.has-fade-end {
+      mask-image: linear-gradient(to left, transparent, var(--mask-opaque) var(--space-6), var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+      -webkit-mask-image: linear-gradient(to left, transparent, var(--mask-opaque) var(--space-6), var(--mask-opaque) calc(100% - var(--space-6)), transparent);
+    }
+  }
+}
+
+/* --------------------------------------------------------
+ * Rezept-Spalte einklappen (Critique 2026-07-29)
+ * Die Spalte kostet 272-320px. Genau die fehlen dem Board für den sechsten und
+ * siebten Tag: mit ihr sind Samstag und Sonntag nur über horizontales Scrollen
+ * erreichbar - ausgerechnet die Tage, an denen am meisten gekocht wird. Ohne
+ * sie passen ab 1440px alle sieben Spalten in voller Breite (140px-
+ * Mindestbreite, siehe .week-grid).
+ * -------------------------------------------------------- */
+/* Der Schalter steht seit der Kopfregel mobil (2026-09-26) als Eintrag im
+ * Werkzeugmenue. Die Spalte gibt es erst ab 1024px (.meals-layout oben),
+ * darunter waere der Haken ein Schalter ohne Wirkung. */
+@media (max-width: 1023px) {
+  .popover-menu__item[data-action="toggle-rail"] {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .meals-layout--rail-hidden {
+    grid-template-rows: minmax(0, max-content);
+  }
+
+  .meals-layout--rail-hidden .recipe-sidebar {
+    display: none;
+  }
+}
+
+/* Vorschaubild einer geplanten Mahlzeit (#1059).
+ *
+ * NUR DIE BEBILDERTE KARTE WIRD ZUM GRID, jede andere bleibt die Spalten-Flex,
+ * die sie war. Die erste Fassung gab JEDER Karte einen Bildslot, damit alle
+ * gleich weit einruecken - und machte damit genau die Layout-Aenderung, die das
+ * Ticket ausschliesst ("a missing picture is a quiet gap, not a layout
+ * change"): gemessen an der Wochenansicht kostete der Slot 32px plus Abstand
+ * von einer rund 100px breiten Spalte, in JEDER Zelle. Ein Haushalt ohne
+ * Mealie oder Tandoor hat gar keine Bilder; er haette 28 bedeutungslose
+ * Besteck-Symbole bekommen und dafuer ein Drittel seiner Titelbreite bezahlt.
+ *
+ * Die Regel des Tickets ist die ZEILENHOEHE, und die haelt: der Slot ist
+ * kleiner als die Karte hoch ist, eine bebilderte Karte ist also genauso hoch
+ * wie ihre textige Nachbarin (gemessen 121px zu 121px an derselben Karte). */
+.meal-card__open--with-thumb {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: center;
+  justify-items: start;
+}
+
+.meal-card__thumb {
+  grid-row: 1 / -1;
+  width: var(--target-sm);
+  height: var(--target-sm);
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.meal-card__thumb-img {
+  width: 100%;
+  height: 100%;
+  /* Schneiden statt verzerren - Provider liefern jedes Seitenverhaeltnis. */
+  object-fit: cover;
+}
+
+.meal-card__thumb--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-surface-2);
+  color: var(--color-text-tertiary);
+}
+
+/* Die Mahlzeitart als Chips (Critique 2026-10-16, D4) - dieselbe Reihe wie
+ * im Rezept-Dialog (`.recipe-meal-types`, recipes.css). Form, Zielgroesse
+ * und Aktivton kommen aus filter-chip.css. */
+.meal-type-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+}

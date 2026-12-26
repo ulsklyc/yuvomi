@@ -885,11 +885,13 @@ async function syncNow(database, force = false) {
 
   let total = 0;
   let anyFailed = false;
+  let anyFetched = false;
   for (const year of years) {
     for (const type of [showPublic && 'public', showSchool && 'school'].filter(Boolean)) {
       const res = await syncYearAndType(database, country, subdivision, year, type, langCode);
       total += res.count;
       anyFailed ||= res.failed;
+      anyFetched ||= !res.failed;
     }
   }
 
@@ -900,7 +902,8 @@ async function syncNow(database, force = false) {
     ON CONFLICT(key) DO UPDATE SET value = excluded.value,
                                    updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
   `);
-  remember.run('holiday_last_sync', now);
+  // A run that fetched nothing is no sync: the settings page keeps the old time (#3621).
+  if (anyFetched) remember.run('holiday_last_sync', now);
   // DER SPRACH-MERKER ERST NACH EINEM VOLLSTAENDIGEN LAUF. Scheitert auch nur
   // ein Jahr, steht dieser Bereich weiter in der alten Sprache - ihn trotzdem
   // als erledigt zu verbuchen hiesse, einen halb uebersetzten Cache fuer die
@@ -932,7 +935,7 @@ async function syncNow(database, force = false) {
   const wo = `${country}${subdivision ? '/' + subdivision : ''}`;
   if (anyFailed) log.warn(`Holiday sync INCOMPLETE: ${total} entries for ${wo} - some requests failed, the next run retries`);
   else log.info(`Holiday sync complete: ${total} entries for ${wo}`);
-  return { synced: total, lastSync: now, incomplete: anyFailed };
+  return { synced: total, incomplete: anyFailed };
 }
 
 /**

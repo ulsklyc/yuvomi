@@ -9,33 +9,11 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { readFileSync, readdirSync } from 'node:fs';
-import { withoutHtmlComments } from './source-text.js';
-import { eachRule } from './css-rules.js';
+import { readdirSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource, routerSource } from './page-files.js';
-import { appSources } from './app-sources.js';
-// A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
-const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
+import { readFileSync } from './read-source.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
-
-const budget = pageSource('budget');
-const stats = budgetPartSource('stats.ts');
-const plans = budgetPartSource('plans.ts');
-const subscriptions = pageSource('subscriptions');
-const splitExpenses = pageSource('split-expenses');
-const housekeeping = pageSource('housekeeping');
-const money = read('../public/utils/money.ts');
-const tokensCss = read('../public/styles/tokens.css');
-const budgetCss = read('../public/styles/budget.css');
-// Die geteilten Auswertungs-Bauteile (.panel-head, .segmented, .metric-grid,
-// .metric-card) stehen seit der Namensbereinigung in panel.css - sie sind
-// app-weites Vokabular, kein Budget-Baustein. Die Kompaktstufen, die am
-// Container der Budget-Seite haengen, stehen weiter in budget.css.
-const panelCss = read('../public/styles/panel.css');
-const subscriptionsCss = read('../public/styles/subscriptions.css');
-const splitCss = read('../public/styles/split-expenses.css');
 
 // Fuer den Verhaltenstest des Zeitraum-Kopfs (#1164) wird budget.js WIRKLICH
 // geladen (Browser-Loader, siehe npm-Skript), statt nur als Text gelesen -
@@ -270,941 +248,13 @@ test('updateTabs() verdrahtet syncCurrentButton() wirklich in den Render-Pfad', 
 // Charts: Textalternative, Palette, Achsen
 // --------------------------------------------------------
 
-/* R19 (Critique 2026-10-16, Ringpalette): bei Deuteranopie lagen Orange und
- * Ocker (dE2000 0,9) sowie Indigo und Blau (1,9) im hellen Thema praktisch
- * aufeinander. Simuliert wird nach Machado et al. (2009, Schwere 1,0) auf
- * linearem RGB; jedes Paar der Palette muss bei Deuteranopie UND Protanopie
- * mindestens dE 8 auseinanderliegen, in beiden Themes. */
-test('R19: die Datenreihen bleiben bei Rot-Gruen-Schwaeche unterscheidbar', async () => {
-  const toLin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  const toSrgb = (c) => { c = Math.min(1, Math.max(0, c)); return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055); };
-  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const M = {
-    deut: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
-    prot: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
-  };
-  const sim = (c, m) => { const l = c.map(toLin); return m.map((r) => toSrgb(r[0] * l[0] + r[1] * l[1] + r[2] * l[2])); };
-  function lab(c) {
-    const [r, g, b] = c.map(toLin);
-    let x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, y = r * 0.2126 + g * 0.7152 + b * 0.0722, z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
-    const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
-    [x, y, z] = [f(x), f(y), f(z)];
-    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-  }
-  function de2000([L1, a1, b1], [L2, a2, b2]) {
-    const rad = Math.PI / 180, C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2), Cb = (C1 + C2) / 2;
-    const G = 0.5 * (1 - Math.sqrt(Cb ** 7 / (Cb ** 7 + 25 ** 7)));
-    const a1p = a1 * (1 + G), a2p = a2 * (1 + G), C1p = Math.hypot(a1p, b1), C2p = Math.hypot(a2p, b2);
-    const h = (b, a) => { const v = Math.atan2(b, a) / rad; return v < 0 ? v + 360 : v; };
-    const h1p = h(b1, a1p), h2p = h(b2, a2p);
-    const dL = L2 - L1, dC = C2p - C1p;
-    let dh = h2p - h1p; if (C1p * C2p === 0) dh = 0; else if (dh > 180) dh -= 360; else if (dh < -180) dh += 360;
-    const dH = 2 * Math.sqrt(C1p * C2p) * Math.sin(dh / 2 * rad);
-    const Lb = (L1 + L2) / 2, Cbp = (C1p + C2p) / 2;
-    let hb = h1p + h2p; if (C1p * C2p !== 0) { if (Math.abs(h1p - h2p) > 180) hb += h1p + h2p < 360 ? 360 : -360; hb /= 2; }
-    const T = 1 - 0.17 * Math.cos((hb - 30) * rad) + 0.24 * Math.cos(2 * hb * rad) + 0.32 * Math.cos((3 * hb + 6) * rad) - 0.2 * Math.cos((4 * hb - 63) * rad);
-    const Sl = 1 + 0.015 * (Lb - 50) ** 2 / Math.sqrt(20 + (Lb - 50) ** 2), Sc = 1 + 0.045 * Cbp, Sh = 1 + 0.015 * Cbp * T;
-    const Rt = -2 * Math.sqrt(Cbp ** 7 / (Cbp ** 7 + 25 ** 7)) * Math.sin(60 * Math.exp(-(((hb - 275) / 25) ** 2)) * rad);
-    return Math.sqrt((dL / Sl) ** 2 + (dC / Sc) ** 2 + (dH / Sh) ** 2 + Rt * (dC / Sc) * (dH / Sh));
-  }
-  const block = (re) => {
-    const m = tokensCss.match(re);
-    assert.ok(m, `Block fehlt: ${re}`);
-    return Array.from({ length: 7 }, (_, i) => m[0].match(new RegExp(`--_chart-series-${i + 1}:\\s*(#[0-9A-Fa-f]{6})`))[1]);
-  };
-  const themes = {
-    hell: block(/--_chart-series-1: #4F4DC9[\s\S]*?--_chart-series-7: #[0-9A-Fa-f]{6}/),
-    dunkel: block(/--_chart-series-1: #7D7AFF;[\s\S]*?--_chart-series-7: #[0-9A-Fa-f]{6}/),
-  };
-  for (const [name, pal] of Object.entries(themes)) {
-    for (let i = 0; i < pal.length; i++) for (let j = i + 1; j < pal.length; j++) {
-      const a = rgb(pal[i]), b = rgb(pal[j]);
-      for (const kind of ['deut', 'prot']) {
-        const d = de2000(lab(sim(a, M[kind])), lab(sim(b, M[kind])));
-        assert.ok(d >= 8, `${name}: Serie ${i + 1}/${j + 1} bei ${kind} nur dE ${d.toFixed(1)}`);
-      }
-    }
-  }
-
-  // R20 (Entscheidung Ulas 2026-10-18): bei TRITANOPIE liegen Petrol/Gruen
-  // (2/7, dE 5,6) und Orange/Magenta (3/6, 6,2) unter 8. Keine neuen Farben -
-  // jedes solche Paar hat genau eine schraffierte Seite (TEXTURED_SERIES).
-  const trit = [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]];
-  const { TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.ts');
-  assert.ok(Array.isArray(TEXTURED_SERIES), 'TEXTURED_SERIES fehlt');
-  const close = [];
-  for (const [name, pal] of Object.entries(themes)) {
-    for (let i = 0; i < pal.length; i++) for (let j = i + 1; j < pal.length; j++) {
-      const d = de2000(lab(sim(rgb(pal[i]), trit)), lab(sim(rgb(pal[j]), trit)));
-      if (d < 8) {
-        close.push(`${i + 1}/${j + 1}`);
-        assert.ok(TEXTURED_SERIES.includes(i) !== TEXTURED_SERIES.includes(j),
-          `${name}: Serie ${i + 1}/${j + 1} bei Tritanopie dE ${d.toFixed(1)} - genau eine Seite braucht die Schraffur`);
-      }
-    }
-  }
-  assert.ok(close.includes('2/7'), `Reichweite: Petrol/Gruen ist das gemessene Paar (${close.join(', ')})`);
-});
-
-test('R20: die Schraffur folgt der Kategorie in Ring, Balken und Plan', async () => {
-  const { categoryTexture, TEXTURED_SERIES } = await import('../public/utils/budget-category-colors.ts');
-  const index = new Map([['a', 1], ['b', 6], ['c', -1]]);
-  assert.equal(categoryTexture(index, 'b'), TEXTURED_SERIES.includes(6) ? 'hatch' : null);
-  assert.equal(categoryTexture(index, 'a'), null);
-  assert.equal(categoryTexture(index, 'c'), null, 'die Sammelscheibe bleibt glatt');
-  assert.equal(categoryTexture(index, 'x'), null);
-  // Ring, Balken, Uebersicht, Unterkategorien und Plan: test:budget-stats-page.
-});
-
-test('die Datenreihen-Tokens existieren in beiden Themes', () => {
-  for (let i = 1; i <= 7; i++) {
-    assert.match(tokensCss, new RegExp(`--chart-series-${i}:\\s*var\\(--_chart-series-${i}\\)`));
-  }
-  // Basis + zwei Dark-Blöcke (@media und [data-theme="dark"]).
-  const defs = [...tokensCss.matchAll(/--_chart-series-1:/g)];
-  assert.equal(defs.length, 3, 'Dark-Mode-Variante fehlt in einem der beiden Dark-Blöcke');
-});
-
-/**
- * Keine Datenreihe darf sich mit dem Modulton der Seite decken, die sie zeigt.
- *
- * WARUM DER GUARD DARÜBER NICHT GRIFF: der Nachbar oben („borgt keine
- * Modul-Akzente") prüft den NAMEN - dass kein `--module-*` in DONUT_COLORS
- * steht. Genau das war erfüllt, während `--_chart-series-2` seit dem
- * Familientoene-Umbau BUCHSTÄBLICH derselbe Hexwert war wie `--_family-money`
- * (#0F766E light, #2DD4BF dark) - der Modulton des Budgets, in dem die Palette
- * läuft. Ein Konto in „Türkis" war dort nicht vom Chrome zu unterscheiden. Der
- * Guard war grün und die Regel verletzt, weil er die falsche Ebene maß.
- * Gemessen wird deshalb der WERT, und zwar wahrnehmungsnah (CIEDE2000), nicht
- * per Stringvergleich: die nächste Deckung wäre sonst schon mit einem um 1
- * verschobenen Kanal wieder unsichtbar.
- *
- * WARUM ER NUR DIE CHART-NUTZENDEN MODULE PRÜFT: Serie 3 deckt sich mit
- * --_family-kitchen und Serie 7 mit --_family-work (dE 1.9), beide bewusst
- * stehengelassen - Küche und Aufgaben haben keine Diagramme, die Deckung ist
- * dort folgenlos. Das ist die Ausnahme MIT Verfallsdatum an beiden Enden:
- * bekommt eine Küchen- oder Aufgabenseite ein Diagramm, findet dieser Guard die
- * Serie im selben Lauf, ohne dass jemand daran denken muss. Guard-Ebene 2
- * (Struktur, aus deklarativer Quelle: shell/router/routes.ts + tokens.css).
- */
-test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme zeigt', () => {
-  // 1. Welche Seiten beziehen die Palette überhaupt? Aus dem Quelltext, nicht
-  //    aus einer Liste hier - eine Liste wäre wieder die Allowlist von oben.
-  const users = pageSourceFiles()
-    // Seit der Critique 2026-10-16 steht die Budget-Palette in
-    // utils/budget-category-colors.ts: wer sie importiert, bezieht sie.
-    .filter((f) => {
-      const src = read(`../public/pages/${f}`);
-      return src.includes('--chart-series-') || src.includes('/utils/budget-category-colors.ts');
-    });
-  assert.ok(
-    users.length >= 2,
-    `Nur ${users.length} Seite(n) beziehen --chart-series-. Hat sich die Schreibweise geändert? `
-    + 'Ein Guard über eine leere Menge sichert nichts zu.',
-  );
-
-  // 2. Modul je Seite aus der deklarativen Routentabelle.
-  const router = routerSource();
-  const moduleOf = new Map();
-  for (const m of router.matchAll(/page:\s*'\/pages\/([^']+)'[^}]*?module:\s*'([^']+)'/g)) {
-    moduleOf.set(m[1], m[2]);
-  }
-  // Ein Teil einer Ordnerseite (budget/views/body.ts) gehoert zum Modul ihres Einstiegs.
-  const modules = [...new Set(users.map((f) => moduleOf.get(f) ?? moduleOf.get(`${f.split('/')[0]}/index.ts`)).filter(Boolean))];
-  assert.ok(
-    modules.length >= 1,
-    `Keine der Chart-Seiten (${users.join(', ')}) fand ein Modul in shell/router/routes.ts - der Guard misst dann nichts.`,
-  );
-
-  // 3. Modulton auflösen: --module-<name> zeigt auf eine Familie, die Familie
-  //    trägt den Hexwert. Beide Ebenen kommen aus tokens.css.
-  const familyOf = new Map();
-  for (const m of tokensCss.matchAll(/--module-([\w-]+):\s*var\(--_family-([\w-]+)\)/g)) {
-    familyOf.set(m[1], m[2]);
-  }
-  const valuesOf = (token) => [...tokensCss.matchAll(new RegExp(`${token}:\\s*(#[\\da-fA-F]{6})`, 'g'))].map((x) => x[1]);
-
-  // 4. CIEDE2000 - der Abstand, den ein Auge sieht. Unter 2.3 (Just Noticeable
-  //    Difference) sind zwei Farben derselbe Ton, egal was die Hexwerte sagen.
-  const JND = 2.3;
-  const lab = (value) => {
-    const [r, g, b] = value.match(/[\da-f]{2}/gi)
-      .map((p) => parseInt(p, 16) / 255)
-      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
-    const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
-    const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
-    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-  };
-  const deltaE = (one, two) => {
-    const [L1, a1, b1] = lab(one);
-    const [L2, a2, b2] = lab(two);
-    const cBar = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2;
-    const g = 0.5 * (1 - Math.sqrt(cBar ** 7 / (cBar ** 7 + 25 ** 7)));
-    const [A1, A2] = [a1 * (1 + g), a2 * (1 + g)];
-    const [C1, C2] = [Math.hypot(A1, b1), Math.hypot(A2, b2)];
-    const angle = (x, y) => (x === 0 && y === 0 ? 0 : ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360);
-    const [h1, h2] = [angle(A1, b1), angle(A2, b2)];
-    const dL = L2 - L1;
-    const dC = C2 - C1;
-    let dh = 0;
-    if (C1 * C2 !== 0) {
-      dh = h2 - h1;
-      if (dh > 180) dh -= 360;
-      else if (dh < -180) dh += 360;
-    }
-    const dH = 2 * Math.sqrt(C1 * C2) * Math.sin((dh * Math.PI) / 360);
-    const lBar = (L1 + L2) / 2;
-    const cBarP = (C1 + C2) / 2;
-    let hBar = h1 + h2;
-    if (C1 * C2 !== 0 && Math.abs(h1 - h2) > 180) hBar += hBar < 360 ? 360 : -360;
-    if (C1 * C2 !== 0) hBar /= 2;
-    const rad = (deg) => (deg * Math.PI) / 180;
-    const T = 1 - 0.17 * Math.cos(rad(hBar - 30)) + 0.24 * Math.cos(rad(2 * hBar))
-      + 0.32 * Math.cos(rad(3 * hBar + 6)) - 0.20 * Math.cos(rad(4 * hBar - 63));
-    const sL = 1 + (0.015 * (lBar - 50) ** 2) / Math.sqrt(20 + (lBar - 50) ** 2);
-    const sC = 1 + 0.045 * cBarP;
-    const sH = 1 + 0.015 * cBarP * T;
-    const rT = -Math.sin(rad(60 * Math.exp(-(((hBar - 275) / 25) ** 2))))
-      * 2 * Math.sqrt(cBarP ** 7 / (cBarP ** 7 + 25 ** 7));
-    return Math.sqrt((dL / sL) ** 2 + (dC / sC) ** 2 + (dH / sH) ** 2 + rT * (dC / sC) * (dH / sH));
-  };
-
-  // Selbsttest: die Formel muss zwei gleiche Farben auf 0 und zwei klar
-  // verschiedene weit über die Schwelle bringen. Ohne ihn wäre ein deltaE, das
-  // immer 0 liefert, ein grüner Guard ohne Zusicherung.
-  assert.equal(deltaE('#0F766E', '#0F766E'), 0, 'deltaE misst identische Farben nicht als 0');
-  assert.ok(deltaE('#0F766E', '#C2410C') > 20, 'deltaE trennt Teal und Orange nicht');
-
-  let checked = 0;
-  for (const mod of modules) {
-    const family = familyOf.get(mod);
-    assert.ok(family, `--module-${mod} löst in tokens.css auf keinen Familienton auf`);
-    const familyValues = valuesOf(`--_family-${family}`);
-    assert.ok(familyValues.length >= 2, `--_family-${family} fehlt ein Theme-Wert`);
-
-    for (const [themeIndex, theme] of [[0, 'light'], [1, 'dark']]) {
-      for (let i = 1; i <= 7; i++) {
-        const series = valuesOf(`--_chart-series-${i}`)[themeIndex];
-        assert.ok(series, `--_chart-series-${i} fehlt für Theme ${theme}`);
-        const distance = deltaE(series, familyValues[themeIndex]);
-        checked++;
-        assert.ok(
-          distance >= JND,
-          `${theme}: --chart-series-${i} (${series}) liegt ${distance.toFixed(1)} von `
-          + `--_family-${family} (${familyValues[themeIndex]}) - der Modulton von "${mod}", `
-          + `das die Palette selbst zeigt (${users.join(', ')}). Unter ${JND} sieht das Auge `
-          + 'denselben Ton: ein Segment behauptet dann die Zugehörigkeit zum umgebenden Chrome. '
-          + 'Serie verschieben, nicht die Schwelle.',
-        );
-      }
-    }
-  }
-  assert.ok(checked >= 14, `Nur ${checked} Paare gemessen - erwartet werden 7 Serien x 2 Themes je Modul.`);
-});
-
-test('die Datenreihen-Farben tragen ≥3:1 gegen den Seitengrund (WCAG 1.4.11)', () => {
-  const hex = (value) => value.match(/[\da-f]{2}/gi).map((p) => parseInt(p, 16));
-  const luminance = ([r, g, b]) => {
-    const channel = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-  };
-  const contrast = (a, b) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
-  };
-
-  // Erste Definition = Light, alle weiteren = die beiden Dark-Blöcke.
-  const backgrounds = [...tokensCss.matchAll(/--_neutral-100:\s*(#[\da-fA-F]{6})/g)].map((m) => m[1]);
-  assert.ok(backgrounds.length >= 2, 'Hintergrund-Token für beide Themes erwartet');
-
-  const seriesFor = (themeIndex) => {
-    const values = [];
-    for (let i = 1; i <= 7; i++) {
-      const all = [...tokensCss.matchAll(new RegExp(`--_chart-series-${i}:\\s*(#[\\da-fA-F]{6})`, 'g'))].map((m) => m[1]);
-      assert.ok(all[themeIndex], `--_chart-series-${i} fehlt für Theme ${themeIndex}`);
-      values.push(all[themeIndex]);
-    }
-    return values;
-  };
-
-  for (const [themeIndex, theme] of [[0, 'light'], [1, 'dark']]) {
-    const bg = hex(backgrounds[themeIndex]);
-    seriesFor(themeIndex).forEach((color, i) => {
-      const ratio = contrast(hex(color), bg);
-      assert.ok(ratio >= 3, `${theme}: --chart-series-${i + 1} (${color}) nur ${ratio.toFixed(2)}:1 gegen ${backgrounds[themeIndex]}`);
-    });
-  }
-});
+// Palette, Farbabstaende, Kontrast und Schraffur: test:chart-palette.
 
 // Hard Constraints, keine Literale: als Regel ueber jeden gezeichneten Reiter in
 // test:budget-page ("keine Literale").
 
-// --------------------------------------------------------
-// Geteilte Bausteine des Moduls (Critique 2026-07-30, P0)
-//
-// Diese Guards sind bewusst als REGEL über alle Dateien des Moduls formuliert,
-// nicht als Allowlist einzelner Selektoren: eine Allowlist deckt N Dateien ab,
-// aber nicht die Regel - genau daran sind hier fünf Kartenbauarten und drei
-// Währungsformatierer vorbeigewachsen.
-// --------------------------------------------------------
-
-// Jede Page-Datei, die unter /budget rendert: jeder Teil des Ordners
-// public/pages/budget/ einzeln (ein neuer Teil faellt von selbst hinein) und die
-// zwei eingebetteten Untertabs. Neue Untertabs kommen hierher.
-const BUDGET_PAGES = [
-  ...pageSourceFiles().filter((file) => file.startsWith('budget/')).map((file) => [file, budgetPartSource(file.slice('budget/'.length))]),
-  ['subscriptions', subscriptions],
-  ['split-expenses', splitExpenses],
-];
-assert.ok(BUDGET_PAGES.length > 20, 'Vorbedingung: der Budget-Ordner liegt in Teilen vor');
-
-// Die Stylesheets, in denen die Bauteile dieses Moduls stehen. panel.css ist
-// KEIN Budget-Stylesheet, aber .metric-card und .segmented wohnen dort - waere
-// es nicht in der Liste, waeren die Guards darunter genau fuer die Datei blind,
-// in der der Baustein steht.
-const AUDITED_STYLESHEETS = [
-  ['budget.css', budgetCss],
-  ['panel.css', panelCss],
-  ['subscriptions.css', subscriptionsCss],
-  ['split-expenses.css', splitCss],
-];
-
-// Der Schnitt stand hier als lokale Funktion und in test-frontend-audit.js als
-// `.replace().replace()`-Kette OHNE Fixpunkt - zwei Fassungen desselben
-// Gedankens, von denen genau eine richtig war. Er hat jetzt ein Zuhause; die
-// Begruendung (warum ein einzelner Durchlauf ein `<!--` stehen laesst und
-// warum die Schleife den Aufruf direkt umschliessen muss) steht dort.
-
-// Guards, die auf Markup- oder Selektor-Muster prüfen, müssen an Kommentaren
-// vorbeisehen: sonst schlägt jede Erklärung an, die das verbotene Muster nennt -
-// und der Weg aus dem roten Test wäre, die Begründung zu löschen.
-// Auch die Muster untereinander koennen sich gegenseitig freilegen (ein Blockkommentar
-// verdeckt einen HTML-Kommentar), darum laeuft auch die Kombination bis zum Fixpunkt.
-const withoutComments = (src) => {
-  let out = src;
-  let previous;
-  do {
-    previous = out;
-    out = out.replace(/\/\*[\s\S]*?\*\//g, '');
-    out = withoutHtmlComments(out);
-    out = out.replace(/^\s*\/\/.*$/gm, '');
-  } while (out !== previous);
-  return out;
-};
-
-// Jede Seite, die ein Betragsfeld rendert - nicht nur das Budget-Modul. Eine
-// Waehrung gibt es auch ausserhalb von Budget (Hauspflege rechnet Tages- und
-// Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
-const inventory = pageSource('inventory');
-const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory]];
-
-/** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
-function publicSources() {
-  return appSources().map((file) => [file, read(`../public/${file}`)]);
-}
-
-// Critique R23 P1 (D1): Chrome liest "1.200" in einem `type="number"`-Feld
-// unter de als 1,2 und speichert still ein Tausendstel des Gemeinten;
-// "1.234,56" lehnt es ab. Geld nimmt deshalb nur noch der eine Baustein an
-// (utils/amount-field.ts: Textfeld + amountInputProblem). Die Regel, nicht die
-// Liste: ein Zahlenfeld ist ein Geldfeld, sobald es einen Geld-Helfer ruft
-// oder sein Name es sagt (Betrag, Preis, Saldo, Rahmen, Satz, Zuschlag).
-// Prozentsaetze, Kurse und Zaehler (lm-fixed-rate, lm-exchange-rate) sind
-// keine Geldbetraege und bleiben Zahlenfelder, ebenso die "Menge" einer
-// Erinnerung (reminder-custom-amount: drei Tage vorher).
-const MONEY_FIELD_NAME = /(?:id|name)="(?![^"]*reminder)[^"]*(?:amount|price|balance|budget|credit-limit|principal|daily_rate|hourly_rate|extras)[^"]*"/;
-const MONEY_HELPER = /amount(?:Placeholder|Step|Min|FieldValue|ToInput)\(|currency/i;
-
-test('kein Geldfeld ist ein type="number" (D1)', () => {
-  const funde = [];
-  for (const [file, src] of publicSources()) {
-    for (const input of withoutComments(src).match(/<input[^>]*>/g) || []) {
-      if (!/type="number"/.test(input)) continue;
-      if (MONEY_FIELD_NAME.test(input) || MONEY_HELPER.test(input)) funde.push(`${file}: ${input.replace(/\s+/g, ' ').slice(0, 140)}`);
-    }
-  }
-  assert.deepEqual(funde, [], `Geldbetrag als type="number" - amountInputAttrs() aus utils/amount-field.ts nutzen:\n${funde.join('\n')}`);
-});
-
-test('jedes Betragsfeld ist der D1-Baustein: Textfeld, Grund am Feld, Wert ueber parseAmountInput', () => {
-  const field = read('../public/utils/amount-field.ts');
-  assert.match(field, /type="text" inputmode="decimal"/, 'der Baustein ist ein Textfeld mit Dezimaltastatur');
-  assert.match(field, /amountToInput\(/, 'der Bestand in der Schreibweise der Region');
-  for (const [file, src] of MONEY_INPUT_PAGES) {
-    const clean = withoutComments(src);
-    if (!/amountInputAttrs\(/.test(clean)) continue;
-    assert.match(clean, /amountFieldError\(/, `${file}: Betragsfeld ohne benannten Grund im Speicherpfad`);
-    assert.match(clean, /parseAmountInput\(/, `${file}: Betragsfeld ohne parseAmountInput - Number()/parseFloat() liest "12,50" nicht`);
-    // Kein Betragsfeld wird mehr mit Number()/parseFloat() gelesen.
-    for (const id of clean.matchAll(/id="([^"$]+)"\$\{amountInputAttrs\(/g)) {
-      assert.doesNotMatch(clean, new RegExp(`(?:Number|parseFloat)\\(panel\\.querySelector\\('#${id[1]}'\\)`),
-        `${file}: #${id[1]} wird als Zahl gelesen statt ueber parseAmountInput`);
-    }
-  }
-});
-
-test('Geldbeträge gehen als Punkt-Dezimalstring an den Server', () => {
-  // Der Server nimmt nur /^-?\d+(\.\d+)?$/ entgegen, die Eingabefelder der
-  // geteilten Ausgaben sind Textfelder und folgen der Region - in de, cs oder
-  // pl trennt ein Komma. Ohne Umschrift stimmt die Client-Prüfung zu und der
-  // Server lehnt danach ab, mit einem Fehler, der auf kein Feld zeigt.
-  const src = withoutComments(splitExpenses);
-  assert.match(src, /toAmountDecimalString[^\n]*from '\/utils\/money\.(?:js|ts)'/, 'die Umschrift kommt aus utils/money.ts');
-  assert.match(src, /decimalString\s*=\s*toAmountDecimalString/, 'die Umschrift fehlt');
-  // Jeder Payload-Betrag läuft durch die Umschrift: FormData liefert den
-  // Rohwert des Textfeldes, nicht den normalisierten.
-  const posted = src.match(/data\.amount\s*=\s*[^\n;]+/g) || [];
-  assert.ok(posted.length >= 2, 'Ausgabe und Zahlung müssen den Betrag umschreiben');
-  for (const line of posted) {
-    assert.match(line, /decimalString\(/, `Betrag ohne Umschrift an den Server: ${line}`);
-  }
-
-  // Die Umschrift muss die Ziffern des eingestellten Zahlensystems kennen, nicht
-  // nur das ASCII-Komma: unter fa oder ar-EG zeigt der Platzhalter "۰٫۰۰" bzw.
-  // "٠٫٠٠", und wer das abtippt, schickt Zeichen, die Number() nicht kennt.
-  const impl = withoutComments(money).match(/export function toDecimalString[\s\S]*?\n\}/);
-  assert.ok(impl, 'toDecimalString fehlt in utils/money.ts');
-  assert.match(impl[0], /getNumberFormat\(/, 'die Ziffern müssen aus Intl kommen, nicht aus einer Tabelle');
-  // Gruppierung wird abgewiesen, nicht aufgelöst: in de-DE heisst "1.000"
-  // tausend, als Dezimalzahl aber eins. Wer das still deutet, liegt bei Geld im
-  // Zweifel um den Faktor tausend daneben.
-  assert.doesNotMatch(impl[0], /replace\([^)]*groupSep/, 'Gruppierung darf nicht still entfernt werden');
-  assert.match(impl[0], /return ''/, 'ein gruppierter Betrag muss abgewiesen werden');
-});
-
-test('die Rasterpruefung haengt an der Dezimalschreibweise, nicht an einer Toleranz', () => {
-  // Keine feste Toleranz gegen Float-Ungenauigkeit: 131072.02 * 100 ergibt
-  // 13107201.999999998, liegt also knapp zwei Milliardstel daneben. Gezaehlt
-  // werden die Stellen am TEXT (amountInputProblem).
-  const clean = withoutComments(money);
-  assert.doesNotMatch(clean, /1e-9/, 'Rasterprüfung darf nicht an einer festen Toleranz hängen');
-  assert.doesNotMatch(clean, /Math\.round\([^)]*10 \*\* /, 'Rasterprüfung über die Dezimaldarstellung, nicht über skalierte Floats');
-});
-
-test('ein unangetasteter Bestandsbetrag bleibt speicherbar', () => {
-  // Unter der alten Oberfläche mit fester Schrittweite 0,01 konnten Beträge
-  // entstehen, die nicht ins Raster ihrer Währung passen. Eine unbedingte
-  // Prüfung sperrte an solchen Einträgen auch das Ändern von Titel oder Notiz.
-  // Jede Pruefung an einem bearbeitbaren Eintrag reicht deshalb den
-  // gespeicherten Wert durch (`original`). Der Einkauf fehlt bewusst: er
-  // speichert ganze Cent, ein Bestand neben dem Raster kann dort nicht entstehen.
-  let calls = 0;
-  for (const [file, src] of MONEY_INPUT_PAGES) {
-    const clean = withoutComments(src);
-    for (const call of clean.match(/(?<!function )(?:amountFieldError|rejectAmount)\([^;]*?\}\)/g) || []) {
-      calls += 1;
-      assert.match(call, /\boriginal\b/, `${file}: Prüfung ohne Bestandsschutz: ${call.replace(/\s+/g, ' ').slice(0, 110)}`);
-    }
-  }
-  assert.ok(calls >= 12, `erwartet mindestens 12 Prüfungen, gefunden ${calls}`);
-});
-
-test('das inaktive Tarif-Feld ist von der Formularprüfung ausgenommen', () => {
-  // Ein per `hidden` verstecktes Feld nimmt weiter an der Browser-Prüfung teil.
-  // Ein liegengebliebener Tagessatz von 12,5 blockierte unter JPY damit das
-  // Speichern, ohne dass etwas zu sehen war - der Knopf tat schlicht nichts.
-  const clean = withoutComments(housekeeping);
-  const fn = clean.match(/function updateRateFields\(\)[\s\S]*?\n  \}/);
-  assert.ok(fn, 'updateRateFields nicht gefunden');
-  assert.match(fn[0], /\.disabled = /, 'das inaktive Feld muss disabled werden, nicht nur versteckt');
-  assert.match(clean, /\n  updateRateFields\(\);/, 'updateRateFields muss beim Öffnen einmal laufen');
-});
-
-test('nur der Trenner der Region wird zum Dezimalpunkt', () => {
-  // Unter en-US gruppiert das Komma Tausender. Würde es pauschal zum Punkt,
-  // machte "1,000" die Zahl 1 - ein Anteil, der um den Faktor tausend
-  // danebenliegt, ohne dass irgendwo ein Fehler erscheint.
-  const impl = withoutComments(money).match(/export function toDecimalString[\s\S]*?\n\}/)[0];
-  assert.doesNotMatch(impl, /char === ','/, "das ASCII-Komma darf nicht pauschal als Dezimaltrenner gelten");
-  assert.match(impl, /char === decimalSep/, 'der Trenner der Region fehlt');
-  // Gruppierung wird abgewiesen, nicht gedeutet: "1.000" heisst in de-DE
-  // tausend, als Dezimalzahl aber eins. Beide Lesarten sind vertretbar, und die
-  // falsche liegt bei Geld um den Faktor tausend daneben.
-  assert.match(impl, /groupSep/, 'die Gruppierung muss erkannt werden');
-  assert.match(impl, /\\\\d\{3\}/, 'erkannt wird das Muster (drei Ziffern), nicht das blosse Zeichen');
-
-  // Die Gruppierungspruefung steht ZWISCHEN den beiden Umschrift-Schritten, und
-  // sie hat auf beiden Seiten eine Kante:
-  //   - davor sieht `\d` (ASCII) die oestlichen Ziffern hinter dem Trenner nicht,
-  //     ar-EG "٢٬٠٠٠" kaeme unerkannt durch (gemessen: als "2٬000", woraus eine
-  //     Mengenangabe die 2 las);
-  //   - danach ist der Dezimaltrenner schon ein Punkt, und in de-DE IST der Punkt
-  //     das Gruppierungszeichen - "1,000" (also eins) floege raus.
-  // Beide Faelle sind in test-shopping-ux.js verhaltensgetrieben gepinnt; hier
-  // steht die Reihenfolge selbst, weil ein Textguard sie zeigt und ein
-  // Verhaltenstest nur ihre Folgen.
-  const ziffernSchritt = impl.search(/digits\.get\(char\)/);
-  const gruppenSchritt = impl.search(/groupSep &&/);
-  const trennerSchritt = impl.search(/char === decimalSep/);
-  assert.ok(ziffernSchritt >= 0 && gruppenSchritt >= 0 && trennerSchritt >= 0,
-    'die drei Schritte von toDecimalString sind nicht mehr erkennbar');
-  assert.ok(ziffernSchritt < gruppenSchritt,
-    'die Ziffern muessen VOR der Gruppierungspruefung nach ASCII - sonst sieht `\\d` sie nicht');
-  assert.ok(gruppenSchritt < trennerSchritt,
-    'die Gruppierung muss VOR dem Ersetzen des Dezimaltrenners geprueft werden - sonst ist der Trenner in de-DE ununterscheidbar vom Gruppierungszeichen');
-});
-
-test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
-  // Der Einkauf speichert Preise als ganze Cent (#1003) und brauchte dafuer
-  // zwei Umrechnungen. Als sie in pages/shopping.js standen, war die eine ein
-  // `replace(',', '.')`: unter en-US wird "1,000" damit zur Zahl 1, unter ar/fa
-  // kaeme eine Eingabe in oestlichen Ziffern ueberhaupt nicht an. Die Regel
-  // dafuer steht schon in toDecimalString - eine zweite Fassung daneben ist
-  // genau die Dopplung, gegen die dieses Modul angelegt wurde.
-  const clean = withoutComments(money);
-  assert.match(clean, /export function centsToAmountInput/, 'centsToAmountInput fehlt in utils/money.ts');
-  assert.match(clean, /export function amountInputToCents/, 'amountInputToCents fehlt in utils/money.ts');
-
-  const rein = clean.match(/export function amountInputToCents[\s\S]*?\n\}/)[0];
-  assert.match(rein, /toAmountDecimalString\(/, 'die Eingabe muss durch die gemeinsame Betrags-Umschrift laufen');
-  const amountNormalizer = withoutComments(money).match(/export function toAmountDecimalString[\s\S]*?\n\}/)[0];
-  assert.match(amountNormalizer, /toDecimalString\(/, 'die Betrags-Umschrift erhaelt die Ziffern- und Gruppierungspruefung');
-
-  // Ohne useGrouping:false schriebe das Feld "1.234,56" - und genau das weist
-  // toDecimalString beim naechsten Speichern ab. Der Wert kaeme also nicht
-  // wieder herein, den das Feld selbst gezeigt hat.
-  // Die Schreibweise selbst steht in amountToInput (Dezimalbetrag -> Feld);
-  // centsToAmountInput rechnet nur vorher um und darf keine zweite Fassung der
-  // Formatoptionen daneben fuehren.
-  const raus = clean.match(/export function centsToAmountInput[\s\S]*?\n\}/)[0];
-  assert.match(raus, /amountToInput\(/, 'centsToAmountInput muss ueber amountToInput laufen');
-  assert.doesNotMatch(raus, /getNumberFormat\(/, 'centsToAmountInput formatiert wieder selbst');
-  const feld = clean.match(/export function amountToInput[\s\S]*?\n\}/)[0];
-  assert.match(feld, /useGrouping:\s*false/, 'der Ausgabewert darf nicht gruppiert sein');
-
-  // Der Einkauf: Preis und Menge misst sein Verhalten unter mehreren Regionen -
-  // der Preis im Artikel-Dialog test:shopping-page (gruppiert, oestliche Ziffern),
-  // die Mengenangabe test:shopping-ux an parseShoppingQuantity.
-
-  // Dasselbe fuer das Skalieren einer Zutatenmenge (utils/scale-quantity.ts, bis
-  // R24 in pages/meals.js - seitdem rechnen Rezept und Mahlzeit damit): es LIEST eine
-  // Zahl und SCHREIBT sie wieder, und beide Richtungen haengen an der Region. Die
-  // Ausgabe schaute sich den Trenner vorher aus der Eingabe ab (`useComma`) - eine
-  // aus Mealie gespiegelte "1.5" blieb damit auch in einer deutschen Oberflaeche
-  // eine "1.5". Verhalten in test-meals.js.
-  const rezept = withoutComments(read('../public/utils/scale-quantity.ts'));
-  const skalieren = rezept.match(/function scaleQuantityText[\s\S]*?\n\}/);
-  assert.ok(skalieren, 'scaleQuantityText nicht gefunden');
-  assert.match(skalieren[0], /toDecimalString\(/,
-    'die gelesene Menge muss durch dieselbe Umschrift laufen');
-  assert.doesNotMatch(skalieren[0], /useComma/,
-    'der Trenner der Ausgabe darf nicht aus der Eingabe abgeschaut werden - getNumberFormat nutzen');
-  assert.match(rezept, /function formatScaledQuantity[\s\S]*?toStoredNumber\(/,
-    'die skalierte Menge muss ueber toStoredNumber geschrieben werden');
-
-  // toStoredNumber selbst: Trenner aus der Region, Ziffern in ASCII, ohne
-  // Gruppierung. Die drei haengen zusammen und stehen deshalb hier beieinander:
-  //  - `getNumberFormat` liefert den Trenner der Region (sonst zeigte eine
-  //    deutsche Oberflaeche "4.5");
-  //  - KEIN `numberingSystem`-Zwang mehr: bis v2.65 stand hier `latn`, weil der
-  //    Server nur ASCII lesen konnte und eine Menge in persischen Ziffern aus der
-  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.ts), ist
-  //    der Grund entfallen - und eine skalierte Zeile mischt nicht mehr zwei
-  //    Schriften. Gemessen wird das in test-money-utils.js gegen den ECHTEN
-  //    parseQuantity statt gegen einen Nachbau seiner Regex;
-  //  - ohne `useGrouping: false` schriebe sie einen Wert, den toDecimalString
-  //    beim naechsten Skalieren abweist.
-  const gespeichert = clean.match(/export function toStoredNumber[\s\S]*?\n\}/);
-  assert.ok(gespeichert, 'toStoredNumber fehlt in utils/money.ts');
-  assert.match(gespeichert[0], /getNumberFormat\(/, 'der Trenner muss aus der Region kommen');
-  assert.doesNotMatch(gespeichert[0], /numberingSystem/,
-    'der gespeicherte Wert folgt der Region - der Server liest sie inzwischen mit');
-  assert.match(gespeichert[0], /useGrouping:\s*false/, 'der gespeicherte Wert darf nicht gruppiert sein');
-
-  // Die Abschneide-Pruefung liegt geteilt in money.js und kennt die Trennzeichen
-  // der waehlbaren Regionen. Eine Zeichenklasse „alles ausser Leerraum und
-  // Ziffer" war zu breit und traf die Multiplikator-Schreibweise „2x500 g" mit.
-  const abbruch = clean.match(/export function breaksOffAtSeparator[\s\S]*?\n\}/);
-  assert.ok(abbruch, 'breaksOffAtSeparator fehlt in utils/money.ts');
-  assert.doesNotMatch(abbruch[0], /\[\^\\s\\d\]/,
-    'die Trennzeichen duerfen nicht als „alles ausser Leerraum und Ziffer" geraten werden');
-  assert.match(clean, /function numberSeparators[\s\S]*?REGION_CODES/,
-    'die Trennzeichen muessen aus den waehlbaren Regionen abgeleitet werden');
-  // `\d` waere hier ASCII - genau die Falle, gegen die diese Datei angelegt ist.
-  assert.match(abbruch[0], /\\p\{Nd\}/u,
-    'die Ziffernpruefung muss Unicode-Ziffern kennen, nicht nur ASCII');
-  // Der Einkauf ("2x500 g", Gruppierung, oestliche Ziffern) steht als Verhalten in test:shopping-ux.
-  for (const [datei, quelle] of [['meals.js', rezept]]) {
-    assert.match(quelle, /breaksOffAtSeparator\(/,
-      `pages/${datei} muss die geteilte Abschneide-Pruefung nutzen`);
-    assert.doesNotMatch(quelle, /\[\^\\s\\d\]\\d/,
-      `pages/${datei} hat wieder eine eigene, zu breite Trennerpruefung`);
-  }
-
-  // Und die Regel gilt fuer JEDE Seite, nicht fuer die drei, die bisher aufgefallen
-  // sind: weder `replace(',', '.')` noch `replace(/,/g, '.')`. Genau das Auslassen
-  // einer bekannten Fundstelle hat die Mengenzeile des Einkaufs offengehalten.
-  const seiten = pageSourceFiles();
-  assert.ok(seiten.length > 10, `zu wenige Seiten gefunden (${seiten.length})`);
-  for (const datei of seiten) {
-    assert.doesNotMatch(
-      withoutComments(read(`../public/pages/${datei}`)),
-      /\.replace\(\s*(?:'[,.]'|"[,.]"|\/[,.]\/[a-z]*)\s*,\s*(?:'[,.]'|"[,.]")\s*\)/,
-      `pages/${datei} schreibt einen Trenner von Hand um - toDecimalString aus utils/money.ts nutzen`,
-    );
-  }
-});
-
-test('ein Abo darf null kosten', () => {
-  // Gratis-Tarife sind ein gültiger Bestand: validatePayload weist erst
-  // amount < 0 ab, das Schema prüft CHECK(amount >= 0). Eine Untergrenze aus
-  // der kleinsten Währungseinheit sperrte das Speichern eines 0-Abos.
-  const clean = withoutComments(subscriptions);
-  const check = clean.match(/amountFieldError\(amountInput,[\s\S]*?\}\);/);
-  assert.ok(check, 'Abo-Betragsprüfung nicht gefunden');
-  assert.match(check[0], /sign: 'nonNegative'/, 'Abo-Preis braucht die Untergrenze null');
-});
-
-test('gespeicherte Beträge werden beim Öffnen nicht gerundet', () => {
-  // toFixed() auf die Nachkommastellen der Währung schrieb einen Finanzwert
-  // still um: 12,50 in einem JPY-Darlehen wurde zu "13", und das nächste
-  // Speichern hätte den Betrag dauerhaft auf den gerundeten Wert gesetzt.
-  assert.doesNotMatch(
-    withoutComments(budget),
-    /\.toFixed\(currencyFractionDigits\(/,
-    'budget.js: Bestandsbetrag wird beim Rendern gerundet - amountStep fängt off-grid-Werte ab',
-  );
-});
-
-// R21 S9b (Critique a4): "Bearbeiten zeigt 200 statt 200,00". Seit R23 (D1)
-// nimmt jedes Betragsfeld seinen Bestand ueber amountInputAttrs -> amountToInput:
-// in den Stellen der Waehrung, nur mit Nullen aufgefuellt (test:money-utils).
-// Die Felder von Budget, Abos und Umbuchung misst test:budget-dialogs am gezeichneten Dialog.
-test('Raten der Haushaltshilfe zeigen den Bestand in den Stellen der Waehrung (200,00 statt 200)', () => {
-  const raten = [...withoutComments(housekeeping).matchAll(/<input name="(daily_rate|hourly_rate|extras)"[^>]*>/g)];
-  assert.ok(raten.length >= 4, `Raten der Haushaltshilfe nicht gefunden (${raten.length})`);
-  // Die Haushaltshilfe zeichnet mit lit-html: `amountAttrs()` (utils/amount-attrs.ts,
-  // geteilt) ist der Zwilling von amountInputAttrs (Paritaetstest in
-  // test-inventory-list-detail.js).
-  for (const [field, name] of raten) assert.match(field, /\$\{amountAttrs\(state\.currency, /, `housekeeping: ${name} ohne amountAttrs`);
-});
-
-test('Geldbeträge laufen über den Modul-Formatierer, nicht über eigene', () => {
-  // Drei eigene Formatierer bedeuteten vier Vorzeichenkonventionen: dieselbe
-  // Zahl konnte in zwei Untertabs verschieden geschrieben sein. Bei Geld ist
-  // das kein Stilproblem, sondern ein Vertrauensproblem.
-  for (const [file, src] of BUDGET_PAGES) {
-    assert.doesNotMatch(
-      src,
-      /getNumberFormat\(\{[^}]*style:\s*'currency'/,
-      `${file}: Währungsformat gehört in utils/money.ts, nicht in die Page`,
-    );
-  }
-  assert.match(money, /export function formatSignedAmount/);
-  assert.match(money, /export function formatMoney/);
-});
-
-test('jede Rolle des Geld-Vokabulars ist in money.js dokumentiert und behandelt', () => {
-  // Das Vokabular ist der eigentliche Baustein: wer einen neuen Betrag rendert,
-  // wählt eine Rolle statt eine fünfte Schreibweise zu erfinden.
-  const roles = money.match(/export const MONEY_ROLES = \[([^\]]*)\]/);
-  assert.ok(roles, 'MONEY_ROLES fehlt in utils/money.ts');
-  for (const role of ['flow', 'total', 'balance', 'plain']) {
-    assert.ok(roles[1].includes(`'${role}'`), `Rolle '${role}' fehlt in MONEY_ROLES`);
-    assert.ok(
-      new RegExp(`\\|\\s*\`${role}\``).test(money),
-      `Rolle '${role}' ist in der Rollentabelle von money.js nicht dokumentiert`,
-    );
-  }
-  // Nur diese vier Rollen dürfen aufgerufen werden.
-  for (const [file, src] of BUDGET_PAGES) {
-    for (const call of src.matchAll(/formatSignedAmount\([^)]*role:\s*'([a-z]+)'/g)) {
-      assert.ok(roles[1].includes(`'${call[1]}'`), `${file}: unbekannte Geld-Rolle '${call[1]}'`);
-    }
-    for (const call of src.matchAll(/amountByRole\([^,]+,\s*'([a-z]+)'/g)) {
-      assert.ok(roles[1].includes(`'${call[1]}'`), `${file}: unbekannte Geld-Rolle '${call[1]}'`);
-    }
-  }
-});
-
-test('es gibt genau eine Kennzahlkarte im Modul', () => {
-  // Fünf Bauarten hießen fünfmal neu lernen, wo die Zahl steht. Wer eine neue
-  // Kennzahl zeigt, nimmt .metric-card - oder dieser Guard schlägt an.
-  for (const [file, css] of AUDITED_STYLESHEETS) {
-    for (const match of css.matchAll(/^\.([a-z-]*summary-card[a-z_-]*)/gm)) {
-      assert.ok(
-        match[1].startsWith('metric-card'),
-        `${file}: .${match[1]} ist eine zweite Kennzahlkarte - .metric-card ist der Baustein`,
-      );
-    }
-  }
-  for (const [file, src] of BUDGET_PAGES) {
-    for (const match of src.matchAll(/class="([^"]*summary-card[^"]*)"/g)) {
-      assert.ok(
-        /metric-card/.test(match[1]),
-        `${file}: Kennzahlkarte "${match[1]}" nutzt nicht .metric-card`,
-      );
-    }
-  }
-});
-
-test('Arbeitsflächen des Moduls sind opak, Glass bleibt den Overlays', () => {
-  // budget.css begründet die Regel an .metric-card. Sie galt nur dort,
-  // während subscriptions.css und split-expenses.css im selben Modul Glass auf
-  // Karten, Panels und sogar auf einem Eingabefeld setzten.
-  // Overlay-Rollen tragen ihr Rollenwort im Selektor; alles andere ist
-  // Arbeitsfläche. Neue Arbeitsflächen fallen damit automatisch durch.
-  const OVERLAY_ROLES = /modal|dialog|popover|overlay|picker-panel|form__section|tooltip|menu/;
-  for (const [file, css] of AUDITED_STYLESHEETS) {
-    // eachRule: a `([^{}]+)\{([^}]*)\}` scan swallows the first rule of every block, and
-    // since phase 4 (D1) every sheet is one `@layer legacy {}` block.
-    for (const rule of eachRule(css)) {
-      const selector = rule.selector.trim();
-      if (!/--glass-bg-card|--glass-shadow/.test(rule.body)) continue;
-      assert.match(
-        selector,
-        OVERLAY_ROLES,
-        `${file}: "${selector}" ist eine Arbeitsfläche und darf kein Glass tragen`,
-      );
-    }
-  }
-});
-
-test('kein Kontrast im Modul hängt an der Datenlage', () => {
-  // Das Abo-Monogramm zog Schrift UND Fläche aus derselben Markenfarbe. Damit
-  // war das Kontrastverhältnis reine Datenlage: gemessen 10 AA-Verstöße über 7
-  // Marken im Seed, bis hinunter auf 1.83:1, und kein Nutzer konnte das umgehen.
-  // Dieselbe Mechanik saß unbemerkt in der Konto-Kachel (--account-accent).
-  //
-  // REGEL: Datenfarben (die per style="--x:…" aus dem JS kommen, im Gegensatz zu
-  // den Tokens aus tokens.css) dürfen in einer Fläche nicht gleichzeitig
-  // Vordergrund und Hintergrund stellen. Eine von beiden Seiten muss aus einem
-  // Token kommen, sonst ist das Verhältnis nicht garantierbar.
-  const DATA_COLORS = new Set(
-    BUDGET_PAGES.flatMap(([, src]) =>
-      [...src.matchAll(/style="[^"]*?(--[a-z][a-z0-9-]*)\s*:/g)].map((m) => m[1])),
-  );
-  assert.ok(DATA_COLORS.size > 0, 'keine Datenfarben gefunden - der Guard misst nichts');
-
-  const varsIn = (decls) => [...decls.matchAll(/var\(\s*(--[a-z0-9-]+)/gi)].map((m) => m[1]);
-  for (const [file, css] of AUDITED_STYLESHEETS) {
-    for (const { selector, body } of eachRule(css)) {
-      const fg = [...body.matchAll(/(?:^|;)\s*color\s*:([^;]*)/g)].map((m) => m[1]).join(' ');
-      const bg = [...body.matchAll(/(?:^|;)\s*background(?:-color)?\s*:([^;]*)/g)].map((m) => m[1]).join(' ');
-      if (!fg.trim() || !bg.trim()) continue;
-      const shared = varsIn(fg).filter((v) => DATA_COLORS.has(v) && varsIn(bg).includes(v));
-      assert.equal(
-        shared.length, 0,
-        `${file}: "${selector.trim()}" zieht ${shared.join(', ')} `
-        + 'für Schrift UND Fläche - der Kontrast hängt damit an den Nutzerdaten',
-      );
-    }
-  }
-});
-
-test('eingebettete Untertabs bringen kein eigenes Seiten-Chrome mit', () => {
-  // Ein eigener Seiten-Gradient im Sub-Page-Wrapper lief als getönte
-  // Vollbreiten-Bahn innerhalb der Budget-Seite und brach an deren Container-
-  // Kante ab. Fläche und Rand gehören dem Panel.
-  for (const [file, css, selector] of [
-    ['subscriptions.css', subscriptionsCss, '.budget-page .subscriptions-page'],
-    ['split-expenses.css', splitCss, '.budget-page .split-page'],
-  ]) {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const rule = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
-    assert.ok(rule, `${file}: ${selector}-Override fehlt`);
-    assert.match(rule[1], /background:\s*none/, `${file}: ${selector} muss den eigenen Gradient ablegen`);
-    assert.match(rule[1], /padding-block:\s*0/, `${file}: ${selector} muss den eigenen Rand ablegen`);
-  }
-});
-
-test('Panel-Fläche und Kopfleiste sind geteilt, nicht pro Tab gebaut', () => {
-  // Drei Padding-Werte und drei Scroll-Achsen über sieben Tabs waren drei
-  // Gelegenheiten, die Fläche unterschiedlich zu bauen.
-  const panel = budgetCss.match(/\n\.budget-tab-panel\s*\{([^}]*)\}/);
-  assert.ok(panel, '.budget-tab-panel fehlt in budget.css');
-  assert.match(panel[1], /overflow-y:\s*auto/);
-  assert.match(panel[1], /padding-block-start:\s*var\(--space/);
-
-  assert.ok(/\n\.panel-head\s*\{/.test(panelCss), '.panel-head fehlt in panel.css');
-  assert.ok(/\n\.panel-head__title\s*\{/.test(panelCss), '.panel-head__title fehlt');
-
-  // Kein Tab setzt Scroll-Achse oder Panel-Padding noch selbst. Ausnahmen sind
-  // benannte Modifier (--budget hält seine eigene innere Scroll-Region).
-  const ALLOWED_PANEL_OVERRIDES = /budget-tab-panel--budget/;
-  for (const rule of budgetCss.matchAll(/(\.budget-tab-panel--[a-z-]+)(?:[^{}]*)\{([^}]*)\}/g)) {
-    if (!/overflow-y|padding-block-start|padding-top/.test(rule[2])) continue;
-    assert.match(
-      rule[1],
-      ALLOWED_PANEL_OVERRIDES,
-      `${rule[1]} setzt Scroll-Achse oder Padding selbst - beides gehört .budget-tab-panel`,
-    );
-  }
-});
-
-test('die Übersicht hat EINEN Scrollport, und die Liste ist keiner (#904, Critique 2026-09-25)', () => {
-  // Zwei Fassungen desselben Defekts. #904: das Panel clippte, und die
-  // Listensektion kollabierte neben dem inhaltshohen Kategorie-Chart - die
-  // Liste war auf kurzen Viewports unerreichbar. Die Antwort damals war eine
-  // 280px-Untergrenze für einen INNEREN Listen-Scroller; gemessen bei
-  // 1440x900 wurde daraus ein Guckloch von 220px für 1494px Buchungen, 3
-  // Zeilen sichtbar, und zwei Scroller ineinander (Panel + Liste). Jetzt
-  // scrollt nur das Panel, und die Liste wächst mit ihrem Inhalt - damit ist
-  // sie auf jedem Viewport erreichbar, ohne Untergrenze.
-  //
-  // Geprüft wird jede Regel, deren SUBJEKT (letzter Compound) das Element
-  // trifft, in JEDEM At-Block - eine Container- oder Höhen-Query wäre der
-  // wahrscheinlichste Rückweg für den inneren Scroller.
-  const subjectIs = (selector, cls) => selector.split(',').some((einzel) => {
-    const compounds = einzel.trim().split(/[\s>+~]+/).filter(Boolean);
-    return compounds.length > 0 && new RegExp(`${cls.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}(?![\\w-])`).test(compounds[compounds.length - 1]);
-  });
-  const overflowDecls = (body) => [...body.matchAll(/(?:^|;)\s*(overflow(?:-y|-block)?)\s*:\s*([^;]+)/g)];
-
-  let panelSeen = false;
-  let listSeen = false;
-  for (const { selector, body, at } of eachRule(budgetCss)) {
-    if (subjectIs(selector, '.budget-tab-panel--budget')) {
-      panelSeen = true;
-      for (const [, prop, value] of overflowDecls(body)) {
-        assert.ok(
-          !/\b(?:hidden|clip)\b/.test(value),
-          `"${selector.trim()}" clippt das Budget-Panel (${prop}: ${value.trim()}) - es ist `
-          + 'der EINE Scrollport der Übersicht, seine Scroll-Achse muss offen bleiben (#904)',
-        );
-      }
-    }
-    for (const cls of ['.budget-list', '.budget-list-section']) {
-      if (!subjectIs(selector, cls)) continue;
-      if (cls === '.budget-list') listSeen = true;
-      const where = at.length ? ` in ${at.join(' / ')}` : '';
-      for (const [, prop, value] of overflowDecls(body)) {
-        assert.ok(
-          !/\b(?:auto|scroll)\b/.test(value),
-          `"${selector.trim()}"${where} macht die Liste wieder zum Scroller (${prop}: ${value.trim()}) - `
-          + 'das war das 220px-Guckloch neben einem zweiten Scroller (Critique 2026-09-25)',
-        );
-      }
-      assert.doesNotMatch(
-        body,
-        /(?:^|;)\s*(?:min-height|max-height|height|flex)\s*:/,
-        `"${selector.trim()}"${where} gibt der Liste eine feste Höhe oder ein Scrollfenster - `
-        + 'sie wächst mit ihrem Inhalt, das Panel scrollt',
-      );
-    }
-  }
-  assert.ok(panelSeen, '.budget-tab-panel--budget fehlt in budget.css');
-  assert.ok(listSeen, '.budget-list fehlt in budget.css');
-  // Die Rolle „ich bin der Scrollport meiner Seite" trägt nur noch das Panel -
-  // eine Liste mit der Rolle bekäme den Nachlauf, obwohl sie nicht scrollt.
-  assert.doesNotMatch(budget, /class="budget-list page-scrollport"/);
-  assert.match(budget, /class="budget-list" id="budget-list"/);
-});
-
-test('die Übersicht wird ab 960px Container zweispaltig: Buchungen links, Bilanz sticky rechts', () => {
-  // Vorher lag rechts der 720px-Bahn 436px (1440) bzw. 276px (1280) leere
-  // Fläche, während die Liste im Guckloch scrollte. Container- statt Viewport-
-  // Query: die Sidebar zieht ~220px ab.
-  const grid = [...eachRule(budgetCss)].find(({ selector, body, at }) => selector.trim() === '.budget-overview'
-    && /display:\s*grid/.test(body)
-    && at.some((a) => /@container\s+budget-page\s*\(\s*min-width:\s*\d+px\s*\)/.test(a)));
-  assert.ok(grid, '.budget-overview wird unter @container budget-page (min-width) nicht zum Raster');
-  assert.match(grid.body, /grid-template-columns:[^;]*var\(--page-measure[^;]*var\(--budget-rail-max\)/,
-    'links das Lesemass, rechts die Seitenleiste bis --budget-rail-max');
-  const width = Number(grid.at.join(' ').match(/min-width:\s*(\d+)px/)[1]);
-  assert.ok(width >= 900 && width <= 1100, `Schwelle ${width}px: neben ~640px Liste muss die Seitenleiste Platz haben`);
-
-  // Sticky NUR über die Klasse, die budget.js setzt, solange die Leiste in den
-  // Scrollport passt - eine höhere angeheftete Leiste zeigte ihr Ende erst am
-  // Listenende.
-  for (const { selector, body } of eachRule(budgetCss)) {
-    if (!/position:\s*sticky/.test(body) || !/budget-overview__aside/.test(selector)) continue;
-    assert.match(selector, /budget-overview__aside--pinned/, `"${selector.trim()}" heftet die Leiste ohne Passprüfung an`);
-  }
-  assert.ok([...eachRule(budgetCss)].some(({ selector, body }) => /\.budget-overview__aside--pinned/.test(selector) && /position:\s*sticky/.test(body)),
-    'die angeheftete Seitenleiste ist nicht sticky');
-  const fit = budget.match(/function watchAsideFit\(panel(?:: [^)]*)?\)(?:: void)? \{[\s\S]*?\n\}/);
-  assert.ok(fit, 'watchAsideFit fehlt');
-  assert.match(fit[0], /new ResizeObserver/);
-  assert.match(fit[0], /classList\.toggle\('budget-overview__aside--pinned', aside\.offsetHeight <= panel!?\.clientHeight\)/);
-  assert.match(fit[0], /_asideFit\?\.disconnect\(\)/, 'der alte Beobachter wird beim Neuzeichnen nicht getrennt');
-  assert.match(budget, /watchAsideFit\(body\.querySelector\('\.budget-tab-panel--budget'\)\)/);
-
-  // Die Seitenleiste steht im Markup VOR der Liste: einspaltig bleibt die Lese-
-  // und Tab-Reihenfolge Bilanz -> Kategorien -> Buchungen.
-  const aside = budget.indexOf('<div class="budget-overview__aside">');
-  const list = budget.indexOf('<div class="budget-list-section">');
-  assert.ok(aside > 0 && list > aside, 'Seitenleiste muss im Markup vor der Liste stehen');
-});
-
-// Critique R16 (2026-10-05): der Kopf endete am Lesemass (Knopf bei x=972),
-// waehrend sechs von sieben Reitern bis zur Bahn liefen (1248 bei 1280, 1376
-// bei 1440); der Plan stand als einziger auf 720px, die Darlehen fuehrten vier
-// Kanten, und das Nettovermoegen stand als 232px-Kachel allein in seiner Zeile.
-test('Kopf und alle Reiter enden an der Bahn: Kopfmass, Plan, Darlehen und Konten', () => {
-  const rules = [...eachRule(budgetCss)];
-  const rule = (sel, pred = () => true) => rules.find(({ selector, at }) => selector.trim() === sel && pred(at));
-  const wide = (at) => at.some((a) => /@container\s+budget-page\s*\(\s*min-width:\s*960px\s*\)/.test(a));
-  const flat = (at) => at.length === 0;
-
-  // Die Bahn steht an der Seite, damit Kopf UND Koerper sie lesen.
-  const page = rule('.budget-page', (at) => flat(at) && true);
-  const lanes = rules.filter(({ selector, body }) => selector.trim() === '.budget-page' && /--budget-lane:/.test(body));
-  assert.equal(lanes.length, 1, 'die Bahn (--budget-lane) steht genau einmal, an .budget-page');
-  assert.ok(page);
-  assert.doesNotMatch(rule('#budget-body', flat)?.body ?? '', /--budget-lane:/, 'nicht mehr am Koerper - dort las sie der Kopf nicht');
-  assert.match(rule('.budget-page > .page-toolbar', flat)?.body ?? '', /--page-measure:\s*var\(--budget-lane\)/,
-    'der Kopf endet an der Bahn, in jedem Reiter an derselben Stelle');
-
-  // Plan: Kategorien links, Sparziel in der Seitenleiste.
-  const columns = /grid-template-columns:[^;]*var\(--page-measure[^;]*var\(--budget-rail-max\)/;
-  assert.match(rule('.budget-tab-panel--plan > .budget-plan', wide)?.body ?? '', /max-width:\s*var\(--budget-lane\)/,
-    'der Plan nimmt ab 960px die Bahn statt des Lesemasses');
-  const plan = rule('#budget-plan-body', wide);
-  assert.match(plan?.body ?? '', columns, 'dieselben Spaltenmasse wie die Uebersicht');
-  assert.match(plan?.body ?? '', /grid-auto-flow:\s*row dense/, 'die Liste rueckt NEBEN das Sparziel, das im Markup vor ihr steht');
-  assert.match(rule('#budget-plan-body > .budget-plan-savings', wide)?.body ?? '', /grid-column:\s*2/);
-  assert.match(rule('#budget-plan-body > .budget-plan__section', wide)?.body ?? '', /grid-column:\s*1/);
-
-  // Darlehen und Konten (R24, E2): EINE Spalte auf dem Lesemass, die Kennzahl
-  // als Kurzzeile oben - keine Seitenspalte mehr, keine Zweispalten-Regel.
-  for (const sel of ['.budget-loans', '.budget-accounts']) {
-    assert.equal(rule(sel, wide), undefined, `${sel}: keine Zweispalte ab 960px mehr`);
-    assert.match(rule(sel, flat)?.body ?? '', /max-inline-size:\s*var\(--page-measure, var\(--layout-reading\)\)/, `${sel}: auf dem Lesemass`);
-  }
-  assert.equal(rule('.budget-loans > .metric-grid', wide), undefined);
-  assert.equal(rule('.budget-accounts > .metric-grid', wide), undefined);
-  // EIN Traeger, flache Zeilen (Sonde 7): die Liste traegt Flaeche und Radius,
-  // das Konto keine; getrennt wird ueber `> * + *`, nie ueber `gap`.
-  const list = rule('.budget-accounts__list', flat);
-  assert.match(list?.body ?? '', /flex-direction:\s*column/);
-  assert.match(list?.body ?? '', /background:\s*var\(--color-surface\)/);
-  assert.match(list?.body ?? '', /overflow:\s*hidden/);
-  assert.doesNotMatch(list?.body ?? '', /\bgap\s*:|grid-template-columns/, 'keine gap-getrennte Kartenspalte, kein Raster');
-  assert.match(rule('.budget-accounts__list > * + *', flat)?.body ?? '', /border-top:\s*1px solid var\(--color-border-subtle\)/);
-  assert.doesNotMatch(rule('.budget-account', flat)?.body ?? '', /background|box-shadow|border-radius/, 'die Zeile ist flaechenlos');
-  assert.ok(!rules.some(({ selector, at }) => selector.trim() === '.budget-accounts__list' && at.some((a) => /@media/.test(a))),
-    'keine Fensterabfrage mehr an der Kontenliste - zwei 325px-Karten brachen die Namen mitten im Wort');
-});
-
-test('alle Tabs teilen EINE Bahn: gleiche linke Kante, gleiches Mass, der Plan nicht zentriert', () => {
-  // Drei Bahnen vorher: Übersicht 720 links, Plan 640 ZENTRIERT, Rest 1156.
-  const lane = [...eachRule(budgetCss)].find(({ selector, at }) => selector.trim() === '.budget-tab-panel > *' && at.length === 0);
-  assert.ok(lane, '.budget-tab-panel > * setzt kein gemeinsames Mass');
-  assert.match(lane.body, /max-width:\s*var\(--budget-lane\)/);
-  assert.match(budgetCss, /--budget-lane:\s*calc\(var\(--page-measure[^;]*var\(--budget-rail-max\)\)/,
-    'die Bahn ist Lesemass + Abstand + Seitenleiste - genau die Breite der Zweispalte');
-  for (const { selector, body } of eachRule(budgetCss)) {
-    if (!/budget-tab-panel/.test(selector)) continue;
-    assert.doesNotMatch(body, /margin-inline:\s*auto|margin:\s*[^;]*\bauto\b/,
-      `"${selector.trim()}" zentriert ein Panel - jeder Tab beginnt an der Kante von Kopf und Tabs`);
-    if (/^\.budget-tab-panel(?:--[\w-]+)?$/.test(selector.trim())) {
-      assert.doesNotMatch(body, /max-width/,
-        `"${selector.trim()}" kappt den Scrollport selbst - das Mass gehört an seine Kinder`);
-    }
-  }
-});
-
-test('kein toter Toast-Typ: nur gestylte Varianten werden verwendet', () => {
-  const styled = new Set(['success', 'danger', 'warning', 'default']);
-  for (const [file, src] of [['budget.js', budget], ['budget-stats.js', stats], ['budget-plans.js', plans], ['subscriptions.js', subscriptions]]) {
-    for (const match of src.matchAll(/showToast\([^)]*?,\s*'([a-z]+)'/g)) {
-      assert.ok(styled.has(match[1]), `${file}: showToast-Typ '${match[1]}' hat keine Styles`);
-    }
-  }
-});
+// Kaskade der Reiter: test:budget-cascade und test:budget-embedded-tabs. Betragsfelder: test:budget-money-fields,
+// Lint MONEY-NUMBER, MONEY-FORMAT, DECIMAL-SWAP.
 
 // --------------------------------------------------------
 // Zustand, Fokus, Ladewahrnehmung
@@ -1650,25 +700,6 @@ test('der Fokus nach dem Tipp folgt der Breite des Containers, nicht der des Fen
   }
 });
 
-test('Kategoriebalken: der Fokusring liegt innen, und der Zeiger loescht den gedrueckten Zustand nicht', () => {
-  const rules = [...eachRule(budgetCss)].map(({ selector, body, at }) => ({ selector: selector.trim(), body, at }));
-  // Die Zeilen liegen in einer Karte, die abschneidet: ein Ring nach aussen
-  // waere an allen vier Seiten weg (im Browser gemessen, Folge zu #1728).
-  const clip = rules.find((r) => r.selector.split(',').some((part) => part.trim() === '.budget-chart-block__rows') && /overflow:\s*hidden/.test(r.body));
-  assert.ok(clip, 'die Balkenkarte schneidet nicht mehr ab - dann darf der Ring wieder nach aussen');
-  const ring = rules.find((r) => r.selector === 'button.budget-bar-row:focus-visible' && !r.at.length);
-  assert.ok(ring, 'Fokusregel der Balken fehlt');
-  assert.match(ring.body, /outline-offset:\s*var\(--focus-ring-offset-inset\)/);
-
-  const hover = rules.filter((r) => /\.budget-bar-row\b[^,]*:hover/.test(r.selector) && /background/.test(r.body));
-  assert.equal(hover.length, 1, 'genau eine Hover-Flaeche fuer die Balken');
-  assert.equal(hover[0].selector, 'button.budget-bar-row:not(.is-category-selected):hover');
-  assert.match(hover[0].body, /background:\s*var\(--color-surface-hover\)/);
-  // Auf Touch klebt :hover nach dem Tipp - am eben abgewaehlten Balken saehe
-  // das aus wie "noch gedrueckt" (Ratchet R18 in test:motion).
-  assert.ok(hover[0].at.some((preamble) => /\(hover:\s*hover\)/.test(preamble)), 'die Hover-Flaeche steht unter (hover: hover)');
-});
-
 // --------------------------------------------------------
 // Bestätigung vor der Buchung (#637)
 // --------------------------------------------------------
@@ -1749,6 +780,60 @@ test('occurrenceSeriesBody: kein Rhythmus, kein Datum, nur Geaendertes (#1546)',
   for (const key of ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'is_pending', 'date']) {
     assert.ok(!(key in changed), `${key} darf nie mit`);
   }
+});
+
+/**
+ * #3558: ein Vorkommen kann eine eigene Kategorie tragen ("Nur dieser
+ * Eintrag"), abweichend von der Serie. Aendert der Nutzer an so einem
+ * Vorkommen nur die Subcategory, geht die Category mit - sonst prueft der
+ * Server sie gegen die der Serie, die der Nutzer im Formular nie sah, und
+ * lehnt ein gueltiges, nur nie gezeigtes Paar ab.
+ */
+test('occurrenceSeriesBody: eine geaenderte Subcategory nimmt die Category mit (#3558)', () => {
+  const entry = {
+    id: 4, recurrence_parent_id: 1, is_recurring: 0, title: 'Tanken', amount: -60,
+    category: 'transport', subcategory: 'fuel', account_id: 7, visibility: 'shared',
+    responsible_users: [],
+  };
+  const dialogBody = {
+    title: 'Tanken', amount: -60, category: 'transport', subcategory: 'parking', date: '2026-09-05',
+    is_recurring: 0, recurrence_interval: 'monthly', recurrence_interval_count: 1,
+    recurrence_virtual: 0, recurrence_confirm: 0, account_id: 7, responsible_user_ids: [],
+  };
+  const changed = budgetUi.occurrenceSeriesBody(dialogBody, entry);
+  assert.deepEqual(changed, { category: 'transport', subcategory: 'parking' },
+    'category geht mit, obwohl nur subcategory sich geaendert hat');
+});
+
+/**
+ * Hat die Kategorie genau eine Unterkategorie, waehlt das Formular sie vor, auch
+ * wenn die Buchung keine traegt. Das ist keine Aenderung: als solche nahm sie die
+ * alte Kategorie der Buchung mit und drehte eine inzwischen umkategorisierte
+ * Serie bei einer reinen Titelaenderung zurueck (Codex zu #3581).
+ */
+test('die vorgewaehlte einzige Unterkategorie ist keine Aenderung der Serie (#3558)', () => {
+  const entry = {
+    id: 4, recurrence_parent_id: 1, is_recurring: 0, title: 'Verein', amount: -30, date: '2026-09-05',
+    category: 'club', subcategory: '', account_id: 7, visibility: 'shared', responsible_users: [],
+  };
+  const rhythm = {
+    is_recurring: 1, recurrence_interval: 'monthly', recurrence_interval_count: 1,
+    recurrence_virtual: 0, recurrence_confirm: 0,
+  };
+  const dialogBody = {
+    title: 'Verein neu', amount: -30, category: 'club', subcategory: 'fee', date: '2026-09-05',
+    ...rhythm, account_id: 7, responsible_user_ids: [],
+  };
+  const anchor = { ...entry, id: 1, recurrence_parent_id: null, is_recurring: 1 };
+  assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry, 'fee'), { title: 'Verein neu' });
+  assert.deepEqual(budgetUi.anchorSeriesBody(dialogBody, anchor, 'fee'), { title: 'Verein neu', ...rhythm });
+
+  // Eine echte Wahl nimmt weiter beide Felder mit - auch die einer Unterkategorie,
+  // die erst im offenen Dialog angelegt wurde (beim Oeffnen stand dort nichts).
+  const pair = { title: 'Verein neu', category: 'club', subcategory: 'fee' };
+  assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry, ''), pair);
+  assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry, 'other'), pair);
+  assert.deepEqual(budgetUi.anchorSeriesBody(dialogBody, anchor, ''), { ...pair, ...rhythm });
 });
 
 test('anchorSeriesBody: Rhythmus mit, Werte nur geaendert, Betrag gegen den gezeigten (#1035)', () => {
@@ -1837,43 +922,6 @@ test('#1742: der Dialog zeigt das gespeicherte Enddatum vorbelegt, und changedSe
  * Inline-Schnitt blieb der Titel auf seiner Zeile (Monatsstepper fuellt sie
  * mobil), der Kollaps sparte 14px (170 -> 156). Die Regel steht geteilt in
  * layout.css an `.page-toolbar--period`; ohne die Klasse gilt sie nicht. */
-// Dass der Budgetkopf die Klasse traegt und die geteilte Regel ihn einklappt,
-// misst test:budget-page an der gezeichneten Seite (Kaskade aus layout.css).
-test('Kalenderkopf: keine zweite, kalendereigene Kopie der geteilten Einklapp-Regel', () => {
-  // Keine zweite, kalendereigene Kopie DIESER Regel: der Kalender darf seinen
-  // eingeklappten Kopf ordnen (seit R17 rueckt dort der Stepper in Zeile 1),
-  // aber Titel und Siegel nimmt allein die geteilte Regel aus dem Bild.
-  const calendarCss = read('../public/styles/calendar.css');
-  const copies = [...eachRule(calendarCss)].filter((r) => /\.is-collapsed/.test(r.selector)
-    && (/\.page-toolbar__title|\.module-seal--head/.test(r.selector) || /clip-path\s*:/.test(r.body)));
-  assert.deepEqual(copies.map((r) => r.selector.trim()), [], 'keine zweite, kalendereigene Kopie der Regel');
-  // Allowlist statt Denylist (R17 Schritt 8): bis R17 verbot dieser Test JEDE
-  // eingeklappte Kalender-Regel. Die Praezisierung oben faengt die alte Kopie,
-  // aber nicht denselben Fehler in anderer Schreibweise (`> h1 { display: none }`).
-  // Erlaubt ist deshalb nur, was der eingeklappte Kalenderkopf wirklich ordnet:
-  // der Center-Slot (Stepper rueckt in Zeile 1) und die Werkzeuge, die ins
-  // Ansichtsmenue falten. Jede weitere Regel ist rot, bis sie hier steht.
-  // D1 (2026-10-16): dazu das Wort im Pop-up-Knopf der Ansicht - eingeklappt
-  // teilt der Knopf die Zeile mit dem Stepper und behaelt nur sein Zeichen.
-  // R20 6c: das Wort bleibt eingeklappt stehen, dafuer halbiert der Knopf
-  // seinen Innenrand (das Label traegt die Agenda-Spanne bei 390px ungekuerzt).
-  // R21: eingeklappt verlassen die Platzhalter des Ansichtsworts den Fluss -
-  // ohne Pfeile muss der Knopf keine Breite fuer das laengste Wort halten.
-  // R22 (D20): eingeklappt nennt der Stepper den Ort - die Caption „Kalender"
-  // ueber dem Zeitraum (zwei Zeilen per Umbruch, das <h1> bleibt geklippt).
-  // R22 S10: am Tablet (640-1023px) ordnet der Center-Slot Pfeile, Label und
-  // "Heute" in ein Raster, damit die Caption ueber dem Label steht - er stellt
-  // sie nur an ihren Platz, nichts faellt weg (test:mobile-chrome).
-  const ALLOWED_COLLAPSED = [/> \.page-toolbar__center$/, /\[data-collapse-fold\]/, / \.cal-toolbar__view-menu$/, / \.cal-toolbar__view-menu-sizer$/,
-    / \.cal-toolbar__stepper$/, / \.cal-toolbar__place$/, / \.cal-toolbar__stepper > \.cal-toolbar__label$/,
-    / \.cal-toolbar__stepper > \.(?:period-stepper__prev|period-stepper__next|cal-toolbar__today)$/];
-  const strangers = [...eachRule(calendarCss)]
-    .filter((r) => /\.is-collapsed/.test(r.selector))
-    .flatMap((r) => r.selector.split(',').map((part) => part.trim()))
-    .filter((part) => /\.is-collapsed/.test(part) && !ALLOWED_COLLAPSED.some((re) => re.test(part)));
-  assert.deepEqual(strangers, [], 'der eingeklappte Kalenderkopf ordnet nur Center-Slot und gefaltete Werkzeuge');
-});
-
 /* ZWEI SKALEN (Critique 2026-09-25, P2): eine gemeinsame Skala liess das
  * Gehalt die Ausgaben auf 2-68px druecken. Geprueft wird am gerenderten
  * Markup: die groesste AUSGABE fuellt ihre Bahn, egal wie gross das Gehalt ist,
@@ -1917,25 +965,6 @@ test('Kategorie-Diagramm: Einnahmen und Ausgaben je nach EIGENEM Maximum', () =>
 /* EIN WERKZEUG-MENUE: Kategorien verwalten, CSV und die Gruppierung standen
  * als bis zu drei beschriftete Knoepfe im Listenkopf und brachen mobil um
  * (124px). Jetzt ein Knopf, die Werkzeuge im geteilten popover-menu. */
-/* SALDO ALS KOPFWERT, TRENDS WIEDER DA. Unter 640px stand die Saldo-Karte
- * allein in einer vollen Zeile unter zwei halben, und der Vormonatstrend war
- * unter 480px Container ausgeblendet. */
-test('Kennzahlen mobil: Saldo als Kopfwert vor Einnahmen/Ausgaben, Trend sichtbar', () => {
-  const rules = [...eachRule(budgetCss)];
-  const hidden = rules.filter((r) => /\.metric-card__trend\b/.test(r.selector) && /display:\s*none/.test(r.body));
-  assert.deepEqual(hidden.map((r) => r.selector), [], 'der Vormonatstrend darf auf keiner Breite ausgeblendet sein');
-  const band = rules.find((r) => r.at.some((a) => /max-width:\s*639px/.test(a))
-    && r.selector.trim() === '.budget-overview .metric-grid:not(.metric-grid--expenses-only) > .budget-balance-card');
-  assert(band, 'keine Kopfwert-Regel fuer die Saldo-Karte unter 640px');
-  assert.match(band.body, /order:\s*-1/, 'der Saldo steht vor seiner Herleitung');
-  assert.match(band.body, /grid-template-areas:\s*"label value"\s*"trend value"/,
-    'Label und Trend links, der Betrag rechts - eine flache Zeile statt einer vollen Karte');
-  const rows = rules.find((r) => r.at.some((a) => /max-width:\s*639px/.test(a))
-    && r.selector.trim() === '.budget-overview .metric-grid:not(.metric-grid--expenses-only)');
-  assert(rows && /grid-auto-rows:\s*auto/.test(rows.body),
-    'ohne auto zoege die geteilte 1fr-Regel den flachen Kopfwert auf Kartenhoehe auf');
-});
-
 /* MOBIL GEHOERT DER PLATZ DEM HAUPTBUCH (Re-Critique 2026-09-27, M4 / A5
  * P2-5). Bei 390x844 stand die erste Buchung bei y=634: Bilanz-Titel, drei
  * Karten und das Top-3-Diagramm davor. Jetzt EIN Zeilentraeger (Saldo mit
@@ -1944,68 +973,6 @@ test('Kennzahlen mobil: Saldo als Kopfwert vor Einnahmen/Ausgaben, Trend sichtba
 // --------------------------------------------------------
 // Betraege mit gleich breiten Ziffern (Critique 2026-09-25, Schritt 3)
 // --------------------------------------------------------
-
-/**
- * Jeder Betrag des Budget-Moduls steht in `tabular-nums`: sonst springen
- * Spalten von Betraegen je nach Ziffernform („1,11 €" schmaler als „8,88 €"),
- * und untereinander stehende Summen fluchten nicht. Gemessen fehlte die Regel
- * an Konten, Darlehen, Statistik, Abos und Aufteilung.
- *
- * ZWEI QUELLEN, damit der Guard nicht an einer Liste erblindet: die benannten
- * Betragsklassen aus der Critique UND jede Klasse, deren Element im Markup
- * direkt einen Betrag rendert (`${money(`, `${formatAmount(`, ...). Gedeckt
- * ist eine Klasse, wenn eine Regel mit `tabular-nums` sie im letzten Glied
- * ihres Selektors nennt - `font-variant-numeric` erbt, also deckt auch der
- * Traeger (`.split-debt`) sein `<strong>`.
- */
-test('Betraege im Budget-Modul stehen in tabular-nums (benannt und aus dem Markup)', () => {
-  const sheets = ['budget', 'subscriptions', 'split-expenses', 'panel', 'layout', 'list-row', 'typography']
-    .map((name) => read(`../public/styles/${name}.css`));
-  const tabular = [];
-  for (const src of sheets) {
-    for (const rule of eachRule(src)) {
-      if (/font-variant-numeric:\s*tabular-nums/.test(rule.body)) {
-        tabular.push(...rule.selector.split(',').map((part) => part.trim()));
-      }
-    }
-  }
-  const lastCompound = (selector) => selector.split(/[\s>+~]+/).filter(Boolean).pop() ?? '';
-  const classesOf = (selector) => [...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]);
-  const covered = (selector) => tabular.includes(selector)
-    || classesOf(selector).some((cls) => tabular.some((tab) => classesOf(lastCompound(tab)).includes(cls)));
-
-  const named = [
-    '.budget-account__balance', '.subscriptions-chart-row > strong',
-    '.subscription-card__cost', '.subscriptions-chart__figure strong', '.split-expense__amount',
-    '.split-debt strong', '.budget-loan-card__amounts span', '.budget-loans__summary',
-    '.budget-stats__readout', '.budget-stats__legend-item', '.metric-card__trend',
-  ];
-
-  const pages = [pageSource('budget'), budgetPartSource('stats.ts'), budgetPartSource('plans.ts'), pageSource('subscriptions'), pageSource('split-expenses')];
-  const amountFn = String.raw`\$\{\s*(?:money|fmt|formatAmount|formatMoney)\(`;
-  const direct = new RegExp(String.raw`<\w+\s+class="([^"]*)"[^>]*>[^<]{0,160}?` + amountFn, 'g');
-  const wrapped = new RegExp(String.raw`<\w+\s+class="([^"]*)"[^>]*>\s*<\w+[^>]*>\s*` + amountFn, 'g');
-  const derived = new Set();
-  for (const src of pages) {
-    for (const re of [direct, wrapped]) {
-      for (const m of src.matchAll(re)) {
-        const first = m[1].split(/\s+/).find((cls) => cls && !cls.includes('$'));
-        if (first) derived.add(`.${first}`);
-      }
-    }
-  }
-  assert.ok(derived.size >= 6, `nur ${derived.size} Betragsklassen im Markup gefunden - misst der Scanner noch?`);
-
-  // BEKANNTE LUECKE (Budget PR 2c): der Kopf des Kontoauszugs zeigt Startsaldo
-  // und Kreditrahmen ohne tabular-nums. Der Scanner sah sie erst, als `esc(`
-  // vor formatAmount wegfiel; die Regel nachzuziehen aenderte den Seiten-Golden
-  // (computed style) und gehoert in einen eigenen Schritt. Faellt die Luecke,
-  // faellt dieser Eintrag mit (der Test meldet dann `known` als ueberzaehlig).
-  const known = ['.budget-list-header__filter'];
-  const missing = [...new Set([...named, ...derived])].filter((selector) => !covered(selector) && !known.includes(selector));
-  assert.deepEqual(missing, [], `Betraege ohne tabular-nums: ${missing.join(', ')}`);
-  assert.deepEqual(known.filter((selector) => covered(selector)), [], 'eine bekannte Luecke ist geschlossen: aus `known` streichen');
-});
 
 // --------------------------------------------------------
 // Critique 2026-09-25, Schritt 4: Aussage, Statistik, Kleinbefunde
@@ -2127,76 +1094,6 @@ test('R19: loanRowTitle nennt den Partner, bei geteiltem Partner den Namen, ohne
     'teilen zwei Darlehen den Partner, unterscheidet sie ihr Name');
   assert.equal(budgetUi.loanRowTitle({ id: 4, title: 'Privat', borrower: '' }, []), 'Privat', 'ohne Partner der Name des Darlehens');
   // Zeile, Meta-Zeile und Umbruch der Rate misst test:budget-overview an der gezeichneten Seite.
-});
-
-test('R19: die Abo-Beschreibung steht schmal in der Metazeile, der Plan kappt keinen Kategorienamen', async () => {
-  const src = pageSource('subscriptions');
-  assert.match(src, /<span class="subscription-card__meta-desc">\$\{subscription\.description \|\| rowCategoryLabel\(subscription\)\}<\/span>/);
-  const narrow = [...eachRule(subscriptionsCss)].filter((r) => r.at.some((a) => /subscriptions-list \(max-width:\s*559px\)/.test(a)));
-  assert.ok(narrow.some((r) => r.selector.trim() === '.subscription-card__title-row > .subscription-card__desc' && /display:\s*none/.test(r.body)),
-    'schmal weicht die Beschreibung aus der Titelzeile');
-  const desc = narrow.find((r) => r.selector.trim() === '.subscription-card__meta > .subscription-card__meta-desc');
-  assert.match(desc?.body ?? '', /flex:\s*1 0 100%/, 'als eigene erste Metazeile');
-  const base = [...eachRule(subscriptionsCss)].find((r) => r.at.length === 0 && r.selector.includes('.subscription-card__meta-desc'));
-  assert.match(base?.body ?? '', /display:\s*none/, 'breit genau eine Fassung: die in der Titelzeile');
-  const label = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-plan-row__label');
-  assert.doesNotMatch(label.body, /white-space:\s*nowrap|text-overflow:\s*ellipsis/, 'der Plan kappt keinen Kategorienamen');
-  assert.match(label.body, /overflow-wrap:\s*anywhere/);
-});
-
-test('Abo-Zeile: Metaangaben brechen um statt unter den Betrag zu laufen', async () => {
-  const rules = [...eachRule(subscriptionsCss)];
-  const parts = (selector) => selector.split(',').map((part) => part.trim());
-  const meta = rules.filter(({ selector }) => parts(selector)
-    .some((sel) => /\.subscription-card__(?:meta|due)\b/.test(sel)));
-  assert.ok(meta.length >= 3, 'Regeln der Metazeile nicht gefunden');
-  for (const { selector, body } of meta) {
-    // Die Beschreibung (R19: schmal die erste Metazeile) ist keine Warnung,
-    // sondern Freitext bis 5000 Zeichen - sie ist EINE Zeile mit Ellipse, und
-    // weil sie die ganze Spaltenbreite nimmt (`flex: 1 0 100%`) und abschneidet,
-    // laeuft auch sie nie unter den Betrag. Geprueft unten.
-    if (/__meta-desc\b/.test(selector)) continue;
-    assert.doesNotMatch(body, /white-space:\s*(?:nowrap|pre)\b/,
-      `${selector}: ein unzerbrechliches Stueck in der Metazeile laeuft unter den Betrag`);
-    assert.doesNotMatch(body, /text-overflow:\s*ellipsis|overflow:\s*hidden/,
-      `${selector}: der Ueberfaellig-Hinweis ist eine Warnung und wird nicht abgeschnitten`);
-  }
-  const base = (sel) => rules.find(({ selector, at }) => at.length === 0 && parts(selector).includes(sel))?.body ?? '';
-  assert.match(base('.subscription-card__meta'), /flex-wrap:\s*wrap/);
-  assert.match(base('.subscription-card__due'), /flex-wrap:\s*wrap/,
-    'Datum und Relativangabe umbrechen als zwei Einheiten');
-  assert.match(base('.subscription-card__body'), /min-width:\s*0/, 'die Textspalte darf schrumpfen');
-  const columns = base('.subscription-card__main').match(/grid-template-columns:\s*([^;]+)/)?.[1] ?? '';
-  assert.match(columns, /^auto\s+minmax\(0,\s*1fr\)\s+auto$/, 'Marke fest, Text schrumpft, Betrag als eigene Spalte');
-  assert.match(base('.subscription-card__cost'), /white-space:\s*nowrap/, 'der Betrag schrumpft nicht');
-
-  // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
-  const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-  const html = markupOf(abos.renderCard({
-    id: 7, name: 'Streaming', description: '', status: 'active', enabled: 1, amount: 39, currency: 'EUR',
-    monthly_base: 39, next_payment_date: '2020-01-01', billing_cycle: 'monthly', cycle_interval: 1,
-    reminder_days: 3, end_type: 'never',
-  }));
-  // Inhalt des Faelligkeits-Elements ueber die Verschachtelung, nicht bis zum ersten `</span>`.
-  const open = '<span class="subscription-card__due subscription-card__due--overdue">';
-  const start = html.indexOf(open);
-  let due;
-  if (start >= 0) {
-    const tags = /<\/?span\b[^>]*>/g;
-    tags.lastIndex = start + open.length;
-    for (let depth = 1, m; (m = tags.exec(html));) {
-      depth += m[0].startsWith('</') ? -1 : 1;
-      if (depth === 0) { due = html.slice(start + open.length, m.index); break; }
-    }
-  }
-  assert.ok(due, 'ueberfaellige Faelligkeit nicht gefunden');
-  const units = [...due.matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map((m) => m[1].trim());
-  assert.equal(units.length, 2, `Datum und Relativangabe sind getrennte Einheiten: ${due}`);
-  assert.match(units[1], /overdueDays/, 'die zweite Einheit ist der Ueberfaellig-Hinweis');
-  // Zerlegen statt Ersetzen: gefragt ist nur, ob zwischen den Einheiten etwas
-  // steht - ein Ersetzen liest sich fuer CodeQL wie eine HTML-Bereinigung.
-  const loose = due.split(/<span[^>]*>[^<]*<\/span>|<i[^>]*><\/i>/).filter((teil) => teil.trim() !== '');
-  assert.deepEqual(loose, [], 'ausserhalb der beiden Einheiten steht kein loser Text');
 });
 
 /**
@@ -2567,28 +1464,6 @@ test('Umbuchung loeschen: die Rueckfrage nennt den gewaehlten Umfang, nicht is_r
 // --------------------------------------------------------
 // Rot ist Warnung, nicht Grundton (Re-Critique 2026-09-27, C1)
 // --------------------------------------------------------
-
-/* ROT HIESS JEDE AUSGABE. Punkt, Betrag und jeder Kategoriebalken standen in
- * --color-danger - auf der Uebersicht 23 rote Punkte, 23 rote Betraege und 7
- * rote Balken, und der echte Alarm (Plan ueberschritten, Konto im Minus) hob
- * sich davon nicht mehr ab. Die Regel, die der Guard haelt: Rot steht nur an
- * einem Zustand, der warnt; eine Ausgabe ist kein Zustand. Die Richtung traegt
- * das Vorzeichen aus dem Zahlformat, nicht die Farbe. */
-test('Rot steht im Budget nur an einer Warnung, nie an der Ausgabe selbst', () => {
-  const WARNING = /(?:negative|over|overdue|danger|error)\b/;
-  const red = [...eachRule(budgetCss)].filter((r) => /var\(--color-danger\)/.test(r.body));
-  assert.ok(red.length > 0, 'der Scanner findet die Warnregeln nicht mehr - der Guard waere blind');
-  for (const r of red) {
-    const sel = r.selector.replace(/\s+/g, ' ').trim();
-    assert.doesNotMatch(sel, /expense/, `${sel}: eine Ausgabe ist keine Warnung`);
-    assert.match(sel, WARNING, `${sel}: Rot ohne Warnzustand im Selektor`);
-  }
-  const trend = stats.match(/<svg class="chart budget-stats__trend"[\s\S]*?<\/svg>/);
-  assert.ok(trend, 'Trend-Diagramm nicht gefunden');
-  assert.doesNotMatch(trend[0], /--color-danger/, 'die Ausgabenlinie ist kein Alarm');
-  // Die Richtung bleibt lesbar ohne Farbe: das Vorzeichen kommt aus dem Zahlformat.
-  assert.match(budget, /amountByRole\(e\.amount, 'flow', \{ currency: accountCurrency\(e\.account_id\) \}\)/, 'Rolle flow, in der Waehrung des Kontos (#2302)');
-});
 
 // --------------------------------------------------------
 // Suche im Hauptbuch (Re-Critique 2026-09-27, C6)
@@ -3210,28 +2085,6 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
   }
 });
 
-/* #2440, #2443: DER STEPPER RUTSCHT UNTER DEN TITEL, WENN DIE ZEILE BEIDE NICHT
- * TRAEGT. Neben dem 192px breiten Stepper bleiben dem Large Title Breite minus
- * 264px: bei 360px 96px, "Budget" braucht in Roboto 106, in SF Pro 112, und
- * stand als "Bud...". Der Titel bleibt gross (Ulas 2026-11-01), der Zeitraum
- * bekommt eine eigene Zeile. #2440 schaltete fest unter 390px um, ab dort stand
- * der Titel in elf Sprachen gekuerzt; seit #2443 setzt der Kopf die Klasse
- * `budget-nav--period-own-row` nach Messung (watchHeadFit), und die feste
- * Abfrage ist in dieselbe Regel aufgegangen. Ob Chrome so misst, prueft
- * `test:budget-head-fit-browser`. */
-test('#2440/#2443: nur Budget und Schichtplan tragen den Stepper neben dem Titel, der Schichtplan unter 768px als eigene Zeile', () => {
-  // Die eigene Zeile des Budgets misst test:budget-dialogs an der Kaskade (Budget PR 3c).
-  // Nur das Budget traegt den Stepper auf dem Telefon NEBEN dem Titel: der
-  // Schichtplan fuehrt `--period-inline` erst ab 768px, darunter steht seine
-  // Zeile schon fuer sich. Wer das Muster uebernimmt, muss hier vorbei.
-  const carriers = pageSourceFiles().filter((f) =>
-    /<(?:div|header) class="[^"]*\bpage-toolbar--period-inline\b/.test(read(`../public/pages/${f}`)));
-  assert.deepEqual(carriers.sort(), ['budget/index.ts', 'schedule/views/shell.ts'], 'ein neuer Traeger braucht seine eigene Antwort');
-  const schedule = [...eachRule(read('../public/styles/schedule.css'))].find((r) => r.at.some((a) => /max-width:\s*767px/.test(a))
-    && r.selector.trim().endsWith('> .page-toolbar__center.schedule-nav'));
-  assert.match(schedule?.body ?? '', /flex:\s*1 1 100%/, 'der Schichtplan bleibt unter 768px eine eigene Zeile');
-});
-
 /* GEMESSEN WIRD DIE EINE ZEILE, NICHT DER GEZEIGTE ZUSTAND (#2443, Hysterese).
  * Die Attrappe setzt den Titel so, wie ihn das Stylesheet setzt: in der eigenen
  * Zeile hat er die ganze Breite und passt immer, neben dem Stepper nur den
@@ -3291,35 +2144,6 @@ test('R16: formatMonthYear kennt die Kurzform des Monats', async () => {
   assert.match(short, /2026/);
 });
 
-/* R16 Schritt 2 (Critique 2026-10-05, P1 Bausteine): das Budget sprach in
- * seinen Reitern Dialekt. Drei Regeln, je gegen den Stand davor rot gelaufen. */
-test('R16 Budget: Gewichte kommen aus den Tokens, ohne !important - und der Betrag hat EIN Gewicht', () => {
-  const funde = [];
-  for (const file of ['budget.css', 'split-expenses.css', 'subscriptions.css']) {
-    for (const rule of eachRule(read(`../public/styles/${file}`))) {
-      const w = rule.body.match(/font-weight:\s*([^;]+)/);
-      if (!w) continue;
-      if (/^\d+/.test(w[1].trim()) || /!important/.test(w[1])) funde.push(`${file}: ${rule.selector.trim()} { font-weight: ${w[1].trim()} }`);
-    }
-  }
-  assert.deepStrictEqual(funde, [], 'Gewicht als Literal oder mit !important');
-
-  const body = (file, sel) => [...eachRule(read(`../public/styles/${file}`))]
-    .filter((r) => r.selector.split(',').map((s) => s.trim()).includes(sel)).map((r) => r.body).join(';');
-  for (const [file, sel] of [
-    ['budget.css', '.budget-entry__amount'],
-    ['budget.css', '.budget-account__balance'],
-    ['budget.css', '.budget-plan-row__amounts strong'],
-    ['split-expenses.css', '.split-expense__amount'],
-    // R21 S9b (a4): der Kaufpreis im Inventar stand regulaer und sekundaer.
-    ['inventory.css', '.inventory-row__value'],
-  ]) {
-    assert.match(body(file, sel), /font-weight:\s*var\(--font-weight-semibold\)/, `${sel}: ein Betrag steht semibold`);
-  }
-  assert.doesNotMatch(body('inventory.css', '.inventory-row__value'), /(?:^|;)\s*color:\s*var\(--color-text-secondary\)/,
-    'der Kaufpreis steht in Textfarbe wie jeder Betrag');
-});
-
 /* R16 Schritt 2b - EIN ZEITRAUM-KOPF (Critique 2026-10-05, P1 Bausteine): fuenf
  * Module bauten den Stepper je selbst, vier kopierten die Reset-Regel, der
  * Schichtplan hatte sie nicht. Verhalten am Baustein, nicht am Quelltext.
@@ -3364,17 +2188,6 @@ test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Reg
     assert.equal(valueEl.classList.contains('period-stepper__value--away'), false);
   } finally {
     global.document = zuvor;
-  }
-});
-
-test('R16: Kalender, Essensplan, Haushaltshilfe und Schichtplan bauen ihren Stepper nicht selbst', () => {
-  const seiten = { calendar: 4, meals: 4, housekeeping: 4, schedule: 4 };
-  for (const name of Object.keys(seiten)) {
-    const src = withoutHtmlComments(withoutComments(name === 'calendar' || name === 'housekeeping' ? pageSource(name) : name === 'meals' ? pageSource('meals') : name === 'schedule' ? pageSource(name) : read(`../public/pages/${name}.js`)));
-    assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys)?(?:, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.(?:js|ts)';/, `${name}.js nimmt den Baustein`);
-    assert.match(src, /periodStepperHtml\(\{\s*prev: \{[^}]*label:[\s\S]*?value: \{[\s\S]*?next: \{[^}]*label:[\s\S]*?reset: \{/, `${name}.js: prev, value, next, reset`);
-    assert.doesNotMatch(src, /classList\.toggle\('is-current'/, `${name}.js fuehrt keine eigene Fassung der Reset-Regel`);
-    assert.doesNotMatch(src, /\.inert = isCurrent/, `${name}.js setzt inert nicht selbst`);
   }
 });
 
@@ -4077,53 +2890,7 @@ test('R18: je Geld-Reiter fuehrt EINE Zahl, mobil in der Kurzzeile und in der Ke
   } finally {
     abosGlance.state.summary = abosVorher;
   }
-
-  // CSS (R23, D12): EINE feste Stufe je Ort aus Tokens - Kurzzeile Title 1,
-  // Seitenspalte Large Title, beides semibold; kleiner nur ueber `data-fit`,
-  // das fitMetricLeads() nach einer Messung setzt. Keine Laengenstufen mehr.
-  const rules = [...eachRule(read('../public/styles/panel.css'))];
-  const rule = (sel) => rules.find((r) => r.at.length === 0 && r.selector.trim() === sel);
-  const size = (sel) => /font-size:\s*([^;]+);?\s*(?:[a-z-]+:|$)/.exec(rule(sel)?.body.replace(/\/\*[\s\S]*?\*\//g, '') ?? '')?.[1].trim();
-  assert.equal(size('.budget-glance--lead .budget-glance__value'), 'var(--text-3xl)', 'mobil 28px, fest');
-  assert.match(rule('.budget-glance--lead .budget-glance__value').body, /font-weight:\s*var\(--font-weight-semibold\)/);
-  assert.equal(size('.budget-glance .budget-glance__row .budget-glance__value[data-fit="1"]'), 'var(--text-2xl)');
-  assert.equal(size('.budget-glance .budget-glance__row .budget-glance__value[data-fit="2"]'), 'var(--text-xl)');
-  const panelText = read('../public/styles/panel.css');
-  assert.doesNotMatch(panelText, /lead-(?:long|xlong|xxlong)\b/, 'keine Laengenstufen-Klassen mehr');
-  assert.doesNotMatch(panelText, /\d+(?:\.\d+)?(?:vw|cqi)\s*,\s*var\(--text-[345]xl\)/, 'keine Viewport-/Container-Leiter fuer die Leitzahl');
-  assert.match(rule('.budget-glance__value').body, /white-space:\s*nowrap/, 'ein Betrag ueber zwei Zeilen ist keine Kennzahl');
-  assert.match(rule('.budget-glance--lead .budget-glance__flows').body, /flex:\s*1 0 100%/, 'die Nebenwerte bekommen ihre eigene Zeile');
-  // In der Reihe treten die anderen zurueck: R24 (G4-Budget-P2-2) als EINE
-  // feste Nebenzahl in Headline 17 - vorher 22/20/18 je nach Ort.
-  const quiet = rules.filter((r) => r.selector.trim() === '.metric-grid--led > .metric-card:not(.metric-card--lead) > .metric-card__value');
-  assert.equal(quiet.length, 1, 'EINE Regel, keine Container-Stufen fuer die Nebenzahl');
-  assert.equal(quiet[0].at.length, 0);
-  assert.equal(size('.metric-grid--led > .metric-card:not(.metric-card--lead) > .metric-card__value'), 'var(--type-card-title)', 'Nebenzahl = Headline 17');
-  assert.match(quiet[0].body, /font-weight:\s*var\(--font-weight-semibold\)/);
-  assert.equal(size('.budget-glance__value'), 'var(--type-card-title)', 'der Wert der Kurzzeile ohne Leitzahl ist dieselbe Nebenzahl');
-  // In der Seitenspalte steigt die Leitzahl auf Large Title: die Spalte sagt es
-  // mit dem leeren `--metric-rail`, EINE Regel in panel.css setzt ihn vor die
-  // Stufe. Ohne ihn ist `--_metric-lead` ungueltig und Title 1 greift.
-  const panelCss = panelText;
-  const lead = rules.filter((r) => r.selector.trim() === '.metric-card--lead > .metric-card__value');
-  assert.equal(lead.length, 1, 'EINE Regel, keine Container-Stufen mehr');
-  assert.match(lead[0].body, /--_metric-lead:\s*var\(--metric-rail\) var\(--metric-lead-size\)/);
-  assert.match(lead[0].body, /font-size:\s*var\(--_metric-lead, var\(--text-3xl\)\)/);
-  assert.match(lead[0].body, /font-weight:\s*var\(--font-weight-semibold\)/);
-  assert.match(rule('.metric-card--lead').body, /--metric-lead-size:\s*var\(--text-4xl\)/, 'Seitenspalte 34px');
-  assert.equal(size('.metric-card .metric-card__value[data-fit="1"]'), 'var(--text-2xl)');
-  assert.equal(size('.metric-card .metric-card__value[data-fit="2"]'), 'var(--text-xl)');
-  const railOn = /--metric-rail:\s*;/;
-  assert.match(rule('.metric-grid--rail').body + panelCss.match(/\.metric-grid--rail \{[^}]*--metric-rail[^}]*\}/)?.[0], railOn);
-  const subsCss = read('../public/styles/subscriptions.css');
-  // Seit R24 (E2) traegt nur noch die Uebersicht eine Kennzahl-Spalte;
-  // Darlehen und Abos fuehren die Kurzzeile oben in der Bahn.
-  for (const sel of ['.budget-overview__aside .metric-grid--led']) {
-    const r = [...eachRule(budgetCss + subsCss)].find((x) => x.selector.trim() === sel);
-    assert(r && railOn.test(r.body), `${sel}: die Spalte meldet sich als Spalte`);
-    assert.doesNotMatch(r.body, /--metric-quiet-size/, `${sel}: kein eigener Grad fuer die Nebenzahl (R24)`);
-  }
-  assert.doesNotMatch(withoutComments(panelText + budgetCss + subsCss), /--metric-quiet-size/, 'die Stellschraube fuer einen zweiten Nebenzahl-Grad ist entfallen');
+  // Was panel.css daraus rechnet (Stufen, data-fit, Seitenspalte): test:budget-cascade.
 });
 
 test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLeads)', async () => {
@@ -4628,18 +3395,6 @@ test('entryFormErrors: ein leerer Dialog meldet Betrag, Kategorie und Datum zugl
   }
 });
 
-// Buchung und Konto: als Verhalten in test:budget-dialogs.
-test('Dialoge mit unabhaengigen Feldern melden alle Fehler zugleich: Kalender, Mahlzeit, Abo', () => {
-  for (const [file, marker] of [
-    ['calendar/event-save.ts', 'if (reportFieldErrors(fieldErrors)) return;'],
-    ['meals/dialogs/meal-save.ts', 'if (reportFieldErrors(['],
-    ['subscriptions.js', 'if (reportFieldErrors(fieldErrors)) return;'],
-  ]) {
-    const src = file === 'subscriptions.js' ? pageSource('subscriptions') : readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8');
-    assert.ok(src.includes(marker), `${file}: ${marker}`);
-  }
-});
-
 // ── Statistik: Trend auf die Waehrung gerundet, Ziel als Text (Critique R19) ─
 async function renderCatBarsWith({ byCategory, prevByCategory, plans = {} }) {
   const { __test: st } = await import('../public/pages/budget/stats.ts');
@@ -4697,74 +3452,6 @@ test('Statistik: das Ziel steht als Text, und seine Marke klemmt nicht an der Ka
   assert.match(html, /<span aria-hidden="true">budget\.planTargetOf\{"amount":"1700 €"\}<\/span>/);
   assert.match(html, /class="sr-only">budget\.planTargetSr\{"amount":"1700 €","percent":"[^"]+"\}/);
   assert.doesNotMatch(html, /title="budget\.planTarget/, 'das Ziel ist wieder nur per title erklaert');
-});
-
-// R19 (Critique 2026-10-16): "Dark-Fortschrittsspur #0F0E0D wirkt wie ein
-// Loch". Bahnen und Mulden stehen auf --color-fill-well (dunkel #37332E,
-// 1,17:1 ueber der Karte), nicht auf --color-surface-2 (dunkel das Fast-Schwarz
-// unter der Buehne).
-test('R19: Fortschrittsbahnen sind Mulden, keine Loecher', () => {
-  const sheets = { budget: budgetCss, panel: read('../public/styles/panel.css'), dashboard: read('../public/styles/dashboard.css'), rewards: read('../public/styles/rewards.css') };
-  const wanted = {
-    budget: ['.budget-loan-card__progress', '.budget-plan-row__track'],
-    panel: ['.metric-card__progress'],
-    dashboard: ['.budget-widget__share'],
-    rewards: ['.rw-ledger-row__icon'],
-  };
-  for (const [sheet, selectors] of Object.entries(wanted)) {
-    const rules = [...eachRule(sheets[sheet])].filter((r) => !r.at.length);
-    for (const sel of selectors) {
-      const body = rules.find((r) => r.selector.trim() === sel)?.body ?? '';
-      assert.match(body, /background(-color)?:\s*var\(--color-fill-well\)/, `${sel}: ${body.match(/background[^;]*/)?.[0]}`);
-    }
-  }
-});
-
-// R19: breit stand die Abo-Beschreibung zweimal (hinter dem Namen UND vorn in
-// der Meta-Zeile), weil `.subscription-card__meta > span { display:
-// inline-flex }` die versteckende Einzelklasse per Spezifitaet schlug. Die
-// Regel, die sie breit verbirgt, ist mindestens so spezifisch.
-test('R19: die Abo-Beschreibung steht breit nur einmal', () => {
-  const css = [...eachRule(read('../public/styles/subscriptions.css'))];
-  const hide = css.find((r) => !r.at.length && /display:\s*none/.test(r.body) && /subscription-card__meta-desc/.test(r.selector));
-  assert.ok(hide, 'keine Regel verbirgt die Meta-Fassung breit');
-  assert.equal(hide.selector.trim(), '.subscription-card__meta > .subscription-card__meta-desc',
-    'gleich spezifisch wie .subscription-card__meta > span und spaeter - sonst gewinnt inline-flex');
-});
-
-// Re-Critique 2026-10-17 (A4): in der Abo-Auswertung teilten sich Name und
-// Balken den Rest 1,2 : 1 - "Versorgungsdienste" kuerzte bei 390, 1280 und 1440
-// neben einem breiten Balken. Der Name nimmt seine Laenge, der Balken den Rest
-// bis hinunter auf 2.5rem.
-test('Abo-Auswertung: der Kategoriename steht vor dem Balken ungekuerzt', () => {
-  const rule = [...eachRule(read('../public/styles/subscriptions.css'))]
-    .find(({ selector, at }) => !at.length && selector.trim() === '.subscriptions-chart-rows');
-  assert.match(rule?.body ?? '', /grid-template-columns:\s*minmax\(0, max-content\) minmax\(2\.5rem, 1fr\) auto auto;/);
-});
-
-// Re-Critique 2026-10-17 (A4): die einzeilige Metazeile der Buchung kappte bei
-// 390 fuenf Kategorien ("Freizeit und Unterhal…"). Sie darf jetzt einmal
-// umbrechen und kappt erst nach der zweiten Zeile; die Ratenzeile behaelt ihr
-// eigenes Umbruchmuster.
-test('Hauptbuch: die Metazeile einer Buchung bricht einmal um, statt die Kategorie zu kappen', () => {
-  const rule = [...eachRule(read('../public/styles/budget.css'))]
-    .find(({ selector, at }) => selector.trim() === '.budget-entry:not(.budget-entry--loan) .budget-entry__meta'
-      && at.some((a) => /@supports \(-webkit-line-clamp: 2\)/.test(a)));
-  assert.ok(rule, 'die Zweizeilen-Regel fehlt');
-  assert.match(rule.body, /-webkit-line-clamp:\s*2/);
-  assert.match(rule.body, /white-space:\s*normal/);
-});
-
-// #2084: die Schraffur der Serien 6/7 stand im Balken fast senkrecht. Ein
-// fester Winkel (135deg) bleibt in der um 1/Skala verbreiterten Kachel 45 Grad
-// und wird vom scaleX in die Senkrechte gestaucht. Das Eckwort `to bottom right`
-// legt die Linien auf die Diagonale der KACHEL - nach dem Stauchen ist die
-// Kachel quadratisch und die Diagonale 45 Grad.
-test('#2084: die Balkenschraffur folgt der Kacheldiagonale, nicht einem festen Winkel', () => {
-  const fill = [...eachRule(budgetCss)].find((r) => r.selector.split(',').map((x) => x.trim()).includes('.budget-bar-row__fill[data-texture="hatch"]') && /background-image:/.test(r.body));
-  assert.ok(fill, 'Schraffur-Regel fehlt');
-  assert.match(fill.body, /linear-gradient\(\s*to bottom right,/);
-  assert.doesNotMatch(fill.body, /linear-gradient\(\s*-?[\d.]+(deg|turn|rad)/);
 });
 
 // -------------------------------------------------------------------------
@@ -5099,28 +3786,6 @@ test('D8: eine Kreditkarte im Minus ist nicht rot, erst ueber dem Rahmen', () =>
   }
 });
 
-// R21 S7 (D9 "Abonnements in die Budget-Bahn"): die Abo-Liste lief 1124px breit
-// (Name x 308 -> Betrag x 1312 = 1000px Blickweg). Ab 960px Budget-Flaeche
-// dieselbe Zweispalte wie Uebersicht und Plan: Liste auf dem Lesemass (720),
-// rechts die Kennzahlleiste mit einer Karte je Zeile und die Diagramme.
-test('R21 S7 / R24 E2: die Abos stehen in der Bahn - Kurzzeile und Liste links, Diagramme rechts', () => {
-  const css = read('../public/styles/subscriptions.css');
-  const lane = [...eachRule(css)].filter((r) => r.at.some((a) => /@container budget-page \(min-width: 960px\)/.test(a)));
-  const page = lane.find((r) => r.selector.trim() === '.budget-page .subscriptions-page');
-  assert.match(page?.body ?? '', /display:\s*grid/);
-  assert.match(page.body, /minmax\(0, var\(--layout-reading\)\)/, 'die Liste steht auf dem Lesemass');
-  assert.match(page.body, /var\(--budget-rail-max\)/, 'rechts die Seitenspalte des Budgets');
-  const list = lane.find((r) => r.selector.trim() === '.budget-page .subscriptions-list-section');
-  assert.match(list?.body ?? '', /grid-column:\s*1/);
-  assert.match(list.body, /grid-row:\s*2/, 'die Liste unter der Kurzzeile');
-  const summary = lane.find((r) => r.selector.trim() === '.budget-page .subscriptions-summary');
-  assert.match(summary?.body ?? '', /grid-column:\s*1/, 'die Kennzahl steht oben in der Bahn, nicht in der Seitenspalte');
-  assert.match(summary.body, /grid-row:\s*1/);
-  const analytics = lane.find((r) => r.selector.trim() === '.budget-page #subscriptions-analytics');
-  assert.match(analytics?.body ?? '', /grid-column:\s*2/, 'die Seitenspalte traegt die Zweitansichten');
-  assert.equal(lane.find((r) => r.selector.trim() === '.budget-page .subscriptions-summary > .metric-grid'), undefined, 'kein Kennzahlturm mehr');
-});
-
 // --------------------------------------------------------
 // Pfeiltasten am Zeitraum-Stepper (Critique R21, Persona Alex): wer auf einem
 // Pfeil, dem Wert oder "Aktuell" steht, blaettert mit Links/Rechts - die
@@ -5179,75 +3844,6 @@ test('R22 D10: Bearbeiten einer Buchung nimmt die Bearbeiten-Regel, Anlegen begi
   assert.equal(buchungsDialog({ mode: 'create' }).initialFocus, 'first-field', 'Anlegen beginnt im Betrag');
 });
 
-// Critique R22 (D9, a4 P2 "drei Dialekte am Zeilenanfang"): Konten (40px,
-// Rand, 14/45 % als Literal), Abos (40px auf deckender Flaeche) und Ausgaben
-// der Aufteilung (42px grau ohne Rand) trugen je eine eigene Kachel. Jetzt EINE
-// Bauform `.budget-tile`; die Module setzen nur noch die Farbe.
-test('R22 D9: Konto, Abo und Ausgabe der Aufteilung beginnen mit derselben Lead-Kachel', () => {
-  const css = read('../public/styles/budget.css');
-  const tile = [...eachRule(css)].find((r) => r.selector.trim() === '.budget-tile');
-  assert.ok(tile, 'die Lead-Kachel ist EINE Regel in budget.css');
-  assert.match(tile.body, /inline-size:\s*var\(--target-md\)/);
-  assert.match(tile.body, /var\(--tile-color, var\(--color-text-tertiary\)\) var\(--tint-surface\)/, 'Flaeche aus der Toenungsstufe, neutral ohne Farbe');
-  assert.match(tile.body, /color:\s*var\(--color-text-primary\)/, 'Zeichen und Schrift aus dem Text-Token - Kontrast haengt nicht an der Datenlage');
-  const own = {
-    'budget.css': ['.budget-account__icon'],
-    'subscriptions.css': ['.subscription-card__brand'],
-    'split-expenses.css': ['.split-expense__icon', '.split-group__avatar'],
-  };
-  for (const [file, selectors] of Object.entries(own)) {
-    const rules = [...eachRule(read(`../public/styles/${file}`))];
-    for (const sel of selectors) {
-      for (const r of rules.filter((x) => x.selector.split(',').some((part) => part.trim() === sel))) {
-        assert.doesNotMatch(r.body, /\b(?:width|height|background|border)\s*:/, `${file} ${sel}: die Form gehoert der Lead-Kachel`);
-      }
-    }
-  }
-  assert.match(pageSource('budget'), /class="budget-account__icon budget-tile"/);
-  assert.match(pageSource('subscriptions'), /class="subscription-card__brand budget-tile"/);
-  const split = pageSource('split-expenses');
-  // Seit R24 (E12) tragen Ausgabe, Serie und Summe je Kategorie den PUNKT der
-  // Budget-Kategorie wie das Journal, keine Icon-Mulde mehr.
-  assert.doesNotMatch(split, /split-expense__icon/);
-  assert.equal((split.match(/\$\{categoryDot\(/g) ?? []).length, 3, 'Ausgabe, Serie und Summe je Kategorie tragen den Punkt ihrer Budget-Kategorie');
-  assert.equal((split.match(/class="split-group__avatar budget-tile"/g) ?? []).length, 2);
-});
-
-// Critique R22 (D9, a4 Klein): die Kennzahl-Spalte der Abos begann 12px unter
-// der Werkzeuglinie der Liste (padding-block der Kennzahl-Zeile) und streckte
-// ihre Karten per 1fr auf gleiche Hoehe. Gemessen 1280: Karten y 141 -> 129,
-// Hoehen 110/110/110 -> 110/85/85 - wie die Spalte der Darlehen.
-// Critique R22 (D9, a4 P2 "drei Dialekte ... Dialoge"): der Abo-Dialog stand
-// in grauen Wells mit Modulton-Zeichen an jedem Abschnittstitel - Buchung und
-// Inventar flach. Jetzt flach: Haarlinie zwischen Abschnitten, leiser Titel.
-test('R22 D9: der Abo-Dialog ist flach gruppiert wie Buchung und Inventar', () => {
-  const css = read('../public/styles/subscriptions.css');
-  const section = [...eachRule(css)].find((r) => r.selector.trim() === '.subscription-form__section');
-  assert.doesNotMatch(section?.body ?? '', /background:\s*var\(--color-fill-well\)/, 'kein Well');
-  assert.match(section?.body ?? '', /padding:\s*0/);
-  const next = [...eachRule(css)].find((r) => r.selector.trim() === '.subscription-form__section + .subscription-form__section');
-  assert.match(next?.body ?? '', /border-block-start:\s*var\(--space-px\) solid var\(--color-border-subtle\)/, 'eine Haarlinie trennt die Abschnitte');
-  const src = pageSource('subscriptions');
-  assert.doesNotMatch(src, /<h3><i data-lucide=/, 'kein Zeichen am Abschnittstitel');
-  assert.equal((src.match(/<h3 class="subscription-form__title">/g) ?? []).length, 4);
-});
-
-// Sammel-Ticket R22-F, F4.4: "Umbuchung" stiess am Telefon an die Segmentkante.
-// Gleich breite Spalten (`minmax(0, 1fr)`) gaben dem Wort 78,5px fuer 80,5px
-// Text (390x844; it/es/pt/vi 3-5px ueber die Leiste hinaus). Gemessen nachher:
-// de 9px, pt 5,7px Abstand zur Kante, am Laptop weiter vier gleiche Segmente.
-test('F4.4: der Buchungstyp ist nie schmaler als sein Wort, im schmalen Dialog gibt das Polster nach', () => {
-  const rules = [...eachRule(read('../public/styles/budget.css'))];
-  const toggle = rules.find((r) => r.at.length === 0 && r.selector.trim() === '.budget-type-toggle');
-  assert.match(toggle?.body ?? '', /grid-auto-columns:\s*minmax\(max-content,\s*1fr\)/, 'gleich breite Spalten schneiden das laengste Wort');
-  const narrow = rules.filter((r) => r.at.some((a) => /@container modal-body \(max-width: 480px\)/.test(a)));
-  const item = narrow.find((r) => r.selector.trim() === '.budget-type-toggle .segmented__item');
-  assert.match(item?.body ?? '', /padding-inline:\s*var\(--space-1h\)/);
-  assert.doesNotMatch(item?.body ?? '', /font-size/, 'die Schrift bleibt 14px (D8)');
-  const gap = narrow.find((r) => r.selector.trim() === '.budget-type-toggle');
-  assert.match(gap?.body ?? '', /gap:\s*var\(--space-0h\)/);
-});
-
 // R23 (D8, Rest aus S1): die Umbuchung meldet ALLE Fehler auf einmal, wie der
 // Buchungsdialog - vorher einen je Klick, und wer drei Felder vergass, klickte dreimal.
 test('Umbuchung: ein leerer Dialog meldet Kategorie, Betrag und Konten zugleich (reportFieldErrors); der Titel darf leer bleiben (R24)', async () => {
@@ -5285,9 +3881,7 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
   const precision = (digits) => amountProblemText('precision', 'EUR', { digits });
   assert.notEqual(precision(3), precision(2), 'die Stellen des Servers bestimmen den Schritt');
   assert.equal(amountProblemText('precision', 'EUR'), amountProblemText('precision', 'EUR', {}), 'ohne Stellen die der Waehrung');
-  const rewards = withoutComments(pageSource('rewards'));
-  assert.doesNotMatch(rewards, /function moneyAmountProblemText/, 'kein zweiter Baustein in den Belohnungen');
-  assert.match(rewards, /amountProblemText\(problem, moneyCurrencyCode\(ctx\), \{ digits: moneyDigits\(ctx\) \}\)/);
+  // Dass die Belohnungen ihn mit den Stellen des Servers rufen: test:rewards-page.
 });
 
 // R23 S11 (Rest aus S7, D11): "Faellig in 140 Tagen" verlangte Kopfrechnen.
@@ -5312,7 +3906,8 @@ test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre
 // Ansage sagt dasselbe Nomen - in jeder Sprache ist die Pille nicht der
 // Modulname.
 test('R24: die Plan-Pille nennt das Kategoriebudget, nicht das Modul', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const dir = new URL('../public/locales/', import.meta.url);
   const de = JSON.parse(readFileSync(new URL('de.json', dir), 'utf8'));
   assert.equal(de.newLabel.budgetPlan, 'Kategoriebudget');
@@ -5383,5 +3978,94 @@ test('Budget-Trendzeile: trendTemplate zeichnet dasselbe Markup wie trendMarkup 
       sorted(trendMarkup({ delta, text: esc(text), icon })),
       `delta ${delta}, icon ${icon}`,
     );
+  }
+});
+
+/** What the loader prints for a day range: the translated key with both days. */
+const dayRange = (/** @type {string} */ from, /** @type {string} */ to) => `calendar.dayRangeLabel{"from":"${from}","to":"${to}"}`;
+
+test('#2063: with a start day the page counts days into budget months, not calendar months', async () => {
+  const format = await import('../public/pages/budget/format.ts');
+  const { state } = budgetUi;
+  const before = { startDay: state.budgetMonthStart, range: state.range, anchor: state.reportAnchor };
+  state.budgetMonthStart = 27;
+  try {
+    assert.equal(format.monthOfDay('2026-09-27'), '2026-10');
+    const summary = { month: '2026-10', income: 0, expenses: 0, balance: 0, byCategory: [], pending: { count: 0, income: 0, expenses: 0 } };
+    const entry = { id: 1, amount: -5, category: 'food', date: '2026-09-27', is_pending: 0 };
+    assert.equal(budgetUi.summaryWith(summary, [entry], 1).expenses, -5, 'an undo counts a day of the period');
+    assert.equal(budgetUi.summaryWith(summary, [{ ...entry, date: '2026-10-27' }], 1).expenses, 0, 'and not one of the next');
+
+    assert.equal(format.anchorForMonth('2026-03'), '2026-02-27', 'the first day of the period');
+    assert.equal(format.stepAnchor('2026-02-27', 'month', 1), '2026-03-27');
+    assert.equal(format.stepAnchor('2026-12-28', 'year', -1), '2025-12-27', '28 Dec 2026 is in January 2027');
+    assert.equal(format.periodRangeText('2026-10'), dayRange('2026-09-27', '2026-10-26'));
+    state.range = 'month';
+    state.reportAnchor = '2026-09-27';
+    assert.match(format.reportPeriodLabel(), /Oktober|October/);
+    state.range = 'year';
+    state.reportAnchor = '2026-12-28';
+    assert.equal(format.reportPeriodLabel(), '2027');
+
+    assert.equal(budgetUi.newEntryDefaultDate(null, '2026-03', '2026-10-07', 27), '2026-02-27');
+    assert.equal(budgetUi.newEntryDefaultDate(null, '2026-10', '2026-10-07', 27), '2026-10-07');
+
+    state.budgetMonthStart = 1;
+    assert.equal(format.periodRangeText('2026-10'), '', 'the calendar month needs no range');
+  } finally {
+    state.budgetMonthStart = before.startDay;
+    state.range = before.range;
+    state.reportAnchor = before.anchor;
+  }
+});
+
+test('#2063: the renewal forecast sums subscriptions per budget month', async () => {
+  const { state } = await import('../public/pages/subscriptions/state.ts');
+  const { renderAnalytics } = await import('../public/pages/subscriptions/views/analytics.ts');
+  const before = { subscriptions: state.subscriptions, summary: state.summary, startDay: state.budgetMonthStart };
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-28T12:00:00Z') });
+  try {
+    state.summary = null;
+    state.budgetMonthStart = 27;
+    state.subscriptions = /** @type {any} */ ([{ id: 1, enabled: true, amount: 7, currency: 'EUR', billing_cycle: 'monthly', cycle_interval: 1, next_payment_date: '2026-10-27', end_type: 'never' }]);
+    const withStart = markupOf(renderAnalytics());
+    state.budgetMonthStart = 1;
+    const calendar = markupOf(renderAnalytics());
+    assert.equal(withStart === calendar, false);
+    // 27 Oct is paid in November: the six months run from November on.
+    assert.match(withStart, /Nov/);
+    assert.equal(/Okt|Oct/.test(withStart), false, 'October is over on the 28th');
+    assert.match(calendar, /Okt|Oct/);
+    // The month named in the peak sentence and the list carries its days.
+    assert.match(withStart, /2026-10-27.{1,20}2026-11-26/);
+    assert.equal(calendar.includes('dayRangeLabel'), false);
+  } finally {
+    mock.timers.reset();
+    state.subscriptions = before.subscriptions;
+    state.summary = before.summary;
+    state.budgetMonthStart = before.startDay;
+  }
+});
+
+test('#2063: a loan month is named together with its days', () => {
+  const { state } = budgetUi;
+  const before = state.budgetMonthStart;
+  const loan = tagesDarlehen({
+    due_day: null, next_due_date: null, projected_end_month: '2027-09',
+    interest: { mode: 'fixed_then_variable', monthly_payment: 100, fixed_rate: 3, followup_rate: 4, remaining_after_binding: 500, binding_end_month: '2027-01' },
+  });
+  state.budgetMonthStart = 27;
+  try {
+    assert.equal(budgetUi.loanNextDueLabel(loan), `Oktober 2026 (${dayRange('2026-09-27', '2026-10-26')})`);
+    const card = budgetUi.renderLoanCard(loan);
+    assert.match(card, /September 2027 \(.{1,40}2027-08-27.{1,20}2027-09-26/, 'the last installment');
+    assert.match(card, /Januar 2027 \(.{1,40}2026-12-27.{1,20}2027-01-26/, 'the end of the fixed rate');
+    const first = (/** @type {number | null} */ due_day) => markupOf(budgetUi.loanReportDetails({ ...loan, start_month: '2026-10', due_day }));
+    assert.match(first(null), /Oktober 2026 \(.{1,40}2026-09-27.{1,20}2026-10-26/, 'the report names the same month as the card');
+    assert.doesNotMatch(first(28), /Oktober 2026 \(/, 'with a due day the first month is a calendar month');
+    state.budgetMonthStart = 1;
+    assert.equal(budgetUi.loanNextDueLabel(loan), 'Oktober 2026', 'the calendar month needs no range');
+  } finally {
+    state.budgetMonthStart = before;
   }
 });

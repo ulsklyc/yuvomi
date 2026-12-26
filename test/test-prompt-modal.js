@@ -138,6 +138,7 @@ const { promptModal, closeModal, whenModalClosed } = await import('../public/com
 /** Oeffnet den Prompt und meldet, ob und womit das Versprechen aufgeloest hat. */
 function openPrompt(defaultValue = '') {
   installDocument();
+  /** @type {{ settled: boolean, value: string | null | undefined }} */
   const state = { settled: false, value: undefined };
   const promise = promptModal('Neue Liste', defaultValue).then((value) => {
     state.settled = true;

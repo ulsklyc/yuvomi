@@ -15,7 +15,7 @@
  */
 import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { startHarness } from './document-guards-harness.js';
+import { SORTABLE_MODULE as SORTABLE, startHarness } from './document-guards-harness.js';
 import { openComponentPage } from './component-harness.js';
 import { appStylesheets } from './page-golden.js';
 
@@ -377,7 +377,6 @@ test('categories: a sub row is added and moved within its own list, the rows abo
   assert.equal(await components.page.$eval('#component-root .cat-sublist[data-parent="home"]', (ul) => Boolean(ul.lastElementChild?.querySelector('.cat-subadd-form'))), true);
 });
 
-const SORTABLE = '/vendor/sortablejs/sortable.esm.min.js';
 /** Which of the lists at `selector` can be dragged right now. @param {string} selector @returns {Promise<boolean[]>} */
 const draggable = (selector) => components.page.evaluate(async (path, s) => {
   const { default: Sortable } = await import(path);

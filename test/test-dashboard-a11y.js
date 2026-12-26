@@ -77,7 +77,7 @@ test('die Signatur bleibt: fuenf Positionsargumente plus optionaler Siegel-Slug'
 // und jede Fehlerkachel traegt ein Siegel, und sein Ton ist ein Token, das
 // tokens.css kennt.
 test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
   const known = new Set([...read('../public/styles/tokens.css').matchAll(/--module-([a-z-]+)\s*:/g)].map((m) => m[1]));
   assert.ok(known.has('budget') && known.has('health'), 'Reichweite: die Modulliste wurde gelesen');

@@ -15,7 +15,7 @@
 
 import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { startHarness } from './document-guards-harness.js';
+import { SORTABLE_MODULE, startHarness } from './document-guards-harness.js';
 import { openComponentPage } from './component-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
@@ -176,7 +176,7 @@ test('markup in a name and a javascript: URL render as text: no element, no scri
 // SortableJS' own default instead of leaving it unset, so a Node-context
 // test that stubs makeSortable() entirely (as the rest of this suite's
 // sibling test-sortable-reorder.js does) can never see this: it needs the
-// real vendored SortableJS in a real browser, dragging with the mouse.
+// real SortableJS in a real browser, dragging with the mouse.
 // --------------------------------------------------------
 
 const CATEGORY_MODULE = '/components/category-manager/index.js';
@@ -197,12 +197,12 @@ async function openCategoryManager() {
   });
   await components.page.waitForSelector('.cat-list .cat-row');
   // _wireSortableIn() (category-manager.ts) starts makeSortable() without
-  // awaiting its lazy import - on a cold vendor module the rows can render
+  // awaiting its lazy import - on a cold module the rows can render
   // before SortableJS is attached, so the drag below would land on nothing.
   const list = await components.page.$('.cat-list');
   await components.page.waitForFunction(
     async (el, path) => Boolean((await import(path)).default.get(el)),
-    {}, list, '/vendor/sortablejs/sortable.esm.min.js',
+    {}, list, SORTABLE_MODULE,
   );
 }
 

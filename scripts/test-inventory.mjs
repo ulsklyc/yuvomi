@@ -841,7 +841,7 @@ export function formatInventory(inv) {
 
 /** @param {string} name @param {string[]} targets the line a new text reader pastes into "suites" */
 export function entryLine(name, targets) {
-  return `  ${JSON.stringify(name)}: ${JSON.stringify({ class: 'V', sBlocks: 0, targets, fate: 'stays:<executed|contract|coupling|cascade>' })},`;
+  return `  ${JSON.stringify(name)}: ${JSON.stringify({ class: 'V', sBlocks: 0, targets, fate: 'stays:<executed|contract|coupling|cascade|tree-rule>' })},`;
 }
 
 /** @param {Inventory} inv spelling blocks, and suites that carry at least one */

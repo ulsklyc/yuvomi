@@ -307,6 +307,10 @@ function reminderPayload(reminder, locale, dateFormat) {
     body,
     url,
     tag: `reminder-${reminder.id}`,
+    // The row keeps its id when its time moves (#3734): the message for the new
+    // time replaces the one still on screen, and has to alert again. A time that
+    // was served is not sent twice, so nothing rings again for the same one.
+    renotify: true,
     priority: 'default',
   };
 }

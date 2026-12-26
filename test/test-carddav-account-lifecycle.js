@@ -6,29 +6,24 @@
  *        2. Es gab kein PUT auf Konten: ein rotiertes Passwort bedeutete löschen
  *           und neu anlegen, samt Verlust der Adressbuch-Auswahl.
  *        3. Sammelschalter „alle an/aus" fährt über dieselbe Toggle-Route.
+ *        Gefahren werden die Routen und der Sync-Lauf mit einem nachgestellten
+ *        CardDAV-Client. Was die Einstellungsseite daraus macht (Status, Ton,
+ *        gescheiterte Zeile, Sammelschalter, Kontoformular), misst
+ *        test:settings-sync-browser an der gezeichneten Karte.
  * Ausführen: node test/test-carddav-account-lifecycle.js
  */
 
-import os from 'node:os';
-import path from 'node:path';
 import fs from 'node:fs';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { createContactsMealsApp } from './contacts-meals-app.js';
-import { settingsLeafSource } from './page-files.js';
 
 let passed = 0, failed = 0;
-async function asyncTest(name, fn) {
+async function asyncTest(/** @type {string} */ name, /** @type {() => unknown} */ fn) {
   try { await fn(); console.log(`  ✓ ${name}`); passed++; }
   catch (err) { console.error(`  ✗ ${name}: ${err.message}`); failed++; }
 }
-function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
+function assert(/** @type {unknown} */ cond, /** @type {string} */ msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
 
 console.log('\n[CardDAV-Konto-Lebenszyklus] Bearbeiten, Sammelschalter, sichtbare Sync-Fehler\n');
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const pageSrc = settingsLeafSource('public/settings/pages/sync-contacts.ts');
-const serviceSrc = readFileSync(path.join(here, '..', 'server/services/cardav-sync.js'), 'utf8');
 
 import { freshTestDbPath } from './tmp-db.js';
 freshTestDbPath('cardav-lifecycle');
@@ -91,24 +86,66 @@ try {
       .run('Verein: 501 Not Implemented', '2026-07-19T09:10:22Z', accountId);
     const { status, body } = await jget(`${base}/accounts`);
     assert(status === 200, `Status ${status}`);
-    const acc = body.data.find((a) => a.id === accountId);
+    const acc = body.data.find((/** @type {{ id: number }} */ a) => a.id === accountId);
     assert(acc.lastError === 'Verein: 501 Not Implemented', `lastError: ${acc.lastError}`);
     assert(acc.lastErrorAt === '2026-07-19T09:10:22Z', 'lastErrorAt fehlt');
     assert(!('password' in acc), 'Passwort darf nicht ausgeliefert werden');
   });
 
-  await asyncTest('Der Sync-Service reicht die Fehlermeldung des Adressbuchs weiter', () => {
-    // Die Meldung muss den Abruf-Fehler verlassen, sonst kann sie niemand zeigen.
-    assert(/errorMessage: `\$\{label\}: \$\{err\.message\}`/.test(serviceSrc), 'errorMessage wird nicht zurückgegeben');
-    assert(/recordSyncOutcome\(accountId, failures\)/.test(serviceSrc), 'Teilfehler werden nicht festgehalten');
-    assert(/recordSyncOutcome\(accountId, \[err\.message\]\)/.test(serviceSrc), 'Totalausfall wird nicht festgehalten');
+  /** @typedef {{ url: string, name: string, cards: string[] | Error }} Book */
+  /**
+   * Ein CardDAV-Server mit diesen Adressbüchern: `cards` je Adressbuch, ein
+   * Error darin scheitert beim Abruf. Ohne Buch scheitert schon die Liste.
+   * @param {Book[]} books @param {string | null} [down]
+   */
+  const davServer = (books, down = null) => ({
+    createClient: async () => ({
+      fetchAddressBooks: async () => {
+        if (down) throw new Error(down);
+        return books.map(({ url, name }) => ({ url, displayName: name }));
+      },
+      fetchVCards: async (/** @type {{ addressBook: { url: string } }} */ { addressBook }) => {
+        const cards = books.find((b) => b.url === addressBook.url)?.cards ?? [];
+        if (cards instanceof Error) throw cards;
+        return cards.map((uid) => ({ url: `${addressBook.url}${uid}.vcf`, data: ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${uid}`, 'END:VCARD'].join('\r\n') }));
+      },
+    }),
+  });
+  const A = { url: 'https://dav.example.com/Contacts/a/', name: 'Familie', cards: ['anna'] };
+  const B = { url: 'https://dav.example.com/Contacts/b/', name: 'Verein', cards: new Error('501 Not Implemented') };
+  const shown = async () => {
+    const account = (await jget(`${base}/accounts`)).body.data.find((/** @type {{ id: number }} */ a) => a.id === accountId);
+    const books = (await jget(`${base}/accounts/${accountId}/addressbooks`)).body.data;
+    return { account, rows: Object.fromEntries(books.map((/** @type {{ name: string, lastError: string | null }} */ b) => [b.name, b.lastError])) };
+  };
+  const select = (/** @type {number} */ id, /** @type {number} */ enabled) => database.prepare('UPDATE carddav_addressbook_selection SET enabled = ? WHERE id = ?').run(enabled, id);
+
+  await asyncTest('Scheitert ein Adressbuch, steht der Fehler am Konto und an SEINER Zeile, die übrigen laufen durch', async () => {
+    database.prepare('UPDATE carddav_accounts SET last_error = NULL, last_error_at = NULL WHERE id = ?').run(accountId);
+    select(abIds[1], 1);
+    const result = /** @type {{ synced: number, errors: number }} */ (await CardDAVSync.syncAccount(accountId, davServer([A, B])));
+    assert(result.synced === 1 && result.errors === 1, `Ergebnis ${JSON.stringify(result)}`);
+    const { account, rows } = await shown();
+    assert(account.lastError === 'Verein: 501 Not Implemented', `lastError: ${account.lastError}`);
+    assert(!Number.isNaN(Date.parse(account.lastErrorAt)), 'lastErrorAt fehlt');
+    assert(rows.Verein === '501 Not Implemented' || rows.Verein === 'Verein: 501 Not Implemented', `Zeile Verein: ${rows.Verein}`);
+    assert(rows.Familie === null, 'das gelungene Adressbuch trägt einen Fehler');
   });
 
-  await asyncTest('Ein sauberer Lauf löscht die Fehlermeldung wieder', () => {
-    // NULL ist die Aussage „zuletzt lief alles durch" und muss aktiv gesetzt werden.
+  await asyncTest('Fällt der ganze Server aus, steht das am Konto', async () => {
+    let thrown = null;
+    try { await CardDAVSync.syncAccount(accountId, davServer([], 'HTTP 401')); } catch (err) { thrown = err; }
+    assert(thrown, 'der Lauf meldet Erfolg');
+    assert((await shown()).account.lastError === 'HTTP 401', 'Totalausfall wird nicht festgehalten');
+  });
+
+  await asyncTest('Ein sauberer Lauf löscht die Fehlermeldungen wieder', async () => {
     assert(row(accountId).last_error !== null, 'Vorbedingung: Fehler steht');
-    const src = serviceSrc.match(/function recordSyncOutcome[\s\S]*?\n}/)[0];
-    assert(/failures\.length[\s\S]*?: null/.test(src), 'leere Fehlerliste schreibt nicht NULL');
+    await CardDAVSync.syncAccount(accountId, davServer([A, { ...B, cards: ['bert'] }]));
+    const { account, rows } = await shown();
+    assert(account.lastError === null && account.lastErrorAt === null, `am Konto blieb ${account.lastError}`);
+    assert(rows.Verein === null, `an der Zeile blieb ${rows.Verein}`);
+    select(abIds[1], 0);
   });
 
   // ------------------------------------------------------------------
@@ -172,86 +209,23 @@ try {
     assert(enabledCount(accountId) === 0, 'nicht alle deaktiviert');
   });
 
-  await asyncTest('Die Seite bündelt die Sammelaktion in einem Durchlauf', () => {
-    assert(/Promise\.allSettled\(targets\.map/.test(pageSrc), 'Sammelaktion läuft nicht gebündelt');
-    assert(/settings\.enableAll/.test(pageSrc) && /settings\.disableAll/.test(pageSrc), 'Sammelschalter fehlen');
-    // Nur tatsächlich abweichende Einträge anfassen, nicht blind alle.
-    assert(/filter\(\(ab\) => Boolean\(ab\.enabled\) !== enable\)/.test(pageSrc), 'Sammelaktion filtert nicht auf Abweichungen');
-  });
-
-  // ------------------------------------------------------------------
-  // Frontend-Vertrag
-  // ------------------------------------------------------------------
-  await asyncTest('Die Karte zeigt Teilfehler statt „verbunden"', () => {
-    assert(/if \(account\.lastError\) return t\('settings\.syncPartiallyFailed'\)/.test(pageSrc), 'Status ignoriert lastError');
-    assert(/settings\.syncErrorDetail/.test(pageSrc), 'Fehlermeldung wird nicht gezeigt');
-  });
-
-  await asyncTest('Serverfehler und Einrichtungslücke tragen verschiedene Töne', () => {
-    // Beides amber machte die Seite zur Warnwand und lehrte, Amber zu ignorieren:
-    // „kein Adressbuch aktiviert" ist der erwartete Zustand einer frischen
-    // Einrichtung, ein 501 vom Server ist es nicht.
-    assert(/if \(account\.lastError\) return 'danger';/.test(pageSrc), 'Fehler ist nicht danger');
-    assert(/if \(count === 0\) return 'neutral';/.test(pageSrc), '0 Adressbücher ist nicht neutral');
-  });
-
-  await asyncTest('Der Fehler hängt an der Adressbuch-Zeile, nicht nur am Konto', () => {
-    const cols = database.prepare('PRAGMA table_info(carddav_addressbook_selection)').all().map((c) => c.name);
-    assert(cols.includes('last_error'), 'last_error je Adressbuch fehlt (Migration 93)');
-    assert(/recordAddressbookOutcome\(selAbook\.id, errorMessage \?\? null\)/.test(serviceSrc), 'Zeilen-Fehler wird nicht geschrieben');
-    assert(/last_error as lastError/.test(readFileSync(path.join(here, '..', 'server/routes/cardav.js'), 'utf8')), 'lastError wird nicht ausgeliefert');
-    assert(/caldav-calendar-item--failed/.test(pageSrc), 'gescheiterte Zeile wird nicht markiert');
-    // Bei einem Fehler ist die Liste die Antwort, nicht das Versteck.
-    assert(/addressbooks\.some\(\(ab\) => ab\.lastError\)/.test(pageSrc), 'Liste öffnet bei Fehler nicht');
-  });
-
-  await asyncTest('Serverfehler kommen als übersetzbarer Code, nicht als deutscher Klartext', () => {
-    const routerSrc = readFileSync(path.join(here, '..', 'server/routes/cardav.js'), 'utf8');
-    assert(!/Interner Fehler|nicht gefunden|existiert bereits/.test(routerSrc), 'deutsche Klartexte im Router');
-    assert(/errorCode: 'account_duplicate'|'account_duplicate'/.test(routerSrc), 'Konflikt-Code fehlt');
-    assert(/function errorMessage\(err\b/.test(pageSrc), 'Client übersetzt Fehlercodes nicht');
-    assert(/cardavErrorDuplicate/.test(pageSrc), 'Übersetzungsschlüssel fehlt');
-  });
-
-  await asyncTest('Passwort-Hinweise sind per aria-describedby mit dem Feld verknüpft', () => {
-    // Ohne die Verknüpfung hört ein Screenreader nur „Password, edit text, blank" -
-    // der Satz „leer lassen behält das Passwort" existiert für ihn dann nicht.
-    assert(/aria-describedby="\$\{isEdit \? 'cardav-password-keep ' : ''\}cardav-password-hint"/.test(pageSrc),
-      'aria-describedby fehlt am Passwortfeld');
-    assert(/id="cardav-password-keep"/.test(pageSrc), 'Keep-Hinweis ohne id');
-    assert(/id="cardav-password-hint"/.test(pageSrc), 'Provider-Hinweis ohne id');
-    // Die Vertrauensaussage gilt dem Formular, nicht dem Feld.
-    assert(/settings-form-note[\s\S]{0,120}cardavCredentialsTrustHint/.test(pageSrc),
-      'Vertrauenssatz hängt weiter am Passwortfeld');
-  });
-
-  await asyncTest('Der Konto-Fehler steht an der Statuszeile, nicht unter dem Button', () => {
-    assert(/statusEl\.insertAdjacentElement\('afterend', inlineError\)/.test(pageSrc),
-      'Fehler wird nicht hinter der Statuszeile eingesetzt');
-  });
-
-  await asyncTest('Buttons tragen drei Gewichte statt einem', () => {
-    assert(/syncBtn\.className = 'btn btn--secondary btn--sm'/.test(pageSrc), 'Sync nicht akzentuiert');
-    assert(/refreshBtn\.className = 'btn btn--ghost btn--sm'/.test(pageSrc), 'Refresh nicht still');
-    assert(/editBtn\.className = 'btn btn--ghost btn--sm'/.test(pageSrc), 'Edit nicht still');
-    // Genau ein gefüllter CTA auf der Seite - der Sync-Button ist es nicht.
-    assert(!/syncBtn\.className = 'btn btn--primary/.test(pageSrc), 'zweiter Primary je Karte');
-  });
-
-  await asyncTest('Toter CSS-Hook entfernt', () => {
-    assert(!/caldav-addressbooks-panel/.test(pageSrc), 'Klassenname ohne CSS-Regel wieder da');
-  });
-
-  await asyncTest('Abbrechen im Bearbeiten-Dialog läuft durch die Dirty-Guard', () => {
-    assert(/cardav-account-cancel'\)\?\.addEventListener\('click', \(\) => closeModal\(\)\)/.test(pageSrc),
-      'Cancel schließt weiterhin mit force');
-  });
-
-  await asyncTest('Bearbeiten-Dialog ist verdrahtet und admin-gated', () => {
-    assert(/function openAccountModal\(account, onDone\)/.test(pageSrc), 'gemeinsames Kontoformular fehlt');
-    assert(/api\.put\(`\/contacts\/cardav\/accounts\/\$\{account\.id\}`, payload\)/.test(pageSrc), 'PUT wird nicht gerufen');
-    assert(/user\?\.role === 'admin'[\s\S]{0,400}openAccountModal\(account, refresh\)/.test(pageSrc), 'Bearbeiten nicht admin-gated');
-    assert(/cardavPasswordKeepHint/.test(pageSrc), 'Hinweis zum leeren Passwortfeld fehlt');
+  await asyncTest('Jede Absage trägt einen Code, den die Seite übersetzt, und keinen deutschen Klartext', async () => {
+    const taken = { name: 'Doppelt', cardavUrl: 'https://dav.example.com/Contacts2/', username: 'demo-neu', password: 'x' };
+    const refusals = [
+      ['PUT', `accounts/${otherId}`, taken, 409, 'account_duplicate'],
+      ['PUT', 'accounts/999999', taken, 404, 'account_not_found'],
+      ['DELETE', 'accounts/999999', undefined, 404, 'account_not_found'],
+      ['POST', 'accounts/999999/sync', undefined, 404, 'account_not_found'],
+      ['POST', 'accounts/999999/test', undefined, 404, 'account_not_found'],
+      ['POST', 'accounts/999999/addressbooks/refresh', undefined, 404, 'account_not_found'],
+      ['PUT', 'addressbooks/999999', { enabled: true }, 404, 'addressbook_not_found'],
+      ['PUT', 'accounts/0', taken, 400, 'invalid_id'],
+    ];
+    for (const [method, path, body, status, code] of refusals) {
+      const res = await jsend(`${base}/${path}`, method, body);
+      assert(res.status === status && res.body?.errorCode === code, `${method} ${path}: ${res.status} ${JSON.stringify(res.body)}`);
+      assert(!/Interner|gefunden|existiert|Ungültig/.test(res.body.error), `${method} ${path}: ${res.body.error}`);
+    }
   });
 } finally {
   server.close();

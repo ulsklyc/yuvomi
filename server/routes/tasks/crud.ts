@@ -53,9 +53,11 @@ import {
   DOC_VISIBLE_SQL,
   loadTaskDocuments,
 } from './core.ts';
+import { detachSubtasks, subtasksOf } from './detach.ts';
 import {
   nextDueDateAfter,
   discardRecurrenceFollowup,
+  followupSource,
   spawnRecurrenceFollowup,
 } from './recurrence.ts';
 
@@ -966,6 +968,7 @@ export function registerTaskUpdateRoute(router: any) {
     let remindersRemovedOwn: Array<{ remind_at: string; sent: boolean }> = [];
     let updated: any;
     withTx(db.get(), () => {
+      const source = followupSource(task);
       // DAS DATUM GEHT, DIE ERINNERUNGEN GEHEN MIT (#2705, Trigger
       // trg_reminders_tasks_due_cleared, Migration 292). Gezaehlt wird vorher,
       // wie viele davon ANDEREN gehoeren: „Rueckgaengig" kann nur die eigene
@@ -1046,7 +1049,7 @@ export function registerTaskUpdateRoute(router: any) {
       // die Folgeinstanz muss dann genauso verschwinden wie beim Klick auf die
       // Checkbox (#650).
       if (task.status === 'done' && status !== 'done') {
-        undone = discardRecurrenceFollowup(task.id);
+        undone = discardRecurrenceFollowup(task.id, source);
       }
 
       // Nur was die Schreibarbeit unten braucht, liegt in der Transaktion: die
@@ -1114,15 +1117,19 @@ export function registerTaskDeleteRoute(router: any) {
     }
     // Loeschen ist der endgueltigste Eingriff in die Definition (#830).
     if (!mayEditTaskDefinition(victim, req)) return res.status(403).json(LOCKED_ERROR);
+    // Unteraufgaben gehen mit (CASCADE): eine, die diese Person einzeln nicht
+    // loeschen darf, haelt auch die Hauptaufgabe. Eine verborgene haelt sie
+    // nicht, die Absage verriete sie: sie bleibt als eigene Aufgabe stehen.
+    const { seen, hidden } = subtasksOf(db.get(), victim, req.authUserId || req.session.userId);
+    if (seen.some((sub: any) => !mayEditTaskDefinition(sub, req))) return res.status(403).json(LOCKED_ERROR);
 
-    const doomed = db.get().prepare(
-      `SELECT * FROM tasks WHERE (id = ? OR parent_task_id = ?) AND external_source = 'caldav'`
-    ).all(pathId(req), pathId(req));
-    const queued = doomed.reduce((n: number, row: any) => n + (queueTodoDeletion('tasks', row) ? 1 : 0), 0);
-
-    const result = db.get().prepare('DELETE FROM tasks WHERE id = ?').run(pathId(req));
-    if (result.changes === 0)
-      return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
+    const queued = withTx(db.get(), () => {
+      detachSubtasks(db.get(), victim, hidden);
+      const doomed = [victim, ...seen].filter((row: any) => row.external_source === 'caldav');
+      const count = doomed.reduce((n: number, row: any) => n + (queueTodoDeletion('tasks', row) ? 1 : 0), 0);
+      db.get().prepare('DELETE FROM tasks WHERE id = ?').run(victim.id);
+      return count;
+    });
     res.json({ ok: true });
 
     if (queued) pushToCalDAV('Löschung');

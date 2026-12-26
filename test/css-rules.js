@@ -10,7 +10,7 @@
  * Kommentare gestrippt, At-Bloecke aufgeloest, `at` traegt die Kette der
  * bedingenden At-Praeambeln (@media, @supports, @container, @scope), in denen die
  * Regel steht (leer auf der Basisebene), `layer` den Namen ihrer Kaskadenschicht
- * (`legacy`, verschachtelt `a.b`; leer ausserhalb jeder Schicht).
+ * (`pages`, verschachtelt `a.b`; leer ausserhalb jeder Schicht).
  *
  * VIER FALLEN STECKEN IN SEINER GESCHICHTE, die ersten drei in Runde 6
  * bezahlt, und alle vier mit einem gruenen Guard darueber:
@@ -48,7 +48,8 @@
  *    Browser.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
+
 const AT_RULES_WITH_RULES = /^@(?:media|supports|container|layer|scope)\b/;
 
 /**
@@ -64,7 +65,7 @@ function firstNonSpace(src, i) {
   return j;
 }
 
-function literalEnd(src, i) {
+export function literalEnd(src, i) {
   const ch = src[i];
   // Ein Backslash ausserhalb eines Strings maskiert das naechste Zeichen:
   // `.foo\"bar` ist ein Selektor, kein Stringanfang.
@@ -93,7 +94,7 @@ function literalEnd(src, i) {
 }
 
 /** Die Quelle ohne Kommentare - ein Kommentarzeichen in einem String bleibt stehen. */
-function stripComments(css) {
+export function stripComments(css) {
   let out = '';
   let i = 0;
   while (i < css.length) {
@@ -114,8 +115,8 @@ function stripComments(css) {
 
 export function* eachRule(css) {
   const src = stripComments(css);
-  // Every open block: an @layer is no condition (phase 4, D1 wraps every sheet in
-  // `@layer legacy`), so it goes to `layer`, not to `at` - a rule at the base level of its
+  // Every open block: an @layer is no condition (every sheet stands in
+  // one, phase 4 D1), so it goes to `layer`, not to `at` - a rule at the base level of its
   // layer still applies everywhere, and the guards that ask for the base level keep asking.
   /** @type {{ layer: boolean, preamble: string }[]} */
   const blocks = [];
@@ -198,4 +199,14 @@ export function globalHiddenRule() {
   const reset = readFileSync(new URL('../public/styles/reset.css', import.meta.url), 'utf8');
   return [...eachRule(reset)].some((r) => r.selector.trim() === '[hidden]:not([hidden="until-found"])'
     && !r.at.length && /display:\s*none\s*!important/.test(r.body));
+}
+
+/**
+ * The declarations at the base level of a sheet's `:root`, one text. tokens.css spells its
+ * `:root` once a part (colors, scale, glass); a reader that takes the first block sees a third.
+ * @param {string} css
+ * @returns {string}
+ */
+export function rootBody(css) {
+  return [...eachRule(css)].filter((rule) => !rule.at.length && rule.selector.trim() === ':root').map((rule) => rule.body).join('\n');
 }

@@ -739,7 +739,7 @@ test('Verdrahtung: nach dem Verlassen der Seite haengt kein Hoerer mehr am Fenst
 // --------------------------------------------------------------------------
 
 test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt sein Gruen ab', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
@@ -1226,6 +1226,9 @@ test('Persoenliches: die Glocke der Shell fragt ueber einer Wand die Haushaltsfa
   // die Mikrotasks der Glocke ablaufen lassen (sonst ein Wettlauf, z. B. unter Windows).
   const inflight = [];
   const settle = async () => {
+    // Die Glocke fragt erst einen Mikrotask nach refresh() (fetchPendingReminders):
+    // ohne diesen Schritt ist die Liste noch leer, und gewartet wird auf nichts.
+    await new Promise((resolve) => setImmediate(resolve));
     await Promise.allSettled(inflight.splice(0));
     for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
   };

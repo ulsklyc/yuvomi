@@ -58,6 +58,13 @@ function reset() {
   connect();
 }
 
+/** Die Kalender, die der Termin-Dialog anbietet: nur ein eingeschalteter wird als neues Ziel angenommen. */
+function offer(/** @type {string[]} */ ...calendarIds) {
+  db.prepare('DELETE FROM google_calendar_selection').run();
+  const add = db.prepare('INSERT INTO google_calendar_selection (calendar_id, name, enabled) VALUES (?, ?, 1)');
+  for (const id of calendarIds) add.run(id, id);
+}
+
 let seq = 0;
 /**
  * Legt ein aus Google stammendes (bzw. dorthin gespiegeltes) Event an.
@@ -1200,6 +1207,7 @@ test('PUT /:id markiert nicht, wenn sich kein gespiegeltes Feld ändert', async 
 
 test('PUT /:id merkt einen gewechselten Zielkalender als Umzug vor', async () => {
   reset();
+  offer('primary', 'fam@g');
   const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-put-move', target: 'primary' });
 
@@ -1215,6 +1223,7 @@ test('PUT /:id nimmt einen wartenden Umzug zurück, wenn wieder der eigene Kalen
   // Der ganze Weg über die Route: nur wenn sie das gewählte Ziel mitschreibt und
   // den Stand davor übergibt, kann die Rücknahme überhaupt erkannt werden.
   reset();
+  offer('primary', 'fam@g');
   const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-put-undo', target: 'primary' });
 
@@ -1336,6 +1345,7 @@ test('ein Umzug, der während des Patches vorgemerkt wird, bleibt stehen', async
 
 test('ein weiterer Umzug während des Umzugs bleibt vorgemerkt', async () => {
   reset();
+  offer('primary', 'fam@g', 'work@g');
   const event = seedMirrored('gev-move-in-move');
   await put(event.id, { target_google_calendar_id: 'fam@g' });
 
@@ -1366,6 +1376,7 @@ test('ein Rückweg in die Quelle während des Umzugs wird als neuer Umzug vorgem
   // sieht im Rückweg dorthin deshalb keinen Umzug und lässt die alte Vormerkung
   // stehen - nach dem Umzug läge der Termin im Ziel, gewählt ist die Quelle.
   reset();
+  offer('primary', 'fam@g', 'work@g');
   const event = seedMirrored('gev-move-back');
   await put(event.id, { target_google_calendar_id: 'fam@g' });
 
@@ -1444,6 +1455,7 @@ test('ein Zwischenziel während des Umzugs verfällt, wenn der Patch wieder aufs
   // Quelle), während des Patches wieder fam@g. Dort liegt der Termin inzwischen, die
   // Route merkt nichts vor und kann work@g nicht zurücknehmen.
   reset();
+  offer('primary', 'fam@g', 'work@g');
   const event = seedMirrored('gev-move-detour');
   await put(event.id, { title: 'Umbenannt', target_google_calendar_id: 'fam@g' });
 
@@ -1467,6 +1479,7 @@ test('ein Zwischenziel während des Umzugs verfällt, wenn der Patch wieder aufs
 test('eine Bearbeitung während des Umzugs bekommt beim scheiternden Patch ihre eigenen Versuche', async () => {
   // Der Umzug stand auf seinem letzten Versuch; die Bearbeitung setzt den Zähler zurück.
   reset();
+  offer('primary', 'fam@g', 'work@g');
   const event = seedMirrored('gev-move-budget');
   await put(event.id, { target_google_calendar_id: 'fam@g' });
   db.prepare('UPDATE calendar_events SET outbound_attempts = ? WHERE id = ?')
@@ -1492,6 +1505,7 @@ test('ein während des Patches gewählter und wieder verworfener Umzug verfällt
   // Ohne Umzug in diesem Lauf: work@g wird vorgemerkt, dann wieder der Kalender
   // gewählt, in dem der Termin liegt. Die Route kann die Vormerkung nicht zurücknehmen.
   reset();
+  offer('primary', 'fam@g', 'work@g');
   const event = seedMirrored('gev-patch-detour');
   await put(event.id, { title: 'Umbenannt' });
 
@@ -3514,6 +3528,7 @@ test('#2136: ein Ratenlimit beim Metadaten-Abruf hält auch die Termine anderer 
 
 test('#2136: ein Umzug, dessen Ziel während der Absage wechselt, hält den Durchgang trotzdem an', async () => {
   reset();
+  offer('primary', 'fam@g', 'work@g');
   const event = seedMirrored('gev-stop-move-retarget');
   await put(event.id, { target_google_calendar_id: 'fam@g' });
   const later = seedDirty({ title: 'Danach' }, 'gev-stop-move-later');

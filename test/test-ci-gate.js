@@ -8,14 +8,18 @@
  *        Jobs unter einem festen Namen.
  * Gehalten wird: jeder Job in ci.yml steht in `needs` des Gates oder mit Grund
  *        in NOT_IN_GATE, der Name bleibt, und das Skript des Gates laeuft hier
- *        wirklich - gruen nur, wenn jedes Ergebnis `success` ist.
+ *        wirklich - gruen nur, wenn jedes Ergebnis `success` ist. Der Job
+ *        `renderer-browser` faehrt nach einer roten Suite die uebrigen weiter
+ *        und ist am Ende rot.
  * Ausfuehren: node --test test/test-ci-gate.js
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+import { tempDir } from './tmp-dir.js';
 
 const source = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
 
@@ -65,4 +69,33 @@ test('das Skript des Gates ist nur gruen, wenn jedes Ergebnis success ist', (t) 
     assert.notEqual(run({ test: 'success', lint: result }).status, 0, `${result} ging als gruen durch`);
   }
   assert.notEqual(run({}).status, 0, 'ein leeres Ergebnis ging als gruen durch');
+});
+
+test('renderer-browser faehrt jede Suite, auch nach einer roten, und ist dann rot', () => {
+  const at = jobsSection.search(/^ {2}renderer-browser:/m);
+  const job = jobsSection.slice(at, jobsSection.indexOf('\n  page-golden:', at));
+  const script = job.match(/^ {8}run: \|\n((?: {10}.*\n?)+)/m)?.[1].replace(/^ {10}/gm, '');
+  assert.ok(script, 'run-Block der Suiten nicht gefunden');
+  const suites = [...script.matchAll(/\btest:[\w-]+/g)].map((m) => m[0]);
+  assert.ok(suites.length >= 19, `nur ${suites.length} Suiten gelesen`);
+  const dir = tempDir('yuvomi-ci-suites-');
+  try {
+    // Attrappe von npm: schreibt mit, was sie fahren soll, und ist fuer RED rot.
+    writeFileSync(join(dir, 'npm'), '#!/bin/sh\necho "ran $*"\nfor last; do :; done\ncase " $RED " in *" $last "*) exit 1;; esac\n');
+    chmodSync(join(dir, 'npm'), 0o755);
+    /** @param {string[]} red */
+    const run = (red) => {
+      const r = spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`, RED: red.join(' ') } });
+      return { status: r.status, out: r.stdout, ran: [...r.stdout.matchAll(/^ran run --ignore-scripts (\S+)$/gm)].map((m) => m[1]) };
+    };
+    const green = run([]);
+    assert.deepEqual([green.status, green.ran], [0, suites]);
+    const red = [suites[0], suites[suites.length - 1]];
+    const some = run(red);
+    assert.deepEqual(some.ran, suites, 'nach einer roten Suite liefen die uebrigen nicht');
+    assert.equal(some.status, 1, 'der Job ist trotz roter Suiten gruen');
+    assert.match(some.out, new RegExp(`^::error::.*${red.join(' ')}$`, 'm'), 'die roten Suiten stehen nicht gesammelt am Ende');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
