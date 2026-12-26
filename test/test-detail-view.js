@@ -286,7 +286,7 @@ test('jeder Weg zu einer bestehenden Aufgabe führt in die Detailansicht', async
   // Einstieg soll diesen Test rot machen, damit jemand entscheidet, wohin er
   // führt. Beim Verlauf (#791) hat er genau das getan.
   //
-  // Liste + Detail (2026-09-26): Listenzeile, Stift und Deep-Link laufen unter
+  // Liste + Detail (2026-09-26): Listenzeile und Deep-Link laufen unter
   // der Schwelle ueber EINEN Weg (`openTaskSheet`, zugleich `openNarrow` des
   // Bausteins); ab der Schwelle zeichnet `renderTaskPane` dieselbe Ansicht in
   // die Detailspalte - mit `{ pane }`, also nicht als Sheet.
@@ -295,17 +295,18 @@ test('jeder Weg zu einer bestehenden Aufgabe führt in die Detailansicht', async
   // Aufruf mehr, er geht durch denselben Baustein (`openHistoryEntry` ->
   // `taskMd.open`, darunter `openTaskSheet`) - daher einer weniger.
   const detailCalls = [...src.matchAll(/^\s+(?:taskHooks\.)?openTaskView!?\(task, reminder, container\);$/gm)];
-  assert.equal(detailCalls.length, 3, 'Kanban, Wischen und openTaskSheet (Listenzeile/Stift/Deep-Link/Verlauf)');
+  assert.equal(detailCalls.length, 3, 'Kanban, Wischen und openTaskSheet (Listenzeile/Deep-Link/Verlauf)');
   assert.match(src, /function openHistoryEntry\(id[^,]*, trigger[^,]*, container[^)]*\) \{\n  if \((?:taskState\.)?taskMd\) (?:taskState\.)?taskMd\.open\(id, trigger\);\n  else (?:taskHooks\.)?openTaskSheet!?\(id, container\);/,
     'der Verlauf fuehrt ueber den Baustein bzw. openTaskSheet in dieselbe Ansicht');
   assert.match(src, /openTaskView\(task, reminder, container, \{ pane: body \}\)/,
     'die Detailspalte zeigt dieselbe Leseansicht, nicht eine eigene');
 
-  // Übrig bleibt genau ein openTaskModal-Aufruf: der FAB für neue Aufgaben.
-  // Die Definition darüber trägt Defaults (`= {}`) und zählt nicht mit.
+  // Two calls open the form directly: the FAB for a new task, and "Edit" in the
+  // row menu, which names the form (#3736). The definition carries defaults
+  // (`= {}`) and does not count.
   const modalCalls = [...src.matchAll(/^\s+openTaskModal\(\{.*\}, container\);$/gm)];
-  assert.equal(modalCalls.length, 1, 'nur der Anlege-Pfad öffnet noch direkt das Formular');
-  assert.match(src, /openTaskModal\(\{ users: state\.users \}, container\)/, 'und zwar ohne task');
+  assert.equal(modalCalls.length, 2, 'only creating and "Edit" in the row menu open the form directly');
+  assert.match(src, /openTaskModal\(\{ users: state\.users \}, container\)/, 'creating passes no task');
 });
 
 test('die Wisch-Geste heißt Ansehen, nicht Bearbeiten', async () => {
