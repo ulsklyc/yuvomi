@@ -31,8 +31,8 @@ function injectStyles() {
   if (stylesInjected) return;
   stylesInjected = true;
   const style = document.createElement('style');
-  // In the legacy layer like every app stylesheet (phase 4, D1): an unlayered rule would beat them all.
-  style.textContent = `@layer legacy {
+  // In the layer of the shared parts, like every app stylesheet in one (phase 4, D1): an unlayered rule would beat them all.
+  style.textContent = `@layer components {
 .avatar-crop-dialog {
   /* Tafel, Grund und Bewegung: .dialog-surface (layout.css, D7). */
   max-width: 360px;

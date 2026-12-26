@@ -1482,6 +1482,7 @@
         "errorCalendarOrderChanged": "W międzyczasie kalendarze się zmieniły.",
         "errorDeleteFeedAdminOnly": "Ten kalendarz jest eksportowany. Usunąć go może tylko administrator.",
         "errorEventGone": "To wydarzenie już nie istnieje.",
+        "errorForeignOccurrence": "To zmienione wydarzenie należy do serii w synchronizowanym kalendarzu i nie można go tu usunąć osobno. Usuń je w kalendarzu, z którego pochodzi.",
         "errorSelectedCalendarGone": "Wybrany kalendarz już nie istnieje.",
         "errorMoveTargetSame": "Wybierz inny kalendarz, do którego przeniesione zostaną wydarzenia.",
         "errorSeriesNoOccurrence": "Przy tym powtarzaniu od daty rozpoczęcia nie byłoby ani jednego wydarzenia.",

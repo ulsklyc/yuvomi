@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* ================================================================
    DER AUSWAHLKREIS - Mehrfachauswahl in einer Liste (Aufgaben seit R7,
    Kontakte und Dokumente seit R8 H14). Ein Knopf mit `aria-pressed` und

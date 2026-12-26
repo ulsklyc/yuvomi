@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "A naptárak időközben megváltoztak.",
         "errorDeleteFeedAdminOnly": "Ez a naptár exportálva van. Csak egy rendszergazda törölheti.",
         "errorEventGone": "Ez az esemény már nem létezik.",
+        "errorForeignOccurrence": "Ez a módosított esemény egy szinkronizált naptár sorozatához tartozik, ezért itt önmagában nem törölhető. Törölje abban a naptárban, amelyből származik.",
         "errorSelectedCalendarGone": "A kiválasztott naptár már nem létezik.",
         "errorMoveTargetSame": "Válasszon másik naptárat, ahova áthelyezi az eseményeket.",
         "errorSeriesNoOccurrence": "Ezzel az ismétléssel a kezdő dátumtól egyetlen esemény sem lenne.",
