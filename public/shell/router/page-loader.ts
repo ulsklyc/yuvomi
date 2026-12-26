@@ -29,6 +29,21 @@ const moduleCache = new Map<string, PageModule>();
 const PAGE_LOADERS = import.meta.glob('../../pages/*/index.ts');
 
 let _pageUrls: Record<string, string> | null = null;
+let _pageImports: { files?: string[]; pages?: Record<string, number[]> } | null = null;
+
+/** The chunks a page chunk imports statically and the start does not already load (#yuvomi-page-imports). */
+function pageImportUrls(pagePath: string): string[] {
+  if (_pageImports === null) {
+    try {
+      _pageImports = JSON.parse(document.getElementById('yuvomi-page-imports')?.textContent || '{}');
+    } catch {
+      _pageImports = {};
+    }
+  }
+  const named = Object.prototype.hasOwnProperty.call(_pageImports?.pages ?? {}, pagePath) ? _pageImports?.pages?.[pagePath] ?? [] : [];
+  // DOM text that ends up in `link.href`: only a chunk under /assets/, as in pageModuleUrl().
+  return named.map((at) => _pageImports?.files?.[at] ?? '').filter((url) => /^\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/.test(url));
+}
 
 // Vite replaces `import.meta.env.DEV` with a constant; in Node (tests) it is absent.
 const VITE_DEV_SERVER = Boolean(import.meta.env?.DEV);
@@ -124,6 +139,20 @@ export async function importPage(pagePath: string): Promise<PageModule> {
 // --------------------------------------------------------
 const _prefetchedPages = new Set<string>();
 const _prefetchedStyles = new Set<string>();
+const _prefetchedChunks = new Set<string>();
+
+/** The page's static imports, each once: pages share most of them. */
+function preloadPageImports(pagePath: string, priority: 'high' | 'low' | null) {
+  for (const url of pageImportUrls(pagePath)) {
+    if (_prefetchedChunks.has(url)) continue;
+    _prefetchedChunks.add(url);
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = url;
+    if (priority) link.fetchPriority = priority;
+    document.head.appendChild(link);
+  }
+}
 
 export function prefetchRoute(path: string | null | undefined, { now = false, priority = null }: { now?: boolean; priority?: 'high' | 'low' | null } = {}) {
   if (!path) return;
@@ -145,9 +174,11 @@ export function prefetchRoute(path: string | null | undefined, { now = false, pr
     // bleibt es beim Standard (Modern-Web-Guidance-Audit, Befund 11). Die
     // statischen Importe der Seite holt Chrome dabei nicht mit (gemessen:
     // 15 Seitenmodule, alle `Low`, keine Abhaengigkeit); die kommen erst
-    // beim Aufruf.
+    // beim Aufruf. Deshalb nennt der Build sie (#yuvomi-page-imports) und sie
+    // werden mit derselben Prioritaet einzeln vorgeladen.
     if (priority) link.fetchPriority = priority;
     document.head.appendChild(link);
+    preloadPageImports(route.page, priority);
   }
 
   const cssHref = route.style || (route.module && !route.thirdPartyModule ? `/styles/${route.module}.css` : null);

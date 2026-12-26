@@ -23086,6 +23086,7 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
     assert.ok(start >= 0, `${head} nicht gefunden`);
     return router.slice(start, router.indexOf('\n}\n', start) + 3);
   };
+  /** @type {any[]} */
   const links = [];
   const env = {
     document: { createElement: () => ({}), head: { appendChild: (l) => links.push(l) } },
@@ -23095,6 +23096,8 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
     assetUrl: (/** @type {string} */ path) => path,
     // Im Build die gehashte Datei aus #yuvomi-page-urls (shell/router/page-loader.ts).
     pageModuleUrl: (/** @type {string} */ page) => `/assets${page}`,
+    // What each page imports statically (#yuvomi-page-imports); the two share one chunk.
+    pageImportUrls: (/** @type {string} */ page) => ['/assets/shared.js', `/assets${page}.part.js`],
     shellStale: false,
     navItems: () => [{ path: '/tasks' }, { path: '/notes' }],
     routerState: { currentPath: '/' },
@@ -23106,13 +23109,18 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
   const make = new Function(...Object.keys(env), `
     const _prefetchedPages = new Set();
     const _prefetchedStyles = new Set();
+    const _prefetchedChunks = new Set();
+    ${fn('function preloadPageImports(')}
     ${fn('function prefetchRoute(')}
     ${fn('function warmPrimaryRoutes(')}
     return { prefetchRoute, warmPrimaryRoutes };`);
   const { prefetchRoute, warmPrimaryRoutes } = make(...Object.values(env));
   warmPrimaryRoutes();
-  const warm = links.filter((l) => l.rel === 'modulepreload');
+  const warm = links.filter((l) => l.rel === 'modulepreload' && /\/pages\/\w+\.js$/.test(l.href));
   assert.equal(warm.length, 2, 'beide Hauptziele vorgewaermt');
+  const imports = links.filter((l) => l.rel === 'modulepreload' && !warm.includes(l));
+  assert.deepEqual(imports.map((l) => l.href), ['/assets/shared.js', '/assets/pages/tasks.js.part.js', '/assets/pages/notes.js.part.js'], 'their imports too, a shared one once');
+  assert.ok(imports.every((l) => l.fetchPriority === 'low'), 'at low priority as well');
   assert.deepEqual(warm.map((l) => l.href), ['/assets/pages/tasks.js', '/assets/pages/notes.js'], 'vorgewaermt wird die gebaute Datei, nicht der Quellpfad (der liefert im Build index.html)');
   assert.deepEqual(warm.map((l) => l.fetchPriority), ['low', 'low'], 'das Vorwaermen im Leerlauf laedt mit niedriger Prioritaet');
   links.length = 0;

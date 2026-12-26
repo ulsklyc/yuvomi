@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **A start no longer asks the server for files that did not change.** Stylesheets, start scripts
   and language files now have an address that changes with their content, so the browser keeps them
-  until a release changes them.
+  until a release changes them. A page you open for the first time also waits less: what it needs
+  is fetched ahead while the app is idle.
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
   sign-in was turned on. With an older passkey the code is still asked; remove it and add it again

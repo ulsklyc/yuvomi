@@ -250,11 +250,38 @@ export function isPageEntry(pathBelowPages: string): boolean {
 }
 
 /**
+ * For every page the chunks its chunk imports statically, directly or through
+ * others, without those in `loaded` (the files index.html names). Files once,
+ * pages as indexes into them: the pages share most of them.
+ */
+export function pageImports(
+  pages: Readonly<Record<string, string>>,
+  importsOf: (file: string) => readonly string[],
+  loaded: ReadonlySet<string>,
+): { files: string[]; pages: Record<string, number[]> } {
+  const perPage = Object.entries(pages).map(([page, entry]) => {
+    const seen = new Set([entry]);
+    for (const file of seen) for (const dep of importsOf(file)) seen.add(dep);
+    seen.delete(entry);
+    return [page, [...seen].filter((file) => !loaded.has(file)).sort()] as const;
+  });
+  const files = [...new Set(perPage.flatMap(([, deps]) => deps))].sort();
+  const at = new Map(files.map((file, index) => [file, index]));
+  return {
+    files: files.map((file) => `/${file}`),
+    pages: Object.fromEntries(perPage.map(([page, deps]) => [page, deps.map((file) => at.get(file)!)])),
+  };
+}
+
+/**
  * Versioned addresses for the stylesheets, classic scripts and locale files of
  * dist/index.html (file-versions.ts), and two additions read from the finished bundle:
  *   - `#yuvomi-page-urls`: the table "source path of a page -> built file". The
  *     router uses it only for `modulepreload`; loading a page goes through
  *     `import.meta.glob`. A JSON block is data, not a script: no CSP hash needed.
+ *   - `#yuvomi-page-imports`: per page, the chunks it imports statically that the
+ *     start does not load itself (`pageImports`), so warming a page also brings
+ *     what it waits for when it is opened.
  *   - the start page (the overview) and its static imports as modulepreload with
  *     `fetchpriority="low"`, after the links Vite writes for the shell. That is
  *     the start chain index.html carried by hand before the build (Critique
@@ -296,6 +323,9 @@ export function indexHtmlPlugin(publicDir: string, startPage: string): Plugin {
             if (!seen.has(dep)) { seen.add(dep); queue.push(dep); }
           }
         }
+        const entries = Object.fromEntries(Object.entries(sorted).map(([page, url]) => [page, url.slice(1)]));
+        const imports = pageImports(entries, (file) => byFile.get(file)?.imports ?? [], new Set([...already, ...order] as string[]));
+
         return {
           html: versionHtml(html, versionedBuildFiles(publicDir)),
           tags: [
@@ -308,6 +338,12 @@ export function indexHtmlPlugin(publicDir: string, startPage: string): Plugin {
               tag: 'script',
               attrs: { type: 'application/json', id: 'yuvomi-page-urls' },
               children: jsonForHtml(sorted),
+              injectTo: 'head' as const,
+            },
+            {
+              tag: 'script',
+              attrs: { type: 'application/json', id: 'yuvomi-page-imports' },
+              children: jsonForHtml(imports),
               injectTo: 'head' as const,
             },
           ],
