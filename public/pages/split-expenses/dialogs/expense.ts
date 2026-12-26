@@ -23,11 +23,11 @@ import { state, splitHooks, splitState } from '../state.ts';
 import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly, subcategoryLabel, wireSubcategory } from '../common.ts';
 import { rememberGroup } from '../last-group.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
-import { loadGroupData, pendingExpenseDeletes, refreshDashboard } from '../data.ts';
+import { loadGroupData, loadGroups, pendingExpenseDeletes, refreshDashboard, showGroup } from '../data.ts';
 import { collectSplitPayload, decimalString, drawParticipantRows, editedExpenses, fillPayerSelect, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireParticipantRows, wireSplitFields } from './split-form.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openGroupModal } from './group.ts';
-import type { ExpenseDraft, SplitExpense, SplitGroup, SplitPrefill } from '../types.ts';
+import type { ExpenseDraft, SplitExpense, SplitGroup, SplitMember, SplitPrefill } from '../types.ts';
 
 /**
  * Die Zeilen der Leseansicht einer Ausgabe (#1265 P7): was der
@@ -89,7 +89,12 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
     return;
   }
   if (!state.activeGroupId) return openGroupModal();
-  let group = state.groups.find((g) => g.id === state.activeGroupId)!;
+  // The groups and members this dialog was opened with; the page behind may load others.
+  const offered = state.groups;
+  let members = state.groupMembers;
+  const active = offered.find((g) => g.id === state.activeGroupId);
+  if (!active) return;
+  let group = active;
   const isEdit = Boolean(expense && expense.id);
   // Eine Vorbelegung aus dem Budget (#1057) verhaelt sich wie eine NEUE Ausgabe,
   // deren Felder schon ausgefuellt sind - nicht wie eine bearbeitete.
@@ -115,7 +120,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
   // niemand uebrig, faellt es auf die Standard-Aufteilung zurueck statt auf
   // eine Ausgabe ohne Beteiligte.
   const prefilled = () => {
-    const ids = prefill?.participantIds?.filter((id) => state.groupMembers.some((m) => Number(m.id ?? m.user_id) === Number(id))) ?? [];
+    const ids = prefill?.participantIds?.filter((id) => members.some((m) => Number(m.id ?? m.user_id) === Number(id))) ?? [];
     return ids.length ? ids : null;
   };
   const selectedIds = isEdit ? (expense!.splits || []).map((s) => s.user_id) : prefilled();
@@ -142,7 +147,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
     initialFocus: isEdit ? 'edit' : 'first-field',
     mount: dialogBody(html`
       <form id="split-expense-form" class="split-form" novalidate>
-        ${askGroup ? html`<label class="form-field"><span class="form-label">${t('splitExpenses.groupLabel')}</span><select class="form-input" id="split-handover-group">${state.groups.map((g) =>
+        ${askGroup ? html`<label class="form-field"><span class="form-label">${t('splitExpenses.groupLabel')}</span><select class="form-input" id="split-handover-group">${offered.map((g) =>
           html`<option value="${g.id}" ?selected=${g.id === group.id}>${g.name}</option>`)}</select></label>` : nothing}
         <div class="form-field">
           <label class="form-label" for="split-amount">${t('splitExpenses.amount')}${foreign(REQUIRED_MARK)}</label>
@@ -204,10 +209,11 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
       if (isEdit) editedExpenses.set(panel, expense as SplitExpense);
       wireSplitFields(panel, '#split-expense-form');
       wireSubcategory(panel, expense?.budget_category ?? null, expense?.budget_subcategory ?? null);
-      const groupSelect = wireHandoverGroup(panel, (chosen) => {
+      const groupSelect = wireHandoverGroup(panel, offered, (chosen, itsMembers) => {
         group = chosen;
+        members = itsMembers;
         drawParticipantRows(panel.querySelector<HTMLElement>('#split-participants-mount')!,
-          groupMemberCheckboxes(prefilled(), defaultSplitValues(group)));
+          groupMemberCheckboxes(prefilled(), defaultSplitValues(group), members));
       });
       panel.querySelector('#split-delete-expense')?.addEventListener('click', async () => {
         if (readOnly()) return;
@@ -258,7 +264,8 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         const { participants, splits } = collectSplitPayload(form);
         // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
         const payload: Record<string, unknown> = { ...data, payer_id: Number(data.payer_id), participants, splits };
-        const groupId = groupSelect ? Number(groupSelect.value) : state.activeGroupId!;
+        // The group of this dialog, not the one the page behind may have gone to.
+        const groupId = group.id;
         const dialog = captureModalContext();
         // A new expense is sent once at a time, and a failed one can be sent again (#2592).
         const save = panel.querySelector<HTMLButtonElement>('#split-save-expense')!;
@@ -304,6 +311,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
         const ownDialog = isOwnModalOpen(dialog);
         closeModal({ force: true, context: dialog });
+        if (groupSelect) await pageToGroup(groupId, members);
         await refreshDashboard();
         await loadGroupData();
         splitHooks.renderAll!({ motion: true });
@@ -316,50 +324,34 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
 /**
  * The group field of the handover from the budget (#2592): another group brings
  * its members, payer and default split. Save stays off until they are there; if
- * they cannot be loaded, the dialog and the page behind it stay with the group before.
- * Returns the field, or null in a dialog without one.
+ * they cannot be loaded, the dialog stays with the group before. The page behind
+ * keeps its own group until the expense is saved, so its loads and this one
+ * never meet. Returns the field, or null in a dialog without one.
  */
-function wireHandoverGroup(panel: HTMLElement, redrawParticipants: (group: SplitGroup) => void) {
+function wireHandoverGroup(panel: HTMLElement, offered: SplitGroup[], redrawParticipants: (group: SplitGroup, members: SplitMember[]) => void) {
   const select = panel.querySelector<HTMLSelectElement>('#split-handover-group');
-  let shown = { activeGroupId: state.activeGroupId, groupMembers: state.groupMembers, category: state.category };
-  const offered = state.groups;
-  let turn = 0;
+  let shown = select?.value ?? '';
+  let request = 0;
   select?.addEventListener('change', async () => {
     const save = panel.querySelector<HTMLButtonElement>('#split-save-expense')!;
-    const groupId = Number(select.value);
+    const group = offered.find((g) => g.id === Number(select.value))!;
+    const own = ++request;
     save.disabled = true;
-    // The page's list may be replaced while this loads (search, filter): the group is the one chosen here.
-    const group = state.groups.find((g) => g.id === groupId) ?? offered.find((g) => g.id === groupId)!;
-    const mine = ++turn;
-    for (;;) {
-      state.activeGroupId = groupId;
-      state.groupMembers = [];
-      const load = loadGroupData();
-      const generation = splitState._activityGeneration;
-      let failure: { err: unknown } | null = null;
-      try {
-        await load;
-      } catch (err) {
-        failure = { err };
-      }
-      // A later choice counts instead, even one of the same group.
-      if (mine !== turn) return;
-      if (generation !== splitState._activityGeneration) {
-        // The page behind has loaded in between and dropped this answer: ask again.
-        if (!select.isConnected) return;
-        continue;
-      }
-      if (!failure) break;
-      showToast(errorSentence(failure.err), 'danger');
-      Object.assign(state, shown);
-      select.value = String(shown.activeGroupId);
+    let members: SplitMember[];
+    try {
+      members = (await api.get(`/split-expenses/groups/${group.id}/members`)).data || [];
+    } catch (err) {
+      // A later choice counts instead, and a closed dialog has nothing to say.
+      if (own !== request || !select.isConnected) return;
+      showToast(errorSentence(err), 'danger');
+      select.value = shown;
       save.disabled = false;
       return;
     }
-    shown = { activeGroupId: groupId, groupMembers: state.groupMembers, category: state.category };
-    splitHooks.renderAll!();
-    fillPayerSelect(panel.querySelector<HTMLSelectElement>('[name="payer_id"]')!, state.groupMembers, state.user?.id);
-    redrawParticipants(group);
+    if (own !== request) return;
+    shown = String(group.id);
+    fillPayerSelect(panel.querySelector<HTMLSelectElement>('[name="payer_id"]')!, members, state.user?.id);
+    redrawParticipants(group, members);
     const method = panel.querySelector<HTMLSelectElement>('[name="split_method"]')!;
     method.value = group.default_split_method || 'equal';
     wireParticipantRows(panel);
@@ -367,4 +359,13 @@ function wireHandoverGroup(panel: HTMLElement, redrawParticipants: (group: Split
     save.disabled = false;
   });
   return select;
+}
+
+/** The page goes to the group of a handed over expense, at once if its list has it; a search that hides it ends. */
+async function pageToGroup(groupId: number, members: SplitMember[]) {
+  if (showGroup(groupId, members)) return;
+  Object.assign(state, { groupStatus: 'active', query: '' });
+  splitState._groupSearch?.clear();
+  await loadGroups();
+  showGroup(groupId, members);
 }

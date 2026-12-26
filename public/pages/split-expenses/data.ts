@@ -6,9 +6,13 @@
 import { api } from '/api.js';
 import { state, splitState } from './state.ts';
 import { isSplitGuest } from './common.ts';
-import type { ActivityCursor, ActivityItem, ExpenseCursor, PagedAnswer, SplitExpense, SplitGroup } from './types.ts';
+import type { ActivityCursor, ActivityItem, ExpenseCursor, PagedAnswer, SplitExpense, SplitGroup, SplitMember } from './types.ts';
+
+/** Counts the questions for the group list: only the answer to the latest one counts. */
+let groupsRequest = 0;
 
 export async function loadInitial(preferredGroupId: number | null = null) {
+  groupsRequest += 1;
   const calls = [
     api.get('/split-expenses/meta'),
     api.get('/split-expenses/dashboard'),
@@ -46,11 +50,21 @@ export function groupFromQuery(search: string | null | undefined, groups: SplitG
 }
 
 export async function loadGroups() {
+  const own = ++groupsRequest;
   const res = await api.get(`/split-expenses/groups?status=${state.groupStatus}&q=${encodeURIComponent(state.query)}`);
+  if (own !== groupsRequest) return;
   state.groups = res.data || [];
   if (!state.activeGroupId || !state.groups.some((g) => g.id === state.activeGroupId)) {
     state.activeGroupId = state.groups[0]?.id || null;
   }
+}
+
+/** Puts the page on a group of its list, with that group's members; false if the list does not have it. */
+export function showGroup(groupId: number, members: SplitMember[]): boolean {
+  if (!state.groups.some((g) => g.id === groupId)) return false;
+  state.activeGroupId = groupId;
+  state.groupMembers = members;
+  return true;
 }
 
 // Seitengroesse des Verlaufs. Die Obergrenze des Servers ist 100; beim

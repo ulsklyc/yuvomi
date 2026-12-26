@@ -56,6 +56,8 @@ let memberAnswers = [];
 let failUpload = false;
 // How long the answer to GET /split-expenses/groups takes.
 let groupsDelay = 0;
+// How long the answer to GET /split-expenses/dashboard takes.
+let dashboardDelay = 0;
 
 /** @type {any} */
 let server;
@@ -73,6 +75,7 @@ before(async () => {
   });
   app.use('/api/v1', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
     if (groupsDelay && req.method === 'GET' && req.path === '/split-expenses/groups') return setTimeout(next, groupsDelay);
+    if (dashboardDelay && req.path === '/split-expenses/dashboard') return setTimeout(next, dashboardDelay);
     if (failMembers && req.method === 'GET' && /^\/split-expenses\/groups\/\d+\/members$/.test(req.path)) {
       failMembers = false;
       return res.status(500).json({ error: 'boom', code: 500 });
@@ -453,8 +456,8 @@ test('a group chosen again while its first load still runs: only the second one 
         ...behind,
       };
     }, { lastGroup: TRIP });
-    const home = [Number(A), Number(B)];
-    assert.deepEqual(seen, { between: { group: String(HOME), saveOff: true }, group: String(HOME), members: home, active: HOME, loaded: home }, fail ? 'the first one fails' : 'the first one is overtaken');
+    // The page behind keeps its group until the expense is saved.
+    assert.deepEqual(seen, { between: { group: String(HOME), saveOff: true }, group: String(HOME), members: [Number(A), Number(B)], active: TRIP, loaded: [Number(A), Number(C)] }, fail ? 'the first one fails' : 'the first one is overtaken');
   }
 });
 
@@ -491,31 +494,180 @@ test('the group cannot change while a receipt of the handover uploads: the expen
   }
 });
 
-test('the page behind loads while the handover changes its group: the chosen group still arrives', async (t) => {
+/** As a late answer to the search does it: the list of the page is another one, and so is its group. */
+const pageGoesTo = (/** @type {any} */ page, /** @type {number} */ only) => page.evaluate(async (/** @type {number} */ id) => {
+  const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+  const { loadGroupData } = await import(/** @type {any} */ ('/pages/split-expenses/data.ts'));
+  split.groups = split.groups.filter((/** @type {any} */ g) => g.id === id);
+  split.activeGroupId = id;
+  await loadGroupData();
+}, only);
+/** The group the page is on, whether its list knows it, and what it draws. */
+const pageGroup = (/** @type {any} */ page) => page.evaluate(async () => {
+  const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+  return {
+    active: split.activeGroupId,
+    listed: split.groups.some((/** @type {any} */ g) => g.id === split.activeGroupId),
+    drawn: document.querySelector('.split-group--active')?.getAttribute('data-group-id') ?? null,
+    settle: Boolean(document.querySelector('#split-settle')),
+  };
+});
+const dialogClosed = (/** @type {any} */ page) => page.waitForFunction(() => !document.querySelector('#split-expense-form'), { timeout: 5000 });
+/** Closes the dialog without saving, past the question about the filled fields. */
+const discard = (/** @type {any} */ page) => page.evaluate(async () => {
+  const { closeModal } = await import(/** @type {any} */ ('/components/modal.js'));
+  await closeModal({ force: true });
+});
+/** The next expense of the page opens and lands in `groupId`. */
+async function addNext(/** @type {any} */ page, /** @type {number} */ groupId) {
+  db.exec('DELETE FROM expenses');
+  await press(page, '#fab-new-budget');
+  await page.waitForSelector('#split-expense-form', { timeout: 5000 });
+  await setValue(page, '#split-expense-form [name="title"]', 'Next');
+  await setValue(page, '#split-expense-form [name="amount"]', '8');
+  await press(page, '#split-save-expense');
+  await dialogClosed(page);
+  assert.deepEqual(db.prepare('SELECT group_id FROM expenses').all().map((/** @type {any} */ e) => e.group_id), [groupId]);
+}
+
+test('the page behind loads while the handover changes its group: the chosen group arrives, and the page can draw the one it is on', async (t) => {
   t.after(() => { memberAnswers = []; });
-  for (const fail of [false, true]) {
+  for (const save of [true, false]) {
     wipe();
     saveEntry();
-    const seen = await withPage(async (page) => {
+    await withPage(async (page) => {
       await openHandover(page);
-      memberAnswers = [{ delay: 400, fail }];
+      memberAnswers = [{ delay: 400 }];
       await setValue(page, '#split-handover-group', String(HOME), 'change');
       await new Promise((resolve) => setTimeout(resolve, 100));
-      // As a late answer to the search does it: the list is another one, and so is the group.
-      await page.evaluate(async (/** @type {number} */ other) => {
-        const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
-        const { loadGroupData } = await import(/** @type {any} */ ('/pages/split-expenses/data.ts'));
-        split.groups = split.groups.filter((/** @type {any} */ g) => g.id === other);
-        split.activeGroupId = other;
-        await loadGroupData();
-      }, TRIP);
-      await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#split-save-expense')).disabled), { timeout: 3000 }).catch(() => {});
-      return {
-        saveOff: await page.$eval('#split-save-expense', (/** @type {HTMLButtonElement} */ el) => el.disabled),
-        group: await value(page, '#split-handover-group'),
-        members: await page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value))),
-      };
+      await pageGoesTo(page, TRIP);
+      await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#split-save-expense')).disabled), { timeout: 3000 });
+      assert.equal(await value(page, '#split-handover-group'), String(HOME));
+      assert.deepEqual(await page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value))), [Number(A), Number(B)]);
+      // Saved, the page shows the group of the expense; cancelled, it stays where it was.
+      const on = save ? HOME : TRIP;
+      if (save) await press(page, '#split-save-expense');
+      else await discard(page);
+      await dialogClosed(page);
+      await page.waitForFunction((/** @type {string} */ id) => document.querySelector('.split-group--active')?.getAttribute('data-group-id') === id, { timeout: 5000 }, String(on));
+      assert.deepEqual(db.prepare('SELECT group_id FROM expenses').all().map((/** @type {any} */ e) => e.group_id), save ? [HOME] : []);
+      assert.deepEqual(await pageGroup(page), { active: on, listed: true, drawn: String(on), settle: true }, save ? 'saved' : 'cancelled');
+      await addNext(page, on);
     }, { lastGroup: TRIP });
-    assert.deepEqual(seen, { saveOff: false, group: String(HOME), members: [Number(A), Number(B)] }, fail ? 'the first load fails' : 'the first load is overtaken');
   }
+});
+
+test('a new expense lands in the group its dialog was opened in, even when the page behind has gone to another', async () => {
+  wipe();
+  saveEntry();
+  await withPage(async (page) => {
+    await openHandover(page);
+    await discard(page);
+    await dialogClosed(page);
+    await press(page, '#fab-new-budget');
+    await page.waitForSelector('#split-expense-form', { timeout: 5000 });
+    await setValue(page, '#split-expense-form [name="title"]', 'Tent');
+    await setValue(page, '#split-expense-form [name="amount"]', '8');
+    await pageGoesTo(page, HOME);
+    await press(page, '#split-save-expense');
+    await dialogClosed(page);
+  }, { lastGroup: TRIP });
+  assert.deepEqual(db.prepare('SELECT group_id FROM expenses').all().map((/** @type {any} */ e) => e.group_id), [TRIP]);
+});
+
+test('a group still on screen but gone from the list that has just arrived opens nothing', async () => {
+  wipe();
+  saveEntry();
+  await withPage(async (page) => {
+    await openHandover(page);
+    await discard(page);
+    await dialogClosed(page);
+    await pageGoesTo(page, TRIP);
+    await press(page, `#split-groups [data-group-id="${HOME}"]`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const { active, listed } = await pageGroup(page);
+    assert.deepEqual({ active, listed }, { active: TRIP, listed: true });
+    await addNext(page, TRIP);
+  }, { lastGroup: TRIP });
+});
+
+test('after the save of the handover the page is on its group at once, with its members, and a search that hides it ends', async (t) => {
+  t.after(() => { dashboardDelay = 0; });
+  for (const searched of [false, true]) {
+    wipe();
+    saveEntry();
+    dashboardDelay = 0;
+    await withPage(async (page) => {
+      await openHandover(page);
+      await setValue(page, '#split-handover-group', String(HOME), 'change');
+      await waitRows(page, '#split-expense-form', B);
+      if (searched) {
+        await setValue(page, '#split-group-search', 'Trip');
+        await page.waitForFunction((/** @type {number} */ id) => !document.querySelector(`#split-groups [data-group-id="${id}"]`), { timeout: 5000 }, HOME);
+      }
+      dashboardDelay = 1500;
+      await press(page, '#split-save-expense');
+      await dialogClosed(page);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const seen = await page.evaluate(async () => {
+        const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+        return {
+          active: split.activeGroupId, members: split.groupMembers.map((/** @type {any} */ m) => Number(m.user_id ?? m.id)),
+          query: split.query, field: (/** @type {HTMLInputElement} */ (document.querySelector('#split-group-search'))).value, groups: split.groups.length,
+        };
+      });
+      assert.deepEqual(seen, { active: HOME, members: [Number(A), Number(B)], query: '', field: '', groups: 2 }, searched ? 'under a search' : 'in the open list');
+    }, { lastGroup: TRIP });
+  }
+});
+
+test('an earlier answer to the group search does not replace the later one', async (t) => {
+  t.after(() => { groupsDelay = 0; });
+  wipe();
+  saveEntry();
+  await withPage(async (page) => {
+    await openHandover(page);
+    await discard(page);
+    await dialogClosed(page);
+    const search = (/** @type {string} */ query) => page.evaluate(async (/** @type {string} */ q) => {
+      const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+      const { loadGroups } = await import(/** @type {any} */ ('/pages/split-expenses/data.ts'));
+      split.query = q;
+      await loadGroups();
+      return split.groups.length;
+    }, query);
+    groupsDelay = 600;
+    const slow = search('Home');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    groupsDelay = 0;
+    assert.equal(await search(''), 2, 'precondition: both groups without a search');
+    assert.equal(await slow, 2);
+    assert.equal((await pageGroup(page)).active, TRIP);
+  }, { lastGroup: TRIP });
+});
+
+test('a restored group becomes the one of the page only once the list has it', async (t) => {
+  t.after(() => { dashboardDelay = 0; db.prepare("UPDATE expense_groups SET status = 'active'").run(); });
+  wipe();
+  saveEntry();
+  await withPage(async (page) => {
+    await openHandover(page);
+    await discard(page);
+    await dialogClosed(page);
+    db.prepare("UPDATE expense_groups SET status = 'archived' WHERE id = ?").run(TRIP);
+    dashboardDelay = 500;
+    // The list of the active groups has just arrived, without the one that is being restored.
+    await page.evaluate(async (/** @type {{ home: number, trip: number }} */ { home, trip }) => {
+      const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+      const { restoreGroup } = await import(/** @type {any} */ ('/pages/split-expenses/group-actions.ts'));
+      split.groups = split.groups.filter((/** @type {any} */ g) => g.id === home);
+      split.activeGroupId = home;
+      /** @type {any} */ (window).__restored = restoreGroup(trip);
+    }, { home: HOME, trip: TRIP });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const { active: during, listed } = await pageGroup(page);
+    assert.deepEqual({ during, listed }, { during: HOME, listed: true });
+    await page.evaluate(() => /** @type {any} */ (window).__restored);
+    assert.deepEqual(await pageGroup(page), { active: TRIP, listed: true, drawn: String(TRIP), settle: true });
+  }, { lastGroup: TRIP });
 });

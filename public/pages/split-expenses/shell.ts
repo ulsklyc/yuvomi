@@ -53,8 +53,10 @@ export function bindShell() {
   });
   splitState._container!.querySelector('#split-groups')?.addEventListener('click', async (e) => {
     const btn = (e.target as Element).closest<HTMLElement>('[data-group-id]');
-    if (!btn) return;
-    state.activeGroupId = Number(btn.dataset.groupId);
+    const groupId = Number(btn?.dataset.groupId);
+    // A list that has just been replaced is still on screen: a group that is gone from it opens nothing.
+    if (!state.groups.some((g) => g.id === groupId)) return;
+    state.activeGroupId = groupId;
     // Gewaehlt ist gewaehlt: die Zeile klappt wieder zu, die Ausgaben stehen.
     splitState._groupPickerOpen = false;
     await loadGroupData();
