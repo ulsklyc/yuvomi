@@ -100,6 +100,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
   sends them as a JSON string was told that a path parameter is missing, or its query arrived
   garbled. Both forms now work, as for `payload`.
+- **Screen readers no longer read out the whole sign-in history** (#3311). The card under
+  Settings announces only its status line (no changes, or not loaded). The entries stay quiet
+  when the page opens and when the card redraws, for example while new recovery codes are on
+  screen.
+- **The sign-in history no longer calls an iPad "macOS"** (#3311). Safari on an iPad identifies
+  itself like Safari on a Mac, so such a change is now listed as "Apple". Chrome, Edge and
+  Firefox on a Mac still show as "macOS". Entries already in the history keep their label.
 - **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
   (#3481). In the week and day view the shift band stood on the right and the free space for it on
   the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
