@@ -52,6 +52,7 @@ test.after(() => dav.close());
 
 // ── Fixtures ────────────────────────────────────────────────────────────────────
 
+/** @type {any} */
 let accountId;
 
 function reset() {
@@ -336,7 +337,7 @@ test('Konto ohne Auswahl und ohne wartenden Auftrag: der Lauf fragt keine Auflis
   reset();
   calendar('a', { enabled: false });
   await caldavSync.sync();
-  const home = dav.requests.filter((r) => r.method === 'PROPFIND' && r.path === '/cal/' && r.headers.depth === '1');
+  const home = dav.requests.filter((/** @type {any} */ r) => r.method === 'PROPFIND' && r.path === '/cal/' && r.headers.depth === '1');
   assert.equal(home.length, 0, 'ein Konto ohne Auswahl und ohne Arbeit hat die Kalender aufgelistet');
 });
 
@@ -978,13 +979,135 @@ test('tasks: eine hier angelegte, nie gesehene Aufgabe in einer abgewählten Lis
   assert.equal(after?.external_source, 'caldav', 'die Aufgabe einer abgewählten Liste ging zurück auf lokal');
 });
 
-test('tasks: eine Liste wechselt zum Einkauf - ihre Aufgaben bleiben, die Aufgabenseite liest sie nicht mehr', async () => {
-  // Gelesen heisst je Modul gelesen (#1911): für die Aufgaben ist die Liste
-  // nach dem Wechsel ungelesen, wie eine abgewählte. Das Ablösen der alten
-  // Spiegel ist #3111.
-  const { a } = await mirroredTodo();
-  remindersSync.updateReminderSelection(db, /** @type {any} */ (db.prepare('SELECT id FROM caldav_accounts').get()).id, a, { targetModule: 'shopping' });
+/** @param {string} url @param {any} targetModule */
+const switchList = (url, targetModule) => remindersSync.updateReminderSelection(db, accountId, url, { targetModule });
+/** @param {string} module */
+const otherModule = (module) => (module === 'tasks' ? 'shopping' : 'tasks');
+/** @param {string} module */
+const tableOf = (module) => (module === 'shopping' ? 'shopping_items' : 'tasks');
+/** Schreibende Anfragen an ein Objekt; das Auflisten zaehlt nicht. */
+const writes = () => /** @type {any} */ (dav).requests.filter((/** @type {any} */ r) => ['PUT', 'DELETE'].includes(r.method)).length;
+
+for (const module of /** @type {const} */ (['tasks', 'shopping'])) {
+  const other = otherModule(module);
+
+  test(`${module} -> ${other}: die alten Eintraege bleiben, ohne Abgleich, das andere Modul fuehrt die Liste (#3111)`, async () => {
+    const { a, b, row, table } = await mirroredTodo(module);
+    db.prepare(`UPDATE ${table} SET outbound_dirty = 1 WHERE id = ?`).run(row.id);
+    const result = switchList(a, other);
+    assert.equal(result.released, 2, 'der Eintrag und sein Nachbar in derselben Liste');
+
+    const now = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(row.id);
+    assert.equal(now.external_account_id, null, 'der alte Eintrag haengt weiter am Konto');
+    assert.equal(now.outbound_dirty, 0, 'seine wartende Aenderung ginge noch hinaus');
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE external_account_id = ?`).get(accountId).c, 1,
+      'der Eintrag der anderen Liste bleibt gespiegelt');
+
+    const before = writes();
+    assert.equal(todoOutbound.queueTodoDeletion(module, now), false, 'das Loeschen hier merkte noch ein Loeschen dort vor');
+    for (let i = 0; i < 2; i++) { await remindersSync.sync(); await todoOutbound.flushOutbound(); }
+    assert.equal(writes(), before, 'an den Server ging noch etwas');
+    assert.ok(/** @type {any} */ (dav).getObject(a, 'gone.ics'));
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE external_uid = ?`).get(TODO_UID).c, 1);
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM ${tableOf(other)} WHERE external_uid = ? AND external_account_id = ?`)
+      .get(TODO_UID, accountId).c, 1, 'das andere Modul liest die Liste nicht');
+    assert.ok(b);
+  });
+
+  test(`${module} -> ${other}: ein wartender Loeschauftrag faellt mit dem Wechsel (#3111)`, async () => {
+    const { a, b, row, table } = await mirroredTodo(module);
+    const stays = db.prepare(`SELECT * FROM ${table} WHERE external_uid = 'neighbour-tb@test'`).get();
+    deleteTodoInYuvomi(module, table, row);
+    deleteTodoInYuvomi(module, table, stays);
+    switchList(a, other);
+    assert.deepEqual(todoOrders().map((/** @type {any} */ o) => o.uid), ['neighbour-tb@test'], 'nur der Auftrag der umgestellten Liste faellt');
+    await todoOutbound.flushOutbound();
+    await remindersSync.sync();
+    assert.ok(/** @type {any} */ (dav).getObject(a, 'gone.ics'), 'der Rueckweg hat doch noch geloescht');
+    assert.equal(/** @type {any} */ (dav).getObject(b, 'neighbour-tb.ics'), null, 'der Auftrag der anderen Liste lief nicht');
+  });
+
+  test(`${module} -> ${other} und zurueck: kein zweiter Eintrag (#3111)`, async () => {
+    const { a, row, table } = await mirroredTodo(module);
+    switchList(a, other);
+    await remindersSync.sync();
+    switchList(a, module);
+    await remindersSync.sync();
+    const rows = db.prepare(`SELECT id, external_account_id FROM ${table} WHERE external_uid = ?`).all(TODO_UID);
+    assert.deepEqual(rows.map((/** @type {any} */ r) => ({ ...r })), [{ id: row.id, external_account_id: accountId }]);
+  });
+}
+
+test('tasks: waehrend des Loeschens umgestellt - der naechste Auftrag dieser Liste geht nicht mehr hinaus (#3111)', async () => {
+  reset();
+  const a = todoList('ta');
+  const b = todoList('tb');
+  /** @type {any} */ (dav).putObject(a, 'first.ics', ics('VTODO', 'todo-first@test', 'Erster'));
+  /** @type {any} */ (dav).putObject(b, 'second.ics', ics('VTODO', 'todo-second@test', 'Zweiter'));
   await remindersSync.sync();
+  for (const uid of ['todo-first@test', 'todo-second@test']) {
+    deleteTodoInYuvomi('tasks', 'tasks', db.prepare('SELECT * FROM tasks WHERE external_uid = ?').get(uid));
+  }
+  let switched = false;
+  /** @type {any} */ (dav).refuse({
+    method: 'DELETE', status: 500,
+    when: () => { if (!switched) { switched = true; switchList(b, 'shopping'); } return false; },
+  });
   await remindersSync.sync();
-  assert.equal(/** @type {any} */ (db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE external_uid = ?').get(TODO_UID)).c, 1);
+  assert.equal(switched, true, 'kein DELETE kam an - der Fall misst nichts');
+  assert.equal(/** @type {any} */ (dav).getObject(a, 'first.ics'), null);
+  assert.ok(/** @type {any} */ (dav).getObject(b, 'second.ics'), 'der schon gelesene Auftrag lief nach dem Wechsel noch');
+});
+
+test('tasks: waehrend des Abrufs umgestellt - der Lauf haengt die Eintraege nicht wieder an (#3111)', async () => {
+  const { a, row } = await mirroredTodo();
+  let switched = false;
+  /** @type {any} */ (dav).refuse({
+    method: 'REPORT', status: 500,
+    when: () => { if (!switched) { switched = true; switchList(a, 'shopping'); } return false; },
+  });
+  await remindersSync.sync();
+  assert.equal(switched, true, 'kein Abruf kam an - der Fall misst nichts');
+  assert.equal(db.prepare('SELECT external_account_id FROM tasks WHERE id = ?').get(row.id).external_account_id, null,
+    'der laufende Abruf hat die Aufgabe wieder an das Konto gehaengt');
+  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE external_uid = ?').get(TODO_UID).c, 1);
+});
+
+for (const module of /** @type {const} */ (['tasks', 'shopping'])) {
+  const other = otherModule(module);
+  test(`${module} -> ${other} waehrend des Uploads: kein verwaistes Objekt, kein Loeschauftrag (#3111)`, async () => {
+    const { a, table } = await mirroredTodo(module);
+    const id = Number(module === 'tasks'
+      ? db.prepare("INSERT INTO tasks (title, created_by, target_caldav_account_id, target_caldav_list_url) VALUES ('Neu hier', 1, ?, ?)")
+        .run(accountId, a).lastInsertRowid
+      : db.prepare(`INSERT INTO shopping_items (list_id, name)
+          SELECT target_list_id, 'Neu hier' FROM caldav_reminder_selection WHERE account_id = ? AND list_url = ?`).run(accountId, a).lastInsertRowid);
+    const uid = todoOutbound.todoUidFor(db, module, id);
+    let switched = false;
+    /** @type {any} */ (dav).refuse({
+      method: 'PUT', status: 500,
+      when: () => { if (!switched) { switched = true; switchList(a, other); } return false; },
+    });
+    await remindersSync.sync();
+    assert.equal(switched, true, 'kein PUT kam an - der Fall misst nichts');
+    for (let i = 0; i < 2; i++) { await remindersSync.sync(); await todoOutbound.flushOutbound(); }
+
+    assert.deepEqual(todoOrders(), [], 'der Upload hinterliess einen Loeschauftrag');
+    assert.ok(/** @type {any} */ (dav).getObject(a, `${uid}.ics`), 'das Objekt der Liste wurde geloescht');
+    const now = db.prepare(`SELECT external_account_id, external_uid FROM ${table} WHERE id = ?`).get(id);
+    assert.deepEqual({ ...now }, { external_account_id: null, external_uid: uid }, 'die alte Zeile ist nicht geloest wie ihre Nachbarn');
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM ${tableOf(other)} WHERE external_uid = ? AND external_account_id = ?`)
+      .get(uid, accountId).c, 1, 'das Objekt ist verwaist: das andere Modul fuehrt es nicht');
+    assert.equal(db.prepare('SELECT COUNT(*) AS c FROM caldav_upload_attempts').get().c, 0, 'die Notiz des Uploads blieb liegen');
+  });
+}
+
+test('tasks: Eintraege ohne Objektadresse - geloest nur, wenn es die einzige Liste ihres Moduls ist (#3111)', async () => {
+  const { a, b, row } = await mirroredTodo();
+  db.prepare('UPDATE tasks SET external_object_url = NULL WHERE id = ?').run(row.id);
+  const account = () => db.prepare('SELECT external_account_id FROM tasks WHERE id = ?').get(row.id).external_account_id;
+  switchList(b, 'shopping');
+  assert.equal(account(), accountId, 'zwei Listen kamen in Frage, geraten wird nicht');
+  switchList(a, 'shopping');
+  assert.equal(account(), null);
 });

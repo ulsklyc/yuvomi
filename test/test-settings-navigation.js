@@ -902,7 +902,7 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
   for (const id of ['holiday-show-public', 'holiday-show-school']) {
     assert.match(cal, new RegExp(`attrs: \\{ id: '${id}', 'data-instant-save': true \\}`), `${id} ist ein Sofort-Schalter`);
   }
-  assert.match(cal, /bindHolidayLayerSwitches\(\{ showPublic, showSchool, publicColorGroup, schoolColorGroup \}\);/,
+  assert.match(cal, /bindHolidayLayerSwitches\(\{ showPublic, showSchool, publicColorGroup, schoolColorGroup, onSchoolRevert: updateSyncState \}\);/,
     'die Seite verdrahtet die Sofort-Speicherung wirklich');
 });
 

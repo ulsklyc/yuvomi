@@ -26,6 +26,7 @@ import {
   resolveHolidayGroup,
   resolveHolidayLocation,
   runHolidayDiscovery,
+  schoolHolidaysNeedRegion,
   shouldApplySubdivisionResponse,
   sortHolidayEntries,
   type HolidayEntry,
@@ -111,7 +112,7 @@ export function holidaysSection(preferences: Preferences): Markup {
               label: t('settings.holidaySchoolLabel'),
               checked: !!preferences.holiday_show_school,
               attrs: { id: 'holiday-show-school', 'data-instant-save': true },
-              extra: html`<p class="form-hint" id="holiday-school-unavailable-hint" hidden>${t('settings.holidaySchoolUnavailable')}</p>`,
+              extra: html`<p class="form-hint" id="holiday-school-unavailable-hint" hidden>${t('settings.holidaySchoolUnavailable')}</p><p class="form-hint" id="holiday-school-region-hint" hidden>${t('settings.holidaySchoolRegionHint')}</p>`,
             })}
             ${colorRow({
               id: 'holiday-school-color', label: t('settings.holidaySchoolColor'),
@@ -324,13 +325,14 @@ function holidayPreferenceData(container: HTMLElement, discoveryState: HolidayDi
  * Wert. Exportiert fuer test:settings-navigation (als Programm gemessen).
  */
 export function bindHolidayLayerSwitches({
-  showPublic, showSchool, publicColorGroup, schoolColorGroup, save = savePreferences,
+  showPublic, showSchool, publicColorGroup, schoolColorGroup, save = savePreferences, onSchoolRevert,
 }: {
   showPublic: SwitchControl;
   showSchool: SwitchControl;
   publicColorGroup: HiddenElement;
   schoolColorGroup: HiddenElement;
   save?: (patch: Record<string, unknown>) => Promise<unknown>;
+  onSchoolRevert?: () => void;
 }) {
   bindInstantSwitch(showPublic as HTMLInputElement, {
     save: (on) => save({ holiday_show_public: on }),
@@ -340,7 +342,7 @@ export function bindHolidayLayerSwitches({
   bindInstantSwitch(showSchool as HTMLInputElement, {
     save: (on) => save({ holiday_show_school: on }),
     savedMessage: t('settings.holidaySaved'),
-    onRevert: (on) => { schoolColorGroup.hidden = !on; },
+    onRevert: (on) => { schoolColorGroup.hidden = !on; onSchoolRevert?.(); },
   });
 }
 
@@ -357,6 +359,7 @@ function holidayNodes(container: HTMLElement) {
     publicColorGroup: node('holiday-public-color-group'),
     schoolColorGroup: node('holiday-school-color-group'),
     schoolUnavailableHint: node('holiday-school-unavailable-hint'),
+    schoolRegionHint: node('holiday-school-region-hint'),
     auObservanceHint: node('holiday-au-observance-hint'),
     syncButton: node<HTMLButtonElement>('holiday-sync-btn'),
     errorElement: node('holidays-form-error'),
@@ -445,7 +448,7 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
   const nodes = holidayNodes(container);
   const {
     form, countrySelect, subdivisionSelect, groupSelect, groupGroup, showPublic, showSchool,
-    publicColorGroup, schoolColorGroup, schoolUnavailableHint, auObservanceHint, syncButton, errorElement,
+    publicColorGroup, schoolColorGroup, schoolUnavailableHint, schoolRegionHint, auObservanceHint, syncButton, errorElement,
   } = nodes;
   wireColorPicker(form);
   const subdivisionRequests = { latestRequestId: 0 };
@@ -496,6 +499,16 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
     });
     syncButton.disabled = !location.country;
     syncButton.title = location.country ? '' : t('settings.holidayCountryRequired');
+    // #3575: solange eine Region (oder in Belgien eine Gemeinschaft) zur Wahl
+    // steht und keine gewaehlt ist, fehlen deren Ferien - das sagt die Zeile.
+    schoolRegionHint.hidden = !schoolHolidaysNeedRegion({
+      showSchool: showSchool.checked,
+      placeReady: discoveryState.countryReady && discoveryState.subdivisionReady && discoveryState.groupReady,
+      region: subdivisionSelect.value,
+      regionCount: subdivisionSelect.options.length - 1,
+      group: groupSelect.value,
+      groupCount: groupSelect.options.length - 1,
+    });
   };
   updateSyncState();
 
@@ -542,6 +555,7 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
     // Subdivision gewechselt → passende Ferien-Gruppen neu laden, Auswahl zurück.
     discoveryState.groupReady = false;
     applyGroupResult(await loadGroups(groupSelect, groupGroup, countrySelect.value, subdivisionSelect.value, '', groupRequests));
+    updateSyncState();
   });
 
   groupSelect.addEventListener('change', () => {
@@ -553,12 +567,13 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
   });
   showSchool.addEventListener('change', () => {
     schoolColorGroup.hidden = !showSchool.checked;
+    updateSyncState();
   });
   // DIE EBENEN SCHALTEN SOFORT (R15 A7 P1-1): ein Schalter verspricht
   // sofortige Wirkung wie die Termindauer darueber; vorher warteten sie auf
   // "Speichern" und gingen beim Blattwechsel still verloren. Land, Region,
   // Gruppe und Farben bleiben im Formular - sie haengen aneinander.
-  bindHolidayLayerSwitches({ showPublic, showSchool, publicColorGroup, schoolColorGroup });
+  bindHolidayLayerSwitches({ showPublic, showSchool, publicColorGroup, schoolColorGroup, onSchoolRevert: updateSyncState });
 
   /** Speichert das ganze Formular und merkt sich den Ort als gespeichert. Sagt, ob dessen Termine noch fehlen. */
   const saveHolidays = async () => {

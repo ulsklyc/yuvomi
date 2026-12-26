@@ -7812,6 +7812,18 @@ main#component-root
                             color: rgb(99, 97, 91)
                             font-size: 13px
                             line-height: 19.11px
+                          p#holiday-school-region-hint.form-hint
+                            display: none
+                            box-sizing: border-box
+                            max-width: 361.499px
+                            margin-top: -4px
+                            margin-bottom: 0px
+                            padding-bottom: 12px
+                            grid-column-start: 1
+                            grid-column-end: -1
+                            color: rgb(99, 97, 91)
+                            font-size: 13px
+                            line-height: 19.11px
                         div#holiday-school-color-group.form-row.form-row--stacked.settings-setting-row.settings-setting-row--stacked
                           display: none
                           box-sizing: border-box

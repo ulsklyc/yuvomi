@@ -479,6 +479,20 @@ test('Flaeche: die Zahl zaehlt offene Aufgaben und was das Programm sonst fuehrt
   assert.match(by.Ben, /dashboard\.familyDayTally\{"open":3,"done":0\}/, 'die Bilanz fuer Screenreader bleibt eine Aufgabenbilanz');
 }));
 
+test('Flaeche: am gekoppelten Display ist eine offene Aufgabe ein Knopf, alles andere bleibt Text (#3475)', onWall(() => {
+  const data = /** @type {WallData} */ ({
+    users: [U(1, 'Anna'), U(2, 'Ben')],
+    wallTasks: [{ user_id: 1, open: [{ id: 71, title: 'Tisch <b>decken</b>' }], done: [{ id: 72, title: 'Bett machen' }], open_count: 1, done_count: 1 }],
+  });
+  const row = (/** @type {object} */ over) => ({ kind: 'task', objectId: 71, title: 'Tisch', sub: '', timeLabel: '', tone: 'task', icon: 'check-square', people: [], ...over });
+  const rows = [row({}), row({ kind: 'event', objectId: 5, title: 'Zahnarzt', tone: 'event', people: [U(2, 'Ben')] })];
+  const model = /** @type {WallModel} */ (/** @type {unknown} */ ({ rows, allRows: rows, overflow: 0, state: null, shopping: null, coda: null }));
+  const drawn = (/** @type {boolean} */ tickOff) => markupOf(dash.renderWallWho(data, model, undefined, { tickOff })) + markupOf(dash.renderWallProgram(model, { tickOff }));
+  const buttons = [...drawn(true).matchAll(/<button[^>]*data-task-id="(\d+)"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => [m[1], m[2].replace(/<\/?span[^>]*>/g, '')]);
+  assert.deepEqual(buttons, [['71', 'Tisch &lt;b&gt;decken&lt;/b&gt;'], ['71', 'Tisch']], 'done tasks and events are no buttons');
+  assert.ok(!drawn(false).includes('<button'), 'without a paired display the wall carries no button');
+}));
+
 test('Flaeche: ohne Titel bleibt die Reihe der Gesichter', onWall(() => {
   const data = /** @type {WallData} */ ({ users: [U(1, 'Anna'), U(2, 'Ben')], wallTasks: [] });
   const html = markupOf(dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ ({ allRows: [{ kind: 'event', title: 'Elternabend', who: { id: 1 } }] })), dash.WALL_WHO_LADDER.at(-1)));
