@@ -1,667 +1,466 @@
 /**
- * Modul: Material-Guards (Critique R18, "Das Material ist am Desktop nicht zu sehen")
- * Zweck: Die Regeln, die das Glas ehrlich halten - es bricht in der App nur
- *        Inhalt, schwebende Flaechen teilen eine Radiusstufe, das helle Glas
- *        traegt den Ton seiner Buehne, und das Lichtfeld lebt nur dort, wo
- *        nichts Opakes es verdeckt.
- * Ausfuehren: node --test test/test-material.js
+ * Modul: Material (Critique R18, "Das Material ist am Desktop nicht zu sehen") - gemessen, nicht gelesen.
+ * Zweck: was das Glas ehrlich haelt, ausgerechnet an der gezeichneten Shell und an den gezeichneten
+ *        Zugangsseiten (test/drawn-app.js, test/css-color.js): in der App bricht es nur Inhalt,
+ *        schwebende Flaechen teilen eine Radiusstufe, das helle Glas traegt den Ton seiner Buehne, das
+ *        Lichtfeld lebt nur vor der App, und jeder Text haelt seinen Kontrast auf dem Grund, auf dem er
+ *        steht. Vorher standen diese Zusagen als Regex auf dem Regeltext.
  *
- * Textguards fuehren kein Stylesheet aus: was hier steht, ist die schnelle
- * Rueckmeldung. Die Sichtpruefung in beiden Themes und die Dokument-Sonden
- * (test:document-guards, Sonde 9 und 16) bleiben der Nachweis am gerenderten
- * Dokument.
+ * GRENZE: kein Blur und kein Layout. Gerechnet wird deckend gemischt, das ist die untere Grenze; die
+ * Dokument-Sonden (test:document-guards, Sonde 9 und 16) bleiben der Nachweis am gerenderten Bild.
+ *
+ * Ausfuehren: npm run test:material
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
-import { eachRule, rootBody } from './css-rules.js';
-import { routerSource } from './page-files.js';
+import { DESKTOP, PHONE, at, elementOf, parseHtml, px, splitTop } from './css-cascade.js';
+import { MODERN, color, cores, eachTheme as themed, groundOf } from './css-color.js';
+import { appCss, live, masters, nameOf, one, snapshot, withShell } from './drawn-app.js';
 import { readFileSync } from './read-source.js';
+import { composite, contrastRatio } from './text-contrast.js';
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
-const STYLE_DIR = new URL('../public/styles/', import.meta.url);
-const styleFiles = () => readdirSync(STYLE_DIR).filter((f) => f.endsWith('.css'));
+const shellCss = appCss();
+const authCss = appCss('auth.css');
+/** Der Zustand des Baums; nach einer Aenderung am Markup `moved()`. */
+let has = snapshot();
+const moved = () => { has = snapshot(); };
+/** `eachTheme` mit frischem Zustand je Theme. @type {typeof themed} */
+const eachTheme = (html, base, fn) => { themed(html, base, (env, theme) => { moved(); fn(env, theme); }); moved(); };
+/** Ein Browser ohne `backdrop-filter`, sonst wie `MODERN`. */
+const FLAT = { ...MODERN, supports: (/** @type {string} */ c) => !/backdrop-filter/.test(c) };
+const PHONE_NOW = { ...PHONE, supports: MODERN.supports };
 
-/** Alle Regeln eines Stylesheets, deren Selektorliste `selector` als ganzes Glied fuehrt. */
-function rulesFor(css, selector) {
-  return [...eachRule(css)].filter((rule) => rule.selector.split(',').map((s) => s.trim()).includes(selector));
+/** @param {any} css @param {any} el @param {string} prop @param {any} [env] @param {any} [state] @param {string} [pseudo] */
+const val = (css, el, prop, env = MODERN, state = has, pseudo = undefined) => css.value(el, prop, { env, state, pseudo });
+/** @param {any} css @param {any} el @param {string} prop @param {any} [env] */
+const len = (css, el, prop, env = MODERN) => px(val(css, el, prop, env)?.replace(/env\([^()]*\)/g, '0px'));
+/** Die Farbe eines Textes: die eigene oder die des naechsten Vorfahren. @param {any} css @param {any} el @param {any} env */
+function ink(css, el, env) {
+  for (let node = el; node && node.tag !== '#root'; node = node.parentElement) {
+    const value = val(css, node, 'color', env);
+    if (value && !/^(?:inherit|unset|currentcolor)$/i.test(value)) return color(value);
+  }
+  throw new Error(`${nameOf(el)} hat keine Schriftfarbe`);
+}
+/** Kontrast eines Textes auf dem Grund, auf dem er gezeichnet ist. @param {any} css @param {any} el @param {any} env */
+const onGround = (css, el, env) => { const ground = groundOf(css, el, env, has); return contrastRatio(composite(ink(css, el, env), ground), ground); };
+/** Ein Element, das einen eigenen Text zeigt. @param {any} el */
+const hasText = (el) => el.childNodes.some((/** @type {any} */ n) => !n.tag && String(n.data ?? n.textContent ?? '').trim());
+
+/** Die Zugangsseite, wie der Router sie vor der App zeichnet: in der Shell, in ihrer Uebergangshuelle. */
+const AUTH_PAGES = ['login', 'setup', 'join', 'forgot-password', 'reset-password', 'pair-display'];
+async function authPages() {
+  const drawn = (await masters(() => true)).filter((m) => AUTH_PAGES.includes(m.page));
+  return drawn.flatMap(({ page, state, root }) => {
+    const panel = /** @type {any} */ (root).querySelector('.auth-page');
+    if (!panel) return [];
+    const doc = /** @type {any} */ (parseHtml('<html><body><div class="app-shell"><div class="page-transition"></div></div></body></html>'));
+    doc.querySelector('.page-transition').append(panel);
+    return [{ name: `${page}/${state}`, html: doc.querySelector('html'), shell: doc.querySelector('.app-shell'), panel }];
+  });
+}
+/** Der Abzug eines Zustands der App selbst. @param {string} state */
+async function appState(state) {
+  const found = (await masters((s) => s === state)).find((m) => m.page === 'shell');
+  assert.ok(found, `Reichweite: der Abzug shell/${state} besteht`);
+  return /** @type {any} */ (found.root);
 }
 
-// ---------------------------------------------------------------------------
-// 1. Die App traegt keinen Backdrop hinter opakem Inhalt
-// ---------------------------------------------------------------------------
+// --------------------------------------------------- 1. kein Backdrop hinter opakem Inhalt
 
-/**
- * Gemessener Anlass (R18, drei Laeufe): vier `.lg-blob` drifteten endlos unter
- * der opaken `.app-content`, und `.app-shell` trug einen Verlauf, den dieselbe
- * Flaeche verdeckte. Ein Material, das niemand sieht, kostet Ebenen und
- * behauptet in DESIGN.md eine Farbdramatik, die es nicht gibt. Entscheidung
- * Ulas 07.10.2026: gestrichen, Glas bricht in der App nur Inhalt.
- *
- * Der Guard prueft die BAUART und nicht nur die alten Namen: eine Shell-Flaeche
- * mit Verlauf kaeme unter jedem Klassennamen als derselbe Befund zurueck.
- */
-test('R18: die Shell traegt keinen Backdrop und keinen Verlauf hinter dem opaken Inhalt', () => {
-  const namedLeftovers = [];
-  for (const file of styleFiles()) {
-    const css = read(`../public/styles/${file}`);
-    for (const { selector, body } of eachRule(css)) {
-      if (/\.lg-(?:blob|backdrop)\b/.test(selector) || /\blg-drift\b/.test(body)
-        || /--lg-blob-opacity|--_?app-backdrop-/.test(body)) {
-        namedLeftovers.push(`${file}: ${selector}`);
+test('R18: hinter dem opaken Inhalt der App liegt kein Verlauf, kein Bild und nichts, was driftet', async () => {
+  // Vier Blobs drifteten endlos unter `.app-content`, und die Shell trug einen Verlauf, den dieselbe Flaeche verdeckte.
+  for (const width of [390, 834, 1280]) {
+    const env = { ...at(width < 1024 ? PHONE : DESKTOP, { width }), supports: MODERN.supports };
+    await withShell({ width }, ({ app, $ }) => {
+      const main = $('#main-content');
+      assert.equal(val(shellCss, app, 'background-image', env) ?? 'none', 'none', `${width}px: die Shell malt, was der Inhalt verdeckt`);
+      // Was in der Shell VOR dem Inhalt steht, laege unter ihm: dort nur Bedienung und Ansagen, keine Zierde.
+      const before = app.children.slice(0, app.children.indexOf(main));
+      for (const el of before.flatMap((c) => [c, ...c.descendants()])) {
+        assert.ok(!/infinite/.test(String(val(shellCss, el, 'animation', env))), `${width}px: ${nameOf(el)} bewegt sich endlos hinter dem Inhalt`);
       }
-    }
-    assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /@keyframes\s+lg-drift\b/,
-      `${file}: die Drift-Keyframes haben keinen Traeger mehr`);
-  }
-  assert.deepEqual(namedLeftovers, [], 'Reste des gestrichenen Backdrops');
-
-  const router = routerSource();
-  assert.doesNotMatch(router, /lg-blob|lg-backdrop|lgBackdrop/, 'router.ts baut den Backdrop nicht mehr');
-
-  let shellRules = 0;
-  for (const file of ['layout.css', 'glass.css']) {
-    for (const rule of rulesFor(read(`../public/styles/${file}`), '.app-shell')) {
-      shellRules += 1;
-      assert.doesNotMatch(rule.body, /gradient\(/,
-        `${file}: .app-shell traegt einen Verlauf, den .app-content vollstaendig verdeckt`);
-    }
-  }
-  assert.ok(shellRules >= 1, 'der Scanner findet .app-shell');
-});
-
-/**
- * `.app-content` wurde unter prefers-reduced-transparency DURCHSICHTIG - ein
- * Zweig, der nur Sinn hatte, solange die Shell darunter einen eigenen Grund
- * malte. Der Scrollport traegt seine Flaeche in jedem Zustand selbst: opak,
- * `--color-bg`, damit jeder Textkontrast darauf derselbe ist wie ohne die
- * Praeferenz.
- */
-test('R18: der Scrollport bleibt in jedem Zustand opak', () => {
-  let seen = 0;
-  for (const file of ['layout.css', 'glass.css']) {
-    for (const rule of rulesFor(read(`../public/styles/${file}`), '.app-content')) {
-      const bg = rule.body.match(/background(?:-color)?\s*:\s*([^;]+)/);
-      if (!bg) continue;
-      seen += 1;
-      assert.equal(bg[1].trim(), 'var(--color-bg)',
-        `${file}${rule.at.length ? ` [${rule.at.join(' ')}]` : ''}: .app-content traegt ${bg[1].trim()}`);
-    }
-  }
-  assert.ok(seen >= 2, `der Scanner findet die Flaeche des Scrollports (${seen})`);
-});
-
-// ---------------------------------------------------------------------------
-// Rechenwerk: Tokens aufloesen, Farben mischen, Kontrast messen
-// ---------------------------------------------------------------------------
-
-const TOKENS = read('../public/styles/tokens.css');
-
-function tokenMap(body) {
-  const map = new Map();
-  for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) map.set(m[1], m[2].trim().replace(/\s+/g, ' '));
-  return map;
-}
-
-const LIGHT = tokenMap(rootBody(TOKENS));
-const DARK_ATTR = tokenMap([...eachRule(TOKENS)].find((r) => r.selector.trim() === '[data-theme="dark"]').body);
-const DARK_MEDIA = tokenMap([...eachRule(TOKENS)]
-  .find((r) => /prefers-color-scheme:\s*dark/.test(r.at.join(' ')) && /:root/.test(r.selector)).body);
-const A11Y = ['prefers-reduced-transparency', 'prefers-contrast'].map((q) => tokenMap([...eachRule(TOKENS)]
-  .find((r) => r.at.join(' ').includes(q) && r.selector.trim() === ':root').body));
-
-/** Der Wert eines Tokens in einem Theme, `var()` bis zum Literal aufgeloest. */
-function resolve(name, theme) {
-  const scope = theme === 'dark' ? DARK_ATTR : LIGHT;
-  let value = scope.get(name) ?? LIGHT.get(name);
-  assert.ok(value !== undefined, `tokens.css: ${name} fehlt`);
-  for (let i = 0; i < 12 && /var\(/.test(value); i += 1) {
-    value = value.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, inner) => {
-      const next = scope.get(inner) ?? LIGHT.get(inner);
-      assert.ok(next !== undefined, `tokens.css: ${inner} fehlt (aus ${name})`);
-      return next;
+      assert.deepEqual(before.filter((c) => c.getAttribute('aria-hidden') === 'true').map(nameOf), [], `${width}px: eine Zierflaeche hinter dem Inhalt`);
     });
   }
-  return value;
+});
+
+test('R18: der Scrollport bleibt in jedem Zustand opak', async () => {
+  // Unter prefers-reduced-transparency wurde er durchsichtig; jeder Textkontrast darauf hing dann an der Shell.
+  await withShell({}, ({ doc, $ }) => {
+    const main = $('#main-content');
+    const plain = [{}, { 'prefers-reduced-transparency': 'reduce' }, { 'prefers-contrast': 'more' }, { 'forced-colors': 'active' }];
+    for (const base of [MODERN, FLAT, PHONE_NOW]) for (const more of plain) {
+      eachTheme(doc.documentElement, { ...base, media: { ...base.media, ...more } }, (env, theme) => {
+        const where = `${theme}, ${env.viewport}px, ${JSON.stringify(more)}`;
+        const own = val(shellCss, main, 'background-color', env);
+        assert.equal(color(own)[3], 1, `${where}: ${own}`);
+        assert.equal(own, shellCss.resolve('var(--color-bg)', main, { env, state: has }), `${where}: der Grund der App`);
+      });
+    }
+  });
+});
+
+// --------------------------------------------------- 2. eine Radiusstufe
+
+/** Die drei schwebenden Flaechen und die Menues, am gezeichneten Markup. */
+async function surfaces() {
+  const [dialog, search, more] = await Promise.all(['admin-shortcuts', 'admin-search-results', 'admin-more'].map(appState));
+  return { dialog: one(dialog, '.modal-panel'), search: one(search, '.search-overlay__panel'), more: one(more, '.more-sheet'), menu: one(more, '.popover-menu') };
 }
+/** Die gesetzten Ecken einer Flaeche. @param {string | null} radius */
+const corners = (radius) => [...new Set(splitTop(radius ?? '', ' ').filter((r) => r && !/^0(?:px)?$/.test(r)))];
 
-/** `#RRGGBB` oder `rgb(a)(r, g, b[, a])` als `{ rgb: [r, g, b], a }`. */
-function color(value) {
-  const hex = value.match(/^#([0-9a-f]{6})$/i);
-  if (hex) return { rgb: [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)), a: 1 };
-  const fn = value.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)$/);
-  assert.ok(fn, `kein Farbwert: ${value}`);
-  return { rgb: [Number(fn[1]), Number(fn[2]), Number(fn[3])], a: fn[4] === undefined ? 1 : Number(fn[4]) };
-}
-
-const tone = (name, theme) => color(resolve(name, theme));
-const over = (fg, alpha, bg) => fg.map((c, i) => c * alpha + bg[i] * (1 - alpha));
-const linear = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-function contrast(a, b) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-const percent = (name) => Number(resolve(name, 'light').replace('%', '')) / 100;
-
-// ---------------------------------------------------------------------------
-// 2. Schwebende Flaechen teilen eine Radiusstufe
-// ---------------------------------------------------------------------------
-
-const LAYOUT = read('../public/styles/layout.css');
-const GLASS = read('../public/styles/glass.css');
-const radiusOf = (rule) => rule.body.match(/border-radius\s*:\s*([^;]+)/)?.[1].trim();
-
-/**
- * Gemessener Anlass (R18): Dialog, Mehr-Blatt und Such-Palette trugen 16px,
- * Termin-Popover, Heute-Blatt und Toast 26px, und DESIGN.md sagte "Sheets und
- * Glas-Chrome 26px+". Geprueft wird JEDE Regel der drei Flaechen, die einen
- * Radius setzt - eine zweite Regel in einem Media-Block, die auf 16px
- * zuruecksetzt, waere sonst der stille Rueckfall (so stand es an
- * `.modal-panel` ab 768px).
- */
-test('R18: Dialog, Mehr-Blatt und Such-Palette tragen die Stufe der schwebenden Flaechen', () => {
-  for (const selector of ['.modal-panel', '.more-sheet', '.search-overlay__panel']) {
-    const radii = [LAYOUT, GLASS].flatMap((css) => rulesFor(css, selector)).map(radiusOf).filter(Boolean);
-    assert.ok(radii.length >= 1, `${selector}: keine Regel mit border-radius gefunden`);
-    assert.deepEqual([...new Set(radii)], ['var(--radius-xl)'], `${selector} traegt ${radii.join(', ')}`);
-  }
-  // Die kleine Stufe: Menues.
-  for (const [css, selector] of [[LAYOUT, '.popover-menu'], [LAYOUT, '.filter-popover'],
-    [read('../public/styles/documents.css'), '.documents-context-menu']]) {
-    const radii = rulesFor(css, selector).map(radiusOf).filter(Boolean);
-    assert.deepEqual([...new Set(radii)], ['var(--radius-glass-inner)'], `${selector} traegt ${radii.join(', ')}`);
+test('R18: Dialog, Mehr-Blatt und Such-Palette tragen die Stufe der schwebenden Flaechen, Menues die kleine', async () => {
+  const { dialog, search, more, menu } = await surfaces();
+  const big = shellCss.resolve('var(--radius-xl)');
+  const small = shellCss.resolve('var(--radius-glass-inner)');
+  assert.ok(px(big) > px(small), 'Vorbedingung: zwei Stufen');
+  for (const env of [PHONE_NOW, MODERN]) {
+    for (const el of [dialog, more, search]) {
+      const set = corners(val(shellCss, el, 'border-radius', env));
+      // Am Telefon fuellt die Palette das Fenster: dort hat sie keine Ecke.
+      if (el === search && env === PHONE_NOW && !set.length) continue;
+      assert.deepEqual(set, [big], `${env.viewport}px: ${nameOf(el)}`);
+    }
+    for (const cls of ['popover-menu', 'popover-menu filter-popover']) {
+      const el = elementOf(`<div class="${cls}" popover></div>`, '.popover-menu');
+      assert.deepEqual(corners(val(shellCss, el, 'border-radius', env)), [small], `${env.viewport}px: ${nameOf(el)}`);
+    }
+    assert.deepEqual(corners(val(shellCss, menu, 'border-radius', env)), [small], `${env.viewport}px: ${nameOf(menu)}`);
+    assert.deepEqual(corners(val(appCss('documents.css'), elementOf('<div class="documents-context-menu" popover></div>', 'div'), 'border-radius', env)), [small], 'das Kontextmenue der Dokumente');
   }
 });
 
-/**
- * Die Konzentrik-Regel (DESIGN.md, "Shapes"): innen = aussen minus Abstand.
- * Gerechnet wird aus den Tokens, nicht aus der Schreibweise - ein
- * `calc(var(--radius-xl) - var(--space-3))` und ein gleich grosses Token sind
- * beide richtig, ein blind kopierter Aussenradius ist es nicht.
- */
-test('R18: die Innenradien der schwebenden Flaechen sind konzentrisch', () => {
-  const px = (expr) => {
-    const resolved = expr.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, n) => resolve(n, 'light'));
-    const calc = resolved.match(/^calc\(\s*([\d.]+)px\s*-\s*([\d.]+)px\s*\)$/);
-    if (calc) return Number(calc[1]) - Number(calc[2]);
-    const plain = resolved.match(/^([\d.]+)px$/);
-    assert.ok(plain, `kein Pixelwert: ${expr} -> ${resolved}`);
-    return Number(plain[1]);
+test('R18: die Innenradien der schwebenden Flaechen sind konzentrisch', async () => {
+  // DESIGN.md, "Shapes": innen = aussen minus Abstand. Gemessen am gezeichneten Polster, nicht an einer Schreibweise.
+  const { dialog, search, more, menu } = await surfaces();
+  const r = (/** @type {any} */ el, /** @type {any} */ env) => px(corners(val(shellCss, el, 'border-radius', env))[0]);
+  const radius = (/** @type {string} */ name) => px(shellCss.resolve(`var(${name})`));
+  /** Der seitliche Abstand eines Nachfahren zur Kante der Flaeche. @param {any} el @param {any} outer @param {any} env */
+  const inset = (el, outer, env) => {
+    let sum = 0;
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      sum += px(String(val(shellCss, node, 'padding-inline-start', env) ?? '0').replace(/env\([^()]*\)/g, '0px'));
+      if (node === outer) return sum;
+    }
+    throw new Error(`${nameOf(el)} steht nicht in ${nameOf(outer)}`);
   };
-  const first = (css, selector, at = () => true) => {
-    const rule = rulesFor(css, selector).find((r) => radiusOf(r) && at(r.at.join(' ')));
-    assert.ok(rule, `${selector}: Regel mit border-radius fehlt`);
-    return px(radiusOf(rule));
-  };
-  const outer = px('var(--radius-xl)');
-  const menu = px('var(--radius-glass-inner)');
-  // [innen, aussen, Abstand zur Kante der Flaeche, Name]
-  const pairs = [
-    // R19: das Mehr-Blatt ist eine gruppierte Zeilenliste - die Rundung traegt
-    // der Traeger der Zeilen, nicht mehr jede Kachel.
-    [first(LAYOUT, '.more-sheet__list'), outer, px('var(--space-3)'), 'Zeilenliste im Mehr-Blatt (12px Seitenpolster)'],
-    [first(LAYOUT, '.more-action'), outer, px('var(--space-4)'), 'Systemzeile im Mehr-Blatt (16px Polster unten)'],
-    [first(LAYOUT, '.search-section__rows', (at) => /min-width:\s*768px/.test(at)), outer, px('var(--space-4)'),
-      'Treffertraeger der Palette (16px Polster)'],
-    [px('var(--radius-sm)'), outer, px('var(--space-4)'), 'Feld im Dialog und auf der Zugangstafel (16px Polster)'],
-    [first(LAYOUT, '.popover-menu__item'), menu, px('var(--space-1)'), 'Menuezeile (4px Polster)'],
-  ];
-  for (const [inner, out, gap, name] of pairs) {
-    assert.equal(inner, out - gap, `${name}: innen ${inner}px, konzentrisch waeren ${out}px - ${gap}px`);
-  }
+  const list = one(more, '.more-sheet__list');
+  assert.equal(r(list, PHONE_NOW), r(more, PHONE_NOW) - inset(list, more, PHONE_NOW), 'Zeilenliste im Mehr-Blatt');
+  const action = one(more, '.more-action');
+  // Die Systemzeile sitzt unten: ihr Abstand ist das untere Polster des Blatts, ohne Home-Indikator.
+  assert.equal(r(action, PHONE_NOW), r(more, PHONE_NOW) - radius('--space-4'), 'Systemzeile im Mehr-Blatt');
+  const rows = one(search, '.search-section__rows');
+  assert.equal(r(rows, MODERN), r(search, MODERN) - inset(rows, search, MODERN), 'Treffertraeger der Palette');
+  const item = one(menu, '.popover-menu__item');
+  assert.equal(r(item, MODERN), r(menu, MODERN) - inset(item, menu, MODERN), 'Menuezeile');
+  // Das Feld: im Dialog und auf der Zugangstafel dieselbe Stufe, 16px vor der Kante.
+  const [{ panel }] = await authPages();
+  const field = one(panel, '.input');
+  const gap = len(authCss, panel, 'padding-inline-start');
+  assert.equal(px(val(authCss, field, 'border-radius')), px(val(authCss, panel, 'border-radius')) - gap, 'Feld auf der Zugangstafel');
+  assert.equal(px(val(shellCss, elementOf(`<div class="modal-panel"><div class="modal-panel__body"><input class="input"></div></div>`, 'input'), 'border-radius')), r(dialog, MODERN) - gap, 'Feld im Dialog');
 });
 
-/**
- * Die Lichtkante und der Kopf. Ein Inset-Schatten an der Tafel selbst laege
- * unter Kopf und Fuss; deshalb ein Pseudo-Element darueber, aus dem
- * Inset-Token (das den a11y-Schalter traegt). Und der Kopf ist keine eigene
- * Flaeche mehr: hell stand er als kuehler Graustreifen ueber der weissen Tafel.
- */
-test('R18: die Tafel faengt oben Licht, ihr Kopf ist keine Fremdflaeche, und sie traegt keinen Blur', () => {
-  for (const selector of ['.modal-panel::after', '.more-sheet::after', '.search-overlay__panel::after']) {
-    const rule = rulesFor(GLASS, selector)[0];
-    assert.ok(rule, `${selector} fehlt`);
-    assert.match(rule.body, /box-shadow:\s*var\(--glass-inset-elevated\)/, `${selector}: Lichtkante aus dem Inset-Token`);
-    assert.match(rule.body, /pointer-events:\s*none/, `${selector} nimmt keinen Zeiger`);
-    assert.match(rule.body, /position:\s*absolute/, `${selector} nimmt kein Layout`);
-    assert.doesNotMatch(rule.body, /backdrop-filter/, `${selector}: Kante ohne Blur`);
-  }
-  for (const css of [LAYOUT, GLASS]) {
-    for (const rule of rulesFor(css, '.modal-panel__header')) {
-      assert.doesNotMatch(rule.body, /background(?:-color)?\s*:/, 'der Dialogkopf traegt keine eigene Flaeche');
+test('R18: die Tafel faengt oben Licht, ihr Kopf ist keine Fremdflaeche, und sie traegt keinen Blur', async () => {
+  const { dialog, search, more } = await surfaces();
+  for (const env of [PHONE_NOW, MODERN]) {
+    // Am Telefon fuellt die Palette das Fenster: dort hat sie keine Kante.
+    for (const el of env === MODERN ? [dialog, more, search] : [dialog, more]) {
+      const edge = (/** @type {string} */ prop) => val(shellCss, el, prop, env, has, 'after');
+      assert.equal(edge('box-shadow'), shellCss.resolve('var(--glass-inset-elevated)', el, { env, state: has }), `${nameOf(el)}: die Lichtkante, mit dem a11y-Schalter des Tokens`);
+      assert.match(String(edge('box-shadow')), /inset/);
+      assert.notEqual(edge('content') ?? 'none', 'none', `${nameOf(el)}: die Kante wird gezeichnet`);
+      assert.equal(edge('pointer-events'), 'none', `${nameOf(el)}: sie nimmt keinen Zeiger`);
+      assert.equal(edge('position'), 'absolute', `${nameOf(el)}: sie nimmt kein Layout`);
+      assert.equal(edge('backdrop-filter') ?? 'none', 'none', `${nameOf(el)}: Kante ohne Blur`);
     }
-    // Der Rumpf der Tafel scrollt: ein backdrop-filter an ihr bricht dort das
-    // asynchrone Scrollen. Der Blur lebt am Overlay.
-    for (const rule of [...eachRule(css)].filter((r) => /(^|,)\s*\.modal-panel(?::not\([^)]*\))?\s*(,|$)/.test(r.selector))) {
-      assert.doesNotMatch(rule.body, /backdrop-filter/, '.modal-panel traegt keinen backdrop-filter');
+    const head = one(dialog, '.modal-panel__header');
+    assert.equal(color(val(shellCss, head, 'background-color', env) ?? 'transparent')[3], 0, 'der Dialogkopf traegt keine eigene Flaeche');
+    // Ihr Rumpf scrollt: ein backdrop-filter an der Tafel bricht dort das asynchrone Scrollen. Der Blur lebt am Overlay.
+    assert.equal(val(shellCss, dialog, 'backdrop-filter', env) ?? 'none', 'none', 'die Dialogtafel traegt keinen backdrop-filter');
+  }
+});
+
+// --------------------------------------------------- 3. der Ton des Glases
+
+/** Eine Flaeche mit genau diesem Token als Grund. @param {any} el @param {string} name @param {any} env */
+const tone = (el, name, env) => color(shellCss.resolve(`var(${name})`, el, { env, state: has }));
+
+test('R18: das helle Glas ist warm wie die Buehne, nicht kuehl', async () => {
+  // `rgba(250, 250, 252, ...)` stand auf der warmen Buehne. Warm heisst messbar: Rot >= Gruen > Blau.
+  await withShell({ width: 1280 }, ({ $, app }) => {
+    const warm = (/** @type {number[]} */ [r, g, b]) => r >= g && g > b;
+    assert.ok(warm(tone(app, '--color-bg', MODERN)), 'die Buehne selbst ist warm - sonst misst der Fall nichts');
+    const lightest = tone(app, '--neutral-50', MODERN).slice(0, 3);
+    const seen = [];
+    for (const [where, el, env] of /** @type {[string, any, any][]} */ ([['Seitenleiste', $('.nav-sidebar'), MODERN], ['Kapsel', $('.nav-bottom__items'), PHONE_NOW], ['Mehr-Blatt', $('.more-sheet'), PHONE_NOW]])) {
+      const rgb = color(val(shellCss, el, 'background-color', env)).slice(0, 3);
+      assert.ok(warm(rgb), `${where}: rgb(${rgb.join(', ')})`);
+      // Das Mehr-Blatt steht seit R22 S10 auf dem gruppierten Grund, also auf dem Ton der Buehne selbst.
+      if (where !== 'Mehr-Blatt') seen.push([where, rgb]);
     }
+    for (const name of ['--glass-bg-card-hover', '--glass-bg-card', '--color-surface-raised']) seen.push([name, tone(app, name, MODERN).slice(0, 3)]);
+    for (const [where, rgb] of seen) assert.deepEqual(rgb, lightest, `${where} traegt den Ton der hellsten Stufe`);
+  });
+});
+
+test('R18: jeder Text der Seitenleiste und der Kapsel haelt AA auf dem Glas, ueber Buehne und Karte', async () => {
+  let measured = 0;
+  /** @type {any[]} */
+  const failing = [];
+  for (const [width, sel, base] of /** @type {[number, string, any][]} */ ([[1280, '.nav-sidebar', MODERN], [390, '.nav-bottom', PHONE_NOW]])) {
+    await withShell({ width, path: '/tasks' }, ({ doc, app, $, updateNav }) => {
+      updateNav('/tasks');
+      const texts = $(sel).querySelectorAll('.nav-item__label, .nav-section-label, .nav-sidebar__account-name, .nav-sidebar__brand-name').filter((el) => el.textContent.trim());
+      assert.ok(texts.some((el) => el.closest('[aria-current="page"]')), `${sel}: die aktive Zeile ist dabei`);
+      eachTheme(doc.documentElement, base, (env, theme) => {
+        for (const under of ['--color-bg', '--color-surface', ...(sel === '.nav-bottom' && theme === 'hell' ? ['--color-text-primary'] : [])]) {
+          app.setAttribute('style', `background-color: var(${under})`);
+          moved();
+          for (const el of texts) {
+            // Die aktive Pille ist ein eigenes Element HINTER der Zeile: als Grund zaehlt sie dort mit.
+            const pill = el.closest('[aria-current="page"]') && $(sel).querySelector('.nav-sidebar__indicator, .nav-bottom__indicator');
+            let ground = groundOf(shellCss, el, env, has);
+            if (pill) {
+              const own = val(shellCss, pill, 'background-color', env, has, 'before') ?? val(shellCss, pill, 'background-color', env);
+              ground = composite(color(own), ground);
+            }
+            // Ueber einer Tintenzeile zaehlt nur das Label in Tinte, nicht die Toenung der Pille.
+            if (under === '--color-text-primary' && pill) continue;
+            const ratio = contrastRatio(composite(ink(shellCss, el, env), ground), ground);
+            measured += 1;
+            if (ratio < 4.5) failing.push(`${theme}, ${under}: ${nameOf(el)} "${el.textContent.trim()}" ${ratio.toFixed(2)}:1`);
+          }
+        }
+      });
+    });
   }
+  assert.deepEqual([...new Set(failing)], [], 'Text auf Glas unter AA');
+  assert.ok(measured >= 60, `Reichweite: ${measured} Texte gerechnet`);
 });
 
-// ---------------------------------------------------------------------------
-// 3. Das helle Glas traegt den Ton seiner Buehne
-// ---------------------------------------------------------------------------
-
-const LIGHT_GLASS = ['--_glass-bg-elevated', '--_glass-bg-capsule', '--_glass-bg-card-hover',
-  '--_color-surface-glass', '--_color-surface-raised'];
-
-/**
- * Gemessener Anlass (R18, vier Laeufe): `rgba(250, 250, 252, ...)` und
- * `#FBFBFD` - Apples kuehles Systemweiss - auf der warmen Buehne
- * rgb(245,243,237). WARM heisst hier messbar: Rot >= Gruen > Blau, wie die
- * Buehne selbst. Der Ton ist die hellste Stufe der eigenen Rampe.
- */
-test('R18: das helle Glas ist warm wie die Buehne, nicht kuehl', () => {
-  const stage = tone('--_neutral-100', 'light').rgb;
-  assert.ok(stage[0] >= stage[1] && stage[1] > stage[2], 'die Buehne selbst ist warm - sonst misst der Guard nichts');
-  const warmest = tone('--_neutral-50', 'light').rgb;
-  for (const name of LIGHT_GLASS) {
-    const { rgb } = tone(name, 'light');
-    assert.ok(rgb[0] >= rgb[1] && rgb[1] > rgb[2], `${name} = rgb(${rgb.join(', ')}) ist nicht warm (R >= G > B)`);
-    assert.deepEqual(rgb, warmest, `${name} traegt den Ton von --neutral-50`);
-  }
-});
-
-/**
- * DIE RECHNUNG ZUM KOMMENTAR IN tokens.css (16 a). Deckend gemischt, ohne den
- * Blur - die untere Grenze. Wer einen Glaswert oder eine Tinte anfasst, sieht
- * hier, was unter AA faellt.
- */
-test('R18: Text auf dem hellen und dunklen Chrome-Glas haelt AA', () => {
-  const rows = [];
-  for (const theme of ['light', 'dark']) {
-    const stage = tone('--_neutral-100', theme).rgb;
-    const card = tone('--_color-surface', theme).rgb;
-    const glass = tone('--_glass-bg-elevated', theme);
-    const ink = tone('--_neutral-900', theme).rgb;
-    const secondary = tone('--_neutral-600', theme).rgb;
-    const tertiary = tone('--_color-text-tertiary', theme).rgb;
-    const accent = tone('--_color-accent', theme).rgb;
-    for (const [groundName, ground] of [['Buehne', stage], ['Karte', card]]) {
-      const surface = over(glass.rgb, glass.a, ground);
-      rows.push([`${theme}: Zeilenlabel auf Glas ueber ${groundName}`, contrast(secondary, surface), 4.5]);
-      rows.push([`${theme}: Gruppenlabel auf Glas ueber ${groundName}`, contrast(tertiary, surface), 4.5]);
-      rows.push([`${theme}: Kontoname auf Glas ueber ${groundName}`, contrast(ink, surface), 4.5]);
-      // Aktive Zeile: Pille = Akzent (--tint-surface minus 4 %) in --glass-bg-card
-      // ueber dem Glas; Label = 70 % Akzent in Tinte (layout.css).
-      const cardGlass = tone('--_color-surface-glass', theme);
-      const pill = over(accent, percent('--tint-surface') - 0.04, over(cardGlass.rgb, cardGlass.a, surface));
-      rows.push([`${theme}: aktives Label auf der Pille ueber ${groundName}`, contrast(over(accent, 0.7, ink), pill), 4.5]);
-    }
-    // Tab-Kapsel: Label in Tinte, ueber Buehne und ueber einer Tintenzeile.
-    const capsule = tone('--_glass-bg-capsule', theme);
-    rows.push([`${theme}: Kapsel-Label ueber der Buehne`, contrast(ink, over(capsule.rgb, capsule.a, stage)), 4.5]);
-  }
-  rows.push(['light: Kapsel-Label ueber einer Tintenzeile',
-    contrast(tone('--_neutral-900', 'light').rgb,
-      over(tone('--_glass-bg-capsule', 'light').rgb, tone('--_glass-bg-capsule', 'light').a, tone('--_neutral-900', 'light').rgb)), 4.5]);
-  const failing = rows.filter(([, ratio, min]) => ratio < min).map(([name, ratio, min]) => `${name}: ${ratio.toFixed(2)}:1 < ${min}`);
-  assert.deepEqual(failing, [], 'Text auf Glas unter AA');
-  assert.ok(rows.length >= 18, `Reichweite: ${rows.length} Paare gerechnet`);
-});
-
-/**
- * Die Icon-Mulde der Seitenleiste. Gemessen (R18): hell stand
- * rgb(251,250,247) auf Glas rgb(250,249,246) - 1,007:1, also keine Mulde.
- * Verlangt ist in BEIDEN Themes eine lesbare Stufe gegen das Glas, und das
- * Modulzeichen darauf haelt die Grafikschwelle (WCAG 1.4.11, 3:1).
- */
-test('R18: die Icon-Mulde der Seitenleiste ist in beiden Themes eine Mulde', () => {
-  const well = rulesFor(LAYOUT, '.nav-sidebar .nav-item__icon-well').find((r) => /background\s*:/.test(r.body));
-  assert.ok(well, 'die Seitenleiste setzt ihre Mulde nicht mehr selbst');
-  const mix = well.body.match(/background\s*:\s*color-mix\(in srgb,\s*var\((--[\w-]+)\)\s*var\((--[\w-]+)\),\s*transparent\)/);
-  assert.ok(mix, `unbekannte Bauart der Mulde: ${well.body}`);
-  assert.equal(mix[1], '--color-text-primary', 'die Mulde mischt die Tinte ein - sie kippt mit dem Theme');
-  const strength = percent(mix[2]);
-
-  for (const theme of ['light', 'dark']) {
-    const glass = tone('--_glass-bg-elevated', theme);
-    const surface = over(glass.rgb, glass.a, tone('--_neutral-100', theme).rgb);
-    const wellColor = over(tone('--_neutral-900', theme).rgb, strength, surface);
-    const step = contrast(wellColor, surface);
-    assert.ok(step >= 1.12, `${theme}: Mulde gegen Glas ${step.toFixed(3)}:1 - unter 1,12 ist sie keine Stufe`);
-    const families = [...(theme === 'dark' ? DARK_ATTR : LIGHT).keys()].filter((k) => /^--_family-/.test(k));
-    assert.ok(families.length >= 9, `${theme}: Familientoene gefunden (${families.length})`);
-    for (const family of families) {
-      const ratio = contrast(tone(family, theme).rgb, wellColor);
-      assert.ok(ratio >= 3, `${theme}: ${family} auf der Mulde ${ratio.toFixed(2)}:1 < 3`);
-    }
-  }
-});
-
-// ---------------------------------------------------------------------------
-// 4. Die Seitenleiste schwebt, ohne dem Inhalt Breite zu nehmen
-// ---------------------------------------------------------------------------
-
-const isDesktop = (rule) => rule.at.some((a) => /min-width:\s*1024px/.test(a));
-
-test('R18: die Seitenleiste ist am Desktop eine schwebende Glastafel', () => {
-  const geometry = rulesFor(LAYOUT, '.nav-sidebar').find((r) => isDesktop(r) && /position:\s*fixed/.test(r.body));
-  assert.ok(geometry, 'die Desktop-Regel der Seitenleiste fehlt');
-  for (const side of ['top', 'left', 'bottom']) {
-    assert.match(geometry.body, new RegExp(`(?:^|;)\\s*${side}:\\s*var\\(--sidebar-float-gap\\)`), `${side}: Abstand zur Fensterkante`);
-  }
-  assert.match(geometry.body, /border-radius:\s*var\(--radius-glass-card\)/, 'der Radius des Glas-Chromes');
-  assert.match(geometry.body, /(?:^|;)\s*width:\s*var\(--sidebar-width\)/, 'die Breite bleibt die der Spalte');
-  assert.doesNotMatch(geometry.body, /border-right/, 'eine Tafel hat rundum eine Kante, keine rechte');
-
-  const gap = Number(resolve('--sidebar-float-gap', 'light').replace('px', ''));
-  assert.ok(gap >= 6 && gap <= 12, `Abstand ${gap}px - Groessenordnung der Luft um die mobile Kapsel (8px)`);
-
-  const shadows = rulesFor(GLASS, '.nav-sidebar').filter((r) => isDesktop(r) && /box-shadow/.test(r.body));
-  assert.equal(shadows.length, 1, 'genau EINE Regel setzt den Schatten der Tafel (vorher zwei, eine tot)');
-  assert.match(shadows[0].body, /var\(--glass-inset-elevated\)/, 'Lichtkante');
-  assert.match(shadows[0].body, /var\(--glass-shadow-md\)/, 'Schatten der schwebenden Stufe');
-
-  // Der Flyout der eingeklappten Schiene liegt UEBER Inhalt: er ersetzt den
-  // Schatten und muss die Lichtkante dabei behalten.
-  const flyout = [...eachRule(LAYOUT)].find((r) => /\.nav-sidebar:focus-within$/.test(r.selector.trim())
-    && /width:\s*var\(--sidebar-width-expanded\)/.test(r.body));
-  assert.ok(flyout, 'die Flyout-Regel fehlt');
-  assert.match(flyout.body, /box-shadow:[^;]*var\(--glass-inset-elevated\)/, 'der Flyout behaelt die Lichtkante');
-});
-
-/**
- * DIE INHALTSBREITE BLEIBT. Jede Schwelle der App ist gegen "Fenster minus
- * Seitenleiste" gerechnet (1280 - 220 = 1060px; `--layout-split-threshold`
- * 1040px laesst 20px fuer eine klassische Bildlaufleiste). Ein Rand von
- * `--sidebar-width + Abstand` naehme dem 1280er-Laptop mit Bildlaufleiste
- * Liste + Detail wieder weg (R10, A3 P2-2).
- */
-test('R18: die schwebende Tafel nimmt dem Inhalt keine Breite', () => {
-  const content = rulesFor(LAYOUT, '.app-content').find((r) => isDesktop(r) && /margin-left/.test(r.body));
-  assert.ok(content, 'die Desktop-Regel von .app-content fehlt');
-  assert.match(content.body, /margin-left:\s*var\(--sidebar-width\)\s*;/, 'der Rand ist die Spaltenbreite, ohne Zuschlag');
-  assert.equal(resolve('--sidebar-width-expanded', 'light'), '220px');
-
-  // Die Tafel ragt um ihren Abstand in den Seitenrand des Inhalts; der muss
-  // groesser sein, sonst laege sie auf Inhalt.
-  const gap = Number(resolve('--sidebar-float-gap', 'light').replace('px', ''));
-  const desktopRoot = [...eachRule(TOKENS)].find((r) => r.selector.trim() === ':root' && r.at.some((a) => /min-width:\s*1024px/.test(a)));
-  const gutterExpr = desktopRoot && tokenMap(desktopRoot.body).get('--page-gutter');
-  assert.ok(gutterExpr, 'tokens.css: --page-gutter fehlt im Desktop-Block');
-  const gutter = Number(gutterExpr.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, n) => resolve(n, 'light')).replace('px', ''));
-  assert.ok(Number.isFinite(gutter), `Seitenrand nicht lesbar: ${gutterExpr}`);
-  assert.ok(gutter - gap >= 16, `Seitenrand ${gutter}px minus Abstand ${gap}px laesst weniger als 16px Luft neben der Tafel`);
-});
-
-/**
- * Die zwei Zeilen ausserhalb der Liste (Einstellungen, Konto) faerbten sich
- * ueber die volle Breite. In der runden Tafel schneidet die untere Ecke eine
- * randbuendige Flaeche an; mit dem Einzug der Pille liegt sie in der Kurve.
- */
-test('R18: Einstellungen und Kontozeile tragen den Einzug der gleitenden Pille', () => {
-  const pill = rulesFor(LAYOUT, '.nav-sidebar__indicator').find((r) => /left\s*:/.test(r.body));
-  const inset = pill.body.match(/left:\s*(var\(--[\w-]+\))/)[1];
-  const rows = [...eachRule(LAYOUT)].find((r) => isDesktop(r)
-    && r.selector.includes('.nav-sidebar > .nav-item--pinned-end')
-    && r.selector.includes('.nav-sidebar__account-trigger') && /margin-inline/.test(r.body));
-  assert.ok(rows, 'die gemeinsame Regel der beiden Zeilen fehlt');
-  assert.ok(rows.body.includes(`margin-inline: ${inset}`), `Einzug ${inset} wie die Pille`);
-});
-
-// ---------------------------------------------------------------------------
-// 5. Zugangsseiten: Lichtfeld und Glastafel
-// ---------------------------------------------------------------------------
-
-const AUTH = read('../public/styles/auth.css');
-
-/**
- * Das Lichtfeld steht still und traegt keinen Filter - die Lehre aus #443 und
- * #716 (ein animierter blur(90px) kostete 40 fps im Leerlauf), hier als
- * Bauart statt als Reparatur. Und es haengt am a11y-Schalter seiner Gattung.
- */
-test('R18: das Marken-Lichtfeld steht still, ohne Filter, und faellt unter den a11y-Praeferenzen weg', () => {
-  const field = LIGHT.get('--brand-field');
-  assert.ok(field, 'tokens.css: --brand-field fehlt');
-  assert.equal((field.match(/radial-gradient\(/g) ?? []).length, 3, 'drei Kreise, wie die Bildmarke');
-  assert.doesNotMatch(field, /blur\(|url\(/, 'kein Filter, kein Bild');
-  assert.doesNotMatch(field, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'die Farben kommen aus den Marken-Tokens');
-  assert.match(field, /var\(--brand-mark-from\)/);
-  assert.match(field, /var\(--brand-mark-to\)/);
-  // JEDER farbige Stopp haengt an der Staerke: mit 0 ist das ganze Feld weg.
-  const stops = (field.match(/color-mix\(/g) ?? []).length;
-  const switched = (field.match(/color-mix\(in srgb, var\(--brand-mark-(?:from|to)\) calc\(var\(--brand-field-opacity\) \* \d+%\), transparent\)/g) ?? []).length;
-  assert.ok(stops >= 9, `Stopps gelesen (${stops})`);
-  assert.equal(switched, stops, 'ein farbiger Stopp haengt nicht an der Staerke');
-
-  for (const block of A11Y) assert.equal(block.get('--brand-field-opacity'), '0', 'a11y-Block schaltet das Feld ab');
-  assert.equal(DARK_ATTR.get('--_brand-field-opacity'), DARK_MEDIA.get('--_brand-field-opacity'), 'beide Dark-Bloecke gleich');
-  assert.ok(DARK_ATTR.get('--_brand-field-opacity'), 'das Feld hat einen Dark-Wert');
-
-  // Traeger: die Shell der Zugangsseiten, das Ladebild und der Zustand, der
-  // das Ladebild ersetzt, wenn die Sitzung gerade nicht pruefbar ist
-  // (Critique R19, utils/session-unreachable.ts) - alle drei VOR der App -
-  // und nichts, was sich bewegt.
-  const carriers = [];
-  for (const file of styleFiles()) {
-    for (const rule of eachRule(read(`../public/styles/${file}`))) {
-      if (!/var\(--brand-field\)/.test(rule.body)) continue;
-      carriers.push(rule.selector.trim());
-      assert.doesNotMatch(rule.body, /animation|(?:^|;)\s*filter\s*:|transform\s*:/, `${rule.selector}: das Feld steht still`);
-    }
-  }
-  assert.deepEqual(carriers.sort(), ['.app-loading', '.app-shell:has(.auth-page)', '.app-shell:has(> .session-unreachable)'].sort(), 'das Feld lebt nur vor der App');
-});
-
-/**
- * Die Tafel: opaker Rueckfall AUSSERHALB von @supports, Glas und Blur nur
- * darin (Fallback-Regel in DESIGN.md), die Stufe der schwebenden Flaechen.
- */
-test('R18: die Zugangstafel ist Glas mit opakem Rueckfall', () => {
-  const base = rulesFor(AUTH, '.auth-page').find((r) => !r.at.length);
-  assert.ok(base, '.auth-page fehlt');
-  assert.match(base.body, /background-color:\s*var\(--color-surface\)/, 'opaker Rueckfall ohne backdrop-filter');
-  assert.doesNotMatch(base.body, /backdrop-filter/, 'der Blur steht nur in @supports');
-  assert.match(base.body, /border-radius:\s*var\(--radius-xl\)/);
-  assert.match(base.body, /box-shadow:[^;]*var\(--glass-inset-elevated\)/, 'Lichtkante');
-  const glass = rulesFor(AUTH, '.auth-page').find((r) => r.at.some((a) => /@supports[^{]*backdrop-filter/.test(a)));
-  assert.ok(glass, 'die Glas-Regel in @supports fehlt');
-  assert.match(glass.body, /background-color:\s*var\(--glass-bg-elevated\)/);
-  assert.match(glass.body, /(?:^|;)\s*backdrop-filter:\s*var\(--blur-lg\)/, 'der Blur kommt aus dem Token (a11y-Schalter)');
-  assert.match(glass.body, /-webkit-backdrop-filter:\s*var\(--blur-lg\)/, 'webkit-Zwilling');
-  // Eine Karte IN der Tafel waere Flaeche auf Flaeche.
-  const card = rulesFor(AUTH, '.auth-page .auth-card')[0];
-  assert.ok(card, 'die Huelle des Formulars gibt ihre Flaeche nicht ab');
-  assert.match(card.body, /background:\s*none/);
-  assert.match(card.body, /box-shadow:\s*none/);
-});
-
-/**
- * KEIN TEXT DIREKT AUF DEM FELD, und auf der Tafel haelt jede Tinte. Gerechnet
- * gegen den schlechtesten denkbaren Grund: alle drei Kreise mit vollem Kern
- * uebereinander, ohne den Blur der Tafel.
- */
-test('R18: auf der Zugangstafel halten Text und Feldkante ihre Schwelle, direkt auf dem Feld stuende Text unter AA', () => {
-  const from = tone('--brand-mark-from', 'light').rgb;
-  const to = tone('--brand-mark-to', 'light').rgb;
-  // Die Kernstaerke je Kreis: der Stopp bei 0 %.
-  const peaks = [...LIGHT.get('--brand-field').matchAll(/var\(--brand-mark-(from|to)\) calc\(var\(--brand-field-opacity\) \* (\d+)%\), transparent\) 0%/g)]
-    .map((m) => ({ ink: m[1] === 'from' ? from : to, share: Number(m[2]) / 100 }));
-  assert.equal(peaks.length, 3, 'drei Kerne gelesen');
-  const report = [];
-  for (const theme of ['light', 'dark']) {
-    const strength = Number(resolve('--_brand-field-opacity', theme));
-    assert.ok(strength > 0 && strength <= 0.3, `${theme}: Staerke ${strength}`);
-    const stage = tone('--_neutral-100', theme).rgb;
-    const worst = peaks.reduce((ground, peak) => over(peak.ink, strength * peak.share, ground), stage);
-    const glass = tone('--_glass-bg-elevated', theme);
-    const panel = over(glass.rgb, glass.a, worst);
-    const pairs = [
-      ['Label und Satz (Sekundaertext)', tone('--_neutral-600', theme).rgb, 4.5],
-      ['Versionszeile (Tertiaertext)', tone('--_color-text-tertiary', theme).rgb, 4.5],
-      ['Name (Tinte)', tone('--_neutral-900', theme).rgb, 4.5],
-      ['Link (Akzent)', tone('--_color-accent', theme).rgb, 4.5],
-      ['Feldkante', tone('--_neutral-500', theme).rgb, 3],
-    ];
-    for (const [name, ink, min] of pairs) {
-      const ratio = contrast(ink, panel);
-      report.push(`${theme} ${name} ${ratio.toFixed(2)}`);
-      assert.ok(ratio >= min, `${theme}: ${name} auf der Tafel ${ratio.toFixed(2)}:1 < ${min}`);
-    }
-    // Der Schriftzug des Ladebilds steht direkt auf dem Feld - in Tinte.
-    const logo = contrast(tone('--_neutral-900', theme).rgb, worst);
-    report.push(`${theme} Ladebild-Schriftzug ${logo.toFixed(2)}`);
-    assert.ok(logo >= 4.5, `${theme}: Schriftzug des Ladebilds ${logo.toFixed(2)}:1`);
-    if (theme === 'light') {
-      const bare = contrast(tone('--_neutral-600', theme).rgb, worst);
-      report.push(`light Sekundaertext direkt auf dem Feld ${bare.toFixed(2)}`);
-      assert.ok(bare < 4.5, 'direkt auf dem Feld hielte Sekundaertext AA - dann braeuchte es die Regel nicht');
-    }
-  }
-  if (process.env.MATERIAL_REPORT) console.log(report.join('\n'));
-
-  assert.match(rulesFor(LAYOUT, '.app-loading__logo')[0].body, /(?:^|;)\s*color:\s*var\(--color-text-primary\)/,
-    'der Schriftzug des Ladebilds steht in Tinte, nicht im Akzent');
-  // R20 (Re-Critique 2026-10-17 a6 P2/P3): 4,8 s pulsierte am kalten Telefon nur
-  // der Schriftzug, und sein Name war fest deutsch ("Lade Yuvomi…").
-  assert.doesNotMatch(rulesFor(LAYOUT, '.app-loading__logo')[0].body, /animation/, 'das Ladebild pulsiert wieder');
-  const index = read('../public/index.html');
-  assert.match(index, /<div id="app-loading" class="app-loading" role="progressbar" aria-label="Yuvomi">/,
-    'das Ladebild traegt einen festen deutschen Namen statt der Marke');
-  for (const part of ['app-loading__seal', 'app-loading__card', 'app-loading__capsule', 'app-loading__rail']) {
-    assert.ok(index.includes(`class="${part}`), `die Skizze der Shell hat kein ${part}`);
-  }
-  // R21 S9b (Critique a1, "Ladebild passt nicht zum ersten Schirm"): seit D5
-  // beginnt die Uebersicht mit Gruss und EINER hohen Programmkarte - die Skizze
-  // zeigte drei Karten ab y=84, das Programm stand dann ab y=226 (390px).
-  const skizze = index.slice(index.indexOf('<div class="app-loading__page"'), index.indexOf('<div class="app-loading__capsule"'));
-  const order = ['app-loading__bar--title', 'app-loading__bar--section', 'app-loading__card--program', 'app-loading__row'].map((c) => skizze.indexOf(c));
-  assert.ok(order.every((pos) => pos > 0), `die Skizze nennt Gruss, Abschnitt, Programmkarte und Kachelreihe: ${order.join(',')}`);
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'in der Reihenfolge der Uebersicht');
-  // Auf den Seiten steht alles in der Tafel: der Kopf ist ein Kind von
-  // `main.auth-page` (test:auth-pages-ui haelt, dass jede Seite so beginnt),
-  // und die Versionszeile steht vor dem schliessenden </main>.
-  for (const page of ['login', 'setup']) {
-    assert.match(read(`../public/pages/${page}/index.ts`), /<p class="auth-version"[^>]*><\/p>\s*<\/main>/, `${page}.js: Versionszeile in der Tafel`);
-  }
-});
-
-/**
- * KEIN TEXT DIREKT AUF DEM FELD, auch im Zustand "Sitzung nicht pruefbar"
- * (utils/session-unreachable.ts). Er ersetzt die Shell VOR der App und traegt
- * das Feld wie Ladebild und Zugangsseiten; bis v2.91.0 standen Titel, Satz und
- * "Technische Details" ohne Tafel darauf (gemessen hell 4,36:1 und 4,01:1).
- *
- * Gerechnet wie auf der Zugangstafel: der schlechteste Grund (drei Kerne
- * uebereinander), darauf die Flaeche, die der Zustand selbst traegt - der
- * opake Rueckfall UND das Glas in @supports, beide muessen halten. Traegt er
- * keine Flaeche, steht der Text auf dem nackten Feld und die Rechnung faellt.
- * Elemente mit eigener Flaeche (Hinweis, Details-Kasten) stehen auf dieser.
- * Die Tinten liest der Test aus den Regeln des Leerzustands, nicht aus einer
- * Liste: dreht jemand eine Tinte, rechnet der Guard die neue.
- */
-test('R19: der Zustand "Sitzung nicht pruefbar" stellt seinen Text auf die Tafel der Zugangsseiten', () => {
-  const PANEL = '.app-shell > .session-unreachable';
-  /** @param {string|undefined} decl */
-  const tokenOf = (decl) => decl?.trim().match(/^var\((--[\w-]+)\)$/)?.[1];
-  /** @param {{ body: string }|undefined} rule @param {string} prop */
-  const declOf = (rule, prop) => rule?.body.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`))?.[1].trim();
-  /** @param {string} css @param {string} selector @param {string} prop */
-  const baseDecl = (css, selector, prop) => rulesFor(css, selector).filter((r) => !r.at.length)
-    .map((r) => declOf(r, prop)).filter(Boolean).at(-1);
-
-  // Die Shell malt das Feld, der Knoten darin traegt die Tafel.
-  const fallback = tokenOf(baseDecl(LAYOUT, PANEL, 'background-color'));
-  const glassRule = rulesFor(LAYOUT, PANEL).find((r) => r.at.some((a) => /@supports[^{]*backdrop-filter/.test(a)));
-  const glassToken = tokenOf(declOf(glassRule, 'background-color'));
-  const surfaces = [fallback, glassToken].filter(Boolean);
-
-  const from = tone('--brand-mark-from', 'light').rgb;
-  const to = tone('--brand-mark-to', 'light').rgb;
-  const peaks = [...LIGHT.get('--brand-field').matchAll(/var\(--brand-mark-(from|to)\) calc\(var\(--brand-field-opacity\) \* (\d+)%\), transparent\) 0%/g)]
-    .map((m) => ({ ink: m[1] === 'from' ? from : to, share: Number(m[2]) / 100 }));
-  assert.equal(peaks.length, 3, 'drei Kerne gelesen');
-
-  // Die Textknoten des Zustands (emptyStateEl mit hint und details).
-  const nodes = [
-    '.empty-state__title',
-    '.empty-state__description',
-    '.empty-state__hint',
-    '.empty-state__details > summary',
-    '.empty-state__details > pre',
-  ];
-  const failures = [];
-  const report = [];
-  for (const theme of ['light', 'dark']) {
-    const strength = Number(resolve('--_brand-field-opacity', theme));
-    const stage = tone('--_neutral-100', theme).rgb;
-    const worst = peaks.reduce((ground, peak) => over(peak.ink, strength * peak.share, ground), stage);
-    // Ohne eigene Flaeche ist das Feld selbst der Grund.
-    const grounds = surfaces.length
-      ? surfaces.map((name) => { const s = tone(name, theme); return [name, over(s.rgb, s.a, worst)]; })
-      : [['nacktes Feld', worst]];
-    for (const [groundName, panel] of grounds) {
-      for (const node of nodes) {
-        const ink = tokenOf(baseDecl(LAYOUT, node, 'color'));
-        assert.ok(ink, `${node}: Tinte nicht als Token gelesen`);
-        const own = tokenOf(baseDecl(LAYOUT, node, 'background-color'));
-        let ground = panel;
-        if (own) { const s = tone(own, theme); ground = over(s.rgb, s.a, panel); }
-        const ratio = contrast(tone(ink, theme).rgb, ground);
-        report.push(`${theme} ${groundName} ${node} ${ratio.toFixed(2)}`);
-        if (ratio < 4.5) failures.push(`${theme} auf ${groundName}: ${node} ${ratio.toFixed(2)}:1 < 4.5`);
+test('R18: die Icon-Mulde der Seitenleiste ist in jedem Theme eine Mulde, und jedes Modulzeichen haelt 3:1', async () => {
+  // Gemessen: hell stand rgb(251,250,247) auf Glas rgb(250,249,246) - 1,007:1, also keine Mulde.
+  await withShell({ width: 1280 }, ({ doc, $ }) => {
+    const wells = $('.nav-sidebar').querySelectorAll('.nav-item:not([aria-current="page"]) .nav-item__icon-well');
+    assert.ok(wells.length >= 9, `Reichweite: ${wells.length} Zeilen`);
+    eachTheme(doc.documentElement, MODERN, (env, theme) => {
+      for (const well of wells) {
+        const glass = groundOf(shellCss, well.parentElement, env, has);
+        const inWell = groundOf(shellCss, well, env, has);
+        const step = contrastRatio(inWell, glass);
+        assert.ok(step >= 1.12, `${theme}: Mulde gegen Glas ${step.toFixed(3)}:1 - unter 1,12 ist sie keine Stufe`);
+        const icon = one(well, '.nav-item__icon, svg, i');
+        const ratio = contrastRatio(composite(ink(shellCss, icon, env), inWell), inWell);
+        assert.ok(ratio >= 3, `${theme}: ${nameOf(well.parentElement)} auf der Mulde ${ratio.toFixed(2)}:1`);
       }
-    }
-  }
-  if (process.env.MATERIAL_REPORT) console.log(report.join('\n'));
-  assert.deepEqual(failures, [], 'Text des Zustands auf dem schlechtesten Grund');
+    });
+  });
+});
 
-  // DIESELBE Tafel wie die Zugangsseiten, keine zweite Flaechenart: opaker
-  // Rueckfall ausserhalb, Glas und Blur in @supports, Kante, Radius, Schatten.
-  assert.equal(fallback, tokenOf(baseDecl(AUTH, '.auth-page', 'background-color')), 'opaker Rueckfall wie .auth-page');
-  assert.ok(glassRule, 'die Glas-Regel in @supports fehlt');
-  const authGlass = rulesFor(AUTH, '.auth-page').find((r) => r.at.some((a) => /@supports[^{]*backdrop-filter/.test(a)));
-  for (const prop of ['background-color', 'backdrop-filter', '-webkit-backdrop-filter']) {
-    assert.equal(declOf(glassRule, prop), declOf(authGlass, prop), `Glas: ${prop} wie .auth-page`);
+// --------------------------------------------------- 4. die schwebende Seitenleiste
+
+test('R18: die Seitenleiste ist am Desktop eine schwebende Glastafel, auch als Flyout', async () => {
+  await withShell({ width: 1280 }, ({ doc, $ }) => {
+    const bar = $('.nav-sidebar');
+    assert.equal(val(shellCss, bar, 'position'), 'fixed');
+    const gaps = ['top', 'left', 'bottom'].map((side) => len(shellCss, bar, side));
+    assert.equal(new Set(gaps).size, 1, `rundum derselbe Abstand zur Fensterkante: ${gaps}`);
+    assert.ok(gaps[0] >= 6 && gaps[0] <= 12, `${gaps[0]}px - Groessenordnung der Luft um die mobile Kapsel (8px)`);
+    assert.equal(val(shellCss, bar, 'border-radius'), shellCss.resolve('var(--radius-glass-card)'), 'der Radius des Glas-Chromes');
+    assert.equal(val(shellCss, bar, 'width'), shellCss.resolve('var(--sidebar-width)', bar, { env: MODERN, state: has }), 'die Breite bleibt die der Spalte');
+    assert.equal(val(shellCss, bar, 'border-right-width'), val(shellCss, bar, 'border-left-width'), 'eine Tafel hat rundum eine Kante, keine rechte');
+    const [light, shadow] = ['--glass-inset-elevated', '--glass-shadow-md'].map((n) => shellCss.resolve(`var(${n})`, bar, { env: MODERN, state: has }));
+    const rest = String(val(shellCss, bar, 'box-shadow'));
+    assert.ok(rest.includes(light) && rest.includes(shadow), `Lichtkante und Schatten der schwebenden Stufe: ${rest}`);
+    // Der Flyout der eingeklappten Schiene liegt UEBER Inhalt: er ersetzt den Schatten und behaelt die Lichtkante.
+    doc.documentElement.classList.add('sidebar-collapsed');
+    const open = live(new Map([[bar, new Set(['focus-within', 'hover'])]]));
+    assert.equal(px(val(shellCss, bar, 'width', MODERN, open)), px(shellCss.resolve('var(--sidebar-width-expanded)')), 'Vorbedingung: der Flyout ist offen');
+    const flyout = String(val(shellCss, bar, 'box-shadow', MODERN, open));
+    assert.notEqual(flyout, rest, 'er hebt sich staerker ab als die Tafel in Ruhe');
+    assert.ok(flyout.includes(light), 'der Flyout behaelt die Lichtkante');
+  });
+});
+
+test('R18: die schwebende Tafel nimmt dem Inhalt keine Breite', async () => {
+  // Jede Schwelle der App ist gegen "Fenster minus Seitenleiste" gerechnet (1280 - 220 = 1060px).
+  await withShell({ width: 1280, page: '<div class="page-transition"><div class="app-page"><header class="page-toolbar"></header></div></div>' }, ({ $ }) => {
+    const main = $('#main-content');
+    assert.equal(len(shellCss, main, 'margin-left'), 220, 'der Rand ist die Spaltenbreite, ohne Zuschlag');
+    // Die Tafel ragt um ihren Abstand in den Seitenrand des Inhalts; der muss groesser sein, sonst laege sie auf Inhalt.
+    const air = len(shellCss, main, '--page-gutter') - len(shellCss, $('.nav-sidebar'), 'left');
+    assert.ok(air >= 16, `${air}px Luft neben der Tafel`);
+  });
+});
+
+test('R18: Einstellungen und Kontozeile tragen den Einzug der gleitenden Pille', async () => {
+  // In der runden Tafel schneidet die untere Ecke eine randbuendige Flaeche an.
+  await withShell({ width: 1280 }, ({ $ }) => {
+    const pill = len(shellCss, $('.nav-sidebar__indicator:not(.nav-sidebar__indicator--pinned)'), 'left');
+    assert.ok(pill > 0, 'Vorbedingung: die Pille ist eingezogen');
+    for (const sel of ['.nav-sidebar > .nav-item--pinned-end', '.nav-sidebar__account-trigger']) {
+      for (const side of ['margin-inline-start', 'margin-inline-end']) assert.equal(len(shellCss, $(sel), side), pill, `${sel}: ${side}`);
+    }
+  });
+});
+
+// --------------------------------------------------- 5. Zugangsseiten: Lichtfeld und Glastafel
+
+/** Das Ladebild aus public/index.html, wie der Browser es vor der App zeichnet. */
+const boot = () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  return /** @type {any} */ (parseHtml(html));
+};
+
+test('R18: das Lichtfeld steht still, ohne Filter, faellt unter den a11y-Praeferenzen weg und lebt nur vor der App', async () => {
+  // Lehre aus #443 und #716: ein animierter blur(90px) kostete 40 fps im Leerlauf.
+  const unreachable = await appState('admin-session-unreachable');
+  const loading = boot();
+  const carriers = [...(await authPages()).map((p) => ({ name: p.name, el: p.shell })), { name: 'Ladebild', el: one(loading, '#app-loading') }, { name: 'Sitzung nicht pruefbar', el: one(unreachable, '.app-shell') }];
+  assert.ok(carriers.length >= 12, `Reichweite: ${carriers.length} Traeger`);
+  for (const { name, el } of carriers) {
+    const html = el.closest('html');
+    eachTheme(html, MODERN, (env, theme) => {
+      const field = String(val(authCss, el, 'background-image', env));
+      const lit = cores(field);
+      assert.equal(lit.length, 3, `${name}, ${theme}: drei Kreise, wie die Bildmarke`);
+      assert.ok(lit.every((c) => c[3] > 0 && c[3] <= 0.3), `${name}, ${theme}: Licht, keine Flaeche`);
+      const marks = ['--brand-mark-from', '--brand-mark-to'].map((n) => tone(el, n, env).slice(0, 3).join());
+      for (const core of lit) assert.ok(marks.includes(core.slice(0, 3).map(Math.round).join()), `${name}: die Farben der Bildmarke`);
+      assert.doesNotMatch(field, /url\(/, 'kein Bild');
+      for (const prop of ['filter', 'animation', 'transform']) assert.equal(val(authCss, el, prop, env) ?? 'none', 'none', `${name}: ${prop}`);
+      for (const pref of [{ 'prefers-reduced-transparency': 'reduce' }, { 'prefers-contrast': 'more' }]) {
+        const off = String(val(authCss, el, 'background-image', { ...env, media: { ...env.media, ...pref } }));
+        // JEDER farbige Stopp haengt an der Staerke, nicht nur der Kern.
+        const left = [...off.matchAll(/color-mix\(in srgb, #[0-9a-f]{6} (calc\([^()]*\)|[\d.]+%), transparent\)/gi)].map((m) => color(m[0])[3]);
+        assert.ok(left.length >= 9 || off === 'none', `${name}: ${left.length} Stopps gelesen`);
+        assert.ok(left.every((alpha) => alpha === 0), `${name}, ${JSON.stringify(pref)}: das Feld faellt nicht ganz weg`);
+      }
+    });
   }
-  for (const prop of ['border', 'border-radius', 'box-shadow']) {
-    assert.equal(baseDecl(LAYOUT, PANEL, prop), baseDecl(AUTH, '.auth-page', prop), `${prop} wie .auth-page`);
+  const dark = ['dark', 'light'].map((scheme) => {
+    const root = elementOf(`<html${scheme === 'light' ? ' data-theme="dark"' : ''}><body></body></html>`, 'body');
+    return shellCss.resolve('var(--brand-field-opacity)', root, { env: { ...MODERN, media: { ...MODERN.media, 'prefers-color-scheme': scheme } }, state: has });
+  });
+  assert.equal(dark[0], dark[1], 'dunkel per Vorliebe und per Wahl sind gleich stark');
+  assert.notEqual(dark[0], shellCss.resolve('var(--brand-field-opacity)'), 'das Feld hat einen Dunkelwert');
+  // In der App: weder die Shell noch irgendein gezeichnetes Element traegt es.
+  for (const m of (await masters((state) => state === 'admin')).filter((d) => !AUTH_PAGES.includes(d.page))) {
+    const css = appCss(m.sheet);
+    const field = css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => /--brand-field\)/.test(d.value))).flatMap((r) => r.selectors);
+    const lit = [...m.root.descendants()].filter((el) => ['app-shell', 'app-loading'].some((c) => el.classList.contains(c)) && /radial-gradient/.test(String(val(css, el, 'background-image'))));
+    assert.deepEqual(lit.map(nameOf), [], `${m.page}: das Feld steht hinter der App`);
+    assert.ok(field.length >= 2, 'Reichweite: die Kaskade kennt das Feld');
   }
 });
 
-/**
- * WARNTEXT HAELT AA AUF SEINEM EIGENEN GRUND. `--color-warning` traegt Flaeche,
- * Kante und Zeichen und haelt 4,94:1 auf Weiss - auf der Buehne sind es 4,47,
- * auf der eigenen Toenung 4,00. Dort steht der Text in `--color-warning-ink`.
- * Die Tinte liest der Test aus der Regel, den Grund nennt die Liste (er steht
- * am Vorfahren, nicht an der Regel); `tint` ist eine Toenung aus `--color-warning`.
- */
-test('Warntext haelt auf seinem Grund in beiden Themes 4,5:1', () => {
-  /** @type {Array<{ sheet: string, selector: string, ground: string, prop?: string, tint?: string, field?: boolean }>} */
-  const places = [
-    { sheet: 'layout/page-toolbar.css', selector: '.page-toolbar__status > .page-toolbar__status-btn', ground: '--color-bg' },
-    { sheet: 'subscriptions.css', selector: '.subscriptions-rate-status--warning', ground: '--color-bg' },
-    { sheet: 'dashboard/module-widgets.css', selector: '.health-widget__refill', ground: '--color-surface', tint: '--tint-surface' },
-    // Anmeldetafel: Glas ueber dem schlechtesten Grund des Lichtfelds.
-    { sheet: 'auth.css', selector: '.auth-capslock', ground: '--glass-bg-elevated', field: true },
-    // CalDAV-Konto: die Karte steht auf `--color-surface-raised`.
-    { sheet: 'settings/rows.css', selector: '.settings-status-summary--warning', ground: '--color-surface-raised', prop: '--settings-status-tone' },
-  ];
-  const mark = { from: tone('--brand-mark-from', 'light').rgb, to: tone('--brand-mark-to', 'light').rgb };
-  const peaks = [...LIGHT.get('--brand-field').matchAll(/var\(--brand-mark-(from|to)\) calc\(var\(--brand-field-opacity\) \* (\d+)%\), transparent\) 0%/g)]
-    .map((m) => ({ ink: m[1] === 'from' ? mark.from : mark.to, share: Number(m[2]) / 100 }));
-  assert.equal(peaks.length, 3, 'drei Kerne gelesen');
-
-  const failures = [];
-  const report = [];
-  for (const { sheet, selector, ground, prop = 'color', tint, field } of places) {
-    const rules = rulesFor(read(`../public/styles/${sheet}`), selector);
-    const ink = rules.map((r) => r.body.match(new RegExp(`(?:^|[;\\s])${prop}\\s*:\\s*var\\((--[\\w-]+)\\)`))?.[1]).filter(Boolean).at(-1);
-    assert.ok(ink, `${selector}: Tinte nicht als Token gelesen`);
-    for (const theme of ['light', 'dark']) {
-      const strength = Number(resolve('--_brand-field-opacity', theme));
-      let under = tone('--color-bg', theme).rgb;
-      if (field) under = peaks.reduce((acc, peak) => over(peak.ink, strength * peak.share, acc), under);
-      const surface = tone(ground, theme);
-      let bg = over(surface.rgb, surface.a, under);
-      if (tint) bg = over(tone('--color-warning', theme).rgb, percent(tint), bg);
-      const ratio = contrast(tone(ink, theme).rgb, bg);
-      report.push(`${theme} ${selector} ${ink} ${ratio.toFixed(2)}`);
-      if (ratio < 4.5) failures.push(`${theme}: ${selector} (${ink}) ${ratio.toFixed(2)}:1 < 4.5`);
+test('R18: jede Zugangstafel ist Glas mit opakem Rueckfall, ohne Karte in der Karte', async () => {
+  for (const { name, html, panel } of await authPages()) {
+    eachTheme(html, MODERN, (env, theme) => {
+      const solid = { ...env, supports: FLAT.supports };
+      assert.equal(color(val(authCss, panel, 'background-color', solid))[3], 1, `${name}, ${theme}: ohne backdrop-filter opak`);
+      assert.equal(val(authCss, panel, 'backdrop-filter', solid) ?? 'none', 'none', 'der Blur steht nur, wo er gilt');
+      assert.ok(color(val(authCss, panel, 'background-color', env))[3] < 1, `${name}, ${theme}: mit ihm Glas`);
+      for (const prop of ['backdrop-filter', '-webkit-backdrop-filter']) {
+        assert.ok(String(val(authCss, panel, prop, env)).startsWith(authCss.resolve('var(--blur-lg)', panel, { env, state: has })), `${name}: ${prop} aus dem Token (a11y-Schalter)`);
+      }
+    });
+    assert.equal(val(authCss, panel, 'border-radius'), shellCss.resolve('var(--radius-xl)'), `${name}: die Stufe der schwebenden Flaechen`);
+    assert.ok(String(val(authCss, panel, 'box-shadow')).includes(shellCss.resolve('var(--glass-inset-elevated)')), `${name}: Lichtkante`);
+    for (const card of panel.querySelectorAll('.auth-card')) {
+      assert.match(String(val(authCss, card, 'background-color')), /^(?:none|transparent)$/, `${name}: eine Karte IN der Tafel waere Flaeche auf Flaeche`);
+      assert.equal(val(authCss, card, 'box-shadow'), 'none', name);
     }
   }
-  if (process.env.MATERIAL_REPORT) console.log(report.join('\n'));
-  assert.deepEqual(failures, []);
+});
+
+test('R18: auf jeder Zugangsseite steht jeder Text auf der Tafel und haelt AA, direkt auf dem Feld stuende er darunter', async () => {
+  // Der schlechteste denkbare Grund: alle drei Kreise mit vollem Kern uebereinander, ohne den Blur der Tafel.
+  let measured = 0;
+  /** @type {any[]} */
+  const failing = [];
+  for (const { name, html, shell, panel } of await authPages()) {
+    const texts = [...shell.descendants()].filter(hasText).filter((el) => !el.closest('svg, script, style, [hidden]'));
+    assert.deepEqual(texts.filter((el) => !panel.contains(el)).map(nameOf), [], `${name}: Text neben der Tafel`);
+    for (const base of [MODERN, FLAT]) eachTheme(html, base, (env, theme) => {
+      for (const el of texts) {
+        measured += 1;
+        const ratio = onGround(authCss, el, env);
+        if (ratio < 4.5) failing.push(`${name}, ${theme}: ${nameOf(el)} ${ratio.toFixed(2)}:1`);
+      }
+      for (const el of panel.querySelectorAll('input.input')) {
+        const ground = groundOf(authCss, el.parentElement, env, has);
+        const edge = contrastRatio(composite(color(val(authCss, el, 'border-top-color', env)), ground), ground);
+        if (edge < 3) failing.push(`${name}, ${theme}: Kante ${nameOf(el)} ${edge.toFixed(2)}:1`);
+      }
+    });
+  }
+  assert.deepEqual([...new Set(failing)], []);
+  assert.ok(measured >= 300, `Reichweite: ${measured}`);
+  // Und die Regel hat ihren Anlass: auf dem nackten Feld faellt Sekundaertext hell unter AA.
+  const [{ shell }] = await authPages();
+  const bare = groundOf(authCss, shell, MODERN, has);
+  assert.ok(contrastRatio(tone(shell, '--color-text-secondary', MODERN), bare) < 4.5);
+});
+
+test('R18/R20: das Ladebild steht still, heisst wie die Marke und skizziert Shell und Uebersicht', () => {
+  const doc = boot();
+  const loading = one(doc, '#app-loading');
+  assert.equal(loading.getAttribute('role'), 'progressbar');
+  assert.equal(loading.getAttribute('aria-label'), 'Yuvomi', 'die Marke, fest in jeder Sprache');
+  const logo = one(loading, '.app-loading__logo');
+  eachTheme(doc.querySelector('html'), MODERN, (env, theme) => assert.ok(onGround(shellCss, logo, env) >= 4.5, `${theme}: der Schriftzug steht direkt auf dem Feld, also in Tinte`));
+  for (const el of [loading, ...loading.descendants()]) assert.equal(val(shellCss, el, 'animation') ?? 'none', 'none', `${nameOf(el)} pulsiert wieder`);
+  const shown = (/** @type {string} */ sel, /** @type {any} */ env) => val(shellCss, one(loading, sel), 'display', env) !== 'none';
+  one(loading, '.app-loading__seal');
+  assert.deepEqual([shown('.app-loading__capsule', PHONE_NOW), shown('.app-loading__rail', PHONE_NOW)], [true, false], 'am Telefon die Kapsel');
+  assert.deepEqual([shown('.app-loading__capsule', MODERN), shown('.app-loading__rail', MODERN)], [false, true], 'am Desktop die Seitenleiste');
+  // R21 S9b: seit D5 beginnt die Uebersicht mit Gruss und EINER hohen Programmkarte.
+  const page = one(loading, '.app-loading__page').children.map((el) => el.className.split('--').pop()?.split('__').pop());
+  assert.deepEqual(page, ['head', 'title', 'weather', 'section', 'program', 'row'], 'in der Reihenfolge der Uebersicht');
+});
+
+test('R19: "Sitzung nicht pruefbar" stellt jeden Text auf dieselbe Tafel wie die Zugangsseiten', async () => {
+  // Bis v2.91.0 standen Titel, Satz und "Technische Details" ohne Tafel auf dem Feld (4,36:1 und 4,01:1).
+  const root = await appState('admin-session-unreachable');
+  const panel = one(root, '.session-unreachable');
+  const texts = [...panel.descendants()].filter(hasText);
+  assert.ok(texts.length >= 5, `Reichweite: ${texts.length} Texte`);
+  const [{ panel: auth }] = await authPages();
+  for (const base of [MODERN, FLAT]) {
+    eachTheme(root.querySelector('html'), base, (env, theme) => {
+      for (const el of texts) { const ratio = onGround(shellCss, el, env); assert.ok(ratio >= 4.5, `${theme}: ${nameOf(el)} ${ratio.toFixed(2)}:1`); }
+    });
+    for (const prop of ['background-color', 'backdrop-filter', '-webkit-backdrop-filter', 'border', 'border-radius', 'box-shadow']) {
+      assert.equal(val(shellCss, panel, prop, base), val(authCss, auth, prop, base), `${prop} wie die Zugangstafel`);
+    }
+  }
+});
+
+test('Warntext haelt auf seinem Grund in beiden Themes 4,5:1', () => {
+  // `--color-warning` traegt Flaeche, Kante und Zeichen; als Schrift faellt sie auf der Buehne auf 4,47, auf der eigenen Toenung auf 4,00.
+  const row = (/** @type {string} */ inner) => `<html><body><div class="app-shell"><div class="app-content">${inner}</div></div></body></html>`;
+  const places = [
+    ['layout.css', row('<div class="page-toolbar"><div class="page-toolbar__status"><button class="btn page-toolbar__status-btn">x</button></div></div>'), '.page-toolbar__status-btn'],
+    ['subscriptions.css', row('<p class="subscriptions-rate-status subscriptions-rate-status--warning">x</p>'), '.subscriptions-rate-status--warning'],
+    ['dashboard.css', row('<section class="widget card"><span class="health-widget__refill">x</span></section>'), '.health-widget__refill'],
+    ['auth.css', '<html><body><div class="app-shell"><div class="page-transition"><main class="auth-page"><p class="auth-capslock">x</p></main></div></div></body></html>', '.auth-capslock'],
+    ['settings.css', row('<article class="caldav-account-item"><div class="settings-status-summary settings-status-summary--warning"><p class="settings-status-summary__status">x</p></div></article>'), '.settings-status-summary__status'],
+  ];
+  /** @type {any[]} */
+  const failing = [];
+  for (const [sheet, markup, sel] of places) {
+    const css = appCss(sheet === 'layout.css' ? '' : sheet);
+    const el = elementOf(markup, sel);
+    eachTheme(el.closest('html'), MODERN, (env, theme) => {
+      const warm = ink(css, el, env);
+      assert.notDeepEqual(warm, ink(css, el.parentElement, env), `${sel}: Warntext hat eine eigene Tinte`);
+      const ratio = onGround(css, el, env);
+      if (ratio < 4.5) failing.push(`${theme}: ${sel} ${ratio.toFixed(2)}:1`);
+    });
+  }
+  assert.deepEqual(failing, []);
 });

@@ -1,15 +1,16 @@
 /**
  * Modul: Mobile scroll layout regression test
  * Zweck: Verhindert Scrollzeit-Layoutmutationen, die mobile Browser beim Dashboard-Scrollen blanken lassen.
- * Ausführen: node test-mobile-scroll-layout.js
+ * Ausführen: npm run test:mobile-scroll-layout
  */
 
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
-import { eachRule } from './css-rules.js';
-import { pageSourceFiles, routerSource } from './page-files.js';
+import { PHONE, at, px } from './css-cascade.js';
+import { PAGES, appCss, flat, live, masters, nameOf, withShell } from './drawn-app.js';
+import { FakeElement } from './fake-dom.js';
+import { createNavigateHarness } from './router-navigate-harness.js';
 import {
   rememberScrollPosition,
   scrollPositionFor,
@@ -19,134 +20,165 @@ import {
   captureScrollPorts,
   restoreScrollPorts,
 } from '../public/utils/scroll-restore.ts';
-import { readFileSync } from './read-source.js';
 
-const routerJs = routerSource();
-const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-const glassCss = readFileSync(new URL('../public/styles/glass.css', import.meta.url), 'utf8');
-const tokensCss = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
+const css = appCss();
+const phone = { env: PHONE };
+const rect = (/** @type {any} */ left, /** @type {any} */ top, /** @type {any} */ width, /** @type {any} */ height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 
-/* Der Rumpf der ersten Regel, deren Selektorliste GENAU diesen Selektor
- * fuehrt. Frueher ein Regex auf `<selektor> {` - das fand auch das Ende eines
- * laengeren Selektors: seit `html.page-swapping .nav-bottom` (Re-Critique
- * 2026-09-28, G1) las der Safe-Area-Guard den Uebergangsnamen statt der Bar. */
-function cssRuleBody(css, selector) {
-  for (const rule of eachRule(css)) {
-    if (rule.selector.split(',').some((part) => part.trim() === selector)) return rule.body;
-  }
-  return '';
+test('mobile scrolling keeps navigation and fixed layers stable', async () => {
+  await withShell({}, ({ doc, $ }) => {
+    const [html, main, nav] = [doc.documentElement, $('#main-content'), $('.nav-bottom')];
+    doc.body.insertAdjacentHTML('beforeend', '<div id="page-fab-layer" class="page-fab-layer"><button class="page-fab"></button></div>');
+    const fab = /** @type {any} */ (doc.body.querySelector('.page-fab'));
+    const tagOf = () => html.outerHTML.slice(0, html.outerHTML.indexOf('>'));
+    // `live()` je Blick: ohne Zustand merkt sich die Kaskade ihr Ergebnis und saehe den Klassenwechsel nicht.
+    const look = (query = { ...phone, state: live() }) => [
+      ...['position', 'display', 'visibility', 'bottom', 'translate', 'transform'].map((prop) => css.value(nav, prop, query)),
+      ...['position', 'display', 'visibility', 'bottom', 'transform'].map((prop) => css.value(fab, prop, query)),
+    ];
+    const [root, before] = [tagOf(), look()];
+    assert.notEqual(before[1], 'none', 'Reichweite: die Leiste steht');
+    for (const top of [40, 400, 900, 300, 0]) {
+      main.scrollTop = top;
+      main.dispatchEvent({ type: 'scroll', bubbles: false });
+      assert.equal(tagOf(), root, `bei ${top}: ein Scroll-Handler mutiert <html>`);
+      assert.deepEqual(look(), before, `bei ${top}: Leiste und FAB stehen, wo sie standen`);
+    }
+    // Die Kapsel darf sich beim Lesen minimieren (R19) - Zone und FAB bewegen sich dabei nicht.
+    nav.classList.add('nav-bottom--minimized');
+    assert.deepEqual(look(), before, 'minimiert');
+    assert.doesNotMatch(String(css.value(fab, 'transition', phone)), /\b(?:bottom|all)\b/, 'der FAB animiert `bottom` nicht: fixierte Schichten bleiben beim Scrollen stabil');
+  });
+});
+
+test('mobile bottom navigation reserves safe-area space without scroll-time root mutation', async () => {
+  await withShell({}, ({ doc, $ }) => {
+    const nav = $('.nav-bottom');
+    const measure = (/** @type {any} */ inset) => {
+      doc.documentElement.setAttribute('style', `--safe-area-inset-bottom: ${inset}px`);
+      const state = live();
+      return [css.value(nav, 'padding-bottom', { env: PHONE, state }), css.resolve('var(--nav-bottom-height)', nav, { env: PHONE, state })].map((v) => px(flat(v)));
+    };
+    const [flush, notched] = [measure(0), measure(34)];
+    assert.ok(notched[0] >= 34 && notched[0] > flush[0], `die Leiste reserviert die Safe-Area selbst (${flush[0]} -> ${notched[0]}px)`);
+    assert.equal(notched[1] - flush[1], 34, 'und die Zone, mit der alles andere rechnet, waechst um genau diese Hoehe');
+    assert.ok(flush[1] >= px(css.resolve('var(--nav-height-mobile)', nav, phone)), 'ohne gemessene Kapsel traegt die Token-Hoehe');
+  });
+});
+
+test('mobile bottom navigation keeps five equal slots with inset indicator geometry', async () => {
+  await withShell({}, ({ $ }) => {
+    const items = $('.nav-bottom__items');
+    const slots = items.children.filter((el) => el.classList.contains('nav-item'));
+    assert.equal(slots.length, 5);
+    assert.equal(css.value(items, 'display', phone), 'flex');
+    for (const slot of slots) {
+      assert.deepEqual([css.value(slot, 'flex-grow', phone), css.value(slot, 'flex-basis', phone), px(css.value(slot, 'min-width', phone))], ['1', css.value(slots[0], 'flex-basis', phone), 0], nameOf(slot));
+    }
+    const indicator = $('.nav-bottom__indicator');
+    // Kapsel hinter dem Icon statt über die ganze Bar-Höhe: bar-hoch schnitt sie
+    // die Label-Grundlinie an und lief in die Safe-Area (#569-Nachtrag).
+    assert.equal(px(css.value(indicator, 'top', phone)), 0);
+    assert.equal(css.value(indicator, 'bottom', phone), 'auto');
+    assert.equal(px(css.value(indicator, 'height', phone)), px(css.resolve('var(--target-md)', indicator, phone)));
+    assert.ok(px(css.value(indicator, 'inset-inline', { ...phone, pseudo: 'before' })) > 0, 'Luft zum Rand der Kapsel');
+    assert.doesNotMatch(String(css.value(indicator, 'transition', phone)), /\b(?:width|all)\b/);
+  });
+});
+
+/** Fuenf Slots zu `slot` px in einer Leiste ab x=8/y=750, je Icon-Kasten `well` px breit. */
+function layOut(/** @type {any} */ doc, /** @type {any} */ nav, /** @type {{ slot: number, well?: number }} */ { slot, well = 48 }) {
+  const items = nav.querySelectorAll('.nav-bottom__items .nav-item');
+  nav.clientTop = 0;
+  const reads = { count: 0 };
+  doc.rectOf = (/** @type {any} */ el) => {
+    if (!nav.contains(el)) return null;
+    reads.count += 1;
+    const item = el.closest('.nav-item');
+    const left = 8 + items.indexOf(item) * slot;
+    if (el === item) return rect(left, 754, slot, 56);
+    if (el.classList.contains('nav-item__icon-well')) return rect(left + (slot - well) / 2, 758, well, 32);
+    return rect(8, 750, slot * 5, 60);
+  };
+  return reads;
 }
+const pill = (/** @type {any} */ el) => {
+  const [, left, top] = String(el.style.transform).match(/^translate\(([\d.]+)px, ([\d.]+)px\)$/) ?? [];
+  return { left: Number(left), top: Number(top), width: parseFloat(el.style.width), height: parseFloat(el.style.height) };
+};
 
-test('mobile scrolling keeps navigation and fixed layers stable', () => {
-  assert.equal(
-    routerJs.includes('document.documentElement.classList.toggle(\'nav-bottom--hidden\''),
-    false,
-    'Scroll-Handler darf den Bottom-Nav-Status nicht auf <html> spiegeln'
-  );
-
-  assert.equal(
-    routerJs.includes('setNavHidden'),
-    false,
-    'Kein Scrollpfad darf die mobile Bottom-Nav ausblenden'
-  );
-
-  assert.equal(
-    layoutCss.includes('html.nav-bottom--hidden .page-fab'),
-    false,
-    'FAB darf nicht über eine Root-Klasse während des Scrollens umpositioniert werden'
-  );
-
-  const pageFabRule = cssRuleBody(layoutCss, '.page-fab');
-  assert.equal(
-    /transition\s*:[^;]*\bbottom\b/.test(pageFabRule),
-    false,
-    'FAB darf bottom nicht animieren; fixed Layer sollen beim Scrollen stabil bleiben'
-  );
-
-  assert.equal(
-    glassCss.includes('.nav-bottom--hidden'),
-    false,
-    'Die Glass-Schicht darf keinen versteckten Bottom-Nav-Zustand definieren'
-  );
-});
-
-test('mobile bottom navigation reserves safe-area space without scroll-time root mutation', () => {
-  const navRule = cssRuleBody(layoutCss, '.nav-bottom');
-  const rootRule = cssRuleBody(layoutCss, ':root');
-
-  // Der Guard hält die ZUSAGE fest (die Bar reserviert die Safe-Area selbst,
-  // niemand mutiert sie beim Scrollen am :root), nicht die Schreibweise. Seit
-  // dem HIG-Rollout ist die Bar eine transparente Zone mit schwebender
-  // Glas-Kapsel: die Reserve steht als dritter Wert im padding-Shorthand und
-  // trägt zusätzlich die Luft unter der Kapsel.
-  assert.match(
-    navRule,
-    /padding(-bottom)?:[^;]*var\(--safe-area-inset-bottom\)/,
-    'die Bar muss die Safe-Area selbst reservieren',
-  );
-  // Die Zone rechnet mit der gemessenen Kapselhoehe und der Token-Hoehe als
-  // Rueckfall (Review zu #1475, test:mobile-chrome); die Zusage hier ist nur,
-  // dass die Safe-Area in der Zone steckt.
-  const zone = tokensCss.match(/--nav-bottom-height:\s*([^;]+);/)?.[1] ?? '';
-  assert.match(zone, /var\(--nav-height-mobile\)/);
-  assert.match(zone, /var\(--safe-area-inset-bottom\)\)$/);
-  assert.equal(rootRule.includes('nav-bottom--hidden'), false);
-});
-
-test('mobile bottom navigation keeps five equal slots with inset indicator geometry', () => {
-  const itemsRule = cssRuleBody(layoutCss, '.nav-bottom__items');
-  const itemRule = cssRuleBody(layoutCss, '.nav-bottom .nav-item');
-  const baseItemRule = cssRuleBody(layoutCss, '.nav-item');
-  const indicatorRule = cssRuleBody(layoutCss, '.nav-bottom__indicator');
-  const indicatorSurfaceRule = cssRuleBody(layoutCss, '.nav-bottom__indicator::before');
-
-  assert.match(itemsRule, /display:\s*flex/);
-  assert.match(baseItemRule, /flex:\s*1/);
-  assert.match(itemRule, /min-width:\s*0/);
-  assert.match(indicatorSurfaceRule, /inset-inline:\s*var\(--space-1\)/);
-  // Kapsel hinter dem Icon statt über die ganze Bar-Höhe: bar-hoch schnitt sie
-  // die Label-Grundlinie an und lief in die Safe-Area (#569-Nachtrag).
-  assert.match(indicatorRule, /top:\s*0/);
-  assert.match(indicatorRule, /bottom:\s*auto/);
-  assert.match(indicatorRule, /height:\s*var\(--target-md\)/);
-  assert.doesNotMatch(indicatorRule, /transition:[^;]*\bwidth\b/);
-});
-
-test('mobile tab indicator stays a capsule behind the icon, clear of the bar edges', () => {
+test('mobile tab indicator stays a capsule behind the icon, clear of the bar edges', async () => {
   // Slot-breite Pille lief im ersten/letzten Tab bis an die Bar-Kante, wo die
   // Rundung gekappt wurde (#569-Nachtrag). Die Geometrie kommt aus dem
   // Icon-Well-Rect plus seitlichem Inset, nicht aus der reinen Slot-Breite.
-  // Seit R24 S12 misst `tabGeometry` (gemerkt je Ziel), positionTabIndicator setzt.
-  const fnBody = (name) => { const fn = routerJs.slice(routerJs.indexOf(`function ${name}`)); return fn.slice(0, fn.indexOf('\n}\n') + 2); };
-  const geometry = fnBody('tabGeometry');
-  const body = fnBody('positionTabIndicator');
-
-  assert.match(geometry, /querySelector\('\.nav-item__icon-well'\)/);
-  assert.match(geometry, /Math\.min\(ar\.width - TAB_INDICATOR_INSET \* 2, TAB_INDICATOR_MAX_WIDTH\)/);
-  assert.match(geometry, /height: wr\.height/);
-  assert.match(body, /tabGeometry\(nav, active\)/);
-  assert.match(body, /indicator\.style\.height = `\$\{height\}px`/);
-  assert.match(body, /translate\(\$\{left\}px, \$\{top\}px\)/);
-  assert.doesNotMatch(body, /indicator\.style\.width = `\$\{ar\.width\}px`/);
-  assert.match(routerJs, /const TAB_INDICATOR_INSET = 4;/);
-  assert.match(routerJs, /const TAB_INDICATOR_MAX_WIDTH = 64;/);
+  const { positionTabIndicator } = await import('../public/shell/router/nav-indicator.ts');
+  const { shellState } = await import('../public/shell/router/state.ts');
+  for (const [slot, width] of [[60, 52], [72, 64], [110, 64]]) {
+    await withShell({}, ({ doc, $ }) => {
+      const nav = $('.nav-bottom');
+      layOut(doc, nav, { slot });
+      const items = nav.querySelectorAll('.nav-bottom__items .nav-item');
+      for (const [i, item] of items.entries()) {
+        for (const other of items) other.removeAttribute('aria-current');
+        for (const other of items) other.classList.remove('nav-item--active');
+        item.setAttribute('aria-current', 'page');
+        shellState._tabGeomEpoch += 1;
+        positionTabIndicator(true);
+        const box = pill($('.nav-bottom__indicator'));
+        assert.deepEqual(box, { left: i * slot + (slot - width) / 2, top: 8, width, height: 32 }, `Slot ${i} zu ${slot}px: hinter dem Icon, mittig im Slot`);
+        assert.ok(box.left >= i * slot + 4 && box.left + box.width <= (i + 1) * slot - 4, 'mit Luft zu beiden Slot-Kanten');
+      }
+    });
+  }
 });
 
-test('cold dashboard load does not transform the scroll surface', () => {
-  assert.match(
-    routerJs,
-    /const shouldAnimate = Boolean\(previousPath\);/,
-    'the router must distinguish a cold load from an in-app navigation',
-  );
-  // Seit 2026-09-26 tauscht der Wechsel per View Transition, seit R22 (D1)
-  // schneidet er hart - auch ohne API gibt es keine Rueckfall-Klasse mehr, die
-  // die Scrollflaeche animieren koennte.
-  assert.match(
-    routerJs,
-    /animate: shouldAnimate,/,
-    'the view transition must only run after an existing route',
-  );
-  assert.doesNotMatch(routerJs, /page-transition--in/, 'no fallback fade on the page wrapper (R22, D1)');
+/**
+ * Der echte Seitentausch des Routers in der gezeichneten Shell: `render` ist die Seite.
+ * @param {{ render: (el: any) => unknown, previousPath?: string | null, scrollTarget?: number, ports?: Record<string, number> | null, before?: (shell: any) => void }} options
+ */
+async function swapInShell({ render, previousPath = null, scrollTarget = 0, ports = null, before = () => {} }, /** @type {any} */ check) {
+  await withShell({}, async (shell) => {
+    const { renderPage } = await import('../public/shell/router/render-page.ts');
+    const { shellState, routerState } = await import('../public/shell/router/state.ts');
+    const key = `__page${Math.random()}`;
+    const shared = /** @type {any} */ (globalThis);
+    shared[key] = render;
+    const saved = { ...shellState };
+    // Das Seitenblatt ist sofort da: `renderPage` wartet auf sein `load`.
+    const append = shell.doc.head.appendChild.bind(shell.doc.head);
+    shell.doc.head.appendChild = (/** @type {any} */ el) => { append(el); queueMicrotask(() => el.onload?.({ type: 'load' })); return el; };
+    let transitions = 0;
+    /** @type {any} */ (shell.doc).startViewTransition = (/** @type {any} */ update) => {
+      transitions += 1;
+      const run = typeof update === 'function' ? update : update.update;
+      const done = Promise.resolve().then(run);
+      return { ready: done, updateCallbackDone: done, finished: done, types: new Set(), skipTransition() {} };
+    };
+    try {
+      Object.assign(shellState, { _navBuiltForUserId: routerState.currentUser?.id, _pendingPortTargets: ports });
+      before(shell);
+      const page = `data:text/javascript,export const render = (el) => globalThis[${JSON.stringify(key)}](el);`;
+      await renderPage(/** @type {any} */ ({ path: '/tasks', page, requiresAuth: true, module: 'tasks' }), previousPath, scrollTarget);
+      await check(shell, () => transitions);
+    } finally {
+      delete shared[key];
+      Object.assign(shellState, saved);
+    }
+  });
+}
+
+test('cold dashboard load does not transform the scroll surface', async () => {
+  for (const [previousPath, expected] of /** @type {[string | null, number][]} */ ([[null, 0], ['/', 1]])) {
+    await swapInShell({ render: () => {}, previousPath }, (/** @type {any} */ { $ }, /** @type {any} */ transitions) => {
+      assert.equal(transitions(), expected, previousPath ? 'Reichweite: ein Wechsel tauscht per View Transition' : 'der Kaltstart bewegt nichts');
+      const wrapper = $('.page-transition');
+      assert.equal(wrapper.className, 'page-transition', 'keine Rueckfall-Klasse, die die Scrollflaeche animiert (R22, D1)');
+      for (const el of [wrapper, $('#main-content')]) {
+        assert.match(String(css.value(el, 'animation', phone) ?? 'none'), /^none/, nameOf(el));
+        assert.equal(css.value(el, 'transform', phone) ?? 'none', 'none', nameOf(el));
+      }
+    });
+  }
 });
 
 test('a forward navigation opens the target page at the top, a back navigation where it was', () => {
@@ -251,85 +283,101 @@ test('every history entry gets a scroll key without losing its state (R22, D2)',
   const key = adoptEntryKey(history, '/contacts');
   assert.match(key, /^s/, 'ein frischer Schluessel');
   assert.equal(history.state.path, '/contacts', 'der Router liest `path` weiter');
-  assert.equal(history.state.scrollKey, key);
+  assert.equal(/** @type {any} */ (history.state).scrollKey, key);
   assert.equal(adoptEntryKey(history, '/contacts'), key, 'ein Eintrag behaelt seinen Schluessel');
   assert.equal(calls.length, 1, 'nur der erste Aufruf schreibt');
   const locked = { state: null, replaceState() { throw new Error('SecurityError'); } };
   assert.equal(adoptEntryKey(locked, '/tasks'), '/tasks', 'gesperrte History: der Pfad bleibt Schluessel');
 });
 
-test('every page scroll port names itself for the restore (R22, D2)', () => {
+test('every page scroll port names itself for the restore (R22, D2)', async () => {
   // Die Rolle `.page-scrollport` ist das, was scrollt; der NAME ist das, woran
   // der Router den Port nach dem Neuaufbau wiederfindet. Ein Port ohne Namen
   // faellt beim Zurueck still auf 0 - der Befund aus sieben Modulen.
-  const dir = new URL('../public/pages/', import.meta.url);
-  const unnamed = [];
-  for (const file of pageSourceFiles()) {
-    const src = readFileSync(new URL(file, dir), 'utf8');
-    for (const m of src.matchAll(/<[a-z]+\b[^<>]*\bpage-scrollport\b[^<>]*>/g)) {
-      if (!/data-scroll-port="[a-z-]+"/.test(m[0])) unnamed.push(`${file}: ${m[0].slice(0, 80)}`);
+  const named = new Set();
+  for (const { page, state, root } of await masters(() => true)) {
+    for (const port of root.querySelectorAll('.page-scrollport')) {
+      const name = port.getAttribute('data-scroll-port');
+      assert.match(name ?? '', /^[a-z-]+$/, `${page}/${state}: ${nameOf(port)} braucht data-scroll-port="<name>" (utils/scroll-restore.ts)`);
+      named.add(name);
     }
-    for (const m of src.matchAll(/^(\s*)(\w+)\.className = '[^']*\bpage-scrollport\b[^']*';\n([^\n]*)/gm)) {
-      if (!new RegExp(`${m[2]}\\.dataset\\.scrollPort = '[a-z-]+'`).test(m[3])) unnamed.push(`${file}: ${m[0].trim().split('\n')[0]}`);
-    }
+    // Aufgaben setzen die Rolle erst in der Spaltenform - der Name steht am festen Markup.
+    for (const list of root.querySelectorAll('#task-list')) assert.equal(list.getAttribute('data-scroll-port'), 'tasks', `${page}/${state}`);
   }
-  assert.deepEqual(unnamed, [], 'jeder Port braucht data-scroll-port="<name>" (utils/scroll-restore.ts)');
-  // Aufgaben setzen die Rolle erst in der Spaltenform - der Name steht am festen Markup.
-  assert.match(readFileSync(new URL('tasks/views/skeleton.ts', dir), 'utf8'), /<div id="task-list" class="split-view__list" data-scroll-port="tasks">/);
+  assert.ok(named.size >= 12, `Reichweite: ${[...named].join(', ')}`);
 });
 
-test('the router remembers and restores the inner ports on the way back (R22, D2)', () => {
-  assert.match(routerJs, /rememberScrollPosition\(_shownEntryKey \?\? path, top, captureScrollPorts\(main\)\)/,
-    'beim Verlassen: der Eintrag, der stand, samt seiner Ports');
-  assert.match(routerJs, /const key = restore \? \(entryKeyOf\(history\.state\) \?\? path\) : path;/,
-    'beim Zurueck: der Eintrag, auf den es geht');
-  assert.match(routerJs, /if \(scrollTarget > 0\) content\.scrollTop = scrollTarget;\s*restorePorts\(\);/,
-    'die Ports nach dem Render, wie der Hauptport');
-  assert.match(routerJs, /updateNav: updateNavForEntry,/,
-    'navigate() bekommt das updateNav, das den Eintrag festhaelt');
-  assert.match(routerJs, /function updateNavForEntry\(section, opts\) \{\s*noteShownEntry\(\);\s*updateNav\(section, opts\);/,
-    'der Eintrag gilt, sobald navigate() ihn geschrieben hat');
+test('the router remembers and restores the inner ports on the way back (R22, D2)', async () => {
+  forgetScrollPositions();
+  await withShell({ page: '<div class="page-transition"><div class="page-scrollport" data-scroll-port="contacts"></div></div>' }, async ({ $ }) => {
+    const { registerRouterPorts } = await import('../public/shell/router/ports.ts');
+    const ports = await import('../public/shell/router/scroll-ports.ts');
+    const { shellState } = await import('../public/shell/router/state.ts');
+    /** @type {any[]} */
+    const drawn = [];
+    registerRouterPorts(/** @type {any} */ ({ updateNav: (/** @type {any} */ path) => drawn.push(path) }));
+    const list = $('[data-scroll-port]');
+    history.replaceState({ path: '/contacts' }, '', '/contacts');
+    ports.updateNavForEntry('/contacts');
+    assert.deepEqual(drawn, ['/contacts']);
+    const first = history.state;
+    list.scrollTop = 250;
+    // Weiter zu Aufgaben: gemerkt wird der Eintrag, der stand, nicht der neue.
+    history.pushState({ path: '/tasks' }, '', '/tasks');
+    ports.rememberLeavingPage('/contacts', 120);
+    ports.updateNavForEntry('/tasks');
+    list.scrollTop = 40;
+    ports.rememberLeavingPage('/tasks', 7);
+    // Und noch einmal Kontakte: ein zweiter Eintrag derselben Adresse mit eigenem Stand.
+    history.pushState({ path: '/contacts' }, '', '/contacts');
+    ports.updateNavForEntry('/contacts');
+    list.scrollTop = 90;
+    ports.rememberLeavingPage('/contacts', 30);
+    // Zurueck: der Eintrag, auf den es geht.
+    /** @type {any} */ (history).state = first;
+    assert.equal(ports.scrollTargetFor('/contacts', { restore: true }), 120);
+    assert.deepEqual(shellState._pendingPortTargets, { contacts: 250 }, 'samt seiner Ports, nicht denen des letzten Besuchs');
+    assert.equal(ports.scrollTargetFor('/contacts', { restore: false }), 0, 'ein eigener Aufruf beginnt oben');
+    assert.equal(shellState._pendingPortTargets, null);
+  });
+  forgetScrollPositions();
+  // Und nach dem Render sitzen sie: Hauptport und innerer Port. Die ganze Kette misst test:router-shell-browser.
+  const page = '<div data-scroll-port="contacts"></div>';
+  await swapInShell({ render: (el) => el.insertAdjacentHTML('beforeend', page), previousPath: '/', scrollTarget: 120, ports: { contacts: 250 },
+    before: ({ doc }) => { doc.rectOf = (/** @type {any} */ el) => (el.matches('#main-content, [data-scroll-port]') ? { ...rect(0, 0, 390, 700), scrollHeight: 3000 } : null); } }, (/** @type {any} */ { $ }) => {
+    assert.deepEqual([$('#main-content').scrollTop, $('[data-scroll-port="contacts"]').scrollTop], [120, 250]);
+  });
 });
 
-test('the router resets the surviving scrollport on every navigation', () => {
+test('the router resets the surviving scrollport on every navigation', async () => {
   // #main-content IST .app-content (renderAppShell) und überlebt jede Navigation:
   // renderPage() tauscht per replaceChildren nur seinen Inhalt. Ohne expliziten
   // Reset öffnet die Zielseite auf dem Scrollstand der Vorseite.
-  const mainRule = cssRuleBody(layoutCss, '.app-content');
-  assert.match(mainRule, /overflow-y:\s*auto/, '.app-content ist der Scrollport');
-  assert.match(
-    routerJs,
-    /main\.className = 'app-content';\s*main\.id = 'main-content';/,
-    'Scrollport und getauschter Container müssen dasselbe Element bleiben',
-  );
-
-  // Kommentare vorab entfernen, statt sie im Muster mitzudenken. Hier stand eine
-  // Alternation aus Zeilen- und Blockkommentar unter einem `*` - die backtrackt
-  // exponentiell, sobald ein `/*` ohne Abschluss folgt (CodeQL js/redos). Beide
-  // Ersetzungen sind ungierig und ohne äußere Wiederholung, also linear.
-  const routerCode = routerJs
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^[ \t]*\/\/[^\n]*$/gm, '');
-
-  assert.match(
-    routerCode,
-    /content\.replaceChildren\(pageWrapper\);\s*content\.scrollTop = 0;/,
-    'der Reset muss direkt am Inhaltstausch hängen - VOR dem Render, sonst kassiert '
-    + 'er die modul-eigenen Scrolls (Kalender-Tagesansicht, Essensplan) wieder ein',
-  );
-  assert.match(
-    routerJs,
-    /if \(scrollTarget > 0\) content\.scrollTop = scrollTarget;/,
-    'die Wiederherstellung bei popstate gehört hinter das await auf den Render',
-  );
-  // navigate() steht seit #1657 in utils/router-navigate.ts - dort faellt die
-  // Entscheidung ueber das Scrollziel, renderPage() im Router setzt es um.
-  assert.match(
-    readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8'),
-    /scrollPositionFor\(basePath, \{ restore: !pushState \}\)/,
-    'die Richtung kommt aus pushState, nicht aus getDirection() - das ist die '
-    + 'Slide-Richtung nach ROUTE_ORDER und auch bei Vorwärts-Taps oft "left"',
-  );
+  for (const own of [0, 300]) {
+    /** @type {any} */
+    let atRender = null;
+    /** @type {any} */
+    let main;
+    await swapInShell({
+      previousPath: '/',
+      before: ({ $ }) => { main = $('#main-content'); main.scrollTop = 900; },
+      // Ein Modul, das selbst scrollt (Kalender-Tagesansicht, Essensplan), behaelt seinen Stand: der Reset kommt VOR dem Render.
+      render: () => { atRender = main.scrollTop; if (own) main.scrollTop = own; },
+    }, (/** @type {any} */ { $ }) => {
+      assert.equal($('#main-content'), main, 'Scrollport und getauschter Container müssen dasselbe Element bleiben');
+      assert.match(String(css.value(main, 'overflow-y', phone)), /^(?:auto|scroll)$/, 'er ist der Scrollport');
+      assert.deepEqual([atRender, main.scrollTop], [0, own]);
+    });
+  }
+  // Die Richtung kommt aus pushState, nicht aus getDirection() - das ist die Slide-Richtung nach
+  // ROUTE_ORDER und auch bei Vorwärts-Taps oft "left".
+  /** @type {any[]} */
+  const asked = [];
+  const { navigate } = createNavigateHarness({ user: { id: 1, role: 'admin' }, scrollPositionFor: (path, { restore }) => { asked.push([path, restore]); return 0; } });
+  await navigate('/tasks');
+  await navigate('/budget');
+  await navigate('/tasks', false);
+  assert.deepEqual(asked, [['/tasks', false], ['/budget', false], ['/tasks', true]]);
 });
 
 /**
@@ -340,59 +388,63 @@ test('the router resets the surviving scrollport on every navigation', () => {
  * Grenze (siehe utils/scroll-restore.ts und SPEC, Responsive Composition), keine
  * versehentliche.
  *
- * Dieser Guard hält die Liste ehrlich: kommt ein zehntes Modul dazu oder
+ * Dieser Guard hält die Liste ehrlich: kommt ein Modul dazu oder
  * verliert eines seinen inneren Scroller, verschiebt sich die Reichweite der
  * Zusage - und Kommentar wie Spezifikation müssen mitziehen, statt still falsch
- * zu werden. Geprüft wird die REGEL über alle Modul-Stylesheets, nicht eine
- * Handvoll bekannter Dateien.
+ * zu werden. Gemessen wird die Wurzel JEDER gezeichneten Seite, nicht eine
+ * Handvoll bekannter.
  */
-test('the modules with an inner scroll container are the documented nine', () => {
-  const styleDir = new URL('../public/styles/', import.meta.url);
-  const found = [];
-
-  for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
-    // eachRule, not a `([^{}]+)\{([^}]*)\}` scan: that one swallows the first rule of every
-    // block, and since phase 4 (D1) every sheet stands in `@layer` blocks.
-    for (const { selector, body } of eachRule(readFileSync(new URL(file, styleDir), 'utf8'))) {
-      const sel = selector.trim();
-      if (!/^\.[a-z-]+-page$/.test(sel)) continue;
-      if (/height:\s*100%/.test(body) && /overflow:\s*hidden/.test(body)) found.push(sel);
-    }
+test('the modules with an inner scroll container are the documented ones', async () => {
+  const found = new Set();
+  const drawn = new Set();
+  const ported = new Set();
+  for (const { page, sheet, root } of await masters(() => true)) {
+    if (page.includes('-') || page === 'shell') continue; // Einstellungsblaetter, Dialoge, Anmeldung und die Shell selbst: keine Modulseite
+    const base = root.querySelectorAll('[class]').find((el) => /(?:^|\s)(?!app-page)[a-z]+-page(?:\s|$)/.test(el.className));
+    if (!base) continue;
+    drawn.add(page);
+    const get = (/** @type {any} */ prop) => appCss(sheet).value(base, prop, phone);
+    // Die ganze Hoehe, auch als logische Achse und mit Abzug der Kuechen-Reiter.
+    if (!/^(?:100%|calc\(100% - .*\))$/.test(get('height') ?? get('block-size') ?? '') || get('overflow') !== 'hidden') continue;
+    found.add(page);
+    if (root.querySelector('[data-scroll-port]')) ported.add(page);
   }
-
+  assert.ok(drawn.size >= 14, `Reichweite: ${[...drawn].join(', ')}`);
+  assert.deepEqual([...found].filter((page) => !ported.has(page)), [], 'ein innerer Scroller ohne benannten Port');
   assert.deepEqual(
-    [...new Set(found)].sort(),
-    [
-      // .health-page seit R10: Liste + Detail wie Kontakte und Rezepte - ab der
-      // Split-Schwelle scrollen Liste und Bereich je fuer sich, darunter EIN
-      // Port (.health-browse, ein .page-scrollport mit Nachlauf).
-      '.budget-page', '.calendar-page', '.contacts-page', '.health-page', '.meals-page',
-      '.notes-page', '.pantry-page', '.recipes-page', '.shopping-page',
-    ],
+    [...found].sort(),
+    // health seit R10: Liste + Detail wie Kontakte und Rezepte - ab der
+    // Split-Schwelle scrollen Liste und Bereich je fuer sich, darunter EIN
+    // Port (.health-browse, ein .page-scrollport mit Nachlauf).
+    // schedule seit R24 S7b (`block-size: 100%`, eine Bauart mit der Kalender-Woche); der Text-Leser
+    // davor suchte nur `height` und zaehlte neun, wie der Kommentar in utils/scroll-restore.ts.
+    ['budget', 'calendar', 'contacts', 'health', 'meals', 'notes', 'pantry', 'recipes', 'schedule', 'shopping'],
     'Die Module mit innerem Scroller haben sich geändert. Ihr Rueckweg haengt am '
     + 'benannten Port (data-scroll-port, R22) - die Liste in utils/scroll-restore.ts '
     + 'und in docs/SPEC.md (Responsive Composition) muss mit.',
   );
 });
 
-test('closed dashboard speed dial cannot capture first-scroll gestures', () => {
-  const dashboardCss = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const actionsRule = cssRuleBody(dashboardCss, '.fab-actions');
-
-  // Der geschlossene Dial darf nur so viel Fläche belegen wie sein Knopf. Das
-  // hing früher an `pointer-events: none` am Kasten - einer Zusicherung, die
-  // jede spätere Regel mit `auto` still aushebeln konnte. Jetzt trägt es die
-  // Geometrie: die Aktionsliste ist absolut positioniert und bläht die Gruppe
-  // gar nicht erst auf, es gibt also keine tote Fläche, die man freistellen müsste.
-  assert.match(actionsRule, /position:\s*absolute/,
-    'die Aktionsliste muss aus dem Fluss der Gruppe heraus - sonst ist der '
-    + 'geschlossene Dial so hoch wie seine ausgeklappte Liste');
-  assert.match(actionsRule, /pointer-events:\s*none/,
-    'die geschlossene Liste ist unsichtbar und darf keine Klicks fangen');
-  assert.match(dashboardCss, /\.fab-actions--visible\s*\{[^}]*pointer-events:\s*auto/s);
-  assert.doesNotMatch(cssRuleBody(layoutCss, '.page-fab-group'), /pointer-events/,
-    'die Gruppe braucht keinen Pointer-Freibrief mehr - ihr Kasten ist der FAB');
+test('closed dashboard speed dial cannot capture first-scroll gestures', async () => {
+  const own = appCss('dashboard.css');
+  let dials = 0;
+  for (const { state, width, root } of (await masters(() => true)).filter((m) => m.page === 'dashboard')) {
+    const actions = root.querySelector('.fab-actions');
+    if (!actions) continue;
+    dials += 1;
+    const env = at(PHONE, { width });
+    const get = (/** @type {any} */ el, /** @type {any} */ prop) => own.value(el, prop, { env, state: live() });
+    // Der geschlossene Dial darf nur so viel Fläche belegen wie sein Knopf: die
+    // Aktionsliste steht ausserhalb des Flusses und bläht die Gruppe nicht auf,
+    // es gibt also keine tote Fläche, die man freistellen müsste.
+    actions.classList.remove('fab-actions--visible');
+    assert.equal(get(actions, 'position'), 'absolute', `${state}: sonst ist der geschlossene Dial so hoch wie seine ausgeklappte Liste`);
+    assert.equal(get(actions, 'pointer-events'), 'none', `${state}: die geschlossene Liste ist unsichtbar und darf keine Klicks fangen`);
+    actions.classList.add('fab-actions--visible');
+    assert.equal(get(actions, 'pointer-events'), 'auto', `${state}: offen nimmt sie sie`);
+    assert.equal(get(actions.closest('.page-fab-group'), 'pointer-events') ?? 'auto', 'auto', `${state}: der Kasten der Gruppe ist der FAB`);
+  }
+  assert.ok(dials >= 3, `Reichweite: ${dials} Speed-Dials`);
 });
 
 /* EIN PAN-VERBOT DARF DEN ZWEI-FINGER-WEG NICHT MITNEHMEN (#1276).
@@ -415,25 +467,24 @@ test('closed dashboard speed dial cannot capture first-scroll gestures', () => {
  * rechnet mit IHREM Wert. `none` bleibt erlaubt - ein Sortiergriff besitzt
  * die Geste ganz und braucht keinen Zoom.
  */
-test('a touch-action that restricts panning keeps pinch-zoom', () => {
-  const styleDir = new URL('../public/styles/', import.meta.url);
-  const offenders = [];
-
-  for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
-    const css = readFileSync(new URL(file, styleDir), 'utf8');
-    for (const rule of eachRule(css)) {
-      for (const [, value] of rule.body.matchAll(/(?:^|[;{\s])touch-action\s*:\s*([^;]+)/g)) {
-        const tokens = value.trim().toLowerCase().split(/\s+/);
-        const restrictsPan = tokens.some((t) => /^pan-(?:x|y|left|right|up|down)$/.test(t));
-        if (restrictsPan && !tokens.includes('pinch-zoom')) {
-          offenders.push(`${file}: ${rule.selector} { touch-action: ${value.trim()} }`);
-        }
+test('a touch-action that restricts panning keeps pinch-zoom', async () => {
+  const offenders = new Set();
+  let panned = 0;
+  // Jede Regel jedes Blatts, nicht nur die gezeichneten Zustaende: ein Pan-Verbot steht oft erst waehrend der Geste.
+  for (const own of ['', ...new Set(PAGES.map((p) => p.sheet).concat('calendar.css', 'settings.css', 'detail-view.css', 'list-row.css'))]) {
+    for (const { selector, decls } of appCss(own).rules) {
+      for (const { value } of decls.filter((d) => d.prop === 'touch-action')) {
+        const tokens = value.toLowerCase().split(/\s+/);
+        if (!tokens.some((t) => /^pan-(?:x|y|left|right|up|down)$/.test(t))) continue;
+        panned += 1;
+        if (!tokens.includes('pinch-zoom')) offenders.add(`${selector} { touch-action: ${value} }`);
       }
     }
   }
+  assert.ok(panned > 0, 'Reichweite: keine Regel schraenkt das Schieben ein');
 
   assert.deepEqual(
-    offenders,
+    [...offenders],
     [],
     'pan-x/pan-y ohne pinch-zoom verwirft jeden Zwei-Finger-Bildlauf und das '
     + 'Aufziehen zum Zoomen (#1276) - `pinch-zoom` ergaenzen, z.B. `pan-y pinch-zoom`',
@@ -444,16 +495,60 @@ test('a touch-action that restricts panning keeps pinch-zoom', () => {
 // Scrollen legt die Shell die Seite nicht zusaetzlich aus. Gemessen bei 4x CPU
 // in der Rueckkehr zur Uebersicht: Pille 17 ms, Tastatur-Abgleich 23 ms; beim
 // Scrollen `router.js:onscroll` 40 ms erzwungenes Layout.
-test('R24 S12: Pille, Tastatur-Abgleich und Port-Merker messen kein Layout, das sie nicht brauchen', () => {
-  const fnBody = (name) => { const fn = routerJs.slice(routerJs.indexOf(`function ${name}`)); return fn.slice(0, fn.indexOf('\n}\n') + 2); };
-  // Die Lage der Pille ist je Ziel gemerkt und wird beim Druck gemessen.
-  assert.match(fnBody('tabGeometry'), /if \(cached\?\.key === key\) return cached;/, 'gemerkte Lage je Ziel');
-  assert.match(routerJs, /items\.addEventListener\('pointerdown', warmTabGeometry/, 'gemessen beim Druck, vor dem Tausch');
-  assert.match(routerJs, /_tabGeomEpoch \+= 1;/, 'eine neue Kapselgroesse verwirft die gemerkte Lage');
-  // Ohne Tippfeld fragt der Abgleich den Viewport gar nicht.
-  assert.match(fnBody('syncKeyboardVisible'), /const shrunk = focused && \(/, 'innerHeight erst mit Tippfeld');
-  // Der Port-Merker liest keinen Scrollstand.
-  const merker = routerJs.slice(routerJs.indexOf('let _lastContentPort = null;'), routerJs.indexOf('function scrollPageToTop'));
-  assert.doesNotMatch(merker.replace(/^\s*\/\/.*$/gm, ''), /scrollTop/, 'kein scrollTop je Scroll-Ereignis');
-  assert.match(fnBody('scrollPageToTop'), /el\.scrollTop > 0/, 'gefragt wird erst beim Tipp');
+test('R24 S12: Pille, Tastatur-Abgleich und Port-Merker messen kein Layout, das sie nicht brauchen', async () => {
+  const { positionTabIndicator } = await import('../public/shell/router/nav-indicator.ts');
+  const { shellState } = await import('../public/shell/router/state.ts');
+  await withShell({}, async ({ doc, $, observed, updateNav }) => {
+    updateNav('/');
+    const nav = $('.nav-bottom');
+    const reads = layOut(doc, nav, { slot: 72 });
+    shellState._tabGeomEpoch += 1; // die Shell hat beim Zeichnen schon platziert, ohne Lage
+    const measured = (/** @type {any} */ fn) => { reads.count = 0; fn(); return reads.count; };
+    assert.ok(measured(() => positionTabIndicator(true)) > 0, 'Reichweite: die erste Platzierung misst');
+    // Die Shell haengt ihre Beobachter erst an, wenn die Kapsel steht.
+    await import(`../public/shell/router/viewport.ts?fresh=${Math.random()}`);
+    assert.equal(measured(() => positionTabIndicator(true)), 0, 'die Lage ist je Ziel gemerkt');
+    const [, , third] = nav.querySelectorAll('.nav-bottom__items .nav-item');
+    assert.ok(measured(() => third.dispatchEvent({ type: 'pointerdown', bubbles: true })) > 0, 'gemessen beim Druck, vor dem Tausch');
+    for (const item of nav.querySelectorAll('.nav-item')) { item.removeAttribute('aria-current'); item.classList.remove('nav-item--active'); }
+    third.setAttribute('aria-current', 'page');
+    assert.equal(measured(() => positionTabIndicator(true)), 0, 'und beim Wechsel nicht noch einmal');
+    for (const o of observed) if (o.el === $('.nav-bottom__items')) o.report(70);
+    assert.ok(measured(() => positionTabIndicator(true)) > 0, 'eine neue Kapselgroesse verwirft die gemerkte Lage');
+
+    // Ohne Tippfeld fragt der Tastatur-Abgleich den Viewport gar nicht.
+    let asked = 0;
+    const win = /** @type {any} */ (window);
+    Object.defineProperty(win, 'innerHeight', { configurable: true, get: () => { asked += 1; return 844; } });
+    win.visualViewport = { height: 420, addEventListener() {} };
+    $('#main-content').insertAdjacentHTML('beforeend', '<button id="b"></button><input id="i" type="text">');
+    const focus = async (/** @type {any} */ sel) => { $(sel).focus(); doc.dispatchEvent({ type: 'focusin', target: $(sel) }); await new Promise((r) => setTimeout(r, 5)); };
+    await focus('#b');
+    assert.deepEqual([asked, doc.body.classList.contains('keyboard-visible')], [0, false]);
+    await focus('#i');
+    assert.ok(asked > 0 && doc.body.classList.contains('keyboard-visible'), 'mit Tippfeld und geschrumpftem Ausschnitt ist die Tastatur da');
+  });
+  // Der Port-Merker liest keinen Scrollstand; gefragt wird erst beim Tipp auf den aktiven Tab.
+  await withShell({ page: '<div class="a page-scrollport"></div><div class="b page-scrollport"></div>' }, async ({ doc, $ }) => {
+    const saved = globalThis.Element;
+    globalThis.Element = /** @type {any} */ (FakeElement);
+    try {
+      let asked = 0;
+      /** @type {any[]} */
+      const went = [];
+      for (const [sel, top] of /** @type {[string, number][]} */ ([['.a', 90], ['.b', 250], ['#main-content', 0]])) {
+        Object.defineProperty($(sel), 'scrollTop', { configurable: true, get: () => { asked += 1; return top; }, set() {} });
+        /** @type {any} */ ($(sel)).scrollTo = (/** @type {any} */ { top: to }) => { went.push([sel, to]); };
+      }
+      const reads = () => { asked = 0; for (const sel of ['.a', '.b', '.b']) doc.dispatchEvent({ type: 'scroll', target: $(sel) }); return asked; };
+      // Die Kapsel liest den Stand selbst (nav-minimize.ts); der Port-Merker legt nichts darauf.
+      const without = reads();
+      const { navLinkActions } = await import(`../public/shell/router/scroll-ports.ts?fresh=${Math.random()}`);
+      assert.equal(reads(), without, 'kein scrollTop je Scroll-Ereignis');
+      navLinkActions.toTop();
+      assert.deepEqual(went, [['.b', 0]], 'der zuletzt gescrollte Port gleitet nach oben, was oben steht, bleibt');
+    } finally {
+      globalThis.Element = saved;
+    }
+  });
 });
