@@ -74,6 +74,11 @@ function seedAccount(tag) {
 }
 const accountRow = (id) => db.prepare('SELECT * FROM caldav_accounts WHERE id = ?').get(id);
 
+// Vor dem ersten test(): ein await danach ueberlebt den Server (#3217).
+const { startFakeDavServer } = await import('./caldav-fake-server.js');
+const dav = /** @type {any} */ (await startFakeDavServer());
+after(() => dav.close());
+
 test('Neuer Server ohne neues Passwort: 400 password_required, nichts gesendet, nichts geschrieben', async () => {
   const id = seedAccount('host');
   seen.length = 0;
@@ -144,10 +149,6 @@ test('Nur ein neuer Name: kein Passwort noetig, kein Verbindungstest', async () 
 // einen CalDAV-Server, der wirklich antwortet - ohne die Verbindung scheitert
 // der Dienst mit 500.
 // --------------------------------------------------------
-
-const { startFakeDavServer } = await import('./caldav-fake-server.js');
-const dav = /** @type {any} */ (await startFakeDavServer());
-after(() => dav.close());
 
 test('Konto anlegen, Kalender einschalten, Konto loeschen: jede Route erreicht die Datenbank', async () => {
   const calendarUrl = dav.addCollection('routes', { name: 'Routen' });
