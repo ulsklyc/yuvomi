@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **iCloud sync works without its address being entered** (#3743). With only name and app-specific
+  password in `.env`, the account counted as not set up. Apple's usual address is now the default;
+  an address you set comes first. **Installations with name and password but no address start
+  syncing with this update, in both directions.**
+
 ## [2.102.0] - 2026-12-26
 
 ### Added
