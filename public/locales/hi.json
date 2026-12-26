@@ -3693,6 +3693,8 @@
         "memberErrorSsoEmailAmbiguous": "यह ईमेल पता पहले से किसी दूसरे सदस्य के पास है। SSO खातों में अंतर नहीं कर पाएगा।",
         "backupSchedulerFailedPushTitle": "बैकअप विफल",
         "backupSchedulerFailedPushBody": "स्वचालित बैकअप नहीं चला। कारण देखने के लिए {{path}} खोलें।",
+        "calendarReauthPushTitle": "कैलेंडर को फिर से कनेक्ट करना होगा",
+        "calendarReauthPushBody": "{{provider}} अब सहेजा गया साइन-इन स्वीकार नहीं करता, इसलिए कैलेंडर सिंक रुका हुआ है। {{path}} में फिर से कनेक्ट करें।",
         "twoFactorAlreadyEnabled": "दो-चरणीय प्रमाणीकरण पहले से चालू है। मौजूदा स्थिति देखने के लिए पेज फिर से लोड करें।",
         "twoFactorSetupExpired": "सेटअप की समय-सीमा खत्म हो गई। इसे रद्द करें और फिर से शुरू करें।",
         "oidcLinkErrorNotConfigured": "इस सर्वर पर SSO अब सेट अप नहीं है।",

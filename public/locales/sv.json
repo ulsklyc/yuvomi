@@ -3693,6 +3693,8 @@
         "memberErrorSsoEmailAmbiguous": "En annan medlem har redan den här e-postadressen. SSO skulle inte kunna skilja kontona åt.",
         "backupSchedulerFailedPushTitle": "Säkerhetskopieringen misslyckades",
         "backupSchedulerFailedPushBody": "Den automatiska säkerhetskopieringen kördes inte. Orsaken står i {{path}}.",
+        "calendarReauthPushTitle": "Kalendern behöver anslutas igen",
+        "calendarReauthPushBody": "{{provider}} godtar inte längre den sparade inloggningen, så kalendersynkroniseringen är pausad. Anslut igen under {{path}}.",
         "twoFactorAlreadyEnabled": "Tvåfaktorsinloggning är redan aktiverad. Ladda om sidan för att se aktuellt läge.",
         "twoFactorSetupExpired": "Konfigurationen har gått ut. Avbryt och börja om.",
         "oidcLinkErrorNotConfigured": "SSO är inte längre konfigurerat på den här servern.",

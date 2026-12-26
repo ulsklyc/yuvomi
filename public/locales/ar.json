@@ -4033,6 +4033,8 @@
         "memberErrorSsoEmailAmbiguous": "عنوان البريد الإلكتروني هذا مستخدم بالفعل لدى عضو آخر. لن يتمكن SSO من التمييز بين الحسابين.",
         "backupSchedulerFailedPushTitle": "فشل النسخ الاحتياطي",
         "backupSchedulerFailedPushBody": "لم يتم تشغيل النسخ الاحتياطي التلقائي. افتح {{path}} لمعرفة السبب.",
+        "calendarReauthPushTitle": "التقويم يحتاج إلى إعادة الربط",
+        "calendarReauthPushBody": "لم يعد {{provider}} يقبل تسجيل الدخول المحفوظ، لذا توقفت مزامنة التقويم. أعد الربط من {{path}}.",
         "twoFactorAlreadyEnabled": "المصادقة الثنائية مفعّلة بالفعل. أعد تحميل الصفحة لترى الحالة الحالية.",
         "twoFactorSetupExpired": "انتهت صلاحية الإعداد. ألغِه وابدأ من جديد.",
         "oidcLinkErrorNotConfigured": "لم يعد الدخول الموحد مُعدًّا على هذا الخادم.",

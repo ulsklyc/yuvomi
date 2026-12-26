@@ -3693,6 +3693,8 @@
         "memberErrorSsoEmailAmbiguous": "Otro miembro ya tiene esta dirección de correo. SSO no podría distinguir las cuentas.",
         "backupSchedulerFailedPushTitle": "La copia de seguridad falló",
         "backupSchedulerFailedPushBody": "La copia de seguridad automática no se ejecutó. Consulta el motivo en {{path}}.",
+        "calendarReauthPushTitle": "Hay que volver a conectar el calendario",
+        "calendarReauthPushBody": "{{provider}} ya no acepta el inicio de sesión guardado, así que la sincronización del calendario está en pausa. Vuelve a conectarlo en {{path}}.",
         "twoFactorAlreadyEnabled": "La autenticación en dos pasos ya está activada. Recarga la página para ver el estado actual.",
         "twoFactorSetupExpired": "La configuración ha caducado. Cancélala y vuelve a empezar.",
         "oidcLinkErrorNotConfigured": "SSO ya no está configurado en este servidor.",

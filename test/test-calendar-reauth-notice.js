@@ -1,0 +1,223 @@
+/**
+ * Module: notice to the admins when Google or Outlook refuses the stored sign-in (#3663)
+ * Purpose: one push per change into "needs reconnect", for both providers, without ever
+ *          reaching Google or Microsoft (stubbed calendar and fetch).
+ * Run: node test/test-calendar-reauth-notice.js
+ */
+process.env.DB_PATH = ':memory:';
+process.env.MS_CLIENT_ID = 'test-client';
+process.env.MS_CLIENT_SECRET = 'test-secret';
+process.env.MS_REDIRECT_URI = 'http://localhost/api/v1/calendar/outlook/callback';
+
+import { describe, it, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+// No provider is ever called: a stub that is passed wrongly must fail, not reach the network.
+globalThis.fetch = async (url) => { throw new Error(`network call in a test: ${url}`); };
+
+const db = (await import('../server/db.js')).get();
+const google = await import('../server/services/google-calendar.js');
+const outlook = await import('../server/services/outlook-calendar.js');
+const { announceReauthNeeded } = await import('../server/services/calendar-reauth-notice.js');
+const { pushService } = await import('../server/services/push.js');
+
+const user = (/** @type {string} */ name, /** @type {string} */ role) => Number(db.prepare(
+  "INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', ?)",
+).run(name, name, role).lastInsertRowid);
+const adminId = user('admin', 'admin');
+user('member', 'member');
+
+/** What left the app. `reach` is what the push service answers: subscriptions delivered to. */
+/** @type {any[]} */
+let pushes = [];
+let reach = 1;
+let fail = false;
+pushService.sendPushToUser = async (_db, userId, payload) => {
+  if (fail) throw new Error('push service down');
+  pushes.push({ userId, ...payload });
+  return reach;
+};
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+const cfg = (/** @type {string} */ key, /** @type {string} */ value) => db.prepare(
+  'INSERT INTO sync_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+).run(key, value);
+
+function connectGoogle(token = 'refresh-1') {
+  cfg('google_access_token', 'access');
+  cfg('google_refresh_token', token);
+  db.prepare("DELETE FROM sync_config WHERE key = 'google_needs_reauth'").run();
+}
+
+/** A Google client whose refresh is refused. */
+/** @returns {any} */
+const refusedCalendar = () => ({
+  context: { _options: { auth: {
+    getAccessToken: async () => {
+      throw Object.assign(new Error('invalid_grant'), { response: { data: { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' } } });
+    },
+  } } },
+});
+const refusedGoogleSync = () => assert.rejects(google.sync({ createCalendar: refusedCalendar }), /Reconnect required/);
+
+const refusedFetch = async () => ({
+  ok: false, status: 400, headers: { get: () => null },
+  json: async () => ({ error: 'invalid_grant', error_description: 'AADSTS70000 secret detail' }),
+});
+const outlookAccount = (/** @type {string} */ email, token = 'ms-refresh') => Number(db.prepare(
+  "INSERT INTO outlook_accounts (name, email, access_token, refresh_token) VALUES (?, ?, 'expired', ?)",
+).run(`Name of ${email}`, email, token).lastInsertRowid);
+
+beforeEach(() => {
+  db.exec("DELETE FROM sync_config; DELETE FROM outlook_accounts;");
+  pushes = []; reach = 1; fail = false;
+});
+
+describe('Google', () => {
+  it('tells each admin, and only admins, as soon as the sign-in is refused', async () => {
+    cfg('language', 'de');
+    connectGoogle();
+    await refusedGoogleSync();
+    await settle();
+    assert.equal(pushes.length, 1);
+    assert.equal(pushes[0].userId, adminId);
+    assert.equal(pushes[0].tag, 'calendar-reauth-google');
+    assert.equal(pushes[0].url, '/settings/modules/calendar-sync?section=sync-calendar');
+    assert.equal(pushes[0].title, 'Kalender neu verbinden');
+    assert.match(pushes[0].body, /Google Calendar.*Einstellungen > Module > Kalender-Synchronisation/);
+    assert.doesNotMatch(JSON.stringify(pushes[0]), /expired or revoked|invalid_grant/);
+  });
+
+  it('says it once: not on later ticks and not on the next run', async () => {
+    connectGoogle();
+    await refusedGoogleSync();
+    await settle();
+    await announceReauthNeeded(db);
+    await assert.rejects(google.sync({ createCalendar: refusedCalendar }));
+    await settle();
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 1);
+  });
+
+  it('tells about a connection that was already broken before the update', async () => {
+    connectGoogle();
+    cfg('google_needs_reauth', '1');
+    await announceReauthNeeded(db);
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 1);
+  });
+
+  it('says it once when two checks overlap', async () => {
+    connectGoogle();
+    cfg('google_needs_reauth', '1');
+    await Promise.all([announceReauthNeeded(db), announceReauthNeeded(db)]);
+    assert.equal(pushes.length, 1);
+  });
+
+  it('is armed again by reconnecting, even before the next tick saw the healthy state', async () => {
+    connectGoogle('refresh-1');
+    cfg('google_needs_reauth', '1');
+    await announceReauthNeeded(db);
+    connectGoogle('refresh-2');
+    cfg('google_needs_reauth', '1');
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 2);
+  });
+
+  it('is armed again once the connection was healthy or gone', async () => {
+    connectGoogle();
+    cfg('google_needs_reauth', '1');
+    await announceReauthNeeded(db);
+    google.disconnect(db);
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 1, 'a removed connection needs no notice');
+    connectGoogle();
+    cfg('google_needs_reauth', '1');
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 2);
+  });
+
+  it('tries again while no admin could be reached, and stops after one was', async () => {
+    connectGoogle();
+    cfg('google_needs_reauth', '1');
+    reach = 0;
+    await announceReauthNeeded(db);
+    fail = true;
+    await announceReauthNeeded(db);
+    fail = false; reach = 1; pushes = [];
+    await announceReauthNeeded(db);
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 1);
+  });
+
+  it('a failing push leaves the sync outcome as it was', async () => {
+    connectGoogle();
+    fail = true;
+    await refusedGoogleSync();
+    await settle();
+    assert.equal(/** @type {any} */ (google.getStatus(db)).needsReauth, true);
+  });
+});
+
+describe('Outlook', () => {
+  it('tells the admins once, without account name, address or error text', async () => {
+    outlookAccount('private@example.com');
+    await outlook.sync({ fetchImpl: refusedFetch });
+    await settle();
+    await outlook.sync({ fetchImpl: refusedFetch });
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 1);
+    assert.equal(pushes[0].tag, 'calendar-reauth-outlook');
+    assert.match(pushes[0].body, /Outlook/);
+    assert.doesNotMatch(JSON.stringify(pushes[0]), /private|Name of|AADSTS/);
+  });
+
+  it('counts each account on its own, under one tag', async () => {
+    outlookAccount('a@example.com', 'token-a');
+    await outlook.sync({ fetchImpl: refusedFetch });
+    await settle();
+    outlookAccount('b@example.com', 'token-b');
+    await outlook.sync({ fetchImpl: refusedFetch });
+    await settle();
+    await announceReauthNeeded(db);
+    assert.deepEqual(pushes.map((p) => p.tag), ['calendar-reauth-outlook', 'calendar-reauth-outlook']);
+  });
+});
+
+describe('both at once', () => {
+  it('a slow push for one does not let an older look at the other repeat its notice', async () => {
+    connectGoogle();
+    cfg('google_needs_reauth', '1');
+    const id = outlookAccount('a@example.com');
+    const deliver = pushService.sendPushToUser;
+    /** @type {() => void} */
+    let release = () => {};
+    const held = new Promise((resolve) => { release = () => resolve(undefined); });
+    pushService.sendPushToUser = async (...args) => {
+      if (args[2].tag === 'calendar-reauth-google') await held;
+      return deliver(...args);
+    };
+    try {
+      const first = announceReauthNeeded(db); // Outlook still healthy, Google's push hangs
+      db.prepare('UPDATE outlook_accounts SET needs_reauth = 1 WHERE id = ?').run(id);
+      await announceReauthNeeded(db);
+      release();
+      await first;
+      await announceReauthNeeded(db);
+    } finally {
+      pushService.sendPushToUser = deliver;
+    }
+    assert.equal(pushes.filter((p) => p.tag === 'calendar-reauth-outlook').length, 1);
+  });
+});
+
+describe('nothing to say', () => {
+  it('healthy connections and other sync errors stay quiet', async () => {
+    connectGoogle();
+    cfg('google_last_error', 'quota exceeded');
+    outlookAccount('a@example.com');
+    db.prepare("UPDATE outlook_accounts SET last_error = 'ENOTFOUND'").run();
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 0);
+  });
+});

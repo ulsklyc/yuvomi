@@ -3711,6 +3711,8 @@
         "memberErrorSsoEmailAmbiguous": "این نشانی ایمیل را عضو دیگری دارد. SSO نمی‌تواند این حساب‌ها را از هم تشخیص دهد.",
         "backupSchedulerFailedPushTitle": "پشتیبان‌گیری ناموفق بود",
         "backupSchedulerFailedPushBody": "پشتیبان‌گیری خودکار اجرا نشد. دلیل آن در {{path}} آمده است.",
+        "calendarReauthPushTitle": "تقویم باید دوباره متصل شود",
+        "calendarReauthPushBody": "{{provider}} دیگر ورود ذخیره‌شده را نمی‌پذیرد، بنابراین همگام‌سازی تقویم متوقف شده است. از {{path}} دوباره متصل کنید.",
         "twoFactorAlreadyEnabled": "احراز هویت دومرحله‌ای از قبل فعال است. صفحه را دوباره بارگذاری کنید تا وضعیت فعلی را ببینید.",
         "twoFactorSetupExpired": "زمان راه‌اندازی تمام شده است. آن را لغو کنید و دوباره شروع کنید.",
         "oidcLinkErrorNotConfigured": "SSO دیگر روی این سرور راه‌اندازی نشده است.",

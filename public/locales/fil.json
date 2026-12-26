@@ -3711,6 +3711,8 @@
         "memberErrorSsoEmailAmbiguous": "May ibang miyembro nang may ganitong email address. Hindi mapaghihiwalay ng SSO ang mga account.",
         "backupSchedulerFailedPushTitle": "Nabigo ang backup",
         "backupSchedulerFailedPushBody": "Hindi tumakbo ang automatic backup. Buksan ang {{path}} para malaman kung bakit.",
+        "calendarReauthPushTitle": "Kailangang ikonekta muli ang kalendaryo",
+        "calendarReauthPushBody": "Hindi na tinatanggap ng {{provider}} ang naka-save na pag-sign in, kaya nakahinto ang pag-sync ng kalendaryo. Ikonekta muli sa {{path}}.",
         "twoFactorAlreadyEnabled": "Naka-on na ang two-factor authentication. I-reload ang page para makita ang kasalukuyang estado.",
         "twoFactorSetupExpired": "Nag-expire na ang setup. Kanselahin ito at magsimula ulit.",
         "oidcLinkErrorNotConfigured": "Hindi na naka-set up ang SSO sa server na ito.",

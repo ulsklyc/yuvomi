@@ -3937,6 +3937,8 @@
         "memberErrorSsoEmailAmbiguous": "Inny członek ma już ten adres e-mail. SSO nie rozróżniłoby kont.",
         "backupSchedulerFailedPushTitle": "Kopia zapasowa nie powiodła się",
         "backupSchedulerFailedPushBody": "Automatyczna kopia zapasowa nie została wykonana. Powód znajdziesz w {{path}}.",
+        "calendarReauthPushTitle": "Kalendarz wymaga ponownego połączenia",
+        "calendarReauthPushBody": "{{provider}} nie akceptuje już zapisanego logowania, więc synchronizacja kalendarza jest wstrzymana. Połącz ponownie w {{path}}.",
         "twoFactorAlreadyEnabled": "Uwierzytelnianie dwuskładnikowe jest już włączone. Odśwież stronę, aby zobaczyć aktualny stan.",
         "twoFactorSetupExpired": "Konfiguracja wygasła. Anuluj ją i zacznij od nowa.",
         "oidcLinkErrorNotConfigured": "SSO nie jest już skonfigurowane na tym serwerze.",

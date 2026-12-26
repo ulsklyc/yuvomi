@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The admins hear when Google or Outlook refuses the saved sign-in** (#3663). Calendar sync used
+  to pause without a word. Each admin with push notifications on now gets one notice per
+  connection, also for one that was already broken before this update, and the calendar sync
+  settings show the need to reconnect at the top of the page.
 ### Changed
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor

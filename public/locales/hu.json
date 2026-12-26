@@ -3693,6 +3693,8 @@
         "memberErrorSsoEmailAmbiguous": "Ez az e-mail-cím már egy másik tagé. Az SSO nem tudná megkülönböztetni a fiókokat.",
         "backupSchedulerFailedPushTitle": "A biztonsági mentés nem sikerült",
         "backupSchedulerFailedPushBody": "Az automatikus biztonsági mentés nem futott le. Az okát a {{path}} alatt találja.",
+        "calendarReauthPushTitle": "A naptárat újra kell csatlakoztatni",
+        "calendarReauthPushBody": "A(z) {{provider}} már nem fogadja el a mentett bejelentkezést, ezért a naptárszinkronizálás szünetel. Csatlakoztassa újra itt: {{path}}.",
         "twoFactorAlreadyEnabled": "A kétlépcsős azonosítás már be van kapcsolva. Töltsd újra az oldalt az aktuális állapotért.",
         "twoFactorSetupExpired": "A beállítás lejárt. Szakítsd meg, és kezdd újra.",
         "oidcLinkErrorNotConfigured": "Az SSO már nincs beállítva ezen a szerveren.",
