@@ -6616,7 +6616,7 @@
         "mergeProduct": "別の商品に統合",
         "mergeTitle": "{{name}} を統合",
         "mergeTargetLabel": "統合先",
-        "mergeHint": "{{name}} のロットとレシピの対応づけは選んだ商品に移り、その商品の名前はそのままです。その後 {{name}} は削除されます。",
+        "mergeHint": "{{name}} のロットとレシピの対応づけは選んだ商品に移り、その商品の名前はそのままです。その後 {{name}} は削除されます。この操作は元に戻せません。",
         "mergeAction": "統合",
         "merged": "{{name}} を {{target}} に統合しました。",
         "productExistsMerge": "この単位の {{target}} はすでにあります。{{name}} をそこに統合しますか？",

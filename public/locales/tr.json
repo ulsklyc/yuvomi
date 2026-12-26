@@ -6616,7 +6616,7 @@
         "mergeProduct": "Başka bir ürünle birleştir",
         "mergeTitle": "{{name}} ürününü birleştir",
         "mergeTargetLabel": "Birleştirilecek ürün",
-        "mergeHint": "{{name}} ürününün partileri ve tariflerdeki eşleştirmeleri seçilen ürüne geçer; o ürün adını korur. Ardından {{name}} kaldırılır.",
+        "mergeHint": "{{name}} ürününün partileri ve tariflerdeki eşleştirmeleri seçilen ürüne geçer; o ürün adını korur. Ardından {{name}} kaldırılır. Bu işlem geri alınamaz.",
         "mergeAction": "Birleştir",
         "merged": "{{name}}, {{target}} ile birleştirildi.",
         "productExistsMerge": "{{target}} bu birimde zaten var. {{name}} onunla birleştirilsin mi?",

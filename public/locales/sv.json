@@ -6616,7 +6616,7 @@
         "mergeProduct": "Slå ihop med annan vara",
         "mergeTitle": "Slå ihop {{name}}",
         "mergeTargetLabel": "Slå ihop med",
-        "mergeHint": "Partierna och kopplingarna i recept för {{name}} flyttas till den valda varan, som behåller sitt namn. Sedan tas {{name}} bort.",
+        "mergeHint": "Partierna och kopplingarna i recept för {{name}} flyttas till den valda varan, som behåller sitt namn. Sedan tas {{name}} bort. Det går inte att ångra.",
         "mergeAction": "Slå ihop",
         "merged": "{{name}} har slagits ihop med {{target}}.",
         "productExistsMerge": "{{target}} finns redan i den här enheten. Slå ihop {{name}} med den?",

@@ -6475,7 +6475,7 @@
         "mergeProduct": "Juntar com outro produto",
         "mergeTitle": "Juntar {{name}}",
         "mergeTargetLabel": "Juntar com",
-        "mergeHint": "Os lotes e as associações em receitas de {{name}} passam para o produto escolhido, que mantém o nome. Depois, {{name}} é removido.",
+        "mergeHint": "Os lotes e as associações em receitas de {{name}} passam para o produto escolhido, que mantém o nome. Depois, {{name}} é removido. Isso não pode ser desfeito.",
         "mergeAction": "Juntar",
         "merged": "{{name}} juntado com {{target}}.",
         "productExistsMerge": "{{target}} já existe nesta unidade. Juntar {{name}} com ele?",

@@ -6616,7 +6616,7 @@
         "mergeProduct": "Gộp vào sản phẩm khác",
         "mergeTitle": "Gộp {{name}}",
         "mergeTargetLabel": "Gộp vào",
-        "mergeHint": "Các lô và liên kết trong công thức của {{name}} chuyển sang sản phẩm đã chọn, sản phẩm đó giữ tên của nó. Sau đó {{name}} bị gỡ bỏ.",
+        "mergeHint": "Các lô và liên kết trong công thức của {{name}} chuyển sang sản phẩm đã chọn, sản phẩm đó giữ tên của nó. Sau đó {{name}} bị gỡ bỏ. Không thể hoàn tác thao tác này.",
         "mergeAction": "Gộp",
         "merged": "Đã gộp {{name}} vào {{target}}.",
         "productExistsMerge": "{{target}} đã có với đơn vị này. Gộp {{name}} vào đó?",

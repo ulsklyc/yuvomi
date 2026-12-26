@@ -6776,7 +6776,7 @@
         "mergeProduct": "Sloučit s jiným produktem",
         "mergeTitle": "Sloučit {{name}}",
         "mergeTargetLabel": "Sloučit s",
-        "mergeHint": "Šarže a přiřazení v receptech produktu {{name}} přejdou na zvolený produkt, který si ponechá svůj název. Potom se {{name}} odstraní.",
+        "mergeHint": "Šarže a přiřazení v receptech produktu {{name}} přejdou na zvolený produkt, který si ponechá svůj název. Potom se {{name}} odstraní. Tento krok nelze vrátit zpět.",
         "mergeAction": "Sloučit",
         "merged": "Produkt {{name}} sloučen s {{target}}.",
         "productExistsMerge": "{{target}} už v této jednotce existuje. Sloučit s ním {{name}}?",

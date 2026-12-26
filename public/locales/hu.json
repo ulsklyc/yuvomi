@@ -6616,7 +6616,7 @@
         "mergeProduct": "Összevonás másik termékkel",
         "mergeTitle": "{{name}} összevonása",
         "mergeTargetLabel": "Összevonás ezzel",
-        "mergeHint": "A(z) {{name}} adagjai és receptes hozzárendelései a kiválasztott termékhez kerülnek, amely megtartja a nevét. Ezután a(z) {{name}} eltávolításra kerül.",
+        "mergeHint": "A(z) {{name}} adagjai és receptes hozzárendelései a kiválasztott termékhez kerülnek, amely megtartja a nevét. Ezután a(z) {{name}} eltávolításra kerül. Ez nem vonható vissza.",
         "mergeAction": "Összevonás",
         "merged": "A(z) {{name}} összevonva ezzel: {{target}}.",
         "productExistsMerge": "A(z) {{target}} ebben a mértékegységben már létezik. Összevonod vele a(z) {{name}} terméket?",

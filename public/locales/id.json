@@ -6616,7 +6616,7 @@
         "mergeProduct": "Gabungkan dengan produk lain",
         "mergeTitle": "Gabungkan {{name}}",
         "mergeTargetLabel": "Gabungkan ke",
-        "mergeHint": "Kelompok dan pencocokan resep {{name}} pindah ke produk yang dipilih, yang tetap memakai namanya. Setelah itu {{name}} dihapus.",
+        "mergeHint": "Kelompok dan pencocokan resep {{name}} pindah ke produk yang dipilih, yang tetap memakai namanya. Setelah itu {{name}} dihapus. Tindakan ini tidak dapat dibatalkan.",
         "mergeAction": "Gabungkan",
         "merged": "{{name}} digabungkan ke {{target}}.",
         "productExistsMerge": "{{target}} sudah ada dalam satuan ini. Gabungkan {{name}} ke produk itu?",

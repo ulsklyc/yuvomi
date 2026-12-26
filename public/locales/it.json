@@ -6616,7 +6616,7 @@
         "mergeProduct": "Unisci a un altro prodotto",
         "mergeTitle": "Unisci {{name}}",
         "mergeTargetLabel": "Unisci a",
-        "mergeHint": "I lotti e le associazioni nelle ricette di {{name}} passano al prodotto scelto, che mantiene il suo nome. Poi {{name}} viene rimosso.",
+        "mergeHint": "I lotti e le associazioni nelle ricette di {{name}} passano al prodotto scelto, che mantiene il suo nome. Poi {{name}} viene rimosso. Questa operazione non si può annullare.",
         "mergeAction": "Unisci",
         "merged": "{{name}} unito a {{target}}.",
         "productExistsMerge": "{{target}} esiste già in questa unità. Unire {{name}} a questo prodotto?",

@@ -6616,7 +6616,7 @@
         "mergeProduct": "Merge into another product",
         "mergeTitle": "Merge {{name}}",
         "mergeTargetLabel": "Merge into",
-        "mergeHint": "The batches and recipe links of {{name}} move to the chosen product, which keeps its name. {{name}} is then removed.",
+        "mergeHint": "The batches and recipe links of {{name}} move to the chosen product, which keeps its name. {{name}} is then removed. This cannot be undone.",
         "mergeAction": "Merge",
         "merged": "{{name}} merged into {{target}}.",
         "productExistsMerge": "{{target}} already exists in this unit. Merge {{name}} into it?",

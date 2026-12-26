@@ -6616,7 +6616,7 @@
         "mergeProduct": "Mit anderem Produkt zusammenführen",
         "mergeTitle": "{{name}} zusammenführen",
         "mergeTargetLabel": "Zusammenführen mit",
-        "mergeHint": "Die Chargen und Rezept-Verknüpfungen von {{name}} gehen an das gewählte Produkt, das seinen Namen behält. {{name}} wird danach entfernt.",
+        "mergeHint": "Die Chargen und Rezept-Verknüpfungen von {{name}} gehen an das gewählte Produkt, das seinen Namen behält. {{name}} wird danach entfernt. Das lässt sich nicht rückgängig machen.",
         "mergeAction": "Zusammenführen",
         "merged": "{{name}} mit {{target}} zusammengeführt.",
         "productExistsMerge": "{{target}} gibt es in dieser Einheit schon. {{name}} damit zusammenführen?",

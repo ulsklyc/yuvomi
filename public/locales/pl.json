@@ -6919,7 +6919,7 @@
         "mergeProduct": "Połącz z innym produktem",
         "mergeTitle": "Połącz {{name}}",
         "mergeTargetLabel": "Połącz z",
-        "mergeHint": "Partie i przypisania w przepisach produktu {{name}} przechodzą do wybranego produktu, który zachowuje swoją nazwę. Potem {{name}} zostaje usunięty.",
+        "mergeHint": "Partie i przypisania w przepisach produktu {{name}} przechodzą do wybranego produktu, który zachowuje swoją nazwę. Potem {{name}} zostaje usunięty. Tego nie można cofnąć.",
         "mergeAction": "Połącz",
         "merged": "Produkt {{name}} połączony z {{target}}.",
         "productExistsMerge": "{{target}} już istnieje w tej jednostce. Połączyć z nim {{name}}?",

@@ -6616,7 +6616,7 @@
         "mergeProduct": "Isama sa ibang produkto",
         "mergeTitle": "Isama ang {{name}}",
         "mergeTargetLabel": "Isama sa",
-        "mergeHint": "Ililipat ang mga pangkat at mga pagtutugma sa recipe ng {{name}} sa napiling produkto, na mananatili ang pangalan. Pagkatapos ay aalisin ang {{name}}.",
+        "mergeHint": "Ililipat ang mga pangkat at mga pagtutugma sa recipe ng {{name}} sa napiling produkto, na mananatili ang pangalan. Pagkatapos ay aalisin ang {{name}}. Hindi na ito maibabalik.",
         "mergeAction": "Isama",
         "merged": "Naisama ang {{name}} sa {{target}}.",
         "productExistsMerge": "Mayroon nang {{target}} sa yunit na ito. Isama ang {{name}} dito?",

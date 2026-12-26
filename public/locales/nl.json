@@ -6616,7 +6616,7 @@
         "mergeProduct": "Samenvoegen met ander product",
         "mergeTitle": "{{name}} samenvoegen",
         "mergeTargetLabel": "Samenvoegen met",
-        "mergeHint": "De partijen en de koppelingen in recepten van {{name}} gaan naar het gekozen product, dat zijn naam houdt. Daarna wordt {{name}} verwijderd.",
+        "mergeHint": "De partijen en de koppelingen in recepten van {{name}} gaan naar het gekozen product, dat zijn naam houdt. Daarna wordt {{name}} verwijderd. Dit kan niet ongedaan worden gemaakt.",
         "mergeAction": "Samenvoegen",
         "merged": "{{name}} samengevoegd met {{target}}.",
         "productExistsMerge": "{{target}} bestaat al in deze eenheid. {{name}} ermee samenvoegen?",

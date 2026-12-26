@@ -6616,7 +6616,7 @@
         "mergeProduct": "다른 제품과 합치기",
         "mergeTitle": "{{name}} 합치기",
         "mergeTargetLabel": "합칠 제품",
-        "mergeHint": "{{name}}의 묶음과 레시피 연결이 선택한 제품으로 옮겨지며, 그 제품의 이름은 그대로 유지됩니다. 그런 다음 {{name}}은(는) 삭제됩니다.",
+        "mergeHint": "{{name}}의 묶음과 레시피 연결이 선택한 제품으로 옮겨지며, 그 제품의 이름은 그대로 유지됩니다. 그런 다음 {{name}}은(는) 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
         "mergeAction": "합치기",
         "merged": "{{name}}을(를) {{target}}에 합쳤습니다.",
         "productExistsMerge": "이 단위의 {{target}}이(가) 이미 있습니다. {{name}}을(를) 여기에 합칠까요?",

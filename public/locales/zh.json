@@ -6616,7 +6616,7 @@
         "mergeProduct": "合并到其他商品",
         "mergeTitle": "合并 {{name}}",
         "mergeTargetLabel": "合并到",
-        "mergeHint": "{{name}} 的批次及其在食谱中的关联会转到所选商品，该商品保留自己的名称。之后 {{name}} 将被移除。",
+        "mergeHint": "{{name}} 的批次及其在食谱中的关联会转到所选商品，该商品保留自己的名称。之后 {{name}} 将被移除。此操作无法撤销。",
         "mergeAction": "合并",
         "merged": "已将 {{name}} 合并到 {{target}}。",
         "productExistsMerge": "该单位下已有 {{target}}。要把 {{name}} 合并到它吗？",

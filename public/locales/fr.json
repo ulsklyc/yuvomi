@@ -6616,7 +6616,7 @@
         "mergeProduct": "Fusionner avec un autre produit",
         "mergeTitle": "Fusionner {{name}}",
         "mergeTargetLabel": "Fusionner avec",
-        "mergeHint": "Les lots et les associations dans des recettes de {{name}} passent au produit choisi, qui garde son nom. {{name}} est ensuite supprimé.",
+        "mergeHint": "Les lots et les associations dans des recettes de {{name}} passent au produit choisi, qui garde son nom. {{name}} est ensuite supprimé. Cette action est irréversible.",
         "mergeAction": "Fusionner",
         "merged": "{{name}} fusionné avec {{target}}.",
         "productExistsMerge": "{{target}} existe déjà dans cette unité. Fusionner {{name}} avec ce produit ?",
