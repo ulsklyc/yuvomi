@@ -311,6 +311,7 @@ export function guessMapping(table: CsvTable): Mapping {
       dates: share(isDate),
       // Two decimals: a reference or account number is a number too.
       money: share((v) => bareNumber(v) !== null && /[.,]\d{1,2}\D*$/.test(v)),
+      signed: values.some((v) => bareNumber(v)?.negative),
       letters: share((v) => /\p{L}{2}/u.test(v)),
       length: values.reduce((sum, v) => sum + v.length, 0) / (values.length || 1),
     };
@@ -319,7 +320,9 @@ export function guessMapping(table: CsvTable): Mapping {
   // A value date such as 14.01.26 ends like an amount does.
   const money = columns.filter((c) => c.money >= 0.8 && c.dates < 0.8);
   // Two or more: one of them is usually the balance, and only the person knows which.
-  if (money.length === 1) mapping.amount = money[0].index;
+  // Without a single minus the column may be the debit side, an unsigned sum or
+  // the balance, and spending would come in as income: that is asked as well.
+  if (money.length === 1 && money[0].signed) mapping.amount = money[0].index;
   const text = columns.filter((c) => c.letters >= 0.5 && c.index !== mapping.date).sort((a, b) => b.length - a.length);
   mapping.title = text[0]?.index ?? null;
   return withGuessedNotation(table, mapping);

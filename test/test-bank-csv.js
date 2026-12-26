@@ -196,3 +196,146 @@ test('an account line above the table is not taken for its header', () => {
     assert.equal(table.records.length, 3, above);
   }
 });
+
+test('an amount column is guessed only where a minus sign proves that it carries the sign', () => {
+  // A month of nothing but spending: only the debit column is filled, without a sign.
+  const spending = guessMapping(readTable('Datum;Text;Soll;Haben\n13.01.2026;Bakery;3,50;\n14.01.2026;Grocer;20,00;\n'));
+  assert.deepEqual([spending.amount, spending.debit, spending.credit], [null, null, null]);
+  assert.ok(missingChoices(spending).includes('amount'), 'asked, not imported as income');
+  // An unsigned amount with the side in a column of its own.
+  assert.equal(guessMapping(readTable('Datum;Text;Betrag;S/H\n13.01.2026;Bakery;3,50;S\n')).amount, null);
+  // Whole amounts beside a balance with decimals.
+  assert.equal(guessMapping(readTable('Datum;Text;Betrag;Saldo\n13.01.2026;Bakery;-3;96,50\n')).amount, null);
+  // One minus is enough, in every way banks write it.
+  for (const raw of ['-3,50', '3,50-', '(3,50)', '\u22123,50']) {
+    assert.equal(guessMapping(readTable(`Datum;Text;Betrag\n13.01.2026;Bakery;${raw}\n14.01.2026;Wage;20,00\n`)).amount, 2, raw);
+  }
+});
+
+/* PROPERTIES OVER GENERATED FILES (docs/SCOPE.md, "No fuzzing harness"): this parser is
+ * fed files from arbitrary sources. The generator is seeded, so a failure names
+ * a seed that brings the same file back. */
+
+/** @param {number} seed */
+function generator(seed) {
+  let state = seed >>> 0;
+  const next = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(state ^ (state >>> 15), 1 | state);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+  const int = (/** @type {number} */ min, /** @type {number} */ max) => min + Math.floor(next() * (max - min + 1));
+  return { int, pick: (/** @type {readonly any[]} */ list) => list[int(0, list.length - 1)] };
+}
+/** @typedef {ReturnType<typeof generator>} Gen */
+
+/** @param {number} runs @param {(g: Gen) => void} check */
+function forSeeds(runs, check) {
+  for (let seed = 1; seed <= runs; seed++) {
+    try { check(generator(seed)); } catch (err) {
+      throw new Error(`seed ${seed}: ${err instanceof Error ? err.message : err}`, { cause: err });
+    }
+  }
+}
+
+const dayOf = (/** @type {Gen} */ g) => ({ y: g.int(2000, 2039), m: g.int(1, 12), d: g.int(1, 28) });
+const two = (/** @type {number} */ n) => String(n).padStart(2, '0');
+
+/** Cents the way a bank writes them. @param {number} cents @param {string} decimal @param {Gen} g */
+function written(cents, decimal, g) {
+  const thousands = g.pick(['', decimal === ',' ? '.' : ',']);
+  const abs = Math.abs(cents);
+  const whole = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+$)/g, thousands);
+  const number = `${whole}${decimal}${two(abs % 100)}`;
+  const signed = cents < 0 ? g.pick([`-${number}`, `${number}-`, `(${number})`, `\u2212${number}`]) : g.pick([number, `+${number}`]);
+  return g.pick([signed, `${signed} EUR`]);
+}
+
+const TEXT_PARTS = ['Bakery', 'Grocer', 'Müller & Co', ';', ',', '\t', '"', '""', '\n', "'", '=1+1', '5,00', ' ', 'S', '€'];
+/** A description with at least one word in it. @param {Gen} g */
+const description = (g) => `Shop ${Array.from({ length: g.int(0, 5) }, () => g.pick(TEXT_PARTS)).join('')}x`;
+const quoted = (/** @type {string} */ value) => `"${value.replace(/"/g, '""')}"`;
+
+test('property: a written file is read back row by row, with the cents, the day and the text', () => {
+  forSeeds(400, (g) => {
+    const delimiter = g.pick([';', ',', '\t']);
+    const decimal = g.pick([',', '.']);
+    const eol = g.pick(['\n', '\r\n']);
+    const expected = Array.from({ length: g.int(1, 12) }, () => {
+      const { y, m, d } = dayOf(g);
+      return { date: `${y}-${two(m)}-${two(d)}`, cents: g.int(-500000000, 500000000), title: description(g) };
+    });
+    const lines = expected.map((r) => [r.date, quoted(r.title), quoted(written(r.cents, decimal, g))].join(delimiter));
+    const text = `${g.pick(['', '\uFEFF'])}${['Date', 'Text', 'Amount'].join(delimiter)}${eol}${lines.join(eol)}${g.pick(['', eol])}`;
+    const table = readTable(text, delimiter);
+    const mapping = /** @type {any} */ ({ ...guessMapping(table), date: 0, title: 1, amount: 2, dateFormat: 'iso', decimal, identity: [0, 1, 2] });
+    const { rows, failed } = mapRows(table, mapping, none);
+    assert.deepEqual(failed, []);
+    assert.deepEqual(
+      rows.map((r) => [r.date, Math.round(r.amount * 100), r.title]),
+      expected.map((r) => [r.date, r.cents || 0, r.title.replace(/\s*\n\s*/g, ' ').trim()]),
+    );
+  });
+});
+
+test('property: what is imported without a question never turns spending into income', () => {
+  forSeeds(400, (g) => {
+    const paired = g.pick([true, false]);
+    const expected = Array.from({ length: g.int(1, 8) }, () => (g.int(0, 3) ? -1 : 1) * g.int(1, 9999999));
+    const lines = expected.map((cents, i) => {
+      const abs = written(Math.abs(cents), ',', g).replace('+', '');
+      const cells = paired ? (cents < 0 ? [abs, ''] : ['', abs]) : [written(cents, ',', g)];
+      return ['2026-01-13', `Shop number ${i}`, ...cells].join(';');
+    });
+    const table = readTable(`${paired ? 'Datum;Text;Soll;Haben' : 'Datum;Text;Betrag'}\n${lines.join('\n')}\n`);
+    const mapping = guessMapping(table);
+    if (missingChoices(mapping).length) return; // the person is asked
+    assert.deepEqual(mapRows(table, mapping, none).rows.map((r) => Math.sign(r.amount)), expected.map(Math.sign));
+  });
+});
+
+test('property: no file throws, every record is a row or a failure, and rows keep the limits of the server', () => {
+  const pieces = [...TEXT_PARTS, 'Date', 'Amount', '13.01.2026', '2026-02-30', '01/02/26', '-1.234,56', '1,234.56', '(2.00)', '1e9', '-', '\r', '\r\n', '\u0000', '\uFEFF', 'x'.repeat(300)];
+  let imported = 0;
+  forSeeds(3000, (g) => {
+    // Noise alone never looks like a table: half the lines are rows, whole or with noise in them.
+    const noise = () => Array.from({ length: g.int(0, 6) }, () => g.pick(pieces) + g.pick(['', ';'])).join('');
+    const row = () => ['13.01.2026', g.pick([noise(), 'Shop']), g.pick([noise(), '-1.234,56'])].join(';');
+    const text = Array.from({ length: g.int(0, 15) }, () => g.pick([noise, row])() + '\n').join('');
+    const { table, mapping } = readFile(text, []);
+    const column = () => (table.header.length ? g.int(0, table.header.length - 1) : null);
+    const any = /** @type {any} */ ({ ...mapping, date: mapping.date ?? column(), title: column(), amount: column(), dateFormat: g.pick(['iso', 'dmy', 'mdy']), decimal: g.pick([',', '.']), identity: [0] });
+    for (const m of [mapping, any]) {
+      if (missingChoices(m).length) continue;
+      const { rows, failed } = mapRows(table, m, none);
+      assert.equal(rows.length + failed.length, table.records.length);
+      imported += rows.length;
+      for (const r of rows) {
+        assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/);
+        assert.ok(new Date(`${r.date}T00:00:00Z`).toISOString().startsWith(r.date), 'a day that exists');
+        assert.ok(Number.isSafeInteger(Math.round(r.amount * 100)));
+        assert.ok(r.title.length > 0 && r.title.length <= 200);
+        assert.ok(r.key.length <= 2000);
+      }
+    }
+  });
+  assert.ok(imported > 100, `only ${imported} rows were read: the generator misses the parser`);
+});
+
+test('property: bytes and mapping files from anywhere are read or refused, never thrown', () => {
+  const values = [null, -1, 0, 1, 99, 1.5, 'iso', ';', ',', '\t', [], [0, 99, 'x'], {}];
+  forSeeds(1000, (g) => {
+    const bytes = Uint8Array.from({ length: g.int(0, 200) }, () => g.pick([g.int(0, 255), 0x3b, 0x22, 0x0a, 0x31]));
+    const text = decodeBytes(bytes);
+    const { table } = readFile(text, []);
+    const mapping = Object.fromEntries(['delimiter', 'date', 'amount', 'debit', 'credit', 'title', 'category', 'dateFormat', 'decimal', 'identity'].map((k) => [k, g.pick(values)]));
+    const file = JSON.stringify({ format: 'yuvomi-budget-mapping', version: 1, header: g.pick([table.header, values, null]), mapping: g.pick([mapping, null, []]) });
+    for (const content of [file, text]) {
+      const loaded = loadedMapping(content, text, table);
+      if (typeof loaded === 'string') continue;
+      for (const i of loaded.mapping.identity) assert.ok(i >= 0 && i < loaded.table.header.length);
+      if (!missingChoices(loaded.mapping).length) mapRows(loaded.table, loaded.mapping, none);
+    }
+  });
+});
