@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Ginagamit pa ang kategoryang ito ({{count}}).",
+        "errorStillInUse": "Ginagamit pa ang kategoryang ito.",
         "errorLast": "Hindi maaaring tanggalin ang huling kategorya.",
         "errorExists": "Umiiral na ang kategoryang ito.",
         "errorSubInUse": "Ginagamit pa ang subkategoryang ito ({{count}}).",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "Wala na ang transaksyong ito.",
         "errorBookingAlreadyLinked": "Naka-link na ang transaksyong ito.",
         "errorLocationExists": "Umiiral na ang lokasyong ito rito. Pumili ng ibang pangalan.",
+        "errorHoldsItemsOfOthers": "May mga gamit ng iba rito. Wala kang pahintulot na burahin ito.",
         "errorLocationGone": "Wala na ang lokasyong ito.",
         "errorCategoryGone": "Wala na ang kategoryang ito.",
         "editItem": "I-edit ang gamit"

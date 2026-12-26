@@ -1180,7 +1180,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
   `renderOverview()` puts the grid in `#schedule-week-scroll` (`.page-scrollport`), every other
   tab scrolls in `.schedule-content.page-scrollport`. `public/styles/schedule.css` caps
   `.schedule-page` (`overflow: hidden`), so the shell's collapsing head runs in its "inner list"
-  architecture (`public/utils/ux.js`). On a phone the tools are the last head row, under the tabs:
+  architecture (`public/utils/collapsing-header.ts`). On a phone the tools are the last head row, under the tabs:
   next to the large title the name kept 125 of 184px, and above the tabs they would have moved the
   tabs on every switch to a tab without tools.
 - `scrollGridToNow()` in `public/utils/time-grid.ts` aligns both grids to the current hour, from

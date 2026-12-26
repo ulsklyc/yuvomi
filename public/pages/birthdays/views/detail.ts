@@ -8,7 +8,7 @@ import { openDetailView, leaveDetailTo } from '/components/detail-view/index.ts'
 import { pathAccess } from '/utils/module-access.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
-import { readOnly, countdownLabel, photoAvatar } from '../common.ts';
+import { mayChangeBirthday, countdownLabel, photoAvatar } from '../common.ts';
 import { reminderReadText } from '../reminders.ts';
 import { nameDayReadText } from '../name-day.ts';
 import { deleteBirthday } from '../delete.ts';
@@ -103,7 +103,7 @@ export function birthdayDetailHead(birthday: Birthday) {
 export function renderBirthdayPane(id: string, body: HTMLElement) {
   const birthday = state.birthdays.find((item) => String(item.id) === String(id));
   if (!birthday) return false;
-  const ro = readOnly();
+  const ro = !mayChangeBirthday(birthday);
   openDetailView({
     title: birthday.name,
     key: `birthday:${birthday.id}`,
@@ -146,11 +146,11 @@ export function renderBirthdayPane(id: string, body: HTMLElement) {
  * zu, der Fokus kehrt auf die Zeile zurueck, und von dort oeffnet der Editor -
  * sein Schliessen landet deshalb wieder auf der Zeile.
  *
- * Nur mit Schreibrecht: bei `calendar: read` bleibt die Leseansicht
+ * Nur mit dem Recht an diesem Eintrag: sonst bleibt die Leseansicht
  * `openBirthdayReadModal` der Weg (openBirthdayModal entscheidet).
  */
 export function openBirthdaySheet(birthday: Birthday) {
-  if (readOnly()) { openBirthdayModal({ mode: 'edit', birthday }); return; }
+  if (!mayChangeBirthday(birthday)) { openBirthdayModal({ mode: 'edit', birthday }); return; }
   // Nach dem Verknuepfen (D7) steht das Blatt mit dem frischen Eintrag neu:
   // der Hinweis geht, "Kontakt anzeigen" kommt, und Bearbeiten oeffnet den
   // Editor mit der Verknuepfung statt mit dem Stand beim Oeffnen.

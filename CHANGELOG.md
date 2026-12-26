@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
+  in Health and the row of today's birthday now show the same surface under the pointer as every
+  other row, and today's birthday also shows the press. On a phone-sized window the details button
+  of a document darkens its label under the pointer.
+
+## [2.102.0] - 2026-12-26
+
 ### Added
 - **Admins can reset a member's overview and menu layout** (#1560). In Settings > Household > Family
   members, open "More" on a row and choose "Reset layout"; it asks first and says what changes. The
@@ -66,12 +74,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   action as well as a swipe past 80px does; flicking back, scrolling vertically or a second finger
   leaves the row alone. When the action takes the row away, such as deleting, the coloured surface
   runs across the whole row before it closes. Undo is offered as before.
+- **A password reset gives calendar feeds a new address.** The same happens when an administrator
+  sets a member's password or signs a member out of all devices. Feeds that are off stay off. Copy
+  the new address from the settings and subscribe again. Changing your own password leaves the
+  feeds as they are.
+- **The first SSO sign-in looks at the main email address only.** A further address in the contact
+  links an account only if it is an administrator's. Linking under Settings > Account works as
+  before.
+- **"Forgot password" accepts 10 requests per name or address in 15 minutes**, or twice
+  `RATE_LIMIT_MAX_ATTEMPTS` where that is more.
+- **SSO: an account remembers the provider address it is linked to.** A later release accepts an SSO
+  sign-in only from that address. If you changed `OIDC_ISSUER` at some point, the log names how many
+  accounts still carry the old one when Yuvomi starts. If it is the same provider and it kept the
+  identifiers of its users, set the new `OIDC_PREVIOUS_ISSUER` to the old address; each account moves
+  at its next sign-in. Nobody is refused in this release.
+- **Member lists show phone and email only with access to contacts**, and the birth date only with
+  access to the calendar. Your own details are always there, and administrators see all of them.
+- **Birthdays follow the right to events of others.** Without it a member changes and deletes only
+  birthdays they created and their own.
+- **Inventory: a category or place that holds items of others is deleted only with the right to
+  them.** Empty ones and those with your own items as before.
+- **The address of a shared calendar subscription is shown only to its owner and administrators.**
+- **A new Google or Outlook target must be an enabled calendar.** Events that already have another
+  one keep it.
 
 ### Fixed
-- **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
-  in Health and the row of today's birthday now show the same surface under the pointer as every
-  other row, and today's birthday also shows the press. On a phone-sized window the details button
-  of a document darkens its label under the pointer.
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
   the back gesture closed "Select document" and then reported that something went wrong. It now
   closes the picker like "Cancel" does and leaves the attachments as they were.
@@ -246,6 +273,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   view and filter have buttons of their own in the page head, so for someone who may only read
   tasks (a paired wall tablet, or a member with read access) nothing was left in the menu and it
   opened as an empty strip. The button is now only there when the menu has something in it.
+- **Shared expenses: adding the owner of a group again keeps the owner.** The answer names the role
+  the member has.
+- **Shared expenses: a guest account no longer attaches documents.** Guests do not have the
+  Documents module, so an expense or payment of theirs takes no receipt from it (403), and
+  `attachments` is `null` for them.
+- **Shared expenses: overdue recurring expenses of one person no longer hold up the others.** The
+  hourly run takes turns between the people and groups that have something due.
+- **Shared expenses: a recurring expense starts in 2000 or later, and `exchange_snapshot` holds at
+  most 2000 characters.** Anything else is a 400. A larger one already stored stays when it is sent
+  back unchanged.
+- **Shared expenses: adding a guest or a contact checks your rights again when it is saved.**
+- **Calendar: deleting a series keeps the appointments you cannot see.** If somebody changed one
+  appointment of a series and set it to private, it stays as a single event for them when another
+  person deletes the series or everything from a day on.
+- **Tasks: a locked subtask keeps its task.** A task can no longer be deleted while it has a locked
+  subtask that you may not delete yourself. The app says that the task is locked.
+- **Tasks: deleting a task keeps the subtasks you cannot see.** A subtask somebody else set to
+  private stays for them as a task of its own.
+- **Tasks: opening a recurring task again keeps the next one if somebody changed it.** Until now
+  only its subtasks counted. A next task somebody edited, assigned, commented on or set to private
+  now stays, an unchanged one is still removed.
+- **Calendar: changing people or visibility of a series leaves a closed appointment closed.** An
+  appointment of the series that you cannot see keeps its own people and visibility.
+- **Tasks: archiving a locked task asks for the same right everywhere.**
+- **Tasks and rewards: numbers count only the tasks you can see.**
+
+### Security
+- **A session that was ended stays ended**, also when one of its requests was still running.
+- **A sign-in that waits for the second factor ends with its basis.** After a new password, a removed
+  passkey or SSO link, or a sign-out on other devices, the sign-in starts again.
+- **An open password reset link ends earlier:** with a new password, with "Sign out on other
+  devices" and when the email address of the account changes.
+- **Removing the SSO link signs the account out everywhere else**, as a password change does.
+- **Linking an account to SSO needs a signed-in browser.** An API token can no longer start it.
+- **An email address counts as confirmed only if the provider says so.** Providers that send
+  `email_verified` as text are read correctly now, both ways.
+- **Signing in with a password from a browser needs JSON**, which is what the app sends. Scripts
+  that send a form keep working.
+- **A mistyped pairing code for a wall display no longer signs the browser out.**
+- **A started but unfinished sign-in is removed after an hour** instead of ninety days.
 
 ## [2.101.1] - 2026-12-23
 

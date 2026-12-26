@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "該類別仍在使用中（{{count}}）。",
+        "errorStillInUse": "該類別仍在使用中。",
         "errorLast": "無法刪除最後一個類別。",
         "errorExists": "該類別已存在。",
         "errorSubInUse": "該子類別仍在使用中（{{count}}）。",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "這筆帳目已不存在。",
         "errorBookingAlreadyLinked": "這筆帳目已連結。",
         "errorLocationExists": "此處已有同名位置。請換一個名稱。",
+        "errorHoldsItemsOfOthers": "這裡有其他人的物品。你沒有刪除的權限。",
         "errorLocationGone": "這個位置已不存在。",
         "errorCategoryGone": "這個類別已不存在。",
         "editItem": "編輯物品"

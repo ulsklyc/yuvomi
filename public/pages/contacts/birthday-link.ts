@@ -9,6 +9,7 @@ import { leaveDetailTo } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { BIRTHDAY_IMPORT_MARK } from '/utils/account-storage.ts';
 import { mayWritePath, pathAccess } from '/utils/module-access.ts';
+import { canEditOthers } from '/permissions.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
@@ -93,9 +94,13 @@ export function birthdaySuggestionRow(contact: Contact, onLinked: OnBirthdayLink
   };
 }
 
-/** Darf der Hinweis verknuepfen? `PUT /birthdays/:id` gehoert `calendar`. */
+/**
+ * Darf der Hinweis verknuepfen? `PUT /birthdays/:id` gehoert `calendar`. Wem der
+ * Geburtstag gehoert, weiss der Kontakt nicht: ohne das Recht an Fremdem bleibt
+ * der Weg ueber die Geburtstage.
+ */
 function mayLinkBirthday() {
-  return !isModuleDisabled('birthdays') && mayWritePath('/birthdays');
+  return !isModuleDisabled('birthdays') && mayWritePath('/birthdays') && canEditOthers('calendar');
 }
 
 /**

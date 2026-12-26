@@ -754,14 +754,10 @@ test('die Kopplung toetet die Sitzung, aus der heraus gekoppelt wurde', async ()
   assert.equal(after.status, 401, 'die Sitzung ist serverseitig zerstoert, nicht nur ueberdeckt');
 });
 
-test('auch ein falscher Code meldet die Sitzung ab - und verbrennt nichts', async () => {
-  // DIE REIHENFOLGE IST DER PUNKT. `redeemPairingCode()` ist unumkehrbar: es
-  // verbrennt den Code, legt das Geraet an und widerruft das bisherige Geraet
-  // desselben Displays. Stuende das Zerstoeren der Sitzung DAHINTER, liesse ein
-  // Fehlschlag dort einen verbrauchten Code, ein Tablett ohne Cookie und ein
-  // bereits widerrufenes Vorgaengergeraet zurueck - der Fehlschlag wuerde den
-  // Zustand also nicht nur verhindern, sondern zerstoeren. Zuerst zerstoeren
-  // kostet nichts, und der Preis dafuer steht hier: ein Tippfehler meldet ab.
+test('ein falscher Code beendet nichts und verbrennt nichts', async () => {
+  // Gefragt wird der Code vor dem Abmelden, verbraucht erst danach: das
+  // Einloesen ist unumkehrbar (es widerruft das bisherige Geraet), und ein
+  // Fehlversuch soll weder das noch die Sitzung kosten.
   const session = await login('admin', 'adminpass123');
   assert.equal((await fetch(`${BASE}/api/v1/documents`, { headers: { Cookie: session.cookie } })).status, 200);
 
@@ -776,8 +772,8 @@ test('auch ein falscher Code meldet die Sitzung ab - und verbrennt nichts', asyn
   assert.equal(res.status, 400, 'der falsche Code wird abgewiesen');
   assert.equal(
     (await fetch(`${BASE}/api/v1/documents`, { headers: { Cookie: session.cookie } })).status,
-    401,
-    'die Sitzung ist trotzdem weg - sie stirbt VOR dem Einloesen',
+    200,
+    'die Sitzung bleibt',
   );
 
   // Und der echte Code lebt noch: der Fehlversuch hat ihn nicht angefasst.

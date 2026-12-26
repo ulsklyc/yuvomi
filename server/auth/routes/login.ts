@@ -22,12 +22,14 @@ import { hashPassword, normalizePassword, verifyPassword } from '../../utils/pas
 import { getSupportedLocales, isSupportedLocale, resolveHouseholdLocale } from '../../utils/i18n.js';
 import { isValidTimeZone } from '../../utils/timezone.js';
 import { LEGACY_SESSION_COOKIE, SESSION_COOKIE } from '../session.ts';
-import { TWO_FACTOR_WINDOW_MS, type AccountLimits } from '../limits.ts';
+import type { AccountLimits } from '../limits.ts';
 import {
   avatarColors, canSignIn, invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest, publicUser,
   syncFamilyMemberArtifacts, USER_PUBLIC_COLUMNS,
 } from '../users-shared.ts';
-import { loginPayload, requireBrowserSession, requireSetupOpen, setupAuthSession } from '../require-auth.ts';
+import {
+  beginPendingTwoFactor, loginPayload, refuseFormFromPage, requireBrowserSession, requireSetupOpen, setupAuthSession,
+} from '../require-auth.ts';
 
 const log = createLogger('Auth');
 
@@ -41,7 +43,7 @@ export function buildLoginRoute(targetRouter: TargetRouter, { loginLimiter, acco
    * Body: { username: string, password: string }
    * Response: { user: { id, username, display_name, avatar_color, role, family_role } }
    */
-  targetRouter.post('/login', loginLimiter, validateRequest(), accountLimits.signInPassword, async (req: any, res: any) => {
+  targetRouter.post('/login', loginLimiter, refuseFormFromPage, validateRequest(), accountLimits.signInPassword, async (req: any, res: any) => {
     const { username, password } = req.body;
 
     if (!username || !password) {
@@ -132,7 +134,7 @@ export function buildLoginRoute(targetRouter: TargetRouter, { loginLimiter, acco
     // halb angemeldeten Zustand. Ein neuer Schluessel kann hier nichts
     // aufschliessen, was der alte nicht schon aufgeschlossen haette.
     if (twoFactor.isEnabled(db.get(), user.id)) {
-      req.session.pendingTwoFactor = { userId: user.id, expiresAt: Date.now() + TWO_FACTOR_WINDOW_MS };
+      await beginPendingTwoFactor(req, { id: user.id, password_hash: provenHash });
       return res.json({
         twoFactorRequired: true,
         recoveryAvailable: twoFactor.getStatus(db.get(), user.id).recovery_remaining > 0,

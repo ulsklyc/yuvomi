@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "このカテゴリーはまだ使用されています（{{count}}）。",
+        "errorStillInUse": "このカテゴリーはまだ使用されています。",
         "errorLast": "最後のカテゴリーは削除できません。",
         "errorExists": "このカテゴリーはすでに存在します。",
         "errorSubInUse": "このサブカテゴリーはまだ使用されています（{{count}}）。",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "この取引はもうありません。",
         "errorBookingAlreadyLinked": "この取引はすでに関連付けられています。",
         "errorLocationExists": "この場所はすでにここにあります。別の名前を選んでください。",
+        "errorHoldsItemsOfOthers": "ここには他の人の持ち物があります。削除する権限がありません。",
         "errorLocationGone": "この場所はもう存在しません。",
         "errorCategoryGone": "このカテゴリーはもう存在しません。",
         "editItem": "持ち物を編集"

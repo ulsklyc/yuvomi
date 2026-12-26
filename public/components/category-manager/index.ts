@@ -393,7 +393,8 @@ class CategoryManagerElement extends HTMLElement {
     const reason = err?.data?.reason;
     const count = err?.data?.count;
     switch (reason) {
-      case 'category_in_use':    return t('category.errorInUse', { count });
+      // Aufgaben zaehlen nur Sichtbares: bei 0 der Satz ohne Zahl.
+      case 'category_in_use':    return count === 0 ? t('category.errorStillInUse') : t('category.errorInUse', { count });
       case 'category_last':      return t('category.errorLast');
       case 'category_exists':    return t('category.errorExists');
       case 'subcategory_in_use': return t('category.errorSubInUse', { count });

@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "این دسته هنوز در حال استفاده است ({{count}}).",
+        "errorStillInUse": "این دسته هنوز در حال استفاده است.",
         "errorLast": "آخرین دسته را نمی‌توان حذف کرد.",
         "errorExists": "این دسته از قبل وجود دارد.",
         "errorSubInUse": "این زیردسته هنوز در حال استفاده است ({{count}}).",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "این تراکنش دیگر وجود ندارد.",
         "errorBookingAlreadyLinked": "این تراکنش قبلاً مرتبط شده است.",
         "errorLocationExists": "این محل از قبل اینجا وجود دارد. نام دیگری انتخاب کنید.",
+        "errorHoldsItemsOfOthers": "وسایل دیگران در اینجا هست. شما اجازهٔ حذف آن را ندارید.",
         "errorLocationGone": "این محل دیگر وجود ندارد.",
         "errorCategoryGone": "این دسته دیگر وجود ندارد.",
         "editItem": "ویرایش وسیله"

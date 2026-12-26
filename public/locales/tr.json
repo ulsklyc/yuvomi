@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Bu kategori hâlâ kullanımda ({{count}}).",
+        "errorStillInUse": "Bu kategori hâlâ kullanımda.",
         "errorLast": "Son kategori silinemez.",
         "errorExists": "Bu kategori zaten var.",
         "errorSubInUse": "Bu alt kategori hâlâ kullanımda ({{count}}).",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "Bu işlem artık yok.",
         "errorBookingAlreadyLinked": "Bu işlem zaten bağlı.",
         "errorLocationExists": "Bu konum burada zaten var. Başka bir ad seçin.",
+        "errorHoldsItemsOfOthers": "Burada başkalarının eşyaları var. Silme yetkin yok.",
         "errorLocationGone": "Bu konum artık yok.",
         "errorCategoryGone": "Bu kategori artık yok.",
         "editItem": "Eşyayı düzenle"
