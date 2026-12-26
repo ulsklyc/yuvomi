@@ -314,9 +314,10 @@ export async function fetchObjectsByUrl(client, wanted) {
  * geteilt mit seinen Uploads (#2565).
  * @param {Connection} conn
  * @returns {Promise<{deleted:number,updated:number}>}
+ * `skip`: siehe `processPendingDeletions`.
  */
 export async function flushAccount(conn, client, source, {
-  deletions, updates, needsCalendars, accountId = null, isSelected = null, stop = outbound.createRefusalStop(),
+  deletions, updates, needsCalendars, accountId = null, isSelected = null, stop = outbound.createRefusalStop(), skip = undefined,
 }) {
   const wanted = updates
     .filter((e) => e.external_object_url)
@@ -351,7 +352,7 @@ export async function flushAccount(conn, client, source, {
   // Ein Stoppsignal für Löschen und Ändern (#1863). Der Aufrufer reicht es
   // weiter an die Uploads desselben Versuchs (#2565): eine kontoweite Absage
   // hier hält auch sie zurück.
-  const deleted = deletions.length ? await processPendingDeletions(conn, client, source, objectIndex, null, { accountId, isSelected, stop }) : 0;
+  const deleted = deletions.length ? await processPendingDeletions(conn, client, source, objectIndex, null, { accountId, isSelected, stop, skip }) : 0;
   const updated = objectIndex.size ? await processPendingUpdates(conn, client, source, objectIndex, calendarsByUrl, { accountId, stop }) : 0;
   return { deleted, updated };
 }
@@ -415,15 +416,18 @@ export async function flushAccount(conn, client, source, {
  * @param {object} [scope.stop] Stoppsignal des Durchgangs (`createRefusalStop`, #1863);
  *   nach einer kontoweiten Absage geht keine weitere Anfrage hinaus, die
  *   Aufträge bleiben ohne Versuch. Der Aufrufer teilt es mit `processPendingUpdates`.
+ * @param {(row: any) => boolean} [scope.skip] Aufträge, die ein anderer Weg erledigt
+ *   (Termine, die iCloud verlassen, icloud-removal.js)
  * @returns {Promise<number>} erledigte Tombstones - auch die, die ohne Anfrage fielen
  */
 export async function processPendingDeletions(conn, client, source, objectIndex, ownCalendarUrls = null, {
-  accountId = null, complete = true, isSelected = null, outcome = null, stop = outbound.createRefusalStop(),
+  accountId = null, complete = true, isSelected = null, outcome = null, stop = outbound.createRefusalStop(), skip = undefined,
 } = {}) {
-  const rows = outbound.pendingDeletions(conn, source, { accountId });
+  const rows = outbound.pendingDeletions(conn, source, { accountId }).filter((/** @type {any} */ row) => !skip?.(row));
   if (rows.length === 0) return 0;
 
   const index = accountId == null ? null : ObjectIndex.from(objectIndex);
+  const refOfCalendar = conn.prepare('SELECT id FROM external_calendars WHERE source = ? AND external_id = ?');
 
   let done = 0;
   for (const row of rows) {
@@ -433,6 +437,20 @@ export async function processPendingDeletions(conn, client, source, objectIndex,
     if (ownCalendarUrls && row.calendar_external_id && !ownCalendarUrls.has(row.calendar_external_id)) continue;
     // Abgewählt (#1884): dort wird nichts gelöscht, und der Auftrag altert nicht.
     if (isSelected && row.calendar_external_id && !isSelected(row.calendar_external_id)) continue;
+
+    // Ein Auftrag von vor der Sperre in `queueEventDeletion`: er gilt einem
+    // Vorkommen, dessen Objekt noch die Serie trägt. Er fällt, statt sie
+    // mitzunehmen, und der nächste Abruf bringt das Vorkommen zurück.
+    if (outbound.sharedObjectOf(conn, {
+      external_source: source, external_calendar_id: row.event_external_id,
+      external_object_url: row.object_url, caldav_account_id: accountId,
+      calendar_ref_id: refOfCalendar.get(source, row.calendar_external_id)?.id ?? null,
+    })) {
+      log.warn(`[${label(source)}] The pending deletion of ${row.event_external_id} would remove its whole series, dropping it.`);
+      outbound.dropDeletion(conn, row.id);
+      done++;
+      continue;
+    }
 
     let known;
     let url;
@@ -606,6 +624,8 @@ export async function processPendingUpdates(conn, client, source, objectIndex, c
     // weitere Bearbeitung eingetroffen sein kann.
     const fresh = outbound.reloadEvent(conn, event.id);
     if (!fresh) continue; // parallel gelöscht - der Tombstone-Pfad übernimmt
+    // In demselben await kann jemand verlangt haben, dass er iCloud verlässt.
+    if (source === 'apple' && outbound.rowsLeavingIcloud(conn, { refused: true }).has(event.id)) continue;
 
     const { fields, tzid } = icsFieldsForEvent(fresh, zone);
     const patched = patchICSEvent(known.data, event.external_calendar_id, fields, { tzid });

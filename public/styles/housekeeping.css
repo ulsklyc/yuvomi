@@ -454,17 +454,13 @@
 
 } /* @layer pages */
 
-/* THE FIELD RULES STAY IN `@layer legacy` (phase 4, housekeeping PR 2).
+/* THE FIELD RULES STAND IN `@layer components`, NOT IN `pages`.
  * They hit element types (input, select), so also shared controls from
- * layout.css, which still stands in `legacy`: the colour picker
- * (`.color-picker .color-picker__native`) and the state of a disabled
- * select (`.form-input:disabled`). There specificity wins today; in `pages`
- * the field rule would win over each of them (colour picker visible and
- * wide, disabled select looking open). Measured with the computed-style
- * golden master (admin-edit-worker). They move along once layout.css gets
- * its layer.
- * TODO(phase 4, D2): move this block into `pages` once layout.css leaves `legacy`. */
-@layer legacy {
+ * layout.css. In `pages` they would beat 28 rules of those controls whatever
+ * the specificity (37 pairs): focus, error, disabled, the date fields and the
+ * colour picker (`.color-picker .color-picker__native`). In the same layer
+ * specificity decides, and the state of the control wins. */
+@layer components {
 .housekeeping-field input,
 .housekeeping-field textarea,
 .housekeeping-field select {
@@ -509,7 +505,7 @@
   padding: 0;
   border: 0;
 }
-} /* @layer legacy */
+} /* @layer components */
 
 @layer pages {
 

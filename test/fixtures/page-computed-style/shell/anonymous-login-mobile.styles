@@ -313,7 +313,7 @@ body
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
-                color: rgb(168, 93, 0)
+                color: rgb(143, 79, 0)
                 font-size: 14px
                 line-height: 20.58px
                 svg.lucide.lucide-arrow-up
@@ -321,7 +321,7 @@ body
                   box-sizing: border-box
                   max-width: 100%
                   fill: none
-                  stroke: rgb(168, 93, 0)
+                  stroke: rgb(143, 79, 0)
                   stroke-width: 1.5px
                   path
                     box-sizing: border-box
