@@ -15,7 +15,7 @@ import { emptyHintHTML } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import { areaEmptyHtml } from '../common.ts';
 import { fmtVitalDelta, vitalCardValue, type VitalMetric } from '../format.ts';
-import { PHONE_QUERY, isPhone, type ChannelKey, type VitalRange, type VitalSeries, type VitalSeriesMark } from '../charts.ts';
+import { PHONE_QUERY, isPhone, type ChannelKey, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { overview } from './overview-model.ts';
 import { activity } from './activity-model.ts';
@@ -50,7 +50,7 @@ export function renderCards() {
   const all = VITAL_METRICS.map((metric) => ({
     metric,
     // Die Trendlinie der Kachel braucht einen Verlauf; am Tag zeigt sie die Woche.
-    series: computeVitalSeries(vitals.rows, { type: metric.type, range: cardRange(), anchor: vitals.anchor }) as unknown as VitalSeries,
+    series: computeVitalSeries(vitals.rows, { type: metric.type, range: cardRange(), anchor: vitals.anchor }),
   }));
   for (const entry of all) (entry.series.latest ? measured : empty).push(entry.metric);
   // Die gewaehlte Messart ist eine gemessene - sonst zeigte das Diagramm
@@ -215,7 +215,7 @@ export function drawHealthCharts(root: ParentNode | null, prefix: string) {
 // Mini-Trendlinie für die Metrik-Karte: gibt der Karte Sub-Domänen-Charakter, ohne
 // den vollen Chart zu wiederholen. Rein dekorativ (aria-hidden) — die exakten Werte
 // liefern Karte, Detail-Chart und Screenreader-Tabelle. Nur bei ≥2 Datenpunkten.
-export function sparklineMarkup(points: VitalSeriesMark[], key: ChannelKey, metric: VitalMetric) {
+export function sparklineMarkup(points: VitalSeries['points'], key: ChannelKey, metric: VitalMetric) {
   const withVal = points
     .map((p, i) => ({ v: p[key], i }))
     .filter((o) => o.v !== null && o.v !== undefined);
@@ -310,7 +310,7 @@ export function renderDetail() {
   const metric = vitalMetric(vitals.selectedType) || VITAL_METRICS[0];
   const series = computeVitalSeries(vitals.rows, {
     type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor,
-  }) as unknown as VitalSeries;
+  });
 
   const geo = vitalDetailGeometry(host);
   watchVitalDetailWidth(host, geo.H);
