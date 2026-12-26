@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The calendar has a view with one block per day of the week** (#1757). "Blocks" sits between
+  Week and Day in the view switcher (key `b`) and shows all seven days on one screen without an
+  hour axis, on a phone too, in the household's week start. A day with more entries than fit shows
+  how many more there are and opens that day. Filters apply as in every view, and each block has
+  its own button for a new event on that day.
 ### Changed
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor

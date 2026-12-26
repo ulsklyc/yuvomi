@@ -4202,7 +4202,7 @@ auch das nicht passt (uk bei 1280), bricht die Bar-Zeile um. Im Monat zeigt die 
 keinen Mini-Monat - die Ansicht ist der Monat (`miniMonthWanted`).
 **Das Menue zeigt die aktive Ansicht (R17, E11).** Der Ausloeser traegt statt „..." die Glyphe
 der offenen Ansicht (dieselbe wie ihr Menue-Eintrag: Monat `calendar-days`, Woche
-`calendar-range`, Tag `calendar-1`, Agenda `list`) und nennt sie im Namen („Ansicht: Woche");
+`calendar-range`, Bloecke `layout-grid`, Tag `calendar-1`, Agenda `list`) und nennt sie im Namen („Ansicht: Woche");
 `syncViewMenu()` zieht beides beim Wechsel nach. Vorher sagte der mobile Kopf nirgends, welche
 Ansicht offen ist - das Segment, das es am Desktop sagt, ist unter 640px ausgeblendet.
 **Eingeklappt ist der Zeitraum-Kopf EINE Zeile (R17 Schritt 5, Critique 2026-10-07 A1 P1).**
@@ -5431,6 +5431,15 @@ Agenda nennt im Kopf dazu ihre Spanne („24.09. - 24.10.2026") statt nur ihren 
 **Das Raster hat so viele Zeilen, wie der Monat braucht** (vier bis sechs, alle Breiten).
 Ladefenster und Zeichnung lesen dieselbe Rechnung (`monthGridSpan`); fest 42 Tage zeigten im
 September 2026 eine ganze Zeile Oktober.
+
+### Die Woche als Tagesbloecke (#1757)
+Ansicht „Bloecke" (Taste `b`): je Tag ein Block ohne Stundenachse, alle sieben auf EINEM Schirm,
+in der Wochenordnung des Haushalts. Zwei Spalten, ab 40rem Modulflaeche vier; der siebte Tag fuellt
+den Rest der letzten Zeile. Jeder Tag behaelt seinen Block, auch ein leerer. Eintraege sind die
+Bausteine der anderen Ansichten (Ereignisgrammatik, Glyphen, Uhrzeit nur als Beginn). Passt nicht
+alles hinein, stehen nur GANZE Eintraege da und „+N weitere" oeffnet den Tag (`fitDayBlock`) - nie
+ein angeschnittener. Anlegen ueber „+" im Blockkopf (auch per Tastatur) oder Doppelklick auf freie
+Flaeche. Der Zeitraum heisst nach seinen sieben Daten, nicht nach einer ISO-Wochennummer.
 
 ### Der Kalender per Tastatur und Screenreader (Critique 2026-09-24, P1)
 **Wer den Kalender nicht sieht oder nicht anfasst, erreicht jeden Termin, den der Finger

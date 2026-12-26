@@ -12,7 +12,7 @@ import { createCalendarLoadCoordinator } from '/utils/calendar-delete.ts';
 // --------------------------------------------------------
 
 /** The view the calendar page shows. */
-export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
+export type CalendarView = 'month' | 'week' | 'blocks' | 'day' | 'agenda';
 
 /** The priorities a task can carry (server: TASK_PRIORITIES). */
 export type CalendarTaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
@@ -273,6 +273,7 @@ export interface CalendarPageVars {
   labelFitObserver: { target: HTMLElement; observer: ResizeObserver } | null;
   periodTitleMeasure: { key: string; px: number };
   _monthGridResizeObserver: ResizeObserver | null;
+  _blocksResizeObserver: ResizeObserver | null;
   _monthFitRaf: number;
   _neighborTimer: number;
   _monthFocusDate: string | null;
@@ -418,6 +419,7 @@ export const calState: CalendarPageVars = {
    */
   periodTitleMeasure: { key: '', px: 0 },
   _monthGridResizeObserver: null,
+  _blocksResizeObserver: null,
   _monthFitRaf: 0,
   _neighborTimer: 0,
   // Der Tag, der im Raster den EINEN Tab-Stopp traegt. Er ueberlebt einen

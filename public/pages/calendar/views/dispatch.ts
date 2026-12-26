@@ -15,6 +15,7 @@ import { loadRange } from '../data.ts';
 import { dropAgendaSelection, renderAgendaView } from './agenda.ts';
 import { renderMonthView } from './month.ts';
 import { renderWeekView } from './week.ts';
+import { renderBlocksView } from './blocks.ts';
 import { renderDayView } from './day.ts';
 import { scheduleNeighborPrefetch } from './period-swipe.ts';
 import { renderSidebar } from '../sidebar.ts';
@@ -104,6 +105,8 @@ export function renderView() {
   // nur die Monatsansicht setzt ihn danach wieder auf.
   calState._monthGridResizeObserver?.disconnect();
   calState._monthGridResizeObserver = null;
+  calState._blocksResizeObserver?.disconnect();
+  calState._blocksResizeObserver = null;
   body.replaceChildren();
 
   // Vor allen vier Ansichten: nach einem Ladefehler sind Termine, Aufgaben und
@@ -127,6 +130,7 @@ export function renderView() {
   try {
     if (state.view === 'month')  renderMonthView(body);
     if (state.view === 'week')   renderWeekView(body);
+    if (state.view === 'blocks') renderBlocksView(body);
     if (state.view === 'day')    renderDayView(body);
     if (state.view === 'agenda') renderAgendaView(body);
   } finally {

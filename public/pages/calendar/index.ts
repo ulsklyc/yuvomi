@@ -37,6 +37,7 @@
  *   views/month.ts
  *   views/week.ts
  *   views/day.ts
+ *   views/blocks.ts
  *   views/period-swipe.ts
  *   sidebar.ts
  *   views/dispatch.ts
@@ -252,7 +253,8 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       ?? container.querySelector<HTMLElement>(`[data-id="${CSS.escape(openId!)}"][data-date="${CSS.escape(targetDate)}"]`)
       ?? container.querySelector<HTMLElement>(`[data-id="${CSS.escape(openId!)}"]`);
 
-    if (chip) {
+    // A day block folds entries behind "+N": a hidden chip anchors nothing.
+    if (chip && !chip.hidden) {
       chip.scrollIntoView({ block: 'center', behavior: 'instant' });
       // In der Agenda mit Detailspalte: der Link WAEHLT den Termin aus, statt
       // ein Popover neben die Spalte zu setzen - und die Adresse nimmt die

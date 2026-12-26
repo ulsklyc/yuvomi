@@ -1238,6 +1238,7 @@
         "nextDays_many": "الأيام الـ{{count}} التالية",
         "viewMonth": "شهر",
         "viewWeek": "أسبوع",
+        "viewBlocks": "مربعات الأيام",
         "viewDay": "يوم",
         "viewAgenda": "جدول أعمال",
         "allDay": "طوال اليوم",

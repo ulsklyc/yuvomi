@@ -462,9 +462,9 @@ test('M5: der Kopf traegt ein Ansichtsmenue mit genau einer gewaehlten Ansicht',
     assert.match(html, /id="cal-views-menu"[^>]*popovertarget="cal-views-menu-panel"[^>]*aria-haspopup="menu"/,
       'der Ausloeser oeffnet das Menue und kuendigt es an');
     const items = [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)"[\s\S]*?data-cal-view="(\w+)"\s+aria-keyshortcuts="(\w)"/g)];
-    assert.deepEqual(items.map((m) => m[2]), ['month', 'week', 'day', 'agenda'], 'alle vier Ansichten, Reihenfolge des Segments');
+    assert.deepEqual(items.map((m) => m[2]), ['month', 'week', 'blocks', 'day', 'agenda'], 'alle fuenf Ansichten, Reihenfolge des Segments');
     assert.deepEqual(items.filter((m) => m[1] === 'true').map((m) => m[2]), ['week'], 'genau die aktuelle ist gewaehlt');
-    assert.deepEqual(items.map((m) => m[3]), ['m', 'w', 'd', 'a'], 'die Eintraege sagen ihre Kuerzel an wie die Tabs');
+    assert.deepEqual(items.map((m) => m[3]), ['m', 'w', 'b', 'd', 'a'], 'die Eintraege sagen ihre Kuerzel an wie die Tabs');
     assert.match(html, /role="tablist"/, 'das Segment bleibt fuer breite Schirme im Markup');
   } finally {
     calendar.state.view = vorher;
