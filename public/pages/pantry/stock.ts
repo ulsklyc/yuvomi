@@ -43,6 +43,12 @@ export function versionConflictData(err: unknown): { quantity?: number | string 
   return batch && typeof batch === 'object' ? batch : null;
 }
 
+/** Whether a 409 conflict payload matches `(quantity, version)`. */
+export function conflictMatches(data: { quantity?: number | string | null; version?: unknown }, quantity: number, version: number): boolean {
+  return versionOf(data) === version
+    && normalizePantryQuantity(data.quantity, { fallback: NaN }) === quantity;
+}
+
 /** Applies the server's quantity and version from a 409 conflict payload onto the local batch. */
 export function applyConflictBatch(item: PantryItem, data: { quantity?: number | string | null; version?: unknown }): void {
   if (data.quantity !== undefined) {
@@ -233,7 +239,9 @@ export function settleUnknownStock(id: number, load?: number): void {
   if (load != null && load <= mark) return;
   unknownStock.delete(id);
   const current = stateItem(id);
-  if (!current || !intents.has(id)) return;
+  if (!current) return;
+  decideFallenOnStock(id);
+  if (!intents.has(id)) return;
   rebaseWaitingStep(id, Number(current.quantity), versionOf(current));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current));
@@ -484,7 +492,20 @@ export function replayParkedSteps(now: number = Date.now(), own: boolean = false
       // now must not take the request with it. Send `expected_version` (#3388)
       // so a write landing between the load and this replay is refused.
       const body = expectedVersion != null ? { quantity, expected_version: expectedVersion } : { quantity };
-      const res = await api.patch(`/pantry/${entry.batch}`, body, { keepalive: true, signal });
+      let res;
+      try {
+        res = await api.patch(`/pantry/${entry.batch}`, body, { keepalive: true, signal });
+      } catch (err) {
+        if (signal.aborted) throw err;
+        const conflictData = versionConflictData(err);
+        // Another visible tab replayed the same parked step first, leaving the
+        // exact quantity and version this replay wanted: treat it as confirmed (#3729).
+        if (expectedVersion != null && conflictData && conflictMatches(conflictData, quantity, expectedVersion + 1)) {
+          res = { data: conflictData };
+        } else {
+          throw err;
+        }
+      }
       if (signal.aborted) return;
       if (!res?.data) throw Object.assign(new Error('The parked step answered without a readable receipt.'), { status: 0 });
       unparkStep(key);

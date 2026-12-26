@@ -154,6 +154,25 @@ test('#3339/3: a session that ends (a 401, also the quiet one of the start) take
   storage.clear();
 });
 
+test('#3729: a session that ends on the CSRF retry (403 without token, /auth/me answers 401) takes the parked steps with it', async () => {
+  const { sessionNumber } = await import('../public/utils/pantry-outbox.ts');
+  const before = sessionNumber();
+  storage.set(OUTBOX, JSON.stringify([{ batch: 7, notice: true, at: 1, user: 4 }]));
+  storage.set('yuvomi:other', 'stays');
+  mockFetch = (url) => (String(url).endsWith('/auth/me')
+    ? answer(401, { error: 'Not authenticated.' })
+    : answer(403, { error: 'Invalid CSRF token.', code: 403, reason: 'csrf_invalid' }));
+  try {
+    await assert.rejects(() => api.patch('/pantry/7', { quantity: 150 }), (/** @type {any} */ err) => err.status === 401);
+  } finally {
+    mockFetch = null;
+  }
+  assert.equal(storage.has(OUTBOX), false, 'parked steps belong to the ended session');
+  assert.equal(sessionNumber(), before + 1, 'in-flight steps from the ended session will not park afterwards');
+  assert.equal(storage.get('yuvomi:other'), 'stays');
+  storage.clear();
+});
+
 test('#3388: bookingLanded enforces baseVersion + 1 when baseVersion is set, closing ABA', () => {
   const versioned = {
     batch: 7, base: 220, baseVersion: 2, net: -100,

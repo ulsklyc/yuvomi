@@ -176,6 +176,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
     // Fallback: /auth/me aufrufen um Token zu erneuern
     const meRes = await fetch(`${API_BASE}/auth/me`, { credentials: 'same-origin', cache: 'no-store' });
     if (meRes.status === 401) {
+      forgetParkedSteps();
       endSessionChoices();
       window.dispatchEvent(new CustomEvent('auth:expired'));
       throw Object.assign(new Error('Sitzung abgelaufen.'), { status: 401 });
