@@ -88,7 +88,7 @@ export async function loadGroups() {
   const status = state.groupStatus;
   let res;
   try {
-    res = await api.get(`/split-expenses/groups?status=${status}&q=${encodeURIComponent(state.query)}`);
+    res = await api.get(`/split-expenses/groups?status=${state.groupStatus}&q=${encodeURIComponent(state.query)}`);
   } catch (err) {
     if (own === groupsRequest) backToShown();
     throw err;
