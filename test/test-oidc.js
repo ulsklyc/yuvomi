@@ -910,7 +910,7 @@ test('#3002: die stille Verknuepfung ueber die Adresse steht im Verlauf', () => 
   const user = findOrCreateOidcUser(db, { sub: 'verlauf-mail-sub', email: 'verlauf@example.com', email_verified: true, name: 'V' },
     { userAgent: 'Mozilla/5.0 (Macintosh)' });
   assert(user.id === localId);
-  deepStrictEqual(signInChangesOf(db, localId), [{ kind: 'oidc_linked', actor: 'self', device: 'macOS' }]);
+  deepStrictEqual(signInChangesOf(db, localId), [{ kind: 'oidc_linked', actor: 'self', device: 'Apple' }]);
   // Die naechste Anmeldung findet das Konto ueber den sub - kein zweiter Eintrag.
   findOrCreateOidcUser(db, { sub: 'verlauf-mail-sub', email: 'verlauf@example.com', email_verified: true, name: 'V' });
   strictEqual(signInChangesOf(db, localId).length, 1);

@@ -692,7 +692,7 @@ test('#3339/2: an undo that never answers gives up after the timeout like an ope
     assert.equal(P.intents.size, 0, 'the step counted from before the undo falls');
     assert.deepEqual(server.log, ['take -30 -> 220'], 'no PATCH counted from a stock nobody knows');
     assert.equal(page.toasts.length, before + 1, 'one toast, from the undo');
-    assert.equal(page.toasts.at(-1).msg, 'common.errorTimeout');
+    assert.equal(page.toasts.at(-1).msg, 'common.errorTimeout pantry.stepDropped{"name":"Butter"}', 'it says that the step fell, too (#3722)');
   } finally {
     WQ.setWriteTimeoutMsForTest(null);
     cleanup();

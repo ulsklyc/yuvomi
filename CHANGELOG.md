@@ -100,6 +100,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#2744). `call_api_operation` took `path_params` and `query` only as an object; a client that
   sends them as a JSON string was told that a path parameter is missing, or its query arrived
   garbled. Both forms now work, as for `payload`.
+- **Screen readers no longer read out the whole sign-in history** (#3311). The card under
+  Settings announces only its status line (no changes, or not loaded). The entries stay quiet
+  when the page opens and when the card redraws, for example while new recovery codes are on
+  screen.
+- **The sign-in history no longer calls an iPad "macOS"** (#3311). Safari on an iPad identifies
+  itself like Safari on a Mac, so such a change is now listed as "Apple". Chrome, Edge and
+  Firefox on a Mac still show as "macOS". Entries already in the history keep their label.
 - **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
   (#3481). In the week and day view the shift band stood on the right and the free space for it on
   the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
@@ -113,6 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   open a page. That tap now only ends the screensaver.
 - **The connect button of the older Apple calendar stands at the right** (#3611), as in the other forms
   in Settings. It took the full width of the form.
+- **A reminder that already rang is delivered again when its event is moved to a later time.**
+  Moved in Google, CalDAV, Apple or an ICS feed, the reminder for the new time was set but no push
+  or channel message ever came. The same held for a target already served when another was still
+  being retried.
 - **Hiding a module right after sorting the navigation keeps the places of the phone bar.** While the
   new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
   moved another one into its place, but that change was not stored: after a reload the bar looked
@@ -125,6 +136,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and refuses fields it does not know, instead of ignoring them.
 - **A tap behind an open sheet only closes it** (#3574). On a touch screen the same tap also hit the
   page under the sheet, so closing an event in the calendar selected another day.
+- **The API now checks `local_calendar_id` when a series is split** (#3630). The `following`
+  route lists the field in the API document and refuses a value that is not a whole number above
+  zero.
 - **Undoing the end of a fast also closes its review.** "Undo" let the fast run on, but the form for
   the finished fast stayed open, and saving there was refused.
 - **A form no longer gets stuck when its answer arrives under the question about unsaved changes.**
@@ -166,6 +180,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A pantry step sent while the page closes is no longer lost without a word** (#3594). If the
   server refused it, nobody was there to read the answer. The next visit to the pantry now says
   so, unless the stock already shows the change.
+- **A pantry change that could not be saved is told in three more cases** (#3722). It went without a
+  word when the failure came up while the pantry was in the background or left for another page, when
+  a further tap on the same item followed before anyone had seen it, and when a take or an undo in
+  front of it failed. The pantry now says so as soon as it is in view again, once per item.
 - **Leaving the shift plan while it is loading no longer shows its error on the way to the next
   page.** If the load failed after you had already chosen another page, "Something went wrong"
   appeared under the address of that page and stayed until it had loaded.
