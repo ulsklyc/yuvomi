@@ -4,7 +4,7 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';

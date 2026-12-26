@@ -2,6 +2,10 @@
  * The navigation column of the settings shell: the list of leaves, its search, the index of domains and the skip link to the sheet.
  */
 import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { searchEmptyEl } from '/utils/empty-state.ts';
 import {
@@ -17,8 +21,8 @@ import {
 } from '../registry.ts';
 import {
   createLeafMark,
+  goTo,
   hydrateIcons,
-  createLink,
   resetSearchField,
 } from './common.ts';
 
@@ -31,18 +35,11 @@ interface NavigationResultOptions {
   exact?: boolean;
 }
 
-function createNavigationLink(entry: SettingsLeaf, activeLeaf: SettingsLeaf | null | undefined): HTMLAnchorElement {
-  const link = createLink(entry.path, 'settings-shell__navigation-link');
-  link.dataset.leafId = entry.id;
-  link.append(
-    createLeafMark(entry, 'settings-shell__navigation-link-icon'),
-    document.createTextNode(settingsLeafLabel(entry, t)),
-  );
-  if (entry.id === activeLeaf?.id) {
-    link.classList.add('settings-shell__navigation-link--active');
-    link.setAttribute('aria-current', 'page');
-  }
-  return link;
+function navigationLink(entry: SettingsLeaf, activeLeaf: SettingsLeaf | null | undefined): Markup {
+  const active = entry.id === activeLeaf?.id;
+  return html`<a class="settings-shell__navigation-link${active ? ' settings-shell__navigation-link--active' : ''}"
+    href=${safeUrl(entry.path)} data-leaf-id="${entry.id}" aria-current=${active ? 'page' : nothing} @click=${goTo(entry.path)}
+    >${createLeafMark(entry, 'settings-shell__navigation-link-icon')}${settingsLeafLabel(entry, t)}</a>`;
 }
 
 /**
@@ -50,25 +47,18 @@ function createNavigationLink(entry: SettingsLeaf, activeLeaf: SettingsLeaf | nu
  * the place. For a sheet the place is its area; for a section or an option it is
  * their sheet - without the groups, the hit would lack WHERE it lies.
  */
-function createNavigationResult({ entry, href, label, context, activeLeaf, exact = true }: NavigationResultOptions): HTMLLIElement {
-  const item = document.createElement('li');
-  const link = createLink(href, 'settings-shell__navigation-link settings-shell__navigation-result');
-  link.dataset.leafId = entry.id;
-  if (exact && entry.id === activeLeaf?.id) {
-    link.classList.add('settings-shell__navigation-link--active');
-    link.setAttribute('aria-current', 'page');
-  }
-  const text = document.createElement('span');
-  text.className = 'settings-shell__navigation-result-text';
-  const name = document.createElement('span');
-  name.textContent = label;
-  const hint = document.createElement('span');
-  hint.className = 'settings-shell__navigation-result-domain';
-  hint.textContent = context;
-  text.append(name, hint);
-  link.append(createLeafMark(entry, 'settings-shell__navigation-link-icon'), text);
-  item.appendChild(link);
-  return item;
+function navigationResult({ entry, href, label, context, activeLeaf, exact = true }: NavigationResultOptions): Markup {
+  const active = exact && entry.id === activeLeaf?.id;
+  return html`<li
+    ><a class="settings-shell__navigation-link settings-shell__navigation-result${active ? ' settings-shell__navigation-link--active' : ''}"
+      href=${safeUrl(href)} data-leaf-id="${entry.id}" aria-current=${active ? 'page' : nothing} @click=${goTo(href)}
+      >${createLeafMark(entry, 'settings-shell__navigation-link-icon')
+      }<span class="settings-shell__navigation-result-text"
+        ><span>${label}</span
+        ><span class="settings-shell__navigation-result-domain">${context}</span
+      ></span
+    ></a
+  ></li>`;
 }
 
 /**
@@ -78,27 +68,24 @@ function createNavigationResult({ entry, href, label, context, activeLeaf, exact
  * sections today ("Feed-Abos"). The same search as in the root, in a different arrangement; the
  * shell's shared search field (renderPageSearch).
  */
-function createNavigationSearch(navigation: HTMLElement, domains: readonly SettingsDomain[], user: SettingsUser | null | undefined, activeLeaf: SettingsLeaf | null | undefined): void {
-  const domainLabels = new Map(domains.map((domain): [string, string] => [domain.id, t(domain.labelKey)]));
-
-  navigation.insertAdjacentHTML('afterbegin', renderPageSearch({
+function navigationSearch(): Markup {
+  return html`${foreign(renderPageSearch({
     id: 'settings-navigation-search',
     label: t('settings.searchLabel'),
     placeholder: t('search.placeholder'),
     clearLabel: t('common.searchClear'),
     className: 'settings-shell__navigation-search',
-  }));
-  const field = navigation.firstElementChild!;
+  }))}<p class="settings-shell__navigation-status" role="status" hidden></p
+  ><ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden></ul
+  ><div class="settings-shell__navigation-empty" hidden></div>`;
+}
 
-  const results = document.createElement('ul');
-  results.className = 'settings-shell__navigation-list settings-shell__navigation-results';
-  results.hidden = true;
-
-  const status = document.createElement('p');
-  status.className = 'settings-shell__navigation-status';
-  status.setAttribute('role', 'status');
-  status.hidden = true;
-
+/** Wires what navigationSearch() drew: the groups step aside while a query stands. */
+function wireNavigationSearch(navigation: HTMLElement, domains: readonly SettingsDomain[], user: SettingsUser | null | undefined, activeLeaf: SettingsLeaf | null | undefined): void {
+  const domainLabels = new Map(domains.map((domain): [string, string] => [domain.id, t(domain.labelKey)]));
+  const results = navigation.querySelector<HTMLElement>('.settings-shell__navigation-results')!;
+  const status = navigation.querySelector<HTMLElement>('.settings-shell__navigation-status')!;
+  const empty = navigation.querySelector<HTMLElement>('.settings-shell__navigation-empty')!;
   const groups = () => navigation.querySelectorAll<HTMLElement>('.settings-shell__navigation-group');
 
   const applyFilter = (value: string | null | undefined) => {
@@ -119,7 +106,7 @@ function createNavigationSearch(navigation: HTMLElement, domains: readonly Setti
 
     const hits = searchSettings(query, { user, translate: t });
     // Whatever is named like the query comes first (orderSettingsHits, R24).
-    results.replaceChildren(...orderSettingsHits(hits, query, t).map((hit) => createNavigationResult(
+    draw(results, html`${orderSettingsHits(hits, query, t).map((hit) => navigationResult(
       hit.kind === 'leaf'
         ? { entry: hit.leaf, href: hit.leaf.path, label: hit.label, context: domainLabels.get(hit.leaf.domainId) ?? '', activeLeaf }
         : {
@@ -130,8 +117,7 @@ function createNavigationSearch(navigation: HTMLElement, domains: readonly Setti
           activeLeaf,
           exact: false,
         },
-    )));
-    hydrateIcons(results);
+    ))}`);
 
     const count = hits.leaves.length + hits.sections.length + hits.options.length;
     // NO HITS, THE APP'S EMPTY STATE (Critique R24, G6-Einst-P3-5): here stood the bare sentence
@@ -148,11 +134,6 @@ function createNavigationSearch(navigation: HTMLElement, domains: readonly Setti
     if (!count) hydrateIcons(empty);
   };
 
-  const empty = document.createElement('div');
-  empty.className = 'settings-shell__navigation-empty';
-  empty.hidden = true;
-
-  field.after(status, results, empty);
   wirePageSearch(navigation, { id: 'settings-navigation-search', delay: 0, onQuery: applyFilter });
 }
 
@@ -163,39 +144,18 @@ function createNavigationSearch(navigation: HTMLElement, domains: readonly Setti
  * them open the same way).
  */
 export function createNavigation(domains: readonly SettingsDomain[], user: SettingsUser | null | undefined, activeLeaf: SettingsLeaf | null | undefined): HTMLElement {
-  const navigation = document.createElement('nav');
-  navigation.className = 'settings-shell__navigation';
-  navigation.setAttribute('aria-label', t('settings.navigationLabel'));
+  const group = (domain: SettingsDomain): Markup => html`<section
+    class="settings-shell__navigation-group${domain.id === activeLeaf?.domainId ? ' settings-shell__navigation-group--active' : ''}"
+    data-domain-id="${domain.id}" aria-labelledby="settings-navigation-${domain.id}"
+    ><h2 class="settings-shell__navigation-heading" id="settings-navigation-${domain.id}">${t(domain.labelKey)}</h2
+    ><ul class="settings-shell__navigation-list"
+      >${settingsSheetsForDomain(domain.id, user).map((entry) => html`<li>${navigationLink(entry, activeLeaf)}</li>`)}</ul
+  ></section>`;
 
-  for (const domain of domains) {
-    const group = document.createElement('section');
-    group.className = 'settings-shell__navigation-group';
-    group.dataset.domainId = domain.id;
-    if (domain.id === activeLeaf?.domainId) {
-      group.classList.add('settings-shell__navigation-group--active');
-    }
-
-    const heading = document.createElement('h2');
-    heading.className = 'settings-shell__navigation-heading';
-    heading.id = `settings-navigation-${domain.id}`;
-    heading.textContent = t(domain.labelKey);
-    group.setAttribute('aria-labelledby', heading.id);
-
-    const list = document.createElement('ul');
-    list.className = 'settings-shell__navigation-list';
-    for (const entry of settingsSheetsForDomain(domain.id, user)) {
-      const item = document.createElement('li');
-      item.appendChild(createNavigationLink(entry, activeLeaf));
-      list.appendChild(item);
-    }
-
-    group.append(heading, list);
-    navigation.appendChild(group);
-  }
-
-  createNavigationSearch(navigation, domains, user, activeLeaf);
-  navigation.prepend(createSheetSkipLink());
-  navigation.appendChild(createNavigationIndex(navigation, domains));
+  const [navigation] = elementsOf(html`<nav class="settings-shell__navigation" aria-label="${t('settings.navigationLabel')}"
+    >${sheetSkipLink()}${navigationSearch()}${domains.map(group)}${navigationIndex(domains)}</nav>`);
+  wireNavigationSearch(navigation, domains, user, activeLeaf);
+  wireNavigationIndex(navigation);
   return navigation;
 }
 
@@ -204,29 +164,24 @@ export function createNavigation(domains: readonly SettingsDomain[], user: Setti
  * at 1280x800 "Module" stood below the fold, and the sidebar scrolls on its own without a visible bar -
  * it looked complete. No rebuild of the list: at the bottom edge sticks a row with the three group
  * names, a tap scrolls the sidebar to the group, the group at the top is marked. Only while the list
- * overflows and nothing is being searched (settings.css, `--overflowing`).
+ * overflows and nothing is being searched (settings-shell.css, `--overflowing`).
  */
-function createNavigationIndex(navigation: HTMLElement, domains: readonly SettingsDomain[]): HTMLDivElement {
-  const index = document.createElement('div');
-  index.className = 'settings-shell__navigation-index';
-  index.setAttribute('role', 'group');
-  index.setAttribute('aria-label', t('search.goTo'));
-  const buttons = domains.map((domain) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'settings-shell__navigation-index-item';
-    button.dataset.domainId = domain.id;
-    button.textContent = t(domain.labelKey);
-    button.addEventListener('click', () => {
-      const group = navigation.querySelector(`.settings-shell__navigation-group[data-domain-id="${domain.id}"]`);
-      if (!group) return;
-      const search = navigation.querySelector('.settings-shell__navigation-search');
-      const covered = search ? search.getBoundingClientRect().bottom - navigation.getBoundingClientRect().top : 0;
-      navigation.scrollTop += group.getBoundingClientRect().top - navigation.getBoundingClientRect().top - Math.max(0, covered);
-    });
-    return button;
-  });
-  index.append(...buttons);
+function navigationIndex(domains: readonly SettingsDomain[]): Markup {
+  const show = (domainId: string) => (event: MouseEvent) => {
+    const navigation = (event.currentTarget as Element).closest<HTMLElement>('.settings-shell__navigation');
+    const group = navigation?.querySelector(`.settings-shell__navigation-group[data-domain-id="${domainId}"]`);
+    if (!navigation || !group) return;
+    const search = navigation.querySelector('.settings-shell__navigation-search');
+    const covered = search ? search.getBoundingClientRect().bottom - navigation.getBoundingClientRect().top : 0;
+    navigation.scrollTop += group.getBoundingClientRect().top - navigation.getBoundingClientRect().top - Math.max(0, covered);
+  };
+  return html`<div class="settings-shell__navigation-index" role="group" aria-label="${t('search.goTo')}">${domains.map((domain) => html`<button
+    type="button" class="settings-shell__navigation-index-item" data-domain-id="${domain.id}" @click=${show(domain.id)}>${t(domain.labelKey)}</button>`)}</div>`;
+}
+
+/** Keeps the row of areas in step with the sidebar: shown while it overflows, the area in view marked. */
+function wireNavigationIndex(navigation: HTMLElement): void {
+  const buttons = navigation.querySelectorAll<HTMLElement>('.settings-shell__navigation-index-item');
 
   // Which group is at the top? The last one whose heading has reached the search edge.
   const markCurrent = () => {
@@ -270,7 +225,6 @@ function createNavigationIndex(navigation: HTMLElement, domains: readonly Settin
   navigation.addEventListener('scroll', markCurrent, { passive: true });
   if (typeof ResizeObserver === 'function') new ResizeObserver(syncOverflow).observe(navigation);
   requestAnimationFrame(syncOverflow);
-  return index;
 }
 
 /**
@@ -282,17 +236,13 @@ function createNavigationIndex(navigation: HTMLElement, domains: readonly Settin
  * screen reader.
  *
  * The target is the first control of the sheet, otherwise the sheet itself. Without a sheet (overview)
- * and without a sidebar beside it (narrow, drill-down), settings.css hides the mark - there is nothing
+ * and without a sidebar beside it (narrow, drill-down), settings-shell.css hides the mark - there is nothing
  * to skip there. Without a hash: the jump is a focus change, not a place to go back to.
  */
-function createSheetSkipLink(): HTMLAnchorElement {
-  const link = document.createElement('a');
-  link.className = 'sr-only settings-shell__skip';
-  link.href = '#settings-sheet';
-  link.textContent = t('settings.skipToSheet');
-  link.addEventListener('click', (event) => {
+function sheetSkipLink(): Markup {
+  const skip = (event: MouseEvent) => {
     event.preventDefault();
-    const content = link.closest('.settings-shell')?.querySelector<HTMLElement>('.settings-shell__content');
+    const content = (event.currentTarget as Element).closest('.settings-shell')?.querySelector<HTMLElement>('.settings-shell__content');
     if (!content) return;
     // The list mixes element kinds; `disabled` exists only on form controls.
     const first = [...content.querySelectorAll<HTMLElement & { disabled?: boolean }>(SKIP_TARGET)]
@@ -303,19 +253,19 @@ function createSheetSkipLink(): HTMLAnchorElement {
     }
     content.setAttribute('tabindex', '-1');
     content.focus();
-  });
-  return link;
+  };
+  return html`<a class="sr-only settings-shell__skip" href="#settings-sheet" @click=${skip}>${t('settings.skipToSheet')}</a>`;
 }
 
 const SKIP_TARGET = 'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
- * The sidebar scrolls on its own (settings.css): the active sheet must be visible in it, otherwise a
+ * The sidebar scrolls on its own (settings-shell.css): the active sheet must be visible in it, otherwise a
  * deep link to "Health" showed the sheet on the right and only Account and Household on the left.
  * Only the sidebar scrolls, never the page - `scrollIntoView` would drag the whole port along.
  *
  * VISIBLE MEANS BELOW THE SEARCH (#1509). The search sticks to the top edge of the sidebar
- * (settings.css) and there covers its own height. The earlier version reckoned with the top edge of
+ * (settings-shell.css) and there covers its own height. The earlier version reckoned with the top edge of
  * the sidebar as if nothing lay there: after a jump to a sheet ABOVE the visible part (back, palette,
  * deep link) the active link stood at 32-72 under a search at 32-100 - covered by 40px each time.
  * Measuring therefore happens on the rectangles as they stand: what the search currently covers is
@@ -332,7 +282,7 @@ export function revealActiveNavigationLink(navigation: HTMLElement): void {
   // Rectangles are in screen pixels, scrollTop in layout pixels: during a scaling entry animation the two differ.
   const scale = (view.height > 0 && navigation.offsetHeight > 0) ? view.height / navigation.offsetHeight : 1;
   const top = view.top + covered;
-  // At the bottom the area row sticks (createNavigationIndex) while the list overflows: what it covers counts like the search above.
+  // At the bottom the area row sticks (navigationIndex) while the list overflows: what it covers counts like the search above.
   const index = navigation.querySelector('.settings-shell__navigation-index');
   const indexBox = index && index.getClientRects().length ? index.getBoundingClientRect() : null;
   const bottom = indexBox ? Math.min(view.bottom, indexBox.top) : view.bottom;

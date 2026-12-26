@@ -6,7 +6,7 @@
 // Apple Health "Durchsuchen"); jeder Bereich hat seine eigene Adresse. Mobil
 // schiebt ein Bereich die Uebersicht weg (Zurueck fuehrt zu ihr), am Desktop
 // stehen Uebersicht + Bereiche links und der Bereich rechts (Liste + Detail,
-// utils/master-detail.js). Das Seitenmodul tauscht nur das aktive Panel aus
+// utils/master-detail.ts). Das Seitenmodul tauscht nur das aktive Panel aus
 // (Soft-Navigation, kein Full-Reload).
 //
 // HEALTH_ROUTES bleibt das ERSTE `Object.freeze([` dieser Datei: der

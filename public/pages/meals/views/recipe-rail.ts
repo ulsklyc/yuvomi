@@ -3,7 +3,7 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { todayKey } from '/shared/date.ts';
 import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';

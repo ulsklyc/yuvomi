@@ -15,14 +15,14 @@
  * Wurzelbild herausgeloest (Regeln in layout.css, Abschnitt Seiten-Uebergang):
  *   - Seitenleiste und untere Kapsel: per CSS unter `html.page-swapping`, und
  *     NUR fuer die Dauer des Wechsels. Sie zeigen dort nur ihr LEBENDES neues
- *     Bild - die Pille springt im Tausch an ihr Ziel (updateNav in router.js,
+ *     Bild - die Pille springt im Tausch an ihr Ziel (updateNav in shell/router/nav-update.ts,
  *     R22 D1), ein eingefrorenes altes Bild darueber waere ein Geisterbild.
  *     Dauerhaft darf der Name nicht stehen (Re-Critique 2026-09-28, A1 P1-1):
  *     er macht die Leiste zur Backdrop Root, und der `backdrop-filter` der
  *     Kapsel darin sah nur noch den transparenten Elternknoten - Schrift lief
  *     scharf zwischen den Tab-Labels durch. Guard: test-motion.js (8).
  *   - Die Kuechen-Leiste: per CSS (kitchen-tabs.css); sie ist sogar derselbe
- *     Knoten vorher und nachher (utils/kitchen-tabs.js), ihre Kapsel gleitet
+ *     Knoten vorher und nachher (utils/kitchen-tabs.ts), ihre Kapsel gleitet
  *     live.
  *   - Der Seitenkopf `.page-toolbar`: HIER per Inline-Stil, und nur der erste
  *     im Inhalt. Ein Name darf je Zustand nur EINMAL vorkommen, sonst verwirft
@@ -37,7 +37,7 @@
  * layout.css). Die Transition bleibt, weil sie das alte Bild haelt, bis der
  * erste echte Render steht (`FIRST_RENDER_WAIT_MS`) - das ist der Deckel
  * zwischen altem Inhalt und Skelett. Gerichtet bewegt sich nur der Weg in die
- * Hierarchie und zurueck (swapRegion, utils/content-swap.js). Unter
+ * Hierarchie und zurueck (swapRegion, utils/content-swap.ts). Unter
  * reduzierter Bewegung derselbe Schnitt.
  *
  * OHNE API (oder im verdeckten Tab) tauscht der Router direkt, ebenfalls ohne
@@ -165,7 +165,7 @@ const THEME_CLASS = 'theme-swapping';
 /**
  * `html.page-swapping` GEHOERT ALLEN, DIE SIE GERADE BRAUCHEN (Review #2049,
  * Runde 2). Seitenwechsel (swapPage) und Regionswechsel (swapRegion in
- * utils/content-swap.js) setzen dieselbe Klasse. Ein Tipp in die Navigation
+ * utils/content-swap.ts) setzen dieselbe Klasse. Ein Tipp in die Navigation
  * waehrend eines Regionswechsels bricht diesen ab und startet einen
  * Seitenwechsel - und das spaete Aufraeumen des Regionswechsels nahm dem
  * laufenden Seitenwechsel die Klasse wieder weg: Navigation, Seitenleiste und
@@ -415,7 +415,7 @@ export async function swapPage(update: () => void | Promise<unknown>, { content,
  * mit und duerfen nicht als lebendes Bild ueber einem alten Grund stehen.
  *
  * NUR FUER DIE WAHL IN DEN EINSTELLUNGEN. Der Nachtwechsel des Wandmodus
- * (utils/wall-mode.js) schaltet ohne Blende: dort schaut niemand hin, und eine
+ * (utils/wall-mode.ts) schaltet ohne Blende: dort schaut niemand hin, und eine
  * Blende an einem Wandtablett ist eine Bewegung ohne Anlass.
  *
  * `update` laeuft genau einmal. Ohne API und im verdeckten Tab synchron (ein

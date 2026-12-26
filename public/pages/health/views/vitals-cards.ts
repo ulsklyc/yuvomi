@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { CHART } from '/utils/chart.ts';
-import { drawChartOnce } from '/utils/ux.js';
+import { drawChartOnce } from '/utils/chart-motion.ts';
 import { trendIcon, trendValence } from '/utils/metric-card.ts';
 import { computeVitalSeries, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
@@ -199,7 +199,7 @@ export function cardMarkup(metric: VitalMetric, series: VitalSeries, { phone = f
  * einzeichnen). Linien haengen an `.health-chart__lines`, Balken tragen
  * `.chart__bar`; Raster und Achse stehen. Den Merker benennt das Diagramm
  * selbst (`aria-label`), ein neuer Analyt ist ein neues Diagramm, eine neue
- * Woche nicht. Der Helfer ist `drawChartOnce` (utils/ux.js).
+ * Woche nicht. Der Helfer ist `drawChartOnce` (utils/chart-motion.ts).
  * @param {ParentNode|null} root
  * @param {string} prefix  Bereich, Teil des Merkers
  */
@@ -258,8 +258,8 @@ export function deltaMarkup(delta: number | null | undefined, metric: VitalMetri
   if (delta === null || delta === undefined) return html`<span class="metric-card__trend"></span>`;
   // betterWhen bleibt null: „hoch" ist je nach Metrik gut ODER schlecht
   // (Gewichtsabnahme, SpO₂, Glukose-Kontrolle) - die Farbe bleibt neutral,
-  // die Richtung trägt allein der Pfeil (utils/metric-card.js).
-  // Dasselbe Markup wie trendMarkup() (utils/metric-card.js), als Template:
+  // die Richtung trägt allein der Pfeil (utils/metric-card.ts).
+  // Dasselbe Markup wie trendMarkup() (utils/metric-card.ts), als Template:
   // Valenz und Pfeil aus denselben Funktionen; ein Paritaetstest haelt beide gleich.
   return html`<span class="metric-card__trend metric-card__trend--${trendValence(delta, null)}"><i data-lucide="${trendIcon(delta)}" class="icon-sm" aria-hidden="true"></i>${fmtVitalDelta(metric, delta)}</span>`;
 }
@@ -327,7 +327,7 @@ export function renderDetail() {
   // DIE KURVE ZEICHNET SICH EINMAL EIN (Critique R18): die Vitaldiagramme
   // standen fertig da, waehrend die Berichte im Budget sich einzeichnen. Einmal
   // je Messgroesse und Sitzung - wer den Zeitraum blaettert, vergleicht und
-  // wartet nicht noch einmal 300ms (drawChartOnce, utils/ux.js). Raster und
+  // wartet nicht noch einmal 300ms (drawChartOnce, utils/chart-motion.ts). Raster und
   // Achse stehen; der Beschnitt haengt an der Gruppe aus Flaeche und Kurven.
   drawChartOnce(`health-vitals-${metric.type}`, { lines: host.querySelector('.health-chart__lines') });
 

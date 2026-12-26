@@ -14,16 +14,16 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from './read-source.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_PATH = path.join(HERE, '..', 'public', 'manifest.json');
 const SERVER_PATH = path.join(HERE, '..', 'server', 'index.js');
 
-const staticManifest = JSON.parse(fs.readFileSync(STATIC_PATH, 'utf8'));
-const serverSource = fs.readFileSync(SERVER_PATH, 'utf8');
+const staticManifest = JSON.parse(readFileSync(STATIC_PATH, 'utf8'));
+const serverSource = readFileSync(SERVER_PATH, 'utf8');
 
 /**
  * Das Objektliteral der `/manifest.webmanifest`-Route als Text.
@@ -117,14 +117,14 @@ test('die namensabhaengigen Felder gibt es in beiden Quellen', () => {
 test('die Beschreibungen sprechen vom Zuhause, nicht vom Familienplaner (D15)', () => {
   assert.doesNotMatch(staticManifest.description, /familienplaner|family planner/i, 'manifest.json description');
   assert.doesNotMatch(serverManifest().description, /familienplaner|family planner/i, 'Route /manifest.webmanifest description');
-  const html = fs.readFileSync(path.join(HERE, '..', 'public', 'index.html'), 'utf8');
+  const html = readFileSync(path.join(HERE, '..', 'public', 'index.html'), 'utf8');
   const meta = html.match(/<meta name="description" content="([^"]*)"/);
   assert.ok(meta, 'index.html traegt eine meta description');
   assert.doesNotMatch(meta[1], /familienplaner|family planner/i, 'index.html meta description');
 });
 
 test('theme_color folgt dem Rohwert von --_neutral-100 aus tokens.css', () => {
-  const tokens = fs.readFileSync(path.join(HERE, '..', 'public', 'styles', 'tokens.css'), 'utf8');
+  const tokens = readFileSync(path.join(HERE, '..', 'public', 'styles', 'tokens.css'), 'utf8');
   const m = tokens.match(/--_neutral-100:\s*(#[0-9a-fA-F]{3,8})\s*;/);
   assert.notEqual(m, null, '--_neutral-100 nicht in tokens.css gefunden');
   assert.equal(staticManifest.theme_color.toUpperCase(), m[1].trim().toUpperCase(),

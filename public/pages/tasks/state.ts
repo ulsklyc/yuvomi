@@ -232,7 +232,7 @@ export const taskState: TaskModuleState = {
   composeSubtaskFor: null,
 
   // --------------------------------------------------------
-  // Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.js)
+  // Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.ts)
   //
   // Ab der Schwelle steht rechts neben der Liste das Detail der AUSGEWAEHLTEN
   // Aufgabe - wie in Erinnerungen auf dem Mac. In der Liste und im Verlauf
@@ -243,7 +243,7 @@ export const taskState: TaskModuleState = {
   // EINE Instanz des Bausteins (es gibt je Seite hoechstens eine).
   //
   // Die Adresse ist `?open=<id>` und nicht `?id=`: diesen Deep-Link gibt es seit
-  // der globalen Suche (router.js), und EIN Parameter fuer beide Regime heisst,
+  // der globalen Suche (shell/router/search-results.ts), und EIN Parameter fuer beide Regime heisst,
   // dass derselbe Link am Handy das Sheet oeffnet und am Desktop die Zeile waehlt.
   // --------------------------------------------------------
 

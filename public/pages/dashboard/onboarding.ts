@@ -43,7 +43,7 @@ function getOnboardingSteps(): OnboardingStep[] {
   // DIE MARKE UND DIE ECHTEN KNOEPFE (Re-Critique 2026-10-17, A1): der
   // Rundgang begann mit einem Lucide-Haus statt der Bildmarke und beschrieb
   // Leiste und Plus-Knopf nur in Worten. Schritt 1 traegt jetzt das Zeichen
-  // (utils/brand-mark.js), Schritt 2 und 3 zeigen auf das Bedienelement, das
+  // (utils/brand-mark.ts), Schritt 2 und 3 zeigen auf das Bedienelement, das
   // der Text nennt (`target`, siehe placeSpotlight in showOnboarding).
   // SCHRITT 2 ZEIGT MODULE, KEINEN KOMPASS (R22 S9, Critique a1): `navigation`
   // ist in Lucide der Ortungspfeil - er las sich als „Standort", der Text
@@ -159,7 +159,7 @@ export function showOnboarding(appContainer: HTMLElement, onDone?: () => void) {
    * Schritt die Karte neu: sie sprang mit der Textlaenge (gemessen 327 ->
    * 353px) und die Knoepfe wanderten unter dem Zeiger weg. Jetzt bleibt die
    * Karte derselbe Knoten, `.onboarding-step` darin traegt den Schritt und
-   * tauscht ueber swapContent() in Leserichtung (utils/content-swap.js) - und
+   * tauscht ueber swapContent() in Leserichtung (utils/content-swap.ts) - und
    * er ist so hoch wie der hoechste der Schritte (`fitSteps()`, gemessen
    * statt geraten: die Texte sind je Sprache verschieden lang). */
   const card = document.createElement('div');
@@ -255,7 +255,7 @@ export function showOnboarding(appContainer: HTMLElement, onDone?: () => void) {
       icon = document.createElement('span');
       icon.className = 'onboarding-mark';
       icon.setAttribute('aria-hidden', 'true');
-      // Das Zeichen baut utils/brand-mark.js als String: fremdes Markup.
+      // Das Zeichen baut utils/brand-mark.ts als String: fremdes Markup.
       draw(icon, html`${foreign(brandMarkSvg())}`, 'beforeend');
     } else {
       icon = document.createElement('i');
@@ -389,7 +389,7 @@ export function showOnboarding(appContainer: HTMLElement, onDone?: () => void) {
   // Messen kann erst ein Knoten im Baum; danach steht Schritt 1.
   fitSteps();
   // Die Seite hinter dem Rundgang ist gesperrt, solange er laeuft
-  // (utils/background-inert.js); finish() gibt sie vor dem Fokus frei.
+  // (utils/background-inert.ts); finish() gibt sie vor dem Fokus frei.
   const releaseBackground = inertOutside(overlay);
   setTimeout(() => focusStep(stepEl.querySelector<HTMLElement>('.btn--primary')), 50);
   // Die Zurueck-Geste beendet die Einfuehrung, statt hinter ihr zu navigieren

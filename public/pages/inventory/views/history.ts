@@ -55,7 +55,7 @@ function historyEntryLine(entry: HistoryEntry, odometerUnit: string) {
 
 /** Barrierefreie Tabelle unter dem Chart - lokales Gegenstueck zu
  *  health.js#chartTableMarkup (dort ebenfalls nicht geteilt: die Geometrie in
- *  utils/chart.js ist gemeinsam, das Vokabular je Modul eigen). */
+ *  utils/chart.ts ist gemeinsam, das Vokabular je Modul eigen). */
 function chartTable(caption: string, headers: string[], rows: string[][]): Markup {
   const head = headers.map((h) => html`<th scope="col">${h}</th>`);
   const body = rows.map((cells) =>
@@ -71,7 +71,7 @@ function chartTable(caption: string, headers: string[], rows: string[][]): Marku
 }
 
 /** Kilometerstand-Trend ueber die Zeit - dieselbe Geometrie wie die
- *  Health-Charts (utils/chart.js#simpleLineChartMarkup-Muster), hier fuer die
+ *  Health-Charts (utils/chart.ts#simpleLineChartMarkup-Muster), hier fuer die
  *  eine Zeitreihe, die ein Gegenstand hat. Mindestens zwei Punkte, sonst ist
  *  "ueber die Zeit" gar keine Aussage. */
 export function odometerChart(points: { date: string; value: number }[], unit: string): Markup {
@@ -79,7 +79,7 @@ export function odometerChart(points: { date: string; value: number }[], unit: s
   const { W, H } = CHART;
   const { bottom } = chartScales();
 
-  // Runde Achse und Zeitachse nach Datum (C4, utils/chart.js): Wartungen
+  // Runde Achse und Zeitachse nach Datum (C4, utils/chart.ts): Wartungen
   // liegen in ungleichen Abstaenden, der Zaehlerstand je Tag ist die Aussage.
   const values = points.map((p) => p.value);
   const { min, max, steps } = niceDomain(Math.min(...values), Math.max(...values));

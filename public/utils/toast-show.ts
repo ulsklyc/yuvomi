@@ -1,15 +1,15 @@
 /**
  * Modul: Toast anzeigen
  * Zweck: showToast - die EINE Rueckmeldungsflaeche der App (window.yuvomi.showToast).
- *        Aus router.js hierher gezogen (Re-Critique 2026-09-28), damit ihr
+ *        Aus dem Router hierher gezogen (Re-Critique 2026-09-28), damit ihr
  *        Verhalten ohne Browser pruefbar ist: test/test-toast-show.js.
- * Abhaengigkeiten: i18n.js, utils/toast-surface.js, utils/ux.js
+ * Abhaengigkeiten: i18n.js, utils/toast-surface.ts, utils/swipe-dismiss.ts
  */
 import { t } from '/i18n.js';
 import { toastSurface } from '/utils/toast-surface.ts';
-// Relativ, nicht '/utils/ux.js': im Browser dieselbe URL, im Test aber das echte
+// Relativ, nicht '/utils/swipe-dismiss.ts': im Browser dieselbe URL, im Test aber das echte
 // Modul statt der Attrappe des Test-Loaders (die kennt keine Wischgeste).
-import { wireSwipeToDismiss } from './ux.js';
+import { wireSwipeToDismiss } from './swipe-dismiss.ts';
 
 type ToastType = 'default' | 'success' | 'danger' | 'warning' | 'info';
 type ToastAction = { label: string; onClick: () => void };
@@ -76,7 +76,7 @@ const TOAST_ICONS: Partial<Record<ToastType, () => Element>> = {
  *        seine Aktion genutzt wurde (abgelaufen, weggewischt, oder aus dem
  *        Dokument genommen, waehrend ihn ein Griff hielt). Sie steht mit der
  *        Frist still: was an ihr haengt (das Loeschen hinter "Rueckgaengig",
- *        scheduleUndoableDelete in utils/ux.js), laeuft mit dem Toast synchron.
+ *        scheduleUndoableDelete in utils/undo-delete.ts), laeuft mit dem Toast synchron.
  *        `scope` ist die Modul-Marke von VOR der Anfrage (`feedbackScope()`):
  *        gilt inzwischen ein anderes Modul, erscheint die Rueckmeldung nicht.
  *        `handle` bekommt `setMessage(text)`: der Satz eines stehenden Toasts
@@ -200,7 +200,7 @@ export function showToast(message: string, type: ToastType = 'default', duration
   const deadline = pausableDeadline(toast, dismiss, duration);
 
   // Wischen zum Verwerfen: die Geste samt ihrer zwei Fallen liegt in
-  // `wireSwipeToDismiss` (utils/ux.js), das CSS-Gegenstück ist das
+  // `wireSwipeToDismiss` (utils/swipe-dismiss.ts), das CSS-Gegenstück ist das
   // `touch-action: pan-y` auf `.toast`.
   wireSwipeToDismiss(toast, { onDismiss: dismiss });
 
@@ -253,7 +253,7 @@ export function feedbackScope(): number {
 }
 
 /**
- * Der Modulwechsel (router.js): stehende Rueckmeldungen enden, und jede Marke
+ * Der Modulwechsel (shell/router/render-page.ts): stehende Rueckmeldungen enden, und jede Marke
  * von vorher ist ab jetzt alt - auch die einer Quittung, die erst noch kommt.
  */
 export function endModuleFeedback(): void {
@@ -350,7 +350,7 @@ export function pausableDeadline(el: HTMLElement, onExpire: () => void, duration
     timer = setTimeout(expire, remaining);
   }
 
-  // Der Stapel weicht einer Flaeche (das Mehr-Blatt, utils/toast-placement.js):
+  // Der Stapel weicht einer Flaeche (das Mehr-Blatt, utils/toast-placement.ts):
   // solange der Toast nicht zu sehen ist, laeuft seine Frist nicht ab.
   el.addEventListener('toast:hold', () => hold('yield'));
   el.addEventListener('toast:release', () => release('yield'));

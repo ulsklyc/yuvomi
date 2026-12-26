@@ -3,7 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { collapseOut, expandIn, isImeComposing } from '/utils/ux.js';
+import { collapseOut, expandIn } from '/utils/collapse.ts';
+import { isImeComposing } from '/utils/tactile.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';

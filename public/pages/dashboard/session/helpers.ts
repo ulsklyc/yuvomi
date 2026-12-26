@@ -48,7 +48,7 @@ export function todayFingerprint(data: SessionData | null | undefined, cfg: Widg
 
 
 /**
- * Die faelligen Erinnerungen fuer das Heute-Blatt (utils/today-sheet.js).
+ * Die faelligen Erinnerungen fuer das Heute-Blatt (utils/today-sheet.ts).
  *
  * Derselbe Endpunkt, den die Glocke pollt - er filtert Herkuenfte schon nach
  * Modulrecht und Token-Scope (`mayTouchOrigin`), das Blatt waehlt daraus nur

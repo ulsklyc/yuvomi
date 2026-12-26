@@ -9,7 +9,7 @@
    geoeffnet wird.
    -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 .cat-list {
   list-style: none;
@@ -265,7 +265,7 @@
 }
 
 /* --------------------------------------------------------
-   Drag-and-Drop-Sortierung (SortableJS, /utils/sortable.js)
+   Drag-and-Drop-Sortierung (SortableJS, /utils/sortable.ts)
    Der Griff steht seit #2152 ganz rechts in der Endzone (DESIGN.md D10) und
    ist ein Button: `.row-action.list-row__drag` (list-row.css) gibt ihm Mass
    und Greifzone, die Pfeiltasten am fokussierten Griff sind der Tastaturpfad.
@@ -312,4 +312,4 @@
   .cat-add-form__scope .form-input,
   .cat-add-form--unified > .btn { width: 100%; }
 }
-} /* @layer legacy */
+} /* @layer components */

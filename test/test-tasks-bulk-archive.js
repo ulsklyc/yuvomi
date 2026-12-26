@@ -28,7 +28,7 @@ globalThis.localStorage = {
   clear: () => store.clear(),
 };
 /**
- * Gerade genug DOM fuer die Sammelaktions-Pille (utils/bulk-pill.js): sie baut
+ * Gerade genug DOM fuer die Sammelaktions-Pille (utils/bulk-pill.ts): sie baut
  * ihre Knoten per createElement und haengt sie per replaceChildren in die
  * Schicht. Die Schicht merkt sich, was zuletzt darin stand - daran liest der
  * Test ab, welche Kapseln die Aufgaben anbieten.

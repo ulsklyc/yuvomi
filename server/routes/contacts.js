@@ -12,7 +12,7 @@ import { uniqueKey } from '../utils/category-slug.js';
 import { composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.ts';
 import { CONTACT_PHONE_MAX_LENGTH } from '../../public/shared/contact-limits.ts';
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
-import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch } from '../services/birthdays.js';
+import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch, followContactBirthday } from '../services/birthdays.js';
 import { mayReadModule } from '../authorize/index.ts';
 import { activeAccountSql, isActiveAccount } from '../services/household-members.js';
 import { createHash } from 'node:crypto';
@@ -22,6 +22,7 @@ import {
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
 } from '../services/contact-identity.js';
 import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../services/contacts-fields.js';
+import { endResetLinksOnNewAddress } from '../services/password-reset.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -946,6 +947,10 @@ router.put('/:id', validateRequest(), (req, res) => {
       db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(vPhoto.value, id);
     }
 
+    if (contact.family_user_id && req.body.email !== undefined) {
+      endResetLinksOnNewAddress(db.get(), contact.family_user_id, contact.email, req.body.email);
+    }
+
     // Update scalar fields
     db.get().prepare(`
       UPDATE contacts
@@ -979,6 +984,8 @@ router.put('/:id', validateRequest(), (req, res) => {
       nameParts.provided ? nameParts.parts.nameSuffix : contact.name_suffix,
       id
     );
+    // An imported birthday takes the date over, in this request (#2124).
+    followContactBirthday(db.get(), id);
 
     // Replace phones (delete all, insert new). value_e164 additiv mitberechnen
     // (Phase 2), value bleibt der rohe Eingabewert.

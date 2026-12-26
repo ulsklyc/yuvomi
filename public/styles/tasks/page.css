@@ -1,0 +1,510 @@
+/* Part of tasks.css, which lists the parts in cascade order. */
+@layer pages {
+
+/* --------------------------------------------------------
+ * Modul-Akzent
+ * -------------------------------------------------------- */
+.tasks-page { --module-accent: var(--module-tasks); }
+
+.modal-panel__body--tasks-fit {
+  flex: 0 1 auto;
+}
+
+/* --------------------------------------------------------
+ * Seiten-Layout
+ * -------------------------------------------------------- */
+/* Full-bleed-Root (Issue #577): das frühere max-width/margin:auto lag um den
+ * Kopf herum, wodurch dessen Akzentstreifen in der Fläche endete. Die
+ * Content-Spalte entsteht jetzt über --page-inline-pad auf den direkten
+ * Kindern; das Chrome der Toolbar läuft bis zur Shell-Kante. */
+
+.tasks-body {
+  padding-inline: var(--page-inline-pad);
+  padding-top: var(--space-4);
+  /* Nur der eigene Abstand. Hier standen 96px „fuer den schwebenden FAB" -
+   * den rechnet die Shell laengst als Nachlauf (`--fab-tail`, dazu seit der
+   * Kopfregel mobil 2026-09-26 die Tab-Kapsel als `--nav-tail`, layout.css).
+   * Beides zusammen liess die letzte Aufgabe mobil 129px ueber der Kapsel
+   * enden statt direkt darueber. */
+  padding-bottom: var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .tasks-body {
+    padding-top: var(--space-8);
+  }
+}
+
+/* --------------------------------------------------------
+ * Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.ts)
+ *
+ * In der Liste und im Verlauf (#1550), nicht im Brett (tasks.js,
+ * syncViewChrome). Die Geometrie der Spalten gehoert der Shell (`.split-view`
+ * in layout.css); hier steht nur, was DIESE Seite dafuer mitbringen muss.
+ * -------------------------------------------------------- */
+
+/* Der Baustein steht in `.tasks-body`, und der polstert schon beide Kanten -
+ * die Detailspalte endet deshalb an ihm statt ein zweites Polster zu nehmen. */
+.tasks-split {
+  --split-view-end-pad: 0px;
+}
+
+/* UNTER DER SCHWELLE BLEIBT DIE LISTE IM BLOCKFLUSS. Die Shell legt
+ * `.split-view` als Flex-Spalte an (fuer Seiten mit eigenem Scrollport); hier
+ * scrollt `.app-content`, und ein Flex-Item ist ein eigener Formatierungs-
+ * kontext: die Aussenabstaende der ersten und letzten Gruppe kollabierten
+ * nicht mehr durch die Liste, und jede Zeile stand 8px tiefer (gemessen
+ * 1280x800, Liste 1329 -> 1353px). Ab der Schwelle gilt das Raster der Shell. */
+.tasks-page:not(.tasks-page--split) .tasks-split {
+  display: block;
+}
+
+/* DIE HOEHENKETTE DER SPALTENFORM. Aufgaben scrollt sonst als ganze Seite in
+ * `.app-content`; zwei Spalten, die jede fuer sich scrollen, brauchen aber
+ * eine feste Hoehe. Die Klasse setzt tasks.js (syncSplitHeight), sobald die
+ * Detailspalte steht - eine Container-Abfrage kann ihre eigene Wurzel nicht
+ * gestalten. Unter der Schwelle fehlt sie, und die Seite waechst wie bisher
+ * mit ihrem Inhalt (Kopf-Kollaps, Nachlauf ueber der Tab-Kapsel). */
+.tasks-page--split {
+  height: 100%;
+}
+
+.tasks-page--split > .tasks-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+/* DAS BRETT IN DER HOEHENKETTE (R24 S13, Critique G2-Aufgaben-P2-1). Traegt
+ * die Modulflaeche die Spaltenform, bleibt das Brett in ihr (tasks.js,
+ * syncSplitHeight): ohne Detailspalte ist `.split-view` die Flex-Spalte der
+ * Shell, und die Liste fuellt sie und scrollt selbst - wie in der Liste, nur
+ * ueber die volle Breite. So wechselt beim Umschalten nicht der Scrollport,
+ * und Liste -> Kanban ist ein Schnitt ohne Shift (vorher 0,0538). */
+.tasks-page--split:not(.app-page--list-detail) .split-view__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Das Bodenpolster wandert mit dem Scrollen in die Liste - als Summand der
+ * Scrollport-Rolle, die tasks.js dort in der Spaltenform setzt; den Nachlauf
+ * der Shell legt `.page-scrollport` darauf (layout.css). */
+.tasks-page--split .split-view__list {
+  --scrollport-pad: var(--space-6);
+}
+
+/* DIE LISTENBAHN ZEIGT IHREN MEHR-KNOPF (R18, D6). Bis 2026-10-16 stand hier
+ * `display: none` - aus der Zeit, als drei 44px-Knoepfe den Titel in der
+ * 420-520px-Bahn auf 116px quetschten. Seit R18 ist es EIN Knopf, und "nur
+ * im Detail" ist genau der versteckte Weg, den D6 ausschliesst. */
+
+/* Platzhalter, solange eine Aufgabe fuer die Spalte laedt (tasks.js,
+ * renderTaskPane) - erst nach 150ms, ein schneller Wechsel blinkt nicht. */
+.tasks-pane-skeleton {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+/* --------------------------------------------------------
+ * Header + Toolbar
+ * -------------------------------------------------------- */
+/* Gerüst (Shell, Titel, Actions, Bar-Zeile) geteilt via .page-toolbar in
+ * layout.css.
+ *
+ * KOPFREGEL MOBIL (2026-09-26, DESIGN.md): unter dem Large Title EINE Zeile
+ * mit Such-Icon, Ansicht, „Filter (n)" und EIN Werkzeugmenue - die Form der
+ * Dokumente, Kopf 114px. Die Filterzeile, die hier darunter stand (Chips, Knopf,
+ * Gruppierungswahl, Inline-Panel), ist ins Filterblatt gewandert: sie kostete
+ * mobil 54px unter einem 176px-Kopf, und die erste Aufgabe stand bei y=287
+ * (A3 P1-2). Am Desktop lief ihr Panel 1156px breit ueber einer 720px-Liste
+ * (A3 P2-8). */
+/* DIE SUCHE HAT KEINE MODULBREITE MEHR: Breite (`--page-search-width`) und
+ * Stelle (Center-Slot hinter dem Titel) traegt page-search.css fuer jeden
+ * Kopf (Re-Critique 2026-09-27, D4). Hier standen `max-width: 320px` und ab
+ * 1024px `flex-basis: 0` - beides lief seit der Shell-Regel ins Leere. */
+
+@media (max-width: 639px) {
+  /* Kompakter Kopf (Finish-Review Fundament-Phase): die Toolbar schob die
+   * erste Aufgabe unter die Falz. Eine Stufe weniger Vertikalraum je Naht. */
+  .tasks-body {
+    padding-top: var(--space-3);
+  }
+
+  /* DER ANSICHTS-UMSCHALTER VERLIERT SEIN LABEL (Label-Verlust-Regel,
+   * DESIGN.md). Mit Text misst das Segment mehr als die Haelfte der Zeile;
+   * als Icon-Paar passen Suche, Segment, „Filter (n)" und Menue in EINE
+   * Zeile unter den Large Title.
+   *
+   * Die Regel verlangt drei Dinge, und alle drei stehen hier: die Icon-Form
+   * DERSELBEN Familie (das Icon stand vorher schon neben dem Label, es bleibt
+   * nur allein zurueck), die Zielgroesse in BEIDEN Achsen, und der Zustand
+   * ueber getoente Flaeche - den traegt `.group-toggle__btn--active`
+   * unveraendert weiter. Der zugaengliche Name haengt nicht an dieser Regel:
+   * `aria-label` steht im Markup, nicht in dieser Media-Query. */
+  .group-toggle__label {
+    display: none;
+  }
+
+  /* Die Zielgroesse steht am TRAEGER unter seinem eigenen Namen, nicht unter
+   * einem Nachkommen-Selektor: der Guard sucht die Signatur des Label-Verlusts
+   * und dann den Traeger im selben At-Block. Ein
+   * `.group-toggle:not(...) .group-toggle__btn` haette dieselbe Wirkung und
+   * waere fuer ihn unsichtbar - und damit fuer jeden, der die Regel spaeter
+   * pruefen will. Die engere Naht des Ansichts-Umschalters steht ueber
+   * `.group-toggle--icons` (Regel weiter unten). */
+  .group-toggle__btn {
+    width: var(--target-base);
+    height: var(--target-base);
+    min-height: var(--target-base);
+    padding-inline: 0;
+  }
+
+}
+
+/* Gruppierungs-Toggle */
+.group-toggle {
+  display: flex;
+  background-color: var(--color-surface-3);
+  border-radius: var(--radius-sm);
+  padding: var(--space-0h);
+  gap: var(--space-0h);
+}
+
+.group-toggle__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: calc(var(--radius-sm) - 2px);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+  min-height: var(--target-lg);
+  cursor: pointer;
+}
+
+/* Die kompakte Hoehenklasse (niedrige Fenster) gilt fuer das Segment wie fuer
+ * den Chip: bis 2026-09-26 stand es als Gruppierungswahl neben den Filter-
+ * Chips in EINER Reihe, heute steht es im Kopf und in der Personenleiste des
+ * Verlaufs - neben Knoepfen derselben Klasse. Die Ruecknahme auf Touch folgt
+ * der Begruendung in filter-chip.css (§ kompakte Hoehenklasse). */
+/* `height` UND `min-height`, weil die Breitenklasse (max-width: 639px) dem Knopf
+ * ein festes `height: var(--target-base)` gibt - ein reines `min-height` hätte
+ * dagegen lautlos verloren, und bei 640x400 greifen BEIDE Klassen. */
+@media (max-height: 499px) {
+  .group-toggle__btn {
+    height: var(--target-md);
+    min-height: var(--target-md);
+  }
+}
+
+@media (max-height: 499px) and (hover: none) {
+  .group-toggle__btn {
+    height: var(--target-base);
+    min-height: var(--target-base);
+  }
+}
+
+/* Ein Segment-Label ist EINZEILIG oder gar nicht da: fuer Enge gibt es die
+ * Label-Verlust-Regel (Weglassen), nicht den Umbruch. Ohne nowrap brach
+ * „Kanban-Ansicht" am Bindestrich auf zwei Zeilen und streckte via
+ * align-items-Stretch ALLE Segmente auf 49px - das 55px-Well der Critique
+ * 2026-08-31 war in Wahrheit dieser eine Umbruch. */
+.group-toggle__label {
+  white-space: nowrap;
+}
+
+/* Das Icon steht neben dem Label, nicht statt seiner - solange Platz ist.
+ * Es ist der Teil, der bleibt, wenn das Label faellt (siehe die 640er-Regel). */
+.group-toggle__icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+
+.group-toggle__btn:hover:not(.group-toggle__btn--active) {
+  color: var(--color-text-primary);
+}
+
+/* Aktiv = erhabene Surface-Pille im Well, Modulton nur in der Tinte - dieselbe
+ * Segment-Sprache wie .segmented__item.is-active
+ * (Rezept: tokens.css, Abschnitt 6c). */
+.group-toggle__btn--active {
+  background-color: var(--seg-active-bg);
+  box-shadow: var(--seg-active-shadow);
+  color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-ink), var(--color-text-primary));
+}
+
+/* DER ANSICHTS-UMSCHALTER IM KOPF (D1, Critique 2026-10-16) ist das Kanon-
+ * Segment (`.segmented.segmented--icons`, panel.css) - Well, Pille, Hoehe und
+ * gleitende Kapsel kommen von dort. Hier steht nur, was ihm gehoert:
+ *
+ * SEIN LABEL ERST IN DER WIDE-KLASSE (>= 1440). Der Umschalter teilt sich
+ * seine Zeile mit Suche, Filter, dem Werkzeugmenue und am Desktop dem
+ * Primaerknopf. Mit Label misst er einzeilig rund 390px: gemessen (2026-08-
+ * 28/31) drueckte er den Kopf auf dem iPad hochkant von zwei auf drei Zeilen
+ * und schob ab 1024px den Primaerknopf ueber die Kante. Darunter stehen Icons
+ * mit aria-label/title.
+ *
+ * UND EIN WEG ZUR ANSICHT JE BREITE: unter 768px stehen Lupe, Filter und
+ * Menue in der Titelzeile (Kopfregel mobil 1a), und die traegt kein Segment -
+ * die Ansicht steht dort als Einfachauswahl im Werkzeugmenue (toolsMenuItems),
+ * der Umschalter ist ausgeblendet. Ab 768px umgekehrt (Vorbild Dokumente). */
+.tasks-view-toggle__label {
+  white-space: nowrap;
+}
+
+@media (max-width: 1439px) {
+  .tasks-view-toggle__label {
+    display: none;
+  }
+}
+
+/* ZEICHEN ODER WORT, NIE BEIDES (R24, Critique G0 P2-1). Ab 1440 stand das
+ * Segment als Zeichen + Wort - eine dritte Form neben dem Text-Segment des
+ * Kalenders und dem Zeichen-Segment der Dokumente. Wo das Wort Platz hat,
+ * steht es allein wie im Kalender; darunter bleibt das Zeichen. */
+@media (min-width: 1440px) {
+  .tasks-view-toggle .segmented__item > [data-lucide],
+  .tasks-view-toggle .segmented__item > svg {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .tasks-view-toggle {
+    display: none;
+  }
+}
+
+/* UND EIN WEG ZUM FILTER JE BREITE (#2425; DESIGN.md, Kopfregel mobil, Regel 3).
+ * Drei Knoepfe lassen dem Titel Breite minus 224px: bei 360px 136px, und
+ * "Aufgaben" braucht in Roboto 144, "Feladatok" 146, "Завдання" 152. Ist der
+ * Modul schmaler als 390px, steht der Filter deshalb im Werkzeugmenue, die Zahl
+ * aktiver Filter am "...", und die Zeile traegt die zwei Knoepfe der Regel 1a
+ * (Titel: Breite minus 172). Ab 390px bleibt der Knopf.
+ *
+ * Eine Abfrage an der Seitenwurzel, kein Viewport-Breakpoint: das ist ein Umbruch
+ * dieses Bauteils (tokens.css 11c). Nicht am Kopf selbst, dessen Innenmass ist
+ * 32px kleiner, und nicht an `module-surface`: den Namen traegt die Wurzel nur
+ * in Liste und Verlauf, das Brett braucht die Faltung genauso. Darum beide Namen
+ * (wie calendar.css). Sie schaltet beide Wege: ausserhalb sind Eintrag und Zahl per
+ * Basisregel aus, und tasks.js fragt nur, ob die Zahl steht. Der Kalender
+ * faltet seinen Filter bewusst nicht (R20 6c). */
+.tasks-page {
+  container: tasks-page / inline-size;
+}
+
+.tasks-page.app-page--list-detail {
+  container-name: module-surface tasks-page;
+}
+
+.tasks-toolbar .popover-menu__item[data-action="open-filters"],
+.tasks-toolbar .tasks-tools-btn__count {
+  display: none;
+}
+
+@container tasks-page (width < 390px) {
+  .tasks-toolbar .tasks-toolbar__filter {
+    display: none;
+  }
+
+  .tasks-toolbar .popover-menu__item[data-action="open-filters"] {
+    display: flex;
+  }
+
+  .tasks-toolbar .tasks-tools-btn__count {
+    display: block;
+  }
+
+  .tasks-toolbar .page-tools-btn {
+    position: relative;
+  }
+
+  /* Dieselbe Sprache wie `.page-filter-btn--active`: Modulton und Zahl. */
+  .tasks-toolbar .tasks-tools-btn--active {
+    color: var(--module-accent, var(--color-accent));
+  }
+}
+
+/* Der Filterknopf im Verlauf: Platz gehalten, Knopf weg (tasks.js
+ * `syncViewChrome`, Critique R24 G2-Aufgaben-P3-3). `visibility` nimmt ihn aus
+ * Zeiger, Tab-Folge und Baum, ohne dass Segment und Primaerknopf rutschen. */
+.tasks-toolbar .is-vacant {
+  visibility: hidden;
+}
+
+@media (min-width: 768px) {
+  .tasks-toolbar .popover-menu__group:has([data-view-choice]),
+  .tasks-toolbar .popover-menu__group:has([data-view-choice]) + .popover-menu__separator {
+    display: none;
+  }
+}
+
+/* EIN „..." OHNE EINTRAG STEHT NICHT DA (#3143). Ansicht (ab 768px) und Filter
+ * (ab 390px Modulbreite) stehen als eigene Knoepfe im Kopf. Wer nur lesen darf -
+ * ein gekoppeltes Wandtablett, `tasks: read` - hat im Menue sonst nichts: es
+ * ging als leerer Streifen auf. Gefragt wird das Menue selbst und nicht das
+ * Recht, damit ein spaeterer Lese-Eintrag den Knopf von allein zurueckholt. */
+@media (min-width: 768px) {
+  @container tasks-page (width >= 390px) {
+    .tasks-toolbar .page-tools-btn:not(:has(+ .popover-menu .popover-menu__item:not([data-view-choice], [data-action="open-filters"]))) {
+      display: none;
+    }
+  }
+}
+
+/* --------------------------------------------------------
+ * Filterblatt (utils/filter-sheet.ts)
+ * -------------------------------------------------------- */
+/* Basis, Aktiv-Zustand und Hoehenklasse von .filter-chip leben in der
+ * geteilten styles/filter-chip.css, Gruppen, Ueberschriften und die
+ * Chipreihe einer Achse (`.filter-panel__chips`) in layout.css - seit der
+ * Kalender dasselbe Blatt traegt (D2). Hier bleiben nur die gemerkten Sets. */
+
+/* Ein gemerktes Set ist eine Aktion („wende das an"), kein Zustand - deshalb
+ * gestrichelt statt getoent, ohne aria-pressed. */
+.filter-chip--recent {
+  border-style: dashed;
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+.filter-chip--recent:hover {
+  opacity: 1;
+  border-color: var(--module-accent, var(--color-accent));
+  color: var(--module-accent, var(--color-accent));
+}
+
+/* Die Gruppierungswahl im Blatt fuellt ihre Zeile: zwei gleich breite
+ * Haelften lesen sich als EINE Wahl zwischen zwei Dingen. */
+.tasks-group-mode {
+  display: flex;
+}
+
+.tasks-group-mode .segmented__item {
+  flex: 1 1 0;
+}
+
+/* --------------------------------------------------------
+ * Gruppen-Überschriften
+ * -------------------------------------------------------- */
+/* NUR NOCH DER ABSTAND ZUR NÄCHSTEN GRUPPE steht hier. Form, Lesemaß und die
+ * Stellung von Label und Zählstand kommen aus `.list-group` (list-row.css) -
+ * dieselbe Grammatik wie im Einkauf und im Vorrat.
+ *
+ * Was dabei ENTFALLEN ist und warum:
+ *
+ * - `.task-group__header` mit `justify-content: space-between`: die Zahl stand
+ *   an der rechten TRÄGERKANTE statt am Ende ihrer Überschrift. Auf 1280px
+ *   waren das 640px Abstand zum Gruppennamen. Genau diesen Befund hatte der
+ *   Einkauf am 2026-07-30 („las sich als unverbundener Wert"), und die geteilte
+ *   Regel trägt seine Antwort bereits (`.list-group__count`, margin-inline-start).
+ * - `.task-group__count` als Pille auf --color-surface-2: ein Zählstand ist
+ *   kein Zustand. Die Pille gab ihm das Gewicht eines Badges neben Chips, die
+ *   im selben Bild wirklich Zustände tragen.
+ * - `.task-group__title` in der Sentence-Case-Rolle: die Gruppenbeschriftung
+ *   ist app-weit Versalien (list-row.css, „zwei der drei Tabs hielten es so").
+ *   Aufgaben war der Ausreisser.
+ *
+ * Das Lesemaß liegt jetzt an `.list-group` und gilt für Kopf UND Träger aus
+ * einer Regel - vorher stand derselbe Wert zweimal da. */
+.task-group {
+  margin-bottom: var(--space-6);
+}
+
+/* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (R20, Re-Critique 2026-10-17 a6
+ * P2; Guide defer-rendering-heavy-content). Mit 200+ Aufgaben (18.000
+ * Knoten) kostete der Wechsel nach /tasks einen Frame von 815 ms bei 4x CPU,
+ * zum guten Teil Stil und Layout der Gruppen unter der Falz. Ab der zweiten
+ * Gruppe - die erste steht immer in der Falz - ueberspringt der Browser sie,
+ * bis sie in die Naehe kommen; `auto` merkt sich danach die echte Hoehe, der
+ * Bildlaufbalken springt nicht. Die Luft unter der Gruppe steht dort als
+ * Innenabstand: Paint-Containment schnitte den Schatten des Traegers an der
+ * Gruppenkante sonst ab. Ohne Unterstuetzung bleibt alles, wie es war. */
+@supports (content-visibility: auto) {
+  .task-group + .task-group {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 480px;
+    margin-bottom: 0;
+    padding-bottom: var(--space-6);
+  }
+}
+
+/* UND IN DER GRUPPE ERST AB ZEILE 20 (Critique R22, D4/D22). Die Gruppenregel
+ * oben laesst die erste Gruppe ganz stehen - eine Gruppe mit 150 Aufgaben
+ * ("Ohne Datum", eine Kategorie) rechnete jede ihrer Zeilen. Die ersten 19
+ * Zeilen jeder Gruppe stehen immer (sie sind die Falz), der Rest haelt als
+ * Platzhalter seine Content-Box: 64px unter 640px (seit R23, vorher 85), 80px darueber (gemessen mit
+ * Titel, Faelligkeit, Prioritaet und Kategorie: 84,6 mobil, 80 Tablet und
+ * 1920; 1280/1440 mit Detailspalte 100,6 - seit F4.8 traegt die schmale
+ * Bahn bis 27,5rem dafuer eine eigene Stufe, unten). Die Zeile ist selbst
+ * `overflow: hidden` (Wischbuehne, layout.css) - die Paint-Containment
+ * schneidet nichts ab, was nicht ohnehin geschnitten wird. Wer die Zeile
+ * umbaut, misst neu (test:frontend-audit). Neu gemessen R22 S9 nach dem
+ * 12px-Einzug mobil (S4) und der Metazeile unter dem Avatar (D17), 211
+ * Aufgaben: 84,6 mobil, 80 Tablet und 1920, 100,6 mit Detailspalte -
+ * unveraendert. R23 S8 (D13): mobil ohne Griff (Sortiermodus, list-row.css)
+ * hat der Titel 42px mehr und bricht seltener um - neu gemessen 63,8 statt
+ * 84,6 (10 von 11 Zeilen einzeilig); mit 85px zog der Aufbau die Gruppen
+ * hoch (Shift 0,0118 mobil bei 4x CPU). Tablet und Desktop unveraendert 80. */
+/* Dieselbe Content-Box traegt der Platzhalter einer Zeile, die beim ersten
+ * Aufbau erst nach dem Bild kommt (Critique R22-F, F2.1; utils/row-fill.ts,
+ * list-row.css) - ohne @supports, er gilt in jedem Browser. */
+.task-group .row-carrier {
+  --row-pending-size: 64px;
+}
+
+@media (min-width: 640px) {
+  .task-group .row-carrier {
+    --row-pending-size: 80px;
+  }
+}
+
+@supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+  .task-group .row-carrier > .swipe-row:nth-child(n+20) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 64px;
+  }
+
+  @media (min-width: 640px) {
+    .task-group .row-carrier > .swipe-row:nth-child(n+20) {
+      contain-intrinsic-size: auto none auto 80px;
+    }
+  }
+}
+
+/* DIE SCHMALE LISTENBAHN NEBEN DER DETAILSPALTE (Sammel-Ticket R22-F, F4.8).
+ * Ab 1280px teilt sich die Seite in Liste und Detail; die Bahn misst dann
+ * 420-520px, und bis ~440px bricht der Titel einer Aufgabe mit Personen in
+ * zwei Zeilen: Content-Box 100,6 statt 80px. Der Platzhalter blieb 80px -
+ * gemessen beim Nachzeichnen von `.row-pending` (Demo-Haushalt, 1280x800):
+ * 4 von 6 Zeilen 20,6px laenger, Sprung 82px. Die Frage gehoert der BAHN,
+ * nicht dem Fenster (Container `list-rows` an `.row-carrier`): bis 27,5rem
+ * ist die typische Zeile zweizeilig (1280: 7 von 11, 1350: 6 von 11), ab
+ * 446px einzeilig (1440: 9 von 11). Gesetzt an der Zeile und am
+ * Platzhalter selbst - ein Container fragt nur fuer seine Kinder. Unter
+ * 640px gilt die Telefonzeile (64px) und ihre eigene Rechnung. */
+@media (min-width: 640px) {
+  @container list-rows (max-width: 27.5rem) {
+    .task-group .row-carrier > .row-pending {
+      --row-pending-size: 101px;
+    }
+  }
+
+  @supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+    @container list-rows (max-width: 27.5rem) {
+      .task-group .row-carrier > .swipe-row:nth-child(n+20) {
+        contain-intrinsic-size: auto none auto 101px;
+      }
+    }
+  }
+}
+
+}

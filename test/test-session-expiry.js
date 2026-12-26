@@ -105,13 +105,13 @@ test('Sitzungsende waehrend die Anmeldeseite laedt: sie wird nicht ein zweites M
 });
 
 test('der Router reicht dem Listener seine Aufraeumfunktion, und es gibt keinen zweiten', () => {
-  // Der Listener steht in router-navigate.js; router.js gibt ihm
+  // Der Listener steht in router-navigate.js; router.ts gibt ihm
   // forgetSessionState() mit und haengt selbst keinen eigenen mehr an - zwei
   // Listener hiessen zwei Entscheidungen.
   const router = routerSource();
   const nav = readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8');
   assert.match(router, /createNavigate\(routerState, \{[^}]*\bforgetSessionState\b[^}]*\}\)/);
-  assert.equal(/addEventListener\(\s*'auth:expired'/.test(router), false, 'router.js haengt wieder einen eigenen Listener an');
+  assert.equal(/addEventListener\(\s*'auth:expired'/.test(router), false, 'router.ts haengt wieder einen eigenen Listener an');
   assert.equal(nav.match(/addEventListener\(\s*'auth:expired'/g)?.length, 1);
 });
 

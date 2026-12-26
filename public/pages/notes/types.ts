@@ -36,7 +36,7 @@ export interface NotesUser {
   role?: string;
 }
 
-/** The search field of the page head (utils/page-search.js). */
+/** The search field of the page head (utils/page-search.ts). */
 type PageSearch = ReturnType<typeof wirePageSearch>;
 
 /** The one state of the page: the data the grid shows, the filters and the module state of its parts. */

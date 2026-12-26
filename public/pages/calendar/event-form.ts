@@ -4,7 +4,8 @@
  */
 
 import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.ts';
-import { openModal as openSharedModal, closeModal, advancedSection, wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { advancedSection } from '/components/modal/advanced-section.ts';
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { shiftEndDateKey } from '/shared/date.ts';
@@ -586,7 +587,7 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
     attachment ? t('calendar.attachmentLabel') : null,
   ].filter(Boolean);
   try {
-    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics);
+    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics as string[]);
   } catch {
     return topics.join(', ');
   }

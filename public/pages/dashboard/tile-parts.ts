@@ -121,14 +121,14 @@ export function widgetHeader(widgetId: string, title: string, count: unknown, li
 }
 
 /* DER LEERZUSTAND EINER KACHEL IST DIE RUHIGE ZEILE DER APP (DW-P2-11; R22
- * D12, `cardEmptyRowHtml` aus utils/empty-state.js). Bis hierher trug jede
+ * D12, `cardEmptyRowHtml` aus utils/empty-state.ts). Bis hierher trug jede
  * leere Kachel eine Glyphe mit 60 % Deckkraft, einen Satz in Caption und einen
  * Akzent-Textknopf, der bei knapper Breite UNTER den Satz brach - Entsorgung
  * und Schnellzugriffe am Telefon, die Entsorgung auch bei 1440 und 1920. Das
  * Siegel im Kopf nennt die Kachel schon; die Zeile sagt nur noch, was fehlt,
  * und bietet am Ende den einen Weg dahin. `.widget__empty` bleibt die Klasse
  * des Traegers (Polster der Kachel, Sonden der Browser-Suiten). */
-/* Die Zeile baut utils/empty-state.js als String: als fremdes Markup ein Kind der Vorlage. */
+/* Die Zeile baut utils/empty-state.ts als String: als fremdes Markup ein Kind der Vorlage. */
 export function widgetEmpty(text: string, action: EmptyAction | null = null, widgetId = '') {
   return foreign(cardEmptyRowHtml(text, { action, className: 'widget__empty', id: action && widgetId ? `widget-empty-${widgetId}` : '' }));
 }

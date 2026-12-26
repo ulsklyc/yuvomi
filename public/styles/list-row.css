@@ -40,7 +40,7 @@
  * eine eigene Spalte mit `min-width: 0`, die Bedienung eine unschrumpfbare.
  */
 
-@layer legacy {
+@layer components {
 
 /* --------------------------------------------------------
  * Container
@@ -143,7 +143,7 @@
  * „Diese Liste hat eine Teilmenge, und für die gibt es eine Aktion." Der
  * Baustein heißt weiter `.list-bulkbar`, wohnt seit Etappe 5 aber in der
  * unteren Shell-Zone: Regel in layout.css bei `.toast`, Material in glass.css,
- * gesetzt über utils/bulk-pill.js. Dieselbe Bewegung, die der FAB mit #634
+ * gesetzt über utils/bulk-pill.ts. Dieselbe Bewegung, die der FAB mit #634
  * gemacht hat - der Knoten gehört inhaltlich zur Seite, aber nicht in ihren
  * Fluss.
  *
@@ -209,7 +209,7 @@
 }
 
 /* Der Winkel dreht im Takt der Zeilen, die darunter weg- oder aufklappen
- * (collapseOut()/expandIn() in utils/ux.js: --duration-lg, --ease-in-out). */
+ * (collapseOut()/expandIn() in utils/collapse.ts: --duration-lg, --ease-in-out). */
 .list-group__chevron {
   transition: transform var(--duration-lg) var(--ease-in-out);
 }
@@ -414,7 +414,7 @@
  *   Knopf IN der Zeile (Haken, Loeschen, Griff) druecke die Zeile sonst mit.
  *   Der Zeilentitel (`.u-row-title`) ist ausgenommen: er IST die Handlung der
  *   Zeile (Aufgabe oeffnen).
- * - Eine gezogene Wischzeile (`.swipe-row--swiping`, utils/swipe-row.js) sieht
+ * - Eine gezogene Wischzeile (`.swipe-row--swiping`, utils/swipe-row.ts) sieht
  *   nicht gedrueckt aus - der Finger schiebt, er tippt nicht.
  * - Zurueckgenommene Zeilen (erledigt, abgehakt, abgelegt, pausiert) behalten
  *   ihre Flaeche auch unter dem Druck - dieselbe Entscheidung wie fuer Hover
@@ -422,6 +422,10 @@
  *   Der Baustein hat (0,4,1) und schluege jede Zustandsregel.
  * Ohne `:has()` (untere Browser-Stufe) faellt die ganze Regel weg: kein
  * Druckbild, sonst nichts.
+ *
+ * ZWEI BLOECKE, EINE REGEL: Zeilen, deren Ruheflaeche in `@layer pages` steht
+ * (Uebersicht), stehen in einem zweiten Block am Ende dieses Blatts. Wer hier
+ * etwas aendert, aendert es dort mit (test:layer-pairs haelt beide gleich).
  * -------------------------------------------------------- */
 :is(
   a.list-row,
@@ -431,11 +435,6 @@
   .list-row__main--interactive,
   .shopping-item:not(.shopping-item--static),
   .task-card,
-  .today-cockpit-card[data-route],
-  .today-cockpit-card--group,
-  .today-cockpit__more--link,
-  .quick-link-tile,
-  .widget__link,
   .settings-shell__navigation-link,
   .settings-overview__row
 ):active:not(:has(:is(a, button, input, select, textarea, label, summary, [role="button"], [role="checkbox"], [role="switch"]):not(.u-row-title):active)):not(.swipe-row--swiping *):not([class*="--done"], [class*="--checked"], [class*="--archived"], [class*="--paused"], [class*="--inactive"], [class*="--completed"]) {
@@ -914,7 +913,7 @@
 }
 
 /* DER PLATZHALTER EINER ZEILE, DIE GLEICH NACHKOMMT (Critique R22-F, F2.1;
- * utils/row-fill.js). Der erste Aufbau einer langen Liste zeichnet nur die
+ * utils/row-fill.ts). Der erste Aufbau einer langen Liste zeichnet nur die
  * Zeilen im Bild, die uebrigen stehen bis zu ihrem Happen als leere Box in
  * der Hoehe ihrer Zeile: `--row-pending-size` ist dieselbe Content-Box, die
  * das Modul als `contain-intrinsic-size` fuehrt (Guard in
@@ -1071,4 +1070,24 @@
   background: var(--color-warning-light);
   color: var(--color-warning-ink);
 }
-} /* @layer legacy */
+} /* @layer components */
+
+/* THE SAME PRESS RULE FOR ROWS WHOSE RESTING SURFACE STANDS IN `@layer pages`.
+ * A page rule wins over every rule of `components`, whatever the specificity:
+ * `.today-cockpit-card { background: transparent }` would hide the press. Here
+ * the rule stands in the layer of its rivals and wins by specificity again.
+ * The tail behind `:is()` and the declarations are those of the shared rule above,
+ * word for word (test:layer-pairs): change both. */
+@layer pages {
+:is(
+  .today-cockpit-card[data-route],
+  .today-cockpit-card--group,
+  .today-cockpit__more--link,
+  .quick-link-tile,
+  .widget__link,
+  .birthday-item--today
+):active:not(:has(:is(a, button, input, select, textarea, label, summary, [role="button"], [role="checkbox"], [role="switch"]):not(.u-row-title):active)):not(.swipe-row--swiping *):not([class*="--done"], [class*="--checked"], [class*="--archived"], [class*="--paused"], [class*="--inactive"], [class*="--completed"]) {
+  background-color: var(--color-surface-hover);
+  transition-duration: var(--duration-2xs);
+}
+} /* @layer pages */

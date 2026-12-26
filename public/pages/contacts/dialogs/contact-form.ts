@@ -7,7 +7,7 @@ import type { MvKind, MvRow } from './form-parts.ts';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext, reportFieldErrors, beginModalOpen } from '/components/modal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
-import { closeDetailView } from '/components/detail-view.ts';
+import { closeDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { wireBirthDateField } from '/utils/birth-date.ts';

@@ -128,7 +128,7 @@ export const spec = {
     // A full week: a night shift from Sunday into Monday, early, late, a free day, the
     // extra on top of today's shift, a vacation (the stub at the top).
     'admin-week': { role: 'admin', stubs: WEEK },
-    // The other tabs (utils/schedule-tabs.js), opened by their address as a link does.
+    // The other tabs (utils/schedule-tabs.ts), opened by their address as a link does.
     // The shift types by time of day, all-day apart, and the custom fields below them.
     'admin-shifts': { role: 'admin', path: '/schedule/shifts' },
     // Patterns, overrides (three days of vacation folded into one row) and extras.

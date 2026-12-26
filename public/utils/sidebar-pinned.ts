@@ -2,7 +2,7 @@
  * DER GEPINNTE EINTRAG DER SEITENLEISTE - EINMAL, AUCH NACH DEM NEUAUFBAU (#2324).
  *
  * Die Einstellungen stehen nicht im Scroller `.nav-sidebar__items`, sondern als
- * Geschwister dahinter in der Sidebar-Spalte (Critique 2026-08-10, router.js
+ * Geschwister dahinter in der Sidebar-Spalte (Critique 2026-08-10, shell/router/app-shell.ts
  * `renderAppShell`): was nicht im Scroller liegt, scrollt nicht weg.
  *
  * `renderAppShell()` hob den Eintrag deshalb aus der Liste heraus.

@@ -547,7 +547,7 @@ test('R20: ohne Bild beginnt das Detail mit seinem Inhalt - kein Band, kein Plat
   recipes.fillRecipeDetail(mit, NATIVE_MIT_BILD);
   assert.equal(mit.childNodes[0].className, 'recipe-detail__hero');
 
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const thumb = readFileSync(new URL('../public/utils/recipe-thumb.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(thumb, /recipeBandEl|recipe-detail__band/, 'der Baustein des Bands ist weg');
   // Scheitert das Bild beim Laden, geht der Rahmen mit - ohne Ersatz.
@@ -559,7 +559,7 @@ test('R20: ohne Bild beginnt das Detail mit seinem Inhalt - kein Band, kein Plat
 
 
 test('R16: das Kopfbild beschneidet (3:2, cover) und verzerrt nicht', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/recipes.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];

@@ -5,7 +5,7 @@
     "server/check-backup.js",
     "server/utils/load-secrets-readonly.js",
     "setup.js",
-    "public/router.js",
+    "public/router.ts",
     "public/sw.js",
     "public/api.js",
     "public/i18n.js",
@@ -13,7 +13,7 @@
     "public/browser-floor.js",
     "public/static-page-title.js",
     "public/lucide-scope.js",
-    "public/pages/**/*.js",
+    "public/pages/*/index.ts",
     "test/test-*.js",
     "test/page-golden/*.js",
     "test/*.mjs",
@@ -29,6 +29,6 @@
     "test/**/*.{js,mjs}"
   ],
   "ignore": ["public/vendor/**", "test/fixtures/lint/**"],
-  "ignoreDependencies": ["oxlint", "dependency-cruiser", "@swc/core", "knip"],
+  "ignoreDependencies": ["oxlint", "dependency-cruiser", "@swc/core", "knip", "lucide", "pdfjs-dist"],
   "ignoreBinaries": ["jq"]
 }

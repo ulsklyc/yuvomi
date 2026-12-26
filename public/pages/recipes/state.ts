@@ -12,7 +12,7 @@ export const recipesMod: RecipesModuleState = {
   _stepperSeq: 0,
   /** Handle des geteilten Suchfelds (setValue/clear), gesetzt in render(). */
   _search: null,
-  /** Handle von Liste + Detail (utils/master-detail.js), gesetzt in render(). */
+  /** Handle von Liste + Detail (utils/master-detail.ts), gesetzt in render(). */
   _md: null,
   /** Das Rezept, das die Detailspalte zuletzt gezeichnet hat (renderRecipePane). */
   _paneId: null,

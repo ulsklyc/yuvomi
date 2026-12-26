@@ -20,7 +20,7 @@
 
 import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startHarness, openPage, gotoRoute, enterDashboardWall } from './document-guards-harness.js';
+import { SORTABLE_MODULE, startHarness, openPage, gotoRoute, enterDashboardWall } from './document-guards-harness.js';
 
 let harness;
 
@@ -727,14 +727,14 @@ test('Raster: Ziehen und Ablegen ordnet im dichten Raster weiter um', async () =
   await saveLayout(page, REORDERED);
   await gotoRoute(page, '/');
   await enterEditMode(page);
-  // Gezogen wird am Griff ueber SortableJS (DW-P2-3, utils/sortable.js) - mit
+  // Gezogen wird am Griff ueber SortableJS (DW-P2-3, utils/sortable.ts) - mit
   // echter Maus, denn der Baustein simuliert das Ziehen selbst (forceFallback)
   // und hoert auf Zeiger-, nicht auf HTML5-Drag-Ereignisse. Er wird erst im
   // Anpassen-Modus geladen: erst warten, bis er am Raster haengt.
-  await page.waitForFunction(async () => {
-    const { default: Sortable } = await import('/vendor/sortablejs/sortable.esm.min.js');
+  await page.waitForFunction(async (/** @type {string} */ path) => {
+    const { default: Sortable } = await import(path);
     return !!Sortable.get(document.getElementById('dashboard-widget-grid'));
-  }, { timeout: 10000 });
+  }, { timeout: 10000 }, SORTABLE_MODULE);
   const handle = await page.$('#dashboard-widget-grid [data-widget-id="notes"] [data-widget-drag-handle]');
   await handle.scrollIntoView();
   const from = await handle.boundingBox();

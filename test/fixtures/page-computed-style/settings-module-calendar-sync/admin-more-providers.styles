@@ -3094,39 +3094,48 @@ main#component-root
                               color: rgb(184, 0, 18)
                               font-size: 14px
                               line-height: 20.58px
-                            button#apple-connect-btn.btn.btn--primary
+                            div.settings-form-actions
                               display: flex
+                              box-sizing: border-box
                               min-width: auto
-                              min-height: 40px
-                              padding-top: 8px
-                              padding-right: 16px
-                              padding-bottom: 8px
-                              padding-left: 16px
-                              border-top-width: 0px
-                              border-right-width: 0px
-                              border-bottom-width: 0px
-                              border-left-width: 0px
-                              border-top-style: none
-                              border-right-style: none
-                              border-bottom-style: none
-                              border-left-style: none
-                              border-top-left-radius: 9999px
-                              border-top-right-radius: 9999px
-                              border-bottom-right-radius: 9999px
-                              border-bottom-left-radius: 9999px
-                              background-color: color(srgb 0.379294 0.206275 0.823059)
-                              box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
-                              justify-content: center
-                              align-items: center
+                              min-height: auto
+                              flex-wrap: wrap
+                              justify-content: flex-end
                               row-gap: 8px
                               column-gap: 8px
-                              color: rgb(255, 255, 255)
-                              font-size: 14px
-                              font-weight: 500
-                              line-height: 20.58px
-                              text-align: center
-                              white-space: nowrap
-                              cursor: pointer
+                              button#apple-connect-btn.btn.btn--primary
+                                display: flex
+                                min-width: auto
+                                min-height: 40px
+                                padding-top: 8px
+                                padding-right: 16px
+                                padding-bottom: 8px
+                                padding-left: 16px
+                                border-top-width: 0px
+                                border-right-width: 0px
+                                border-bottom-width: 0px
+                                border-left-width: 0px
+                                border-top-style: none
+                                border-right-style: none
+                                border-bottom-style: none
+                                border-left-style: none
+                                border-top-left-radius: 9999px
+                                border-top-right-radius: 9999px
+                                border-bottom-right-radius: 9999px
+                                border-bottom-left-radius: 9999px
+                                background-color: color(srgb 0.379294 0.206275 0.823059)
+                                box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+                                justify-content: center
+                                align-items: center
+                                row-gap: 8px
+                                column-gap: 8px
+                                color: rgb(255, 255, 255)
+                                font-size: 14px
+                                font-weight: 500
+                                line-height: 20.58px
+                                text-align: center
+                                white-space: nowrap
+                                cursor: pointer
               section.settings-section
                 box-sizing: border-box
                 margin-bottom: 24px

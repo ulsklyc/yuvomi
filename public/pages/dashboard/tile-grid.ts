@@ -38,7 +38,7 @@ export function calendarRowCap(size: string | null | undefined, limit: unknown) 
 /* DIE KACHEL SAGT AUS IHREN DATEN, WIE HOCH SIE IST (DW-P1-3, U1 b).
  *
  * Jeder Renderer beschreibt seinen Inhalt als Funktion der Groesse
- * (`model(size)` -> `contentSpanRows`, utils/dashboard-widgets.js): so viele
+ * (`model(size)` -> `contentSpanRows`, utils/dashboard-widgets.ts): so viele
  * Zeilen, wie die Daten hergeben und die Groesse erlaubt, oder die Hoehe seines
  * festen Aufbaus. Daraus wird die Zahl der Rasterspuren, die er belegt -
  * `data-span-rows` an seiner Wurzel, beim Zeichnen ausgerechnet, bevor das
@@ -104,6 +104,7 @@ export const TILE_PARTS = Object.freeze({
   familyFooter: 28.7,
   rewardsMember: 77.4,
   rewardsMemberCompact: 54.5,
+  rewardsTilesRow: 12,
   rewardsGap: 12,
   rewardsFooter: 52,
   rewardsMore: 19.1,
@@ -563,7 +564,7 @@ export function applyRowFill(grid: HTMLElement, { editing = false, columns: know
     for (const el of grid.children as HTMLCollectionOf<HTMLElement>) if (el.dataset?.fillShown) showFillRows(el, 0);
     return;
   }
-  // Packen und Fuellen: eine reine Rechnung (fillGridSpans, utils/dashboard-widgets.js).
+  // Packen und Fuellen: eine reine Rechnung (fillGridSpans, utils/dashboard-widgets.ts).
   const items = read0;
   const spans = fillGridSpans(items, columns) as Array<(typeof items)[number] & { col?: number }>; // fillGridSpans keeps each item's `el` and `col`; its JSDoc type leaves them out
   // Die Spalte breiter und gewachsener Kacheln steht fest: gleich frueh,

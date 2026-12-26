@@ -1,5 +1,6 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw } from '/utils/lit-draw.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import {
   PERSONAL_WEATHER_SCOPE as SCOPE,
@@ -8,9 +9,10 @@ import {
   openWeatherManual,
   readWeatherLocation,
   reportMissingWeatherPlace,
-  weatherLocationFieldsHtml,
+  weatherLocationFields,
 } from '/settings/weather-location.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
 type WeatherUser = NonNullable<Preferences['weather_user']>;
@@ -29,8 +31,7 @@ function renderPage(container: HTMLElement, prefs: Preferences, { admin = false 
   const providerIsOpenMeteo = prefs.weather_provider === 'open-meteo'
     || (!prefs.weather_provider && hasOwnLocation(wu));
   const own = hasOwnLocation(wu);
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.personalWeatherTitle')}</h2>
       <div class="settings-card">
@@ -42,14 +43,14 @@ function renderPage(container: HTMLElement, prefs: Preferences, { admin = false 
         </div>
 
         <form class="settings-form settings-form--compact" id="pweather-form" novalidate autocomplete="off">
-          ${weatherLocationFieldsHtml({
+          ${weatherLocationFields({
             scope: SCOPE,
             values: wu,
             autoLocateDisabled: !providerIsOpenMeteo,
           })}
           <div id="pweather-form-error" class="form-error" role="alert" hidden></div>
           <div class="settings-form-actions">
-            ${own ? `<button type="button" class="btn btn--secondary" id="pweather-reset-btn">${t('settings.personalWeatherUseHousehold')}</button>` : ''}
+            ${own ? html`<button type="button" class="btn btn--secondary" id="pweather-reset-btn">${t('settings.personalWeatherUseHousehold')}</button>` : nothing}
             <button type="submit" class="btn btn--primary">${t('settings.weatherSave')}</button>
           </div>
         </form>
@@ -57,10 +58,10 @@ function renderPage(container: HTMLElement, prefs: Preferences, { admin = false 
       ${/* WETTER AN ZWEI ORTEN, GEGENSEITIG VERWIESEN (R22, D13): der eigene
            Standort hier, der des Haushalts unter "Fotos und Wetter" - fuer
            Admins der Weg dorthin, wie beim Zyklus (personal-health.ts). */ ''}
-      ${admin ? `<p class="form-hint settings-group__footer" id="pweather-household">
-        ${esc(t('settings.weatherHouseholdLinkHint'))}
-        <a href="/settings/admin/integrations?section=admin-weather" id="pweather-household-link">${esc(t('settings.pageIntegrations'))}</a>
-      </p>` : ''}
+      ${admin ? html`<p class="form-hint settings-group__footer" id="pweather-household">
+        ${t('settings.weatherHouseholdLinkHint')}
+        <a href="/settings/admin/integrations?section=admin-weather" id="pweather-household-link">${t('settings.pageIntegrations')}</a>
+      </p>` : nothing}
     </section>
   `);
 }
@@ -92,7 +93,7 @@ function bindEvents(container: HTMLElement, user: SettingsUser | null | undefine
           auto_locate: location.auto_locate,
         },
       });
-      window.yuvomi?.showToast(t('settings.personalWeatherSaved'), 'success');
+      showToast(t('settings.personalWeatherSaved'), 'success');
       await render(container, { user });
     } catch (error) {
       errorElement.textContent = errorSentence(error, 'settings.preferenceSaveFailed');
@@ -105,10 +106,10 @@ function bindEvents(container: HTMLElement, user: SettingsUser | null | undefine
       await savePreferences({
         weather_user: { lat: null, lon: null, city: null, units: null, auto_locate: null },
       });
-      window.yuvomi?.showToast(t('settings.personalWeatherReset'), 'success');
+      showToast(t('settings.personalWeatherReset'), 'success');
       await render(container, { user });
     } catch (error) {
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     }
   });
 }
@@ -117,5 +118,4 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   const prefs = await getPreferences();
   renderPage(container, prefs, { admin: user?.role === 'admin' });
   bindEvents(container, user);
-  window.lucide?.createIcons({ el: container });
 }

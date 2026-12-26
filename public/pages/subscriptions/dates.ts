@@ -82,7 +82,7 @@ export function dueLabel(subscription: Subscription) {
   if (days === 1) return t('subscriptions.dueTomorrow');
   // UEBER EINEN MONAT DIE GROBE STUFE (R23 D11, Rest aus S7): "Faellig in
   // 140 Tagen" verlangte Kopfrechnen fuer eine Jahreszahlung. Wie jeder
-  // Abstand in der App (utils/date-format.js): bis 30 Tage genau, dann
+  // Abstand in der App (utils/date-format.ts): bis 30 Tage genau, dann
   // Wochen, Monate, Jahre - das Datum davor nennt den Tag.
   if (days > COUNTDOWN_EXACT_DAYS) return daysFromTodayText(days);
   return t('subscriptions.dueInDays', { count: days });

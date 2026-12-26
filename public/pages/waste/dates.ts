@@ -48,7 +48,7 @@ export function nearestOrdinalAnchorDateKey(ordinal: number, weekdayCode: string
  * dort nur "09.10.2026": ob das diese oder naechste Woche ist und an welchem
  * Tag die Tonne raus muss, rechnete man selbst.
  *
- * Seit R23 (D11) die Regel von utils/date-format.js: "in 6 Tagen" statt
+ * Seit R23 (D11) die Regel von utils/date-format.ts: "in 6 Tagen" statt
  * "6 Tage" (las sich wie eine Dauer), das Jahr nur ausserhalb des laufenden,
  * heute und morgen als Wort allein. Gerechnet auf den KEYS der Haushaltszone;
  * ein vergangener Tag traegt keinen Abstand.

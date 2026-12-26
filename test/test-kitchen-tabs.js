@@ -69,12 +69,12 @@ test('isKitchenRoute: lehnt Nicht-Kitchen-Routen ab', () => {
 });
 
 // --------------------------------------------------------
-// Der geteilte Auswahl-Indikator (utils/segment-indicator.js, Re-Critique
+// Der geteilte Auswahl-Indikator (utils/segment-indicator.ts, Re-Critique
 // 2026-09-27, A1 P2-2): EINE Auswahl-Bewegung fuer jede Segment-Leiste, aus
 // kitchen-tabs.js herausgeloest.
 // --------------------------------------------------------
-import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const readSrc = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const seg = await import('../public/utils/segment-indicator.ts');

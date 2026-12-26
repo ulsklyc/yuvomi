@@ -2,13 +2,16 @@
  * The content of a settings leaf: its sections, the skeleton while they load, and their reveal in order.
  */
 import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { renderSkeletonList, placeSkeletonUntilContent } from '/utils/skeleton.ts';
 import { createRetryState } from '../components.ts';
 import { watchLeafForms } from '../dirty-guard.ts';
 import { settingsSheetSections, type SettingsDomain, type SettingsLeaf, type SettingsSection, type SettingsUser } from '../registry.ts';
 import { hydrateIcons } from './common.ts';
-import { createBreadcrumb, createLeafHeader, createModuleStatus } from './leaf-header.ts';
-import { revealSettingsOption, sheetSectionId, revealSheetSection, createSheetJump, syncJumpLabels } from './reveal.ts';
+import { breadcrumb, leafHeader, moduleStatus } from './leaf-header.ts';
+import { revealSettingsOption, sheetSectionId, revealSheetSection, sheetJump, wireSheetJump, syncJumpLabels } from './reveal.ts';
 
 // Below this threshold a leaf feels instant; a skeleton would only flash there.
 const SKELETON_DELAY_MS = 120;
@@ -87,87 +90,56 @@ export async function renderLeafContent(content: HTMLElement, leaf: SettingsLeaf
   // gesture (S3) takes it from nobody.
   const page = content.closest('.settings-page');
   const quiet = !page?.contains(document.activeElement);
-  // The mobile way back is not here, but in the sticky head (renderToolbar): as a
-  // text link in the content it scrolled away with the content.
-  const breadcrumb = createBreadcrumb(domain, leaf);
-
-  // The leaf header is rendered centrally from the registry (prio 5/B1): the
-  // sections deliver only content now.
-  const header = createLeafHeader(leaf, user);
-  const heading = header.querySelector<HTMLElement>('.settings-leaf-header__title')!;
-
-  const leafContainer = document.createElement('div');
-  leafContainer.className = 'settings-leaf';
   // THE LEAF CHANGE FADES (R14, A7 P3): it used to cut hard, while every other
   // change in the app cross-faded. Only a CHANGE counts - the first build comes
   // with the page fade of the router. The new nodes carry the class, so the
-  // animation runs anew on each change (settings.css).
+  // animation runs anew on each change (settings-shell.css).
   const swapping = Boolean(content.querySelector(':scope > .settings-leaf'));
-  content.replaceChildren(breadcrumb, header, leafContainer);
-  if (swapping) {
-    for (const node of [header, leafContainer]) node.classList.add('settings-sheet-enter');
-  }
-
   const sections = settingsSheetSections(leaf, user);
+  const scopes = ['mine', 'household']
+    .map((scope) => ({ scope, inScope: sections.filter((section) => section.scope === scope) }))
+    .filter(({ inScope }) => inScope.length);
   // SCOPE HEADINGS ONLY WHERE THERE ARE TWO SCOPES (R19, Critique 2026-10-16:
   // "stacked headings"). A module sheet with only ONE scope still carried them -
   // "For the household" above "Meal plan" above "Visible meals": three heads, of
   // which the top one distinguished nothing. Whether a sheet belongs entirely to
   // the household is already said by the status line above it.
   const scoped = Boolean(leaf.module) && new Set(sections.map((section) => section.scope)).size > 1;
-  const status = createModuleStatus(leaf, user);
-  if (status) leafContainer.appendChild(status);
-  // Jump marks (R16): only in sheets with more than three sections.
-  if (!heading.id) heading.id = `settings-sheet-title-${leaf.id}`;
-  const jump = createSheetJump(leaf, user, leafContainer, heading.id);
-  if (jump) {
-    // The marks take their names from the headings of the sections, and those only
-    // appear after loading: until then the row keeps its place without briefly
-    // showing the fallback name (settings.css).
-    jump.classList.add('settings-sheet-jump--pending');
-    leafContainer.appendChild(jump);
-    // The marks name what is in the sheet - on mobile they replace the description
-    // in the header (settings.css, `.settings-leaf-header--jump`).
-    header.classList.add('settings-leaf-header--jump');
-  }
+  const headingId = `settings-sheet-title-${leaf.id}`;
 
-  const hosts: Array<[HTMLDivElement, SettingsSection]> = [];
-  for (const scope of ['mine', 'household']) {
-    const inScope = sections.filter((section) => section.scope === scope);
-    if (!inScope.length) continue;
-    let parent: HTMLElement = leafContainer;
-    if (scoped) {
-      const group = document.createElement('section');
-      group.className = `settings-scope settings-scope--${scope}`;
-      const title = document.createElement('h2');
-      title.className = 'settings-scope__title';
-      title.id = `settings-scope-${leaf.id}-${scope}`;
-      title.textContent = t(scope === 'mine' ? 'settings.scopeMine' : 'settings.scopeHousehold');
-      group.setAttribute('aria-labelledby', title.id);
-      group.dataset.pending = '';
-      group.appendChild(title);
-      leafContainer.appendChild(group);
-      parent = group;
-    }
-    for (const section of inScope) {
-      const host = document.createElement('div');
-      host.className = 'settings-sheet-section';
-      host.id = sheetSectionId(section.id);
-      host.dataset.sectionId = section.id;
-      host.dataset.pending = '';
-      if (section.props?.part) host.dataset.part = section.props.part;
-      parent.appendChild(host);
-      hosts.push([host, section]);
-    }
-  }
+  const carriers = (inScope: readonly SettingsSection[]): Markup => html`${inScope.map((section) => html`<div class="settings-sheet-section"
+    id="${sheetSectionId(section.id)}" data-section-id="${section.id}" data-part=${section.props?.part || nothing} data-pending></div>`)}`;
+  const scopeBlock = (scope: string, inScope: readonly SettingsSection[]): Markup => {
+    const titleId = `settings-scope-${leaf.id}-${scope}`;
+    return html`<section class="settings-scope settings-scope--${scope}" aria-labelledby="${titleId}" data-pending
+      ><h2 class="settings-scope__title" id="${titleId}">${t(scope === 'mine' ? 'settings.scopeMine' : 'settings.scopeHousehold')}</h2
+      >${carriers(inScope)}</section>`;
+  };
 
+  // The mobile way back is not here, but in the sticky head (renderToolbar): as a
+  // text link in the content it scrolled away with the content.
+  // The leaf header is rendered centrally from the registry (prio 5/B1): the
+  // sections deliver only content now.
   // The leaf change loads modules and then their data. aria-busy applies at once;
   // the skeleton comes only after a short delay, so that a leaf from the module
   // cache does not flash briefly.
+  draw(content, html`${breadcrumb(domain, leaf)}${leafHeader(leaf, user, headingId, swapping)
+  }<div class="settings-leaf${swapping ? ' settings-sheet-enter' : ''}" aria-busy="true"
+    >${moduleStatus(leaf, user)}${sheetJump(leaf, user, headingId)
+    }${scopes.map(({ scope, inScope }) => (scoped ? scopeBlock(scope, inScope) : carriers(inScope)))}</div>`);
+  const heading = content.querySelector<HTMLElement>('.settings-leaf-header__title')!;
+  const leafContainer = content.querySelector<HTMLElement>(':scope > .settings-leaf')!;
+  const jump = leafContainer.querySelector<HTMLElement>('.settings-sheet-jump');
+  wireSheetJump(leafContainer);
+
+  // The carriers stand in the order the scopes were drawn.
+  const drawn = scopes.flatMap(({ inScope }) => inScope);
+  const hosts = [...leafContainer.querySelectorAll<HTMLElement>('.settings-sheet-section')]
+    .map((host, at): [HTMLElement, SettingsSection] => [host, drawn[at]]);
+
   // The skeleton clears itself as soon as a section has content - also when the
   // section hangs its content BEHIND the skeleton instead of replacing the carrier
   // (critique R19, placeSkeletonUntilContent).
-  leafContainer.setAttribute('aria-busy', 'true');
   const reveal = revealSectionsInOrder(hosts.map(([host]) => host), leafContainer);
   const skeletonTimer = setTimeout(reveal.placeSkeleton, SKELETON_DELAY_MS);
 
@@ -215,7 +187,7 @@ export async function renderLeafContent(content: HTMLElement, leaf: SettingsLeaf
  * finished section pushed the ones below it away (cold start on mobile: members
  * CLS 0.25, calendar 0.53, health 0.20; desktop calendar 0.13). Now a carrier lies
  * there until its render() is done AND all carriers above it stand, outside the
- * flow (`[data-pending]`, settings.css: absolute, invisible, full width - it
+ * flow (`[data-pending]`, settings-shell.css: absolute, invisible, full width - it
  * measures itself during the build as it does in the flow). Appearing can thus
  * only be what lies under everything visible, and nothing visible moves.
  * A scope block follows its first carrier. The skeleton stands at the edge to the

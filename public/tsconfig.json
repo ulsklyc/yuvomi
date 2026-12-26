@@ -6,11 +6,12 @@
     "lib": ["esnext", "dom", "dom.iterable", "webworker"],
     "types": [],
     "allowJs": true, "checkJs": true, "strict": true, "noEmit": true, "incremental": false, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true, "skipLibCheck": true,
-    "paths": { "/*": ["./*"] }
+    "paths": { "/vendor/pdfjs/pdf.min.mjs": ["../node_modules/pdfjs-dist/legacy/build/pdf.d.mts"], "/*": ["./*"] }
   },
   "include": ["./**/*", "../types/**/*.d.ts"],
   "exclude": [
     "./vendor/**",
+    "./sw.js",
     "./browser-floor.js", "./night-hours.js", "./theme-init.js", "./lang-init.js",
     "./static-page-title.js", "./boot-fetch.js", "./lucide-scope.js"
   ]

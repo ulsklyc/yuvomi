@@ -3,7 +3,7 @@
  */
 
 import { beginRowFill, drawRowIcons } from '/utils/row-fill.ts';
-import { stagger, drawIconsInSightOrder } from '/utils/ux.js';
+import { stagger, drawIconsInSightOrder } from '/utils/stagger.ts';
 import { maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
@@ -30,7 +30,7 @@ import type { Task } from '../types.ts';
  * @param {string} groupMode
  * @param {(items: object[], render: (task: object) => Markup) => Markup | Markup[]} [rowsMarkup]
  *   baut die Zeilen einer Gruppe - der erste Aufbau setzt dort Platzhalter
- *   (utils/row-fill.js, Critique R22-F F2.1)
+ *   (utils/row-fill.ts, Critique R22-F F2.1)
  */
 export function renderTaskGroups(tasks: Task[], groupMode: string, rowsMarkup: RowsMarkup = (items, render) => items.map(render)): Markup {
   if (!tasks.length) {
@@ -109,7 +109,7 @@ type RowsMarkup = (items: Task[], render: (task: Task) => Markup) => Markup | Ma
 
 /**
  * The rows of the first build through row-fill: placeholders in their height
- * (markup strings of utils/row-fill.js, entering as foreign markup), each
+ * (markup strings of utils/row-fill.ts, entering as foreign markup), each
  * filled later with the nodes of its drawn row. Every later build draws whole.
  */
 function filledRows(fill: ReturnType<typeof beginRowFill>, doc: Document): RowsMarkup {
@@ -133,7 +133,7 @@ const ICON_ROWS_NOW = 30;
  * (210 ms bei 4x CPU). Die ersten ICON_ROWS_NOW Zeilen - der Bildschirm und
  * mehr - bekommen ihre Zeichen sofort, der Rest danach in Happen je Task.
  * Seit R22 (D22) je ZEILE statt je Gruppe und als geteilter Baustein
- * (`drawIconsInSightOrder`, utils/ux.js): eine Gruppe mit 120 Aufgaben war
+ * (`drawIconsInSightOrder`, utils/stagger.ts): eine Gruppe mit 120 Aufgaben war
  * sonst ein einziger Happen im Frame des Wechsels.
  */
 function drawTaskIcons(listEl: HTMLElement) {
@@ -188,7 +188,7 @@ export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {
   const orderBefore = mdRowIds(listEl);
   // DER ERSTE AUFBAU ZEICHNET NUR, WAS IM BILD STEHT (Critique R22-F, F2.1):
   // jede andere Zeile steht als Platzhalter in ihrer Hoehe und kommt in
-  // Happen nach (utils/row-fill.js). Mobil 4x CPU, 261 Aufgaben: der Frame des
+  // Happen nach (utils/row-fill.ts). Mobil 4x CPU, 261 Aufgaben: der Frame des
   // Wechsels hielt das alte Bild 276 ms. Jeder spaetere Aufbau zeichnet ganz.
   const fill = beginRowFill(listEl, { group: '.task-group' });
   // `icons: false`: die Zeichen kommen in Sicht-Reihenfolge (drawTaskIcons,

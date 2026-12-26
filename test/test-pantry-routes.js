@@ -1015,3 +1015,144 @@ test('#1891: take and undo are pantry writes, so pantry read gets 403 on both ax
     assert.equal(tokenAllows(['pantry:write'], token.moduleKey, token.access), true, path);
   }
 });
+
+// --------------------------------------------------------------------------
+// Optimistic concurrency for PATCH /pantry/:id (#3388)
+// --------------------------------------------------------------------------
+
+test('#3388: every batch write increments version, and GET /pantry carries it', async () => {
+  const { takeIngredientsFromPantry } = await import('../server/services/pantry-take.js');
+  const created = await call('POST', '/pantry', { name: 'Haferflocken', quantity: 500, unit: 'g', location_id: 1 });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.version, 1, 'a new batch starts at version 1');
+  const id = created.body.data.id;
+
+  // Empty PATCH changes nothing and keeps version.
+  const noop = await call('PATCH', `/pantry/${id}`, {});
+  assert.equal(noop.status, 200);
+  assert.equal(noop.body.data.version, 1);
+
+  // PATCH with matching expected_version writes and increments version.
+  const patched = await call('PATCH', `/pantry/${id}`, { quantity: 400, expected_version: 1 });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.body.data.version, 2);
+
+  // Take increments version (even when hitting 0, or already at 0).
+  const took = await call('POST', `/pantry/${id}/take`, { amount: 30 });
+  assert.equal(took.status, 200);
+  assert.equal(took.body.data.version, 3);
+
+  // Take undo increments version.
+  const undone = await call('POST', `/pantry/${id}/take/undo`, { amount: 30 });
+  assert.equal(undone.status, 200);
+  assert.equal(undone.body.data.version, 4);
+
+  // PUT increments version.
+  const put = await call('PUT', `/pantry/${id}`, { name: 'Haferflocken', quantity: 450, unit: 'g', location_id: 1, category: 'Sonstiges' });
+  assert.equal(put.status, 200);
+  assert.equal(put.body.data.version, 5);
+
+  // Recipe take-from-pantry and its undo increment version.
+  const recipeTake = takeIngredientsFromPantry(db, [
+    { name: 'Haferflocken', quantity: '50 g', pantry_product_id: created.body.data.product_id },
+  ]);
+  assert.equal(itemRow(id).version, 6);
+  const recipeUndo = await call('POST', '/pantry/take/undo', { changes: recipeTake.changes });
+  assert.equal(recipeUndo.status, 200);
+  assert.equal(itemRow(id).version, 7);
+
+  // Shopping import merge and undo increment version.
+  const list = await call('POST', '/shopping', { name: 'Vorrat-Version' });
+  const listId = list.body.data.id;
+  const sItem = await call('POST', `/shopping/${listId}/items`, { name: 'Haferflocken', quantity: '100 g', category: 'Sonstiges' });
+  await call('PATCH', `/shopping/items/${sItem.body.data.id}`, { is_checked: 1 });
+  const imported = await call('POST', '/pantry/import-shopping', {
+    list_id: listId,
+    items: [{ shopping_item_id: sItem.body.data.id, quantity: 100, unit: 'g', location_id: 1 }],
+  });
+  assert.equal(imported.status, 200);
+  assert.equal(imported.body.data.merged, 1);
+  assert.equal(itemRow(id).version, 8);
+  const importUndo = await call('POST', '/pantry/import-shopping/undo', { changes: imported.body.data.changes });
+  assert.equal(importUndo.status, 200);
+  assert.equal(itemRow(id).version, 9);
+
+  // GET /pantry includes version and matches PantryListResponse.
+  const listRes = await call('GET', '/pantry');
+  assert.equal(listRes.status, 200);
+  const errors = validate({ $ref: '#/components/schemas/PantryListResponse' }, listRes.body);
+  assert.equal(errors.length, 0, `GET /pantry matches PantryListResponse: ${errors.join('; ')}`);
+  assert.equal(listRes.body.data.find((/** @type {any} */ i) => i.id === id)?.version, 9);
+});
+
+test('#3388: PATCH /pantry/:id refuses stale expected_version with 409 and current batch, also after ABA', async () => {
+  const item = await butter(250);
+  assert.equal(item.version, 1);
+
+  // ABA: another device takes 30 and puts 30 back (stock is 250 again, version is 3).
+  await call('POST', `/pantry/${item.id}/take`, { amount: 30 });
+  await call('POST', `/pantry/${item.id}/take/undo`, { amount: 30 });
+  assert.equal(itemRow(item.id).quantity, 250);
+  assert.equal(itemRow(item.id).version, 3);
+
+  // A late or parked PATCH carrying version 1 is refused with 409 and the current batch.
+  const conflict = await call('PATCH', `/pantry/${item.id}`, { quantity: 150, expected_version: 1 });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.body.code, 409);
+  assert.equal(conflict.body.reason, 'pantry_item_changed');
+  assert.equal(conflict.body.data.id, item.id);
+  assert.equal(conflict.body.data.quantity, 250);
+  assert.equal(conflict.body.data.version, 3);
+  assert.equal(itemRow(item.id).quantity, 250, 'the refused write left the row untouched');
+  assert.equal(itemRow(item.id).version, 3);
+
+  // Stale expected_version with no other fields still answers 409.
+  const noopConflict = await call('PATCH', `/pantry/${item.id}`, { expected_version: 1 });
+  assert.equal(noopConflict.status, 409);
+  assert.equal(noopConflict.body.reason, 'pantry_item_changed');
+
+  // Matching expected_version succeeds.
+  const ok = await call('PATCH', `/pantry/${item.id}`, { quantity: 150, expected_version: 3 });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.data.quantity, 150);
+  assert.equal(ok.body.data.version, 4);
+
+  // Omitting expected_version stays backwards-compatible (e.g. iOS client).
+  const legacy = await call('PATCH', `/pantry/${item.id}`, { quantity: 100 });
+  assert.equal(legacy.status, 200);
+  assert.equal(legacy.body.data.quantity, 100);
+  assert.equal(legacy.body.data.version, 5);
+});
+
+test('#3388: invalid expected_version is refused by the OpenAPI schema with 400 before 404/409', async () => {
+  const item = await butter(250);
+  for (const bad of [0, -1, 1.5, '1', null, true]) {
+    for (const id of [item.id, 999999]) {
+      const r = await call('PATCH', `/pantry/${id}`, { quantity: 150, expected_version: bad });
+      assert.equal(r.status, 400, `id=${id} expected_version=${JSON.stringify(bad)}`);
+      assert.equal(r.body.reason, 'validation');
+      assert.equal(r.body.fields[0].path, 'body/expected_version');
+    }
+  }
+  assert.equal(itemRow(item.id).quantity, 250);
+  assert.equal(itemRow(item.id).version, 1);
+});
+
+test('#3388: migration 297 adds version DEFAULT 1 to existing batches and is idempotent', async () => {
+  const { openSchemaDb, migrateTo } = await import('./helpers/schema-db.js');
+  const legacy = openSchemaDb({ upTo: 296 });
+  try {
+    legacy.prepare("INSERT INTO pantry_items (name, quantity, unit, category) VALUES ('Alt', 2, 'pcs', 'Sonstiges')").run();
+    assert.equal(legacy.prepare('PRAGMA table_info(pantry_items)').all().some((/** @type {any} */ c) => c.name === 'version'), false);
+    migrateTo(legacy, 297);
+    const row = /** @type {any} */ (legacy.prepare("SELECT version FROM pantry_items WHERE name = 'Alt'").get());
+    assert.equal(row.version, 1);
+    const m297 = dbmod.MIGRATIONS.find((/** @type {any} */ m) => m.version === 297);
+    assert.ok(m297 && typeof m297.up === 'function', 'migration 297 is registered with an up() function');
+    assert.doesNotThrow(() => {
+      if (typeof m297.up === 'function') m297.up(/** @type {any} */ (legacy));
+    }, 'running migration 297 again is a no-op');
+  } finally {
+    legacy.close();
+  }
+});

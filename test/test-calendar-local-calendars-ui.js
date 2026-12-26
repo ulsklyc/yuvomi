@@ -220,6 +220,116 @@ test('deleting a calendar names the iCloud upload only while the default calenda
   }
 });
 
+// #3133: the dialog that asks what happens to the events. The manager opens it
+// over itself; this drives it the way the user does, on stand-ins for the
+// controls it wires up.
+/**
+ * @typedef {object} DeleteDialog
+ * @property {string} content
+ * @property {(panel: { querySelector: (selector: string) => unknown }) => void} onSave
+ */
+
+/**
+ * @typedef {object} DeleteChoiceHandles
+ * @property {string} content
+ * @property {{ hidden: boolean }} hint
+ * @property {(mode: string) => void} choose
+ * @property {(id: number) => void} pick
+ */
+
+/** A form control with the one event the dialog listens for. */
+function control(value = '', checked = false) {
+  /** @type {Record<string, () => void>} */
+  const listeners = {};
+  return {
+    value,
+    checked,
+    disabled: false,
+    addEventListener(/** @type {string} */ type, /** @type {() => void} */ handler) { listeners[type] = handler; },
+    change() { listeners.change?.(); },
+  };
+}
+
+/**
+ * @param {{ uploads: boolean }} options  whether the default calendar uploads to iCloud
+ * @param {(handles: DeleteChoiceHandles) => void} run
+ */
+async function withDeleteChoice({ uploads }, run) {
+  const served = [
+    { id: 1, name: 'Yuvomi', color: '#007AFF', is_default: true, uploads_to_icloud: uploads, event_count: 0 },
+    { id: 2, name: 'School', color: '#336699', is_default: false, uploads_to_icloud: false, event_count: 3 },
+    { id: 3, name: 'Work', color: '#112233', is_default: false, uploads_to_icloud: false, event_count: 0 },
+  ];
+  const host = /** @type {{ __openModal?: (options: DeleteDialog) => void }} */ (/** @type {unknown} */ (globalThis));
+  const previousOpen = host.__openModal;
+  try {
+    await withManager({ get: async () => ({ data: served }) }, async ({ click, asks }) => {
+      await click('calendar-delete');
+      /** @type {DeleteDialog[]} */
+      const dialogs = [];
+      host.__openModal = (options) => { dialogs.push(options); };
+      void asks[asks.length - 1]();
+      const [dialog] = dialogs;
+      const radios = [control('move', true), control('delete')];
+      const select = control('1');
+      const hint = { hidden: false };
+      const form = { ...control(), querySelectorAll: () => radios };
+      /** @type {Record<string, unknown>} */
+      const parts = {
+        '#local-calendar-delete-form': form,
+        '#local-calendar-delete-target': select,
+        '#local-calendar-delete-icloud-hint': hint,
+      };
+      dialog.onSave({ querySelector: (selector) => parts[selector] ?? control() });
+      const choose = (/** @type {string} */ mode) => {
+        for (const radio of radios) radio.checked = radio.value === mode;
+        radios.find((radio) => radio.checked)?.change();
+      };
+      const pick = (/** @type {number} */ id) => { select.value = String(id); select.change(); };
+      run({ content: dialog.content, hint, choose, pick });
+    });
+  } finally {
+    if (previousOpen === undefined) delete host.__openModal; else host.__openModal = previousOpen;
+  }
+}
+
+test('the delete choice says that events you may not delete move to the default calendar (#3133)', async () => {
+  await withDeleteChoice({ uploads: false }, ({ content }) => {
+    // Stated as a rule, without a count: a count would tell how many private events of others sit here.
+    assert.match(content, /<p[^>]*id="local-calendar-delete-kept-hint"[^>]*>calendar\.localCalendarDeleteKeptHint<\/p>/);
+    assert.match(content, /<input[^>]*value="delete"[^>]*aria-describedby="local-calendar-delete-kept-hint"/);
+  });
+});
+
+test('the move target select has an accessible name (#3133)', async () => {
+  await withDeleteChoice({ uploads: false }, ({ content }) => {
+    const labelledBy = content.match(/<select[^>]*aria-labelledby="([^"]+)"/)?.[1];
+    assert.ok(labelledBy, 'the select names the element that labels it');
+    assert.match(content, new RegExp(`id="${labelledBy}"[^>]*>calendar\\.localCalendarDeleteMoveLabel<`));
+  });
+});
+
+test('the iCloud hint of the delete choice follows the action and the target (#3133)', async () => {
+  await withDeleteChoice({ uploads: true }, ({ content, hint, choose, pick }) => {
+    assert.equal(hint.hidden, false, 'move to the default calendar, which uploads');
+    pick(3);
+    assert.equal(hint.hidden, true, 'move to a calendar that stays local');
+    pick(1);
+    assert.equal(hint.hidden, false, 'back to the default calendar');
+    choose('delete');
+    assert.equal(hint.hidden, false, 'delete still moves the kept events to the default calendar');
+    choose('move');
+    pick(3);
+    assert.equal(hint.hidden, true);
+    choose('delete');
+    assert.equal(hint.hidden, false, 'the target picked for "move" does not matter for "delete"');
+    assert.match(content, /id="local-calendar-delete-icloud-hint"/);
+  });
+  await withDeleteChoice({ uploads: false }, ({ content }) => {
+    assert.doesNotMatch(content, /localCalendarDeleteIcloudHint/, 'no connection, no hint');
+  });
+});
+
 // #1909: die Verwaltung sagt den Satz der App, nie den des Servers. Ein Fehler
 // wie ihn api.js wirft: Status, Rumpf mit dem (hier deutschen) Servertext.
 function apiError(status, body) {
@@ -423,7 +533,7 @@ test('the three event delete paths: gone is done, any other failure says the app
   const toasts = [];
   let expire = null;
   globalThis.window = { yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast(message, type) { toasts.push([message, type]); } })) };
-  // Der Undo-Toast (utils/ux.js, im Loader ersetzt): sein Ablauf schreibt.
+  // Der Undo-Toast (utils/undo-delete.ts, im Loader ersetzt): sein Ablauf schreibt.
   globalThis.__undoStub = ({ commit, restore }) => {
     expire = async () => { try { await commit({ keepalive: false }); } catch (err) { restore(err); } };
   };

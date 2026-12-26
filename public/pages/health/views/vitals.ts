@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
@@ -98,7 +98,7 @@ async function loadVitals() {
 /** Der eine Zeitraum-Stepper der Vitalwerte (R24 G5 P2-6): blaettert Kacheln und Diagramm. */
 function vitalStepperMarkup() {
   const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor }) as unknown as VitalSeries;
-  // Markup und Reihenfolge aus dem EINEN Baustein (utils/period-stepper.js).
+  // Markup und Reihenfolge aus dem EINEN Baustein (utils/period-stepper.ts).
   return html`
       <div class="health-vitals__stepper">${foreign(periodStepperHtml({
         prev: { label: t('health.vitals.prevPeriod'), attrs: { 'data-step': '-1' } },

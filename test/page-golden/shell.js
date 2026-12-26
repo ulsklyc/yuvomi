@@ -1,6 +1,6 @@
 /**
  * Golden master page: the shell the router draws around a page (test/test-page-golden.js runs it)
- * Purpose: R4 of the Phase 4 rest cuts public/router.js into parts under public/shell/
+ * Purpose: R4 of the Phase 4 rest cuts public/router.ts into parts under public/shell/
  *          and moves it to TypeScript. These states load the app itself (`app: true`:
  *          public/index.html with the router at `path`), so the cut is measured against
  *          the real shell - sidebar, tab bar, more sheet, search, the auth guard, the error

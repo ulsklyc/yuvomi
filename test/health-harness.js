@@ -17,7 +17,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { apiStub, installGlobals, settle, stage } from './overview-harness/stage.js';
+import { apiStub, installGlobals, settle, stage, orCleanUp } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -77,22 +77,25 @@ export async function renderHealth({ route = '/health', access = 'write', capabi
     __apiStub: { ...api.stub, delete: del },
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
   });
-  setPermissions({ admin: false, modules: { health: access }, widgets: {}, capabilities });
-  const { render } = await import('../public/pages/health/index.ts');
-  healthState = (await import('../public/pages/health/state.ts')).healthState;
-  await render(/** @type {any} */ (container), { user: /** @type {any} */ (user) });
-  await settle(40);
+  const restore = () => {
+    // Der Ticker ist Modulzustand: ohne das hielte er den naechsten Fall fuer gestartet.
+    if (healthState) healthState.prnTicker = null;
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { health: access }, widgets: {}, capabilities });
+    const { render } = await import('../public/pages/health/index.ts');
+    healthState = (await import('../public/pages/health/state.ts')).healthState;
+    await render(/** @type {any} */ (container), { user: /** @type {any} */ (user) });
+    await settle(40);
+  });
   return {
     container, doc: s.doc, asked: api.asked, opened, intervals, stage: s,
     /** Die Anfragen, die schreiben (alles ausser GET). */
     writesAsked: () => api.asked.filter((a) => /^(POST|PUT|PATCH|DELETE) /.test(a)),
-    restore() {
-      // Der Ticker ist Modulzustand: ohne das hielte er den naechsten Fall fuer gestartet.
-      healthState.prnTicker = null;
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 
