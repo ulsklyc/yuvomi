@@ -1,0 +1,402 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/dashboard 200
+# GET /api/v1/dashboard?audience=household 200
+# GET /api/v1/preferences 200
+# GET /api/v1/reminders/pending 200
+# GET /api/v1/reminders/pending?audience=household 200
+# GET /api/v1/weather?lang=de 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--dashboard dashboard dashboard--wall" data-composition="dashboard">
+    <h1 class="sr-only">
+      Übersicht
+    </h1>
+    <div class="dashboard-shell" id="dashboard-shell">
+      <div aria-label="Wand-Modus" class="wall" id="wall-surface" role="region" tabindex="-1">
+        <div class="clock-widget clock-widget--wall" id="clock-widget">
+          <time class="clock-widget__time" data-toast-keepout datetime="10:30" id="clock-widget-time">
+            10:30
+          </time>
+          <p class="clock-widget__date" data-toast-keepout id="clock-widget-date">
+            Mittwoch, 11.03.2026
+          </p>
+        </div>
+        <div class="wall__stage">
+          <section aria-labelledby="wall-program-title" class="wall__program">
+            <h2 class="wall__section-title" id="wall-program-title">
+              Heute wichtig
+            </h2>
+            <ol class="wall-program__list">
+              <li class="wall-row wall-row--event">
+                <span class="module-seal wall-row__seal">
+                  <i aria-hidden="true" class="module-glyph" data-lucide="cake">
+                  </i>
+                </span>
+                <span class="wall-row__body">
+                  <span class="wall-row__title">
+                    Geburtstag: goldkiwi birthday a
+                  </span>
+                  <span class="wall-row__sub">
+                    Termin
+                  </span>
+                </span>
+                <span class="wall-row__time">
+                  Ganztägig
+                </span>
+              </li>
+              <li class="wall-row wall-row--dinner">
+                <span class="module-seal wall-row__seal">
+                  <i aria-hidden="true" class="module-glyph" data-lucide="sunrise">
+                  </i>
+                </span>
+                <span class="wall-row__body">
+                  <span class="wall-row__title">
+                    golden.meal.breakfast
+                  </span>
+                  <span class="wall-row__sub">
+                    Frühstück
+                  </span>
+                </span>
+                <span class="wall-row__time">
+                  08:00
+                </span>
+              </li>
+              <li class="wall-row wall-row--dinner">
+                <span class="module-seal wall-row__seal">
+                  <i aria-hidden="true" class="module-glyph" data-lucide="sun">
+                  </i>
+                </span>
+                <span class="wall-row__body">
+                  <span class="wall-row__title">
+                    golden.meal.lunch
+                  </span>
+                  <span class="wall-row__sub">
+                    Mittagessen
+                  </span>
+                </span>
+                <span class="wall-row__time">
+                  12:30
+                </span>
+              </li>
+              <li class="wall-row wall-row--task">
+                <span class="module-seal wall-row__seal">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                    </rect>
+                    <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                    </path>
+                  </svg>
+                </span>
+                <span class="wall-row__body">
+                  <span class="wall-row__title">
+                    goldkiwi task assigned three
+                  </span>
+                  <span class="wall-row__sub">
+                    Aufgabe
+                  </span>
+                </span>
+                <span class="wall-row__time wall-row__time--overdue">
+                  Überfällig
+                </span>
+              </li>
+              <li class="wall-row wall-row--shopping">
+                <span class="module-seal wall-row__seal">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M3 4.5h2.4L7.5 16h10.2l2-7H7">
+                    </path>
+                    <circle cx="9" cy="19.2" r="1.4">
+                    </circle>
+                    <circle cx="17" cy="19.2" r="1.4">
+                    </circle>
+                  </svg>
+                </span>
+                <span class="wall-row__body">
+                  <span class="wall-row__title">
+                    12 offen
+                  </span>
+                  <span class="wall-row__sub">
+                    Einkauf
+                  </span>
+                </span>
+              </li>
+            </ol>
+            <p class="wall-program__foot">
+              +7 weitere heute
+            </p>
+          </section>
+          <div class="wall__aside">
+            <section aria-labelledby="wall-who-title" class="wall__who">
+              <h2 class="wall__section-title" id="wall-who-title">
+                Wer heute dran ist
+              </h2>
+              <ul class="wall-who__list wall-who__list--tasks">
+                <li class="wall-who__member">
+                  <span class="wall-who__mark">
+                    <span class="wall-who__avatar" style="background: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                      CH
+                    </span>
+                    <span class="wall-who__count">
+                      <span aria-hidden="true">
+                        13
+                      </span>
+                      <span class="sr-only">
+                        13 Einträge heute
+                      </span>
+                    </span>
+                  </span>
+                  <span class="wall-who__name">
+                    child
+                  </span>
+                  <span class="sr-only">
+                    Aufgaben heute: 13 offen, 0 erledigt
+                  </span>
+                  <ul class="wall-who__tasks">
+                    <li class="wall-who__task">
+                      <span class="wall-who__task-title">
+                        goldkiwi task assigned three
+                      </span>
+                    </li>
+                    <li class="wall-who__task">
+                      <span class="wall-who__task-title">
+                        golden.task.overdue
+                      </span>
+                    </li>
+                    <li class="wall-who__task">
+                      <span class="wall-who__task-title">
+                        golden.task.at-nine
+                      </span>
+                    </li>
+                    <li class="wall-who__task wall-who__task--more">
+                      +10 weitere
+                    </li>
+                  </ul>
+                </li>
+                <li class="wall-who__member">
+                  <span class="wall-who__mark">
+                    <span class="wall-who__avatar" style="background: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                      ME
+                    </span>
+                    <span class="wall-who__count">
+                      <span aria-hidden="true">
+                        3
+                      </span>
+                      <span class="sr-only">
+                        3 Einträge heute
+                      </span>
+                    </span>
+                  </span>
+                  <span class="wall-who__name">
+                    member
+                  </span>
+                  <span class="sr-only">
+                    Aufgaben heute: 2 offen, 9 erledigt
+                  </span>
+                  <ul class="wall-who__tasks">
+                    <li class="wall-who__task">
+                      <span class="wall-who__task-title">
+                        golden.meal.lunch
+                      </span>
+                    </li>
+                    <li class="wall-who__task">
+                      <span class="wall-who__task-title">
+                        goldkiwi task assigned three
+                      </span>
+                    </li>
+                    <li class="wall-who__task">
+                      <span class="wall-who__task-title">
+                        task.admin.all mxtaskadmin
+                      </span>
+                    </li>
+                    <li class="wall-who__task wall-who__task--more">
+                      +9 erledigt
+                    </li>
+                  </ul>
+                </li>
+                <li class="wall-who__member">
+                  <span class="wall-who__mark">
+                    <span class="wall-who__avatar" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      A
+                    </span>
+                    <span class="wall-who__count">
+                      <span aria-hidden="true">
+                        1
+                      </span>
+                      <span class="sr-only">
+                        1 Eintrag heute
+                      </span>
+                    </span>
+                  </span>
+                  <span class="wall-who__name">
+                    Admin
+                  </span>
+                  <span class="sr-only">
+                    Aufgaben heute: 1 offen, 0 erledigt
+                  </span>
+                  <ul class="wall-who__tasks">
+                    <li class="wall-who__task">
+                      <span class="wall-who__task-title">
+                        goldkiwi task assigned three
+                      </span>
+                    </li>
+                  </ul>
+                </li>
+                <li class="wall-who__member">
+                  <span class="wall-who__mark">
+                    <span class="wall-who__avatar" style="background: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                      CA
+                    </span>
+                    <span class="wall-who__count">
+                      <span aria-hidden="true">
+                        1
+                      </span>
+                      <span class="sr-only">
+                        1 Eintrag heute
+                      </span>
+                    </span>
+                  </span>
+                  <span class="wall-who__name">
+                    caregiver
+                  </span>
+                  <span class="sr-only">
+                    Aufgaben heute: 1 offen, 0 erledigt
+                  </span>
+                  <ul class="wall-who__tasks">
+                    <li class="wall-who__task">
+                      <span class="wall-who__task-title">
+                        task.child.all mxtaskchild
+                      </span>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+            </section>
+            <section aria-labelledby="wall-weather-title" class="wall__weather" data-weather-motion="drift" data-weather-tone="clear">
+              <h2 class="wall__section-title" id="wall-weather-title">
+                Wetter
+              </h2>
+              <div class="wall-weather__now">
+                <i aria-hidden="true" class="wall-weather__icon" data-lucide="cloud-sun">
+                </i>
+                <span class="wall-weather__body">
+                  <span class="wall-weather__temp">
+                    9°C
+                  </span>
+                  <span aria-label="Höchstwert 12°, Tiefstwert 4°" class="wall-weather__range" role="img">
+                    <span aria-hidden="true" class="wall-weather__range-high">
+                      12°
+                    </span>
+                    <span aria-hidden="true" class="wall-weather__range-low">
+                      4°
+                    </span>
+                  </span>
+                  <span class="wall-weather__desc">
+                    Teilweise bewölkt · Hamburg
+                  </span>
+                </span>
+              </div>
+              <ol class="wall-weather__forecast">
+                <li class="wall-weather__day" data-weather-tone="clear">
+                  <span class="wall-weather__day-label">
+                    Do
+                  </span>
+                  <i aria-hidden="true" class="wall-weather__day-icon" data-lucide="sun">
+                  </i>
+                  <span class="wall-weather__day-temps">
+                    <span class="wall-weather__day-high">
+                      21°
+                    </span>
+                    <span class="wall-weather__day-low">
+                      9°
+                    </span>
+                  </span>
+                </li>
+                <li class="wall-weather__day" data-weather-tone="rain">
+                  <span class="wall-weather__day-label">
+                    Fr
+                  </span>
+                  <i aria-hidden="true" class="wall-weather__day-icon" data-lucide="cloud-rain">
+                  </i>
+                  <span class="wall-weather__day-temps">
+                    <span class="wall-weather__day-high">
+                      14°
+                    </span>
+                    <span class="wall-weather__day-low">
+                      7°
+                    </span>
+                  </span>
+                </li>
+                <li class="wall-weather__day" data-weather-tone="storm">
+                  <span class="wall-weather__day-label">
+                    Sa
+                  </span>
+                  <i aria-hidden="true" class="wall-weather__day-icon" data-lucide="cloud-lightning">
+                  </i>
+                  <span class="wall-weather__day-temps">
+                    <span class="wall-weather__day-high">
+                      29°
+                    </span>
+                    <span class="wall-weather__day-low">
+                      13°
+                    </span>
+                  </span>
+                </li>
+                <li class="wall-weather__day" data-weather-tone="snow">
+                  <span class="wall-weather__day-label">
+                    So
+                  </span>
+                  <i aria-hidden="true" class="wall-weather__day-icon" data-lucide="cloud-snow">
+                  </i>
+                  <span class="wall-weather__day-temps">
+                    <span class="wall-weather__day-high">
+                      -1°
+                    </span>
+                    <span class="wall-weather__day-low">
+                      -6°
+                    </span>
+                  </span>
+                </li>
+              </ol>
+            </section>
+          </div>
+        </div>
+        <div class="wall__foot" data-toast-keepout>
+          <p class="wall__updated">
+            Stand 10:30
+          </p>
+          <div aria-labelledby="wall-timer-presets-label" class="wall__timer-presets" role="group">
+            <span class="wall__timer-presets-label" id="wall-timer-presets-label">
+              <i aria-hidden="true" data-lucide="timer">
+              </i>
+              <span>
+                Küchentimer
+              </span>
+            </span>
+            <button class="wall__timer-preset" data-wall-timer-start="3" type="button">
+              3 Min
+            </button>
+            <button class="wall__timer-preset" data-wall-timer-start="5" type="button">
+              5 Min
+            </button>
+            <button class="wall__timer-preset" data-wall-timer-start="10" type="button">
+              10 Min
+            </button>
+            <button class="wall__timer-preset" data-wall-timer-start="15" type="button">
+              15 Min
+            </button>
+            <button class="wall__timer-preset" data-wall-timer-start="30" type="button">
+              30 Min
+            </button>
+          </div>
+          <div class="wall__foot-end">
+            <button aria-label="Wand-Modus beenden" class="wall__foot-btn" id="wall-exit" type="button">
+              <i aria-hidden="true" data-lucide="minimize-2">
+              </i>
+              <span aria-hidden="true" class="wall__foot-btn-label">
+                Wand-Modus beenden
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

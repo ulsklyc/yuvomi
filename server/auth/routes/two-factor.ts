@@ -20,7 +20,7 @@ import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in
 import { validateRequest } from '../../api/validate-request.ts';
 import { CODE_MAX } from '../../services/auth-fields.js';
 import { canSignIn, invalidateUserSessions } from '../users-shared.ts';
-import { loginPayload, setupAuthSession } from '../require-auth.ts';
+import { loginPayload, passwordProof, setupAuthSession } from '../require-auth.ts';
 import type { AccountLimits } from '../limits.ts';
 
 const log = createLogger('Auth');
@@ -43,6 +43,13 @@ function consumePendingTwoFactor(req: any): { userId: number } | null {
   const pending = req.session?.pendingTwoFactor;
   if (!pending) return null;
   if (!pending.expiresAt || pending.expiresAt < Date.now()) {
+    delete req.session.pendingTwoFactor;
+    return null;
+  }
+  // The sign-in was proven with a password that is no longer the one of this
+  // account: it counts as little as an expired one.
+  const passwordHash = db.get().prepare('SELECT password_hash FROM users WHERE id = ?').get(pending.userId)?.password_hash;
+  if (pending.proof !== passwordProof(passwordHash)) {
     delete req.session.pendingTwoFactor;
     return null;
   }

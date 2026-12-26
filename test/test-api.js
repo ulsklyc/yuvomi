@@ -887,7 +887,7 @@ const REASONS_WITHOUT_SENTENCE = new Set([
   'cross_module_access',
   // Anmeldung und Einrichtung: die Seiten sagen ihren eigenen Satz nach dem Status.
   'account_cannot_sign_in', 'setup_completed', 'required',
-  'browser_session_required',
+  'browser_session_required', 'json_required',
   // Angemeldete Geraete: der native Client liest den Grund selbst, die Web-App
   // sieht ihn nie, weil sie mit einer Sitzung arbeitet.
   'device_credential', 'device_credential_required', 'session_required',

@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.ts';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
@@ -156,12 +156,12 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
         ${advancedSectionMarkup(html`
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${expense?.description || ''}></textarea></label>
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           attachments: isEdit ? (expense!.attachments || []) : [],
           label: t('splitExpenses.receiptsLabel'),
           hint: t('splitExpenses.receiptsHint'),
           icon: 'receipt',
-        }))}`, {
+        })}`, {
           hint: t('splitExpenses.moreDetailsHint'),
           open: isEdit && (Boolean(expense!.description) || (expense!.attachments?.length ?? 0) > 0),
         })}

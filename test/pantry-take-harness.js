@@ -76,6 +76,8 @@ Object.defineProperty(globalThis, 'localStorage', {
 export const OUTBOX = 'yuvomi:pantry:outbox';
 /** @returns {any[]} */
 export const parked = () => JSON.parse(storage.get(OUTBOX) ?? '[]');
+/** @type {Record<string, Function[]>} the document listeners the page bound, by event */
+export const documentListeners = {};
 G.document = {
   // The page draws with lit-html (utils/lit-draw.ts): its nodes come from lit's document.
   createElement: (/** @type {string} */ tag) => litDocument.createElement(tag),
@@ -84,7 +86,8 @@ G.document = {
   getElementById: () => null,
   querySelector: () => null,
   querySelectorAll: () => [],
-  addEventListener() {},
+  /** @param {string} type @param {Function} fn */
+  addEventListener(type, fn) { (documentListeners[type] ??= []).push(fn); },
   documentElement: { lang: 'de' },
   activeElement: null,
 };

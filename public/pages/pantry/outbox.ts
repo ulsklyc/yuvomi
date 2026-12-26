@@ -23,11 +23,25 @@
  * An entry also names the page that parked it (PAGE_INSTANCE, one per load
  * of the document, not per render): a page that went to the background or
  * left the pantry and came back still lives and sends its own step, so it
- * neither decides nor clears what it parked itself. Its step clears the
- * entry when it goes out, or when it falls (an open outcome, a timeout): the
- * user saw it dropped then, and no later load may write it. A step going out
- * in another tab never clears an entry of this one; the next load of another
- * tab or document, though, decides it like any entry not its own.
+ * does not decide what it parked itself while that step is under way. A step
+ * going out in another tab never clears an entry of this one; the next load of
+ * another tab or document, though, decides it like any entry not its own.
+ *
+ * AN ENTRY BELONGS TO ONE STEP, AND LEAVES FOR ONE OF TWO REASONS (#3722): the
+ * step is settled (it goes out, or its answer was read), or the user has heard
+ * that it fell. Keyed by the batch alone, whatever touched the batch cleared
+ * the entries of other steps as well, and nobody heard of those. A step that
+ * replaced one still open holds it in its quantity and answers for it
+ * (`covers`, PantryIntent). A step that FALLS becomes a notice marked `fell`:
+ * never written, told by the next load, or by this page once it is in view.
+ * It goes after the message is up, not before: rather told twice than never.
+ *
+ * A STEP SENT WHILE THE PAGE CLOSES (#3594) parks a notice too: nobody may be
+ * left to read its answer. It carries what was sent (quantity, expected
+ * version) and the step's number. A living page that reads the answer, or
+ * tells the failure on a pantry in view (#3719), removes it. Left behind, the next load
+ * says nothing if the batch holds that quantity one version on (quantity alone
+ * where no version is known), and tells the change as dropped otherwise.
  *
  * When `baseVersion` is present (#3388), the next load also requires the batch's
  * `version` to be `baseVersion + 1` (the single booking in front of the step),
@@ -39,7 +53,7 @@
  */
 
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
-import { PANTRY_OUTBOX_KEY as OUTBOX_KEY } from '/utils/pantry-outbox.ts';
+import { PANTRY_OUTBOX_KEY as OUTBOX_KEY, sessionNumber } from '/utils/pantry-outbox.ts';
 
 /** How long a parked step may be written on the next load; older ones are only told. */
 const OUTBOX_MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -72,6 +86,8 @@ interface PantryParkedReplay {
   user: number;
   /** The page load that parked it (PAGE_INSTANCE). */
   page: string;
+  /** The intent's number (#3722); an entry parked before that has none. */
+  step?: number;
 }
 
 /**
@@ -83,6 +99,17 @@ interface PantryParkedReplay {
 interface PantryParkedNotice {
   batch: number;
   notice: true;
+  /** For a step that went out as the page closed (#3594): the quantity it sent, */
+  sent?: number;
+  /** the `expected_version` it sent with it, */
+  sentVersion?: number;
+  /** and its intent's number, so only its own answer removes the notice. */
+  step?: number;
+  /**
+   * The step fell and nobody has heard it yet (#3722). An extra field on a
+   * notice: a tab that still runs older code tells it like any other.
+   */
+  fell?: true;
   at: number;
   user: number;
   page: string;
@@ -94,7 +121,13 @@ function isParkedStep(entry: unknown): entry is PantryParkedStep {
   const e = entry as (PantryParkedReplay & { notice?: unknown }) | null;
   if (!e || !Number.isInteger(e.batch) || e.batch <= 0 || !Number.isFinite(e.at)) return false;
   if (!Number.isInteger(e.user) || typeof e.page !== 'string') return false;
-  if (e.notice === true) return true;
+  if (e.notice === true) {
+    const n = e as unknown as PantryParkedNotice;
+    return (n.sent === undefined || Number.isFinite(n.sent))
+      && (n.sentVersion === undefined || (Number.isInteger(n.sentVersion) && n.sentVersion >= 1))
+      && (n.step === undefined || Number.isInteger(n.step));
+  }
+  if (e.step !== undefined && !Number.isInteger(e.step)) return false;
   return Number.isFinite(e.base) && Number.isFinite(e.net) && typeof e.unit === 'string'
     && (e.baseVersion === undefined || (Number.isInteger(e.baseVersion) && e.baseVersion >= 1))
     && (e.booking?.kind === 'take' || e.booking?.kind === 'undo') && Number.isFinite(e.booking.amount);
@@ -103,6 +136,15 @@ function isParkedStep(entry: unknown): entry is PantryParkedStep {
 /** Whether a parked step is only a notice (PantryParkedNotice). */
 export function isNotice(entry: PantryParkedStep): entry is PantryParkedNotice {
   return 'notice' in entry && entry.notice === true;
+}
+
+/**
+ * Whether the entry stands for a step nobody sends again (#3722): it fell, or
+ * it is a replay that was on its way as its page closed. Only for the latter
+ * something may still be under way, and its queue then holds back the message.
+ */
+export function hasFallen(entry: PantryParkedStep): boolean {
+  return isNotice(entry) && entry.fell === true;
 }
 
 function readAll(): PantryParkedStep[] {
@@ -125,29 +167,78 @@ function writeAll(list: PantryParkedStep[]): void {
 }
 
 /** What a caller hands to parkStep: the page that parks it is this one. */
-type PantryParkedInput = DistributiveOmit<PantryParkedStep, 'page' | 'user'> & { user: number | null };
+type PantryParkedInput = DistributiveOmit<PantryParkedStep, 'page' | 'user' | 'step'> & { user: number | null };
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-/**
- * Parks the step of a batch for this page; a step this page parked before for
- * the same batch is replaced. Nobody signed in: nothing is parked, nobody
- * could have it decided.
- */
-export function parkStep(entry: PantryParkedInput): void {
-  if (entry.user === null) return;
-  const parked = { ...entry, user: entry.user, page: PAGE_INSTANCE } as PantryParkedStep;
-  writeAll([...readAll().filter((e) => !(e.batch === entry.batch && e.page === PAGE_INSTANCE)), parked]);
+/** The steps of one batch an entry answers for: the newest, and the ones it replaced while they were open. */
+export interface PantryStepKey {
+  batch: number;
+  step: number;
+  covers: readonly number[];
+  /** The session the step was tapped in (sessionNumber): once it ended, nothing is parked for it. */
+  session: number;
+}
+
+/** The key of a new step. */
+export function stepKey(batch: number, step: number, replaced?: PantryStepKey): PantryStepKey {
+  return { batch, step, covers: replaced ? [...replaced.covers, replaced.step] : [], session: sessionNumber() };
+}
+
+/** Whether this page parked the entry for one of these steps. */
+function parkedFor(entry: PantryParkedStep, { batch, step, covers }: PantryStepKey): boolean {
+  return entry.batch === batch && entry.page === PAGE_INSTANCE && entry.step != null
+    && (entry.step === step || covers.includes(entry.step));
 }
 
 /**
- * The page lives on and the step's own write goes out: what this page parked
- * for the batch is void. An entry of another tab stays; that tab decides it.
+ * Parks a step for this page, in place of what it parked for the same step or
+ * for one this step covers. Nobody signed in, or the step's session over:
+ * nothing is parked, nobody could have it decided.
  */
-export function unparkStep(batch: number): void {
+export function parkStep(key: PantryStepKey, entry: PantryParkedInput): void {
+  if (entry.user === null || key.session !== sessionNumber()) return;
+  const parked = { ...entry, batch: key.batch, step: key.step, page: PAGE_INSTANCE } as PantryParkedStep;
+  writeAll([...readAll().filter((e) => !parkedFor(e, key)), parked]);
+}
+
+/** The step is settled, or the user has heard that it fell: its entry goes, another step's stays. */
+export function unparkStep(key: PantryStepKey): void {
   const list = readAll();
-  if (list.some((e) => e.batch === batch && e.page === PAGE_INSTANCE)) {
-    writeAll(list.filter((e) => !(e.batch === batch && e.page === PAGE_INSTANCE)));
-  }
+  if (list.some((e) => parkedFor(e, key))) writeAll(list.filter((e) => !parkedFor(e, key)));
+}
+
+/** What this page parked for the step, or undefined. */
+export function parkedStep(key: PantryStepKey): PantryParkedStep | undefined {
+  return readAll().find((e) => parkedFor(e, key));
+}
+
+/**
+ * Another write of this page goes out on the batch: whether the steps that
+ * fell before it landed is decided by the stock it finds. Read from the stock
+ * it leaves, the same amount would pass for theirs (#3722). Landed: the entry
+ * goes. Not: it keeps no amount to compare later, and is told.
+ */
+export function decideFallen(batch: number, landed: (entry: PantryParkedNotice) => boolean): void {
+  const list = readAll();
+  const mine = (e: PantryParkedStep) => e.batch === batch && e.page === PAGE_INSTANCE && hasFallen(e);
+  if (!list.some(mine)) return;
+  writeAll(list.filter((e) => !(mine(e) && landed(e as PantryParkedNotice))).map((e) => {
+    if (!mine(e)) return e;
+    const { sent: _sent, sentVersion: _version, ...rest } = e as PantryParkedNotice;
+    return rest;
+  }));
+}
+
+/** Whether a step of this page fell without the user hearing it yet. */
+export function hasUnheard(user: number | null): boolean {
+  return readAll().some((e) => e.page === PAGE_INSTANCE && e.user === user && hasFallen(e));
+}
+
+/** Whether the batch shows that the step a notice stands for landed (#3594). */
+export function sentLanded(entry: PantryParkedStep, stock: unknown, version: number | null): boolean {
+  if (!isNotice(entry) || entry.sent == null) return false;
+  if (normalizePantryQuantity(stock, { fallback: NaN }) !== entry.sent) return false;
+  return entry.sentVersion == null || version == null || version === entry.sentVersion + 1;
 }
 
 /**
@@ -155,29 +246,26 @@ export function unparkStep(batch: number): void {
  * back into storage as it was, for the next load to decide.
  */
 export function restoreParkedStep(entry: PantryParkedStep): void {
-  writeAll([...readAll().filter((e) => !(e.batch === entry.batch && e.page === entry.page)), entry]);
+  writeAll([...readAll().filter((e) => !(e.batch === entry.batch && e.page === entry.page && e.step === entry.step)), entry]);
 }
 
-/**
- * The parked steps to decide on this load, taken out of storage. An entry
- * `stays` stays in storage untouched (one this page parked itself, or a
- * batch this page is writing right now). Of the rest, the ones of `user` are
- * returned; another user's are dropped without a word. Nobody signed in:
- * nothing is taken.
- */
-export function takeParkedSteps(user: number | null, stays: (entry: PantryParkedStep) => boolean): PantryParkedStep[] {
-  if (user === null) return [];
+/** Every parked step of this user, as it stands in storage. Nobody signed in: none. */
+export function parkedSteps(user: number | null): PantryParkedStep[] {
+  return user === null ? [] : readAll().filter((e) => e.user === user);
+}
+
+/** Another user's entries on this device: dropped without a word. */
+export function dropForeignSteps(user: number | null): void {
+  if (user === null) return;
   const list = readAll();
-  if (!list.length) return [];
-  const kept = list.filter(stays);
-  if (kept.length === list.length) return [];
-  writeAll(kept);
-  return list.filter((e) => !kept.includes(e) && e.user === user);
+  if (list.some((e) => e.user !== user)) writeAll(list.filter((e) => e.user === user));
 }
 
-/** Whether a step of this user for the batch is still parked, left for a later load. */
-export function stillParked(batch: number, user: number | null): boolean {
-  return readAll().some((e) => e.batch === batch && e.user === user);
+/** These entries are decided: out of storage, whoever parked them. */
+export function removeParked(entries: readonly PantryParkedStep[]): void {
+  if (!entries.length) return;
+  const gone = new Set(entries.map((e) => JSON.stringify(e)));
+  writeAll(readAll().filter((e) => !gone.has(JSON.stringify(e))));
 }
 
 /** Whether a parked step is too old (or from a clock ahead) to be written; it is only told then. */
