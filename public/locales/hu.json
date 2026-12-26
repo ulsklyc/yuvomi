@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Ez a kategória még használatban van ({{count}}).",
+        "errorStillInUse": "Ez a kategória még használatban van.",
         "errorLast": "Az utolsó kategória nem törölhető.",
         "errorExists": "Ez a kategória már létezik.",
         "errorSubInUse": "Ez az alkategória még használatban van ({{count}}).",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "Ez a tétel már nem létezik.",
         "errorBookingAlreadyLinked": "Ez a tétel már kapcsolva van.",
         "errorLocationExists": "Ez a hely már létezik itt. Válassz másik nevet.",
+        "errorHoldsItemsOfOthers": "Itt mások tárgyai is vannak. Nincs jogosultságod a törléshez.",
         "errorLocationGone": "Ez a hely már nem létezik.",
         "errorCategoryGone": "Ez a kategória már nem létezik.",
         "editItem": "Tárgy szerkesztése"

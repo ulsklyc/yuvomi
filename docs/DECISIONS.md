@@ -1180,7 +1180,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
   `renderOverview()` puts the grid in `#schedule-week-scroll` (`.page-scrollport`), every other
   tab scrolls in `.schedule-content.page-scrollport`. `public/styles/schedule.css` caps
   `.schedule-page` (`overflow: hidden`), so the shell's collapsing head runs in its "inner list"
-  architecture (`public/utils/ux.js`). On a phone the tools are the last head row, under the tabs:
+  architecture (`public/utils/collapsing-header.ts`). On a phone the tools are the last head row, under the tabs:
   next to the large title the name kept 125 of 184px, and above the tabs they would have moved the
   tabs on every switch to a tab without tools.
 - `scrollGridToNow()` in `public/utils/time-grid.ts` aligns both grids to the current hour, from
@@ -1324,8 +1324,8 @@ rather than the ends. By autumn 2026 the means were in the way: `index.html` car
 `modulepreload` lines, the service worker a hand-kept list of 368 paths that changed in 268 commits
 over 90 days, the server stripped comments at delivery time to keep the transport bearable, and
 the cold start of the calendar loaded 226 files. The architecture review of 7 and 8 November 2026
-([docs/plans/2026-11-08-architecture-roadmap.md](plans/2026-11-08-architecture-roadmap.md),
-decisions 3, 10 and 12) separated the two: a build is a tool, the guarantees are the promise.
+(decisions 3, 10 and 12 of the internal architecture roadmap) separated the two: a build is a tool,
+the guarantees are the promise.
 Measured on the first built release: 0 preload lines, the precache from the manifest, 103 files to
 the calendar's first paint instead of 226, median largest contentful paint on a slow connection
 2.9 s instead of 5.6 s, and no change on screen.
@@ -1391,8 +1391,8 @@ runtime this project does not install; this one is about the runtime it does). T
 script lines and 155 test headers, and type stripping became stable, which lets the build scripts
 and later the server run TypeScript as written. A floor below that would have meant two
 code paths. A floor above it would have dropped the LTS line every NAS image and YunoHost ship
-with. The decision is in the architecture roadmap (decision 1) and in the phase plan
-([docs/plans/2026-11-08-phase-1a-plan.md](plans/2026-11-08-phase-1a-plan.md), section B).
+with. The decision is in the architecture roadmap (decision 1) and in section B of the
+internal phase plan.
 
 ### How to sort the next case
 

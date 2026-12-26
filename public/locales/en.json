@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "This category is still in use ({{count}}).",
+        "errorStillInUse": "This category is still in use.",
         "errorLast": "The last category can't be deleted.",
         "errorExists": "This category already exists.",
         "errorSubInUse": "This subcategory is still in use ({{count}}).",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "This booking no longer exists.",
         "errorBookingAlreadyLinked": "This booking is already linked.",
         "errorLocationExists": "This location already exists here. Choose a different name.",
+        "errorHoldsItemsOfOthers": "This holds items of other people. You do not have permission to delete it.",
         "errorLocationGone": "This location no longer exists.",
         "errorCategoryGone": "This category no longer exists.",
         "editItem": "Edit item"

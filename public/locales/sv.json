@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Den här kategorin används fortfarande ({{count}}).",
+        "errorStillInUse": "Den här kategorin används fortfarande.",
         "errorLast": "Den sista kategorin kan inte tas bort.",
         "errorExists": "Den här kategorin finns redan.",
         "errorSubInUse": "Den här underkategorin används fortfarande ({{count}}).",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "Den här transaktionen finns inte längre.",
         "errorBookingAlreadyLinked": "Den här transaktionen är redan kopplad.",
         "errorLocationExists": "Den här platsen finns redan här. Välj ett annat namn.",
+        "errorHoldsItemsOfOthers": "Här finns föremål som tillhör andra. Du har inte behörighet att ta bort.",
         "errorLocationGone": "Den här platsen finns inte längre.",
         "errorCategoryGone": "Den här kategorin finns inte längre.",
         "editItem": "Redigera föremål"

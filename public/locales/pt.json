@@ -4983,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Esta categoria ainda está em uso ({{count}}).",
+        "errorStillInUse": "Esta categoria ainda está em uso.",
         "errorLast": "Não é possível eliminar a última categoria.",
         "errorExists": "Esta categoria já existe.",
         "errorSubInUse": "Esta subcategoria ainda está em uso ({{count}}).",
@@ -6845,6 +6846,7 @@
         "errorBookingGone": "Este movimento já não existe.",
         "errorBookingAlreadyLinked": "Este movimento já está associado.",
         "errorLocationExists": "Esta localização já existe aqui. Escolha outro nome.",
+        "errorHoldsItemsOfOthers": "Há objetos de outras pessoas aqui. Não tem permissão para eliminar.",
         "errorLocationGone": "Esta localização já não existe.",
         "errorCategoryGone": "Esta categoria já não existe.",
         "editItem": "Editar objeto"

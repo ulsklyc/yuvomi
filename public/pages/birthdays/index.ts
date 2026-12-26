@@ -34,8 +34,9 @@ export { birthdayItemHtml } from './views/list.ts';
 birthdaysHooks.openBirthdayModal = openBirthdayModal;
 birthdaysHooks.deleteBirthday = deleteBirthday;
 
-export async function render(container: HTMLElement, { signal }: { signal?: AbortSignal } = {}) {
+export async function render(container: HTMLElement, { signal, user }: { signal?: AbortSignal; user?: { id?: number } | null } = {}) {
   state._container = container;
+  state._userId = user?.id ?? null;
   state._md = null;
 
   // Shell zuerst (synchron) bauen, damit das Lade-Skeleton sofort sichtbar ist

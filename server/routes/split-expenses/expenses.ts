@@ -6,11 +6,11 @@
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, MAX_TEXT } from '../../api/formats.ts';
-import { documentViewer, replaceDocumentLinks, sendDocumentLinkRefusal } from '../../services/document-links.js';
+import { replaceDocumentLinks, sendDocumentLinkRefusal } from '../../services/document-links.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { buildSplits, membershipRefusal } from '../../services/split-expenses.js';
 import { validateRequest } from '../../api/validate-request.ts';
-import { EXPENSE_ATTACHMENTS, activity, archivedRefusal, expenseSnapshot, loadExpense, mayChangeGroupRecord, parseBudgetCategory, parseExpenseBody, pathId, replaceExpenseSplits, requireGroupAccess, sendRefusal, sendWriteFailure, serializeExpense, serializeExpenseList, storedSnapshot, userId } from './core.ts';
+import { EXPENSE_ATTACHMENTS, activity, archivedRefusal, documentViewer, expenseSnapshot, loadExpense, mayChangeGroupRecord, parseBudgetCategory, parseExpenseBody, pathId, replaceExpenseSplits, requireGroupAccess, sendRefusal, sendWriteFailure, serializeExpense, serializeExpenseList, storedSnapshot, userId } from './core.ts';
 
 /**
  * Cursor der Ausgabenliste (#2108): die Sortierschluessel der letzten Zeile
@@ -161,7 +161,7 @@ export function registerExpenseRoutes(router: any) {
         SET title = ?, description = ?, amount_minor = ?, currency = ?, converted_amount_minor = ?, converted_currency = ?,
             exchange_snapshot = ?, payer_id = ?, category = ?, budget_category = ?, split_method = ?, expense_date = ?
         WHERE id = ?
-      `).run(parsed.title, parsed.description, parsed.amountMinor, parsed.currency, parsed.convertedAmountMinor, parsed.convertedCurrency, storedSnapshot(req.body.exchange_snapshot), payerId, parsed.category, budgetCategory, parsed.method, parsed.expenseDate, existing.id);
+      `).run(parsed.title, parsed.description, parsed.amountMinor, parsed.currency, parsed.convertedAmountMinor, parsed.convertedCurrency, storedSnapshot(req.body.exchange_snapshot, existing.exchange_snapshot), payerId, parsed.category, budgetCategory, parsed.method, parsed.expenseDate, existing.id);
         const expense = db.get().prepare('SELECT * FROM expenses WHERE id = ?').get(existing.id);
         replaceExpenseSplits(db.get(), expense, splits);
         // Belege nur anfassen, wenn das Feld mitkommt - ein PUT, das nur den

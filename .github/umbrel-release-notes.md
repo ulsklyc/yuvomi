@@ -1,12 +1,12 @@
-<!-- version: 2.101.1 -->
-This update tightens what API tokens can do, so installing it soon is worthwhile if you use them. A token limited to certain modules no longer reaches the settings that only administrators may change, and it no longer shows the private addresses of calendar feeds. If an integration uses such a token for one of these settings, for example to start a calendar sync, give it a token without limits.
+<!-- version: 2.102.0 -->
+This update makes signing in safer, so installing it soon is worthwhile. A session that was ended stays ended, open password reset links stop working as soon as the password or the email address changes, and removing a single sign-on link signs the account out everywhere else.
 
-If you gave a limited token to someone else, or no longer trust the service that used it, revoke it and create new links for your calendar feeds. The full release notes list what else to check.
+A few things behave differently afterwards. After a password reset, calendar feeds get a new address: copy it from the settings and subscribe again. Member lists show phone and email only to people with access to contacts. If you use single sign-on and once changed the address of your provider, the log names the accounts that still carry the old one; the release notes say what to do.
 
-In the budget, a confirmed payment of a recurring series is no longer doubled or lost, and a series you end and start again goes on where it stopped. A payment you had moved before this update can still appear once more as open on its old day; delete it there and it stays away.
+New in this version: the budget month can start on payday, booked entries can be grouped by day, a medication can carry an end date, each child can choose the reward they are saving for, and an imported birthday follows the date on its contact. Admins can reset the overview and menu layout of a member.
 
-The email settings no longer show an empty form when they cannot be read, the contact of a former household member can be removed, and a sync that cannot read what is still waiting to be sent stops instead of bringing deleted entries back. The calendar opens faster with long series that end after a number of repetitions.
+On a shared device, personal choices no longer carry over to the next person who signs in. Calendar reminders ring again when an event is moved to a later time, Google Calendar no longer skips an event that failed to save once, and pantry amounts no longer overwrite a newer one.
 
 The database is updated automatically on the first start. Before you update, create a backup in Settings under Household, Backup and restore.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.101.1
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.102.0

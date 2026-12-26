@@ -8,7 +8,7 @@ import { withTx } from '../../db/tx.ts';
 import { hashPassword, normalizePassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, id as validateId, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { isAdminRequest, isScopedCredential, refuseScopedCredential, sendScopeRefused } from '../../middleware/require-admin.js';
-import { documentViewer } from '../../services/document-links.js';
+import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
 import { nextRunNotBefore } from '../../services/split-expenses-scheduler.js';
 import { usableBookingSql } from '../../services/split-expenses.js';
 import { CURRENCY_CODES } from '../../../public/shared/currency-codes.ts';
@@ -17,12 +17,27 @@ import {
 } from '../../services/household-members.js';
 import { EMAIL_IN_USE_MESSAGE, emailsTakenByOtherAccounts } from '../../services/contact-identity.js';
 import { todayKey } from '../../utils/timezone.js';
-import { mayReadModule, mayWriteModule } from '../../authorize/index.ts';
+import { mayReadModule, mayWriteModule, requestAsOfNow } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import {
   CATEGORIES, FREQUENCIES, GROUP_ROLES, GROUP_TYPES, MAX_GUEST_EMAIL, MAX_GUEST_NAME, MAX_GUEST_PHONE, SPLIT_METHODS,
 } from '../../services/split-expense-fields.js';
-import { Refusal, activity, archivedRefusal, assertManagesGroup, canManageGroup, defaultCurrency, groupSelectWhere, isSplitGuest, normalizeLedgerRow, normalizeSplitDefaults, pathId, randomAvatarColor, randomGuestPasswordHash, refuseSplitGuest, requireGroupAccess, sendRefusal, serializeExpenseList, splitGuestScope, syncGuestArtifacts, uniqueUsername, userFromContact, userId } from './core.ts';
+import { Refusal, activity, archivedRefusal, assertManagesGroup, canManageGroup, defaultCurrency, documentViewer, groupSelectWhere, isSplitGuest, normalizeLedgerRow, normalizeSplitDefaults, pathId, randomAvatarColor, randomGuestPasswordHash, refuseSplitGuest, requireGroupAccess, sendRefusal, serializeExpenseList, splitGuestScope, syncGuestArtifacts, uniqueUsername, userFromContact, userId } from './core.ts';
+
+const CONTACT_WRITE_REFUSAL = { error: 'Write access to contacts is required to add a contact without an account.', code: 403, reason: 'cross_module_access' };
+
+/**
+ * The gates of the request and the group, asked again after the password hash
+ * and in the transaction of the write (#2947): role, module right and membership
+ * can change while it is computed. Returns the request as its account is now.
+ */
+function managesGroupNow(groupId: number, req: any) {
+  const database = db.get();
+  assertGatesNow(database, req);
+  const now = requestAsOfNow(database, req);
+  assertManagesGroup(groupId, now);
+  return now as any;
+}
 
 export function registerGroupRoutes(router: any) {
   registerGroupCrudRoutes(router);
@@ -350,41 +365,46 @@ function registerGroupMemberRoutes(router: any) {
         // ist ein Schreibvorgang in `contacts` und braucht dessen Schreibrecht
         // (beide Achsen) - vor dem Hash, damit nichts angefangen wird.
         if (!mayWriteModule(req, 'contacts')) {
-          return res.status(403).json({ error: 'Write access to contacts is required to add a contact without an account.', code: 403, reason: 'cross_module_access' });
+          return res.status(403).json(CONTACT_WRITE_REFUSAL);
         }
         passwordHash = await randomGuestPasswordHash();
       }
     }
 
-    let memberUserId;
+    let added;
     try {
-      memberUserId = withTx(db.get(), () => {
-        assertManagesGroup(groupId, req);
+      added = withTx(db.get(), () => {
+        const now = managesGroupNow(groupId, req);
+        // The contact right as well: a free contact is written to.
+        if (passwordHash && !mayWriteModule(now, 'contacts')) throw new Refusal(403, CONTACT_WRITE_REFUSAL.error, CONTACT_WRITE_REFUSAL.reason);
         const uid = vContactId.value
           ? userFromContact(db.get(), vContactId.value, userId(req), groupId, passwordHash, {
-            checkEmails: !isAdminRequest(req),
+            checkEmails: !isAdminRequest(now),
           })
           : vUserId.value;
         const exists = db.get().prepare('SELECT 1 FROM users WHERE id = ?').get(uid);
         if (!exists) throw new Refusal(404, 'User not found.');
         // Mitglieder und Gaeste, aber kein Hauspersonal (#1207). Eine bestehende
         // Mitgliedschaft bleibt gueltig und laesst sich weiter aendern.
-        const already = db.get().prepare('SELECT 1 FROM expense_group_members WHERE group_id = ? AND user_id = ?').get(groupId, uid);
+        const already = db.get().prepare('SELECT role FROM expense_group_members WHERE group_id = ? AND user_id = ?').get(groupId, uid);
+        // Only creating a group makes an owner, so nothing here may unmake one.
+        const granted = already?.role === 'owner' ? 'owner' : role;
         const staff = newNonMembers(db.get(), [uid], { stored: already ? [uid] : [], guestsAllowed: true });
         if (staff.length) throw new Refusal(400, staffMessage(staff));
         db.get().prepare(`
         INSERT INTO expense_group_members (group_id, user_id, role, invited_by)
         VALUES (?, ?, ?, ?)
         ON CONFLICT(group_id, user_id) DO UPDATE SET role = excluded.role
-      `).run(groupId, uid, role, userId(req));
-        activity(groupId, userId(req), 'member_added', 'member', uid, { role });
-        return uid;
+      `).run(groupId, uid, granted, userId(req));
+        activity(groupId, userId(req), 'member_added', 'member', uid, { role: granted });
+        return { uid, role: granted };
       });
     } catch (err) {
+      if (err instanceof RefusedNowError) return err.respond(res);
       if (err instanceof Refusal) return sendRefusal(res, err);
       throw err;
     }
-    res.status(201).json({ data: { group_id: groupId, user_id: memberUserId, role } });
+    res.status(201).json({ data: { group_id: groupId, user_id: added.uid, role: added.role } });
   });
 
   router.delete('/groups/:id/members/:userId', validateRequest(), (req: any, res: any) => {
@@ -439,14 +459,14 @@ function registerGroupGuestRoutes(router: any) {
     let createdUserId;
     try {
       createdUserId = withTx(db.get(), () => {
-        assertManagesGroup(groupId, req);
+        const now = managesGroupNow(groupId, req);
         const username = requestedUsername ?? uniqueUsername(vDisplayName.value);
         const exists = db.get().prepare('SELECT 1 FROM users WHERE username = ?').get(username);
         if (exists) throw new Refusal(409, 'Username is already taken.');
         // Die Adresse des Gastes steht an einem verknuepften Kontakt. Traegt sie
         // schon ein anderes Konto, legt ein Mitglied den Gast nicht an
         // (GHSA-6pmj-w42g-g6qv); ein Admin darf es.
-        if (!isAdminRequest(req) && emailsTakenByOtherAccounts(db.get(), { after: [vEmail.value] }).length) {
+        if (!isAdminRequest(now) && emailsTakenByOtherAccounts(db.get(), { after: [vEmail.value] }).length) {
           throw new Refusal(409, EMAIL_IN_USE_MESSAGE, 'email_in_use');
         }
         const created = db.get().prepare(`
@@ -468,6 +488,7 @@ function registerGroupGuestRoutes(router: any) {
         return created.lastInsertRowid;
       });
     } catch (err) {
+      if (err instanceof RefusedNowError) return err.respond(res);
       if (err instanceof Refusal) return sendRefusal(res, err);
       throw err;
     }
