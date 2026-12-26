@@ -16,21 +16,20 @@
  *          flag defaults to ALLOWED and an operator who wants the guard sets
  *          it to `false`.
  *
- *          Scope: this is a pre-flight check of the configured base_url, not
- *          the per-connection anti-rebinding lookup that http.js provides.
- *          The adapters speak to APIs that need FormData uploads and
- *          res.json(), which global fetch() gives us and safeRequest() does
- *          not; fetch() in turn has no way to validate DNS per connection.
- *          A target that resolves public on this check and private on the
- *          actual connect is therefore still reachable. That residual gap is
- *          accepted here because the guard is off by default anyway - what
- *          this closes is the far larger hole of an arbitrary URL never being
- *          looked at at all.
+ *          Two checks, one door: createDmsFetch() below is the only way the adapters
+ *          reach the network. assertDmsTargetAllowed() looks at the configured
+ *          base_url first and answers with a sentence that names the switch;
+ *          server/utils/remote-fetch.js then checks the address of every
+ *          connection, redirects included, so a name that changes its address
+ *          between the two, or a server that redirects into the home network,
+ *          gets no further. Link-local addresses are refused whatever the
+ *          switch says.
  *
- * Dependencies: node:dns/promises, server/utils/ssrf.js
+ * Dependencies: node:dns/promises, server/utils/remote-fetch.js, server/utils/ssrf.js
  */
 
 import { lookup as dnsLookup } from 'node:dns/promises';
+import { createRemoteFetch } from '../../utils/remote-fetch.js';
 import {
   isBlockedAddress, isBlockedHostname, normalizeHostname, readPrivateNetworkOptOut,
 } from '../../utils/ssrf.js';
@@ -111,11 +110,31 @@ export async function assertDmsTargetAllowed(baseUrl) {
   for (const entry of results) {
     if (isBlockedAddress(entry.address)) {
       throw new DmsTargetError(
-        `The DMS base URL resolves to a private address: ${entry.address}. `
+        `The DMS base URL resolves to a private address: ${hostname}. `
         + `Set ${ENV_ALLOW_PRIVATE_NETWORK}=true if that is intended.`,
       );
     }
   }
+}
+
+// Above it a file is refused while it is read: the whole answer is held in memory.
+const MAX_DMS_ANSWER_BYTES = 128 * 1024 * 1024;
+
+/**
+ * fetch() to the server of a DMS account, the only way out of the adapters.
+ * One per adapter: its requests share their connections.
+ *
+ * @param {string} baseUrl  the configured base_url
+ * @returns {(path: string, init?: RequestInit) => Promise<Response>}  `path` is appended as it is
+ */
+export function createDmsFetch(baseUrl) {
+  /** @type {import('../../utils/remote-fetch.js').RemoteFetch | null} */
+  let send = null;
+  return async (path, init) => {
+    await assertDmsTargetAllowed(baseUrl);
+    send ??= createRemoteFetch(baseUrl, { publicOnly: !isPrivateNetworkAllowed(), maxBytes: MAX_DMS_ANSWER_BYTES });
+    return send(`${baseUrl}${path}`, init);
+  };
 }
 
 export { ENV_ALLOW_PRIVATE_NETWORK };

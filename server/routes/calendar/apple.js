@@ -8,7 +8,9 @@ import express from 'express';
 import * as db from '../../db.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as appleCalendar from '../../services/apple-calendar.js';
+import { refusedRemovals } from '../../services/icloud-removal.js';
 import { requireAdmin } from '../../auth.js';
+import { mayAdminister } from '../../middleware/require-admin.js';
 import { secret } from '../../api/formats.ts';
 import { remoteFailure } from '../../utils/http.js';
 import { HttpError } from '../../utils/http-error.js';
@@ -38,7 +40,7 @@ function sendAppleFailure(res, err) {
 
 /**
  * GET /api/v1/calendar/apple/status
- * Response: { configured, lastSync }
+ * Response: { configured, connected, lastSync, mirroredEvents, lastError, lastErrorAt, refusedRemovals? }
  */
 router.get('/apple/status', validateRequest(), (req, res) => {
   const status = appleCalendar.getStatus(db.get());
@@ -48,7 +50,12 @@ router.get('/apple/status', validateRequest(), (req, res) => {
   // ersten Segment urteilt. Dieselbe Regel wie bei /caldav/status und
   // /outlook/status, an den Scopes gemessen und nicht am Kontotyp.
   const { lastError, lastErrorAt, ...rest } = status;
-  res.json(integrationDetailsVisible(req) ? status : rest);
+  if (!integrationDetailsVisible(req)) return res.json(rest);
+  // Termine, die iCloud trotz des Wunsches nicht geloescht hat: ein Zustand,
+  // kein Fehler eines Laufs. Nur fuer die Verwaltung und nur die Anzahl -
+  // welche es sind, geht auch sie nichts an, wenn sie privat sind.
+  const refused = mayAdminister(req) ? refusedRemovals(db.get()) : 0;
+  return res.json(refused ? { ...status, refusedRemovals: refused } : status);
 });
 
 /**

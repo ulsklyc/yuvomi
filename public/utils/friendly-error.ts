@@ -443,6 +443,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // selbst (occurrenceErrorMessage in pages/calendar/series-scope.ts).
   ['calendar_event_not_found', 'calendar.errorEventGone'],
   ['calendar_selected_calendar_not_found', 'calendar.errorSelectedCalendarGone'],
+  // Ein geaendertes Vorkommen einer Serie aus CalDAV oder iCloud: beide liegen
+  // dort in einem Objekt, einzeln loescht der Server es nicht.
+  ['calendar_foreign_series_occurrence', 'calendar.errorForeignOccurrence'],
   // Eine Wiederholung ohne ein einziges Vorkommen ab dem Start (#960) und ein
   // Serienende vor dem Start (#1607): das Formular prueft das zweite selbst,
   // dieser Satz ist derselbe wie dort.
@@ -451,6 +454,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
   // hochgeladen wurden (#2956): nichts ist gespeichert, nochmal speichern hilft.
   ['calendar_series_changed', 'calendar.errorSeriesChanged'],
+  // Der Haken "Aus iCloud entfernen": in beiden Faellen ist nichts gespeichert.
+  ['calendar_icloud_not_connected', 'calendar.errorIcloudNotConnected'],
+  ['calendar_icloud_part_of_series', 'calendar.errorIcloudPartOfSeries'],
   // Personen einer Sync-Quelle oder eines Imports (#1897, #1221, #1940): die
   // Auswahl bietet nur Mitglieder an, beide Saetze erreicht nur ein veralteter
   // Stand (Person entfernt, Konto geloescht). Die Einkaufsliste nennt, warum
@@ -548,6 +554,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['remote_auth_failed', 'settings.remoteErrorAuthFailed'],
   ['remote_http_status', 'settings.remoteErrorStatus'],
   ['remote_unreachable', 'settings.remoteErrorUnreachable'],
+  // Der Server hat geantwortet, fuehrt aber von https auf http.
+  ['remote_redirect_refused', 'settings.remoteErrorRedirect'],
   ['remote_failed', 'settings.remoteErrorFailed'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
@@ -604,8 +612,8 @@ const PARAM_MAX = 1_000_000_000;
 const NO_DETAIL = 'Internal server error.';
 
 // Die Klasse eines Fehlers bei einem fremden Dienst (`detail`, Phase 0 H): ein
-// Statuscode, ein Netzcode oder `timeout`/`blocked`, nie freier Text.
-const REMOTE_DETAIL = /^(?:HTTP [1-5]\d\d|[A-Z][A-Z0-9_]{2,47}|timeout|blocked)$/;
+// Statuscode, ein Netzcode oder `timeout`/`blocked`/`redirect`, nie freier Text.
+const REMOTE_DETAIL = /^(?:HTTP [1-5]\d\d|[A-Z][A-Z0-9_]{2,47}|timeout|blocked|redirect)$/;
 
 /**
  * Die erlaubten Zahlen aus `params`, oder null, wenn eine fehlt oder keine ist.
@@ -865,7 +873,8 @@ export function errorSentenceWithDetail(err: unknown, frameKey: string, fallback
   // englischen Satz in `error`. Die Klasse kommt in den Rahmen; ohne sie sagt
   // ein `remote_*`-Grund seinen Satz, nie den englischen.
   const remote = typeof (err as ErrorLike | null | undefined)?.data?.detail === 'string' ? (err as { data: { detail: string } }).data.detail.trim() : '';
-  if (REMOTE_DETAIL.test(remote)) return t(frameKey, { error: remote });
+  // `redirect` allein sagt niemandem etwas: im Rahmen steht der ganze Satz.
+  if (REMOTE_DETAIL.test(remote)) return t(frameKey, { error: remote === 'redirect' ? t('settings.remoteErrorRedirect') : remote });
   // Without a class a case the app knows says its own sentence (#2622): the
   // server's `error` is a fixed English sentence there ("WebDAV upload
   // failed."), never something to frame. A case whose numbers are missing

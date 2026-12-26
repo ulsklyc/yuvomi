@@ -223,7 +223,7 @@ Optional `capabilities` block in `module.json` registers your module with the sa
 
 Third-party modules integrate with the same `t('key')` helper as core UI (`import { t } from '/i18n.js'`).
 
-**Supported languages:** the same 27 locales as Yuvomi core (`getSupportedLocales()` / files under `public/locales/`). Two of them, `pt-BR` and `zh-Hant`, are currently not read from a module: only file names with a plain two- or three-letter code count (`de.json`, `pt.json`). You may ship the others all, in part, or only your default - the runtime never shows raw i18n keys in shell UI.
+**Supported languages:** the same 27 locales as Yuvomi core (`getSupportedLocales()` / files under `public/locales/`). The file is named after the locale, with its region or script where it has one: `de.json`, `pt.json`, `pt-BR.json`, `zh-Hant.json`. You may ship all of them, some, or only your default - the runtime never shows raw i18n keys in shell UI.
 
 **Ship translation files** under `locales/{locale}.json` in your module folder (for example `locales/de.json`, `locales/en.json`, `locales/ru.json`). Yuvomi scans that folder at module load and exposes metadata on `GET /api/v1/modules`:
 
