@@ -19,6 +19,8 @@
  *          the household's product matches (a conflict keeps the most recently
  *          confirmed one and is counted in the log), keeps the old table, and
  *          is frozen; a move that empties a product takes its matches along.
+ *          Migration 301 drops the old table after its release, with its
+ *          index and trigger, and leaves the household matches as they were.
  *          The routes of part 4 are in test:recipe-pantry-match.
  *
  *          The migration runs through the real runner on a database migrated
@@ -1011,14 +1013,15 @@ function databaseWithBatchMatches() {
 /**
  * Run the real runner from v287 on, with the log lines captured.
  * @param {any} database
+ * @param {number} [upTo] the last version to run; all of them when left out
  */
-function migrateCapturingLog(database) {
+function migrateCapturingLog(database, upTo = Infinity) {
   const info = console.info;
   /** @type {string[]} */
   const lines = [];
   console.info = (...args) => { lines.push(args.join(' ')); };
   try {
-    dbmod.migrate(database, dbmod.MIGRATIONS);
+    dbmod.migrate(database, dbmod.MIGRATIONS.filter((m) => m.version <= upTo));
   } finally {
     console.info = info;
   }
@@ -1074,9 +1077,9 @@ test('migration 288: within the same second the row inserted later wins, and an 
 test('migration 288 keeps the old table as it was, and a product that loses its last batch afterwards keeps its match', () => {
   const database = databaseWithBatchMatches();
   const before = database.prepare('SELECT * FROM recipe_ingredient_pantry_matches ORDER BY rowid').all();
-  migrateCapturingLog(database);
+  migrateCapturingLog(database, MATCH_MIGRATION.version);
   assert.deepEqual(database.prepare('SELECT * FROM recipe_ingredient_pantry_matches ORDER BY rowid').all(), before,
-    'unread for one release, so the previous version still finds its matches (#1448); a later migration drops it');
+    'unread for one release, so the previous version still finds its matches (#1448); migration 301 drops it');
 
   database.prepare('DELETE FROM pantry_items WHERE id = 14').run();
   assert.equal(householdMatchesOf(database).zucker?.product_id, 4, 'the match names the product, which outlives its last batch');
@@ -1113,6 +1116,64 @@ test('migration 288 is frozen: it imports nothing and carries its own copy of th
   assert.ok(source.replace(/ +/g, ' ').includes("const frozenKey = (name ) => String(name ?? '').trim().replace(/\\s+/g, ' ').toLowerCase() || null;"),
     'the key of v253, frozen');
   assert.doesNotMatch(MATCH_MIGRATION.up, /DROP TABLE/, 'the old table stays');
+});
+
+// --------------------------------------------------------------------------
+// Migration 301: the old per-recipe table goes after its release (#1448)
+// --------------------------------------------------------------------------
+
+/** @type {any} */
+const DROP_MIGRATION = dbmod.MIGRATIONS.find((m) => typeof m.up === 'string'
+  && /DROP TABLE IF EXISTS recipe_ingredient_pantry_matches\b/.test(m.up));
+
+/**
+ * Everything the schema holds on one table: the table, its indexes, its triggers.
+ * @param {any} database
+ * @param {string} table
+ */
+const schemaOf = (database, table) => database.prepare(
+  'SELECT type, name, sql FROM sqlite_master WHERE tbl_name = ? ORDER BY type, name',
+).all(table);
+
+test('migration 301 is found by what it does, exactly once, after 288, and drops only the old table', () => {
+  assert.ok(DROP_MIGRATION, 'the migration that drops recipe_ingredient_pantry_matches');
+  assert.equal(dbmod.MIGRATIONS.filter((m) => typeof m.up === 'string'
+    && m.up.includes('recipe_ingredient_pantry_matches')).length, 2, 'v222 creates it, this one drops it');
+  assert.ok(DROP_MIGRATION.version > MATCH_MIGRATION.version, 'after the carry-over of 288');
+  assert.deepEqual(DROP_MIGRATION.up.match(/\b(DROP|DELETE|ALTER|UPDATE|INSERT)\b[^;]*/gi),
+    ['DROP TABLE IF EXISTS recipe_ingredient_pantry_matches'], 'one statement, nothing else');
+  assert.equal(DROP_MIGRATION.afterUp, undefined);
+  assert.ok(!DROP_MIGRATION.foreignKeysOff, 'nothing references the table, so the drop runs with foreign keys on');
+});
+
+test('migration 301 drops the old table with its index and trigger; the household matches stay as 288 carried them', () => {
+  const database = databaseWithBatchMatches();
+  migrateCapturingLog(database, DROP_MIGRATION.version - 1);
+  assert.deepEqual(schemaOf(database, 'recipe_ingredient_pantry_matches').map((/** @type {any} */ r) => r.name),
+    ['idx_ripm_pantry_item', 'sqlite_autoindex_recipe_ingredient_pantry_matches_1', 'recipe_ingredient_pantry_matches', 'trg_ripm_updated_at'],
+    'still there the release before, with the index of its primary key');
+  const matches = householdMatchesOf(database);
+  const schema = schemaOf(database, 'pantry_product_matches');
+  const counts = () => database.prepare(`
+    SELECT (SELECT COUNT(*) FROM recipes) AS recipes, (SELECT COUNT(*) FROM pantry_items) AS items,
+           (SELECT COUNT(*) FROM pantry_products) AS products, (SELECT COUNT(*) FROM users) AS users
+  `).get();
+  const before = counts();
+
+  migrateCapturingLog(database, DROP_MIGRATION.version);
+  assert.deepEqual(schemaOf(database, 'recipe_ingredient_pantry_matches'), [], 'table, index and trigger are gone');
+  assert.equal(Object.keys(matches).length, 4, 'the carry-over had something to keep');
+  assert.deepEqual(householdMatchesOf(database), matches, 'every household match stays, row for row');
+  assert.deepEqual(schemaOf(database, 'pantry_product_matches'), schema, 'its table, index and trigger are untouched');
+  assert.deepEqual(counts(), before, 'the parents of the old rows stay');
+  assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('migration 301: a database migrated from zero has no old table, and running the drop again changes nothing', () => {
+  const database = databaseAt(Infinity);
+  assert.deepEqual(schemaOf(database, 'recipe_ingredient_pantry_matches'), []);
+  assert.ok(schemaOf(database, 'pantry_product_matches').length > 0);
+  assert.doesNotThrow(() => database.exec(DROP_MIGRATION.up), 'IF EXISTS');
 });
 
 test('a move that empties a product takes its recipe matches along; one that leaves a batch does not', () => {
