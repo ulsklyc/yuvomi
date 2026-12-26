@@ -273,8 +273,23 @@ test('parseVCard nennt eine Karte ohne FN und N nach Firma, sonst E-Mail', () =>
   assert.equal(parseVCard(cardOf('NOTE:nur eine Notiz')).name, null, 'leer bleibt ohne Namen');
 });
 
-test('parseVCard laesst eine Adresse ohne @ aus der Liste, nicht aus dem Einzelfeld', () => {
-  const c = parseVCard(cardOf('FN:Ada', 'EMAIL:kein-at', 'EMAIL:ada@example.com'));
-  assert.equal(c.email, 'kein-at');
+test('parseVCard: Einzelwert und Liste nennen denselben ersten Wert, ein ungueltiger davor zaehlt nicht', () => {
+  const c = parseVCard(cardOf('FN:Ada', 'EMAIL:kein-at', 'EMAIL:ada@example.com', `TEL:${'9'.repeat(101)}`, 'TEL:111'));
+  assert.equal(c.email, 'ada@example.com');
   assert.deepEqual(c.emails.map((e) => e.value), ['ada@example.com']);
+  assert.equal(c.phone, '111');
+  assert.deepEqual(c.phones.map((p) => p.value), ['111']);
+  const only = parseVCard(cardOf('FN:Ada', 'EMAIL:kein-at'));
+  assert.equal(only.email, 'kein-at', 'ohne gueltigen Wert bleibt der rohe erste, wie vorher');
+  assert.deepEqual(only.emails, []);
+});
+
+test('parseVCard haelt Nummern auseinander, die sich nur in Buchstaben unterscheiden', () => {
+  const c = parseVCard(cardOf('FN:Ada', 'TEL:1-800-FLOWERS', 'TEL:1-800-TAXI', 'TEL:030 12 ext 3', 'TEL:030 123', 'TEL:(030) 12/3', 'TEL:030.123'));
+  assert.deepEqual(c.phones.map((p) => p.value), ['1-800-FLOWERS', '1-800-TAXI', '030 12 ext 3', '030 123']);
+});
+
+test('parseVCard liest eine grosse Gruppe und einen Typ ohne TYPE= (vCard 2.1), und ORG geht vor EMAIL', () => {
+  const c = parseVCard(cardOf('ITEM1.EMAIL;INTERNET;HOME:info@example.com', 'TEL;CELL;ENCODING=8BIT:111', 'ORG:City Grill'));
+  assert.deepEqual([c.name, c.emails[0].label, c.phones[0].label], ['City Grill', 'home', 'cell']);
 });

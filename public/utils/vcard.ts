@@ -244,10 +244,14 @@ const PROPERTY_GROUP = '(?:[a-z0-9-]+\\.)?';
 /** TYPE-Werte, die nichts ueber die Nummer oder Adresse sagen. */
 const EMPTY_TYPES = new Set(['', 'internet', 'voice', 'pref']);
 
+/** TYPE-Werte, die vCard 2.1 ohne `TYPE=` schreibt (`TEL;CELL:`); andere blanke Parameter sind keine. */
+const BARE_TYPE = /^(?:cell|mobile|home|work|fax|other)$/i;
+
 /** Die Bezeichnung eines Werts aus seinen TYPE-Parametern, sonst `other`. */
 function labelOf(params: string): string {
-  const types = [...params.matchAll(/(?:^|;)TYPE=([^;]*)/gi)]
-    .flatMap((m) => m[1].replace(/"/g, '').toLowerCase().split(','))
+  const types = params.split(';')
+    .map((param) => (BARE_TYPE.test(param) ? param : /^TYPE=(.*)$/i.exec(param)?.[1] ?? ''))
+    .flatMap((list) => list.replace(/"/g, '').toLowerCase().split(','))
     .map((type) => type.trim());
   return (types.find((type) => !EMPTY_TYPES.has(type)) ?? 'other').slice(0, CONTACT_LABEL_MAX_LENGTH);
 }
@@ -326,12 +330,14 @@ export function parseVCard(text: string, opts: VCardOptions = {}): ParsedVCard {
     .filter((entry) => entry.value);
   const tels = valuesOf('TEL');
   const mails = valuesOf('EMAIL');
-  const phone = tels[0]?.value ?? null;
-  const email = mails[0]?.value ?? null;
-  const phones = acceptedValues(tels, (v) => v.replace(/[^\d+*#]/g, '') || v,
+  // Nur Trennzeichen fallen weg: 1-800-FLOWERS und 1-800-TAXI sind zwei Nummern.
+  const phones = acceptedValues(tels, (v) => v.replace(/[\s\-/.()[\]]/g, '').toLowerCase() || v,
     (v) => v.length <= CONTACT_PHONE_MAX_LENGTH);
   const emails = acceptedValues(mails, (v) => v.toLowerCase(),
     (v) => v.length <= CONTACT_EMAIL_MAX_LENGTH && CONTACT_EMAIL_PATTERN.test(v));
+  // Der Einzelwert ist der erste der Liste; ohne gueltigen der rohe erste, wie vorher.
+  const phone = phones[0]?.value ?? tels[0]?.value ?? null;
+  const email = emails[0]?.value ?? mails[0]?.value ?? null;
 
   // Anzeigename einheitlich aus N; FN nur als Fallback (#535). Eine Karte ohne
   // beides (Google schreibt so Firmen und gemerkte Adressen) heisst wie im

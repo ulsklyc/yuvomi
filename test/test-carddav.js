@@ -3,10 +3,11 @@
  * Purpose: Verify Migration 30 - CardDAV multi-account contacts sync tables
  */
 
+import { parseVCard as parseImportedVCard } from '../public/utils/vcard.ts';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { MIGRATIONS, _setTestDatabase, _resetTestDatabase } from '../server/db.js';
+import { MIGRATIONS, _setTestDatabase, _resetTestDatabase, get } from '../server/db.js';
 import {
   sync,
   pruneRemovedContacts,
@@ -3705,6 +3706,51 @@ describe('parseAndMergeContact scalar + category wiring (#531 DB integration)', 
       { label: 'cell', value: '+49 170 4444444', is_primary: 1 },
       { label: 'work', value: '+49 30 4444444',  is_primary: 0 },
     ]);
+  });
+});
+
+describe('ein Wert steht nach dem Sync einmal da, auch wenn er hier anders heisst (#3570)', () => {
+  const abUrl = 'https://dav.example.com/abook/';
+  const vcf = (/** @type {string} */ uid, /** @type {string[]} */ ...lines) =>
+    ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, ...lines, 'END:VCARD'].join('\r\n');
+  // Der Block darueber hat die Datenbank im Speicher samt Konto angelegt.
+  const conn = { prepare: (/** @type {string} */ sql) => get().prepare(sql) };
+  const merge = async (/** @type {string} */ card) => {
+    const { parseAndMergeContact } = await import('../server/services/cardav-sync.js');
+    return parseAndMergeContact(card, Number(conn.prepare("SELECT id FROM carddav_accounts WHERE name = 't'").pluck().get()), abUrl);
+  };
+
+  it('ein vCard-Import und danach der Sync derselben Karte legen keinen Wert doppelt an', async () => {
+    const card = vcf('dup-import', 'FN:Ina Import', 'TEL;TYPE=HOME,VOICE:+49 30 5555555', 'TEL;TYPE=CELL:+49 170 5555555',
+      'item1.EMAIL;TYPE=INTERNET:ina@example.org');
+    const parsed = parseImportedVCard(card);
+    const valuesOf = (/** @type {string} */ table) => conn.prepare(`SELECT value FROM ${table} WHERE contact_id = ? ORDER BY id`).pluck().all(id);
+    const id = conn.prepare("INSERT INTO contacts (name, phone, email) VALUES ('Ina Import', ?, ?)").run(parsed.phone, parsed.email).lastInsertRowid;
+    for (const p of parsed.phones) {
+      conn.prepare('INSERT INTO contact_phones (contact_id, label, value, is_primary) VALUES (?, ?, ?, ?)').run(id, p.label, p.value, p.isPrimary ? 1 : 0);
+    }
+    for (const e of parsed.emails) {
+      conn.prepare('INSERT INTO contact_emails (contact_id, label, value, is_primary) VALUES (?, ?, ?, ?)').run(id, e.label, e.value, e.isPrimary ? 1 : 0);
+    }
+
+    assert.strictEqual(await merge(card), id, 'Vorbedingung: der Sync findet den importierten Kontakt');
+    await merge(card);
+
+    assert.deepStrictEqual(valuesOf('contact_phones'), ['+49 30 5555555', '+49 170 5555555']);
+    assert.deepStrictEqual(valuesOf('contact_emails'), ['ina@example.org']);
+  });
+
+  it('eine Nummer unter zwei Bezeichnungen behält beide, auch beim zweiten Sync', async () => {
+    const card = vcf('dup-two-labels', 'FN:Lea Doppelt', 'TEL;TYPE=HOME,VOICE:+49 30 6666666', 'TEL;TYPE=FAX:+49 30 6666666');
+    const id = await merge(card);
+    const labels = () => conn.prepare('SELECT label FROM contact_phones WHERE contact_id = ? ORDER BY id').pluck().all(id);
+    await merge(card);
+    assert.deepStrictEqual(labels(), ['home,voice', 'fax']);
+
+    conn.prepare("UPDATE contact_phones SET label = 'home' WHERE contact_id = ? AND is_primary = 1").run(id);
+    await merge(card);
+    await merge(card);
+    assert.deepStrictEqual(labels(), ['home', 'fax'], 'im Formular umbenannt: nur der eine Eintrag gilt als derselbe');
   });
 });
 

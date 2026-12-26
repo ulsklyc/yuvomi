@@ -1562,12 +1562,25 @@ function updateContactMultiValues(contactId, vcard) {
   const primaryKeys = (rows, key) => new Set(rows.filter((r) => r.is_primary).map(key));
   const without     = (list, taken, key) => (list ?? []).filter((e) => !taken.has(key(e)));
 
+  // Der vCard-Import und das Formular benennen Hauptnummer und Hauptadresse
+  // anders als die Karte (`home` gegen `home,voice`). Steht der Wert dort unter
+  // keiner gleichen Bezeichnung, ist der erste Eintrag mit ihm derselbe - nur
+  // der erste: eine Nummer unter zwei Bezeichnungen behaelt die zweite.
+  /** @typedef {{ label?: string | null, value: string, is_primary?: number }} LabelledValue */
+  const withoutPrimary = (/** @type {LabelledValue[]} */ rows, /** @type {LabelledValue[]} */ list) =>
+    rows.filter((r) => r.is_primary).reduce((rest, primary) => {
+      const other = rest.filter((e) => keyOf(e) !== keyOf(primary));
+      if (other.length < rest.length) return other;
+      const same = rest.findIndex((e) => e.value === primary.value);
+      return rest.filter((_, i) => i !== same);
+    }, list ?? []);
+
   const incoming = {
     ...vcard,
-    phones:    without(vcard.phones,    primaryKeys(phones, keyOf),           keyOf),
+    phones:    withoutPrimary(phones, vcard.phones),
     emails:    emailsLocked
       ? emails.filter((r) => !r.is_primary)
-      : without(vcard.emails,    primaryKeys(emails, keyOf),           keyOf),
+      : withoutPrimary(emails, vcard.emails),
     addresses: without(vcard.addresses, primaryKeys(addresses, addressKeyOf), addressKeyOf),
   };
 
