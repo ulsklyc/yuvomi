@@ -30,9 +30,8 @@
  * bleiben eigene Felder OHNE Zeilenraster (`.form-input`, Etikett darueber
  * oder als Platzhalter) - eine Notiz hat keinen "Wert rechts".
  *
- * ER BAUT AUF DER EINSTELLUNGSZEILE AUF, NICHT DANEBEN: `settingRowHtml()` und
- * `createSettingRow()` (settings/components.ts) rufen `formRowHtml()` bzw.
- * tragen dieselben Klassen; `.settings-setting-row` ist seither eine
+ * ER BAUT AUF DER EINSTELLUNGSZEILE AUF, NICHT DANEBEN: `settingRowTemplate()` und
+ * `createSettingRow()` (settings/components.ts) tragen dieselben Klassen; `.settings-setting-row` ist seither eine
  * `.form-row` mit den Massen ihres Blatts. Die Regeln der randlosen Auswahl
  * stehen EINMAL (layout.css, Abschnitt "Formularzeile").
  *

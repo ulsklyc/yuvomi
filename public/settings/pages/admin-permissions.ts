@@ -20,15 +20,18 @@
  * Verwerfen-Rueckfrage entfallen.
  */
 
+import { html, nothing } from 'lit-html';
 import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw, namedImage, type Markup } from '/utils/lit-draw.ts';
+import { hintFoldMarkup } from '/utils/fold-markup.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { initials } from '/utils/initials.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireScrollFade } from '/utils/scroll-fade.ts';
-import { createRetryState, hintFoldHtml, settingRowHtml } from '/settings/components.ts';
+import { createRetryState, settingRowTemplate } from '/settings/components.ts';
 import { resolveExtensionLabel } from '/utils/extension-i18n.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
@@ -36,7 +39,6 @@ import {
   isPermissionDeviation,
   parsePermissionGroup,
 } from '/utils/permission-group.ts';
-import type { SettingsRenderParams } from '/settings/registry.ts';
 
 type PermissionModule = { key: string; labelKey?: string | null; label?: string | null };
 type PermissionWidget = { id: string; module?: string | null; label?: string | null; labelKey?: string | null };
@@ -64,12 +66,6 @@ type ChildStartCatalog = {
   modules?: PermissionModule[];
   capabilities?: PermissionCapability[];
   childStart?: { modules?: Record<string, string>; capabilities?: Record<string, string> } | null;
-};
-type CapabilityView = {
-  mode?: string;
-  draft?: PermissionAxis;
-  inherited?: PermissionAxis;
-  label?: string;
 };
 type AccessOption = { value: string; label: string };
 
@@ -125,9 +121,6 @@ const WIDGET_LABEL_KEYS = {
   countdown: 'dashboard.countdownTitle',
   quicklinks: 'dashboard.quickLinksTitle',
 } as Record<string, string>;
-
-// Icon je Zugriffsstufe (Icon-Segmente statt langer Textlabels). Tooltip/aria
-// tragen weiterhin den Klartext, damit Bedienung UND a11y stimmen.
 
 const widgetLabel = (id: string) => {
   const w = state.catalog?.widgets.find((x) => x.id === id);
@@ -206,44 +199,41 @@ function effectiveWidgetAccess(w: PermissionWidget) {
   return 'allow';
 }
 
-function effectiveCapabilityAccess(item: PermissionCapability, view: CapabilityView = {}) {
-  const mode = view.mode ?? state.mode;
-  const draft = view.draft ?? state.draft.capabilities;
-  const inherited = view.inherited ?? state.inherited.capabilities;
+function effectiveCapabilityAccess(item: PermissionCapability) {
   return resolveCapabilityAccess(item, {
-    mode,
-    draft: draft[item.key],
-    inherited: inherited[item.key],
+    mode: state.mode,
+    draft: state.draft.capabilities[item.key],
+    inherited: state.inherited.capabilities[item.key],
   });
 }
 
 // ── Zugriffs-Optionen ────────────────────────────────────────────────────────
 
-function moduleOptions(mode: string = state.mode): AccessOption[] {
+function moduleOptions(): AccessOption[] {
   const base = [
     { value: 'none', label: t('settings.permAccessNone') },
     { value: 'read', label: t('settings.permAccessRead') },
     { value: 'write', label: t('settings.permAccessWrite') },
   ];
-  if (mode === 'user') return [{ value: 'inherit', label: t('settings.permInherit') }, ...base];
+  if (state.mode === 'user') return [{ value: 'inherit', label: t('settings.permInherit') }, ...base];
   return base;
 }
 
-function widgetOptions(mode: string = state.mode): AccessOption[] {
+function widgetOptions(): AccessOption[] {
   const base = [
     { value: 'none', label: t('settings.permWidgetBlocked') },
     { value: 'allow', label: t('settings.permWidgetAllowed') },
   ];
-  if (mode === 'user') return [{ value: 'inherit', label: t('settings.permInherit') }, ...base];
+  if (state.mode === 'user') return [{ value: 'inherit', label: t('settings.permInherit') }, ...base];
   return base;
 }
 
-function capabilityOptions(mode: string = state.mode): AccessOption[] {
+function capabilityOptions(): AccessOption[] {
   const base = [
     { value: 'none', label: t('settings.permCapabilityBlocked') },
     { value: 'allow', label: t('settings.permCapabilityAllowed') },
   ];
-  if (mode === 'user') return [{ value: 'inherit', label: t('settings.permInherit') }, ...base];
+  if (state.mode === 'user') return [{ value: 'inherit', label: t('settings.permInherit') }, ...base];
   return base;
 }
 
@@ -259,152 +249,136 @@ function accessShort(value: string) {
 // ── Die Auswahl als Wert der Zeile ───────────────────────────────────────────
 //
 // Die Stufen waren Icon-Segmente mit gleitender Pille (bis R24). Jetzt ist jede
-// Zeile eine Optionszeile der Einstellungen (settingRowHtml) mit der Stufe als
+// Zeile eine Optionszeile der Einstellungen (settingRowTemplate) mit der Stufe als
 // randloser Auswahl rechts - dieselbe Form wie „Gueltigkeit 90 Tage ⌄" im
 // API-Zugriff. Das Wort steht in jeder Breite (der Wert IST das Wort), die
 // Optionen nennt das native Menue; Tastatur und Screenreader bringt `<select>`
 // mit.
 const domId = (group: string | null | undefined) => `perm-${String(group).replace(/[^a-z0-9_-]/gi, '-')}`;
 
-function accessSelectHtml({ group, label, current, options, disabled = false }: {
+function accessSelect({ group, label, current, options, disabled = false }: {
   group: string;
   label: string;
   current: string;
   options: AccessOption[];
   disabled?: boolean;
 }) {
-  return `<select class="form-input perm-select" id="${esc(domId(group))}" data-group="${esc(group)}"
-    aria-label="${esc(label)}"${disabled ? ' disabled' : ''}>${options.map((o) => `
-      <option value="${esc(o.value)}"${o.value === current ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}
+  return html`<select class="form-input perm-select" id="${domId(group)}" data-group="${group}"
+    aria-label="${label}" ?disabled=${disabled}>${options.map((o) => html`
+      <option value="${o.value}" ?selected=${o.value === current}>${o.label}</option>`)}
     </select>`;
 }
 
 // ── Zeilen-Markup ──────────────────────────────────────────────────────────────
 
-function moduleRowHtml(mod: PermissionModule, expand: string = '') {
+function moduleRow(mod: PermissionModule, expand: Markup) {
   const current = state.draft.modules[mod.key] ?? (state.mode === 'user' ? 'inherit' : 'write');
   const group = `module:${mod.key}`;
-  return settingRowHtml({
+  return settingRowTemplate({
     label: moduleLabel(mod.key),
     labelFor: domId(group),
     description: state.mode === 'user'
       ? t('settings.permInheritedHint', { value: accessShort(state.inherited.modules[mod.key] ?? 'write') })
       : '',
     extra: expand,
-    control: accessSelectHtml({ group, label: moduleLabel(mod.key), current, options: moduleOptions() }),
+    control: accessSelect({ group, label: moduleLabel(mod.key), current, options: moduleOptions() }),
     className: 'perm-row perm-row--module',
-    attrs: { 'data-module': mod.key },
   });
 }
 
-function widgetRowHtml(w: PermissionWidget) {
+function widgetRow(w: PermissionWidget) {
   const current = state.draft.widgets[w.id] ?? (state.mode === 'user' ? 'inherit' : 'allow');
   const moduleLocked = Boolean(w.module) && effectiveModuleAccess(w.module!) === 'none';
   const group = `widget:${w.id}`;
-  return settingRowHtml({
+  return settingRowTemplate({
     label: widgetLabel(w.id),
     labelFor: domId(group),
     description: moduleLocked ? t('settings.permModuleLockedHint') : '',
-    control: accessSelectHtml({ group, label: widgetLabel(w.id), current, options: widgetOptions(), disabled: moduleLocked }),
+    control: accessSelect({ group, label: widgetLabel(w.id), current, options: widgetOptions(), disabled: moduleLocked }),
     className: `perm-row perm-row--widget${moduleLocked ? ' is-locked' : ''}`,
-    attrs: { 'data-widget': w.id },
   });
 }
 
-export function capabilityRowHtml(item: PermissionCapability, view: CapabilityView = {}) {
-  const mode = view.mode ?? state.mode;
-  const draft = view.draft ?? state.draft.capabilities;
-  const inherited = view.inherited ?? state.inherited.capabilities;
-  const label = view.label ?? capabilityLabel(item);
-  const current = draft[item.key]
-    ?? (mode === 'user' ? 'inherit' : resolveCapabilityAccess(item, {
-      mode, inherited: inherited[item.key],
-    }));
+function capabilityRow(item: PermissionCapability) {
+  const label = capabilityLabel(item);
+  const current = state.draft.capabilities[item.key]
+    ?? (state.mode === 'user' ? 'inherit' : effectiveCapabilityAccess(item));
   const group = `capability:${item.key}`;
-  return settingRowHtml({
+  return settingRowTemplate({
     label,
     labelFor: domId(group),
-    control: accessSelectHtml({ group, label, current, options: capabilityOptions(mode) }),
+    control: accessSelect({ group, label, current, options: capabilityOptions() }),
     className: 'perm-row perm-row--capability',
-    attrs: { 'data-capability': item.key },
   });
 }
 
 /** Was in der aufgeklappten Zeile eines Moduls steht: Widgets, dann Zusatzrechte. */
-function moduleMoreHtml(moduleKey: string) {
+function moduleMore(moduleKey: string) {
   const widgets = widgetsForModule(moduleKey);
   const capabilities = capabilitiesForModule(moduleKey);
-  return `${widgets.length ? `<div class="settings-group perm-modgroup__widgets">${widgets.map(widgetRowHtml).join('')}</div>` : ''}${
-    capabilities.length ? `<div class="settings-group perm-modgroup__capabilities">
-      <p class="perm-modgroup__capabilities-title">${esc(t('settings.permCapabilitiesHeading'))}</p>
-      ${capabilities.map((item) => capabilityRowHtml(item)).join('')}
-    </div>` : ''}`;
+  return html`${widgets.length ? html`<div class="settings-group perm-modgroup__widgets">${widgets.map(widgetRow)}</div>` : nothing}${
+    capabilities.length ? html`<div class="settings-group perm-modgroup__capabilities">
+      <p class="perm-modgroup__capabilities-title">${t('settings.permCapabilitiesHeading')}</p>
+      ${capabilities.map(capabilityRow)}
+    </div>` : nothing}`;
 }
 
 // Ein Modul mit seinen Widgets und Zusatzrechten - eingeklappt nur die Zeile.
-function moduleGroupHtml(mod: PermissionModule) {
+function moduleGroup(mod: PermissionModule, container: HTMLElement) {
   const count = widgetsForModule(mod.key).length + capabilitiesForModule(mod.key).length;
   const moreId = `perm-more-${String(mod.key).replace(/[^a-z0-9_-]/gi, '-')}`;
   const open = state.expanded.has(mod.key);
   const expand = count
-    ? `<button type="button" class="perm-row__more" data-perm-expand="${esc(mod.key)}"
-        aria-expanded="${open ? 'true' : 'false'}" aria-controls="${esc(moreId)}">${esc(t('settings.permDetails'))}<i data-lucide="chevron-down" aria-hidden="true"></i></button>`
-    : '';
-  return `<div class="settings-group perm-modgroup" data-module="${esc(mod.key)}">${moduleRowHtml(mod, expand)}${
-    count ? `<div class="perm-modgroup__more" id="${esc(moreId)}"${open ? '' : ' hidden'}>${moduleMoreHtml(mod.key)}</div>` : ''}</div>`;
+    ? html`<button type="button" class="perm-row__more" data-perm-expand="${mod.key}"
+        aria-expanded="${open ? 'true' : 'false'}" aria-controls="${moreId}"
+        @click=${(event: Event) => toggleModule(container, event.currentTarget as HTMLButtonElement)}
+        >${t('settings.permDetails')}<i data-lucide="chevron-down" aria-hidden="true"></i></button>`
+    : nothing;
+  return html`<div class="settings-group perm-modgroup" data-module="${mod.key}">${moduleRow(mod, expand)}${
+    count ? html`<div class="perm-modgroup__more" id="${moreId}" ?hidden=${!open}>${moduleMore(mod.key)}</div>` : nothing}</div>`;
 }
 
 // ── Abweichungs-Überblick (auf einen Blick) ────────────────────────────────────
 
 function deviationChips() {
-  const chips = [];
+  const chips: Markup[] = [];
   for (const m of state.catalog!.modules) {
     const acc = effectiveModuleAccess(m.key);
     if (acc !== 'write') {
-      chips.push(`<span class="perm-summary__chip"><span class="perm-summary__dot" style="background:${MODULE_ACCENT[m.key] || 'var(--color-accent)'}"></span>${esc(moduleLabel(m.key))} · ${esc(accessShort(acc))}</span>`);
+      chips.push(html`<span class="perm-summary__chip"><span class="perm-summary__dot" style="background:${MODULE_ACCENT[m.key] || 'var(--color-accent)'}"></span>${moduleLabel(m.key)} · ${accessShort(acc)}</span>`);
     }
   }
   for (const w of state.catalog!.widgets) {
     // Nur eigenständige Widget-Sperren zählen (Modulsperre ist schon oben abgebildet).
     if (w.module && effectiveModuleAccess(w.module) === 'none') continue;
     if (effectiveWidgetAccess(w) === 'none') {
-      chips.push(`<span class="perm-summary__chip perm-summary__chip--widget"><i data-lucide="eye-off" aria-hidden="true"></i>${esc(widgetLabel(w.id))}</span>`);
+      chips.push(html`<span class="perm-summary__chip perm-summary__chip--widget"><i data-lucide="eye-off" aria-hidden="true"></i>${widgetLabel(w.id)}</span>`);
     }
   }
   for (const item of state.catalog!.capabilities || []) {
-    const chip = capabilityDeviationHtml(item);
-    if (chip) chips.push(chip);
+    const access = effectiveCapabilityAccess(item);
+    if (!isPermissionDeviation(item, access)) continue;
+    chips.push(html`<span class="perm-summary__chip perm-summary__chip--widget"><i data-lucide="${access === 'allow' ? 'tags' : 'eye-off'}" aria-hidden="true"></i>${capabilityLabel(item)} · ${accessShort(access)}</span>`);
   }
   return chips;
 }
 
-export function capabilityDeviationHtml(item: PermissionCapability, view: CapabilityView = {}) {
-  const access = effectiveCapabilityAccess(item, view);
-  if (!isPermissionDeviation(item, access)) return '';
-  const label = view.label ?? capabilityLabel(item);
-  const icon = access === 'allow' ? 'tags' : 'eye-off';
-  return `<span class="perm-summary__chip perm-summary__chip--widget"><i data-lucide="${icon}" aria-hidden="true"></i>${esc(label)} · ${esc(accessShort(access))}</span>`;
-}
-
-function summaryHtml() {
+function summary() {
   const chips = deviationChips();
   if (!chips.length) {
-    return `<div class="perm-summary perm-summary--full">
-      <i data-lucide="check" aria-hidden="true"></i><span>${esc(t('settings.permSummaryFull'))}</span>
+    return html`<div class="perm-summary perm-summary--full">
+      <i data-lucide="check" aria-hidden="true"></i><span>${t('settings.permSummaryFull')}</span>
     </div>`;
   }
-  return `<div class="perm-summary">
-    <span class="perm-summary__lead">${esc(t('settings.permDeviationsLead'))}</span>
-    <div class="perm-summary__chips">${chips.join('')}</div>
+  return html`<div class="perm-summary">
+    <span class="perm-summary__lead">${t('settings.permDeviationsLead')}</span>
+    <div class="perm-summary__chips">${chips}</div>
   </div>`;
 }
 
 function renderSummary(container: HTMLElement) {
   const host = container.querySelector('#perm-summary');
-  if (!host) return;
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', summaryHtml());
-  window.lucide?.createIcons({ el: host });
+  if (host) draw(host, summary());
 }
 
 // ── Matrix ─────────────────────────────────────────────────────────────────────
@@ -447,10 +421,9 @@ function renderMatrix(container: HTMLElement) {
   if (!panel) return;
 
   if (state.subjectId == null) {
-    panel.replaceChildren();
-    panel.insertAdjacentHTML('beforeend', `<p class="form-hint perm-empty">${esc(
-      state.mode === 'role' ? t('settings.permSelectRolePrompt') : t('settings.permSelectMemberPrompt'),
-    )}</p>`);
+    draw(panel, html`<p class="form-hint perm-empty">${
+      state.mode === 'role' ? t('settings.permSelectRolePrompt') : t('settings.permSelectMemberPrompt')
+    }</p>`);
     return;
   }
 
@@ -472,61 +445,48 @@ function renderMatrix(container: HTMLElement) {
   if (state.mode === 'user') {
     const member = state.catalog!.members.find((m) => String(m.id) === String(state.subjectId));
     if (member?.role === 'admin') {
-      panel.replaceChildren();
-      panel.insertAdjacentHTML('beforeend', `
+      draw(panel, html`
         <div class="perm-adminnote">
           <i data-lucide="shield-check" aria-hidden="true"></i>
-          <p>${esc(t('settings.permAdminBadgeHint'))}</p>
+          <p>${t('settings.permAdminBadgeHint')}</p>
         </div>
       `);
-      window.lucide?.createIcons({ el: panel });
       return;
     }
   }
 
-  const groupsHtml = state.catalog!.modules.map(moduleGroupHtml).join('');
   const general = generalWidgets();
-  const generalHtml = general.length
-    ? `<div class="settings-group perm-modgroup perm-modgroup--general">
-        <p class="perm-modgroup__general-title">${esc(t('settings.permWidgetsHeading'))}</p>
-        <div class="settings-group perm-modgroup__widgets">${general.map(widgetRowHtml).join('')}</div>
-      </div>`
-    : '';
-
-  panel.replaceChildren();
+  const childStart = state.mode === 'role' && state.subjectId === 'child' ? childStartSummary() : '';
   // Die Matrix-Ueberschrift ist die erste unter dem h1 des Blatts, also h2 -
   // als h3 stand sie seit dem Blatt je Modul (R10) ohne sichtbares h2 davor.
-  panel.insertAdjacentHTML('beforeend', `
+  // Kein Speichern mehr (R24, E11): jede Wahl wirkt sofort. Zuruecksetzen
+  // bleibt - als Handlung mit Rueckfrage, nicht als Entwurf.
+  draw(panel, html`
     <div class="perm-matrix__head">
-      <h2 class="perm-matrix__subject">${esc(subjectTitle())}</h2>
-      <p class="perm-matrix__hint">${esc(
-        state.mode === 'role' ? t('settings.permRoleLegend') : t('settings.permMemberLegend'),
-      )}</p>
-      ${state.mode === 'role' && state.subjectId === 'child' && childStartSummary()
-        ? `<p class="perm-matrix__hint perm-matrix__hint--child" id="perm-child-start">${esc(childStartSummary())}</p>`
-        : ''}
+      <h2 class="perm-matrix__subject">${subjectTitle()}</h2>
+      <p class="perm-matrix__hint">${
+        state.mode === 'role' ? t('settings.permRoleLegend') : t('settings.permMemberLegend')
+      }</p>
+      ${childStart ? html`<p class="perm-matrix__hint perm-matrix__hint--child" id="perm-child-start">${childStart}</p>` : nothing}
     </div>
-    <div id="perm-summary"></div>
-    <div class="row-carrier settings-group perm-list">${groupsHtml}${generalHtml}</div>
-    ${/* Kein Speichern mehr (R24, E11): jede Wahl wirkt sofort. Zuruecksetzen
-         bleibt - als Handlung mit Rueckfrage, nicht als Entwurf. */ ''}
+    <div id="perm-summary">${summary()}</div>
+    <div class="row-carrier settings-group perm-list">${state.catalog!.modules.map((mod) => moduleGroup(mod, container))}${general.length
+      ? html`<div class="settings-group perm-modgroup perm-modgroup--general">
+        <p class="perm-modgroup__general-title">${t('settings.permWidgetsHeading')}</p>
+        <div class="settings-group perm-modgroup__widgets">${general.map(widgetRow)}</div>
+      </div>`
+      : nothing}</div>
     <div class="perm-actions">
-      <button type="button" class="btn btn--secondary" id="perm-reset">${esc(t('settings.permResetSubject'))}</button>
+      <button type="button" class="btn btn--secondary" id="perm-reset" @click=${() => resetSubject(container)}>${t('settings.permResetSubject')}</button>
     </div>
   `);
-  window.lucide?.createIcons({ el: panel });
-  renderSummary(container);
 }
 
 // Die aufgeklappte Zeile eines Moduls neu zeichnen (nach Modul-Aenderung: die
 // Sperr-Zustaende der Widgets haengen daran).
 function rebuildModuleWidgets(container: HTMLElement, moduleKey: string) {
-  const moduleGroup = container.querySelector(`.perm-modgroup[data-module="${moduleKey}"]`);
-  const more = moduleGroup?.querySelector('.perm-modgroup__more');
-  if (!more) return;
-  more.replaceChildren();
-  more.insertAdjacentHTML('beforeend', moduleMoreHtml(moduleKey));
-  window.lucide?.createIcons({ el: more });
+  const more = container.querySelector(`.perm-modgroup[data-module="${moduleKey}"] .perm-modgroup__more`);
+  if (more) draw(more, moduleMore(moduleKey));
 }
 
 // ── Subjekt-Auswahl ──────────────────────────────────────────────────────────
@@ -534,42 +494,37 @@ function rebuildModuleWidgets(container: HTMLElement, moduleKey: string) {
 function renderSubjectSelector(container: HTMLElement) {
   const host = container.querySelector('#perm-subjects');
   if (!host) return;
-  host.replaceChildren();
 
   if (state.mode === 'role') {
     // DER GEWAEHLTE CHIP SAGT ES AUCH OHNE FARBE (Re-Critique 2026-09-27,
     // A7 P2-13): `is-active` war nur ein Farbwechsel, ein Screenreader hoerte
     // fuenf gleiche Knoepfe und keinen Hinweis, wessen Rechte darunter stehen.
-    const chips = state.catalog!.roles.map((role) => {
+    draw(host, html`${state.catalog!.roles.map((role) => {
       const active = String(role) === String(state.subjectId);
-      return `
+      return html`
       <button type="button" class="perm-chip${active ? ' is-active' : ''}" aria-pressed="${active ? 'true' : 'false'}"
-        data-role="${esc(role)}">${esc(familyRoleLabel(role))}</button>
+        data-role="${role}">${familyRoleLabel(role)}</button>
     `;
-    }).join('');
-    host.insertAdjacentHTML('beforeend', chips);
-  } else {
-    const members = state.catalog!.members.filter((m) => !['split_guest', 'display'].includes(m.access_scope!));
-    if (!members.length) {
-      host.insertAdjacentHTML('beforeend', `<p class="form-hint">${esc(t('settings.permNoMembers'))}</p>`);
-      return;
-    }
-    const chips = members.map((m) => memberChipHtml(m, String(m.id) === String(state.subjectId))).join('');
-    host.insertAdjacentHTML('beforeend', chips);
+    })}`);
+    return;
   }
+  const members = state.catalog!.members.filter((m) => !['split_guest', 'display'].includes(m.access_scope!));
+  draw(host, members.length
+    ? html`${members.map((m) => memberChip(m, String(m.id) === String(state.subjectId)))}`
+    : html`<p class="form-hint">${t('settings.permNoMembers')}</p>`);
 }
 
 /** Der Chip eines Mitglieds in der Subjekt-Auswahl. Exportiert fuer test:initials. */
-export function memberChipHtml(m: PermissionMember, active: boolean = false) {
-  const badge = m.role === 'admin' ? `<span class="perm-chip__badge">${esc(t('settings.systemAdminBadge'))}</span>` : '';
-  return `
+export function memberChip(m: PermissionMember, active: boolean = false) {
+  return html`
         <button type="button" class="perm-chip${active ? ' is-active' : ''}" aria-pressed="${active ? 'true' : 'false'}"
-          data-user="${esc(m.id)}">
+          data-user="${m.id}">
           <span class="perm-chip__avatar${prefersInkText(m.avatar_color) ? ' perm-chip__avatar--ink' : ''}"
-            style="background:${esc(m.avatar_color) || 'var(--color-accent)'}">${
-            m.avatar_data ? `<img src="${esc(m.avatar_data)}" alt="">` : esc(initials(m.display_name, '?'))
+            style="background:${m.avatar_color || 'var(--color-accent)'}">${
+            m.avatar_data ? namedImage(m.avatar_data, '') : initials(m.display_name, '?')
           }</span>
-          <span class="perm-chip__name">${esc(m.display_name)}</span>${badge}
+          <span class="perm-chip__name">${m.display_name}</span>${
+            m.role === 'admin' ? html`<span class="perm-chip__badge">${t('settings.systemAdminBadge')}</span>` : nothing}
         </button>
       `;
 }
@@ -705,7 +660,7 @@ function persist(onFail?: () => void): Promise<boolean> {
       return true;
     } catch (err) {
       onFail?.();
-      window.yuvomi?.showToast(errorSentence(err), 'danger');
+      showToast(errorSentence(err), 'danger');
       return false;
     }
   };
@@ -769,7 +724,7 @@ async function applyChange(container: HTMLElement, select: HTMLSelectElement) {
   };
   const first = await write(value);
   if (!first.saved) return;
-  window.yuvomi?.showToast(t('settings.permSaved', { name: title }), 'success', 5000, {
+  showToast(t('settings.permSaved', { name: title }), 'success', 5000, {
     label: t('common.undo'),
     onClick: async () => {
       // Inzwischen ein anderes Subjekt: dessen Entwurf ist nicht der, der sich
@@ -815,16 +770,10 @@ function bindEvents(container: HTMLElement) {
     else if (chip.dataset.user != null) selectSubject(container, 'user', chip.dataset.user!);
   });
 
-  // Matrix: Auswahl je Zeile, Aufklappen, Zuruecksetzen (Delegation).
-  const matrix = container.querySelector('#perm-matrix');
-  matrix?.addEventListener('change', (e) => {
+  // Matrix: die Auswahl je Zeile (Delegation: jede Zeile traegt dieselbe).
+  container.querySelector('#perm-matrix')?.addEventListener('change', (e) => {
     const select = (e.target as Element | null)?.closest?.<HTMLSelectElement>('.perm-select');
     if (select && !select.disabled) applyChange(container, select);
-  });
-  matrix?.addEventListener('click', (e) => {
-    const expand = (e.target as Element).closest<HTMLButtonElement>('[data-perm-expand]');
-    if (expand) return toggleModule(container, expand);
-    if ((e.target as Element).closest('#perm-reset')) return resetSubject(container);
   });
 }
 
@@ -859,7 +808,7 @@ async function resetSubject(container: HTMLElement) {
   renderMatrix(container);
   refocusAfterRender();
   if (await persist()) {
-    window.yuvomi?.showToast(t('settings.permSaved', { name: title }), 'success');
+    showToast(t('settings.permSaved', { name: title }), 'success');
   } else if (state.draft === cleared) {
     // Nur zurueck, solange der geleerte Entwurf noch DERSELBE ist: inzwischen
     // ein anderes Subjekt gewaehlt (persist() meldet dann false, auch wenn der
@@ -874,22 +823,20 @@ async function resetSubject(container: HTMLElement) {
 // ── Render-Einstieg ──────────────────────────────────────────────────────────
 
 function renderShell(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  // Vorn ein Satz vor dem ersten Feld, der Rest hinter "Mehr dazu" (R23 D14).
+  // Das Label der Umschaltung trug bis zum Copy-Durchgang den Seitentitel: der
+  // beschreibt die Seite, nicht die Umschaltung (Critique 2026-07-27). Sie ist
+  // DER KANON-UMSCHALTER (R14, A7 P2-4/Konsistenz): segmented wie Design und
+  // Wochenstart, statt einer eigenen Pille mit eigenem Daumen.
+  draw(container, html`
     <section class="settings-section perm-page">
-      ${/* Ein Satz vor dem ersten Feld, der Rest hinter "Mehr dazu" (R23 D14). */ ''}
-      ${hintFoldHtml({ lead: t('settings.permIntro'), moreHtml: `<p>${esc(t('settings.permIntroMore'))}</p>`, className: 'settings-section__intro' })}
-
-      <!-- Trug bis zum Copy-Durchgang den Seitentitel als Label: der beschreibt
-           die Seite, nicht die Umschaltung (Critique 2026-07-27). -->
-      <!-- DER KANON-UMSCHALTER (R14, A7 P2-4/Konsistenz): segmented wie Design
-           und Wochenstart, statt einer eigenen Pille mit eigenem Daumen. -->
-      <div class="segmented settings-segmented perm-mode" role="tablist" aria-label="${esc(t('settings.permModeLabel'))}">
+      ${hintFoldMarkup({ lead: t('settings.permIntro'), more: html`<p>${t('settings.permIntroMore')}</p>`, className: 'settings-section__intro' })}
+      <div class="segmented settings-segmented perm-mode" role="tablist" aria-label="${t('settings.permModeLabel')}">
         <button type="button" class="segmented__item is-active" role="tab" aria-selected="true" data-mode="role">
-          <i data-lucide="users-round" aria-hidden="true"></i>${esc(t('settings.permByRole'))}
+          <i data-lucide="users-round" aria-hidden="true"></i>${t('settings.permByRole')}
         </button>
         <button type="button" class="segmented__item" role="tab" aria-selected="false" data-mode="user">
-          <i data-lucide="user" aria-hidden="true"></i>${esc(t('settings.permByMember'))}
+          <i data-lucide="user" aria-hidden="true"></i>${t('settings.permByMember')}
         </button>
       </div>
 
@@ -899,7 +846,7 @@ function renderShell(container: HTMLElement) {
   `);
 }
 
-export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
+export async function render(container: HTMLElement) {
   renderShell(container);
 
   let catalog;
@@ -909,7 +856,7 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   } catch (err) {
     container.querySelector('#perm-matrix')?.replaceChildren(createRetryState({
       message: loadErrorSentence(err) ?? t('common.errorGeneric'),
-      onRetry: () => render(container, { user }),
+      onRetry: () => render(container),
     }));
     return;
   }
@@ -923,5 +870,4 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
 
   bindEvents(container);
   await selectSubject(container, 'role', initialSubject('role', catalog));
-  window.lucide?.createIcons({ el: container });
 }

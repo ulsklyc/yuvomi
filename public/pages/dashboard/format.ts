@@ -178,9 +178,15 @@ export const MEAL_ICONS = {
   snack:     'apple',
 };
 
-export function budgetCategoryLabel(category: string | null | undefined) {
+// A built-in category translates from its key as before, whatever name the
+// server sends alongside it (the baseline seed still has its own, untranslated
+// one in budget_categories). A category of one's own has no translation key,
+// so the server-supplied display name (#3420) is the right answer for it -
+// falling back to the raw key only for an entry whose category has since been
+// deleted (name then missing from the answer).
+export function budgetCategoryLabel(category: string | null | undefined, name?: string | null) {
   const key = BUDGET_CATEGORY_LABEL_KEYS[category as keyof typeof BUDGET_CATEGORY_LABEL_KEYS];
-  return key ? t(`budget.${key}`) : (category || '-');
+  return key ? t(`budget.${key}`) : (name || category || '-');
 }
 
 export function formatCurrency(amount: number, currency = 'EUR') {

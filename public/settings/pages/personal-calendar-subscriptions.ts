@@ -34,6 +34,8 @@ import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/co
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
@@ -168,6 +170,7 @@ function renderPage(container: HTMLElement) {
 function renderIcsList(container: HTMLElement, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {
   const listEl = container.querySelector('#ics-accounts');
   if (!listEl) return;
+  installPopoverMenus(listEl as HTMLElement);
   draw(listEl, subs.length === 0
     ? html`<p class="form-hint">${t('settings.ics.empty')}</p>`
     : html`<ul class="settings-members">${subs.map((sub) => subscriptionRow(container, sub, subs, user))}</ul>`);
@@ -230,14 +233,22 @@ function subscriptionActions(container: HTMLElement, sub: CalendarSubscription, 
     }
   };
 
-  // Zeilenaktionen der Shell (Komponenten-Kanon 2026-09-26): `.row-action`,
-  // Loeschen `--danger`, und jeder Name nennt das Abo - drei Abos mit drei
-  // Knoepfen hiessen vorher neunmal „Bearbeiten"/„Loeschen"/„Synchronisieren".
-  const edit = () => openIcsEditModal(container, sub, subs, user);
-  return html`<div class="row-actions"><button type="button" class="row-action"
-      aria-label="${t('settings.ics.actions.syncNamed', { name })}" @click=${sync}><i data-lucide="refresh-cw" aria-hidden="true"></i></button><button type="button" class="row-action"
-      aria-label="${t('common.editNamed', { name })}" @click=${edit}><i data-lucide="pencil" aria-hidden="true"></i></button><button type="button" class="row-action row-action--danger"
-      aria-label="${t('common.deleteNamed', { name })}" @click=${remove}><i data-lucide="trash-2" aria-hidden="true"></i></button></div>`;
+  // EINE sichtbare Handlung plus Mehr-Knopf (DESIGN.md D10): sichtbar bleibt
+  // Synchronisieren, die Handlung, die es nur an einem Abo gibt.
+  const menu = (event: Event) => {
+    const action = (event.target as Element).closest<HTMLElement>('[data-action]')?.dataset.action;
+    if (action === 'edit-subscription') openIcsEditModal(container, sub, subs, user);
+    else if (action === 'delete-subscription') void remove();
+  };
+  return html`<div class="row-actions" @click=${menu}><button type="button" class="row-action"
+      aria-label="${t('settings.ics.actions.syncNamed', { name })}" @click=${sync}><i data-lucide="refresh-cw" aria-hidden="true"></i></button>${foreign(rowMenuHtml({
+        id: `ics-sub-menu-${sub.id}`,
+        label: t('common.moreActionsNamed', { name }),
+        items: [
+          { action: 'edit-subscription', icon: 'pencil', label: t('common.edit') },
+          { action: 'delete-subscription', icon: 'trash-2', label: t('common.delete'), danger: true },
+        ],
+      }))}</div>`;
 }
 
 function openIcsEditModal(container: HTMLElement, sub: CalendarSubscription, subs: CalendarSubscription[], user: SettingsUser | null | undefined) {

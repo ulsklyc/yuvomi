@@ -424,17 +424,6 @@
             "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
           }
         ],
-        "yv/modal-token": [
-          "error",
-          {
-            "selector": "CallExpression[callee.type='Identifier'][callee.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
-          },
-          {
-            "selector": "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
-          }
-        ],
         "yv/shell-global": [
           "error",
           {
@@ -463,6 +452,32 @@
         ],
         "yv/draw-icons": [
           "error"
+        ],
+        "yv/browser-clock": [
+          "error"
+        ],
+        "yv/zone-formatter": [
+          "error"
+        ],
+        "yv/enter-ime": [
+          "error"
+        ],
+        "yv/stagger-host": [
+          "error"
+        ],
+        "yv/money-number": [
+          "error"
+        ],
+        "yv/decimal-swap": [
+          "error",
+          {
+            "selector": "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.value=/^[.,]$/][arguments.1.value=/^[.,]$/]",
+            "message": "DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.regex.pattern=/^(\\\\?[.,]|\\[\\\\?[.,]\\])$/][arguments.1.value=/^[.,]$/]",
+            "message": "DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region."
+          }
         ]
       }
     },
@@ -746,6 +761,22 @@
     },
     {
       "files": [
+        "public/pages/budget/**",
+        "public/pages/subscriptions/**",
+        "public/pages/split-expenses/**"
+      ],
+      "rules": {
+        "yv/money-format": [
+          "error",
+          {
+            "selector": "Property[key.name='style'][value.value='currency']",
+            "message": "MONEY-FORMAT: an amount in the budget goes through formatMoney()/formatSignedAmount() (public/utils/money.ts), one sign convention."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/utils/timezone.js"
       ],
       "rules": {
@@ -784,18 +815,34 @@
     },
     {
       "files": [
-        "public/components/modal/lifecycle.ts"
-      ],
-      "rules": {
-        "yv/modal-token": "off"
-      }
-    },
-    {
-      "files": [
         "public/router.ts"
       ],
       "rules": {
         "yv/shell-global": "off"
+      }
+    },
+    {
+      "files": [
+        "public/night-hours.js"
+      ],
+      "rules": {
+        "yv/zone-formatter": "off"
+      }
+    },
+    {
+      "files": [
+        "public/utils/master-detail.ts"
+      ],
+      "rules": {
+        "yv/enter-ime": "off"
+      }
+    },
+    {
+      "files": [
+        "public/utils/money.ts"
+      ],
+      "rules": {
+        "yv/decimal-swap": "off"
       }
     },
     {
@@ -1133,6 +1180,15 @@
       ],
       "rules": {
         "yv/sync-only": "off"
+      }
+    },
+    {
+      "files": [
+        "public/shared/timezone.ts"
+      ],
+      "rules": {
+        "yv/browser-clock": "off",
+        "yv/zone-formatter": "off"
       }
     },
     {

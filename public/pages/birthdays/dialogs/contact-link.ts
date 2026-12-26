@@ -10,7 +10,7 @@ import { html, nothing } from 'lit-html';
 import { moduleAccess } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state } from '../state.ts';
-import { readOnly } from '../common.ts';
+import { mayChangeBirthday } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { Birthday } from '../types.ts';
@@ -108,7 +108,7 @@ export async function fillContactLinkOptions(panel: HTMLElement, select: HTMLSel
  * @param {{ button?: HTMLButtonElement|null, onLinked?: ((fresh: object) => void)|null }} [opts]
  */
 export async function linkBirthdayToContact(birthday: Birthday, contactId: number, { button = null, onLinked = null }: { button?: HTMLButtonElement | null; onLinked?: ((fresh: Birthday) => void) | null } = {}) {
-  if (readOnly()) return;
+  if (!mayChangeBirthday(birthday)) return;
   if (button) button.disabled = true;
   const owner = state._container;
   try {
@@ -137,7 +137,7 @@ export async function linkBirthdayToContact(birthday: Birthday, contactId: numbe
  * gibt es nichts zu tun, also auch keine Zeile.
  */
 export function contactSuggestionRow(birthday: Birthday, onLinked: ((fresh: Birthday) => void) | null) {
-  if (!birthday.suggested_contact_id || birthday.contact_id || readOnly()) return null;
+  if (!birthday.suggested_contact_id || birthday.contact_id || !mayChangeBirthday(birthday)) return null;
   return {
     icon: 'book-user',
     label: t('birthdays.contactSuggestLabel'),

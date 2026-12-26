@@ -10,6 +10,7 @@ import { addMonths } from './format.ts';
 import { showBudgetError } from './refusals.ts';
 import type { BudgetAccount, BudgetEntry, BudgetLoans, BudgetSummary } from './types.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { budgetStartDayOf } from '/shared/budget-period.ts';
 
 type MonthFlight = { month: string };
 
@@ -88,6 +89,9 @@ export async function loadMonth(month: string): Promise<boolean> {
       state.month       = month;
       state.entries     = result.entries;
       state.summary     = result.summary;
+      // The days the figures cover are the server's word (#2063): the start day may
+      // have changed since the page was opened, or never have been read.
+      state.budgetMonthStart = budgetStartDayOf(result.summary?.period) ?? state.budgetMonthStart;
       state.prevSummary = result.prevSummary;
       state.loans       = result.loans;
       // Nach jedem Schreiben laedt der Monat neu - die Treffer der Suche mit,

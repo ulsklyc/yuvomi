@@ -919,6 +919,24 @@ test('der Zeilentitel ist eine Rolle (R16)', () => {
   assert.deepStrictEqual(funde, [], 'ein eigenes Gewicht am Zeilentitel ist ein Dialekt');
 });
 
+// Aus test:budget-ui (R16, Critique 2026-10-05). Die Kaskade in test:budget-cascade misst das
+// Gewicht der Betraege, nicht das jeder Regel. Nur diese drei Blaetter: andere tragen noch Literale.
+test('R16 Budget: Gewichte kommen aus den Tokens, ohne !important', () => {
+  /** @type {string[]} */
+  const funde = [];
+  for (const name of ['budget.css', 'split-expenses.css', 'subscriptions.css']) {
+    let gesehen = 0;
+    for (const { selector, body } of eachRule(readFileSync(new URL(name, STYLES_DIR), 'utf8'))) {
+      for (const [, wert] of body.matchAll(/(?:^|[;\s])font-weight:\s*([^;]+)/g)) {
+        gesehen += 1;
+        if (/^\s*\d/.test(wert) || /!important/.test(wert)) funde.push(`${name}: ${selector.trim()} { font-weight: ${wert.trim()} }`);
+      }
+    }
+    assert.ok(gesehen > 0, `Reichweite: ${name} setzt Gewichte`);
+  }
+  assert.deepEqual(funde, [], 'Gewicht als Literal oder mit !important');
+});
+
 // R19 (Critique 2026-10-16, "Titel-Kuerzung: vier Regeln"): EINE Titelregel
 // fuer Listenzeilen - hoechstens zwei Zeilen, dann Ellipse. Vorher einzeilig
 // (Aufgaben, Kontakte, Geburtstage, Belohnungen, Abos, Buchungen, Agenda am

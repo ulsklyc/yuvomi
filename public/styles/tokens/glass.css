@@ -1,5 +1,5 @@
 /* Part of tokens.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer tokens {
 :root {
   /* --------------------------------------------------------
    * 16. Glass-Design-System (Liquid Glass Layer)
