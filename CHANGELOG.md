@@ -120,6 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   open a page. That tap now only ends the screensaver.
 - **The connect button of the older Apple calendar stands at the right** (#3611), as in the other forms
   in Settings. It took the full width of the form.
+- **A reminder that already rang is delivered again when its event is moved to a later time.**
+  Moved in Google, CalDAV, Apple or an ICS feed, the reminder for the new time was set but no push
+  or channel message ever came. The same held for a target already served when another was still
+  being retried.
 - **Hiding a module right after sorting the navigation keeps the places of the phone bar.** While the
   new order was still being saved, hiding a module that stood in the bar at the bottom of the phone
   moved another one into its place, but that change was not stored: after a reload the bar looked
