@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   password in `.env`, the account counted as not set up. Apple's usual address is now the default;
   an address you set comes first. **Installations with name and password but no address start
   syncing with this update, in both directions.**
+- **Deleting a changed occurrence no longer deletes its whole CalDAV or iCloud series unasked**
+  (#3760). An occurrence that was moved or renamed on its own shares one entry with its series at
+  the provider, and deleting it took the series along. Yuvomi now offers to delete the whole series
+  and asks first; if you may not delete the series, it says so. Integrations get 409 with reason
+  `calendar_foreign_series_occurrence`. Deleting the series removes its changed occurrences at once.
+- **A deleted occurrence stays deleted when its series goes to CalDAV or iCloud** (#3761). The first
+  upload left the deleted days out, so they were back in the calendar there. A series uploaded
+  before this update keeps them; delete those days there.
 
 ## [2.102.0] - 2026-12-26
 
