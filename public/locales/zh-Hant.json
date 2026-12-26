@@ -6616,7 +6616,7 @@
         "mergeProduct": "合併到其他商品",
         "mergeTitle": "合併 {{name}}",
         "mergeTargetLabel": "合併到",
-        "mergeHint": "{{name}} 的批次及其在食譜中的關聯會轉到所選商品，該商品保留自己的名稱。之後 {{name}} 將被移除。此操作無法復原。",
+        "mergeHint": "{{name}} 的批次及其在食譜中的關聯會轉到所選商品，該商品保留自己的名稱。之後 {{name}} 將被移除。此操作無法撤銷。",
         "mergeAction": "合併",
         "merged": "已將 {{name}} 合併到 {{target}}。",
         "productExistsMerge": "此單位下已有 {{target}}。要把 {{name}} 合併到它嗎？",
