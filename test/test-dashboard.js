@@ -9,7 +9,13 @@ process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
 import { DatabaseSync } from 'node:sqlite';
 import { register } from 'node:module';
+import { mock } from 'node:test';
 import * as nodeAssert from 'node:assert/strict';
+
+// Keep the whole suite on one fixed instant so seeding and later "today" reads
+// never straddle midnight UTC mid-run (#3733).
+const SUITE_NOW = Date.now();
+mock.timers.enable({ apis: ['Date'], now: SUITE_NOW });
 import { openSchemaDb } from './helpers/schema-db.js';
 import { addLocalDays, toLocalDateKey } from '../public/shared/date.ts';
 import { eachRule } from './css-rules.js';
@@ -6526,7 +6532,6 @@ test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus 
 const beforeRouteDay = pendingTests.slice();
 test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async () => {
   await Promise.allSettled(beforeRouteDay);
-  const { mock } = await import('node:test');
   const { get } = await import('../server/db.js');
   const { createCalendarApp } = await import('./calendar-app.js');
   const routeDb = get();
@@ -6556,14 +6561,14 @@ test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async
       { zone: 'America/Los_Angeles', at: '2026-04-01T03:00:00Z', day: '31. Maerz', month: '2026-03' },
     ]) {
       setZone(zone);
-      mock.timers.enable({ apis: ['Date'], now: new Date(at) });
+      mock.timers.setTime(new Date(at).getTime());
       try {
         const body = await (await fetch(`http://127.0.0.1:${server.address().port}/api/v1/dashboard/`)).json();
         const meals = (body.todayMeals ?? []).map((/** @type {{ title: string }} */ m) => m.title).filter((/** @type {string} */ t) => t.startsWith('Mahlzeit '));
         nodeAssert.deepEqual(meals, [`Mahlzeit ${day}`], `${zone}, ${at}: heute ist der ${day} des Haushalts`);
         nodeAssert.equal(body.budget?.month, month, `${zone}, ${at}: der Budget-Monat ist der des Haushalts`);
       } finally {
-        mock.timers.reset();
+        mock.timers.setTime(SUITE_NOW);
       }
     }
   } finally {
