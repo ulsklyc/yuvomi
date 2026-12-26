@@ -21,6 +21,7 @@ Independent modules - turn on what fits, ignore the rest:
 - Meals &amp; Recipes - weekly meal planner with a built-in recipe book
 - Pantry - what's actually in the house, with storage places and best-before alerts
 - Calendar - family calendar with recurring events and reminders
+- Schedule - rotating shifts and fixed weekly timetables, shown in the calendar (off by default)
 - Budget - income, expenses, accounts, subscriptions and loans, with shared costs split automatically
 - Health - vitals, medications, lab results and activity, per household member
 - Rewards - points on chores, a parent-approved catalogue and an auditable ledger
@@ -76,7 +77,7 @@ After the container starts, open the WebUI - the first visit guides you through 
   <Config Name="SESSION_SECRET" Target="SESSION_SECRET" Default="" Mode="" Description="OPTIONAL. A long random string used to sign sessions. Leave empty and Yuvomi generates one on the first start and keeps it in .secrets/ in the appdata folder; every later start reads the same file. Set one yourself to keep the value under your own control - changing it later signs everyone out once. Generate with: openssl rand -base64 48" Type="Variable" Display="always" Required="false" Mask="true"/>
 
   <!-- Recommended secret -->
-  <Config Name="DB_ENCRYPTION_KEY" Target="DB_ENCRYPTION_KEY" Default="" Mode="" Description="RECOMMENDED. Strong key to encrypt the database at rest (SQLCipher). Leave empty on a new installation and Yuvomi generates a key on the first start and keeps it in .secrets/ in the appdata folder (Settings, Household, Backup and restore shows it; set DB_ENCRYPTION_AUTO_KEY=false for an unencrypted database). Cannot be changed later without re-encrypting. Generate with: openssl rand -base64 48" Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="DB_ENCRYPTION_KEY" Target="DB_ENCRYPTION_KEY" Default="" Mode="" Description="RECOMMENDED. Strong key to encrypt the database at rest (SQLCipher). Leave empty on a new installation and Yuvomi generates a key on the first start and keeps it in .secrets/ in the appdata folder (Settings, Household, Backup and restore shows it; for an unencrypted database add a variable DB_ENCRYPTION_AUTO_KEY=false before the first start). Cannot be changed later without re-encrypting. Generate with: openssl rand -base64 48" Type="Variable" Display="always" Required="false" Mask="true"/>
 
   <!-- Timezone -->
   <Config Name="Timezone" Target="TZ" Default="Europe/Berlin" Mode="" Description="Container timezone, e.g. Europe/Berlin. Affects log timestamps and scheduled backups, and is the default for the household zone (reminders, the calendar day jobs call today, the exported calendar feed, events pushed to Google and Outlook). Since v2.34.0 the household zone can also be set inside the app under Settings, Account, Appearance, Region - that setting wins where both exist." Type="Variable" Display="always" Required="false" Mask="false">Europe/Berlin</Config>
@@ -133,7 +134,7 @@ After the container starts, open the WebUI - the first visit guides you through 
   <!-- Apple Calendar CalDAV (optional) -->
   <Config Name="APPLE_CALDAV_URL" Target="APPLE_CALDAV_URL" Default="https://caldav.icloud.com" Mode="" Description="Optional. Apple CalDAV server URL (default: iCloud). Change only if using a custom CalDAV server." Type="Variable" Display="advanced" Required="false" Mask="false">https://caldav.icloud.com</Config>
   <Config Name="APPLE_USERNAME" Target="APPLE_USERNAME" Default="" Mode="" Description="Optional. Apple ID (email) for iCloud Calendar sync." Type="Variable" Display="advanced" Required="false" Mask="false"/>
-  <Config Name="APPLE_APP_SPECIFIC_PASSWORD" Target="APPLE_APP_SPECIFIC_PASSWORD" Default="" Mode="" Description="Optional. Apple app-specific password for iCloud Calendar sync (generate at appleid.apple.com)." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="APPLE_APP_SPECIFIC_PASSWORD" Target="APPLE_APP_SPECIFIC_PASSWORD" Default="" Mode="" Description="Optional. Apple app-specific password for iCloud Calendar sync (generate at account.apple.com)." Type="Variable" Display="advanced" Required="false" Mask="true"/>
 
   <!-- Calendar sync interval -->
   <Config Name="SYNC_INTERVAL_MINUTES" Target="SYNC_INTERVAL_MINUTES" Default="15" Mode="" Description="Interval in minutes for calendar and contact sync (Google, Apple, CalDAV, CardDAV). Default: 15." Type="Variable" Display="advanced" Required="false" Mask="false">15</Config>
