@@ -86,7 +86,7 @@ function renderStartDateBadge(startDateStr: string | null | undefined): Markup {
 }
 
 /** A routine's turn in the words of `routineDueText` (#1713): never "overdue". */
-function renderRoutineDue(task: Task): Markup {
+export function renderRoutineDue(task: Task): Markup {
   const due = routineDueText(task.due_date);
   if (!due) return nothing;
   return html`<span class="due-date ${due.cls}"><i data-lucide="calendar-clock" class="icon-sm" aria-hidden="true"></i> <span class="due-date__label">${due.label}</span></span>`;

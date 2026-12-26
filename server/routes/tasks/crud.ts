@@ -425,6 +425,8 @@ function validateTaskInput(body: any, isCreate: boolean = true, currentRule: any
 /**
  * When a routine was last done, and by whom (#1713): the newest entry of its
  * series that the reader may see. One lookup per routine; a household has few.
+ * The turns already done or filed away are no routines to act on, and there is
+ * one more of them each time: in the list they go without.
  */
 function attachLastCompletion(rows: any[], reader: ReturnType<typeof taskReader>) {
   for (const row of rows) {
@@ -577,7 +579,7 @@ export function registerTaskReadRoutes(router: any) {
   `;
 
     const rows = db.get().prepare(sql).all(...params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
-    attachLastCompletion(rows, reader);
+    attachLastCompletion(rows.filter((row: any) => row.status !== 'done' && !row.archived_at), reader);
     res.json({ data: attachReminderFlags(attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))), reader.userId) });
   });
 

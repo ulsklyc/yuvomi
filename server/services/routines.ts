@@ -99,14 +99,19 @@ export function moveRoutinesOn(d: Database, today: string = todayKey(d)): number
     const next = currentTurn(task.due_date, task.recurrence_rule, today);
     const days = daysBetweenDateKeys(task.due_date, next);
     if (!days) continue;
-    withTx(d, () => {
+    // The list was read before: a second process on the same file may have moved
+    // or ticked off the row since, and its reminders would be carried twice.
+    const took = withTx(d, () => {
       const later = (date: string | null) => (date ? shiftDateKey(date, days) : null);
-      d.prepare('UPDATE tasks SET due_date = ?, start_date = ? WHERE id = ?')
-        .run(next, later(task.start_date), task.id);
+      const { changes } = d.prepare(`UPDATE tasks SET due_date = ?, start_date = ?, status = 'open'
+        WHERE id = ? AND due_date = ? AND status != 'done' AND archived_at IS NULL`)
+        .run(next, later(task.start_date), task.id, task.due_date);
+      if (!changes) return false;
       carryChecklist(d, task.id, later);
       carryReminders(d, task.id, days);
+      return true;
     });
-    moved += 1;
+    if (took) moved += 1;
   }
   return moved;
 }

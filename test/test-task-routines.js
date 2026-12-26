@@ -168,6 +168,37 @@ test('a missed turn moves on without a row or a history entry, reminders and che
   assert.equal(moveRoutinesOn(db, day()), 0, 'a second look changes nothing');
 });
 
+test('a turn somebody had started and not finished starts over as open', async () => {
+  const id = await routine('Vacuum', 'FREQ=DAILY', 1);
+  db.prepare("UPDATE tasks SET status = 'in_progress' WHERE id = ?").run(id);
+  assert.equal(moveRoutinesOn(db, day()), 1);
+  assert.deepEqual([row(id).status, row(id).due_date], ['open', day()]);
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+});
+
+test('a turn another process has moved on or ticked off in between is left alone', async () => {
+  const id = await routine('Bins', 'FREQ=DAILY', 1);
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)").run(id, `${day()}T18:00:00`, ALICE);
+  // What the other process wrote after this one had read its list.
+  for (const change of ["due_date = '" + day() + "'", "status = 'done'"]) {
+    db.prepare("UPDATE tasks SET status = 'open', due_date = ? WHERE id = ?").run(day(-1), id);
+    let raced = false;
+    const racing = new Proxy(db, { get(target, key) {
+      if (key === 'prepare') return (/** @type {string} */ sql) => {
+        if (/^\s*UPDATE tasks SET/.test(sql) && !raced) { raced = true; target.prepare(`UPDATE tasks SET ${change} WHERE id = ?`).run(id); }
+        return target.prepare(sql);
+      };
+      const value = target[key];
+      return typeof value === 'function' ? value.bind(target) : value;
+    } });
+    assert.equal(moveRoutinesOn(racing, day()), 0, change);
+    assert.equal(raced, true, 'the race took place');
+    assert.equal(db.prepare("SELECT remind_at FROM reminders WHERE entity_id = ? AND entity_type = 'task'").pluck().get(id), `${day()}T18:00:00`, change);
+  }
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  db.prepare("DELETE FROM reminders WHERE entity_id = ? AND entity_type = 'task'").run(id);
+});
+
 test('a carried reminder is sent again on the next turn, not only marked unsent', async () => {
   const id = await routine('Feed the cat', 'FREQ=DAILY', 0);
   db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/1', 'k', 'a')").run(ALICE);
@@ -248,6 +279,10 @@ test('completing keeps who did it, spawns the next turn as a routine and reads b
   assert.equal(seen.data.last_completion.person_name, 'Ben');
   const listed = (await call('GET', '/tasks')).data.find((/** @type {any} */ task) => task.id === next.id);
   assert.equal(listed.last_completion.person_name, 'Ben');
+  // A done turn is history: looking its series up again for each of them grew with every turn.
+  const listedDone = (await call('GET', '/tasks')).data.find((/** @type {any} */ task) => task.id === id);
+  assert.equal(listedDone.status, 'done');
+  assert.equal('last_completion' in listedDone, false);
 
   const toggled = await call('PUT', `/tasks/${next.id}`, { is_routine: 0 }, BEN);
   assert.equal(toggled.status, 403, 'on a locked task the choice is part of the definition');

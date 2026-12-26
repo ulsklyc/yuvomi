@@ -95,7 +95,7 @@ const tagChange = {
 // Only the two reads attach it (attachLastCompletion, routes/tasks/crud.ts).
 const lastCompletionField = {
   type: ['object', 'null'],
-  description: 'On a routine: the newest completion of its series the caller may see, or null. Absent on other tasks.',
+  description: 'On a routine: the newest completion of its series the caller may see, or null. Absent on other tasks, and in the list on a turn that is done or archived.',
   properties: {
     completed_at: { type: 'string', format: 'date-time' },
     person_name: { type: ['string', 'null'] },
