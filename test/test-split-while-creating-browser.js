@@ -52,6 +52,8 @@ let failMembers = false;
 // How the next member lists answer, one after the other: how late, and whether they fail.
 /** @type {{ delay: number, fail?: boolean }[]} */
 let memberAnswers = [];
+// The upload of a receipt fails.
+let failUpload = false;
 // How long the answer to GET /split-expenses/groups takes.
 let groupsDelay = 0;
 
@@ -78,6 +80,11 @@ before(async () => {
     if (memberAnswers.length && req.method === 'GET' && /^\/split-expenses\/groups\/\d+\/members$/.test(req.path)) {
       const { delay, fail } = /** @type {{ delay: number, fail?: boolean }} */ (memberAnswers.shift());
       return setTimeout(() => (fail ? res.status(500).json({ error: 'boom', code: 500 }) : next()), delay);
+    }
+    if (req.method === 'POST' && req.path === '/documents') {
+      const id = Number(db.prepare(`INSERT INTO family_documents (name, original_name, mime_type, file_size, content_data, created_by)
+        VALUES ('Receipt', 'receipt.txt', 'text/plain', 1, 'x', ?)`).run(A).lastInsertRowid);
+      return setTimeout(() => (failUpload ? res.status(500).json({ error: 'boom', code: 500 }) : res.status(201).json({ data: { id, name: 'Receipt' } })), 700);
     }
     if (req.method === 'POST' && loseNextAnswer && req.path.startsWith(loseNextAnswer)) {
       loseNextAnswer = '';
@@ -448,5 +455,67 @@ test('a group chosen again while its first load still runs: only the second one 
     }, { lastGroup: TRIP });
     const home = [Number(A), Number(B)];
     assert.deepEqual(seen, { between: { group: String(HOME), saveOff: true }, group: String(HOME), members: home, active: HOME, loaded: home }, fail ? 'the first one fails' : 'the first one is overtaken');
+  }
+});
+
+test('the group cannot change while a receipt of the handover uploads: the expense stays in the one it was split in', async (t) => {
+  t.after(() => { failUpload = false; });
+  for (const fail of [false, true]) {
+    wipe();
+    saveEntry();
+    failUpload = fail;
+    const after = await withPage(async (page) => {
+      await openHandover(page);
+      await page.evaluate(() => {
+        const input = /** @type {HTMLInputElement} */ (document.querySelector('#split-expense-form [data-doc-attach-input]'));
+        const files = new DataTransfer();
+        files.items.add(new File(['x'], 'receipt.txt', { type: 'text/plain' }));
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await press(page, '#split-save-expense');
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const locked = await page.$$eval('#split-handover-group, #split-save-expense', (/** @type {HTMLInputElement[]} */ els) => els.map((el) => el.disabled));
+      assert.deepEqual(locked, [true, true], 'neither the group nor Save while the receipt uploads');
+      // What a person can do: a disabled field does not change.
+      await page.$eval('#split-handover-group', (/** @type {HTMLSelectElement} */ el, /** @type {string} */ v) => {
+        if (el.disabled) return;
+        el.value = v;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, String(HOME));
+      await page.waitForFunction(() => !document.querySelector('#split-expense-form') || /** @type {any} */ (window).__toasts.length > 0, { timeout: 5000 });
+      return page.evaluate(() => (/** @type {HTMLSelectElement | null} */ (document.querySelector('#split-handover-group')))?.disabled ?? 'closed');
+    }, { lastGroup: TRIP });
+    assert.equal(after, fail ? false : 'closed', 'after a failed upload the group can be chosen again');
+    assert.deepEqual(db.prepare('SELECT group_id FROM expenses').all().map((/** @type {any} */ e) => e.group_id), fail ? [] : [TRIP]);
+  }
+});
+
+test('the page behind loads while the handover changes its group: the chosen group still arrives', async (t) => {
+  t.after(() => { memberAnswers = []; });
+  for (const fail of [false, true]) {
+    wipe();
+    saveEntry();
+    const seen = await withPage(async (page) => {
+      await openHandover(page);
+      memberAnswers = [{ delay: 400, fail }];
+      await setValue(page, '#split-handover-group', String(HOME), 'change');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      // As a late answer to the search does it: the list is another one, and so is the group.
+      await page.evaluate(async (/** @type {number} */ other) => {
+        const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+        const { loadGroupData } = await import(/** @type {any} */ ('/pages/split-expenses/data.ts'));
+        split.groups = split.groups.filter((/** @type {any} */ g) => g.id === other);
+        split.activeGroupId = other;
+        await loadGroupData();
+      }, TRIP);
+      await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#split-save-expense')).disabled), { timeout: 3000 }).catch(() => {});
+      return {
+        saveOff: await page.$eval('#split-save-expense', (/** @type {HTMLButtonElement} */ el) => el.disabled),
+        group: await value(page, '#split-handover-group'),
+        members: await page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value))),
+      };
+    }, { lastGroup: TRIP });
+    assert.deepEqual(seen, { saveOff: false, group: String(HOME), members: [Number(A), Number(B)] }, fail ? 'the first load fails' : 'the first load is overtaken');
   }
 });

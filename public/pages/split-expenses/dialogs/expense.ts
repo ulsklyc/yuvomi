@@ -258,12 +258,15 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         const { participants, splits } = collectSplitPayload(form);
         // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
         const payload: Record<string, unknown> = { ...data, payer_id: Number(data.payer_id), participants, splits };
+        const groupId = groupSelect ? Number(groupSelect.value) : state.activeGroupId!;
         const dialog = captureModalContext();
         // A new expense is sent once at a time, and a failed one can be sent again (#2592).
         const save = panel.querySelector<HTMLButtonElement>('#split-save-expense')!;
         if (!isEdit) {
           if (save.disabled) return;
           save.disabled = true;
+          // The upload below may take a while: the expense belongs to the group it was split in.
+          if (groupSelect) groupSelect.disabled = true;
         }
         try {
           // commit() lädt wartende Dateien erst jetzt hoch: ein abgebrochenes
@@ -287,13 +290,13 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
               expense_date: data.expense_date ?? '',
             });
           } else {
-            const groupId = groupSelect ? Number(groupSelect.value) : state.activeGroupId!;
             await api.post(`/split-expenses/groups/${groupId}/expenses`, payload, { headers: createHeaders([groupId, payload]) });
             rememberGroup(groupId, state.user?.id);
           }
         } catch (err) {
           if (isEdit) throw err;
           save.disabled = false;
+          if (groupSelect) groupSelect.disabled = false;
           showToast(errorSentence(err), 'danger');
           return;
         }
@@ -319,29 +322,42 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
 function wireHandoverGroup(panel: HTMLElement, redrawParticipants: (group: SplitGroup) => void) {
   const select = panel.querySelector<HTMLSelectElement>('#split-handover-group');
   let shown = { activeGroupId: state.activeGroupId, groupMembers: state.groupMembers, category: state.category };
+  const offered = state.groups;
+  let turn = 0;
   select?.addEventListener('change', async () => {
     const save = panel.querySelector<HTMLButtonElement>('#split-save-expense')!;
     const groupId = Number(select.value);
     save.disabled = true;
-    state.activeGroupId = groupId;
-    state.groupMembers = [];
-    const load = loadGroupData();
-    // A later load, here or on the page, counts instead, even one of the same group.
-    const generation = splitState._activityGeneration;
-    try {
-      await load;
-    } catch (err) {
-      if (generation !== splitState._activityGeneration) return;
-      showToast(errorSentence(err), 'danger');
+    // The page's list may be replaced while this loads (search, filter): the group is the one chosen here.
+    const group = state.groups.find((g) => g.id === groupId) ?? offered.find((g) => g.id === groupId)!;
+    const mine = ++turn;
+    for (;;) {
+      state.activeGroupId = groupId;
+      state.groupMembers = [];
+      const load = loadGroupData();
+      const generation = splitState._activityGeneration;
+      let failure: { err: unknown } | null = null;
+      try {
+        await load;
+      } catch (err) {
+        failure = { err };
+      }
+      // A later choice counts instead, even one of the same group.
+      if (mine !== turn) return;
+      if (generation !== splitState._activityGeneration) {
+        // The page behind has loaded in between and dropped this answer: ask again.
+        if (!select.isConnected) return;
+        continue;
+      }
+      if (!failure) break;
+      showToast(errorSentence(failure.err), 'danger');
       Object.assign(state, shown);
       select.value = String(shown.activeGroupId);
       save.disabled = false;
       return;
     }
-    if (generation !== splitState._activityGeneration) return;
     shown = { activeGroupId: groupId, groupMembers: state.groupMembers, category: state.category };
     splitHooks.renderAll!();
-    const group = state.groups.find((g) => g.id === groupId)!;
     fillPayerSelect(panel.querySelector<HTMLSelectElement>('[name="payer_id"]')!, state.groupMembers, state.user?.id);
     redrawParticipants(group);
     const method = panel.querySelector<HTMLSelectElement>('[name="split_method"]')!;
