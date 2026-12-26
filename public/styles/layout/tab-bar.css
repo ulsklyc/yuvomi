@@ -31,6 +31,10 @@
   inset-inline: 0;
   bottom: 0;
   width: 100%;
+  /* Clips .nav-bottom__indicator horizontally during portrait relayout so its
+   * transient landscape offset cannot widen scrollWidth or zoom out mobile
+   * Chrome (#3737). Vertical overflow stays visible for the capsule shadow. */
+  overflow-x: clip;
   background: transparent;
   display: flex;
   flex-direction: column;
