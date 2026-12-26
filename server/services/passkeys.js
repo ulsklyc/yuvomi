@@ -234,5 +234,6 @@ export async function finishAuthentication(database, sessionId, response, userId
     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ? AND counter = ?`)
     .run(result.authenticationInfo.newCounter, row.id, row.counter).changes;
   if (!changed) throw fail();
-  return { userId: row.user_id };
+  // From the authenticator data just verified, never from a field the client names (#3568).
+  return { userId: row.user_id, userVerified: result.authenticationInfo.userVerified === true, createdAt: row.created_at };
 }
