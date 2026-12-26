@@ -1500,7 +1500,7 @@ const layerRank = (/** @type {string} */ layer) => {
  * steht oder der Zwilling der Basisebene denselben Wert setzt. Und der
  * Zwilling steht in keiner tieferen Schicht als die Regel: steht ein
  * Seitenblatt in `@layer pages`, schlaegt seine geschlossene Grundregel einen
- * Zwilling aus `legacy` unabhaengig von der Spezifitaet.
+ * Zwilling aus `components` unabhaengig von der Spezifitaet.
  * @param {Map<string, Map<string, TwinValue>>} open
  * @param {Map<string, Map<string, TwinValue>>} twins
  */
@@ -1645,13 +1645,13 @@ test('Leser: Polyfill-Importe und Zwillinge des offenen Zustands (erfundene Fael
     '@media (max-width: 1px) > .a.\\:popover-open { display }',
   ], 'ausserhalb des Rueckfall-Blocks zaehlt nichts; in @media deckt die Basis nur denselben Wert; '
     + 'ein Zwilling in einem anderen @media deckt nicht');
-  // Schicht: die Regel steht in `pages`, ein Zwilling aus `legacy` verliert gegen ihre Grundregel.
+  // Schicht: die Regel steht in `pages`, ein Zwilling aus `components` verliert gegen ihre Grundregel.
   const inPages = openStateRules('@layer pages { .m { opacity: 0 } .m:popover-open { opacity: 1 } }');
   const twinIn = (/** @type {string} */ layer) => polyfillTwins(
     `@layer ${layer} { @supports not selector(:popover-open) { .m.\\:popover-open { opacity: 1 } } }`);
-  assert.deepEqual(missingTwins(inPages, twinIn('legacy')), ['.m.\\:popover-open { opacity }'], 'ein tieferer Zwilling deckt nicht');
+  assert.deepEqual(missingTwins(inPages, twinIn('components')), ['.m.\\:popover-open { opacity }'], 'ein tieferer Zwilling deckt nicht');
   assert.deepEqual(missingTwins(inPages, twinIn('pages')), [], 'derselbe Rang deckt');
-  assert.deepEqual(missingTwins(openStateRules('@layer legacy { .m:popover-open { opacity: 1 } }'), twinIn('pages')), [], 'ein hoeherer deckt');
+  assert.deepEqual(missingTwins(openStateRules('@layer components { .m:popover-open { opacity: 1 } }'), twinIn('pages')), [], 'ein hoeherer deckt');
   const unlayered = polyfillTwins('@supports not selector(:popover-open) { .m.\\:popover-open { opacity: 1 } }');
   assert.deepEqual(missingTwins(inPages, unlayered), [], 'die Basisebene ohne Schicht steht ueber jeder Schicht');
   assert.deepEqual(missingTwins(openStateRules('.m:popover-open { opacity: 1 }'), twinIn('extensions')), ['.m.\\:popover-open { opacity }'],
@@ -1725,8 +1725,8 @@ test('jede Regel des offenen Popovers hat ihren Zwilling fuer den Polyfill in re
     missing.push(...missingTwins(own, resetTwins).map((m) => `${file}: ${m}`));
   }
   assert.deepEqual(LAYER_ORDER, [
-    'popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components',
-    'legacy', 'pages', 'utilities', 'extensions', '',
+    'popover-polyfill', 'tokens', 'reset', 'base', 'components',
+    'pages', 'utilities', 'extensions', '',
   ], 'die berechnete Schichtfolge der echten Stylesheets entspricht der erwarteten Reihenfolge');
   for (const known of ['popover-menu', 'filter-popover', 'ydp-popover', 'documents-context-menu']) {
     assert.ok(open.has(`.${known}.\\:popover-open`), `Reichweite: keine Regel .${known}:popover-open gefunden`);
@@ -1955,9 +1955,9 @@ test('Leser: Spezifitaet und color-mix-Rueckfaelle (erfundene Faelle)', () => {
   const media = { ...entry, media: '@media (min-width: 768px)' };
   assert.match(fallbackProblem(media, rules(`${at} { :root .a { background-color: var(--x); } }`)), /unter @media/);
   assert.equal(fallbackProblem(media, rules(`${at} { @media (min-width: 768px) { :root .a { background-color: var(--x); } } }`)), null);
-  // Schicht: die Quelle steht in `pages`, ein Rueckfall aus `legacy` verliert unabhaengig von der Spezifitaet.
+  // Schicht: die Quelle steht in `pages`, ein Rueckfall aus `components` verliert unabhaengig von der Spezifitaet.
   const inPages = { ...entry, layer: 'pages' };
-  assert.match(fallbackProblem(inPages, rules(`@layer legacy { ${at} { :root .a { background-color: var(--x); } } }`)) ?? 'kein Befund', /@layer legacy/);
+  assert.match(fallbackProblem(inPages, rules(`@layer components { ${at} { :root .a { background-color: var(--x); } } }`)) ?? 'kein Befund', /@layer components/);
   assert.equal(fallbackProblem(inPages, rules(`@layer pages { ${at} { :root .a { background-color: var(--x); } } }`)), null);
 });
 

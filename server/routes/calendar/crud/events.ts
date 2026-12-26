@@ -33,7 +33,7 @@ import {
   cleanupStagedUpload,
   stageDocumentUpload,
 } from '../../../services/document-storage.js';
-import { markEventOutbound, flushOutbound, waitsForUpload } from '../../../services/calendar-outbound.js';
+import { markEventOutbound, deletionTakesSeries, flushOutbound, waitsForUpload } from '../../../services/calendar-outbound.js';
 import { uploadsLocalEvents } from '../../../services/apple-calendar.js';
 import { SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN } from '../../../services/calendar-events.js';
 import { newNonMembers, nonMemberMessage } from '../../../services/household-members.js';
@@ -206,13 +206,31 @@ function registerEventReadRoute(router: any) {
     if (!event) return sendEventGone(res);
     const database = db.get();
     const resolved = resolveProjectedEventRows(database, [event])[0];
-    res.json({ data: serializeEvent(resolved, {
-      viewer: documentViewer(req),
-      database,
-      actorId: getUserId(req),
-      isAdmin: isAdminRequest(req),
-    } as any) });
+    res.json({ data: {
+      ...serializeEvent(resolved, {
+        viewer: documentViewer(req),
+        database,
+        actorId: getUserId(req),
+        isAdmin: isAdminRequest(req),
+      } as any),
+      ...foreignOccurrenceFields(req, event),
+    } });
   });
+}
+
+/**
+ * A changed occurrence of a series in a synced calendar cannot be deleted on
+ * its own (queueEventDeletion refuses it). The app asks here before it offers
+ * the series instead, and gets the series only if this person may delete it.
+ */
+function foreignOccurrenceFields(req: any, event: any) {
+  const shared = getUserId(req) ? deletionTakesSeries(db.get(), event) : null;
+  if (!shared) return {};
+  const series = shared.seriesId === null ? null : loadVisibleEvent(shared.seriesId, req);
+  return {
+    foreign_series_occurrence: true,
+    foreign_series_id: series && mayEditEventNow(req, series) ? shared.seriesId : null,
+  };
 }
 
 function registerEventCreateRoute(router: any) {
