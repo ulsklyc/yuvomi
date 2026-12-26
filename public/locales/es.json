@@ -3309,6 +3309,9 @@
         "budgetModeHint": "Los presupuestos personales permiten a cada miembro tener entradas privadas y compartir solo lo que pertenece a todo el hogar.",
         "budgetModePersonalLabel": "Activar presupuestos personales con entradas compartidas",
         "budgetModeSaved": "Modo de presupuesto guardado",
+        "budgetMonthStartHint": "Un mes que empieza entre el día 1 y el 15 lleva el nombre del mes en que empieza; entre el 16 y el 28, el del mes en que termina. Cambiar el día reagrupa las entradas y las comparaciones con el plan, sin modificar los datos guardados.",
+        "budgetMonthStartLabel": "Día en que empieza el mes del presupuesto",
+        "budgetMonthStartSaved": "Día de inicio guardado",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Destino de carga",
         "documentStorageDestinationHint": "Conectar un proveedor no lo selecciona. Esta elección se aplica a futuras cargas.",
@@ -4986,6 +4989,7 @@
     },
     "category": {
         "errorInUse": "Esta categoría todavía está en uso ({{count}}).",
+        "errorStillInUse": "Esta categoría todavía está en uso.",
         "errorLast": "No se puede eliminar la última categoría.",
         "errorExists": "Esta categoría ya existe.",
         "errorSubInUse": "Esta subcategoría todavía está en uso ({{count}}).",
@@ -6848,6 +6852,7 @@
         "errorBookingGone": "Este movimiento ya no existe.",
         "errorBookingAlreadyLinked": "Este movimiento ya está vinculado.",
         "errorLocationExists": "Esta ubicación ya existe aquí. Elige otro nombre.",
+        "errorHoldsItemsOfOthers": "Aquí hay objetos de otras personas. No tienes permiso para eliminarlo.",
         "errorLocationGone": "Esta ubicación ya no existe.",
         "errorCategoryGone": "Esta categoría ya no existe.",
         "editItem": "Editar objeto"

@@ -3309,6 +3309,9 @@
         "budgetModeHint": "A személyes költségvetéssel minden tag megtarthatja saját privát tételeit, és csak azt osztja meg, ami az egész háztartást érinti.",
         "budgetModePersonalLabel": "Személyes költségvetés megosztott tételekkel",
         "budgetModeSaved": "Költségvetési mód mentve",
+        "budgetMonthStartHint": "Az 1. és 15. nap között kezdődő hónap arról a hónapról kapja a nevét, amelyben kezdődik, a 16. és 28. nap között kezdődő arról, amelyben véget ér. A nap módosítása csak újracsoportosítja a tételeket és a tervvel való összevetést, a tárolt adatok nem változnak.",
+        "budgetMonthStartLabel": "A költségvetési hónap kezdőnapja",
+        "budgetMonthStartSaved": "Kezdőnap elmentve",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Feltöltési cél",
         "documentStorageDestinationHint": "A szolgáltató csatlakoztatása nem választja ki automatikusan. Ez a beállítás a jövőbeli feltöltésekre érvényes.",
@@ -4986,6 +4989,7 @@
     },
     "category": {
         "errorInUse": "Ez a kategória még használatban van ({{count}}).",
+        "errorStillInUse": "Ez a kategória még használatban van.",
         "errorLast": "Az utolsó kategória nem törölhető.",
         "errorExists": "Ez a kategória már létezik.",
         "errorSubInUse": "Ez az alkategória még használatban van ({{count}}).",
@@ -6848,6 +6852,7 @@
         "errorBookingGone": "Ez a tétel már nem létezik.",
         "errorBookingAlreadyLinked": "Ez a tétel már kapcsolva van.",
         "errorLocationExists": "Ez a hely már létezik itt. Válassz másik nevet.",
+        "errorHoldsItemsOfOthers": "Itt mások tárgyai is vannak. Nincs jogosultságod a törléshez.",
         "errorLocationGone": "Ez a hely már nem létezik.",
         "errorCategoryGone": "Ez a kategória már nem létezik.",
         "editItem": "Tárgy szerkesztése"

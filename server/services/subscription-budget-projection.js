@@ -39,6 +39,8 @@
  * prueft. Dieselbe Suite projiziert erst und verlaengert dann.
  */
 
+import { budgetPeriod, budgetMonthOf } from '../../public/shared/budget-period.ts';
+import { budgetMonthStart } from './budget-month-start.js';
 import { addBillingCycle, convertAmount, parseDateKey, BILLING_CYCLES, END_TYPES } from './subscriptions.js';
 import { dateKey } from '../utils/interval-date.js';
 import { todayKey } from '../utils/timezone.js';
@@ -292,7 +294,8 @@ export function upcomingPaymentDates(subscription, from, to, stats = { steps: 0 
 export function expectedSubscriptionEntries(database, { from, to, filter, accountId = null, today = todayKey(database), stats = { steps: 0 } }) {
   const none = { entries: [], omitted: false, until: null };
   if (!DATE_KEY_RE.test(String(from)) || !DATE_KEY_RE.test(String(to))) return none;
-  const monthStart = `${today.slice(0, 7)}-01`;
+  const startDay = budgetMonthStart(database);
+  const monthStart = budgetPeriod(budgetMonthOf(today, startDay), startDay).from;
   const lower = from > monthStart ? from : monthStart;
   if (lower > to) return none;
   // DAS FENSTER STEHT, BEVOR GEZAEHLT WIRD. `to` kommt beim Export vom

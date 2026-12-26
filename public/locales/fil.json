@@ -3364,6 +3364,9 @@
         "budgetModeHint": "Sa mga personal na badyet, maaaring magtago ang bawat miyembro ng pribadong entry at ibahagi lamang ang nauukol sa buong sambahayan.",
         "budgetModePersonalLabel": "I-enable ang personal na badyet na may ibinahaging entry",
         "budgetModeSaved": "Na-save ang mode ng badyet",
+        "budgetMonthStartHint": "Ang buwang nagsisimula sa ika-1 hanggang ika-15 ay ipinapangalan sa buwang sinimulan nito, at sa ika-16 hanggang ika-28 naman sa buwang tinapos nito. Ang pagpapalit ng araw ay muling nagpapangkat ng mga tala at paghahambing sa plano; walang nakaimbak na datos ang nababago.",
+        "budgetMonthStartLabel": "Araw ng simula ng buwan ng badyet",
+        "budgetMonthStartSaved": "Na-save ang araw ng simula",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Destinasyon ng upload",
         "documentStorageDestinationHint": "Hindi nangangahulugang napili na ang isang provider kapag ikinonekta ito. Naaangkop ang pagpiling ito sa mga susunod na upload.",
@@ -4986,6 +4989,7 @@
     },
     "category": {
         "errorInUse": "Ginagamit pa ang kategoryang ito ({{count}}).",
+        "errorStillInUse": "Ginagamit pa ang kategoryang ito.",
         "errorLast": "Hindi maaaring tanggalin ang huling kategorya.",
         "errorExists": "Umiiral na ang kategoryang ito.",
         "errorSubInUse": "Ginagamit pa ang subkategoryang ito ({{count}}).",
@@ -6848,6 +6852,7 @@
         "errorBookingGone": "Wala na ang transaksyong ito.",
         "errorBookingAlreadyLinked": "Naka-link na ang transaksyong ito.",
         "errorLocationExists": "Umiiral na ang lokasyong ito rito. Pumili ng ibang pangalan.",
+        "errorHoldsItemsOfOthers": "May mga gamit ng iba rito. Wala kang pahintulot na burahin ito.",
         "errorLocationGone": "Wala na ang lokasyong ito.",
         "errorCategoryGone": "Wala na ang kategoryang ito.",
         "editItem": "I-edit ang gamit"

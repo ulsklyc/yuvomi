@@ -3309,6 +3309,9 @@
         "budgetModeHint": "Met persoonlijke budgetten houdt elk lid privé-items en deelt alleen wat bij het hele huishouden hoort.",
         "budgetModePersonalLabel": "Persoonlijke budgetten met gedeelde items inschakelen",
         "budgetModeSaved": "Budgetmodus opgeslagen",
+        "budgetMonthStartHint": "Een maand die op dag 1 tot 15 begint, heet naar de maand waarin ze begint, op dag 16 tot 28 naar de maand waarin ze eindigt. Een andere dag groepeert boekingen en planvergelijkingen opnieuw, opgeslagen gegevens blijven ongewijzigd.",
+        "budgetMonthStartLabel": "Startdag van de budgetmaand",
+        "budgetMonthStartSaved": "Startdag opgeslagen",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Uploadbestemming",
         "documentStorageDestinationHint": "Een provider verbinden selecteert deze niet. Deze keuze geldt voor toekomstige uploads.",
@@ -4986,6 +4989,7 @@
     },
     "category": {
         "errorInUse": "Deze categorie is nog in gebruik ({{count}}).",
+        "errorStillInUse": "Deze categorie is nog in gebruik.",
         "errorLast": "De laatste categorie kan niet worden verwijderd.",
         "errorExists": "Deze categorie bestaat al.",
         "errorSubInUse": "Deze subcategorie is nog in gebruik ({{count}}).",
@@ -6848,6 +6852,7 @@
         "errorBookingGone": "Deze boeking bestaat niet meer.",
         "errorBookingAlreadyLinked": "Deze boeking is al gekoppeld.",
         "errorLocationExists": "Deze locatie bestaat hier al. Kies een andere naam.",
+        "errorHoldsItemsOfOthers": "Hier liggen voorwerpen van anderen. Je hebt geen recht om dit te verwijderen.",
         "errorLocationGone": "Deze locatie bestaat niet meer.",
         "errorCategoryGone": "Deze categorie bestaat niet meer.",
         "editItem": "Voorwerp bewerken"

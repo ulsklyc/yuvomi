@@ -3309,6 +3309,9 @@
         "budgetModeHint": "Kişisel bütçeler her üyenin özel kayıtlar tutmasını ve yalnızca tüm ev halkını ilgilendireni paylaşmasını sağlar.",
         "budgetModePersonalLabel": "Paylaşılan kayıtlarla kişisel bütçeleri etkinleştir",
         "budgetModeSaved": "Bütçe modu kaydedildi",
+        "budgetMonthStartHint": "1 ile 15. gün arasında başlayan ay, başladığı ayın adını; 16 ile 28. gün arasında başlayan ay, bittiği ayın adını alır. Günü değiştirmek kayıtları ve plan karşılaştırmalarını yeniden gruplar, kayıtlı veriler değişmez.",
+        "budgetMonthStartLabel": "Bütçe ayının başladığı gün",
+        "budgetMonthStartSaved": "Başlangıç günü kaydedildi",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Yükleme hedefi",
         "documentStorageDestinationHint": "Bir sağlayıcıya bağlanıldığında sağlayıcı otomatik olarak seçilmez. Bu seçim gelecekteki yüklemeler için geçerlidir.",
@@ -4986,6 +4989,7 @@
     },
     "category": {
         "errorInUse": "Bu kategori hâlâ kullanımda ({{count}}).",
+        "errorStillInUse": "Bu kategori hâlâ kullanımda.",
         "errorLast": "Son kategori silinemez.",
         "errorExists": "Bu kategori zaten var.",
         "errorSubInUse": "Bu alt kategori hâlâ kullanımda ({{count}}).",
@@ -6848,6 +6852,7 @@
         "errorBookingGone": "Bu işlem artık yok.",
         "errorBookingAlreadyLinked": "Bu işlem zaten bağlı.",
         "errorLocationExists": "Bu konum burada zaten var. Başka bir ad seçin.",
+        "errorHoldsItemsOfOthers": "Burada başkalarının eşyaları var. Silme yetkin yok.",
         "errorLocationGone": "Bu konum artık yok.",
         "errorCategoryGone": "Bu kategori artık yok.",
         "editItem": "Eşyayı düzenle"

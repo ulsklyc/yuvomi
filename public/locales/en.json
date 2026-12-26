@@ -3346,6 +3346,9 @@
         "budgetModeHint": "Personal budgets let each member keep private entries and share only what belongs to the whole household.",
         "budgetModePersonalLabel": "Enable personal budgets with shared entries",
         "budgetModeSaved": "Budget mode saved",
+        "budgetMonthStartHint": "A month that starts on day 1 to 15 is named after the month it starts in, on day 16 to 28 after the month it ends in. Changing the day regroups entries and plan comparisons, no stored data is changed.",
+        "budgetMonthStartLabel": "Day the budget month starts",
+        "budgetMonthStartSaved": "Start day saved",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Upload destination",
         "documentStorageDestinationHint": "Connecting a provider does not select it. This choice applies to future uploads.",
@@ -4986,6 +4989,7 @@
     },
     "category": {
         "errorInUse": "This category is still in use ({{count}}).",
+        "errorStillInUse": "This category is still in use.",
         "errorLast": "The last category can't be deleted.",
         "errorExists": "This category already exists.",
         "errorSubInUse": "This subcategory is still in use ({{count}}).",
@@ -6848,6 +6852,7 @@
         "errorBookingGone": "This booking no longer exists.",
         "errorBookingAlreadyLinked": "This booking is already linked.",
         "errorLocationExists": "This location already exists here. Choose a different name.",
+        "errorHoldsItemsOfOthers": "This holds items of other people. You do not have permission to delete it.",
         "errorLocationGone": "This location no longer exists.",
         "errorCategoryGone": "This category no longer exists.",
         "editItem": "Edit item"

@@ -3418,6 +3418,9 @@
         "budgetModeHint": "Osobní rozpočty umožňují každému členovi mít soukromé položky a sdílet jen to, co patří celé domácnosti.",
         "budgetModePersonalLabel": "Zapnout osobní rozpočty se sdílenými položkami",
         "budgetModeSaved": "Režim rozpočtu uložen",
+        "budgetMonthStartHint": "Měsíc začínající 1. až 15. den se jmenuje podle měsíce, ve kterém začíná, 16. až 28. den podle měsíce, ve kterém končí. Změna dne jen nově seskupí záznamy a srovnání s plánem, uložená data se nemění.",
+        "budgetMonthStartLabel": "Den začátku rozpočtového měsíce",
+        "budgetMonthStartSaved": "Den začátku uložen",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Cíl nahrávání",
         "documentStorageDestinationHint": "Připojením poskytovatele ho automaticky nevyberete. Tato volba platí pro budoucí nahrávání.",
@@ -5122,6 +5125,7 @@
     },
     "category": {
         "errorInUse": "Tato kategorie se stále používá ({{count}}).",
+        "errorStillInUse": "Tato kategorie se stále používá.",
         "errorLast": "Poslední kategorii nelze smazat.",
         "errorExists": "Tato kategorie již existuje.",
         "errorSubInUse": "Tato podkategorie se stále používá ({{count}}).",
@@ -7034,6 +7038,7 @@
         "errorBookingGone": "Tato transakce už neexistuje.",
         "errorBookingAlreadyLinked": "Tato transakce už je propojená.",
         "errorLocationExists": "Toto místo tu již existuje. Zvolte jiný název.",
+        "errorHoldsItemsOfOthers": "Jsou zde věci ostatních. K smazání nemáte oprávnění.",
         "errorLocationGone": "Toto místo už neexistuje.",
         "errorCategoryGone": "Tato kategorie už neexistuje.",
         "editItem": "Upravit věc"
