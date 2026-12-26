@@ -17,6 +17,26 @@
   cursor: pointer;
 }
 
+/* Lange Listen rechnen nur, was in Sicht ist - dieselbe Regel wie bei den
+ * Kontakten (contacts.css). 410 Dokumente legten bei jedem Wechsel und jedem
+ * Suchbuchstaben jede Zeile. Ab Zeile 20, die Falz steht immer.
+ *
+ * NUR IM BREITEN TRAEGER (ab 30rem): dort steht der Titel einzeilig und die
+ * Content-Box ist 48px (gemessen 768, 1024, 1280, 1920). Darunter bricht er auf
+ * zwei Zeilen (390px: 30 von 410 Zeilen, 320px: fast alle), und ein
+ * Platzhalter waere nicht die Zeile - der Bildlauf wuerde beim Scrollen laenger.
+ * Ein sehr langer Name bricht auch breit; `auto` merkt sich seine Hoehe, sobald
+ * die Zeile einmal stand (wie bei den Kontakten).
+ * Das Raster bleibt ganz: seine Karten sind verschieden hoch. */
+@container list-rows (min-width: 30rem) {
+  @supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+    .documents-list--list > .document-row:nth-child(n+20) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 48px;
+    }
+  }
+}
+
 /* DIE KARTE DARF SICH HEBEN, weil sie etwas tut (DESIGN.md, Cards: „Hover-
  * Anhebung nur fuer interaktive Karten" - ein Klick oeffnet den Betrachter).
  * Im Mass der Notizkarte (notes.css): 1px und shadow-md. Vorher 2px plus

@@ -1262,7 +1262,11 @@ das Verhaeltnis haelt.
   nach Hoehe verteilen (Notizen; Einkauf ab 60rem): Platzhalterhoehen liessen Gruppen beim
   Scrollen die Spalte wechseln. Guard `test:frontend-audit`. Seit R22 (D22) auch IN der Gruppe:
   Aufgaben und Einkauf schieben Zeilen ab `:nth-child(n+20)` auf (Content-Box 85/80px bzw.
-  48px; der Einkauf in jeder Breite, weil der Platzhalter die echte Zeile ist). Neu gemessen in
+  48px; der Einkauf in jeder Breite, weil der Platzhalter die echte Zeile ist). Die
+  Dokumentzeilen ebenso ab `:nth-child(n+20)` (Content-Box 48px), aber nur ab 30rem Traegerbreite:
+  darunter brechen Titel auf zwei Zeilen. Wer in solchen Zeilen nach der Sichtbarkeit fragt
+  (`getClientRects()`), legt ihr Layout nach - `repairRovingStops` fragt deshalb einmal je Satz von
+  Eintraegen. Neu gemessen in
   S9 nach dem 12px-Einzug und der Metazeile unter dem Avatar: 84,6 / 80 / 100,6 (Detailspalte),
   unveraendert. **Seit R22-F (F2.2) auch der Einkauf ab 60rem je Kategorie**, aber erst nach dem
   ersten gezeichneten Bild (`.items-lanes.is-sized`): bis dahin legt jede Kategorie einmal ganz
