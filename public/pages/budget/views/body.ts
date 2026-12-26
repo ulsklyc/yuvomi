@@ -7,7 +7,8 @@ import { vibrate } from '/utils/tactile.ts';
 import { growBars } from '/utils/chart-motion.ts';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateRangeText } from '/utils/date-format.ts';
+import { dateRangeText, withBudgetRange } from '/utils/date-format.ts';
+import { budgetStartDayOf } from '/shared/budget-period.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { render as renderSplitExpenses, canAddSplitExpense } from '/pages/split-expenses/index.ts';
@@ -40,6 +41,20 @@ import { openCategoryManager } from '../dialogs/category-manager.ts';
 import { renderAccountsPage, wireAccountsPage } from './accounts.ts';
 import { renderLoansPage, wireLoansPage } from './loans.ts';
 import { updateLabel, syncCurrentButton, syncStatsRange } from '../shell/nav.ts';
+
+/**
+ * The statistics or the plan answered for other days than the page reckons with:
+ * the start day has changed since it was opened (#2063). The head follows, and
+ * the month behind the other tabs is read again.
+ */
+function followPeriod(period: { from: string }) {
+  const startDay = budgetStartDayOf(period);
+  if (startDay == null || startDay === state.budgetMonthStart) return;
+  state.budgetMonthStart = startDay;
+  updateLabel();
+  syncCurrentButton();
+  void reloadMonth().then((drawn) => { if (drawn && state.activeTab === 'budget') renderBody(); });
+}
 
 export function renderBody() {
   const body = budgetMod._container!.querySelector('#budget-body');
@@ -85,7 +100,8 @@ export function renderBody() {
       : 'metric-card--balance-negative';
   // Der Monatsname selbst, nicht das erste Wort des Labels: wo die Sprache das
   // Jahr voranstellt ("2026년 10월"), waere das erste Wort das Jahr (#1607).
-  const prevLabel = p ? getMonthName(parseInt(p.month.split('-')[1], 10) - 1).slice(0, 3) : '';
+  // Off the calendar month its days stand beside the name (#2063).
+  const prevLabel = p ? withBudgetRange(getMonthName(parseInt(p.month.split('-')[1], 10) - 1).slice(0, 3), p.month, state.budgetMonthStart) : '';
 
   /* EIN MONAT, DER NOCH KOMMT, IST EINE PROGNOSE (Critique 2026-09-25). Seine
    * Buchungen sind Serien, die der Server beim Aufruf fuer den Monat anlegt -
@@ -290,7 +306,8 @@ function renderSideTab(body: Element): boolean {
         state.reportPeriod = dateRangeText(from, to);
         state.reportRangeFrom = from;
         state.reportRangeTo   = to;
-        if (state.activeTab === 'reports' && state.range === 'week') {
+        if (state.range !== 'week') followPeriod({ from });
+        else if (state.activeTab === 'reports') {
           updateLabel();
           syncCurrentButton();
         }
@@ -303,7 +320,7 @@ function renderSideTab(body: Element): boolean {
     renderPlans(body.querySelector('#budget-plan-panel'), {
       user: budgetMod._user, currency: state.currency, month: state.month,
       budgetMode: state.budgetMode, scope: state.scope,
-      formatAmount, categoryLabel,
+      formatAmount, categoryLabel, onPeriod: followPeriod,
       expenseCategories: expenseCategories(),
       // Identitaetsfarbe je Kategorie wie in Uebersicht und Statistik (D9).
       categoryColor: (category: string) => categoryColor(categoryColors(state.summary?.byCategory), category),

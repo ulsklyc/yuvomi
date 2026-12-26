@@ -173,17 +173,22 @@ export function dateRangeText(from: unknown, to: unknown, { today = householdTod
   return t('calendar.dayRangeLabel', { from: left, to: right });
 }
 
-/** The days behind a budget month's name (#2063); '' while it is the calendar month. */
-export function budgetRangeText(month: string, startDay: number): string {
+/** The days behind a budget month's name, or behind `month` to `last` (#2063); '' while they are calendar months. */
+export function budgetRangeText(month: string, startDay: number, last = month): string {
   if (startDay === 1) return '';
-  const { from, end } = budgetPeriod(month, startDay);
-  return dateRangeText(from, end);
+  return dateRangeText(budgetPeriod(month, startDay).from, budgetPeriod(last, startDay).end);
 }
 
 /** A budget month's name as written in running text: its days stand beside it. */
 export function withBudgetRange(name: string, month: string, startDay: number): string {
   const range = budgetRangeText(month, startDay);
   return range ? `${name} (${range})` : name;
+}
+
+/** The same for a budget year, the twelve months named after it. */
+export function withBudgetYearRange(year: string, startDay: number): string {
+  const range = budgetRangeText(`${year}-01`, startDay, `${year}-12`);
+  return range ? `${year} (${range})` : year;
 }
 
 // ---------------------------------------------------------------- Abstand

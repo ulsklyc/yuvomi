@@ -67,6 +67,12 @@ export function budgetPeriodDays(month: string, startDay: number = DEFAULT_BUDGE
   return { from, to: end };
 }
 
+/** The start day behind an answered period; undefined when the answer names none. */
+export function budgetStartDayOf(period: { from?: string } | null | undefined): number | undefined {
+  const day = Number(String(period?.from ?? '').slice(8, 10));
+  return isStartDay(day) ? day : undefined;
+}
+
 /** The calendar months (YYYY-MM) a budget month touches: one, or two. */
 export function budgetPeriodCalendarMonths(month: string, startDay: number = DEFAULT_BUDGET_MONTH_START): string[] {
   const { from, end } = budgetPeriod(month, startDay);

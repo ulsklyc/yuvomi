@@ -126,6 +126,15 @@ export function periodRangeText(ym: string): string {
   return budgetRangeText(ym, state.budgetMonthStart);
 }
 
+/** The days behind the head of the statistics: of the month or of the year; a week is its own days. */
+export function reportRangeText(): string {
+  const month = monthOfDay(state.reportAnchor);
+  if (state.range === 'month') return periodRangeText(month);
+  if (state.range !== 'year') return '';
+  const year = month.slice(0, 4);
+  return budgetRangeText(`${year}-01`, state.budgetMonthStart, `${year}-12`);
+}
+
 /** A budget month named in running text: its name, and its days beside it (#2063). */
 export function formatBudgetMonth(ym: string): string {
   return withBudgetRange(formatMonthLabel(ym), ym, state.budgetMonthStart);

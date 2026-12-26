@@ -6,7 +6,7 @@ import { html, svg, nothing } from 'lit-html';
 import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, categoryColorIndex, categoryColor, categoryTexture } from '/utils/budget-category-colors.ts';
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
-import { dateRangeText, dateText, withBudgetRange } from '/utils/date-format.ts';
+import { dateRangeText, dateText, withBudgetRange, withBudgetYearRange } from '/utils/date-format.ts';
 import { state } from './state.ts';
 import { renderSkeletonChart } from '/utils/skeleton.ts';
 import { growBars, drawChartOnce } from '/utils/chart-motion.ts';
@@ -315,7 +315,7 @@ function categoryAmounts(byCategory: StatsCategory[] | null | undefined, kind: s
 // Der Vorzeitraum als Text: „August 2026", „2025" oder „01.09. - 07.09.".
 function previousPeriodLabel(prev: StatsData | null | undefined): string {
   if (!prev?.from) return '';
-  if (view.range === 'year') return monthOfDay(prev.from).slice(0, 4);
+  if (view.range === 'year') return withBudgetYearRange(monthOfDay(prev.from).slice(0, 4), state.budgetMonthStart);
   if (view.range === 'month') {
     const month = monthOfDay(prev.from);
     const [y, m] = month.split('-').map(Number);

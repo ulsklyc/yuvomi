@@ -19,7 +19,7 @@ import { findPageFab } from '/utils/fab.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { tabCaps, writeTabToUrl } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';
-import { currentMonth, stepAnchor, addMonths, anchorForMonth, reportPeriodLabel, formatMonthLabel, monthOfDay, periodRangeText } from '../format.ts';
+import { currentMonth, stepAnchor, addMonths, anchorForMonth, reportPeriodLabel, formatMonthLabel, monthOfDay, periodRangeText, reportRangeText } from '../format.ts';
 import { loadMonth, requestedMonth, reloadMonth } from '../data.ts';
 import { menuRadio } from '../views/ledger-tools.ts';
 import { openLoanModal } from '../dialogs/loan-save.ts';
@@ -362,12 +362,13 @@ export function updateLabel(): void {
   const [y, m] = ym ? ym.split('-') : [];
   lbl.setAttribute('data-short', ym ? formatMonthYear(y, m, { month: 'short' }) : lbl.textContent);
   // The days behind the name stand under it, off the calendar month (#2063).
-  const range = ym ? periodRangeText(ym) : '';
+  const range = reports ? reportRangeText() : periodRangeText(state.month);
   if (range) {
     const line = document.createElement('span');
     line.className = 'budget-nav__days';
     line.textContent = range;
-    lbl.append(line);
+    // The space keeps name and days two words where the label is read aloud.
+    lbl.append(' ', line);
   }
 }
 

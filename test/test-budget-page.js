@@ -12,7 +12,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight } from './budget-harness.js';
+import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight, summaryOf } from './budget-harness.js';
+import { budgetPeriodDays } from '../public/shared/budget-period.ts';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
 import { readFileSync } from './read-source.js';
@@ -420,6 +421,73 @@ test('#1781: ein Neuladen waehrend eines Schritts laedt den angefragten Monat, n
     assert.deepEqual(reloads, ['/budget?month=2026-11&scope=household'], 'das Neuladen nimmt den Schritt nicht zurueck');
     assert.equal(page.state.month, '2026-11');
     assert.equal(page.container.querySelector('#budget-label')?.textContent, 'November 2026');
+  });
+});
+
+// --------------------------------------------------------
+// The budget month names the days the server summed (#2063)
+// --------------------------------------------------------
+
+/** GET /budget/summary for a household whose month starts on `startDay()`; it answers with the days it covers. */
+const summaryFrom = (/** @type {() => number} */ startDay) => (/** @type {string} */ path) => {
+  const month = new URL(path, 'http://x').searchParams.get('month') ?? '2026-10';
+  return { data: { ...summaryOf(month, [MIETE, GEHALT]), period: budgetPeriodDays(month, startDay()) } };
+};
+const labelOf = (/** @type {FakeEl} */ c) => String(c.querySelector('#budget-label')?.textContent ?? '');
+const daysOf = (/** @type {FakeEl} */ c) => String(c.querySelector('#budget-label .budget-nav__days')?.textContent ?? '');
+/** Two days as the range prints them, whatever the date format of the stage. */
+const bothDays = (/** @type {string} */ from, /** @type {string} */ to) => (/** @type {string} */ text) => {
+  const digits = text.replace(/\D+/g, ' ');
+  const day = (/** @type {string} */ key) => key.slice(8);
+  return digits.includes(day(from)) && digits.includes(day(to));
+};
+
+test('#2063: a page left open across a change of the start day names the days of the figures it shows', async () => {
+  let startDay = 1;
+  await withBudget({ entries: [MIETE, GEHALT], preferences: { budget_month_start: 1 }, answers: { '/budget/summary': summaryFrom(() => startDay) } }, async (page) => {
+    assert.equal(labelOf(page.container), 'Oktober 2026', 'precondition: the calendar month needs no days');
+    startDay = 27;
+    page.tap('#budget-next');
+    await page.quiet();
+    assert.match(labelOf(page.container), /^November 2026\s/, 'a space keeps name and days apart for a screen reader');
+    assert.ok(bothDays('2026-10-27', '2026-11-26')(daysOf(page.container)), daysOf(page.container));
+    startDay = 1;
+    page.tap('#budget-prev');
+    await page.quiet();
+    assert.equal(labelOf(page.container), 'Oktober 2026', 'and back');
+  });
+});
+
+test('#2063: when the preferences cannot be read, the head still names the days of the figures', async () => {
+  const answers = { '/budget/summary': summaryFrom(() => 27), '/preferences': () => { throw new Error('offline'); } };
+  await withBudget({ entries: [MIETE, GEHALT], answers }, async (page) => {
+    assert.ok(bothDays('2026-09-27', '2026-10-26')(daysOf(page.container)), `days: ${daysOf(page.container)}`);
+  });
+});
+
+test('#2063: the comparison on the cards names the month before with its days', async () => {
+  const answers = (/** @type {number} */ day) => ({ '/budget/summary': summaryFrom(() => day) });
+  await withBudget({ entries: [MIETE, GEHALT], preferences: { budget_month_start: 27 }, answers: answers(27) }, async (page) => {
+    const trend = String(page.container.querySelector('.metric-card__trend')?.textContent ?? '');
+    assert.match(trend, /Sep \(/, trend);
+    assert.ok(bothDays('2026-08-27', '2026-09-26')(trend), trend);
+  });
+  await withBudget({ entries: [MIETE, GEHALT], answers: answers(1) }, async (page) => {
+    const trend = String(page.container.querySelector('.metric-card__trend')?.textContent ?? '');
+    assert.match(trend, /Sep"/, `the calendar month stays a bare name: ${trend}`);
+  });
+});
+
+test('#2063: the plan answers for other days than the page reckons with - head and overview follow', async () => {
+  let startDay = 1;
+  const plan = () => ({ data: { month: '2026-10', period: budgetPeriodDays('2026-10', startDay), isCurrentMonth: true, plans: [], savings: null, totalPlanned: 0, totalActual: 0 } });
+  await withBudget({ entries: [MIETE, GEHALT], answers: { '/budget/summary': summaryFrom(() => startDay), '/budget/plans': plan } }, async (page) => {
+    assert.equal(daysOf(page.container), '', 'precondition: the calendar month');
+    startDay = 6;
+    await page.tap('[data-tab-id="plan"]');
+    await page.quiet();
+    assert.ok(bothDays('2026-10-06', '2026-11-05')(daysOf(page.container)), `days: ${daysOf(page.container)}`);
+    assert.deepEqual(page.state.summary.period, { from: '2026-10-06', to: '2026-11-05' }, 'the figures behind the overview are read again');
   });
 });
 

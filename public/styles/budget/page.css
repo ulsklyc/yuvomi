@@ -249,6 +249,12 @@
     text-wrap: balance;
   }
 
+  /* The days of a budget year are wider than the label between the arrows. */
+  .page-toolbar--period-inline .budget-nav__days {
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
 }
 
 /* Bis 1023px (R19, Tablet): Titel und Zeitraum teilen die Zeile auch bei
