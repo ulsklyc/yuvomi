@@ -17,6 +17,7 @@ import {
   runRateLimitedOperation,
   supportsDirectoryUpload,
 } from '../public/utils/folder-upload.ts';
+import { setDisplayTimeZone } from '../public/shared/timezone.ts';
 
 function file(path, {
   size = 128,
@@ -40,6 +41,16 @@ const baseOptions = {
 test('formats the duplicate suffix without locale-dependent punctuation', () => {
   assert.equal(
     formatFolderUploadTimestamp(new Date(2026, 7, 31, 22, 30, 45)),
+    '2026-08-31 22-30',
+  );
+});
+
+test('formats the duplicate suffix in the household timezone instead of the device timezone (#3748)', (t) => {
+  setDisplayTimeZone('Europe/Berlin');
+  t.after(() => setDisplayTimeZone(null));
+  // 2026-08-31T20:30:45Z is 2026-09-01 05-30 in Asia/Tokyo and 2026-08-31 22-30 in Europe/Berlin.
+  assert.equal(
+    formatFolderUploadTimestamp(new Date('2026-08-31T20:30:45Z')),
     '2026-08-31 22-30',
   );
 });

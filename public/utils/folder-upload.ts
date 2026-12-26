@@ -5,6 +5,7 @@
  */
 
 import { folderPath, MAX_FOLDER_DEPTH } from '../shared/folder-tree.ts';
+import { nowDateTimeValue } from '../shared/timezone.ts';
 
 type FolderUploadFile = {
   name?: string | null;
@@ -132,10 +133,8 @@ type ExecuteFolderUploadResult = {
   folderGone?: { ref: string; error: unknown };
 };
 
-const pad2 = (value: number): string => String(value).padStart(2, '0');
-
 export function formatFolderUploadTimestamp(date: Date = new Date()): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}-${pad2(date.getMinutes())}`;
+  return nowDateTimeValue(date).replace('T', ' ').replace(':', '-');
 }
 
 function comparableFileName(value: string | null | undefined): string {
