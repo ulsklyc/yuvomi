@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dose whose time has passed is marked as overdue, in the medication list and in the overview. When
   redeeming, a reward that costs too much cannot be picked and says how many points are missing. The
   bulk action for tasks is named after what it does, no longer like the state "Done".
+- **The document viewer no longer explains unasked why sharing is not possible** (#1511). The reason
+  is the tooltip of "Download", and on a phone it stands behind the category button.
 
 ### Fixed
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific

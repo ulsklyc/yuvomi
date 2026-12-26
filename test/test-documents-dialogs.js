@@ -831,7 +831,17 @@ test('Betrachter: geht Teilen nicht, nennt der Hinweis die Ursache, die zutrifft
     await withDocuments({ globals, ...(docs ? { documents: docs } : {}) }, async (page) => {
       const { panel } = await openViewer(page);
       assert.equal(panel.querySelector('[data-action="share"]'), null, `${name}: kein Knopf`);
-      assert.equal(panel.querySelector('.document-viewer__note')?.textContent, key, name);
+      // Ungefragt steht der Hinweis nicht da (#1511): breit im Titel, schmal hinter dem Aufklapper.
+      const note = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__note'));
+      assert.equal(note.textContent, key, name);
+      assert.equal(/** @type {FakeEl} */ (panel.querySelector('[data-viewer-download]')).getAttribute('title'), key, `${name}: Titel am Herunterladen`);
+      const css = sheet('documents.css');
+      const narrow = at(PHONE, { width: 390 });
+      const state = hasState();
+      assert.equal(css.value(note, 'display', { env: DESKTOP, state }), 'none', `${name}: breit keine Zeile`);
+      assert.equal(css.value(note, 'display', { env: narrow, state }), 'none', `${name}: schmal eingeklappt`);
+      /** @type {FakeEl} */ (panel.querySelector('.document-viewer__info-toggle')).click();
+      assert.equal(css.value(note, 'display', { env: narrow, state }), 'block', `${name}: schmal nach dem Tipp`);
     });
   }
   assert.deepEqual(insecure.fetched, [], 'ohne Teilen wird nichts vorab geholt');

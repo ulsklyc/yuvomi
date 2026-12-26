@@ -241,7 +241,8 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
                     aria-label="${t('documents.shareNamed', { name: doc.name })}" title="${t('documents.sharePreparing')}">
               <i data-lucide="share-2" class="icon-md" aria-hidden="true"></i><span>${t('documents.shareAction')}</span>
             </button>` : nothing}
-            <a class="btn btn--primary btn--sm document-viewer__action" href=${safeUrl(downloadUrl)} download data-viewer-download>
+            <a class="btn btn--primary btn--sm document-viewer__action" href=${safeUrl(downloadUrl)} download data-viewer-download
+               title=${shareSupport !== 'ok' ? t(SHARE_NOTE_KEYS[shareSupport]) : nothing}>
               <i data-lucide="download" class="icon-md" aria-hidden="true"></i><span>${t('documents.downloadAction')}</span>
             </a>
           </span>
@@ -265,7 +266,7 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
               { action: 'viewer-download', icon: 'download', label: t('documents.downloadAction') },
             ],
           }))}</span>
-          ${shareSupport !== 'ok' ? html`<p class="document-viewer__note">${t(SHARE_NOTE_KEYS[shareSupport])}</p>` : nothing}
+          ${shareSupport !== 'ok' ? html`<p class="document-viewer__note document-viewer__note--on-demand">${t(SHARE_NOTE_KEYS[shareSupport])}</p>` : nothing}
         </div>
         ${viewerDetailsMarkup(doc)}
         <div class="document-viewer__body" id="document-viewer-body">
