@@ -6719,6 +6719,16 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
   }
 });
 
+test('#2063: the budget tile names the days it sums when the month is not the calendar month', async () => {
+  const { __test } = /** @type {any} */ (await import('../public/pages/dashboard/index.ts'));
+  const data = { entryCount: 1, income: 10, expenses: 5, balance: 5 };
+  const range = markupOf(__test.renderBudgetWidget({ ...data, period: { from: '2026-10-27', to: '2026-11-26' } }, 'EUR', '1x1'));
+  nodeAssert.match(range, /dayRangeLabel.{1,30}2026-10-27.{1,20}2026-11-26/);
+  const plain = markupOf(__test.renderBudgetWidget(data, 'EUR', '1x1'));
+  nodeAssert.equal(plain.includes('2026-10-27'), false);
+  nodeAssert.equal(plain.includes('monthlyBalance</span>'), true, 'the headline stands alone');
+});
+
 await Promise.all(pendingTests);
 
 console.log(`\n[Dashboard-Test] Ergebnis: ${passed} bestanden, ${failed} fehlgeschlagen\n`);

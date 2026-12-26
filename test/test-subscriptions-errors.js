@@ -1103,6 +1103,20 @@ test('Seite: der erste Aufbau zeichnet nichts und bindet nichts, wenn die Seite 
   }, { container });
 });
 
+test('#2063: a re-render of the page itself (retry) keeps the budget month start it was given', async () => {
+  const container = /** @type {any} */ (seite());
+  container.insertAdjacentHTML = () => {};
+  container.replaceChildren = () => {};
+  await mitSeite(async () => {
+    await mit({ get: (/** @type {string} */ path) => { if (LIST_PATH.test(path)) container.isConnected = false; return undefined; } }, async () => {
+      await renderPage(container, { user: null, budgetMonthStart: 27 });
+      container.isConnected = true;
+      await renderPage(container, { user: null });
+    });
+    assert.equal(page.state.budgetMonthStart, 27);
+  }, { container });
+});
+
 test('Seite: baut sich die Seite waehrend des Schliessens neu auf (anderer Container), zeichnet "gibt es nicht mehr" in keinen der beiden', async () => {
   let refocus = 0;
   globalThis.__refocusAfterRender = () => { refocus += 1; };

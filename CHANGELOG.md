@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   person follows the household default of the overview again, including later changes to it, and
   their menu goes back to the standard order with no hidden modules. What someone may open never
   changes. Integrations can call `POST /api/v1/preferences/users/{id}/reset-layout` (admin).
+- **The budget month can start on payday** (#2063). An admin can set the day the month starts on
+  (Settings, Budget). With day 27, "October" runs from 27 September to 26 October; with day 6, from
+  6 October to 5 November. The list, summary, plan, statistics, export, overview tile and loan due
+  months follow, and the date range stands next to the month or year. Day 1 stays the default and changes
+  nothing. Changing the day only regroups: no booking or limit is rewritten.
 - **An imported birthday now follows the date on its contact** (#2124). Change the date in
   Contacts, or let CardDAV write one, and the birthday, its calendar entry and its reminder move
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
