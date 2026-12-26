@@ -7,14 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- **Deleting a lab value or a dose time can be undone** (#3698). A saved analyte in a lab report,
-  and a saved time slot on a medication, used to disappear on one click, with no question and no
-  way back, while the server removed the row. They now leave the form at once and offer Undo, like
-  the other single health entries. The server deletes the row only after that window, including
-  when the form has already been closed. A time slot that exists only in the form of a medication
-  not yet saved still goes immediately, because nothing is stored yet.
-
 ## [2.103.0] - 2026-12-27
 
 ### Changed
