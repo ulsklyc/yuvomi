@@ -117,6 +117,7 @@ export function openSettlementModal() {
         await refreshDashboard();
         await loadGroupData();
         splitHooks.renderAll!();
+        if (ownDialog) refocusAfterRender();
         if (created?.id && !isSplitGuest() && !readOnly()) {
           const members = state.groupMembers.length ? state.groupMembers : state.members;
           const nameOf = (uid: unknown) => members.find((m) => String(m.id ?? m.user_id) === String(uid))?.display_name ?? null;
@@ -125,8 +126,6 @@ export function openSettlementModal() {
             payer_name: nameOf(created.payer_id ?? data.payer_id),
             payee_name: nameOf(created.payee_id ?? data.payee_id),
           }, { justSaved: true });
-        } else if (ownDialog) {
-          refocusAfterRender();
         }
       });
     },
