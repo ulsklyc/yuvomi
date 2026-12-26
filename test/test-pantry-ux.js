@@ -2470,6 +2470,22 @@ test('#1448/5: the product dialog sends only what changed; a name and unit anoth
     assert.deepEqual(reported, [[panel.fields['#pantry-product-min'], 'common.fieldNumber']]);
     panel.fields['#pantry-product-min'].value = '';
 
+    // A minimum of a thousand and more is filled in the way the field is read
+    // back: a rename saves, and sends the name alone.
+    for (const [min, shown] of [[1500, '1500'], [2500.5, '2500,5'], [1_000_000, '1000000']]) {
+      const flour = { ...passata, min_quantity: min };
+      __test.openProductModal(flour);
+      opened.at(-1).onSave(panel);
+      assert.equal(panel.fields['#pantry-product-min'].value, shown);
+      panel.fields['#pantry-product-name'].value = 'Mehl';
+      reported.length = 0;
+      await __test.saveProduct(panel, flour, null);
+      assert.deepEqual(reported, [], `minimum ${min}`);
+      assert.deepEqual(sent.at(-1), ['PATCH', '/pantry/products/11', { name: 'Mehl' }]);
+    }
+    __test.openProductModal(passata);
+    opened.at(-1).onSave(panel);
+
     // The name AND the unit of Milch: a merge keeps the units, so none is
     // offered (the server would refuse it); the clash is said at the name.
     const milk = __test.state.products.find((/** @type {any} */ p) => p.id === 10);

@@ -10,7 +10,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, type DialogHandle } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { parseAmountInput } from '/utils/money.ts';
+import { parseAmountInput, toStoredNumber } from '/utils/money.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { PANTRY_UNITS, MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.ts';
@@ -98,7 +98,8 @@ export function openProductModal(product: PantryProduct) {
       panel.querySelector<HTMLInputElement>('#pantry-product-name')!.value = product.name;
       panel.querySelector<HTMLSelectElement>('#pantry-product-unit')!.value = product.unit;
       panel.querySelector<HTMLSelectElement>('#pantry-product-category')!.value = product.category;
-      panel.querySelector<HTMLInputElement>('#pantry-product-min')!.value = product.min_quantity != null ? formatQuantity(product.min_quantity) : '';
+      // Without grouping: the field is read back with parseAmountInput(), which takes "1.500" for no number.
+      panel.querySelector<HTMLInputElement>('#pantry-product-min')!.value = product.min_quantity != null ? toStoredNumber(product.min_quantity) : '';
       panel.querySelector('#pantry-product-form')!.addEventListener('submit', (e: Event) => {
         e.preventDefault();
         saveProduct(panel, product, handle);
