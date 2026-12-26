@@ -1062,6 +1062,34 @@ test('history and push reflect only committed changes for the affected account',
   }
 });
 
+// #3311: iPadOS Safari meldet sich als "Macintosh". Wo der User-Agent den Mac
+// nicht beweist, steht nur "Apple" im Verlauf.
+test('#3311: a Macintosh user agent is macOS only when the browser proves a Mac', async () => {
+  const { listSignInChanges, recordSignInChange } = await import('../server/services/sign-in-changes.js');
+  const person = user();
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ';
+  const webkit = `${mac}AppleWebKit/605.1.15 (KHTML, like Gecko) `;
+  const blink = `${mac}AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36`;
+  const cases = [
+    // Safari on a Mac and on an iPad send the same string, and so does a home screen app.
+    [`${webkit}Version/18.1 Safari/605.1.15`, 'Apple'],
+    [webkit.trim(), 'Apple'],
+    // Browsers on iPadOS asking for the desktop site.
+    [`${webkit}CriOS/131.0.0.0 Mobile/15E148 Safari/604.1`, 'Apple'],
+    [`${webkit}FxiOS/133.0 Mobile/15E148 Safari/605.1.15`, 'Apple'],
+    [`${webkit}Version/18.0 Safari/605.1.15 EdgiOS/131.0`, 'Apple'],
+    // Chromium and Gecko engines do not exist on iPadOS.
+    [blink, 'macOS'],
+    [`${blink} Edg/131.0.0.0`, 'macOS'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0', 'macOS'],
+    ['Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', 'iPad'],
+  ];
+  for (const [userAgent, device] of cases) {
+    recordSignInChange(database, person.id, 'password_changed', userAgent);
+    assert.equal(listSignInChanges(database, person.id)[0].device, device, userAgent);
+  }
+});
+
 test('sign-in history retains the latest 50 entries per account and cascades on account removal', async () => {
   const { listSignInChanges, recordSignInChange } = await import('../server/services/sign-in-changes.js');
   const owner = user();

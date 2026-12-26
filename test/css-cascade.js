@@ -64,7 +64,7 @@ const INLINE = [Infinity];
 /** @typedef {Map<CssNode, Set<string>> | ((el: CssNode, name: string, arg?: string) => boolean)} CssState Pseudoklassen je Element (`focus-visible`, `hover`), oder eine Funktion wie `hasState()` */
 /** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number | null>, media?: Record<string, string>, supports?: boolean, rem?: number }} CssEnv  `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
 /** @typedef {{ prop: string, value: string, important: boolean, short?: string, open?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird; `open`: die @container-Bedingung, die der Aufrufer nicht beantwortet hat */
-/** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: 'before' | 'after' }} CssQuery */
+/** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: string }} CssQuery */
 
 /**
  * Deklarationen eines Rumpfs, in Reihenfolge (ohne Zerlegung der Kurzformen).
@@ -558,7 +558,9 @@ export function stylesheet(rel, cssText) {
       const fallback = rest.length ? inner.slice(inner.indexOf(',') + 1).trim() : null;
       const token = rootTokens().get(name);
       const found = el ? customProperty(el, name, env, state) : (token == null ? null : { value: token, from: null });
-      if (found) out += resolveVars(found.value, found.from, env, state, depth + 1);
+      // Eine Custom Property, in der ein `var()` ohne Ersatz offen bleibt, ist im Browser ungueltig: dann gilt der Rueckfall.
+      const inserted = found && resolveVars(found.value, found.from, env, state, depth + 1);
+      if (inserted != null && !(fallback != null && inserted.includes('var(--'))) out += inserted;
       else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1);
       else out += `var(${name})`;
       i = end + 1;

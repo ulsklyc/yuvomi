@@ -421,6 +421,28 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
   }
 });
 
+test('ein neuer Eintrag beginnt mit "jetzt" in der Haushaltszone, nicht in der des Geraets (#829)', async (t) => {
+  // Der Server liest den Wert als Wanduhr des Haushalts: aus der Geraeteuhr gebaut
+  // stuende der Eintrag auf Reisen um die Zonendifferenz daneben, oft am falschen Tag.
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-06-15T10:30:00Z') });
+  const oeffner = { vital: () => health.openVitalModal({}), activity: () => health.openActivityModal(null), nutrition: () => health.openNutritionModal(null) };
+  for (const [zone, jetzt] of [['Pacific/Kiritimati', '2026-06-16T00:30'], ['Pacific/Pago_Pago', '2026-06-14T23:30']]) {
+    setDisplayTimeZone(zone);
+    try {
+      await withHealth({ route: '/health/meds', width: 1280, answers: {} }, async ({ opened }) => {
+        for (const [name, oeffne] of Object.entries(oeffner)) {
+          const vorher = opened.length;
+          oeffne();
+          await zug();
+          assert.equal(opened.length, vorher + 1, `Reichweite: ${name} oeffnet`);
+          assert.equal(formular(opened).panel.querySelector('yuvomi-datepicker[type="datetime"]')?.getAttribute('value'), jetzt, `${name} in ${zone}`);
+        }
+      });
+    } finally { setDisplayTimeZone(null); }
+  }
+});
+
 /** Vitalwerte der letzten Tage: Gewicht und Blutdruck mit Puls. */
 const VITALWERTE = () => [
   { id: 21, user_id: 1, type: 'weight', value_num: 65.2, unit: 'kg', measured_at: `${addLocalDays(heuteKey(), -3)}T07:00` },
