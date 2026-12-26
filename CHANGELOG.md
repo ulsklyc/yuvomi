@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The server answers faster.** It now compiles each recurring database query once instead of on
+  every request. What it answers is unchanged.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added
