@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Tasks can be ticked off on the wall** (#3475). On a paired wall tablet, tap a task in wall mode
+  and choose who did it; the points go to that person. Wall mode in a member's own account still
+  only shows the day.
+
 ### Fixed
+- **School holidays no longer mix all regions of a country** (#3575). Without a chosen region, the
+  breaks of every region ran together into one long bar. Now only holidays that apply nationwide
+  appear, and Settings asks for the region. **Households without a region lose the bars they
+  had until they choose one**: in Germany, France, the Netherlands, Poland, Switzerland, Spain, Italy
+  and Slovakia no school holiday applies nationwide, in Belgium a community has to be chosen.
+- **A CalDAV list switched between tasks and shopping keeps its old entries** (#3111). They stay in
+  Yuvomi as local entries instead of standing there without a list, and Settings says so.
+  Nothing is deleted on the server.
 - **A member who only set an availability status can be deleted again** (#3745). That status alone
   counted as something others still need, so the account was deactivated instead. It now goes with
   the account.
