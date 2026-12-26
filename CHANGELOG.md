@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Health and the row of today's birthday now show the same surface under the pointer as every
   other row, and today's birthday also shows the press. On a phone-sized window the details button
   of a document darkens its label under the pointer.
+- **Four warnings are easier to read in the light theme.** The overlapping-shifts note in the calendar
+  header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
+  Caps Lock note at sign-in use a darker warning tone.
 
 ## [2.102.0] - 2026-12-26
 

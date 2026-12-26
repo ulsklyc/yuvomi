@@ -620,3 +620,48 @@ test('R19: der Zustand "Sitzung nicht pruefbar" stellt seinen Text auf die Tafel
     assert.equal(baseDecl(LAYOUT, PANEL, prop), baseDecl(AUTH, '.auth-page', prop), `${prop} wie .auth-page`);
   }
 });
+
+/**
+ * WARNTEXT HAELT AA AUF SEINEM EIGENEN GRUND. `--color-warning` traegt Flaeche,
+ * Kante und Zeichen und haelt 4,94:1 auf Weiss - auf der Buehne sind es 4,47,
+ * auf der eigenen Toenung 4,00. Dort steht der Text in `--color-warning-ink`.
+ * Die Tinte liest der Test aus der Regel, den Grund nennt die Liste (er steht
+ * am Vorfahren, nicht an der Regel); `tint` ist eine Toenung aus `--color-warning`.
+ */
+test('Warntext haelt auf seinem Grund in beiden Themes 4,5:1', () => {
+  /** @type {Array<{ sheet: string, selector: string, ground: string, prop?: string, tint?: string, field?: boolean }>} */
+  const places = [
+    { sheet: 'layout/page-toolbar.css', selector: '.page-toolbar__status > .page-toolbar__status-btn', ground: '--color-bg' },
+    { sheet: 'subscriptions.css', selector: '.subscriptions-rate-status--warning', ground: '--color-bg' },
+    { sheet: 'dashboard/module-widgets.css', selector: '.health-widget__refill', ground: '--color-surface', tint: '--tint-surface' },
+    // Anmeldetafel: Glas ueber dem schlechtesten Grund des Lichtfelds.
+    { sheet: 'auth.css', selector: '.auth-capslock', ground: '--glass-bg-elevated', field: true },
+    // CalDAV-Konto: die Karte steht auf `--color-surface-raised`.
+    { sheet: 'settings/rows.css', selector: '.settings-status-summary--warning', ground: '--color-surface-raised', prop: '--settings-status-tone' },
+  ];
+  const mark = { from: tone('--brand-mark-from', 'light').rgb, to: tone('--brand-mark-to', 'light').rgb };
+  const peaks = [...LIGHT.get('--brand-field').matchAll(/var\(--brand-mark-(from|to)\) calc\(var\(--brand-field-opacity\) \* (\d+)%\), transparent\) 0%/g)]
+    .map((m) => ({ ink: m[1] === 'from' ? mark.from : mark.to, share: Number(m[2]) / 100 }));
+  assert.equal(peaks.length, 3, 'drei Kerne gelesen');
+
+  const failures = [];
+  const report = [];
+  for (const { sheet, selector, ground, prop = 'color', tint, field } of places) {
+    const rules = rulesFor(read(`../public/styles/${sheet}`), selector);
+    const ink = rules.map((r) => r.body.match(new RegExp(`(?:^|[;\\s])${prop}\\s*:\\s*var\\((--[\\w-]+)\\)`))?.[1]).filter(Boolean).at(-1);
+    assert.ok(ink, `${selector}: Tinte nicht als Token gelesen`);
+    for (const theme of ['light', 'dark']) {
+      const strength = Number(resolve('--_brand-field-opacity', theme));
+      let under = tone('--color-bg', theme).rgb;
+      if (field) under = peaks.reduce((acc, peak) => over(peak.ink, strength * peak.share, acc), under);
+      const surface = tone(ground, theme);
+      let bg = over(surface.rgb, surface.a, under);
+      if (tint) bg = over(tone('--color-warning', theme).rgb, percent(tint), bg);
+      const ratio = contrast(tone(ink, theme).rgb, bg);
+      report.push(`${theme} ${selector} ${ink} ${ratio.toFixed(2)}`);
+      if (ratio < 4.5) failures.push(`${theme}: ${selector} (${ink}) ${ratio.toFixed(2)}:1 < 4.5`);
+    }
+  }
+  if (process.env.MATERIAL_REPORT) console.log(report.join('\n'));
+  assert.deepEqual(failures, []);
+});
