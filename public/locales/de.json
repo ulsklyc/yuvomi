@@ -2842,6 +2842,7 @@
         "reminderListEnabled": "Erinnerungsliste aktiviert",
         "reminderListDisabled": "Erinnerungsliste deaktiviert",
         "reminderMapUpdated": "Zuordnung aktualisiert",
+        "reminderMapReleased": "Zuordnung aktualisiert. Die bisherigen Einträge bleiben hier, werden aber nicht mehr abgeglichen.",
         "reminderListsRefreshed": "Erinnerungslisten aktualisiert",
         "reminderSyncSuccess": "Erinnerungen synchronisiert",
         "reminderSyncFailed": "Erinnerungssynchronisation fehlgeschlagen",

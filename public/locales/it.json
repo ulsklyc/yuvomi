@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "Elenco promemoria attivato",
         "reminderListDisabled": "Elenco promemoria disattivato",
         "reminderMapUpdated": "Associazione aggiornata",
+        "reminderMapReleased": "Associazione aggiornata. Le voci esistenti restano qui, ma non vengono più sincronizzate.",
         "reminderListsRefreshed": "Elenchi promemoria aggiornati",
         "reminderSyncSuccess": "Promemoria sincronizzati",
         "reminderSyncFailed": "Sincronizzazione promemoria non riuscita",

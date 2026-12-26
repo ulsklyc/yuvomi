@@ -2842,6 +2842,7 @@
         "reminderListEnabled": "Naka-enable ang listahan ng paalala",
         "reminderListDisabled": "Naka-disable ang listahan ng paalala",
         "reminderMapUpdated": "Na-update ang pagmamapa",
+        "reminderMapReleased": "Na-update ang pagmamapa. Mananatili rito ang mga dati nang entry, pero hindi na masi-sync.",
         "reminderListsRefreshed": "Na-refresh ang mga listahan ng paalala",
         "reminderSyncSuccess": "Na-sync ang mga paalala",
         "reminderSyncFailed": "Nabigo ang pag-sync ng paalala",

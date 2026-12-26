@@ -2902,6 +2902,7 @@
         "reminderListEnabled": "Список нагадувань увімкнено",
         "reminderListDisabled": "Список нагадувань вимкнено",
         "reminderMapUpdated": "Зіставлення оновлено",
+        "reminderMapReleased": "Зіставлення оновлено. Наявні записи залишаються тут, але більше не синхронізуються.",
         "reminderListsRefreshed": "Списки нагадувань оновлено",
         "reminderSyncSuccess": "Нагадування синхронізовано",
         "reminderSyncFailed": "Не вдалося синхронізувати нагадування",

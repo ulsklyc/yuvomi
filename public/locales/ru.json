@@ -2902,6 +2902,7 @@
         "reminderListEnabled": "Список напоминаний включён",
         "reminderListDisabled": "Список напоминаний отключён",
         "reminderMapUpdated": "Сопоставление обновлено",
+        "reminderMapReleased": "Сопоставление обновлено. Прежние записи остаются здесь, но больше не синхронизируются.",
         "reminderListsRefreshed": "Списки напоминаний обновлены",
         "reminderSyncSuccess": "Напоминания синхронизированы",
         "reminderSyncFailed": "Не удалось синхронизировать напоминания",

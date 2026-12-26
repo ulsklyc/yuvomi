@@ -2805,6 +2805,7 @@
         "reminderListEnabled": "Daftar pengingat diaktifkan",
         "reminderListDisabled": "Daftar pengingat dinonaktifkan",
         "reminderMapUpdated": "Pemetaan diperbarui",
+        "reminderMapReleased": "Pemetaan diperbarui. Entri yang ada tetap di sini, tetapi tidak lagi disinkronkan.",
         "reminderListsRefreshed": "Daftar pengingat diperbarui",
         "reminderSyncSuccess": "Pengingat disinkronkan",
         "reminderSyncFailed": "Sinkronisasi pengingat gagal",

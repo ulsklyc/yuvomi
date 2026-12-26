@@ -2805,6 +2805,7 @@
         "reminderListEnabled": "فهرست یادآور فعال شد",
         "reminderListDisabled": "فهرست یادآور غیرفعال شد",
         "reminderMapUpdated": "نگاشت به‌روزرسانی شد",
+        "reminderMapReleased": "نگاشت به‌روزرسانی شد. موارد موجود اینجا می‌مانند، اما دیگر همگام نمی‌شوند.",
         "reminderListsRefreshed": "فهرست‌های یادآور به‌روزرسانی شدند",
         "reminderSyncSuccess": "یادآورها همگام‌سازی شدند",
         "reminderSyncFailed": "همگام‌سازی یادآورها ناموفق بود",

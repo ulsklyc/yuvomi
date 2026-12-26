@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "リマインダーリストを有効にしました",
         "reminderListDisabled": "リマインダーリストを無効にしました",
         "reminderMapUpdated": "マッピングを更新しました",
+        "reminderMapReleased": "マッピングを更新しました。既存の項目はここに残りますが、今後は同期されません。",
         "reminderListsRefreshed": "リマインダーリストを更新しました",
         "reminderSyncSuccess": "リマインダーを同期しました",
         "reminderSyncFailed": "リマインダーの同期に失敗しました",

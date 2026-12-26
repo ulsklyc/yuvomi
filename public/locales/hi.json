@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "रिमाइंडर सूची सक्षम की गई",
         "reminderListDisabled": "रिमाइंडर सूची अक्षम की गई",
         "reminderMapUpdated": "मैपिंग अपडेट की गई",
+        "reminderMapReleased": "मैपिंग अपडेट की गई। मौजूदा प्रविष्टियाँ यहीं रहेंगी, लेकिन अब सिंक नहीं होंगी।",
         "reminderListsRefreshed": "रिमाइंडर सूचियाँ ताज़ा की गईं",
         "reminderSyncSuccess": "रिमाइंडर सिंक किए गए",
         "reminderSyncFailed": "रिमाइंडर सिंक विफल",

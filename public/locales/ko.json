@@ -2805,6 +2805,7 @@
         "reminderListEnabled": "미리 알림 목록 활성화됨",
         "reminderListDisabled": "미리 알림 목록 비활성화됨",
         "reminderMapUpdated": "매핑이 업데이트되었습니다",
+        "reminderMapReleased": "매핑이 업데이트되었습니다. 기존 항목은 여기에 남지만 더 이상 동기화되지 않습니다.",
         "reminderListsRefreshed": "미리 알림 목록이 새로고침되었습니다",
         "reminderSyncSuccess": "미리 알림이 동기화되었습니다",
         "reminderSyncFailed": "미리 알림 동기화 실패",

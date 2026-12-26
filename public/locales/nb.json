@@ -2795,6 +2795,7 @@
         "reminderListEnabled": "Påminnelsesliste aktivert",
         "reminderListDisabled": "Påminnelsesliste deaktivert",
         "reminderMapUpdated": "Mapping oppdatert",
+        "reminderMapReleased": "Mapping oppdatert. De eksisterende oppføringene blir her, men synkroniseres ikke lenger.",
         "reminderListsRefreshed": "Påminnelseslister oppdatert",
         "reminderSyncSuccess": "Påminnelser synkronisert",
         "reminderSyncFailed": "Feil ved synkronisering av påminnelser",

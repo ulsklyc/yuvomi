@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "Påminnelselista aktiverad",
         "reminderListDisabled": "Påminnelselista inaktiverad",
         "reminderMapUpdated": "Koppling uppdaterad",
+        "reminderMapReleased": "Koppling uppdaterad. De befintliga posterna finns kvar här men synkroniseras inte längre.",
         "reminderListsRefreshed": "Påminnelselistor uppdaterade",
         "reminderSyncSuccess": "Påminnelser synkroniserade",
         "reminderSyncFailed": "Det gick inte att synkronisera påminnelser",

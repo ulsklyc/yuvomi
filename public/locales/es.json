@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "Lista de recordatorios activada",
         "reminderListDisabled": "Lista de recordatorios desactivada",
         "reminderMapUpdated": "Asignación actualizada",
+        "reminderMapReleased": "Asignación actualizada. Las entradas existentes se quedan aquí, pero ya no se sincronizan.",
         "reminderListsRefreshed": "Listas de recordatorios actualizadas",
         "reminderSyncSuccess": "Recordatorios sincronizados",
         "reminderSyncFailed": "Error al sincronizar los recordatorios",

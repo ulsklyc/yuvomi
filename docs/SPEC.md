@@ -2273,6 +2273,18 @@ same transaction that removes the account: the row stays a mirror of its UID and
 account, its outbound markers and its upload target (#1885), so the next account that serves the same
 UID takes it over instead of adding a second row (#1906). Until then it behaves like an ordinary task
 or shopping item.
+
+**Mapping a list to the other module detaches its rows the same way (#3111).** The old module no
+longer reads the list, so its rows would stay mirrors whose edits and deletions still reach objects
+the other module now owns. `updateReminderSelection` calls `detachListRows` in the transaction that
+changes `target_module`: rows whose object lies in this list lose their account and outbound
+markers, and the waiting deletions of the list are dropped. A row without an object address is
+detached only if the account has no second list for that module. Nothing is deleted on either side;
+the answer carries `released`, the number of detached rows. A sync run that was already reading the
+list skips it, and an upload in flight ends like
+its neighbours: the object stays in the list for the other module, the row stays here without an account. Mapping the list back adopts the rows
+again by UID.
+
 Migration v123 cleans up rows left behind by earlier deletions, and the outbound path additionally
 skips any row whose account is gone - the same precondition `acceptsOutbound()` applies to events.
 The foreign key is deliberately not retrofitted: SQLite cannot add one to an existing column without

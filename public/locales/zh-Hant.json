@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "已啟用提醒列表",
         "reminderListDisabled": "已停用提醒列表",
         "reminderMapUpdated": "對映已更新",
+        "reminderMapReleased": "對映已更新。現有項目會保留在這裡，但不再同步。",
         "reminderListsRefreshed": "提醒列表已重新整理",
         "reminderSyncSuccess": "提醒已同步",
         "reminderSyncFailed": "提醒同步失敗",

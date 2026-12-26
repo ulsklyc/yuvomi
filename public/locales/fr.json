@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "Liste de rappels activée",
         "reminderListDisabled": "Liste de rappels désactivée",
         "reminderMapUpdated": "Association mise à jour",
+        "reminderMapReleased": "Association mise à jour. Les entrées existantes restent ici, mais ne sont plus synchronisées.",
         "reminderListsRefreshed": "Listes de rappels actualisées",
         "reminderSyncSuccess": "Rappels synchronisés",
         "reminderSyncFailed": "Échec de la synchronisation des rappels",

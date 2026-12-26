@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "Hatırlatıcı listesi etkinleştirildi",
         "reminderListDisabled": "Hatırlatıcı listesi devre dışı bırakıldı",
         "reminderMapUpdated": "Eşleme güncellendi",
+        "reminderMapReleased": "Eşleme güncellendi. Mevcut kayıtlar burada kalır ancak artık eşitlenmez.",
         "reminderListsRefreshed": "Hatırlatıcı listeleri yenilendi",
         "reminderSyncSuccess": "Hatırlatıcılar eşitlendi",
         "reminderSyncFailed": "Hatırlatıcı eşitleme başarısız oldu",

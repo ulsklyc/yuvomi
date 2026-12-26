@@ -3007,6 +3007,7 @@
         "reminderListEnabled": "Lista przypomnień włączona",
         "reminderListDisabled": "Lista przypomnień wyłączona",
         "reminderMapUpdated": "Zaktualizowano przypisanie",
+        "reminderMapReleased": "Zaktualizowano przypisanie. Dotychczasowe wpisy zostają tutaj, ale nie są już synchronizowane.",
         "reminderListsRefreshed": "Odświeżono listy przypomnień",
         "reminderSyncSuccess": "Zsynchronizowano przypomnienia",
         "reminderSyncFailed": "Synchronizacja przypomnień nie powiodła się",

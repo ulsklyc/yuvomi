@@ -2891,6 +2891,7 @@
         "reminderListEnabled": "Seznam připomínek aktivován",
         "reminderListDisabled": "Seznam připomínek deaktivován",
         "reminderMapUpdated": "Přiřazení aktualizováno",
+        "reminderMapReleased": "Přiřazení aktualizováno. Dosavadní položky tu zůstanou, ale už se nesynchronizují.",
         "reminderListsRefreshed": "Seznamy připomínek aktualizovány",
         "reminderSyncSuccess": "Připomínky synchronizovány",
         "reminderSyncFailed": "Synchronizace připomínek selhala",

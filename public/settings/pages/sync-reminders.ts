@@ -124,10 +124,11 @@ function buildReminderRow(account: CaldavAccount, list: ReminderList) {
     const previous = list.targetModule;
     select.disabled = true;
     try {
-      await patchList(account, list, { targetModule: select.value });
+      const saved = await patchList(account, list, { targetModule: select.value });
       list.targetModule = select.value;
       assignees.hidden = list.targetModule !== 'tasks';
-      showToast(t('settings.reminderMapUpdated'), 'success');
+      // Eintraege des alten Moduls bleiben, gleichen aber nicht mehr ab (#3111).
+      showToast(t(saved?.data?.released > 0 ? 'settings.reminderMapReleased' : 'settings.reminderMapUpdated'), 'success');
     } catch (err) {
       select.value = previous ?? 'tasks';
       showToast(errorSentence(err), 'danger');

@@ -3003,6 +3003,7 @@
         "reminderListEnabled": "تم تفعيل قائمة التذكيرات",
         "reminderListDisabled": "تم تعطيل قائمة التذكيرات",
         "reminderMapUpdated": "تم تحديث الربط",
+        "reminderMapReleased": "تم تحديث الربط. تبقى الإدخالات الحالية هنا، لكنها لم تعد تتزامن.",
         "reminderListsRefreshed": "تم تحديث قوائم التذكيرات",
         "reminderSyncSuccess": "تمت مزامنة التذكيرات",
         "reminderSyncFailed": "فشلت مزامنة التذكيرات",

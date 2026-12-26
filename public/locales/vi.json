@@ -2729,6 +2729,7 @@
         "reminderListEnabled": "Danh sách nhắc nhở đã bật",
         "reminderListDisabled": "Danh sách nhắc nhở đã tắt",
         "reminderMapUpdated": "Ánh xạ đã cập nhật",
+        "reminderMapReleased": "Ánh xạ đã cập nhật. Các mục hiện có vẫn ở đây nhưng không còn đồng bộ.",
         "reminderListsRefreshed": "Đã làm mới danh sách nhắc nhở",
         "reminderSyncSuccess": "Đã đồng bộ nhắc nhở",
         "reminderSyncFailed": "Đồng bộ nhắc nhở thất bại",

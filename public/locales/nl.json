@@ -2758,6 +2758,7 @@
         "reminderListEnabled": "Herinneringslijst ingeschakeld",
         "reminderListDisabled": "Herinneringslijst uitgeschakeld",
         "reminderMapUpdated": "Koppeling bijgewerkt",
+        "reminderMapReleased": "Koppeling bijgewerkt. De bestaande items blijven hier, maar worden niet meer gesynchroniseerd.",
         "reminderListsRefreshed": "Herinneringslijsten vernieuwd",
         "reminderSyncSuccess": "Herinneringen gesynchroniseerd",
         "reminderSyncFailed": "Synchronisatie van herinneringen mislukt",

@@ -12,7 +12,7 @@ import {
 } from '../caldav-upload-attempts.js';
 import { moduleDef } from './core.js';
 import {
-  reloadRow, uidKind, pendingCreations, sameCollection, pendingShoppingCreations, clearCreationTarget, uploadNewTodo, waitsForUploadHere,
+  reloadRow, uidKind, pendingCreations, sameCollection, pendingShoppingCreations, clearCreationTarget, uploadNewTodo, waitsForUploadHere, listStillServes,
 } from './queue.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
@@ -22,22 +22,6 @@ const log = createLogger('CalDAV-Todo-Outbound');
 // --------------------------------------------------------
 // Der Upload, dessen Antwort nie ankam (#1882)
 // --------------------------------------------------------
-
-/**
- * Führt diese Liste des Kontos noch Einträge dieses Moduls? Nein nur, wenn
- * die Auswahl sie inzwischen dem ANDEREN Modul zuordnet (von "Aufgaben" auf
- * "Einkauf" umgestellt): eine Aufgabe trägt ihr Ziel als Konto und Adresse,
- * und beides stimmt dann weiter, obwohl dort keine Aufgabe mehr hingehört.
- * Abgeschaltet oder aus der Auswahl verschwunden zählt nicht als "nein".
- * @param {Connection} conn
- */
-function listStillServes(conn, module, accountId, listUrl) {
-  const selected = conn.prepare(
-    'SELECT list_url, target_module FROM caldav_reminder_selection WHERE account_id = ?'
-  ).all(accountId).filter((sel) => sameCollection(sel.list_url, listUrl));
-  return !selected.length
-    || selected.some((sel) => (sel.target_module === 'shopping' ? 'shopping' : 'tasks') === module);
-}
 
 /**
  * Wie steht die Zeile JETZT zu dem Objekt, das ein nie gebuchter Upload an

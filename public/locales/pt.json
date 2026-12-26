@@ -2702,6 +2702,7 @@
         "reminderListEnabled": "Lista de lembretes ativada",
         "reminderListDisabled": "Lista de lembretes desativada",
         "reminderMapUpdated": "Associação atualizada",
+        "reminderMapReleased": "Associação atualizada. As entradas existentes ficam aqui, mas deixam de ser sincronizadas.",
         "reminderListsRefreshed": "Listas de lembretes atualizadas",
         "reminderSyncSuccess": "Lembretes sincronizados",
         "reminderSyncFailed": "Falha ao sincronizar lembretes",

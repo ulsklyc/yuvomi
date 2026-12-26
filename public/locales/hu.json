@@ -2758,6 +2758,7 @@
         "reminderListEnabled": "Emlékeztető lista engedélyezve",
         "reminderListDisabled": "Emlékeztető lista letiltva",
         "reminderMapUpdated": "Leképezés frissítve",
+        "reminderMapReleased": "Leképezés frissítve. A meglévő bejegyzések itt maradnak, de már nem szinkronizálódnak.",
         "reminderListsRefreshed": "Emlékeztető listák frissítve",
         "reminderSyncSuccess": "Emlékeztetők szinkronizálva",
         "reminderSyncFailed": "Emlékeztetők szinkronizálása sikertelen",

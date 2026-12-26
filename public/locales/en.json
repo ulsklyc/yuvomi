@@ -2795,6 +2795,7 @@
         "reminderListEnabled": "Reminder list enabled",
         "reminderListDisabled": "Reminder list disabled",
         "reminderMapUpdated": "Mapping updated",
+        "reminderMapReleased": "Mapping updated. The existing entries stay here but no longer sync.",
         "reminderListsRefreshed": "Reminder lists refreshed",
         "reminderSyncSuccess": "Reminders synced",
         "reminderSyncFailed": "Reminder sync failed",
