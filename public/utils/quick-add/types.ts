@@ -14,6 +14,8 @@ export interface QuickAddLocaleVocab {
   readonly weekdays: Readonly<Record<string, number>>;
   /** Short weekday abbreviations that require a trailing dot or leading preposition to avoid false positives. */
   readonly shortWeekdays: ReadonlySet<string>;
+  /** Short weekdays that are ordinary words as well, so a following morning proves nothing. */
+  readonly ambiguousWeekdays: ReadonlySet<string>;
   /** Month names / abbreviations -> 1..12. */
   readonly months: Readonly<Record<string, number>>;
   /** Prepositions consumed when immediately before a date expression. */
@@ -32,6 +34,10 @@ export interface QuickAddLocaleVocab {
   readonly dayParts: Readonly<Record<string, string>>;
   /** Morning / AM markers. */
   readonly amMarkers: readonly string[];
+  /** Words that put an hour in the morning wherever they stand in the text. */
+  readonly amWords: readonly string[];
+  /** The same for afternoon and evening, also as the end of a word ("Montagabend"). */
+  readonly pmWords: readonly string[];
   /** Afternoon / evening / PM markers. */
   readonly pmMarkers: readonly string[];
   /** Hours with minutes or an hour word ("7:30", "7 Uhr") are read as written, not as an afternoon. */

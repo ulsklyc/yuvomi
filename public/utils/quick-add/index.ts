@@ -138,11 +138,14 @@ function expandPrepBefore(text: string, start: number, preps: readonly string[])
   return m ? start - (m[0].length - m[1].length) : start;
 }
 
-/** `asWritten`: the text itself settles the time of day, so the afternoon guess stays out. */
+type DayHalf = 'am' | 'pm' | 'rather-pm' | null;
+
+/** `asWritten`: the way the hour is written settles it, so the afternoon guess stays out. */
 function resolveHour(
   rawHour: string | number,
   marker: string | null,
   asWritten: boolean,
+  half: DayHalf,
   vocab: QuickAddLocaleVocab,
 ): number | null {
   const hour = typeof rawHour === 'number' ? rawHour : Number(rawHour);
@@ -159,22 +162,55 @@ function resolveHour(
     if (hour > 12) return null;
     return hour === 12 ? 12 : hour + 12;
   }
+  if (half === 'pm' && hour >= 1 && hour <= 11) return hour + 12;
   // Ambiguity default: bare hour 1..7 without am/pm or leading zero -> afternoon (13:00..19:00).
-  if (!asWritten && hour >= 1 && hour <= 7) {
+  if ((!asWritten || half === 'rather-pm') && half !== 'am' && hour >= 1 && hour <= 7) {
     return hour + 12;
   }
   return hour;
 }
 
-/** "Montag morgen": a weekday right before a word that then means the morning, not tomorrow. */
-function followsWeekday(text: string, start: number, vocab: QuickAddLocaleVocab): boolean {
-  const m = /(\S+\s+)?(\S+)\s+$/u.exec(text.slice(0, start).toLocaleLowerCase());
-  if (!m) return false;
-  const word = m[2].replace(/\.$/, '');
-  if (!Object.hasOwn(vocab.weekdays, word)) return false;
-  const lead = (m[1] ?? '').trim();
-  return !vocab.shortWeekdays.has(word) || m[2].endsWith('.')
-    || vocab.datePrepositions.includes(lead) || vocab.weekdayModifiers.includes(lead);
+interface WeekdayHit {
+  span: Span;
+  dow: number;
+  /** "Montag morgen": the word after the weekday means its morning, not tomorrow. */
+  morning: boolean;
+  /** "jeden Montag": no single date. */
+  recurring: boolean;
+}
+
+function weekdayHits(text: string, vocab: QuickAddLocaleVocab): WeekdayHit[] {
+  const dayAlt = altRe(Object.keys(vocab.weekdays));
+  const modPart = vocab.weekdayModifiers.length ? `(?:(?:${altRe(vocab.weekdayModifiers)})\\s+)?` : '';
+  const prepPart = vocab.datePrepositions.length ? `(?:(?:${altRe(vocab.datePrepositions)})\\s+)?` : '';
+  const dayRe = new RegExp(`(${prepPart}${modPart})(${dayAlt})(\\.)?`, 'giu');
+  const morningRe = vocab.weekdayMornings.length ? new RegExp(`^\\s+(?:${altRe(vocab.weekdayMornings)})(?![\\p{L}\\p{N}_])`, 'iu') : null;
+  const hits: WeekdayHit[] = [];
+  for (const m of text.matchAll(dayRe)) {
+    const word = m[2].toLocaleLowerCase();
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (!hasWordBounds(text, start, end)) continue;
+    const short = vocab.shortWeekdays.has(word);
+    const named = m[1].trim() !== '';
+    const recurring = hasRecurrenceBefore(text, start, vocab);
+    // "so" and "do" are words of their own, and the dot of a full name ends a sentence.
+    const readable = short ? named || recurring || !vocab.ambiguousWeekdays.has(word) : !m[3];
+    const morning = readable ? morningRe?.exec(text.slice(end))?.[0] ?? '' : '';
+    if (short && !m[3] && !named && !morning) continue;
+    hits.push({ span: { start, end: end + morning.length }, dow: vocab.weekdays[word], morning: morning !== '', recurring });
+  }
+  return hits;
+}
+
+/** The half of the day a word names anywhere in the text: "heute Abend 7 Uhr", "morgen früh um 7". */
+function dayHalf(text: string, vocab: QuickAddLocaleVocab, morning: boolean): DayHalf {
+  const words = (text.toLocaleLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => !Object.hasOwn(vocab.weekdays, word));
+  const am = morning || words.some((word) => vocab.amWords.includes(word));
+  const pm = words.some((word) => vocab.pmWords.some((part) => word.endsWith(part)));
+  if (am !== pm) return am ? 'am' : 'pm';
+  // "Abendessen 7 Uhr" is not a time of day, but speaks for the afternoon guess.
+  return words.some((word) => vocab.pmWords.some((part) => word.startsWith(part))) ? 'rather-pm' : null;
 }
 
 function matchDate(
@@ -251,6 +287,7 @@ function matchDate(
   }
 
   // 4. Relative day words (today, tomorrow, ...)
+  const weekdays = weekdayHits(text, vocab);
   const relAlt = altRe(Object.keys(vocab.relativeDays));
   const relRe = new RegExp(`(${relAlt})`, 'giu');
   for (const m of text.matchAll(relRe)) {
@@ -258,7 +295,7 @@ function matchDate(
     const end = start + m[0].length;
     if (!hasWordBounds(text, start, end)) continue;
     const word = m[1].toLocaleLowerCase();
-    if (vocab.weekdayMornings.includes(word) && followsWeekday(text, start, vocab)) continue;
+    if (weekdays.some((hit) => hit.morning && start < hit.span.end && end > hit.span.start)) continue;
     const offset = vocab.relativeDays[word];
     return {
       date: addDaysToKey(today, offset),
@@ -267,33 +304,15 @@ function matchDate(
   }
 
   // 5. Weekdays (with optional modifier/preposition, guarded against recurrence cues)
-  const dayAlt = altRe(Object.keys(vocab.weekdays));
-  const modPart = vocab.weekdayModifiers.length ? `(?:(?:${altRe(vocab.weekdayModifiers)})\\s+)?` : '';
-  const prepPart = vocab.datePrepositions.length ? `(?:(?:${altRe(vocab.datePrepositions)})\\s+)?` : '';
-  const dayRe = new RegExp(`(${prepPart}${modPart})(${dayAlt})(\\.)?`, 'giu');
-  const morningRe = vocab.weekdayMornings.length ? new RegExp(`^\\s+(?:${altRe(vocab.weekdayMornings)})(?![\\p{L}\\p{N}_])`, 'iu') : null;
-  for (const m of text.matchAll(dayRe)) {
-    const lead = m[1];
-    const word = m[2].toLocaleLowerCase();
-    const dot = m[3] ?? '';
-    const start = m.index!;
-    const end = start + m[0].length;
-    if (!hasWordBounds(text, start, end)) continue;
-    if (vocab.shortWeekdays.has(word) && !dot && !lead.trim()) continue;
-    if (hasRecurrenceBefore(text, start, vocab)) continue;
-    const dow = vocab.weekdays[word];
-    const morning = morningRe?.exec(text.slice(end))?.[0] ?? '';
-    return { date: nextFutureWeekday(today, dow), span: { start, end: end + morning.length }, morning: morning !== '' };
-  }
-
-  return null;
+  const day = weekdays.find((hit) => !hit.recurring);
+  return day ? { date: nextFutureWeekday(today, day.dow), span: day.span, morning: day.morning } : null;
 }
 
 function matchTime(
   text: string,
   vocab: QuickAddLocaleVocab,
   used: readonly Span[],
-  morning: boolean,
+  half: DayHalf,
 ): { time: string; span: Span } | null {
   const prepAlt = altRe(vocab.timePrepositions);
   const markerWords = [...vocab.amMarkers, ...vocab.pmMarkers];
@@ -315,7 +334,7 @@ function matchTime(
       const isDigits = /^\d+$/.test(raw);
       const rawVal = isDigits ? Number(raw) : vocab.numberWords[raw];
       const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
-      const hour = resolveHour(rawVal, m[3] ?? null, morning || hasLeadingZero, vocab);
+      const hour = resolveHour(rawVal, m[3] ?? null, hasLeadingZero, half, vocab);
       if (hour === null) continue;
       const prevHour = (hour + 23) % 24;
       return { time: `${pad2(prevHour)}:30`, span: { start, end } };
@@ -335,7 +354,7 @@ function matchTime(
     const minute = Number(m[3]);
     if (minute < 0 || minute > 59) continue;
     const marker = m[5] ?? m[6] ?? null;
-    const hour = resolveHour(hourStr, marker, morning || vocab.clock24 || (hourStr.length === 2 && hourStr.startsWith('0')), vocab);
+    const hour = resolveHour(hourStr, marker, vocab.clock24 || (hourStr.length === 2 && hourStr.startsWith('0')), half, vocab);
     if (hour === null) continue;
     return { time: `${pad2(hour)}:${pad2(minute)}`, span: { start, end } };
   }
@@ -354,7 +373,7 @@ function matchTime(
     const val = isDigits ? Number(raw) : vocab.numberWords[raw];
     const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
     const marker = m[4] ?? m[5] ?? null;
-    const hour = resolveHour(val, marker, morning || vocab.clock24 || hasLeadingZero, vocab);
+    const hour = resolveHour(val, marker, vocab.clock24 || hasLeadingZero, half, vocab);
     if (hour === null) continue;
     return { time: `${pad2(hour)}:00`, span: { start, end } };
   }
@@ -370,7 +389,7 @@ function matchTime(
       const isDigits = /^\d+$/.test(raw);
       const val = isDigits ? Number(raw) : vocab.numberWords[raw];
       const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
-      const hour = resolveHour(val, null, morning || hasLeadingZero, vocab);
+      const hour = resolveHour(val, null, hasLeadingZero, half, vocab);
       if (hour === null) continue;
       return { time: `${pad2(hour)}:00`, span: { start, end } };
     }
@@ -406,7 +425,7 @@ export function parseQuickDateTime(
   const spans: Span[] = [];
   const dateHit = matchDate(input, vocab, today, dayFirst);
   if (dateHit) spans.push(dateHit.span);
-  const timeHit = matchTime(input, vocab, spans, dateHit?.morning === true);
+  const timeHit = matchTime(input, vocab, spans, dayHalf(input, vocab, dateHit?.morning === true));
   if (timeHit) spans.push(timeHit.span);
 
   if (!dateHit && !timeHit) {

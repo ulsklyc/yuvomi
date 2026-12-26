@@ -131,6 +131,33 @@ test('de: "Montag morgen" is Monday morning, not tomorrow', () => {
   assert.equal(parse('Das mache ich so morgen')[1], '2026-03-11');
   // A repeating morning is no single date, tomorrow least of all.
   assert.deepEqual(parse('Müll jeden Montag morgen'), ['Müll jeden Montag morgen', null, null]);
+  assert.equal(parse('Müll jeden So morgen 7 Uhr')[1], null);
+  // Short names, with and without a dot or a word before them, and in brackets.
+  assert.deepEqual(parse('Zahnarzt Mo morgen 8 Uhr'), ['Zahnarzt', '2026-03-16', '08:00']);
+  assert.deepEqual(parse('Zahnarzt am Mo morgen 8 Uhr'), ['Zahnarzt', '2026-03-16', '08:00']);
+  assert.deepEqual(parse('Brunch am So morgen'), ['Brunch', '2026-03-15', null]);
+  assert.deepEqual(parse('Brunch kommenden So morgen'), ['Brunch', '2026-03-15', null]);
+  assert.equal(parse('Zahnarzt (Montag morgen 8 Uhr)')[1], '2026-03-16');
+  // The end of a sentence is no abbreviation, and the next one starts with tomorrow.
+  assert.equal(parse('Das lassen wir so. Morgen Zahnarzt 8 Uhr')[1], '2026-03-11');
+  assert.equal(parse('Nicht am Montag. Morgen Zahnarzt 8 Uhr')[1], '2026-03-11');
+});
+
+test('de: a time of day named before the hour settles it', () => {
+  const time = (/** @type {string} */ text) => parseQuickDateTime(text, { locale: 'de', today: TODAY }).time;
+  assert.equal(time('Treffen heute Abend 7 Uhr'), '19:00');
+  assert.equal(time('Treffen heute abend um 7:30'), '19:30');
+  assert.equal(time('Kino Freitag Abend 8 Uhr'), '20:00');
+  assert.equal(time('Treffen heute Abend 19 Uhr'), '19:00');
+  assert.equal(time('Treffen heute Abend 12 Uhr'), '12:00');
+  assert.equal(time('Treffen nachmittags 5 Uhr'), '17:00');
+  assert.equal(time('Montagabend 7 Uhr Kino'), '19:00');
+  assert.equal(time('Abendessen 7 Uhr'), '19:00');
+  assert.equal(time('Abendkleid abholen 9 Uhr'), '09:00');
+  assert.equal(time('Zahnarzt morgen früh um 7'), '07:00');
+  assert.equal(time('Zahnarzt heute Abend 7 Uhr morgens'), '07:00');
+  // Sonnabend is a day, not an evening.
+  assert.equal(time('Markt am Sonnabend 7 Uhr'), '07:00');
 });
 
 test('explicit am/pm, leading zero, 24h times, German Uhr markers, and halb X', () => {

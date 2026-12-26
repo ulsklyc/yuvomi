@@ -24,6 +24,7 @@ export const EN_QUICK_ADD: QuickAddLocaleVocab = {
   },
   // Ordinary words too ("sun cream"): a date only with a preposition, "next" or a dot.
   shortWeekdays: new Set(['sun', 'sat', 'wed']),
+  ambiguousWeekdays: new Set(['sun', 'sat', 'wed']),
   months: {
     january: 1, jan: 1,
     february: 2, feb: 2,
@@ -63,6 +64,8 @@ export const EN_QUICK_ADD: QuickAddLocaleVocab = {
     midnight: '00:00',
   },
   amMarkers: ['am', 'a.m.', 'a.m'],
+  amWords: [],
+  pmWords: [],
   pmMarkers: ['pm', 'p.m.', 'p.m'],
   clock24: false,
   halfBeforeHour: false,

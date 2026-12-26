@@ -23,6 +23,7 @@ export const DE_QUICK_ADD: QuickAddLocaleVocab = {
     samstag: 6, sa: 6, sonnabend: 6,
   },
   shortWeekdays: new Set(['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa']),
+  ambiguousWeekdays: new Set(['so', 'do']),
   months: {
     januar: 1, jan: 1, jänner: 1,
     februar: 2, feb: 2,
@@ -77,6 +78,8 @@ export const DE_QUICK_ADD: QuickAddLocaleVocab = {
     mitternacht: '00:00',
   },
   amMarkers: ['morgens', 'früh', 'frueh', 'vormittags'],
+  amWords: ['morgens', 'früh', 'frueh', 'vormittag', 'vormittags'],
+  pmWords: ['abend', 'abends', 'nachmittag', 'nachmittags'],
   pmMarkers: ['nachmittags', 'abends'],
   clock24: true,
   halfBeforeHour: true,
