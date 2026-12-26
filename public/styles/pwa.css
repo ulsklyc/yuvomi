@@ -4,7 +4,7 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
-@layer legacy {
+@layer components {
 
 /* ── Kein Rubber-Banding, kein Body-Scroll ──
  * overflow: hidden NUR auf body - NICHT auf html setzen.
@@ -88,4 +88,4 @@ nav,
    * padding-bottom, darunter scrollt der Inhalt bis zum Rand.
    * Guard: test:mobile-chrome (3). */
 }
-} /* @layer legacy */
+} /* @layer components */

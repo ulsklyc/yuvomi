@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* ── Such-Overlay ── */
 /* Mobile: bildschirmfüllendes Sheet, das von unten einfährt (nativer Pattern
  * für Touch). Am Desktop (≥768px, weiter unten) wird daraus eine zentrierte

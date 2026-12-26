@@ -133,7 +133,7 @@ test('Griff: ein Halten am Griff der Handordnung oeffnet keine Personenauswahl, 
 });
 
 // Der Ring laedt unter dem Zeiger ein, in jedem Zustand. `.check-ring` steht in
-// list-row.css (`@layer legacy`), die Zustandsfarbe im Seitenblatt (`@layer pages`):
+// list-row.css (`@layer components`), die Zustandsfarbe im Seitenblatt (`@layer pages`):
 // sie schlug die Einladung, und erledigt und begonnen blieben stumm (#3700).
 test('#3700: der Statusring laedt am Zeiger in jedem Zustand ein, am Finger behaelt er die Zustandsfarbe', async () => {
   const css = stylesheet('../public/styles/tasks.css', "@import url('/styles/list-row.css');\n@import url('/styles/tasks.css');");
