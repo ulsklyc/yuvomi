@@ -1,0 +1,889 @@
+/* Part of settings.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+   WebDAV Backup Card helpers
+   -------------------------------------------------------- */
+
+.settings-webdav-form {
+  margin-top: var(--space-4);
+}
+
+/* Schmales Zahlen-Eingabefeld (z.B. „Anzahl behalten", max. 2 Stellen) */
+.settings-input--compact {
+  max-width: 8ch;
+}
+
+/* Aktions-Reihe mit reduziertem Abstand nach oben */
+.settings-form-actions--tight {
+  margin-top: var(--space-2);
+}
+
+/* Die eigene Schalterleiste der WebDAV-Formulare ist entfallen (R19): der
+ * Schalter ist eine Zeile der Gruppe (settingSwitchRowTemplate) wie jede andere. */
+
+/* Die Betreuer-Auswahl im Mitglied-Dialog: eine Chip-Gruppe mit eigenem
+ * Etikett, keine Zeile - sie steht ueber den Zeilen des Dialogs (R19). */
+.settings-member-caregivers {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+/* --------------------------------------------------------
+   CalDAV Components
+   -------------------------------------------------------- */
+
+.settings-card-description {
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-4);
+  line-height: 1.5;
+}
+
+/* Der Konten-Leerzustand ist seit Block 2 die geteilte .empty-state--compact
+ * (layout.css). */
+
+/* Die Karte IST das Konto: ein Rahmen um alles, was zu ihm gehört - Status,
+   Adressbücher, Aktionen. Genau eine Rahmenebene; die Statuszeile darin wird
+   zur Kopfzeile (siehe unten), nicht zur zweiten Fläche. */
+.caldav-account-item {
+  min-width: 0;
+  padding: var(--space-4);
+  /* Bewusst Flächen-, keine Glas-Tokens: --glass-border-subtle ist weiß-
+     transparent und damit auf der weißen .settings-card unsichtbar - genau
+     dieser Rahmen soll aber die Grenze des Kontos tragen.
+     Die Farbe wird aus der Tinte gemischt statt aus --color-border genommen:
+     im Dark Mode ist --color-border dunkler als die Kartenfläche und damit
+     praktisch unsichtbar (gemessen 1.06:1). Der Mix läuft in beiden Themes in
+     die richtige Richtung. */
+  border: var(--space-px) solid color-mix(in srgb, var(--color-text-primary) 22%, var(--color-surface-raised));
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-raised);
+}
+
+/* Statuszeile innerhalb einer Kontokarte: Kopfzeile statt eigener Fläche. */
+.caldav-account-item .settings-status-summary {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Aufklapp-Block ebenso: die geteilte Komponente bringt Rahmen und Fläche mit,
+   in der Kontokarte ist sie ein Abschnitt, keine zweite Karte. */
+.caldav-account-item .settings-disclosure {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border: 0;
+  border-top: var(--space-px) solid var(--color-border);
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+
+.caldav-account-item .settings-disclosure__trigger {
+  padding-inline: 0;
+  padding-block: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--radius-sm);
+}
+
+.caldav-account-item .settings-disclosure__trigger:hover {
+  background: var(--color-surface-hover);
+}
+
+.caldav-account-item .settings-disclosure__panel {
+  padding: 0;
+}
+
+/* Der Zustand wandert von der Fläche in die Zeile: getönter Punkt plus
+   getönter Text. Neutral bleibt bewusst ungetönt - „noch nie synchronisiert"
+   ist keine Meldung, sondern ein Ausgangszustand. */
+.caldav-account-item .settings-status-summary--success .settings-status-summary__status,
+.caldav-account-item .settings-status-summary--warning .settings-status-summary__status,
+.caldav-account-item .settings-status-summary--danger .settings-status-summary__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--settings-status-tone);
+}
+
+.caldav-account-item .settings-status-summary--success .settings-status-summary__status::before,
+.caldav-account-item .settings-status-summary--warning .settings-status-summary__status::before,
+.caldav-account-item .settings-status-summary--danger .settings-status-summary__status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.caldav-calendars-details {
+  margin: var(--space-3) 0;
+  border-top: var(--space-px) solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+/* Aufklapp-Zeile ist eine Trefferfläche wie die Zeilen darunter: --target-lg.
+   Kein display:flex - das entfernt in Chrome den Disclosure-Marker. */
+.caldav-calendars-summary {
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  min-height: var(--target-lg);
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--transition-fast);
+}
+
+/* Dieselbe Hover-Fläche wie die Zeilen darunter - zwei Hover-Farben in einer
+   Liste lesen sich wie zwei verschiedene Listen. */
+.caldav-calendars-summary:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.caldav-calendars-list,
+.google-calendars-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.settings-google-calendars {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+/* Serverseitige Einschränkung, keine Fehlermeldung: der Hinweis steht als Text
+   unter der Kontozeile, nicht als Warnton auf der Karte - die Verbindung ist ja
+   in Ordnung (#677). */
+.caldav-reminder-note {
+  margin-top: var(--space-3);
+}
+
+/* EINE Zeilen-Grammatik fuer die Sync-Auswahl, nicht zwei (#732). Die
+   ICS-Abos standen als nackte `.settings-member` daneben: ohne Zeilenflaeche,
+   ohne Mindesthoehe, mit anderem Innenabstand - dieselbe Aufgabe (was kommt in
+   diesen Haushalt?) in zwei Handschriften, was der Melder als Erstes auffiel.
+   Die Regel steht hier einmal; `--sync-row` holt sie sich, statt sie
+   nachzubauen. Sie traegt nur die Geometrie: `.settings-member` wird auch von
+   Familie und API-Tokens genutzt, und die duerfen davon nichts abbekommen. */
+.caldav-calendar-item,
+.caldav-reminder-item,
+.settings-member--sync-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--transition-fast);
+  min-height: var(--target-lg);
+}
+
+/* Der Zeiger gehoert nur den Zeilen, die als Ganzes schalten. Eine ICS-Zeile
+   tut das nicht - dort handeln die Knoepfe, und ein Zeigefinger ueber der
+   ganzen Zeile verspraeche einen Klick, den es nicht gibt. */
+.caldav-calendar-item,
+.caldav-reminder-item {
+  cursor: pointer;
+}
+
+.caldav-calendar-item:hover,
+.caldav-reminder-item:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.caldav-calendar-checkbox,
+.caldav-reminder-checkbox,
+.google-calendar-checkbox,
+.cardav-addressbook-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* NAME UND MODULWAHL TEILEN SICH DIE ZEILE, OHNE SICH ZU QUETSCHEN (#2284).
+   Die Modulwahl trug `flex: 1; min-width: 0`, die Zeile brach nie um: ein
+   langer Listenname nahm sich die Breite, und die Auswahl schrumpfte am
+   Telefon auf 46px - ihr Pfeil, ohne Wert. Jetzt bricht die Zeile um, wo
+   beide nicht nebeneinander passen; entschieden wird am Platz, nicht an einer
+   Fensterbreite. Der Name rechnet mit der Feldbreite der Seite
+   (`--layout-field-max`) statt mit seiner Textlaenge und bricht in sich um;
+   die Auswahl schrumpft nie unter die Breite ihres Werts und fuellt allein
+   auf ihrer Zeile die ganze Breite. */
+.caldav-reminder-item {
+  flex-wrap: wrap;
+}
+
+.caldav-reminder-item > .settings-setting-row {
+  flex: 999 1 var(--layout-field-max);
+  min-width: 0;
+}
+
+.caldav-reminder-item .settings-setting-row__label {
+  overflow-wrap: anywhere;
+}
+
+.caldav-reminder-module,
+.caldav-reminder-assignees {
+  /* `.form-input` setzt die volle Breite; als Ausgangsmass zaehlt hier der Wert. */
+  inline-size: auto;
+  flex: 1 0 auto;
+  max-inline-size: 100%;
+}
+
+/* Die Personen (#1221) brauchen keinen Platz, solange niemand gewaehlt ist,
+ * und kuerzen lange Namenslisten, statt die Zeile zu sprengen. */
+.caldav-reminder-assignees {
+  flex-basis: 0;
+  min-inline-size: 8rem;
+}
+
+/* Der Hinweis "nur lesbar" (#1840) steht unter Name UND Modulwahl, ueber die
+   volle Breite. */
+.caldav-reminder-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.caldav-calendar-color {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+/* Zwei Zeilen statt Ellipse: der Name entscheidet, welche Kontakte im Haushalt
+   landen. Eine Ellipse rettet nur der title-Tooltip - den es auf Touch nicht
+   gibt, also genau auf dem Hauptgerät der Zielgruppe nicht. */
+.caldav-calendar-name {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Mobil wächst die Zeile mit dem Namen - hier entscheidet der Nutzer, welche
+   Kontakte in den Haushalt wandern, und ein `title`-Tooltip existiert auf Touch
+   nicht. Erst ab Tablet, wo die Zeile ohnehin breit ist, wird auf zwei Zeilen
+   gekappt. Mit Quellzeile nie kappen, sonst verschwindet die URL, die genau
+   dort unterscheiden soll. */
+@media (min-width: 768px) {
+  .caldav-calendar-name:not(:has(.caldav-calendar-source)) {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* Adressbuch-Zeile: der Name darf jetzt umbrechen, die Zeile wächst mit. */
+.caldav-calendar-item {
+  align-items: flex-start;
+  padding-block: var(--space-3);
+}
+
+.caldav-calendar-item .cardav-addressbook-checkbox,
+.caldav-calendar-item .caldav-calendar-checkbox {
+  margin-top: 2px;
+}
+
+/* Sammelschalter über der Adressbuchliste: rechtsbündig und leichter als die
+   Zeilen darunter - er ordnet die Liste, er ist nicht ihr Hauptinhalt. */
+.caldav-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+/* Formular-Fußnote: gilt dem ganzen Dialog, nicht einem Feld. */
+.settings-form-note {
+  margin: 0 0 var(--space-4);
+}
+
+/* Gescheiterte Adressbuch-Zeile: der Fehler steht dort, wo er entstanden ist.
+   Kein Seitenstreifen - die Tönung der Fläche trägt die Markierung. */
+.caldav-calendar-item--failed {
+  background-color: color-mix(in srgb, var(--color-danger) var(--tint-wash), transparent);
+}
+
+.caldav-calendar-error {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-danger);
+  overflow-wrap: anywhere;
+}
+
+/* Zweite Zeile unter dem Namen: die Adressbuch-URL, klein und gedeckt. */
+.caldav-calendar-source {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Standard-Zuweisung pro Kalenderzeile (#459): rechtsbündig, gedeckelt. */
+.caldav-calendar-assignee {
+  flex-shrink: 0;
+  max-width: 40%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--space-px) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-work);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.caldav-calendar-assignee:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* MEHRERE PERSONEN (#1897): das Feld ist ein Knopf, der ein Menue oeffnet
+ * (settings/assignee-menu.ts) - in der Kalender- und Listenzeile wie im
+ * Formular. Er traegt die Namen in der Reihenfolge der Wahl und kuerzt am
+ * Ende, wie das Auswahlfeld vorher; der Pfeil sagt "hier geht etwas auf" wie
+ * dessen Pfeil. */
+.assignee-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+}
+
+.assignee-menu__trigger.form-input {
+  justify-content: space-between;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.assignee-menu__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assignee-menu__glyph,
+.assignee-menu__chevron {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+
+/* IN DER FORMULARZEILE spricht der Knopf den Dialekt der randlosen Auswahl
+ * daneben (layout.css, "In der Zeile: die randlose Auswahl"): keine Kante,
+ * der Wert in Sekundaerfarbe am Zeilenende, das Zeichen an der Zeilenkante.
+ * Das Etikett der Zeile sagt, wovon der Wert spricht - das Personen-Zeichen
+ * entfaellt dort. */
+.form-row__control .assignee-menu__trigger.form-input {
+  inline-size: auto;
+  max-inline-size: 100%;
+  min-height: var(--target-md);
+  padding-inline: var(--space-2) 0;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.form-row__control .assignee-menu__trigger.form-input .assignee-menu__glyph {
+  display: none;
+}
+
+.form-row__control .assignee-menu__trigger.form-input .assignee-menu__chevron {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+}
+
+.assignee-menu__trigger:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.caldav-account-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--space-px) solid var(--color-border);
+}
+
+/* Schmale Viewports: die lange Wartungsaktion nimmt eine eigene Zeile, damit
+   „Trennen" nicht allein auf der letzten Zeile landet und dort zum optischen
+   Anker der Kartenfuß wird - die destruktivste Aktion bekäme sonst die
+   prominenteste Position. */
+@media (max-width: 639px) {
+  .caldav-account-actions .btn--sm:first-child {
+    flex: 1 0 100%;
+  }
+}
+
+/* --------------------------------------------------------
+   Third-party Modules
+   -------------------------------------------------------- */
+
+/* EIN Träger, Zeilen per Haarlinie (Zeilenlisten-Regel, §2). Vorher trug jede
+ * Modulzeile ihre eigene Karte und die Trennung lag im `gap` der Liste - die
+ * Bauart, die in einer langen Liste Schattenstreifen erzeugt und „jedes davon
+ * ist ein eigenes Objekt" sagt, wo die Gruppe gemeint ist. Sonde 7 hat sie
+ * gefunden, als die Settings-Blätter zum ersten Mal unter die Sonden kamen.
+ * Fläche, Radius, Schatten und die Trennlinien kommen aus `.row-carrier`
+ * (list-row.css) - hier steht nur noch, dass die Zeilen stapeln. */
+.settings-modules-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Die drei Plaetze: EINE Karte (`row-carrier settings-group`) mit drei
+ * Optionszeilen (R24, G6-Einst-P3-2) - Flaeche, Trennlinien und Zeilenmass
+ * kommen aus dem Traeger und der Einstellungszeile. */
+.settings-mobile-nav-slots {
+  margin-top: var(--space-4);
+}
+
+.settings-navigation-panel {
+  padding-block: var(--space-4) var(--space-6);
+  border-bottom: var(--space-px) solid var(--color-border-subtle);
+}
+
+.settings-navigation-panel:first-child {
+  padding-top: 0;
+}
+
+.settings-navigation-panel:last-child {
+  border-bottom: 0;
+}
+
+.settings-navigation-panel__title {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-primary);
+}
+
+/* Größe und Weight kommen aus dem Gruppierungslabel in typography.css (R24:
+ * dieselbe Gruppe wie in der Seitenleiste, vorher 15/600 mit Haarlinie);
+ * hier nur noch die Farbe. */
+.settings-navigation-group__title {
+  color: var(--color-text-secondary);
+}
+
+.settings-navigation-groups {
+  display: grid;
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+
+.settings-navigation-group {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.settings-navigation-group__title {
+  margin: 0 var(--space-1);
+}
+
+/* Flächenlos: die Fläche gehört dem Träger. Kante und Radius stehen bewusst
+ * nicht mehr hier - `.row-carrier > * + *` setzt die Haarlinie, und ein Radius
+ * je Zeile wäre wieder die Karte, die gerade entfallen ist. */
+/* Drei Spalten: Symbol, Text, Endzone. Bis #2180 waren es fuenf - Griff und
+   Auf/Ab-Paar standen VOR dem Symbol, auf dem Telefon das Paar als zweite
+   Zeile unter dem Titel. Seither endet die Zeile nach DESIGN.md D10:
+   [Ausblenden][Mehr][Griff] in EINER Spalte (`__end`), rechtsbuendig, damit
+   Mehr und Griff auch in einer Zeile ohne Ausblenden (Drittmodul) in der
+   Spur der anderen stehen. Auf `modules-active` greift `--fixed`. */
+.settings-module-row {
+  display: grid;
+  grid-template-columns: var(--target-base) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-4);
+  transition: background-color var(--transition-fast);
+}
+
+.settings-module-row:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.settings-module-row--fixed {
+  grid-template-columns: var(--target-base) minmax(0, 1fr) auto;
+}
+
+.settings-module-row__end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* Der Griff: schmal, aber hoch (`.list-row__drag`, list-row.css), hier nicht
+   ueber die ganze Zeile gestreckt - die aufgeklappte Kueche ist hoch, und der
+   Griff gehoert zur Titelzeile wie Ausblenden und Mehr. */
+.settings-module-row__handle {
+  align-self: center;
+}
+
+/* Der freigehaltene Platz von Mehr und Griff in einer Gruppe mit nur einer
+   Zeile: dieselben Boxen, nichts zu sehen, nichts zu bedienen. */
+.settings-module-row__slot {
+  visibility: hidden;
+}
+
+.settings-module-row.sortable-chosen .settings-module-row__handle {
+  cursor: grabbing;
+}
+
+/* "IN MEINER NAVIGATION" IST EIN SCHALTER (R24, G6-Einst-P3-2). Bis dahin
+   ein Knopf mit durchgestrichenem Auge, gedrueckt = ausgeblendet. Jetzt die
+   geteilte Schalterzeile (`toggleRowHtml`, layout.css) mit verborgenem Namen:
+   in der Endzone nur die Bahn, so breit wie die Schalter auf `modules-active`.
+   Polster und eigener Hover der Zeile entfallen hier - die Zeile ist die
+   Modulzeile, nicht dieses Label. */
+.settings-module-hide.toggle-row {
+  flex: none;
+  min-height: var(--target-base);
+  padding: 0 var(--space-1);
+  gap: 0;
+  background: none;
+}
+
+.settings-module-hide.toggle-row:has(input:disabled) {
+  cursor: default;
+}
+
+/* EINE AUSGEBLENDETE ZEILE IST AUFGERAEUMT, NICHT GESPERRT (Critique 2026-08-16).
+   Hier stand `opacity: 0.6` auf Symbol und Titel - genau das, was DESIGN.md
+   verbietet ("einen Zustand nicht ueber opacity auf dem eigenen Inhalt zeigen,
+   sondern eine Sprosse der Toenungsskala steigen"). Gemessen fiel das
+   Modulsymbol damit auf 2,79:1 und riss die 3:1-Grenze fuer Bedienelemente, der
+   Titel landete bei 4,52:1 - dem knappsten Wert der Seite, ausgerechnet auf der
+   Beschriftung, die der einzige Weg zurueck ist. Der Zustand liegt jetzt am
+   TRAEGER statt am Inhalt: die Zeile toent, der Text bleibt voll lesbar. */
+.settings-module-row--hidden {
+  background: color-mix(in srgb, var(--color-accent) var(--tint-wash), transparent);
+}
+
+/* Der Hover der Zeile (0,2,0) schlug den Zustand (0,1,0) und ersetzte die
+   Toenung durch eine deckende Flaeche - gemessen fiel der Chip dabei von 4,25
+   auf 4,00:1 und der Knopf-Glyph auf 3,54:1, und der Zustand "ausgeblendet"
+   verschwand genau dann, wenn der Zeiger auf ihm lag. Dieselbe Kollision hatte
+   der Knopf eine Ebene tiefer; sie hier zu uebersehen, war der eigentliche
+   Fehler. Der Hover steigt jetzt eine Sprosse der Toenungsskala, statt sie zu
+   ueberschreiben. */
+.settings-module-row--hidden:hover {
+  background: color-mix(in srgb, var(--color-accent) var(--tint-state), transparent);
+}
+
+/* Kind der Kueche: Symbol und Beschriftung links, Ausblenden rechts - dieselbe
+   Ordnung wie in der Elternzeile. Vorher lagen sie vertauscht, und dieselben
+   zwei Entscheidungen tauschten innerhalb einer aufgeklappten Karte die Seite. */
+.settings-module-kitchen__child-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-module-kitchen__child-row > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Ein einzeln ausgeblendetes Kind toent SEINE Zeile - nicht die der Gruppe.
+   Bis zur Review lief der Zustand ueber `closest('.settings-module-row')` und
+   landete damit auf der Kuechenzeile: ein verstecktes Rezepte-Modul toente die
+   ganze Kueche und haengte ihr den Chip an, obwohl die Gruppe sichtbar blieb.
+   Dieselbe Sprosse der Toenungsskala wie bei einer ganzen Zeile, eine Ebene
+   tiefer angewandt. */
+.settings-module-kitchen__child-row--hidden {
+  background: color-mix(in srgb, var(--color-accent) var(--tint-wash), transparent);
+  border-radius: var(--radius-sm);
+}
+
+/* Ist die ganze Kueche versteckt, toent die Zeile bereits - das Kind darf seine
+   Toenung dann nicht obendraufsetzen, sonst liest eine vollstaendig versteckte
+   Kueche zwei Sprossen dunkler als jede andere versteckte Zeile. */
+.settings-module-row--hidden .settings-module-kitchen__child-row--hidden {
+  background: transparent;
+}
+
+/* Unterhalb der Lesebreite bricht die Kindzeile um, statt ihren Knopf zu
+   quetschen: gemessen schrumpfte er bei 200% Wurzelschrift auf 38px Breite und
+   riss damit sein Beruehrungsziel. Ein Container-Query, kein Viewport-Breakpoint
+   - was hier zaehlt, ist die Breite des aufgeklappten Felds, und die haengt auch
+   an der Schriftgroesse. */
+.settings-module-kitchen__children {
+  container-type: inline-size;
+}
+
+/* Auf `Aktive Module` tragen die Kinder Schalter am Zeilenende (2026-09-26).
+ * Die Kuechenzeile hat dort keine eigene Schalterspalte (sie IST ihre vier
+ * Kinder): der Aufklapper nimmt deren leere Spur samt Rasterluecke mit und
+ * laesst sein rechtes Polster fallen, damit die Kind-Schalter an derselben
+ * Kante enden wie die Schalter der Nachbarzeilen statt 28px davor. */
+.settings-module-row--fixed .settings-module-kitchen__children {
+  padding-inline-end: 0;
+  margin-inline-end: calc(-1 * var(--space-3));
+}
+
+@container (max-width: 260px) {
+  .settings-module-kitchen__child-row {
+    flex-wrap: wrap;
+  }
+
+  .settings-module-kitchen__child-row > :first-child {
+    flex-basis: 100%;
+  }
+
+  .settings-module-kitchen__child-row .settings-module-hide.toggle-row {
+    margin-inline-start: auto;
+  }
+}
+
+/* Die Klasse gab es seit dem Umbau der Kuechenzeile, eine Regel dazu nie: das
+   Symbol stand dadurch UEBER der Beschriftung statt daneben, in allen vier
+   Kindern (Assessment B, 2026-08-16). Fuer Adminnen fiel es nie auf, weil dort
+   `label.toggle-row` mit eigenem Flex rendert. */
+.settings-module-kitchen__child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Das aufgeklappte Feld der Kueche reicht ueber die Textspalte hinaus bis an
+   das Ende der Ausblenden-Knoepfe (Rasterluecke + Knopfbreite): so stehen die
+   vier Kind-Augen genau unter dem Auge der Elternzeile und nicht 56px davor,
+   (ohne das Polster des Aufklappfelds, sonst 16px davor),
+   und auf dem Telefon schrumpfen die Kind-Knoepfe nicht unter ein
+   Beruehrungsziel (gemessen 2026-08-16: sonst 19-24px). Mehr und Griff
+   bleiben frei. NUR auf dem Navigationsblatt (`--kitchen`): auf `Aktive
+   Module` hat die Kuechenzeile keine Endzone. */
+.settings-module-row--kitchen .settings-module-kitchen__children {
+  padding-inline-end: 0;
+  margin-inline-end: calc(-1 * (var(--space-3) + var(--target-base)));
+}
+
+/* DIE MULDE DER SEITENLEISTE, NICHT DIE VERLAUFSKACHEL (R23, D9). Hier stand
+ * eine `.vivid-mark`-Kachel mit Sheen-Verlauf, und das Zeichen fuellte sie
+ * randlos (100 %) - die vierte Form desselben Modulzeichens neben Mulde,
+ * Scheibe und nacktem Zeichen (Critique G6-4). Die Modulliste der
+ * Einstellungen ist eine Liste wie die Seitenleiste und das Mehr-Blatt: 8 %
+ * Tinte im Grund, die Vertiefung eines Felds, das Zeichen im Modulton und mit
+ * Luft (24px in 44px, das Verhaeltnis der Seitenleiste). Regel und Messung:
+ * layout.css, `.nav-sidebar .nav-item__icon-well`. */
+.settings-module-row__icon {
+  display: grid;
+  place-items: center;
+  width: var(--target-base);
+  height: var(--target-base);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-text-primary) var(--tint-wash), transparent);
+  box-shadow: var(--glass-inset-input);
+  color: var(--module-row-accent, var(--color-accent));
+}
+
+.settings-module-row__icon .module-glyph {
+  inline-size: var(--icon-xl);
+  block-size: var(--icon-xl);
+}
+
+.settings-module-row__body {
+  min-width: 0;
+}
+
+.settings-module-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--color-text-primary);
+}
+
+.settings-module-row__title span {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.settings-module-status {
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Ein gruenes „Aktiviert" gibt es nicht mehr: das Statuswort steht nur fuer die
+   Abweichung (aus, Fehler, nicht im Menue), der Schalter sagt „an" allein
+   (Komponenten-Kanon 2026-09-26, modules-active.ts statusChipHtml). */
+.settings-module-status--disabled {
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+}
+
+.settings-module-status--error {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) var(--tint-surface), transparent);
+}
+
+/* `--pyamortiza-accent` als erster Fallback war ein projektfremder Name: die
+   Variable existiert nirgends im Baum, der Ausdruck fiel immer auf
+   `--color-accent` zurück. Ersatzlos weg. */
+.settings-module-row__title .settings-module-origin {
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-semibold);
+  /* „EXTERN" / „EINGEBAUT" IST EINE SACHANGABE, KEINE IDENTITAET.
+   *
+   * Hier stand Akzent-Text auf akzent-getoenter Flaeche, mit einer
+   * Kontrastbegruendung im Kommentar (der rohe Akzent scheiterte bei 3,99:1
+   * dark, weil der Grund eine Toenung DERSELBEN Farbe war). Die Skalen-Regel
+   * loest den Fall auf: die Zuordnung, die dieses Etikett nennt, ist keine
+   * Identitaet mit eigener Farbe - sie sagt, WOHER ein Modul kommt, so wie ein
+   * Versionsetikett sagt, WANN. Neutral, und der Kontrastkampf entfaellt. */
+  background: var(--color-fill-well);
+  color: var(--color-text-primary);
+}
+
+.settings-module-row__toggle {
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* Ein loeschbares Drittmodul traegt am Zeilenende zusaetzlich seinen
+   Mehr-Knopf (modules-active.ts, Loeschen als Eintrag darin): eine vierte
+   Spalte hinter dem Schalter, auf jeder Breite. */
+.settings-module-row--fixed.settings-module-row--menu {
+  grid-template-columns: var(--target-base) minmax(0, 1fr) auto auto;
+}
+
+/* Die Details eines Drittmoduls sind eine eigene Rasterzeile unter der
+   Titelzeile, von der Textspalte bis zum Zeilenende. Im Textblock bekamen sie
+   auf dem Telefon nur dessen Spalte (127px bei 375px), Werte wurden
+   abgeschnitten, und Schalter und Mehr-Knopf schwebten auf halber Hoehe
+   der aufgeklappten Zeile. So bleiben beide neben dem Titel. */
+.settings-module-row__details {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  min-width: 0;
+}
+
+/* Quelle (URL @ ref) und Ordner sind lange Woerter ohne Trennstelle; eine
+   lange Beschreibung trennt dagegen an Silben (test:typography W1). */
+.settings-module-row__details .settings-info-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+/* Der installierte Commit (#2064): kurzer Commit als Link, daneben der
+   Kopier-Knopf. Rechtsbuendig wie jeder Wert der Liste; wird es eng, rutscht
+   der Knopf unter den Link statt ueber den Rand. */
+.settings-module-commit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Der volle Commit nach gescheitertem Kopieren: ein eigenes Feld in der Zeile
+   darunter, nicht im Link (#3309). 40 Zeichen passen auf dem Telefon nicht
+   ganz hinein; das Feld scrollt, markiert ist der ganze Commit. */
+.settings-module-commit__full {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+/* EIN WEG IST ALS WEG ZU SEHEN (R22, D13), wie im Hinweis oben: reset.css
+   nimmt Links Farbe und Unterstrich, und der Commit und "Aenderungen auf
+   GitHub ansehen" standen sonst in Textfarbe zwischen den Werten der Liste.
+   Akzenttinte, der Unterstrich unter dem Zeiger und am Tastaturfokus. */
+.settings-module-row__details .settings-info-value a:not([class*='btn']) {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .settings-module-row__details .settings-info-value a:not([class*='btn']):hover {
+    text-decoration: underline;
+  }
+}
+
+.settings-module-row__details .settings-info-value a:not([class*='btn']):focus-visible {
+  text-decoration: underline;
+}
+
+@media (max-width: 639px) {
+  .settings-module-row--fixed.settings-module-row--menu {
+    grid-template-columns: var(--target-base) minmax(0, 1fr) auto auto;
+  }
+
+  .settings-module-row--menu .settings-module-row__actions {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  /* Auf dem Telefon zaehlt jede Spalte: die Details nehmen auch die des
+     Symbols mit. */
+  .settings-module-row__details {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 639px) {
+  .settings-module-row {
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .settings-module-row--fixed {
+    grid-template-columns: var(--target-base) minmax(0, 1fr) auto;
+  }
+
+  .settings-module-row__icon {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .settings-module-row__body {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .settings-module-row__toggle {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    padding-inline: var(--space-2);
+  }
+
+  /* HIER STAND EINE REGEL, DIE NIEMANDEN MEHR TRIFFT (Audit 2026-08-16, P0).
+     Sie versteckte auf dem Telefon den Schalter gesperrter Zeilen - der ist
+     wirkungslos, also kostete er nur Platz. Sie hing an `--fixed`, und das
+     heisst woertlich "drei Rasterspalten": als das neue Blatt `modules-active`
+     genau das brauchte, verschwanden dort ALLE elf Schalter unter 640px.
+     Auf `--locked` umgehaengt traf sie nichts mehr - gesperrte Zeilen stehen
+     nur auf dem Navigationsblatt, und das rendert seit dem Split gar keine
+     Schalter. Eine Regel ohne Traeger ist keine Zusicherung, sondern eine
+     Notiz; deshalb steht hier die Notiz und nicht die Regel. */
+}
+
+}
