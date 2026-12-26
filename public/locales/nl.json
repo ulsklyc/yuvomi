@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "De agenda’s zijn intussen gewijzigd.",
         "errorDeleteFeedAdminOnly": "Deze agenda wordt geëxporteerd. Alleen een beheerder kan hem verwijderen.",
         "errorEventGone": "Deze afspraak bestaat niet meer.",
+        "errorForeignOccurrence": "Deze gewijzigde afspraak hoort bij een reeks in een gesynchroniseerde agenda en kan hier niet afzonderlijk worden verwijderd. Verwijder deze in de agenda waar die vandaan komt.",
         "errorSelectedCalendarGone": "De gekozen agenda bestaat niet meer.",
         "errorMoveTargetSame": "Kies een andere agenda om de afspraken naartoe te verplaatsen.",
         "errorSeriesNoOccurrence": "Met deze herhaling zou er vanaf de begindatum geen enkele afspraak zijn.",

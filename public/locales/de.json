@@ -1318,6 +1318,7 @@
         "errorCalendarOrderChanged": "Die Kalender wurden inzwischen geändert.",
         "errorDeleteFeedAdminOnly": "Dieser Kalender wird exportiert. Nur ein Admin kann ihn löschen.",
         "errorEventGone": "Diesen Termin gibt es nicht mehr.",
+        "errorForeignOccurrence": "Dieser geänderte Termin gehört zu einer Serie in einem synchronisierten Kalender und lässt sich hier nicht einzeln löschen. Lösche ihn in dem Kalender, aus dem er stammt.",
         "errorSelectedCalendarGone": "Den gewählten Kalender gibt es nicht mehr.",
         "errorMoveTargetSame": "Wähle einen anderen Kalender, in den die Termine verschoben werden sollen.",
         "errorSeriesNoOccurrence": "Mit dieser Wiederholung gäbe es ab dem Startdatum keinen einzigen Termin.",

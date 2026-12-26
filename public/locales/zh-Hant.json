@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "日曆在此期間已變更。",
         "errorDeleteFeedAdminOnly": "此日曆正在匯出。只有管理員可以刪除它。",
         "errorEventGone": "此日程已不存在。",
+        "errorForeignOccurrence": "這個已變更的活動屬於已同步日曆中的一個系列，無法在此單獨刪除。請在其來源日曆中刪除。",
         "errorSelectedCalendarGone": "所選的日曆已不存在。",
         "errorMoveTargetSame": "請選擇另一個行事曆來移動這些事件。",
         "errorSeriesNoOccurrence": "依此重複設定，從開始日期起不會有任何日程。",

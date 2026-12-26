@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "Kalendrarna har ändrats under tiden.",
         "errorDeleteFeedAdminOnly": "Den här kalendern exporteras. Bara en administratör kan ta bort den.",
         "errorEventGone": "Den här händelsen finns inte längre.",
+        "errorForeignOccurrence": "Den här ändrade händelsen hör till en serie i en synkroniserad kalender och kan inte tas bort för sig här. Ta bort den i kalendern den kommer från.",
         "errorSelectedCalendarGone": "Den valda kalendern finns inte längre.",
         "errorMoveTargetSame": "Välj en annan kalender att flytta händelserna till.",
         "errorSeriesNoOccurrence": "Med den här upprepningen skulle det inte finnas en enda händelse från startdatumet.",
