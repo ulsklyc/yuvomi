@@ -692,7 +692,10 @@ export function categoryInUseCount(database, key) {
 }
 
 export function subcategoryInUseCount(database, key) {
-  return database.prepare('SELECT (SELECT COUNT(*) FROM budget_entries WHERE subcategory = @key) + (SELECT COUNT(*) FROM expenses WHERE budget_subcategory = @key) AS n').get({ key }).n;
+  return database.prepare(`
+    SELECT (SELECT COUNT(*) FROM budget_entries WHERE subcategory = @key)
+         + (SELECT COUNT(*) FROM expenses WHERE budget_subcategory = @key AND status = 'active') AS n
+  `).get({ key }).n;
 }
 
 export function categoryCountByType(database, type) {

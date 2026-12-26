@@ -170,6 +170,17 @@ test('a subcategory that split expenses use cannot be deleted; renamed stays, de
   assert.equal(res.body.data.budget_subcategory, sub);
 });
 
+test('a deleted split expense no longer holds its subcategory', async () => {
+  const sub = (await call('POST', '/budget/categories/food/subcategories', { name: 'Kiosk' })).body.data.key;
+  const add = async () => (await call('POST', `/split-expenses/groups/${home}/expenses`, { title: 'K', amount: '2.00', participants: [A], budget_category: 'food', budget_subcategory: sub })).body.data.id;
+  const [first, second] = [await add(), await add()];
+  assert.equal((await call('DELETE', `/split-expenses/expenses/${first}`)).status, 200);
+  const refused = await call('DELETE', `/budget/categories/food/subcategories/${sub}`);
+  assert.deepEqual([refused.status, refused.body.count], [409, 1], 'only the expense that still stands counts');
+  assert.equal((await call('DELETE', `/split-expenses/expenses/${second}`)).status, 200);
+  assert.equal((await call('DELETE', `/budget/categories/food/subcategories/${sub}`)).status, 204);
+});
+
 test('editing or deleting the entry afterwards leaves the split expense and its shares', async () => {
   const res = await call('POST', '/budget', entry({ split: split() }));
   const { id, split_expense: created } = res.body.data;
