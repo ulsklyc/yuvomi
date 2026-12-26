@@ -175,7 +175,7 @@ export function tasksOverviewSlice(
         -- task is out of the run, and whoever opened it from here did not find it
         -- in the list again.
         AND t.archived_at IS NULL
-        AND ${taskScopeWhere('t', { bind: '@today' })}
+        AND ${overviewScope()}
         AND ${taskVisibleSql}${taskCategoryAnd}
       ORDER BY
         CASE WHEN __due_sort < @now THEN 0 ELSE 1 END ASC,
@@ -197,7 +197,7 @@ export function tasksOverviewSlice(
   const openTaskCount = guard('openTaskCount', () => (db.prepare(`
       SELECT COUNT(*) AS n FROM tasks t
       WHERE t.status != 'done' AND t.archived_at IS NULL
-        AND ${taskScopeWhere('t', { bind: '@today' })}
+        AND ${overviewScope()}
         AND ${taskVisibleSql}${taskCategoryAnd}
     `).get({ me: userId, today, ...taskCategoryBinds }) as { n: number }).n, TASKS_BLOCK_FAILED.openTaskCount);
 
@@ -207,7 +207,7 @@ export function tasksOverviewSlice(
       SELECT COUNT(*) AS n FROM tasks t
       WHERE t.status != 'done' AND t.archived_at IS NULL
         AND t.due_date < @today
-        AND ${taskScopeWhere('t', { bind: '@today' })}
+        AND ${overviewScope()}
         AND ${taskVisibleSql}${taskCategoryAnd}
     `).get({ today, me: userId, ...taskCategoryBinds }) as { n: number }).n, TASKS_BLOCK_FAILED.overdueTaskCount);
 
@@ -219,7 +219,7 @@ export function tasksOverviewSlice(
       FROM tasks t JOIN task_assignments ta ON ta.task_id = t.id
       WHERE t.status != 'done' AND t.archived_at IS NULL
         AND t.due_date <= @today
-        AND ${taskScopeWhere('t', { bind: '@today' })}
+        AND ${overviewScope()}
         AND ${taskVisibleSql}${taskCategoryAnd}
       GROUP BY ta.user_id
     `).all({ today, me: userId, ...taskCategoryBinds }) as MemberCount[], TASKS_BLOCK_FAILED.memberTodayTasks);
@@ -239,11 +239,20 @@ export function tasksOverviewSlice(
       SELECT COUNT(*) AS n FROM tasks t
       WHERE t.status = 'done' AND t.archived_at IS NULL
         AND t.due_date = @today
-        AND ${taskScopeWhere('t', { bind: '@today' })}
+        AND ${overviewScope()}
         AND ${taskVisibleSql}${taskCategoryAnd}
     `).get({ today, me: userId, ...taskCategoryBinds }) as { n: number }).n, TASKS_BLOCK_FAILED.tasksDoneToday);
 
   return { urgentTasks, openTaskCount, overdueTaskCount, memberTodayTasks, wallTasks, tasksDoneToday };
+}
+
+/**
+ * taskScopeWhere() for the overview reads. The unary + keeps SQLite off the index
+ * on parent_task_id: nearly every row is top level, so that index walks every task
+ * ever stored, while the archive or status index reads the live ones.
+ */
+function overviewScope(): string {
+  return `+t.parent_task_id IS NULL AND ${taskScopeWhere('t', { bind: '@today', includeSubtasks: true })}`;
 }
 
 /**
@@ -288,7 +297,7 @@ function wallTasksByMember(
     WHERE t.archived_at IS NULL
       AND ${householdTasksVisibleWhere('t')}
       AND t.due_date <= @today
-      AND ${taskScopeWhere('t', { bind: '@today' })}${categoryAnd}
+      AND ${overviewScope()}${categoryAnd}
       AND (t.status != 'done' OR t.due_date = @today OR tc.completed_at >= @since)
     ORDER BY
       t.due_date ASC,

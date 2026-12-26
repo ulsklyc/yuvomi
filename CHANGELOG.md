@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stretch of days and the budget search go through an index or leave out what cannot match,
   instead of reading every entry ever made. Answers are unchanged. The update adds one small
   database index.
+- **Search, the overview and the calendar list have less to read in a long-used household.** The
+  search walks its word list once and stops at the last hit it shows; the overview no longer reads
+  old tasks, documents and doses to leave them out. Households with many uploaded files gain the
+  most. Answers are unchanged. The update rebuilds one small database index and adds another.
 - **The overview, the reminder check and the upcoming-events list answer faster.** The server looks up
   its time zone once and converts each appointment time once per request. Answers are unchanged.
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
