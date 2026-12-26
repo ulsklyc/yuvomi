@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **The calendar, the overview and the search stay fast as years of entries pile up.** Reading a
+  stretch of days and the budget search go through an index or leave out what cannot match,
+  instead of reading every entry ever made. Answers are unchanged. The update adds one small
+  database index.
 - **The overview, the reminder check and the upcoming-events list answer faster.** The server looks up
   its time zone once and converts each appointment time once per request. Answers are unchanged.
 

@@ -9,7 +9,7 @@
 import { localCalendarColorSql, localCalendarIdSql } from './local-calendars.js';
 
 import {
-  ASSIGNED_USERS_SQL, expandRecurringEvents, loadEventExceptions, MAX_EXPANSION_ITERATIONS,
+  ASSIGNED_USERS_SQL, eventWindowSql, expandRecurringEvents, loadEventExceptions, MAX_EXPANSION_ITERATIONS,
   SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN,
 } from './calendar-events.js';
 import { resolveEventRows } from './calendar-occurrence-overrides.js';
@@ -300,6 +300,7 @@ export function getUpcomingEvents(d, {
     : 'DATE(e.start_datetime) BETWEEN ? AND ?';
   const singleParams = fromToday ? [future, sqlFrom] : [sqlFrom, future];
   const expandFrom = fromToday ? shiftDateKey(nowDate, -7) : sqlFrom;
+  const reachable = eventWindowSql(sqlFrom, future, { reach: fromToday ? 'end' : 'start' });
 
   const rawEvents = d.prepare(`
     SELECT ${eventProjectionSql(d, 'e', BODY_FREE_EVENT_COLUMNS)},
@@ -329,7 +330,8 @@ export function getUpcomingEvents(d, {
     LEFT JOIN ics_subscriptions isub ON isub.id = e.subscription_id
     LEFT JOIN birthdays bd ON bd.calendar_event_id = e.id
     LEFT JOIN birthdays nd ON nd.name_day_calendar_event_id = e.id
-    WHERE (
+    WHERE ${reachable.sql}
+    AND (
       (e.recurrence_rule IS NULL AND ${singleWhere})
       OR
       (e.recurrence_rule IS NOT NULL AND DATE(e.start_datetime) <= ?)
@@ -337,8 +339,8 @@ export function getUpcomingEvents(d, {
     AND ${audience.where}${birthdaySql}${selection.sql}
     -- Vom Anbieter abgesagt (#2499): steht nur im Kalender, durchgestrichen.
     AND ${notCancelledEventSql(d)}
-    ORDER BY e.start_datetime ASC
-  `).all(...singleParams, future, ...audience.params, ...selection.params);
+    ORDER BY +e.start_datetime ASC, e.id
+  `).all(...reachable.params, ...singleParams, future, ...audience.params, ...selection.params);
 
   const startInstant = (event) => instantMs(
     event.all_day ? event.start_datetime.slice(0, 10) : event.start_datetime,
@@ -488,6 +490,7 @@ export function getEventsOverlappingDays(d, {
   const sqlFrom = shiftDateKey(fromKey, -1);
   const sqlTo = toKey;
   const expandFrom = shiftDateKey(fromKey, -7);
+  const reachable = eventWindowSql(sqlFrom, sqlTo);
 
   const rawEvents = d.prepare(`
     SELECT ${eventProjectionSql(d, 'e', BODY_FREE_EVENT_COLUMNS)},
@@ -509,7 +512,8 @@ export function getEventsOverlappingDays(d, {
     LEFT JOIN ics_subscriptions isub ON isub.id = e.subscription_id
     LEFT JOIN birthdays bd ON bd.calendar_event_id = e.id
     LEFT JOIN birthdays nd ON nd.name_day_calendar_event_id = e.id
-    WHERE (
+    WHERE ${reachable.sql}
+    AND (
       (e.recurrence_rule IS NULL
         AND DATE(e.start_datetime) <= ?
         AND DATE(COALESCE(e.end_datetime, e.start_datetime)) >= ?)
@@ -519,8 +523,8 @@ export function getEventsOverlappingDays(d, {
     AND ${audience.where}${birthdaySql}${selection.sql}
     -- Vom Anbieter abgesagt (#2499): steht nur im Kalender, durchgestrichen.
     AND ${notCancelledEventSql(d)}
-    ORDER BY e.start_datetime ASC
-  `).all(sqlTo, sqlFrom, sqlTo, ...audience.params, ...selection.params);
+    ORDER BY +e.start_datetime ASC, e.id
+  `).all(...reachable.params, sqlTo, sqlFrom, sqlTo, ...audience.params, ...selection.params);
 
   const isAllDay = (event) => Boolean(event.all_day) || !String(event.start_datetime).includes('T');
   const overlaps = (event) => {
