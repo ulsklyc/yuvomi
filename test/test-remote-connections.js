@@ -9,17 +9,17 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { createServer as createTcpServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after, afterEach, beforeEach } from 'node:test';
 import tls from 'node:tls';
 import zlib from 'node:zlib';
 import { startFakeDavServer } from './caldav-fake-server.js';
 import { installFakeNet } from './helpers/fake-net.js';
+import { tempDir } from './tmp-dir.js';
 import { createCalDAVClient, createCardDAVClient, isNetworkFailure } from '../server/utils/caldav-client.js';
 import { remoteFailure } from '../server/utils/http.js';
 import { createRemoteFetch, usesProxy } from '../server/utils/remote-fetch.js';
@@ -28,7 +28,7 @@ import { PapraAdapter } from '../server/services/dms/papra.js';
 import { _setHostnameLookup } from '../server/services/dms/guard.js';
 
 // ── Servers ─────────────────────────────────────────────────────────────────
-const dir = mkdtempSync(join(tmpdir(), 'yuvomi-remote-'));
+const dir = tempDir('yuvomi-remote-');
 const keyFile = join(dir, 'key.pem');
 const certFile = join(dir, 'cert.pem');
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=yuvomi-test',
@@ -114,7 +114,6 @@ after(async () => {
   net.restore();
   await dav.close();
   await Promise.all(standing.map((close) => close()));
-  rmSync(dir, { recursive: true, force: true });
 });
 
 const paperless = (/** @type {string} */ url) => new PaperlessAdapter({ base_url: url, api_token: 'dms-token' });
