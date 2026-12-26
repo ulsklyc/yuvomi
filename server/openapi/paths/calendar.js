@@ -86,6 +86,9 @@ const STORAGE_CHANGED_TEXT = 'the document storage settings changed while an att
 // #2956: linked replacements need their own attachment copies, and the series
 // kept changing while they were uploaded.
 const SERIES_CHANGED_TEXT = 'the series changed several times while the attachment copies for its linked replacements were uploaded (reason `calendar_series_changed`); nothing is saved, the copies are removed again and the request may be sent again';
+const ICLOUD_REMOVAL_REASONS = '`calendar_icloud_removal_needs_visibility` (400, `remove_from_icloud` for an event everyone sees), '
+  + '`calendar_icloud_part_of_series` (409, the event is one changed occurrence and shares its iCloud entry with its series), '
+  + '`calendar_icloud_not_connected` (409, no iCloud connection is set up, or the entry there is not known)';
 const SERIES_CHANGED_REASON = '`calendar_series_changed` (409, the series changed several times while attachment copies were uploaded; nothing is saved, the request may be sent again)';
 // #2956: the series is looked up again after an attachment upload.
 const SERIES_NOT_FOUND_AFTER_UPLOAD = apiError('Calendar series not found (reason `calendar_series_not_found`), also when it was deleted or made invisible to the caller while an attachment was uploaded; nothing is saved and the uploaded file is removed again');
@@ -651,7 +654,7 @@ function calendarEventPaths() {
           403: apiError('A new attachment without write access to the Documents module, or a change to an attachment whose document the caller cannot read.'),
           404: { description: 'Calendar event not found' },
           409: {
-            description: `Linked occurrence replacements require exact-count orphan confirmation, or ${STORAGE_CHANGED_TEXT}, or ${SERIES_CHANGED_TEXT}`,
+            description: `Linked occurrence replacements require exact-count orphan confirmation, or ${STORAGE_CHANGED_TEXT}, or ${SERIES_CHANGED_TEXT}, or \`remove_from_icloud\` cannot be carried out`,
             content: { 'application/json': { schema: { $ref: '#/components/schemas/CalendarOverrideOrphanConflict' } } },
           },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -663,13 +666,14 @@ function calendarEventPaths() {
         tag: 'Calendar',
         params: [idParam()],
         stateChanging: true,
-        description: 'An event mirrored to Google Calendar is deleted there as well. The remote call runs after the response; if it fails, the next sync run retries it.',
+        description: 'An event mirrored to Google Calendar is deleted there as well. The remote call runs after the response; if it fails, the next sync run retries it. The same holds for CalDAV and iCloud, where a series and its changed occurrences are one object: deleting the series removes them all, and a changed occurrence cannot be deleted on its own (409).',
         responses: {
           204: { description: 'Calendar event deleted' },
           400: apiError('A linked occurrence of a series; it goes through the occurrence routes (reason `calendar_occurrence_route_required`), or a path id that is not plain digits (reason `validation`).'),
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           404: apiError('Calendar event not found'),
+          409: apiError('A changed occurrence of a series in a synced CalDAV or iCloud calendar (reason `calendar_foreign_series_occurrence`). Nothing was deleted; `foreign_series_id` of `GET /calendar/{id}` names the series.'),
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -747,8 +751,9 @@ const ICS_NAME = '`calendar_subscription_name_invalid` (400, `name` is empty or 
 // A refusal of the foreign server comes as its class, never its text (Phase 0
 // section H, remoteFailure in server/utils/http.js).
 const REMOTE_FAILURE = 'a refusal of the server answers 502 with `remote_auth_failed` (HTTP 401/403), '
-  + '`remote_http_status` (another HTTP status, `params.status`), `remote_unreachable` (network, TLS or timeout) '
-  + 'or `remote_failed`, the class in `detail` (`HTTP 401`, `ECONNREFUSED`, `timeout`), never the server\'s text';
+  + '`remote_http_status` (another HTTP status, `params.status`), `remote_unreachable` (network, TLS or timeout), '
+  + '`remote_redirect_refused` (entered with https, the server leads to http on another host) '
+  + 'or `remote_failed`, the class in `detail` (`HTTP 401`, `ECONNREFUSED`, `timeout`, `redirect`), never the server\'s text';
 
 const CASE_REASONS = {
   '/api/v1/calendar/caldav/accounts': {
@@ -814,8 +819,8 @@ const CASE_REASONS = {
   '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}` },
   '/api/v1/calendar/{id}': {
     get: EVENT_GONE,
-    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}`,
-    delete: `${NOT_OWNER}, ${EVENT_GONE}`,
+    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
+    delete: `${NOT_OWNER}, ${EVENT_GONE}, \`calendar_foreign_series_occurrence\` (409, a changed occurrence of a series in a synced calendar)`,
   },
   '/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}': {
     put: `${NOT_OWNER}, ${SERIES_GONE}`,

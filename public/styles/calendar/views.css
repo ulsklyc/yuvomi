@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Monatsansicht
  * -------------------------------------------------------- */
@@ -289,6 +289,11 @@
   flex: 0 0 auto;
   align-items: center;
   margin-inline-end: var(--space-0h);
+}
+
+/* In the title of the agenda the title rule sets the box (typography.css, `.agenda-event__title > span`). */
+.agenda-event__title > :is(.calendar-repeat-icon, .calendar-reminder-icon) {
+  display: revert-layer;
 }
 
 /* VOM ANBIETER ABGESAGT (#2499). Der Termin bleibt im Kalender, damit niemand

@@ -733,3 +733,56 @@ test('with a single local calendar the event form names the iCloud upload under 
     assert.doesNotMatch(mirrored, /id="event-local-calendar-upload-hint"/);
   } finally { calendar.localCalendarState.localCalendars = before; }
 });
+
+// Zur aelteren iCloud-Verbindung geht nur, was alle sehen: das Formular sagt
+// an der Sichtbarkeit, was mit dem Termin geschieht.
+test('the event form says what happens in iCloud when not everyone sees the event', () => {
+  const before = calendar.localCalendarState.localCalendars;
+  const cast = (/** @type {unknown} */ value) => /** @type {any} */ (value);
+  const event = (/** @type {object} */ more) => cast({ id: 3, title: 'Termin', start_datetime: '2035-05-01T10:00', end_datetime: '2035-05-01T11:00', assigned_users: [], ...more });
+  const open = (/** @type {object} */ more) => calendar.buildEventModalContent({ mode: 'edit', event: event(more) });
+  try {
+    calendar.localCalendarState.localCalendars = cast([{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: true }]);
+    const created = calendar.buildEventModalContent(cast({ mode: 'create', date: '2035-05-01' }));
+    assert.match(created, /id="modal-visibility-icloud-hint" role="status" hidden>calendar\.visibilityStaysLocalHint</);
+    assert.doesNotMatch(created, /modal-icloud-remove/);
+
+    const mirrored = open({ external_source: 'apple', external_calendar_id: 'a@test' });
+    assert.match(mirrored, /id="event-icloud-remove" hidden>/);
+    assert.match(mirrored, /<input type="checkbox"[^>]*id="modal-icloud-remove"[^>]*aria-describedby="modal-icloud-remove-hint"/);
+    assert.doesNotMatch(mirrored, /role="switch"[^>]*id="modal-icloud-remove"/, 'a choice for this one save, no lasting state');
+    assert.doesNotMatch(mirrored, /id="modal-icloud-remove"[^>]*checked/, 'off at first');
+    assert.doesNotMatch(mirrored, /modal-visibility-icloud-hint/, 'it does not stay in Yuvomi, it is in iCloud');
+    assert.doesNotMatch(open({ external_source: 'apple', external_calendar_id: 'a@test::20350501' }), /modal-icloud-remove/, 'one changed occurrence shares the entry of its series');
+    const waiting = open({ external_source: 'apple', external_calendar_id: 'a@test', icloud_removal_pending: true });
+    assert.match(waiting, /id="event-icloud-remove" hidden>[^]*id="modal-icloud-remove-pending" role="status">calendar\.icloudRemovePendingHint</);
+    assert.doesNotMatch(waiting, /id="modal-icloud-remove"/, 'it is on its way already');
+    const refused = open({ external_source: 'apple', external_calendar_id: 'a@test', icloud_removal_refused: true });
+    assert.match(refused, /id="modal-icloud-remove"/, 'iCloud refused: it can be asked for again');
+    assert.match(refused, /id="modal-icloud-remove-hint">calendar\.icloudRemoveRefusedHint</);
+    for (const source of ['caldav', 'google', 'ics']) assert.doesNotMatch(open({ external_source: source }), /modal-icloud-remove|modal-visibility-icloud-hint/);
+
+    const parts = {
+      '#modal-visibility': { value: 'all' }, '#event-sync-target': { value: '' }, '#modal-icloud-remove': { checked: true },
+      '#event-local-calendar-upload-hint': { id: 'u', hidden: true }, '#modal-visibility-icloud-hint': { hidden: true }, '#event-icloud-remove': { hidden: true },
+    };
+    const panel = cast({ querySelector: (/** @type {keyof typeof parts} */ sel) => parts[sel] ?? null });
+    const shown = (/** @type {string} */ visibility, target = '') => {
+      parts['#modal-visibility'].value = visibility;
+      parts['#event-sync-target'].value = target;
+      calendar.syncLocalCalendarUploadHint(panel);
+      return [!parts['#event-local-calendar-upload-hint'].hidden, !parts['#modal-visibility-icloud-hint'].hidden,
+        !parts['#event-icloud-remove'].hidden, calendar.wantsIcloudRemoval(panel)];
+    };
+    assert.deepEqual(shown('all'), [true, false, false, false], 'a checkbox nobody sees any more asks for nothing');
+    for (const visibility of ['private', 'assignees']) {
+      assert.deepEqual(shown(visibility), [false, true, true, true]);
+      assert.deepEqual(shown(visibility, 'caldav:4|https://dav.example.org/cal/').slice(0, 2), [false, false]);
+      assert.deepEqual(shown(visibility, 'outlook:4|x').slice(0, 2), [false, false], 'with an Outlook target it does leave Yuvomi');
+    }
+
+    calendar.localCalendarState.localCalendars = cast([{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: false }]);
+    assert.deepEqual(shown('private').slice(0, 2), [false, false], 'no connection, no line');
+    assert.doesNotMatch(open({ external_source: 'apple', external_calendar_id: 'a@test' }), /modal-icloud-remove/, 'nor a checkbox');
+  } finally { calendar.localCalendarState.localCalendars = before; }
+});
