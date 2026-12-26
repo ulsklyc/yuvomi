@@ -16,10 +16,10 @@ function withBadRequest(status, description, extra = {}) {
 export function birthdaysPaths() {
   return withCaseReasons('birthdays', CASE_REASONS, {
     '/api/v1/birthdays': {
-      get: op({ summary: 'List birthdays', tag: 'Birthdays' }),
+      get: op({ summary: 'List birthdays', tag: 'Birthdays', description: 'Each entry carries `date_follows_contact` (0 or 1): 1 while the date of an imported birthday is taken over from its contact.' }),
       post: op({
         summary: 'Create birthday',
-        description: 'Optional `name_day` uses `MM-DD` (month and day only). When set, it creates a separate yearly calendar occurrence and uses the same `reminder_offset` as the birthday. An invalid name, date, photo or reminder field is refused with 400 and nothing is stored.',
+        description: 'Optional `name_day` uses `MM-DD` (month and day only). When set, it creates a separate yearly calendar occurrence and uses the same `reminder_offset` as the birthday. An invalid name, date, photo or reminder field is refused with 400 and nothing is stored. The answer carries `date_follows_contact: 0`: only the import makes a date follow its contact.',
         tag: 'Birthdays',
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/BirthdayCreateInput'),
@@ -66,7 +66,7 @@ export function birthdaysPaths() {
       post: op({
         summary: 'Import selected contacts as birthdays',
         tag: 'Birthdays',
-        description: 'Body: { contact_ids }. Reads the contact book, so it requires read access to the `contacts` module as well - a credential scoped to the calendar alone is refused with 403.',
+        description: 'Body: { contact_ids }. Reads the contact book, so it requires read access to the `contacts` module as well - a credential scoped to the calendar alone is refused with 403. The date of an imported birthday follows its contact (`date_follows_contact`) until it is changed in Birthdays.',
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/BirthdayImportInput'),
         responses: {
@@ -84,7 +84,7 @@ export function birthdaysPaths() {
     '/api/v1/birthdays/{id}': {
       put: op({
         summary: 'Update birthday',
-        description: 'Optional `name_day` uses `MM-DD`; send `null` to clear it and remove its generated calendar event and reminder. Omitted fields remain unchanged. A reminder field sent with exactly the value already stored is accepted unchanged, so records written by older versions stay editable; any other invalid value is refused with 400 and nothing is stored.',
+        description: 'Optional `name_day` uses `MM-DD`; send `null` to clear it and remove its generated calendar event and reminder. Omitted fields remain unchanged. Changing `birth_date`, `year_unknown` or `contact_id` ends `date_follows_contact`: an imported birthday no longer takes over the date of its contact. A reminder field sent with exactly the value already stored is accepted unchanged, so records written by older versions stay editable; any other invalid value is refused with 400 and nothing is stored.',
         tag: 'Birthdays',
         params: [idParam()],
         stateChanging: true,
@@ -103,12 +103,13 @@ export function birthdaysPaths() {
 // #1909: die Faelle, die ein Nutzer erreicht, tragen einen `reason` neben dem
 // englischen `error` - je Operation der Satz, der sie nennt.
 const BIRTHDAY_GONE = '`birthdays_birthday_not_found` (404, the birthday does not exist - deleted)';
+const NOT_OWNER = '`not_owner` (403, without the `calendar_edit_others` capability only birthdays you created and your own can be changed or deleted)';
 // D7 (Critique R22): POST und PUT verknuepfen per `contact_id`.
 const CONTACT_LINK = '`birthdays_contact_linked` (409, the contact is already linked to another birthday), `birthdays_selected_contact_not_found` (400, no such contact)';
 const CONTACTS_READ_REQUIRED = '`cross_module_access` (403, importing birthdays reads contacts and needs read access to them - for API tokens a `contacts:read` scope)';
 const CASE_REASONS = {
   '/api/v1/birthdays': { post: CONTACT_LINK },
-  '/api/v1/birthdays/{id}': { put: `${BIRTHDAY_GONE}, ${CONTACT_LINK}`, delete: BIRTHDAY_GONE },
+  '/api/v1/birthdays/{id}': { put: `${BIRTHDAY_GONE}, ${CONTACT_LINK}, ${NOT_OWNER}`, delete: `${BIRTHDAY_GONE}, ${NOT_OWNER}` },
   '/api/v1/birthdays/import/candidates': { get: CONTACTS_READ_REQUIRED },
   '/api/v1/birthdays/import': { post: CONTACTS_READ_REQUIRED },
 };

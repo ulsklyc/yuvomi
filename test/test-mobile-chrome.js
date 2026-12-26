@@ -17,12 +17,13 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { pageSourceFiles, pageSource, healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -115,7 +116,7 @@ test('(2) keine Chipreihe und keine Filterzeile klebt ueber dem Port', () => {
   }
   assert.deepEqual(offenders, [],
     'Filter-Chips gehoeren IN den Scrollport (`.page-chip-row`, scrollt weg) oder hinter „Filter (n)" '
-    + '(utils/filter-sheet.js) - nie als feste Zeile ueber dem Inhalt');
+    + '(utils/filter-sheet.ts) - nie als feste Zeile ueber dem Inhalt');
 });
 
 test('(2) der Chipreihen-Baustein selbst ist kein fester Streifen', () => {
@@ -245,7 +246,7 @@ test('(5) die geteilten Bausteine existieren an einer Stelle', async () => {
     'der Werkzeugknopf traegt die Form des Dokumente-Vorbilds und seine Kennklasse');
   const sheet = read('../public/utils/filter-sheet.ts');
   for (const name of ['filterButtonHtml', 'syncFilterButton', 'openFilterSheet', 'defaultFilterLabels']) {
-    assert.match(sheet, new RegExp(`export function ${name}\\(`), `${name} fehlt in utils/filter-sheet.js`);
+    assert.match(sheet, new RegExp(`export function ${name}\\(`), `${name} fehlt in utils/filter-sheet.ts`);
   }
   for (const cls of ['.page-filter-btn', '.page-filter-btn__count', '.filter-sheet__heading', '.page-chip-row']) {
     assert.equal(topLevel(layoutCss, cls).length >= 1, true, `${cls} gehoert in layout.css (global geladen)`);
@@ -377,14 +378,14 @@ test('R17: der Kalenderkopf ist eingeklappt EINE Zeile, und was weicht, kommt im
   assert.match(calendarJs, /id: 'cal-next'[^\n]*'data-collapse-fold': true/, 'der Vor-Pfeil ist markiert');
   assert.match(calendarJs, /id: 'cal-today'[\s\S]{0,200}'data-collapse-fold': true/, '"Heute" ist markiert');
 
-  const ux = read('../public/utils/ux.js');
+  const ux = read('../public/utils/collapsing-header.ts');
   const branch = ux.match(/const foldMenu = capped \?[\s\S]*?\n    \}\n/)?.[0] ?? '';
   assert.match(branch, /\[data-collapse-fold-menu\]\[popovertarget\]/, 'der Kopf findet das markierte Menue');
   assert.match(branch, /classList\.contains\('is-collapsed'\)/, 'Stellvertreter nur eingeklappt');
   assert.match(branch, /getClientRects\(\)\.length === 0/,
     'und nur fuer das, was gerade nicht zu sehen ist - sonst stuende dieselbe Handlung zweimal da');
-  assert.match(ux, /btn\.disabled \|\| btn\.inert/, 'ein inerter Reset ("Heute" im laufenden Zeitraum) ist kein Eintrag');
-  assert.match(ux, /reserve \+ shorter/, 'die Reserve-Regel rechnet mit der AUSGEKLAPPTEN Hoehe, sonst pendelt eine knappe Liste');
+  assert.match(read('../public/utils/dock-fold.ts'), /btn\.disabled \|\| btn\.inert/, 'ein inerter Reset ("Heute" im laufenden Zeitraum) ist kein Eintrag');
+  assert.match(read('../public/utils/head-fold.ts'), /reserve \+ shorter/, 'die Reserve-Regel rechnet mit der AUSGEKLAPPTEN Hoehe, sonst pendelt eine knappe Liste');
 });
 
 test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt', () => {
@@ -594,7 +595,7 @@ test('#2443: der Entsorgungstitel kuerzt nur, wo er nicht passt', () => {
 // R16 (Critique 2026-10-05, P1 mobil): KENNZAHLEN ALS KURZZEILE. Inventar trug
 // 136px Kacheln vor der Liste (eine fuer „0"), die Haushaltshilfe ein 2x2-
 // Raster vor den Besuchen. Beide nutzen mobil die Kurzzeile des Budgets
-// (utils/metric-glance.js). Die steht dafuer in panel.css: budget.css laedt
+// (utils/metric-glance.ts). Die steht dafuer in panel.css: budget.css laedt
 // nur im Budget, und die Zeile waere in jedem anderen Modul unsichtbar
 // (`display: none` als Basis) oder ungestylt gewesen.
 test('R16: die Kennzahl-Kurzzeile ist ein geteilter Baustein, und Inventar und Haushaltshilfe nutzen ihn', () => {
@@ -790,7 +791,7 @@ test('R20: minimiert schrumpft die Kapsel an ihrer Startkante auf das aktive Zie
   assert.match(decl(tr?.body ?? '', 'transition') ?? '', /inline-size/, 'die Breite gleitet (und schlaegt glass.css per Spezifitaet)');
   const calm = all.filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)) && r.selector.includes('.nav-bottom .nav-item,'));
   assert.ok(calm.some((r) => decl(r.body, 'transition') === 'none'), 'reduzierte Bewegung: die Pille entsteht ohne Gleiten');
-  assert.match(read('../public/utils/ux.js'), /if \(minimized\) measureNavPill\(nav\);/, 'gemessen wird nicht an der ausgefahrenen Kapsel');
+  assert.match(read('../public/utils/nav-minimize.ts'), /if \(minimized\) measureNavPill\(nav\);/, 'gemessen wird nicht an der ausgefahrenen Kapsel');
 });
 
 // R20 (Re-Critique 2026-10-17): der Bereichskopf der Gesundheit blieb beim Lesen
@@ -859,7 +860,7 @@ test('R21 S7: angedockt traegt die Reiter-Zeile den Ort, in der Hoehe ihrer Reit
   const tabs = own.find((r) => /\.is-docked:has\(> \.page-toolbar__dock-title\) > \[role="tablist"\]$/.test(r.selector.trim()));
   assert.equal(decl(tabs?.body ?? '', 'flex'), '1 1 0', 'die Leiste nimmt den Rest - mit Basis 0 bricht die Zeile nie um');
   assert.equal(decl(tabs.body, 'min-inline-size'), '0', 'und scrollt, statt den Titel zu verdraengen');
-  assert.match(read('../public/utils/ux.js'), /toolbar\.classList\.toggle\('page-toolbar--dock-tabs', tabRow\)/, 'die Shell markiert den Kopf');
+  assert.match(read('../public/utils/collapsing-header.ts'), /toolbar\.classList\.toggle\('page-toolbar--dock-tabs', tabRow\)/, 'die Shell markiert den Kopf');
 });
 
 // R20 (E1-Befund, gemessen 2026-10-17): der Nachlauf-Platzhalter hinter dem
@@ -899,7 +900,7 @@ test('R21: die Titelkante im Blatt steht - die erste Zeile mittig neben den Knoe
 // Layout-Hoehe und staucht sich per `scale` von der Unterkante; die Ziele
 // strecken sich zurueck. Gemessen danach: 0,00015 bzw. 0,00003.
 test('R21: minimiert staucht sich die Kapsel per scale, ohne ihre Layout-Hoehe zu aendern', async () => {
-  const { navFlatScale } = await import('../public/utils/ux.js');
+  const { navFlatScale } = await import('../public/utils/nav-minimize.ts');
   assert.deepEqual(navFlatScale(64, 56), { scale: 0.875, unscale: 1.1429 });
   assert.equal(navFlatScale(56, 56), null, 'nichts zu stauchen');
   assert.equal(navFlatScale(0, 56), null, 'ohne Messung kein Faktor');
@@ -914,7 +915,7 @@ test('R21: minimiert staucht sich die Kapsel per scale, ohne ihre Layout-Hoehe z
   assert.equal(items && decl(items.body, 'scale'), '1 var(--nav-flat-unscale, 1)', 'die Zeichen werden mitgestaucht');
   const tr = all.find((r) => r.selector === '.nav-bottom .nav-bottom__items' && decl(r.body, 'transition'));
   assert.match(decl(tr.body, 'transition'), /scale var\(--duration-md\) var\(--ease-out\)/, 'das Stauchen gleitet nicht');
-  const ux = read('../public/utils/ux.js');
+  const ux = read('../public/utils/nav-minimize.ts');
   assert.match(ux, /nav\.style\.setProperty\('--nav-flat-scale', String\(flat\.scale\)\);/, 'der Faktor wird nicht gemessen');
   const [probe] = topLevel(layoutCss, '.nav-bottom__probe');
   assert.equal(probe && decl(probe.body, 'min-height'), 'var(--nav-height-minimized)', 'der Messfuehler loest nicht die minimierte Hoehe auf');

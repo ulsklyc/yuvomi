@@ -1,5 +1,5 @@
 /**
- * Module: behaviour tests of the router's shell (Phase 4, R4, before the cut of public/router.js)
+ * Module: behaviour tests of the router's shell (Phase 4, R4, before the cut of public/router.ts)
  * Purpose: what the shell around a page promises - addresses and titles, keys, navigation, the
  *          more sheet, the search, focus and scroll, the contract of `window.yuvomi` - checked in
  *          the running app (test/router-harness.js). The groups follow the cut (4a-4d): each cut
@@ -50,6 +50,33 @@ afterEach(async () => {
 });
 
 after(async () => { await harness?.close(); });
+
+/**
+ * Timers of exactly this length wait for the case instead of the clock: a slow machine cannot run
+ * into one between two steps. Before the first load. A cleared one is gone, as with the real clock.
+ * @param {Awaited<ReturnType<typeof app>>} tab
+ * @param {number} length
+ * @returns {Promise<() => Promise<number>>} runs those that are still set, and says how many
+ */
+async function holdTimers(tab, length) {
+  await tab.page.evaluateOnNewDocument((held) => {
+    const win = /** @type {any} */ (window);
+    /** @type {Map<number, () => void>} */
+    const waiting = new Map();
+    const later = window.setTimeout;
+    const clear = window.clearTimeout;
+    let last = 0;
+    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
+      if (ms !== held) return later(() => run(...args), ms);
+      last -= 1;
+      waiting.set(last, () => run(...args));
+      return last;
+    };
+    win.clearTimeout = (/** @type {number | undefined} */ id) => { if (!waiting.delete(Number(id))) clear(id); };
+    win.__runTimers = () => { const due = [...waiting.values()]; waiting.clear(); for (const run of due) run(); return due.length; };
+  }, length);
+  return async () => Number(await tab.page.evaluate('window.__runTimers()'));
+}
 
 const SIDEBAR = '.nav-sidebar [data-route]';
 const TABBAR = '.nav-bottom [data-route]';
@@ -125,6 +152,8 @@ test('4a: the sheet of the page stands before the page draws, and the one left b
 // Replaces: health-nav "Keyboard-Shortcut g h".
 test('4a: the key chords lead to their pages, and a field keeps its keys', async () => {
   const tab = await app();
+  // A chord waits one second for its next key.
+  await holdTimers(tab, 1000);
   await tab.load('/notes');
   await tab.press('g', 't');
   await tab.arrived('/tasks');
@@ -427,6 +456,8 @@ test('4c: Ctrl+K opens the search once, Escape closes it and gives the focus bac
 //   search-palette "Palette: Kacheln ..." (places before data).
 test('4c: the search finds a page, asks the server for data, leads there, and remembers the place', async () => {
   const tab = await app();
+  // The search asks 300 ms after the last key.
+  const ask = await holdTimers(tab, 300);
   await tab.load('/notes');
   tab.stub('GET', '/api/v1/search', { tasks: [], events: [], notes: [], contacts: [], recipes: [] });
   await openPalette(tab);
@@ -434,6 +465,7 @@ test('4c: the search finds a page, asks the server for data, leads there, and re
   const answered = tab.page.waitForResponse((res) => res.url().includes('/api/v1/search'));
   await tab.page.keyboard.type('Inventar');
   await tab.until('[...document.querySelectorAll("#search-results .search-result__title")].some((e) => e.textContent.trim() === "Inventar")', 'the page as a hit');
+  assert.ok(await ask() > 0, 'the case is real: the search waits after a key');
   await answered;
   const asked = tab.takeRequests().filter((r) => r.includes('/search'));
   assert.deepEqual(asked, ['GET /api/v1/search?q=Inventar'], 'one request for the whole word');
@@ -490,9 +522,9 @@ test('4c: a new page starts at its top with the focus on the content, the way ba
   assert.equal(await tab.page.evaluate(() => document.activeElement?.id), 'main-content');
   const scroller = '(() => { const main = document.querySelector("main#main-content"); return [main, ...main.querySelectorAll("*"), document.scrollingElement].filter((el) => el.scrollHeight > el.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(el).overflowY) || el === document.scrollingElement && el.scrollHeight > el.clientHeight + 200)[0]; })()';
   assert.ok(await tab.page.evaluate(`Boolean(${scroller})`), 'the notes page is long enough to scroll');
-  await tab.page.evaluate(`(${scroller}).scrollTop = 180`);
+  // The router notes the place on the scroll event (captured on the document, so before this one).
+  await tab.page.evaluate(`new Promise((done) => { const port = ${scroller}; port.addEventListener('scroll', done, { once: true }); port.scrollTop = 180; }).then(() => {})`);
   await tab.until(`Math.abs((${scroller}).scrollTop - 180) < 2`, 'the scrolled notes page');
-  await tab.page.evaluate('new Promise((r) => setTimeout(r, 250))');
   await tab.go('/housekeeping');
   // Here `main` itself scrolls and survives the change of page.
   await tab.page.evaluate('document.querySelector("main#main-content").scrollTop = 150');
@@ -548,6 +580,35 @@ const PLAN_RETRY = '.schedule-body .empty-state[role="alert"] .empty-state__cta'
 /** The shift plan with its tab, no longer the error in its place. */
 const PLAN = '.schedule-page .schedule-body:not(:has(.empty-state[role="alert"]))';
 
+/** Holds the answers of these addresses in the page until `__letGo()` or `__letAllGo()`; `__asked` names them. */
+async function holdAnswers(/** @type {Awaited<ReturnType<typeof app>>} */ tab, /** @type {string[]} */ prefixes) {
+  await tab.page.evaluate((starts) => {
+    const w = /** @type {any} */ (window);
+    const real = window.fetch;
+    w.__held = [];
+    w.__asked = [];
+    w.__letGo = () => Promise.allSettled(w.__held.splice(0).map((/** @type {() => Promise<unknown>} */ go) => go()));
+    // An answer can lead to the next question: until nothing is held any more, and then a while.
+    w.__letAllGo = async () => {
+      for (let quiet = 0; quiet < 3; quiet += 1) {
+        if (w.__held.length) { await w.__letGo(); quiet = 0; }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    };
+    window.fetch = (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!starts.some((prefix) => url.includes(prefix))) return real(input, init);
+      w.__asked.push(url.replace(/^.*\/api\/v1/, ''));
+      // Asked at once, only the answer is held: letting go does not wait for the network.
+      const answer = real(input, init);
+      answer.catch(() => {});
+      return new Promise((resolve, reject) => {
+        w.__held.push(() => answer.then(resolve, reject));
+      });
+    };
+  }, prefixes);
+}
+
 // Health and the shift plan write their address once their answers are in: a shorter or an old
 // one becomes the one of the open area. The answers come here while the next page is on its way:
 // the address is its own already, the page left behind still stands. Once that one is emptied,
@@ -575,31 +636,7 @@ for (const { path, holds, frame, when } of [
       tab.takeErrors();
       tab.stub('GET', TYPES, types);
     }
-    await tab.page.evaluate((prefixes) => {
-      const w = /** @type {any} */ (window);
-      const real = window.fetch;
-      w.__held = [];
-      w.__asked = [];
-      w.__letGo = () => Promise.allSettled(w.__held.splice(0).map((/** @type {() => Promise<unknown>} */ go) => go()));
-      // An answer can lead to the next question: until nothing is held any more, and then a while.
-      w.__letAllGo = async () => {
-        for (let quiet = 0; quiet < 3; quiet += 1) {
-          if (w.__held.length) { await w.__letGo(); quiet = 0; }
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-      };
-      window.fetch = (input, init) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (!prefixes.some((prefix) => url.includes(prefix))) return real(input, init);
-        w.__asked.push(url.replace(/^.*\/api\/v1/, ''));
-        // Asked at once, only the answer is held: letting go does not wait for the network.
-        const answer = real(input, init);
-        answer.catch(() => {});
-        return new Promise((resolve, reject) => {
-          w.__held.push(() => answer.then(resolve, reject));
-        });
-      };
-    }, holds);
+    await holdAnswers(tab, holds);
     if (retry) await tab.page.click(PLAN_RETRY);
     else await tab.page.evaluate((to) => { void (/** @type {any} */ (window)).yuvomi.navigate(to); }, path);
     await tab.until('window.__held.length > 0', `${path} to wait for its data`);
@@ -624,6 +661,32 @@ for (const { path, holds, frame, when } of [
     }
   });
 }
+
+// The router empties the page left behind only with the swap. Until then it is on screen, and
+// the next address stands above it.
+test('4c: the shift plan, left before its load fails, shows no error on the way to the next page', async () => {
+  const tab = await app();
+  await tab.load('/notes');
+  const TYPES = '/api/v1/schedule/shift-types';
+  tab.stub('GET', TYPES, { error: 'no' }, 500);
+  await holdAnswers(tab, ['/api/v1/schedule/']);
+  await tab.page.evaluate(() => { void (/** @type {any} */ (window)).yuvomi.navigate('/schedule'); });
+  await tab.until('window.__held.length > 0', 'the shift plan to wait for its data');
+  const asked = /** @type {string[]} */ (await tab.page.evaluate('window.__asked'));
+  assert.ok(asked.includes('/schedule/shift-types'), 'the case is real: the answer that fails is one of them');
+  await tab.page.emulateNetworkConditions({ latency: 1000, download: -1, upload: -1 });
+  await tab.page.evaluate(() => {
+    const w = /** @type {any} */ (window);
+    w.__left = document.querySelector('main#main-content')?.lastElementChild;
+    void w.yuvomi.navigate('/shopping');
+  });
+  await tab.until('location.pathname === "/shopping"', 'the address of the next page');
+  await tab.page.evaluate('window.__letAllGo()');
+  assert.match(tab.takeErrors().join(), /status of 500/, 'the case is real: the load has failed');
+  assert.deepEqual(await tab.page.evaluate('({ stands: window.__left.isConnected, drawn: window.__left.textContent.trim() })'), { stands: true, drawn: '' });
+  await tab.page.emulateNetworkConditions(null);
+  await tab.until('document.querySelector(".shopping-page")', 'the next page');
+});
 
 // Replaces: frontend-audit "ein AbortController je Seitenaufbau ... (#976)".
 // In part: unknown-route "ein Seitenabbruch ..." (the end, not its reason).
@@ -795,7 +858,7 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
 
 /**
  * Puts the shell's own request for the counts into the hand of the case. On the overview the
- * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.js,
+ * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.ts,
  * refreshModuleCountsUnlessPageProvides). The page hands its answer over once the weather and
  * the preferences are there too; on a slow runner that took longer, and the shell asked a
  * second time, as it should (main and #3491 red, 22 Dec 2026). So this timer waits for
@@ -804,17 +867,8 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
  * @param {{ holdAnswer?: boolean }} [opts] `holdAnswer`: the first /dashboard, the one of the page, gets no answer
  */
 async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
+  const run = await holdTimers(tab, 1500);
   await tab.page.evaluateOnNewDocument((hold) => {
-    const win = /** @type {any} */ (window);
-    /** @type {Array<() => void>} */
-    const waiting = [];
-    const later = window.setTimeout;
-    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
-      if (ms !== 1500) return later(() => run(...args), ms);
-      waiting.push(() => run(...args));
-      return 0;
-    };
-    win.__runFallback = () => { const due = waiting.splice(0); for (const run of due) run(); return due.length; };
     if (!hold) return;
     const real = window.fetch;
     let first = true;
@@ -828,8 +882,7 @@ async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
   }, holdAnswer);
   /** Lets the shell look now, and gives a request time to leave. */
   return async function fallback() {
-    const due = await tab.page.evaluate('window.__runFallback()');
-    assert.ok(Number(due) > 0, 'the case is real: the shell had set its timer');
+    assert.ok(await run() > 0, 'the case is real: the shell had set its timer');
     await tab.page.evaluate('new Promise((r) => setTimeout(r, 300))');
   };
 }
@@ -866,3 +919,361 @@ test('4d: an overview without an answer leaves the shell to ask for its counts i
   await fallback();
   assert.equal(countsAsked(tab.takeRequests()), 1, 'now the shell asks, once');
 });
+
+// ---------------------------------------------------------------------------
+// One document belongs to one account: another one starts with a fresh page load
+// ---------------------------------------------------------------------------
+
+const LOGOUT = '.nav-account__logout';
+
+/** Another member of the household, as the server answers for it. */
+const OTHER = { id: 9902, username: 'bea', display_name: 'Bea Muster', role: 'member', access_scope: 'household' };
+
+/** @param {Awaited<ReturnType<typeof app>>} tab @param {string} path */
+const answerOf = (tab, path) => tab.page.evaluate(async (p) => (await fetch(`/api/v1${p}`)).json(), path);
+
+/**
+ * A tab of the signed-in account on the overview, marked so that a fresh load shows. The sessions
+ * are stubs: the one of the suite lives on.
+ */
+async function sharedTab() {
+  const tab = await app();
+  // The tour would open over the overview.
+  await tab.page.evaluateOnNewDocument(() => { try { localStorage.setItem('yuvomi-onboarded', '1'); } catch { /* opaque origin */ } });
+  await tab.load('/');
+  const me = await answerOf(tab, '/auth/me');
+  await mark(tab);
+  return { tab, me };
+}
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+const mark = (tab) => tab.page.evaluate(() => { /** @type {any} */ (window).__sameDocument = true; });
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+const sameDocument = (tab) => tab.page.evaluate(() => /** @type {any} */ (window).__sameDocument === true);
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+function noSession(tab) {
+  tab.stub('GET', '/api/v1/auth/me', { error: 'Not authenticated.', code: 401 }, 401);
+}
+
+/** The form of the sign-in page stands. @param {Awaited<ReturnType<typeof app>>} tab */
+async function onSignIn(tab) {
+  await tab.until("location.pathname === '/login' && document.querySelector('#username')?.checkVisibility()", 'the sign-in page');
+}
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+async function signOut(tab) {
+  tab.stub('POST', '/api/v1/auth/logout', { ok: true });
+  await tab.page.waitForSelector('.nav-sidebar__account-trigger', { visible: true });
+  await tab.page.click('.nav-sidebar__account-trigger');
+  await tab.page.waitForSelector(LOGOUT, { visible: true });
+  await tab.page.click(LOGOUT);
+  await tab.until(`document.querySelector('${DIALOG}')`, 'the question');
+  noSession(tab);
+  await clickPastDeadTime(tab.page, `${DIALOG} #confirm-modal-ok`);
+  await onSignIn(tab);
+}
+
+/** The session ends by itself: the next request of the page is refused. @param {Awaited<ReturnType<typeof app>>} tab */
+async function sessionEnds(tab) {
+  noSession(tab);
+  tab.stub('GET', '/api/v1/notes', { error: 'Not authenticated.', code: 401 }, 401);
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/notes'); });
+  await onSignIn(tab);
+  tab.takeErrors(); // the refused request, as the browser logs it
+  tab.stub('GET', '/api/v1/notes', { data: [] }); // refused once, not for whoever signs in next
+}
+
+/**
+ * Whose session the server knows from here on.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {any} me the answer of `/auth/me` @param {object} [user]
+ */
+function sessionOf(tab, me, user) {
+  const answer = user ? { ...me, user: { ...me.user, ...user } } : me;
+  tab.stub('GET', '/api/v1/auth/me', answer);
+  tab.stub('POST', '/api/v1/auth/login', answer);
+  return answer;
+}
+
+/** Types name and password. @param {Awaited<ReturnType<typeof app>>} tab */
+async function fillIn(tab) {
+  await tab.page.waitForSelector('#username', { visible: true });
+  await tab.page.type('#username', 'bea');
+  await tab.page.type('#password', 'a-password');
+}
+
+/** Types name and password and sends the form. @param {Awaited<ReturnType<typeof app>>} tab */
+async function signIn(tab) {
+  await fillIn(tab);
+  await tab.page.keyboard.press('Enter');
+}
+
+/**
+ * Where a button stands. Asked before the form is sent: while a document is on its way, the browser
+ * answers no question about the page, but clicks and keys still reach it.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {string} selector
+ */
+const centre = (tab, selector) => tab.page.$eval(selector, (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+
+/** The text of the page. @param {Awaited<ReturnType<typeof app>>} tab */
+const pageText = (tab) => tab.page.$eval('main#main-content', (main) => main.textContent ?? '');
+
+/** The two pages that write a late answer into what is on screen: what they ask, and one value per account. */
+const LATE_PAGES = [
+  {
+    path: '/health', asks: '/health/vitals', texts: ['95,5', '72,5'],
+    /** @param {any} real @param {number} which */
+    body: (real, which) => ({ ...real, data: [{ ...real.data.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] }),
+  },
+  {
+    path: '/contacts', asks: '/contacts', texts: ['Adawert', 'Beawert'],
+    /** @param {any} real @param {number} which */
+    body: (real, which) => ({ ...real, data: [{ ...real.data[0], id: 9000 + which, has_photo: false, family_avatar_data: null, name: ['Adawert', 'Beawert'][which], first_name: '', last_name: ['Adawert', 'Beawert'][which] }] }),
+  },
+];
+
+for (const { path, asks, texts, body } of LATE_PAGES) {
+  test(`account: what was still loading on ${path} for one account never shows for the next`, async () => {
+    const { tab, me } = await sharedTab();
+    const real = await answerOf(tab, asks);
+    // Contacts opens the first one beside the list on a wide screen, and asks for it by itself.
+    for (const which of [0, 1]) tab.stub('GET', `/api/v1${asks}/${9000 + which}`, { data: body(real, which).data[0] });
+    const first = tab.hold('GET', `/api/v1${asks}`);
+    await tab.page.evaluate((target) => { void /** @type {any} */ (window).yuvomi.navigate(target); }, path);
+    await tab.until(`location.pathname === ${JSON.stringify(path)}`, `the address ${path}`);
+    for (let i = 0; i < 100 && !first.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.ok(first.asked() > 0, 'the page of the first account asks');
+    await signOut(tab);
+    sessionOf(tab, me, OTHER);
+    const second = tab.hold('GET', `/api/v1${asks}`);
+    await signIn(tab);
+    // The address is '/' before the load begins, with the sign-in page still in sight: until the
+    // document has changed, that counts as an arrival.
+    await tab.until('!window.__sameDocument', 'a fresh load');
+    await tab.arrived('/');
+    await tab.page.evaluate((target) => { void /** @type {any} */ (window).yuvomi.navigate(target); }, path);
+    await tab.until(`location.pathname === ${JSON.stringify(path)}`, `the address ${path}`);
+    for (let i = 0; i < 100 && !second.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.ok(second.asked() > 0, 'the page of the second account asks');
+    await second.answer(body(real, 1));
+    await tab.until(`document.querySelector('main#main-content')?.textContent.includes(${JSON.stringify(texts[1])})`, 'the value of the second account');
+    // Asked in the document of the first account: a fresh load cancelled it, nobody takes it.
+    await first.answer(body(real, 0));
+    await new Promise((r) => { setTimeout(r, 500); });
+    const text = await pageText(tab);
+    assert.ok(!text.includes(texts[0]), 'nothing of the first account');
+    assert.ok(text.includes(texts[1]), 'the second account keeps its own');
+  });
+}
+
+for (const [way, leave, before] of /** @type {const} */ ([['signing out', signOut, '/'], ['the end of the session', sessionEnds, '/notes']])) {
+  test(`account: after ${way} another account starts with a fresh load, the same one does not`, async () => {
+    const { tab, me } = await sharedTab();
+    await leave(tab);
+    sessionOf(tab, me);
+    await signIn(tab);
+    await tab.arrived('/');
+    assert.equal(await sameDocument(tab), true, 'the same account goes on in the page it had');
+    await leave(tab);
+    sessionOf(tab, me, OTHER);
+    await signIn(tab);
+    await tab.until('!window.__sameDocument', 'a fresh load');
+    await tab.arrived('/');
+    assert.ok((await tab.read('.nav-sidebar__account-trigger')).some((el) => /Bea Muster/.test(`${el.text} ${el.label}`)), 'the account row names the new account');
+    // The addresses of the first account are still behind Back. They belong to the new document as
+    // well: no browser brings the old one back from its cache.
+    await mark(tab);
+    await tab.page.goBack();
+    await tab.arrived(before);
+    assert.equal(await sameDocument(tab), true, 'Back stays in the new document');
+    assert.ok((await tab.read('.nav-sidebar__account-trigger')).some((el) => /Bea Muster/.test(`${el.text} ${el.label}`)), 'Back stays with the new account');
+  });
+}
+
+test('account: signed in elsewhere as another account, the tab left on the sign-in page starts afresh', async () => {
+  const { tab, me } = await sharedTab();
+  await sessionEnds(tab);
+  sessionOf(tab, me, OTHER);
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/tasks'); });
+  await tab.until('!window.__sameDocument', 'a fresh load');
+  await tab.arrived('/tasks');
+});
+
+test('account: the first sign-in of a page loads nothing twice', async () => {
+  const { tab, me } = await sharedTab();
+  noSession(tab);
+  await tab.load('/login');
+  await mark(tab);
+  sessionOf(tab, me, OTHER);
+  await signIn(tab);
+  await tab.arrived('/');
+  assert.equal(await sameDocument(tab), true);
+});
+
+test('account: a start from the stored state of one account gives way to the session of another', async () => {
+  const { tab, me } = await sharedTab();
+  const dialogs = /** @type {string[]} */ ([]);
+  tab.page.on('dialog', (dialog) => { dialogs.push(dialog.type()); void dialog.accept(); });
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  await tab.load('/settings/personal/account?from=menu');
+  await mark(tab);
+  // Unsaved input of the first account: neither kept nor asked about.
+  const field = 'main#main-content form input[type="text"]:not([readonly]):not([disabled])';
+  await tab.page.waitForSelector(field, { visible: true });
+  await tab.page.type(field, 'x');
+  sessionOf(tab, me, OTHER);
+  await tab.page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+  await tab.until('!window.__sameDocument', 'a fresh load');
+  await tab.arrived('/settings/personal/account');
+  assert.equal(await tab.page.evaluate('location.search'), '?from=menu', 'the address keeps its query');
+  assert.deepEqual(dialogs, [], 'no question of the browser');
+});
+
+/**
+ * A page of the first account from the stored state, and the moment before the fresh load stands
+ * still once another account is confirmed: the offline cache hangs and its deadline waits for the
+ * case. The page still answers then, which it does not while the new document is on its way.
+ * @param {string} path
+ */
+async function heldHandover(path) {
+  const { tab, me } = await sharedTab();
+  const asked = /** @type {string[]} */ ([]);
+  tab.page.on('dialog', (dialog) => { asked.push(dialog.type()); void dialog.accept(); });
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  await tab.page.evaluateOnNewDocument(() => { CacheStorage.prototype.keys = () => new Promise(() => {}); });
+  const deadline = await holdTimers(tab, 2000);
+  await tab.load(path);
+  await mark(tab);
+  return {
+    tab,
+    async confirmOther() {
+      sessionOf(tab, me, OTHER);
+      await tab.page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+      await tab.until('document.querySelector("#app").inert', 'the old page gives way');
+    },
+    openLayers: () => tab.page.$$eval('dialog[open], [popover]:popover-open', (all) => all.length),
+    /** @param {string} lands */
+    async finish(lands) {
+      await deadline();
+      await tab.until('!window.__sameDocument', 'a fresh load');
+      await tab.arrived(lands);
+      assert.deepEqual(asked, [], 'no question of the browser');
+    },
+  };
+}
+
+test('account: a dialog the first account left open is gone before the next one could save it', async () => {
+  const { tab, confirmOther, openLayers, finish } = await heldHandover('/notes');
+  tab.stub('POST', '/api/v1/notes', { data: { id: 9001 } }, 201);
+  await tab.press('n');
+  const title = `${DIALOG} #note-title`;
+  await tab.page.waitForSelector(title, { visible: true });
+  await tab.page.type(`${DIALOG} #note-content`, 'Adawert');
+  await tab.page.type(title, 'Adawert');
+  const save = await centre(tab, `${DIALOG} #note-modal-save`);
+  await confirmOther();
+  tab.takeRequests();
+  const left = await openLayers();
+  await tab.page.keyboard.press('Enter');
+  await tab.page.mouse.click(save.x, save.y);
+  await new Promise((r) => { setTimeout(r, 200); });
+  const sent = tab.takeRequests().filter((r) => !r.startsWith('GET '));
+  assert.deepEqual({ left, sent }, { left: 0, sent: [] }, 'nothing open is left, neither click nor Enter saves');
+  await finish('/notes');
+});
+
+test('account: a dialog the first account was still waiting for never opens', async () => {
+  const { tab, confirmOther, openLayers, finish } = await heldHandover('/');
+  const categories = tab.hold('GET', '/api/v1/notes/categories');
+  await tab.page.click('#fab-main');
+  await tab.page.waitForSelector('[data-new-route="/notes"]', { visible: true });
+  await tab.page.click('[data-new-route="/notes"]');
+  for (let i = 0; i < 100 && !categories.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+  assert.ok(categories.asked() > 0, 'the dialog waits for its answer');
+  await confirmOther();
+  assert.ok(await categories.answer({ data: [], meta: {} }) > 0, 'the old page still takes the answer');
+  await new Promise((r) => { setTimeout(r, 500); });
+  assert.equal(await openLayers(), 0);
+  await finish('/');
+});
+
+test('account: a page the first account was on the way to is not drawn any more', async () => {
+  const { tab, confirmOther, finish } = await heldHandover('/notes');
+  const style = tab.hold('GET', '/styles/contacts.css');
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/contacts'); });
+  for (let i = 0; i < 100 && !style.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+  assert.ok(style.asked() > 0, 'the page is loading');
+  await confirmOther();
+  await style.pass();
+  await new Promise((r) => { setTimeout(r, 500); });
+  assert.equal(await tab.page.$eval('#app', (el) => el.children.length), 0, 'nothing of the first account comes back');
+  await finish('/contacts');
+});
+
+/** The three ways to sign in on the page; `go` sends, and returns where its button stands. */
+const WAYS = [
+  {
+    name: 'password', sends: '/api/v1/auth/login',
+    /** @param {Awaited<ReturnType<typeof app>>} tab */
+    async go(tab) {
+      await fillIn(tab);
+      const at = await centre(tab, '#auth-btn');
+      await tab.page.keyboard.press('Enter');
+      return at;
+    },
+  },
+  {
+    name: 'second factor', sends: '/api/v1/auth/2fa/verify',
+    /** @param {Awaited<ReturnType<typeof app>>} tab @param {object} answer */
+    async go(tab, answer) {
+      tab.stub('POST', '/api/v1/auth/login', { twoFactorRequired: true, recoveryAvailable: false });
+      tab.stub('POST', '/api/v1/auth/2fa/verify', answer);
+      await signIn(tab);
+      await tab.page.waitForSelector('#two-factor-code');
+      await tab.page.type('#two-factor-code', '123456');
+      const at = await centre(tab, '#two-factor-btn');
+      await tab.page.keyboard.press('Enter');
+      return at;
+    },
+  },
+  {
+    name: 'passkey', sends: '/api/v1/auth/passkeys/login/verify',
+    /** @param {Awaited<ReturnType<typeof app>>} tab @param {object} answer */
+    async go(tab, answer) {
+      tab.stub('POST', '/api/v1/auth/passkeys/login/options', { data: { challenge: 'AAAA' } });
+      tab.stub('POST', '/api/v1/auth/passkeys/login/verify', answer);
+      await tab.page.evaluate(() => {
+        const bytes = new Uint8Array([1]).buffer;
+        navigator.credentials.get = async () => /** @type {any} */ ({
+          id: 'AQ', rawId: bytes, type: 'public-key', getClientExtensionResults: () => ({}),
+          response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: null },
+        });
+      });
+      await tab.page.waitForSelector('#passkey-login:not([disabled])', { visible: true });
+      const at = await centre(tab, '#passkey-login');
+      await tab.page.click('#passkey-login');
+      return at;
+    },
+  },
+];
+
+for (const { name, sends, go } of WAYS) {
+  test(`account: until the fresh page stands, the sign-in page sends nothing again (${name})`, async () => {
+    const { tab, me } = await sharedTab();
+    if (name === 'passkey') tab.stub('GET', '/api/v1/auth/passkeys/config', { data: { enabled: true, login_enabled: true } });
+    await signOut(tab);
+    const answer = sessionOf(tab, me, OTHER);
+    const page = tab.hold('GET', '/');
+    const at = await go(tab, answer);
+    for (let i = 0; i < 100 && !page.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.equal(page.asked(), 1, 'the fresh page is asked for');
+    tab.takeRequests();
+    await tab.page.mouse.click(at.x, at.y);
+    await tab.page.keyboard.press('Enter');
+    await new Promise((r) => { setTimeout(r, 200); });
+    assert.deepEqual(tab.takeRequests().filter((r) => r === `POST ${sends}` || r.startsWith('POST /api/v1/auth/')), [], 'neither click nor Enter sends');
+    await page.pass();
+    await tab.until('!window.__sameDocument', 'the fresh page');
+    await tab.arrived('/');
+  });
+}

@@ -20,7 +20,7 @@ import { reportError } from '../errors.ts';
 
 export function openMealPlanImport(container: HTMLElement) {
   if (!state.activeListId) return;
-  // Zweite Linie hinter dem Menue (Regel 2 in utils/module-access.js).
+  // Zweite Linie hinter dem Menue (Regel 2 in utils/module-access.ts).
   if (!mayImportMealPlan(state.activeListId!)) return;
   const today = todayKey();
   const defaultTo = addLocalDays(today, 6);

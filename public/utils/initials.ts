@@ -92,7 +92,7 @@
  *
  * WOHER DER HELFER DEN HAUSHALT KENNT. Aus jeder Auth-Antwort
  * (`initialsRoster` an /auth/me und /auth/login, api.js), wie die
- * Haushaltsgroesse in utils/household.js - und NICHT als Parameter: die
+ * Haushaltsgroesse in utils/household.ts - und NICHT als Parameter: die
  * meisten Aufrufer haben nur einen Namen in der Hand (eine Kontaktzeile, eine
  * Punktestandszeile, die Kontozeile der Seitenleiste), und ein Aufrufer ohne
  * Liste zeigte still "LJ", wo der Nachbar "LI" zeigt. Gesucht wird ueber den

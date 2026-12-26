@@ -294,6 +294,32 @@ test('localEventToGoogle: all-day-Event bleibt ohne timeZone (reines DATE)', () 
   assertEqual(g.start.date, '2026-06-03');
 });
 
+// #3409: ein PATCH fasst nur die Felder an, die im Body stehen - ein Umschalten
+// von ganztaegig auf getimt (oder zurueck) muss das jeweils andere Feld
+// EXPLIZIT auf null setzen, sonst behaelt Google sein altes start.date neben
+// dem neuen start.dateTime und lehnt die Mischung als "Invalid start time." ab.
+test('localEventToGoogle: getimtes Event loescht start/end.date explizit (#3409, Wechsel von ganztaegig)', () => {
+  const g = /** @type {any} */ (localEventToGoogle(db, {
+    title: 'Jetzt getimt', all_day: 0,
+    start_datetime: '2026-06-05T19:00', end_datetime: '2026-06-05T20:00',
+    recurrence_rule: null,
+  }));
+  assertEqual(g.start.date, null, 'start.date muss explizit null sein, nicht nur fehlen');
+  assertEqual(g.end.date, null);
+  assert(!!g.start.dateTime, 'start.dateTime gesetzt');
+});
+
+test('localEventToGoogle: ganztaegiges Event loescht start/end.dateTime explizit (#3409, Wechsel von getimt)', () => {
+  const g = /** @type {any} */ (localEventToGoogle(db, {
+    title: 'Jetzt ganztaegig', all_day: 1,
+    start_datetime: '2026-06-05', end_datetime: '2026-06-06',
+    recurrence_rule: null,
+  }));
+  assertEqual(g.start.dateTime, null, 'start.dateTime muss explizit null sein, nicht nur fehlen');
+  assertEqual(g.end.dateTime, null);
+  assert(!!g.start.date, 'start.date gesetzt');
+});
+
 // Ohne Verbindung (null) faellt householdTimeZone auf die Umgebung zurueck -
 // genau der Rueckfall, den der Google-Outbound nimmt, wenn der Zielkalender
 // keine Zone meldet. Die Einstellung selbst prueft test-household-timezone.js.
@@ -618,6 +644,45 @@ test('Re-Sync mit geändertem Titel kommt weiterhin an', () => {
     'SELECT title FROM calendar_events WHERE external_calendar_id = ?'
   ).get('evt-changed');
   assertEqual(row.title, 'Team-Meeting (verschoben)', 'Titeländerung muss ankommen');
+});
+
+// --------------------------------------------------------
+// Ein scheiternder Upsert wird gemeldet, nicht nur geloggt (#3529)
+//
+// Ohne start_datetime (hier: ein Eintrag ohne start/end) scheitert der INSERT
+// an der NOT-NULL-Spalte - ein realistischer Fall eines kaputten Google-
+// Eintrags, nicht ein künstlich geworfener Fehler. runSync() braucht die ID
+// zurück, um den syncToken dieses Kalenders nicht weiterzurücken (#3529),
+// sonst holt der nächste Lauf dasselbe Event nie wieder.
+// --------------------------------------------------------
+test('upsertGoogleEvents meldet die ID eines Events, dessen Insert scheitert', () => {
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  const broken = { id: 'evt-3529-broken', summary: 'Kaputter Eintrag', status: 'confirmed' };
+  const ok      = { ...gEvent, id: 'evt-3529-ok' };
+
+  /** @type {string[]} */
+  const errors = [];
+  const realError = console.error;
+  console.error = (...args) => errors.push(args.join(' '));
+  /** @type {{ failedIds: Array<string|undefined> }} */
+  let result;
+  try { result = upsertGoogleEvents(db, [broken, ok], calRefId, '#FF0000', COLOR_MAP); }
+  finally { console.error = realError; }
+
+  assertEqual(result.failedIds.length, 1, 'genau ein Event scheitert');
+  assertEqual(result.failedIds[0], 'evt-3529-broken');
+  assert(errors.some((line) => line.includes('evt-3529-broken')), 'der Fehlschlag bleibt zusätzlich geloggt');
+
+  const okRow = db.prepare('SELECT id FROM calendar_events WHERE external_calendar_id = ?').get('evt-3529-ok');
+  assert(okRow, 'ein anderes Event in derselben Antwort wird trotzdem übernommen');
+  const brokenRow = db.prepare('SELECT id FROM calendar_events WHERE external_calendar_id = ?').get('evt-3529-broken');
+  assertEqual(brokenRow, undefined, 'das kaputte Event selbst steht nicht in der DB');
+});
+
+test('upsertGoogleEvents ohne Fehlschlag meldet eine leere failedIds-Liste', () => {
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  const result = upsertGoogleEvents(db, [{ ...gEvent, id: 'evt-3529-clean' }], calRefId, '#FF0000', COLOR_MAP);
+  assertEqual(result.failedIds.length, 0);
 });
 
 // --------------------------------------------------------

@@ -1,6 +1,6 @@
 /**
  * Test: Kontakte in Liste + Detail (Breitenregel, DESIGN.md)
- * Zweck: Die Kontakte haengen den geteilten Baustein utils/master-detail.js ein.
+ * Zweck: Die Kontakte haengen den geteilten Baustein utils/master-detail.ts ein.
  *        Der Baustein findet seine Zeilen NUR ueber `data-md-id` und fokussiert
  *        bei Pfeiltasten das Element mit `data-md-focus` - fehlt eines, steht
  *        die Detailspalte, aber keine Zeile ist waehlbar. Die Spalte zeigt
@@ -14,7 +14,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -28,6 +27,7 @@ const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../pu
 
 import { pageSource } from './page-files.js';
 import { markupOf, litDocument } from './lit-markup.js';
+const { elementsOf } = /** @type {{ elementsOf: (value: unknown) => any[] }} */ (await import('../public/utils/lit-draw.ts'));
 const { initials } = /** @type {{ initials: (name: string, fallback: string) => string }} */ (await import('../public/utils/initials.ts'));
 
 /**
@@ -42,8 +42,6 @@ const withLitDocument = (fn) => {
   try { return fn(); } finally { Object.defineProperty(globalThis, 'document', /** @type {PropertyDescriptor} */ (own)); }
 };
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-
 const KONTAKT = {
   id: 42, name: 'Dr. Anna Weber', category: 'doctor', phone: '+49 231 4452210',
   email: 'praxis@example.org', address: 'Buergerstrasse 12, Dortmund',
@@ -57,7 +55,7 @@ test('jede Kontaktzeile ist fuer den Baustein waehlbar (data-md-id) und fokussie
   const html = markupOf(contacts.renderContactItem(KONTAKT));
   const row = html.match(/<div class="list-row[^"]*contact-item"[^>]*>/)?.[0];
   assert.ok(row, 'Zeile nicht gefunden - der Test liest das Markup nicht mehr');
-  assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.js');
+  assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.ts');
   const main = html.match(/<button[^>]*class="contact-item__open[^>]*>/)?.[0];
   assert.ok(main, 'Hauptknopf nicht gefunden');
   assert.match(main, /\bdata-md-focus\b/, 'der Hauptknopf ist das Fokusziel der Pfeiltasten');
@@ -95,10 +93,11 @@ test('ein Foto, das nicht laedt, gibt die Initialen frei, in Zeile und Karte', (
   img.dispatchEvent({ type: 'error' });
   assert.ok(img.hidden, 'ein Foto, das nicht laedt, tritt zurueck und zeigt die Initialen');
 
-  const row = markupOf(contacts.renderContactItem(mitFoto));
-  const rowDisc = row.match(/<span class="contact-item__icon[^"]*contact-item__icon--photo[^"]*"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? '';
-  assert.match(rowDisc, /<img [^>]*src="\/api\/v1\/contacts\/42\/photo"/, 'auch die Zeile zeigt das Foto');
-  assert.equal(rowDisc.replace(/<[^>]+>/g, '').trim(), initials(KONTAKT.name, '?'), 'und hat die Initialen darunter');
+  const [row] = elementsOf(contacts.renderContactItem(mitFoto));
+  const rowDisc = row.querySelector('.contact-item__icon--photo');
+  assert.ok(rowDisc, 'Scheibe der Zeile nicht gefunden');
+  assert.equal(rowDisc.querySelector('img')?.getAttribute('src'), '/api/v1/contacts/42/photo', 'auch die Zeile zeigt das Foto');
+  assert.equal(rowDisc.textContent.trim(), initials(KONTAKT.name, '?'), 'und hat die Initialen darunter');
 }));
 
 test('die Karte der Spalte bietet nur an, was der Kontakt hat, und setzt Daten als Text', () => withLitDocument(() => {
@@ -153,87 +152,13 @@ test('das mobile Blatt bekommt dieselbe Karte mit Schnellaktionen wie die Spalte
     'ohne offenes Blatt haengt sie nirgends');
 }));
 
-test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fremdes bleibt', async () => {
-  // Deep-Link unter der Schwelle oeffnet das Blatt; wird das Fenster breiter,
-  // zeichnet der Baustein dieselbe Auswahl in die Spalte. Ohne Abgleich stand
-  // das Detail doppelt da, und das Overlay blockierte die breite Ansicht.
-  const dv = await import('../public/components/detail-view.js');
-  let sheet = null;
-  let closes = 0;
-  globalThis.__openModal = (o) => { sheet = o; };
-  globalThis.__closeModal = () => { closes += 1; const s = sheet; sheet = null; s?.onClose?.(); };
-  const pane = () => globalThis.document.createElement('div');
-  try {
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [] });
-    assert.ok(sheet, 'unter der Schwelle: ein Blatt');
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    assert.equal(closes, 1, 'dieselbe Auswahl in der Spalte: das Blatt geht zu');
-
-    dv.openDetailView({ title: 'Ben', key: 'contact:7', sections: [] });
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    assert.equal(closes, 1, 'ein Blatt eines ANDEREN Eintrags bleibt stehen');
-    globalThis.__closeModal();
-
-    dv.openDetailView({ title: 'Termin', sections: [] });
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    assert.equal(closes, 2, 'ein Blatt ohne Schluessel (fremdes Modul) bleibt stehen');
-    globalThis.__closeModal();
-
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [] });
-    sheet.onClose(); // X, Escape oder ein fremdes Modal hat es schon ersetzt
-    sheet = { title: 'Fremd' };
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    assert.equal(closes, 3, 'ist das Blatt schon zu, schliesst die Spalte kein fremdes Modal');
-  } finally {
-    delete globalThis.__openModal;
-    delete globalThis.__closeModal;
-  }
+// Dass beim Befoerdern genau das Blatt des Eintrags zugeht, misst test:detail-view-browser.
+test('die Leseansichten mit Blatt und Spalte nennen ihren Eintrag', () => {
   // Die Leseansichten mit Blatt UND Spalte nennen ihren Schluessel; die der
-  // Kontakte misst test:contacts-page am Tipp auf die Zeile.
-  for (const [file, pattern] of [
-    ['../public/components/task-detail.js', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
-    ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
-  ]) {
-    assert.match(file === 'inventory' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
-  }
+  // Kontakte misst test:contacts-page am Tipp auf die Zeile, die der Aufgaben
+  // test:tasks-split.
+  assert.match(pageSource('inventory'), /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/, 'die Leseansicht nennt ihren Eintrag (key)');
 });
-
-test('in die Spalte befoerdert, aber das Verwerfen abgelehnt: das Blatt bleibt verfolgt', async () => {
-  // Ungespeicherte Aenderungen im Blatt: closeModal() fragt, und wer „nicht
-  // verwerfen" sagt, behaelt das Blatt. Wurde es dabei schon vergessen, schloss
-  // die naechste Befoerderung es nie mehr - es stand ungefuehrt ueber der Spalte.
-  const dv = await import('../public/components/detail-view.js');
-  let sheet = null;
-  let answer = false;
-  const asked = [];
-  globalThis.__openModal = (o) => { sheet = o; };
-  globalThis.__closeModal = (opts) => {
-    asked.push(opts?.force ?? false);
-    if (!answer) return false;
-    const s = sheet; sheet = null; s?.onClose?.();
-    return true;
-  };
-  const pane = () => globalThis.document.createElement('div');
-  try {
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [] });
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    await new Promise((r) => setTimeout(r, 0));
-    assert.deepEqual(asked, [false], 'gefragt wird, nicht erzwungen - ungespeicherte Aenderungen zaehlen');
-    assert.ok(sheet, 'abgelehnt: das Blatt steht noch');
-    answer = true;
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    await new Promise((r) => setTimeout(r, 0));
-    assert.equal(asked.length, 2, 'die naechste Befoerderung fragt erneut - das Blatt ist noch verfolgt');
-    assert.equal(sheet, null, 'diesmal geht es zu');
-    dv.openDetailView({ title: 'Anna', key: 'contact:42', sections: [], pane: pane() });
-    await new Promise((r) => setTimeout(r, 0));
-    assert.equal(asked.length, 2, 'danach ist nichts mehr zu schliessen');
-  } finally {
-    delete globalThis.__openModal;
-    delete globalThis.__closeModal;
-  }
-});
-
 
 // ── R10 L8: Kontaktfilter am Desktop ──────────────────────────────────────
 
@@ -360,7 +285,7 @@ test('Neuer Kontakt ist nicht als „Arzt" vorbelegt: aktive Filterkategorie, so
 // weil nur er das abgewiesene Feld nannte. Jetzt nennt der Server den Fall
 // (`reason`, `params.limit`, server/routes/contacts.js), und der Satz der App
 // nennt Feld und Grenze. Gemessen wird am echten Aufrufer mit der echten
-// Zuordnung (utils/friendly-error.js).
+// Zuordnung (utils/friendly-error.ts).
 // -------------------------------------------------------------------------
 test('Import-Toast: schlaegt alles fehl, nennt er das Feld als Satz der App, nie den Servertext (#1909)', async () => {
   // Wie der Fehler aus api.js kommt: `message` und `data.error` tragen den Text des Servers.
@@ -500,6 +425,10 @@ test('R22 D7: gleichnamiger Geburtstag - der Kontakt zeigt den Hinweis mit "Verk
 
     setPermissions({ admin: false, modules: { calendar: 'read' }, widgets: {}, capabilities: {} });
     assert.equal(hintOf(SAME), null, 'calendar: read - nichts zu tun, also keine Zeile');
+    setPermissions({ admin: false, modules: { calendar: 'write' }, widgets: {}, capabilities: { calendar_edit_others: 'none' } });
+    assert.equal(hintOf(SAME), null, 'ohne das Recht an Fremdem: wem der Geburtstag gehoert, weiss der Kontakt nicht');
+    const guarded = contacts.renderContactDetail(SAME).find((/** @type {any} */ r) => r?.icon === 'cake' && r.label === 'contacts.birthdayLabel');
+    assert.equal(guarded?.action ?? null, null, 'und kein "Hinzufuegen", das eine zweite Zeile anlegte');
     setPermissions({ admin: false, modules: { calendar: 'write' }, widgets: {}, capabilities: {} });
     yuvomi.isModuleDisabled = (key) => key === 'birthdays';
     assert.equal(hintOf(SAME), null, 'haushaltweit abgeschaltet');

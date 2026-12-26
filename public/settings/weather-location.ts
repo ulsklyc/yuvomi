@@ -1,9 +1,10 @@
 import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
-import { isImeComposing } from '/utils/ux.js';
+import { html, nothing } from 'lit-html';
+import { draw, fieldDefault, type Markup } from '/utils/lit-draw.ts';
+import { isImeComposing } from '/utils/tactile.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { clearFieldError, reportFieldError } from '/components/modal.js';
 
 /**
@@ -19,7 +20,7 @@ export const HOUSEHOLD_WEATHER_SCOPE = 'weather';
 export const PERSONAL_WEATHER_SCOPE = 'pweather';
 
 type WeatherCoord = number | string;
-type WeatherValues = { lat?: WeatherCoord | null; lon?: WeatherCoord | null; city?: string | null; units?: string; auto_locate?: boolean };
+type WeatherValues = { lat?: WeatherCoord | null; lon?: WeatherCoord | null; city?: string | null; units?: string | null; auto_locate?: boolean | null };
 type WeatherPlace = { name: string; admin1?: string | null; admin2?: string | null; country?: string | null; latitude?: number; longitude?: number };
 type WeatherSearchState = { seq: number; controller: AbortController | null };
 // What the search and pick helpers need of their container (a fake in the tests has only these).
@@ -70,7 +71,7 @@ export function weatherPlaceMeta(place: WeatherPlace, places: WeatherPlace[] = [
   return parts.join(', ');
 }
 
-export function weatherLocationFieldsHtml({ scope, values = {}, autoLocateDisabled = false }: { scope: string; values?: WeatherValues; autoLocateDisabled?: boolean }): string {
+export function weatherLocationFields({ scope, values = {}, autoLocateDisabled = false }: { scope: string; values?: WeatherValues; autoLocateDisabled?: boolean }): Markup {
   const units = values.units === 'imperial' ? 'imperial' : 'metric';
   const current = weatherPlaceText(values);
   // PLACE SEARCH BEFORE COORDINATES (R20, Ulas 2026-10-17). Until then the form
@@ -86,27 +87,27 @@ export function weatherLocationFieldsHtml({ scope, values = {}, autoLocateDisabl
   // A FORM DIALECT (R19, settings B7): rows of the group, the auto-locate as a
   // switch row, the locating by button under the group.
   const manualOpen = Boolean(current && !values.city);
-  return `
+  return html`
     <div class="row-carrier settings-group">
-      ${settingRowHtml({
+      ${settingRowTemplate({
         label: t('settings.weatherPlaceLabel'), labelFor: `${scope}-place`,
         description: t('settings.weatherPlaceHint'), descriptionId: `${scope}-place-hint`,
         stacked: true, field: true, className: 'weather-place',
-        control: `
+        control: html`
           <div class="weather-place__search">
             <input class="form-input" type="text" id="${scope}-place" maxlength="100"
               enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
               aria-describedby="${scope}-place-hint ${scope}-place-current"
-              placeholder="${esc(t('settings.weatherPlacePlaceholder'))}">
-            <button type="button" class="btn btn--secondary" id="${scope}-place-btn">${esc(t('settings.weatherPlaceSearch'))}</button>
+              placeholder="${t('settings.weatherPlacePlaceholder')}">
+            <button type="button" class="btn btn--secondary" id="${scope}-place-btn">${t('settings.weatherPlaceSearch')}</button>
           </div>
-          <p class="form-hint weather-place__current" id="${scope}-place-current">${esc(current
+          <p class="form-hint weather-place__current" id="${scope}-place-current">${current
             ? t('settings.weatherPlaceCurrent', { place: current })
-            : t('settings.weatherPlaceNone'))}</p>
-          <ul class="weather-place__results" id="${scope}-place-results" aria-label="${esc(t('settings.weatherPlaceResultsLabel'))}" hidden></ul>
+            : t('settings.weatherPlaceNone')}</p>
+          <ul class="weather-place__results" id="${scope}-place-results" aria-label="${t('settings.weatherPlaceResultsLabel')}" hidden></ul>
           <p class="weather-place__status sr-only" id="${scope}-place-status" role="status" aria-live="polite"></p>`,
       })}
-      ${settingSwitchRowHtml({
+      ${settingSwitchRowTemplate({
         label: t('settings.weatherAutoLocateLabel'),
         checked: !!values.auto_locate,
         disabled: autoLocateDisabled,
@@ -114,11 +115,11 @@ export function weatherLocationFieldsHtml({ scope, values = {}, autoLocateDisabl
         descriptionId: `${scope}-auto-locate-hint`,
         attrs: { id: `${scope}-auto-locate` },
       })}
-      ${settingRowHtml({
+      ${settingRowTemplate({
         label: t('settings.weatherUnitsLabel'), labelFor: `${scope}-units`,
-        control: `<select class="form-input" id="${scope}-units">
-          <option value="metric"${units === 'metric' ? ' selected' : ''}>${t('settings.weatherUnitsMetric')}</option>
-          <option value="imperial"${units === 'imperial' ? ' selected' : ''}>${t('settings.weatherUnitsImperial')}</option>
+        control: html`<select class="form-input" id="${scope}-units">
+          <option value="metric" ?selected=${units === 'metric'}>${t('settings.weatherUnitsMetric')}</option>
+          <option value="imperial" ?selected=${units === 'imperial'}>${t('settings.weatherUnitsImperial')}</option>
         </select>`,
       })}
     </div>
@@ -130,26 +131,26 @@ export function weatherLocationFieldsHtml({ scope, values = {}, autoLocateDisabl
     </div>
     <section class="settings-disclosure weather-manual">
       <button type="button" class="settings-disclosure__trigger" id="${scope}-manual-trigger"
-        aria-controls="${scope}-manual-panel" aria-expanded="${manualOpen}">
-        ${esc(t('settings.weatherManualTitle'))}
+        aria-controls="${scope}-manual-panel" aria-expanded="${String(manualOpen)}">
+        ${t('settings.weatherManualTitle')}
         <i class="settings-disclosure__icon" data-lucide="chevron-down" aria-hidden="true"></i>
       </button>
-      <div class="settings-disclosure__panel" id="${scope}-manual-panel" aria-labelledby="${scope}-manual-trigger"${manualOpen ? '' : ' hidden'}>
+      <div class="settings-disclosure__panel" id="${scope}-manual-panel" aria-labelledby="${scope}-manual-trigger" ?hidden=${!manualOpen}>
         <div class="row-carrier settings-group">
-          ${settingRowHtml({
+          ${settingRowTemplate({
             label: t('settings.weatherLatLabel'), labelFor: `${scope}-lat`,
-            control: `<input class="form-input" type="number" id="${scope}-lat" step="any" min="-90" max="90"
-              value="${esc(values.lat ?? '')}" placeholder="${t('settings.weatherLatPlaceholder')}">`,
+            control: html`<input class="form-input" type="number" id="${scope}-lat" step="any" min="-90" max="90"
+              ${fieldDefault(String(values.lat ?? ''))} placeholder="${t('settings.weatherLatPlaceholder')}">`,
           })}
-          ${settingRowHtml({
+          ${settingRowTemplate({
             label: t('settings.weatherLonLabel'), labelFor: `${scope}-lon`,
-            control: `<input class="form-input" type="number" id="${scope}-lon" step="any" min="-180" max="180"
-              value="${esc(values.lon ?? '')}" placeholder="${t('settings.weatherLonPlaceholder')}">`,
+            control: html`<input class="form-input" type="number" id="${scope}-lon" step="any" min="-180" max="180"
+              ${fieldDefault(String(values.lon ?? ''))} placeholder="${t('settings.weatherLonPlaceholder')}">`,
           })}
-          ${settingRowHtml({
+          ${settingRowTemplate({
             label: t('settings.weatherCityLabel'), labelFor: `${scope}-city`,
-            control: `<input class="form-input" type="text" id="${scope}-city" maxlength="100"
-              value="${esc(values.city ?? '')}" placeholder="${t('settings.weatherCityPlaceholder')}">`,
+            control: html`<input class="form-input" type="text" id="${scope}-city" maxlength="100"
+              ${fieldDefault(String(values.city ?? ''))} placeholder="${t('settings.weatherCityPlaceholder')}">`,
           })}
         </div>
         <p class="form-hint">${t('settings.weatherCoordHint')}</p>
@@ -301,26 +302,15 @@ async function searchPlace(container: WeatherContainer, scope: string, state: We
     reportFieldError(input, t('settings.weatherPlaceNotFound'), { focus: false });
     return;
   }
-  for (const place of places!) {
-    const item = document.createElement('li');
-    const option = document.createElement('button');
-    option.type = 'button';
-    option.className = 'weather-place__option';
-    const label = document.createElement('span');
-    label.className = 'weather-place__name';
-    label.textContent = place.name;
-    option.append(label);
+  draw(list, html`${places!.map((place) => {
     const meta = weatherPlaceMeta(place, places!);
-    if (meta) {
-      const sub = document.createElement('span');
-      sub.className = 'weather-place__meta';
-      sub.textContent = meta;
-      option.append(sub);
-    }
-    option.addEventListener('click', () => pickPlace(container, scope, place));
-    item.append(option);
-    list.append(item);
-  }
+    return html`<li
+      ><button type="button" class="weather-place__option" @click=${() => pickPlace(container, scope, place)}
+        ><span class="weather-place__name">${place.name}</span
+        >${meta ? html`<span class="weather-place__meta">${meta}</span>` : nothing
+      }</button
+    ></li>`;
+  })}`);
   list.hidden = false;
   if (status) status.textContent = t('settings.weatherPlacePick');
 }
@@ -374,5 +364,3 @@ export function bindWeatherLocationEvents(container: HTMLElement, scope: string)
     if (panel) panel.hidden = !next;
   });
 }
-
-export const __test = { searchPlace, pickPlace };

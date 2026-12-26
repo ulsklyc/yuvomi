@@ -1,4 +1,4 @@
-import { op, jsonBody, langParam, stringPathParam, withValidationRefusal } from '../helpers.js';
+import { idParam, op, jsonBody, langParam, stringPathParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 
 const UNAUTHORIZED = { $ref: '#/components/responses/Unauthorized' };
 const FORBIDDEN = { $ref: '#/components/responses/Forbidden' };
@@ -32,6 +32,7 @@ const WITH_INPUT = [
   ['/api/v1/preferences/holidays/subdivisions/{countryCode}', 'get'],
   ['/api/v1/preferences/holidays/groups/{countryCode}', 'get'],
   ['/api/v1/preferences/holidays/groups/{countryCode}/{subdivisionCode}', 'get'],
+  ['/api/v1/preferences/users/{id}/reset-layout', 'post'],
 ];
 
 export function preferencesPaths() {
@@ -45,8 +46,23 @@ export function preferencesPaths() {
     '/api/v1/preferences/holidays/subdivisions/{countryCode}': { get: op({ summary: 'List subdivisions for a country', tag: 'Preferences', params: [COUNTRY_CODE, langParam()], description: 'Proxies the OpenHolidays API, except for `GB` (not an OpenHolidays country - #965), which is answered locally with its three nations (`GB-ENG`, `GB-SCT`, `GB-NIR`), each with its own complete holiday list rather than a shared baseline. Returns `{ data: [{ isoCode, name }] }` for the state/region dropdown. `lang` picks the language of `name` and of the sort order; a name OpenHolidays does not carry in that language, an unsupported `lang` and the three `GB` nations come back in English. `lang` is read once: given twice it answers 400.', responses: answers('The subdivisions', { 502: holidayServiceDown('the region list') }) }) },
     '/api/v1/preferences/holidays/groups/{countryCode}': { get: op({ summary: 'List school-holiday groups for a country without subdivisions', tag: 'Preferences', params: [COUNTRY_CODE], description: 'Proxies the OpenHolidays API. Returns `{ data: [{ code, name }] }` of school-holiday groups that belong to the country itself, for a country OpenHolidays lists without subdivisions (Belgium: `BE-DE` / `BE-FR` / `BE-NL`). Empty for every country that has subdivisions - their groups come from the subdivision route.', responses: answers('The school-holiday groups of the country', { 502: holidayServiceDown('the school-holiday groups') }) }) },
     '/api/v1/preferences/holidays/groups/{countryCode}/{subdivisionCode}': { get: op({ summary: 'List school-holiday groups for a subdivision', tag: 'Preferences', params: [COUNTRY_CODE, SUBDIVISION_CODE], description: 'Proxies the OpenHolidays API. Returns `{ data: [{ code, name }] }` of school-holiday groups (multilingual cantons such as `CH-BE` split into e.g. `CH-BE-VS` / `CH-BE-EO`). Empty when the subdivision has a single school-holiday regime. Used to disambiguate overlapping same-named holidays (#434).', responses: answers('The school-holiday groups of the subdivision', { 502: holidayServiceDown('the school-holiday groups') }) }) },
-    '/api/v1/preferences/holidays/sync': { post: op({ summary: 'Sync holidays for the configured country', tag: 'Preferences', admin: true, stateChanging: true, description: 'Fetches public/school holidays from OpenHolidays for the configured country/subdivision and caches them. Returns `{ data: { last_sync } }`. Takes no body; one that is sent is ignored.', responses: answers('The time of the sync', { 502: { description: 'OpenHolidays could not be reached or answered with an error (`Holiday sync failed.`, with the class of the failure).' } }) }) },
+    '/api/v1/preferences/holidays/sync': { post: op({ summary: 'Sync holidays for the configured country', tag: 'Preferences', admin: true, stateChanging: true, description: 'Fetches public/school holidays from OpenHolidays for the configured country/subdivision and caches them. Returns `{ data: { last_sync, incomplete } }`: `incomplete` is true when some or all of the dates could not be fetched, and `last_sync` keeps its old time when none could. Takes no body; one that is sent is ignored.', responses: answers('The time of the sync', { 502: { description: 'OpenHolidays could not be reached or answered with an error (`Holiday sync failed.`, with the class of the failure).' } }) }) },
+    '/api/v1/preferences/users/{id}/reset-layout': {
+      post: op({
+        summary: 'Reset a member overview and menu layout (admin)',
+        tag: 'Preferences',
+        admin: true,
+        stateChanging: true,
+        params: [idParam('id', 'User ID')],
+        description: 'Removes the member\'s personal overview arrangement (desktop, header band, phone) so they follow the household default again, including later changes to it. Resets `module_order`, `mobile_nav_order`, and `hidden_modules` to the standard order without falling back to a legacy pre-16.08 household `module_order` row. Never changes module permissions.',
+        responses: answers('The reset layout state for the member', { 404: { description: 'User not found or display account (`reason: "members_member_not_found"`).' } }),
+      }),
+    },
   };
   for (const [path, method] of WITH_INPUT) withValidationRefusal(paths[path][method]);
-  return paths;
+  return withCaseReasons('preferences', {
+    '/api/v1/preferences/users/{id}/reset-layout': {
+      post: '404 `members_member_not_found` (unknown user ID or display account)',
+    },
+  }, paths);
 }

@@ -640,7 +640,7 @@ test('Seite: loeschen mit Ruecknahme - "schon geloescht" ist ein Erfolg ohne Toa
 
 test('Seite: ein eigenes Bild waehlen - die Pruefung des Bildes sagt ihren Satz, ein anderer Fehler den allgemeinen, nie seinen eigenen Text', async () => {
   for (const [datei, expected] of [
-    // Falscher Typ: die Pruefung in utils/avatar-crop.js sagt ihren Satz.
+    // Falscher Typ: die Pruefung in utils/avatar-crop.ts sagt ihren Satz.
     [{ type: 'text/plain', size: 10 }, 'settings.profilePictureTypeError'],
     // Ein Bild, das sich nicht lesen laesst, weil es hier keinen FileReader
     // gibt: ein Fehler, den keine Pruefung benannt hat ("FileReader is not

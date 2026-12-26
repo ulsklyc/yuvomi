@@ -2,7 +2,7 @@
  * Modul: Fehler -> Satz
  * Zweck: der Satz, den die App fuer einen Fehler zeigt - errorSentence fuer die
  *        Seiten, loadErrorSentence fuer Ladefehler, unhandledErrorSentence fuer
- *        Fehlerbildschirm und unbehandelte Rejection. Aus router.js hierher
+ *        Fehlerbildschirm und unbehandelte Rejection. Aus dem Router hierher
  *        gezogen (#1640), damit die Zuordnung ohne Browser pruefbar ist:
  *        test/test-friendly-error.js.
  * Abhaengigkeiten: i18n.js
@@ -57,6 +57,8 @@ export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['amounts_hidden', 'housekeeping.errorAmountsHidden'],
   // Fremdes aendern ohne `*_edit_others` (R23, D5) - Kalender, Notizen, Inventar.
   ['not_owner', 'common.errorNotOwner'],
+  // Kategorie oder Ort loeschen, in dem Gegenstaende anderer liegen.
+  ['inventory_holds_items_of_others', 'inventory.errorHoldsItemsOfOthers'],
   // Die Handordnung der Aufgaben ohne `tasks_reorder_family` (R23, D15).
   ['reorder_not_allowed', 'tasks.errorReorderNotAllowed'],
   // Die eine Absage jedes Admin-Gates (Phase 2, C2): derselbe Satz wie ohne Grund.
@@ -194,7 +196,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['documents_folder_exists', 'documents.errorFolderExists'],
   ['documents_folder_too_deep', 'documents.errorFolderTooDeep'],
   // Aelter als die Regel und schon Teil der API: der Loeschdialog liest ihn
-  // selbst (utils/document-folder-delete.js), Anlegen, Umbenennen und
+  // selbst (utils/document-folder-delete.ts), Anlegen, Umbenennen und
   // Verschieben eines Ordners im selben Zweig erreichen ihn hier.
   ['FOLDER_DELETE_IN_PROGRESS', 'documents.folderDeleteInProgressToast'],
   ['documents_document_not_found', 'documents.errorDocumentGone'],

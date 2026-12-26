@@ -30,7 +30,7 @@ import assert from 'node:assert/strict';
  * Die Stubs, die test/test-browser-loader.mjs ueber globalThis liest - mit den
  * Signaturen der echten Funktionen, die sie ersetzen.
  * @typedef {(path: string, body?: unknown) => Promise<unknown>} ApiCall
- * @typedef {Parameters<typeof import('../public/utils/ux.js').scheduleUndoableDelete>[0]} UndoOptions
+ * @typedef {Parameters<typeof import('../public/utils/undo-delete.ts').scheduleUndoableDelete>[0]} UndoOptions
  * @typedef {Required<Pick<UndoOptions, 'commit' | 'restore'>>} ScheduledDelete  was der Kalender dem Undo-Planer uebergibt
  * @typedef {{ recurrence_rule: string | null, valid_until: unknown }} RRuleValues
  * @typedef {object} LoaderStubs
@@ -168,7 +168,7 @@ class FakeEl {
 globalThis.document = globalThis.document ?? { createElement: (tag) => new FakeEl(tag) };
 
 // Die Personenauswahl liest im Original die angehakten Kaestchen ihres Widgets
-// (components/user-multi-select.js); der Loader stubt die Komponente, also
+// (components/user-multi-select.ts); der Loader stubt die Komponente, also
 // liest der Test sie hier genauso.
 stubs.__getSelectedUserIds = (root, name) => root
   .querySelectorAll(`[data-ms-input="${name}"]`)
@@ -255,14 +255,14 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
 
   // Farbwahl: der Erben-Swatch und eine eigene Farbe, als role="radio" mit
   // aria-checked wie im Dialog - seit R24 E6 im geteilten Farbwaehler
-  // (utils/color-picker.js), der am Traeger `[data-color-picker]` horcht.
+  // (utils/color-picker.ts), der am Traeger `[data-color-picker]` horcht.
   const picker = add('div', 'event-color-picker', { attrs: { 'data-color-picker': '' } });
   for (const color of ['', '#FF9500']) {
     const swatch = add('button', null, { classes: ['color-swatch'], attrs: { role: 'radio', 'aria-checked': 'false' } }, picker);
     swatch.dataset.color = color;
   }
 
-  // Personenauswahl: je Person ein Kaestchen, wie components/user-multi-select.js.
+  // Personenauswahl: je Person ein Kaestchen, wie components/user-multi-select.ts.
   const ms = add('div', null, { classes: ['user-ms'], attrs: { 'data-ms-name': 'cal_assigned' } });
   const assigned = new Set((event.assigned_users ?? []).map((u) => u.id));
   for (const person of PEOPLE) {

@@ -177,7 +177,7 @@ export const PEOPLE_FILTER_KEY   = 'yuvomi:calendar:people';
 // einzuschalten sein, wenn im geladenen Zeitraum kein Termin von ihr liegt. Genau
 // deshalb nicht geraeteweit wie die Ebenen: ein privates Abo sieht nur, wer es
 // angelegt hat, und ein geteilter Browser zeigte seinen Namen sonst dem naechsten
-// Konto (Codex-Review zu #1124). Schluessel siehe hiddenSourcesKey().
+// Konto (Codex-Review zu #1124). Schluessel siehe accountKey().
 export const HIDDEN_SOURCES_KEY  = 'yuvomi:calendar:sources-hidden';
 
 // Der Eintrag „Nicht zugewiesen" auf der Personenachse (#1064). Ein String,
@@ -232,7 +232,7 @@ export const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /* DIE STUNDENHOEHE STEHT IN tokens.css UND NUR DORT - `hourOffset()` und die
  * Scroll-Regel zur laufenden Stunde kommen aus dem geteilten Zeitraster
- * (utils/time-grid.js), das auch der Schichtplan nutzt. Die Tagesansicht ist
+ * (utils/time-grid.ts), das auch der Schichtplan nutzt. Die Tagesansicht ist
  * dichter (40px statt 56px), aber sie sagt das in ihrem eigenen CSS -
  * `.day-view` ueberschreibt --cal-hour-height mit --cal-hour-height-day, und
  * alles darin folgt automatisch. JS kennt die Dichte gar nicht. */

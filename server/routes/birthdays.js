@@ -5,7 +5,7 @@ import { withTx } from '../db/tx.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { collectErrors, date as validateDate, oneOf, str, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
-import { mayReadModule } from '../authorize/index.ts';
+import { mayChangeRecord, mayReadModule, sendNotOwner } from '../authorize/index.ts';
 import {
   deleteBirthdayArtifacts,
   hydrateBirthday,
@@ -18,6 +18,7 @@ import {
   validateYearUnknown,
   sameNameKey,
   contactBirthdayMatch,
+  withoutFollowMarker,
 } from '../services/birthdays.js';
 
 const router = express.Router();
@@ -145,13 +146,31 @@ function validateReminder(body, existing = {}) {
  * EIN Select fuer alle drei Lesewege (Liste, Naechste, Einzelabruf), damit die
  * Luecke nicht an einem davon zurueckkommt.
  */
+// `date_follows_contact` once more after `*`, and the later column wins: a deleted
+// contact clears `contact_id` alone (SET NULL), and without a contact nothing is
+// followed (#2124).
 const BIRTHDAY_SELECT = `
   SELECT birthdays.*,
+         (birthdays.contact_id IS NOT NULL AND birthdays.date_follows_contact = 1) AS date_follows_contact,
          u.display_name AS family_display_name,
          u.avatar_color AS family_avatar_color,
          u.avatar_data  AS family_avatar_data
     FROM birthdays
     LEFT JOIN users u ON u.id = birthdays.family_user_id`;
+
+/**
+ * The birthday of somebody else is changed and deleted like an event of theirs:
+ * with `calendar_edit_others`. Own is what the account created, and the birthday
+ * of the account itself.
+ * @param {any} req @param {any} res @param {any} birthday
+ */
+function refuseForeignBirthday(req, res, birthday) {
+  const me = Number(req.authUserId || req.session?.userId);
+  const own = Number(birthday.created_by) === me || Number(birthday.family_user_id) === me;
+  if (mayChangeRecord(db.get(), req, 'calendar_edit_others', own)) return false;
+  sendNotOwner(res);
+  return true;
+}
 
 function loadBirthday(id) {
   return db.get().prepare(`${BIRTHDAY_SELECT} WHERE birthdays.id = ?`).get(id);
@@ -191,8 +210,8 @@ function sortHydrated(rows) {
  * Index trotzdem einen Doppelgriff (zweiter Prozess), wird daraus dieselbe 409
  * (`isContactLinkConflict`).
  *
- * Das DATUM folgt dem Kontakt NICHT (#2124 bleibt eigenstaendig): die
- * Verknuepfung ist ein Weg zwischen zwei Eintraegen, keine Synchronisation.
+ * Linking by hand never copies or follows a date: only the import sets
+ * `date_follows_contact` (#2124).
  */
 function checkContactLink(req, raw, existing = null) {
   if (raw === undefined) return { value: undefined };
@@ -300,7 +319,8 @@ router.get('/upcoming', validateRequest(), (req, res) => {
   syncAllBirthdayReminders(db.get(), userId);
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 5, 1), 50);
   const rows = db.get().prepare(`${BIRTHDAY_SELECT} ORDER BY birthdays.name COLLATE NOCASE ASC`).all();
-  res.json({ data: sortHydrated(rows).slice(0, limit) });
+  // The follow marker (#2124) is for the edit dialog, which reads the full list.
+  res.json({ data: sortHydrated(rows).slice(0, limit).map(withoutFollowMarker) });
 });
 
 router.post('/', validateRequest(), (req, res) => {
@@ -394,17 +414,20 @@ router.put('/:id', validateRequest(), (req, res) => {
     const id = parseInt(req.params.id, 10);
     const existing = loadBirthday(id);
     if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
+    if (refuseForeignBirthday(req, res, existing)) return;
 
     // Fehlt `year_unknown`, bleibt die gespeicherte Marke. Wer sie abnimmt, muss
     // das Jahr mitschicken: sonst wuerde das Platzhalterjahr 2000 still zum
     // echten Geburtsjahr.
     const vYearUnknown = validateYearUnknown(req.body.year_unknown, 'year_unknown');
     const yearUnknown = vYearUnknown.value ?? existing.year_unknown === 1;
-    const birthDate = req.body.birth_date !== undefined
-      ? birthDateInput(req.body.birth_date, yearUnknown)
+    // null and '' name no date: they count as left out, the stored one stays.
+    const sentDate = req.body.birth_date || undefined;
+    const birthDate = sentDate !== undefined
+      ? birthDateInput(sentDate, yearUnknown)
       : (yearUnknown && existing.year_unknown !== 1 ? placeholderBirthDate(existing.birth_date) : undefined);
     const checks = [vYearUnknown];
-    if (vYearUnknown.value === false && existing.year_unknown === 1 && req.body.birth_date === undefined) {
+    if (vYearUnknown.value === false && existing.year_unknown === 1 && sentDate === undefined) {
       checks.push({ value: null, error: 'Birth date with its year is required when year_unknown is turned off.' });
     }
     if (req.body.name !== undefined) checks.push(str(req.body.name, 'Name', { max: MAX_TITLE, required: false }));
@@ -422,6 +445,13 @@ router.put('/:id', validateRequest(), (req, res) => {
     const vPhoto = req.body.photo_data !== undefined ? validatePhotoData(req.body.photo_data) : { value: undefined };
     const vNameDay = req.body.name_day !== undefined ? validateNameDay(req.body.name_day) : { value: undefined };
 
+    // The date stops following the contact once it, or the link itself, is
+    // changed here (#2124). The same value sent back is not a change.
+    const dateChanged = (birthDate !== undefined && birthDate !== existing.birth_date)
+      || yearUnknown !== (existing.year_unknown === 1);
+    const linkChanged = link.value !== undefined && link.value !== existing.contact_id;
+    const follows = dateChanged || linkChanged ? 0 : existing.date_follows_contact;
+
     db.get().prepare(`
       UPDATE birthdays
       SET name = COALESCE(?, name),
@@ -434,6 +464,7 @@ router.put('/:id', validateRequest(), (req, res) => {
           reminder_custom_amount = ?,
           reminder_custom_unit = ?,
           contact_id = ?,
+          date_follows_contact = ?,
           updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
       WHERE id = ?
     `).run(
@@ -447,6 +478,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       vReminder.amount.value !== undefined ? vReminder.amount.value : existing.reminder_custom_amount,
       vReminder.unit.value !== undefined ? vReminder.unit.value : existing.reminder_custom_unit,
       link.value !== undefined ? link.value : existing.contact_id,
+      follows,
       id,
     );
 
@@ -464,6 +496,7 @@ router.delete('/:id', validateRequest(), (req, res) => {
   const id = parseInt(req.params.id, 10);
   const existing = loadBirthday(id);
   if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
+  if (refuseForeignBirthday(req, res, existing)) return;
 
   withTx(db.get(), () => {
     deleteBirthdayArtifacts(db.get(), existing);

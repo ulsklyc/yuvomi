@@ -63,13 +63,13 @@
  *    aus: kein `wireSwipeRows()`, kein `makeSortable()`, keine `drop`-Listener.
  *    Ein Riegel im Ende-Handler reicht nicht - dann ist die Zeile schon
  *    verschoben oder weggewischt, bevor jemand fragt. Vorbild ist
- *    `components/document-attach.js`: ohne Hochladen-Recht haengt am Feld kein
+ *    `components/document-attach.ts`: ohne Hochladen-Recht haengt am Feld kein
  *    `drop`.
  *
  * 4. WANDTABLETT: eine Ausnahme, die ERLAUBNIS steuert, kommt nur aus
  *    `server/display-scopes.js` (`DISPLAY_WRITE_ROUTES`), und jede betroffene
  *    Stelle fragt `actingAsDisplay()` ZUERST (#1209). `DISPLAY_ACTING_MODULES`
- *    in `router.js` steuert nur einen Hinweistext - wer daraus eine Erlaubnis
+ *    in `shell/router/render-page.ts` steuert nur einen Hinweistext - wer daraus eine Erlaubnis
  *    ableitet, baut die zweite Wahrheit. Dieser Helfer kennt das Display
  *    nicht: die Rechte aus `/auth/me` stehen dort schon auf read/none, aber fuer
  *    Module ohne Rechte-Eintrag (dashboard, weather) sagt er `write`, waehrend
@@ -88,7 +88,7 @@
  *    hinein. Dieselbe Regel fuer jede weitere Stelle: zwei Bedeutungen unter
  *    einem Namen sind ein Rueckfall, der beim naechsten Umbau passiert.
  *
- * 7. KATEGORIE-VERWALTER (`components/category-manager.js`): der AUFRUFER
+ * 7. KATEGORIE-VERWALTER (`components/category-manager/index.ts`): der AUFRUFER
  *    versteckt den Ausloeser mit seinem `readOnly()`, die Komponente fragt
  *    nicht selbst. Jeder `basePath` gehoert dem Modul der Seite, die ihn
  *    oeffnet (der Guard in der Suite haelt das), also ist die Frage dieselbe,

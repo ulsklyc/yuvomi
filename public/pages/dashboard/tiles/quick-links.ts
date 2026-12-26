@@ -62,7 +62,7 @@ function renderQuickLinkTile(s: QuickLink) {
     face = html`<span class="quick-link-tile__monogram" aria-hidden="true">${quickLinkMonogram(name)}</span>`;
   }
   // WEISS AUF EINER FREI GEWAEHLTEN FARBE IST NICHT IMMER LESBAR - dieselbe
-  // Messung, die die Avatar-Initialen einmal gekostet hat (utils/contrast.js).
+  // Messung, die die Avatar-Initialen einmal gekostet hat (utils/contrast.ts).
   // CSS kann das nicht entscheiden: die Farbe kommt aus der Datenbank.
   const ink = prefersInkText(s.color) ? ' quick-link-tile__face--ink' : '';
   // Die Farbe steht nur da, wenn es eine gibt - eine leere CSS-Variable ist

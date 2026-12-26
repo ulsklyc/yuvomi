@@ -12,8 +12,8 @@ import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
-import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
-import { isImeComposing } from '/utils/ux.js';
+import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
+import { isImeComposing } from '/utils/tactile.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { t } from '/i18n.js';
@@ -21,12 +21,13 @@ import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { prefillSplitExpense } from '/pages/split-expenses/index.ts';
-import { monthPeriodKeys, defaultDateInPeriod, todayKey } from '/shared/date.ts';
+import { defaultDateInPeriod, todayKey } from '/shared/date.ts';
+import { budgetPeriod } from '/shared/budget-period.ts';
 import { currencySymbol, parseAmountInput } from '/utils/money.ts';
 import { setAmountCurrency, amountFieldError } from '/utils/amount-field.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
-import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
+import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import type { BudgetEntry } from '../types.ts';
@@ -38,7 +39,7 @@ import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
 import { responsiblePicker } from '../responsible.ts';
 import { loadBudgetMeta, reloadMonth } from '../data.ts';
 import { redrawEntries } from '../views/ledger.ts';
-import { loanFormFields, wireLoanFormFields } from './loan-form.ts';
+import { defaultLoanStart, loanFormFields, wireLoanFormFields } from './loan-form.ts';
 import { recurringChoiceModal, occurrenceSeriesBody, anchorSeriesBody } from './series.ts';
 import { deleteEntry } from '../entry-actions.ts';
 import { optionalAttr } from '../attrs.ts';
@@ -62,8 +63,9 @@ function confirmFirstHint(recurring: boolean) {
  * Statistik blaettert ohne `state.month` zu bewegen - ohne den Zeitraum
  * landete ein Eintrag aus dem leeren Maerz im laufenden Monat (#1775).
  */
-export function newEntryDefaultDate(period: { from: string; to: string } | null, month: string, today: string) {
-  const { from, to } = period?.from ? period : monthPeriodKeys(month);
+export function newEntryDefaultDate(period: { from: string; to: string } | null, month: string, today: string, startDay = 1) {
+  const shown = budgetPeriod(month, startDay);
+  const { from, to } = period?.from ? period : { from: shown.from, to: shown.end };
   return defaultDateInPeriod(from, to, today);
 }
 
@@ -86,7 +88,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
   // der sofort aus der Liste verschwindet. Im laufenden Monat bleibt es heute.
   // Dieselbe Regel trägt der Kalender über seine vier Ansichten; sie steht
   // deshalb in utils/date.js und nicht zweimal hier und dort.
-  const defaultDate = newEntryDefaultDate(period, state.month, today);
+  const defaultDate = newEntryDefaultDate(period, state.month, today, state.budgetMonthStart);
 
   const isExpense  = isEdit ? entry!.amount < 0 : true;
   // Rate eines Darlehens (#638/#859): Ob sie Einnahme oder Ausgabe ist, entscheidet
@@ -264,7 +266,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             *
             * Verschwindet im Solo-Haushalt: eine Zustaendigkeitsfrage mit genau
             * einer moeglichen Antwort ist ein Formularfeld ohne Frage (dieselbe
-            * Regel wie in utils/household.js). */ nothing}
+            * Regel wie in utils/household.ts). */ nothing}
         ${responsiblePicker({ members: state.members, entry, isEdit })}
 
         ${/* Ein erzeugtes Vorkommen traegt den Rhythmus seiner Serie NICHT
@@ -300,12 +302,12 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           ${recurrenceFields}
         </div>
 
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           attachments: isEdit ? (entry!.attachments || []) : [],
           label: t('budget.receiptsLabel'),
           hint: t('budget.receiptsHint'),
           icon: 'receipt',
-        }))}`,
+        })}`,
         {
           hint: t('budget.entryMoreDetailsHint'),
           // Beim Bearbeiten offen, sobald eine der Angaben gesetzt ist - ein
@@ -321,7 +323,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
     <div id="bm-transfer-fields" hidden>${isEdit ? nothing : transferFields(transferDialogOptions())}</div>
 
     <div id="bm-loan-fields" hidden>
-      ${loanFormFields(null, { startMonth: defaultDate.slice(0, 7) })}
+      ${loanFormFields(null, { startMonth: defaultLoanStart(defaultDate) })}
     </div>
 
     <div class="modal-panel__footer modal-panel__footer--plain">
@@ -508,7 +510,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         onChange: (id) => setType(id),
       });
       attachSegmentIndicator(panel.querySelector('.budget-type-toggle'));
-      wireLoanFormFields(panel);
+      wireLoanFormFields(panel, { newOn: defaultDate });
       // Belege (#583): landen als Dokumente im Dokumente-Modul, deshalb die
       // Finanz-Kategorie und ein eigener Ordner - ein Kassenbon soll dort
       // auffindbar sein, nicht namenlos zwischen den Verträgen liegen.
@@ -709,8 +711,8 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
               // erste Buchung trägt ihn wirklich und schickt ihn mit. Werte gehen
               // von beiden nur mit, wenn sie hier geändert wurden (#1035).
               await api.put(`/budget/${entry!.id}/series`, entry!.recurrence_parent_id
-                ? occurrenceSeriesBody(seriesBody, entry!)
-                : anchorSeriesBody(seriesBody, entry!));
+                ? occurrenceSeriesBody(seriesBody, entry!, initialSub.value)
+                : anchorSeriesBody(seriesBody, entry!, initialSub.value));
               showToast(t('budget.recurringSeriesSaved'), 'success');
             } else {
               const res = await api.put(`/budget/${entry!.id}`, await withReceipts());
@@ -780,7 +782,7 @@ function requestNameInPanel(panel: HTMLElement, { title, label, placeholder }: {
     // <body> — das Overlay liegt über einem offenen Modal.
     const opener = document.activeElement as HTMLElement | null;
     // Das Formular darunter ist gesperrt, solange die Abfrage offen ist
-    // (utils/background-inert.js) - erst NACH dem Merken des Ausloesers, sonst
+    // (utils/background-inert.ts) - erst NACH dem Merken des Ausloesers, sonst
     // gaebe der Browser seinen Fokus ab; freigegeben VOR der Fokus-Rueckgabe.
     const releaseBackground = inertOutside(overlay);
     const cleanup = (value = '') => {

@@ -6,7 +6,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { flattenFolderTree } from '/shared/folder-tree.ts';
 import { categoryFacetCounts, folderFacetCounts, folderRowLead } from '/utils/document-facets.ts';
 import { docState, state } from '../state.ts';
@@ -67,7 +67,7 @@ export function folderOptionLabel(row: { depth: number; folder: { name?: string 
 
 /* Beide Achsen zaehlen auch unter der Suche (Critique 2026-09-25, P2): bei
  * "Keine Treffer" standen links weiter die vollen Zahlen. Die Rechnung selbst
- * wohnt in utils/document-facets.js und laeuft dort als Programm. Die Person
+ * wohnt in utils/document-facets.ts und laeuft dort als Programm. Die Person
  * gehoert zum Geltungsbereich beider Achsen (#1705), sonst fuehrt ein Zaehler ins
  * Leere. */
 export function folderCounts(): Map<string, number> {
@@ -201,7 +201,7 @@ export function renderExpiringChip(): void {
 }
 
 /**
- * `renderAvatarStack` liest `color` (user-multi-select.js); ein Haushaltsmitglied
+ * `renderAvatarStack` liest `color` (user-multi-select.ts); ein Haushaltsmitglied
  * trägt seine Farbe aber als `avatar_color` (DocumentMember, types.ts), anders als
  * ein dokument-stammender `SubjectPerson` (documentSubject), der schon `color`
  * heißt. Ohne diese Abbildung griff `safeHexColor(undefined)` und der Chip zeigte
@@ -355,5 +355,5 @@ export function renderFolderBrowser(): void {
 }
 
 // Rand-Fade horizontal scrollender Leisten: geteilte has-fade-*-Konvention via
-// wireScrollFade (utils/ux.js, Audit F-06) — Re-Render triggert dessen
+// wireScrollFade (utils/scroll-fade.ts, Audit F-06) — Re-Render triggert dessen
 // MutationObserver, daher hier keine manuellen Update-Aufrufe mehr.

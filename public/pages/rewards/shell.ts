@@ -9,13 +9,14 @@ import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { createPageFab, setPageFabAction } from '/utils/fab.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { wireScrollFade, stagger } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
+import { stagger } from '/utils/stagger.ts';
 import { swapContent, swapRegion } from '/utils/content-swap.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { state, rewardsState } from './state.ts';
 import { LEDGER, REWARDS_PATH, isHistoryPath, closeLedgerRoute } from './route.ts';
-import { isAdmin, readOnly, icons, balances, content } from './common.ts';
+import { isAdmin, readOnly, balances, content } from './common.ts';
 import { loadOverview, loadMoney, loadCatalog, loadLedger, loadRecentLedger } from './data.ts';
 import { renderLedger } from './views/ledger.ts';
 import { openBonusModal } from './dialogs/bonus.ts';
@@ -99,7 +100,6 @@ export function renderShell(container: HTMLElement) {
   fab = createPageFab({ id: 'rewards-fab', dockLabel: t('newLabel.rewards') }) as HTMLElement;
   container.querySelector('.rewards-page')!.appendChild(fab);
   updateRewardsFab();
-  icons(container);
 }
 
 /* DAS SKELETT GEHOERT ZUM ERSTEN LADEN, NICHT ZU JEDEM WECHSEL (Critique R16,
@@ -109,7 +109,7 @@ export function renderShell(container: HTMLElement) {
  * Jetzt bleibt stehen, was da ist, bis die Antwort kommt:
  *   - erster Aufbau der Seite: Skelett, dann gestaffelt einblenden;
  *   - Reiterwechsel (`direction`): der neue Reiter blendet in Schrittrichtung
- *     ein (utils/content-swap.js);
+ *     ein (utils/content-swap.ts);
  *   - Auffrischen nach einer Handlung: Tausch ohne Blende - die Bewegung traegt
  *     dort die betroffene Zeile selbst (`collapseRow` in decideRedemption).
  * `renderSeq` verwirft eine Antwort, die ein spaeterer Wechsel ueberholt hat. */

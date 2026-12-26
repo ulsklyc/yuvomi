@@ -21,13 +21,15 @@
  * toggled the calendar.
  *
  * Dependencies: /i18n.js, /utils/popover-menu.ts, /settings/family-users.ts,
- * /components/user-multi-select.js.
+ * /components/user-multi-select.ts.
  */
 
 import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { draw, elementsOf } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { loadFamilyUsers } from '/settings/family-users.ts';
-import { sharedSurname } from '/components/user-multi-select.js';
+import { sharedSurname } from '/components/user-multi-select.ts';
 
 type AssigneeMenuOptions = {
   currentIds: number[];
@@ -40,14 +42,6 @@ type AssigneeMenuOptions = {
 };
 
 let menuSeq = 0;
-
-function icon(name: string, extraClass = '', size = 'icon-md'): HTMLElement {
-  const i = document.createElement('i');
-  i.dataset.lucide = name;
-  i.className = `${size}${extraClass ? ` ${extraClass}` : ''}`;
-  i.setAttribute('aria-hidden', 'true');
-  return i;
-}
 
 /**
  * The set a button currently carries.
@@ -102,32 +96,17 @@ export function buildAssigneeMenu({
   const fullNames = new Map<number, string>();
   const id = `assignee-menu-${++menuSeq}`;
 
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.className = `${triggerClass} assignee-menu__trigger popover-menu__trigger`;
-  if (triggerId) trigger.id = triggerId;
-  trigger.setAttribute('popovertarget', id);
-  trigger.setAttribute('aria-haspopup', 'menu');
-  trigger.setAttribute('aria-expanded', 'false');
-  const text = document.createElement('span');
-  text.className = 'assignee-menu__text';
-  text.textContent = t('common.loading');
   // The person glyph at the front says what "None" refers to - in the row of a
   // reminder list the button stands next to the module choice, not under a label.
-  trigger.append(
-    icon('users', 'assignee-menu__glyph', 'icon-sm'),
-    text,
-    icon('chevron-down', 'assignee-menu__chevron', 'icon-sm'),
-  );
-  trigger.disabled = true;
-  trigger.dataset.assigneeIds = ids.join(',');
+  const [trigger] = elementsOf(html`<button type="button" class="${triggerClass} assignee-menu__trigger popover-menu__trigger"
+    id=${triggerId || nothing} popovertarget="${id}" aria-haspopup="menu" aria-expanded="false" data-assignee-ids="${ids.join(',')}" disabled
+    ><i class="icon-sm assignee-menu__glyph" data-lucide="users" aria-hidden="true"></i
+    ><span class="assignee-menu__text">${t('common.loading')}</span
+    ><i class="icon-sm assignee-menu__chevron" data-lucide="chevron-down" aria-hidden="true"></i
+  ></button>`) as HTMLButtonElement[];
+  const text = trigger.querySelector<HTMLElement>('.assignee-menu__text')!;
 
-  const panel = document.createElement('div');
-  panel.className = 'popover-menu';
-  panel.id = id;
-  panel.setAttribute('popover', '');
-  panel.setAttribute('role', 'menu');
-  panel.setAttribute('aria-label', t('settings.sync.defaultAssignees'));
+  const [panel] = elementsOf(html`<div class="popover-menu" id="${id}" popover role="menu" aria-label="${t('settings.sync.defaultAssignees')}"></div>`);
   host.appendChild(panel);
   installPopoverMenus(host);
 
@@ -153,18 +132,12 @@ export function buildAssigneeMenu({
       const full = String(user.display_name ?? '').trim();
       fullNames.set(Number(user.id), full);
       names.set(Number(user.id), surname && full.endsWith(` ${surname}`) ? full.slice(0, -(surname.length + 1)) : full);
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'popover-menu__item';
-      item.setAttribute('role', 'menuitemcheckbox');
-      item.dataset.userId = String(user.id);
-      const label = document.createElement('span');
-      label.textContent = user.display_name;
-      item.append(icon('user'), label, icon('check', 'popover-menu__item-trail popover-menu__item-check'));
-      panel.appendChild(item);
     }
-    window.lucide?.createIcons({ el: panel });
-    window.lucide?.createIcons({ el: trigger });
+    draw(panel, html`${users.map((user) => html`<button type="button" class="popover-menu__item" role="menuitemcheckbox" data-user-id="${user.id}"
+      ><i class="icon-md" data-lucide="user" aria-hidden="true"></i
+      ><span>${user.display_name}</span
+      ><i class="icon-md popover-menu__item-trail popover-menu__item-check" data-lucide="check" aria-hidden="true"></i
+    ></button>`)}`);
     trigger.disabled = false;
     render();
   });

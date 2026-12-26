@@ -15,8 +15,9 @@ import {
   CONTACT_LIST_MAX_ENTRIES, CONTACT_LABEL_MAX_LENGTH,
 } from '../../public/shared/contact-limits.ts';
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
-import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch } from '../services/birthdays.js';
+import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch, followContactBirthday } from '../services/birthdays.js';
 import { mayReadModule } from '../authorize/index.ts';
+import { activeAccountSql, isActiveAccount } from '../services/household-members.js';
 import { createHash } from 'node:crypto';
 import { dataUrlContentMatches, contentMatchesMime } from '../utils/file-signature.js';
 import {
@@ -24,6 +25,7 @@ import {
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
 } from '../services/contact-identity.js';
 import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../services/contacts-fields.js';
+import { endResetLinksOnNewAddress } from '../services/password-reset.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -548,6 +550,7 @@ const CONTACT_SELECT = `
          u.display_name  AS family_display_name,
          u.avatar_color  AS family_avatar_color,
          u.avatar_data   AS family_avatar_data,
+         (u.id IS NOT NULL AND ${activeAccountSql('u')}) AS family_active,
          (contacts.photo IS NOT NULL) AS has_photo,
          (SELECT b.id FROM birthdays b WHERE ${CONTACT_BIRTHDAY} ${CONTACT_BIRTHDAY_ORDER}) AS birthday_id,
          (SELECT b.birth_date FROM birthdays b WHERE ${CONTACT_BIRTHDAY} ${CONTACT_BIRTHDAY_ORDER}) AS birthday_link_date,
@@ -947,6 +950,10 @@ router.put('/:id', validateRequest(), (req, res) => {
       db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(vPhoto.value, id);
     }
 
+    if (contact.family_user_id && req.body.email !== undefined) {
+      endResetLinksOnNewAddress(db.get(), contact.family_user_id, contact.email, req.body.email);
+    }
+
     // Update scalar fields
     db.get().prepare(`
       UPDATE contacts
@@ -980,6 +987,8 @@ router.put('/:id', validateRequest(), (req, res) => {
       nameParts.provided ? nameParts.parts.nameSuffix : contact.name_suffix,
       id
     );
+    // An imported birthday takes the date over, in this request (#2124).
+    followContactBirthday(db.get(), id);
 
     // Replace phones (delete all, insert new). value_e164 additiv mitberechnen
     // (Phase 2), value bleibt der rohe Eingabewert.
@@ -1041,19 +1050,23 @@ router.put('/:id', validateRequest(), (req, res) => {
  * Viele Kontakte in einer Anfrage loeschen (Mehrfachauswahl, #2981). Je
  * Kontakt eine Anfrage lief bei ~1100 Kontakten in das Limit von 300 Anfragen
  * pro Minute, und ein Teil blieb stehen. Wie DELETE /:id: ein Kontakt eines
- * Haushaltsmitglieds bleibt (`kept`), eine ID, die es nicht mehr gibt, ist
- * kein Fehler (ein anderes Mitglied war schneller, #1909).
+ * AKTIVEN Haushaltsmitglieds bleibt (`kept`), eine ID, die es nicht mehr gibt,
+ * ist kein Fehler (ein anderes Mitglied war schneller, #1909). Ein Ehemaliger
+ * ist kein Mitglied mehr (#1381, #3402): sein Kontakt loescht sich wie jeder
+ * ohne `family_user_id` - die Zeile in `users` bleibt fuer Urheberschaft und
+ * Salden unberuehrt, nur der Adressbuch-Eintrag geht.
  * Body: { ids: number[] } (1 bis MAX_CONTACT_DELETE, Schema)
  * Response: 200 { data: { deleted: number, kept: number[] } }
  */
 router.delete('/', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
   const list = sqlInList(req.body.ids);
+  const activeMember = `EXISTS (SELECT 1 FROM users u WHERE u.id = contacts.family_user_id AND ${activeAccountSql('u')})`;
   const { deleted, kept } = withTx(db.get(), () => {
     const kept = db.get()
-      .prepare(`SELECT id FROM contacts WHERE family_user_id IS NOT NULL AND id IN (${list.sql}) ORDER BY id`)
+      .prepare(`SELECT id FROM contacts WHERE ${activeMember} AND id IN (${list.sql}) ORDER BY id`)
       .all(list.param).map((/** @type {any} */ row) => row.id);
     const deleted = db.get()
-      .prepare(`DELETE FROM contacts WHERE family_user_id IS NULL AND id IN (${list.sql})`)
+      .prepare(`DELETE FROM contacts WHERE NOT ${activeMember} AND id IN (${list.sql})`)
       .run(list.param).changes;
     return { deleted, kept };
   });
@@ -1062,15 +1075,17 @@ router.delete('/', validateRequest(), (/** @type {any} */ req, /** @type {any} *
 
 /**
  * DELETE /api/v1/contacts/:id
- * Kontakt löschen.
+ * Kontakt löschen. Ein Kontakt eines AKTIVEN Haushaltsmitglieds bleibt - ein
+ * Ehemaliger ist kein Mitglied mehr (#1381, #3402), sein Adressbuch-Eintrag
+ * loescht sich wie jeder andere.
  * Response: 204 No Content
  */
 router.delete('/:id', validateRequest(), (req, res) => {
   const id     = pathId(req);
   const contact = db.get().prepare('SELECT family_user_id FROM contacts WHERE id = ?').get(id);
   if (!contact) return res.status(404).json({ error: 'Contact not found.', code: 404, reason: 'contacts_contact_not_found' });
-  
-  if (contact.family_user_id) {
+
+  if (contact.family_user_id && isActiveAccount(db.get(), contact.family_user_id)) {
     return res.status(403).json({ error: 'A household member cannot be deleted from the contact list.', code: 403, reason: 'family_member_contact' });
   }
 

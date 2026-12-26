@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { foreign, lazyImage, fieldDefault } from '/utils/lit-draw.ts';
 import { hidesPrivacyControls, isSoloHousehold } from '/utils/household.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
-import { renderUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.js';
+import { renderUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
 import { DOCUMENT_DEFAULT_VISIBILITY } from '/utils/document-facets.ts';
 import { SUBJECT_INPUT } from '../common.ts';
 import { state } from '../state.ts';

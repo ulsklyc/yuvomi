@@ -2,8 +2,8 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { attachmentLinksNode } from '/components/document-attach.js';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
+import { attachmentLinksNode } from '/components/document-attach.ts';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { intervalUnitLabel } from '/rrule-ui.ts';
@@ -21,7 +21,7 @@ import type { BudgetEntry } from '../types.ts';
  *
  * Der Betrag steht wie im Dialog: bei einer virtuellen Serie der eingegebene
  * Periodenbetrag, nicht der Monatsanteil der Zeile. Zeilen ohne Wert (keine
- * Unterkategorie, kein Konto, keine Wiederholung) faellt `detailRowEl` selbst
+ * Unterkategorie, kein Konto, keine Wiederholung) faellt `rowMarkup` selbst
  * weg - die Antwort folgt dem Datensatz. Die Belege gehoeren dem
  * Dokumente-Modul und fragen dessen Recht (`attachmentLinksNode`).
  */

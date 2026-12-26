@@ -3,7 +3,7 @@
  * Zweck: Den Kopplungscode entgegennehmen und gegen das Geraete-Credential
  *        tauschen. Danach ist dieses Geraet ein Display.
  * Abhaengigkeiten: /api.js, /sw-register.ts, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts,
- *                  /utils/friendly-error.ts, /shell/navigation.ts
+ *                  /utils/friendly-error.ts, /shell/navigation.ts, /utils/account-storage.ts
  *
  * SIE BRAUCHT KEINE ANMELDUNG, UND ZWAR AUS DEMSELBEN GRUND WIE /login: ein
  * frisch aufgehaengtes Tablett hat nichts, womit es sich ausweisen koennte. Was
@@ -15,17 +15,18 @@
  * Punkt. Nach dem Tausch fuehrt der Weg auf die Uebersicht, und von da an ist
  * das Tablett ein Display.
  *
- * Gezeichnet mit lit-html (docs/frontend-templates.md); der Kopf aus
- * utils/auth-ui.js kommt als fremdes Markup über `foreign()` hinein.
+ * Gezeichnet mit lit-html (docs/frontend-templates.md); der Kopf
+ * kommt als Template aus utils/auth-ui.ts.
  */
 import { html } from 'lit-html';
 import { api } from '/api.js';
 import { clearApiCache } from '/sw-register.ts';
 import { t } from '/i18n.js';
-import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, flagField, showAuthError } from '/utils/auth-ui.ts';
+import { draw } from '/utils/lit-draw.ts';
+import { authHero, flagField, showAuthError } from '/utils/auth-ui.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { navigate } from '/shell/navigation.ts';
+import { dropDeviceChoices } from '/utils/account-storage.ts';
 
 // Die Laenge des Kopplungscodes (server/services/display-accounts.js CODE_LENGTH).
 const PAIR_CODE_LENGTH = 10;
@@ -36,12 +37,13 @@ function wireLinks(container: HTMLElement) {
 }
 
 export async function render(container: HTMLElement) {
+  dropDeviceChoices();
   draw(container, html`
     <main class="auth-page" id="main-content">
       ${/* DIE MARKE WIE AUF JEDER AUTH-SEITE (R23 S10, Critique G6 P3
             "Kopfvarianten"): Einladung und Reset tragen sie ueber der Karte,
             die Kopplung stand als einzige ohne. */ ''}
-      ${foreign(authHeroHtml({ heading: false }))}
+      ${authHero({ heading: false })}
       <div class="auth-card card card--padded">
         <h1 class="auth-card__title">${t('pairDisplay.title')}</h1>
         <p class="auth-card__intro">${t('pairDisplay.intro')}</p>
@@ -106,7 +108,7 @@ export async function render(container: HTMLElement) {
       // das Netz fehlt. Ohne dieses Leeren bekaeme das eingeschraenkte Display
       // im Offline-Fall die privaten Daten der Person, die das Geraet vorher
       // benutzt hat. Abmelden und Sitzungsende tun dasselbe und aus demselben
-      // Grund (api.js, router.js).
+      // Grund (api.js, router.ts).
       // GEWARTET, NICHT NUR ABGESCHICKT: das Neuladen unten darf erst
       // losgehen, wenn der Worker den Cache wirklich geleert hat.
       await clearApiCache();

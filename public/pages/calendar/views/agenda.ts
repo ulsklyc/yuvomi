@@ -5,7 +5,7 @@
 
 import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
 import { beginRowFill, drawRowIcons } from '/utils/row-fill.ts';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { dayHeading } from '/utils/day-label.ts';
@@ -132,7 +132,7 @@ function mountAgendaDetail(container: HTMLElement) {
  * "heute" nur als Farbe. Jetzt fuehrt das relative Wort, wo es eines gibt
  * ("Heute", "Morgen", "Gestern"), dahinter Wochentag und Datum; die anderen
  * Tage nennen nur diese ("Samstag, 24. Oktober"). Aus `dayHeading`
- * (utils/day-label.js): Arithmetik auf dem Key, kein Date aus dem Key.
+ * (utils/day-label.ts): Arithmetik auf dem Key, kein Date aus dem Key.
  * Die beiden Spannen behalten ihre Klassen - vorn steht, was fuehrt.
  */
 export function agendaDayHeadHtml(dayKey: string) {
@@ -197,7 +197,7 @@ export function renderAgendaView(container: HTMLElement) {
   `);
 
   const agenda = container.querySelector<HTMLElement>('#agenda-view')!;
-  // ERST DIE TAGE IM BILD, DER REST IN HAPPEN (R23 S11; utils/row-fill.js wie
+  // ERST DIE TAGE IM BILD, DER REST IN HAPPEN (R23 S11; utils/row-fill.ts wie
   // Aufgaben und Einkauf). Der Wechsel in die Agenda hielt das alte Bild
   // 205 ms (1440, 4x CPU): 31 Tage Markup parsen und stylen, obwohl das Bild
   // fuenf zeigt. Die Einheit ist der TAG: sein Platzhalter hat die Schaetzhoehe,

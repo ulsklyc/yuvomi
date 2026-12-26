@@ -101,7 +101,7 @@ export function renderSkeletonChart({ charts = 2 }: { charts?: number } = {}): s
  * Das Muster, das es ablöst: die Einstellungs-Shell legte nach 120 ms ein
  * Skelett in jeden noch leeren Abschnitt. Ein Abschnitt, der sich zuerst
  * leert, dann wartet und danach per `insertAdjacentHTML('beforeend')` anhaengt
- * (modules-active.js), haengte seinen Inhalt HINTER das Skelett - es blieb ueber
+ * (modules-active.ts), haengte seinen Inhalt HINTER das Skelett - es blieb ueber
  * dem fertigen Inhalt stehen, natuerlich in etwa 2 von 10 Laeufen, mit
  * verzoegerter Antwort fast immer. Den Fehler im Abschnitt zu beheben hiesse,
  * jeden Abschnitt einzeln zu kennen; hier raeumt das Skelett sich selbst.

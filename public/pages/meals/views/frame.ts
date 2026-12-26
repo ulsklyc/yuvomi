@@ -73,13 +73,13 @@ function setWeekBusy() {
 }
 
 /* Die neue Woche kommt von der Seite, zu der man blaettert (swapPeriod,
- * utils/period-stepper.js) - vorher ein harter Schnitt nach dem Laden. */
+ * utils/period-stepper.ts) - vorher ein harter Schnitt nach dem Laden. */
 function swapWeek(step: number) {
   swapPeriod(mealsState._container?.querySelector('#week-grid') ?? null, step, renderWeekGrid);
 }
 
 export function wireNav() {
-  // Links/Rechts blaettern am Stepper (utils/period-stepper.js, Critique R21).
+  // Links/Rechts blaettern am Stepper (utils/period-stepper.ts, Critique R21).
   wirePeriodArrowKeys(mealsState._container!.querySelector('#week-prev')?.parentElement ?? null);
   mealsState._container!.querySelector('#week-prev')?.addEventListener('click', async () => {
     setWeekBusy();

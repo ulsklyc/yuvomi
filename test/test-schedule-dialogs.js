@@ -274,7 +274,7 @@ test('Loeschen einer Schichtart fragt mit ihrem Namen und loescht erst nach dem 
 
 // Der Dialog haengt ausserhalb der Seite: die Delegation der Seite erreicht
 // seinen Symbol-Knopf nicht, er braucht einen eigenen Hoerer. Ohne geladene
-// Lucide-Liste meldet die geteilte Symbolwahl (components/icon-picker.js)
+// Lucide-Liste meldet die geteilte Symbolwahl (components/icon-picker.ts)
 // sich als nicht verfuegbar - die Meldung belegt, dass der Knopf sie oeffnet.
 test('der Symbol-Knopf im Anlegen- und im Bearbeiten-Dialog oeffnet die geteilte Symbolwahl', async () => {
   for (const open of ['#schedule-fab', '[data-action="edit-shift-type"]']) {
@@ -300,8 +300,8 @@ const patternAnswers = (/** @type {Record<string, unknown>[]} */ patterns) => ({
 });
 /** Die Gruppen des Anlege-Dialogs: data-field -> 'an' | 'aus' (aus = hidden UND disabled). @param {any} form */
 const groups = (form) => Object.fromEntries([...form.querySelectorAll('fieldset[data-field]')].map((fs) => [fs.dataset.field, fs.disabled && fs.hidden ? 'aus' : (!fs.disabled && !fs.hidden ? 'an' : 'halb')]));
-/** Was der Verwerfen-Vergleich des Modals sieht: dessen eigenes serializeForm (components/modal.js, `__test`), keine Kopie. @param {any} form */
-const dirtySnapshot = async (form) => (await import('../public/components/modal.js')).__test.serializeForm(form);
+/** Was der Verwerfen-Vergleich des Modals sieht: dessen eigenes serializeForm (components/modal/dirty.ts), keine Kopie. @param {any} form */
+const dirtySnapshot = async (form) => (await import('./modal-internals.js')).modalInternals.serializeForm(form);
 
 // Muster, Ausnahmen und Zusatzschichten sind EIN Reiter mit EINEM Anlege-Dialog
 // in drei Arten. Jede nicht gewaehlte Gruppe ist verborgen UND gesperrt (nur

@@ -10,7 +10,7 @@ import { html, nothing } from 'lit-html';
 import { moduleAccess } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state } from '../state.ts';
-import { readOnly } from '../common.ts';
+import { mayChangeBirthday } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { Birthday } from '../types.ts';
@@ -38,8 +38,8 @@ export function mayLinkContacts(birthday: Partial<Birthday> | null) {
  * "Mit Kontakt verknuepfen": eine Auswahl wie die Erinnerung darunter. Sie
  * steht sofort mit dem verknuepften Kontakt (`contact_name` liefert der
  * Server mit), die freien Kontakte reicht `fillContactLinkOptions` nach.
- * Der Hinweis sagt, was die Verknuepfung tut und was nicht: das Datum folgt
- * dem Kontakt NICHT (#2124 bleibt eigenstaendig).
+ * The hint says whether the date follows the contact: only an imported entry
+ * nobody re-dated does (#2124), a link made here never does.
  */
 export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
   const current = birthday?.contact_id
@@ -52,7 +52,7 @@ export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
         <option value="">${t('birthdays.contactLinkNone')}</option>
         ${current}
       </select>
-      <p class="form-hint" id="bd-contact-hint">${t('birthdays.contactLinkHint')}</p>
+      <p class="form-hint" id="bd-contact-hint">${t(birthday?.contact_id && birthday.date_follows_contact ? 'birthdays.contactLinkHintFollows' : 'birthdays.contactLinkHint')}</p>
     </div>`;
 }
 
@@ -108,7 +108,7 @@ export async function fillContactLinkOptions(panel: HTMLElement, select: HTMLSel
  * @param {{ button?: HTMLButtonElement|null, onLinked?: ((fresh: object) => void)|null }} [opts]
  */
 export async function linkBirthdayToContact(birthday: Birthday, contactId: number, { button = null, onLinked = null }: { button?: HTMLButtonElement | null; onLinked?: ((fresh: Birthday) => void) | null } = {}) {
-  if (readOnly()) return;
+  if (!mayChangeBirthday(birthday)) return;
   if (button) button.disabled = true;
   const owner = state._container;
   try {
@@ -137,7 +137,7 @@ export async function linkBirthdayToContact(birthday: Birthday, contactId: numbe
  * gibt es nichts zu tun, also auch keine Zeile.
  */
 export function contactSuggestionRow(birthday: Birthday, onLinked: ((fresh: Birthday) => void) | null) {
-  if (!birthday.suggested_contact_id || birthday.contact_id || readOnly()) return null;
+  if (!birthday.suggested_contact_id || birthday.contact_id || !mayChangeBirthday(birthday)) return null;
   return {
     icon: 'book-user',
     label: t('birthdays.contactSuggestLabel'),

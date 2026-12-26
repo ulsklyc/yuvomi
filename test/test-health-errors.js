@@ -1,7 +1,6 @@
 /**
  * Tests: die Fehler der Gesundheit (#1909)
- * Module: server/routes/health/*.js, public/pages/health.js,
- *         public/settings/pages/modules-health.js
+ * Module: server/routes/health/*.js, public/pages/health.js
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
  * den des Servers. Sagt der Grund, dass es das Ziel der Handlung nicht mehr
@@ -36,7 +35,6 @@ globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind
 
 const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
 const { __test: page } = await import('../public/pages/health/index.ts');
-const { __test: settings } = await import('../public/settings/pages/modules-health.js');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
@@ -365,7 +363,7 @@ test('Seite: ein Messwert mit Ruecknahme-Toast, dessen Loeschen "nicht gefunden"
       delete globalThis.__undoStub;
     }
     assert.ok(opts, 'der Ruecknahme-Weg wurde gestartet');
-    // Wie utils/ux.js nach Ablauf der Frist: commit, und scheitert er, restore(err).
+    // Wie utils/undo-delete.ts nach Ablauf der Frist: commit, und scheitert er, restore(err).
     const { calls, gets, closed } = await mit({ delete: async () => { throw err; } }, async () => {
       try { await opts.commit({ keepalive: false }); } catch (e) { opts.restore(e); }
     });
@@ -587,16 +585,8 @@ test('Seite: der Import der Historie sagt die Grenze in der Sprache der App, nic
 });
 
 // Einstellungen: das Register der Vorsorgearten.
-test('Einstellungen: eine Vorsorgeart speichern, die ein anderer Admin geloescht hat - ihr Satz, der Dialog geht zu', async () => {
-  const d = await dialog(() => settings.openTypeModal({ id: 12, name: 'Tetanus', kind: 'vaccination', icon: 'syringe' }), {
-    '#hpt-name': { value: 'Tetanus' }, '#hpt-kind': { value: 'vaccination' }, '#hpt-interval': { value: '' },
-    '#hpt-interval-unit': { value: 'months' }, '#hpt-icon': { value: 'syringe' },
-  });
-  const { closed } = await mit({ patch: async () => { throw fehler(404, 'health_prevention_type_not_found'); } },
-    () => d.absenden('#health-prevention-type-form'));
-  assert.deepEqual(toasts, [['health.errorPreventionTypeGone', 'danger']]);
-  assert.equal(closed.length, 1);
-});
+// Einstellungen, die Vorsorgearten: der Satz zum Fall und das Schliessen nur des eigenen Dialogs
+// nach Anlegen, Aendern und Loeschen (#1909, #1997) - test:settings-module-sheets-browser.
 
 // #1997: die ERFOLGSWEGE. Kommt die Antwort erst, nachdem der Nutzer den
 // Dialog geschlossen und einen anderen geoeffnet hat, schliesst sie nur den
@@ -658,53 +648,6 @@ test('Seite: Erfolg nach Dialogwechsel - jeder Erfolgsweg schliesst nur mit dem 
   } finally {
     page.setViewStateForTest('meds', { list: [], logsByMed: {} });
     page.setViewStateForTest('prevention', { types: [], records: [] });
-  }
-});
-
-// #1997, Einstellungen: dieselbe Regel fuer das Register der Vorsorgearten.
-// Das Loeschen fragt vorher ueber confirmOverModal nach, die den Dialog parkt:
-// der Kontext wird VOR der Rueckfrage festgehalten, sonst gehoerte er ihr.
-test('Einstellungen: Erfolg nach Dialogwechsel - Vorsorgeart anlegen, aendern, loeschen schliessen nur mit dem Kontext von VOR Rueckfrage und Anfrage (#1997)', async () => {
-  const FELDER = {
-    '#hpt-name': { value: 'Tetanus' }, '#hpt-kind': { value: 'vaccination' }, '#hpt-interval': { value: '' },
-    '#hpt-interval-unit': { value: 'months' }, '#hpt-icon': { value: 'syringe' },
-  };
-  const ART = { id: 12, name: 'Tetanus', kind: 'vaccination', icon: 'syringe' };
-  // Die Seite einmal an einen Attrappen-Container haengen: das Loeschen laedt
-  // danach die Liste neu und zeichnet dorthin.
-  const healthSettings = await import('../public/settings/pages/modules-health.js');
-  globalThis.__apiStub = { get: async () => ({ data: [] }) };
-  try {
-    await healthSettings.render({ replaceChildren() {}, insertAdjacentHTML() {}, querySelector: () => null, querySelectorAll: () => [] });
-  } finally {
-    delete globalThis.__apiStub;
-  }
-  const wege = [
-    ['Vorsorgeart anlegen', false, async () => (await dialog(() => settings.openTypeModal(null), FELDER)).absenden('#health-prevention-type-form')],
-    ['Vorsorgeart aendern', false, async () => (await dialog(() => settings.openTypeModal(ART), FELDER)).absenden('#health-prevention-type-form')],
-    ['Vorsorgeart loeschen (mit Rueckfrage)', true, async () => (await dialog(() => settings.openTypeModal(ART), FELDER)).klicken('[data-action="delete"]')],
-  ];
-  for (const [name, mitRueckfrage, lauf] of wege) {
-    let kontext = 'eigener-dialog';
-    let gefragt = 0;
-    globalThis.__modalContextId = () => kontext;
-    globalThis.__confirmOverModal = async () => { gefragt += 1; kontext = 'die-rueckfrage'; return true; };
-    const wechsel = (antwort) => { kontext = 'ein-anderer-dialog'; return antwort; };
-    try {
-      const { closed, calls } = await mit({
-        post: () => wechsel({ data: { id: 13 } }), patch: () => wechsel({ data: {} }), delete: () => wechsel({}),
-      }, lauf);
-      assert.equal(gefragt, mitRueckfrage ? 1 : 0, `${name}: die Rueckfrage kam ${gefragt}-mal`);
-      assert.ok(calls.some(([verb]) => verb !== 'GET'), `${name}: der Weg schreibt`);
-      assert.equal(toasts.some(([, art]) => art === 'danger'), false, `${name}: der Erfolg ist kein Fehler (${JSON.stringify(toasts)})`);
-      assert.equal(closed.length, 1, `${name}: genau ein Schliessen`);
-      assert.equal(closed[0].force, true, `${name}: force wie bisher`);
-      assert.equal(closed[0].context, 'eigener-dialog',
-        `${name}: geschlossen wird mit ${JSON.stringify(closed[0].context)} statt mit dem Kontext von vor Rueckfrage und Anfrage`);
-    } finally {
-      delete globalThis.__modalContextId;
-      delete globalThis.__confirmOverModal;
-    }
   }
 });
 

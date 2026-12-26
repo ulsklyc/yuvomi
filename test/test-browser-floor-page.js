@@ -31,13 +31,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { parse } from 'acorn';
 import { eachRule } from './css-rules.js';
 import { withoutHtmlComments } from './source-text.js';
 import { COPY_LIST, copyEntryFor } from '../scripts/build/static-files.ts';
+import { readFileSync } from './read-source.js';
 
 const REPO = new URL('../', import.meta.url);
 /** @param {string} rel */

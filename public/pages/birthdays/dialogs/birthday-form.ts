@@ -15,7 +15,7 @@ import { todayKey } from '/shared/date.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
-import { readOnly, dialogBody } from '../common.ts';
+import { mayChangeBirthday, readOnly, dialogBody } from '../common.ts';
 import { reminderOpensAdvanced, REMINDER_AMOUNT_MAX, reminderToSave, renderBirthdayReminderSection } from '../reminders.ts';
 import { daysInNameDayMonth, normalizeNameDaySelection, renderNameDayField } from '../name-day.ts';
 import { loadData, updateBirthdayBadge } from '../data.ts';
@@ -104,7 +104,7 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
 export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOptions) {
   // Der Riegel steht VOR jeder Vorbereitung: der Anlegeweg entfaellt ganz, ein
   // bestehender Geburtstag geht als Leseansicht auf (Muster aus notes.js).
-  if (readOnly()) {
+  if (mode === 'edit' && birthday ? !mayChangeBirthday(birthday) : readOnly()) {
     if (mode === 'edit' && birthday) openBirthdayReadModal(birthday);
     return;
   }
@@ -257,12 +257,17 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         }
         const body: BirthdayBody = {
           name: (panel.querySelector('#bd-name') as HTMLInputElement).value.trim(),
-          birth_date: birthDate,
-          year_unknown: birth.yearUnknown,
           name_day: nameDay.value,
           notes: panel.querySelector<HTMLTextAreaElement>('#bd-notes')!.value.trim(),
           photo_data: photoData,
         };
+        // The date goes along only when it was changed here (#2124). The contact may
+        // have moved it since the dialog opened: sent back unasked, the old date
+        // would undo that and end the following.
+        if (!isEdit || birthDate !== birthday!.birth_date || birth.yearUnknown !== Boolean(birthday!.year_unknown)) {
+          body.birth_date = birthDate;
+          body.year_unknown = birth.yearUnknown;
+        }
         // Ein neuer Geburtstag schreibt, was die Auswahl zeigt; ein bestehender
         // nur, was sich seit dem Oeffnen geaendert hat. Fehlt das Feld, laesst
         // `PUT /birthdays/:id` den gespeicherten Wert stehen.

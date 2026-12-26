@@ -3,6 +3,7 @@ import type { ConfirmModal, OverviewSession } from './types.ts';
 import type { WidgetConfig } from '../widgets.ts';
 import { dashboardQuery, sameWidgetConfig } from '/utils/dashboard-widgets.ts';
 import { api } from '/api.js';
+import { savePreferences } from '/settings/preferences-cache.ts';
 import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from '/utils/extension-widgets.ts';
 import { drawnSpanOf, onPhoneStage } from '../tile-grid.ts';
 import { rememberLayoutHint } from '/utils/dashboard-layout-hint.ts';
@@ -14,7 +15,50 @@ import { showToast } from '/utils/toast-show.ts';
 import { customizeHasChanges } from '../customize/overview.ts';
 import { childDefaultFor } from '../today/program.ts';
 
+/** Reads the arrangement a page could not read, and loads what it needs. False: nothing was read. */
+async function readArrangement(ses: OverviewSession): Promise<boolean> {
+  const previousQuery = dashboardQuery(ses.widgetConfig);
+  let prefs;
+  try {
+    const res = await api.get('/preferences');
+    if (!res?.offlineSnapshot) prefs = res?.data;
+  } catch { /* unten gesagt */ }
+  if (ses.signal.aborted) return false;
+  if (!prefs) {
+    showToast(t('common.errorGeneric'), 'danger');
+    return false;
+  }
+  ses.takeArrangement(prefs);
+  ses.weatherPrefs = prefs;
+  const shown = new Set([...ses.widgetConfig, ...(ses.phoneWidgetConfig ?? [])].filter((w) => w.visible).map((w) => w.id));
+  if (shown.has('cycle')) await ses.ensureCycleSlice();
+  if (shown.has('schedule')) await ses.ensureScheduleSlice();
+  if (shown.has('waste')) await ses.ensureWasteSlice();
+  await ses.reloadIfQueryChanged(previousQuery);
+  // Erst jetzt: ein Druck waehrend des Nachladens ginge sonst sofort ins Anpassen,
+  // das auf dem Telefon `widgetConfig` austauscht - und die Abfrage damit.
+  ses.arrangementUnknown = false;
+  return !ses.signal.aborted;
+}
+
 export function installConfig(ses: OverviewSession): void {
+
+  // Ein Rueckgaengig, das nicht ankam, hat nichts geaendert: es gilt, was gespeichert ist (#3599).
+  ses.showSavedArrangement = () => {
+    ses.widgetConfig = ses.savedWidgetConfig.map((w) => ({ ...w }));
+    ses.glanceVisible = ses.savedGlanceVisible;
+  };
+
+  // Vor dem Anpassen: blieb die Anordnung beim Laden aus, wird sie jetzt gelesen. Ohne
+  // Antwort kein Anpassen - Speichern schriebe die Vorgabe ueber die eigene (#3599).
+  // EIN Lesen fuer alle Druecke: ein zweiter wartet auf dasselbe und sagt einen
+  // Fehler nicht noch einmal. Danach ist es frei, der naechste Druck liest neu.
+  let reading: Promise<boolean> | null = null;
+  ses.knowArrangement = async function knowArrangement() {
+    if (!ses.arrangementUnknown) return true;
+    reading ??= readArrangement(ses).finally(() => { reading = null; });
+    return reading;
+  };
 
   ses.persistWidgetConfig = async function persistWidgetConfig(nextConfig) {
     const previousConfig = ses.savedWidgetConfig.map((w) => ({ ...w }));
@@ -27,7 +71,7 @@ export function installConfig(ses: OverviewSession): void {
     // Kacheln, die nur auf dem Telefon sichtbar sind, benoetigen ihren Slice.
     if (ses.desktopWidgetConfig !== null) {
       const phoneSlim = ses.widgetConfig.map(({ id, visible, order }) => ({ id, visible, order }));
-      await api.put('/preferences', { dashboard_widgets_phone: phoneSlim, dashboard_today_glance: ses.glanceVisible });
+      await savePreferences({ dashboard_widgets_phone: phoneSlim, dashboard_today_glance: ses.glanceVisible });
       ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(phoneSlim);
       ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
       ses.followsPhoneDefault = false;
@@ -55,7 +99,7 @@ export function installConfig(ses: OverviewSession): void {
       return;
     }
 
-    await api.put('/preferences', { dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
+    await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
     ses.savedGlanceVisible = ses.glanceVisible;
     // Ab jetzt liegt ein eigener Stand vor - die Vorgabe des Haushalts erreicht
@@ -88,7 +132,7 @@ export function installConfig(ses: OverviewSession): void {
           try {
             ses.widgetConfig = previousConfig.map((w) => ({ ...w }));
             ses.glanceVisible = previousGlance;
-            await api.put('/preferences', { dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
+            await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
             ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
             ses.savedGlanceVisible = ses.glanceVisible;
             rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
@@ -96,6 +140,7 @@ export function installConfig(ses: OverviewSession): void {
             if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
             await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
           } catch {
+            ses.showSavedArrangement();
             showToast(t('common.errorGeneric'), 'danger');
           }
           ses.isCustomizing = false;
@@ -134,7 +179,7 @@ export function installConfig(ses: OverviewSession): void {
     });
     if (!confirmed) return;
     try {
-      await api.put('/preferences', { dashboard_widgets_phone: null, dashboard_today_glance: ses.glanceVisible });
+      await savePreferences({ dashboard_widgets_phone: null, dashboard_today_glance: ses.glanceVisible });
     } catch {
       showToast(t('common.errorGeneric'), 'danger');
       return;
@@ -191,7 +236,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
     const previousGlance = ses.savedGlanceVisible;
     const previousQuery = dashboardQuery(ses.savedWidgetConfig);
     try {
-      const res = await api.put('/preferences', { dashboard_widgets: null, dashboard_today_glance: null });
+      const res = await savePreferences({ dashboard_widgets: null, dashboard_today_glance: null });
       ses.widgetConfig = childDefaultFor(
         normalizeDashboardConfigWithExtensions(res.data?.dashboard_widgets ?? buildDefaultWidgetConfig()),
         ses.user,
@@ -228,7 +273,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
       try {
         ses.widgetConfig = previousConfig.map((w) => ({ ...w }));
         ses.glanceVisible = previousGlance;
-        await api.put('/preferences', { dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
+        await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
         ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
         ses.savedGlanceVisible = ses.glanceVisible;
         ses.followsDefault = false;
@@ -237,6 +282,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
         if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
         await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
       } catch {
+        ses.showSavedArrangement();
         showToast(t('common.errorGeneric'), 'danger');
       }
       ses.isCustomizing = false;
@@ -269,7 +315,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
       payload.dashboard_today_glance = ses.glanceVisible;
     }
     try {
-      await api.put('/preferences', payload);
+      await savePreferences(payload);
     } catch {
       showToast(t('common.errorGeneric'), 'danger');
       return;

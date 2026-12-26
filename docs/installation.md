@@ -227,7 +227,7 @@ There are nine ways to get Yuvomi running. **Option A** (web installer) is recom
 
 ### Option A — Web Installer (Recommended)
 
-Requires Node.js 24.12 or newer and Docker on the host.
+Requires Node.js 24.12 or newer and Docker or Podman on the host.
 
 #### 1. Clone the Repository
 
@@ -251,7 +251,7 @@ Open your browser and navigate to **http://localhost:8090**. The wizard detects 
 - Optional integrations (weather, Google Calendar, Outlook, Apple CalDAV)
 - Email/SMTP for the "forgot password" flow (`EMAIL_SMTP_*`, `EMAIL_FROM_*`)
 - Storage & backups — the host data folder (`DATA_DIR`), the upload limit for every file (`MAX_UPLOAD_MB`, 1-100 MB), automatic backups, off-site WebDAV backups and the three document storage options. Everything that decides where data lives
-- Advanced settings - Single Sign-On (OIDC), the four home-network permissions for calendar subscriptions, recipe mirrors, waste collection feeds and a WebDAV target (they lift the SSRF protection and are asked as one group), the calendar sync interval, live currency rates and the Web-Push contact. Everything that decides what Yuvomi connects to
+- Advanced settings - Single Sign-On (OIDC or Home Assistant), the four home-network permissions for calendar subscriptions, recipe mirrors, waste collection feeds and a WebDAV target (they lift the SSRF protection and are asked as one group), whether admins may install modules from Settings, the calendar sync interval, live currency rates and the Web-Push contact. Everything that decides what Yuvomi connects to
 - Writing your `.env` file (an existing `.env` is backed up to `.env.bak-<timestamp>` first)
 - Starting the container (via Docker or Podman, whichever was detected)
 - Creating your admin account, in the language you set up in
@@ -305,10 +305,10 @@ docker compose up -d
 
 Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or install on the host, not even Node.js; the image carries the built app.
 
-> **Pinning a version.** Every release is also published under immutable tags:
-> `2.101.0` (exact version), `2.101` (latest patch of that minor), plus a moving `main`
-> tag for the current development state. To pin production to a known-good release,
-> set `image: ghcr.io/ulsklyc/yuvomi:2.101.0` in your compose file and bump it
+> **Pinning a version.** Every release is also published under its exact version (`2.102.0`, never
+> moved). Two tags move: `2.102` follows the latest patch of that minor, `main` the current
+> development state. To pin production to a known-good release,
+> set `image: ghcr.io/ulsklyc/yuvomi:2.102.0` in your compose file and bump it
 > deliberately; `latest` always points at the newest release.
 >
 > **Going back to an earlier release** is the same move in reverse: pin the previous tag and
@@ -324,7 +324,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > image you are about to run is one GitHub built from a release tag of this repository:
 >
 > ```bash
-> cosign verify ghcr.io/ulsklyc/yuvomi:2.101.0 \
+> cosign verify ghcr.io/ulsklyc/yuvomi:2.102.0 \
 >   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 >   --certificate-identity-regexp '^https://github.com/ulsklyc/yuvomi/.github/workflows/docker-publish.yml@refs/tags/v'
 > ```
@@ -333,7 +333,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > anything else means the image is not one this repository released. The `main` tag is
 > signed too, under `refs/heads/main`, which the pattern above deliberately excludes. Tags
 > published before September 2026 carry no signature. Provenance and SBOM travel inside the
-> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.101.0 --format '{{ json .Provenance }}'`.
+> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.102.0 --format '{{ json .Provenance }}'`.
 
 > **Verify a release tarball.** Releases from November 2026 on also carry the app as a tarball,
 > `yuvomi-<version>-dist.tar.gz` (one top-level folder `yuvomi-<version>/`), next to a
@@ -398,9 +398,9 @@ docker compose logs -f
 You should see output like:
 
 ```
-yuvomi  | [Yuvomi] Server running on port 3000 | Version 2.101.0
-yuvomi  | [Yuvomi] Environment: production
-yuvomi  | [Sync] Auto-sync active every 15 minutes.
+yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Server running on port 3000 | Version 2.102.0"}
+yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Environment: production"}
+yuvomi  | {"ts":"...","level":"info","mod":"Sync","msg":"Auto-sync active every 15 minutes."}
 ```
 
 Press `Ctrl+C` to stop following the logs (the container keeps running).
@@ -527,7 +527,7 @@ A variable filled in on the template wins over the matching setting in the app: 
 
 ### Option G — Portainer (Stack or Git/GitOps)
 
-Portainer never places a `.env` file next to the compose file. Whatever you type under **Environment variables** is handed to Compose for `${...}` substitution instead, so the manifest has to list every variable it wants to reach the container. That is exactly what [`docker-compose.portainer.yml`](docker-compose.portainer.yml) does — use it rather than the repository's `docker-compose.yml`.
+Portainer never places a `.env` file next to the compose file. Whatever you type under **Environment variables** is handed to Compose for `${...}` substitution instead, so the manifest has to list every variable it wants to reach the container. [`docker-compose.portainer.yml`](docker-compose.portainer.yml) lists all common ones; add a line under `environment:` for the rest (`IMMICH_URL`, `IMMICH_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PASSKEYS_ENABLED`, `DB_ENCRYPTION_AUTO_KEY`, `DB_ALLOW_NEWER_SCHEMA`, `BACKUP_UPLOAD_LIMIT`, `LOG_LEVEL`, `STATIC_BROTLI`, `ENABLE_API_DOCS`, `MCP_INTERNAL_BASE_URL`) — use it rather than the repository's `docker-compose.yml`.
 
 #### Web editor stack
 
@@ -606,7 +606,7 @@ The [community-scripts](https://community-scripts.org/scripts/yuvomi) project sh
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/yuvomi.sh)"
 ```
 
-It is maintained there, not in this repository, so read it before you run it. It enables database encryption and writes both secrets to `/opt/yuvomi/.env` inside the container: copy `DB_ENCRYPTION_KEY` from there and keep it safe. Running the same command inside the container updates Yuvomi. Copy `/opt/yuvomi/backups` out of the container before you update: the update keeps the database and `.env` but not the local restore points ([fix pending upstream](https://github.com/community-scripts/ProxmoxVE/pull/19451)). They are encrypted with `DB_ENCRYPTION_KEY`, so keep the key with the copy. To run the Docker setup instead, create an unprivileged Debian LXC with `nesting=1` (or a VM) and follow Option B inside it; the [Proxmox guide on yuvomi.cloud](https://yuvomi.cloud/install.html#proxmox) has the commands.
+It is maintained there, not in this repository, so read it before you run it. It enables database encryption and writes both secrets to `/opt/yuvomi/.env` inside the container: copy `DB_ENCRYPTION_KEY` from there and keep it safe. Running the same command inside the container updates Yuvomi. The update keeps the database, `.env` and the backups in `/opt/yuvomi/backups`; extension modules in `/opt/yuvomi/modules` are not kept, so copy them out first and back afterwards. The backups are encrypted with `DB_ENCRYPTION_KEY`, so keep the key with every copy. To run the Docker setup instead, create an unprivileged Debian LXC with `nesting=1` (or a VM) and follow Option B inside it; the [Proxmox guide on yuvomi.cloud](https://yuvomi.cloud/install.html#proxmox) has the commands.
 
 ---
 
@@ -637,7 +637,8 @@ All configuration happens in the `.env` file. The container reads these values o
 | `SESSION_SECRET` | Secret key for signing session cookies. The placeholder that `.env.example` ships (`REPLACE_WITH_...`) is refused at startup: it is printed in this repository, so anyone who can reach your instance could forge a session cookie and sign in as any user. Generate one with `openssl rand -base64 48`, or leave it unset and Yuvomi generates one on the first start (see [Secrets generated on first start](#secrets-generated-on-first-start)). Changing it later only signs everyone out once. | generated | No |
 | `SESSION_SECURE` | Set to `true` when running behind an HTTPS reverse proxy (Caddy, Nginx, Traefik). Leave unset for direct HTTP access (e.g. TrueNAS, bare Docker). | `false` | No |
 | `RATE_LIMIT_WINDOW_MS` | Time window for rate limiting (ms) | `60000` | No |
-| `RATE_LIMIT_MAX_ATTEMPTS` | Max attempts per window and address on the credential routes: sign-in, the second factor, and password reset. An account also has a limit of its own, whatever address the attempts come from: 25 passwords and 10 second-factor codes in 15 minutes, or five and two times this value where that is more | `5` | No |
+| `RATE_LIMIT_MAX_ATTEMPTS` | Max attempts per window and address on the credential routes: sign-in, the second factor, and password reset. An account also has a limit of its own, whatever address the attempts come from: 25 passwords and 10 second-factor codes in 15 minutes, or five and two times this value where that is more. "Forgot password" accepts 10 requests per name or address in 15 minutes, or two times this value where that is more | `5` | No |
+| `PASSKEYS_ENABLED` | `false` hides and disables passkeys. They also need an HTTPS origin in `BASE_URL` (`http://localhost` works for development); see [Passkeys](passkeys.md). | `true` | No |
 | `ENABLE_API_DOCS` | In production the `/docs` page returns `404` unless this is `true`; set to `true` to show it to signed-in admins. The OpenAPI document at `/api/v1/openapi.json` and `/openapi.json` stays available to signed-in admins either way. | `false` (`/docs` hidden) | No |
 | `MCP_INTERNAL_BASE_URL` | Base URL the built-in MCP endpoint (`/mcp`) uses when its `call_api_operation` bridge calls the REST API back over loopback. Only needed when neither default reaches the app. | `BASE_URL`, otherwise `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset) | No |
 
@@ -685,7 +686,12 @@ secrets:
 - A missing, unreadable or empty file stops the start. There is no silent fallback, because for `DB_ENCRYPTION_KEY` that would start on a new, unencrypted database.
 - Line breaks at the end of the file are ignored; everything else, spaces included, belongs to the value. Keep a copy of the database key elsewhere: it cannot be recovered or changed on an existing database.
 - Remove the matching `<NAME>=` lines from `.env`.
-- This is for setups where you write the compose file yourself (Docker Compose, Podman, Quadlet). On TrueNAS, Unraid and Portainer you can use the `_FILE` variants too: those descriptors leave the secret empty unless you fill it in, and an empty value counts as unset. Umbrel is the exception - it sets both secrets from `APP_SEED`, so adding `SESSION_SECRET_FILE` there stops the start.
+- This is for setups where you write the compose file yourself (Docker Compose, Podman, Quadlet). On
+  TrueNAS and Unraid you can add the `_FILE` variants as an extra variable: those descriptors leave
+  the secret empty unless you fill it in, and an empty value counts as unset. On Portainer add the
+  line to the stack's `environment:` list as well - a variable typed only into the form does not
+  reach the container. Umbrel is the exception - it sets both secrets from `APP_SEED`, so adding
+  `SESSION_SECRET_FILE` there stops the start.
 
 **File permissions.** The file is read by the user the app runs as, not by root: the image's entrypoint switches to `node` (uid 1000) before the server starts, and TrueNAS starts the container as uid 568 from the outset. This differs from the postgres image, which reads its secret files as root. A file that belongs to root with mode `600` therefore stops the start with `EACCES`. With Docker Compose the secret is a bind mount that keeps the owner and mode from the host, so create the file under `umask 077` and hand it to that uid:
 
@@ -759,11 +765,12 @@ Apple applies extra restrictions that do not exist on Android or desktop browser
   deployments the send fails server-side.
 - **The VAPID subject must be routable.** Apple validates the contact URI in the signed token and
   answers `403 BadJwtToken` when it cannot be reached, so push fails on iOS while Android continues
-  to work. Yuvomi derives a usable value from the SMTP sender address or `BASE_URL`; set
+  to work. Yuvomi derives a usable value from the sender address saved under Settings → Household →
+  Email (SMTP) (not from `EMAIL_FROM_ADDRESS`) or from `BASE_URL`; set
   [`VAPID_SUBJECT`](#web-push-optional) explicitly if neither is configured.
 
 If a test notification does not arrive, the server log is the authoritative source. Successful
-sends are silent; failures are logged as `[Push] Push send failed (host=... status=... body=...)`,
+sends are silent; failures are logged as `Push send failed (host=... status=... body=...)` (module `Push`),
 where `host` identifies the push service (`web.push.apple.com` for iOS) and `status`/`body` carry
 that service's rejection reason. A rejected token additionally logs `sub=...` plus a line naming
 the subject as the likely cause.
@@ -798,7 +805,7 @@ makes exactly that field read-only in the settings UI; empty values fall back to
 \* Not required to start Yuvomi. Without it (or without SMTP configured) the self-service reset
 cannot deliver a mail, so the login page hides the "Forgot password" link entirely rather than
 offering a dead end — an admin can still reset a member's password directly under
-Settings → Household → Family.
+Settings → Household → Members.
 
 The "Test connection" button in Settings → Household → Email verifies the SMTP connection and
 sends a probe email to the signed-in admin's own linked address. The SMTP password is never
@@ -809,8 +816,9 @@ optional `DB_ENCRYPTION_KEY`.
 ### Immich Photo Screensaver (Optional)
 
 Connect a self-hosted Immich server under **Settings → Household → Photos and weather → Immich** to show random
-photos after five minutes without activity; each device can choose its own delay under **Settings → Account →
-Appearance**. The administration page can test the connection and
+photos after five minutes without activity; each device can choose its own delay under **Settings →
+Account → This
+device**. The administration page can test the connection and
 open an immediate preview. An optional album UUID limits the selection; otherwise Yuvomi uses the
 whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions.
 
@@ -921,6 +929,19 @@ environment:
 
 > Ensure the mounted folder is writable by the container (adjust ownership/permissions as needed).
 
+> Files in this folder are not part of a database backup, so include it in your host-level backups:
+> a database backup holds only the document metadata.
+
+> **`_DIR` and `_PATH` are the two ends of one mount and must match.** If `DOCUMENT_STORAGE_LOCAL_PATH`
+> points at a path nobody mounted, uploads still succeed: the folder is created inside the container
+> layer and the files are gone on the next `pull && up -d`, while the database keeps referencing them.
+> Since v2.9.0 the server checks this at startup and warns when the folder is missing or not writable,
+> naming the path it looked for. The image ships an empty `/documents` folder, though, so on the
+> default path the folder exists even with nothing mounted on it; inside a container the check
+> therefore also warns when the path is not on a volume or bind mount, using the same rule as the
+> modules folder (see [MODULES.md](../MODULES.md)). Where the mount table cannot be read, the check
+> stays quiet, so a silent start there proves nothing about the mount.
+
 ### Upload Size
 
 | Variable | Description | Default | Required |
@@ -932,18 +953,6 @@ environment:
 > process, not the disk: on a small single-board machine a very large value can end the container
 > mid-upload. Raise it to what your documents actually need rather than to the largest number that
 > seems safe.
-> Files live on the host volume, so include that folder in your host-level backups — database
-> backups hold only document metadata, not these binaries.
-
-> **`_DIR` and `_PATH` are the two ends of one mount and must match.** If `DOCUMENT_STORAGE_LOCAL_PATH`
-> points at a path nobody mounted, uploads still succeed: the folder is created inside the container
-> layer and the files are gone on the next `pull && up -d`, while the database keeps referencing them.
-> Since v2.9.0 the server checks this at startup and warns when the folder is missing or not writable,
-> naming the path it looked for. The image ships an empty `/documents` folder, though, so on the
-> default path the folder exists even with nothing mounted on it; inside a container the check
-> therefore also warns when the path is not on a volume or bind mount, using the same rule as the
-> modules folder (see [MODULES.md](../MODULES.md)). Where the mount table cannot be read, the check
-> stays quiet, so a silent start there proves nothing about the mount.
 
 ### WebDAV Document Storage (Optional)
 
@@ -970,7 +979,7 @@ UI-managed URLs as well. Only enable the opt-in in controlled environments.
 | `DOCUMENT_STORAGE_WEBDAV_URL` | HTTP(S) WebDAV server URL | — | No |
 | `DOCUMENT_STORAGE_WEBDAV_USERNAME` | Basic Auth username | — | No |
 | `DOCUMENT_STORAGE_WEBDAV_PASSWORD` | Basic Auth password or app password | — | No |
-| `DOCUMENT_STORAGE_WEBDAV_PATH` | Base folder for document objects | — | No |
+| `DOCUMENT_STORAGE_WEBDAV_PATH` | Base folder for document objects | `yuvomi-documents` | No |
 | `DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK` | Allow private/local network WebDAV targets (e.g. Nextcloud in the same Docker network); lifts SSRF protection (`true`/`false`) | `false` | No |
 
 When WebDAV documents already exist, changing the URL, username, password, or base path requires an
@@ -1095,7 +1104,7 @@ guide, [Using OAuth 2.0 for Web Server Applications](https://developers.google.c
    `GOOGLE_REDIRECT_URI` to the same string as in step 3, and restart Yuvomi.
 
 **Connecting.** Sign in to Yuvomi as an admin, under the address that is in the redirect URI, and
-choose **Connect with Google** under **Settings → Modules → Calendar → Calendar sync**. Only an
+choose **Connect with Google** under **Settings → Modules → Calendar sync**. Only an
 admin sees that button. Google's answer is matched against the session of the browser that started
 the request, so starting from another address (the LAN IP instead of the domain, for example) ends
 back on the settings page with an error. After connecting, tick the calendars to sync under
@@ -1141,7 +1150,7 @@ One-way push **Yuvomi → Outlook.com** for personal Microsoft accounts (outlook
 |----------|-------------|---------|----------|
 | `MS_CLIENT_ID` | Application (client) ID of your Entra ID app registration | - | No |
 | `MS_CLIENT_SECRET` | Client secret of the app registration | - | No |
-| `MS_REDIRECT_URI` | OAuth callback URL | `https://<YOUR-DOMAIN>/api/v1/calendar/outlook/callback` | No |
+| `MS_REDIRECT_URI` | OAuth callback URL, `https://<YOUR-DOMAIN>/api/v1/calendar/outlook/callback`. Yuvomi does not derive it, so it has to be set | - | Yes when the Outlook push is used |
 
 **Entra ID app registration (free of charge, but a directory is required):**
 
@@ -1164,7 +1173,7 @@ One-way push **Yuvomi → Outlook.com** for personal Microsoft accounts (outlook
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
-| `APPLE_CALDAV_URL` | CalDAV server URL | `https://caldav.icloud.com` | No |
+| `APPLE_CALDAV_URL` | CalDAV server URL, `https://caldav.icloud.com` for iCloud. The server has no fallback for it: without this line the Apple account stays unconfigured, even with user name and password set | - (`.env.example`, Portainer and Unraid pre-fill the iCloud address) | Yes when Apple sync is used |
 | `APPLE_USERNAME` | Apple ID email | - | No |
 | `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password (generate at [account.apple.com](https://account.apple.com/) > Sign-In and Security > App-Specific Passwords) | - | No |
 
@@ -1219,13 +1228,14 @@ Pocket ID documents Yuvomi as one of its [client examples](https://pocket-id.org
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
 | `OIDC_ISSUER` | OIDC provider issuer URL (e.g. `https://authentik.example.com/application/o/yuvomi/`) | - | No |
+| `OIDC_PREVIOUS_ISSUER` | Only after the same provider moved to a new address (`OIDC_ISSUER` changed) and kept the identifiers of its users: the old address. Each linked account moves over at its next SSO sign-in, and the log at the start says how many are left; remove the variable afterwards. Do not set it for a different provider. | - | No |
 | `OIDC_CLIENT_ID` | Client ID registered with your OIDC provider | - | No |
 | `OIDC_CLIENT_SECRET` | Client secret for the registered application | - | No |
 | `OIDC_REDIRECT_URI` | OAuth callback URL — must be registered with the provider (e.g. `https://yuvomi.example.com/api/v1/auth/oidc/callback`) | - | No |
 | `OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM` | Set to `true` to allow account linking when the IdP omits the `email_verified` claim entirely. It does not cover a provider that sends `email_verified: false` - such an address is never linked, with or without this setting. Only enable for IdPs fully under your control that never issue unverified addresses. | - | No |
 | `OIDC_TOKEN_AUTH_METHOD` | How Yuvomi authenticates at the provider's token endpoint: `client_secret_basic` (HTTP Basic header) or `client_secret_post` (request body). Unset picks automatically: `client_secret_basic`, unless the provider's discovery document offers `client_secret_post` only. Set it only when the sign-in fails with `invalid_client` although client ID and secret are right. Any other value fails the SSO start with a message naming the variable. | automatic | No |
 | `OIDC_ALLOW_SIGNUP` | Set to `false` so an SSO sign-in never provisions a new account. Sign-in and account linking are unaffected, so the admin creates the account and the user signs in with SSO. Use this when your identity provider serves more people than this household. | `true` | No |
-| `AUTH_ALLOW_PASSWORD_LOGIN` | Set to `false` to make SSO the only way in: the login form, password login and password reset are all switched off. Ignored until all four OIDC variables are set **and** at least one administrator account is linked to the provider, so a typo - or a fresh install - can never lock everyone out. | `true` | No |
+| `AUTH_ALLOW_PASSWORD_LOGIN` | Set to `false` to make SSO the only way in: the login form, password login and password reset are all switched off. Ignored until SSO is configured (all four OIDC variables, or `HOMEASSISTANT_URL` with `BASE_URL`) **and** at least one administrator account is linked to the provider, so a typo - or a fresh install - can never lock everyone out. | `true` | No |
 
 When all four OIDC variables are set, a **"Sign in with SSO"** button appears on the login page. The flow uses Authorization Code + PKCE (S256) with a nonce. On first login, the user is matched by their OIDC `sub`. If no match exists, an existing local account is linked automatically **only when the provider reports a verified email (`email_verified: true`), exactly one account not yet linked holds that email address, and that address can only have been set by an admin** - that is, the account has no password ("SSO sign-in only", see below) or it is an admin account. Guests of shared expenses are never linked this way and do not count. Two things are refused instead of guessed, and neither creates an account:
 
@@ -1253,7 +1263,7 @@ Three things are deliberate:
 
 ### Sign in with Home Assistant (Optional)
 
-Home Assistant speaks OAuth 2.0 but not OpenID Connect, so it cannot be set as `OIDC_ISSUER`. Set `HOMEASSISTANT_URL` instead and leave the four OIDC variables empty: the SSO button then reads **"Sign in with Home Assistant"**, and everything in the SSO section above applies unchanged - linking under **Settings → Account → Single sign-on**, `OIDC_ALLOW_SIGNUP`, "SSO sign-in only" accounts and `AUTH_ALLOW_PASSWORD_LOGIN`. If a full OIDC provider is configured as well, it takes precedence.
+Home Assistant speaks OAuth 2.0 but not OpenID Connect, so it cannot be set as `OIDC_ISSUER`. Set `HOMEASSISTANT_URL` instead and leave the four OIDC variables empty (if your `.env` started as a copy of an older `.env.example`, also remove its sample `OIDC_REDIRECT_URI`, which would otherwise win over `BASE_URL`): the SSO button then reads **"Sign in with Home Assistant"**, and everything in the SSO section above applies unchanged - linking under **Settings → Account → Single sign-on**, `OIDC_ALLOW_SIGNUP`, "SSO sign-in only" accounts and `AUTH_ALLOW_PASSWORD_LOGIN`. If a full OIDC provider is configured as well, it takes precedence.
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
@@ -1339,11 +1349,11 @@ The configuration includes:
 - `client_max_body_size 140m`, so uploads up to Yuvomi's own limit get through: without it Nginx accepts only 1 MB and rejects larger documents with `413`. Files travel base64-encoded in the request body, which is about 1.4 times the file size, so a proxy limit below `MAX_UPLOAD_MB` x 1.4 cuts uploads short. Caddy and Traefik set no such limit by default.
 - WebSocket upgrade headers (for connection upgrades)
 - Security headers (HSTS, X-Frame-Options, etc.)
-- Static asset caching
 
-> **Using Nginx Proxy Manager instead?** Paste the file's contents into the proxy host's
-> **Advanced** tab and you are done — NPM obtains and manages the certificate itself, and
-> the commented `ssl_certificate` lines stay commented.
+> **Using Nginx Proxy Manager instead?** You do not need this file: create a proxy host that
+> points to port 3000, turn on **Websockets Support**, let NPM obtain the certificate, and put
+> `client_max_body_size 140m;` into its **Advanced** tab. That tab is inserted into a server block NPM
+> writes itself, so the whole file with its own `server` blocks does not belong there.
 
 ### Enable HTTPS with Let's Encrypt
 
@@ -1587,7 +1597,7 @@ Two limits:
 
 ### Automated Backups
 
-Add a cron job to back up daily (adjust the path to your preference):
+Yuvomi already writes a daily backup at 2 AM and keeps the last seven (see the `BACKUP_*` variables). Add a cron job only if you want an extra copy elsewhere on the host (adjust the paths to your preference):
 
 ```bash
 crontab -e
@@ -1596,7 +1606,7 @@ crontab -e
 Add this line:
 
 ```
-0 3 * * * docker compose exec -T yuvomi node --import ./server/utils/load-secrets-readonly.js -e "import('./server/db.js').then(async db => { await db.backupToFile('/data/yuvomi-cron-backup.db'); process.exit(0); })" && docker cp yuvomi:/data/yuvomi-cron-backup.db /path/to/backups/yuvomi-$(date +\%Y\%m\%d).db
+0 3 * * * cd /path/to/yuvomi && docker compose exec -T yuvomi node --import ./server/utils/load-secrets-readonly.js -e "import('./server/db.js').then(async db => { await db.backupToFile('/data/yuvomi-cron-backup.db'); process.exit(0); })" && docker cp yuvomi:/data/yuvomi-cron-backup.db /path/to/backups/yuvomi-$(date +\%Y\%m\%d).db
 ```
 
 This creates a backup at 3:00 AM every day.
@@ -1804,9 +1814,9 @@ If you have existing data, you need the original encryption key. There is no way
 
 > **Tip**: If you hit build issues, switch to the pre-built image (Option B above) — it ships the database module ready to run and requires no local build step.
 
-The database encryption is built into the `better-sqlite3-multiple-ciphers` module, so no system SQLCipher is needed. The build normally downloads a prebuilt binary for your architecture from GitHub; if that download fails, `node-gyp` compiles the module from source instead. The Dockerfile keeps `python3`, `make` and `g++` installed for exactly that fallback.
+The database encryption is built into the `better-sqlite3-multiple-ciphers` module, so no system SQLCipher is needed. Its npm package already contains the binaries for Linux on x64 and arm64, so normally nothing is compiled. Only on a platform without a bundled binary does `node-gyp` build the module from source; the Dockerfile installs `python3`, `make` and `g++` in the build stage for that case.
 
-So if the build fails, check both: your Docker installation is up to date, and the build has internet access to reach both the Debian package mirrors and GitHub.
+So if the build fails, check both: your Docker installation is up to date, and the build has internet access to reach the Debian package mirrors and the npm registry.
 
 On resource-constrained systems, the source fallback may run out of memory. Ensure at least 1 GB of RAM is available during the build.
 
@@ -1867,8 +1877,8 @@ After switching a list on, either press "Sync reminders" or wait for the next sc
 
 Once a list is enabled for **Tasks**, it also becomes a destination: the task dialog gains a "sync
 target" field, and a task created in Yuvomi with a target set is uploaded on the next run (or right
-away, on save). Each member sets their own default under **Settings → Modules → Tasks → Reminder
-list for new tasks** ("For me") - which lists the household mirrors is an admin decision, which of
+away, on save). Each member sets their own default under **Settings → Modules → Tasks → Default
+reminder list** ("For me") - which lists the household mirrors is an admin decision, which of
 them your new tasks go to is yours. A task without a target stays local, as every task did before.
 Lists mapped to **Shopping** are not offered as task destinations: a task sent there would come back
 as a shopping item. Subtasks are never uploaded on their own, and a task that has already been

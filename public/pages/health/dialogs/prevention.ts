@@ -10,7 +10,7 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';

@@ -209,10 +209,12 @@ test('Abo-Zeile: der Koerper oeffnet, Verlaengern ist die eine Handlung, Loesche
 /** Wischt die Karte `id` um `dx`; sagt, ob die Zeile dem Finger folgte. */
 async function wisch(/** @type {Page} */ page, /** @type {number} */ id, /** @type {number} */ dx) {
   const row = q(page, `.swipe-row[data-swipe-id="${id}"]`);
-  const touch = (/** @type {string} */ type, /** @type {number} */ x) => row.dispatchEvent(ereignis(type, { target: row, touches: [{ clientX: x, clientY: 0 }] }));
+  const touch = (/** @type {string} */ type, /** @type {number} */ x) => row.dispatchEvent(ereignis(type, { target: row, touches: type === 'touchend' ? [] : [{ clientX: x, clientY: 0 }] }));
   touch('touchstart', 200); touch('touchmove', 200 + dx / 2); touch('touchmove', 200 + dx);
   const bewegt = row.classes.has('swipe-row--swiping');
   touch('touchend', 200 + dx);
+  // Die Loeschseite laeuft erst aus (--duration-md, ohne Tokens 200ms) und ruft dann die Aktion.
+  if (bewegt) await new Promise((resolve) => setTimeout(resolve, 260));
   await settle(20);
   return bewegt;
 }
@@ -706,5 +708,182 @@ test('Abos und Aufteilung: solange geladen wird, steht im Kennzahl-Slot dieselbe
     assert.deepEqual(kurzVorher, bauteile(kurz), 'Aufteilung: die Bauteile der Kurzzeile');
     // Wer in beide Richtungen steht, bekommt zwei Karten: jede mit den Bauteilen der einen im Skelett.
     assert.deepEqual([...kartenVorher, ...kartenVorher].sort(), bauteile(karten), 'Aufteilung: die Bauteile der Karte');
+  });
+});
+
+// --------------------------------------------------------
+// Was die Blaetter der zwei Reiter ausrechnen (R8): Bahn, Flaechen, Umbrueche
+// --------------------------------------------------------
+
+const AUSWERTUNG = { by_category: [{ id: 1, name: 'Versorgungsdienste', color: '#123456', amount: 40 }], by_payment_method: [{ id: 1, name: 'Karte', amount: 40 }] };
+const abosCss = () => stylesheet('../public/styles/budget.css', ['list-row.css', 'layout.css', 'panel.css', 'typography.css', 'budget.css'].map((f) => `@import url('/styles/${f}');`).join('\n'));
+
+test('Eingebettet bringen Abos und Aufteilung kein eigenes Seiten-Chrome mit: Flaeche und Rand gehoeren dem Panel', async () => {
+  const css = abosCss();
+  const pruefe = (/** @type {Page} */ page, /** @type {string} */ sel) => {
+    for (const env of [SPALTEN, SCHMAL]) {
+      assert.equal(css.value(q(page, sel), 'background', { env }), 'none', `${sel}: ein eigener Verlauf liefe als Bahn durch die Seite`);
+      assert.equal(css.value(q(page, sel), 'padding-block', { env }), '0', sel);
+    }
+  };
+  await mitAbos({}, (page) => pruefe(page, '.subscriptions-page'));
+  await mitAufteilung(VOLL, (page) => pruefe(page, '.split-page'));
+});
+
+// Die fuenf eigenen Reiter misst test:budget-cascade; hier dieselben Zusagen an den zwei eingebetteten.
+test('Abos und Aufteilung stehen wie die eigenen Reiter: ein Scrollport, ein Polster, nicht zentriert, opak, kein Kontrast aus der Datenfarbe', async () => {
+  const css = abosCss();
+  const glas = ['--glass-bg-card', '--glass-bg-elevated', '--glass-shadow-sm', '--glass-shadow-md', '--glass-shadow-lg'].map((n) => String(token(n)));
+  assert.ok(glas.every((g) => g !== 'null' && !g.startsWith('var(')), 'Vorbedingung: die Glas-Tokens gibt es');
+  const pruefe = (/** @type {Page} */ page, /** @type {string} */ sel) => {
+    const panel = q(page, '.budget-tab-panel');
+    page.container.insertAdjacentHTML('beforeend', '<div class="budget-tab-panel"></div>');
+    const muster = /** @type {any} */ ([...page.container.querySelectorAll('.budget-tab-panel')].at(-1));
+    const el = alle(page, '#budget-body *').filter((e) => !e.closest('[popover]'));
+    assert.ok(el.length > 20, `${sel}: der Reiter ist gezeichnet`);
+    assert.equal(alle(page, '#budget-body .page-scrollport').length, 1, `${sel}: niemand sonst nennt sich Scrollport`);
+    for (const env of [SPALTEN, SCHMAL]) {
+      const v = (/** @type {any} */ e, /** @type {string} */ prop) => css.value(e, prop, { env });
+      // Die Kaskade zerlegt `overflow` nicht: die Aufteilung setzt die Kurzform, die Abos erben die Langform.
+      assert.equal(v(panel, 'overflow') ?? v(panel, 'overflow-y'), 'auto', `${sel}: ein clippendes Panel macht den Inhalt unerreichbar`);
+      assert.ok(v(panel, 'padding-block-start') && v(panel, 'padding-block-start') !== '0');
+      assert.equal(v(panel, 'padding-block-start'), v(muster, 'padding-block-start'), `${sel}: ein Polster fuer alle`);
+      assert.equal(v(panel, 'max-width'), null, `${sel}: ein gekappter Scrollport liesse das Mausrad rechts davon ins Leere greifen`);
+      for (const kind of [panel, ...panel.children]) for (const prop of ['margin-inline', 'margin-inline-start', 'margin-left', 'margin']) assert.doesNotMatch(String(v(kind, prop)), /\bauto\b/, `${kind.className} ist zentriert`);
+      assert.deepEqual(el.filter((e) => ['background', 'background-color', 'background-image', 'box-shadow'].some((prop) => glas.some((g) => String(v(e, prop)).includes(g)))).map((e) => e.className), [], `${sel}: Glas gehoert den Overlays`);
+    }
+    let daten = 0;
+    for (const traeger of alle(page, '#budget-body [style]')) {
+      const eigene = [...String(traeger.getAttribute('style')).matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)].filter(([, , wert]) => /#|rgb|var\(--chart/.test(wert)).map(([, prop]) => prop);
+      for (const e of [traeger, ...traeger.querySelectorAll('*')]) for (const prop of eigene) {
+        const farbe = String(css.value(e, prop, { env: SPALTEN }));
+        daten += 1;
+        const [schrift, ...flaeche] = ['color', 'background', 'background-color'].map((p) => String(css.value(e, p, { env: SPALTEN })).includes(farbe));
+        assert.ok(!(schrift && flaeche.includes(true)), `${e.className} zieht ${prop} fuer Schrift und Flaeche`);
+      }
+    }
+    assert.ok(daten > 0, `${sel}: keine Datenfarbe gesehen, der Fall misst nichts`);
+  };
+  await mitAbos({ summary: summe(AUSWERTUNG) }, (page) => pruefe(page, 'Abos'));
+  await mitAufteilung({ ...VOLL, expenses: [ausgabe({ budget_category: 'food' })] }, (page) => pruefe(page, 'Aufteilung'));
+});
+
+test('R21 S7 / R24 E2: die Abos stehen in der Bahn - Kurzzeile und Liste links auf dem Lesemass, die Auswertung rechts; schmal eine Spalte', async () => {
+  const css = abosCss();
+  await mitAbos({}, (page) => {
+    const v = (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {any} */ env) => css.value(q(page, sel), prop, { env });
+    const breit = inBreite(DESKTOP, 960);
+    assert.equal(v('.subscriptions-page', 'display', breit), 'grid');
+    assert.notEqual(v('.subscriptions-page', 'display', inBreite(DESKTOP, 959)), 'grid');
+    const spalten = String(v('.subscriptions-page', 'grid-template-columns', breit));
+    assert.ok(spalten.startsWith(`minmax(0, ${token('--layout-reading')})`), spalten);
+    assert.ok(spalten.includes(String(v('.budget-page', '--budget-rail-max', breit))), spalten);
+    const platz = (/** @type {string} */ sel) => [v(sel, 'grid-column', breit), v(sel, 'grid-row', breit)];
+    assert.deepEqual([platz('.subscriptions-summary'), platz('.subscriptions-list-section')], [['1', '1'], ['1', '2']]);
+    assert.equal(v('#subscriptions-analytics', 'grid-column', breit), '2');
+  });
+});
+
+test('Abo-Zeile: Datum und Rueckstand brechen als zwei Einheiten um, nichts laeuft unter den Betrag', async () => {
+  const css = abosCss();
+  await mitAbos({ rows: [abo({ description: 'Familientarif', next_payment_date: '2026-10-01' })] }, (page) => {
+    const v = (/** @type {any} */ el, /** @type {string} */ prop, /** @type {any} */ env) => css.value(el, prop, { env });
+    const due = q(page, '.subscription-card__due--overdue');
+    assert.deepEqual([...due.children].filter((/** @type {any} */ el) => el.tag === 'span').length, 2, 'das Datum und der Rueckstand, je eine Einheit');
+    assert.match(text(due.children.at(-1)), /overdueDays/);
+    assert.equal([...due.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).length, 0, 'kein loser Text dazwischen');
+    for (const env of [SPALTEN, SCHMAL]) {
+      for (const sel of ['.subscription-card__meta', '.subscription-card__due']) assert.equal(v(q(page, sel), 'flex-wrap', env), 'wrap', sel);
+      for (const el of alle(page, '.subscription-card__meta, .subscription-card__meta *')) {
+        if (el.closest('.subscription-card__meta-desc')) continue; // Freitext: eine Zeile mit Ellipse, unten
+        assert.ok(!['nowrap', 'pre'].includes(String(v(el, 'white-space', env))), `${el.className}: ein unzerbrechliches Stueck laeuft unter den Betrag`);
+        assert.ok(v(el, 'text-overflow', env) !== 'ellipsis' && v(el, 'overflow', env) !== 'hidden', `${el.className}: der Rueckstand ist eine Warnung und wird nicht abgeschnitten`);
+      }
+      assert.equal(v(q(page, '.subscription-card__body'), 'min-width', env), '0');
+      assert.equal(v(q(page, '.subscription-card__main'), 'grid-template-columns', env), 'auto minmax(0, 1fr) auto', 'Marke fest, Text schrumpft, Betrag als eigene Spalte');
+      assert.equal(v(q(page, '.subscription-card__cost'), 'white-space', env), 'nowrap', 'der Betrag schrumpft nicht');
+    }
+  });
+});
+
+test('R19: die Abo-Beschreibung steht genau einmal: breit in der Titelzeile, schmal als erste Zeile der Metaangaben', async () => {
+  const css = abosCss();
+  await mitAbos({ rows: [abo({ description: 'Familientarif' }), abo({ id: 6, name: 'Radio', description: '', category_name: 'Musik' })] }, (page) => {
+    const [titel, meta] = [q(page, '.subscription-card[data-id="4"] .subscription-card__title-row > .subscription-card__desc'), q(page, '.subscription-card[data-id="4"] .subscription-card__meta > .subscription-card__meta-desc')];
+    assert.equal(text(titel), 'Familientarif');
+    assert.equal(text(meta), text(titel), 'beide Stellen zeigen denselben Text');
+    const sichtbar = (/** @type {any} */ env) => [titel, meta].map((el) => css.value(el, 'display', { env }) !== 'none');
+    assert.deepEqual(sichtbar(inBreite(DESKTOP, 560)), [true, false]);
+    assert.deepEqual(sichtbar(inBreite(PHONE, 559)), [false, true]);
+    assert.equal(css.value(meta, 'flex', { env: SCHMAL }), '1 0 100%', 'eine eigene Zeile');
+    assert.equal(text(q(page, '.subscription-card[data-id="6"] .subscription-card__meta-desc')), 'Musik', 'ohne Beschreibung steht die Kategorie da');
+  });
+});
+
+test('Abo-Auswertung: der Kategoriename nimmt seine Laenge, der Balken den Rest', async () => {
+  const css = abosCss();
+  await mitAbos({ summary: summe(AUSWERTUNG) }, (page) => {
+    const reihen = q(page, '.subscriptions-chart-rows');
+    for (const env of [SPALTEN, SCHMAL]) assert.equal(css.value(reihen, 'grid-template-columns', { env }), 'minmax(0, max-content) minmax(2.5rem, 1fr) auto auto');
+  });
+});
+
+test('R22 D9: Abo und Gruppe beginnen mit derselben Lead-Kachel wie ein Konto; die Ausgabe traegt den Punkt ihrer Kategorie', async () => {
+  const css = abosCss();
+  const pruefe = (/** @type {Page} */ page, /** @type {string} */ sel) => {
+    const kachel = q(page, sel);
+    assert.ok(kachel.classList.contains('budget-tile'), sel);
+    const ton = css.value(kachel, '--tile-color', { env: SPALTEN });
+    page.container.insertAdjacentHTML('beforeend', `<span class="budget-tile" style="${kachel.getAttribute('style') ?? ''}${ton ? `; --tile-color: ${ton}` : ''}"></span>`);
+    const muster = [...page.container.querySelectorAll('.budget-tile')].at(-1);
+    for (const env of [SPALTEN, SCHMAL]) for (const prop of ['inline-size', 'block-size', 'width', 'height', 'border-radius', 'color', 'background', 'background-color', 'background-image', 'border', 'border-color', 'box-shadow']) assert.equal(css.value(kachel, prop, { env }), css.value(/** @type {any} */ (muster), prop, { env }), `${sel}: ${prop} gehoert der Lead-Kachel`);
+    assert.equal(css.value(kachel, 'color', { env: SPALTEN }), token('--color-text-primary'), `${sel}: der Kontrast haengt nicht an der Datenlage`);
+  };
+  await mitAbos({}, (page) => pruefe(page, '.subscription-card__brand'));
+  await mitAufteilung({ ...VOLL, expenses: [ausgabe({ budget_category: 'food' })] }, (page) => {
+    pruefe(page, '.split-group__avatar');
+    assert.ok(!page.container.querySelector('.split-expense .budget-tile, .split-expense__icon'), 'keine Kachel an der Ausgabe');
+    assert.ok(page.container.querySelector('.split-expense .budget-category-dot, .split-expense [class*="dot"]'), 'sondern der Punkt ihrer Budget-Kategorie wie im Journal');
+  });
+});
+
+test('Betraege der Abos und der Aufteilung stehen semibold und in gleich breiten Ziffern', async () => {
+  const css = abosCss();
+  const pruefe = (/** @type {Page} */ page, /** @type {string[]} */ mindestens, /** @type {string[]} */ bekannt = []) => {
+    const ohne = new Set();
+    const gesehen = new Set();
+    for (const el of alle(page, '*')) {
+      const eigen = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('');
+      if (!/\d[\s\u00a0]?€|€[\s\u00a0]?\d/.test(eigen) || el.closest('svg, .sr-only')) continue;
+      let wert = null;
+      for (let n = /** @type {FakeEl | null} */ (el); n && n.tag !== '#root' && !wert; n = n.parentElement) wert = css.value(n, 'font-variant-numeric', { env: SPALTEN });
+      const klasse = String(el.closest('[class]')?.className).split(' ')[0];
+      gesehen.add(klasse);
+      if (wert !== 'tabular-nums') ohne.add(klasse);
+    }
+    for (const klasse of mindestens) assert.ok(gesehen.has(klasse), `${klasse} nicht gesehen (${[...gesehen].join(', ')})`);
+    assert.deepEqual([...ohne], bekannt, 'Betraege ohne tabular-nums');
+  };
+  await mitAbos({ summary: summe(AUSWERTUNG) }, (page) => pruefe(page, ['subscription-card__cost', 'subscriptions-chart-row']));
+  await mitAufteilung(VOLL, (page) => {
+    // Bekannte Luecke: der eigene Anteil im Satz unter dem Namen. Schliesst sie sich, wird der Eintrag rot.
+    pruefe(page, ['split-expense__amount'], ['split-expense__body']);
+    assert.equal(css.value(q(page, '.split-expense__amount'), 'font-weight', { env: SPALTEN }), token('--font-weight-semibold'));
+  });
+});
+
+test('R22 D9: der Abo-Dialog ist flach gruppiert: vier betitelte Abschnitte ohne Zeichen und Flaeche, eine Haarlinie dazwischen', async () => {
+  const css = abosCss();
+  await mitAbos({}, async (page) => {
+    (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(abo());
+    const panel = await page.dialog();
+    const abschnitte = /** @type {any[]} */ ([...panel.querySelectorAll('.subscription-form__section')]);
+    const titel = /** @type {any[]} */ ([...panel.querySelectorAll('h3.subscription-form__title')]);
+    assert.equal(titel.length, 4);
+    for (const h of titel) assert.ok(!h.querySelector('i, svg'), `${text(h)}: kein Zeichen am Abschnittstitel`);
+    assert.ok(abschnitte.length >= 2);
+    for (const el of abschnitte) for (const prop of ['background', 'background-color']) assert.ok([null, 'none', 'transparent'].includes(css.value(el, prop, { env: SPALTEN })), 'kein Well');
+    assert.equal(css.value(abschnitte[1], 'border-block-start', { env: SPALTEN }), `${token('--space-px')} solid ${token('--color-border-subtle')}`);
+    assert.equal(css.value(abschnitte[0], 'border-block-start', { env: SPALTEN }), null);
   });
 });

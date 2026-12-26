@@ -51,6 +51,9 @@ app.use((req, _res, next) => {
   // unbeschraenkt, damit die uebrigen Faelle unveraendert laufen.
   req.sessionModuleAccess = actor.moduleAccess ?? null;
   req.authScopes = actor.scopes ?? null;
+  // Runs right after the first synchronous part of the route, while a password is hashed.
+  const { meanwhile } = /** @type {any} */ (actor);
+  if (meanwhile) setImmediate(meanwhile);
   next();
 });
 // Der echte Praefix aus server/index.js samt zentralem Fehlerhandler: validateRequest()
@@ -2042,7 +2045,9 @@ test('archivierte Gruppe: jede Schreibroute antwortet 409 group_archived und aen
   for (const [wer, actor] of [['Owner', OWNER_ACTOR], ['Manager', MGR_ACTOR], ['Mitglied', MEM_ACTOR], ['Token', TOKEN_ACTOR]]) {
     for (const [name, method, path, body, regel] of routen(actor)) {
       const r = await call(method, path, { actor, body });
-      const erwartet = actor.id === MEM && regel === 'manage' ? 403 : 409;
+      // Ein eingeschraenktes Token legt kein Gastkonto an, in keiner Gruppe.
+      const verwehrt = (actor.id === MEM && regel === 'manage') || (actor === TOKEN_ACTOR && name === 'POST guests');
+      const erwartet = verwehrt ? 403 : 409;
       assert.equal(r.status, erwartet, `${wer}: ${name} -> ${JSON.stringify(r.body)}`);
       if (erwartet === 409) {
         assert.equal(r.body.reason, 'group_archived', `${wer}: ${name}`);
@@ -2592,6 +2597,184 @@ test('a stored share that is not a number of cents leaves the lists of the group
   const removed = await call('DELETE', `/expenses/${bad}`, { actor: OWNER_A });
   assert.ok(removed.status < 300, JSON.stringify(removed.body));
   assert.deepEqual((await net()).balances.map((/** @type {any} */ b) => b.net).sort(), ['-10.00', '10.00']);
+});
+
+test('a group whose bookings add up past 2^63 still answers with its balances', async () => {
+  const OWNER_A = { id: OWNER, role: 'member' };
+  const created = await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Huge', type: 'household', default_currency: 'EUR' } });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const groupId = created.body.data.id;
+  const joined = await call('POST', `/groups/${groupId}/members`, { actor: OWNER_A, body: { user_id: MEM } });
+  assert.ok(joined.status < 300, JSON.stringify(joined.body));
+  const max = '90071992547409.91';
+  const one = await call('POST', `/groups/${groupId}/expenses`, {
+    actor: OWNER_A, body: { title: 'Max', amount: max, payer_id: OWNER, participants: [MEM], split_method: 'equal' },
+  });
+  assert.equal(one.status, 201, JSON.stringify(one.body));
+  // The same expense 1 100 times: each amount is allowed, the sum leaves the 64-bit range.
+  const copies = 1_099;
+  db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+    INSERT INTO expense_ledger_entries (group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by)
+    SELECT group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by
+    FROM expense_ledger_entries, n WHERE group_id = ?`).run(copies, groupId);
+  const cols = db.prepare("SELECT name FROM pragma_table_info('expenses') WHERE name <> 'id'").all().map((/** @type {any} */ c) => c.name).join(', ');
+  db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+    INSERT INTO expenses (${cols}) SELECT ${cols} FROM expenses, n WHERE id = ?`).run(copies, one.body.data.id);
+  // Each copy with the share of the first: the shares add up past the range as well.
+  const splitCols = db.prepare("SELECT name FROM pragma_table_info('expense_splits') WHERE name NOT IN ('id', 'expense_id')").all().map((/** @type {any} */ c) => c.name).join(', ');
+  db.prepare(`INSERT INTO expense_splits (expense_id, ${splitCols})
+    SELECT e.id, ${splitCols.split(', ').map((/** @type {string} */ name) => `s.${name}`).join(', ')} FROM expenses e JOIN expense_splits s ON s.expense_id = @first
+    WHERE e.group_id = @groupId AND e.id <> @first`).run({ first: one.body.data.id, groupId });
+
+  const balances = await call('GET', `/groups/${groupId}/balances`, { actor: OWNER_A });
+  assert.equal(balances.status, 200, JSON.stringify(balances.body));
+  const net = new Map(balances.body.data.balances.map((/** @type {any} */ b) => [b.user_id, b.net_minor]));
+  const expected = 1_100 * Number.MAX_SAFE_INTEGER;
+  assert.ok(Math.abs(net.get(OWNER) - expected) < expected / 1e12, String(net.get(OWNER)));
+  assert.equal(net.get(OWNER), -net.get(MEM));
+  assert.equal(balances.body.data.simplified_debts.length, 1);
+  assert.equal(balances.body.data.category_totals.length, 1);
+  const totals = new Map(balances.body.data.member_totals.map((/** @type {any} */ t) => [t.user_id, t]));
+  assert.ok(Math.abs(totals.get(OWNER).paid_minor - expected) < expected / 1e12, String(totals.get(OWNER).paid_minor));
+  assert.ok(Math.abs(totals.get(MEM).share_minor - expected) < expected / 1e12, String(totals.get(MEM).share_minor));
+  const dashboard = await call('GET', '/dashboard', { actor: OWNER_A });
+  assert.equal(dashboard.status, 200, JSON.stringify(dashboard.body));
+  db.prepare('DELETE FROM expense_groups WHERE id = ?').run(groupId);
+});
+
+// --------------------------------------------------------------------------
+// What an account of a group may set, and for how long its right counts
+// --------------------------------------------------------------------------
+/** A group of OWNER with MGR as its admin and MEM as a member. @param {string} name */
+async function sharedGroup(name) {
+  const owner = { id: OWNER, role: 'member' };
+  const g = await call('POST', '/groups', { actor: owner, body: { name, type: 'household', default_currency: 'EUR' } });
+  assert.equal(g.status, 201);
+  const gid = g.body.data.id;
+  for (const [uid, role] of [[MGR, 'admin'], [MEM, 'guest']]) {
+    assert.equal((await call('POST', `/groups/${gid}/members`, { actor: owner, body: { user_id: uid, role } })).status, 201);
+  }
+  return gid;
+}
+const roleIn = (/** @type {number} */ gid, /** @type {number} */ uid) => /** @type {any} */ (db.prepare('SELECT role FROM expense_group_members WHERE group_id = ? AND user_id = ?').get(gid, uid))?.role;
+
+test('adding the owner of a group again keeps the owner', async () => {
+  const gid = await sharedGroup('Owner stays');
+  const manager = { id: MGR, role: 'member' };
+  const again = await call('POST', `/groups/${gid}/members`, { actor: manager, body: { user_id: OWNER, role: 'guest' } });
+  assert.deepEqual([again.status, again.body.data?.role], [201, 'owner']);
+  assert.equal(roleIn(gid, OWNER), 'owner');
+  assert.equal((await call('DELETE', `/groups/${gid}/members/${OWNER}`, { actor: manager })).status, 400);
+  assert.equal((await call('POST', `/groups/${gid}/members`, { actor: manager, body: { user_id: MEM, role: 'admin' } })).body.data.role, 'admin', 'every other role still changes');
+  assert.equal(roleIn(gid, MEM), 'admin');
+});
+
+test('a guest account neither links a document nor sees one on an expense', async () => {
+  const gid = await sharedGroup('Guest and documents');
+  const guest = mkUser('guest-documents');
+  db.prepare("INSERT INTO expense_group_members (group_id, user_id, role) VALUES (?, ?, 'guest')").run(gid, guest);
+  db.prepare('INSERT INTO split_expense_guest_users (user_id, group_id, created_by) VALUES (?, ?, ?)').run(guest, gid, OWNER);
+  const doc = db.prepare(`
+    INSERT INTO family_documents (name, category, visibility, original_name, mime_type, file_size, content_data, created_by)
+    VALUES ('Contract', 'finance', 'family', 'contract.pdf', 'application/pdf', 999, 'data:application/pdf;base64,AA==', ?)
+  `).run(OWNER).lastInsertRowid;
+  const asGuest = { id: guest, role: 'member' };
+  const body = { title: 'Taxi', amount: '10.00', currency: 'EUR', participants: [guest, OWNER] };
+
+  const linked = await call('POST', `/groups/${gid}/expenses`, { actor: asGuest, body: { ...body, attachment_document_ids: [doc] } });
+  assert.deepEqual([linked.status, linked.body.reason], [403, 'cross_module_access'], JSON.stringify(linked.body));
+  const plain = await call('POST', `/groups/${gid}/expenses`, { actor: asGuest, body });
+  assert.equal(plain.status, 201);
+  const edit = await call('PUT', `/expenses/${plain.body.data.id}`, { actor: asGuest, body: whole({ ...body, attachment_document_ids: [doc] }) });
+  assert.equal(edit.status, 403);
+  const paid = await call('POST', `/groups/${gid}/settlements`, { actor: asGuest, body: { payer_id: guest, payee_id: OWNER, amount: '1.00', currency: 'EUR', proof_document_id: doc } });
+  assert.ok(paid.status === 403 || (paid.body.data && paid.body.data.proof_document_id == null), JSON.stringify(paid.body));
+
+  const own = await call('POST', `/groups/${gid}/expenses`, { actor: { id: OWNER, role: 'member' }, body: { ...body, title: 'With receipt', attachment_document_ids: [doc] } });
+  assert.equal(own.body.data.attachments[0].name, 'Contract', 'a member links as before');
+  for (const path of [`/groups/${gid}/expenses`, `/groups/${gid}`, '/search?q=receipt']) {
+    assert.doesNotMatch(JSON.stringify((await call('GET', path, { actor: asGuest })).body), /Contract|contract\.pdf/, path);
+  }
+  const list = await call('GET', `/groups/${gid}/expenses`, { actor: asGuest });
+  assert.equal(list.body.data.find((/** @type {any} */ e) => e.title === 'With receipt').attachments, null, 'not said, as without the right to documents');
+});
+
+test('the exchange data of an expense are small, a stored larger one can still be saved again', async () => {
+  const gid = await sharedGroup('Exchange data');
+  const actorOwner = { id: OWNER, role: 'member' };
+  const body = { title: 'Taxi', amount: '10.00', currency: 'EUR', participants: [OWNER, MEM] };
+  const large = { rate: '0.9', note: 'x'.repeat(5000) };
+  assert.equal((await call('POST', `/groups/${gid}/expenses`, { actor: actorOwner, body: { ...body, exchange_snapshot: large } })).status, 400);
+  const small = { rate: '0.9', source: { name: 'manual', date: '2026-12-22' } };
+  const made = await call('POST', `/groups/${gid}/expenses`, { actor: actorOwner, body: { ...body, exchange_snapshot: small } });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const id = made.body.data.id;
+  assert.equal((await call('PUT', `/expenses/${id}`, { actor: actorOwner, body: whole({ ...body, exchange_snapshot: large }) })).status, 400);
+  db.prepare('UPDATE expenses SET exchange_snapshot = ? WHERE id = ?').run(JSON.stringify(large), id);
+  assert.equal((await call('PUT', `/expenses/${id}`, { actor: actorOwner, body: whole({ ...body, title: 'Taxi home', exchange_snapshot: large }) })).status, 200);
+});
+
+test('a series starts in this century', async () => {
+  const gid = await sharedGroup('Start of a series');
+  const actorOwner = { id: OWNER, role: 'member' };
+  const body = { title: 'Rent', amount: '10.00', frequency: 'weekly' };
+  for (const date of ['1000-01-01', '0001-01-01', '1999-12-31']) {
+    assert.equal((await call('POST', `/groups/${gid}/recurring`, { actor: actorOwner, body: { ...body, next_run_date: date } })).status, 400, date);
+  }
+  const made = await call('POST', `/groups/${gid}/recurring`, { actor: actorOwner, body: { ...body, next_run_date: '2000-01-01', missed: 'skip' } });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal((await call('PUT', `/recurring/${made.body.data.id}`, { actor: actorOwner, body: { next_run_date: '1000-01-01' } })).status, 400);
+});
+
+test('a run books for everybody, however much one account has overdue', async () => {
+  const { processDueRecurringExpenses } = await import('../server/services/split-expenses-scheduler.js');
+  const shared = await sharedGroup('Backlog');
+  const other = await sharedGroup('Another group');
+  db.prepare('UPDATE recurring_expenses SET paused_at = ? WHERE paused_at IS NULL').run('2026-01-01T00:00:00Z');
+  const series = (/** @type {number} */ gid, /** @type {any} */ by, /** @type {string} */ title, /** @type {string} */ date) => db.prepare(`
+    INSERT INTO recurring_expenses (group_id, title, amount_minor, currency, payer_id, split_method, split_snapshot, frequency, next_run_date, anchor_day, created_by)
+    VALUES (?, ?, 100, 'EUR', ?, 'equal', ?, 'weekly', ?, 1, ?)
+  `).run(gid, title, by, JSON.stringify({ participants: [by], splits: [] }), date, by);
+  for (let i = 0; i < 120; i++) series(shared, MEM, `old ${i}`, '2020-01-01');
+  series(shared, OWNER, 'Rent', '2026-03-01');
+  series(other, OWNER, 'Power', '2026-03-01');
+  assert.equal(processDueRecurringExpenses(db, '2026-03-01').generated, 100);
+  const booked = db.prepare("SELECT title FROM expenses WHERE recurring_rule_id IS NOT NULL AND expense_date = '2026-03-01' AND group_id IN (?, ?) ORDER BY title").all(shared, other).map((/** @type {any} */ r) => r.title);
+  assert.deepEqual(booked, ['Power', 'Rent']);
+});
+
+test('a right taken while the password is hashed creates neither guest nor contact', async () => {
+  const gid = await sharedGroup('Right taken');
+  const count = () => /** @type {any} */ (db.prepare('SELECT COUNT(*) AS n FROM users').get()).n;
+  const access = (/** @type {any} */ id, /** @type {string} */ module) => db.prepare("INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access) VALUES ('user', ?, 'module', ?, 'none')").run(String(id), module);
+  const contact = db.prepare("INSERT INTO contacts (name, category) VALUES ('Free contact', 'misc')").run().lastInsertRowid;
+  const guest = { display_name: 'New guest', password: 'guest-pass-123' };
+  const routes = /** @type {[string, object][]} */ ([[`/groups/${gid}/guests`, guest], [`/groups/${gid}/members`, { contact_id: contact }]]);
+
+  const cases = /** @type {[string, number, (id: any) => unknown][]} */ ([
+    ['deactivated', 401, (id) => db.prepare("UPDATE users SET deactivated_at = '2026-01-01T00:00:00Z' WHERE id = ?").run(id)],
+    ['budget taken', 403, (id) => access(id, 'budget')],
+  ]);
+  for (const [what, status, take] of cases) {
+    for (const [path, body] of routes) {
+      const manager = mkUser(`manager-${what.slice(0, 4)}-${path.slice(-4)}`);
+      db.prepare("INSERT INTO expense_group_members (group_id, user_id, role) VALUES (?, ?, 'admin')").run(gid, manager);
+      const before = count();
+      const res = await call('POST', path, { actor: { id: manager, role: 'member', meanwhile: () => take(manager) }, body });
+      assert.deepEqual([res.status, count()], [status, before], `${what} ${path} ${JSON.stringify(res.body)}`);
+    }
+  }
+  // The contact right counts for the contact only.
+  const manager = mkUser('manager-contacts');
+  db.prepare("INSERT INTO expense_group_members (group_id, user_id, role) VALUES (?, ?, 'admin')").run(gid, manager);
+  const res = await call('POST', `/groups/${gid}/members`, { actor: { id: manager, role: 'member', meanwhile: () => access(manager, 'contacts') }, body: { contact_id: contact } });
+  assert.equal(res.status, 403, JSON.stringify(res.body));
+  // An administrator of the household who is not in the group, demoted meanwhile.
+  const boss = mkUser('boss', 'admin');
+  const demoted = await call('POST', `/groups/${gid}/guests`, { actor: { id: boss, role: 'admin', meanwhile: () => db.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(boss) }, body: guest });
+  assert.ok([403, 404].includes(demoted.status), JSON.stringify(demoted.body));
+  assert.equal(/** @type {any} */ (db.prepare('SELECT family_user_id FROM contacts WHERE id = ?').get(contact)).family_user_id, null);
+  as(OWNER);
 });
 
 test('teardown: Server schließen', async () => {

@@ -14,7 +14,10 @@ import { formatMoney } from '/utils/money.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
 import { inventoryState } from '../state.ts';
-import { currentMonthStr, ROLES, roleLabel, formatMonthLabel, addMonths } from '../common.ts';
+import { budgetMonthOf } from '/shared/budget-period.ts';
+import { todayKey } from '/shared/date.ts';
+import { withBudgetRange } from '/utils/date-format.ts';
+import { ROLES, roleLabel, formatMonthLabel, addMonths } from '../common.ts';
 import type { BudgetEntry, InventoryItem, PickedBooking } from '../types.ts';
 
 /** One line of the picker: a muted status sentence. */
@@ -24,7 +27,7 @@ function pickerStatus(text: string): Markup {
 
 // --------------------------------------------------------
 // Buchungs-Auswahl (Overlay im Modal-Panel, wie openDocumentPicker in
-// document-attach.js - ein zweites Modal wuerde das Formular darunter
+// document-attach.ts - ein zweites Modal wuerde das Formular darunter
 // schliessen). Monatsweise geblaettert wie die Budget-Seite selbst statt
 // Volltextsuche - es gibt keine bestehende Suche ueber Buchungen im Projekt.
 //
@@ -36,7 +39,8 @@ function pickerStatus(text: string): Markup {
 // --------------------------------------------------------
 export function openBookingPicker(panel: HTMLElement, { initialMonth, includeRole = false }: { initialMonth?: string; includeRole?: boolean } = {}): Promise<PickedBooking | null> {
   return new Promise<PickedBooking | null>((resolve) => {
-    let month = initialMonth || currentMonthStr();
+    const startDay = inventoryState._budgetMonthStart;
+    let month = initialMonth || budgetMonthOf(todayKey(), startDay);
     let entries: BudgetEntry[] = [];
     let picked: BudgetEntry | null = null;
 
@@ -83,7 +87,7 @@ export function openBookingPicker(panel: HTMLElement, { initialMonth, includeRol
     if (window.lucide) window.lucide.createIcons({ el: overlay });
     const opener = document.activeElement as HTMLElement | null;
     // Das Formular darunter ist gesperrt, solange der Picker offen ist
-    // (utils/background-inert.js); freigegeben VOR der Fokus-Rueckgabe.
+    // (utils/background-inert.ts); freigegeben VOR der Fokus-Rueckgabe.
     const releaseBackground = inertOutside(overlay);
     overlay.querySelector<HTMLElement>('[data-picker-close]')!.focus();
 
@@ -103,7 +107,7 @@ export function openBookingPicker(panel: HTMLElement, { initialMonth, includeRol
     attachOverlay(overlay, () => close(null));
 
     const renderList = () => {
-      monthEl.textContent = formatMonthLabel(month);
+      monthEl.textContent = withBudgetRange(formatMonthLabel(month), month, startDay);
       if (!entries.length) {
         draw(listEl, pickerStatus(t('inventory.noBookingsThisMonth')));
         return;

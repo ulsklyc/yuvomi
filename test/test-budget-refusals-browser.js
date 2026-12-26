@@ -59,7 +59,7 @@ before(async () => {
 <body><main id="c"></main><script type="module">
   import { initI18n } from '/i18n.js';
   import { setPermissions } from '/permissions.ts';
-  import '/components/datepicker.js';
+  import '/components/datepicker/index.ts';
   await initI18n();
   setPermissions({ admin: true, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
   const { render } = await import('/pages/budget/index.ts');
@@ -71,7 +71,7 @@ before(async () => {
   await window.__enter();
   window.__ready = true;
 </script></body></html>`));
-  // showToast ist ein Modul (utils/toast-show.js); die Sonde liest Rueckmeldungen
+  // showToast ist ein Modul (utils/toast-show.ts); die Sonde liest Rueckmeldungen
   // aber an ihrem window.yuvomi.showToast-Stub - derselbe Weg wie im Loader
   // (test-browser-loader.mjs), der Rest des Moduls bleibt echt (?echt).
   app.get('/utils/toast-show.ts', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => (req.query.echt === undefined

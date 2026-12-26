@@ -1961,10 +1961,12 @@
       "balance": -30,
       "entryCount": 4,
       "topExpenseCategory": "Sonstiges",
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 30,
       "topExpenses": [
         {
           "category": "Sonstiges",
+          "categoryName": null,
           "amount": 30
         }
       ],
@@ -2017,7 +2019,8 @@
           "avatar_data": null,
           "family_role": "parent",
           "sort_order": null,
-          "balance": 0
+          "balance": 0,
+          "goal_id": null
         }
       ],
       "participantCount": 2,

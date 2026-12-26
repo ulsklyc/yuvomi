@@ -1861,26 +1861,32 @@
       "balance": -95,
       "entryCount": 11,
       "topExpenseCategory": "personal_health",
+      "topExpenseCategoryName": "Personal Care / Health",
       "topExpenseAmount": 75,
       "topExpenses": [
         {
           "category": "personal_health",
+          "categoryName": "Personal Care / Health",
           "amount": 75
         },
         {
           "category": "shopping_clothing",
+          "categoryName": "Shopping and Clothing",
           "amount": 65
         },
         {
           "category": "transport",
+          "categoryName": "Transport",
           "amount": 55
         },
         {
           "category": "education",
+          "categoryName": "Education",
           "amount": 45
         },
         {
           "category": "leisure",
+          "categoryName": "Leisure and Entertainment",
           "amount": 35
         }
       ],
@@ -1943,7 +1949,8 @@
           "avatar_data": null,
           "family_role": "child",
           "sort_order": null,
-          "balance": 68
+          "balance": 68,
+          "goal_id": null
         },
         {
           "id": 2,
@@ -1952,7 +1959,8 @@
           "avatar_data": null,
           "family_role": "parent",
           "sort_order": null,
-          "balance": 0
+          "balance": 0,
+          "goal_id": null
         }
       ],
       "participantCount": 2,

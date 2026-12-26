@@ -2,10 +2,13 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { stagger, vibrate, growBars } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
+import { vibrate } from '/utils/tactile.ts';
+import { growBars } from '/utils/chart-motion.ts';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateRangeText } from '/utils/date-format.ts';
+import { dateRangeText, withBudgetRange } from '/utils/date-format.ts';
+import { budgetStartDayOf } from '/shared/budget-period.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { render as renderSplitExpenses, canAddSplitExpense } from '/pages/split-expenses/index.ts';
@@ -18,7 +21,7 @@ import { categoryColor, categoryTexture } from '/utils/budget-category-colors.ts
 import { findPageFab, setPageFabAction } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY } from '../constants.ts';
+import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY } from '../constants.ts';
 import { state, budgetMod } from '../state.ts';
 import { writeTabToUrl, tabCaps, TAB_CAPS } from '../tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS } from '../read-only.ts';
@@ -38,6 +41,22 @@ import { openCategoryManager } from '../dialogs/category-manager.ts';
 import { renderAccountsPage, wireAccountsPage } from './accounts.ts';
 import { renderLoansPage, wireLoansPage } from './loans.ts';
 import { updateLabel, syncCurrentButton, syncStatsRange } from '../shell/nav.ts';
+
+/**
+ * The statistics or the plan answered for other days than the page reckons with:
+ * the start day has changed since it was opened (#2063). The head follows, and
+ * the month behind the other tabs is read again.
+ */
+function followPeriod(period: { from: string }) {
+  const startDay = budgetStartDayOf(period);
+  if (startDay == null || startDay === state.budgetMonthStart) return;
+  state.budgetMonthStart = startDay;
+  updateLabel();
+  syncCurrentButton();
+  // This load overtakes a step or a tab change still under way, so it draws for
+  // them, on every tab that shows the month. The start day is settled by then.
+  void reloadMonth().then((loaded) => { if (loaded && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody(); });
+}
 
 export function renderBody() {
   const body = budgetMod._container!.querySelector('#budget-body');
@@ -83,7 +102,8 @@ export function renderBody() {
       : 'metric-card--balance-negative';
   // Der Monatsname selbst, nicht das erste Wort des Labels: wo die Sprache das
   // Jahr voranstellt ("2026년 10월"), waere das erste Wort das Jahr (#1607).
-  const prevLabel = p ? getMonthName(parseInt(p.month.split('-')[1], 10) - 1).slice(0, 3) : '';
+  // Off the calendar month its days stand beside the name (#2063).
+  const prevLabel = p ? withBudgetRange(getMonthName(parseInt(p.month.split('-')[1], 10) - 1).slice(0, 3), p.month, state.budgetMonthStart) : '';
 
   /* EIN MONAT, DER NOCH KOMMT, IST EINE PROGNOSE (Critique 2026-09-25). Seine
    * Buchungen sind Serien, die der Server beim Aufruf fuer den Monat anlegt -
@@ -177,7 +197,7 @@ export function renderBody() {
       </button>
     </div>
     <!-- Zusammenfassung -->
-    <div class="metric-grid${expensesOnly ? ' metric-grid--expenses-only' : ' metric-grid--led'}">
+    <div class="metric-grid${expensesOnly ? ' metric-grid--expenses-only' : ' metric-grid--led'}${state.budgetMonthStart === 1 ? '' : ' metric-grid--dated'}">
       ${expensesOnly ? expensesCard : [incomeCard, expensesCard, balanceCard]}
     </div>
     ${transferSummary(s)}
@@ -288,7 +308,8 @@ function renderSideTab(body: Element): boolean {
         state.reportPeriod = dateRangeText(from, to);
         state.reportRangeFrom = from;
         state.reportRangeTo   = to;
-        if (state.activeTab === 'reports' && state.range === 'week') {
+        if (state.range !== 'week') followPeriod({ from });
+        else if (state.activeTab === 'reports') {
           updateLabel();
           syncCurrentButton();
         }
@@ -301,7 +322,7 @@ function renderSideTab(body: Element): boolean {
     renderPlans(body.querySelector('#budget-plan-panel'), {
       user: budgetMod._user, currency: state.currency, month: state.month,
       budgetMode: state.budgetMode, scope: state.scope,
-      formatAmount, categoryLabel,
+      formatAmount, categoryLabel, onPeriod: followPeriod,
       expenseCategories: expenseCategories(),
       // Identitaetsfarbe je Kategorie wie in Uebersicht und Statistik (D9).
       categoryColor: (category: string) => categoryColor(categoryColors(state.summary?.byCategory), category),
@@ -327,7 +348,7 @@ function renderSideTab(body: Element): boolean {
   }
   if (state.activeTab === 'subscriptions') {
     setHtml(body, html`<div class="budget-tab-panel page-scrollport budget-tab-panel--subscriptions" data-scroll-port="budget" id="budget-subscriptions-panel"></div>`);
-    renderSubscriptions(body.querySelector<HTMLElement>('#budget-subscriptions-panel')!, { user: budgetMod._user }).catch((err) => {
+    renderSubscriptions(body.querySelector<HTMLElement>('#budget-subscriptions-panel')!, { user: budgetMod._user, budgetMonthStart: state.budgetMonthStart }).catch((err) => {
       console.error('[Budget] subscriptions render error:', err);
     });
     return true;
@@ -359,7 +380,7 @@ function renderSideTab(body: Element): boolean {
 /** Die Bedienung der Monatsuebersicht, nachdem renderBody() sie gezeichnet hat. */
 function wireOverview(body: Element) {
   // Die Kategorie-Balken wachsen an ihren Wert (vom letzten gezeigten aus) -
-  // ihre Transition lief nie, weil der Endwert schon im Markup steht (ux.js).
+  // ihre Transition lief nie, weil der Endwert schon im Markup steht (chart-motion.ts).
   growBars(body, { selector: '.budget-bar-row__fill', memo: 'budget-categories' });
   watchAsideFit(body.querySelector('.budget-tab-panel--budget'));
   const ledgerSearch = wirePageSearch(body, { id: 'budget-ledger-search', delay: 250, onQuery: runLedgerSearch });
@@ -432,15 +453,24 @@ function wireOverview(body: Element) {
     state.responsibleFilterId = null;
     renderBody();
   });
-  budgetMod._container!.querySelector('#budget-group-responsible')?.addEventListener('click', () => {
-    state.groupByResponsible = !state.groupByResponsible;
-    try { localStorage.setItem(GROUP_RESPONSIBLE_KEY, state.groupByResponsible ? '1' : '0'); } catch { /* Private-Mode */ }
+  // Die beiden Gruppierungen schliessen einander aus (#1889): wer eine
+  // einschaltet, schaltet die andere ab.
+  const toggleGrouping = (key: 'groupByResponsible' | 'groupByDay') => () => {
+    const on = !state[key];
+    state.groupByResponsible = key === 'groupByResponsible' && on;
+    state.groupByDay = key === 'groupByDay' && on;
+    try {
+      localStorage.setItem(GROUP_RESPONSIBLE_KEY, state.groupByResponsible ? '1' : '0');
+      localStorage.setItem(GROUP_DAY_KEY, state.groupByDay ? '1' : '0');
+    } catch { /* Private-Mode */ }
     vibrate(10);
     renderBody();
     // Der Eintrag lag im Menue, das mit dem Neuaufbau verschwindet - der Fokus
     // geht an dessen Knopf zurueck statt auf <body>.
     budgetMod._container!.querySelector<HTMLElement>('.budget-list-tools')?.focus();
-  });
+  };
+  budgetMod._container!.querySelector('#budget-group-responsible')?.addEventListener('click', toggleGrouping('groupByResponsible'));
+  budgetMod._container!.querySelector('#budget-group-day')?.addEventListener('click', toggleGrouping('groupByDay'));
   // Traeger ist `#budget-body`: `#budget-list` baut jeder renderBody() neu.
   stagger(budgetMod._container!.querySelector('#budget-list')?.querySelectorAll('.budget-entry') ?? [], { host: budgetMod._container!.querySelector('#budget-body') });
 
@@ -595,7 +625,7 @@ function syncAddAction() {
   setPageFabAction(fab, {
     hidden: !add,
     label: addLabel,
-    dockLabel: add ? t(caps.label) : (fab.dataset.dockLabel || t('newLabel.budget')),
+    dockLabel: add ? t(caps.label!) : (fab.dataset.dockLabel || t('newLabel.budget')),
   });
   // Den Titel mit dem Kuerzel zieht setPageFabAction mit dem aria-label nach.
 }

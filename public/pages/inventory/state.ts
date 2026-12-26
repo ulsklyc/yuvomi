@@ -23,7 +23,8 @@ export const inventoryState: InventoryModuleState = {
   _container: null,
   _search: null,
   _householdCurrency: 'EUR',
-  /** Liste + Detail (utils/master-detail.js); null vor dem ersten Laden. */
+  _budgetMonthStart: 1,
+  /** Liste + Detail (utils/master-detail.ts); null vor dem ersten Laden. */
   _md: null,
   // Wer bin ich - fuer "eigen" (R23, D5). Kommt aus render({ user }).
   _userId: null,

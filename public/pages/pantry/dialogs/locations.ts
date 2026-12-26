@@ -24,12 +24,12 @@ export async function openLocationManager() {
   // Laedt die Komponente erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
   const wish = beginModalOpen();
-  await import('/components/category-manager.js');
+  await import('/components/category-manager/index.ts');
   if (wish.aborted) return;
 
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
-  // (siehe `_notifyChanged` in components/category-manager.js). Ein in onClose
+  // (siehe `_notifyChanged` in components/category-manager/index.ts). Ein in onClose
   // ausgewerteter Merker stuende hier auf false, und die Filterleiste boete
   // weiter einen Lagerort an, den es nicht mehr gibt.
   const onChanged = async () => {

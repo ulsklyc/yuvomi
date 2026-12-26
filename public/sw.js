@@ -104,7 +104,7 @@ function sessionExpiryOf(body) {
 // startete ein Tablett, das ohne Netz neu hochfaehrt, bei "Server nicht
 // erreichbar", obwohl seine Listen im Cache lagen. Die Allowlist ist am Code
 // gemessen, nicht geraten: die Shell liest Name, Farbe und Bild fuer die
-// Kontozeile (router.js `syncSidebarAccount`), der Router `id`, `role` und
+// Kontozeile (shell/router/sidebar-account.ts `syncSidebarAccount`), der Router `id`, `role` und
 // `access_scope`, `permissions` steuern Leiste und Kacheln, `householdSize`
 // die Avatar-Marken. Das Bild bleibt weg (die Kontozeile faellt auf die
 // Initialen zurueck), ebenso der Anmeldename, `initialsRoster` (die Namen des
@@ -532,7 +532,7 @@ function dispatchFetch(request, url, event) {
 // Mischzustand aus #616 bleibt, was er war: zwischen einem Server-Update und
 // der Uebernahme durch den neuen Worker kann eine Seite alte und neue Dateien
 // sehen - vorher, wenn einzelne Abrufe ausfielen, jetzt auch, wenn einzelne die
-// Frist reissen. Dafuer gibt es den Reload in importPage() (router.js) und, fuer
+// Frist reissen. Dafuer gibt es den Reload in importPage() (shell/router/page-loader.ts) und, fuer
 // eine Shell, die gar nicht erst startet, den in sw-register.js.
 // --------------------------------------------------------
 const NETWORK_FIRST_DEADLINE_MS = 1500;
@@ -964,6 +964,7 @@ self.addEventListener('message', (event) => {
 // Web Push
 // --------------------------------------------------------
 self.addEventListener('push', (event) => {
+  /** @type {{ title?: string, body?: string, url?: string, tag?: string, renotify?: boolean }} */
   let payload = {};
   try {
     payload = event.data ? event.data.json() : {};
@@ -978,6 +979,9 @@ self.addEventListener('push', (event) => {
     // (bunte Kachel) wird dort zum weissen Quadrat, darum das Zeichen allein.
     badge: '/icons/badge-96.png',
     tag: payload.tag || 'yuvomi-push',
+    // Only where the sender asks for it (reminders, #3734): a backup that failed
+    // again replaces its message quietly. Firefox and Safari do not know the option.
+    renotify: payload.renotify === true,
     // `/` UND NICHT `/reminders`: diese Route hat es nie gegeben (Critique
     // 2026-08-10). Der Router kannte sie nicht und fiel still auf die
     // Uebersicht zurueck - ein Fallback, der wie ein Ziel aussah. Die Uebersicht

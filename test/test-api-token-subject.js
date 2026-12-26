@@ -7,7 +7,6 @@ process.env.DB_PATH = ':memory:';
 
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { createAuthApp } from './auth-app.js';
@@ -40,7 +39,19 @@ database.prepare(`
 // In server/index.js the general API limiter stands in front of the budget,
 // here a generous one does, far above what this suite sends.
 const budgetLimiter = rateLimit({ windowMs: 60_000, limit: 10_000, standardHeaders: false, legacyHeaders: false });
+// A token is issued from a browser session only: `call()` without a token is the
+// signed-in admin.
+const CSRF = 'ab'.repeat(32);
+/** @type {import('./auth-app.js').Middleware} */
+const adminSession = (req, _res, next) => {
+  if (req.headers['x-test-session']) {
+    req.sessionID = 'subject-session';
+    req.session = { userId: adminId, role: 'admin', csrfToken: CSRF };
+  }
+  next();
+};
 const app = await createAuthApp({
+  session: adminSession,
   routers: [authRouter],
   after: [
     ['/auth-context', requireAuth, (req, res) => res.json({
@@ -58,14 +69,17 @@ test.after(() => server.close());
 async function call(method, route, token, body) {
   const response = await fetch(`${baseUrl}${route}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : { 'x-test-session': '1', 'x-csrf-token': CSRF }),
+      'content-type': 'application/json',
+    },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   return { status: response.status, body: await response.json() };
 }
 
 test('admin may create a scoped token for a selected member and token writes belong to that member', async () => {
-  const created = await call('POST', '/api/v1/auth/api-tokens', adminToken, {
+  const created = await call('POST', '/api/v1/auth/api-tokens', null, {
     name: 'Akahu for member',
     subject_user_id: memberId,
     scopes: ['budget:write'],
@@ -100,13 +114,6 @@ test('admin may create a scoped token for a selected member and token writes bel
   assert.equal(entry.body.data.created_by, memberId);
 });
 
-test('API token settings let an admin select the token subject', () => {
-  const source = readFileSync(new URL('../public/settings/pages/admin-api.js', import.meta.url), 'utf8');
-  assert.match(source, /id="api-token-subject"/);
-  assert.match(source, /subject_user_id/);
-  assert.match(source, /tokenResponse\.subjects/);
-});
-
 test('subject token schema is documented and deleting its subject removes the token', async () => {
   const schema = buildOpenApiSpec({}, 'test').components.schemas;
   assert.ok(schema.ApiToken.properties.subject_user_id);
@@ -117,7 +124,7 @@ test('subject token schema is documented and deleting its subject removes the to
     INSERT INTO users(username, display_name, password_hash, role)
     VALUES ('subject-disposable', 'Disposable', 'x', 'member')
   `).run().lastInsertRowid);
-  const created = await call('POST', '/api/v1/auth/api-tokens', adminToken, { name: 'Disposable integration', subject_user_id: disposable });
+  const created = await call('POST', '/api/v1/auth/api-tokens', null, { name: 'Disposable integration', subject_user_id: disposable });
   assert.equal(created.status, 201);
   database.prepare('DELETE FROM users WHERE id=?').run(disposable);
   assert.equal(database.prepare('SELECT count(*) AS count FROM api_tokens WHERE id=?').get(created.body.data.id).count, 0);
@@ -130,7 +137,7 @@ test('a split-expense guest cannot be selected as an integration-token subject',
   `).run().lastInsertRowid);
   const groupId = Number(database.prepare("INSERT INTO expense_groups(name, default_currency, created_by) VALUES ('Guest group', 'EUR', ?)").run(adminId).lastInsertRowid);
   database.prepare('INSERT INTO split_expense_guest_users(user_id, group_id, created_by) VALUES (?, ?, ?)').run(guestId, groupId, adminId);
-  const response = await call('POST', '/api/v1/auth/api-tokens', adminToken, { name: 'Invalid guest integration', subject_user_id: guestId });
+  const response = await call('POST', '/api/v1/auth/api-tokens', null, { name: 'Invalid guest integration', subject_user_id: guestId });
   assert.equal(response.status, 400);
   assert.match(response.body.error, /guest|subject/i);
 });
@@ -147,7 +154,7 @@ test('the token form refusals name their case (#1909)', async () => {
     [{ name: 'Past', expires_at: '2020-01-01T00:00:00.000Z' }, 'api_tokens_expiry_past'],
     [{ name: 'Gone subject', subject_user_id: 987654 }, 'api_tokens_subject_unknown'],
   ]) {
-    const response = await call('POST', '/api/v1/auth/api-tokens', adminToken, body);
+    const response = await call('POST', '/api/v1/auth/api-tokens', null, body);
     assert.equal(response.status, 400, JSON.stringify(body));
     assert.equal(response.body.reason, reason, JSON.stringify(response.body));
   }

@@ -183,7 +183,7 @@ Yuvomi's CSRF token protects Yuvomi's endpoints, not a module's. State-changing 
 - the service's own double-submit CSRF cookie and header pair;
 - an endpoint-specific role or ownership check.
 
-Scheduled jobs have no session. Issue an API token under Settings -> Household -> API access (admin-only, so a module that needs one has to ask the household's admin for it) with only the scopes the module needs - for core modules `budget:read` and `budget:write`, for extension modules `ext:<module-id>:read` / `:write` - and keep it in the service's secrets, never in the module folder, a Compose file, or browser storage. Keep the service's own state in the service's own database, and treat stored secrets as write-only: expose `has_api_token: true`, never a fragment of the token itself.
+Scheduled jobs have no session. Issue an API token under Settings -> Household -> API access (admin-only, so a module that needs one has to ask the household's admin for it) with only the scopes the module needs - for core modules `budget:read` and `budget:write`, for extension modules `ext:<module-id>:read` / `:write` - and keep it in the service's secrets, never in the module folder, a Compose file, or browser storage. Such a limited token reaches the data of its modules, but none of the settings reserved for administrators. Keep the service's own state in the service's own database, and treat stored secrets as write-only: expose `has_api_token: true`, never a fragment of the token itself.
 
 When your module declares `capabilities.api.prefix`, enforce household permissions on the sidecar: after resolving the session through `GET /api/v1/auth/me`, deny requests when `permissions.modules['ext:<module-id>'] === 'none'`, and treat `'read'` as read-only for mutating routes.
 
@@ -223,7 +223,7 @@ Optional `capabilities` block in `module.json` registers your module with the sa
 
 Third-party modules integrate with the same `t('key')` helper as core UI (`import { t } from '/i18n.js'`).
 
-**Supported languages:** the same 27 locales as Yuvomi core (`getSupportedLocales()` / files under `public/locales/`). You may ship all of them, a subset, or only your default - the runtime never shows raw i18n keys in shell UI.
+**Supported languages:** the same 27 locales as Yuvomi core (`getSupportedLocales()` / files under `public/locales/`). Two of them, `pt-BR` and `zh-Hant`, are currently not read from a module: only file names with a plain two- or three-letter code count (`de.json`, `pt.json`). You may ship the others all, in part, or only your default - the runtime never shows raw i18n keys in shell UI.
 
 **Ship translation files** under `locales/{locale}.json` in your module folder (for example `locales/de.json`, `locales/en.json`, `locales/ru.json`). Yuvomi scans that folder at module load and exposes metadata on `GET /api/v1/modules`:
 
@@ -272,7 +272,7 @@ Rules:
 - **What a version bump means for you:** new optional fields never require one - an older manifest simply omits them and behaves as before. The number only moves when a field is removed or renamed, and when it does, this Yuvomi keeps reading the older format as well. A guard in `test/test-modules.js` enforces that: it drives a manifest carrying every promised field through the real normaliser, so dropping one turns the suite red rather than turning somebody's widget blank.
 - Permission module key: `ext:<module-id>` (appears in Settings -> Household -> Roles & permissions).
 - Widget id in the dashboard: `<module-id>:<widget-id>` (namespace avoids collisions with core widgets).
-- `capabilities.permissions.module` is required when you declare widgets and/or `api.prefix`.
+- `capabilities.permissions.module` describes the permission row. If you declare widgets and/or `api.prefix` without it, Yuvomi creates the row from the module's `name` and `icon`.
 - `capabilities.api.prefix`, when declared, must be exactly `/api/extensions/<module-id>` (trailing slash optional). Any other prefix - including a core path such as `/api/tasks` - is rejected and the module loads as errored.
 - Widget `id`: starts with a lowercase letter, then lowercase letters, numbers and hyphens, 32 characters at most. `defaultSize` is one of `1x1` to `4x4` (default `1x2`).
 - Widget `entry` must export `renderWidget(container, { size, options, user })`.
@@ -341,7 +341,7 @@ Only the chosen module folder and its subfolders, never the rest of the reposito
 .js .mjs .css .json .svg .png .jpg .jpeg .webp .gif .ico .woff .woff2 .ttf .md .txt .map
 ```
 
-plus files named `LICENSE`, `LICENCE`, `NOTICE` or `README` (any letter case, with no extension or one of those above). Everything else, and every file or folder whose name starts with `.`, is skipped and listed after the install; that is not an error, since a module folder often carries a build script or a CI file. A file the manifest refers to (`entry`, `style`, a widget `entry`) must of course survive that filter. Before the folder is moved into place it passes the same validation the loader runs at startup; a module that would load as errored is not installed, and the page shows the loader's message.
+plus files named `LICENSE`, `LICENCE`, `NOTICE` or `README` (any letter case, with no extension or one of those above). Everything else, and every file or folder whose name starts with `.`, is skipped and listed after the install; that is not an error, since a module folder often carries a build script or a CI file. A file the manifest refers to (`entry`, `style`, `settings.entry`, a widget `entry`) must of course survive that filter. Before the folder is moved into place it passes the same validation the loader runs at startup; a module that would load as errored is not installed, and the page shows the loader's message.
 
 ### Archive limits
 
@@ -397,7 +397,7 @@ Umbrel's package mounts no modules folder at all. The folder inside the containe
 
 ### Who can install
 
-Only an admin, only from a signed-in browser session, and only where the operator has switched the feature on. API tokens (an admin's included) and the MCP endpoint are refused with `403` and `reason: "module_session_required"`, so a leaked token cannot place code in front of the household; with `MODULES_ALLOW_WEB_INSTALL` unset the same routes answer `403 module_web_install_disabled`, in both cases before the body is read. Enabling an installed module needs the browser session as well (see above). Install and delete are CSRF-protected like every other state-changing request, and the two install routes allow 10 requests per 10 minutes per user. The answers that ask back (`409` already installed, `422` several modules) do not count; failed attempts do.
+Only an admin, only from a signed-in browser session, and only where the operator has switched the feature on. API tokens (an admin's included) and the MCP endpoint are refused with `403` and `reason: "module_session_required"`, so a leaked token cannot place code in front of the household; with `MODULES_ALLOW_WEB_INSTALL` unset the same routes answer `403 module_web_install_disabled`, in both cases before the body is read. Enabling an installed module needs the browser session as well (see above). Install and delete are CSRF-protected like every other state-changing request, and the two install routes allow 10 requests per 10 minutes per user. The answers that ask back (`409` already installed, `422` several modules) do not count; failed attempts do. A second limit of 30 requests per 10 minutes counts every answer, those included.
 
 API, for completeness (session only, as above):
 

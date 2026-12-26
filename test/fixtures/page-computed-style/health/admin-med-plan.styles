@@ -5544,6 +5544,140 @@ dialog#shared-modal-overlay.modal-overlay
                   background-color: rgb(255, 255, 255)
                   box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px -1px 0px 0px inset
                   user-select: text
+        div.form-field
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          flex-direction: column
+          row-gap: 4px
+          column-gap: 4px
+          user-select: text
+          label.form-label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-bottom: 4px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            font-weight: 500
+            line-height: 19.11px
+          yuvomi-datepicker#med-end-date.ydp
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: text
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--date
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    rect
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
+          p.form-hint
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            line-height: 19.11px
         div#med-prn-fields.modal-grid.modal-grid--2
           display: none
           box-sizing: border-box
@@ -5727,7 +5861,7 @@ dialog#shared-modal-overlay.modal-overlay
                   font-size: 14px
                   line-height: 20.58px
                   white-space: nowrap
-                button.row-action.row-action--danger
+                button.popover-menu__trigger.row-action.row-action--more
                   display: flex
                   min-width: 48px
                   min-height: 48px
@@ -5755,14 +5889,91 @@ dialog#shared-modal-overlay.modal-overlay
                   color: rgb(107, 103, 95)
                   text-align: center
                   cursor: pointer
-                  i
+                  i.icon-md
                     display: block
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
+                    flex-shrink: 0
                     pointer-events: none
                     user-select: text
                     font-style: italic
+                div#med-sched-menu-1.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  user-select: text
+                  color: rgb(0, 0, 0)
+                  button.popover-menu__item.popover-menu__item--danger
+                    display: flex
+                    min-height: 40px
+                    padding-top: 8px
+                    padding-right: 12px
+                    padding-bottom: 8px
+                    padding-left: 12px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 14px
+                    border-top-right-radius: 14px
+                    border-bottom-right-radius: 14px
+                    border-bottom-left-radius: 14px
+                    background-color: rgba(0, 0, 0, 0)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    user-select: text
+                    color: rgb(215, 0, 21)
+                    font-size: 14px
+                    line-height: 20.58px
+                    cursor: pointer
+                    i.icon-md
+                      display: block
+                      box-sizing: border-box
+                      flex-shrink: 0
+                      user-select: text
+                      font-style: italic
+                    span
+                      display: block
+                      box-sizing: border-box
+                      user-select: text
               li.health-sched-row
                 display: flex
                 box-sizing: border-box
@@ -5799,7 +6010,7 @@ dialog#shared-modal-overlay.modal-overlay
                   font-size: 14px
                   line-height: 20.58px
                   white-space: nowrap
-                button.row-action.row-action--danger
+                button.popover-menu__trigger.row-action.row-action--more
                   display: flex
                   min-width: 48px
                   min-height: 48px
@@ -5827,14 +6038,91 @@ dialog#shared-modal-overlay.modal-overlay
                   color: rgb(107, 103, 95)
                   text-align: center
                   cursor: pointer
-                  i
+                  i.icon-md
                     display: block
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
+                    flex-shrink: 0
                     pointer-events: none
                     user-select: text
                     font-style: italic
+                div#med-sched-menu-6.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  user-select: text
+                  color: rgb(0, 0, 0)
+                  button.popover-menu__item.popover-menu__item--danger
+                    display: flex
+                    min-height: 40px
+                    padding-top: 8px
+                    padding-right: 12px
+                    padding-bottom: 8px
+                    padding-left: 12px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 14px
+                    border-top-right-radius: 14px
+                    border-bottom-right-radius: 14px
+                    border-bottom-left-radius: 14px
+                    background-color: rgba(0, 0, 0, 0)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    user-select: text
+                    color: rgb(215, 0, 21)
+                    font-size: 14px
+                    line-height: 20.58px
+                    cursor: pointer
+                    i.icon-md
+                      display: block
+                      box-sizing: border-box
+                      flex-shrink: 0
+                      user-select: text
+                      font-style: italic
+                    span
+                      display: block
+                      box-sizing: border-box
+                      user-select: text
               li.health-sched-row
                 display: flex
                 box-sizing: border-box
@@ -5871,7 +6159,7 @@ dialog#shared-modal-overlay.modal-overlay
                   font-size: 14px
                   line-height: 20.58px
                   white-space: nowrap
-                button.row-action.row-action--danger
+                button.popover-menu__trigger.row-action.row-action--more
                   display: flex
                   min-width: 48px
                   min-height: 48px
@@ -5899,14 +6187,91 @@ dialog#shared-modal-overlay.modal-overlay
                   color: rgb(107, 103, 95)
                   text-align: center
                   cursor: pointer
-                  i
+                  i.icon-md
                     display: block
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
+                    flex-shrink: 0
                     pointer-events: none
                     user-select: text
                     font-style: italic
+                div#med-sched-menu-5.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  user-select: text
+                  color: rgb(0, 0, 0)
+                  button.popover-menu__item.popover-menu__item--danger
+                    display: flex
+                    min-height: 40px
+                    padding-top: 8px
+                    padding-right: 12px
+                    padding-bottom: 8px
+                    padding-left: 12px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 14px
+                    border-top-right-radius: 14px
+                    border-bottom-right-radius: 14px
+                    border-bottom-left-radius: 14px
+                    background-color: rgba(0, 0, 0, 0)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    user-select: text
+                    color: rgb(215, 0, 21)
+                    font-size: 14px
+                    line-height: 20.58px
+                    cursor: pointer
+                    i.icon-md
+                      display: block
+                      box-sizing: border-box
+                      flex-shrink: 0
+                      user-select: text
+                      font-style: italic
+                    span
+                      display: block
+                      box-sizing: border-box
+                      user-select: text
               li.health-sched-row
                 display: flex
                 box-sizing: border-box
@@ -5943,7 +6308,7 @@ dialog#shared-modal-overlay.modal-overlay
                   font-size: 14px
                   line-height: 20.58px
                   white-space: nowrap
-                button.row-action.row-action--danger
+                button.popover-menu__trigger.row-action.row-action--more
                   display: flex
                   min-width: 48px
                   min-height: 48px
@@ -5971,14 +6336,91 @@ dialog#shared-modal-overlay.modal-overlay
                   color: rgb(107, 103, 95)
                   text-align: center
                   cursor: pointer
-                  i
+                  i.icon-md
                     display: block
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
+                    flex-shrink: 0
                     pointer-events: none
                     user-select: text
                     font-style: italic
+                div#med-sched-menu-2.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  user-select: text
+                  color: rgb(0, 0, 0)
+                  button.popover-menu__item.popover-menu__item--danger
+                    display: flex
+                    min-height: 40px
+                    padding-top: 8px
+                    padding-right: 12px
+                    padding-bottom: 8px
+                    padding-left: 12px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 14px
+                    border-top-right-radius: 14px
+                    border-bottom-right-radius: 14px
+                    border-bottom-left-radius: 14px
+                    background-color: rgba(0, 0, 0, 0)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    user-select: text
+                    color: rgb(215, 0, 21)
+                    font-size: 14px
+                    line-height: 20.58px
+                    cursor: pointer
+                    i.icon-md
+                      display: block
+                      box-sizing: border-box
+                      flex-shrink: 0
+                      user-select: text
+                      font-style: italic
+                    span
+                      display: block
+                      box-sizing: border-box
+                      user-select: text
             div.health-sched-add
               display: flex
               box-sizing: border-box

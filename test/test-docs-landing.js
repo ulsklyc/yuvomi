@@ -69,7 +69,7 @@
  *            `3000:3000` statt OIKOS_HTTP_PORT, `#tab-docker` (2026-09-29).
  *
  *        (9) Die Modulsektion ist gegliedert wie das Menue der App: Gruppen,
- *            Zuordnung und Reihenfolge aus `public/router.js`, Gruppennamen aus
+ *            Zuordnung und Reihenfolge aus `public/router.ts`, Gruppennamen aus
  *            `public/locales/{en,de}.json` (2026-09-29).
  *
  *       (10) Jede Zusage der Familien-Sektion haengt an einer Stelle im Code
@@ -138,7 +138,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { dictBlock, dictValue, decodeEntities, stripTags, unescapeJs } from './docs-dict.js';
@@ -147,6 +147,7 @@ import { probeAuth } from './helpers/auth-probe.js';
 import { PLACEHOLDER_PREFIX } from '../tools/installer/field-checks.js';
 import { appSourceAsJs } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = resolve(ROOT, 'docs');
@@ -1638,7 +1639,7 @@ test('der Wahl-zuerst-Guard erkennt den Schaden, gegen den er gebaut ist', () =>
  * Navigation (Planen, Haushalt, Menschen, Finanzen) plus einer Gruppe fuer das,
  * was nicht im Menue, sondern in den Einstellungen wohnt. Das ist eine Zusage
  * ueber die App, und die App kann sie still brechen: ein Modul wandert in
- * `public/router.js` in eine andere `NAV_SECTION`, oder die Gruppe heisst in
+ * `public/router.ts` in eine andere `NAV_SECTION`, oder die Gruppe heisst in
  * den Locales anders. Die Quelle ist deshalb der Router, nicht diese Datei.
  *
  * Die Zuordnung Seitenschluessel -> Modul-ID ist die einzige Handpflege hier.

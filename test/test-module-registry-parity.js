@@ -15,9 +15,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
 import { pageEntries, routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -47,8 +47,8 @@ function objectKeys(source, name) {
 // --------------------------------------------------------------------------
 // Scopes: die API-Token-Oberfläche muss jeden scopebaren Modulschlüssel kennen
 // --------------------------------------------------------------------------
-test('admin-api.js CORE_SCOPE_MODULE_KEYS deckt jeden Scope-Modulschlüssel ab', () => {
-  const client = arrayLiteral(read('../public/settings/pages/admin-api.js'), 'CORE_SCOPE_MODULE_KEYS');
+test('admin-api.ts CORE_SCOPE_MODULE_KEYS deckt jeden Scope-Modulschlüssel ab', () => {
+  const client = arrayLiteral(read('../public/settings/pages/admin-api.ts'), 'CORE_SCOPE_MODULE_KEYS');
   const missing = MODULE_KEYS.filter((key) => !client.includes(key));
   const extra = client.filter((key) => !MODULE_KEYS.includes(key));
 
@@ -69,8 +69,8 @@ test('permissions.js NAV_TO_MODULE kennt jede navId aus PERMISSION_MODULES', () 
   assert.deepEqual(missing, [], 'ungegatete navIds: das Modul bleibt trotz Recht "none" sichtbar');
 });
 
-test('admin-permissions.js MODULE_ACCENT deckt jedes Permissions-Modul ab', () => {
-  const client = objectKeys(read('../public/settings/pages/admin-permissions.js'), 'MODULE_ACCENT');
+test('admin-permissions.ts MODULE_ACCENT deckt jedes Permissions-Modul ab', () => {
+  const client = objectKeys(read('../public/settings/pages/admin-permissions.ts'), 'MODULE_ACCENT');
   const missing = PERMISSION_MODULES.map((m) => m.key).filter((key) => !client.includes(key));
 
   assert.deepEqual(missing, [], 'Module ohne Akzentpunkt in der Rechte-Verwaltung');
@@ -209,7 +209,7 @@ test('der README-Leser findet die Tabelle wirklich', () => {
 // --------------------------------------------------------------------------
 // Die Navigation: was rechteverwaltet ist, muss auch erreichbar sein
 //
-// `navItems()` in public/router.js speist Seitenleiste, Mobil-Navigation UND
+// `navItems()` in public/router.ts speist Seitenleiste, Mobil-Navigation UND
 // den Modulkatalog. Ein Modul, das dort herausfaellt, ist nur noch ueber die
 // direkt eingetippte Adresse zu erreichen - die Route bleibt ja registriert,
 // deshalb faellt es auch keinem Routing-Test auf. Genau das passierte beim

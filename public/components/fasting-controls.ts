@@ -1,9 +1,11 @@
 /** Shared fasting preferences and record dialog, on Health, Settings and Dashboard. */
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { esc } from '/utils/html.ts';
-import { openModal, closeModal, confirmModal, refocusAfterRender, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { draw, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { openModal, confirmModal, refocusAfterRender, beginModalOpen, captureModalContext, reportFieldErrors, constraintErrors, type DialogHandle } from '/components/modal.js';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.ts';
 import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.ts';
 import { moduleAccess } from '/permissions.ts';
@@ -91,7 +93,7 @@ let preferencesSequence = 0;
  * `compact` laesst die Ueberschrift sichtbar klein (Gruppenlabel) statt
  * Abschnittstitel - in der Karte ist sie ein Feldetikett, kein Abschnitt.
  */
-export function fastingGoalHtml(settings: FastingSettings = {}, { compact = false }: { compact?: boolean } = {}) {
+export function fastingGoalHtml(settings: FastingSettings = {}, { compact = false }: { compact?: boolean } = {}): Markup {
   const hours = settings.default_goal_minutes ? settings.default_goal_minutes / 60 : null;
   const custom = hours !== null && !FASTING_PRESETS.includes(hours);
   const goalTitleId = `fasting-goal-title-${++preferencesSequence}`;
@@ -100,34 +102,34 @@ export function fastingGoalHtml(settings: FastingSettings = {}, { compact = fals
   // DIE ZIEL-WAHL IST EINE SEGMENTLEISTE (R14 P3, A6 P2-1): eine Einfachauswahl
   // wie jede andere der App (.segmented, role=radio, gleitende Kapsel), nicht
   // Knoepfe, die sich zwischen Primaer und Sekundaer umfaerben.
-  const choice = (value: string, label: string, selected: boolean) => `<button type="button" class="segmented__item${selected ? ' is-active' : ''}" role="radio" aria-checked="${selected}" tabindex="${selected ? '0' : '-1'}" data-tab-id="${value}" data-fasting-preset="${value}">${esc(label)}</button>`;
+  const choice = (value: string, label: string, selected: boolean) => html`<button type="button" class="segmented__item${selected ? ' is-active' : ''}" role="radio" aria-checked="${selected}" tabindex="${selected ? '0' : '-1'}" data-tab-id="${value}" data-fasting-preset="${value}">${label}</button>`;
   const heading = compact
-    ? `<span class="form-label fasting-goal__label" id="${goalTitleId}">${esc(t('health.fasting.goalTitle'))}</span>`
-    : `<div class="fasting-help-heading"><h3 class="u-section-title" id="${goalTitleId}">${esc(t('health.fasting.goalTitle'))}</h3>${fastingHelpHtml(t('health.fasting.goalTitle'), [t('health.fasting.goalHint'), t('health.fasting.goalNextHint')])}</div>`;
-  return `<section class="fasting-goal${compact ? ' fasting-goal--compact' : ''}">${heading}
+    ? html`<span class="form-label fasting-goal__label" id="${goalTitleId}">${t('health.fasting.goalTitle')}</span>`
+    : html`<div class="fasting-help-heading"><h3 class="u-section-title" id="${goalTitleId}">${t('health.fasting.goalTitle')}</h3>${foreign(fastingHelpHtml(t('health.fasting.goalTitle'), [t('health.fasting.goalHint'), t('health.fasting.goalNextHint')]))}</div>`;
+  return html`<section class="fasting-goal${compact ? ' fasting-goal--compact' : ''}">${heading}
       <div class="segmented fasting-presets" role="radiogroup" aria-labelledby="${goalTitleId}">
         ${choice('none', t('health.fasting.noGoal'), hours === null)}
-        ${FASTING_PRESETS.map((h) => choice(String(h), `${h}:${24 - h}`, hours === h)).join('')}
+        ${FASTING_PRESETS.map((h) => choice(String(h), `${h}:${24 - h}`, hours === h))}
         ${choice('custom', t('health.fasting.custom'), custom)}
       </div>
-      <div class="form-group fasting-custom" data-fasting-custom ${custom ? '' : 'hidden'}>
-        <label class="form-label" for="${customId}">${esc(t('health.fasting.goalHours'))}</label>
-        <input class="form-input" id="${customId}" type="number" min="1" max="336" step="1" value="${custom ? hours : ''}" data-fasting-goal>
+      <div class="form-group fasting-custom" data-fasting-custom ?hidden=${!custom}>
+        <label class="form-label" for="${customId}">${t('health.fasting.goalHours')}</label>
+        <input class="form-input" id="${customId}" type="number" min="1" max="336" step="1" data-fasting-goal ${fieldDefault(custom ? String(hours) : '')}>
       </div>
     </section>`;
 }
 
-export function fastingPreferencesHtml(settings: FastingSettings = {}) {
+export function fastingPreferencesHtml(settings: FastingSettings = {}): Markup {
   const available = fastingNotificationAvailability(settings.default_goal_minutes);
-  return `<div class="fasting-preferences">
+  return html`<div class="fasting-preferences">
     ${fastingGoalHtml(settings)}
-    <section class="fasting-notifications"><div class="fasting-help-heading"><h3 class="u-section-title">${esc(t('health.fasting.notifications'))}</h3>${fastingHelpHtml(t('health.fasting.notifications'), [t('health.fasting.reminderHint')])}</div>
-      ${toggleRowHtml({ label: t('health.fasting.remindGoalToggle'), control: 'switch', checked: !!settings.remind_goal, disabled: !available.goal, attrs: { 'data-fasting-remind-goal': true } })}
-      ${toggleRowHtml({ label: t('health.fasting.remindNextToggle'), control: 'switch', checked: !!settings.remind_next_start, disabled: !available.next, attrs: { 'data-fasting-remind-next': true } })}
+    <section class="fasting-notifications"><div class="fasting-help-heading"><h3 class="u-section-title">${t('health.fasting.notifications')}</h3>${foreign(fastingHelpHtml(t('health.fasting.notifications'), [t('health.fasting.reminderHint')]))}</div>
+      ${foreign(toggleRowHtml({ label: t('health.fasting.remindGoalToggle'), control: 'switch', checked: !!settings.remind_goal, disabled: !available.goal, attrs: { 'data-fasting-remind-goal': true } }))}
+      ${foreign(toggleRowHtml({ label: t('health.fasting.remindNextToggle'), control: 'switch', checked: !!settings.remind_next_start, disabled: !available.next, attrs: { 'data-fasting-remind-next': true } }))}
     </section>
-    <section class="form-group"><label class="form-label" for="fasting-clock-default">${esc(t('health.fasting.clockDefault'))}</label>
-      <select class="form-input" id="fasting-clock-default" data-fasting-clock-default>${['auto', 'elapsed', 'remaining'].map((mode) => `<option value="${mode}" ${(settings.clock_mode || 'auto') === mode ? 'selected' : ''}>${esc(t(`health.fasting.clock${mode[0].toUpperCase() + mode.slice(1)}`))}</option>`).join('')}</select>
-    </section><section class="form-group"><label class="form-label" for="fasting-zone-mode">${esc(t('health.fasting.zoneMode'))}</label><select class="form-input" id="fasting-zone-mode" data-fasting-zone-mode>${['timer', 'educational'].map((mode) => `<option value="${mode}" ${settings.zone_mode === mode ? 'selected' : ''}>${esc(t(`health.fasting.zone${mode === 'timer' ? 'Timer' : 'Educational'}`))}</option>`).join('')}</select></section><p class="form-hint" role="status" data-fasting-preferences-status></p>
+    <section class="form-group"><label class="form-label" for="fasting-clock-default">${t('health.fasting.clockDefault')}</label>
+      <select class="form-input" id="fasting-clock-default" data-fasting-clock-default>${['auto', 'elapsed', 'remaining'].map((mode) => html`<option value="${mode}" ?selected=${(settings.clock_mode || 'auto') === mode}>${t(`health.fasting.clock${mode[0].toUpperCase() + mode.slice(1)}`)}</option>`)}</select>
+    </section><section class="form-group"><label class="form-label" for="fasting-zone-mode">${t('health.fasting.zoneMode')}</label><select class="form-input" id="fasting-zone-mode" data-fasting-zone-mode>${['timer', 'educational'].map((mode) => html`<option value="${mode}" ?selected=${settings.zone_mode === mode}>${t(`health.fasting.zone${mode === 'timer' ? 'Timer' : 'Educational'}`)}</option>`)}</select></section><p class="form-hint" role="status" data-fasting-preferences-status></p>
   </div>`;
 }
 
@@ -142,7 +144,7 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
   async function save(patch: FastingSettings) {
     if (pending) return;
     const focused = document.activeElement as HTMLElement | null;
-    const context = captureModalContext();
+    const { signal: place } = captureModalContext();
     const focusSelector = focused?.id ? `#${CSS.escape(focused.id)}` : focused?.hasAttribute('data-fasting-preset') ? `[data-fasting-preset="${CSS.escape(focused.dataset.fastingPreset as string)}"]` : focused?.hasAttribute('data-fasting-remind-goal') ? '[data-fasting-remind-goal]' : focused?.hasAttribute('data-fasting-remind-next') ? '[data-fasting-remind-next]' : null;
     pending = true;
     // Den Fokus erst NACH dem Freigeben zurueckgeben: ein gesperrter Knopf
@@ -166,7 +168,7 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
         const savedStatus = savedRoot.querySelector('[data-fasting-preferences-status]');
         if (savedStatus) savedStatus.textContent = t('settings.feedExportSaved');
         const focusUnchanged = document.activeElement === focused || document.activeElement === document.body;
-        if (restoreFocus && focusUnchanged && focusSelector && isModalContextCurrent(context)) refocus = savedRoot.querySelector<HTMLElement>(focusSelector);
+        if (restoreFocus && focusUnchanged && focusSelector && !place.aborted) refocus = savedRoot.querySelector<HTMLElement>(focusSelector);
       }
     } catch (error) {
       if (status) status.textContent = fastingError(error);
@@ -223,9 +225,9 @@ export function wireFastingPreferences(root: HTMLElement, initial: FastingSettin
 /** Reads acknowledgement from the server so all entry points share the same gate. */
 export async function startFasting() {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   const state = (await api.get('/health/fasting/state')).data;
-  if (!isModalContextCurrent(context)) return false;
+  if (wish.aborted) return false;
   if (!state.acknowledged && !await confirmModal(t('health.fasting.safetyTitle'), {
     detail: t('health.fasting.safetyDialog'), confirmLabel: t('common.confirm'),
   })) return false;
@@ -239,10 +241,10 @@ export async function startFasting() {
 
 export async function openFastingCreator(refresh: Refresh, completed = false) {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   const state = (await api.get('/health/fasting/state')).data;
   const visibility = (await api.get('/health/visibility-defaults')).data.defaults.fasting;
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   if (!state.acknowledged && !await confirmModal(t('health.fasting.safetyTitle'), {
     detail: t('health.fasting.safetyDialog'), confirmLabel: t('common.confirm'),
   })) return;
@@ -261,27 +263,25 @@ export async function openFastingCreator(refresh: Refresh, completed = false) {
 /** Stop is persisted first; closing the optional review never resumes the fast. */
 export async function finishFasting(row: { id: number, revision?: number }, refresh: Refresh, isCurrent: () => boolean = () => true) {
   requireFastingWrite();
-  const context = captureModalContext();
+  const wish = beginModalOpen();
+  let review: DialogHandle | undefined;
   const { data } = await api.post(`/health/fasting/${row.id}/finish`, {
     expected_revision: row.revision,
   });
   if (!isCurrent()) return;
-  const canOpenReview = isModalContextCurrent(context);
-  const path = location.pathname;
   await refresh();
-  window.yuvomi?.showToast(t('health.fasting.finishedTitle'), 'default', 5000, {
+  showToast(t('health.fasting.finishedTitle'), 'default', 5000, {
     label: t('health.fasting.undoEnd'), onClick: async () => {
       try {
         requireFastingWrite();
         await api.patch(`/health/fasting/${data.id}`, { end_at: null, expected_revision: data.revision });
-        if (isModalContextCurrent({ ...context, pageRoot: null })) await closeModal({ force: true });
+        await review?.close({ force: true });
         await reloadAfterSave(() => refresh()); refocusAfterRender();
-      } catch (error) { window.yuvomi?.showToast(fastingError(error), 'danger'); }
+      } catch (error) { showToast(fastingError(error), 'danger'); }
     },
   });
-  // refresh intentionally replaces the dashboard page root, but must not
-  // replace a dialog opened while that refresh was in flight.
-  if (canOpenReview && location.pathname === path && isModalContextCurrent({ ...context, pageRoot: null })) openFastingEditor(data, refresh, true);
+  // The review follows neither a dialog that opened meanwhile nor another page.
+  if (!wish.aborted) review = openFastingEditor(data, refresh, true);
 }
 
 export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished = false) {
@@ -290,33 +290,32 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
   const currentTime = row.server_now ? fastingServerClock(row.server_now) : null;
   const inputStamp = (value: string | null | undefined) => wallTimeValue(value, row.start_tzid);
   const editableDate = (name: EditorDate) => editableWallTime(inputStamp(row[`${name}_at`]));
-  const field = (name: string, label: string, type: string, value: unknown, attrs = '') => `<div class="form-group"><label class="form-label" for="fast-${name}">${esc(label)}</label><input class="form-input" id="fast-${name}" name="${name}" type="${type}" value="${esc(String(value))}" ${attrs}></div>`;
+  const field = (name: string, label: string, type: string, value: unknown, rules: { required?: boolean, readonly?: string, min?: string, max?: string, step?: string } = {}) => html`<div class="form-group"><label class="form-label" for="fast-${name}">${label}</label><input class="form-input" id="fast-${name}" name="${name}" type="${type}" ?required=${rules.required ?? false} ?readonly=${rules.readonly !== undefined} aria-describedby="${rules.readonly ?? nothing}" min="${rules.min ?? nothing}" max="${rules.max ?? nothing}" step="${rules.step ?? nothing}" ${fieldDefault(String(value))}></div>`;
   const dateField = (name: EditorDate, label: string) => editableDate(name)
-    ? field(name, label, 'datetime-local', inputStamp(row[`${name}_at`]), 'required step="1"')
-    : `${field(name, label, 'text', row[`${name}_at`], `readonly aria-describedby="fast-${name}-readonly"`)}<p class="form-hint" id="fast-${name}-readonly" data-fasting-date-readonly>${esc(t('health.fasting.dateReadOnly'))}</p>`;
-  openModal({
+    ? field(name, label, 'datetime-local', inputStamp(row[`${name}_at`]), { required: true, step: '1' })
+    : html`${field(name, label, 'text', row[`${name}_at`], { readonly: `fast-${name}-readonly` })}<p class="form-hint" id="fast-${name}-readonly" data-fasting-date-readonly>${t('health.fasting.dateReadOnly')}</p>`;
+  const dialog = openModal({
     title: t(finished ? 'health.fasting.finishedTitle' : creating ? completed ? 'health.fasting.backfill' : 'health.fasting.earlier' : 'health.fasting.editTitle'),
     size: 'lg',
-    content: `<form data-fasting-edit-form novalidate>
-      ${finished ? `<p class="form-hint">${esc(t('health.fasting.finishedHint'))}</p>` : ''}
-      <p class="form-hint">${esc(row.start_tzid)}</p>
+    mount(body: HTMLElement) { draw(body, html`<form data-fasting-edit-form novalidate>
+      ${finished ? html`<p class="form-hint">${t('health.fasting.finishedHint')}</p>` : nothing}
+      <p class="form-hint">${row.start_tzid}</p>
       <div class="fasting-editor-grid">
         ${dateField('start', t('health.fasting.startDate'))}
-        ${completed ? dateField('end', t('health.fasting.endDate')) : ''}
-        ${field('goal', t('health.fasting.goalHours'), 'number', row.goal_minutes ? row.goal_minutes / 60 : '', 'min="1" max="336" step="1"')}
-        <div class="form-group"><label class="form-label" for="fast-visibility">${esc(t('common.visibility.label'))}</label><select class="form-input" id="fast-visibility" name="visibility"><option value="private" ${row.visibility === 'private' ? 'selected' : ''}>${esc(t('health.vitals.visibility.private'))}</option><option value="family" ${row.visibility === 'family' ? 'selected' : ''}>${esc(t('health.vitals.visibility.family'))}</option></select></div>
+        ${completed ? dateField('end', t('health.fasting.endDate')) : nothing}
+        ${field('goal', t('health.fasting.goalHours'), 'number', row.goal_minutes ? row.goal_minutes / 60 : '', { min: '1', max: '336', step: '1' })}
+        <div class="form-group"><label class="form-label" for="fast-visibility">${t('common.visibility.label')}</label><select class="form-input" id="fast-visibility" name="visibility"><option value="private" ?selected=${row.visibility === 'private'}>${t('health.vitals.visibility.private')}</option><option value="family" ?selected=${row.visibility === 'family'}>${t('health.vitals.visibility.family')}</option></select></div>
       </div>
       <div data-fasting-offsets></div>
-      <fieldset class="fasting-rating"><legend class="form-label">${esc(t('health.fasting.rating'))}</legend>
-        ${[1, 2, 3, 4, 5].map((n) => `<label class="fasting-rating__choice"><input type="radio" name="rating" value="${n}" ${Number(row.rating) === n ? 'checked' : ''} aria-label="${esc(t('health.fasting.ratingValue', { value: n }))}"><span aria-hidden="true">${Number(row.rating) >= n ? '★' : '☆'}</span></label>`).join('')}
-        <button type="button" class="btn btn--ghost btn--sm" data-rating-clear>${esc(t('health.fasting.clearRating'))}</button>
+      <fieldset class="fasting-rating"><legend class="form-label">${t('health.fasting.rating')}</legend>
+        ${[1, 2, 3, 4, 5].map((n) => html`<label class="fasting-rating__choice"><input type="radio" name="rating" ${fieldDefault(String(n))} ?checked=${Number(row.rating) === n} aria-label="${t('health.fasting.ratingValue', { value: n })}"><span aria-hidden="true">${Number(row.rating) >= n ? '★' : '☆'}</span></label>`)}
+        <button type="button" class="btn btn--ghost btn--sm" data-rating-clear>${t('health.fasting.clearRating')}</button>
       </fieldset>
-      <div class="form-group"><label class="form-label" for="fast-note">${esc(t('health.fasting.note'))}</label><textarea class="form-input" id="fast-note" name="note" maxlength="2000" rows="3">${esc(row.note || '')}</textarea></div>
+      <div class="form-group"><label class="form-label" for="fast-note">${t('health.fasting.note')}</label><textarea class="form-input" id="fast-note" name="note" maxlength="2000" rows="3" .defaultValue=${row.note || ''}></textarea></div>
       <p class="form-hint" data-fasting-edit-error role="alert"></p>
-      <div class="modal-panel__footer"><button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button><button type="submit" class="btn btn--primary">${esc(creating && !finished ? t('common.add') : t('common.save'))}</button></div>
-    </form>`,
-    onSave(panel: HTMLElement) {
-      const context = captureModalContext();
+      <div class="modal-panel__footer"><button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button><button type="submit" class="btn btn--primary">${creating && !finished ? t('common.add') : t('common.save')}</button></div>
+    </form>`); },
+    onSave(panel: HTMLElement, { signal: shown }: { signal: AbortSignal }) {
       const form = panel.querySelector('form') as HTMLFormElement;
       const updateOffsets = () => {
         const root = form.querySelector('[data-fasting-offsets]') as HTMLElement;
@@ -327,7 +326,7 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
           if (candidates.length < 2) continue;
           const original = row[`${name}_at`];
           const selected = wallTimeInstant((form.elements as unknown as Record<EditorDate, HTMLInputElement>)[name].value, row.start_tzid, original);
-          root.insertAdjacentHTML('beforeend', `<div class="form-group"><label class="form-label" for="fast-${name}-offset">${esc(t(name === 'start' ? 'health.fasting.startDate' : 'health.fasting.endDate'))} - ${esc(t('health.fasting.utcOffset'))}</label><select id="fast-${name}-offset" name="${name}_offset" class="form-input">${candidates.map((candidate) => `<option value="${candidate.offsetMinutes}" ${Date.parse(candidate.instant) === Date.parse(selected) - Date.parse(selected) % 1000 ? 'selected' : ''}>UTC${candidate.offsetMinutes >= 0 ? '+' : '-'}${String(Math.floor(Math.abs(candidate.offsetMinutes) / 60)).padStart(2, '0')}:${String(Math.abs(candidate.offsetMinutes) % 60).padStart(2, '0')}</option>`).join('')}</select></div>`);
+          draw(root, html`<div class="form-group"><label class="form-label" for="fast-${name}-offset">${t(name === 'start' ? 'health.fasting.startDate' : 'health.fasting.endDate')} - ${t('health.fasting.utcOffset')}</label><select id="fast-${name}-offset" name="${name}_offset" class="form-input">${candidates.map((candidate) => html`<option value="${candidate.offsetMinutes}" ?selected=${Date.parse(candidate.instant) === Date.parse(selected) - Date.parse(selected) % 1000}>UTC${candidate.offsetMinutes >= 0 ? '+' : '-'}${String(Math.floor(Math.abs(candidate.offsetMinutes) / 60)).padStart(2, '0')}:${String(Math.abs(candidate.offsetMinutes) % 60).padStart(2, '0')}</option>`)}</select></div>`, 'beforeend');
         }
       };
       form.querySelectorAll('[type="datetime-local"]').forEach((input) => input.addEventListener('change', updateOffsets));
@@ -388,18 +387,20 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
           };
           if (creating) await api.post('/health/fasting', { ...payload, acknowledge_safety: row.acknowledge_safety });
           else await api.patch(`/health/fasting/${row.id}`, payload);
-          if (panel.isConnected && isModalContextCurrent({ ...context, pageRoot: null })) {
-            await closeModal({ force: true }); await reloadAfterSave(() => refresh()); refocusAfterRender();
+          // A question above the form parks it: it still stands, and close() reaches it there.
+          if (!shown.aborted) {
+            await dialog.close({ force: true }); await reloadAfterSave(() => refresh()); refocusAfterRender();
           }
         } catch (error) { (form.querySelector('[data-fasting-edit-error]') as HTMLElement).textContent = fastingError(error); }
         finally { saving = false; submit.disabled = false; }
       });
     },
   });
+  return dialog;
 }
 
-export function fastingClockSwitchHtml() {
-  return `<div class="fasting-clock-switch" role="group" aria-label="${esc(t('health.fasting.clockDefault'))}">${['elapsed', 'remaining'].map((mode) => `<button class="btn btn--ghost btn--sm" type="button" data-fasting-clock-mode="${mode}" aria-pressed="false">${esc(t(`health.fasting.clock${mode[0].toUpperCase() + mode.slice(1)}`))}</button>`).join('')}</div>`;
+export function fastingClockSwitchHtml(): Markup {
+  return html`<div class="fasting-clock-switch" role="group" aria-label="${t('health.fasting.clockDefault')}">${['elapsed', 'remaining'].map((mode) => html`<button class="btn btn--ghost btn--sm" type="button" data-fasting-clock-mode="${mode}" aria-pressed="false">${t(`health.fasting.clock${mode[0].toUpperCase() + mode.slice(1)}`)}</button>`)}</div>`;
 }
 
 export function updateFastingClock(root: HTMLElement, active: FastingAnchor | null | undefined, last: FastingAnchor | null | undefined, settings: FastingSettings = {}) {
@@ -464,7 +465,7 @@ export function startFastingClock(root: HTMLElement, active: FastingAnchor | nul
       settings.clock_mode = result.data.clock_mode;
       const select = root.querySelector<HTMLSelectElement>('[data-fasting-clock-default]');
       if (select) select.value = settings.clock_mode as string;
-    } catch (error) { if (current()) window.yuvomi?.showToast(fastingError(error), 'danger'); }
+    } catch (error) { if (current()) showToast(fastingError(error), 'danger'); }
     finally { saving = false; if (current()) { root.querySelectorAll<HTMLButtonElement>('[data-fasting-clock-mode]').forEach((el) => { el.disabled = false; }); tick(); } }
   }, { signal: controller.signal }));
   tick();

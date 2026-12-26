@@ -4,9 +4,7 @@
  *          string: every value goes through `esc()`, `true` writes a boolean attribute, and
  *          `false`, `null` and `undefined` leave the attribute out. A caller passes id, name,
  *          value, data-* or aria-* here instead of hard-coding them, so there is exactly one
- *          escape path. utils/form-row.js, period-stepper.js, row-action.js and time-grid.js
- *          still carry private copies with the same behaviour; they move to this module with
- *          their files (R5).
+ *          escape path.
  * Dependencies: /utils/html.ts (esc).
  */
 import { esc } from '/utils/html.ts';

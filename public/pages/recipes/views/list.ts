@@ -23,7 +23,7 @@ function sourceBadge(recipe: Recipe) {
 
 // Vorschaubild fuer ein gespiegeltes Rezept. Die beiden Faelle - kein Bild beim
 // Provider, Bild seit dem letzten Sync verschwunden - stehen samt Begruendung in
-// utils/recipe-thumb.js; seit #1059 zeigen auch Planer und Uebersichtskachel
+// utils/recipe-thumb.ts; seit #1059 zeigen auch Planer und Uebersichtskachel
 // dasselbe Bild und teilen sich denselben Ruecksturz.
 function recipeThumb(recipe: Recipe) {
   return recipeThumbEl({
@@ -159,7 +159,7 @@ export function buildRecipeList() {
   }
 
   if (!listedRecipes().length) {
-    // Geteilter Renderer (utils/empty-state.js): erzwingt Reihenfolge und
+    // Geteilter Renderer (utils/empty-state.ts): erzwingt Reihenfolge und
     // ARIA-Rolle. Vorher fehlte hier als einzigem Küchen-Leerzustand das Icon.
     mountEmptyState(list, emptyListOptions());
     return;
@@ -273,7 +273,7 @@ function recipeRow(recipe: Recipe, allPlanned: boolean) {
     : nothing;
 
   // Liste + Detail: die Zeile ist auswaehlbar, ihr Hauptknopf traegt den Fokus
-  // der Pfeiltasten (utils/master-detail.js).
+  // der Pfeiltasten (utils/master-detail.ts).
   //
   // Kanonisches Accordion-Muster: Überschrift umschließt den Button. Die
   // Überschrift trägt die Dokumentstruktur, der Button den Zustand - vorher

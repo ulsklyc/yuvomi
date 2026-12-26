@@ -14,7 +14,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withMeals, mealRow } from './meals-harness.js';
+import { withMeals, mealRow, settle } from './meals-harness.js';
 import { sheet, token, px, at, DESKTOP, PHONE } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -144,6 +144,39 @@ test('Dialog aus dem Slot: Tag und Mahlzeitart stehen, die Chips sind verdrahtet
     for (const env of [PHONE, DESKTOP]) {
       assert.equal(css.value(add, 'color', { env }), null, 'meals.css faerbt ihn nicht als Modulton-Textlink');
     }
+    assert.equal(panel.querySelector('#modal-delete'), null, 'eine neue Mahlzeit hat nichts zu loeschen');
+    const { mealsHooks } = await import('../public/pages/meals/state.ts');
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (WEEK[0]), date: MONDAY, mealType: 'lunch' });
+    assert.ok(one(page.openDialog().panel, '#modal-delete').classList.contains('btn--danger-outline'));
+  });
+});
+
+// Die eine Regel aus utils/period-stepper.ts, an der Seite: „Heute" gibt es nur neben der aktuellen Woche (#1164, #1200).
+test('„Heute" ruht in der aktuellen Woche und erscheint, sobald man weiterblaettert', async () => {
+  await withMeals({}, async (page) => {
+    const reset = () => { const el = one(page.container, '#week-today'); return [el.classList.contains('is-current'), Boolean(/** @type {any} */ (el).inert)]; };
+    assert.deepEqual(reset(), [true, true]);
+    await page.tap('#week-next');
+    assert.deepEqual(reset(), [false, false], 'eine Woche weiter fuehrt „Heute" zurueck');
+    await page.tap('#week-today');
+    assert.deepEqual(reset(), [true, true]);
+  });
+});
+
+// Critique R19: der Titel steht oben, wurde aber zuletzt geprueft - und wer zwei Felder falsch hatte, klickte zweimal.
+test('eine Mahlzeit ohne Titel und ohne Datum nennt beide Fehler auf einmal, in Lesereihenfolge', async () => {
+  /** @type {string[]} */
+  const marks = [];
+  await withMeals({ meals: WEEK, globals: { __reportFieldError: (/** @type {FakeEl} */ el) => marks.push(el.id) } }, async (page) => {
+    await page.tap(`.meal-slot--empty[data-date="${MONDAY}"][data-type="breakfast"] [data-action="add-meal"]`);
+    const { panel } = page.openDialog();
+    one(panel, '#modal-title').value = '';
+    one(panel, '#modal-date').value = '';
+    const before = page.asked.length;
+    one(panel, '#modal-save').click();
+    await settle(20);
+    assert.deepEqual(marks, ['modal-title', 'modal-date']);
+    assert.equal(page.asked.length, before, 'gespeichert wird nichts');
   });
 });
 
@@ -236,7 +269,7 @@ test('Kartenaktionen: schmal tragen die Zeichen --icon-lg, und sie sind dauerhaf
 
 test('A4 P1: bei 1440px passen sieben Tage ohne Querscroll in die Hauptspalte (1156px)', async () => {
   await withMeals({ width: 1440, meals: WEEK }, (page) => {
-    const env = at(DESKTOP, { width: 1440 });
+    const env = { ...at(DESKTOP, { width: 1440 }), containers: { 'meals-board': 1156 } };
     const grid = one(page.container, '.week-grid');
     const columns = String(css.value(grid, 'grid-template-columns', { env }));
     const m = /^(\d+(?:\.\d+)?)px repeat\(7, minmax\((\d+(?:\.\d+)?)px, 1fr\)\)$/.exec(columns);

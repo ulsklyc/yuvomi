@@ -108,7 +108,7 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
   // 403 - die Oberflaeche bot eine Handlung an, die der Server zu Recht
   // verweigert. Die Suche daneben ist derselbe Fall (`search` steht nicht in
   // DISPLAY_SCOPES); die Seitenleiste laesst sie am Display schon weg
-  // (router.js), dieser Kopf tat es nicht. Das Brett eines Tabletts ordnet ein
+  // (shell/router/app-shell.ts), dieser Kopf tat es nicht. Das Brett eines Tabletts ordnet ein
   // Administrator ueber die Haushaltsvorgabe: ein Display speichert nie etwas
   // Eigenes und folgt ihr deshalb immer.
   const onDisplay = user?.access_scope === 'display';
@@ -215,7 +215,7 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
  * Abbrechen fragte seit 2026-09-27 nach, sobald es etwas zu verlieren gab -
  * aber ein Tipp auf "Kalender" in der Tab-Leiste, die Seitenleiste, die
  * Befehlspalette oder Zurueck warfen dieselbe Anordnung wortlos weg. Diese
- * Rueckfrage haengt als Verlassen-Schutz am Router (utils/leave-guard.js) und
+ * Rueckfrage haengt als Verlassen-Schutz am Router (utils/leave-guard.ts) und
  * ist DIESELBE wie beim Abbrechen: ohne Aenderung kein Dialog, mit Aenderung
  * "Verwerfen?" - und ein Nein bleibt auf der Seite.
  *

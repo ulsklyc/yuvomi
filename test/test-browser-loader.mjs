@@ -100,7 +100,7 @@ const STUBS = {
       // Text; Platzhalter werden wie im Original eingesetzt, unbekannte bleiben.
       const dict = globalThis.__tDict;
       if (dict && Object.prototype.hasOwnProperty.call(dict, key)) {
-        return String(dict[key]).replace(/\{\{(\w+)\}\}/g, (m, name) => (values && name in values ? String(values[name]) : m));
+        return String(dict[key]).replace(/[{][{]([a-zA-Z0-9_]+)[}][}]/g, (m, name) => (values && name in values ? String(values[name]) : m));
       }
       if (!values || Object.keys(values).length === 0) return key;
       return key + JSON.stringify(values);
@@ -113,7 +113,7 @@ const STUBS = {
     export const getLocale = () => globalThis.__locale ?? 'de';
     // Die Format-Locale ist im Browser eine Einstellung des Haushalts und
     // entscheidet ueber Ziffernsystem, Dezimaltrenner und Gruppierung. Tests, die
-    // genau das pruefen (utils/money.js und alles, was dessen Umschrift nutzt),
+    // genau das pruefen (utils/money.ts und alles, was dessen Umschrift nutzt),
     // setzen globalThis.__formatLocale; ohne das bleibt es bei 'de' wie bisher.
     export const getFormatLocale = () => globalThis.__formatLocale ?? 'de';
     export const getNumberFormat = (options = {}) =>
@@ -255,14 +255,6 @@ const STUBS = {
     export const selectModal = async (...args) => (
       typeof globalThis.__selectModal === 'function' ? globalThis.__selectModal(...args) : null
     );
-    // Wer wissen will, OB ein Abschnitt aufgeklappt aufgeht, setzt
-    // globalThis.__advancedSection und bekommt Inhalt UND Optionen - die
-    // Entscheidung trifft der Aufrufer, und hier kaeme sie sonst nie an.
-    export const advancedSection = (inner = '', options = {}) => (
-      typeof globalThis.__advancedSection === 'function'
-        ? globalThis.__advancedSection(inner, options)
-        : String(inner)
-    );
     export const wireBlurValidation = () => {};
     // Suiten, die pruefen wollen, WO ein Handler einen Fehler meldet (statt zu
     // speichern), setzen globalThis.__reportFieldError - dasselbe Muster wie
@@ -297,12 +289,6 @@ const STUBS = {
     export const constraintErrors = (...args) => (
       typeof globalThis.__constraintErrors === 'function' ? globalThis.__constraintErrors(...args) : []
     );
-    export const mountFooter = () => null;
-    export const decorateFooterDelete = () => [];
-    // Wer sehen will, WOHIN ein Formular sich legt (R19, Bearbeiten in der
-    // Detailspalte), setzt globalThis.__dockNextModal.
-    export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
-    export const refreshDirtySnapshot = () => {};
     // Der Tausch selbst muss laufen, genau einmal und synchron. Wer die
     // Dirty-Basis dahinter messen will, haengt die ECHTE Funktion aus
     // components/modal.js an globalThis.__swapFieldsKeepingDirtyBase.
@@ -312,16 +298,12 @@ const STUBS = {
         : swap()
     );
     export const captureModalContext = () => globalThis.__modalContextId?.() ?? 'test-modal-context';
-    // Wie das Original: ein Platz in der Reihe der Oeffnungswuensche, und nur
-    // der neueste gilt (#1997, Codex an #2132). Der Kontext selbst bleibt der
-    // von captureModalContext().
-    let openIntent = 0;
-    export const captureOpenContext = () => ({ openContext: captureModalContext(), intent: ++openIntent });
-    // Der Oeffnungswunsch mit Signal (Phase 3, E4), aus denselben Zutaten wie
-    // captureOpenContext oben: er faellt bei einem neueren Wunsch und wenn
-    // __modalContextId wechselt (ein anderer Dialog, eine andere Seite) - beim
-    // Lesen, wie das Original Route und Seitenwurzel. Wer einen Abbruch selbst
+    // Der Oeffnungswunsch mit Signal (Phase 3, E4): ein Platz in der Reihe der
+    // Wuensche, nur der neueste gilt (#1997, Codex an #2132). Er faellt bei einem
+    // neueren Wunsch und wenn __modalContextId wechselt (ein anderer Dialog, eine
+    // andere Seite) - beim Lesen. Wer einen Abbruch selbst
     // ausloesen will, bekommt den Controller ueber globalThis.__modalWish.
+    let openIntent = 0;
     export const beginModalOpen = () => {
       const intent = ++openIntent;
       const openContext = captureModalContext();
@@ -336,17 +318,6 @@ const STUBS = {
         removeEventListener: (...args) => controller.signal.removeEventListener(...args),
       };
     };
-    export const isModalContextCurrent = (context) => {
-      if (context && typeof context === 'object' && 'openContext' in context) {
-        if (context.intent !== openIntent) return false;
-        context = context.openContext;
-      }
-      return globalThis.__modalContextId?.() === undefined
-        ? true
-        : globalThis.__modalContextId() === context;
-    };
-    // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
-    export const bindModalsToPage = () => {};
     // Ob der festgehaltene Dialog noch offen ist (#1997). Wer die spaete
     // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das
     // Original: hat __modalContextId inzwischen gewechselt (ein anderer Dialog
@@ -357,7 +328,6 @@ const STUBS = {
       return current === undefined || typeof context !== 'string' || current === context;
     };
     export const focusFirstField = () => null;
-    export const updateHeaderAction = () => null;
     export const validateAll = () => true;
     export const promptModal = async (...args) => globalThis.__promptModal?.(...args) ?? null;
     // Gibt eine FUNKTION zurueck wie das Original - der Aufrufer haelt sie als
@@ -379,7 +349,37 @@ const STUBS = {
     export const rememberFocus = () => null;
     export const restoreFocusAfterClose = () => {};
   `,
-  '/components/detail-view.js': `
+  // The parts of the dialog that single callers import (phase 4, M3); the folder itself imports
+  // them relatively and keeps the originals.
+  '/components/modal/advanced-section.ts': `
+    // Wer wissen will, OB ein Abschnitt aufgeklappt aufgeht, setzt
+    // globalThis.__advancedSection und bekommt Inhalt UND Optionen - die
+    // Entscheidung trifft der Aufrufer, und hier kaeme sie sonst nie an.
+    export const advancedSection = (inner = '', options = {}) => (
+      typeof globalThis.__advancedSection === 'function'
+        ? globalThis.__advancedSection(inner, options)
+        : String(inner)
+    );
+  `,
+  '/components/modal/footer.ts': `
+    export const mountFooter = () => null;
+    export const decorateFooterDelete = () => [];
+    export const updateHeaderAction = () => null;
+  `,
+  '/components/modal/dock.ts': `
+    // Wer sehen will, WOHIN ein Formular sich legt (R19, Bearbeiten in der
+    // Detailspalte), setzt globalThis.__dockNextModal.
+    export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
+  `,
+  '/components/modal/dirty.ts': `
+    export const refreshDirtySnapshot = () => {};
+  `,
+  '/components/modal/lifecycle.ts': `
+    // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
+    export const bindModalsToPage = () => {};
+    export const leaveModalRoute = () => {};
+  `,
+  '/components/detail-view/index.ts': `
     // Tests, die pruefen wollen, WELCHE Bedienelemente ein Aufrufer anbietet -
     // die Statusknoepfe der Aufgaben-Leseansicht etwa -, setzen
     // globalThis.__openDetailView und bekommen die Optionen in die Hand,
@@ -422,15 +422,30 @@ const STUBS = {
       }
       return footer;
     };
-    export const detailRowEl = () => null;
     export const visibilityRow = () => ({ icon: 'users', label: '', value: '' });
     export const assignedRow = () => ({ icon: 'user', label: '', value: '' });
   `,
-  '/utils/ux.js': `
+  '/utils/stagger.ts': `
     export const stagger = () => {};
+    // Zeichen in Sicht-Reihenfolge (R22): wer sehen will, WIE eine Seite
+    // zeichnen laesst, setzt globalThis.__iconStub; das Original haelt test:ux-utils.
+    export const drawIconsInSightOrder = (listEl, opts) => { globalThis.__iconStub?.(listEl, opts); };
+  `,
+  '/utils/tactile.ts': `
     // Suiten, die pruefen wollen, WANN eine Seite vibriert (im Moment des
     // Tipps, nicht nach der Serverantwort), setzen globalThis.__vibrateStub.
     export const vibrate = (pattern) => { globalThis.__vibrateStub?.(pattern); };
+    // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
+    // awaitet das Ergebnis, also loest der Stub sofort auf.
+    // Suiten, die die Quittung eines Tipps messen, setzen
+    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
+    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
+    // Ohne Layout kein Ladezustand am Knopf: nur die Arbeit selbst.
+    export const withBusy = (_el, work) => work();
+    // Reine Pruefung ohne DOM - der Stub rechnet wie das Original.
+    export const isImeComposing = (event) => Boolean(event?.isComposing || event?.keyCode === 229);
+  `,
+  '/utils/scroll-fade.ts': `
     // Wer pruefen will, WELCHE Leiste den Scroll-Fade bekommt, setzt
     // globalThis.__scrollFadeStub = (el, opts) => {}; gibt er ein Objekt zurueck,
     // bekommt die Seite dieses als Griff (wer das Abraeumen messen will).
@@ -438,6 +453,8 @@ const STUBS = {
       const own = globalThis.__scrollFadeStub?.(el, opts);
       return own && typeof own === 'object' ? own : { update: () => {}, destroy: () => {} };
     };
+  `,
+  '/utils/undo-delete.ts': `
     // Tests, die das Undo-Fenster selbst schliessen oder zuruecknehmen wollen,
     // setzen globalThis.__undoStub = (opts) => {} und bekommen commit/restore
     // in die Hand - dasselbe Muster wie __apiStub in /api.js.
@@ -454,11 +471,8 @@ const STUBS = {
       const shown = globalThis.window?.yuvomi?.showToast?.(message, 'default', duration, label ? { label, onClick: run } : run, { scope, handle }) === true;
       return { shown, update: (text) => { handle.setMessage?.(text); globalThis.__offerUndoUpdate?.(text); } };
     };
-    // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
-    // awaitet das Ergebnis, also loest der Stub sofort auf.
-    // Suiten, die die Quittung eines Tipps messen, setzen
-    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
-    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
+  `,
+  '/utils/collapse.ts': `
     // Austritt und Aufziehen (Abhaken, Gruppen) - ohne Layout gibt es nichts
     // zu bewegen, der Aufrufer wartet nur auf das Ende.
     // Wer sehen will, WANN eine Zeile zu gehen beginnt, setzt globalThis.__collapseOutStub = (el) => {};
@@ -466,29 +480,28 @@ const STUBS = {
     export const collapseOut = (el) => Promise.resolve(globalThis.__collapseOutStub?.(el));
     // Wer sehen will, WELCHE Zeile einzieht, setzt globalThis.__expandIn.
     export const expandIn = (el) => { globalThis.__expandIn?.(el); return Promise.resolve(); };
-    // Token-Leser ohne Stylesheet: der Rueckfall ist der Wert (utils/flip.js).
+    // Token-Leser ohne Stylesheet: der Rueckfall ist der Wert (utils/flip.ts).
     // Region auf-/zuklappen: ohne Layout bleibt nur der Zustand selbst (hidden).
     // Wer sehen will, DASS geklappt wird, setzt globalThis.__motionStub (wie swapContent).
     export const toggleRegion = (region, open) => { globalThis.__motionStub?.('toggleRegion', region, open); if (region) region.hidden = !open; return Promise.resolve(); };
-    // Ohne Layout kein Ladezustand am Knopf: nur die Arbeit selbst.
-    export const withBusy = (_el, work) => work();
+  `,
+  '/utils/chart-motion.ts': `
     // Balken wachsen lassen: ohne Layout nichts zu tun, der Endwert steht im Markup.
     export const growBars = () => 0;
     export const drawChartOnce = () => 0;
+  `,
+  '/utils/motion-tokens.ts': `
     export const durationToken = (name, fallback) => fallback;
     export const easingToken = (name, fallback = 'ease-out') => fallback;
+  `,
+  '/utils/collapsing-header.ts': `
     // Den Kopf mit der Flaeche falten (Telefon-Monat): ohne Shell-Kopf nichts zu tun.
     // Wer pruefen will, OB die Seite fragt, setzt globalThis.__headCollapse.
     export const requestHeadCollapse = (toolbar, collapsed) => { globalThis.__headCollapse?.(toolbar, collapsed); };
-    // Reine Pruefung ohne DOM - der Stub rechnet wie das Original.
-    export const isImeComposing = (event) => Boolean(event?.isComposing || event?.keyCode === 229);
-    // Zeichen in Sicht-Reihenfolge (R22): wer sehen will, WIE eine Seite
-    // zeichnen laesst, setzt globalThis.__iconStub; das Original haelt test:ux-utils.
-    export const drawIconsInSightOrder = (listEl, opts) => { globalThis.__iconStub?.(listEl, opts); };
   `,
   // Inhaltswechsel und Listenbewegung (R16): ohne Layout gibt es nichts zu
   // bewegen - der Tausch selbst muss trotzdem laufen, genau einmal und
-  // synchron. Die Originale importieren ux.js RELATIV und bekaemen hier das
+  // synchron. Die Originale importieren motion-tokens.ts, collapse.ts, stagger.ts RELATIV und bekaemen hier das
   // echte statt des Stubs darueber; test:motion faehrt sie ungestubbt.
   // Suiten, die pruefen wollen, OB und WIE eine Seite den Uebergang anfragt,
   // setzen globalThis.__motionStub = (name, ...args) => {}.
@@ -593,7 +606,7 @@ const STUBS = {
   '/reminders.js': `
     export const refresh = async () => {};
   `,
-  '/components/user-multi-select.js': `
+  '/components/user-multi-select.ts': `
     // Tests, die das Markup einer Personen-Auswahl pruefen, setzen
     // globalThis.__renderUserMultiSelect (etwa auf die echte Komponente).
     export const renderUserMultiSelect = (...args) => globalThis.__renderUserMultiSelect?.(...args) ?? '';
@@ -643,14 +656,14 @@ const STUBS = {
   // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
   '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
   '/shell/modules.ts': shellStub('modules', 'registerModules'),
-  // showToast ist ein Modul (utils/toast-show.js), keine Shell-Funktion; die
+  // showToast ist ein Modul (utils/toast-show.ts), keine Shell-Funktion; die
   // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
   // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
   '/utils/toast-show.ts': `
     export * from '${new URL('../public/utils/toast-show.ts', import.meta.url).href}';
     export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
   `,
-  // pdf.js (gevendort) liest im Browser Worker, Canvas und Netz. Ein Test, der
+  // pdf.js liest im Browser Worker, Canvas und Netz. Ein Test, der
   // den Seitenstapel des Betrachters faehrt, setzt globalThis.__pdfjs mit
   // getDocument(); ohne das scheitert das Laden wie ein kaputtes PDF.
   '/vendor/pdfjs/pdf.min.mjs': `

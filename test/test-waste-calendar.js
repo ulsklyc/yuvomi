@@ -81,7 +81,7 @@ function listenerContainer() {
     scrollTop: 0,
     observe() {}, disconnect() {},
     // Seit R23 S11 setzt die Agenda ihre Tage IN die Liste (`#agenda-view`,
-    // utils/row-fill.js) - der Stub haengt sie an denselben Text.
+    // utils/row-fill.ts) - der Stub haengt sie an denselben Text.
     insertAdjacentHTML: (_pos, chunk) => { html += chunk; },
   });
   return {
@@ -257,7 +257,7 @@ test('availableLayers(): enthaelt die waste-Zeile nur, wenn wasteEnabled() true 
 
 // -------------------------------------------------------------------------
 // Der Schalter der Waste-Ebene und ihr eigener Abruf, am echten Aufrufer:
-// das Filterblatt (openCalendarFilters ueber utils/filter-sheet.js, ein
+// das Filterblatt (openCalendarFilters ueber utils/filter-sheet.ts, ein
 // Umlegen und der Reset-Knopf), die Wiederherstellung beim Seitenstart
 // (restoreLayers) und loadRange() mit einem api-Stub.
 // -------------------------------------------------------------------------
@@ -662,17 +662,17 @@ test('restoreWasteTypeFilter(): parst eine gueltige Liste, faellt bei kaputtem/a
   const previousLS = globalThis.localStorage;
   try {
     globalThis.localStorage = { getItem: () => '[1, 2, "3"]' };
-    const valid = calendarHelpers.restoreWasteTypeFilter();
+    const valid = calendarHelpers.restoreWasteTypeFilter(1);
     assert(valid.size === 3 && valid.has(1) && valid.has(2) && valid.has(3), 'Zahlen und numerische Strings landen im Set');
 
     globalThis.localStorage = { getItem: () => '{"not":"an array"}' };
-    assert(calendarHelpers.restoreWasteTypeFilter().size === 0, 'kein Array -> leeres Set');
+    assert(calendarHelpers.restoreWasteTypeFilter(1).size === 0, 'kein Array -> leeres Set');
 
     globalThis.localStorage = { getItem: () => 'not json at all' };
-    assert(calendarHelpers.restoreWasteTypeFilter().size === 0, 'kaputtes JSON -> leeres Set, kein Wurf nach aussen');
+    assert(calendarHelpers.restoreWasteTypeFilter(1).size === 0, 'kaputtes JSON -> leeres Set, kein Wurf nach aussen');
 
     globalThis.localStorage = { getItem: () => null };
-    assert(calendarHelpers.restoreWasteTypeFilter().size === 0, 'nichts gespeichert -> leeres Set');
+    assert(calendarHelpers.restoreWasteTypeFilter(1).size === 0, 'nichts gespeichert -> leeres Set');
   } finally {
     if (hadLS) globalThis.localStorage = previousLS; else delete globalThis.localStorage;
   }

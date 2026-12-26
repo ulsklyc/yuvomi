@@ -4,21 +4,22 @@
  */
 
 import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.ts';
-import { openModal as openSharedModal, closeModal, advancedSection, wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { advancedSection } from '/components/modal/advanced-section.ts';
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { shiftEndDateKey } from '/shared/date.ts';
 import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { eventIconName, eventIconHtml } from '/utils/event-icon.ts';
-import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
+import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget } from '/shared/sync-target.ts';
 import { nowFields } from '/shared/timezone.ts';
-import { holdDocumentAttachStyle } from '/components/document-attach.js';
+import { holdDocumentAttachStyle } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
@@ -504,7 +505,7 @@ function defaultNewEventTime(dateStr: string) {
  * Dokumente-Modul, das Hochladen also eine ausdrueckliche Uebertragung dorthin
  * (docs/DECISIONS.md, Eintrag 10): die Ablage steht nur, wer dort schreiben darf
  * - der Server verlangt dasselbe (`attachmentUploadRefused()`). Die drei Stufen
- * wie in components/document-attach.js:
+ * wie in components/document-attach.ts:
  *   - `write`: Ablage, Vorschau, Entfernen;
  *   - `read`: keine Ablage, ein sichtbarer Anhang bleibt mit Vorschau und
  *     Entfernen (das Loesen legt nichts im Dokumente-Modul an);
@@ -586,7 +587,7 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
     attachment ? t('calendar.attachmentLabel') : null,
   ].filter(Boolean);
   try {
-    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics);
+    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics as string[]);
   } catch {
     return topics.join(', ');
   }

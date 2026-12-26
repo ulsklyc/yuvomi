@@ -793,14 +793,15 @@ async function drawOverview({ hintQuery = null, wall = false, options, events = 
  * Schreiben, Abruf und Neuzeichnen.
  * @param {(count: number) => unknown[]} tileEvents die Termine, wie die Route sie liefert
  * @param {(ses: any) => Promise<unknown>} action
+ * @param {unknown} [putAnswer] die Antwort auf das Speichern
  */
-async function saveWithNewLimit(tileEvents, action) {
+async function saveWithNewLimit(tileEvents, action, putAnswer = { data: {} }) {
   /** @type {string[]} */
   const log = [];
   const s = stage();
   const restore = installGlobals({
     __apiStub: {
-      put: async (/** @type {string} */ path) => { log.push(`PUT ${path}`); return { data: null }; },
+      put: async (/** @type {string} */ path) => { log.push(`PUT ${path}`); return putAnswer; },
       get: async (/** @type {string} */ path) => { log.push(`GET ${path}`); return { upcomingEvents: tileEvents(12), weekEvents: [] }; },
     },
     __confirmModal: async () => true,
@@ -860,3 +861,12 @@ test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geae
   assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses.persistWidgetConfig(ses.widgetConfig)),
     ['PUT /preferences', 'GET /dashboard?events_limit=12', 'DRAW 12']);
 });
+
+// #3591: eine 200 ohne `data` (Login-Seite eines Proxys) hat nichts gespeichert.
+for (const broken of [null, {}]) {
+  test(`eine unbestaetigte Speicherung (${JSON.stringify(broken)}) zeichnet die Uebersicht nicht als gespeichert`, async () => {
+    for (const save of ['saveDashboardConfig', 'publishHouseholdDefault', 'resetDashboardConfig']) {
+      assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses[save](), broken), ['PUT /preferences'], save);
+    }
+  });
+}

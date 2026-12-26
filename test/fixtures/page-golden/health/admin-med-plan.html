@@ -1,12 +1,12 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/family/members 200
-# GET /api/v1/health/activities 200
+# GET /api/v1/health/activities?user_id=1 200
 # GET /api/v1/health/caregivers/me 200
 # GET /api/v1/health/cycle/logs?user_id=1 200
 # GET /api/v1/health/cycle/periods?user_id=1 200
 # GET /api/v1/health/cycle/settings 200
 # GET /api/v1/health/fasting/state 200
-# GET /api/v1/health/labs 200
+# GET /api/v1/health/labs?user_id=1 200
 # GET /api/v1/health/medications?user_id=1&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59 200
 # GET /api/v1/health/medications?user_id=1&include=schedules,logs&logs_from=2026-02-11T00:00&logs_to=2026-03-11T23:59 200
 # GET /api/v1/health/nutrition/summary 200
@@ -799,7 +799,7 @@
                     </summary>
                     <ul class="health-medlog__list">
                       <li class="health-medlog__row">
-                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:02" class="health-medlog__edit" data-medlog-edit="4" type="button">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:02, Genommen" class="health-medlog__edit" data-medlog-edit="4" type="button">
                           <i aria-hidden="true" data-lucide="check">
                           </i>
                           <span class="health-medlog__med">
@@ -814,7 +814,7 @@
                         </button>
                       </li>
                       <li class="health-medlog__row is-muted">
-                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:00" class="health-medlog__edit" data-medlog-edit="3" type="button">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:00, Übersprungen" class="health-medlog__edit" data-medlog-edit="3" type="button">
                           <i aria-hidden="true" data-lucide="circle-slash">
                           </i>
                           <span class="health-medlog__med">
@@ -829,7 +829,7 @@
                         </button>
                       </li>
                       <li class="health-medlog__row">
-                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 08:05" class="health-medlog__edit" data-medlog-edit="1" type="button">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 08:05, Genommen" class="health-medlog__edit" data-medlog-edit="1" type="button">
                           <i aria-hidden="true" data-lucide="check">
                           </i>
                           <span class="health-medlog__med">
@@ -1088,6 +1088,30 @@
             </span>
           </label>
         </div>
+        <div class="form-field">
+          <label class="form-label" for="med-end-date">
+            Einnehmen bis
+          </label>
+          <yuvomi-datepicker class="ydp" id="med-end-date" type="date" value>
+            <div class="ydp__fields">
+              <div class="ydp__sub ydp__sub--date">
+                <input :value aria-invalid="false" aria-label="Einnehmen bis" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                    <rect height="18" rx="2" width="18" x="3" y="4">
+                    </rect>
+                    <path d="M16 2v4M8 2v4M3 10h18">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </yuvomi-datepicker>
+          <p class="form-hint">
+            Der letzte Tag der Einnahme. Danach keine Dosen und keine Erinnerungen mehr.
+          </p>
+        </div>
         <div class="modal-grid modal-grid--2" id="med-prn-fields" style="display: none;">
           <div class="form-field">
             <label class="form-label" for="med-interval">
@@ -1112,7 +1136,7 @@
           <span class="form-label">
             Einnahmeplan
           </span>
-          <div id="med-sched-editor">
+          <div data-popover-menus="true" id="med-sched-editor">
             <ul class="health-sched-list">
               <li class="health-sched-row" data-schedule-id="1">
                 <span class="health-sched-row__time">
@@ -1121,10 +1145,19 @@
                 <span class="health-sched-row__days">
                   Täglich · 1×
                 </span>
-                <button aria-label="08:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="1" type="button">
-                  <i aria-hidden="true" data-lucide="trash-2">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 08:00, Täglich" class="popover-menu__trigger row-action row-action--more" popovertarget="med-sched-menu-1" title="Weitere Aktionen für 08:00, Täglich" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
+                <div class="popover-menu" id="med-sched-menu-1" popover role="menu">
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="sched-del" data-sched-del="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
               </li>
               <li class="health-sched-row" data-schedule-id="6">
                 <span class="health-sched-row__time">
@@ -1133,10 +1166,19 @@
                 <span class="health-sched-row__days">
                   Täglich · 1×
                 </span>
-                <button aria-label="12:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="6" type="button">
-                  <i aria-hidden="true" data-lucide="trash-2">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 12:00, Täglich" class="popover-menu__trigger row-action row-action--more" popovertarget="med-sched-menu-6" title="Weitere Aktionen für 12:00, Täglich" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
+                <div class="popover-menu" id="med-sched-menu-6" popover role="menu">
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="sched-del" data-sched-del="6" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
               </li>
               <li class="health-sched-row" data-schedule-id="5">
                 <span class="health-sched-row__time">
@@ -1145,10 +1187,19 @@
                 <span class="health-sched-row__days">
                   Täglich · 1×
                 </span>
-                <button aria-label="13:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="5" type="button">
-                  <i aria-hidden="true" data-lucide="trash-2">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 13:00, Täglich" class="popover-menu__trigger row-action row-action--more" popovertarget="med-sched-menu-5" title="Weitere Aktionen für 13:00, Täglich" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
+                <div class="popover-menu" id="med-sched-menu-5" popover role="menu">
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="sched-del" data-sched-del="5" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
               </li>
               <li class="health-sched-row" data-schedule-id="2">
                 <span class="health-sched-row__time">
@@ -1157,10 +1208,19 @@
                 <span class="health-sched-row__days">
                   Täglich · 1×
                 </span>
-                <button aria-label="20:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="2" type="button">
-                  <i aria-hidden="true" data-lucide="trash-2">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 20:00, Täglich" class="popover-menu__trigger row-action row-action--more" popovertarget="med-sched-menu-2" title="Weitere Aktionen für 20:00, Täglich" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
+                <div class="popover-menu" id="med-sched-menu-2" popover role="menu">
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="sched-del" data-sched-del="2" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
               </li>
             </ul>
             <div class="health-sched-add">

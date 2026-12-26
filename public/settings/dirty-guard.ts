@@ -10,7 +10,7 @@
  * Until then the question was only asked by the links in the shell; Back, the
  * command palette, the tab bar and the more-sheet went past the guard in
  * `navigate()` - and silently threw away the open state. Now the guard registers
- * with the router's leave guard (utils/leave-guard.js) WHILE something is open,
+ * with the router's leave guard (utils/leave-guard.ts) WHILE something is open,
  * and only for as long: without open state the navigation stays without await
  * (see hasLeaveGuard in the router). The prompt is the same as that of the dialog
  * and of the customize mode (danger, "Discard").

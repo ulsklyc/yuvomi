@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { openModal as openSharedModal } from '/components/modal.js';
 // Der Kategorie-Verwalter (`<yuvomi-category-manager>`, unten) registriert
 // sich beim Import.
-import '/components/category-manager.js';
+import '/components/category-manager/index.ts';
 import { pruneMissingNoteCategoryIds, removeNoteCategoryFromState } from '/utils/note-category-filter.ts';
 import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '/shared/note-category-name.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -22,7 +22,7 @@ interface CategoryChange {
   key?: unknown;
 }
 
-/** The manager element as this page uses it (components/category-manager.js). */
+/** The manager element as this page uses it (components/category-manager/index.ts). */
 type CategoryManagerElement = HTMLElement & {
   configure(options: object): void;
   addEventListener(type: 'category-manager-changed', listener: (e: CustomEvent<CategoryChange>) => void): void;
@@ -30,7 +30,7 @@ type CategoryManagerElement = HTMLElement & {
 
 export function openNoteCategoryManager() {
   // Der AUFRUFER haelt die Sperre, nicht die Komponente (Regel 7 im Kopf von
-  // utils/module-access.js): `basePath: '/notes/categories'` gehoert dem Modul
+  // utils/module-access.ts): `basePath: '/notes/categories'` gehoert dem Modul
   // dieser Seite, die Frage ist also dieselbe, die sie fuer ihre anderen
   // Knoepfe stellt.
   if (readOnly()) return;

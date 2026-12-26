@@ -5,6 +5,7 @@
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
+import { sessionNumber } from '/utils/pantry-outbox.ts';
 import { api } from '/api.js';
 import { showToast } from '/utils/toast-show.ts';
 import { t, getLocale } from '/i18n.js';
@@ -15,9 +16,41 @@ import { liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
-import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
-import type { PantryIntent } from './types.ts';
-import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep, stillParked } from './outbox.ts';
+import { writeTimedOut, hasQueuedWrite, queueWrite, queuedWritesEnd, pageInView, onBackInView } from './write-queue.ts';
+import type { PantryIntent, PantryItem } from './types.ts';
+import {
+  bookingLanded, stockAfterBooking, expectedVersionAfterBooking, isNotice, hasFallen, parkedTooOld, PAGE_INSTANCE, sentLanded,
+  decideFallen, parkStep, unparkStep, parkedStep, parkedSteps, removeParked, dropForeignSteps, restoreParkedStep, hasUnheard, stepKey, type PantryStepKey,
+} from './outbox.ts';
+
+/** Positive integer `version` of a batch, or null when unversioned. */
+export function versionOf(item: { version?: unknown } | null | undefined): number | null {
+  return typeof item?.version === 'number' && Number.isInteger(item.version) && item.version >= 1
+    ? item.version
+    : null;
+}
+
+/** Whether `err` is an optimistic-concurrency refusal (409 `pantry_item_changed`, #3388). */
+export function isVersionConflict(err: unknown): boolean {
+  const e = err as { status?: number; data?: { reason?: string } } | null;
+  return e?.status === 409 && e?.data?.reason === 'pantry_item_changed';
+}
+
+/** The current batch carried on a 409 `pantry_item_changed` response, or null. */
+export function versionConflictData(err: unknown): { quantity?: number | string | null; version?: unknown } | null {
+  if (!isVersionConflict(err)) return null;
+  const batch = (err as { data?: { data?: { quantity?: number | string | null; version?: unknown } } }).data?.data;
+  return batch && typeof batch === 'object' ? batch : null;
+}
+
+/** Applies the server's quantity and version from a 409 conflict payload onto the local batch. */
+export function applyConflictBatch(item: PantryItem, data: { quantity?: number | string | null; version?: unknown }): void {
+  if (data.quantity !== undefined) {
+    item.quantity = normalizePantryQuantity(data.quantity, { fallback: Number(item.quantity) });
+  }
+  const version = versionOf(data);
+  if (version != null) item.version = version;
+}
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -45,23 +78,25 @@ import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooO
  * @param {PantryBooking} booking what the server booked: the `taken` of a take, the amount of an undo
  * @returns {boolean} whether the waiting step fell
  */
-export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined, booking: PantryBooking): boolean {
+export function applyServerQuantity(id: number, data: { quantity?: number | string | null; version?: unknown } | null | undefined, booking: PantryBooking): boolean {
   const current = stateItem(id);
   if (!current) return false;
+  const found = foundBy(booking, normalizePantryQuantity(data?.quantity, { fallback: NaN }), versionOf(data));
+  decideFallen(id, (e) => e.sent != null && found(e.sent, e.sentVersion != null ? e.sentVersion + 1 : null));
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
+  const freshVersion = versionOf(data);
+  if (freshVersion != null) current.version = freshVersion;
   unknownStock.delete(id);
   settledAt.set(id, pantryMod._pantryLoadSeq);
   const waiting = intents.get(id);
   if (waiting?.sent.length) {
-    const before = landedOn(waiting, booking, Number(current.quantity));
-    if (before === null) {
-      markStockUnknown(id);
-      return true;
-    }
+    const before = landedOn(waiting, booking, Number(current.quantity), freshVersion);
+    if (before === null) return markStockUnknown(id);
     waiting.base = before;
+    waiting.baseVersion = freshVersion;
     waiting.sent.length = 0;
   }
-  rebaseWaitingStep(id, Number(current.quantity));
+  rebaseWaitingStep(id, Number(current.quantity), versionOf(current));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
   if (renderFilters().wasReset) pantryHooks.renderList!();
@@ -76,50 +111,94 @@ interface PantryBooking {
 
 /**
  * The stock a booking found, where steps sent before it got no answer
- * (#3417): the stock the waiting step was counted from, or a value one of
- * them sent - whichever the booking turns into `fresh`, its answer. 250 g, a
- * step sends 150 and its answer is lost, 30 are taken: 120 left says the step
- * was booked, 220 says it was not. `null` where none fits (someone else
- * booked too), or where several do and the answer does not tell them apart
- * (an undo that hit the maximum).
+ * (#3417, #3388): `(base, baseVersion)` or an entry in `sent` - whichever the
+ * booking turns into `(fresh, freshVersion)`. 250 g (v1), a step sends 150
+ * (producing v2) and its answer is lost, 30 are taken: (120, v3) says the step
+ * was booked, (220, v2) says it was not. `null` where none fits (someone else
+ * booked too, or an ABA sequence bumped the version past `candidate.version + 1`),
+ * or where several quantities fit without versions to tell them apart (an undo
+ * that hit the maximum on an unversioned server).
  *
- * Numbers only, no version. Two cases pass here that only the server could
- * refuse (#3388): another device that sets the stock to exactly a value sent
- * (150, the step not booked: it counts as booked, and the next step writes 20
- * instead of 0), and a PATCH that arrives after its timeout, behind the next
- * step (150 over the 50 of that step).
+ * Boundary of an integer version counter: if a sent step was NOT booked and
+ * another device happened to hit the exact same stock in a single write (same
+ * quantity AND same single version bump), both leave the same `(quantity, version)`.
+ * Multi-write sequences, ABA, and late PATCHes arriving after a timeout are all
+ * refused.
  */
-function landedOn(waiting: PantryIntent, booking: PantryBooking, fresh: number): number | null {
+function landedOn(waiting: PantryIntent, booking: PantryBooking, fresh: number, freshVersion: number | null): number | null {
+  const found = foundBy(booking, fresh, freshVersion);
+  const candidates = [{ quantity: waiting.base, version: waiting.baseVersion }, ...waiting.sent];
+  const stocks = new Set(
+    candidates
+      .filter((c) => found(c.quantity, c.version))
+      .map((c) => c.quantity),
+  );
+  return stocks.size === 1 ? [...stocks][0] : null;
+}
+
+/** Whether a booking that left `(fresh, freshVersion)` found this stock before it. */
+function foundBy(booking: PantryBooking, fresh: number, freshVersion: number | null): (stock: number, version: number | null) => boolean {
   // A take answers with what it really took, so adding it back is exact, also
   // at 0. An undo is cut off at the maximum by the server: compare after it.
-  const fits = (stock: number) => (booking.kind === 'take'
+  return (stock, version) => (booking.kind === 'take'
     ? stock === normalizePantryQuantity(fresh + booking.amount)
-    : normalizePantryQuantity(stock + booking.amount) === fresh);
-  const stocks = new Set([waiting.base, ...waiting.sent].filter(fits));
-  return stocks.size === 1 ? [...stocks][0] : null;
+    : normalizePantryQuantity(stock + booking.amount) === fresh)
+    && (freshVersion == null || version == null || version + 1 === freshVersion);
+}
+
+/** Decides the steps that fell on this batch by the stock in the state, which the server confirmed (decideFallen). */
+export function decideFallenOnStock(id: number): void {
+  const known = stateItem(id);
+  if (known) decideFallen(id, (e) => sentLanded(e, known.quantity, versionOf(known)));
+}
+
+/**
+ * A take or an undo, in the batch's write queue. It changes the stock, and may
+ * leave just the amount a step that fell before it had sent (#3722): what that
+ * step came to is decided on the way in, by the stock the booking finds. While
+ * nobody knows that stock, the receipt tells it (applyServerQuantity). Without
+ * a receipt to go by (an open outcome, the replay of an earlier try) nothing
+ * tells the two apart, and the step is told: rather once too often than never.
+ */
+export function queueBooking<T>(id: number, booking: PantryBooking, write: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const undecided = () => decideFallen(id, () => false);
+  return queueWrite(id, (signal) => {
+    if (!unknownStock.has(id)) decideFallenOnStock(id);
+    return write(signal);
+  }, booking).then((res) => {
+    undecided();
+    return res;
+  }, (err) => {
+    if (stockOutcomeOpen(err)) undecided();
+    throw err;
+  });
 }
 
 /**
  * A step still waiting for its write, put on a stock the server confirmed:
  * the stock plus the steps the user tapped since the stock the step was
- * counted from (`quantity - base`), and that stock is its new base.
+ * counted from (`quantity - base`), and that stock (and its version) is its
+ * new base.
  * @param {number} id
  * @param {number} fresh
+ * @param {number | null} freshVersion
  */
-function rebaseWaitingStep(id: number, fresh: number): void {
+function rebaseWaitingStep(id: number, fresh: number, freshVersion: number | null): void {
   const waiting = intents.get(id);
   if (!waiting) return;
   waiting.quantity = normalizePantryQuantity(fresh + (waiting.quantity - waiting.base), { fallback: waiting.quantity });
   waiting.base = fresh;
+  waiting.baseVersion = freshVersion;
 }
 
 /**
  * The list as the server has it: after an outcome nobody knows (#3307), and
  * for a batch gone elsewhere. A failed read is not retried here: a batch it
  * was meant to settle stays unknown, and its next step reads first.
+ * @returns whether the list was read
  */
-export function reloadList() {
-  loadPantry().then((load) => {
+export function reloadList(): Promise<boolean> {
+  return loadPantry().then((load) => {
     // A batch with a write queued settles in its queue, behind that write
     // (#3339/7): a take or undo still on its way would otherwise be counted
     // twice, once here and once in its answer's shift. Its answer settles the
@@ -134,7 +213,8 @@ export function reloadList() {
     }
     renderFilters();
     pantryHooks.renderList!();
-  }).catch(() => {});
+    return true;
+  }).catch(() => false);
 }
 
 /**
@@ -154,7 +234,7 @@ export function settleUnknownStock(id: number, load?: number): void {
   unknownStock.delete(id);
   const current = stateItem(id);
   if (!current || !intents.has(id)) return;
-  rebaseWaitingStep(id, Number(current.quantity));
+  rebaseWaitingStep(id, Number(current.quantity), versionOf(current));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current));
 }
@@ -183,12 +263,89 @@ export function writeErrorSentence(err: unknown): string {
  * After a take or undo whose outcome is open: the waiting step falls, the
  * batch is unknown until its stock is read again, and the list asks the server.
  * @param {number} id
+ * @returns whether a waiting step fell: the caller tells it (`pantry.stepDropped`)
+ *   and then calls stepsHeard(); untold, the step stays parked (#3722)
  */
-export function markStockUnknown(id: number): void {
-  dropWaitingStep(id);
+export function markStockUnknown(id: number): boolean {
+  const fell = dropWaitingStep(id);
   unknownStock.set(id, pantryMod._pantryLoadSeq);
   bindOnlineRead();
   reloadList();
+  return fell;
+}
+
+/**
+ * A STEP FALLS (#3722): the one way for it. It is parked as fallen, whether
+ * anything stood in storage for it or not, and leaves once the user has heard
+ * it. `sent` is what its own write carried, if one went out: should that have
+ * landed after all, nothing is told (sentLanded).
+ */
+export function stepFalls(key: PantryStepKey, sent?: { quantity: number; version: number | null | undefined }): void {
+  const before = parkedStep(key);
+  const carried = sent ? { sent: sent.quantity, ...(sent.version != null ? { sentVersion: sent.version } : {}) }
+    : before && isNotice(before) && before.step === key.step && before.sent != null
+      ? { sent: before.sent, ...(before.sentVersion != null ? { sentVersion: before.sentVersion } : {}) } : {};
+  parkStep(key, { batch: key.batch, notice: true, fell: true, ...carried, at: Date.now(), user: pantryMod._userId });
+  bindUnheard();
+}
+
+/**
+ * A message that names the batch is up: it stands for every step of this page
+ * that fell there. On a page out of view nobody has read it, and they stay.
+ */
+export function stepsHeard(id: number): void {
+  if (!pageInView()) return;
+  removeParked(parkedSteps(pantryMod._userId).filter((e) => e.batch === id && e.page === PAGE_INSTANCE && hasFallen(e)));
+}
+
+/** A waiting step fell where no other message comes up: this one says so, if the user can see it. */
+export function tellStepFell(id: number): void {
+  if (!pageInView() || !liveRow(id, null)) {
+    tellUnheard();
+    return;
+  }
+  showToast(t('pantry.stepDropped', { name: stateItem(id)?.name ?? '' }), 'warning');
+  stepsHeard(id);
+}
+
+/** Whether the parked steps of other loads wait for this page to come into view. */
+let replayDue = false;
+
+/**
+ * What fell unheard, once the page is in view: the list is read first, so a
+ * step that landed after all is not told. A list that cannot be read tells it
+ * once the network is back, a page left for another module on the next render.
+ */
+export function tellUnheard(): void {
+  if (!pageInView() || !pantryMod._container?.isConnected) return;
+  if (!replayDue && !hasUnheard(pantryMod._userId)) return;
+  reloadList().then((read) => {
+    if (read && pantryMod._container?.isConnected) replayParkedSteps(Date.now(), !replayDue);
+  });
+}
+
+/** The batches whose writes this page waits for, to tell what fell on them. */
+const tellAfter = new Set<number>();
+function tellUnheardAfterWrites(id: number): void {
+  if (tellAfter.has(id)) return;
+  tellAfter.add(id);
+  queuedWritesEnd(id).then(() => {
+    tellAfter.delete(id);
+    tellUnheard();
+  });
+}
+
+/** The replays on their way, by their step: what a closing page parks for each. */
+const replaysOut = new Map<number, () => void>();
+
+let unheardBound = false;
+/** Bound once: back in view, the page tells what fell unheard; closing, it parks the replays on their way. */
+function bindUnheard(): void {
+  if (unheardBound) return;
+  unheardBound = true;
+  onBackInView(tellUnheard);
+  bindOnlineRead();
+  window.addEventListener('pagehide', () => { for (const park of replaysOut.values()) park(); });
 }
 
 /**
@@ -196,14 +353,16 @@ export function markStockUnknown(id: number): void {
  * offline left the batch unknown until the next step read for itself; until
  * then the row showed a stock the server may no longer hold. Bound once, like
  * the pagehide flush; reads only while the page is shown (the container stays
- * set after the page is left, so it asks isConnected) and a batch is unknown.
+ * set after the page is left, so it asks isConnected) and a batch is unknown
+ * or a step fell unheard (#3722).
  */
 function bindOnlineRead(): void {
   if (pantryMod._onlineReadBound) return;
   pantryMod._onlineReadBound = true;
   window.addEventListener('online', () => {
-    if (!pantryMod._container?.isConnected || !unknownStock.size) return;
-    reloadList();
+    if (!pantryMod._container?.isConnected) return;
+    if (pageInView() && (replayDue || hasUnheard(pantryMod._userId))) tellUnheard();
+    else if (unknownStock.size) reloadList();
   });
 }
 
@@ -214,21 +373,23 @@ function bindOnlineRead(): void {
  * over what may have been booked. It falls like a step whose write failed,
  * and the row shows the last stock the server confirmed.
  * @param {number} id
+ * @returns whether one was waiting
  */
-function dropWaitingStep(id: number): void {
+function dropWaitingStep(id: number): boolean {
   const waiting = intents.get(id);
-  if (!waiting) return;
+  if (!waiting) return false;
   clearTimeout(waiting.timer);
   intents.delete(id);
-  // What this page parked for the step on a pagehide falls with it: the user
-  // sees it dropped, so no later load may write it (#3307, #3339/3).
-  unparkStep(id);
+  // What this page parked for the step on a pagehide falls with it: no later
+  // load may write it (#3307, #3339/3), only tell it.
+  stepFalls(waiting.key);
   const current = stateItem(id);
   const row = liveRow(id, null);
   if (row && current) refreshRowQuantity(row, withIntent(current));
   // The chips counted the step as well (#3339): a "low" it made, or took away,
   // goes with it, also when the list cannot be read afterwards.
   if (renderFilters().wasReset) pantryHooks.renderList!();
+  return true;
 }
 
 /**
@@ -244,21 +405,38 @@ function dropWaitingStep(id: number): void {
  * More than one step for a batch (two tabs, #3417) writes none of them: each
  * was checked against the same stock and is absolute, so the second would
  * write over the first (250, -100 and -50: 200 instead of 100). The user
- * hears it. A step that stays for a later load counts.
+ * hears it. A step that stays for a later load counts. One that fell does not
+ * where the parked step knows its `baseVersion` (#3722): it is never written,
+ * and had it landed after all, the version check refuses the step.
  *
  * Every batch whose step falls is named in ONE message: only one stands at a
  * time, a second would end the first. A step the server refuses later is
  * added to the names told before.
  *
- * Not decided here: what this page parked itself (it lives and sends its own
- * step: back from the background, or back on the pantry in the same tab), and
- * a batch this page is writing right now. Those entries stay for a later load.
+ * Not decided here: what this page parked for a step still under way (it lives
+ * and sends it: back from the background, or back on the pantry in the same
+ * tab), and a batch this page is writing right now. Those entries stay for a
+ * later load. What fell on this page is told like the rest (#3722). A page out
+ * of view decides nothing yet: nobody would read what it says.
  * @param {number} [now]
+ * @param {boolean} [own] only what this page parked: it was here all along
  */
-export function replayParkedSteps(now: number = Date.now()): void {
-  const stays = (entry: { batch: number; page: string }) =>
-    entry.page === PAGE_INSTANCE || hasQueuedWrite(entry.batch) || intents.has(entry.batch);
-  const entries = takeParkedSteps(pantryMod._userId, stays);
+export function replayParkedSteps(now: number = Date.now(), own: boolean = false): void {
+  const user = pantryMod._userId;
+  if (user === null) return;
+  bindUnheard();
+  if (!pageInView()) {
+    replayDue ||= !own;
+    return;
+  }
+  if (!own) {
+    replayDue = false;
+    dropForeignSteps(user);
+  }
+  const all = parkedSteps(user);
+  const entries = all.filter((e) => (e.page === PAGE_INSTANCE ? hasFallen(e) : !own && !intents.has(e.batch)) && !hasQueuedWrite(e.batch));
+  // What fell on a batch this page writes right now is told after that write.
+  for (const e of all) if (e.page === PAGE_INSTANCE && hasFallen(e) && hasQueuedWrite(e.batch)) tellUnheardAfterWrites(e.batch);
   const fell = new Map<number, string>();
   let decided = false;
   const tell = () => {
@@ -272,48 +450,90 @@ export function replayParkedSteps(now: number = Date.now()): void {
     fell.set(id, name);
     if (decided) tell();
   };
+  // A step sent as its page closed that the stock shows as landed (#3594) is
+  // done: not told, and no second step beside another entry of its batch.
+  const landed = new Set(entries.filter((e) => {
+    const item = stateItem(e.batch);
+    return item && sentLanded(e, item.quantity, versionOf(item));
+  }));
+  /** Whether another entry of the batch keeps this one from being written. */
+  const contested = (entry: (typeof all)[number]) => all.some((e) => e !== entry && e.batch === entry.batch && !landed.has(e)
+    && !(hasFallen(e) && !isNotice(entry) && entry.baseVersion != null));
   for (const entry of entries) {
+    if (landed.has(entry)) continue;
     const current = stateItem(entry.batch);
     if (!current) continue;
-    if (entries.some((e) => e !== entry && e.batch === entry.batch) || stillParked(entry.batch, pantryMod._userId)) {
+    if (contested(entry)) {
       drop(entry.batch, current.name);
       continue;
     }
     if (isNotice(entry) || parkedTooOld(entry, now) || entry.unit !== String(current.unit ?? '')
-      || !bookingLanded(entry, current.quantity)) {
+      || !bookingLanded(entry, current.quantity, current.version)) {
       drop(entry.batch, current.name);
       continue;
     }
     const quantity = normalizePantryQuantity(stockAfterBooking(entry) + entry.net, { fallback: Number(current.quantity) });
+    const expectedVersion = expectedVersionAfterBooking(entry) ?? versionOf(current);
+    // The replay is a step of this page from here on (#3722).
+    const key = stepKey(entry.batch, ++pantryMod._quantitySeq);
+    const sent = { sent: quantity, ...(expectedVersion != null ? { sentVersion: expectedVersion } : {}) };
+    // `fell`: it is never sent again, so it keeps no other step from being written.
+    replaysOut.set(key.step, () => parkStep(key, { batch: entry.batch, notice: true, fell: true, ...sent, at: Date.now(), user }));
     queueWrite(entry.batch, async (signal) => {
       // keepalive: its entry is out of storage already, so a page that ends
-      // now must not take the request with it.
-      const res = await api.patch(`/pantry/${entry.batch}`, { quantity }, { keepalive: true, signal });
+      // now must not take the request with it. Send `expected_version` (#3388)
+      // so a write landing between the load and this replay is refused.
+      const body = expectedVersion != null ? { quantity, expected_version: expectedVersion } : { quantity };
+      const res = await api.patch(`/pantry/${entry.batch}`, body, { keepalive: true, signal });
+      if (signal.aborted) return;
+      if (!res?.data) throw Object.assign(new Error('The parked step answered without a readable receipt.'), { status: 0 });
+      unparkStep(key);
       const item = stateItem(entry.batch);
       if (!item) return;
-      item.quantity = normalizePantryQuantity(res?.data?.quantity, { fallback: quantity });
+      item.quantity = normalizePantryQuantity(res.data.quantity, { fallback: quantity });
+      const freshVersion = versionOf(res.data);
+      if (freshVersion != null) item.version = freshVersion;
       settledAt.set(entry.batch, pantryMod._pantryLoadSeq);
       // A tap while the replay was on its way counted from the stock before
       // it: put it on what the replay wrote, as any confirmed booking does
       // (applyServerQuantity), or it writes over the rescued step.
-      rebaseWaitingStep(entry.batch, Number(item.quantity));
+      rebaseWaitingStep(entry.batch, Number(item.quantity), versionOf(item));
       const row = liveRow(entry.batch, null);
       if (row) refreshRowQuantity(row, withIntent(item));
       if (renderFilters().wasReset) pantryHooks.renderList!();
-    }, { kind: 'step', quantity, keepalive: true }).catch((err) => {
+    }, { kind: 'step', quantity, expectedVersion, keepalive: true }).catch((err) => {
       // Refused by the rate limit in front of every route: nothing booked,
       // the entry waits for the next load, as a step waits after a 429.
       if (err?.status === 429) {
-        restoreParkedStep(entry);
+        if (key.session === sessionNumber()) restoreParkedStep(entry);
+        unparkStep(key);
         return;
       }
-      // Written or not, nobody knows (a timeout, a lost answer, a 5xx): the
-      // list asks the server, and the next step counts from what it holds.
-      if (stockOutcomeOpen(err)) markStockUnknown(entry.batch);
-      // Not only that something failed: the rescued change is gone, check the stock.
+      stepFalls(key, { quantity, version: expectedVersion });
+      // Refused by optimistic concurrency (#3388): apply the current batch
+      // from the 409 and re-read as for an unknown stock.
+      const conflictData = versionConflictData(err);
+      if (conflictData) {
+        const item = stateItem(entry.batch);
+        if (item) {
+          applyConflictBatch(item, conflictData);
+          const row = liveRow(entry.batch, null);
+          if (row) refreshRowQuantity(row, withIntent(item));
+        }
+        markStockUnknown(entry.batch);
+      } else if (stockOutcomeOpen(err)) {
+        // Written or not, nobody knows (a timeout, a lost answer, a 5xx): the
+        // list asks the server, and the next step counts from what it holds.
+        markStockUnknown(entry.batch);
+      }
+      // Not only that something failed: the rescued change is gone, check the
+      // stock. A step that waited behind it fell as well: the same message.
       drop(entry.batch, current.name);
-    });
+      stepsHeard(entry.batch);
+    }).finally(() => replaysOut.delete(key.step));
   }
   decided = true;
   tell();
+  // After the message, not before (#3722). A replay starts only after this.
+  removeParked(entries);
 }

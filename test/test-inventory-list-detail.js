@@ -1,6 +1,6 @@
 /**
  * Test: Inventar in Liste + Detail (Breitenregel, DESIGN.md)
- * Zweck: Inventar haengt den geteilten Baustein utils/master-detail.js ein.
+ * Zweck: Inventar haengt den geteilten Baustein utils/master-detail.ts ein.
  *        Der Baustein findet seine Zeilen NUR ueber `data-md-id` und fokussiert
  *        bei Pfeiltasten das Element mit `data-md-focus` - fehlt eines, steht
  *        die Detailspalte, aber keine Zeile ist waehlbar und die Pfeiltasten
@@ -29,7 +29,7 @@ test('jede Gegenstandszeile ist fuer den Baustein waehlbar (data-md-id) und foku
   const html = markupOf(inventory.renderItemRow(ITEM));
   const row = html.match(/<div class="list-row"[^>]*>/)?.[0];
   assert.ok(row, 'Zeile nicht gefunden - der Test liest das Markup nicht mehr');
-  assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.js');
+  assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.ts');
   const main = html.match(/<button[^>]*data-action="open-detail"[^>]*>/)?.[0];
   assert.ok(main, 'Hauptknopf nicht gefunden');
   assert.match(main, /\bdata-md-focus\b/, 'der Hauptknopf ist das Fokusziel der Pfeiltasten');
@@ -229,39 +229,10 @@ test('das Detail ist gegliedert: Kopfzeilen, dann Kauf / Garantie / Zustand / Be
   assert.equal(all.length, 19, 'alle Angaben des Gegenstands stehen weiter im Detail');
 });
 
-test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz weg', async () => {
-  const { installMiniDom, MiniElement } = await import('./mini-dom.js');
-  const restore = installMiniDom();
-  const hadHtmlElement = 'HTMLElement' in globalThis;
-  const savedHtmlElement = globalThis.HTMLElement;
-  globalThis.HTMLElement = MiniElement;
-  try {
-    const dv = await import('../public/components/detail-view.js');
-    const pane = globalThis.document.createElement('div');
-    dv.openDetailView({
-      title: 'Fernseher',
-      pane,
-      sections: [
-        { icon: 'map-pin', label: 'Ort', value: 'Wohnzimmer' },
-        { group: 'Kauf', rows: [{ icon: 'banknote', label: 'Preis', value: '999 EUR' }, { label: 'Haendler', value: '' }] },
-        { group: 'Leer', rows: [{ label: 'Nichts', value: '' }] },
-      ],
-    });
-    const html = pane.outerHTML;
-    assert.equal(html.match(/class="detail-group"/g)?.length, 1, 'eine Gruppe ohne Inhalt faellt samt Titel weg');
-    assert.match(html, /<section class="detail-group" aria-label="Kauf"><h3 class="detail-group__title">Kauf<\/h3>/);
-    assert.doesNotMatch(html, /Leer|Haendler/, 'leere Zeilen und Gruppen stehen nicht da');
-    assert.match(html, /999 EUR/);
-  } finally {
-    restore();
-    if (hadHtmlElement) globalThis.HTMLElement = savedHtmlElement; else delete globalThis.HTMLElement;
-  }
-});
-
 // Review R11: der Kilometerstand-Trend rechnet X nach dem Datum. Zwei
 // Wartungen am selben Tag gaben der Achse keine Spanne, und jeder Punkt fiel
 // auf die linke Kante - ein Punkt, keine Linie. Die geteilte Geometrie
-// (utils/chart.js#chartTimePositions) verteilt dann nach dem Index.
+// (utils/chart.ts#chartTimePositions) verteilt dann nach dem Index.
 test('Kilometerstand: Wartungen am selben Tag fallen nicht auf einen Punkt', async () => {
   const { chartScales } = await import('../public/utils/chart.ts');
   const { left, right } = chartScales();

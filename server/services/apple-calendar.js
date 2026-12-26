@@ -25,7 +25,7 @@ import { runSerializedDb } from '../utils/sync-lock.js';
 import { unfoldLines, parseICS, formatICSDate, tzLocalToUTC, applyDuration, normalizeRecurrenceOverrides, providerStatusOf } from './ics-parser.js';
 import { upsertExternalCalendar } from './external-calendars.js';
 import * as outbound from './calendar-outbound/index.js';
-import { dropUploadAttemptsOf } from './caldav-upload-attempts.js';
+import { assertUploadNotesReadable, dropUploadAttemptsOf } from './caldav-upload-attempts.js';
 import { processPendingDeletions, processPendingUpdates, flushAccount } from './caldav-outbound.js';
 import { rruleLine } from './recurrence.js';
 import { eventDateTimeFields, rruleForDtstart } from '../utils/ics-datetime.js';
@@ -489,6 +489,9 @@ async function runSync(conn, { makeClient } = {}) {
   const calendarsByUrl  = new Map();
   const ownCalendarUrls = new Set();
 
+  // Vor dem ersten Import (#3181).
+  assertUploadNotesReadable(conn);
+
   for (const cal of syncCalendars) {
     let calObjects;
     try {
@@ -530,6 +533,8 @@ async function runSync(conn, { makeClient } = {}) {
           log.warn(`Skipped VEVENT (${reason}) uid=${uid ?? '(none)'} at ${obj.url ?? '(unknown URL)'}`),
       }));
       for (const ev of parsed) {
+        // Vor dem catch (#3181): eine unlesbare Notiz beendet den Lauf.
+        const unbooked = outbound.isUnbookedOwnUpload(conn, { source: 'apple', uid: ev.uid, calendarUrl: cal.url });
         try {
           // Für den Leer-Guard des Prune zählt jedes gelieferte Objekt; als
           // "iCloud führt diesen Termin noch" (`accountUids`) zählt die UID
@@ -556,8 +561,7 @@ async function runSync(conn, { makeClient } = {}) {
           // keiner Zeile und zählt nicht als gesehen. Sonst hielte er die
           // Zeile fest, die inzwischen woanders Spiegel derselben UID ist und
           // dort auf dem Server gelöscht wurde - so lange, wie er liegt.
-          if (outbound.isUnbookedOwnUpload(conn, { source: 'apple', uid: ev.uid, calendarUrl: cal.url })
-              && !adoptOwn()) continue;
+          if (unbooked && !adoptOwn()) continue;
           accountUids.add(ev.uid);
 
           // Objekt merken: ausgehende Löschungen brauchen die URL, Änderungen

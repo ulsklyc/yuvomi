@@ -70,7 +70,7 @@ dedicated `podman-compose.yml` (SELinux `:Z` labels).
      - **Calendar** - Google Calendar, Outlook (Microsoft Graph) and Apple iCloud
        CalDAV, the last one marked *legacy*: the `.env` holds exactly one iCloud
        account, while further CalDAV accounts (Nextcloud, a second iCloud) are
-       added in the app under Settings → Modules → Calendar
+       added in the app under Settings → Modules → Calendar sync
      - **Email** - SMTP (`EMAIL_SMTP_*`, `EMAIL_FROM_*`); enables password-reset
        emails, email as a household notification channel, and sending a shopping
        list to a member; a port outside 1-65535 is refused on the spot. Values set
@@ -84,7 +84,8 @@ dedicated `podman-compose.yml` (SELinux `:Z` labels).
      - **Advanced** - Single Sign-On (OIDC or Home Assistant via `HOMEASSISTANT_URL`,
        including whether SSO becomes the only way in), the four home-network permissions
        (calendar subscriptions, recipe mirrors, waste collection feeds, WebDAV
-       target - they lift the SSRF protection and are asked as one group), the calendar sync interval, live
+       target - they lift the SSRF protection and are asked as one group), whether admins may install
+       modules from Settings (`MODULES_ALLOW_WEB_INSTALL`), the calendar sync interval, live
        currency rates (`FIXER_API_KEY`) and the Web-Push contact (`VAPID_SUBJECT`).
        Everything that decides *what Yuvomi connects to*
    - The advanced path asks for `BASE_URL` (pre-filled from host, port and the
@@ -205,7 +206,7 @@ the browser offers it (`Accept-Encoding`), plain otherwise.
 ## Design
 
 The wizard reuses the app's design language: the shared design tokens
-(`public/styles/tokens.css`) are served read-only from the repo, so the
+(`public/styles/tokens.css` and its parts under `public/styles/tokens/`) are served read-only from the repo, so the
 installer matches the app's violet accent, radii, shadows, and automatic dark
 mode, and `/favicon.ico` serves the app icon (`public/favicon.ico`). No font is served any more - the app took the system font stack with the
 v2.0.0 redesign, and the `/fonts/` route went with the typeface it carried.

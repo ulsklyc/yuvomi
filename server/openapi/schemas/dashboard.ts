@@ -256,6 +256,34 @@ export const dashboardSchemas = {
     },
     required: ['id', 'name', 'url', 'can_edit'],
   },
+  // Only the top expenses of `budget` are part of the contract (#3420); income, expenses,
+  // balance, entryCount and savingsGoal are not.
+  DashboardBudgetTopExpense: {
+    type: 'object',
+    properties: {
+      category: { type: 'string', description: 'The category key, part of the `/api/v1` contract.' },
+      categoryName: {
+        type: ['string', 'null'],
+        description: 'The category\'s current display name. A client translates a built-in category from its key and ignores this field for it; it is meant for a category of the household\'s own, which has no translation key. Null when the category key no longer exists.',
+      },
+      amount: { type: 'number' },
+    },
+    required: ['category', 'amount'],
+  },
+  DashboardBudgetTile: {
+    type: 'object',
+    additionalProperties: true,
+    properties: {
+      topExpenseCategory: { type: ['string', 'null'] },
+      topExpenseCategoryName: {
+        type: ['string', 'null'],
+        description: 'The category\'s current display name; a client ignores it for a built-in category and translates from the key instead. Null when there is no top expense or the category\'s key no longer exists.',
+      },
+      topExpenseAmount: { type: 'number' },
+      topExpenses: { type: 'array', maxItems: 5, items: { $ref: '#/components/schemas/DashboardBudgetTopExpense' } },
+    },
+    required: ['topExpenseCategory', 'topExpenseAmount', 'topExpenses'],
+  },
   DashboardSplitBalance: {
     type: 'object',
     properties: {
@@ -312,6 +340,7 @@ export const dashboardSchemas = {
             family_role: { type: 'string' },
             sort_order: { type: ['integer', 'null'] },
             balance: { type: 'integer' },
+            goal_id: { type: ['integer', 'null'], description: 'The reward the member saves for; null without a chosen goal.' },
           },
           required: ['id', 'display_name', 'avatar_color', 'avatar_data', 'family_role', 'sort_order', 'balance'],
         },
@@ -484,7 +513,7 @@ export const dashboardSchemas = {
   },
   DashboardResponse: {
     type: 'object',
-    description: 'Every field listed here stays in the response without access to its module, in its empty form; only `shoppingTile` comes and goes. Depending on module access the response can carry further fields that are not listed here (at the moment `budget`, `health` and `fasting`): they are no part of this contract, and a client ignores what it does not know.',
+    description: 'Every field listed here stays in the response without access to its module, in its empty form; only `shoppingTile` comes and goes. Depending on module access the response can carry further fields that are not listed here (at the moment `health` and `fasting`): they are no part of this contract, and a client ignores what it does not know. Of `budget` only the `topExpense*` fields are part of it.',
     additionalProperties: true,
     properties: {
       users: { type: 'array', items: { $ref: '#/components/schemas/DashboardUser' } },
@@ -513,6 +542,7 @@ export const dashboardSchemas = {
       countdowns: { type: 'array', items: { $ref: '#/components/schemas/DashboardCountdown' } },
       countdownTotal: { type: 'integer' },
       quicklinks: { type: 'array', items: { $ref: '#/components/schemas/DashboardQuickLink' } },
+      budget: { $ref: '#/components/schemas/DashboardBudgetTile' },
       splitBalance: { $ref: '#/components/schemas/DashboardSplitBalance' },
       rewards: { $ref: '#/components/schemas/DashboardRewards' },
       nutrition: { $ref: '#/components/schemas/DashboardNutrition' },

@@ -35,10 +35,12 @@ export const state: BudgetPageState = {
   loanSort: null,              // 'start' | 'rate' | 'balance'; null = noch nicht gelesen (loanSort())
   ledgerSort: null,            // 'date' | 'amount'; null = noch nicht gelesen (ledgerSort())
   currency:    'EUR',
+  budgetMonthStart: 1,        // day the budget month starts on (#2063)
   budgetMode:  'shared',      // 'shared' (Altverhalten) | 'personal' (#476/#505)
   members:     [],            // Haushaltsmitglieder fuer den Zustaendigen-Picker (#1057)
   responsibleFilterId: null,  // aktiver Zustaendigen-Filter der Liste (#1057)
   groupByResponsible: false,  // Liste nach Zustaendigem gruppieren (#1057)
+  groupByDay: false,          // "Gebucht" nach Tagen (#1889); nie zugleich mit dem darueber
   scope:       'mine',        // Ansichts-Filter im personal-Modus: 'mine' | 'household'
   expensesOnly: false,        // Anzeige „Nur Ausgaben" (#504): Einnahmen+Saldo ausblenden
   categoriesExpanded: false,  // Kategorie-Diagramm einspaltig ganz aufgeklappt (sonst Top 3)

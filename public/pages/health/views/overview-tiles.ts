@@ -13,7 +13,7 @@ import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.ts';
 import { computeDueDoses, computeAdherence } from '/utils/health-meds.ts';
 import { upcomingDoses, computeAdherenceStreak } from '/utils/health-overview.ts';
-import { predictCycle } from '/shared/health-cycle.js';
+import { predictCycle } from '/shared/health-cycle/prediction.ts';
 import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';

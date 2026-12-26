@@ -45,7 +45,7 @@ function submitTake(page, amount = '30') {
   on['#pantry-take-form submit']({ preventDefault() {} });
 }
 
-/** The one message that stands: each new one ends the one before (utils/toast-show.js). @param {ReturnType<typeof stage>} page */
+/** The one message that stands: each new one ends the one before (utils/toast-show.ts). @param {ReturnType<typeof stage>} page */
 const standing = (page) => page.toasts.at(-1);
 
 const DROPPED = 'pantry.stepDropped{"name":"Butter"}';
@@ -307,11 +307,34 @@ test('#3417: the page ends with a value still open: a notice is parked, no step 
   }
 });
 
-test('#3417: an undo that hits the maximum does not tell which outcome it was: the waiting step falls, nothing is guessed', async () => {
+test('#3417/#3388: an undo that hits the maximum: with versions it tells landed from not landed; without versions nothing is guessed', async () => {
   const max = 1_000_000;
+  // With versions (#3388): version distinguishes whether step A landed (v4) or not (v3).
   for (const landed of [true, false]) {
     const page = stage(max);
     const server = stubServer(max);
+    try {
+      const undo = await tookThirty(page, server);
+      const end1 = await stepInTransit(page, server, 1);
+      const undone = undo();
+      P.adjustQuantity(butter(), -1, page.row);
+      await drain();
+      end1(landed);
+      await undone;
+      await until(quiet(server), 'all writes');
+      assert.equal(server.reads.length, 0, 'version tells the two outcomes apart without a read');
+      assert.equal(server.quantity, landed ? max - 100 : max - 70, `landed=${landed}: ${server.log.join(', ')}`);
+      assert.deepEqual(warnings(page), []);
+    } finally {
+      cleanup();
+    }
+  }
+  // Without versions (legacy server): ambiguous at the cap, so the waiting step falls and nothing is guessed.
+  for (const landed of [true, false]) {
+    const page = stage(max);
+    delete butter().version;
+    const server = stubServer(max);
+    server.unversioned = true;
     try {
       const undo = await tookThirty(page, server);
       const end1 = await stepInTransit(page, server, 1);
@@ -425,7 +448,8 @@ test('#3417: a step refused outright, or confirmed by a later one, leaves nothin
       await until(quiet(server), 'the refusal');
       await drain();
       assert.equal(server.reads.length, 0, `nothing open: ${server.log.join(', ')}`);
-      assert.equal(butter().quantity, first === 'refused' ? 350 : 150);
+      // In 'lost, the next one confirmed', step B's 409 confirmed step A (250) and yielded to step C, which then got 429.
+      assert.equal(butter().quantity, first === 'refused' ? 350 : 250);
     } finally {
       cleanup();
     }
@@ -479,5 +503,57 @@ test('#3417: the step is refused while its keepalive resend landed: the list sti
     } finally {
       cleanup();
     }
+  }
+});
+
+test('#3388: step A lost and not booked, another device writes multiple steps to hit 150 or ABA back to 250: version catches it and drops the waiting step', async () => {
+  for (const [label, otherQty, otherVersion] of /** @type {Array<[string, number, number]>} */ ([
+    ['two writes hitting sent value 150', 150, 3],
+    ['ABA back to base 250', 250, 3],
+  ])) {
+    const page = stage(250);
+    const server = stubServer(250);
+    try {
+      P.setQuantityDebounceMsForTest(0);
+      const end1 = await stepInTransit(page, server);
+      submitTake(page);
+      P.adjustQuantity(butter(), -1, page.row);
+      await drain();
+      // Step A never landed; another device did two writes leaving (otherQty, v3).
+      server.quantity = otherQty;
+      server.version = otherVersion;
+      end1(false);
+      await until(() => server.reads.length === 1 && quiet(server)(), `${label}: the reload`);
+      await drain();
+      assert.equal(server.quantity, otherQty - 30, `${label}: waiting step must not write over other device`);
+      assert.equal(butter().quantity, otherQty - 30, label);
+      assert.ok(standing(page).msg.includes(DROPPED), `${label}: user hears step was dropped`);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('#3388: step A timed out after landing, tap B replaced it: B sees 409 matching A, rebases onto A, and retries against A\'s version', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(25);
+  try {
+    P.setQuantityDebounceMsForTest(0);
+    server.holdAnswer.patch = gate();
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.includes('patch 150'), 'step A to book on server');
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.quantity === 50 && P.intents.size === 0, 'step B to settle after rebasing on A');
+    await drain();
+    assert.deepEqual(server.log, ['patch 150', 'patch 50 (409)', 'patch 50']);
+    assert.equal(server.version, 3);
+    assert.equal(butter().quantity, 50);
+    assert.equal(butter().version, 3);
+    assert.equal(server.reads.length, 0, 'no reload needed: 409 confirmed step A');
+    assert.deepEqual(warnings(page), []);
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
   }
 });

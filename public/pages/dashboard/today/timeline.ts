@@ -3,9 +3,9 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
 import { zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
-import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.js';
+import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
-import { toggleRegion } from '/utils/ux.js';
+import { toggleRegion } from '/utils/collapse.ts';
 import { swapContent } from '/utils/content-swap.ts';
 import { MODULE_ICON } from '/nav-icons.ts';
 import { shiftTypeLabel } from '/utils/shift-label.ts';
@@ -60,7 +60,7 @@ export interface TimelinePlaced extends TimelineTimed {
   state: TimelineState;
 }
 
-/** The weighted axis of the timeline (timelineScale in utils/today-timeline.js). */
+/** The weighted axis of the timeline (timelineScale in utils/today-timeline.ts). */
 interface TimelineScale {
   start: number;
   end: number;
@@ -329,7 +329,7 @@ function todayShiftsForTimeline(data: OverviewData | null | undefined, viewer: O
         tone: 'schedule',
         route: '/schedule',
         who: viewer,
-        // Wie die Schicht des Beitrags-Vertrags (utils/today-sheet.js): ein
+        // Wie die Schicht des Beitrags-Vertrags (utils/today-sheet.ts): ein
         // Rahmen des Tages, kein Auftrag.
         priority: 50,
         open: false,
@@ -473,7 +473,7 @@ const timelineTone = (item: TimelineEntry | TimelinePlaced) => `var(--module-${T
 
 /**
  * DIE ZEITLEISTE DES TAGES (Entwurf „Heute wichtig", 2026-10-26; Modell in
- * utils/today-timeline.js). Eine Spur fuer den Haushalt, eine je Person mit
+ * utils/today-timeline.ts). Eine Spur fuer den Haushalt, eine je Person mit
  * etwas Gezeitetem heute; Vergangenes tritt zurueck, ein Strich sagt „jetzt",
  * das Ganztaegige steht als Band ueber der Achse.
  *
@@ -559,7 +559,7 @@ export function renderTodayTimeline(timeline: TodayTimeline, now: Date = new Dat
       </div>` : nothing;
   const lanes = timeline.lanes.map((lane) => {
     const name = lane.member ? lane.member.display_name ?? '' : everyone;
-    // Den Avatarstapel baut components/user-multi-select.js als String.
+    // Den Avatarstapel baut components/user-multi-select.ts als String.
     const face = lane.member
       ? foreign(renderAvatarStack([lane.member], { size: 28, maxVisible: 1 }))
       : html`<span class="today-timeline__everyone" aria-hidden="true"><i data-lucide="users" class="icon-sm"></i></span>`;
@@ -707,7 +707,7 @@ export function renderTodayMiniTimeline(timeline: TodayTimeline, now: Date = new
   const axis = marks.map((minute) => html`<span class=${covered(minute) ? 'today-timeline__hour--covered' : nothing} style="--tl-at:${linear.x(minute)}">${axisHourLabel(minute)}</span>`);
   const solo = timeline.lanes.length === 1 && timeline.lanes[0].key === 'all' && isSoloHousehold();
   const lanes = ahead.map((lane) => {
-    // Den Avatarstapel baut components/user-multi-select.js als String.
+    // Den Avatarstapel baut components/user-multi-select.ts als String.
     const face = lane.member
       ? foreign(renderAvatarStack([lane.member], { size: 20, maxVisible: 1 }))
       : html`<span class="today-timeline__everyone today-timeline__everyone--sm"><i data-lucide="users" class="icon-sm"></i></span>`;

@@ -53,7 +53,7 @@ export function mastheadDateLabel(now: Date = new Date()) {
   }).format(zonedUTCProxy(now)!);
 }
 
-// `relativeDateLabel` wohnt in utils/day-label.js: das Heute-Blatt braucht
+// `relativeDateLabel` wohnt in utils/day-label.ts: das Heute-Blatt braucht
 // dieselbe Stufung (#1452), und eine zweite Fassung liefe auseinander.
 
 export function formatDateTime(isoString: string | null | undefined) {
@@ -164,7 +164,7 @@ export function normalizeVisibleMealTypes(visibleMealTypes: unknown) {
   return filtered.length ? filtered : MEAL_ORDER;
 }
 
-// Aus utils/meal-types.js, nicht aus vier eigenen t()-Zeilen: der Haushalt darf
+// Aus utils/meal-types.ts, nicht aus vier eigenen t()-Zeilen: der Haushalt darf
 // die Slots umbenennen (#1058), und die Kachel nennt dieselbe Mahlzeit wie der
 // Planer daneben.
 export const MEAL_LABELS = () => Object.fromEntries(
@@ -178,9 +178,15 @@ export const MEAL_ICONS = {
   snack:     'apple',
 };
 
-export function budgetCategoryLabel(category: string | null | undefined) {
+// A built-in category translates from its key as before, whatever name the
+// server sends alongside it (the baseline seed still has its own, untranslated
+// one in budget_categories). A category of one's own has no translation key,
+// so the server-supplied display name (#3420) is the right answer for it -
+// falling back to the raw key only for an entry whose category has since been
+// deleted (name then missing from the answer).
+export function budgetCategoryLabel(category: string | null | undefined, name?: string | null) {
   const key = BUDGET_CATEGORY_LABEL_KEYS[category as keyof typeof BUDGET_CATEGORY_LABEL_KEYS];
-  return key ? t(`budget.${key}`) : (category || '-');
+  return key ? t(`budget.${key}`) : (name || category || '-');
 }
 
 export function formatCurrency(amount: number, currency = 'EUR') {

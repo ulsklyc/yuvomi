@@ -4,7 +4,8 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
-import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
@@ -18,7 +19,7 @@ import { readOnly } from '../read-only.ts';
 import { rejectAmount, showLoanSaveError, showBudgetError } from '../refusals.ts';
 import { reloadMonth } from '../data.ts';
 import { loanPaymentDate } from '../views/loan-card.ts';
-import { loanFormFields, wireLoanFormFields } from './loan-form.ts';
+import { defaultLoanStart, loanFormFields, wireLoanFormFields } from './loan-form.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 /**
@@ -219,8 +220,9 @@ export async function saveLoanFromPanel(panel: HTMLElement, saveBtn: HTMLButtonE
 export function openLoanModal(loan: BudgetLoan | null = null) {
   if (readOnly()) return;
   const isEdit = Boolean(loan);
+  const today = todayKey();
   const content = html`
-    ${loanFormFields(loan, { startMonth: todayKey().slice(0, 7) })}
+    ${loanFormFields(loan, { startMonth: defaultLoanStart(today) })}
     <div class="modal-panel__footer modal-panel__footer--plain">
       <div></div>
       <div class="modal-panel__footer-group">
@@ -239,7 +241,7 @@ export function openLoanModal(loan: BudgetLoan | null = null) {
     // wurde ein Formularstapel.
     size: 'md',
     onSave(panel) {
-      wireLoanFormFields(panel);
+      wireLoanFormFields(panel, { newOn: isEdit ? null : today });
       panel.querySelector('#lm-cancel').addEventListener('click', closeModal);
       panel.querySelector('#lm-save').addEventListener('click', async () => {
         const saveBtn = panel.querySelector('#lm-save');

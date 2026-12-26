@@ -8,7 +8,7 @@ import { closeModal, confirmOverModal, openModal, refocusAfterRender, beginModal
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
-import { isImeComposing } from '/utils/ux.js';
+import { isImeComposing } from '/utils/tactile.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';

@@ -4,20 +4,20 @@
 
 import type { Contact, ContactAddress, OnBirthdayLinked } from '../types.ts';
 import { refocusAfterRender } from '/components/modal.js';
-import { openDetailView } from '/components/detail-view.js';
+import { openDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { externalHref } from '/utils/html.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { catByKey, catLabel, contactAvatar, contactById, readOnly } from '../common.ts';
+import { catByKey, catLabel, contactAvatar, contactById, isMemberContact, readOnly } from '../common.ts';
 import { enhanceDetailPhones } from '../phones.ts';
 import { birthdayRowAction, birthdaySuggestionRow } from '../birthday-link.ts';
 import { deleteContact } from '../delete.ts';
 import { buildContactForm, fetchFullContact, openContactModal } from '../dialogs/contact-form.ts';
 
-interface DetailView { update: (sections: unknown[]) => boolean; isOpen: () => boolean }
-/** An action of the footer; detail-view.js hands every onClick its `close`. */
+type DetailView = ReturnType<typeof openDetailView>;
+/** An action of the footer; detail-view.ts hands every onClick its `close`. */
 interface DetailAction {
   onClick?: (ctx: { close: (opts?: { force?: boolean }) => Promise<unknown> }) => unknown;
   [field: string]: unknown;
@@ -42,7 +42,7 @@ export function openContactById(id: string | number | null | undefined): void {
 interface LinkEntry { href?: string | null; text: string; sub?: string; phoneRaw?: string; external?: boolean }
 
 function contactLinksNode(entries: LinkEntry[]): HTMLElement | null {
-  // Leere Gruppe → kein Knoten. detailRowEl wirft die Zeile dann selbst weg;
+  // Leere Gruppe → kein Knoten. rowMarkup wirft die Zeile dann selbst weg;
   // ein leeres <div> wäre ein gültiges Element und ließe eine Zeile mit
   // Beschriftung und ohne Wert stehen.
   if (!entries.length) return null;
@@ -121,8 +121,8 @@ export function renderContactDetail(
     : (contact.address ? [{ text: contact.address, sub: '' }] : [])
   ).filter((a) => a.text);
 
-  // Beschreibungs-Objekte, keine fertigen Zeilen: detailBodyEl schickt sie
-  // selbst durch detailRowEl und wirft dabei alles ohne Wert weg. Deshalb
+  // Beschreibungs-Objekte, keine fertigen Zeilen: bodyMarkup schickt sie
+  // selbst durch rowMarkup und wirft dabei alles ohne Wert weg. Deshalb
   // brauchen die Textzeilen hier keine Fallunterscheidung.
   return [
     {
@@ -248,12 +248,12 @@ export function openContactDetail(contact: Contact, { inPane = null }: { inPane?
     onClick: () => window.open(`/api/v1/contacts/${contact.id}/vcard`, '_blank', 'noopener'),
   }];
 
-  // Verknüpfte Familienmitglieder werden über die Familie verwaltet, nicht hier
+  // Aktive Haushaltsmitglieder werden über die Familie verwaltet, nicht hier
   // - die Liste blendet ihren Löschen-Eintrag aus demselben Grund aus. Und bei
   // `contacts: read` faellt er ueberall weg: die Ansicht bleibt als LESEWEG
   // vollstaendig (Nummern, Mail, Adresse, Export), sie bietet nur nichts mehr
   // an, was der Server abweisen wuerde.
-  if (!contact.family_user_id && !readOnly()) {
+  if (!isMemberContact(contact) && !readOnly()) {
     actions.unshift({
       id: 'contact-detail-delete',
       label: t('common.delete'),
@@ -290,7 +290,7 @@ export function openContactDetail(contact: Contact, { inPane = null }: { inPane?
     sections: renderContactDetail(full, detailOptions),
     actions,
     // OHNE SCHREIBRECHT KEIN „BEARBEITEN" IM KOPF. `openDetailView` setzt die
-    // Kopf-Aktion genau dann, wenn dieser Schluessel steht (detail-view.js) -
+    // Kopf-Aktion genau dann, wenn dieser Schluessel steht (detail-view.ts) -
     // weglassen ist hier also die ganze Antwort, und die Leseansicht bleibt
     // unveraendert stehen.
     edit: readOnly() ? undefined : {
