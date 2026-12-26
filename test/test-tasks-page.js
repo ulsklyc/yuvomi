@@ -711,6 +711,24 @@ test('Riegel: mit Leserecht erreicht keine schreibende Aktion den Handler - mit 
   }
 });
 
+test('"Edit" in the row menu opens the form, the title keeps opening the read view (#3736)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7 })] }, async (page) => {
+      const edit = await antippen(page, 'edit-task');
+      assert.deepEqual([page.opened.map((/** @type {any} */ o) => o.title), views.length], [['tasks.editTask'], 0]);
+      assert.equal(edit.opened, 1);
+      const read = await antippen(page, 'open-task');
+      assert.deepEqual([read.opened, views.length], [0, 1]);
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
 test('Riegel: Lesen bleibt mit Leserecht offen - die Aufgabe oeffnen, die Teilaufgaben aufklappen', async () => {
   const g = /** @type {any} */ (globalThis);
   const views = [];

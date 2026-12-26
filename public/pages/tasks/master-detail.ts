@@ -109,6 +109,18 @@ export async function openTaskSheet(id: number | string, container: HTMLElement,
   }
 }
 
+/** "Edit" in the row menu opens the form itself, not the read view before it (#3736). */
+export async function openTaskForm(id: number | string, container: HTMLElement) {
+  const signal = taskState.pageSignal;
+  try {
+    const [task, reminder] = await Promise.all([loadTaskForEdit(id), loadReminderForTask(id)]);
+    if (signal?.aborted) return;
+    openTaskModal({ task, users: state.users as any, reminder }, container);
+  } catch {
+    if (!signal?.aborted) showToast(t('tasks.loadError'), 'danger');
+  }
+}
+
 /**
  * Das Detail einer Aufgabe in die Spalte zeichnen.
  *
