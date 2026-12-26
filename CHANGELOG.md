@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   password in `.env`, the account counted as not set up. Apple's usual address is now the default;
   an address you set comes first. **Installations with name and password but no address start
   syncing with this update, in both directions.**
+- **Rotating back to portrait on mobile no longer leaves the app zoomed out** (#3737). On mobile
+  Chrome, rotating from landscape back to portrait while a later bottom-nav tab was active could
+  leave the screen shrunk into the top-left corner because the sliding tab indicator briefly
+  extended past the bar width. The bottom navigation bar now clips horizontal overflow while
+  keeping its vertical shadow intact.
 - **Deleting a changed occurrence no longer deletes its whole CalDAV or iCloud series unasked**
   (#3760). An occurrence that was moved or renamed on its own shares one entry with its series at
   the provider, and deleting it took the series along. Yuvomi now offers to delete the whole series
