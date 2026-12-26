@@ -14,7 +14,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 import { createContext, runInContext } from 'node:vm';
 import { pickLocale, getSupportedLocales } from '../public/i18n.js';
 
