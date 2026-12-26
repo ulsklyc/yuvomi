@@ -23,7 +23,7 @@ import { readFileAsDataUrl } from './dates.ts';
 import { includesSeries, loadLocalCalendars, reloadCalendarEventsOnly } from './data.ts';
 import { eventEndFromForm, eventStartFromForm, eventTimesUntouched, keepsStoredInstant, occurrenceReminderOffsets, reminderList, reminderRowFromReminder, reminderRowsFromForm, reminderRowsUnchanged, reminderTimesFromRows } from './reminders.ts';
 import type { CalendarReminder, ReminderEvent } from './reminders.ts';
-import { populateLocalCalendarSelect, syncLocalCalendarUploadHint } from './sync-targets.ts';
+import { givesIcloudRemovalUp, populateLocalCalendarSelect, storedSyncTarget, syncLocalCalendarUploadHint, wantsIcloudRemoval } from './sync-targets.ts';
 import { calendarSaveErrorMessage, confirmCalendarOverrideOrphans, confirmLocalWholeSeriesEdit, eventFormChanged, eventGone, hostedHere, notifyAwayChanged, recurringScopeChoice, reloadEventsAfterGone, seriesEndConflict } from './series-scope.ts';
 import type { ApiErrorLike, AttachmentState, RecurringScope } from './series-scope.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -164,6 +164,17 @@ async function handleSaveError(err: ApiErrorLike, { overlay, mode, event, saveBt
     populateLocalCalendarSelect(overlay.querySelector<HTMLSelectElement>('#event-local-calendar'), event);
     syncLocalCalendarUploadHint(overlay);
   }
+}
+
+/**
+ * Aus iCloud entfernt, geht der Termin nur zu einem Ziel, das jemand in diesem
+ * Dialog gewaehlt hat. Ein frueher gespeichertes ruhte bisher an ihm.
+ */
+function syncFieldsToSend(overlay: HTMLElement, event: ReminderEvent | null, targets: ReturnType<typeof syncTargetFields>) {
+  if (givesIcloudRemovalUp(overlay, event)) return { remove_from_icloud: false, ...targets };
+  if (!wantsIcloudRemoval(overlay)) return targets;
+  const chosen = overlay.querySelector<HTMLSelectElement>('#event-sync-target')?.value || '';
+  return { remove_from_icloud: true, ...(chosen === storedSyncTarget(event) ? {} : targets) };
 }
 
 export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', event: ReminderEvent | null, existingReminder: CalendarReminder | CalendarReminder[] | null = null, attachmentState: AttachmentState | null = null) {
@@ -312,7 +323,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
       visibility: overlay.querySelector<HTMLSelectElement>('#modal-visibility')?.value || 'all',
       countdown: !!overlay.querySelector<HTMLInputElement>('#modal-countdown')?.checked,
       recurrence_rule: rrule.recurrence_rule,
-      ...targets,
+      ...syncFieldsToSend(overlay, event, targets),
       ...attachmentFields(title, attachmentPayload, attachmentState),
     };
 
@@ -435,6 +446,8 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
         savedEventId = res.data?.id;
         const idx = state.events.findIndex((e) => e.id === eventId);
         if (idx !== -1) state.events[idx] = res.data;
+        // Verlaesst eine Serie iCloud, aendern sich ihre Vorkommen mit, auch wenn sie nun doch bleibt.
+        if (body.remove_from_icloud || event?.icloud_removal_pending || event?.icloud_removal_refused) reloadAfter = true;
       }
     }
 

@@ -8,10 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
-  passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
-  sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
-  to skip the code. Signing in with a password and changing your passkeys ask for it as before.
 - **Overdue doses, rewards out of reach and the bulk action say what they are** (#1503). A planned
   dose whose time has passed is marked as overdue, in the medication list and in the overview. When
   redeeming, a reward that costs too much cannot be picked and says how many points are missing. The
@@ -20,6 +16,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is the tooltip of "Download", and on a phone it stands behind the category button.
 - **An event from a subscribed calendar says so** (#2424): its source is read-only, changes made here
   stay in Yuvomi, and whether it was changed here. Both stand in the event view and in its dialog.
+
+### Fixed
+- **The pin of a note names its note for screen readers** (#1506).
+- **More refusals show a translated sentence instead of the server's English one** (#1669): changing
+  someone else's event series, deleting a household member's contact, taking back someone else's
+  reward decision, and fasting without the right to it.
+
+## [2.103.0] - 2026-12-27
+
+### Changed
+- **The Apple Calendar connection uploads only events that all family members can see.** Private
+  events and events for assignees only stay in Yuvomi. To have such events on your own devices, add
+  your calendar server as a CalDAV account and choose it as the event's sync target.
+- **An event that is already in iCloud can be removed there.** It stays in iCloud when you limit who
+  can see it, and the event form then offers to remove it; the event itself stays in Yuvomi. An
+  occurrence that is changed on a device now takes over who can see its series, when that is not
+  everyone.
+- **A calendar, contact or document server on a public address can no longer forward to a name in
+  your home network.** If yours does, enter the home network address itself in the account. Files
+  above 128 MB are no longer fetched from Paperless-ngx or Papra, and a server name with both a
+  public and a private address is contacted only at the private one.
+- **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
+  passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
+  sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
+  to skip the code. Signing in with a password and changing your passkeys ask for it as before.
 
 ### Fixed
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific
@@ -57,10 +78,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Four warnings are easier to read in the light theme.** The overlapping-shifts note in the calendar
   header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
   Caps Lock note at sign-in use a darker warning tone.
-- **The pin of a note names its note for screen readers** (#1506).
-- **More refusals show a translated sentence instead of the server's English one** (#1669): changing
-  someone else's event series, deleting a household member's contact, taking back someone else's
-  reward decision, and fasting without the right to it.
+
+### Security
+- **Connections to calendar, contact and document servers check the address of every connection,
+  redirects included.** A server on a public address can no longer send Yuvomi into the home
+  network, link-local addresses are never contacted, and an account entered with `https` is never
+  asked over `http`. Servers in the home network keep working as before.
 
 ## [2.102.0] - 2026-12-26
 
