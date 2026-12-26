@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Split expenses** (#3740). Settlements, recurring expenses and member changes stay with the
+  group whose dialog you opened, even if a delayed search selects another group.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added
@@ -93,8 +97,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one keep it.
 
 ### Fixed
-- **Split expenses** (#3740). Settlements, recurring expenses and member changes stay with the
-  group whose dialog you opened, even if a delayed search selects another group.
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
   the back gesture closed "Select document" and then reported that something went wrong. It now
   closes the picker like "Cancel" does and leaves the attachments as they were.
