@@ -3,6 +3,7 @@
  */
 
 import { todayKey } from '/shared/date.ts';
+import { accountKey } from '/utils/account-storage.ts';
 import { taskHooks, state, RECENT_FILTERS_KEY, RECENT_FILTERS_MAX, ASSIGNED_TO_ME_KEY, GROUP_MODE_KEY, GROUP_MODES } from './state.ts';
 import { actingAsDisplay } from './access.ts';
 import type { Task, TaskFilters } from './types.ts';
@@ -109,25 +110,23 @@ export function setGroupMode(container: HTMLElement, mode: string) {
 }
 
 // „Mir zugewiesen" ist ein Schnellzugriff auf den assigned_to-Filter mit der
-// eigenen User-ID. Wird pro Gerät gemerkt und beim Laden aus dem gespeicherten
+// eigenen User-ID. Wird je Konto gemerkt und beim Laden aus dem gespeicherten
 // assigned_to-Wert (== eigene ID) abgeleitet, damit Panel-Auswahl und Chip synchron bleiben.
 export function isAssignedToMe() {
   return state.currentUserId != null && hasFilter('assigned_to', state.currentUserId);
 }
 
 /**
- * „Mir zugewiesen" pro Geraet wiederherstellen (setzt assigned_to auf die eigene ID).
+ * „Mir zugewiesen" je Konto wiederherstellen (setzt assigned_to auf die eigene ID).
  *
- * NICHT AM WANDTABLETT (#1808). Der Schluessel liegt im Browser, nicht am
- * Konto: wer am selben Geraet vorher als Mensch angemeldet war, hinterlaesst
- * ihn, und das Koppeln raeumt ihn nicht weg. Am Display hiesse „mir" das
- * Display-Konto - die Liste bliebe leer. Er wird hier UEBERGANGEN statt
- * geloescht: meldet sich am Geraet wieder ein Mensch an, gilt seine Wahl weiter.
+ * NICHT AM WANDTABLETT (#1808): dort hiesse „mir" das Display-Konto - die Liste
+ * bliebe leer.
  */
 export function restoreAssignedToMe() {
   if (actingAsDisplay()) return;
   try {
-    if (state.currentUserId != null && localStorage.getItem(ASSIGNED_TO_ME_KEY) === '1') {
+    const key = accountKey(ASSIGNED_TO_ME_KEY, state.currentUserId);
+    if (key && localStorage.getItem(key) === '1') {
       if (!hasFilter('assigned_to', state.currentUserId)) {
         state.filters.assigned_to = [...state.filters.assigned_to, String(state.currentUserId)];
       }
@@ -136,10 +135,11 @@ export function restoreAssignedToMe() {
 }
 
 export function persistAssignedToMe() {
-  // Am Display nie schreiben: der Filter ist dort nie gesetzt, das erste Laden
-  // schriebe '0' ueber die Wahl des Menschen, die oben stehen bleiben soll.
+  // Am Display nie schreiben: der Filter ist dort nie gesetzt.
   if (actingAsDisplay()) return;
-  try { localStorage.setItem(ASSIGNED_TO_ME_KEY, isAssignedToMe() ? '1' : '0'); } catch {}
+  const key = accountKey(ASSIGNED_TO_ME_KEY, state.currentUserId);
+  if (!key) return;
+  try { localStorage.setItem(key, isAssignedToMe() ? '1' : '0'); } catch {}
 }
 
 /** Ist dieser Tag gerade gefiltert? Schreibweise zählt dabei nicht. */
@@ -213,8 +213,10 @@ export async function toggleValueFilter(key: string, value: unknown, container: 
  * noch nicht geladene Tags) haette die Chips fuer immer entfernt.
  */
 export function storedRecentFilters(): TaskFilters[] {
+  const key = accountKey(RECENT_FILTERS_KEY, state.currentUserId);
+  if (!key) return [];
   try {
-    return JSON.parse(localStorage.getItem(RECENT_FILTERS_KEY) ?? '[]').map(normalizeFilterSet);
+    return JSON.parse(localStorage.getItem(key) ?? '[]').map(normalizeFilterSet);
   } catch { return []; }
 }
 
@@ -355,5 +357,7 @@ export function saveRecentFilter(filters: TaskFilters) {
   const key = recentFilterKey(set);
   const recent = storedRecentFilters().filter((f) => recentFilterKey(f) !== key);
   recent.unshift(set);
-  try { localStorage.setItem(RECENT_FILTERS_KEY, JSON.stringify(recent.slice(0, RECENT_FILTERS_MAX))); } catch {}
+  const storageKey = accountKey(RECENT_FILTERS_KEY, state.currentUserId);
+  if (!storageKey) return;
+  try { localStorage.setItem(storageKey, JSON.stringify(recent.slice(0, RECENT_FILTERS_MAX))); } catch {}
 }

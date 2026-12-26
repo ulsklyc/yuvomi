@@ -4144,16 +4144,16 @@ test('#1064: das Blatt kennt jede Quelle aus den Terminen und jede ausgeblendete
 
 test('#1064: beide Filter kommen gegen den Speicher geprueft zurueck', () => {
   const { restorePeopleFilter, restoreHiddenSources, UNASSIGNED } = calendarHelpers;
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1, UNASSIGNED, 99]) }, () => {
-    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
+  mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1, UNASSIGNED, 99]) }, () => {
+    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)), 1);
     assert(set.has(1) && set.has(UNASSIGNED) && !set.has(99) && set.size === 2,
       'der Eintrag ueberlebt das Laden, eine unbekannte ID nicht');
   });
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1, 2, UNASSIGNED]) }, () => {
-    assert(restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER))).size === 0, 'alle Personen und der Eintrag heisst alle - also kein Filter');
+  mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1, 2, UNASSIGNED]) }, () => {
+    assert(restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)), 1).size === 0, 'alle Personen und der Eintrag heisst alle - also kein Filter');
   });
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1]) }, () => {
-    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
+  mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1]) }, () => {
+    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)), 1);
     assert(set.size === 1 && !set.has(UNASSIGNED), 'ein alter Filter bekommt den Eintrag nicht untergeschoben');
   });
   mitSpeicher({
@@ -6572,10 +6572,10 @@ test('am Display wird ein gespeichertes „Mir zugewiesen" uebergangen (#1808)',
   // im Blatt, der ihn wieder ausgestellt haette.
   const KEY = 'yuvomi:calendar:assignedToMe';
   const basis = { events: FILTER_TERMINE, users: NUTZER, people: new Set(), hiddenSources: new Map(), layerBirthdays: true };
-  const tagMit = (user) => mitSpeicher({ [KEY]: '1' }, (daten) => {
+  const tagMit = (user) => mitSpeicher({ [`${KEY}:${user.id}`]: '1' }, (daten) => {
     const assignedToMe = calendarHelpers.restoreAssignedToMe(user);
     const ids = mitFilterzustand({ ...basis, user, currentUserId: user.id, assignedToMe }, tagesIds);
-    return { ids, gespeichert: daten.get(KEY) };
+    return { ids, gespeichert: daten.get(`${KEY}:${user.id}`) };
   });
 
   const mensch = tagMit({ id: 1 });
@@ -6848,7 +6848,7 @@ test('R19 Agenda: ueber dem angedockten Tageskopf laeuft keine Karte durch', () 
   assert(/bottom:\s*100%/.test(/** @type {NonNullable<typeof band>} */ (band).body) && /block-size:\s*var\(--space-2\)/.test(/** @type {NonNullable<typeof band>} */ (band).body) && /background-color:\s*inherit/.test(/** @type {NonNullable<typeof band>} */ (band).body),
     'das Band ist genau das Polster des Ports hoch, in der Farbe des Kopfs');
   const port = rules.find((r) => r.selector.trim() === '.agenda-view' && !r.at.length);
-  assert(/padding:\s*var\(--space-2\)/.test(port?.body ?? ''), 'Vorbedingung: der Port polstert oben --space-2 - aendert sich das, zieht das Band mit');
+  assert(/padding(?:-block-start)?:\s*var\(--space-2\)/.test(port?.body ?? ''), 'Vorbedingung: der Port polstert oben --space-2 - aendert sich das, zieht das Band mit');
 });
 
 test('R19 Woche: die erste sichtbare Stunde steht ganz da, auch am Scrollende', () => {

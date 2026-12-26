@@ -146,8 +146,8 @@ export function preloadStyleImports(href: string) {
 const pageStyleHref = (el: Element | null) => el?.getAttribute('data-page-style') || el?.getAttribute('href');
 
 /**
- * EXTENSION CSS GOES TO ITS OWN LAYER (phase 4, D1, decision E4). Every app sheet sits in
- * `@layer legacy` (order in tokens.css); an unlayered sheet would beat all of them whatever its
+ * EXTENSION CSS GOES TO ITS OWN LAYER (phase 4, D1, decision E4). Every rule of an app sheet
+ * sits in a layer (order in tokens.css); an unlayered sheet would beat all of them whatever its
  * specificity. A CSS import with `layer(extensions)` puts the sheet of an extension into the last
  * layer: above the app for normal rules, below it for `!important`. A <style> fires load and
  * error for its import like a <link> does.

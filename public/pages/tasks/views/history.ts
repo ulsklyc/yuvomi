@@ -94,7 +94,7 @@ export function renderHistoryEntry(entry: any): Markup {
   // `?open=` nennt in der ganzen App eine Aufgabe, und eine Aufgabe ist
   // hoechstens einmal erledigt (uniq_task_completion), also traegt keine
   // zweite Zeile dieselbe ID. `data-task-id` laesst das Loeschen aus der
-  // Spalte die Zeile sofort ausblenden (taskRowsIn in task-detail.ts), wie in
+  // Spalte die Zeile sofort ausblenden (taskRowsIn in task-detail/writes.ts), wie in
   // der Liste. Die Zeile ist selbst der Knopf, also braucht sie kein
   // `data-md-focus`: Pfeile, Enter und Esc landen auf ihr.
   return html`

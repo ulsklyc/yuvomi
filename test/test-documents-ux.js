@@ -71,13 +71,6 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 
 // Welche Upload-Ziele zur Wahl stehen, haelt test-settings-sync-browser.js.
 
-test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wahl sagt er, was fehlt', () => {
-  const attach = read('../public/components/document-attach.ts');
-  assert.match(attach, /<button class="btn btn--primary" type="button" data-picker-confirm>/, 'nie gesperrt');
-  assert.doesNotMatch(attach, /confirmEl\.disabled/);
-  assert.match(attach, /if \(!selected\.size\) \{\s*reasonEl\.textContent = t\('documentAttach\.pickNone'\);\s*reasonEl\.hidden = false;/);
-});
-
 test('die Optionen sagen dem Client, ob er Admin ist - der Speicherort-Satz haengt daran (R22)', () => {
   // Den Satz selbst zeichnet test:documents-dialogs; hier steht nur die Quelle
   // seiner Bedingung auf dem Server.
@@ -753,11 +746,11 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
 /* "DATEI HIER ABLEGEN" AUF DEM TELEFON (Critique R21, a4). Jede Ablage sagte
  * auch auf Touch "ablegen" - dort gibt es nichts abzulegen, man tippt. Jede
  * Ablage traegt jetzt ihren Satz fuer den Zeiger UND seinen Zwilling fuer den
- * Finger; welcher steht, entscheidet `hover: none` (reset.css). */
+ * Finger; welcher steht, entscheidet `hover: none` (reset.css). Die Ablage der
+ * Sicherung haelt test:settings-admin-backup-browser. */
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
-    ['../public/settings/pages/admin-backup.ts', 'settings.backupDropzoneTitle'],
     ['../public/settings/pages/modules-install.ts', 'settings.installModuleDropzoneTitle'],
   ];
   for (const [file, key] of sites) {

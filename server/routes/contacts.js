@@ -22,6 +22,7 @@ import {
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
 } from '../services/contact-identity.js';
 import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../services/contacts-fields.js';
+import { endResetLinksOnNewAddress } from '../services/password-reset.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -944,6 +945,10 @@ router.put('/:id', validateRequest(), (req, res) => {
     // darunter: nur ein mitgeschicktes Feld darf die Spalte anfassen.
     if (vPhoto.value !== undefined) {
       db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(vPhoto.value, id);
+    }
+
+    if (contact.family_user_id && req.body.email !== undefined) {
+      endResetLinksOnNewAddress(db.get(), contact.family_user_id, contact.email, req.body.email);
     }
 
     // Update scalar fields
