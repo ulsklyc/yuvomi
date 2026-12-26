@@ -181,7 +181,7 @@ function apiTokenMeta(token: ApiToken, active: boolean) {
 function tokenRow(token: ApiToken, active: boolean) {
   const action = active ? rowActionHtml({
     icon: 'ban',
-    label: t('settings.apiTokenRevoke'),
+    label: t('settings.apiTokenRevokeNamed', { name: token.name }),
     attrs: { 'data-revoke-api-token': token.id, 'data-name': token.name },
   }) : rowMenuHtml({
     id: `api-token-menu-${token.id}`,
