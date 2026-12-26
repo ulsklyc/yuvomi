@@ -1398,7 +1398,7 @@ test('Gruppenkopf bei `budget: read`: Waehrung, Standardaufteilung und Mitgliede
     { source: 'user', user_id: 3, display_name: 'Emma', in_group: true, group_role: 'guest' },
   ];
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [gruppe()], groupMembers: mitglieder, user: null,
+    activeGroupId: 2, activityGroupId: 2, groups: [gruppe()], groupMembers: mitglieder, user: null,
     meta: { currencies: ['EUR', 'USD'], group_types: ['trip', 'household'], default_currency: 'EUR' },
   });
   globalThis.__apiStub = { get: async () => ({ data: kandidaten }) };

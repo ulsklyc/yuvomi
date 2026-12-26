@@ -106,11 +106,14 @@ function unter(locale, fn) {
  * Oeffnet einen Dialog, verdrahtet ihn mit `panel` und schickt das Formular ab.
  * Liefert, was gesendet und was am Feld gemeldet wurde.
  */
-async function speichern(oeffnen, panel, { currency = 'EUR', beimSchreiben = () => {} } = {}) {
+async function speichern(oeffnen, panel, {
+  currency = 'EUR', vorAbsenden = () => {}, beimSchreiben = () => {},
+  kandidaten = /** @type {import('../public/pages/split-expenses/types.ts').MemberCandidate[]} */ ([]),
+} = {}) {
   const vorherState = { ...split.state };
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: currency }],
-    groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: currency }],
+    groupMembers: [{ id: 1, user_id: 1, display_name: 'Alex' }, { id: 3, user_id: 3, display_name: 'Emma' }],
     balances: { simplified_debts: [] }, user: { id: 1 },
     meta: { currencies: ['EUR', 'KRW', 'JPY'], default_currency: currency, group_types: ['trip'] },
   });
@@ -124,13 +127,14 @@ async function speichern(oeffnen, panel, { currency = 'EUR', beimSchreiben = () 
     post: async (pfad, daten) => { gesendet.push({ pfad, daten }); beimSchreiben(); return { data: {} }; },
     put: async (pfad, daten) => { gesendet.push({ pfad, daten }); beimSchreiben(); return { data: {} }; },
     patch: async (pfad, daten) => { gesendet.push({ pfad, daten }); beimSchreiben(); return { data: {} }; },
-    get: async () => ({ data: [] }),
+    get: async (/** @type {string} */ pfad) => ({ data: pfad.endsWith('/member-candidates') ? kandidaten : [] }),
   };
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
   try {
     await oeffnen();
     assert.ok(optionen, 'der Dialog geht auf');
     optionen.onSave(panel);
+    vorAbsenden();
     try { await panel.feuere('submit'); } catch { /* Neuzeichnen ohne Seitencontainer */ }
   } finally {
     clearPermissions();
@@ -143,6 +147,71 @@ async function speichern(oeffnen, panel, { currency = 'EUR', beimSchreiben = () 
 }
 
 const neueAusgabe = () => split.openExpenseModal(null);
+
+// A delayed group search can move the page while a dialog stays open (#3740).
+const editGroup = () => split.openGroupModal(split.state.groups[0]);
+const otherGroup = { id: 5, name: 'WG', default_currency: 'EUR' };
+function switchGroup() {
+  Object.assign(split.state, {
+    groups: [otherGroup], activeGroupId: 5, activityGroupId: 5,
+    groupMembers: [{ id: 1, user_id: 1, display_name: 'Alex' }],
+  });
+}
+
+for (const { name, open, path, fields } of [
+  { name: 'settlement', open: split.openSettlementModal, path: 'settlements', fields: { payer_id: '1', payee_id: '3' } },
+  { name: 'recurring', open: () => split.openRecurringModal(null), path: 'recurring', fields: { payer_id: '1', frequency: 'monthly', next_run_date: '2099-01-01' } },
+  { name: 'member', open: split.openMemberModal, path: 'members', fields: { member_ref: 'user:4', role: 'guest' } },
+  { name: 'guest', open: split.openGuestModal, path: 'guests', fields: { display_name: 'Sam' } },
+]) {
+  test(`#3740: ${name} saves to the group the dialog opened in`, async () => {
+    const { panel } = formular({ amount: '12', formId: `#split-${name}-form` });
+    const values = panel.formDaten();
+    panel.formDaten = () => ({ ...values, ...fields });
+    const { gesendet } = await speichern(open, panel, { vorAbsenden: switchGroup });
+    assert.deepEqual(gesendet.map(({ pfad }) => pfad), [`/split-expenses/groups/2/${path}`]);
+  });
+}
+
+test('#3740: editing a group keeps an existing admin and adds only the new member', async () => {
+  const kandidaten = [
+    { source: 'user', user_id: 3, display_name: 'Emma', in_group: true, group_role: 'admin' },
+    { source: 'user', user_id: 4, display_name: 'Sam', in_group: false },
+  ];
+  const { panel } = formular({ formId: '#split-group-form' });
+  const query = panel.querySelectorAll;
+  panel.querySelectorAll = (sel) => sel === 'input[name="group_members"]:checked'
+    ? kandidaten.map(({ user_id }) => knoten({ value: `user:${user_id}` })) : query(sel);
+  const { gesendet } = await speichern(editGroup, panel, { kandidaten, vorAbsenden: switchGroup });
+  assert.deepEqual(gesendet.map(({ pfad }) => pfad), ['/split-expenses/groups/2', '/split-expenses/groups/2/members']);
+  assert.deepEqual(gesendet[1].daten, { user_id: 4, role: 'guest' });
+});
+
+test('#3740: no dialog opens with stale members while the new group loads', async () => {
+  const before = { ...split.state };
+  Object.assign(split.state, {
+    activeGroupId: 5, activityGroupId: 2, groups: [otherGroup],
+    groupMembers: [{ id: 3, user_id: 3, display_name: 'Emma' }],
+    meta: { currencies: ['EUR'], group_types: ['trip'] }, balances: { simplified_debts: [] },
+  });
+  setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
+  const modal = /** @type {{__openModal?: (opts: {title: string}) => void}} */ (globalThis);
+  /** @type {string[]} */
+  const opened = [];
+  modal.__openModal = (opts) => { opened.push(opts.title); };
+  try {
+    await editGroup();
+    await split.openMemberModal();
+    split.openGuestModal();
+    split.openSettlementModal();
+    split.openRecurringModal(null);
+    assert.deepEqual(opened, []);
+  } finally {
+    clearPermissions();
+    delete modal.__openModal;
+    Object.assign(split.state, before);
+  }
+});
 
 test('en-US keyboard commas reach the shared-expense API as exact decimal strings (#2170)', async () => {
   await unter('en-US', async () => {
@@ -437,7 +506,7 @@ test('Bestandsschutz endet am Waehrungswechsel: 12.50 EUR, auf JPY umgestellt, b
 async function geoeffnet(oeffnen, { currency = 'EUR', debts = [], panel = null, dabei = null } = {}) {
   const vorherState = { ...split.state };
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: currency }],
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: currency }],
     groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
     balances: { simplified_debts: debts }, user: { id: 1 },
     meta: { currencies: ['EUR', 'KRW', 'JPY'], default_currency: currency },
