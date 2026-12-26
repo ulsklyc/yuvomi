@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **The server answers faster.** It now compiles each recurring database query once instead of on
+  every request. What it answers is unchanged.
+- **The server starts faster.** The Google library is now loaded the first time Google Calendar or
+  Google Drive is used, not at every start.
 - **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
   sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
