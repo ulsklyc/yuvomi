@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Kitűzés (megjelenik a műszerfalon)",
         "pinAction": "Kitűzés",
         "unpinAction": "Eltávolítás",
+        "pinNamed": "{{name}} kitűzése",
+        "unpinNamed": "{{name}} kitűzésének megszüntetése",
         "deleteLabel": "Jegyzet törlése",
         "deleteConfirm": "Valóban törölni szeretné ezt a jegyzetet?",
         "createdToast": "Jegyzet létrehozva",

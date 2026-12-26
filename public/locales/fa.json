@@ -1373,6 +1373,8 @@
         "pinnedLabel": "سنجاق کردن (در داشبورد نمایش داده می‌شود)",
         "pinAction": "سنجاق کردن",
         "unpinAction": "برداشتن سنجاق",
+        "pinNamed": "سنجاق کردن {{name}}",
+        "unpinNamed": "برداشتن سنجاق {{name}}",
         "deleteLabel": "حذف یادداشت",
         "deleteConfirm": "آیا واقعاً یادداشت حذف شود؟",
         "createdToast": "یادداشت ایجاد شد",

@@ -1373,6 +1373,8 @@
         "pinnedLabel": "고정 (대시보드에 표시)",
         "pinAction": "고정",
         "unpinAction": "고정 해제",
+        "pinNamed": "{{name}} 고정",
+        "unpinNamed": "{{name}} 고정 해제",
         "deleteLabel": "메모 삭제",
         "deleteConfirm": "메모를 정말 삭제할까요?",
         "createdToast": "메모가 생성되었습니다",

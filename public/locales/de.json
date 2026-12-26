@@ -1373,6 +1373,8 @@
         "pinnedLabel": "Anpinnen (erscheint auf der Übersicht)",
         "pinAction": "Anpinnen",
         "unpinAction": "Anpinnen aufheben",
+        "pinNamed": "{{name}} anpinnen",
+        "unpinNamed": "{{name}} nicht mehr anpinnen",
         "deleteLabel": "Notiz löschen",
         "deleteConfirm": "Notiz wirklich löschen?",
         "createdToast": "Notiz erstellt",

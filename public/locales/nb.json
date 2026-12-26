@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Fest (vises på dashbordet)",
         "pinAction": "Fest",
         "unpinAction": "Avfest",
+        "pinNamed": "Fest {{name}}",
+        "unpinNamed": "Løsne {{name}}",
         "deleteLabel": "Slett notat",
         "deleteConfirm": "Vil du virkelig slette dette notatet?",
         "createdToast": "Notat opprettet",

@@ -1520,6 +1520,8 @@
         "pinnedLabel": "Закрепить (отображается в обзоре)",
         "pinAction": "Закрепить",
         "unpinAction": "Открепить",
+        "pinNamed": "Закрепить: {{name}}",
+        "unpinNamed": "Открепить: {{name}}",
         "deleteLabel": "Удалить заметку",
         "deleteConfirm": "Удалить эту заметку?",
         "createdToast": "Заметка создана",

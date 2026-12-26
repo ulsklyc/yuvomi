@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Fixar (aparece no painel)",
         "pinAction": "Fixar",
         "unpinAction": "Desafixar",
+        "pinNamed": "Fixar {{name}}",
+        "unpinNamed": "Desafixar {{name}}",
         "deleteLabel": "Excluir nota",
         "deleteConfirm": "Excluir nota?",
         "createdToast": "Nota criada",

@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Sabitle (gösterge panelinde görünür)",
         "pinAction": "Sabitle",
         "unpinAction": "Sabitlemeyi kaldır",
+        "pinNamed": "{{name}} notunu sabitle",
+        "unpinNamed": "{{name}} sabitlemesini kaldır",
         "deleteLabel": "Notu sil",
         "deleteConfirm": "Bu not silinsin mi?",
         "createdToast": "Not oluşturuldu",

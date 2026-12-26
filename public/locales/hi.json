@@ -1354,6 +1354,8 @@
         "pinnedLabel": "पिन करें (डैशबोर्ड पर दिखाई देगा)",
         "pinAction": "पिन करें",
         "unpinAction": "अनपिन करें",
+        "pinNamed": "{{name}} पिन करें",
+        "unpinNamed": "{{name}} अनपिन करें",
         "deleteLabel": "नोट हटाएं",
         "deleteConfirm": "नोट हटाएं?",
         "createdToast": "नोट बनाया गया",

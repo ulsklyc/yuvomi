@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Vastpinnen (verschijnt op dashboard)",
         "pinAction": "Vastpinnen",
         "unpinAction": "Losmaken",
+        "pinNamed": "{{name}} vastpinnen",
+        "unpinNamed": "{{name}} losmaken",
         "deleteLabel": "Notitie verwijderen",
         "deleteConfirm": "Deze notitie echt verwijderen?",
         "createdToast": "Notitie aangemaakt",

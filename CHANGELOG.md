@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Four warnings are easier to read in the light theme.** The overlapping-shifts note in the calendar
   header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
   Caps Lock note at sign-in use a darker warning tone.
+- **The pin of a note names its note for screen readers** (#1506).
 
 ## [2.102.0] - 2026-12-26
 

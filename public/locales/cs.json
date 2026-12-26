@@ -1440,6 +1440,8 @@
         "pinnedLabel": "Připnout (zobrazí se na přehledu)",
         "pinAction": "Připnout",
         "unpinAction": "Odpnout",
+        "pinNamed": "Připnout: {{name}}",
+        "unpinNamed": "Odepnout: {{name}}",
         "deleteLabel": "Smazat poznámku",
         "deleteConfirm": "Opravdu smazat tuto poznámku?",
         "createdToast": "Poznámka vytvořena",

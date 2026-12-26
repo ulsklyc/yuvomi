@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Épingler (apparaît sur le tableau de bord)",
         "pinAction": "Épingler",
         "unpinAction": "Désépingler",
+        "pinNamed": "Épingler {{name}}",
+        "unpinNamed": "Désépingler {{name}}",
         "deleteLabel": "Supprimer la note",
         "deleteConfirm": "Supprimer cette note ?",
         "createdToast": "Note créée",

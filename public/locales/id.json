@@ -1373,6 +1373,8 @@
         "pinnedLabel": "Sematkan (muncul di dasbor)",
         "pinAction": "Sematkan",
         "unpinAction": "Lepas sematan",
+        "pinNamed": "Sematkan {{name}}",
+        "unpinNamed": "Lepas sematan {{name}}",
         "deleteLabel": "Hapus catatan",
         "deleteConfirm": "Benar-benar hapus catatan?",
         "createdToast": "Catatan dibuat",

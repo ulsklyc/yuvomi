@@ -1520,6 +1520,8 @@
         "pinnedLabel": "Закріпити (відображатиметься на огляді)",
         "pinAction": "Закріпити",
         "unpinAction": "Відкріпити",
+        "pinNamed": "Закріпити: {{name}}",
+        "unpinNamed": "Відкріпити: {{name}}",
         "deleteLabel": "Видалити нотатку",
         "deleteConfirm": "Справді видалити цю нотатку?",
         "createdToast": "Нотатку створено",

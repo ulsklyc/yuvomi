@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Fäst (visas på instrumentpanelen)",
         "pinAction": "Fäst",
         "unpinAction": "Lossa",
+        "pinNamed": "Fäst {{name}}",
+        "unpinNamed": "Lossa {{name}}",
         "deleteLabel": "Ta bort anteckning",
         "deleteConfirm": "Vill du verkligen ta bort den här anteckningen?",
         "createdToast": "Anteckning skapad",

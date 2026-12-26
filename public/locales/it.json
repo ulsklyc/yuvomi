@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Fissa (appare nella panoramica)",
         "pinAction": "Fissa",
         "unpinAction": "Sfissa",
+        "pinNamed": "Fissa {{name}}",
+        "unpinNamed": "Sblocca {{name}}",
         "deleteLabel": "Elimina nota",
         "deleteConfirm": "Eliminare davvero questa nota?",
         "createdToast": "Nota creata",

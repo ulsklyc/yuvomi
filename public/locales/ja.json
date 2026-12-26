@@ -1354,6 +1354,8 @@
         "pinnedLabel": "固定（ダッシュボードに表示）",
         "pinAction": "固定",
         "unpinAction": "固定を解除",
+        "pinNamed": "{{name}}を固定",
+        "unpinNamed": "{{name}}の固定を解除",
         "deleteLabel": "メモを削除",
         "deleteConfirm": "メモを削除しますか？",
         "createdToast": "メモを作成しました",

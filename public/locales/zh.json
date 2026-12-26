@@ -1354,6 +1354,8 @@
         "pinnedLabel": "置顶（显示在仪表板）",
         "pinAction": "置顶",
         "unpinAction": "取消置顶",
+        "pinNamed": "置顶 {{name}}",
+        "unpinNamed": "取消置顶 {{name}}",
         "deleteLabel": "删除便签",
         "deleteConfirm": "确定删除便签？",
         "createdToast": "便签已创建",

@@ -1373,6 +1373,8 @@
         "pinnedLabel": "I-pin (lalabas sa dashboard)",
         "pinAction": "I-pin",
         "unpinAction": "I-unpin",
+        "pinNamed": "I-pin ang {{name}}",
+        "unpinNamed": "I-unpin ang {{name}}",
         "deleteLabel": "Tanggalin ang tala",
         "deleteConfirm": "Talagang tanggalin ang talang ito?",
         "createdToast": "Nagawa ang tala",

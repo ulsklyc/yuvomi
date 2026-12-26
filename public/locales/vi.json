@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Ghim (hiển thị trên tổng quan)",
         "pinAction": "Ghim",
         "unpinAction": "Bỏ ghim",
+        "pinNamed": "Ghim {{name}}",
+        "unpinNamed": "Bỏ ghim {{name}}",
         "deleteLabel": "Xóa ghi chú",
         "deleteConfirm": "Thực sự xóa ghi chú này?",
         "createdToast": "Ghi chú đã tạo",

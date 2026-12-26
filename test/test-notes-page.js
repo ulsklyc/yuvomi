@@ -427,3 +427,10 @@ test('Die Kombobox behaelt ihre Tasten, fuehrt den virtuellen Fokus und haelt ih
     assert.deepEqual(reached, ['Escape'], 'bei geschlossener Liste gehoert Escape wieder dem Dialog');
   });
 });
+
+test('#1506: die Nadel nennt die Notiz, die sie anpinnt oder loest', async () => {
+  await withNotes({ notes: [noteRow({ id: 5, title: 'Einkauf', pinned: 0 }), noteRow({ id: 6, title: 'WLAN', pinned: 1 })] }, async ({ container }) => {
+    assert.equal(at(container, '.note-card[data-id="5"] [data-action="pin"]').getAttribute('aria-label'), 'notes.pinNamed{"name":"Einkauf"}');
+    assert.equal(at(container, '.note-card[data-id="6"] [data-action="pin"]').getAttribute('aria-label'), 'notes.unpinNamed{"name":"WLAN"}');
+  });
+});

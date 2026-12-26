@@ -1354,6 +1354,8 @@
         "pinnedLabel": "Pin (appears on dashboard)",
         "pinAction": "Pin",
         "unpinAction": "Unpin",
+        "pinNamed": "Pin {{name}}",
+        "unpinNamed": "Unpin {{name}}",
         "deleteLabel": "Delete note",
         "deleteConfirm": "Really delete this note?",
         "createdToast": "Note created",
