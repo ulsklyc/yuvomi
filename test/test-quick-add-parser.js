@@ -156,7 +156,23 @@ test('de: a time of day named before the hour settles it', () => {
   assert.equal(time('Abendkleid abholen 9 Uhr'), '09:00');
   assert.equal(time('Zahnarzt morgen früh um 7'), '07:00');
   assert.equal(time('Zahnarzt heute Abend 7 Uhr morgens'), '07:00');
+  assert.equal(time('Treffen 7 Uhr am Abend'), '19:00');
+  assert.equal(time('Heute Abend Kino mit Anna 7 Uhr'), '19:00');
+  assert.equal(time('Elternabend 7 Uhr'), '19:00');
+  assert.equal(time('Party heute Abend 1 Uhr'), '01:00');
+  // Two times of day: the one at the hour counts.
+  assert.equal(time('Von früh 7 Uhr bis abends 8 Uhr'), '07:00');
+  assert.equal(time('Spieleabend absagen Montag morgen um 7'), '07:00');
+  // An evening that belongs to something else, and a leading zero, leave the clock alone.
+  for (const [text, clock] of [
+    ['Elternabend vorbereiten 09:30', '09:30'], ['Elternabend vorbereiten 9 Uhr', '09:00'],
+    ['Einkauf für Spieleabend morgen 10 Uhr', '10:00'], ['Heiligabend 11 Uhr Gottesdienst', '11:00'],
+    ['Kuchen für Nachmittag backen 9 Uhr', '09:00'], ['Flug 6:15, Hotel am Abend', '06:15'],
+    ['Abendkleid abholen 7:30', '07:30'], ['Nachmittagsbetreuung anmelden 07:30', '07:30'],
+    ['Treffen heute Abend 07:30', '07:30'], ['Abendessen 07:00', '07:00'],
+  ]) assert.equal(time(text), clock, text);
   // Sonnabend is a day, not an evening.
+  assert.equal(time('Sonnabends 7 Uhr Markt'), '07:00');
   assert.equal(time('Markt am Sonnabend 7 Uhr'), '07:00');
 });
 

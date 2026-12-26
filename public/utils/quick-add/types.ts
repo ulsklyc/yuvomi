@@ -34,10 +34,12 @@ export interface QuickAddLocaleVocab {
   readonly dayParts: Readonly<Record<string, string>>;
   /** Morning / AM markers. */
   readonly amMarkers: readonly string[];
-  /** Words that put an hour in the morning wherever they stand in the text. */
+  /** Words that put the hour or the day they stand at in the morning. */
   readonly amWords: readonly string[];
-  /** The same for afternoon and evening, also as the end of a word ("Montagabend"). */
-  readonly pmWords: readonly string[];
+  /** The same for afternoon and evening, with the earliest hour each can mean. */
+  readonly pmWords: Readonly<Record<string, number>>;
+  /** Words that put a bare or clock hour from 1 to 7 in the evening. */
+  readonly eveningMeals: readonly string[];
   /** Afternoon / evening / PM markers. */
   readonly pmMarkers: readonly string[];
   /** Hours with minutes or an hour word ("7:30", "7 Uhr") are read as written, not as an afternoon. */

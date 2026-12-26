@@ -138,14 +138,22 @@ function expandPrepBefore(text: string, start: number, preps: readonly string[])
   return m ? start - (m[0].length - m[1].length) : start;
 }
 
-type DayHalf = 'am' | 'pm' | 'rather-pm' | null;
+/** `from`: the earliest hour the word can mean ("abends" is not one o'clock). */
+interface NamedHalf { half: 'am' | 'pm' | 'rather-pm'; from?: number }
 
-/** `asWritten`: the way the hour is written settles it, so the afternoon guess stays out. */
+/**
+ * How the hour is written: 'zero' ("07:30") is always the clock, 'clock' ("7:30",
+ * "7 Uhr") unless a time of day is named, 'bare' ("um 7") leaves the afternoon guess.
+ */
+type Written = 'zero' | 'clock' | 'bare';
+
+const written = (raw: string, clock: boolean): Written => (/^0\d/.test(raw) ? 'zero' : clock ? 'clock' : 'bare');
+
 function resolveHour(
   rawHour: string | number,
   marker: string | null,
-  asWritten: boolean,
-  half: DayHalf,
+  how: Written,
+  named: NamedHalf | null,
   vocab: QuickAddLocaleVocab,
 ): number | null {
   const hour = typeof rawHour === 'number' ? rawHour : Number(rawHour);
@@ -162,9 +170,11 @@ function resolveHour(
     if (hour > 12) return null;
     return hour === 12 ? 12 : hour + 12;
   }
-  if (half === 'pm' && hour >= 1 && hour <= 11) return hour + 12;
+  if (how === 'zero') return hour;
+  const half = named?.half;
+  if (half === 'pm' && hour >= (named?.from ?? 1) && hour <= 11) return hour + 12;
   // Ambiguity default: bare hour 1..7 without am/pm or leading zero -> afternoon (13:00..19:00).
-  if ((!asWritten || half === 'rather-pm') && half !== 'am' && hour >= 1 && hour <= 7) {
+  if ((how === 'bare' || half === 'rather-pm') && half !== 'am' && hour >= 1 && hour <= 7) {
     return hour + 12;
   }
   return hour;
@@ -203,14 +213,38 @@ function weekdayHits(text: string, vocab: QuickAddLocaleVocab): WeekdayHit[] {
   return hits;
 }
 
-/** The half of the day a word names anywhere in the text: "heute Abend 7 Uhr", "morgen früh um 7". */
-function dayHalf(text: string, vocab: QuickAddLocaleVocab, morning: boolean): DayHalf {
-  const words = (text.toLocaleLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => !Object.hasOwn(vocab.weekdays, word));
-  const am = morning || words.some((word) => vocab.amWords.includes(word));
-  const pm = words.some((word) => vocab.pmWords.some((part) => word.endsWith(part)));
-  if (am !== pm) return am ? 'am' : 'pm';
-  // "Abendessen 7 Uhr" is not a time of day, but speaks for the afternoon guess.
-  return words.some((word) => vocab.pmWords.some((part) => word.startsWith(part))) ? 'rather-pm' : null;
+const lastWord = (text: string) => /(\p{L}+)[\s,]*$/u.exec(text)?.[1] ?? '';
+const firstWord = (text: string) => /^[\s,]+(\p{L}+)/u.exec(text)?.[1] ?? '';
+
+/**
+ * The half of the day named for this hour. The word has to belong to the hour
+ * ("abends um 7", "7 Uhr am Abend") or to the day ("heute Abend Kino 7 Uhr"):
+ * an evening elsewhere in the text says nothing about "Flug 6:15, Hotel am Abend".
+ */
+function dayHalf(text: string, vocab: QuickAddLocaleVocab, hour: Span, date: { span: Span; morning?: boolean } | null): NamedHalf | null {
+  const named = (word: string): NamedHalf | null => {
+    const key = word.toLocaleLowerCase();
+    if (vocab.amWords.includes(key)) return { half: 'am' };
+    return Object.hasOwn(vocab.pmWords, key) ? { half: 'pm', from: vocab.pmWords[key] } : null;
+  };
+  const before = lastWord(text.slice(0, hour.start)).toLocaleLowerCase();
+  const after = /^\s+am\s+(\p{L}+)/iu.exec(text.slice(hour.end))?.[1] ?? '';
+  const atHour = named(before) ?? named(after);
+  if (atHour) return atHour;
+  if (date?.morning) return { half: 'am' };
+  const atDay = date && named(firstWord(text.slice(date.span.end)));
+  if (atDay) return atDay;
+
+  const words = text.toLocaleLowerCase().match(/\p{L}+/gu) ?? [];
+  const pmEnding = (word: string) => Object.keys(vocab.pmWords).find((part) => word.endsWith(part));
+  for (const word of words) {
+    const part = pmEnding(word);
+    // "Montagabend"
+    if (part && Object.hasOwn(vocab.weekdays, word.slice(0, -part.length))) return { half: 'pm', from: vocab.pmWords[part] };
+  }
+  // "Elternabend 7 Uhr", "Abendessen 7 Uhr": no time of day, but it speaks for the afternoon guess.
+  const eveningTitle = pmEnding(before) !== undefined && !Object.hasOwn(vocab.weekdays, before.replace(/s$/, ''));
+  return eveningTitle || words.some((word) => vocab.eveningMeals.includes(word)) ? { half: 'rather-pm' } : null;
 }
 
 function matchDate(
@@ -312,7 +346,7 @@ function matchTime(
   text: string,
   vocab: QuickAddLocaleVocab,
   used: readonly Span[],
-  half: DayHalf,
+  halfAt: (hour: Span) => NamedHalf | null,
 ): { time: string; span: Span } | null {
   const prepAlt = altRe(vocab.timePrepositions);
   const markerWords = [...vocab.amMarkers, ...vocab.pmMarkers];
@@ -333,8 +367,7 @@ function matchTime(
       const raw = m[2].toLocaleLowerCase();
       const isDigits = /^\d+$/.test(raw);
       const rawVal = isDigits ? Number(raw) : vocab.numberWords[raw];
-      const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
-      const hour = resolveHour(rawVal, m[3] ?? null, hasLeadingZero, half, vocab);
+      const hour = resolveHour(rawVal, m[3] ?? null, written(raw, false), halfAt({ start, end }), vocab);
       if (hour === null) continue;
       const prevHour = (hour + 23) % 24;
       return { time: `${pad2(prevHour)}:30`, span: { start, end } };
@@ -354,7 +387,7 @@ function matchTime(
     const minute = Number(m[3]);
     if (minute < 0 || minute > 59) continue;
     const marker = m[5] ?? m[6] ?? null;
-    const hour = resolveHour(hourStr, marker, vocab.clock24 || (hourStr.length === 2 && hourStr.startsWith('0')), half, vocab);
+    const hour = resolveHour(hourStr, marker, written(hourStr, vocab.clock24), halfAt({ start, end }), vocab);
     if (hour === null) continue;
     return { time: `${pad2(hour)}:${pad2(minute)}`, span: { start, end } };
   }
@@ -371,9 +404,8 @@ function matchTime(
     const raw = m[2].toLocaleLowerCase();
     const isDigits = /^\d+$/.test(raw);
     const val = isDigits ? Number(raw) : vocab.numberWords[raw];
-    const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
     const marker = m[4] ?? m[5] ?? null;
-    const hour = resolveHour(val, marker, vocab.clock24 || hasLeadingZero, half, vocab);
+    const hour = resolveHour(val, marker, written(raw, vocab.clock24), halfAt({ start, end }), vocab);
     if (hour === null) continue;
     return { time: `${pad2(hour)}:00`, span: { start, end } };
   }
@@ -388,8 +420,7 @@ function matchTime(
       const raw = m[2].toLocaleLowerCase();
       const isDigits = /^\d+$/.test(raw);
       const val = isDigits ? Number(raw) : vocab.numberWords[raw];
-      const hasLeadingZero = isDigits && raw.length === 2 && raw.startsWith('0');
-      const hour = resolveHour(val, null, hasLeadingZero, half, vocab);
+      const hour = resolveHour(val, null, written(raw, false), halfAt({ start, end }), vocab);
       if (hour === null) continue;
       return { time: `${pad2(hour)}:00`, span: { start, end } };
     }
@@ -425,7 +456,7 @@ export function parseQuickDateTime(
   const spans: Span[] = [];
   const dateHit = matchDate(input, vocab, today, dayFirst);
   if (dateHit) spans.push(dateHit.span);
-  const timeHit = matchTime(input, vocab, spans, dayHalf(input, vocab, dateHit?.morning === true));
+  const timeHit = matchTime(input, vocab, spans, (hour) => dayHalf(input, vocab, hour, dateHit));
   if (timeHit) spans.push(timeHit.span);
 
   if (!dateHit && !timeHit) {
