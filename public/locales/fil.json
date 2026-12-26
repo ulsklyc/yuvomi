@@ -1635,7 +1635,7 @@
         "deletePersonConfirm": "Talagang tanggalin ang \"{{title}}\"?",
         "addedToast": "Naidagdag ang entry",
         "splitToggle": "Hatiin ang gastos na ito",
-        "splitToggleHint": "Gumagawa rin ng hinating gastos. Walang masi-save kung hindi masi-save ang dalawa.",
+        "splitToggleHint": "Gumagawa rin ng hinating gastos. Walang masi-save kung hindi masi-save ang dalawa. Makikita ng lahat sa grupo ang pamagat, halaga, petsa at kategorya.",
         "splitFailed": "Hindi ma-save ang paghahati, kaya walang naidagdag.",
         "addedSplitToast": "Naidagdag at nahati ang entry",
         "savedToast": "Na-save ang entry",

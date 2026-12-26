@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "Really delete \"{{title}}\"?",
         "addedToast": "Entry added",
         "splitToggle": "Split this expense",
-        "splitToggleHint": "Also creates a split expense. Nothing is saved unless both can be.",
+        "splitToggleHint": "Also creates a split expense. Nothing is saved unless both can be. Everyone in the group sees the title, amount, date and category.",
         "splitFailed": "The split could not be saved, so nothing was added.",
         "addedSplitToast": "Entry added and split",
         "savedToast": "Entry saved",

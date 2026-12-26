@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "Eliminare davvero «{{title}}»?",
         "addedToast": "Voce aggiunta",
         "splitToggle": "Dividi questa spesa",
-        "splitToggleHint": "Crea anche una spesa condivisa. Non viene salvato nulla se non si possono salvare entrambe.",
+        "splitToggleHint": "Crea anche una spesa condivisa. Non viene salvato nulla se non si possono salvare entrambe. Tutti nel gruppo vedono titolo, importo, data e categoria.",
         "splitFailed": "Non è stato possibile salvare la divisione, quindi non è stato aggiunto nulla.",
         "addedSplitToast": "Voce aggiunta e divisa",
         "savedToast": "Voce salvata",

@@ -1635,7 +1635,7 @@
         "deletePersonConfirm": "\"{{title}}\" wirklich löschen?",
         "addedToast": "Eintrag hinzugefügt",
         "splitToggle": "Diese Ausgabe aufteilen",
-        "splitToggleHint": "Legt zusätzlich eine geteilte Ausgabe an. Gespeichert wird nur, wenn beides gespeichert werden kann.",
+        "splitToggleHint": "Legt zusätzlich eine geteilte Ausgabe an. Gespeichert wird nur, wenn beides gespeichert werden kann. Alle in der Gruppe sehen Titel, Betrag, Datum und Kategorie.",
         "splitFailed": "Die Aufteilung konnte nicht gespeichert werden, deshalb wurde nichts hinzugefügt.",
         "addedSplitToast": "Buchung hinzugefügt und aufgeteilt",
         "savedToast": "Eintrag gespeichert",

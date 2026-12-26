@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "Excluir \"{{title}}\"?",
         "addedToast": "Entrada adicionada",
         "splitToggle": "Dividir esta despesa",
-        "splitToggleHint": "Também cria uma despesa partilhada. Nada é guardado se não for possível guardar as duas.",
+        "splitToggleHint": "Também cria uma despesa partilhada. Nada é guardado se não for possível guardar as duas. Todos no grupo veem o título, o valor, a data e a categoria.",
         "splitFailed": "Não foi possível guardar a divisão, por isso nada foi adicionado.",
         "addedSplitToast": "Lançamento adicionado e dividido",
         "savedToast": "Entrada salva",

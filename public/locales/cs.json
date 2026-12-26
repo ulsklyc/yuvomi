@@ -1706,7 +1706,7 @@
         "deletePersonConfirm": "Opravdu smazat \"{{title}}\"?",
         "addedToast": "Záznam přidán",
         "splitToggle": "Rozdělit tento výdaj",
-        "splitToggleHint": "Vytvoří také sdílený výdaj. Neuloží se nic, pokud nelze uložit obojí.",
+        "splitToggleHint": "Vytvoří také sdílený výdaj. Neuloží se nic, pokud nelze uložit obojí. Všichni ve skupině uvidí název, částku, datum a kategorii.",
         "splitFailed": "Rozdělení se nepodařilo uložit, proto nebylo nic přidáno.",
         "addedSplitToast": "Položka přidána a rozdělena",
         "savedToast": "Záznam uložen",

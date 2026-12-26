@@ -1635,7 +1635,7 @@
         "deletePersonConfirm": "Benar-benar hapus \"{{title}}\"?",
         "addedToast": "Entri ditambahkan",
         "splitToggle": "Bagi pengeluaran ini",
-        "splitToggleHint": "Juga membuat pengeluaran bersama. Tidak ada yang disimpan kecuali keduanya bisa disimpan.",
+        "splitToggleHint": "Juga membuat pengeluaran bersama. Tidak ada yang disimpan kecuali keduanya bisa disimpan. Semua orang di grup melihat judul, jumlah, tanggal, dan kategori.",
         "splitFailed": "Pembagian tidak dapat disimpan, jadi tidak ada yang ditambahkan.",
         "addedSplitToast": "Entri ditambahkan dan dibagi",
         "savedToast": "Entri disimpan",

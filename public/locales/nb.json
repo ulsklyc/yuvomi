@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "Vil du virkelig slette \"{{title}}\"?",
         "addedToast": "Oppføring lagt til",
         "splitToggle": "Del denne utgiften",
-        "splitToggleHint": "Oppretter også en delt utgift. Ingenting lagres med mindre begge kan lagres.",
+        "splitToggleHint": "Oppretter også en delt utgift. Ingenting lagres med mindre begge kan lagres. Alle i gruppen ser tittel, beløp, dato og kategori.",
         "splitFailed": "Delingen kunne ikke lagres, så ingenting ble lagt til.",
         "addedSplitToast": "Posten er lagt til og delt",
         "savedToast": "Oppføring lagret",

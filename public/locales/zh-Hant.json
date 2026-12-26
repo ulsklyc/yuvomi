@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "確定刪除 \"{{title}}\"？",
         "addedToast": "條目已新增",
         "splitToggle": "分攤這筆支出",
-        "splitToggleHint": "同時建立一筆分攤支出。兩者無法同時儲存時，什麼都不會儲存。",
+        "splitToggleHint": "同時建立一筆分攤支出。兩者無法同時儲存時，什麼都不會儲存。群組中的所有人都能看到標題、金額、日期和類別。",
         "splitFailed": "無法儲存分攤，因此未新增任何內容。",
         "addedSplitToast": "已新增項目並分攤",
         "savedToast": "條目已儲存",

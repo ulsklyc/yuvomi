@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "Supprimer « {{title}} » ?",
         "addedToast": "Entrée ajoutée",
         "splitToggle": "Partager cette dépense",
-        "splitToggleHint": "Crée aussi une dépense partagée. Rien n'est enregistré si les deux ne peuvent pas l'être.",
+        "splitToggleHint": "Crée aussi une dépense partagée. Rien n'est enregistré si les deux ne peuvent pas l'être. Tous les membres du groupe voient le titre, le montant, la date et la catégorie.",
         "splitFailed": "Le partage n'a pas pu être enregistré, rien n'a donc été ajouté.",
         "addedSplitToast": "Écriture ajoutée et partagée",
         "savedToast": "Entrée enregistrée",

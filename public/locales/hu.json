@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "Valóban törölni szeretné \"{{title}}\"?",
         "addedToast": "Bejegyzés hozzáadva",
         "splitToggle": "A kiadás megosztása",
-        "splitToggleHint": "Megosztott kiadást is létrehoz. Semmi sem mentődik, ha nem menthető mindkettő.",
+        "splitToggleHint": "Megosztott kiadást is létrehoz. Semmi sem mentődik, ha nem menthető mindkettő. A csoport minden tagja látja a címet, az összeget, a dátumot és a kategóriát.",
         "splitFailed": "A megosztást nem sikerült menteni, ezért semmi sem került hozzáadásra.",
         "addedSplitToast": "Tétel hozzáadva és megosztva",
         "savedToast": "Bejegyzés mentve",

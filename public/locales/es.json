@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "¿Eliminar «{{title}}»?",
         "addedToast": "Entrada añadida",
         "splitToggle": "Dividir este gasto",
-        "splitToggleHint": "También crea un gasto compartido. No se guarda nada si no se pueden guardar los dos.",
+        "splitToggleHint": "También crea un gasto compartido. No se guarda nada si no se pueden guardar los dos. Todos los miembros del grupo ven el título, el importe, la fecha y la categoría.",
         "splitFailed": "No se pudo guardar el reparto, así que no se añadió nada.",
         "addedSplitToast": "Movimiento añadido y dividido",
         "savedToast": "Entrada guardada",

@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "Vill du verkligen ta bort \"{{title}}\"?",
         "addedToast": "Post tillagd",
         "splitToggle": "Dela den här utgiften",
-        "splitToggleHint": "Skapar även en delad utgift. Inget sparas om inte båda kan sparas.",
+        "splitToggleHint": "Skapar även en delad utgift. Inget sparas om inte båda kan sparas. Alla i gruppen ser titel, belopp, datum och kategori.",
         "splitFailed": "Delningen kunde inte sparas, så inget lades till.",
         "addedSplitToast": "Posten har lagts till och delats",
         "savedToast": "Posten sparad",

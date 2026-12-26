@@ -1616,7 +1616,7 @@
         "deletePersonConfirm": "\"{{title}}\" silinsin mi?",
         "addedToast": "Kayıt eklendi",
         "splitToggle": "Bu gideri paylaştır",
-        "splitToggleHint": "Ayrıca ortak bir gider oluşturur. İkisi birden kaydedilemezse hiçbir şey kaydedilmez.",
+        "splitToggleHint": "Ayrıca ortak bir gider oluşturur. İkisi birden kaydedilemezse hiçbir şey kaydedilmez. Gruptaki herkes başlığı, tutarı, tarihi ve kategoriyi görür.",
         "splitFailed": "Paylaştırma kaydedilemediği için hiçbir şey eklenmedi.",
         "addedSplitToast": "Kayıt eklendi ve paylaştırıldı",
         "savedToast": "Kayıt kaydedildi",

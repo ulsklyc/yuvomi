@@ -826,16 +826,16 @@
             </span>
           </label>
           <p class="form-hint form-switch__hint" id="bm-split-toggle-hint">
-            Legt zusätzlich eine geteilte Ausgabe an. Gespeichert wird nur, wenn beides gespeichert werden kann.
+            Legt zusätzlich eine geteilte Ausgabe an. Gespeichert wird nur, wenn beides gespeichert werden kann. Alle in der Gruppe sehen Titel, Betrag, Datum und Kategorie.
           </p>
         </div>
         <div class="split-form" hidden id="bm-split-fields">
-          <input name="currency" type="hidden" value="EUR">
+          <input data-dirty-ignore name="currency" type="hidden" value="EUR">
           <label class="form-field">
             <span class="form-label">
               Gruppe
             </span>
-            <select class="form-input" id="bm-split-group">
+            <select class="form-input" data-dirty-ignore id="bm-split-group">
               <option :selected value="2">
                 golden.group
               </option>

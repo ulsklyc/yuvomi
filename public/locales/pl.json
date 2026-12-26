@@ -1809,7 +1809,7 @@
         "deletePersonConfirm": "Naprawdę usunąć \"{{title}}\"?",
         "addedToast": "Wpis dodany",
         "splitToggle": "Podziel ten wydatek",
-        "splitToggleHint": "Tworzy także wydatek wspólny. Nic nie zostanie zapisane, jeśli nie da się zapisać obu.",
+        "splitToggleHint": "Tworzy także wydatek wspólny. Nic nie zostanie zapisane, jeśli nie da się zapisać obu. Wszyscy w grupie widzą tytuł, kwotę, datę i kategorię.",
         "splitFailed": "Nie udało się zapisać podziału, więc nic nie dodano.",
         "addedSplitToast": "Dodano wpis i podzielono",
         "savedToast": "Wpis zapisany",
