@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Selecting text in a picker no longer closes it** (#3707). A press inside the calendar icon picker,
+  the subscription logo search, the document picker or the budget name dialog that was released over
+  the dimmed area around it counted as a click on that area, and the dialog closed. The other way
+  round, a press on that area released inside closed the document picker and the budget name dialog
+  at once. A mouse press now closes these dialogs only when it starts and ends there, and a click
+  without a pointer still closes them.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added
@@ -93,12 +101,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one keep it.
 
 ### Fixed
-- **Selecting text in a picker no longer closes it** (#3707). A press inside the calendar icon picker,
-  the subscription logo search, the document picker or the budget name dialog that was released over
-  the dimmed area around it counted as a click on that area, and the dialog closed. The other way
-  round, a press on that area released inside closed the document picker and the budget name dialog
-  at once. A mouse press now closes these dialogs only when it starts and ends there, and a click
-  without a pointer still closes them.
 - **Going back out of the document picker no longer shows an error.** In a form with attachments,
   the back gesture closed "Select document" and then reported that something went wrong. It now
   closes the picker like "Cancel" does and leaves the attachments as they were.
