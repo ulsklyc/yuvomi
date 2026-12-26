@@ -65,8 +65,8 @@ const isValue = (node) => { const n = bare(node); return /^(Identifier|MemberExp
  * @type {Record<string, string>}
  */
 export const KNOWN = {
-  // The name of an upload folder; harmless, named in this issue.
-  'public/utils/folder-upload.ts#formatFolderUploadTimestamp': '#3705',
+  // The suffix of a duplicate upload; harmless, named in this issue.
+  'public/utils/folder-upload.ts#formatFolderUploadTimestamp': '#3748',
 };
 
 /** @param {any} node the name of the declared function around the node, or '' */
