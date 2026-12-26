@@ -57,7 +57,6 @@ const LOAD_PROBLEMS = {
 
 const MISSING: Record<string, string> = {
   date: 'budget.dateLabel',
-  amount: 'budget.amountLabel',
   title: 'budget.importDescription',
   dateFormat: 'budget.importDateFormat',
   decimal: 'budget.importDecimal',
@@ -71,7 +70,12 @@ function logList(lines: { line: number; title: string; reason: string }[]): Mark
     </ul>`;
 }
 
-const missingText = (missing: string[]) => t('budget.importMissing', { fields: missing.map((m) => t(MISSING[m])).join(', ') });
+/** The amount is one signed column or a pair, so all three are named. */
+const missingLabel = (field: string) => (field === 'amount'
+  ? [t('budget.importAmountSigned'), t('budget.importDebit'), t('budget.importCredit')].join(' / ')
+  : t(MISSING[field]));
+
+const missingText = (missing: string[]) => t('budget.importMissing', { fields: missing.map(missingLabel).join(', ') });
 
 function columnSelect(table: CsvTable, mapping: Mapping, role: ColumnRole, label: string): Markup {
   return html`
@@ -104,7 +108,7 @@ function mappingFields(table: CsvTable, mapping: Mapping): Markup {
         ['iso', t('budget.importDateIso')], ['dmy', t('budget.importDateDmy')], ['mdy', t('budget.importDateMdy')],
       ])}
       ${column('title', 'budget.importDescription')}
-      ${column('amount', 'budget.amountLabel')}
+      ${column('amount', 'budget.importAmountSigned')}
       ${column('debit', 'budget.importDebit')}
       ${column('credit', 'budget.importCredit')}
       ${choice(mapping, 'decimal', t('budget.importDecimal'), [[',', '1.234,56'], ['.', '1,234.56']])}

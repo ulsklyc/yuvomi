@@ -2006,6 +2006,7 @@
         "importDateIso": "Năm-tháng-ngày (2026-12-31)",
         "importDateDmy": "Ngày trước (31.12.2026)",
         "importDateMdy": "Tháng trước (12/31/2026)",
+        "importAmountSigned": "Số tiền (có dấu + hoặc -)",
         "importDebit": "Tiền ra (ghi nợ)",
         "importCredit": "Tiền vào (ghi có)",
         "importSeparator": "Dấu phân cách cột",

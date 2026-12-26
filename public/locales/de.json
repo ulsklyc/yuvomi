@@ -2024,6 +2024,7 @@
         "importDateIso": "Jahr-Monat-Tag (2026-12-31)",
         "importDateDmy": "Tag zuerst (31.12.2026)",
         "importDateMdy": "Monat zuerst (12/31/2026)",
+        "importAmountSigned": "Betrag (mit Vorzeichen)",
         "importDebit": "Ausgang (Soll)",
         "importCredit": "Eingang (Haben)",
         "importSeparator": "Spaltentrennzeichen",

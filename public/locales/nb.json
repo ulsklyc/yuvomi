@@ -2006,6 +2006,7 @@
         "importDateIso": "År-måned-dag (2026-12-31)",
         "importDateDmy": "Dag først (31.12.2026)",
         "importDateMdy": "Måned først (12/31/2026)",
+        "importAmountSigned": "Beløp (med fortegn)",
         "importDebit": "Penger ut (debet)",
         "importCredit": "Penger inn (kredit)",
         "importSeparator": "Kolonneskilletegn",

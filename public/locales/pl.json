@@ -2200,6 +2200,7 @@
         "importDateIso": "Rok-miesiąc-dzień (2026-12-31)",
         "importDateDmy": "Najpierw dzień (31.12.2026)",
         "importDateMdy": "Najpierw miesiąc (12/31/2026)",
+        "importAmountSigned": "Kwota (ze znakiem)",
         "importDebit": "Wydatki (obciążenie)",
         "importCredit": "Wpływy (uznanie)",
         "importSeparator": "Separator kolumn",

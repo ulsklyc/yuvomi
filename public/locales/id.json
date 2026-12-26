@@ -2024,6 +2024,7 @@
         "importDateIso": "Tahun-bulan-hari (2026-12-31)",
         "importDateDmy": "Hari dulu (31.12.2026)",
         "importDateMdy": "Bulan dulu (12/31/2026)",
+        "importAmountSigned": "Jumlah (dengan tanda + atau -)",
         "importDebit": "Uang keluar (debit)",
         "importCredit": "Uang masuk (kredit)",
         "importSeparator": "Pemisah kolom",

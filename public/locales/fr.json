@@ -2006,6 +2006,7 @@
         "importDateIso": "Année-mois-jour (2026-12-31)",
         "importDateDmy": "Le jour d'abord (31.12.2026)",
         "importDateMdy": "Le mois d'abord (12/31/2026)",
+        "importAmountSigned": "Montant (avec signe)",
         "importDebit": "Argent sortant (débit)",
         "importCredit": "Argent entrant (crédit)",
         "importSeparator": "Séparateur de colonnes",

@@ -2271,6 +2271,7 @@
         "importDateIso": "سنة-شهر-يوم (2026-12-31)",
         "importDateDmy": "اليوم أولاً (31.12.2026)",
         "importDateMdy": "الشهر أولاً (12/31/2026)",
+        "importAmountSigned": "المبلغ (مع الإشارة)",
         "importDebit": "الأموال الخارجة (مدين)",
         "importCredit": "الأموال الداخلة (دائن)",
         "importSeparator": "فاصل الأعمدة",

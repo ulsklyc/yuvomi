@@ -309,20 +309,16 @@ export function guessMapping(table: CsvTable): Mapping {
     return {
       index,
       dates: share(isDate),
-      // Two decimals: a reference or account number is a number too.
-      money: share((v) => bareNumber(v) !== null && /[.,]\d{1,2}\D*$/.test(v)),
-      signed: values.some((v) => bareNumber(v)?.negative),
-      letters: share((v) => /\p{L}{2}/u.test(v)),
+      // "3,50 EUR" is an amount, not a description.
+      letters: share((v) => /\p{L}{2}/u.test(v) && bareNumber(v) === null),
       length: values.reduce((sum, v) => sum + v.length, 0) / (values.length || 1),
     };
   });
   mapping.date = columns.find((c) => c.dates >= 0.8)?.index ?? null;
-  // A value date such as 14.01.26 ends like an amount does.
-  const money = columns.filter((c) => c.money >= 0.8 && c.dates < 0.8);
-  // Two or more: one of them is usually the balance, and only the person knows which.
-  // Without a single minus the column may be the debit side, an unsigned sum or
-  // the balance, and spending would come in as income: that is asked as well.
-  if (money.length === 1 && money[0].signed) mapping.amount = money[0].index;
+  // The amount is never guessed. A debit column, a card statement that lists
+  // purchases without a sign and a balance all look like a signed amount, a
+  // reversal or an overdraft even brings the minus, and a wrong guess books
+  // spending as income. It is asked once per format; the answer is saved.
   const text = columns.filter((c) => c.letters >= 0.5 && c.index !== mapping.date).sort((a, b) => b.length - a.length);
   mapping.title = text[0]?.index ?? null;
   return withGuessedNotation(table, mapping);
@@ -352,8 +348,17 @@ export function missingChoices(m: Mapping): Array<'date' | 'amount' | 'title' | 
   return missing;
 }
 
-/** A debit column takes money out and a credit column puts it in, however the file signs them. */
-function rowCents(cells: string[], m: Mapping): number | null {
+/**
+ * A debit column takes money out and a credit column puts it in. A column that
+ * is negative throughout only repeats its side as a sign; in one that holds
+ * unsigned amounts too, a minus is a reversal and goes the other way.
+ */
+function columnSide(table: CsvTable, index: number | null, decimal: Decimal, side: 1 | -1): (cents: number) => number {
+  const reversals = index !== null && column(table, index).some((v) => (parseAmount(v, decimal) ?? 0) > 0);
+  return (cents) => side * (reversals ? cents : Math.abs(cents));
+}
+
+function rowCents(cells: string[], m: Mapping, out: (cents: number) => number, into: (cents: number) => number): number | null {
   const decimal = m.decimal as Decimal;
   if (m.amount !== null) return parseAmount(cells[m.amount] ?? '', decimal);
   const side = (index: number | null) => {
@@ -364,8 +369,7 @@ function rowCents(cells: string[], m: Mapping): number | null {
   const credit = side(m.credit);
   if (debit === null || credit === null || (debit === undefined && credit === undefined)) return null;
   if (debit && credit) return null;
-  if (debit) return -Math.abs(debit);
-  return Math.abs(credit ?? 0);
+  return debit ? out(debit) : into(credit ?? 0);
 }
 
 /**
@@ -381,6 +385,8 @@ export function mapRows(
   const failed: FailedRow[] = [];
   const own = isOwnExport(table.header);
   const width = table.header.length;
+  const out = columnSide(table, m.debit, m.decimal as Decimal, -1);
+  const into = columnSide(table, m.credit, m.decimal as Decimal, 1);
   for (const { line, cells } of table.records) {
     const text = (index: number | null) => (index === null ? '' : (cells[index] ?? '').trim());
     // The export puts a quote before text a spreadsheet would run; take it off again.
@@ -393,7 +399,7 @@ export function mapRows(
     if (cells.length < width || (extra.length && (cells.length !== table.rowWidth || extra.some((c) => c.trim())))) { fail('columns'); continue; }
     const date = parseDate(text(m.date), m.dateFormat as DateFormat);
     if (!date) { fail('date'); continue; }
-    const cents = rowCents(cells, m);
+    const cents = rowCents(cells, m, out, into);
     if (cents === null) { fail('amount'); continue; }
     if (!title) { fail('title'); continue; }
     const rawCategory = text(m.category);

@@ -382,5 +382,6 @@ argument.
   test suites with the malformed cases that were reported: ICS and vCard, from the servers,
   feeds and files a household picks, and the CSV bank import (#1000), which reads its file in
   the browser. The bank import is also checked against generated files, with a seeded generator
-  and no further dependency (`test:bank-csv`). *Opens with:* a malformed file that gets past
-  those suites and does damage, or a fourth parser for a foreign format.
+  and no further dependency (`test:bank-csv`). The cycle import reads the date columns
+  of this app's own export and is not one of them. *Opens with:* a malformed file that gets
+  past those suites and does damage, or a parser for another foreign format.

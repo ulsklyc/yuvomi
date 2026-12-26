@@ -2024,6 +2024,7 @@
         "importDateIso": "Taon-buwan-araw (2026-12-31)",
         "importDateDmy": "Araw muna (31.12.2026)",
         "importDateMdy": "Buwan muna (12/31/2026)",
+        "importAmountSigned": "Halaga (may + o -)",
         "importDebit": "Perang lumabas (debit)",
         "importCredit": "Perang pumasok (credit)",
         "importSeparator": "Panghiwalay ng column",

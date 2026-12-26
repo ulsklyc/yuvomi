@@ -12,9 +12,11 @@ import {
 } from '../public/utils/bank-csv.ts';
 
 const none = () => null;
+/** What the file tells, and the amount column the person picks. */
+const picked = (/** @type {any} */ table, amount = 2) => assignColumn(table, guessMapping(table), 'amount', amount);
 const read = (/** @type {string} */ text, patch = {}) => {
   const table = readTable(text);
-  return mapRows(table, { ...guessMapping(table), ...patch }, none);
+  return mapRows(table, { ...picked(table), ...patch }, none);
 };
 
 test('UTF-8 with and without BOM, and Windows-1252', () => {
@@ -38,7 +40,7 @@ test('a quoted field keeps separators, doubled quotes and line breaks', () => {
   const table = readTable('Date;Text;Amount\n2026-01-02;"Rent; flat\nsecond ""floor""";-1,00\n2026-01-03;b;2,00\n');
   assert.equal(table.records[0].cells[1], 'Rent; flat\nsecond "floor"');
   assert.equal(table.records[1].line, 4);
-  const { rows } = mapRows(table, guessMapping(table), none);
+  const { rows } = mapRows(table, picked(table), none);
   assert.equal(rows[0].title, 'Rent; flat second "floor"');
 });
 
@@ -84,22 +86,34 @@ test('day-first and ISO dates; an ambiguous format is not guessed', () => {
   assert.equal(guessDateFormat(['2026-01-02']), 'iso');
   assert.equal(guessDateFormat(['03.04.2026', '05.06.2026']), null);
   const table = readTable('Date;Text;Amount\n03.04.2026;shop;-1,00\n');
-  assert.deepEqual(missingChoices(guessMapping(table)), ['dateFormat']);
+  assert.deepEqual(missingChoices(picked(table)), ['dateFormat']);
 });
 
 test('debit and credit columns', () => {
-  const table = readTable('Date;Text;Out;In\n2026-01-01;a;5,00;\n2026-01-02;b;;7,50\n2026-01-03;c;-2,00;0,00\n2026-01-04;d;;\n2026-01-05;e;1,00;1,00\n');
+  const table = readTable('Date;Text;Out;In\n2026-01-01;a;5,00;\n2026-01-02;b;;7,50\n2026-01-03;c;2,00;0,00\n2026-01-04;d;;\n2026-01-05;e;1,00;1,00\n');
   const mapping = /** @type {any} */ ({ ...guessMapping(table), amount: null, debit: 2, credit: 3, title: 1, decimal: ',', identity: [0, 1] });
   const { rows, failed } = mapRows(table, mapping, none);
   assert.deepEqual(rows.map((r) => r.amount), [-5, 7.5, -2]);
   assert.deepEqual(failed.map((f) => f.problem), ['amount', 'amount']);
 });
 
-test('columns are guessed from the values; two money columns are asked for', () => {
-  const one = guessMapping(readTable('A;B;C\n13.01.2026;Supermarket Example;-12,00\n'));
-  assert.deepEqual([one.date, one.title, one.amount, one.dateFormat, one.decimal], [0, 1, 2, 'dmy', ',']);
-  const two = guessMapping(readTable('A;B;C;D\n13.01.2026;Supermarket;-12,00;100,00\n'));
-  assert.equal(two.amount, null);
+test('a reversal in a debit or credit column goes the other way; a column signed throughout only names its side', () => {
+  const pair = (/** @type {string} */ lines) => {
+    const table = readTable(`Date;Text;Out;In\n${lines}`);
+    return mapRows(table, assignColumn(table, assignColumn(table, guessMapping(table), 'debit', 2), 'credit', 3), none).rows.map((r) => r.amount);
+  };
+  assert.deepEqual(pair('2026-01-01;Bakery;5,00;\n2026-01-02;refund;-2,00;\n2026-01-03;Wage;;7,50\n2026-01-04;taken back;;-1,00\n'), [-5, 2, 7.5, -1]);
+  assert.deepEqual(pair('2026-01-01;Bakery;-5,00;\n2026-01-02;Grocer;-2,00;\n2026-01-03;Wage;;7,50\n'), [-5, -2, 7.5]);
+  // A card statement in one column: purchases without a sign, the payment with a minus.
+  const card = readTable('Date;Text;Amount\n2026-01-01;a;3,50\n2026-01-02;payment;-200,00\n');
+  assert.deepEqual(mapRows(card, assignColumn(card, guessMapping(card), 'debit', 2), none).rows.map((r) => r.amount), [-3.5, 200]);
+});
+
+test('date and description are guessed from the values; the notation follows the picked amount', () => {
+  const table = readTable('A;B;C\n13.01.2026;Supermarket Example;-12,00\n');
+  const guessed = guessMapping(table);
+  assert.deepEqual([guessed.date, guessed.title, guessed.amount, guessed.dateFormat], [0, 1, null, 'dmy']);
+  assert.deepEqual([picked(table).amount, picked(table).decimal, missingChoices(picked(table))], [2, ',', []]);
 });
 
 test('the own export needs no choice, and its formula guard comes off', () => {
@@ -164,7 +178,7 @@ test('a handed-on mapping brings its separator with it', () => {
 test('rows that end in a separator the header lacks do not cost the header or the first row', () => {
   const table = readTable('Date;Text;Amount\n2026-01-01;Bakery;-1,00;\n2026-01-02;Grocer;-2,00;\n');
   assert.deepEqual(table.header, ['Date', 'Text', 'Amount']);
-  const { rows, failed } = mapRows(table, guessMapping(table), none);
+  const { rows, failed } = mapRows(table, picked(table), none);
   assert.deepEqual([rows.map((r) => r.title), failed], [['Bakery', 'Grocer'], []]);
 });
 
@@ -178,12 +192,12 @@ test('a stray comma is not hidden by the empty field it pushes past the last col
 test('a file without a header row loses no transaction', () => {
   const table = readTable('13.01.2026;Bakery;-3,50\n14.01.2026;Grocer;-20,00\n');
   assert.deepEqual(table.header, ['', '', '']);
-  assert.deepEqual(mapRows(table, guessMapping(table), none).rows.map((r) => r.title), ['Bakery', 'Grocer']);
+  assert.deepEqual(mapRows(table, picked(table), none).rows.map((r) => r.title), ['Bakery', 'Grocer']);
 });
 
-test('a second date column is not taken for money', () => {
+test('a second date column is not taken for the date or the description', () => {
   const m = guessMapping(readTable('Booked;Value;Text;Amount\n13.01.2026;14.01.26;Grocer;-20,00\n'));
-  assert.deepEqual([m.date, m.amount, m.title], [0, 3, 2]);
+  assert.deepEqual([m.date, m.title], [0, 2]);
 });
 
 test('an account line above the table is not taken for its header', () => {
@@ -197,18 +211,22 @@ test('an account line above the table is not taken for its header', () => {
   }
 });
 
-test('an amount column is guessed only where a minus sign proves that it carries the sign', () => {
-  // A month of nothing but spending: only the debit column is filled, without a sign.
-  const spending = guessMapping(readTable('Datum;Text;Soll;Haben\n13.01.2026;Bakery;3,50;\n14.01.2026;Grocer;20,00;\n'));
-  assert.deepEqual([spending.amount, spending.debit, spending.credit], [null, null, null]);
-  assert.ok(missingChoices(spending).includes('amount'), 'asked, not imported as income');
-  // An unsigned amount with the side in a column of its own.
-  assert.equal(guessMapping(readTable('Datum;Text;Betrag;S/H\n13.01.2026;Bakery;3,50;S\n')).amount, null);
-  // Whole amounts beside a balance with decimals.
-  assert.equal(guessMapping(readTable('Datum;Text;Betrag;Saldo\n13.01.2026;Bakery;-3;96,50\n')).amount, null);
-  // One minus is enough, in every way banks write it.
-  for (const raw of ['-3,50', '3,50-', '(3,50)', '\u22123,50']) {
-    assert.equal(guessMapping(readTable(`Datum;Text;Betrag\n13.01.2026;Bakery;${raw}\n14.01.2026;Wage;20,00\n`)).amount, 2, raw);
+test('an amount with its currency is not taken for the description', () => {
+  assert.equal(guessMapping(readTable('Date;Text;Amount\n2026-01-13;Wage;+8778,52 EUR\n')).title, 1);
+});
+
+test('the amount column is asked, never guessed: none of these files says which sign spending has', () => {
+  for (const [what, text] of [
+    ['one signed column', 'Datum;Text;Betrag\n13.01.2026;Bakery;-3,50\n14.01.2026;Wage;20,00\n'],
+    ['only the debit side filled', 'Datum;Text;Soll;Haben\n13.01.2026;Bakery;3,50;\n14.01.2026;Grocer;20,00;\n'],
+    ['the same with a reversal', 'Datum;Text;Soll;Haben\n13.01.2026;Bakery;3,50;\n14.01.2026;Refund;-5,00;\n'],
+    ['a card statement', 'Date;Text;Amount\n13.01.2026;Bakery;3,50\n14.01.2026;Payment;-200,00\n'],
+    ['the side in a column of its own', 'Datum;Text;Betrag;S/H\n13.01.2026;Bakery;3,50;S\n14.01.2026;Refund;-3,50;S\n'],
+    ['whole amounts beside an overdrawn balance', 'Datum;Text;Betrag;Saldo\n13.01.2026;Bakery;-3;-96,50\n14.01.2026;Wage;20;-76,50\n'],
+  ]) {
+    const m = guessMapping(readTable(text));
+    assert.deepEqual([m.amount, m.debit, m.credit], [null, null, null], what);
+    assert.ok(missingChoices(m).includes('amount'), what);
   }
 });
 
@@ -279,20 +297,34 @@ test('property: a written file is read back row by row, with the cents, the day 
   });
 });
 
-test('property: what is imported without a question never turns spending into income', () => {
-  forSeeds(400, (g) => {
-    const paired = g.pick([true, false]);
-    const expected = Array.from({ length: g.int(1, 8) }, () => (g.int(0, 3) ? -1 : 1) * g.int(1, 9999999));
-    const lines = expected.map((cents, i) => {
-      const abs = written(Math.abs(cents), ',', g).replace('+', '');
-      const cells = paired ? (cents < 0 ? [abs, ''] : ['', abs]) : [written(cents, ',', g)];
-      return ['2026-01-13', `Shop number ${i}`, ...cells].join(';');
-    });
-    const table = readTable(`${paired ? 'Datum;Text;Soll;Haben' : 'Datum;Text;Betrag'}\n${lines.join('\n')}\n`);
-    const mapping = guessMapping(table);
-    if (missingChoices(mapping).length) return; // the person is asked
-    assert.deepEqual(mapRows(table, mapping, none).rows.map((r) => Math.sign(r.amount)), expected.map(Math.sign));
+/** How banks lay out the same movements, and the columns a person picks for it. */
+const LAYOUTS = /** @type {Record<string, { header: string, cells: (cents: number, w: (c: number) => string) => string[], pick: [any, number][] }>} */ ({
+  signed: { header: 'Betrag', cells: (c, w) => [w(c)], pick: [['amount', 2]] },
+  balance: { header: 'Betrag;Saldo', cells: (c, w) => [w(c), w(-c)], pick: [['amount', 2]] },
+  pair: { header: 'Soll;Haben', cells: (c, w) => (c < 0 ? [w(-c), ''] : ['', w(c)]), pick: [['debit', 2], ['credit', 3]] },
+  signedPair: { header: 'Soll;Haben', cells: (c, w) => (c < 0 ? [w(c), ''] : ['', w(c)]), pick: [['debit', 2], ['credit', 3]] },
+  card: { header: 'Betrag', cells: (c, w) => [w(-c)], pick: [['debit', 2]] },
+});
+
+test('property: every layout is asked for its amount, and the picked columns keep spending apart from income', () => {
+  const read = Object.fromEntries(Object.keys(LAYOUTS).map((name) => [name, 0]));
+  forSeeds(500, (g) => {
+    const name = g.pick(Object.keys(LAYOUTS));
+    const { header, cells, pick } = LAYOUTS[name];
+    // The first movement is spending: a card statement of nothing but payments says nothing about its sign.
+    const expected = Array.from({ length: g.int(1, 8) }, (_, i) => (i && !g.int(0, 3) ? 1 : -1) * g.int(1, 9999999));
+    const lines = expected.map((cents, i) => ['2026-01-13', `Shop number ${i}`, ...cells(cents, (c) => written(c, ',', g))].join(';'));
+    const table = readTable(`Datum;Text;${header}\n${lines.join('\n')}\n`);
+    let mapping = guessMapping(table);
+    assert.deepEqual([mapping.amount, mapping.debit, mapping.credit], [null, null, null]);
+    for (const [role, index] of pick) mapping = assignColumn(table, mapping, role, index);
+    assert.deepEqual(missingChoices(mapping), []);
+    const { rows, failed } = mapRows(table, mapping, none);
+    assert.deepEqual(failed, [], `${name}: ${lines.join(' | ')}`);
+    assert.deepEqual(rows.map((r) => Math.round(r.amount * 100)), expected, name);
+    read[name]++;
   });
+  for (const [name, count] of Object.entries(read)) assert.ok(count > 50, `${name}: only ${count} files`);
 });
 
 test('property: no file throws, every record is a row or a failure, and rows keep the limits of the server', () => {
@@ -305,8 +337,9 @@ test('property: no file throws, every record is a row or a failure, and rows kee
     const text = Array.from({ length: g.int(0, 15) }, () => g.pick([noise, row])() + '\n').join('');
     const { table, mapping } = readFile(text, []);
     const column = () => (table.header.length ? g.int(0, table.header.length - 1) : null);
+    const last = table.header.length ? picked(table, table.header.length - 1) : mapping;
     const any = /** @type {any} */ ({ ...mapping, date: mapping.date ?? column(), title: column(), amount: column(), dateFormat: g.pick(['iso', 'dmy', 'mdy']), decimal: g.pick([',', '.']), identity: [0] });
-    for (const m of [mapping, any]) {
+    for (const m of [last, any]) {
       if (missingChoices(m).length) continue;
       const { rows, failed } = mapRows(table, m, none);
       assert.equal(rows.length + failed.length, table.records.length);
@@ -325,17 +358,27 @@ test('property: no file throws, every record is a row or a failure, and rows kee
 
 test('property: bytes and mapping files from anywhere are read or refused, never thrown', () => {
   const values = [null, -1, 0, 1, 99, 1.5, 'iso', ';', ',', '\t', [], [0, 99, 'x'], {}];
+  const sound = { delimiter: ';', date: 0, title: 1, amount: 2, debit: null, credit: null, category: null, subcategory: null, status: null, dateFormat: 'dmy', decimal: ',', identity: [0, 1, 2] };
+  const good = 'Datum;Text;Betrag\n13.01.2026;Bakery;-3,50\n';
+  let applied = 0;
   forSeeds(1000, (g) => {
     const bytes = Uint8Array.from({ length: g.int(0, 200) }, () => g.pick([g.int(0, 255), 0x3b, 0x22, 0x0a, 0x31]));
-    const text = decodeBytes(bytes);
+    // A sound table with noise below it, or noise alone.
+    const text = g.pick(['', good, good]) + decodeBytes(bytes);
     const { table } = readFile(text, []);
-    const mapping = Object.fromEntries(['delimiter', 'date', 'amount', 'debit', 'credit', 'title', 'category', 'dateFormat', 'decimal', 'identity'].map((k) => [k, g.pick(values)]));
-    const file = JSON.stringify({ format: 'yuvomi-budget-mapping', version: 1, header: g.pick([table.header, values, null]), mapping: g.pick([mapping, null, []]) });
+    // A sound mapping with up to three fields broken.
+    const mapping = /** @type {any} */ ({ ...sound });
+    for (let i = g.int(0, 3); i > 0; i--) mapping[g.pick(Object.keys(sound))] = g.pick(values);
+    const file = JSON.stringify({ format: 'yuvomi-budget-mapping', version: 1, header: g.pick([table.header, table.header, values, null]), mapping: g.pick([mapping, mapping, mapping, null, []]) });
     for (const content of [file, text]) {
       const loaded = loadedMapping(content, text, table);
       if (typeof loaded === 'string') continue;
       for (const i of loaded.mapping.identity) assert.ok(i >= 0 && i < loaded.table.header.length);
-      if (!missingChoices(loaded.mapping).length) mapRows(loaded.table, loaded.mapping, none);
+      if (missingChoices(loaded.mapping).length) continue;
+      const { rows, failed } = mapRows(loaded.table, loaded.mapping, none);
+      assert.equal(rows.length + failed.length, loaded.table.records.length);
+      applied++;
     }
   });
+  assert.ok(applied > 100, `only ${applied} loaded mappings were applied to rows`);
 });

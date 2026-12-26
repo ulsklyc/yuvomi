@@ -2024,6 +2024,7 @@
         "importDateIso": "연-월-일 (2026-12-31)",
         "importDateDmy": "일이 먼저 (31.12.2026)",
         "importDateMdy": "월이 먼저 (12/31/2026)",
+        "importAmountSigned": "금액 (부호 포함)",
         "importDebit": "나간 돈 (출금)",
         "importCredit": "들어온 돈 (입금)",
         "importSeparator": "열 구분 기호",

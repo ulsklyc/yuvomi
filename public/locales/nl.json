@@ -2006,6 +2006,7 @@
         "importDateIso": "Jaar-maand-dag (2026-12-31)",
         "importDateDmy": "Eerst de dag (31.12.2026)",
         "importDateMdy": "Eerst de maand (12/31/2026)",
+        "importAmountSigned": "Bedrag (met plus- of minteken)",
         "importDebit": "Geld eruit (debet)",
         "importCredit": "Geld erin (credit)",
         "importSeparator": "Kolomscheidingsteken",

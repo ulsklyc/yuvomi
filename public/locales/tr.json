@@ -2006,6 +2006,7 @@
         "importDateIso": "Yıl-ay-gün (2026-12-31)",
         "importDateDmy": "Önce gün (31.12.2026)",
         "importDateMdy": "Önce ay (12/31/2026)",
+        "importAmountSigned": "Tutar (işaretli)",
         "importDebit": "Çıkan para (borç)",
         "importCredit": "Giren para (alacak)",
         "importSeparator": "Sütun ayırıcı",

@@ -2006,6 +2006,7 @@
         "importDateIso": "Év-hónap-nap (2026-12-31)",
         "importDateDmy": "Elöl a nap (31.12.2026)",
         "importDateMdy": "Elöl a hónap (12/31/2026)",
+        "importAmountSigned": "Összeg (előjellel)",
         "importDebit": "Kimenő pénz (terhelés)",
         "importCredit": "Bejövő pénz (jóváírás)",
         "importSeparator": "Oszlopelválasztó",

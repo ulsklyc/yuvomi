@@ -2006,6 +2006,7 @@
         "importDateIso": "वर्ष-माह-दिन (2026-12-31)",
         "importDateDmy": "पहले दिन (31.12.2026)",
         "importDateMdy": "पहले महीना (12/31/2026)",
+        "importAmountSigned": "राशि (+ या - चिह्न सहित)",
         "importDebit": "जाने वाली राशि (डेबिट)",
         "importCredit": "आने वाली राशि (क्रेडिट)",
         "importSeparator": "स्तंभ विभाजक",

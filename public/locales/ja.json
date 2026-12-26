@@ -2006,6 +2006,7 @@
         "importDateIso": "年-月-日 (2026-12-31)",
         "importDateDmy": "日が先 (31.12.2026)",
         "importDateMdy": "月が先 (12/31/2026)",
+        "importAmountSigned": "金額 (符号付き)",
         "importDebit": "出金 (借方)",
         "importCredit": "入金 (貸方)",
         "importSeparator": "列の区切り文字",

@@ -2006,6 +2006,7 @@
         "importDateIso": "Ano-mês-dia (2026-12-31)",
         "importDateDmy": "Primeiro o dia (31.12.2026)",
         "importDateMdy": "Primeiro o mês (12/31/2026)",
+        "importAmountSigned": "Valor (com sinal)",
         "importDebit": "Dinheiro que sai (débito)",
         "importCredit": "Dinheiro que entra (crédito)",
         "importSeparator": "Separador de colunas",

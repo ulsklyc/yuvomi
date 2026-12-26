@@ -2024,6 +2024,7 @@
         "importDateIso": "سال-ماه-روز (2026-12-31)",
         "importDateDmy": "ابتدا روز (31.12.2026)",
         "importDateMdy": "ابتدا ماه (12/31/2026)",
+        "importAmountSigned": "مبلغ (با علامت)",
         "importDebit": "پول خروجی (بدهکار)",
         "importCredit": "پول ورودی (بستانکار)",
         "importSeparator": "جداکننده ستون‌ها",

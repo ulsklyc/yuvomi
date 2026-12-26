@@ -2006,6 +2006,7 @@
         "importDateIso": "年-月-日 (2026-12-31)",
         "importDateDmy": "日在前 (31.12.2026)",
         "importDateMdy": "月在前 (12/31/2026)",
+        "importAmountSigned": "金额（含正负号）",
         "importDebit": "支出（借方）",
         "importCredit": "收入（贷方）",
         "importSeparator": "列分隔符",
