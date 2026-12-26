@@ -308,16 +308,8 @@ export function sendRefusal(res: any, err: any) {
   });
 }
 
-/**
- * The refusal of a split made together with a budget entry (#2592): the
- * transaction is rolled back, the client learns this one reason whatever the split
- * rules refused. Returns false for every other error.
- */
-export function sendSplitFailure(res: any, err: any) {
-  if (!(err instanceof Refusal) && err?.name !== 'SplitInputError') return false;
-  sendRefusal(res, new Refusal(err.status === 409 ? 409 : 400, 'The split could not be saved, so nothing was added.', 'entry_split_invalid'));
-  return true;
-}
+/** Not in the group: the caller, the payer or a participant. Answered like any Refusal. */
+export class MembershipRefusal extends Refusal {}
 
 /**
  * The answer of a write whose catch gets both our own refusals and whatever the
@@ -686,7 +678,7 @@ export function normalizeSplitDefaults(body: Record<string, any>, groupId: numbe
  */
 export function createExpense(req: any, groupId: number, body: Record<string, any>): number {
   const group = requireGroupAccess(groupId, req);
-  if (!group) throw new Refusal(404, 'Group not found.');
+  if (!group) throw new MembershipRefusal(404, 'Group not found.');
   const archived = archivedRefusal(groupId);
   if (archived) throw archived;
   const parsed = parseExpenseBody(body, group.default_currency);
@@ -696,7 +688,7 @@ export function createExpense(req: any, groupId: number, body: Record<string, an
   // Eine Liste oder nichts (Schema, #2810).
   const participants = body.participants ?? [payerId];
   const refusal = membershipRefusal(db.get(), groupId, payerId, participants);
-  if (refusal) throw new Refusal(400, refusal);
+  if (refusal) throw new MembershipRefusal(400, refusal);
   const splits = buildSplits({
     method: parsed.method,
     amountMinor: parsed.convertedAmountMinor,

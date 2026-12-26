@@ -15,8 +15,7 @@ import { todayKey } from '../../utils/timezone.js';
 import { foldSearchText } from '../../services/search.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRefusal } from '../../services/document-links.js';
-import { fallbackTitle, refusedSplit, splitNewEntry } from './entry-create.js';
-import { sendSplitFailure } from '../split-expenses/core.ts';
+import { fallbackTitle, refusedSplit, sendSplitFailure, splitNewEntry } from './entry-create.js';
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
 import {
   budgetFilter, expectedSubscriptionFilter, budgetCategoryExpr, budgetChartCategorySql, maskEntries, getBudgetMode, mayEdit, bookedOnly,

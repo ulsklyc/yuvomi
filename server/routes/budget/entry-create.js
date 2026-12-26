@@ -7,7 +7,7 @@
  */
 
 import * as db from '../../db.js';
-import { createExpense } from '../split-expenses/core.ts';
+import { MembershipRefusal, Refusal, createExpense } from '../split-expenses/core.ts';
 import { budgetAccountCurrency, localizedCategory, localizedSubcategory, refusal, refuse, requestLang } from './helpers.js';
 
 /**
@@ -67,4 +67,25 @@ export function splitNewEntry(req, split, { title, amount, date, accountId, cate
     splits: split.splits,
   });
   return { id, group_id: groupId };
+}
+
+/**
+ * Die Absage, wenn die Aufteilung scheitert: die Transaktion ist zurueckgerollt.
+ * Drei Gruende - archivierte Gruppe, jemand nicht in der Gruppe (auch eine
+ * Gruppe, die der Aufrufer nicht sieht), alles andere am Teilen selbst.
+ * @param {any} res
+ * @param {any} err
+ * @returns {boolean} false fuer jeden anderen Fehler
+ */
+export function sendSplitFailure(res, err) {
+  if (!(err instanceof Refusal) && err?.name !== 'SplitInputError') return false;
+  const nothing = 'The split could not be saved, so nothing was added.';
+  if (/** @type {any} */ (err).status === 409) {
+    res.status(409).json({ error: `${nothing} The group is archived.`, code: 409, reason: 'entry_split_archived' });
+  } else if (err instanceof MembershipRefusal) {
+    refuse(res, [refusal('entry_split_not_member', `${nothing} You, the payer or a participant is not a member of the group.`)]);
+  } else {
+    refuse(res, [refusal('entry_split_invalid', nothing)]);
+  }
+  return true;
 }

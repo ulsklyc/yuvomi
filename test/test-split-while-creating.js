@@ -12,6 +12,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBudgetApp } from './budget-app.js';
+import { budgetPaths } from '../server/openapi/paths/budget.js';
 
 const { splitGuestMayReach } = await import('../server/split-guest-scope.js');
 const dbmod = await import('../server/db.js');
@@ -26,7 +27,7 @@ const OUT = user('out');
 
 let actor = A;
 const app = await createBudgetApp({
-  mount: ['budget'],
+  mount: ['subscriptions', 'budget'],
   auth: (req, _res, next) => { req.authUserId = actor; req.authRole = 'member'; req.session = { userId: actor }; next(); },
   after: [['/api/v1/split-expenses', splitRouter]],
 });
@@ -93,24 +94,24 @@ test('the currency is the one of the account, not of the group', async () => {
 });
 
 test('a failing split saves nothing', async (t) => {
-  /** @type {Array<[string, object, number]>} */
+  /** @type {Array<[string, object, number, string?]>} */
   const cases = [
-    ['a group the caller does not belong to', entry({ split: split({ group_id: foreign, payer_id: OUT, participants: [OUT] }) }), 400],
-    ['an archived group', entry({ split: split({ group_id: archived, participants: [A, B] }) }), 409],
-    ['a participant outside the group', entry({ split: split({ participants: [A, OUT] }) }), 400],
-    ['a payer outside the group', entry({ split: split({ payer_id: OUT }) }), 400],
+    ['a group the caller does not belong to', entry({ split: split({ group_id: foreign, payer_id: OUT, participants: [OUT] }) }), 400, 'entry_split_not_member'],
+    ['an archived group', entry({ split: split({ group_id: archived, participants: [A, B] }) }), 409, 'entry_split_archived'],
+    ['a participant outside the group', entry({ split: split({ participants: [A, OUT] }) }), 400, 'entry_split_not_member'],
+    ['a payer outside the group', entry({ split: split({ payer_id: OUT }) }), 400, 'entry_split_not_member'],
     ['exact shares that do not add up', entry({ split: split({ split_method: 'exact', participants: [A, B], splits: [{ user_id: A, amount: '1.00' }, { user_id: B, amount: '2.00' }] }) }), 400],
     ['more decimals than the currency has', entry({ amount: -10.005, split: split() }), 400],
     ['income', entry({ amount: 10, category: 'Erwerbseinkommen', subcategory: '', split: split() }), 400],
     ['a recurring entry', entry({ is_recurring: 1, split: split() }), 400],
     ['a pending entry', entry({ is_pending: 1, split: split() }), 400],
   ];
-  for (const [name, body, status] of cases) {
+  for (const [name, body, status, reason = 'entry_split_invalid'] of cases) {
     await t.test(name, async () => {
       const before = counts();
       const res = await call('POST', '/budget', body);
       assert.equal(res.status, status, JSON.stringify(res.body));
-      assert.equal(res.body.reason, 'entry_split_invalid');
+      assert.equal(res.body.reason, reason);
       assert.deepEqual(counts(), before);
     });
   }
@@ -186,4 +187,39 @@ test('editing or deleting the entry afterwards leaves the split expense and its 
 
 test('a split guest cannot reach the route that creates the entry and the split', () => {
   assert.equal(splitGuestMayReach('POST', '/budget'), false);
+});
+
+test('deleting a subscription category empties the subcategory of the split expenses that carry it', async () => {
+  const category = (await call('POST', '/budget/subscriptions/categories', { name: 'Magazines', color: '#123456' })).body.data;
+  const key = category.budget_subcategory_key;
+  const post = (/** @type {object} */ extra) => call('POST', `/split-expenses/groups/${home}/expenses`, { title: 'S', amount: '3.00', participants: [A], ...extra });
+  const linked = (await post({ budget_category: 'subscriptions', budget_subcategory: key })).body.data;
+  const other = (await post({ budget_category: 'food', budget_subcategory: 'groceries' })).body.data;
+  assert.equal(linked.budget_subcategory, key, 'precondition: the expense carries the linked subcategory');
+  const res = await call('DELETE', `/budget/subscriptions/categories/${category.id}`);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const stored = (/** @type {number} */ id) => ({ ...db.prepare('SELECT budget_category, budget_subcategory FROM expenses WHERE id = ?').get(id) });
+  assert.deepEqual(stored(linked.id), { budget_category: 'subscriptions', budget_subcategory: null });
+  assert.deepEqual(stored(other.id), { budget_category: 'food', budget_subcategory: 'groceries' });
+});
+
+test('percentages and shares divide the entry as they divide a split expense', async () => {
+  for (const [method, splits, expected] of /** @type {const} */ ([
+    ['percentage', [{ user_id: A, percentage: '75' }, { user_id: B, percentage: '25' }], [750, 250]],
+    ['shares', [{ user_id: A, shares: 1 }, { user_id: B, shares: 4 }], [200, 800]],
+  ])) {
+    const res = await call('POST', '/budget', entry({ split: split({ split_method: method, participants: [A, B], splits }) }));
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const rows = db.prepare('SELECT amount_minor FROM expense_splits WHERE expense_id = ? ORDER BY user_id').all(res.body.data.split_expense.id);
+    assert.deepEqual(rows.map((/** @type {{ amount_minor: number }} */ r) => r.amount_minor), expected, method);
+  }
+});
+
+test('the API document names the split expense in the answer and every reason of a refused split', () => {
+  const post = /** @type {any} */ (budgetPaths())['/api/v1/budget'].post;
+  const answer = JSON.stringify(post.responses[201]);
+  assert.match(answer, /split_expense/);
+  assert.match(answer, /group_id/);
+  const text = JSON.stringify(post);
+  for (const reason of ['entry_split_archived', 'entry_split_not_member', 'entry_split_invalid']) assert.ok(text.includes(reason), reason);
 });
