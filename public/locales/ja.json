@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "元に戻す",
             "resetToast": "変更がリセットされました。",
-            "resetPendingToast": "リセットしました。元の内容は次回の同期で戻ります。"
+            "resetPendingToast": "リセットしました。元の内容は次回の同期で戻ります。",
+            "readOnlySource": "読み取り専用の購読カレンダーの予定です。ここでの変更はYuvomi内にのみ残ります。",
+            "editedHere": "この予定はYuvomiで変更されています。"
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "アイコンを検索",

@@ -1314,7 +1314,9 @@
         "ics": {
             "reset": "إعادة التعيين للأصل",
             "resetToast": "تم إعادة تعيين التغييرات.",
-            "resetPendingToast": "أُعيد الضبط. يعود النص الأصلي مع المزامنة التالية."
+            "resetPendingToast": "أُعيد الضبط. يعود النص الأصلي مع المزامنة التالية.",
+            "readOnlySource": "من تقويم مشترَك به للقراءة فقط. التغييرات هنا تبقى في Yuvomi.",
+            "editedHere": "تم تعديل هذا الحدث في Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "البحث عن أيقونة",

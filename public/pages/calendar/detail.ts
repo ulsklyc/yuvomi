@@ -28,7 +28,7 @@ import { applyEventFormPreferences, loadLocalCalendars, loadUsers } from './data
 import { REMINDER_OFFSETS, loadReminderForEvent, reminderOffsetFromEvent, reminderOwnerId, reminderWhenText } from './reminders.ts';
 import { hostedHere, resetIcsEvent } from './series-scope.ts';
 import { requestDeleteEvent } from './event-delete.ts';
-import { buildEventModalContent, openEventModal, wireEventForm } from './event-form.ts';
+import { buildEventModalContent, icsSourceHint, openEventModal, wireEventForm } from './event-form.ts';
 import type { CalendarEventDetail } from './event-form.ts';
 import type { CalendarReminder } from './reminders.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
@@ -538,6 +538,17 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     });
   }
 
+  // Beides steht unter den Angaben, auch nach dem Nachtragen der Erinnerungen
+  // (`view.update` ersetzt ALLE Zeilen).
+  const icsHint = icsSourceHint(ev);
+  const hints = [
+    ...(icsHint ? [{ icon: 'rss', label: '', value: icsHint, multiline: true }] : []),
+    // Fremd ohne Recht (R23): der Grund, warum Bearbeiten fehlt.
+    ...(locked && !readOnly() && ev.creator_name
+      ? [{ icon: 'eye', label: '', value: t('common.foreignReadOnlyHint', { name: ev.creator_name }), multiline: true }]
+      : []),
+  ];
+
   const view = openDetailView({
     title: ev.title,
     // Kopf statt Farbstreifen (R18): Farbpunkt, Zeit in Worten, Personen.
@@ -549,10 +560,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     pane: pane ?? undefined,
     sections: [
       ...renderEventDetail(ev, reminders),
-      // Fremd ohne Recht (R23): der Grund, warum Bearbeiten fehlt.
-      ...(locked && !readOnly() && ev.creator_name
-        ? [{ icon: 'eye', label: '', value: t('common.foreignReadOnlyHint', { name: ev.creator_name }), multiline: true }]
-        : []),
+      ...hints,
     ],
     actions,
     // Ohne `edit` baut die geteilte Ansicht keinen Bearbeiten-Knopf
@@ -589,7 +597,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
   // selbst, wenn der Nutzer inzwischen etwas anderes geöffnet hat.
   await remindersReady;
   const shown = remindersShownInDetail(ev, reminders);
-  if (shown.length) view.update(renderEventDetail(ev, shown));
+  if (shown.length) view.update([...renderEventDetail(ev, shown), ...hints]);
 }
 
 /**

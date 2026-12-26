@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Reset to original",
             "resetToast": "Changes reset.",
-            "resetPendingToast": "Reset. The original text returns with the next sync."
+            "resetPendingToast": "Reset. The original text returns with the next sync.",
+            "readOnlySource": "From a subscribed calendar that is read-only. Changes made here stay in Yuvomi.",
+            "editedHere": "This event was changed in Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Search icon",

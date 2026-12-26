@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "重置為原始",
             "resetToast": "更改已重置。",
-            "resetPendingToast": "已重設。原始內容將在下次同步時恢復。"
+            "resetPendingToast": "已重設。原始內容將在下次同步時恢復。",
+            "readOnlySource": "來自唯讀的訂閱行事曆。在此所做的變更只保留在 Yuvomi 中。",
+            "editedHere": "此活動已在 Yuvomi 中變更。"
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "搜尋圖示",

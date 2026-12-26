@@ -1078,7 +1078,9 @@
         "ics": {
             "reset": "Restaurar original",
             "resetToast": "Alterações restauradas.",
-            "resetPendingToast": "Redefinido. O texto original volta na próxima sincronização."
+            "resetPendingToast": "Redefinido. O texto original volta na próxima sincronização.",
+            "readOnlySource": "De um calendário assinado somente leitura. As alterações feitas aqui ficam no Yuvomi.",
+            "editedHere": "Este evento foi alterado no Yuvomi."
         },
         "iconLabel": "Ícone",
         "iconSearchPlaceholder": "Pesquisar ícone",

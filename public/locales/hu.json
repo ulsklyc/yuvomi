@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Visszaállítás az eredetire",
             "resetToast": "Változtatások visszaállítva.",
-            "resetPendingToast": "Visszaállítva. Az eredeti szöveg a következő szinkronnal tér vissza."
+            "resetPendingToast": "Visszaállítva. Az eredeti szöveg a következő szinkronnal tér vissza.",
+            "readOnlySource": "Egy csak olvasható, előfizetett naptárból származik. Az itteni módosítások a Yuvomiban maradnak.",
+            "editedHere": "Ezt az eseményt a Yuvomiban módosították."
         },
         "iconLabel": "Ikon",
         "iconSearchPlaceholder": "Ikon keresése",

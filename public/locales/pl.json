@@ -1264,7 +1264,9 @@
         "ics": {
             "reset": "Przywróć oryginał",
             "resetToast": "Zmiany zostały cofnięte.",
-            "resetPendingToast": "Przywrócono. Oryginalny tekst wróci przy następnej synchronizacji."
+            "resetPendingToast": "Przywrócono. Oryginalny tekst wróci przy następnej synchronizacji.",
+            "readOnlySource": "Z subskrybowanego kalendarza tylko do odczytu. Zmiany wprowadzone tutaj pozostają w Yuvomi.",
+            "editedHere": "To wydarzenie zostało zmienione w Yuvomi."
         },
         "iconLabel": "Ikona",
         "iconSearchPlaceholder": "Szukaj ikony",

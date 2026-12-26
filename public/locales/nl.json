@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Terugzetten naar origineel",
             "resetToast": "Wijzigingen teruggedraaid.",
-            "resetPendingToast": "Teruggezet. De oorspronkelijke tekst keert terug bij de volgende synchronisatie."
+            "resetPendingToast": "Teruggezet. De oorspronkelijke tekst keert terug bij de volgende synchronisatie.",
+            "readOnlySource": "Uit een geabonneerde agenda die alleen-lezen is. Wijzigingen hier blijven in Yuvomi.",
+            "editedHere": "Deze afspraak is in Yuvomi gewijzigd."
         },
         "iconLabel": "Pictogram",
         "iconSearchPlaceholder": "Pictogram zoeken",

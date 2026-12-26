@@ -1108,7 +1108,9 @@
         "ics": {
             "reset": "Auf Original zurücksetzen",
             "resetToast": "Änderungen zurückgesetzt.",
-            "resetPendingToast": "Zurückgesetzt. Der Originaltext kommt erst mit dem nächsten Abgleich zurück."
+            "resetPendingToast": "Zurückgesetzt. Der Originaltext kommt erst mit dem nächsten Abgleich zurück.",
+            "readOnlySource": "Aus einem abonnierten Kalender, der nur gelesen werden kann. Änderungen hier bleiben in Yuvomi.",
+            "editedHere": "Dieser Termin wurde in Yuvomi geändert."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Icon suchen",

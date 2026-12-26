@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Återställ till original",
             "resetToast": "Ändringar återställda.",
-            "resetPendingToast": "Återställt. Originaltexten kommer tillbaka vid nästa synkronisering."
+            "resetPendingToast": "Återställt. Originaltexten kommer tillbaka vid nästa synkronisering.",
+            "readOnlySource": "Från en prenumererad kalender som är skrivskyddad. Ändringar här stannar i Yuvomi.",
+            "editedHere": "Den här händelsen har ändrats i Yuvomi."
         },
         "iconLabel": "Ikon",
         "iconSearchPlaceholder": "Sök ikon",

@@ -1108,7 +1108,9 @@
         "ics": {
             "reset": "원본으로 되돌리기",
             "resetToast": "변경 사항이 초기화되었습니다.",
-            "resetPendingToast": "초기화했습니다. 원래 내용은 다음 동기화 때 돌아옵니다."
+            "resetPendingToast": "초기화했습니다. 원래 내용은 다음 동기화 때 돌아옵니다.",
+            "readOnlySource": "읽기 전용 구독 캘린더의 일정입니다. 여기서 변경한 내용은 Yuvomi에만 남습니다.",
+            "editedHere": "이 일정은 Yuvomi에서 변경되었습니다."
         },
         "iconLabel": "아이콘",
         "iconSearchPlaceholder": "아이콘 검색",

@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bulk action for tasks is named after what it does, no longer like the state "Done".
 - **The document viewer no longer explains unasked why sharing is not possible** (#1511). The reason
   is the tooltip of "Download", and on a phone it stands behind the category button.
+- **An event from a subscribed calendar says so** (#2424): its source is read-only, changes made here
+  stay in Yuvomi, and whether it was changed here. Both stand in the event view and in its dialog.
 
 ### Fixed
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific

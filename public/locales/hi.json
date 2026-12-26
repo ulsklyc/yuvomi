@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "मूल पर वापस जाएं",
             "resetToast": "परिवर्तन रीसेट हो गए।",
-            "resetPendingToast": "रीसेट हो गया। अगली सिंक के साथ मूल पाठ वापस आएगा।"
+            "resetPendingToast": "रीसेट हो गया। अगली सिंक के साथ मूल पाठ वापस आएगा।",
+            "readOnlySource": "सदस्यता वाले, केवल पढ़ने योग्य कैलेंडर से। यहाँ किए गए बदलाव Yuvomi में ही रहते हैं।",
+            "editedHere": "यह इवेंट Yuvomi में बदला गया है।"
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "आइकन खोजें",

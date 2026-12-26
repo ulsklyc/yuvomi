@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Orijinale sıfırla",
             "resetToast": "Değişiklikler sıfırlandı.",
-            "resetPendingToast": "Sıfırlandı. Özgün metin bir sonraki eşitlemede geri gelir."
+            "resetPendingToast": "Sıfırlandı. Özgün metin bir sonraki eşitlemede geri gelir.",
+            "readOnlySource": "Salt okunur, abone olunan bir takvimden. Burada yapılan değişiklikler Yuvomi'de kalır.",
+            "editedHere": "Bu etkinlik Yuvomi'de değiştirildi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Simge ara",

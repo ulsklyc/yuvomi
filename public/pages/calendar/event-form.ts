@@ -593,6 +593,16 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
   }
 }
 
+/**
+ * Was ein Termin aus einem Kalender-Abo ueber sich sagt (#2424, D#2330): seine
+ * Quelle ist nur lesbar, und ob er hier geaendert wurde. EINE Regel fuer
+ * Leseansicht und Bearbeiten-Dialog; sonst null.
+ */
+export function icsSourceHint(ev: CalendarEventDetail | null | undefined): string | null {
+  if (ev?.external_source !== 'ics') return null;
+  return [t('calendar.ics.readOnlySource'), ev.user_modified === 1 ? t('calendar.ics.editedHere') : ''].filter(Boolean).join(' ');
+}
+
 export function buildEventModalContent({ mode, event, date, reminder = null, time = null }: { mode: 'create' | 'edit'; event: CalendarEventDetail; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null }) {
   const isEdit = mode === 'edit';
   const today  = date || state.today;
@@ -740,6 +750,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
   // steckt; das Zeitfeld bringt seinen eigenen Namen mit (`label`).
   return `
     <div class="cal-event-form">
+    ${isEdit && icsSourceHint(event) ? `<p class="form-hint" id="modal-ics-source">${esc(icsSourceHint(event))}</p>` : ''}
     <div class="form-group">
       <label class="form-label" for="modal-title">${t('calendar.titleLabel')}${REQUIRED_MARK}</label>
       <input type="text" class="form-input" id="modal-title" required
