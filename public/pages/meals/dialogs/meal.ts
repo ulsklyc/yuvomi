@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { announceTransfer, transferMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
-import { ingredientRowHTML } from '/utils/ingredient-row.ts';
+import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { scaleQuantityText } from '/utils/scale-quantity.ts';
 import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepper.ts';
 import { mayWritePath } from '/utils/module-access.ts';
@@ -30,18 +30,22 @@ import type { MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
 /** The own ingredient rows of the dialog: a new row from the button, removal from the row. */
 function wireIngredientRows(ingList: HTMLElement, addIngBtn: HTMLElement) {
+  numberIngredientRows(ingList);
   addIngBtn.addEventListener('click', () => {
     const tmp  = document.createElement('div');
     tmp.insertAdjacentHTML('beforeend', ingredientRowHTML({ categories: mealCategories() }));
     const row = tmp.firstElementChild;
     ingList.appendChild(row!);
+    numberIngredientRows(ingList);
     if (window.lucide) lucide.createIcons({ el: ingList });
     row!.querySelector('input')!.focus();
   });
 
   ingList.addEventListener('click', (e: MouseEvent) => {
     const btn = (e.target as Element).closest('[data-action="remove-ingredient"]');
-    if (btn) btn.closest('.ingredient-row')!.remove();
+    if (!btn) return;
+    btn.closest('.ingredient-row')!.remove();
+    numberIngredientRows(ingList);
   });
 }
 
@@ -101,6 +105,7 @@ export function openMealModal(opts: MealModalOptions) {
             categories: mealCategories(),
           }))
           .join(''));
+        numberIngredientRows(ingList);
         if (window.lucide) lucide.createIcons({ el: ingList });
       };
 

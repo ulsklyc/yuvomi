@@ -414,6 +414,37 @@ test('Formular: „Zutat hinzufuegen" ist der sekundaere Knopf mit dem Plus zuer
   });
 });
 
+test('#1507: jedes Feld einer Zutat nennt seine Zeile, auch nach Hinzufuegen und Entfernen', async () => {
+  await withRecipes({}, async ({ tap, pane, openDialog }) => {
+    await tap('#recipes-detail-edit', pane());
+    const { panel } = await openDialog();
+    const names = (/** @type {string} */ part) => all(panel, `.ingredient-row__${part}`).map((el) => el.getAttribute('aria-label'));
+    const places = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => `meals.ingredientNamePlaceholder ${i + 1}`);
+    assert.deepEqual(names('name'), places(3));
+    await tap('#recipe-add-ingredient', panel);
+    assert.deepEqual(names('name'), places(4));
+    await tap('[data-action="remove-ingredient"]', panel);
+    assert.deepEqual(names('name'), places(3), 'die Nummern ruecken nach');
+    assert.deepEqual(names('qty'), places(3).map((place) => `meals.ingredientQtyPlaceholder, ${place}`));
+    assert.deepEqual(names('cat'), places(3).map((place) => `meals.ingredientCategoryLabel, ${place}`));
+  });
+});
+
+test('#1507: "Bild entfernen" steht nur da, wenn es ein Bild gibt, und die Beschriftung gehoert zum Dateifeld', async () => {
+  for (const hasImage of [false, true]) {
+    await withRecipes({ recipes: [recipeRow(12, 'Curry', { has_own_image: hasImage })] }, async ({ tap, pane, openDialog }) => {
+      await tap('#recipes-detail-edit', pane());
+      const { panel } = await openDialog();
+      const remove = at(panel, '#recipe-image-remove');
+      assert.equal(remove.hidden, !hasImage, `Bild: ${hasImage}`);
+      assert.equal(at(panel, '#recipe-image-group .form-label').getAttribute('for'), 'recipe-image');
+      if (!hasImage) return;
+      await tap('#recipe-image-remove', panel);
+      assert.equal(remove.hidden, true, 'nach dem Entfernen gibt es nichts mehr zu entfernen');
+    });
+  }
+});
+
 // ── Schliessen ohne Anfrage ─────────────────────────────────────────────────
 
 test('Abbrechen schliesst jeden Dialog OHNE force: die Frage nach ungespeicherten Aenderungen bleibt (#1997: nur den eigenen)', async () => {

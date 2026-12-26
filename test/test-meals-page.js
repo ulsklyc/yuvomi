@@ -152,6 +152,30 @@ test('Dialog aus dem Slot: Tag und Mahlzeitart stehen, die Chips sind verdrahtet
 });
 
 // Die eine Regel aus utils/period-stepper.ts, an der Seite: „Heute" gibt es nur neben der aktuellen Woche (#1164, #1200).
+test('#1507: die Zutatenfelder einer Mahlzeit nennen ihre Zeile, ob aus dem Rezept, von Hand oder nach dem Entfernen', async () => {
+  const recipes = [{ id: 7, title: 'Eintopf', source: 'native', servings: 2, meal_types: ['dinner'], ingredients: [{ name: 'Linsen', quantity: '200 g' }, { name: 'Lauch', quantity: '1' }] }];
+  await withMeals({ meals: WEEK, recipes }, async (page) => {
+    await page.tap(`.meal-slot--empty[data-date="${MONDAY}"][data-type="breakfast"] [data-action="add-meal"]`);
+    const { panel } = page.openDialog();
+    const labels = (/** @type {string} */ part) => [...panel.querySelectorAll(`.ingredient-row__${part}`)].map((el) => el.getAttribute('aria-label'));
+    const places = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => `meals.ingredientNamePlaceholder ${i + 1}`);
+    const select = one(panel, '#modal-recipe-id');
+    select.value = '7';
+    select.dispatchEvent(/** @type {any} */ ({ type: 'change', bubbles: true }));
+    assert.deepEqual(labels('name'), places(2), 'aus dem Rezept');
+    one(panel, '#add-ingredient-btn').click();
+    assert.deepEqual(labels('name'), places(3), 'von Hand');
+    one(panel, '[data-action="remove-ingredient"]').click();
+    assert.deepEqual(labels('qty'), places(2).map((place) => `meals.ingredientQtyPlaceholder, ${place}`), 'die Nummern ruecken nach');
+  });
+  // Gespeicherte Zutaten: im Markup des Dialogs und hinter "Anpassen".
+  await withMeals({ meals: WEEK }, async (page) => {
+    const { mealsHooks } = await import('../public/pages/meals/state.ts');
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (WEEK[1]), date: MONDAY, mealType: 'dinner' });
+    assert.equal(one(page.openDialog().panel, '.ingredient-row__name').getAttribute('aria-label'), 'meals.ingredientNamePlaceholder 1');
+  });
+});
+
 test('„Heute" ruht in der aktuellen Woche und erscheint, sobald man weiterblaettert', async () => {
   await withMeals({}, async (page) => {
     const reset = () => { const el = one(page.container, '#week-today'); return [el.classList.contains('is-current'), Boolean(/** @type {any} */ (el).inert)]; };
