@@ -137,7 +137,7 @@ test('theme_color folgt dem Rohwert von --_neutral-100 aus tokens.css', () => {
 // Android folgt diesem Schluessel heute, so weit bekannt, noch nicht fuer eine
 // installierte App - es ist fuer Browser, die ihn lesen.
 test('color_scheme_dark folgt dem Rohwert von --_neutral-100 im Dark-Block', () => {
-  const tokens = fs.readFileSync(path.join(HERE, '..', 'public', 'styles', 'tokens.css'), 'utf8');
+  const tokens = readFileSync(path.join(HERE, '..', 'public', 'styles', 'tokens.css'), 'utf8');
   const darkBlock = tokens.match(/@media screen and \(prefers-color-scheme: dark\)[\s\S]*?--_neutral-100:\s*(#[0-9a-fA-F]{3,8})\s*;/);
   assert.ok(darkBlock, '--_neutral-100 nicht im Dark-Media-Block gefunden');
   const darkValue = darkBlock[1].trim().toUpperCase();
@@ -152,7 +152,7 @@ test('color_scheme_dark folgt dem Rohwert von --_neutral-100 im Dark-Block', () 
       `color_scheme_dark.background_color ist nicht der dunkle Token-Wert (${label})`);
   }
 
-  const html = fs.readFileSync(path.join(HERE, '..', 'public', 'index.html'), 'utf8');
+  const html = readFileSync(path.join(HERE, '..', 'public', 'index.html'), 'utf8');
   const meta = html.match(/<meta name="theme-color" content="([^"]*)" media="\(prefers-color-scheme: dark\)"/);
   assert.ok(meta, 'index.html traegt keine dunkle theme-color-Meta');
   assert.equal(meta[1].toUpperCase(), darkValue, 'die dunkle theme-color-Meta ist nicht der dunkle Token-Wert');
