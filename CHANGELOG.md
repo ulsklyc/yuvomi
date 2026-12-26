@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Long document lists open and search faster on wide screens.** Rows out of view are drawn when you
+  scroll to them. Nothing looks or behaves differently.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added

@@ -634,6 +634,35 @@ test('der Tab-Stopp einer Leiste liegt nie auf einem ausgeblendeten Knopf - auch
   }
 });
 
+test('gleiche Leisten werden einmal gemessen, andere Saetze fuer sich', () => {
+  // getClientRects() in einer aufgeschobenen Zeile (content-visibility) legt
+  // deren Layout nach - je Zeile gefragt, war die Liste doppelt so langsam.
+  /** @type {number[]} */
+  const asked = [];
+  const item = (/** @type {number} */ row, /** @type {string} */ action, /** @type {boolean} */ shown, /** @type {number} */ tabIndex) => ({
+    tabIndex,
+    tagName: 'BUTTON',
+    hidden: false,
+    getAttribute: (/** @type {string} */ name) => (name === 'data-action' ? action : null),
+    getClientRects() { asked.push(row); return shown ? [1] : []; },
+  });
+  const bar = (/** @type {number} */ row, /** @type {boolean} */ readBar) => {
+    // Verwaltbar: Auge aus, Kebab da. Nur lesen: umgekehrt.
+    const items = [item(row, 'view', readBar, 0), item(row, 'menu', !readBar, -1)];
+    return {
+      items,
+      hasAttribute: (/** @type {string} */ name) => name === 'data-read-bar' && readBar,
+      querySelector: () => items.find((el) => el.tabIndex === 0) ?? null,
+      querySelectorAll: () => items,
+    };
+  };
+  const bars = [bar(0, false), bar(1, false), bar(2, true), bar(3, false), bar(4, true)];
+  assert.ok(roving);
+  roving.repairRovingStops({ querySelectorAll: () => bars });
+  assert.deepEqual(bars.map((b) => b.items.map((el) => el.tabIndex).join()), ['-1,0', '-1,0', '0,-1', '-1,0', '0,-1']);
+  assert.deepEqual([...new Set(asked)], [0, 2], 'gemessen wird nur die erste Leiste jedes Satzes');
+});
+
 test('der Ordner-Kebab nennt seinen Ordner - in jeder Sprache', () => {
   for (const file of LOCALES) {
     const docs = localeData(file).documents;

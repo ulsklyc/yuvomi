@@ -23160,6 +23160,7 @@ test('long contact and recipe lists skip rendering rows out of view', () => {
   const expect = [
     ['../public/styles/contacts.css', '.contact-group__list > .contact-item:nth-child(n+20)'],
     ['../public/styles/recipes.css', '.recipes-list .recipe-row-item:nth-child(n+20)'],
+    ['../public/styles/documents/card-and-viewer.css', '.documents-list--list > .document-row:nth-child(n+20)'],
   ];
   for (const [file, selector] of expect) {
     const rule = [...eachRule(read(file))].find((r) => r.selector.replace(/\s+/g, ' ').trim() === selector
@@ -23190,6 +23191,7 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
   const rows = [
     ['../public/styles/contacts.css', '.contact-group__list > .contact-item', 48],
     ['../public/styles/recipes.css', '.recipes-list .recipe-row-item', 64],
+    ['../public/styles/documents/card-and-viewer.css', '.documents-list--list > .document-row', 48],
     ['../public/styles/budget.css', '.budget-list > .list-row', 45],
     // R22 S3 (D22): Aufgaben und Einkauf auch IN der Gruppe - eine Gruppe mit
     // 120 Zeilen rechnete jede. Content-Box gemessen 390-1920px.
@@ -23207,6 +23209,10 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
     const size = Number(rule.body.match(/contain-intrinsic-size:\s*auto none auto (\d+)px/)?.[1]);
     assert.equal(size, contentBox, `${row}: der Platzhalter ist nicht die Content-Box (${contentBox}px gemessen)`);
   }
+  // Dokumente nur im breiten Traeger: darunter brechen Titel auf zwei Zeilen
+  // (bei 390px 30 von 410, bei 320px fast alle), und 48px waere nicht die Zeile.
+  const docRow = [...eachRule(read('../public/styles/documents/card-and-viewer.css'))].find((r) => /\.document-row:nth-child/.test(r.selector));
+  assert.ok(docRow?.at.some((at) => /@container list-rows \(min-width: 30rem\)/.test(at)), 'Dokumentzeilen: nur ab 30rem Traegerbreite aufschieben');
   // Ab 640px steht die Aufgabenzeile einzeilig in der Metazeile: 80px.
   const wide = [...eachRule(read('../public/styles/tasks.css'))].find((r) => r.selector.trim() === '.task-group .row-carrier > .swipe-row:nth-child(n+20)'
     && r.at.some((at) => /min-width:\s*640px/.test(at)));
