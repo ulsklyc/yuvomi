@@ -32,7 +32,8 @@
  * the state instead of drawing the page without its dialog. A step
  * `{ select, value }` chooses that option of a select, as a user does (`input` and
  * `change` follow); a value the select does not offer fails the state. A step
- * `{ fill, value }` puts the text into a field (`input` follows).
+ * `{ fill, value }` puts the text into a field (`input` follows). A state that names
+ * an element in `shows` fails when that element is missing after the last step.
  *
  * ICONS. The harness document does not load Lucide: a page draws its placeholders
  * (`<i data-lucide>`), and no master moves with the icon file. A state whose part asks
@@ -72,8 +73,8 @@
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
- * test/fixtures/page-computed-style/<page>/<state>.styles. The move of every
- * stylesheet into `@layer legacy` (D1) and each cut leave them unchanged.
+ * test/fixtures/page-computed-style/<page>/<state>.styles. Moving a rule to another
+ * cascade layer and cutting a stylesheet leave them unchanged.
  *
  * A NEW PAGE needs one file and its masters, nothing else: test/page-golden/<page>.js
  * with `order` (the next free number), `spec` (its states) and, if it reads rows of its
@@ -391,6 +392,11 @@ export async function drawState(spec, state, { systemFonts, styled = false, extr
       const missed = /** @type {string | null} */ (await page.evaluate(`(${takeStep.toString()})(${JSON.stringify(step)})`));
       assert.equal(missed, null, `the step ${JSON.stringify(step)} finds its element`);
       await settle();
+    }
+    // A step can find its button and still lead nowhere (the wall stands only on its own address):
+    // the master would then hold the page under a wrong name.
+    if (state.shows) {
+      assert.ok(await page.evaluate(`document.querySelector(${JSON.stringify(state.shows)}) !== null`), `the state shows ${state.shows}`);
     }
     const snapshot = styled
       ? `(${serializeComputedStyle.toString()})(${JSON.stringify(STYLE_PROPS)}, ${JSON.stringify(INHERITED_PROPS)})`

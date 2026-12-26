@@ -443,6 +443,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // selbst (occurrenceErrorMessage in pages/calendar/series-scope.ts).
   ['calendar_event_not_found', 'calendar.errorEventGone'],
   ['calendar_selected_calendar_not_found', 'calendar.errorSelectedCalendarGone'],
+  // Ein geaendertes Vorkommen einer Serie aus CalDAV oder iCloud: beide liegen
+  // dort in einem Objekt, einzeln loescht der Server es nicht.
+  ['calendar_foreign_series_occurrence', 'calendar.errorForeignOccurrence'],
   // Eine Wiederholung ohne ein einziges Vorkommen ab dem Start (#960) und ein
   // Serienende vor dem Start (#1607): das Formular prueft das zweite selbst,
   // dieser Satz ist derselbe wie dort.

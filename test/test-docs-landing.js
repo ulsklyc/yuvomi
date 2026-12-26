@@ -18,8 +18,8 @@
  *            Die zehn Zeilen in `docs/index.html` sind aus der README-Tabelle
  *            übernommen. Nichts hielt sie zusammen.
  *
- *        (3) Die Modulzahl der Proof-Leiste ist die Summe dessen, was die Seite
- *            zeigt, und die Zeilenzahl der README-Modultabelle. "Die übrigen
+ *        (3) Die Seite zeigt genau die Module der README-Modultabelle und nennt
+ *            selbst keine Modulzahl (die steht nur in der README). "Die übrigen
  *            dreizehn" stand über vierzehn Karten, weil das achtzehnte Modul
  *            dazukam und die Zahl im Absatz darüber nicht. Seit 2026-09-29
  *            steht ein ausgeschriebenes Zahlwort nur noch dort, wo die Suite es
@@ -317,7 +317,7 @@ test('der Substitutions-Guard erkennt den Schaden, gegen den er gebaut ist', () 
   assert.match(swapFindings(deName).join('\n'), /Zeile 4 \(de\)/);
 });
 
-// ── (3) Modulzahl == was die Seite zeigt ─────────────────────────────────────
+// ── (3) Die Seite zeigt die Module der README, ohne sie zu zaehlen ───────────
 
 /**
  * Was die Seite als Modul zeigt: die Feature-Karten (Name im Kicker `f_*_k`)
@@ -365,19 +365,16 @@ function moduleCoverage(pageNames, readmeNames) {
     missing.push(name);
   }
   const extra = [...page].filter((n) => !used.has(n));
-  return { missing, extra, shown: readmeNames.length - missing.length };
+  return { missing, extra };
 }
 
-test('die Modulzahl der Proof-Leiste ist die Zahl der README-Module, die die Seite zeigt', () => {
+test('die Seite zeigt genau die Module der README-Modultabelle', () => {
   const html = read('index.html');
-  const claimed = Number(html.match(/<b>(\d+)<\/b>\s*<span data-t="proof_modules"/)?.[1]);
-  assert.ok(Number.isInteger(claimed), 'Modulzahl in der Proof-Leiste nicht gefunden');
   const names = pageModuleNames(html);
   assert.ok(names.length >= 15, `nur ${names.length} Moduleintraege gefunden - Extraktor gebrochen?`);
-  const { missing, extra, shown } = moduleCoverage(names, readmeModuleNames());
+  const { missing, extra } = moduleCoverage(names, readmeModuleNames());
   assert.deepEqual({ missing, extra }, { missing: [], extra: [] },
     'Seite und README-Modultabelle zeigen verschiedene Module (eine Zeile "A & B" darf als A und B erscheinen).');
-  assert.equal(shown, claimed, `Die Proof-Leiste behauptet ${claimed} Module, die Seite zeigt ${shown} README-Module.`);
 });
 
 test('der Modulzahl-Guard erkennt den Schaden, gegen den er gebaut ist', () => {
@@ -393,32 +390,42 @@ test('der Modulzahl-Guard erkennt den Schaden, gegen den er gebaut ist', () => {
 });
 
 /**
- * Die Modultabelle der README: `| **Name** | Ein Satz. |` unter einer
- * `## `-Ueberschrift, die von Modulen spricht, bis zur naechsten.
+ * Jede Modulzahl in Ziffern auf der Homepage: im Markup (Text und Attribute, also auch
+ * description und og:*) und in beiden Woerterbuechern.
  *
- * Die README-Tabelle ist die kanonische Modulliste, und `test-readme-
- * consistency.js` haelt dort Ueberschrift, Kennzahl und Zeilen zusammen. Was
- * fehlte, war die Bruecke zur Homepage: beide Flaechen zaehlten fuer sich
- * richtig und haetten trotzdem verschiedene Zahlen nennen koennen.
+ * Eine Modulzahl steht nur in der README, wo `test-readme-consistency.js` sie gegen die
+ * Tabelle haelt. Die Proof-Leiste nannte "20 modules" ueber 21 Kacheln: beides richtig
+ * gezaehlt ("Notes & Contacts" ist in der README EINE Zeile), nebeneinander aber falsch.
+ * Zahlwoerter faengt der Guard darunter. Kommentare zaehlen nicht.
+ * @param {string} html
  */
-function readmeModuleCount() {
-  // Abschnitt fuer Abschnitt zaehlen und den mit den meisten Zeilen nehmen:
-  // "## The modules talk to each other" steht VOR der Tabelle und traegt das
-  // Wort ebenfalls - die erste Fassung griff genau dort ins Leere.
-  const sections = readFileSync(resolve(ROOT, 'README.md'), 'utf8').split(/^## /m).slice(1);
-  const counts = sections
-    .filter((sec) => /\bmodules\b/i.test(sec.split('\n')[0]))
-    .map((sec) => sec.split('\n').filter((l) => /^\| \*\*(.+?)\*\* \| (.+?) \|$/.test(l)).length);
-  assert.ok(counts.length > 0, 'README: keine Modul-Ueberschrift gefunden - Muster veraltet?');
-  return Math.max(...counts);
+function moduleCountClaims(html) {
+  const page = stripComments(html);
+  // Ziffer und Wort duerfen in verschiedenen Elementen stehen (`<b>20</b> <span>modules`).
+  const texts = [page, stripTags(page), ...['en', 'de'].flatMap((lang) => dictEntries(dictBlock(html, lang)).map(([, text]) => text))];
+  return [...new Set(texts.flatMap((text) => [...text.matchAll(/(?<![\w.])\d+\+?[\s-]+(?:modules?|Modulen?)(?!\p{L})/giu)].map((m) => m[0].replace(/\s+/g, ' '))))];
 }
 
-test('die Modulzahl der Proof-Leiste ist die Zeilenzahl der README-Modultabelle', () => {
-  const claimed = Number(read('index.html').match(/<b>(\d+)<\/b>\s*<span data-t="proof_modules"/)?.[1]);
-  const rows = readmeModuleCount();
-  assert.ok(rows >= 10, `README-Modultabelle nicht gefunden oder zu kurz (${rows} Zeilen)`);
-  assert.equal(claimed, rows,
-    `Die Proof-Leiste sagt ${claimed} Module, die README-Modultabelle hat ${rows} Zeilen.`);
+test('die Homepage nennt keine Modulzahl', () => {
+  assert.deepEqual(moduleCountClaims(read('index.html')), [],
+    'Eine Modulzahl steht nur in der README; die Homepage zeigt die Module, statt sie zu zaehlen.');
+});
+
+test('der Guard gegen Modulzahlen erkennt den Schaden, gegen den er gebaut ist', () => {
+  const html = read('index.html');
+  const damage = [
+    // Der Stand vor dem Streichen: Ziffer und Wort in zwei Elementen.
+    ['<div class="proof">', '<div class="proof"><span class="pi"><b>20</b> <span data-t="proof_modules">modules</span></span>', '20 modules'],
+    // Metadaten und beide Woerterbuecher.
+    ['<meta name="description" content="', '<meta name="description" content="21 modules. ', '21 modules'],
+    ["proof_langs:'Sprachen'", "proof_langs:'Sprachen', x_y:'Alle 21 Module dabei'", '21 Module'],
+    ["proof_langs:'languages'", "proof_langs:'languages', x_y:'All 21 modules included'", '21 modules'],
+  ];
+  for (const [from, to, found] of damage) {
+    const broken = html.replace(from, to);
+    assert.notEqual(broken, html, `Vorbedingung: ${from} steht auf der Seite`);
+    assert.deepEqual(moduleCountClaims(broken), [found]);
+  }
 });
 
 /**
@@ -429,8 +436,8 @@ test('die Modulzahl der Proof-Leiste ist die Zeilenzahl der README-Modultabelle'
  * Nachbarn - "twenty separate apps" und "twenty separate tabs" standen daneben
  * ungeprueft, und "turn on what fits" galt fuer vier der sechzehn Karten gar
  * nicht (Familie, Erinnerungen, API, Backup sind nicht abschaltbar). Seit der
- * Critique vom 2026-09-29 nennt der Absatz keine Zahl mehr; die eine Modulzahl
- * steht in der Proof-Leiste und ist oben gegen Seite UND README gehalten.
+ * Critique vom 2026-09-29 nennt der Absatz keine Zahl mehr, und eine Modulzahl in
+ * Ziffern steht auf der ganzen Seite nicht (Guard darueber).
  *
  * Die Regel ist deshalb jetzt allgemein: ein Zahlwort in einem Woerterbuchwert
  * ist nur erlaubt, wo diese Suite die Zahl nachzaehlt. Jede andere Fundstelle

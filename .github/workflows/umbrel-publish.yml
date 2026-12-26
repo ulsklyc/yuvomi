@@ -27,8 +27,8 @@ name: Umbrel Catalog Publish
 #
 #   1. `releaseNotes` sind KNAPP und für Endnutzer geschrieben, plus Link auf
 #      die vollen Notizen. Sie kommen deshalb nicht mehr aus einer Umformung des
-#      Release-Bodys, sondern aus `.github/umbrel-release-notes.md` — dort steht
-#      auch, warum die Automatik daran gescheitert ist.
+#      Release-Bodys, sondern aus `.github/umbrel-release-notes.md`. Warum
+#      die Automatik daran gescheitert ist, steht in `deploy/umbrel/README.md`.
 #   2. Der PR-Body nennt alte und neue Version, die Quelle, was am Paket
 #      geändert wurde, wie geprüft wurde und für welche Architekturen — genau
 #      die Felder, die ihre „PR Readiness" verlangt. Dazu ausdrücklich, was
@@ -206,7 +206,7 @@ jobs:
           set -euo pipefail
           F=".github/umbrel-release-notes.md"
           if [ ! -f "$F" ]; then
-            echo "::error::$F fehlt. Der Umbrel-Store braucht knappe, für Endnutzer geschriebene releaseNotes (getumbrel/umbrel-apps AGENTS.md → .agents/skills/umbrel-update-app). Die Datei erklärt in ihrem Kopf, wie sie zu schreiben ist."
+            echo "::error::$F fehlt. Der Umbrel-Store braucht knappe, für Endnutzer geschriebene releaseNotes (getumbrel/umbrel-apps AGENTS.md → .agents/skills/umbrel-update-app). Wie sie zu schreiben ist, steht in docs/RELEASING.md (Umbrel store notes)."
             exit 1
           fi
           MARKED="$(grep -m1 -oE '^<!-- version: [0-9A-Za-z.+-]+ -->$' "$F" | grep -oE '[0-9][0-9A-Za-z.+-]*' || true)"
@@ -340,8 +340,8 @@ jobs:
           # Entwickler geschrieben und stand damit im Update-Dialog eines
           # Haushalts. Umbrels Maintainer hat den Text vor dem Merge von v2.6.0
           # von Hand ersetzt; die Regeln dafür stehen in ihrem
-          # `.agents/skills/umbrel-update-app/` und die Umsetzung im Kopf von
-          # `.github/umbrel-release-notes.md`.
+          # `.agents/skills/umbrel-update-app/` und die Umsetzung in
+          # `docs/RELEASING.md` (Umbrel store notes).
           python3 - "$NOTES_FILE" <<'PY'
           import re, sys, textwrap
           notes = open(sys.argv[1], encoding="utf-8").read().strip()

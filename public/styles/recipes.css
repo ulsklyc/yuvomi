@@ -23,7 +23,7 @@
 }
 
 /* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
- * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * kitchen-tabs.css und gewann dort per Spezifitaet; in `pages`
  * gewaenne `.recipes-page { height: 100% }` jede Spezifitaet, also steht die
  * Regel jetzt bei ihrer Seite (Phase 4, Rezepte PR 2c, wie Mahlzeiten PR 2). */
 .has-kitchen-tabs .recipes-page {

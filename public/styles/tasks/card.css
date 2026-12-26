@@ -355,7 +355,7 @@
 }
 
 /* Die Einladung unter dem Zeiger, auch an erledigt und begonnen: `.check-ring`
- * (list-row.css, `legacy`) verliert gegen die zwei Zustandsfarben oben, seit
+ * (list-row.css, `components`) verliert gegen die zwei Zustandsfarben oben, seit
  * dieses Blatt in `@layer pages` liegt. Nur am echten Zeiger - auf Touch bliebe
  * der Ring nach dem Tipp im Modulton stehen. Das Zeichen bleibt ausgenommen. */
 @media (hover: hover) {
