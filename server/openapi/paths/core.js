@@ -1,4 +1,5 @@
 import { op, jsonBody, stringPathParam, withValidationRefusal } from '../helpers.js';
+import { accepting, TEXT_OR_TEXTS } from '../lenient-query.js';
 
 /**
  * `?download=1` at both addresses of the OpenAPI document (#2810, group 13):
@@ -13,6 +14,14 @@ const DOWNLOAD_PARAM = {
   description: '`1` sends the document with `Content-Disposition: attachment` as `openapi.json`. Without the parameter it is answered inline. Any other value is a 400.',
   schema: { type: 'string', enum: ['1'] },
 };
+
+const CHANGELOG_RELEASES_PARAM = accepting({
+  name: 'releases',
+  in: 'query',
+  required: false,
+  description: '`0` leaves `data.releases` (the release notes) out of the answer. Without the parameter, or with any other value, they are in it.',
+  schema: { type: 'string', enum: ['0'] },
+}, TEXT_OR_TEXTS);
 
 /** Too many requests to the feeds: one count of 30 per minute and address for all six. */
 const FEED_RATE_LIMITED = { description: 'More than 30 feed requests per minute from this address, counted across all six feeds.' };
@@ -103,6 +112,7 @@ function coreDocsPaths() {
         summary: 'Get release changelog',
         tag: 'System',
         description: 'Returns the current installed version, latest upstream release version, and sanitized release notes from the Yuvomi GitHub releases feed.',
+        params: [CHANGELOG_RELEASES_PARAM],
       }),
     },
     '/openapi.json': {
