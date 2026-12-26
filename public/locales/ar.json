@@ -1547,6 +1547,7 @@
         "errorCalendarOrderChanged": "تغيّرت التقويمات في هذه الأثناء.",
         "errorDeleteFeedAdminOnly": "يتم تصدير هذا التقويم. يمكن للمسؤول فقط حذفه.",
         "errorEventGone": "هذا الموعد لم يعد موجودًا.",
+        "errorForeignOccurrence": "هذا الحدث المعدَّل جزء من سلسلة في تقويم متزامن ولا يمكن حذفه منفردًا هنا. احذفه في التقويم الذي جاء منه.",
         "errorSelectedCalendarGone": "التقويم المختار لم يعد موجودًا.",
         "errorMoveTargetSame": "اختر تقويمًا مختلفًا لنقل الأحداث إليه.",
         "errorSeriesNoOccurrence": "مع هذا التكرار لن يكون هناك أي موعد ابتداءً من تاريخ البداية.",

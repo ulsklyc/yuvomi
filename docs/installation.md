@@ -1173,7 +1173,7 @@ One-way push **Yuvomi → Outlook.com** for personal Microsoft accounts (outlook
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
-| `APPLE_CALDAV_URL` | CalDAV server URL, `https://caldav.icloud.com` for iCloud. The server has no fallback for it: without this line the Apple account stays unconfigured, even with user name and password set | - (`.env.example`, Portainer and Unraid pre-fill the iCloud address) | Yes when Apple sync is used |
+| `APPLE_CALDAV_URL` | CalDAV server URL. Only needed for a server other than iCloud: name and password are enough to start the sync, in both directions | `https://caldav.icloud.com` | No |
 | `APPLE_USERNAME` | Apple ID email | - | No |
 | `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password (generate at [account.apple.com](https://account.apple.com/) > Sign-In and Security > App-Specific Passwords) | - | No |
 

@@ -12,31 +12,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and choose who did it; the points go to that person. Wall mode in a member's own account still
   only shows the day.
 
+### Changed
+- **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
+  passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
+  sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
+  to skip the code. Signing in with a password and changing your passkeys ask for it as before.
+
 ### Fixed
-- **School holidays no longer mix all regions of a country** (#3575). Without a chosen region, the
-  breaks of every region ran together into one long bar. Now only holidays that apply nationwide
-  appear, and Settings asks for the region. **Households without a region lose the bars they
-  had until they choose one**: in Germany, France, the Netherlands, Poland, Switzerland, Spain, Italy
-  and Slovakia no school holiday applies nationwide, in Belgium a community has to be chosen.
-- **A CalDAV list switched between tasks and shopping keeps its old entries** (#3111). They stay in
-  Yuvomi as local entries instead of standing there without a list, and Settings says so.
-  Nothing is deleted on the server.
+- **iCloud sync works without its address being entered** (#3743). With only name and app-specific
+  password in `.env`, the account counted as not set up. Apple's usual address is now the default;
+  an address you set comes first. **Installations with name and password but no address start
+  syncing with this update, in both directions.**
 - **A member who only set an availability status can be deleted again** (#3745). That status alone
   counted as something others still need, so the account was deactivated instead. It now goes with
   the account.
 - **Extensions show their texts in Portuguese (Brazil) and Traditional Chinese** (#3744). Their
   `pt-BR.json` and `zh-Hant.json` were skipped.
+- **Deleting a changed occurrence no longer deletes its whole CalDAV or iCloud series unasked**
+  (#3760). An occurrence that was moved or renamed on its own shares one entry with its series at
+  the provider, and deleting it took the series along. Yuvomi now offers to delete the whole series
+  and asks first; if you may not delete the series, it says so. Integrations get 409 with reason
+  `calendar_foreign_series_occurrence`. Deleting the series removes its changed occurrences at once.
 - **An event without a start date is not saved** (#3714). After clearing the date, an all-day event
   was saved with the old one, and a timed event failed without saying why. The empty field is now
   marked, for new and existing events.
+- **School holidays no longer mix all regions of a country** (#3575). Without a chosen region, the
+  breaks of every region ran together into one long bar. Now only holidays that apply nationwide
+  appear, and Settings asks for the region. **Households without a region lose the bars they
+  had until they choose one**: in Germany, France, the Netherlands, Poland, Switzerland, Spain, Italy
+  and Slovakia no school holiday applies nationwide, in Belgium a community has to be chosen.
 - **"Edit" in the menu of a task opens the form** (#3736). It opened the read view, where "Edit" had
   to be chosen a second time. Tapping the title still opens the read view.
 - **A wall tablet can tick a task off after opening it** (#3353). The opened task offered nothing
   there. It now has "Done by ...", which asks who did it, as the task list already does.
+- **A CalDAV list switched between tasks and shopping keeps its old entries** (#3111). They stay in
+  Yuvomi as local entries instead of standing there without a list, and Settings says so.
+  Nothing is deleted on the server.
+- **A deleted occurrence stays deleted when its series goes to CalDAV or iCloud** (#3761). The first
+  upload left the deleted days out, so they were back in the calendar there. A series uploaded
+  before this update keeps them; delete those days there.
 - **A reminder that rings again makes itself heard in Firefox and Safari** (#3734). While its first
   notification was still on screen, those browsers replaced it silently.
 - **The buttons that revoke access say what they end** (#3699). In Settings, each names its API token
   or wall tablet for screen readers, and the question before a tablet is cut off names it too.
+- **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
+  in Health and the row of today's birthday now show the same surface under the pointer as every
+  other row, and today's birthday also shows the press. On a phone-sized window the details button
+  of a document darkens its label under the pointer.
+- **Four warnings are easier to read in the light theme.** The overlapping-shifts note in the calendar
+  header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
+  Caps Lock note at sign-in use a darker warning tone.
 
 ## [2.102.0] - 2026-12-26
 

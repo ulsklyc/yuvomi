@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "Los calendarios han cambiado mientras tanto.",
         "errorDeleteFeedAdminOnly": "Este calendario se está exportando. Solo un administrador puede eliminarlo.",
         "errorEventGone": "Este evento ya no existe.",
+        "errorForeignOccurrence": "Este evento modificado pertenece a una serie de un calendario sincronizado y no se puede eliminar por separado aquí. Elimínalo en el calendario del que procede.",
         "errorSelectedCalendarGone": "El calendario elegido ya no existe.",
         "errorMoveTargetSame": "Elige un calendario distinto al que mover los eventos.",
         "errorSeriesNoOccurrence": "Con esta repetición no habría ningún evento a partir de la fecha de inicio.",
