@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A member who only set an availability status can be deleted again** (#3745). That status alone
+  counted as something others still need, so the account was deactivated instead. It now goes with
+  the account.
+- **Extensions show their texts in Portuguese (Brazil) and Traditional Chinese** (#3744). Their
+  `pt-BR.json` and `zh-Hant.json` were skipped.
+- **An event without a start date is not saved** (#3714). After clearing the date, an all-day event
+  was saved with the old one, and a timed event failed without saying why. The empty field is now
+  marked, for new and existing events.
+- **"Edit" in the menu of a task opens the form** (#3736). It opened the read view, where "Edit" had
+  to be chosen a second time. Tapping the title still opens the read view.
+- **A wall tablet can tick a task off after opening it** (#3353). The opened task offered nothing
+  there. It now has "Done by ...", which asks who did it, as the task list already does.
+- **A reminder that rings again makes itself heard in Firefox and Safari** (#3734). While its first
+  notification was still on screen, those browsers replaced it silently.
+- **The buttons that revoke access say what they end** (#3699). In Settings, each names its API token
+  or wall tablet for screen readers, and the question before a tablet is cut off names it too.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added
