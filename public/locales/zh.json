@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "删除 {{count}} 个任务",
         "bulkDeleteLabel_one": "删除 {{count}} 个任务",
         "bulkDeleted": "任务已删除。",
-        "bulkMarkDone": "已完成",
+        "bulkMarkDone": "标记为完成",
         "bulkMarkOpen": "待处理",
         "bulkSelect": "多选",
         "bulkSelectedCount": "已选 {{count}}",
@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "重置为原始",
             "resetToast": "更改已重置。",
-            "resetPendingToast": "已重置。原始内容将在下次同步时恢复。"
+            "resetPendingToast": "已重置。原始内容将在下次同步时恢复。",
+            "readOnlySource": "来自只读的订阅日历。在此所做的更改仅保留在 Yuvomi 中。",
+            "editedHere": "此日程已在 Yuvomi 中更改。"
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "搜索图标",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "置顶（显示在仪表板）",
         "pinAction": "置顶",
         "unpinAction": "取消置顶",
+        "pinNamed": "置顶 {{name}}",
+        "unpinNamed": "取消置顶 {{name}}",
         "deleteLabel": "删除便签",
         "deleteConfirm": "确定删除便签？",
         "createdToast": "便签已创建",
@@ -5459,6 +5463,7 @@
             "logTitle": "服药记录",
             "personsLabel": "成员",
             "skip": "跳过",
+            "overdue": "已过时间",
             "takeNamed": "服用 {{name}}",
             "skipNamed": "跳过 {{name}}",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "增加",
         "bonusDebit": "扣除",
         "notEnoughPoints": "积分不足，无法兑换此奖品。",
+        "pointsToGo": "还差 {{points}}",
         "bonusPoints": "积分"
     },
     "datepicker": {

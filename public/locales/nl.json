@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Terugzetten naar origineel",
             "resetToast": "Wijzigingen teruggedraaid.",
-            "resetPendingToast": "Teruggezet. De oorspronkelijke tekst keert terug bij de volgende synchronisatie."
+            "resetPendingToast": "Teruggezet. De oorspronkelijke tekst keert terug bij de volgende synchronisatie.",
+            "readOnlySource": "Uit een geabonneerde agenda die alleen-lezen is. Wijzigingen hier blijven in Yuvomi.",
+            "editedHere": "Deze afspraak is in Yuvomi gewijzigd."
         },
         "iconLabel": "Pictogram",
         "iconSearchPlaceholder": "Pictogram zoeken",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "Vastpinnen (verschijnt op dashboard)",
         "pinAction": "Vastpinnen",
         "unpinAction": "Losmaken",
+        "pinNamed": "{{name}} vastpinnen",
+        "unpinNamed": "{{name}} losmaken",
         "deleteLabel": "Notitie verwijderen",
         "deleteConfirm": "Deze notitie echt verwijderen?",
         "createdToast": "Notitie aangemaakt",
@@ -5459,6 +5463,7 @@
             "logTitle": "Innamelogboek",
             "personsLabel": "Persoon",
             "skip": "Overslaan",
+            "overdue": "Te laat",
             "takeNamed": "{{name}} innemen",
             "skipNamed": "{{name}} overslaan",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Bijschrijven",
         "bonusDebit": "Aftrekken",
         "notEnoughPoints": "Niet genoeg punten voor deze beloning.",
+        "pointsToGo": "nog {{points}}",
         "bonusPoints": "Punten"
     },
     "datepicker": {

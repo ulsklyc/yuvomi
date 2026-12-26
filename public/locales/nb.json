@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Tilbakestill til original",
             "resetToast": "Endringer tilbakestilt.",
-            "resetPendingToast": "Tilbakestilt. Originalteksten kommer tilbake ved neste synkronisering."
+            "resetPendingToast": "Tilbakestilt. Originalteksten kommer tilbake ved neste synkronisering.",
+            "readOnlySource": "Fra en abonnert kalender som er skrivebeskyttet. Endringer her blir i Yuvomi.",
+            "editedHere": "Denne hendelsen er endret i Yuvomi."
         },
         "iconLabel": "Ikon",
         "iconSearchPlaceholder": "Søkeikon",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "Fest (vises på dashbordet)",
         "pinAction": "Fest",
         "unpinAction": "Avfest",
+        "pinNamed": "Fest {{name}}",
+        "unpinNamed": "Løsne {{name}}",
         "deleteLabel": "Slett notat",
         "deleteConfirm": "Vil du virkelig slette dette notatet?",
         "createdToast": "Notat opprettet",
@@ -5459,6 +5463,7 @@
             "logTitle": "Inntakslogg",
             "personsLabel": "Person",
             "skip": "Hopp over",
+            "overdue": "Forsinket",
             "takeNamed": "Ta {{name}}",
             "skipNamed": "Hopp over {{name}}",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Legg til",
         "bonusDebit": "Trekk fra",
         "notEnoughPoints": "Ikke nok poeng til denne belønningen.",
+        "pointsToGo": "{{points}} igjen",
         "bonusPoints": "Poeng"
     },
     "datepicker": {

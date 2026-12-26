@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "{{count}} görevi sil",
         "bulkDeleteLabel_one": "{{count}} görevi sil",
         "bulkDeleted": "Görevler silindi.",
-        "bulkMarkDone": "Tamamlandı",
+        "bulkMarkDone": "Tamamla",
         "bulkMarkOpen": "Açık",
         "bulkSelect": "Çoklu seçim",
         "bulkSelectedCount": "{{count}} seçili",
@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Orijinale sıfırla",
             "resetToast": "Değişiklikler sıfırlandı.",
-            "resetPendingToast": "Sıfırlandı. Özgün metin bir sonraki eşitlemede geri gelir."
+            "resetPendingToast": "Sıfırlandı. Özgün metin bir sonraki eşitlemede geri gelir.",
+            "readOnlySource": "Salt okunur, abone olunan bir takvimden. Burada yapılan değişiklikler Yuvomi'de kalır.",
+            "editedHere": "Bu etkinlik Yuvomi'de değiştirildi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Simge ara",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "Sabitle (gösterge panelinde görünür)",
         "pinAction": "Sabitle",
         "unpinAction": "Sabitlemeyi kaldır",
+        "pinNamed": "{{name}} notunu sabitle",
+        "unpinNamed": "{{name}} sabitlemesini kaldır",
         "deleteLabel": "Notu sil",
         "deleteConfirm": "Bu not silinsin mi?",
         "createdToast": "Not oluşturuldu",
@@ -5459,6 +5463,7 @@
             "logTitle": "Alım kaydı",
             "personsLabel": "Kişi",
             "skip": "Atla",
+            "overdue": "Gecikti",
             "takeNamed": "{{name}} al",
             "skipNamed": "{{name}} atla",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Ekle",
         "bonusDebit": "Düş",
         "notEnoughPoints": "Bu ödül için yeterli puan yok.",
+        "pointsToGo": "{{points}} eksik",
         "bonusPoints": "Puanlar"
     },
     "datepicker": {

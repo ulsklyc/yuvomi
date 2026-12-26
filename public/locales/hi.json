@@ -600,7 +600,7 @@
         "bulkDeleteLabel": "{{count}} कार्य हटाएँ",
         "bulkDeleteLabel_one": "{{count}} कार्य हटाएँ",
         "bulkDeleted": "कार्य हटाए गए।",
-        "bulkMarkDone": "पूर्ण",
+        "bulkMarkDone": "पूर्ण करें",
         "bulkMarkOpen": "खुला",
         "bulkSelect": "बहु-चयन",
         "bulkSelectedCount": "{{count}} चयनित",
@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "मूल पर वापस जाएं",
             "resetToast": "परिवर्तन रीसेट हो गए।",
-            "resetPendingToast": "रीसेट हो गया। अगली सिंक के साथ मूल पाठ वापस आएगा।"
+            "resetPendingToast": "रीसेट हो गया। अगली सिंक के साथ मूल पाठ वापस आएगा।",
+            "readOnlySource": "सदस्यता वाले, केवल पढ़ने योग्य कैलेंडर से। यहाँ किए गए बदलाव Yuvomi में ही रहते हैं।",
+            "editedHere": "यह इवेंट Yuvomi में बदला गया है।"
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "आइकन खोजें",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "पिन करें (डैशबोर्ड पर दिखाई देगा)",
         "pinAction": "पिन करें",
         "unpinAction": "अनपिन करें",
+        "pinNamed": "{{name}} पिन करें",
+        "unpinNamed": "{{name}} अनपिन करें",
         "deleteLabel": "नोट हटाएं",
         "deleteConfirm": "नोट हटाएं?",
         "createdToast": "नोट बनाया गया",
@@ -5459,6 +5463,7 @@
             "logTitle": "सेवन लॉग",
             "personsLabel": "व्यक्ति",
             "skip": "छोड़ें",
+            "overdue": "समय बीत गया",
             "takeNamed": "{{name}} लें",
             "skipNamed": "{{name}} छोड़ें",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "जोड़ें",
         "bonusDebit": "घटाएँ",
         "notEnoughPoints": "इस इनाम के लिए पर्याप्त अंक नहीं हैं।",
+        "pointsToGo": "{{points}} और चाहिए",
         "bonusPoints": "अंक"
     },
     "datepicker": {

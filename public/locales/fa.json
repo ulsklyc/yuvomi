@@ -604,7 +604,7 @@
         "bulkSelect": "انتخاب چندگانه",
         "selectTaskNamed": "انتخاب {{title}}",
         "bulkSelectedCount": "{{count}} انتخاب‌شده",
-        "bulkMarkDone": "انجام‌شده",
+        "bulkMarkDone": "علامت‌گذاری انجام‌شده",
         "bulkMarkOpen": "باز",
         "bulkArchive": "بایگانی",
         "bulkDelete": "حذف",
@@ -1108,7 +1108,9 @@
         "ics": {
             "reset": "بازگرداندن به حالت اصلی",
             "resetToast": "تغییرات بازنشانی شد.",
-            "resetPendingToast": "بازنشانی شد. متن اصلی با همگام‌سازی بعدی برمی‌گردد."
+            "resetPendingToast": "بازنشانی شد. متن اصلی با همگام‌سازی بعدی برمی‌گردد.",
+            "readOnlySource": "از یک تقویم اشتراکی فقط‌خواندنی. تغییرات اینجا در Yuvomi می‌مانند.",
+            "editedHere": "این رویداد در Yuvomi تغییر کرده است."
         },
         "iconLabel": "نماد",
         "iconSearchPlaceholder": "جستجوی نماد",
@@ -1373,6 +1375,8 @@
         "pinnedLabel": "سنجاق کردن (در داشبورد نمایش داده می‌شود)",
         "pinAction": "سنجاق کردن",
         "unpinAction": "برداشتن سنجاق",
+        "pinNamed": "سنجاق کردن {{name}}",
+        "unpinNamed": "برداشتن سنجاق {{name}}",
         "deleteLabel": "حذف یادداشت",
         "deleteConfirm": "آیا واقعاً یادداشت حذف شود؟",
         "createdToast": "یادداشت ایجاد شد",
@@ -5459,6 +5463,7 @@
             "logTitle": "گزارش مصرف",
             "personsLabel": "شخص",
             "skip": "رد کردن",
+            "overdue": "دیر شده",
             "takeNamed": "مصرف {{name}}",
             "skipNamed": "رد کردن {{name}}",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "افزودن",
         "bonusDebit": "کسر کردن",
         "notEnoughPoints": "امتیاز کافی برای این جایزه وجود ندارد.",
+        "pointsToGo": "{{points}} باقی مانده",
         "bonusPoints": "امتیازها"
     },
     "datepicker": {

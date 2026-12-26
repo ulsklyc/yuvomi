@@ -604,7 +604,7 @@
         "bulkSelect": "Mehrfachauswahl",
         "selectTaskNamed": "{{title}} auswählen",
         "bulkSelectedCount": "{{count}} ausgewählt",
-        "bulkMarkDone": "Erledigt",
+        "bulkMarkDone": "Erledigen",
         "bulkMarkOpen": "Offen",
         "bulkArchive": "Archivieren",
         "bulkDelete": "Löschen",
@@ -1108,7 +1108,9 @@
         "ics": {
             "reset": "Auf Original zurücksetzen",
             "resetToast": "Änderungen zurückgesetzt.",
-            "resetPendingToast": "Zurückgesetzt. Der Originaltext kommt erst mit dem nächsten Abgleich zurück."
+            "resetPendingToast": "Zurückgesetzt. Der Originaltext kommt erst mit dem nächsten Abgleich zurück.",
+            "readOnlySource": "Aus einem abonnierten Kalender, der nur gelesen werden kann. Änderungen hier bleiben in Yuvomi.",
+            "editedHere": "Dieser Termin wurde in Yuvomi geändert."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Icon suchen",
@@ -1373,6 +1375,8 @@
         "pinnedLabel": "Anpinnen (erscheint auf der Übersicht)",
         "pinAction": "Anpinnen",
         "unpinAction": "Anpinnen aufheben",
+        "pinNamed": "{{name}} anpinnen",
+        "unpinNamed": "{{name}} nicht mehr anpinnen",
         "deleteLabel": "Notiz löschen",
         "deleteConfirm": "Notiz wirklich löschen?",
         "createdToast": "Notiz erstellt",
@@ -5459,6 +5463,7 @@
             "logTitle": "Einnahmeprotokoll",
             "personsLabel": "Person",
             "skip": "Überspringen",
+            "overdue": "Überfällig",
             "takeNamed": "{{name}} einnehmen",
             "skipNamed": "{{name}} überspringen",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Gutschreiben",
         "bonusDebit": "Abziehen",
         "notEnoughPoints": "Der Punktestand reicht für diese Prämie nicht.",
+        "pointsToGo": "noch {{points}}",
         "bonusPoints": "Punkte"
     },
     "datepicker": {

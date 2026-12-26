@@ -744,7 +744,7 @@
         "bulkDeleteLabel_two": "حذف مهمتين",
         "bulkDeleteLabel_many": "حذف {{count}} مهمة",
         "bulkDeleted": "تم حذف المهام.",
-        "bulkMarkDone": "منجز",
+        "bulkMarkDone": "تمييز كمنجزة",
         "bulkMarkOpen": "مفتوح",
         "bulkSelect": "تحديد متعدد",
         "bulkSelectedCount": "المحدد: {{count}}",
@@ -1314,7 +1314,9 @@
         "ics": {
             "reset": "إعادة التعيين للأصل",
             "resetToast": "تم إعادة تعيين التغييرات.",
-            "resetPendingToast": "أُعيد الضبط. يعود النص الأصلي مع المزامنة التالية."
+            "resetPendingToast": "أُعيد الضبط. يعود النص الأصلي مع المزامنة التالية.",
+            "readOnlySource": "من تقويم مشترَك به للقراءة فقط. التغييرات هنا تبقى في Yuvomi.",
+            "editedHere": "تم تعديل هذا الحدث في Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "البحث عن أيقونة",
@@ -1604,6 +1606,8 @@
         "pinnedLabel": "تثبيت (يظهر على لوحة التحكم)",
         "pinAction": "تثبيت",
         "unpinAction": "إلغاء التثبيت",
+        "pinNamed": "تثبيت {{name}}",
+        "unpinNamed": "إلغاء تثبيت {{name}}",
         "deleteLabel": "حذف الملاحظة",
         "deleteConfirm": "هل تريد حذف الملاحظة؟",
         "createdToast": "تم إنشاء الملاحظة",
@@ -5865,6 +5869,7 @@
             "logTitle": "سجل التناول",
             "personsLabel": "الشخص",
             "skip": "تخطّي",
+            "overdue": "متأخرة",
             "takeNamed": "تناول {{name}}",
             "skipNamed": "تخطّي {{name}}",
             "dueToday": {
@@ -7018,6 +7023,7 @@
         "bonusCredit": "إضافة",
         "bonusDebit": "خصم",
         "notEnoughPoints": "لا توجد نقاط كافية لهذه الجائزة.",
+        "pointsToGo": "يتبقى {{points}}",
         "bonusPoints": "النقاط"
     },
     "datepicker": {

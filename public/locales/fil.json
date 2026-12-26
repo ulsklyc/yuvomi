@@ -1108,7 +1108,9 @@
         "ics": {
             "reset": "Ibalik sa orihinal",
             "resetToast": "Na-reset ang mga pagbabago.",
-            "resetPendingToast": "Naibalik. Babalik ang orihinal na teksto sa susunod na pag-sync."
+            "resetPendingToast": "Naibalik. Babalik ang orihinal na teksto sa susunod na pag-sync.",
+            "readOnlySource": "Mula sa naka-subscribe na kalendaryong read-only. Ang mga pagbabago rito ay mananatili sa Yuvomi.",
+            "editedHere": "Binago ang event na ito sa Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Maghanap ng icon",
@@ -1373,6 +1375,8 @@
         "pinnedLabel": "I-pin (lalabas sa dashboard)",
         "pinAction": "I-pin",
         "unpinAction": "I-unpin",
+        "pinNamed": "I-pin ang {{name}}",
+        "unpinNamed": "I-unpin ang {{name}}",
         "deleteLabel": "Tanggalin ang tala",
         "deleteConfirm": "Talagang tanggalin ang talang ito?",
         "createdToast": "Nagawa ang tala",
@@ -5459,6 +5463,7 @@
             "logTitle": "Talaan ng pag-inom",
             "personsLabel": "Tao",
             "skip": "Laktawan",
+            "overdue": "Lampas sa oras",
             "takeNamed": "Inumin ang {{name}}",
             "skipNamed": "Laktawan ang {{name}}",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Idagdag",
         "bonusDebit": "Ibawas",
         "notEnoughPoints": "Kulang ang puntos para sa gantimpalang ito.",
+        "pointsToGo": "{{points}} pa",
         "bonusPoints": "Mga Puntos"
     },
     "datepicker": {

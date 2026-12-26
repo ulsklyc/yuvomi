@@ -1236,7 +1236,9 @@
         "ics": {
             "reset": "Скинути до оригіналу",
             "resetToast": "Зміни скинуто.",
-            "resetPendingToast": "Скинуто. Вихідний текст повернеться під час наступної синхронізації."
+            "resetPendingToast": "Скинуто. Вихідний текст повернеться під час наступної синхронізації.",
+            "readOnlySource": "З календаря за підпискою, доступного лише для читання. Зміни тут залишаються в Yuvomi.",
+            "editedHere": "Цю подію змінено в Yuvomi."
         },
         "iconLabel": "Значок",
         "iconSearchPlaceholder": "Пошук іконки",
@@ -1520,6 +1522,8 @@
         "pinnedLabel": "Закріпити (відображатиметься на огляді)",
         "pinAction": "Закріпити",
         "unpinAction": "Відкріпити",
+        "pinNamed": "Закріпити: {{name}}",
+        "unpinNamed": "Відкріпити: {{name}}",
         "deleteLabel": "Видалити нотатку",
         "deleteConfirm": "Справді видалити цю нотатку?",
         "createdToast": "Нотатку створено",
@@ -5729,6 +5733,7 @@
             "logTitle": "Журнал прийому",
             "personsLabel": "Людина",
             "skip": "Пропустити",
+            "overdue": "Час минув",
             "takeNamed": "Прийняти {{name}}",
             "skipNamed": "Пропустити {{name}}",
             "dueToday": {
@@ -6868,6 +6873,7 @@
         "bonusCredit": "Нарахувати",
         "bonusDebit": "Списати",
         "notEnoughPoints": "Недостатньо балів для цієї нагороди.",
+        "pointsToGo": "ще {{points}}",
         "bonusPoints": "Бали"
     },
     "datepicker": {

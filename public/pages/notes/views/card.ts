@@ -36,7 +36,7 @@ import type { Note } from '../types.ts';
 export function pinMarkup(note: Note) {
   if (mayChange(note)) {
     return html`<button class="note-card__pin" data-action="pin" data-id="${note.id}"
-              aria-label="${note.pinned ? t('notes.unpinAction') : t('notes.pinAction')}">
+              aria-label="${t(note.pinned ? 'notes.unpinNamed' : 'notes.pinNamed', { name: noteName(note) })}">
         <i data-lucide="pin" aria-hidden="true"></i>
       </button>`;
   }

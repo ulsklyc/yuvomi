@@ -696,7 +696,7 @@
         "bulkDeleteLabel_few": "Удалить {{count}} задачи",
         "bulkDeleteLabel_many": "Удалить задачи ({{count}})",
         "bulkDeleted": "Задачи удалены.",
-        "bulkMarkDone": "Выполнено",
+        "bulkMarkDone": "Отметить выполненными",
         "bulkMarkOpen": "Открыто",
         "bulkSelect": "Множественный выбор",
         "bulkSelectedCount": "Выбрано: {{count}}",
@@ -1236,7 +1236,9 @@
         "ics": {
             "reset": "Сбросить к исходному",
             "resetToast": "Изменения сброшены.",
-            "resetPendingToast": "Сброшено. Исходный текст вернётся при следующей синхронизации."
+            "resetPendingToast": "Сброшено. Исходный текст вернётся при следующей синхронизации.",
+            "readOnlySource": "Из календаря по подписке, доступного только для чтения. Изменения здесь остаются в Yuvomi.",
+            "editedHere": "Это событие изменено в Yuvomi."
         },
         "iconLabel": "Иконка",
         "iconSearchPlaceholder": "Поиск иконки",
@@ -1520,6 +1522,8 @@
         "pinnedLabel": "Закрепить (отображается в обзоре)",
         "pinAction": "Закрепить",
         "unpinAction": "Открепить",
+        "pinNamed": "Закрепить: {{name}}",
+        "unpinNamed": "Открепить: {{name}}",
         "deleteLabel": "Удалить заметку",
         "deleteConfirm": "Удалить эту заметку?",
         "createdToast": "Заметка создана",
@@ -5729,6 +5733,7 @@
             "logTitle": "Журнал приёма",
             "personsLabel": "Человек",
             "skip": "Пропустить",
+            "overdue": "Время прошло",
             "takeNamed": "Принять {{name}}",
             "skipNamed": "Пропустить {{name}}",
             "dueToday": {
@@ -6868,6 +6873,7 @@
         "bonusCredit": "Начислить",
         "bonusDebit": "Списать",
         "notEnoughPoints": "Недостаточно баллов для этой награды.",
+        "pointsToGo": "ещё {{points}}",
         "bonusPoints": "Баллы"
     },
     "datepicker": {

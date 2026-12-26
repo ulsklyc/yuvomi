@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Reset to original",
             "resetToast": "Changes reset.",
-            "resetPendingToast": "Reset. The original text returns with the next sync."
+            "resetPendingToast": "Reset. The original text returns with the next sync.",
+            "readOnlySource": "From a subscribed calendar that is read-only. Changes made here stay in Yuvomi.",
+            "editedHere": "This event was changed in Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Search icon",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "Pin (appears on dashboard)",
         "pinAction": "Pin",
         "unpinAction": "Unpin",
+        "pinNamed": "Pin {{name}}",
+        "unpinNamed": "Unpin {{name}}",
         "deleteLabel": "Delete note",
         "deleteConfirm": "Really delete this note?",
         "createdToast": "Note created",
@@ -5459,6 +5463,7 @@
             "logTitle": "Intake log",
             "personsLabel": "Person",
             "skip": "Skip",
+            "overdue": "Overdue",
             "takeNamed": "Take {{name}}",
             "skipNamed": "Skip {{name}}",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Credit",
         "bonusDebit": "Deduct",
         "notEnoughPoints": "Not enough points for this reward.",
+        "pointsToGo": "{{points}} to go",
         "bonusPoints": "Points"
     },
     "datepicker": {

@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
   sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
   to skip the code. Signing in with a password and changing your passkeys ask for it as before.
+- **Overdue doses, rewards out of reach and the bulk action say what they are** (#1503). A planned
+  dose whose time has passed is marked as overdue, in the medication list and in the overview. When
+  redeeming, a reward that costs too much cannot be picked and says how many points are missing. The
+  bulk action for tasks is named after what it does, no longer like the state "Done".
+- **The document viewer no longer explains unasked why sharing is not possible** (#1511). The reason
+  is the tooltip of "Download", and on a phone it stands behind the category button.
+- **An event from a subscribed calendar says so** (#2424): its source is read-only, changes made here
+  stay in Yuvomi, and whether it was changed here. Both stand in the event view and in its dialog.
 
 ### Fixed
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific
@@ -49,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Four warnings are easier to read in the light theme.** The overlapping-shifts note in the calendar
   header, "Exchange rates unavailable" in Subscriptions, the reorder note on the Health tile and the
   Caps Lock note at sign-in use a darker warning tone.
+- **The pin of a note names its note for screen readers** (#1506).
+- **More refusals show a translated sentence instead of the server's English one** (#1669): changing
+  someone else's event series, deleting a household member's contact, taking back someone else's
+  reward decision, and fasting without the right to it.
 
 ## [2.102.0] - 2026-12-26
 

@@ -696,7 +696,7 @@
         "bulkSelect": "Wybór wielokrotny",
         "selectTaskNamed": "Zaznacz: {{title}}",
         "bulkSelectedCount": "{{count}} zaznaczonych",
-        "bulkMarkDone": "Zrobione",
+        "bulkMarkDone": "Oznacz jako zrobione",
         "bulkMarkOpen": "Otwarte",
         "bulkArchive": "Archiwizuj",
         "bulkDelete": "Usuń",
@@ -1264,7 +1264,9 @@
         "ics": {
             "reset": "Przywróć oryginał",
             "resetToast": "Zmiany zostały cofnięte.",
-            "resetPendingToast": "Przywrócono. Oryginalny tekst wróci przy następnej synchronizacji."
+            "resetPendingToast": "Przywrócono. Oryginalny tekst wróci przy następnej synchronizacji.",
+            "readOnlySource": "Z subskrybowanego kalendarza tylko do odczytu. Zmiany wprowadzone tutaj pozostają w Yuvomi.",
+            "editedHere": "To wydarzenie zostało zmienione w Yuvomi."
         },
         "iconLabel": "Ikona",
         "iconSearchPlaceholder": "Szukaj ikony",
@@ -1539,6 +1541,8 @@
         "pinnedLabel": "Przypnij (widoczne na pulpicie)",
         "pinAction": "Przypnij",
         "unpinAction": "Odepnij",
+        "pinNamed": "Przypnij: {{name}}",
+        "unpinNamed": "Odepnij: {{name}}",
         "deleteLabel": "Usuń notatkę",
         "deleteConfirm": "Naprawdę usunąć notatkę?",
         "createdToast": "Notatka utworzona",
@@ -5729,6 +5733,7 @@
             "logTitle": "Dziennik przyjmowania",
             "personsLabel": "Osoba",
             "skip": "Pomiń",
+            "overdue": "Po czasie",
             "takeNamed": "Przyjmij {{name}}",
             "skipNamed": "Pomiń {{name}}",
             "dueToday": {
@@ -6868,6 +6873,7 @@
         "bonusCredit": "Dodaj",
         "bonusDebit": "Odejmij",
         "notEnoughPoints": "Za mało punktów na tę nagrodę.",
+        "pointsToGo": "jeszcze {{points}}",
         "bonusPoints": "Punkty"
     },
     "datepicker": {

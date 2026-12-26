@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Đặt lại về ban đầu",
             "resetToast": "Các thay đổi đã được đặt lại.",
-            "resetPendingToast": "Đã đặt lại. Nội dung gốc sẽ trở lại ở lần đồng bộ tiếp theo."
+            "resetPendingToast": "Đã đặt lại. Nội dung gốc sẽ trở lại ở lần đồng bộ tiếp theo.",
+            "readOnlySource": "Từ lịch đăng ký chỉ đọc. Các thay đổi tại đây chỉ lưu trong Yuvomi.",
+            "editedHere": "Sự kiện này đã được thay đổi trong Yuvomi."
         },
         "iconLabel": "Biểu tượng",
         "iconSearchPlaceholder": "Tìm kiếm biểu tượng",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "Ghim (hiển thị trên tổng quan)",
         "pinAction": "Ghim",
         "unpinAction": "Bỏ ghim",
+        "pinNamed": "Ghim {{name}}",
+        "unpinNamed": "Bỏ ghim {{name}}",
         "deleteLabel": "Xóa ghi chú",
         "deleteConfirm": "Thực sự xóa ghi chú này?",
         "createdToast": "Ghi chú đã tạo",
@@ -5459,6 +5463,7 @@
             "logTitle": "Nhật ký uống thuốc",
             "personsLabel": "Người",
             "skip": "Bỏ qua",
+            "overdue": "Quá giờ",
             "takeNamed": "Uống {{name}}",
             "skipNamed": "Bỏ qua {{name}}",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Cộng điểm",
         "bonusDebit": "Trừ điểm",
         "notEnoughPoints": "Không đủ điểm cho phần thưởng này.",
+        "pointsToGo": "còn thiếu {{points}}",
         "bonusPoints": "Điểm"
     },
     "datepicker": {

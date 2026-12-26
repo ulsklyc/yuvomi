@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Ripristina originale",
             "resetToast": "Modifiche ripristinate.",
-            "resetPendingToast": "Ripristinato. Il testo originale tornerà alla prossima sincronizzazione."
+            "resetPendingToast": "Ripristinato. Il testo originale tornerà alla prossima sincronizzazione.",
+            "readOnlySource": "Da un calendario in abbonamento di sola lettura. Le modifiche fatte qui restano in Yuvomi.",
+            "editedHere": "Questo evento è stato modificato in Yuvomi."
         },
         "iconLabel": "Icona",
         "iconSearchPlaceholder": "Cerca icona",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "Fissa (appare nella panoramica)",
         "pinAction": "Fissa",
         "unpinAction": "Sfissa",
+        "pinNamed": "Fissa {{name}}",
+        "unpinNamed": "Sblocca {{name}}",
         "deleteLabel": "Elimina nota",
         "deleteConfirm": "Eliminare davvero questa nota?",
         "createdToast": "Nota creata",
@@ -5459,6 +5463,7 @@
             "logTitle": "Registro assunzioni",
             "personsLabel": "Persona",
             "skip": "Salta",
+            "overdue": "In ritardo",
             "takeNamed": "Prendi {{name}}",
             "skipNamed": "Salta {{name}}",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Accredita",
         "bonusDebit": "Detrai",
         "notEnoughPoints": "Punti insufficienti per questo premio.",
+        "pointsToGo": "ancora {{points}}",
         "bonusPoints": "Punti"
     },
     "datepicker": {

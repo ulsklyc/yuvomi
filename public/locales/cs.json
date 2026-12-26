@@ -1161,7 +1161,9 @@
         "ics": {
             "reset": "Obnovit původní",
             "resetToast": "Změny byly vráceny.",
-            "resetPendingToast": "Vráceno. Původní text se vrátí až při příští synchronizaci."
+            "resetPendingToast": "Vráceno. Původní text se vrátí až při příští synchronizaci.",
+            "readOnlySource": "Z odebíraného kalendáře, který je jen pro čtení. Změny zde zůstávají v Yuvomi.",
+            "editedHere": "Tato událost byla v Yuvomi změněna."
         },
         "iconLabel": "Ikona",
         "iconSearchPlaceholder": "Hledat ikonu",
@@ -1440,6 +1442,8 @@
         "pinnedLabel": "Připnout (zobrazí se na přehledu)",
         "pinAction": "Připnout",
         "unpinAction": "Odpnout",
+        "pinNamed": "Připnout: {{name}}",
+        "unpinNamed": "Odepnout: {{name}}",
         "deleteLabel": "Smazat poznámku",
         "deleteConfirm": "Opravdu smazat tuto poznámku?",
         "createdToast": "Poznámka vytvořena",
@@ -5600,6 +5604,7 @@
             "logTitle": "Protokol užívání",
             "personsLabel": "Osoba",
             "skip": "Přeskočit",
+            "overdue": "Po termínu",
             "takeNamed": "Užít {{name}}",
             "skipNamed": "Přeskočit {{name}}",
             "dueToday": {
@@ -6727,6 +6732,7 @@
         "bonusCredit": "Připsat",
         "bonusDebit": "Odečíst",
         "notEnoughPoints": "Na tuto odměnu není dost bodů.",
+        "pointsToGo": "ještě {{points}}",
         "bonusPoints": "Body"
     },
     "datepicker": {

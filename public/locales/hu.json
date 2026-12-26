@@ -1080,7 +1080,9 @@
         "ics": {
             "reset": "Visszaállítás az eredetire",
             "resetToast": "Változtatások visszaállítva.",
-            "resetPendingToast": "Visszaállítva. Az eredeti szöveg a következő szinkronnal tér vissza."
+            "resetPendingToast": "Visszaállítva. Az eredeti szöveg a következő szinkronnal tér vissza.",
+            "readOnlySource": "Egy csak olvasható, előfizetett naptárból származik. Az itteni módosítások a Yuvomiban maradnak.",
+            "editedHere": "Ezt az eseményt a Yuvomiban módosították."
         },
         "iconLabel": "Ikon",
         "iconSearchPlaceholder": "Ikon keresése",
@@ -1354,6 +1356,8 @@
         "pinnedLabel": "Kitűzés (megjelenik a műszerfalon)",
         "pinAction": "Kitűzés",
         "unpinAction": "Eltávolítás",
+        "pinNamed": "{{name}} kitűzése",
+        "unpinNamed": "{{name}} kitűzésének megszüntetése",
         "deleteLabel": "Jegyzet törlése",
         "deleteConfirm": "Valóban törölni szeretné ezt a jegyzetet?",
         "createdToast": "Jegyzet létrehozva",
@@ -5459,6 +5463,7 @@
             "logTitle": "Bevételi napló",
             "personsLabel": "Személy",
             "skip": "Kihagyás",
+            "overdue": "Késik",
             "takeNamed": "{{name}} bevétele",
             "skipNamed": "{{name}} kihagyása",
             "dueToday": {
@@ -6572,6 +6577,7 @@
         "bonusCredit": "Jóváír",
         "bonusDebit": "Levon",
         "notEnoughPoints": "Nincs elég pont ehhez a jutalomhoz.",
+        "pointsToGo": "még {{points}}",
         "bonusPoints": "Pontok"
     },
     "datepicker": {
