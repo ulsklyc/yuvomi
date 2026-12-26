@@ -709,6 +709,13 @@ test('Tabellensuche: more words than one SQL expression holds still answer', () 
   assert(runTableSearch(db, words, Number(uid)).recipes.length === runTableSearch(db, 'milch', Number(uid)).recipes.length);
 });
 
+test('Tabellensuche: a query with more words than one SQL expression holds still answers', () => {
+  const titles = (/** @type {string} */ q) => JSON.stringify(runTableSearch(full, q, fa).budget.map((b) => b.title));
+  assert(titles('zahnarzt') !== '[]', 'the one word finds entries');
+  assert(titles(Array(1200).fill('zahnarzt').join(' ')) === titles('zahnarzt'), 'repeated: the same entries');
+  assert(titles(`${Array(40).fill('zahnarzt').join(' ')} nirgends`) === '[]', 'a word past the narrowing still counts');
+});
+
 test('Tabellensuche deckelt bei SEARCH_LIMIT je Trefferart', () => {
   const ins = full.prepare('INSERT INTO pantry_items (name) VALUES (?)');
   for (let i = 0; i < 8; i++) ins.run(`Dosentomaten ${i}`);
