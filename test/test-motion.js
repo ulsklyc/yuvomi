@@ -32,13 +32,14 @@
  */
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { componentSource, pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -2054,7 +2055,7 @@ test('R18: jeder Abhak-Handler quittiert selbst - die Zeilen-Auffrischung nicht'
   assert.match(tasks, /const settled = acknowledgeCheck\(target, \{ checked: subtaskDone \}\);[\s\S]{0,200}await toggleSubtaskStatus\(id, target\.dataset\.status\);\s*await settled;/, 'Teilaufgabe ebenso');
   assert.match(pageSource('housekeeping'), /const settled = acknowledgeCheck\(button, \{ checked: true \}\);/);
   assert.match(pageSource('notes'), /paintCheck\(noteId, line, checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Notiz-Checkliste: am angetippten Kasten, nicht an jeder Ansicht');
-  assert.match(componentSource('task-detail'), /paint\(checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Checkliste in der Aufgabenbeschreibung');
+  // Die Checkliste in der Aufgabenbeschreibung quittiert im Tipp: test:task-detail-finish.
   // Der alte Warter hing an `animationend` - das feuert die Web Animations API nicht.
   for (const file of appSources({ dirs: ['utils'] })) assert.doesNotMatch(publicSource(file), /export function animationSettled/, file);
 });
@@ -2086,7 +2087,7 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
   // btnSuccess bleibt als Baustein fuer Formulare, die OFFEN bleiben.
   // Since phase 4, B3 it lives in form-feedback.ts; modal.js re-exports it.
   assert.match(publicSource('components/form-feedback.ts'), /export function btnSuccess\(/);
-  assert.match(publicSource('components/modal.js'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
+  assert.match(publicSource('components/modal/index.ts'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
 });
 
 // --------------------------------------------------------------------------
@@ -2167,15 +2168,16 @@ function hoverRules() {
   return out;
 }
 
-function pressRule() {
-  return [...eachRule(css('list-row.css'))].find((r) => /^:is\(/.test(r.selector.trim()) && /:active/.test(r.selector) && /--duration-2xs/.test(r.body));
+/** The press rule stands twice, once per layer of its rows; test:layer-pairs holds both blocks equal. */
+function pressRules() {
+  return [...eachRule(css('list-row.css'))].filter((r) => /^:is\(/.test(r.selector.trim()) && /:active/.test(r.selector) && /--duration-2xs/.test(r.body));
 }
+const pressRule = () => pressRules()[0];
 
 test('R18: geteilte Zeilen und Karten tragen Hover nur unter (hover: hover) und quittieren den Druck', () => {
   const hovers = hoverRules();
-  const press = pressRule();
-  assert.ok(press, 'der Press-Baustein in list-row.css fehlt');
-  const pressSelectors = selectorList(press.selector.trim().replace(/^:is\(/, '').replace(/\):active[\s\S]*$/, ''));
+  assert.ok(pressRule(), 'der Press-Baustein in list-row.css fehlt');
+  const pressSelectors = pressRules().flatMap((r) => selectorList(r.selector.trim().replace(/^:is\(/, '').replace(/\):active[\s\S]*$/, '')));
   const failures = [];
   for (const [base, via] of SHARED_PRESSABLE) {
     const own = hovers.filter((h) => h.selectors.includes(`${base}:hover`));
@@ -2632,16 +2634,7 @@ test('R18: das Detail-Popover hat einen Ausgang - in der Grammatik des Popover-M
   const enter = ruleBodies('detail-view.css', '.detail-popover').join(';');
   assert.match(enter, /animation:\s*detail-pane-enter var\(--duration-sm\) var\(--ease-out\)/, 'Einfahrt (150ms) laenger als der Ausgang (120ms)');
   assert.match(ruleBodies('detail-view.css', '.detail-popover.detail-popover--closing').join(';'), /pointer-events:\s*none/, 'der Ausgang nimmt keinen Zeiger mehr');
-  // Der Ursprung kommt mit der Position aus JS - die Karte waechst vom Anker aus.
-  const dv = publicSource('components/detail-view.ts');
-  assert.match(dv, /popover\.style\.transformOrigin = /);
-  // Schliessen: Zustand sofort (Marker, Fokus, onClose), der Knoten geht nach dem Ausgang.
-  const close = dv.slice(dv.indexOf('export function closeDetailView('), dv.indexOf('export function closeDetailView(') + 1800);
-  assert.match(close, /leavePopover\(el\);/);
-  assert.doesNotMatch(stripComments(close), /^\s*el\.remove\(\);/m, 'ein sofortiges remove() schnitte den Ausgang ab');
-  const leave = dv.slice(dv.indexOf('function leavePopover('), dv.indexOf('function leavePopover(') + 900);
-  assert.match(leave, /el\.removeAttribute\('id'\);/, 'die Kennung ist sofort frei - das naechste Popover traegt sie');
-  assert.match(leave, /setTimeout\(\(\) => el\.remove\(\), durationToken\('--duration-xs', 120\) \+ 40\);/);
+  // Ursprung und Ausgang des Knotens misst test:detail-view-browser.
 });
 
 test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Knopf', () => {
@@ -3236,10 +3229,11 @@ test('R23: Lade-Schimmer und Wisch-Hinweis lesen ihre Zeiten aus Tokens', () => 
  * wie der Backdrop des Mehr-Blatts.
  */
 test('Dialog-Blatt #1801: der Grund ist ein eigener Knoten unter der Tafel, seine Deckkraft folgt dem Zug', () => {
-  const modal = stripComments(publicSource('components/modal.js'));
+  const modal = stripComments(publicSource('components/modal/dialog.ts'));
   assert.match(modal, /<dialog class="modal-overlay"[^>]*>\s*<div class="modal-overlay__scrim" aria-hidden="true"><\/div>\s*<div class="modal-panel/,
     'der Grund steht als erstes Kind VOR der Tafel - kein Pseudo-Element, nicht ihr Elternknoten');
-  const wire = modal.slice(modal.indexOf('function _wireSheetSwipe('), modal.indexOf('function _awaitOverlayRemoval('));
+  assert.ok(modal.includes('function _wireSheetSwipe('));
+  const wire = modal.slice(modal.indexOf('function _wireSheetSwipe('));
   assert.match(wire, /dim: \(\) => [\s\S]{0,80}\.modal-overlay__scrim/, 'das Dialog-Blatt reicht seinen Grund an die Geste durch');
 
   const scrim = ruleBodies('layout.css', '.modal-overlay__scrim').join(';');
@@ -3260,8 +3254,9 @@ test('Dialog-Blatt #1801: der Grund ist ein eigener Knoten unter der Tafel, sein
   for (const sel of ['dialog.modal-overlay', 'dialog.modal-overlay.modal-overlay--closing']) {
     assert.match(ruleBodies('layout.css', sel).join(';'), /animation:\s*none/, `${sel}: keine Blende am Elternknoten des Grunds`);
   }
-  const reduced = stripComments(publicSource('components/modal.js'));
-  const fade = reduced.slice(reduced.indexOf('function _fade('), reduced.indexOf('function _onCancel('));
+  const reduced = stripComments(publicSource('components/modal/top-layer.ts'));
+  assert.ok(reduced.includes('function _fade('));
+  const fade = reduced.slice(reduced.indexOf('function _fade('));
   assert.match(fade, /\.modal-overlay__scrim/, 'unter reduzierter Bewegung blenden Grund und Tafel, nicht der Dialog');
   assert.match(fade, /\.modal-panel/);
   assert.doesNotMatch(fade, /overlay\.animate\(/, 'kein _fade auf dem ganzen Dialog');

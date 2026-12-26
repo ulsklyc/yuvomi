@@ -176,7 +176,7 @@ function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpe
         return {
           id, route, icon: widgetIcon('rewards'), label: t('nav.rewards'),
           value: t('dashboard.metricPoints', { count: Number(own.balance) || 0 }),
-          note: rewardGoalLabel(own.balance, r.catalog),
+          note: rewardGoalLabel(own.balance, r.catalog, own.goal_id),
         };
       }
       // Die Zahl offener Freigaben steht an GENAU EINER Stelle: im

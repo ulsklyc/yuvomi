@@ -77,27 +77,7 @@ type ThumbJob = {
   reject: (reason?: unknown) => void;
 };
 
-type PdfjsModule = {
-  GlobalWorkerOptions: { workerSrc: string };
-  PDFWorker: new () => PdfWorkerLike;
-  getDocument(options: {
-    data: ArrayBuffer;
-    worker: PdfWorkerLike;
-    isEvalSupported: boolean;
-    standardFontDataUrl: string;
-  }): { promise: Promise<PdfDocumentLike>; destroy(): Promise<unknown> };
-};
-
-type PdfWorkerLike = { destroy(): unknown };
-
-type PdfPageLike = {
-  getViewport(options: { scale: number }): { width: number; height: number };
-  render(params: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<unknown> };
-};
-
-type PdfDocumentLike = {
-  getPage(index: number): Promise<PdfPageLike>;
-};
+type PdfjsModule = typeof import('/vendor/pdfjs/pdf.min.mjs');
 
 /** Obergrenze je Datei. Darueber bleibt die Glyphe - kein Abruf. */
 export const THUMB_MAX_BYTES = 10 * 1024 * 1024;
@@ -328,7 +308,7 @@ function canvasOf(width: number, height: number): HTMLCanvasElement {
  */
 export function browserThumbRenderers(): { image: (blob: Blob) => Promise<string>; pdf: (data: ArrayBuffer) => Promise<string | null>; dispose: () => void } {
   let pdfjsPromise: Promise<PdfjsModule> | null = null;
-  let worker: PdfWorkerLike | null = null;
+  let worker: InstanceType<PdfjsModule['PDFWorker']> | null = null;
   let disposed = false;
 
   const loadPdfjs = (): Promise<PdfjsModule> => {

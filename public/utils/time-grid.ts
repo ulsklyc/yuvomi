@@ -23,6 +23,7 @@
  * Teilen seinen Namen wechselt, waere ein zweiter.
  */
 import { esc } from '/utils/html.ts';
+import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 import { formatTime } from '/i18n.js';
 
 interface GridRect {
@@ -58,7 +59,7 @@ interface DayHeadOptions {
   dayNum: string | number;
   isToday?: boolean;
   className?: string;
-  attrs?: Record<string, unknown>;
+  attrs?: Record<string, AttrValue>;
 }
 
 /** Der Name der Stundenhoehe (tokens.css). */
@@ -175,13 +176,6 @@ export function scrollGridToNow(scroll: GridPort | null | undefined, body: GridB
   });
 }
 
-function attrsHtml(attrs: Record<string, unknown> = {}): string {
-  return Object.entries(attrs)
-    .filter(([, value]) => value !== undefined && value !== null && value !== false)
-    .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
-    .join('');
-}
-
 /**
  * Der Kopf EINES Tages: Wochentag-Kuerzel und Ziffer nebeneinander, mittig,
  * die Ziffer des heutigen Tages im Akzentkreis.
@@ -249,6 +243,6 @@ export function timeGridHourLinesHtml(): string {
  * @param minutes  Minuten seit Mitternacht (Haushaltsuhr)
  * @param attrs
  */
-export function timeGridNowLineHtml(minutes: number, attrs: Record<string, unknown> = {}): string {
+export function timeGridNowLineHtml(minutes: number, attrs: Record<string, AttrValue> = {}): string {
   return `<div class="week-view__now-line"${attrsHtml({ 'aria-hidden': 'true', ...attrs })} style="top:${hourOffset(minutes)};"></div>`;
 }

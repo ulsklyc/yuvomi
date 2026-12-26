@@ -32,7 +32,8 @@
  * the state instead of drawing the page without its dialog. A step
  * `{ select, value }` chooses that option of a select, as a user does (`input` and
  * `change` follow); a value the select does not offer fails the state. A step
- * `{ fill, value }` puts the text into a field (`input` follows).
+ * `{ fill, value }` puts the text into a field (`input` follows). A state that names
+ * an element in `shows` fails when that element is missing after the last step.
  *
  * ICONS. The harness document does not load Lucide: a page draws its placeholders
  * (`<i data-lucide>`), and no master moves with the icon file. A state whose part asks
@@ -72,8 +73,8 @@
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
- * test/fixtures/page-computed-style/<page>/<state>.styles. The move of every
- * stylesheet into `@layer legacy` (D1) and each cut leave them unchanged.
+ * test/fixtures/page-computed-style/<page>/<state>.styles. Moving a rule to another
+ * cascade layer and cutting a stylesheet leave them unchanged.
  *
  * A NEW PAGE needs one file and its masters, nothing else: test/page-golden/<page>.js
  * with `order` (the next free number), `spec` (its states) and, if it reads rows of its
@@ -89,7 +90,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
@@ -97,6 +98,7 @@ import { openComponentPage, openAppPage } from './component-harness.js';
 import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_STABLE_MS, waitSettled, runningAnimations } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 import { PAGES, PAGE_DIR, parseShard, pagesOfShard } from './page-golden-pages.js';
+import { readFileSync } from './read-source.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -390,6 +392,11 @@ export async function drawState(spec, state, { systemFonts, styled = false, extr
       const missed = /** @type {string | null} */ (await page.evaluate(`(${takeStep.toString()})(${JSON.stringify(step)})`));
       assert.equal(missed, null, `the step ${JSON.stringify(step)} finds its element`);
       await settle();
+    }
+    // A step can find its button and still lead nowhere (the wall stands only on its own address):
+    // the master would then hold the page under a wrong name.
+    if (state.shows) {
+      assert.ok(await page.evaluate(`document.querySelector(${JSON.stringify(state.shows)}) !== null`), `the state shows ${state.shows}`);
     }
     const snapshot = styled
       ? `(${serializeComputedStyle.toString()})(${JSON.stringify(STYLE_PROPS)}, ${JSON.stringify(INHERITED_PROPS)})`
@@ -810,7 +817,7 @@ test('normaliser: a random id is named by its order, not by the stream it came f
       const styles = () => (${serializeComputedStyle.toString()})(['display'], []);
       const root = document.getElementById('component-root');
       const rid = () => 'more-' + Math.random().toString(36).slice(2, 9);
-      // As components/detail-view.ts draws its menu: a trigger and the panel it names.
+      // As components/detail-view/index.ts draws its menu: a trigger and the panel it names.
       const draw = (trigger, panel) => {
         const label = document.createElement('label');
         label.htmlFor = 'username';

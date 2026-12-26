@@ -7,33 +7,18 @@ import { dateText } from '/utils/date-format.ts';
 import { initials } from '/utils/initials.ts';
 import { todayKey as householdToday, addLocalDays } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
-import { nextRewardGoal } from '/utils/reward-goal.ts';
+import { goalTiles, rewardGoal } from '/utils/reward-goal.ts';
+import type { RewardCatalogItem } from '/utils/reward-goal.ts';
+import { rewardTiles } from '/utils/reward-tiles.ts';
 import { formatPoints } from '../format.ts';
 import { TILE_PARTS, fillMore, fillRows, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 import { lazyImage } from '../markup.ts';
 import type { Member } from './family.ts';
 
-interface RewardCatalogItem {
-  name: string;
-  cost: number;
-  is_active?: number;
-  remaining?: number | null;
-}
-
-/** The result of nextRewardGoal(): the sentence about the next reward. */
-interface RewardGoal {
-  reached: boolean;
-  pct: number;
-  missing: number;
-  target: { name: string };
-}
-
-/** nextRewardGoal() as it behaves: it reads a missing catalog as empty (its JSDoc asks for an array). */
-type NextRewardGoal = (balance: number, catalog: RewardCatalogItem[] | undefined) => RewardGoal | null;
-
 interface RewardMember extends Member {
   balance: number;
+  goal_id?: number | null;
 }
 
 interface RewardLedgerRow {
@@ -64,12 +49,13 @@ function sizeSpans(size: string): TileSpans {
 }
 
 /** Der Satz zur naechsten Praemie - fuer Balken und Kennzahlkachel derselbe. */
-export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[] | undefined, goal: RewardGoal | null = (nextRewardGoal as NextRewardGoal)(balance, catalog)) {
+export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[] | undefined, goalId: number | null = null) {
+  const goal = rewardGoal(balance, catalog, goalId);
   // Ein Minus steht nie ohne Satz da (#1607) - derselbe Satz und dieselbe
   // Reihenfolge wie nextRewardHint() auf der Belohnungsseite.
   if (Number(balance) < 0) return t('rewards.balanceBelowZero');
   if (!goal) return t('rewards.noRewardsYet');
-  if (goal.reached) return t('rewards.canRedeemNow');
+  if (goal.reached) return goal.chosen ? t('rewards.goalReady', { reward: goal.target.name }) : t('rewards.canRedeemNow');
   return t('rewards.remainingToReward', { points: formatPoints(goal.missing), reward: goal.target.name });
 }
 
@@ -92,19 +78,24 @@ export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[] | 
  * (so 9px). Er bleibt per `.sr-only` im DOM - die Ansage behaelt Rolle, Wert
  * und den ganzen Satz. Ueber null und auf der hohen Kachel aendert sich nichts.
  */
-function rewardGoalHTML(balance: number, catalog: RewardCatalogItem[] | undefined, who = '', { compact = false }: { compact?: boolean } = {}) {
-  const goal = (nextRewardGoal as NextRewardGoal)(balance, catalog);
-  const label = rewardGoalLabel(balance, catalog, goal);
+function rewardGoalHTML(member: RewardMember, catalog: RewardCatalogItem[] | undefined, who = '', { compact = false }: { compact?: boolean } = {}) {
+  const { balance, goal_id: goalId } = member;
+  const goal = rewardGoal(balance, catalog, goalId);
+  const label = rewardGoalLabel(balance, catalog, goalId);
   if (!goal) return html`<p class="rewards-goal__label rewards-goal__label--muted">${label}</p>`;
-  const name = who ? `${t('rewards.progressLabel')}: ${who}` : t('rewards.progressLabel');
+  const barName = t(goal.chosen ? 'rewards.goalProgressLabel' : 'rewards.progressLabel');
+  const name = who ? `${barName}: ${who}` : barName;
+  const tiles = goalTiles(balance, goal);
   const belowZero = compact && Number(balance) < 0;
   const compactHint = belowZero
     ? html`<p class="rewards-goal__label rewards-goal__label--compact" aria-hidden="true">${t('rewards.balanceBelowZeroShort')}</p>`
     : nothing;
-  return html`
+  const bar = tiles ? rewardTiles(tiles, name, label) : html`
     <div class="rewards-goal__track${belowZero ? ' sr-only' : ''}" role="progressbar" aria-label="${name}"
          aria-valuenow="${goal.pct}" aria-valuemin="0" aria-valuemax="100"
-         aria-valuetext="${label}"><span class="rewards-goal__fill" style="--rewards-progress:${goal.pct / 100}"></span></div>
+         aria-valuetext="${label}"><span class="rewards-goal__fill" style="--rewards-progress:${goal.pct / 100}"></span></div>`;
+  return html`
+    ${bar}
     ${compact ? compactHint : html`<p class="rewards-goal__label" aria-hidden="true">${label}</p>`}`;
 }
 
@@ -189,7 +180,7 @@ function renderRewardsSelf(me: RewardMember, rewards: RewardsData, spans: TileSp
       <div class="rewards-self">
         <div class="rewards-self__goal">
           <p class="rewards-self__points">${t('dashboard.metricPoints', { count: Number(me.balance) || 0 })}</p>
-          ${rewardGoalHTML(me.balance, rewards.catalog)}
+          ${rewardGoalHTML(me, rewards.catalog)}
         </div>
         ${recentHTML}
       </div>
@@ -210,7 +201,7 @@ function renderRewardsFamily(members: RewardMember[], rewards: RewardsData, span
         ${rewardAvatarHTML(m)}
         <span class="list-row__main rewards-member__body">
           <span class="list-row__name rewards-member__name">${m.display_name}</span>
-          ${rewardGoalHTML(m.balance, rewards.catalog, m.display_name, { compact: spans.rows < 2 })}
+          ${rewardGoalHTML(m, rewards.catalog, m.display_name, { compact: spans.rows < 2 })}
         </span>
         <span class="list-row__end rewards-member__points">${t('dashboard.metricPoints', { count: Number(m.balance) || 0 })}</span>
       </li>`);
@@ -259,6 +250,14 @@ export function renderRewardsWidget(rewards: RewardsData | null | undefined, siz
   </div>`;
 }
 
+/** Height the counting tiles add over the bar (#1359): every row of ten after the first. */
+function rewardsTilesHeight(shown: RewardMember[], catalog: RewardCatalogItem[] | undefined) {
+  return shown.reduce((sum, m) => {
+    const tiles = goalTiles(m.balance, rewardGoal(m.balance, catalog, m.goal_id));
+    return sum + (tiles ? (Math.ceil(tiles.total / 10) - 1) * TILE_PARTS.rewardsTilesRow : 0);
+  }, 0);
+}
+
 /* Die Hoehe der Belohnungskachel aus denselben Zahlen wie ihre zwei Fassungen
  * (U1 b): die eigene (Stand, Ziel, juengste Punkte, offene Freigaben) oder die
  * der Familie (eine Zeile mit Balken je Mitglied, flach in 1x1). */
@@ -271,7 +270,7 @@ function rewardsTileModel(r: RewardsData, own: RewardMember | undefined, members
     // Kachel kommt mit der ersten auch die Ueberschrift.
     const recent = recentAll.slice(0, rewardsRecentCap(spans) + Math.max(0, k)).length;
     return {
-      body: TILE_PARTS.rewardsSelfPad + TILE_PARTS.rewardsSelfGoal
+      body: TILE_PARTS.rewardsSelfPad + TILE_PARTS.rewardsSelfGoal + rewardsTilesHeight([own], r.catalog)
         + (recent ? TILE_PARTS.rewardsGap + TILE_PARTS.rewardsRecentTitle + recent * TILE_PARTS.rewardsRecentRow : 0)
         + (pendingAll > 0 ? TILE_PARTS.rewardsGap + TILE_PARTS.rewardsFooter : 0),
     };
@@ -284,7 +283,7 @@ function rewardsTileModel(r: RewardsData, own: RewardMember | undefined, members
     items: shown,
     row: spans.rows < 2 ? TILE_PARTS.rewardsMemberCompact : TILE_PARTS.rewardsMember,
     more: false,
-    extra: (more ? TILE_PARTS.rewardsGap + TILE_PARTS.rewardsMore : 0) + (pending > 0 ? TILE_PARTS.rewardsGap + TILE_PARTS.rewardsFooter : 0),
+    extra: rewardsTilesHeight(sortMembers(members).slice(0, shown), r.catalog) + (more ? TILE_PARTS.rewardsGap + TILE_PARTS.rewardsMore : 0) + (pending > 0 ? TILE_PARTS.rewardsGap + TILE_PARTS.rewardsFooter : 0),
   };
 }
 

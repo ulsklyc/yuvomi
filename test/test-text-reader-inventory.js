@@ -14,13 +14,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tempDir } from './tmp-dir.js';
 import {
   INVENTORY_FILE, analyzeSuite, entryLine, formatInventory, phases, readInventory, readTrace, readersOf, scan, sums, traceGaps, verify,
 } from '../scripts/test-inventory.mjs';
+import { readFileSync } from './read-source.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const SCRIPT = join(REPO, 'scripts', 'test-inventory.mjs');
@@ -286,7 +287,7 @@ test('a complete inventory is green, and the pasted line alone is not', () => {
     // The placeholder in the pasted line forces a decision.
     const pasted = JSON.parse(`{${entryLine('test-reader.js', ['public/pages/a.js']).replace(/,$/, '')}}`);
     writeInventory(root, { ceiling: { sBlocks: 0, suites: 0 }, suites: pasted, wideOnly: { 'test-locale.js': 'locale JSON' } });
-    assert.match(problemsOf(root).join('\n'), /test-reader\.js: fate "stays:<executed\|contract\|coupling\|cascade>" is none of/);
+    assert.match(problemsOf(root).join('\n'), /test-reader\.js: fate "stays:<executed\|contract\|coupling\|cascade\|tree-rule>" is none of/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -477,6 +478,30 @@ test('the preload records what test code reads, one file per process, and nothin
     const gaps = traceGaps({ ceiling: { sBlocks: 0, suites: 0 }, sections: {}, suites: {}, wideOnly: {} }, readTrace(out));
     assert.deepEqual(gaps.unlisted, [{ suite: 'test-probe.js', paths: ['public/index.html', 'public/pages/a.js', 'server/routes/'] }]);
     assert.equal(readTrace(join(out, String(files[0]))).trim().split('\n').length, 4, 'a single file is read as it is');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the preload records a stylesheet a suite reads through the join of the build, under the name of the sheet', () => {
+  // test/read-source.js hands a sheet to scripts/build/css-parts.ts, which reads the list and
+  // its parts. The reader is the suite; the parts are no targets of their own.
+  const root = realpathSync(tree({
+    'test-probe.js': "import { sheet } from './read-source.js';\nimport { build } from '../server/build.js';\nsheet(new URL('../public/styles/a.css', import.meta.url));\nbuild();\n",
+    'read-source.js': "export { readStylesheet as sheet } from '../scripts/build/css-parts.ts';\n",
+    '../scripts/build/css-parts.ts': "import { readFileSync, readdirSync } from 'node:fs';\n"
+      + "export const readStylesheet = (file: URL) => readdirSync(new URL('./a/', file)) && [file, new URL('./a/part.css', file)].map((f) => readFileSync(f, 'utf8')).join('');\n",
+    '../public/styles/a.css': "@import url('/styles/a/part.css');\n",
+    '../public/styles/a/part.css': '@layer pages { .a { color: red } }\n',
+    // The build joins the sheets too: that is no read by a suite.
+    '../server/build.js': "import { readStylesheet } from '../scripts/build/css-parts.ts';\nexport const build = () => readStylesheet(new URL('../public/styles/b.css', import.meta.url));\n",
+    '../public/styles/b.css': '.b { color: red }\n',
+  }));
+  const out = join(root, 'trace');
+  try {
+    const probe = spawnSync(process.execPath, ['--import', PRELOAD, 'test/test-probe.js'], {
+      cwd: root, encoding: 'utf8', env: { ...process.env, TEXT_READER_TRACE: out, TEXT_READER_TRACE_ROOT: root },
+    });
+    assert.equal(probe.status, 0, probe.stderr);
+    assert.deepEqual(existsSync(out) ? readTrace(out).trim().split('\n') : [], ['test-probe.js\tpublic/styles/a.css']);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

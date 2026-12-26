@@ -35,9 +35,9 @@
  * Shell-Regeln haengen (layout.css).
  */
 import { esc } from '/utils/html.ts';
+import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 import { swapContent } from '/utils/content-swap.ts';
 
-type AttrValue = string | number | boolean | null | undefined;
 type Attrs = Record<string, AttrValue>;
 type StepperArrowOptions = { id?: string; label?: string; title?: boolean; keys?: string; attrs?: Attrs };
 type StepperValueOptions = { id?: string; className?: string; text?: string; live?: boolean; attrs?: Attrs };
@@ -49,13 +49,6 @@ type PeriodArrowRoot = {
   addEventListener?: (type: string, listener: (event: KeyboardEvent) => void) => void;
   querySelector?: (selectors: string) => unknown;
 };
-
-function attrsHtml(attrs: Attrs = {}): string {
-  return Object.entries(attrs)
-    .filter(([, value]) => value !== undefined && value !== null && value !== false)
-    .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
-    .join('');
-}
 
 function arrowHtml(dir: 'prev' | 'next', { id, label, title = false, keys, attrs }: StepperArrowOptions = {}): string {
   if (!label) throw new Error(`period-stepper: der Pfeil "${dir}" braucht einen Namen mit Objekt`);

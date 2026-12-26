@@ -3291,14 +3291,18 @@ main#component-root
                     line-height: 22.1px
                   div#sign-in-changes
                     box-sizing: border-box
-                    p.form-hint
+                    div
                       box-sizing: border-box
-                      max-width: 361.499px
-                      margin-top: 0px
-                      margin-bottom: 0px
-                      color: rgb(99, 97, 91)
-                      font-size: 13px
-                      line-height: 19.11px
+                      p.form-hint
+                        box-sizing: border-box
+                        max-width: 361.499px
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        color: rgb(99, 97, 91)
+                        font-size: 13px
+                        line-height: 19.11px
+                    div
+                      box-sizing: border-box
                 div#signed-in-devices.settings-card.settings-devices
                   position: relative
                   box-sizing: border-box

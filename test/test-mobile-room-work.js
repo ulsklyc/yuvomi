@@ -21,9 +21,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { stylesheet, elementOf, token, DESKTOP, PHONE } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -577,8 +577,5 @@ test('P8: der Detail-Fuss einer Aufgabe ist eine Reihe - Starten und Archivieren
   assert.ok(hide && /display:\s*none/.test(hide.body), 'Starten und Archivieren treten in das Menue');
   const show = all.find((r) => r.selector.trim() === '.detail-view__footer > .task-detail__more');
   assert.match(show?.body ?? '', /display:\s*inline-flex/);
-  const src = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
-  assert.match(src, /id: MORE_BUTTON_ID/, 'der Mehr-Knopf ist eine Aktion des Fusses');
-  assert.match(src, /classList\.add\('task-detail__overflow'\)/, 'Starten und Archivieren werden als ueberlaufend markiert');
-  assert.match(src, /\.click\(\)/, 'ein Menueeintrag loest den echten Knopf aus - ein Handler, eine Sperrlogik');
+  // Welche Knoepfe zuruecktreten und dass ein Eintrag den echten Knopf ausloest: test:task-detail-browser.
 });

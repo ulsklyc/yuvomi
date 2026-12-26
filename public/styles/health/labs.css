@@ -1,0 +1,463 @@
+/* Part of health.css, which lists the parts in cascade order. */
+@layer pages {
+/* ==========================================================================
+ * Laborwerte-Tab (Phase 4)
+ * ======================================================================== */
+
+.health-labs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.health-labs__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.health-labs__section-title {
+  margin: 0;
+}
+
+
+/* Befund-Karten-Grid */
+.health-labs__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+
+.health-lab-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--transition-fast, var(--duration-sm)), box-shadow var(--transition-fast, var(--duration-sm));
+}
+
+.health-lab-card:hover {
+  border-color: var(--module-accent);
+}
+
+.health-lab-card.is-active {
+  border-color: var(--module-accent);
+  box-shadow: 0 0 0 1px var(--module-accent);
+}
+
+.health-lab-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.health-lab-card__date {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-lab-card__name {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.health-lab-card__count {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* EINE FLAG-SPRACHE IM LABOR (R19, Critique 2026-10-16). Die Befundkarte
+ * sagte "1 auffaellig" amber in 10px, die Zeile darunter "Niedrig" blau und
+ * "Hoch" rot - drei Farben fuer dieselbe Aussage "ausserhalb des Bereichs".
+ * Jetzt traegt jede Abweichung die Warnfarbe (Tinte, kontrastgeprueft), die
+ * RICHTUNG sagen Pfeil und Wort; normal bleibt gruen. Keine Schrift im
+ * Gesundheitsmodul liegt unter Caption 2 (`--type-micro`, 11px). */
+.health-lab-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0h);
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--type-micro);
+  flex: 0 0 auto;
+}
+
+/* Das Warnzeichen in Schriftgroesse: als 24px-Lucide war es doppelt so hoch
+ * wie das Wort daneben. */
+.health-lab-badge > svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex: 0 0 auto;
+}
+
+.health-lab-badge--warn {
+  background: var(--color-warning-light);
+  color: var(--color-warning-ink);
+}
+
+/* Befund-Detail */
+.health-lab-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.health-lab-detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.health-lab-detail__title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.health-lab-detail__date {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary);
+}
+
+.health-lab-detail__lab {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.health-lab-detail__note {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+}
+
+/* Analyten-Tabelle */
+.health-lab-table-wrap {
+  overflow-x: auto;
+}
+
+/* LABORWERTE MOBIL ALS ZEILEN (Critique 2026-10-16; health.js
+ * `resultListMarkup`). Unter 640px ersetzt die Zeilenliste die seitlich
+ * scrollende Tabelle: Analyt links, Wert rechts, darunter Referenz und
+ * Bewertung. Ein auffaelliger Wert steht vorn und sagt es dreifach - Pfeil,
+ * Wort („Niedrig"), Ton -, die Farbe allein traegt nichts. Die Zeilen liegen
+ * IN der Befundkarte, also ohne eigene Flaeche, nur mit Trennlinien. */
+.health-lab-rows {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 639px) {
+  .health-lab-table-wrap {
+    display: none;
+  }
+
+  .health-lab-rows {
+    display: block;
+  }
+}
+
+.health-lab-rows__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  row-gap: var(--space-0h);
+  align-items: baseline;
+  padding-block: var(--space-3);
+}
+
+.health-lab-rows__row + .health-lab-rows__row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.health-lab-rows__analyte {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.health-lab-rows__value {
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.health-lab-rows__meta {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.health-lab-rows__ref {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-lab-rows__meta .health-lab-flag {
+  margin-inline-start: auto;
+  /* Die Groesse erbt die Metazeile (Footnote 13, typography.css): hier
+   * stand 14, groesser als die Zeile, in der die Marke steht (R21, D4). */
+}
+
+.health-lab-rows__row--low .health-lab-rows__value,
+.health-lab-rows__row--high .health-lab-rows__value {
+  color: var(--color-warning-ink);
+}
+
+.health-lab-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.health-lab-table th,
+.health-lab-table td {
+  padding: var(--space-2);
+  text-align: start;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.health-lab-table th {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--color-text-secondary);
+}
+
+.health-lab-table tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+/* Die Zeilenkoepfe (Analyt, R24 G5 P3-5) lesen wie die Zellen der Zeile, nicht
+ * wie der Spaltenkopf darueber. */
+.health-lab-table tbody th {
+  font-size: inherit;
+}
+
+.health-lab-table__analyte {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.health-lab-table__value,
+.health-lab-table__ref {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.health-lab-table__ref {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* Flag-Indikator — farbcodiert nur über Tokens */
+.health-lab-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0h);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium, 500);
+  white-space: nowrap;
+}
+
+.health-lab-flag--low,
+.health-lab-flag--high   { color: var(--color-warning-ink); }
+.health-lab-flag--normal { color: var(--color-success); }
+
+/* Analyt-Trend */
+.health-lab-trend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.health-lab-trend__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.health-lab-trend__title {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--color-text-primary);
+}
+
+/* DER ANALYT ALS WEG ZU SEINEM VERLAUF (R24, G5 P3-5): sieht aus wie der
+ * Name (Gewicht, Farbe der Zelle), traegt die Trefferflaeche des Zeilenziels
+ * und zeigt den gewaehlten Verlauf in Modultinte - kein Kapselknopf in der
+ * Tabelle. Die Bewertung steht als Zeichen am Wert. */
+.health-lab-analyte {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  position: relative;
+}
+
+.health-lab-analyte::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--target-base) - 1lh) / -2) calc(-1 * var(--space-2));
+}
+
+.health-lab-analyte[aria-pressed="true"] {
+  color: color-mix(in srgb, var(--module-health) var(--tint-ink), var(--color-text-primary));
+  text-decoration-color: currentColor;
+}
+
+@media (hover: hover) {
+  .health-lab-analyte:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.health-lab-table__value .health-lab-flag {
+  margin-inline-start: var(--space-1);
+}
+
+.health-lab-trend__unit {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Modal: Analyt-Editor */
+.health-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.health-results-hint,
+.health-results-empty {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Haarlinien-Liste: der Trenner ersetzt den Abstand (siehe tokens.css). */
+.health-results-list {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.health-results-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border: none;
+}
+
+.health-results-row + .health-results-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.health-results-row__analyte {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.health-results-row__value {
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.health-results-row__flag { flex: 0 0 auto; }
+
+/* Der Oeffner der Wertzeile (R23 S11b): ein Knopf ueber Analyt, Wert und
+ * Markierung, in der Reihe wie vorher die Zeile selbst. */
+.health-results-row__open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.health-results-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Korrigieren eines Analyten (R8 H9): die Zeile, deren Werte gerade im
+ * Formular stehen, traegt eine Inset-Flaeche - so ist sichtbar, WAS das
+ * Formular aendert, ohne dass die Liste springt. Die Aktionen stehen wie im
+ * Dialogfuss am Zeilenende: Abbrechen vor dem Primaerknopf. */
+.health-results-row.is-editing {
+  background: var(--color-fill-well);
+  border-radius: var(--radius-sm);
+  /* Die Flaeche waechst nach aussen, der Inhalt bleibt in seiner Flucht -
+   * sonst rueckten Name, Wert und Stift beim Antippen um 8px ein. */
+  padding-inline: var(--space-2);
+  margin-inline: calc(var(--space-2) * -1);
+}
+
+.health-results-add__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.health-results-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  min-height: var(--space-4);
+}
+
+.health-results-preview__label {
+  color: var(--color-text-secondary);
+}
+
+}

@@ -2,14 +2,14 @@
  * Modul: Beleg-Feld (Dokumente anhängen)
  * Zweck: Ein Formularfeld, das Dokumente aus dem Dokumente-Modul an einen
  *        Datensatz hängt - vorhandene verknüpfen oder neue hochladen.
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
+ * Abhängigkeiten: /api.js, /i18n.js, lit-html über /utils/lit-draw.ts (docs/frontend-templates.md)
  *
  * Warum geteilt: Kalender, Hauswirtschaft und Dokumente führten je eine eigene
  * Dropzone, und keine davon konnte ein bereits abgelegtes Dokument auswählen -
  * hochladen ging, wiederverwenden nicht. Diese Komponente ist die eine Stelle,
  * an der beides passiert (#583).
  *
- * Muster wie rrule-ui.js: HTML-Fragment für den Modal-Content, danach ein
+ * Muster wie rrule-ui.js: ein Template für den Modal-Content, danach ein
  * bind()-Aufruf im onSave-Hook, der einen Controller zurückgibt.
  *
  *   ${renderDocumentAttachField({ attachments: entry.attachments })}
@@ -46,10 +46,13 @@
  * Markup steht.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { esc } from '/utils/html.ts';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { isPreviewable } from '/utils/document-preview.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
@@ -121,8 +124,8 @@ export interface DocumentAttachFieldOptions {
 }
 
 /**
- * HTML des Beleg-Felds. Gehört in den Modal-Content.
- * @returns leer, wenn das Dokumente-Modul nicht einmal lesbar ist
+ * Das Beleg-Feld als Template. Gehört in den Modal-Content.
+ * @returns `nothing`, wenn das Dokumente-Modul nicht einmal lesbar ist
  */
 export function renderDocumentAttachField({
   attachments = [],
@@ -130,8 +133,8 @@ export function renderDocumentAttachField({
   hint,
   icon = 'paperclip',
   maxItems = 0,
-}: DocumentAttachFieldOptions = {}): string {
-  if (pathAccess('/documents') === 'none') return '';
+}: DocumentAttachFieldOptions = {}): Markup {
+  if (pathAccess('/documents') === 'none') return nothing;
   const canUpload = mayWritePath('/documents');
   const hintText = hint ?? (canUpload ? t('documentAttach.hint', { size: maxUploadMb() }) : '');
   // Vorbelegung als data-Attribut: hält render und bind entkoppelt, der
@@ -140,30 +143,30 @@ export function renderDocumentAttachField({
     .filter((a) => a?.document_id)
     .map((a) => ({ id: a.document_id, name: a.name || a.original_name || '', mime: a.mime_type || '' }));
 
-  return `
+  return html`
     <div class="form-group ${FIELD_CLASS}" data-doc-attach
-         data-doc-attach-initial="${esc(JSON.stringify(initial))}"
+         data-doc-attach-initial="${JSON.stringify(initial)}"
          data-doc-attach-max="${Number(maxItems) || 0}">
-      <span class="form-label" id="doc-attach-label">${esc(label)}</span>
+      <span class="form-label" id="doc-attach-label">${label}</span>
       <div class="doc-attach__chips" data-doc-attach-chips role="list"
            aria-labelledby="doc-attach-label"></div>
       <p class="doc-attach__empty" data-doc-attach-empty hidden>
-        <i data-lucide="${esc(icon)}" aria-hidden="true"></i>
-        <span>${esc(t('documentAttach.emptyState'))}</span>
+        <i data-lucide="${icon}" aria-hidden="true"></i>
+        <span>${t('documentAttach.emptyState')}</span>
       </p>
       <div class="doc-attach__actions">
-        ${canUpload ? `<button class="btn btn--secondary doc-attach__action" type="button" data-doc-attach-upload>
+        ${canUpload ? html`<button class="btn btn--secondary doc-attach__action" type="button" data-doc-attach-upload>
           <i data-lucide="upload" aria-hidden="true"></i>
-          <span>${esc(t('documentAttach.uploadAction'))}</span>
-        </button>` : ''}
+          <span>${t('documentAttach.uploadAction')}</span>
+        </button>` : nothing}
         <button class="btn btn--secondary doc-attach__action" type="button" data-doc-attach-pick>
           <i data-lucide="folder-open" aria-hidden="true"></i>
-          <span>${esc(t('documentAttach.pickAction'))}</span>
+          <span>${t('documentAttach.pickAction')}</span>
         </button>
       </div>
-      ${canUpload ? `<input class="sr-only" type="file" multiple accept="${ACCEPT}" data-doc-attach-input
-             aria-labelledby="doc-attach-label" tabindex="-1">` : ''}
-      ${hintText ? `<p class="form-hint">${esc(hintText)}</p>` : ''}
+      ${canUpload ? html`<input class="sr-only" type="file" multiple accept="${ACCEPT}" data-doc-attach-input
+             aria-labelledby="doc-attach-label" tabindex="-1">` : nothing}
+      ${hintText ? html`<p class="form-hint">${hintText}</p>` : nothing}
     </div>`;
 }
 
@@ -305,40 +308,39 @@ export function bindDocumentAttachField(panel: HTMLElement, {
   //   { kind: 'file', file, name }    - wird erst bei commit() hochgeladen
   const items: AttachItem[] = initialIds.map((entry) => ({ kind: 'document', id: entry.id, name: entry.name, mime: entry.mime || '' }));
 
-  const renderChips = () => {
-    chipsEl.replaceChildren();
-    for (const [index, item] of items.entries()) {
-      // Bereits abgelegte Dokumente sind anklickbar - ein Beleg, den man nicht
-      // ansehen kann, ist kein Beleg. Wartende Uploads haben noch keine URL.
-      // Vorschaubar -> /preview, sonst /download. Der feste /preview-Link war
-      // fuer eine DOCX oder XLSX ein 415: die Datei war angehaengt, aber nicht
-      // mehr zu oeffnen. Welche Typen der Browser inline zeigt, steht einmal in
-      // utils/document-preview.ts.
-      const href = `/api/v1/documents/${item.id}/${isPreviewable(item.mime) ? 'preview' : 'download'}`;
-      const nameHtml = item.kind === 'file'
-        ? `<span class="doc-attach__chip-name">${esc(item.name)}</span>`
-        : `<a class="doc-attach__chip-name" href="${href}"
+  const chip = (item: AttachItem, index: number) => {
+    const pending = item.kind === 'file';
+    // Bereits abgelegte Dokumente sind anklickbar - ein Beleg, den man nicht
+    // ansehen kann, ist kein Beleg. Wartende Uploads haben noch keine URL.
+    // Vorschaubar -> /preview, sonst /download. Der feste /preview-Link war
+    // fuer eine DOCX oder XLSX ein 415: die Datei war angehaengt, aber nicht
+    // mehr zu oeffnen. Welche Typen der Browser inline zeigt, steht einmal in
+    // utils/document-preview.ts.
+    const name = pending
+      ? html`<span class="doc-attach__chip-name">${item.name}</span>`
+      : html`<a class="doc-attach__chip-name" href="/api/v1/documents/${item.id}/${isPreviewable(item.mime) ? 'preview' : 'download'}"
               target="_blank" rel="noopener noreferrer"
-              title="${esc(t('documentAttach.openAction', { name: item.name }))}">${esc(item.name)}</a>`;
-      chipsEl.insertAdjacentHTML('beforeend', `
-        <span class="doc-attach__chip${item.kind === 'file' ? ' doc-attach__chip--pending' : ''}" role="listitem">
-          <i data-lucide="${item.kind === 'file' ? 'upload-cloud' : 'file-text'}" aria-hidden="true"></i>
-          ${nameHtml}
+              title="${t('documentAttach.openAction', { name: item.name })}">${item.name}</a>`;
+    return html`
+        <span class="doc-attach__chip${pending ? ' doc-attach__chip--pending' : ''}" role="listitem">
+          <i data-lucide="${pending ? 'upload-cloud' : 'file-text'}" aria-hidden="true"></i>
+          ${name}
           <button class="doc-attach__chip-remove" type="button" data-doc-attach-remove="${index}"
-                  aria-label="${esc(t('documentAttach.removeAction', { name: item.name }))}">
+                  aria-label="${t('documentAttach.removeAction', { name: item.name })}">
             <i data-lucide="x" aria-hidden="true"></i>
           </button>
-        </span>`);
-    }
+        </span>`;
+  };
+  const renderChips = () => {
+    draw(chipsEl, items.length ? html`${items.map(chip)}` : nothing);
     emptyEl.hidden = items.length > 0;
-    if (window.lucide) window.lucide.createIcons({ el: chipsEl });
   };
 
   /** Nimmt einen Eintrag auf; bei maxItems=1 ersetzt er den bisherigen. */
   const addItem = (item: AttachItem) => {
     if (maxItems === 1) items.length = 0;
     else if (maxItems && items.length >= maxItems) {
-      window.yuvomi?.showToast(t('documentAttach.limitReached', { count: maxItems }), 'danger');
+      showToast(t('documentAttach.limitReached', { count: maxItems }), 'danger');
       return false;
     }
     items.push(item);
@@ -355,7 +357,7 @@ export function bindDocumentAttachField(panel: HTMLElement, {
   if (fileInput) wireUpload(field, fileInput, (files) => {
     for (const file of files || []) {
       if (file.size > maxFileSize) {
-        window.yuvomi?.showToast(t('documents.fileTooLarge', { size: maxUploadMb() }), 'danger');
+        showToast(t('documents.fileTooLarge', { size: maxUploadMb() }), 'danger');
         continue;
       }
       if (!addItem({ kind: 'file', file, name: file.name })) break;
@@ -366,10 +368,10 @@ export function bindDocumentAttachField(panel: HTMLElement, {
   field.querySelector('[data-doc-attach-pick]')!.addEventListener('click', async () => {
     const alreadyLinked = new Set(items.filter((i) => i.kind === 'document').map((i) => i.id!));
     const picked = await openDocumentPicker(panel, { excludeIds: alreadyLinked, single: maxItems === 1 });
-    for (const doc of picked!) {
+    for (const doc of picked) {
       if (!addItem({ kind: 'document', id: doc.id, name: doc.name, mime: doc.mime_type || '' })) break;
     }
-    if (picked!.length) renderChips();
+    if (picked.length) renderChips();
   });
 
   renderChips();
@@ -475,44 +477,43 @@ function readInitialIds(field: HTMLElement): { id: number; name: string; mime?: 
  *
  * @param options.excludeIds - bereits verknüpfte Dokumente
  * @param options.single - nur ein Dokument wählbar
- * @returns ausgewählte Dokumente
+ * @returns ausgewählte Dokumente, leer bei jedem Abbruch
  */
 function openDocumentPicker(
   panel: HTMLElement,
   { excludeIds = new Set(), single = false }: { excludeIds?: Set<number>; single?: boolean } = {},
-): Promise<PickableDocument[] | null> {
+): Promise<PickableDocument[]> {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
     overlay.className = 'doc-attach-picker';
-    overlay.insertAdjacentHTML('afterbegin', `
+    draw(overlay, html`
       <div class="doc-attach-picker__panel" role="dialog" aria-modal="true"
-           aria-label="${esc(t('documentAttach.pickerTitle'))}">
+           aria-label="${t('documentAttach.pickerTitle')}">
         <div class="doc-attach-picker__header" data-dialog-actions>
-          <strong>${esc(t('documentAttach.pickerTitle'))}</strong>
+          <strong>${t('documentAttach.pickerTitle')}</strong>
           <button class="btn btn--icon" type="button" data-picker-close
-                  aria-label="${esc(t('common.cancel'))}">
+                  aria-label="${t('common.cancel')}">
             <i data-lucide="x" aria-hidden="true"></i>
           </button>
         </div>
-        ${renderPageSearch({
+        ${foreign(renderPageSearch({
           id: 'doc-attach-picker-search',
           label: t('documentAttach.searchPlaceholder'),
           clearLabel: t('common.searchClear'),
           className: 'doc-attach-picker__search',
-        })}
+        }))}
         <div class="doc-attach-picker__list" data-picker-list>
-          <p class="doc-attach-picker__status">${esc(t('common.loading'))}</p>
+          <p class="doc-attach-picker__status">${t('common.loading')}</p>
         </div>
         <p class="form-hint form-hint--danger doc-attach-picker__reason" data-picker-reason role="status" hidden></p>
         <div class="doc-attach-picker__footer" data-dialog-actions>
-          <button class="btn btn--secondary" type="button" data-picker-close>${esc(t('common.cancel'))}</button>
+          <button class="btn btn--secondary" type="button" data-picker-close>${t('common.cancel')}</button>
           <button class="btn btn--primary" type="button" data-picker-confirm>
-            ${esc(t('documentAttach.confirmSelection'))}
+            ${t('documentAttach.confirmSelection')}
           </button>
         </div>
       </div>`);
     panel.append(overlay);
-    if (window.lucide) window.lucide.createIcons({ el: overlay });
     const listEl = overlay.querySelector<HTMLElement>('[data-picker-list]')!;
     const searchEl = overlay.querySelector<HTMLInputElement>('#doc-attach-picker-search')!;
     const confirmEl = overlay.querySelector<HTMLButtonElement>('[data-picker-confirm]')!;
@@ -529,7 +530,7 @@ function openDocumentPicker(
     const selected = new Set<number>();
     let documents: PickableDocument[] = [];
 
-    const close = (result: PickableDocument[] | null) => {
+    const close = (result: PickableDocument[]) => {
       overlay.remove();
       releaseBackground();
       if (opener?.isConnected) opener.focus();
@@ -537,7 +538,10 @@ function openDocumentPicker(
     };
     // Das Overlay liegt ueber einem offenen Modal; die Zurueck-Geste meint
     // deshalb zuerst den Picker (#871). Ohne Auswahl heisst zu: abgebrochen.
-    attachOverlay(overlay, () => close(null));
+    attachOverlay(overlay, () => close([]));
+
+    /** Eine Zeile statt der Liste: nichts gefunden, Laden fehlgeschlagen. */
+    const drawStatus = (text: string) => draw(listEl, html`<p class="doc-attach-picker__status">${text}</p>`);
 
     const renderList = () => {
       const needle = searchEl.value.trim().toLowerCase();
@@ -547,22 +551,18 @@ function openDocumentPicker(
         return `${doc.name} ${doc.original_name || ''}`.toLowerCase().includes(needle);
       });
 
-      listEl.replaceChildren();
       if (!visible.length) {
-        listEl.insertAdjacentHTML('afterbegin',
-          `<p class="doc-attach-picker__status">${esc(t('documentAttach.noDocuments'))}</p>`);
+        drawStatus(t('documentAttach.noDocuments'));
         return;
       }
-      for (const doc of visible) {
-        listEl.insertAdjacentHTML('beforeend', `
+      draw(listEl, html`${visible.map((doc) => html`
           <label class="doc-attach-picker__item">
-            <input type="checkbox" value="${doc.id}" ${selected.has(doc.id) ? 'checked' : ''}>
+            <input type="checkbox" ${fieldDefault(String(doc.id))} ?checked=${selected.has(doc.id)}>
             <span class="doc-attach-picker__item-body">
-              <span class="doc-attach-picker__item-name">${esc(doc.name)}</span>
-              <span class="doc-attach-picker__item-meta">${esc(pickerMeta(doc))}</span>
+              <span class="doc-attach-picker__item-name">${doc.name}</span>
+              <span class="doc-attach-picker__item-meta">${pickerMeta(doc)}</span>
             </span>
-          </label>`);
-      }
+          </label>`)}`);
     };
 
     listEl.addEventListener('change', (event) => {
@@ -618,9 +618,7 @@ function openDocumentPicker(
       documents = res.data || [];
       renderList();
     }).catch(() => {
-      listEl.replaceChildren();
-      listEl.insertAdjacentHTML('afterbegin',
-        `<p class="doc-attach-picker__status">${esc(t('documentAttach.loadFailed'))}</p>`);
+      drawStatus(t('documentAttach.loadFailed'));
     });
   });
 }

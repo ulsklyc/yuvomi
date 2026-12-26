@@ -55,14 +55,16 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { componentSource, pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { readFileSync } from './read-source.js';
+import { isStylePart } from '../scripts/build/css-parts.ts';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -102,8 +104,9 @@ const JS_PAGES = (() => {
   }
   return out;
 })();
+// Ein geschnittenes Blatt zaehlt einmal, als Ganzes: seine Teile stehen in der Quelle seiner Liste.
 const CSS = ALL_FILES
-  .filter((f) => f.endsWith('.css'))
+  .filter((f) => f.endsWith('.css') && !isStylePart(relative(PUBLIC, f).split(sep).join('/')))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
 
 const lineOf = (src, index) => src.slice(0, index).split('\n').length;
@@ -740,9 +743,13 @@ export function scanFooterIconDelete(src) {
  *    `.filter-chip` mit `aria-pressed` und brauchen keine Ausnahme mehr - eine
  *    16px-Checkbox in einer Pille faellt wieder auf;)
  *  - `backfill-moved__`: Auswahl der verschobenen Termine im Nachtrag-Dialog
- *    samt "alle" (sync-calendar.ts).
+ *    samt "alle" (sync-calendar.ts);
+ *  - `caldav-calendar-item`, `caldav-reminder-checkbox`: welche Adressbuecher und
+ *    Listen eines verbundenen Kontos abgeglichen werden (sync-contacts.ts,
+ *    sync-reminders.ts). Bis zum Umbau auf lit-html baute sie `createElement`, das
+ *    sah der Scanner nicht.
  */
-const SETTINGS_SELECTION = /class="(?:[^"]*\s)?(?:api-token-scopes__cell|backfill-moved__[\w-]+)(?:\s[^"]*)?"[^<]*$/;
+const SETTINGS_SELECTION = /class="(?:[^"]*['\s])?(?:api-token-scopes__cell|caldav-calendar-item|backfill-moved__[\w-]+)(?:['\s][^"]*)?"[^<]*$/;
 export function scanSettingsCheckbox(src, file) {
   const found = [];
   if (!file.startsWith('public/settings/') || file === 'public/settings/components.ts') return found;
@@ -759,7 +766,7 @@ export function scanSettingsCheckbox(src, file) {
     if (inComment(src, m.index)) continue;
     const before = src.slice(Math.max(0, m.index - 160), m.index);
     if (/class="toggle"|class="toggle /.test(before) || /role="switch"/.test(m[0])) continue;
-    if (SETTINGS_SELECTION.test(before)) continue;
+    if (SETTINGS_SELECTION.test(before) || /class="caldav-reminder-checkbox"/.test(m[0])) continue;
     found.push({ line: lineOf(src, m.index), what: (m[0].match(/\b(?:id|name|class)="[^"]*"/) || ['<input type=checkbox>'])[0] });
   }
   return found;
@@ -1075,7 +1082,7 @@ export function scanEditAutofocus(src) {
  * findet ein Feld dort nur, wer schon weiss, dass es existiert.
  */
 export function scanAdvancedHint(src, file = '') {
-  if (file === 'public/components/modal.js') return [];
+  if (file.startsWith('public/components/modal/')) return [];
   const found = [];
   // Seit 2c auch die lit-Zwillinge advancedSectionMarkup (utils/fold-markup.ts)
   // und advancedSectionTemplate (pages/health/ui-parts.ts), #3251.
@@ -1567,6 +1574,8 @@ test('Scanner: settings-checkbox gilt nur in den Einstellungen und laesst den Sc
       <input type="checkbox" id="backfill-moved-all" checked>
     </label>
     <label class="backfill-moved__item"><span>x</span></label>
+    <label class="caldav-calendar-item"><input type="checkbox" class="cardav-addressbook-checkbox"></label>
+    <input type="checkbox" class="caldav-reminder-checkbox">
     <input type="checkbox" id="raw-after-selection">`;
   // Die Auswahl-Ausnahme gilt nur fuer die Checkbox IN ihrem Label - die rohe
   // Checkbox danach zaehlt wieder.
@@ -2096,8 +2105,7 @@ const PENDING = {
   // #2152 ist er dort ein `.row-action.list-row__drag` und damit gezaehlt.
   // Gegen den Stand vor R21 rot gesehen: Einkauf (Griff vor dem Mehr-Knopf).
   'row-endzone-order': {},
-  // Bestand: dieselben Verwalter-, Formular- und Kommentarzeilen mit Stift und
-  // Papierkorb wie row-danger-visible; dazu zwei benannte Ausnahmen in
+  // Was bleibt, ist keine Zeile mit zwei Handlungen: zwei benannte Ausnahmen in
   // documents.js - die Leiste der KARTE (renderActions: Auge, Herunterladen;
   // in der Zeile blendet documents.css das Auge aus) und die Werkzeugleiste
   // des Betrachters (wie row-action-count) - und housekeeping.js, wo zwei
@@ -2106,12 +2114,9 @@ const PENDING = {
   // #2152: Tag-Verwalter und Abo-Verwalter fuehren Umbenennen und Loeschen im
   // Mehr-Knopf.
   'row-primary-count': {
-    'public/components/task-detail.ts': 1,
     'public/pages/documents/dialogs/viewer.ts': 1,
     'public/pages/documents/views/card.ts': 1,
-    'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping/views/staff.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
   'row-chevron-with-menu': {},
@@ -2128,16 +2133,10 @@ const PENDING = {
   // ueber ihren Mehr-Knopf. R19 Schritt 4: der Kategorien-Verwalter auch.
   // #2152: Tag-Verwalter, Abo-Verwalter, Familie (Mitglied entfernen,
   // Einladung widerrufen) ebenso.
-  'row-danger-visible': {
-    'public/components/task-detail.ts': 1,
-    'public/pages/contacts/dialogs/form-parts.ts': 1,
-    'public/pages/health/dialogs/lab.ts': 1,
-    'public/pages/health/dialogs/med.ts': 1,
-    'public/pages/health/views/fasting.ts': 1,
-    'public/settings/pages/admin-api.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
-    'public/utils/ingredient-row.ts': 1,
-  },
+  // #1800: Kommentare, Fasten-Verlauf, Abos, API-Tokens, Laborwerte und
+  // Einnahmeplan loeschen ueber den Mehr-Knopf. Leer seit der Entscheidung zu
+  // den Eingabezeilen (EXCEPTIONS unten): ab hier ist jede neue rot.
+  'row-danger-visible': {},
   'search-field': {},
   'list-rows': {
     // Die drei Selektoren von `.list-rows` selbst. Kein Markup rendert die
@@ -2150,7 +2149,9 @@ const PENDING = {
   'body-actions': {},
   'cancel-ghost': {},
   'footer-icon-delete': {},
-  'settings-checkbox': {},
+  // Welche Schlagwoerter in den Live-Ordnern frei sind: Auswahl aus einer Menge in der
+  // Haken-Zeile (`toggleRowHtml` ohne Schalter), bis zum Umbau auf lit-html von Hand gebaut.
+  'settings-checkbox': { 'public/settings/pages/documents-live-folders.ts': 1 },
   // Leer seit Runde 5, Schritt 1: die 38 Regeln sind entfernt (je belegt,
   // dass dort kein <i> gerendert wird). Ab hier ist jede neue rot.
   'dead-i-rule': {},
@@ -2250,6 +2251,20 @@ const RULES = {
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
 };
 
+/**
+ * Benannte Ausnahmen, kein Bestand: sie bleiben, weil DESIGN.md sie nennt.
+ * Eine neue Zeile hier braucht dort einen Satz.
+ * @type {Record<string, Record<string, number>>}
+ */
+const EXCEPTIONS = {
+  // D10: Eingabezeilen im offenen Formular (Telefon und E-Mail am Kontakt, Zutat) behalten ihr
+  // sichtbares x, es nimmt nur eine noch nicht gespeicherte Eingabe weg (Ulas 2026-12-25, #1800).
+  'row-danger-visible': {
+    'public/pages/contacts/dialogs/form-parts.ts': 1,
+    'public/utils/ingredient-row.ts': 1,
+  },
+};
+
 function census(rule) {
   const { files, scan } = RULES[rule];
   const out = {};
@@ -2283,7 +2298,7 @@ for (const rule of Object.keys(RULES)) {
     const pending = PENDING[rule];
     const problems = [];
     for (const [file, hits] of Object.entries(census(rule))) {
-      const allowed = pending[file] ?? 0;
+      const allowed = (pending[file] ?? 0) + (EXCEPTIONS[rule]?.[file] ?? 0);
       if (hits.length > allowed) {
         problems.push(`${file}: ${hits.length} Funde, erlaubt ${allowed}\n    `
           + hits.map((h) => `${h.line ? `:${h.line} ` : ''}${h.what}`).join('\n    '));
@@ -2295,11 +2310,11 @@ for (const rule of Object.keys(RULES)) {
   test(`${rule}: die Ausnahmeliste ist aktuell (sinkt nur; rot = ein Fix wirkt, Integration streicht)`, () => {
     const now = census(rule);
     const stale = [];
-    for (const [file, allowed] of Object.entries(PENDING[rule])) {
+    for (const [file, allowed] of [...Object.entries(PENDING[rule]), ...Object.entries(EXCEPTIONS[rule] ?? {})]) {
       const count = now[file]?.length ?? 0;
       if (count < allowed) stale.push(`${file}: ${allowed} -> ${count}${count === 0 ? ' (Zeile loeschen)' : ''}`);
     }
-    assert.deepEqual(stale, [], `PENDING['${rule}'] nachziehen:\n  ${stale.join('\n  ')}`);
+    assert.deepEqual(stale, [], `PENDING/EXCEPTIONS['${rule}'] nachziehen:\n  ${stale.join('\n  ')}`);
   });
 }
 
@@ -2622,7 +2637,7 @@ test('D8: kein Moduldialog baut einen Schalter von Hand (role=switch, keine Syst
 // 40-%-Abbild der Zeile und das mitgefuehrte Abbild SortableJS' 80 % - die Zeile
 // stand zweimal halb da, und die Nachbarn federten mit `--ease-glass`.
 test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve ohne Feder', () => {
-  const cssFiles = ALL_FILES.filter((f) => f.endsWith('.css'));
+  const cssFiles = CSS.map(({ file }) => join(REPO, file));
   const ghostRules = [];
   for (const path of cssFiles) {
     for (const rule of eachRule(readFileSync(path, 'utf8'))) {
@@ -2916,9 +2931,7 @@ test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie 
 });
 
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
-  const view = componentSource('detail-view');
-  assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
-  assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
+  // Das Falten selbst misst test:detail-view-browser.
   assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
   // Die Rezepte: test-recipes-page.js, am Leseblatt.
 });

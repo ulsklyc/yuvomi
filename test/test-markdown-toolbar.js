@@ -12,9 +12,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { renderMarkdownLight } from '../public/utils/html.ts';
 import { pageSource } from './page-files.js';
+import { readFile } from './read-source.js';
 
 const read = (rel) => readFile(new URL(`../${rel}`, import.meta.url), 'utf8');
 
