@@ -58,6 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The overview's cycle tile no longer counts from a period another member shared** (#3703). When
   another member shared a newer period with the household, the tile showed their cycle day instead
   of your own. It now asks for your own periods only, as the Health area list already does.
+- **The overview no longer keeps rows of an older filter** (#3717). When a tile's filter was changed
+  while the overview was refreshing, the older rows could come back until the next refresh. After
+  publishing the household default, the waste tile kept the pickups of the types chosen before.
 
 ## [2.102.0] - 2026-12-26
 
