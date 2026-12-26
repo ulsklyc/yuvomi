@@ -7,11 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- **Arrow keys keep your choice in a task comment's @mention list** (#3713). Pressing Arrow Down or
-  Arrow Up moved the highlighted name, but releasing the key snapped it back to the first match, so
-  Enter always inserted that one instead of the one you had chosen.
-
 ## [2.103.0] - 2026-12-27
 
 ### Changed
