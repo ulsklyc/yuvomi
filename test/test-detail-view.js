@@ -294,18 +294,23 @@ test('jeder Weg zu einer bestehenden Aufgabe führt in die Detailansicht', async
   // Verlauf in Liste + Detail (#1550): ein Verlaufseintrag hat keinen eigenen
   // Aufruf mehr, er geht durch denselben Baustein (`openHistoryEntry` ->
   // `taskMd.open`, darunter `openTaskSheet`) - daher einer weniger.
+  // Zeilenmenue "Bearbeiten" (#3736): oeffnet das Formular direkt (`openTaskEdit`
+  // -> `openTaskModal`) und faellt nur bei inzwischen gesperrter Aufgabe in die
+  // Leseansicht zurueck.
   const detailCalls = [...src.matchAll(/^\s+(?:taskHooks\.)?openTaskView!?\(task, reminder, container\);$/gm)];
-  assert.equal(detailCalls.length, 3, 'Kanban, Wischen und openTaskSheet (Listenzeile/Stift/Deep-Link/Verlauf)');
+  assert.equal(detailCalls.length, 4, 'Kanban, Wischen, openTaskSheet und Sperr-Rueckfall in openTaskEdit');
   assert.match(src, /function openHistoryEntry\(id[^,]*, trigger[^,]*, container[^)]*\) \{\n  if \((?:taskState\.)?taskMd\) (?:taskState\.)?taskMd\.open\(id, trigger\);\n  else (?:taskHooks\.)?openTaskSheet!?\(id, container\);/,
     'der Verlauf fuehrt ueber den Baustein bzw. openTaskSheet in dieselbe Ansicht');
   assert.match(src, /openTaskView\(task, reminder, container, \{ pane: body \}\)/,
     'die Detailspalte zeigt dieselbe Leseansicht, nicht eine eigene');
 
-  // Übrig bleibt genau ein openTaskModal-Aufruf: der FAB für neue Aufgaben.
-  // Die Definition darüber trägt Defaults (`= {}`) und zählt nicht mit.
+  // Zwei direkte openTaskModal-Aufrufe: der FAB fuer neue Aufgaben und
+  // `openTaskEdit` aus dem Zeilenmenue (#3736).
+  // Die Definition darueber traegt Defaults (`= {}`) und zaehlt nicht mit.
   const modalCalls = [...src.matchAll(/^\s+openTaskModal\(\{.*\}, container\);$/gm)];
-  assert.equal(modalCalls.length, 1, 'nur der Anlege-Pfad öffnet noch direkt das Formular');
-  assert.match(src, /openTaskModal\(\{ users: state\.users \}, container\)/, 'und zwar ohne task');
+  assert.equal(modalCalls.length, 2, 'Anlege-Pfad (FAB) und Bearbeiten aus dem Zeilenmenue');
+  assert.match(src, /openTaskModal\(\{ users: state\.users \}, container\)/, 'FAB ohne task');
+  assert.match(src, /openTaskModal\(\{ task, users: state\.users as any, reminder \}, container\)/, 'Zeilenmenue mit geladener task');
 });
 
 test('die Wisch-Geste heißt Ansehen, nicht Bearbeiten', async () => {
