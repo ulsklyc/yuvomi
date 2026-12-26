@@ -388,6 +388,8 @@ describe('eine verschobene Erinnerung wird zur neuen Zeit auch zugestellt', () =
 
   /** @type {string[]} */
   let heard;
+  /** @type {{ tag: string, renotify?: boolean }[]} */
+  let pushed;
   /** @type {{ listEnabledChannelsForUser: () => object[] }} */
   const channelStore = { listEnabledChannelsForUser: () => [] };
   // `channel_id` haengt am Schluessel `channels`; die Attrappe legt die Zeile an.
@@ -403,7 +405,10 @@ describe('eine verschobene Erinnerung wird zur neuen Zeit auch zugestellt', () =
     await processDueNotifications(db, {
       now: new Date(ms),
       channelStore,
-      pushService: pushService ?? { sendPushToUser: async () => { heard.push('push'); return 1; } },
+      pushService: pushService ?? {
+        /** @param {unknown} _db @param {number} _user @param {any} payload */
+        sendPushToUser: async (_db, _user, payload) => { heard.push('push'); pushed.push(payload); return 1; },
+      },
       providers: /** @type {any} */ ({ ntfy: { send: ntfy ?? (async () => { heard.push('ntfy'); }) } }),
     });
   }
@@ -416,6 +421,7 @@ describe('eine verschobene Erinnerung wird zur neuen Zeit auch zugestellt', () =
   /** @param {string} id */
   async function imported(id) {
     heard = [];
+    pushed = [];
     seedChannel();
     move(id, baseMs);
     const ev = eventBy(id);
@@ -435,6 +441,10 @@ describe('eine verschobene Erinnerung wird zur neuen Zeit auch zugestellt', () =
     assert.deepEqual(heard, ['push', 'ntfy', 'push', 'ntfy']);
     await deliverAt(newDue + 60_000);
     assert.equal(heard.length, 4, 'und nur einmal');
+    // Dieselbe Zeile, dieselbe `tag`: ohne `renotify` ersetzt der Browser die
+    // noch stehende Meldung, ohne sich zu melden (#3734).
+    assert.equal(pushed[1].tag, pushed[0].tag);
+    assert.deepEqual(pushed.map((p) => p.renotify), [true, true]);
   });
 
   it('halb zugestellt (Kanal im Wiederholversuch) und verschoben: auch der Push kommt wieder', async () => {
