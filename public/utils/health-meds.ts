@@ -10,7 +10,7 @@
 
 import { parseLocalDateKey, addLocalDays } from '/shared/date.ts';
 import { medicationEndedOn } from '/shared/medication-end.ts';
-import { nowDateTimeValue, wallTimeToInstantMs } from '/shared/timezone.ts';
+import { displayTimeZone, nowDateTimeValue, wallTimeCandidates, wallTimeToInstantMs } from '/shared/timezone.ts';
 
 /** Ein Einnahmeplan, wie die Seite ihn liest. */
 export interface MedicationScheduleLike {
@@ -345,6 +345,9 @@ export function parseLogInstant(value: string | Date | null | undefined): Date |
 
   const local = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
   if (local) {
+    // The hour that comes twice in autumn: the first of the two, as `new Date(y, m, ...)` reads it.
+    const [first] = wallTimeCandidates(raw.replace(' ', 'T'), displayTimeZone() ?? '');
+    if (first) return new Date(first.instant);
     const ms = wallTimeToInstantMs(raw);
     return ms == null ? null : new Date(ms);
   }
