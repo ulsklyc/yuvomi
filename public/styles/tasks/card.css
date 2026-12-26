@@ -223,7 +223,7 @@
  * neben jedem Statuskreis und fragte vor jeder OFFENEN Aufgabe "wer hat das
  * erledigt?" - eine Frage, die erst nach dem Erledigen eine ist, und die Zeile
  * sah am Desktop anders aus als am Handy. Die Frage bleibt offen im
- * Detail-Fuss (task-detail.ts), per Kontextmenue (Rechtsklick, Menue-Taste)
+ * Detail-Fuss (task-detail/menus.ts), per Kontextmenue (Rechtsklick, Menue-Taste)
  * und per Long-Press - alle drei oeffnen dasselbe Panel.
  *
  * Der Knopf bleibt im DOM, unsichtbar und ohne Flaeche: er ist der Anker,
@@ -352,6 +352,16 @@
 
 .task-status-btn--in_progress::after {
   border-color: var(--color-warning);
+}
+
+/* Die Einladung unter dem Zeiger, auch an erledigt und begonnen: `.check-ring`
+ * (list-row.css, `legacy`) verliert gegen die zwei Zustandsfarben oben, seit
+ * dieses Blatt in `@layer pages` liegt. Nur am echten Zeiger - auf Touch bliebe
+ * der Ring nach dem Tipp im Modulton stehen. Das Zeichen bleibt ausgenommen. */
+@media (hover: hover) {
+  .task-status-btn:not(.task-status-btn--static):hover::after {
+    border-color: var(--module-accent, var(--color-accent));
+  }
 }
 
 .task-status-btn__check {
@@ -870,7 +880,7 @@
   color: var(--color-text-secondary);
 }
 
-/* Dieselbe Rangmarke als WERT in der Leseansicht (task-detail.ts
+/* Dieselbe Rangmarke als WERT in der Leseansicht (task-detail/rows.ts
  * `priorityNode`, Critique R24 G2-Aufgaben-P2-2): Groesse und Farbe erbt sie
  * vom Wert (`.detail-row__value`, Body 17, primaer) wie "Offen" und
  * "Haushalt" daneben - das Etikett der Metazeile stand dort zwei Stufen

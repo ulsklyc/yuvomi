@@ -12,6 +12,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, markupOf } from './lit-markup.js';
 
 const toasts = [];
 const patches = [];
@@ -37,9 +38,10 @@ function makeList() {
   const handlers = {};
   return {
     handlers,
+    dataset: {},
+    ownerDocument: litDocument,
     addEventListener(name, handler) { (handlers[name] ||= []).push(handler); },
     replaceChildren() {},
-    insertAdjacentHTML() {},
     querySelector: () => null,
   };
 }
@@ -52,7 +54,7 @@ async function fire(list, event) {
 }
 
 test('the card shows the switch in the state the server reports', () => {
-  const off = page.renderDisplay({ id: 7, display_name: 'Kitchen', show_screensaver: false, devices: [] });
+  const off = markupOf(page.renderDisplay({ id: 7, display_name: 'Kitchen', show_screensaver: false, devices: [] }));
   const input = off.match(/<input[^>]*id="display-screensaver-7"[^>]*>/)?.[0];
   assert.ok(input, 'one switch per display, with its own id');
   assert.match(input, /role="switch"/);
@@ -61,10 +63,10 @@ test('the card shows the switch in the state the server reports', () => {
   assert.match(off, /settings\.displayScreensaverLabel/);
   assert.match(off, /id="display-screensaver-hint-7"[^>]*>settings\.displayScreensaverHint</);
 
-  const on = page.renderDisplay({ id: 8, display_name: 'Hall <b>', show_screensaver: true, devices: [] });
+  const on = markupOf(page.renderDisplay({ id: 8, display_name: 'Hall "b"', show_screensaver: true, devices: [] }));
   const onInput = on.match(/<input[^>]*id="display-screensaver-8"[^>]*>/)?.[0];
   assert.match(onInput, /\schecked\b/, 'on as reported');
-  assert.match(onInput, /data-name="Hall &lt;b&gt;"/, 'the name is escaped');
+  assert.match(onInput, /data-name="Hall &quot;b&quot;"/, 'the name stays one value');
 });
 
 test('the real page wires the switch to the list', async () => {
@@ -75,8 +77,8 @@ test('the real page wires the switch to the list', async () => {
     '#display-error': errorEl(),
   };
   const container = {
+    ownerDocument: litDocument,
     replaceChildren() {},
-    insertAdjacentHTML() {},
     querySelector: (selector) => nodes[selector] ?? null,
   };
   await page.render(/** @type {any} */ (container));
@@ -192,13 +194,13 @@ async function saveSettings(list, form) {
 }
 
 test('the card renders remote values in distinct accessible controls for each tablet', () => {
-  const html = page.renderDisplay({id:7, display_name:'Kitchen', device_settings:remoteSettings});
+  const html = markupOf(page.renderDisplay({id:7, display_name:'Kitchen', device_settings:remoteSettings}));
   assert.match(html, /data-display-device-settings="7"/);
   assert.match(html, /value="21" selected/); assert.match(html, /value="7" selected/);
   assert.match(html, /value="60" selected/);
   assert.match(html, /id="display-options-7-clock"/); assert.match(html, /id="display-options-7-cover"/);
   assert.doesNotMatch(html, /data-display-local-hint/);
-  const local = page.renderDisplay({id:8, display_name:'Hall', device_settings:null});
+  const local = markupOf(page.renderDisplay({id:8, display_name:'Hall', device_settings:null}));
   assert.match(local, /data-display-local-hint/); assert.match(local, /value="22" selected/);
 });
 

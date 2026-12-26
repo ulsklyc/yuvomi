@@ -9,8 +9,15 @@
 
 export const PANTRY_OUTBOX_KEY = 'yuvomi:pantry:outbox';
 
+/** How many sessions ended in this document. A step tapped before one of them ended parks nothing after it (#3722). */
+let sessionsEnded = 0;
+export function sessionNumber(): number {
+  return sessionsEnded;
+}
+
 /** At the end of a session: a parked step belongs to it and is not decided for anybody else. */
 export function forgetParkedSteps() {
+  sessionsEnded += 1;
   try {
     localStorage.removeItem(PANTRY_OUTBOX_KEY);
   } catch { /* blocked storage: nothing was parked either */ }
