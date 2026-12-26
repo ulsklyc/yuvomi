@@ -173,3 +173,44 @@ test('#3388: bookingLanded enforces baseVersion + 1 when baseVersion is set, clo
   assert.equal(O.expectedVersionAfterBooking(legacy), null);
   assert.equal(O.bookingLanded(legacy, 250, 5), true, 'legacy entry without baseVersion falls back to stock comparison');
 });
+
+/** @param {object} body @param {Record<string, string>} [headers] @param {number} [status] */
+const answerWith = (body, headers = {}, status = 200) => Promise.resolve({
+  status, ok: status < 300, headers: { get: (/** @type {string} */ name) => headers[name] ?? null }, json: () => Promise.resolve(body),
+});
+
+test('#3339/6: withReplay says whether the answer is a stored one; without the option the body is the answer', async () => {
+  /** @type {any[]} */
+  const seen = [];
+  const body = { data: { id: 7 }, taken: 30 };
+  /** @type {Record<string, string>} */
+  let headers = {};
+  mockFetch = (_url, opts) => { seen.push(opts); return answerWith(body, headers); };
+  const ask = (/** @type {any} */ opts) => api.post('/pantry/7/take', { amount: 30 }, { headers: { 'Idempotency-Key': 'k' }, ...opts });
+  try {
+    assert.deepEqual(await ask({ withReplay: true }), { data: body, replayed: false });
+    headers = { 'Idempotent-Replayed': 'true' };
+    assert.deepEqual(await ask({ withReplay: true }), { data: body, replayed: true });
+    assert.deepEqual(await ask({}), body);
+  } finally {
+    mockFetch = null;
+  }
+  assert.equal(seen.some((opts) => 'withReplay' in opts), false, 'no option for fetch()');
+  assert.equal(seen[0].headers['Idempotency-Key'], 'k');
+});
+
+test('#3339/6: withReplay survives the retry after an expired CSRF token', async () => {
+  let posts = 0;
+  mockFetch = () => {
+    posts += 1;
+    return posts === 1
+      ? answerWith({ error: 'Invalid CSRF token.', code: 403, reason: 'csrf_invalid' }, { 'X-CSRF-Token': 'fresh' }, 403)
+      : answerWith({ taken: 30 }, { 'Idempotent-Replayed': 'true' });
+  };
+  try {
+    assert.deepEqual(await api.post('/pantry/7/take', { amount: 30 }, { withReplay: true }), { data: { taken: 30 }, replayed: true });
+  } finally {
+    mockFetch = null;
+  }
+  assert.equal(posts, 2);
+});

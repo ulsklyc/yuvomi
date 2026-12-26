@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   notification was still on screen, those browsers replaced it silently.
 - **The buttons that revoke access say what they end** (#3699). In Settings, each names its API token
   or wall tablet for screen readers, and the question before a tablet is cut off names it too.
+- **Taking from the pantry again after a failed try keeps a quantity change made meanwhile** (#3339).
+  When the first try had taken nothing, "Take" worked the second time, but a change made with plus or
+  minus in between was dropped with a notice. A change that is on its way while you close the page is
+  now also sent again when the page had just re-read the stock.
 - **Three rows and one button answer the pointer again** (#3704). An activity and a prevention entry
   in Health and the row of today's birthday now show the same surface under the pointer as every
   other row, and today's birthday also shows the press. On a phone-sized window the details button
