@@ -25,7 +25,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
@@ -36,6 +36,7 @@ import { createStaticAssets, COMPRESSIBLE_EXTENSIONS } from '../server/utils/sta
 import { MISSING_BUILD_MESSAGE, resolveFrontendDir } from '../server/utils/frontend-dir.js';
 import { DIST, distPrecache } from './dist-build.js';
 import { tempDir } from './tmp-dir.js';
+import { readFileSync } from './read-source.js';
 
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
 const FIXED_TIME = new Date('2026-01-01T00:00:00Z');
@@ -101,7 +102,7 @@ function fixture() {
 const sha = (buffer) => `W/"${createHash('sha1').update(buffer).digest('base64url')}"`;
 // Eine echte Datei der App als Vorlage: an erfundenem, sich wiederholendem
 // Text ist jede Stufe gleich gut, und der Vergleich der Stufen misst nichts.
-const SCRIPT = readFileSync(path.join(PUBLIC_DIR, 'api.js'), 'utf8');
+const SCRIPT = readFileSync(path.join(PUBLIC_DIR, 'api.ts'), 'utf8');
 
 // --------------------------------------------------------
 // 1. ETag aus dem Inhalt

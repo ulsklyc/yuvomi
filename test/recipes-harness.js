@@ -3,12 +3,15 @@
  * Zweck: Die echte `render()` aus public/pages/recipes/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js,
  *        mit der Netzschicht und den Haken des Loaders (test/test-browser-loader.mjs)
- *        und dem ECHTEN Baustein utils/master-detail.js. Gemessen wird in der
+ *        und dem ECHTEN Baustein utils/master-detail.ts. Gemessen wird in der
  *        Suite: was gezeichnet ist, was ein Tipp oeffnet, was an den Server geht.
  *
  * GRENZEN: Das Netz kennt genau die Pfade aus `answers`. Ein anderer WIRFT, und
  * weil die Lader der Seite jeden Fehler fangen, merkt sich `unknown` ihn dazu:
- * withRecipes() scheitert daran, auch wenn die Seite weiterlaeuft. Ob die
+ * withRecipes() scheitert daran, auch wenn die Seite weiterlaeuft. Nur die Zahlen
+ * der Kuechen-Leiste kommen von selbst (`summary`): sie fragt 200 ms nach dem
+ * Zeichnen, also nur in einem Fall, der so lange laeuft. Ihr Abruf steht in
+ * `background`, nicht in `asked` - er gehoert nicht zur Seite. Ob die
  * Detailspalte steht, entscheidet `split`. `opened` sammelt, was openModal()
  * bekam, `closed` die Optionen jedes Schliessens samt dem Dialog (`context`), `sheets` jede Leseansicht, `toasts` jeden Toast. Einen Dialog zeichnet
  * `openDialog()`. `disabled` nennt die abgeschalteten Module. Layout gibt es nicht.
@@ -17,7 +20,7 @@
  * test/test-browser-loader.mjs).
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
-import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
 export { settle };
 
@@ -91,6 +94,7 @@ export const PANTRY = {
  *   split?: boolean,
  *   access?: { meals?: Access, pantry?: Access, shopping?: Access },
  *   disabled?: string[],
+ *   summary?: { shopping?: { open?: number }, pantry?: { attention?: number } },
  *   preset?: Record<string, unknown>,
  *   answers?: Record<string, unknown | ((path: string, body?: any) => unknown)>,
  * } & StageOptions} RecipesRenderOptions
@@ -111,7 +115,7 @@ const freshState = () => ({
  */
 export async function renderRecipes({
   recipes = RECIPES, meals = [], pantry = PANTRY, lists = [], search = '', split = true,
-  access = {}, disabled = [], preset = {}, answers = {}, ...stageOptions
+  access = {}, disabled = [], summary = {}, preset = {}, answers = {}, ...stageOptions
 } = {}) {
   /** @type {Array<[string, string]>} */
   const toasts = [];
@@ -148,9 +152,15 @@ export async function renderRecipes({
   const bodies = [];
   /** @type {string[]} */
   const unknown = [];
+  /** @type {string[]} */
+  const background = [];
   /** @param {string} method */
   const call = (method) => async (/** @type {string} */ path, /** @type {unknown} */ body) => {
     const name = method === 'GET' ? String(path) : `${method} ${path}`;
+    if (name.startsWith('/kitchen/summary?')) {
+      background.push(name);
+      return { data: structuredClone(summary) };
+    }
     asked.push(name);
     bodies.push(body);
     if (!(name in all)) {
@@ -182,19 +192,31 @@ export async function renderRecipes({
     __dockNextModal: (/** @type {unknown} */ el) => { docked.push(el); },
     __reportFieldError: (/** @type {unknown} */ el, /** @type {string} */ message) => { fieldErrors.push([el, message]); },
   });
-  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write', shopping: 'write', ...access }, widgets: {}, capabilities: {} });
-  const page = await import('../public/pages/recipes/index.ts');
-  const state = /** @type {any} */ (page.__test.state);
-  Object.assign(state, freshState(), preset);
-  // Ein Loeschen, dessen Frist kein Fall abwartet, verbirgt sein Rezept sonst im naechsten.
-  const { _pendingDeleteIds } = await import('../public/pages/recipes/state.ts');
-  _pendingDeleteIds.clear();
+  /** @type {any} */
+  let state = null;
   const controller = new AbortController();
-  await page.render(/** @type {any} */ (container), { signal: controller.signal });
-  await settle();
+  const restore = () => {
+    controller.abort();
+    if (state) Object.assign(state, freshState());
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  const page = await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write', shopping: 'write', ...access }, widgets: {}, capabilities: {} });
+    const page = await import('../public/pages/recipes/index.ts');
+    state = page.__test.state;
+    Object.assign(state, freshState(), preset);
+    // Ein Loeschen, dessen Frist kein Fall abwartet, verbirgt sein Rezept sonst im naechsten.
+    const { _pendingDeleteIds } = await import('../public/pages/recipes/state.ts');
+    _pendingDeleteIds.clear();
+    await page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await settle();
+    return page;
+  });
 
   return {
-    container, doc: s.doc, asked, bodies, unknown, opened, closed, sheets, docked, fieldErrors, toasts, state, recipes: page.__test,
+    container, doc: s.doc, asked, bodies, background, unknown, opened, closed, sheets, docked, fieldErrors, toasts, state, recipes: page.__test,
     /** Die Titel der Liste in ihrer Reihenfolge. */
     rows: () => container.querySelectorAll('.recipe-row-item .list-row__name').map((/** @type {FakeElement} */ el) => el.textContent),
     /** Die Detailspalte. */
@@ -223,13 +245,7 @@ export async function renderRecipes({
       await settle();
       return { panel, config };
     },
-    restore() {
-      controller.abort();
-      Object.assign(state, freshState());
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 

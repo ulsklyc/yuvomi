@@ -1,13 +1,15 @@
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { esc, REQUIRED_MARK } from '/utils/html.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal as openHostModal, closeModal, captureModalContext, beginModalOpen, confirmModal as confirmHostModal, constraintErrors, reportFieldErrors, whenModalClosed } from '/components/modal.js';
-import { settingRowHtml } from '/settings/components.ts';
+import { settingRowTemplate } from '/settings/components.ts';
 import { createPasskey, usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.ts';
 
 // Describe the host modal's existing runtime options at this call boundary.
-const openModal: (options: { title: string; size: string; dirtyGuard: boolean; onClose: () => void; content: string; onSave: (panel: HTMLElement) => void }) => void = openHostModal;
+const openModal: (options: { title: string; size: string; dirtyGuard: boolean; onClose: () => void; mount: (body: HTMLElement) => void; onSave: (panel: HTMLElement) => void }) => void = openHostModal;
 type PasskeyConfirmation = (message: string, options: { detail: string; danger: boolean; confirmLabel: string }) => Promise<boolean>;
 const confirmModal = confirmHostModal as unknown as PasskeyConfirmation;
 
@@ -20,23 +22,23 @@ async function reauthenticate(state: PasskeyState) {
     openModal({
       title: t('passkeys.reauthTitle'), size: 'sm', dirtyGuard: false,
       onClose: () => settle(false),
-      content: `<p class="form-hint">${esc(t('passkeys.reauthLead'))}</p>
+      mount: (body) => draw(body, html`<p class="form-hint">${t('passkeys.reauthLead')}</p>
         <form id="passkey-reauth-form" novalidate>
           <div class="form-group form-field">
-            <label class="form-label" for="passkey-reauth-password">${esc(t('login.passwordLabel'))}${REQUIRED_MARK}</label>
+            <label class="form-label" for="passkey-reauth-password">${t('login.passwordLabel')}${foreign(REQUIRED_MARK)}</label>
             <input class="form-input" id="passkey-reauth-password" type="password" autocomplete="current-password" maxlength="1024" required>
           </div>
-          ${state.second_factor_required ? `<div class="form-group form-field">
-            <label class="form-label" for="passkey-reauth-code">${esc(t('settings.twoFactorCodeOrRecoveryLabel'))}${REQUIRED_MARK}</label>
+          ${state.second_factor_required ? html`<div class="form-group form-field">
+            <label class="form-label" for="passkey-reauth-code">${t('settings.twoFactorCodeOrRecoveryLabel')}${foreign(REQUIRED_MARK)}</label>
             <input class="form-input" id="passkey-reauth-code" type="text" autocomplete="one-time-code" maxlength="64" required>
-          </div>` : ''}
+          </div>` : nothing}
           <p id="passkey-reauth-status" class="form-hint" role="status" aria-live="polite"></p>
           <div class="modal-panel__footer">
-            <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-            ${state.passkeys.length && passkeysSupported() ? `<button type="button" class="btn btn--secondary" id="passkey-reauth-use">${esc(t('passkeys.confirmWithPasskey'))}</button>` : ''}
-            <button type="submit" class="btn btn--primary">${esc(t('common.confirm'))}</button>
+            <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+            ${state.passkeys.length && passkeysSupported() ? html`<button type="button" class="btn btn--secondary" id="passkey-reauth-use">${t('passkeys.confirmWithPasskey')}</button>` : nothing}
+            <button type="submit" class="btn btn--primary">${t('common.confirm')}</button>
           </div>
-        </form>`,
+        </form>`),
       onSave: (panel: HTMLElement) => {
         const context = captureModalContext();
         const form = panel.querySelector('#passkey-reauth-form') as HTMLFormElement;
@@ -128,27 +130,27 @@ export async function renderPasskeyCard(container: HTMLElement, onChange?: () =>
   if (!state) return;
   const supported = passkeysSupported();
   const canAdd = supported && state.enabled && state.enrollment_allowed;
-  const card = `
-      <h3 class="settings-card__title">${esc(t('passkeys.title'))}</h3>
-      <p class="form-hint">${esc(t('passkeys.hint'))}</p>
-      ${!state.enabled ? `<p class="form-hint">${esc(t('passkeys.needsHttps'))}</p>` : ''}
-      ${!supported ? `<p class="form-hint">${esc(t('passkeys.unsupported'))}</p>` : ''}
-      ${!state.enrollment_allowed ? `<p class="form-hint">${esc(t('passkeys.policy'))}</p>` : ''}
-      <div class="row-carrier settings-group" ${state.passkeys.length ? '' : 'hidden'}>
-        ${state.passkeys.map(key => settingRowHtml({
+  const card = html`
+      <h3 class="settings-card__title">${t('passkeys.title')}</h3>
+      <p class="form-hint">${t('passkeys.hint')}</p>
+      ${!state.enabled ? html`<p class="form-hint">${t('passkeys.needsHttps')}</p>` : nothing}
+      ${!supported ? html`<p class="form-hint">${t('passkeys.unsupported')}</p>` : nothing}
+      ${!state.enrollment_allowed ? html`<p class="form-hint">${t('passkeys.policy')}</p>` : nothing}
+      <div class="row-carrier settings-group" ?hidden=${!state.passkeys.length}>
+        ${state.passkeys.map(key => settingRowTemplate({
           label: key.name,
           description: key.last_used_at ? t('passkeys.used', { date: dateText(key.last_used_at) }) : t('passkeys.unused'),
-          control: `<button type="button" class="btn btn--danger-outline" data-remove-passkey="${key.id}" aria-label="${esc(t('passkeys.removeNamed', { name: key.name }))}">${esc(t('passkeys.remove'))}</button>`,
-        })).join('')}
+          control: html`<button type="button" class="btn btn--danger-outline" data-remove-passkey="${key.id}" aria-label="${t('passkeys.removeNamed', { name: key.name })}">${t('passkeys.remove')}</button>`,
+        }))}
       </div>
-      ${!state.passkeys.length ? `<p class="form-hint">${esc(t('passkeys.empty'))}</p>` : ''}
-      ${canAdd ? `<form id="passkey-add-form" class="settings-form" novalidate>
+      ${!state.passkeys.length ? html`<p class="form-hint">${t('passkeys.empty')}</p>` : nothing}
+      ${canAdd ? html`<form id="passkey-add-form" class="settings-form" novalidate>
         <div class="form-group form-field">
-          <label class="form-label" for="passkey-name">${esc(t('passkeys.name'))}${REQUIRED_MARK}</label>
+          <label class="form-label" for="passkey-name">${t('passkeys.name')}${foreign(REQUIRED_MARK)}</label>
           <input class="form-input" id="passkey-name" type="text" maxlength="80" required autocomplete="off">
         </div>
-        <div class="settings-form-actions"><button type="submit" class="btn btn--primary">${esc(t('passkeys.add'))}</button></div>
-      </form>` : ''}
+        <div class="settings-form-actions"><button type="submit" class="btn btn--primary">${t('passkeys.add')}</button></div>
+      </form>` : nothing}
       `;
   // The status line stays in the document over a redraw. A live region that is put in together with
   // its text is a new element to a screen reader, not a change, and often stays silent.
@@ -156,10 +158,9 @@ export async function renderPasskeyCard(container: HTMLElement, onChange?: () =>
   if (live?.previousSibling) {
     live.textContent = '';
     while (live.previousSibling) live.previousSibling.remove();
-    live.insertAdjacentHTML('beforebegin', card);
+    draw(live, card, 'beforebegin');
   } else {
-    container.replaceChildren();
-    container.insertAdjacentHTML('beforeend', `
+    draw(container, html`
     <div class="settings-card">${card}<p id="passkey-status" class="form-hint" role="status" aria-live="polite"></p>
     </div>`);
   }

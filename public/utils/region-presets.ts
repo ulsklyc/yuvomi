@@ -2,7 +2,7 @@
  * Module: region and format presets (phase 4, R1)
  * Purpose: A pure interface convenience layer over the household-wide fields currency,
  *          date_format and time_format. Moved out of settings because the router and
- *          utils/money.js use it for number formatting (numberLocaleFor, REGION_CODES); the
+ *          utils/money.ts use it for number formatting (numberLocaleFor, REGION_CODES); the
  *          personal-appearance settings sheet uses the rest for its region picker.
  * Dependencies: none.
  */

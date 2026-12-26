@@ -6,10 +6,13 @@
 // A page that draws with lit-html imports the bare specifier 'lit-html', which only the build
 // resolves; a probe of the raw public/ tree puts LIT_IMPORT_MAP into its <head>, and serveTs()
 // answers the mapped /node_modules/lit-html/ paths with the package's browser build.
-import { readFileSync, readdirSync } from 'node:fs';
+// A stylesheet cut into parts goes out joined, as the build ships it: a probe must not measure
+// between the load of the list and the load of its last part.
+import { readdirSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { extname, join, relative, sep } from 'node:path';
+import { readFileSync } from './read-source.js';
 
 const LIT_HTML = fileURLToPath(new URL('../node_modules/lit-html', import.meta.url));
 const LIT_PREFIX = '/node_modules/lit-html/';
@@ -44,12 +47,19 @@ const strippedModule = (file) => stripTypeScriptTypes(readFileSync(file, 'utf8')
 export function serveTs(root) {
   /** @type {Map<string, string>} */
   const modules = litModules();
+  /** @type {Map<string, string>} */
+  const sheets = new Map();
+  for (const name of readdirSync(join(root, 'styles'))) {
+    if (name.endsWith('.css')) sheets.set(`/styles/${name}`, /** @type {string} */ (readFileSync(join(root, 'styles', name), 'utf8')));
+  }
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
     const file = join(entry.parentPath, entry.name);
     modules.set('/' + relative(root, file).split(sep).join('/'), strippedModule(file));
   }
   return (req, res, next) => {
+    const sheet = req.method === 'GET' ? sheets.get(req.path) : undefined;
+    if (sheet !== undefined) { res.type('text/css').send(sheet); return; }
     const code = req.method === 'GET' ? modules.get(req.path) : undefined;
     if (code === undefined) return next();
     res.type('text/javascript').send(code);

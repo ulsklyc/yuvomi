@@ -1,7 +1,10 @@
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
-import { settingRowHtml } from '/settings/components.ts';
+import { settingRowTemplate } from '/settings/components.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 // Spiegelt MAX_COUNTDOWN_GRACE_DAYS in server/routes/preferences (#969).
@@ -24,8 +27,8 @@ export function parseGraceDaysInput(raw: unknown) {
 }
 
 function renderPage(container: HTMLElement, preferences: Preferences) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  const days = Number.isFinite(preferences.countdown_grace_days) ? preferences.countdown_grace_days! : DEFAULT_GRACE_DAYS;
+  draw(container, html`
     <section class="settings-section">
       <!-- Eine Zeile im Traeger statt einer Karte fuer ein Feld (R17, E9). Der
            fruehere Kartentitel ist die Ueberschrift des Abschnitts (der
@@ -38,15 +41,15 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
              Speichern-Knopf fuer EIN Zahlfeld gab derselben Frage in zwei
              Blaettern zwei Antworten. Blaetter mit echten Formularen (Konto,
              Passwort, CalDAV, SMTP) behalten den Knopf rechts im Kartenfuss. -->
-        ${settingRowHtml({
+        ${settingRowTemplate({
           label: t('settings.countdownGraceDaysLabel'),
           labelFor: 'countdown-grace-days',
-          extra: '<div id="countdown-grace-days-error" class="form-error" role="alert" hidden></div>',
-          control: `<form class="settings-row-form" id="countdown-grace-days-form" novalidate autocomplete="off">
+          extra: html`<div id="countdown-grace-days-error" class="form-error" role="alert" hidden></div>`,
+          control: html`<form class="settings-row-form" id="countdown-grace-days-form" novalidate autocomplete="off">
             <input class="form-input" type="number" id="countdown-grace-days" inputmode="numeric"
                    min="0" max="${MAX_COUNTDOWN_GRACE_DAYS}" step="1"
                    enterkeyhint="done" aria-describedby="countdown-grace-days-hint countdown-grace-days-error"
-                   value="${Number.isFinite(preferences.countdown_grace_days) ? preferences.countdown_grace_days : DEFAULT_GRACE_DAYS}">
+                   ${fieldDefault(String(days))}>
           </form>`,
         })}
       </div>
@@ -107,7 +110,7 @@ export function bindGraceDays(container: HTMLElement, preferences: Preferences) 
       persisted = next;
       input.value = String(next);
       preferences.countdown_grace_days = next;
-      window.yuvomi?.showToast(t('settings.countdownGraceDaysSaved'), 'success');
+      showToast(t('settings.countdownGraceDaysSaved'), 'success');
     } catch (error) {
       input.value = String(previous); // Rollback
       showError(errorSentence(error, 'settings.preferenceSaveFailed'));

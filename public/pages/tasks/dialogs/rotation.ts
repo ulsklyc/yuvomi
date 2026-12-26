@@ -3,7 +3,7 @@
  */
 
 import { html, nothing } from 'lit-html';
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
 import { fieldDefault, lazyImage } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
 import { initials } from '/utils/initials.ts';

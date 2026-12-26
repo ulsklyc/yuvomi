@@ -181,7 +181,7 @@ export function renderPageHeader({
   // KEIN WRAPPER UM DIE SLOTS, in keiner Kombination von Optionen. Titel,
   // Mitte und Aktionen sind DIREKTE Kinder der Leiste, weil alles, was den
   // Titel sucht, ihn genau dort erwartet: das Absender-Siegel und der
-  // Dock-Titel (`:scope > .page-toolbar__title` in ux.js) und die Large-Title-
+  // Dock-Titel (`:scope > .page-toolbar__title` in head-seal.ts, collapsing-header.ts) und die Large-Title-
   // Regeln (`.page-toolbar > .page-toolbar__title` in typography.css). Die
   // erste Fassung legte fuer eine `measured`-Option ohne `narrow` einen
   // Rail-Wrapper um die Slots - eine echte Flex-Box, aber eine, die den Titel

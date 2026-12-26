@@ -19,7 +19,7 @@ import { createContext, runInContext } from 'node:vm';
 import { pickLocale, getSupportedLocales } from '../public/i18n.js';
 
 const SRC = readFileSync(new URL('../public/lang-init.js', import.meta.url), 'utf8');
-const I18N_SRC = readFileSync(new URL('../public/i18n.js', import.meta.url), 'utf8');
+const I18N_SRC = readFileSync(new URL('../public/i18n.ts', import.meta.url), 'utf8');
 
 /** Führt lang-init.js in einer Sandbox aus und liefert die gesetzten HTML-Metadaten. */
 function runLangInitState({ stored = null, languages = undefined, language = undefined, throwOnStorage = false, src = SRC } = {}) {

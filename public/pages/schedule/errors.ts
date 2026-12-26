@@ -11,7 +11,7 @@ import { showToast } from '/utils/toast-show.ts';
 // Seite drei Texte des Servers an ihrem WORTLAUT einem Satz zu (S-02) und
 // zeigte jeden anderen unveraendert - englisch, in jeder Sprache. Jetzt nennt
 // der Server den Fall (`reason`, server/routes/schedule.js), und
-// utils/friendly-error.js (CASE_MESSAGES) haelt den Satz dazu: "Von nach Bis"
+// utils/friendly-error.ts (CASE_MESSAGES) haelt den Satz dazu: "Von nach Bis"
 // (#1777), Schichtart noch in Benutzung, Zyklus zu kurz, keine Schichtart
 // gewaehlt, und was es inzwischen nicht mehr gibt. Alles andere bekommt den
 // allgemeinen Satz.

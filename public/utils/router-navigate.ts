@@ -1,11 +1,11 @@
 /**
  * navigate() des Routers als eigenes Modul (#1657).
  *
- * router.js haengt am Browser und laesst sich nicht importieren: beim Laden
+ * router.ts haengt am Browser und laesst sich nicht importieren: beim Laden
  * registriert es Listener an `window` und zieht die halbe App nach. Dieses
  * Modul importiert deshalb NICHTS. Alles, was eine Navigation braucht, kommt
  * von aussen: der Zustand als EIN Objekt, das der Router und diese Funktion
- * teilen, der Rest als Abhaengigkeiten. router.js reicht die echten herein,
+ * teilen, der Rest als Abhaengigkeiten. router.ts reicht die echten herein,
  * test/router-navigate-harness.js aufzeichnende Stellvertreter.
  *
  * Die zwei Listen unten SIND der Vertrag. createNavigate() prueft sie beim
@@ -85,6 +85,8 @@ type NavigateDeps = {
   showSessionUnreachable: (error: unknown, retry: () => unknown) => unknown;
   forgetSessionState: () => unknown;
   holdOfflineSession: () => unknown;
+  claimDocument: (user: object | null, path: string) => boolean;
+  documentLeft: () => boolean;
   rememberScrollPosition: (path: string, scrollTop: number) => unknown;
   scrollPositionFor: (path: string, options: { restore: boolean }) => number;
   renderPage: (
@@ -101,7 +103,7 @@ type NavigateDeps = {
   updateThemeColorForRoute: (route: NavRoute) => unknown;
   updateBranding: (path: string) => unknown;
   focusMainContentAfterNavigation: (path: string) => unknown;
-  showToast: (message: string, tone?: string, duration?: number) => unknown;
+  showToast: (message: string, tone?: 'default' | 'success' | 'danger' | 'warning' | 'info', duration?: number) => unknown;
   t: (key: string) => string;
   [key: string]: unknown;
 };
@@ -111,7 +113,7 @@ type QueuedNavigation = {
 };
 
 /**
- * Schreibbarer Zustand. Er lebt in router.js (`routerState`) und NUR dort:
+ * Schreibbarer Zustand. Er lebt in shell/router/state.ts (`routerState`) und NUR dort:
  * hier wird nichts kopiert, jeder Zugriff geht ueber `state.<name>`, weil der
  * Router dieselben Felder ausserhalb einer Navigation liest und schreibt
  * (auth:expired, renderPage(), syncPreferencesOnce(), der Start).
@@ -139,6 +141,7 @@ export const NAVIGATE_DEPS = Object.freeze([
   // Sitzung
   'auth', 'syncPreferencesOnce', 'startSessionPolling', 'loadReminderStyles', 'initReminders', 'initPush',
   'armScreensaver', 'showSessionUnreachable', 'forgetSessionState', 'holdOfflineSession',
+  'claimDocument', 'documentLeft',
   // Seite
   'rememberScrollPosition', 'scrollPositionFor', 'renderPage', 'adoptPageFab', 'updateNav', 'topLevelSection',
   'syncWallMode', 'applyModuleAccentForRoute', 'updateThemeColorForRoute', 'updateBranding',
@@ -167,7 +170,7 @@ export function prefetchPathOf(dataset: { navHref?: string; route?: string } | n
  * So lange wartet die Navigation hoechstens auf den Tausch, bevor sie den
  * Tipp vorab quittiert (Critique R22, D1) - dieselbe Frist, die das alte Bild
  * auf den ersten Render wartet (`FIRST_RENDER_WAIT_MS` in
- * utils/view-transition.js; dieses Modul importiert nichts, test:motion haelt
+ * utils/view-transition.ts; dieses Modul importiert nichts, test:motion haelt
  * beide gleich).
  */
 export const NAV_ACK_MS = 150;
@@ -217,8 +220,8 @@ export function focusAlreadyInPage(main: { contains(el: unknown): boolean } | nu
 /**
  * Fokus nach einer Navigation: einen Frame nach dem Aufbau auf `<main>`.
  *
- * Die Funktion steht HIER und nicht in router.js, damit sie als Programm
- * laeuft (router.js laesst sich nicht importieren): der Router reicht nur noch
+ * Die Funktion steht HIER und nicht in router.ts, damit sie als Programm
+ * laeuft (router.ts laesst sich nicht importieren): der Router reicht nur noch
  * seine Browser-Teile herein. Zwei Faelle lassen den Fokus, wo er ist, und
  * beide werden IM Frame gefragt, nicht davor - dazwischen liegt genau die
  * Zeit, in der jemand in die Seite tabbt oder die Seite einen Dialog oeffnet:
@@ -302,7 +305,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
     location, history, window, document,
     hasLeaveGuard, mayLeave, whenHistorySettled, historyStepPending, consumeOverlayMarker, leaveModalRoute,
     auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush,
-    armScreensaver, showSessionUnreachable, forgetSessionState, holdOfflineSession,
+    armScreensaver, showSessionUnreachable, forgetSessionState, holdOfflineSession, claimDocument, documentLeft,
     rememberScrollPosition, scrollPositionFor, renderPage, adoptPageFab, updateNav, topLevelSection,
     syncWallMode, applyModuleAccentForRoute, updateThemeColorForRoute, updateBranding,
     focusMainContentAfterNavigation, showToast, t,
@@ -310,7 +313,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
 
   /**
    * Der Umweg fuer eine Adresse ohne Route (#1607), oder null. Regeln in
-   * utils/unknown-route.js. Bekannt ist, was allRoutes() kennt - also erst
+   * utils/unknown-route.ts. Bekannt ist, was allRoutes() kennt - also erst
    * verlaesslich, wenn die Erweiterungsrouten geladen sind (nach der Anmeldung).
    * Landeplatz ist jede Route ausser einem abgeschalteten oder gesperrten Modul
    * und den zwei Seiten, von denen eine angemeldete Sitzung sofort wieder
@@ -374,10 +377,12 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
   }
 
   async function navigate(path: string, userOrPushState: object | boolean = true, pushState = true): Promise<void> {
+    // Das Dokument ist fuer ein anderes Konto aufgegeben: hier zeichnet nichts mehr.
+    if (documentLeft()) return;
     if (state.isNavigating) {
       queued?.resolve();
       // Ein fester Grund statt einer neuen Ausnahme je Abbruch (deren Stapel
-      // hielte die laufende Navigation fest, siehe PAGE_LEFT in router.js).
+      // hielte die laufende Navigation fest, siehe PAGE_LEFT in shell/router/scroll-ports.ts).
       running?.abort(NAVIGATION_SUPERSEDED);
       return new Promise<void>((resolve) => { queued = { args: [path, userOrPushState, pushState], resolve }; });
     }
@@ -412,7 +417,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
     // der Lookup unten fiele sonst auf die Uebersicht zurueck, die eine Sitzung
     // verlangt, und `/pair/extra` endete auf der Anmeldung statt auf `/pair`.
     if (typeof userOrPushState !== 'object' && (!state.currentUser || state._preferencesLoaded)) takeDetour(userOrPushState);
-    // VERLASSEN-SCHUTZ (utils/leave-guard.js, Re-Critique 2026-09-28 A7 P2-1):
+    // VERLASSEN-SCHUTZ (utils/leave-guard.ts, Re-Critique 2026-09-28 A7 P2-1):
     // eine Seite mit ungespeicherter Arbeit - der Anpassen-Modus der Uebersicht -
     // fragt, bevor sie verschwindet. Jeder Weg endet hier: Seitenleiste,
     // Tab-Leiste, Mehr-Blatt, Befehlspalette, Zurueck (popstate). Nur fuer
@@ -423,7 +428,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
       // Ein Zurueck hat die Adresse schon gewechselt - sie gehoert wieder der
       // Seite, die stehen bleibt.
       // Erst wenn die Rueckfrage ihren History-Eintrag zurueckgegeben hat
-      // (whenHistorySettled in utils/overlay-history.js) - sonst truege deren
+      // (whenHistorySettled in utils/overlay-history.ts) - sonst truege deren
       // spaetes back() die Adresse gleich wieder weg.
       if (userOrPushState === false && state.currentPath) {
         const stay = state.currentPath;
@@ -444,6 +449,9 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
     try {
       // Überlastung: navigate(path, user) nach Login vs navigate(path, false) beim Init
       if (typeof userOrPushState === 'object' && userOrPushState !== null) {
+        // EIN DOKUMENT GEHOERT EINEM KONTO (utils/account-document.ts): meldet sich ein anderes
+        // an, oeffnet ein volles Laden das Ziel, und diese Navigation endet hier.
+        if (!claimDocument(userOrPushState, path)) return;
         state.currentUser = userOrPushState;
         state._setupRequired = false;
         // EINMAL DIE SITZUNG ABFRAGEN, BEVOR DIE SEITE LAEDT (#2293). Nur die
@@ -482,7 +490,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
         rememberScrollPosition(previousPath, document.getElementById('main-content')?.scrollTop ?? 0);
       }
       // Vorwärts heißt oben anfangen, Zurück/Vor heißt weitermachen. Details und
-      // die Begründung gegen eine Nav-Reihenfolge in utils/scroll-restore.js.
+      // die Begründung gegen eine Nav-Reihenfolge in utils/scroll-restore.ts.
       let scrollTarget = scrollPositionFor(basePath, { restore: !pushState });
 
       // First-Run-Weiche: Solange kein Account existiert und niemand eingeloggt ist,
@@ -552,6 +560,8 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
       if (route.requiresAuth && !state.currentUser) {
         try {
           const result = await auth.me() as AuthResult;
+          // Wie beim Anmelden oben: die Sitzung kann in einem anderen Tab gewechselt haben.
+          if (!claimDocument(result.user, path)) return;
           state.currentUser = result.user;
           // Wie beim Anmelden oben (#1919). Hier wird auch ein gekoppeltes
           // Wanddisplay scharf: es hat keine Nutzersitzung, aber `/auth/me`
@@ -586,7 +596,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
           // Bis hierher fuehrte jeder Fehler zur Anmeldung: eine Bremse (429),
           // ein Serverfehler, ein Netzabbruch beim Kaltstart - mit gueltigen
           // Cookies. Alles ausser dem 401 zeigt jetzt den Fehlerzustand der
-          // Shell, der selbst erneut versucht (utils/session-unreachable.js).
+          // Shell, der selbst erneut versucht (utils/session-unreachable.ts).
           // Derselbe Pfad und dieselbe Art wie dieser Aufruf, damit ein Erfolg
           // dort landet, wo die Navigation hinwollte.
           if ((err as { status?: number } | null)?.status !== 401) {
@@ -660,7 +670,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
       /* ERST LANDET DAS BACK() EINES EBEN GESCHLOSSENEN DIALOGS (#3161).
        * Ein Tipp, der hinter einer laufenden Navigation wartet, bricht sie
        * ab; mit ihr endet die alte Seite, und ihr Dialog gibt seinen
-       * History-Marker mit einem back() zurueck (utils/overlay-history.js).
+       * History-Marker mit einem back() zurueck (utils/overlay-history.ts).
        * Das wirkt asynchron. Schriebe dieser Wechsel davor seinen Eintrag,
        * truege das spaete back() die Adresse danach wieder auf die alte
        * Seite, waehrend die neue gezeichnet wird (in CI gemessen: '/' ueber
@@ -877,7 +887,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
   }
 
   // Sitzung abgelaufen (api.js feuert das Ereignis vor dem Wurf eines 401).
-  // Der Listener steht HIER und nicht in router.js, damit der Test genau ihn
+  // Der Listener steht HIER und nicht in router.ts, damit der Test genau ihn
   // ausloest und nicht eine Nachbildung (test/router-navigate-harness.js).
   window.addEventListener('auth:expired', () => {
     forgetSessionState();

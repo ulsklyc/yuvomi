@@ -404,7 +404,7 @@ test('overview: failing cycle settings stay harmless, any other failure aborts t
   assert.equal(hard.gemeldet.length, 1, 'und meldet es');
 });
 
-// R23 (D4): die Person kommt aus der Sitzung (utils/health-person.js). Steht
+// R23 (D4): die Person kommt aus der Sitzung (utils/health-person.ts). Steht
 // dort eine fremde und ist die Liste noch nicht da, erst die Liste - sonst
 // laufen beide nebeneinander wie bisher.
 test('overview: members and data load side by side once the person is known', async () => {

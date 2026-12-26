@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { isImeComposing } from '/utils/ux.js';
+import { isImeComposing } from '/utils/tactile.ts';
 import { t } from '/i18n.js';
 import { state } from '../state.ts';
 import { mealTitleSuggestions } from '../plan-model.ts';

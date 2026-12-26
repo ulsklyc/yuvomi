@@ -570,6 +570,33 @@ function jsonBody(payload) {
   return JSON.stringify(parsed);
 }
 
+// #2744: dieselbe Typkoerzierung wie bei `payload` (#599), hier für `path_params`
+// und `query`. Ein Client, der jedes objektwertige Tool-Argument gleich behandelt,
+// schickt sie als JSON-Text - `renderPath()` suchte dann `"itemId"` auf einem
+// String statt einem Objekt und meldete "Missing path parameter", ohne dass
+// `path_params` wirklich fehlte.
+/**
+ * @param {unknown} value
+ * @param {string} label
+ * @returns {any}
+ */
+function jsonObjectArg(value, label) {
+  if (value === undefined || value === null) return {};
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return {};
+    try {
+      value = JSON.parse(trimmed);
+    } catch {
+      throw new ToolError(`${label} must be a JSON object (or a string containing one).`);
+    }
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new ToolError(`${label} must be a JSON object (or a string containing one).`);
+  }
+  return value;
+}
+
 function internalBaseUrl() {
   return (
     process.env.MCP_INTERNAL_BASE_URL
@@ -942,7 +969,7 @@ const OPENAPI_TOOLS = [
     },
     handler: (ctx, args) => {
       const operation = resolveOpenApiOperation(args);
-      const path = renderPath(operation.path, args.path_params || {});
+      const path = renderPath(operation.path, jsonObjectArg(args.path_params, 'path_params'));
       const contentTypes = operation.request_content_types || [];
       const contentType = contentTypes.includes('application/octet-stream')
         ? 'application/octet-stream'
@@ -968,7 +995,7 @@ const OPENAPI_TOOLS = [
         if (operation.request_body_required && contentType === 'application/json') payload = {};
       }
       return internalApiRequest(ctx, operation.method, path, {
-        query: args.query,
+        query: jsonObjectArg(args.query, 'query'),
         payload,
         contentData: args.content_data,
         contentType,

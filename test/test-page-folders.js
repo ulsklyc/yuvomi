@@ -1,20 +1,22 @@
 /**
  * test:page-folders - a page as one file or as one folder, never both (phase 4, B4, decision E1).
  *
- * A page is `public/pages/<module>.js` or `public/pages/<module>/index.ts`; the router loads
- * both forms (`import.meta.glob` in public/router.js), the folder is private behind its
- * index.ts (depcruise `page-private` and `page-private-across`, hard keys of the lint baseline).
+ * A page is `public/pages/<module>.js` or `public/pages/<module>/index.ts`; the router globs
+ * the folder form only, since no flat page is left (`import.meta.glob` in
+ * public/shell/router/page-loader.ts). The folder is private behind its index.ts (depcruise
+ * `page-private` and `page-private-across`, hard keys of the lint baseline).
  * This suite holds:
  *   - both depcruise rules fire on an outside or cross-folder import of a private part;
  *   - no module stands in both forms (the route table would load one, the other would be dead
  *     code that guards keep reading);
  *   - test/page-files.js lists both forms;
+ *   - the router glob loads page entries only, and every page there is;
  *   - no suite lists public/pages/ itself: `readdirSync()` or `readdir()` there keeps the flat files and drops
  *     a folder page out of its guard without an error.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, globSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -22,6 +24,7 @@ import {
 } from './page-files.js';
 import { baselineOf, project, run } from './lint-harness.js';
 import { tempDir } from './tmp-dir.js';
+import { readFileSync } from './read-source.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const DEPCRUISE_CONFIG = join(REPO, '.dependency-cruiser.mjs');
@@ -62,6 +65,51 @@ test('the built page table names the entries only, not the private parts of a fo
     assert.deepEqual(all.filter((file) => isPageEntry(file)), pageEntries(dir));
     assert.deepEqual(all.filter((file) => isPageEntry(file)), ['budget.js', 'notes/index.ts']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+/**
+ * The patterns of the one `import.meta.glob()` call in the page loader, relative to public/. Vite reads
+ * them at build time, so they are literals; anything this cannot read fails instead of matching nothing.
+ * @returns {string[]}
+ */
+function routerGlobPatterns() {
+  const source = readFileSync(join(REPO, 'public', 'shell', 'router', 'page-loader.ts'), 'utf8');
+  const calls = source.match(/\bimport\.meta\.glob\w*\s*[(<]/g) ?? [];
+  assert.equal(calls.length, 1, `public/shell/router/page-loader.ts: expected one import.meta.glob() call, found ${calls.length}`);
+  const arg = /\bimport\.meta\.glob\(\s*('[^'\n]*'|\[\s*(?:'[^'\n]*'(?:\s*,\s*'[^'\n]*')*\s*,?\s*)?\])\s*\)/.exec(source)?.[1];
+  assert.ok(arg, 'public/shell/router/page-loader.ts: import.meta.glob() must take quoted patterns and no options');
+  const patterns = [...arg.matchAll(/'([^'\n]*)'/g)].map((m) => m[1]);
+  // Vite reads a leading `!` as an exclusion, Node's globSync does not.
+  for (const pattern of patterns) assert.ok(pattern.startsWith('../../pages/'), `public/shell/router/page-loader.ts: unsupported glob pattern ${pattern}`);
+  return patterns.map((pattern) => pattern.slice('../../'.length));
+}
+
+/** @param {string} root the folder that holds pages/ @returns {string[]} paths below pages/ */
+function routerLoads(root) {
+  return globSync(routerGlobPatterns(), { cwd: root })
+    .map((file) => file.split('\\').join('/').replace(/^pages\//, ''))
+    .sort();
+}
+
+test('the router glob loads page entries only, the folder form among them', () => {
+  // A file the glob loads and pageEntries() leaves out has no line in #yuvomi-page-urls. The
+  // flat form is allowed but not required: the router dropped it with the last flat page.
+  const dir = pagesDir({
+    'pages/budget.js': '', 'pages/stray.ts': '', 'pages/notes/index.ts': '', 'pages/notes/grid.ts': '',
+    'pages/notes/deep/index.ts': '', 'pages/tasks/index.js': '', 'pages/tasks/parts/list.ts': '',
+  });
+  try {
+    const entries = pageEntries(join(dir, 'pages'));
+    const loaded = routerLoads(dir);
+    assert.deepEqual(loaded.filter((file) => !entries.includes(file)), [], 'the router glob loads files that are no page entry');
+    assert.deepEqual(entries.filter((file) => file.includes('/') && !loaded.includes(file)), [], 'the router glob misses folder pages');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the router glob loads every page under public/pages/ and nothing else there', () => {
+  const loaded = routerLoads(join(REPO, 'public'));
+  assert.deepEqual(loaded.filter((file) => !pageEntries().includes(file)), [], 'public/shell/router/page-loader.ts loads files that are no page entry');
+  assert.deepEqual(pageEntries().filter((file) => !loaded.includes(file)), [], 'no pattern in public/shell/router/page-loader.ts loads these pages');
 });
 
 /**
@@ -148,7 +196,7 @@ test('a page folder is reached only through its index.ts, a hard rule (phase 4, 
 });
 
 test('routerSource() reads the entry of the router and its parts, and names a function that left the text or stands in it twice', () => {
-  assert.equal(routerFiles()[0], 'router.js', 'the entry comes first');
+  assert.equal(routerFiles()[0], 'router.ts', 'the entry comes first');
   assert.ok(routerFiles().slice(1).every((file) => file.startsWith('shell/router/')), 'then the parts, nothing else');
   assert.ok(routerSource().length > 100_000, 'the whole router');
 

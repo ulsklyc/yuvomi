@@ -1,9 +1,9 @@
 /**
  * Module: the attributes of an amount field as a lit-html directive
- * Purpose: the twin of `amountInputAttrs()` (utils/amount-field.js) for a form
+ * Purpose: the twin of `amountInputAttrs()` (utils/amount-field.ts) for a form
  *          drawn with lit-html: `<input id="x" ${amountAttrs(currency, value)}>`
  *          sets the same six attributes the helper appends as text, placeholder
- *          and start value from the same functions in utils/money.js. `value`
+ *          and start value from the same functions in utils/money.ts. `value`
  *          is the start value of a dialog drawn once per open (like
  *          `fieldDefault()`).
  * WHY A TWIN. amount-field.js stays a string helper for every string page.

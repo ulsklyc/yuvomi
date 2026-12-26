@@ -1,0 +1,294 @@
+/* Part of documents.css, which lists the parts in cascade order. */
+@layer pages {
+
+.documents-page {
+  --module-accent: var(--module-documents);
+  /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
+   * direkten Kindern, damit das Chrome des Kopfes bis zur Shell-Kante läuft. */
+}
+
+/* Modale, Viewer und Popover rendern auf Body-Ebene — also AUSSERHALB von
+ * .documents-page. Dort war --module-accent leer, wodurch jede darauf gebaute
+ * Deklaration ungültig wurde: die Dropzone blieb grau, ihr Fokusring fiel ganz
+ * aus (ungültiges outline → outline-style: none), Icon-Flächen verloren ihre
+ * Tönung. Der Router hält den aktiven Akzent global auf :root vor; hier wird er
+ * für diese Flächen zurück auf den erwarteten Namen gelegt. */
+.document-form,
+.document-viewer,
+.dms-results,
+.dms-result,
+.documents-context-menu {
+  --module-accent: var(--active-module-accent, var(--module-documents));
+}
+
+/* Gerüst (Shell + Titel) jetzt geteilt via .page-toolbar in layout.css.
+ * Damit wird der Documents-Kopf wie alle anderen sticky und nutzt --color-bg. */
+/* .documents-toolbar__search traegt keine Breite (Re-Critique 2026-09-27, D4):
+ * Breite und Stelle der Kopfsuche kommen aus page-search.css. */
+
+/* Der Ansichts-Umschalter ist seit D1 (Critique 2026-10-16) das Kanon-Segment
+ * (`.segmented.segmented--icons`, panel.css): Well, Pille, Hoehe und Naht kommen
+ * von dort. Hier stand eine runde Eigen-Pille mit eigener Hoehenrechnung - die
+ * dritte Form derselben Bedienfrage neben Aufgaben und Kalender. */
+
+/* EIN WEG ZUR ANSICHT JE BREITE (R16, Kopfregel mobil 1a). Unter 768px stehen
+ * die Werkzeuge in der Titelzeile, und die traegt kein Segment: die Ansicht
+ * steht dort als Einfachauswahl im Kopf-Menue (documentsToolsMenuMarkup), der
+ * Umschalter ist ausgeblendet. Ab 768px umgekehrt. */
+@media (max-width: 767px) {
+  .documents-view-toggle {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .documents-tools-menu__view {
+    display: none;
+  }
+}
+
+/* Kopf-Menue fuer Sortierung und Auswahl (documentsToolsMenuMarkup). Die
+ * Groesse des Icon-Knopfs gehoert der Shell (.btn--icon); hier steht nur,
+ * dass er in der Aktionszeile nicht schrumpft. */
+.documents-tools-btn {
+  flex-shrink: 0;
+}
+
+/* Eigene Filterzeile unter dem Kopf (wie Kontakte), statt in die Kopfzeile
+ * gequetscht (Issue #506). Sie traegt seit der Critique 2026-09-25 nur noch
+ * zwei Dinge: das Status-Segment und die Spur der Facetten-Chips.
+ *
+ * Die Filterzeile selbst scrollt NICHT, auf keiner Breite - nur die Chip-Spur
+ * (.documents-filters__chips) tut das. Mobil scrollte bis dahin die ganze
+ * Zeile, 1267px Inhalt auf 375px, und Sortierung und Auswahl lagen am Ende
+ * ausserhalb des Bilds. Die stehen jetzt im Kopf-Menue. */
+.documents-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--page-inline-pad);
+  border-bottom: 1px solid var(--color-border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* Aktiv/Archiviert ist das Segment der Shell (.segmented, panel.css) - eine
+ * Einfachauswahl, keine Facette. Es steht fest; nur die Chips daneben
+ * scrollen. */
+.documents-status {
+  flex-shrink: 0;
+}
+
+/* Die Chip-Spur scrollt horizontal in EINER Zeile - auf jedem Geraet und als
+ * EINZIGER Scroller der Zeile. Vorher brach die Facette auf Desktop um und wuchs
+ * unbegrenzt: bei schmalem Fenster stapelten sich 15 Chips auf 8 Zeilen
+ * (461px), das erste Dokument lag unter der Falz. Eine Zeile plus Rand-Fade
+ * haelt die Kopfzone konstant hoch. Kategorie- und Ablauf-Chip liegen in
+ * derselben Spur: zwei Scroller nebeneinander waeren zwei Gesten fuer eine
+ * Reihe. */
+.documents-filters__chips {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--color-border);
+}
+
+.documents-filters__chips::-webkit-scrollbar { display: none; }
+
+/* Traegt keine Gruppe einen Chip (leere Ansicht, documents.js
+ * renderCategoryChips), geht die Spur samt Haarlinie: ein Strich neben dem
+ * Segment, hinter dem nichts kommt, waere Moebel ohne Zweck. */
+.documents-filters__chips:not(:has(.filter-chip:not(.documents-folder-chip))) {
+  display: none;
+}
+
+.documents-filter-chips {
+  display: flex;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.documents-filter-chips:empty {
+  display: none;
+}
+
+/* Fristen stehen vorn in der Spur (Re-Critique 2026-09-25, P1) und sind von
+ * den Kategorien abgesetzt: dieselbe Haarlinie wie zwischen Segment und Spur,
+ * kein neuer Ton. Nur wenn der Chip steht - die leere Gruppe ist ausgeblendet,
+ * und eine Linie ohne Chip davor waere ein Strich ins Leere. */
+.documents-filter-chips--deadlines:not(:empty) {
+  padding-inline-end: var(--space-2);
+  border-inline-end: 1px solid var(--color-border);
+}
+
+/* Steht keine Frist daneben, traegt der Personenfilter die Haarlinie zu den
+ * Kategorien selbst. */
+.documents-filter-chips--person:not(:empty):has(+ .documents-filter-chips--deadlines:empty) {
+  padding-inline-end: var(--space-2);
+  border-inline-end: 1px solid var(--color-border);
+}
+
+/* Rand-Fade für horizontal scrollende Leisten (Kategorie-Chips + Ordner-Chips):
+ * geteilte has-fade-*-Masken aus filter-chip.css, verdrahtet via wireScrollFade
+ * (utils/scroll-fade.ts, Audit F-06) — die frühere lokale is-scrollable/is-at-end-
+ * Konvention ist darin aufgegangen. */
+
+/* --------------------------------------------------------
+ * Auswahl-Modus (Bulk)
+ *
+ * Die Sammelaktionen stehen seit R11 (H4) in der Pille der Shell
+ * (utils/bulk-pill.ts), nicht mehr in einer eigenen Leiste ueber der Liste.
+ * Hier bleibt nur, wie eine gewaehlte Karte oder Zeile aussieht.
+ * -------------------------------------------------------- */
+
+/* Die RASTERKARTE traegt ihre Auswahl als Ring - sie ist ein eigenes Objekt
+ * (randlos seit 2026-09-25, der Ring ist deshalb ein Schatten, keine Kante). Die ZEILE hat beides nicht mehr und traegt sie als getoente
+ * Flaeche: dasselbe Vokabular wie jeder andere ausgewaehlte Zustand der App
+ * (§2, getoente Flaeche statt Kante). Ein Ring um eine Zeile in einer Liste
+ * malte ihr die Karte zurueck, die sie gerade abgegeben hat. */
+.document-card.is-selected {
+  box-shadow: 0 0 0 2px var(--module-accent), var(--shadow-md);
+}
+
+.document-row.is-selected {
+  background-color: color-mix(in srgb, var(--module-accent) var(--tint-surface), var(--color-surface));
+}
+
+/* DIE LEISTE BIS 280px (Re-Critique 2026-09-27, R11 H4 / A6 P2-7). Bei 240px
+ * blieben dem Ordnernamen neben Pfeil, Symbol, Zaehler und dem immer
+ * sichtbaren Kebab 73px - aus „Gesundheit" wurde „Gesund-heit", aus
+ * „Versicherungen" „Versiche-rungen", auch bei 1440px. Mit 280px und dem
+ * engeren Zeilenabstand unten sind es 121px: die mitgelieferten Namen stehen
+ * auf einer Zeile, und nur wirklich lange eigene Namen trennen noch - nach
+ * Silben (`hyphens: auto` der Namensrolle), nie mitten im Wort. */
+.documents-browser-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  padding-inline: var(--page-inline-pad);
+  /* Luft unter der Filterleiste (R18, 2026-10-07): Ordnerspalte und erste
+   * Kartenreihe begannen auf der Trennlinie der Leiste (gemessen 0px). */
+  padding-top: var(--space-4);
+  /* Nur der eigene Abstand: Tab-Leiste und FAB rechnet die Shell als
+   * Nachlauf (`--shell-tail`, layout.css, Kopfregel mobil 2026-09-26). */
+  padding-bottom: var(--space-8);
+}
+
+/* NUR NOCH POSITION, KEINE FLAECHE MEHR.
+ * Diese Klasse trug Surface, Radius, Schatten und `overflow: hidden` - also
+ * exakt `.row-carrier`, von Hand nachgebaut - und ihr Kopf lag MIT DRIN, was
+ * die Zeilenlisten-Regel verbietet: der Kopf steht auf dem Grund, der Traeger
+ * traegt nur die Zeilen (Critique 2026-08-13). Die Flaeche ist jetzt am
+ * `.row-carrier` an der Liste, hier bleibt die klebende Spalte. */
+.documents-folder-browser {
+  position: sticky;
+  top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.documents-folder-browser__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-1);
+}
+
+.documents-folder-browser__title {
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+/* Der Auslöser der aufklappbaren Auswahl stand hier als eigene Zeile im Kopf
+ * der Ordnerspalte; seit der Critique 2026-10-16 ist er der erste Chip der
+ * Filterzeile (`.documents-folder-chip`, Regeln weiter unten). Name und Pfeil
+ * behalten ihre Klassen. */
+.documents-folder-browser__toggle-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.documents-folder-browser__chevron {
+  color: var(--color-text-tertiary);
+  transition: transform var(--transition-fast);
+}
+
+.documents-folder-chip[aria-expanded="true"] .documents-folder-browser__chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .documents-folder-browser__chevron { transition: none; }
+}
+
+/* Der Ordner-Chip (documents.js, erster Chip der Filterzeile) gibt es nur
+ * unterhalb Tablet - am Desktop steht die Ordnerspalte offen. */
+.documents-folder-chip {
+  display: none;
+}
+
+/* Die Kategorien als zweite Gruppe der Auswahl gibt es nur am Telefon (Block
+ * unten, max-width 767px); daneben tragen die Chips die Kategorie. */
+.documents-category-browser,
+.documents-category-browser__title,
+.documents-folder-chip__facet {
+  display: none;
+}
+
+/* Freistehendes Ziel im Kopf der Ordnerliste - kein gleichartiges Ziel engt es
+ * ein, also die volle Zielgröße (tokens.css, „Die Zielgrößen-Regel").
+ * --target-sm ist laut Token ausdrücklich „kein Touch-Target": 32x32 am Zeiger,
+ * beide Achsen unter dem Minimum. --target-base löst zugleich den Finger-Fall,
+ * den der @media-(hover:none)-Block unten bisher nachtragen musste. */
+.documents-folder-browser__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-base);
+  height: var(--target-base);
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  color: var(--module-accent);
+  transition: background-color var(--transition-fast);
+}
+
+.documents-folder-browser__add:hover {
+  background: color-mix(in srgb, var(--module-accent) var(--tint-state), transparent);
+}
+
+.documents-folder-browser__add svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Flaeche, Radius, Schatten und Trennlinien kommen aus `.row-carrier`; hier
+ * bleibt nur der Listen-Reset. Gap und Polsterung sind weg: der Traeger trennt
+ * ueber den `+`-Kombinator, nicht ueber Luft zwischen Karten. */
+.documents-folder-browser__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* `.list-row` stellt display, Polsterung, Hoehe und Hover. Hier bleibt der
+ * Positionsanker fuer das Kebab-Menue - und ein engerer Abstand: die Zeile
+ * traegt Pfeil, Ziel und Kebab nebeneinander, und die 12px der Listenzeile
+ * gingen zweimal vom Namen ab (R11 H4). */
+.documents-folder-item {
+  position: relative;
+  column-gap: var(--space-2);
+}
+
+/* ------------------------------------------------------------------ */
+}

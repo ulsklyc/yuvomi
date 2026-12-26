@@ -940,7 +940,7 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
 test('Seite: "gibt es nicht mehr", waehrend der Dialog unter "Aenderungen verwerfen?" geparkt liegt - er geht beim Zurueckholen zu', async () => {
   // Die Rueckfrage laeuft selbst durch openModal(): der Kontext von vor der
   // Anfrage ist dann nicht mehr "aktuell", obwohl der Dialog nicht ersetzt,
-  // sondern nur geparkt ist. Eine Pruefung per isModalContextCurrent() schloss
+  // sondern nur geparkt ist. Eine Pruefung am Signal des Kontexts schloss
   // deshalb nichts, und nach "Abbrechen" stand der Dialog mit einem Ziel offen,
   // das es nicht mehr gibt. closeModal({ context }) merkt ihn sich und schliesst
   // ihn, sobald er zurueck ist (am echten Modul gemessen in test-modal-dead-time.js);

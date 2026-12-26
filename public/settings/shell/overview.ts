@@ -2,6 +2,10 @@
  * The overview on the settings root: one group per domain with a row per leaf, and its filter.
  */
 import { t } from '/i18n.js';
+import { html } from 'lit-html';
+import { draw, elementsOf } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { searchEmptyEl } from '/utils/empty-state.ts';
 import {
   searchSettings,
@@ -16,10 +20,9 @@ import {
   type SettingsUser,
 } from '../registry.ts';
 import {
-  createIcon,
   createLeafMark,
+  goTo,
   hydrateIcons,
-  createLink,
   resetSearchField,
 } from './common.ts';
 
@@ -32,28 +35,15 @@ import {
  * sheet, old bookmarks) lands on the same list, scrolled to the section - on the desktop on the first
  * sheet of the area.
  */
-function createOverviewRow(entry: SettingsLeaf, user: SettingsUser | null | undefined): HTMLAnchorElement {
-  const link = createLink(entry.path, 'settings-overview__row');
-  link.dataset.leafId = entry.id;
-  link.appendChild(createLeafMark(entry, 'settings-overview__row-mark'));
-
-  const copy = document.createElement('span');
-  copy.className = 'settings-overview__row-copy';
-
-  const label = document.createElement('span');
-  label.className = 'settings-overview__row-title';
-  label.textContent = settingsLeafLabel(entry, t);
-
-  const description = document.createElement('span');
-  description.className = 'settings-overview__row-description';
-  description.textContent = settingsLeafDescription(entry, t, user);
-
-  copy.append(label, description);
-  link.append(
-    copy,
-    createIcon('chevron-right', 'settings-overview__row-chevron'),
-  );
-  return link;
+function overviewRow(entry: SettingsLeaf, user: SettingsUser | null | undefined): Markup {
+  return html`<a class="settings-overview__row" href=${safeUrl(entry.path)} data-leaf-id="${entry.id}" @click=${goTo(entry.path)}
+    >${createLeafMark(entry, 'settings-overview__row-mark')
+    }<span class="settings-overview__row-copy"
+      ><span class="settings-overview__row-title">${settingsLeafLabel(entry, t)}</span
+      ><span class="settings-overview__row-description">${settingsLeafDescription(entry, t, user)}</span
+    ></span
+    ><i class="settings-overview__row-chevron" data-lucide="chevron-right" aria-hidden="true"></i
+  ></a>`;
 }
 
 /** Id of an area's section - the jump target of the deep links. */
@@ -61,59 +51,35 @@ function overviewSectionId(domainId: string): string {
   return `settings-domain-${domainId}`;
 }
 
+/**
+ * The section of an area. Its heading has no glyph (R24): the group speaks as in the column and the
+ * sidebar, its sheets carry the mark.
+ */
+function overviewSection(domain: SettingsDomain, user: SettingsUser | null | undefined): Markup | null {
+  const leaves = settingsSheetsForDomain(domain.id, user);
+  if (!leaves.length) return null;
+  const id = overviewSectionId(domain.id);
+  return html`<section class="settings-overview__section" id="${id}" data-domain-id="${domain.id}" aria-labelledby="${id}-heading"
+    ><h2 class="settings-overview__heading" id="${id}-heading">${t(domain.labelKey)}</h2
+    ><div class="settings-overview__list">${leaves.map((entry) => overviewRow(entry, user))}</div
+  ></section>`;
+}
+
+/**
+ * Draws the root. `status` is the hit count of the header search (live region), empty and hidden while
+ * nothing is searched. The last section takes the hits on earlier sheets (today sections) and SINGLE
+ * options: filled only while searching, the row names the hit and below it its sheet, and the jump lands
+ * on the spot.
+ */
 export function renderOverview(content: HTMLElement, domains: readonly SettingsDomain[], user: SettingsUser | null | undefined): HTMLElement {
-  const overview = document.createElement('section');
-  overview.className = 'settings-overview';
-  overview.setAttribute('aria-label', t('settings.navigationLabel'));
-
-  // Hit count of the header search (live region). Empty and hidden while
-  // nothing is searched.
-  const status = document.createElement('p');
-  status.className = 'settings-overview__status';
-  status.setAttribute('role', 'status');
-  status.hidden = true;
-  overview.appendChild(status);
-
-  for (const domain of domains) {
-    const leaves = settingsSheetsForDomain(domain.id, user);
-    if (!leaves.length) continue;
-
-    const domainLabel = t(domain.labelKey);
-    const section = document.createElement('section');
-    section.className = 'settings-overview__section';
-    section.id = overviewSectionId(domain.id);
-    section.dataset.domainId = domain.id;
-
-    const heading = document.createElement('h2');
-    heading.className = 'settings-overview__heading';
-    heading.id = `${section.id}-heading`;
-    // Without a glyph (R24): the group speaks as in the column and the sidebar,
-    // its sheets carry the mark.
-    heading.textContent = domainLabel;
-    section.setAttribute('aria-labelledby', heading.id);
-
-    const list = document.createElement('div');
-    list.className = 'settings-overview__list';
-    for (const entry of leaves) list.appendChild(createOverviewRow(entry, user));
-
-    section.append(heading, list);
-    overview.appendChild(section);
-  }
-
-  // Hits on earlier sheets (today sections) and SINGLE options. Its own section below the sheets,
-  // filled only while searching: the row names the hit and below it its sheet; the jump lands on the spot.
-  const optionsSection = document.createElement('section');
-  optionsSection.className = 'settings-overview__section settings-overview__section--options';
-  optionsSection.hidden = true;
-  const optionsHeading = document.createElement('h2');
-  optionsHeading.className = 'settings-overview__heading';
-  optionsHeading.id = 'settings-overview-options-heading';
-  optionsHeading.textContent = t('settings.searchOptionsHeading');
-  optionsSection.setAttribute('aria-labelledby', optionsHeading.id);
-  const optionsList = document.createElement('div');
-  optionsList.className = 'settings-overview__list';
-  optionsSection.append(optionsHeading, optionsList);
-  overview.appendChild(optionsSection);
+  const [overview] = elementsOf(html`<section class="settings-overview" aria-label="${t('settings.navigationLabel')}"
+    ><p class="settings-overview__status" role="status" hidden></p
+    >${domains.map((domain) => overviewSection(domain, user))
+    }<section class="settings-overview__section settings-overview__section--options" aria-labelledby="settings-overview-options-heading" hidden
+      ><h2 class="settings-overview__heading" id="settings-overview-options-heading">${t('settings.searchOptionsHeading')}</h2
+      ><div class="settings-overview__list"></div
+    ></section
+  ></section>`);
 
   overviewUsers.set(overview, user);
   content.replaceChildren(overview);
@@ -130,21 +96,15 @@ interface OptionRowOptions {
 }
 
 /** Hit on a section or an option: the label, below it its sheet. */
-function createOptionRow({ leaf, href, label }: OptionRowOptions): HTMLAnchorElement {
-  const link = createLink(href, 'settings-overview__row settings-overview__row--option');
-  link.dataset.leafId = leaf.id;
-  link.appendChild(createLeafMark(leaf, 'settings-overview__row-mark'));
-  const copy = document.createElement('span');
-  copy.className = 'settings-overview__row-copy';
-  const title = document.createElement('span');
-  title.className = 'settings-overview__row-title';
-  title.textContent = label;
-  const context = document.createElement('span');
-  context.className = 'settings-overview__row-context';
-  context.textContent = settingsLeafLabel(leaf, t);
-  copy.append(title, context);
-  link.append(copy, createIcon('chevron-right', 'settings-overview__row-chevron'));
-  return link;
+function optionRow({ leaf, href, label }: OptionRowOptions): Markup {
+  return html`<a class="settings-overview__row settings-overview__row--option" href=${safeUrl(href)} data-leaf-id="${leaf.id}" @click=${goTo(href)}
+    >${createLeafMark(leaf, 'settings-overview__row-mark')
+    }<span class="settings-overview__row-copy"
+      ><span class="settings-overview__row-title">${label}</span
+      ><span class="settings-overview__row-context">${settingsLeafLabel(leaf, t)}</span
+    ></span
+    ><i class="settings-overview__row-chevron" data-lucide="chevron-right" aria-hidden="true"></i
+  ></a>`;
 }
 
 /**
@@ -180,9 +140,8 @@ export function filterOverview(content: HTMLElement, value: string | null | unde
     }));
   if (optionsSection) {
     const list = optionsSection.querySelector<HTMLElement>('.settings-overview__list')!;
-    list.replaceChildren(...extra.map(createOptionRow));
+    draw(list, html`${extra.map(optionRow)}`);
     optionsSection.hidden = extra.length === 0;
-    hydrateIcons(list);
     // If an option is named like the query and no sheet is (rank, R24), its section stands BEFORE the
     // sheets: "passwort" shows "Passwort aendern" first, not Konto and E-Mail (SMTP), which only matched
     // in their description.
@@ -217,9 +176,7 @@ export function filterOverview(content: HTMLElement, value: string | null | unde
 function emptyOf(overview: HTMLElement): HTMLDivElement {
   let empty = overview.querySelector<HTMLDivElement>(':scope > .settings-overview__empty');
   if (!empty) {
-    empty = document.createElement('div');
-    empty.className = 'settings-overview__empty';
-    empty.hidden = true;
+    [empty] = elementsOf(html`<div class="settings-overview__empty" hidden></div>`) as HTMLDivElement[];
     overview.appendChild(empty);
   }
   return empty;
@@ -229,7 +186,7 @@ function emptyOf(overview: HTMLElement): HTMLDivElement {
  * Scrolls the root to the section of an area (deep link).
  *
  * AFTER THE ROUTER, NOT IN THE RENDER: after a soft navigation the router resets the scroll port only
- * AFTER `update()` (router.js, soft update) - a jump in the render would be undone at once.
+ * AFTER `update()` (utils/router-navigate.ts, soft update) - a jump in the render would be undone at once.
  */
 export function revealOverviewSection(content: HTMLElement, domainId: string | null | undefined): void {
   if (!domainId) return;

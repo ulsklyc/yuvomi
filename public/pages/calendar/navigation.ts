@@ -13,7 +13,7 @@ import { updateLabel } from './period-title.ts';
 import { announceMonthDay, focusMonthCell } from './views/month-keys.ts';
 import { closeCalendarSearch } from './search.ts';
 
-/** The detail of the shell's keyboard command event (router.js SHORTCUTS). */
+/** The detail of the shell's keyboard command event (shell/router/shortcuts.ts SHORTCUTS). */
 interface CalendarCommandDetail {
   command?: string;
   view?: string;
@@ -21,7 +21,7 @@ interface CalendarCommandDetail {
 
 /* PFEILE UND KUERZEL BLAETTERN WIE DER WISCH (R16, Bewegung): der neue
  * Zeitraum kommt von der Seite, zu der man blaettert (swapPeriod,
- * utils/period-stepper.js). Bisher glitt nur der Touch-Pfad; Maus und Tastatur
+ * utils/period-stepper.ts). Bisher glitt nur der Touch-Pfad; Maus und Tastatur
  * schnitten hart. `swap: false` setzt der Wisch, der sein eigenes Hereingleiten
  * mitbringt. */
 export async function navigate(dir: number, { swap = true }: { swap?: boolean } = {}): Promise<void> {
@@ -67,7 +67,7 @@ function monthGridHasFocus(): boolean {
 
 /**
  * Die Kuerzel des Kalenders kommen aus dem Tastatur-Dispatcher der Shell
- * (router.js, SHORTCUTS mit `route: '/calendar'`) als Ereignis - die Seite
+ * (shell/router/shortcuts.ts, SHORTCUTS mit `route: '/calendar'`) als Ereignis - die Seite
  * entscheidet, was „heute" oder „vor" in ihrer Ansicht heisst. Angehaengt
  * in bindPageListeners(), einmal pro Sitzung.
  */

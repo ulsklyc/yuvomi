@@ -8,7 +8,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { openModal, closeModal, captureModalContext, reportFieldError, refocusAfterRender } from '/components/modal.js';
-import { vibrate, isImeComposing } from '/utils/ux.js';
+import { vibrate, isImeComposing } from '/utils/tactile.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
 import { parseAmountInput } from '/utils/money.ts';
@@ -66,6 +66,8 @@ interface PlansCtx {
   expenseCategories: BudgetCategoryOption[];
   categoryColor?: (category: string) => string | null;
   categoryTexture?: (category: string) => string | null;
+  /** The days the answer covers (#2063). */
+  onPeriod?: (period: { from: string; to: string }) => void;
 }
 
 interface PlansView {
@@ -113,6 +115,7 @@ async function load(): Promise<void> {
     const res = await api.get(`/budget/plans?month=${view.month}${scope}`);
     view.data = res.data;
     view.error = false;
+    if (res.data?.period) view.ctx?.onPeriod?.(res.data.period);
   } catch (err) {
     console.error('[Budget] plans load error:', err);
     view.data = null;

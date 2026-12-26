@@ -210,7 +210,7 @@ export const KEEPOUT_SELECTOR = '[data-toast-keepout]';
  * Startpunkt in einen anderen Raum, keine Arbeit an der Seite, deren Meldung
  * der Toast ist. Solange es offen ist, nimmt der Stapel seine Toasts zurueck
  * (`inert`, wie beim Weichen vor einem Dialog) und haelt ihre Frist an
- * (`toast:hold`, utils/toast-show.js) - mit dem Schliessen kommen sie mit der
+ * (`toast:hold`, utils/toast-show.ts) - mit dem Schliessen kommen sie mit der
  * Restfrist wieder, ein Rueckgaengig geht nicht verloren.
  */
 export const YIELD_SELECTOR = '[data-toast-yield]';

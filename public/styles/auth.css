@@ -116,7 +116,7 @@
   margin-bottom: var(--space-6);
 }
 
-/* Marken-Anker: die Bildmarke selbst (utils/brand-mark.js) - dieselbe Kachel
+/* Marken-Anker: die Bildmarke selbst (utils/brand-mark.ts) - dieselbe Kachel
  * wie in der Seitenleiste und auf dem Homescreen, in beiden Themes dieselbe.
  *
  * Hier stand eine akzentfarbene Kachel mit den Kreisen in `currentColor` bei
@@ -133,7 +133,7 @@
   box-shadow: var(--shadow-md);
 }
 
-/* DER KOPF UEBER EINER KARTE MIT EIGENEM TITEL (R16, utils/auth-ui.js):
+/* DER KOPF UEBER EINER KARTE MIT EIGENEM TITEL (R16, utils/auth-ui.ts):
  * Einladung und Passwort-Reset tragen dieselbe Marke wie die Anmeldung, aber
  * eine Stufe leiser - die Seite hat ihre <h1> in der Karte ("Einladung
  * annehmen"), der App-Name ist dort Absender, nicht Titel. */
@@ -242,14 +242,15 @@
   cursor: default;
 }
 
-/* Caps-Lock-Hinweis am Passwortfeld */
+/* Caps-Lock-Hinweis am Passwortfeld. `-ink`, weil er auf der Glastafel ueber
+ * dem Lichtfeld steht: `--color-warning` faellt dort auf 4,35:1. */
 .auth-capslock {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-2);
   font-size: var(--text-sm);
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
 }
 
 /* Der Rueckweg unter dem Formular ("Zurueck zur Anmeldung", "Passwort

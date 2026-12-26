@@ -2,19 +2,18 @@
  * Modul: Setup-Seite (First-Run)
  * Zweck: Anlegen des ersten Admin-Accounts in der Web-GUI beim erstmaligen Start.
  *        Visuell konsistent mit der Login-Seite (gleiche auth.css-Klassen).
- * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shared/timezone.js,
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shared/timezone.ts,
  *                 /shell/navigation.ts
  *
- * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
- * utils/auth-ui.js (Kopf, Fehlerfeld, Passwortregel) kommen als fremdes Markup
- * über `foreign()` hinein.
+ * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf, Fehlerfeld und Passwortregel
+ * kommen als Templates aus utils/auth-ui.ts.
  */
 
 import { html } from 'lit-html';
 import { auth, ApiError } from '/api.js';
 import { getLocale, t } from '/i18n.js';
-import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError, showAuthError } from '/utils/auth-ui.ts';
+import { draw } from '/utils/lit-draw.ts';
+import { authHero, authError, wirePasswordToggle, passwordRule, flagField, hideAuthError, showAuthError } from '/utils/auth-ui.ts';
 import { browserTimeZone } from '/shared/timezone.ts';
 import { navigate } from '/shell/navigation.ts';
 
@@ -39,7 +38,7 @@ export async function render(container: HTMLElement) {
   const storedAppName = getStoredAppName();
   draw(container, html`
     <main class="auth-page" id="main-content">
-      ${foreign(authHeroHtml({ appName: storedAppName, tagline: t('setup.tagline') }))}
+      ${authHero({ appName: storedAppName, tagline: t('setup.tagline') })}
       <div class="auth-card card card--padded">
         <form class="auth-form" id="setup-form" novalidate>
           <div class="form-group">
@@ -57,7 +56,7 @@ export async function render(container: HTMLElement) {
             <input class="input" type="password" id="password" name="password"
               autocomplete="new-password" minlength="8" aria-describedby="setup-password-rule"
               required />
-            ${foreign(passwordRuleHtml('setup-password-rule', t('common.passwordMinLength')))}
+            ${passwordRule('setup-password-rule', t('common.passwordMinLength'))}
           </div>
           <div class="form-group">
             <label class="label" for="confirm_password">${t('setup.confirmPasswordLabel')}</label>
@@ -65,7 +64,7 @@ export async function render(container: HTMLElement) {
               autocomplete="new-password"
               required />
           </div>
-          ${foreign(authErrorHtml('setup-error'))}
+          ${authError('setup-error')}
           <button type="submit" class="btn btn--primary auth-form__submit" id="setup-btn">
             <span class="auth-btn__label">${t('setup.submitButton')}</span>
           </button>
@@ -84,7 +83,7 @@ export async function render(container: HTMLElement) {
   const passwordInput = form.querySelector<HTMLInputElement>('#password')!;
   const confirmInput = form.querySelector<HTMLInputElement>('#confirm_password')!;
 
-  // Das Auge an BEIDEN Feldern - der geteilte Baustein (utils/auth-ui.js). Bis
+  // Das Auge an BEIDEN Feldern - der geteilte Baustein (utils/auth-ui.ts). Bis
   // R16 trug es nur das erste; die Wiederholung tippte man blind.
   const eye = { show: t('setup.showPassword'), hide: t('setup.hidePassword') };
   wirePasswordToggle(passwordInput, eye);

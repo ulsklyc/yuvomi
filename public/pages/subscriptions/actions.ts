@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { offerUndo, scheduleUndoableDelete } from '/utils/ux.js';
+import { offerUndo, scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { dateText } from '/utils/date-format.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';

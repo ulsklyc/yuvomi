@@ -149,7 +149,7 @@ test('Frist: weicht der Stapel einer Flaeche (toast:hold), steht die Frist bis t
 /*
  * DAS LOESCHEN LAEUFT MIT DER FRIST DES TOASTS (Review an #2142). Seit R21
  * steht die Frist still, solange der Stapel dem Mehr-Blatt weicht
- * (`toast:hold`). scheduleUndoableDelete (utils/ux.js) loeschte aber nach
+ * (`toast:hold`). scheduleUndoableDelete (utils/undo-delete.ts) loeschte aber nach
  * seiner eigenen Uhr: blieb das Blatt laenger offen als die Frist, war der
  * Eintrag schon weg, und nach dem Schliessen stand ein "Rueckgaengig" da, das
  * stillschweigend nichts tat. Geprueft wird die echte Kette:
@@ -157,7 +157,7 @@ test('Frist: weicht der Stapel einer Flaeche (toast:hold), steht die Frist bis t
  */
 async function undoableDelete(polite, duration = 5000) {
   const { showToast } = await import('../public/utils/toast-show.ts');
-  const { scheduleUndoableDelete } = await import('../public/utils/ux.js');
+  const { scheduleUndoableDelete } = await import('../public/utils/undo-delete.ts');
   globalThis.window = { addEventListener: () => {}, yuvomi: { showToast } };
   const log = { commits: 0, restores: 0 };
   scheduleUndoableDelete({
@@ -399,7 +399,7 @@ test('D18: ein neuer Toast ersetzt den stehenden, dessen Handlung gilt; Erinneru
       'genau eine Rueckmeldung steht da - auch ueber beide Live-Regionen');
     assert.deepEqual(ended, ['erledigt', 'geloescht'], 'die Ersetzten enden wie nach ihrer Frist, ihr Rueckgaengig nie');
     assert.ok(polite.children.includes(reminder), 'die dauerhafte Erinnerung bleibt');
-    // Modulwechsel (router.js): alles, was eine Rueckmeldung ist, endet.
+    // Modulwechsel (shell/router/render-page.ts): alles, was eine Rueckmeldung ist, endet.
     showToast('Gespeichert', 'default', 5000, () => {}, { onExpire: () => ended.push('gespeichert') });
     endFeedbackToasts();
     assert.equal([...toastsIn(polite), ...toastsIn(assertive)].filter((x) => !x.classList.contains('toast--reminder')).length, 0);
@@ -514,6 +514,34 @@ test('R23 D6: ein Toast mit Rueckgaengig traegt kein Haekchen, ohne Aktion bleib
     assert.equal(hasIcon(toastsIn(polite).at(-1)), true, 'ohne Aktion: Haekchen');
     showToast('Konnte nicht speichern', 'danger', 3000, { label: 'Erneut', onClick() {} });
     assert.equal(hasIcon(toastsIn(assertive).at(-1)), true, 'ein Fehler behaelt sein Zeichen');
+  } finally {
+    mock.timers.reset();
+    removeDom();
+  }
+});
+
+/* DER WISCH KOMMT AUS utils/swipe-dismiss.ts (#821). Ein eigener Zwilling im
+ * Router fing den Zeiger schon beim Druck ein: der Klick auf "Rueckgaengig"
+ * erreichte seinen Knopf nie, und blosses Drueberfahren schob den Toast weg. */
+test('#821: der Toast geht mit einem Wisch, ein Druck faengt den Zeiger noch nicht ein', async () => {
+  const { polite } = installDom();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const { showToast } = await import('../public/utils/toast-show.ts');
+    let undone = 0; let expired = 0;
+    showToast('Aufgabe erledigt', 'default', 3000, () => { undone += 1; }, { onExpire: () => { expired += 1; } });
+    const [toast] = toastsIn(polite);
+    const captured = mock.method(toast, 'setPointerCapture');
+    const at = (/** @type {number} */ clientX) => ({ clientX, button: 0, pointerId: 1 });
+    toast.dispatch('pointermove', at(200));
+    assert.ok(!toast.style.transform, 'mit erhobener Taste ist es kein Wisch');
+    toast.dispatch('pointerdown', at(100));
+    assert.equal(captured.mock.callCount(), 0, 'beim Druck bleibt der Klick beim Knopf');
+    toast.dispatch('pointermove', at(180));
+    assert.equal(captured.mock.callCount(), 1);
+    toast.dispatch('pointerup', at(180));
+    assert.equal(leaving(toast), true, 'ueber die Schwelle gewischt geht der Toast');
+    assert.deepEqual([undone, expired], [0, 1], 'verworfen gilt die Handlung, zurueckgenommen ist nichts');
   } finally {
     mock.timers.reset();
     removeDom();

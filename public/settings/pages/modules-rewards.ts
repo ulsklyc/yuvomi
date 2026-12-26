@@ -1,9 +1,12 @@
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { captureOpenContext, confirmModal, isModalContextCurrent } from '/components/modal.js';
-import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
+import { beginModalOpen, confirmModal } from '/components/modal.js';
+import { bindInstantSwitch, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 // Spiegelt MAX_POINTS in server/routes/tasks.js.
@@ -15,23 +18,23 @@ const MAX_TASK_POINTS = 10000;
 // Statuszeile des Blatts (shell.js) zeigt den Zustand und verlinkt dorthin.
 
 function renderPage(container: HTMLElement, preferences: Preferences) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <!-- ZWEI ZEILEN IN EINEM TRAEGER (R17, E9), vorher zwei Karten mit je
            einem Kartentitel ("Einloesungen", "Standard-Punkte") ueber genau
            einem Bedienelement. Die Zeilen tragen die Namen der Bedienelemente;
            die Kartentitel sagten dasselbe in einem Wort. -->
       <div class="row-carrier settings-group">
-        ${settingSwitchRowHtml({
+        ${settingSwitchRowTemplate({
           label: t('settings.rewardsApprovalLabel'),
           checked: preferences.rewards_require_approval !== false,
           description: t('settings.rewardsApprovalHint'),
           descriptionId: 'rewards-require-approval-hint',
           attrs: { id: 'rewards-require-approval', 'aria-describedby': 'rewards-require-approval-hint' },
         })}
-        ${settingSwitchRowHtml({
+        ${settingSwitchRowTemplate({
           label: t('settings.rewardsLateDecayLabel'),
+          // Opt-in: `=== true`, damit eine fehlende Einstellung aus bleibt.
           checked: preferences.tasks_late_decay_enabled === true,
           description: t('settings.rewardsLateDecayHint'),
           descriptionId: 'tasks-late-decay-hint',
@@ -41,18 +44,18 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
              der Schalter daneben speichert sofort, also tut es das Zahlenfeld
              auch - beim Verlassen und mit Enter. Ein eigener Speichern-Knopf nur
              fuer dieses Feld liess offen, ob die Schalter ihn auch brauchen. -->
-        ${settingRowHtml({
+        ${settingRowTemplate({
           label: t('settings.rewardsDefaultPointsLabel'),
           labelFor: 'rewards-default-points',
           description: t('settings.rewardsDefaultPointsHint'),
           descriptionId: 'rewards-default-points-hint',
-          extra: `<p class="form-hint" id="rewards-default-points-off-hint">${t('settings.rewardsDefaultPointsOffHint')}</p>
+          extra: html`<p class="form-hint" id="rewards-default-points-off-hint">${t('settings.rewardsDefaultPointsOffHint')}</p>
             <div id="rewards-default-points-error" class="form-error" role="alert" hidden></div>`,
-          control: `<form class="settings-row-form" id="rewards-default-points-form" novalidate autocomplete="off">
+          control: html`<form class="settings-row-form" id="rewards-default-points-form" novalidate autocomplete="off">
             <input class="form-input" type="number" id="rewards-default-points" inputmode="numeric"
                    min="0" max="${MAX_TASK_POINTS}" step="1" enterkeyhint="done"
                    aria-describedby="rewards-default-points-hint rewards-default-points-off-hint rewards-default-points-error"
-                   value="${Number(preferences.tasks_default_points) || 0}">
+                   ${fieldDefault(String(Number(preferences.tasks_default_points) || 0))}>
           </form>`,
         })}
       </div>
@@ -61,34 +64,13 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
 }
 
 function bindEvents(container: HTMLElement, preferences: Preferences) {
-  const approvalToggle = container.querySelector<HTMLInputElement>('#rewards-require-approval');
-  approvalToggle?.addEventListener('change', async () => {
-    approvalToggle.disabled = true;
-    try {
-      await savePreferences({ rewards_require_approval: approvalToggle.checked });
-      window.yuvomi?.showToast(t('settings.rewardsSaved'), 'success');
-    } catch (error) {
-      approvalToggle.checked = !approvalToggle.checked;
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
-    } finally {
-      approvalToggle.disabled = false;
-    }
+  bindInstantSwitch(container.querySelector<HTMLInputElement>('#rewards-require-approval'), {
+    save: (on) => savePreferences({ rewards_require_approval: on }),
+    savedMessage: t('settings.rewardsSaved'),
   });
-
-  // Spaetabzug ist opt-in (Standard aus) - der Schalter spiegelt den
-  // gespeicherten Wert, `=== true`, damit fehlende Einstellung aus bleibt.
-  const lateDecayToggle = container.querySelector<HTMLInputElement>('#tasks-late-decay');
-  lateDecayToggle?.addEventListener('change', async () => {
-    lateDecayToggle.disabled = true;
-    try {
-      await savePreferences({ tasks_late_decay_enabled: lateDecayToggle.checked });
-      window.yuvomi?.showToast(t('settings.rewardsSaved'), 'success');
-    } catch (error) {
-      lateDecayToggle.checked = !lateDecayToggle.checked;
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
-    } finally {
-      lateDecayToggle.disabled = false;
-    }
+  bindInstantSwitch(container.querySelector<HTMLInputElement>('#tasks-late-decay'), {
+    save: (on) => savePreferences({ tasks_late_decay_enabled: on }),
+    savedMessage: t('settings.rewardsSaved'),
   });
 
   bindDefaultPoints(container, preferences);
@@ -147,13 +129,13 @@ export function bindDefaultPoints(container: HTMLElement, preferences: Preferenc
     const previous = persisted;
     // Die Rueckfrage zum Nachziehen entsteht erst aus zwei Antworten (#2134):
     // wer inzwischen einen Dialog geoeffnet hat, bekommt sie nicht daruebergelegt.
-    const context = captureOpenContext();
+    const wish = beginModalOpen();
     try {
       await savePreferences({ tasks_default_points: next });
       persisted = next;
       input.value = String(next);
       preferences.tasks_default_points = next;
-      window.yuvomi?.showToast(t('settings.rewardsDefaultPointsSaved'), 'success');
+      showToast(t('settings.rewardsDefaultPointsSaved'), 'success');
     } catch (error) {
       input.value = String(previous); // Rollback
       showError(errorSentence(error, 'settings.preferenceSaveFailed'));
@@ -166,7 +148,7 @@ export function bindDefaultPoints(container: HTMLElement, preferences: Preferenc
 
     // Wer das Blatt schon verlassen hat, bekommt die Rueckfrage nicht auf der
     // naechsten Seite: der neue Standard ist gespeichert, das Nachziehen optional.
-    if (input.isConnected) await offerRebase(previous, next, context);
+    if (input.isConnected) await offerRebase(previous, next, wish);
   }
 
   // Die Handler geben das Versprechen zurueck: dem Browser ist es gleich, ein
@@ -189,7 +171,7 @@ export function bindDefaultPoints(container: HTMLElement, preferences: Preferenc
  * bereits im Ledger gutgeschrieben sind. Die Anzahl steht im Dialog, damit der
  * Wechsel vor der Bestätigung sichtbar ist.
  */
-async function offerRebase(from: number, to: number, context: ReturnType<typeof captureOpenContext>) {
+async function offerRebase(from: number, to: number, wish: AbortSignal) {
   if (from <= 0) return; // ohne vorherigen Standard gibt es nichts nachzuziehen
 
   let count = 0;
@@ -199,7 +181,7 @@ async function offerRebase(from: number, to: number, context: ReturnType<typeof 
   } catch {
     return; // Nachziehen ist optional — der neue Standard ist bereits gespeichert
   }
-  if (count <= 0 || !isModalContextCurrent(context)) return;
+  if (count <= 0 || wish.aborted) return;
 
   const confirmed = await confirmModal(
     t('settings.rewardsDefaultPointsRebaseTitle', { count, from, to }),
@@ -213,9 +195,9 @@ async function offerRebase(from: number, to: number, context: ReturnType<typeof 
   try {
     const res = await api.post('/tasks/points/rebase', { from, to });
     const updated = Number(res?.data?.updated) || 0;
-    window.yuvomi?.showToast(t('settings.rewardsDefaultPointsRebased', { count: updated }), 'success');
+    showToast(t('settings.rewardsDefaultPointsRebased', { count: updated }), 'success');
   } catch (error) {
-    window.yuvomi?.showToast(errorSentence(error), 'danger');
+    showToast(errorSentence(error), 'danger');
   }
 }
 

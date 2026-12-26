@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { isAlreadyDeleted, errorSentence } from '/utils/friendly-error.ts';
 import { readOnly } from './access.ts';
 import { _pendingDeleteIds, state, recipesMod } from './state.ts';

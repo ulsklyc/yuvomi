@@ -21,7 +21,7 @@ export const LEDGER = 'ledger';
  * Modul, Neuladen und ein Link landeten auf "Punkte". Jetzt hat er wie die
  * Bereiche der Gesundheit eine Adresse; der Router laedt dieselbe Seite, und
  * der Wechsel zwischen beiden Adressen ist eine Soft-Navigation ueber
- * `update()`. Die Route steht in router.js (ROUTES), der Abschnitt der
+ * `update()`. Die Route steht in shell/router/routes.ts (ROUTES), der Abschnitt der
  * Navigation bleibt `/rewards` (topLevelSection). */
 const REWARDS_HISTORY_PATH = '/rewards/history';
 

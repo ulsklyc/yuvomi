@@ -3,15 +3,14 @@
  * Zweck: Benutzername/E-Mail entgegennehmen und Reset-Link anfordern (anti-enumeration).
  * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shell/navigation.ts
  *
- * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
- * utils/auth-ui.js (Kopf, Fehlerfeld) kommen als fremdes Markup über `foreign()`
- * hinein; sie bleiben Strings, solange auch die Einstellungen sie so nutzen.
+ * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf und Fehlerfeld
+ * kommen als Templates aus utils/auth-ui.ts.
  */
 import { html } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, authErrorHtml, flagField, hideAuthError } from '/utils/auth-ui.ts';
+import { draw } from '/utils/lit-draw.ts';
+import { authHero, authError, flagField, hideAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
 
 function wireLinks(container: HTMLElement) {
@@ -26,7 +25,7 @@ function wireLinks(container: HTMLElement) {
 function renderUnavailable(container: HTMLElement) {
   draw(container, html`
     <main class="auth-page" id="main-content">
-      ${foreign(authHeroHtml({ heading: false }))}
+      ${authHero({ heading: false })}
       <div class="auth-card card card--padded">
         <h1 class="auth-card__title">${t('forgotPassword.title')}</h1>
         <p class="auth-card__intro">${t('forgotPassword.unavailable')}</p>
@@ -56,7 +55,7 @@ export async function render(container: HTMLElement) {
 
   draw(container, html`
     <main class="auth-page" id="main-content">
-      ${foreign(authHeroHtml({ heading: false }))}
+      ${authHero({ heading: false })}
       <div class="auth-card card card--padded">
         <h1 class="auth-card__title">${t('forgotPassword.title')}</h1>
         <p class="auth-card__intro">${t('forgotPassword.intro')}</p>
@@ -66,7 +65,7 @@ export async function render(container: HTMLElement) {
             <input class="input" type="text" id="identifier" name="identifier"
               autocomplete="username" autocapitalize="none" autocorrect="off" required />
           </div>
-          ${foreign(authErrorHtml('forgot-error'))}
+          ${authError('forgot-error')}
           <div class="form-success" id="forgot-success" role="status" aria-live="polite" hidden></div>
           <button type="submit" class="btn btn--primary auth-form__submit" id="forgot-btn">
             ${t('forgotPassword.submit')}

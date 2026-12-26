@@ -239,7 +239,7 @@ export function renderCategoryBars(byCategory: CategoryRow[]): Markup[] {
   const blocks = categoryBlocks(byCategory);
   const leadKind = chartLeadKind(blocks);
   // DIE KATEGORIE TRAEGT IHRE FARBE (Critique 2026-10-16, D9): dieselbe wie
-  // im Plan und in der Statistik (utils/budget-category-colors.js), statt
+  // im Plan und in der Statistik (utils/budget-category-colors.ts), statt
   // aller Ausgabenbalken im Modulton.
   const colors = categoryColors(byCategory as Array<{ category: string; expenses: number }>);
 
@@ -412,7 +412,7 @@ export function renderTrend(current: number, prev: number, prevLabel: string): M
   }
   // Rolle `flow`: eine Veränderung gegenüber dem Vormonat trägt immer ein
   // Vorzeichen, aus demselben Zahlformat wie die Buchungen selbst. Den Pfeil
-  // setzt utils/metric-card.js; ohne `betterWhen` bleibt die Farbe neutral.
+  // setzt utils/metric-card.ts; ohne `betterWhen` bleibt die Farbe neutral.
   const deltaText = amountByRole(delta, 'flow', { currency: viewCurrency() }).text;
   return trendTemplate({ delta, text: t('budget.trendDelta', { amount: deltaText, month: prevLabel }) });
 }

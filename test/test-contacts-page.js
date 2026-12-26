@@ -2,7 +2,7 @@
  * Modul: Kontakte als Programm (Phase 4, Kontakte PR 3).
  * Zweck: Die echte `render()` aus public/pages/contacts/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js (test/contacts-harness.js), mit dem ECHTEN
- *        Baustein utils/master-detail.js. Gemessen wird, was die Seite tut:
+ *        Baustein utils/master-detail.ts. Gemessen wird, was die Seite tut:
  *        welche Zeile die Spalte fuellt und was ein Neuaufbau der Liste mit
  *        ihr macht, was ein Deep-Link mit einem gemerkten Filter macht, wann die
  *        Chipreihe zum Filterknopf wird, was ein Speichern an den Server schickt

@@ -1,7 +1,7 @@
 /**
  * Modul: Sheet-Ziehen (geteilt) - EINE Grammatik fuer jedes mobile Blatt.
  * Zweck: Zieh-zum-Schliessen fuer das Dialog-Sheet (components/modal.js) und
- *        das Mehr-Blatt (router.js): 1:1 mitgehen, schliessen bei Weg ODER
+ *        das Mehr-Blatt (shell/router/more-sheet.ts): 1:1 mitgehen, schliessen bei Weg ODER
  *        Flick-Tempo, sonst zurueckfedern; nach oben ein Gummiband.
  *
  * WARUM GETEILT (Re-Critique 2026-09-27, P1 #1 / A1 P2-3): zwei Blaetter,
@@ -46,9 +46,9 @@
  * Esc-Ausgang bleibt der kurze Hub aus dem Stylesheet (Entscheidung 05.10.).
  * Ohne `animate` oder unter reduzierter Bewegung gilt ueberall das Stylesheet.
  */
-// Relativ importiert (wie utils/content-swap.js): im Browser dieselbe
-// Modul-URL wie '/utils/ux.js', und die Unit-Tests laden die Datei ohne Loader.
-import { durationToken, easingToken } from './ux.js';
+// Relativ importiert (wie utils/content-swap.ts): im Browser dieselbe
+// Modul-URL wie '/utils/motion-tokens.ts', und die Unit-Tests laden die Datei ohne Loader.
+import { durationToken, easingToken } from './motion-tokens.ts';
 
 type DragSample = { y: number; t: number };
 type SheetDragAnimation = { cancel(): void };
