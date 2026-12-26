@@ -175,7 +175,6 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   password_resets: 'auth',
   push_subscriptions: 'delivery',
   quick_links: 'dashboard', // server/scopes.js gates its route under the dashboard key
-  recipe_ingredient_pantry_matches: 'meals',
   recipe_ingredients: 'meals',
   recipe_provider_accounts: 'meals',
   recipes: 'meals',

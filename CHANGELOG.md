@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
   sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
   to skip the code. Signing in with a password and changing your passkeys ask for it as before.
+- **The old table of per-recipe pantry links is removed** (#1448). Unread since 2.101.0, it was kept
+  for one release so that 2.100 could still find its links when started again on the database.
 
 ### Fixed
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific
