@@ -13,6 +13,8 @@
 import { createLogger } from '../logger.js';
 import { parseOwnUid, installationId } from '../utils/own-uid.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { withTx } from '../db/tx.ts';
+import { dropIcloudRemovals } from './calendar-outbound/leaving.js';
 const log = createLogger('CalendarPrune');
 
 /**
@@ -64,6 +66,8 @@ export function createdHere(database, uid, kind, rowId) {
  *   Kalender oder dieselbe UID, sagt der Abruf des einen nichts über den
  *   Termin des anderen, und eine Zeile ohne Konto hat niemand abgerufen.
  *   Ohne Angabe (Apple) zählt wie bisher nur Kalender und Quelle.
+ * @param {Set<number>} [opts.keep]  Zeilen, deren Fehlen nichts belegt: ihr Objekt
+ *   wartet auf ein Löschen, das Yuvomi selbst schickt (rowsLeavingIcloud).
  * Gesehen (#1839): jede Zeile, deren UID der Abruf geliefert hat, wird als
  * gesehen markiert; gelöscht wird nur eine gesehene. Eine nie gesehene, hier
  * angelegte fällt auf lokal zurück (`backToLocal`), eine fremde bleibt.
@@ -77,6 +81,7 @@ export function pruneDeletedEvents(database, {
   source = 'caldav',
   calendarName = null,
   accountId = null,
+  keep = undefined,
 } = {}) {
   const localEvents = accountId == null
     ? database.prepare(`
@@ -94,7 +99,7 @@ export function pruneDeletedEvents(database, {
     if (!ev.seen_on_server && accountUids.has(ev.external_calendar_id)) markSeen.run(ev.id);
   }
 
-  const stale = localEvents.filter(ev => !accountUids.has(ev.external_calendar_id));
+  const stale = localEvents.filter(ev => !accountUids.has(ev.external_calendar_id) && !keep?.has(ev.id));
   if (stale.length === 0) return 0;
 
   if (calendarUids.size === 0) {
@@ -135,9 +140,13 @@ export function pruneDeletedEvents(database, {
  * Konto und Kalender, aus denen er kam, oder den eines wartenden Umzugs; die alte iCloud-Verbindung lädt jeden
  * lokalen Termin ohne lokalen Kalender hinauf. Der nächste Upload trägt
  * dieselbe UID: liegt das Objekt doch oben, übernimmt er es (412).
+ * Ebenso für einen Termin, den jemand aus iCloud nimmt (apple-calendar.js).
+ * @param {import('./calendar-outbound/queue.js').Connection} database
+ * @param {number} eventId
+ * @param {{ source: string, accountId?: number | null, calRefId?: number | null }} from
  * @returns {number} 1, wenn die Zeile zurückgesetzt wurde
  */
-function backToLocal(database, eventId, { source, accountId, calRefId }) {
+export function backToLocal(database, eventId, { source, accountId = null, calRefId = null }) {
   const target = source === 'caldav' && accountId != null
     ? database.prepare('SELECT external_id FROM external_calendars WHERE id = ?').get(calRefId)?.external_id ?? null
     : null;
@@ -224,10 +233,14 @@ export function deleteMirroredEvents(database, externalIds, { accountId = null }
   if (!refIds.length) return 0;
   const refIdList = sqlInList(refIds);
   const ofAccount = accountId == null ? '' : ' AND caldav_account_id = ?';
-  const result = database.prepare(
-    `DELETE FROM calendar_events
-     WHERE calendar_ref_id IN (${refIdList.sql}) AND external_source IN ('caldav','apple')${ofAccount}`
-  ).run(refIdList.param, ...(accountId == null ? [] : [accountId]));
+  const result = withTx(database, () => {
+    // Termine der älteren iCloud-Verbindung gehören keinem Konto.
+    if (accountId == null) dropIcloudRemovals(database, { calRefIds: refIds });
+    return database.prepare(
+      `DELETE FROM calendar_events
+       WHERE calendar_ref_id IN (${refIdList.sql}) AND external_source IN ('caldav','apple')${ofAccount}`
+    ).run(refIdList.param, ...(accountId == null ? [] : [accountId]));
+  });
   const removed = Number(result.changes) || 0;
   if (removed) log.info(`Removed ${removed} mirrored event(s) on user request.`);
   return removed;
@@ -291,14 +304,15 @@ export function countSourceEvents(database, source) {
 /**
  * Entfernt alle lokal gespiegelten Termine dieser Sync-Quelle.
  *
- * @param {object} database
+ * @param {import('./calendar-outbound/queue.js').Connection} database
  * @param {string} source  external_source-Wert ('google' | 'apple')
  * @returns {number} Anzahl gelöschter Termine
  */
 export function deleteSourceEvents(database, source) {
-  const result = database.prepare(
-    'DELETE FROM calendar_events WHERE external_source = ?'
-  ).run(source);
+  const result = withTx(database, () => {
+    if (source === 'apple') dropIcloudRemovals(database);
+    return database.prepare('DELETE FROM calendar_events WHERE external_source = ?').run(source);
+  });
   const removed = Number(result.changes) || 0;
   if (removed) log.info(`Removed ${removed} mirrored ${source} event(s) on user request.`);
   return removed;
