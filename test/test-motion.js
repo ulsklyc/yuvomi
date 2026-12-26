@@ -2168,15 +2168,16 @@ function hoverRules() {
   return out;
 }
 
-function pressRule() {
-  return [...eachRule(css('list-row.css'))].find((r) => /^:is\(/.test(r.selector.trim()) && /:active/.test(r.selector) && /--duration-2xs/.test(r.body));
+/** The press rule stands twice, once per layer of its rows; test:layer-pairs holds both blocks equal. */
+function pressRules() {
+  return [...eachRule(css('list-row.css'))].filter((r) => /^:is\(/.test(r.selector.trim()) && /:active/.test(r.selector) && /--duration-2xs/.test(r.body));
 }
+const pressRule = () => pressRules()[0];
 
 test('R18: geteilte Zeilen und Karten tragen Hover nur unter (hover: hover) und quittieren den Druck', () => {
   const hovers = hoverRules();
-  const press = pressRule();
-  assert.ok(press, 'der Press-Baustein in list-row.css fehlt');
-  const pressSelectors = selectorList(press.selector.trim().replace(/^:is\(/, '').replace(/\):active[\s\S]*$/, ''));
+  assert.ok(pressRule(), 'der Press-Baustein in list-row.css fehlt');
+  const pressSelectors = pressRules().flatMap((r) => selectorList(r.selector.trim().replace(/^:is\(/, '').replace(/\):active[\s\S]*$/, '')));
   const failures = [];
   for (const [base, via] of SHARED_PRESSABLE) {
     const own = hovers.filter((h) => h.selectors.includes(`${base}:hover`));

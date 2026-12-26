@@ -1,0 +1,526 @@
+/* Part of settings.css, which lists the parts in cascade order. */
+@layer pages {
+
+.settings-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-4) 0;
+  border-bottom: var(--space-px) solid var(--color-border-subtle);
+}
+
+.settings-setting-row__copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.settings-setting-row__label {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-setting-row__description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-snug);
+}
+
+.settings-setting-row__control {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------
+   Gruppierte Zeilen (Critique 2026-10-07, R17 E9)
+
+   EIN Traeger je Abschnitt statt einer Karte je Option - die Form, die
+   "Aktive Module" schon hatte. Flaeche, Radius, Schatten und die Haarlinien
+   zwischen den Zeilen kommen aus `.row-carrier` (list-row.css); hier steht
+   nur die Zeile: Label links, Bedienelement rechts, ein Hinweis nur zu dieser
+   Zeile als Sekundaerzeile unter dem Label, ein Hinweis zur ganzen Gruppe als
+   Fusszeile darunter auf dem Grund (wie Apples Gruppenfuss).
+
+   Die Zeile bleibt in JEDER Breite zweispaltig: gestapelt war ein Auswahlfeld
+   mit dem Wert "5 Minuten" mobil 326px breit. Lange Labels brechen um, das
+   Bedienelement behaelt seine Breite und ist bei der halben Traegerbreite
+   gedeckelt (`cqi` - der Traeger ist ein Container, list-row.css).
+   -------------------------------------------------------- */
+.settings-group {
+  /* Das Blatt steht schon im Lesemass (.settings-shell__content). */
+  max-width: none;
+  margin-bottom: var(--space-3);
+}
+
+/* KEINE KARTE IN DER KARTE (R19): steht eine Zeilengruppe IN einer Karte
+ * (Konto: Kontaktdaten, Passwort), traegt die Karte die Flaeche - die Gruppe
+ * legt ihren eigenen Grund, Schatten und Radius ab und fluchtet mit dem
+ * Kartentext; die Haarlinien zwischen den Zeilen bleiben. */
+.settings-card .row-carrier.settings-group {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.settings-card .settings-group > .settings-setting-row {
+  padding-inline: 0;
+}
+
+/* Dasselbe fuer die Schalterzeile (R19): ihr Polster sitzt am `label.toggle-row`
+ * und an der Sekundaerzeile, nicht an der Zeile - in der Karte fluchten beide
+ * mit dem Kartentext wie jede andere Zeile. */
+.settings-card .settings-group > .settings-setting-row--switch > .toggle-row,
+.settings-card .settings-group > .settings-setting-row--switch > .settings-setting-row__description,
+.settings-card .settings-group > .settings-setting-row--switch > .form-hint,
+.settings-card .settings-group > .settings-setting-row--switch > .form-error {
+  padding-inline: 0;
+}
+
+.settings-group > .settings-setting-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  min-height: var(--target-lg);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 0;
+}
+
+/* DIE SEKUNDAERZEILE LAEUFT UNTER BEIDEN SPALTEN. In der Label-Spalte allein
+ * stand ein Hinweis mobil auf 160px und machte die Zeile bis 304px hoch
+ * (gemessen am ersten Wurf); der Textblock gibt seine Kinder deshalb ans
+ * Raster der Zeile ab: Label und Bedienelement in Zeile 1, alles Weitere
+ * (Hinweis, Fehlerzeile) darunter ueber die volle Breite. */
+.settings-group > .settings-setting-row:not(.settings-setting-row--stacked) > .settings-setting-row__copy {
+  display: contents;
+}
+
+.settings-group > .settings-setting-row > .settings-setting-row__copy > * {
+  grid-column: 1 / -1;
+}
+
+.settings-group > .settings-setting-row:not(.settings-setting-row--stacked) > .settings-setting-row__copy > .settings-setting-row__label {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+
+.settings-group > .settings-setting-row:not(.settings-setting-row--stacked) > .settings-setting-row__control {
+  grid-area: 1 / 2;
+}
+
+.settings-group .settings-setting-row__label {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-medium);
+  /* Neben einem Bedienelement bleibt dem Label mobil die halbe Zeile: ein
+   * langes Wort trennt an der Silbe, statt das Bedienelement zu quetschen. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.settings-group .settings-setting-row__description {
+  max-width: 50ch;
+  padding-bottom: var(--space-1);
+}
+
+.settings-group .settings-setting-row__control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  max-inline-size: 50cqi;
+}
+
+/* DIE AUSWAHL IN DER ZEILE IST RANDLOS (R18, 2026-10-07). Hier stand ihre
+ * Breitenregel; sie traegt jetzt die geteilte Form der Formularzeile
+ * (`.form-row__control > select.form-input`, layout.css): Wert in
+ * Sekundaerfarbe, rechtsbuendig, dahinter das Zeichen. Die Zeile ist eine
+ * `.settings-setting-row.form-row` (settings/components.ts). Bis dahin sass am
+ * Zeilenende ein Kasten mit Kontur, 143 bis 360px breit je nach Wert. */
+
+/* Ein Kurzfeld (Zahl) traegt die Breite seines Werts, nicht die der Zeile. Es
+ * steht in seinem eigenen <form>, damit Enter es absendet. */
+.settings-row-form {
+  display: contents;
+}
+
+.settings-group .settings-setting-row__control input.form-input[type="number"] {
+  inline-size: 6rem;
+  max-inline-size: 100%;
+  text-align: end;
+}
+
+/* EIN TEXTFELD NIMMT DIE HALBE ZEILE (Re-Kritik 2026-10-17). Ohne Breite blieb
+ * es bei seiner Vorgabe von 20 Zeichen: am Desktop 201px in einer 680px-Zeile,
+ * eine E-Mail-Adresse oder WebDAV-Adresse lief darin ab dem 25. Zeichen weg.
+ * Es fuellt jetzt die Deckelung der Bedienspalte (50cqi). Nur als einziges
+ * Kind - steht ein Knopf daneben, teilen sich beide die Spalte wie bisher. */
+.settings-group .settings-setting-row__control > input.form-input:only-child:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="search"], :not([type])),
+.settings-group .settings-setting-row__control > .input-password-wrapper:only-child,
+.settings-group .settings-setting-row__control > .birth-date-field {
+  /* EINE KANTE JE SEITE (R21 S7): hoechstens --layout-field-max, damit Felder
+   * in verschieden breiten Zeilen (Profil neben dem Bild, Kontaktdaten,
+   * Datum) an derselben linken Kante beginnen. */
+  inline-size: min(50cqi, var(--layout-field-max));
+  max-inline-size: 100%;
+}
+
+/* Fehlerzeile und verborgene Zusatzhinweise einer Zeile stehen im Textblock. */
+.settings-group .settings-setting-row__copy > .form-error,
+.settings-group .settings-setting-row__copy > .form-hint {
+  margin: 0;
+}
+
+/* Ein Wert ohne Bedienelement (Nur-lesen: "Automatisch (Europe/Berlin)"). */
+.settings-setting-row__value {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-align: end;
+}
+
+/* Was ein Blatt NACHTRAEGLICH an die Zeile haengt (der Zonen-Hinweis an der
+ * Zeitzone, #1607), nimmt die ganze Breite unter Text und Bedienelement. */
+.settings-group > .settings-setting-row > :not(.settings-setting-row__copy):not(.settings-setting-row__control):not(.toggle-row) {
+  grid-column: 1 / -1;
+}
+
+/* GESTAPELT: ein Segment oder eine Chip-Gruppe steht neben keinem Label - bei
+ * 390px braucht das Design-Segment allein 300px. Das Bedienelement nimmt die
+ * Zeile unter dem Text. */
+.settings-group > .settings-setting-row--stacked {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+.settings-group > .settings-setting-row--stacked > .settings-setting-row__control {
+  display: block;
+  max-inline-size: none;
+}
+
+/* DAS TEXTFELD AM TELEFON UNTER DEM LABEL (R23 S10, Critique G6 P3 "Konto
+ * mobil 50/50"). Neben dem Label blieb einem Textfeld am Telefon die halbe
+ * Zeile (163px bei 390px): "Telefonnummer (optional)" brach zweizeilig, eine
+ * E-Mail-Adresse lief nach 15 Zeichen weg. Unter 640px stapelt eine Zeile,
+ * deren Bedienelement EIN Textfeld ist - wie die gestapelte Zeile oben, nur
+ * ohne Umbau des Markups. Auswahl, Schalter und Zahl bleiben daneben (dort
+ * traegt die halbe Zeile den Wert). `:has()` ist hier Verbesserung: ohne
+ * bleibt die zweispaltige Zeile, die vorher galt. */
+@media (max-width: 639px) {
+  .settings-group > .settings-setting-row:has(> .settings-setting-row__control > input.form-input:only-child:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], :not([type]))),
+  .settings-group > .settings-setting-row:has(> .settings-setting-row__control > .input-password-wrapper:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1h);
+    padding-block: var(--space-3);
+  }
+
+  .settings-group > .settings-setting-row:has(> .settings-setting-row__control > input.form-input:only-child:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], :not([type]))) > .settings-setting-row__control,
+  .settings-group > .settings-setting-row:has(> .settings-setting-row__control > .input-password-wrapper:only-child) > .settings-setting-row__control {
+    grid-area: auto;
+    max-inline-size: none;
+  }
+
+  .settings-group > .settings-setting-row:has(> .settings-setting-row__control > input.form-input:only-child:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], :not([type]))) > .settings-setting-row__control > input.form-input,
+  .settings-group > .settings-setting-row:has(> .settings-setting-row__control > .input-password-wrapper:only-child) > .settings-setting-row__control > .input-password-wrapper {
+    inline-size: 100%;
+  }
+}
+
+/* Eine Zeile, deren Bedienelement fuer sich spricht (das Design-Segment unter
+ * der Abschnittsueberschrift "Design"): der Textblock ist leer. */
+.settings-group .settings-setting-row__copy:empty {
+  display: none;
+}
+
+/* DIE SCHALTERZEILE: `label.toggle-row` IST die Zeile (Trefferflaeche ueber die
+ * ganze Breite), ihr Polster wird das der Gruppe. Die Sekundaerzeile steht
+ * darunter und haelt die Spalte des Schalters frei. */
+.settings-group > .settings-setting-row--switch {
+  display: block;
+  padding: 0;
+}
+
+.settings-group > .settings-setting-row--switch > .toggle-row {
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-radius: 0;
+}
+
+.settings-group .toggle-row--switch .toggle-row__label {
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.settings-group > .settings-setting-row--switch > .settings-setting-row__description,
+.settings-group > .settings-setting-row--switch > .form-hint,
+.settings-group > .settings-setting-row--switch > .form-error {
+  margin: calc(-1 * var(--space-1)) 0 0;
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+/* Der Fokusring der Schalterzeile laege sonst unter dem Beschnitt des Traegers. */
+.settings-group > .settings-setting-row--switch > .toggle-row--switch:has(input:focus-visible) {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* Vorspann und Zwischentitel einer Gruppe stehen wie ihr Fuss auf dem Grund,
+ * in der Flucht des Zeilentexts. */
+.settings-page .settings-group__lead {
+  margin: 0 var(--space-4) var(--space-3);
+}
+
+.settings-group__title {
+  margin: var(--space-4) var(--space-4) var(--space-2);
+}
+
+/* DER GRUPPENFUSS: auf dem Grund, in der Flucht des Zeilentexts. */
+.settings-page .settings-group__footer {
+  margin: 0 var(--space-4) var(--space-5);
+}
+
+.settings-group + .settings-group__footer {
+  margin-top: calc(-1 * var(--space-1));
+}
+
+.settings-group__footer + .settings-group__footer {
+  margin-top: calc(-1 * var(--space-3));
+}
+
+.settings-disclosure {
+  overflow: hidden;
+  /* Randlose Karte auf dem Grouped-Grund (tokens.css, Kasten-in-Kasten). */
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-work);
+}
+
+.settings-disclosure__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--target-lg);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-primary);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+}
+
+.settings-disclosure__trigger:hover {
+  background: var(--color-surface-hover);
+}
+
+.settings-disclosure__icon {
+  width: var(--space-5);
+  height: var(--space-5);
+  flex: 0 0 auto;
+  transition: transform var(--transition-fast);
+}
+
+.settings-disclosure__trigger[aria-expanded='true'] .settings-disclosure__icon {
+  transform: rotate(180deg);
+}
+
+.settings-disclosure__panel {
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+/* EIN WEG IM HINWEIS IST ALS WEG ZU SEHEN (R22, D13). reset.css nimmt
+ * Links Farbe und Unterstrich; in den Fussnoten der Blaetter (Zyklus-
+ * Einstellungen, Mitglieder, die Wetter- und Wand-Verweise) stand das Ziel
+ * deshalb grau im Satz, als waere es Text. Akzenttinte wie die Sprungmarken,
+ * der Unterstrich unter dem Zeiger. */
+.settings-page :is(.form-hint, .settings-card-description) a:not([class*='btn']) {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .settings-page :is(.form-hint, .settings-card-description) a:not([class*='btn']):hover {
+    text-decoration: underline;
+  }
+}
+
+.settings-page :is(.form-hint, .settings-card-description) a:not([class*='btn']):focus-visible {
+  text-decoration: underline;
+}
+
+/* Die Erklaerung mit "Mehr dazu" (`.settings-hint-fold`) steht seit R24 in
+ * layout.css: auch die Dokumente falten ihre Hilfen damit. */
+
+/* ORTSSUCHE IM STANDORTFORMULAR (R20, settings/weather-location.ts). Feld und
+ * Knopf teilen eine Zeile, die Treffer stehen als Liste darunter: Name in
+ * Primaerfarbe, Region und Land als Sekundaerzeile - wie die Ortsauswahl in
+ * Apple Wetter. Jeder Treffer ist ein Knopf ueber die volle Breite. */
+.weather-place__search {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.weather-place__search > .form-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.weather-place__search > .btn {
+  flex: 0 0 auto;
+}
+
+.weather-place__current {
+  margin: var(--space-2) 0 0;
+}
+
+.weather-place__results {
+  /* Der Text der Treffer fluchtet mit dem Etikett "Ort"; die Trefferflaeche
+   * (Hover) ragt um das Polster der Knoepfe in den Kartenrand. */
+  margin: var(--space-2) calc(-1 * var(--space-3)) 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.weather-place__results > li + li {
+  border-top: var(--space-px) solid var(--color-border);
+  margin-inline: var(--space-3);
+}
+
+.weather-place__results > li + li > .weather-place__option {
+  margin-inline: calc(-1 * var(--space-3));
+  inline-size: calc(100% + 2 * var(--space-3));
+}
+
+.weather-place__option {
+  display: grid;
+  gap: var(--space-0h);
+  inline-size: 100%;
+  min-block-size: var(--target-lg);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: start;
+  color: var(--color-text-primary);
+}
+
+@media (hover: hover) {
+  .weather-place__option:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.weather-place__name {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-medium);
+}
+
+.weather-place__meta {
+  color: var(--color-text-secondary);
+}
+
+/* "Koordinaten von Hand" steht unter der Gruppe, mit Abstand zur Ortungszeile. */
+.weather-manual {
+  margin-block: var(--space-3);
+}
+
+.settings-status-summary {
+  --settings-status-tone: var(--module-settings);
+  --settings-status-bg: var(--color-surface-work);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--space-px) solid color-mix(in srgb, var(--settings-status-tone) 22%, var(--color-border-subtle));
+  border-radius: var(--radius-md);
+  background: var(--settings-status-bg);
+}
+
+.settings-status-summary--neutral {
+  --settings-status-tone: var(--module-settings);
+  --settings-status-bg: var(--color-surface-work);
+}
+
+.settings-status-summary--success {
+  --settings-status-tone: var(--color-success);
+  --settings-status-bg: color-mix(in srgb, var(--color-success) var(--tint-wash), var(--color-surface-work));
+}
+
+.settings-status-summary--warning {
+  --settings-status-tone: var(--color-warning);
+  --settings-status-bg: color-mix(in srgb, var(--color-warning) var(--tint-wash), var(--color-surface-work));
+}
+
+.settings-status-summary--danger {
+  --settings-status-tone: var(--color-danger);
+  --settings-status-bg: color-mix(in srgb, var(--color-danger) var(--tint-wash), var(--color-surface-work));
+}
+
+.settings-status-summary__title,
+.settings-status-summary__status {
+  margin: 0;
+}
+
+.settings-status-summary__title {
+  color: var(--color-text-primary);
+}
+
+.settings-status-summary__status,
+.settings-status-summary__details {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.settings-status-summary__details {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  list-style: disc;
+}
+
+/* Details tragen Server-URLs: umbrechen statt den Container aufspannen. */
+.settings-status-summary__details li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-status-summary__action {
+  margin-top: var(--space-2);
+}
+
+/* `-ink`, nicht `--color-danger`: der Fehlertext steht auf --color-danger-light
+   und traf dort 4,45:1 - unter AA, gemessen von Sonde 2 (light/mobile). Die
+   Signalfarbe ist für die FLÄCHE gebaut, das Ink-Token für den Text darauf
+   (tokens.css §Ink). Auf weissem Grund bleibt es korrekt (6,89:1), die Regel
+   gilt also unabhängig davon, wo die Zeile landet - genau wie bei `.form-error`
+   in layout.css, dem Vorbild, das diese Stelle als einzige nicht mitmachte. */
+.settings-inline-error {
+  margin: 0;
+  color: var(--color-danger-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+@media (max-width: 1023px) {
+  .settings-setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Die Zweispaltigkeit auf Tablets ist mit dem Träger entfallen: eine gruppierte
+ * Liste ist EINE Spalte - nebeneinander gestellt bräuchte jede Zeile wieder
+ * ihren eigenen Rand und wäre damit wieder eine Karte pro Zeile. */
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-module-row,
+  .settings-disclosure__icon {
+    transition: none;
+  }
+}
+
+}

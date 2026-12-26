@@ -365,13 +365,15 @@ test('die Liste teilt sich: aktive oben mit Widerrufen, tote im zweiten Abschnit
     assert.doesNotMatch(active + inactive, /<button[^>]*\sdisabled/, 'kein gesperrter Knopf mehr als Platzhalter');
 
     // Der Kanon der Zeilenaktion (utils/row-action.ts), und der Name nennt das Token.
-    assert.match(active, /<button type="button" class="row-action" aria-label="settings\.apiTokenRevoke" data-revoke-api-token="1" data-name="Aktiv"><i data-lucide="ban" aria-hidden="true"><\/i><\/button>/);
+    assert.match(active, /<button type="button" class="row-action" aria-label="settings\.apiTokenRevokeNamed\{&quot;name&quot;:&quot;Aktiv&quot;\}" data-revoke-api-token="1" data-name="Aktiv"><i data-lucide="ban" aria-hidden="true"><\/i><\/button>/);
     assert.doesNotMatch(active, /btn--danger-outline|btn--icon/);
     // #1800: Entfernen steht als Eintrag im Mehr-Knopf der Zeile, der das Token nennt.
     assert.doesNotMatch(inactive, /row-action--danger/, 'kein dauerhaft sichtbarer Papierkorb');
     assert.match(inactive, /class="row-action row-action--more popover-menu__trigger"[\s\S]*?aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Widerrufen&quot;\}"/);
     assert.match(inactive, /<button type="button" role="menuitem"\s+class="popover-menu__item popover-menu__item--danger"\s+data-action="remove-api-token" data-remove-api-token="3"/);
-    assert.match(active, /aria-label="settings\.apiTokenRevoke"/);
+    // Two rows, two names: a screen reader user hears which token a button ends (#3699).
+    assert.deepEqual([...active.matchAll(/aria-label="settings\.apiTokenRevokeNamed\{&quot;name&quot;:&quot;(.*?)&quot;\}"/g)].map((m) => m[1]),
+      TOKENS.slice(0, 2).map((token) => token.name));
     // Der Zustand steht weiter in der Zeile: der Abschnitt sagt "nicht mehr", die Zeile sagt warum.
     assert.match(inactive, /settings\.apiTokenRevoked/);
     assert.match(inactive, /settings\.apiTokenExpired/);
@@ -456,7 +458,9 @@ test('die Wandtablett-Seite: Entfernen nur an der widerrufenen Zeile', async () 
 
   assert.match(pairedHtml, /class="settings-member"/);
   assert.match(pairedHtml, /class="settings-member__info"/);
-  assert.match(pairedHtml, /<button type="button" class="row-action" aria-label="settings\.displayRevokeDevice" data-display-revoke="8" data-device="1"><i data-lucide="ban" aria-hidden="true"><\/i><\/button>/);
+  assert.match(pairedHtml, /<button type="button" class="row-action" aria-label="settings\.displayRevokeNamed\{&quot;name&quot;:&quot;Flur&quot;\}" data-display-revoke="8" data-device="1" data-name="Flur"><i data-lucide="ban" aria-hidden="true"><\/i><\/button>/);
+  const other = markupOf(displaysPage.__test.renderDevice({ id: 9, display_name: 'Bad' }, { id: 3, label: 'Kueche', last_seen_at: null, revoked_at: null }));
+  assert.match(other, /aria-label="settings\.displayRevokeNamed\{&quot;name&quot;:&quot;Bad&quot;\}"/, 'the tablet is named, also where two devices carry the same label (#3699)');
   assert.doesNotMatch(pairedHtml, /data-display-remove-device|btn--secondary|btn--ghost|settings-members__item/);
 
   assert.match(revokedHtml, /class="settings-member"/);

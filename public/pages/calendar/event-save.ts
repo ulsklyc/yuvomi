@@ -225,10 +225,11 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     : ['#modal-start-date', '#modal-end-date'];
   const invalidDateFields = visibleDateFields.filter((selector) => !isDateInputValid(overlay.querySelector<HTMLInputElement>(selector)?.value));
   for (const selector of invalidDateFields) fieldErrors.push([overlay.querySelector(selector), t('calendar.invalidDate')]);
-  if (!start_datetime && !invalidDateFields.length) {
-    fieldErrors.push([overlay.querySelector(visibleDateFields[0]), t('calendar.invalidDate')]);
-  }
-  const datesValid = Boolean(start_datetime) && !invalidDateFields.length && !timeInvalid;
+  // The start the user sees decides, not the composed value: all-day falls back to
+  // the hidden timed field, and an empty date with a time still reads `T09:00` (#3714).
+  const startMissing = !overlay.querySelector<HTMLInputElement>(visibleDateFields[0])?.value?.trim();
+  if (startMissing) fieldErrors.push([overlay.querySelector(visibleDateFields[0]), t('calendar.invalidDate')]);
+  const datesValid = Boolean(start_datetime) && !startMissing && !invalidDateFields.length && !timeInvalid;
   if (datesValid && isEndBeforeStart(start_datetime, end_datetime)) {
     // Der Fehler klebt am Feld, das ihn verursacht: liegt schon das Enddatum
     // vor dem Startdatum, am Datums-Feld; sonst (gleicher Tag, Zeit davor)
