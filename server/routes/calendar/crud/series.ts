@@ -9,7 +9,7 @@ import * as db from '../../../db.js';
 import { withTx } from '../../../db/tx.ts';
 import { DATE_RE } from '../../../api/formats.ts';
 import { householdTimeZone } from '../../../utils/timezone.js';
-import { queueEventDeletion, flushOutbound } from '../../../services/calendar-outbound.js';
+import { queueEventDeletion, occurrencesInObjectOf, flushOutbound } from '../../../services/calendar-outbound.js';
 import { isOccurrenceKey, occurrenceSlotOf } from '../../../services/calendar-events.js';
 import {
   baseOccurrenceFor,
@@ -41,6 +41,11 @@ import {
 function pushDeletion() {
   flushOutbound()
     .catch((err) => log.warn('Löschung vorgemerkt, Sofortversuch fehlgeschlagen:', err.message));
+}
+
+function deleteEventRows(ids: number[], req: any, cloneOptions: any) {
+  const row = db.get().prepare('SELECT * FROM calendar_events WHERE id = ?');
+  for (const id of ids) deleteEventWithOccurrences(db.get(), row.get(id), getUserId(req), cloneOptions);
 }
 
 export function registerSeriesRoutes(router: any) {
@@ -182,6 +187,9 @@ export function registerSeriesRoutes(router: any) {
       if (event.recurrence_parent_id != null) throw linkedOccurrenceRefusal(event, req);
       return withTx(db.get(), () => {
         const queued = queueEventDeletion(db.get(), event);
+        // The changed occurrences lie in the same object at the provider and go
+        // with it; left here they would stay on screen until the next sync.
+        if (queued) deleteEventRows(occurrencesInObjectOf(db.get(), event), req, cloneOptions);
         if (!deleteEventWithOccurrences(db.get(), event, getUserId(req), cloneOptions)) {
           throw new RefusedAfterUploadError(sendEventGone);
         }

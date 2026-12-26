@@ -571,7 +571,9 @@ async function runSync(conn, { makeClient } = {}) {
 
           // Vom Nutzer gelöscht und noch nicht auf dem Server: nicht wieder
           // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
-          if (pendingDeletionUids.has(ev.uid)) continue;
+          // Mit der Serie gehen ihre geänderten Vorkommen aus demselben Objekt.
+          const { uid, seriesUid } = /** @type {{ uid: string, seriesUid?: string }} */ (ev);
+          if (pendingDeletionUids.has(uid) || (seriesUid && pendingDeletionUids.has(seriesUid))) continue;
 
           const selExisting = conn.prepare(
             `SELECT id, outbound_dirty, calendar_ref_id, start_datetime, end_datetime, all_day, recurrence_rule, tzid,

@@ -434,6 +434,19 @@ export async function processPendingDeletions(conn, client, source, objectIndex,
     // Abgewählt (#1884): dort wird nichts gelöscht, und der Auftrag altert nicht.
     if (isSelected && row.calendar_external_id && !isSelected(row.calendar_external_id)) continue;
 
+    // Ein Auftrag von vor der Sperre in `queueEventDeletion`: er gilt einem
+    // Vorkommen, dessen Objekt noch die Serie trägt. Er fällt, statt sie
+    // mitzunehmen, und der nächste Abruf bringt das Vorkommen zurück.
+    if (outbound.sharedObjectOf(conn, {
+      external_source: source, external_calendar_id: row.event_external_id,
+      external_object_url: row.object_url, caldav_account_id: accountId,
+    })) {
+      log.warn(`[${label(source)}] The pending deletion of ${row.event_external_id} would remove its whole series, dropping it.`);
+      outbound.dropDeletion(conn, row.id);
+      done++;
+      continue;
+    }
+
     let known;
     let url;
     const conditional = outbound.isConditionalDeletion(row);

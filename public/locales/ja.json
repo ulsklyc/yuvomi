@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "その間にカレンダーが変更されました。",
         "errorDeleteFeedAdminOnly": "このカレンダーは書き出し中です。削除できるのは管理者だけです。",
         "errorEventGone": "この予定はもう存在しません。",
+        "errorForeignOccurrence": "この変更された予定は同期カレンダーのシリーズの一部のため、ここでは単独で削除できません。元のカレンダーで削除してください。",
         "errorSelectedCalendarGone": "選んだカレンダーはもう存在しません。",
         "errorMoveTargetSame": "予定の移動先として別のカレンダーを選んでください。",
         "errorSeriesNoOccurrence": "この繰り返しでは、開始日以降に予定が1件もありません。",
