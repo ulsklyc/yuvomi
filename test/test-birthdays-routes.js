@@ -876,3 +876,16 @@ test('GET /birthdays: the number of settings reads does not grow with the number
   add('Settings Three');
   assert.equal(await settingsReads(), few);
 });
+
+test('GET /birthdays: events and reminders are not read one birthday at a time', async (t) => {
+  await call('GET', '/');
+  const prepare = db.prepare.bind(db);
+  let perBirthday = 0;
+  const spy = t.mock.method(db, 'prepare', (/** @type {string} */ sql) => {
+    if (/FROM calendar_events WHERE id = \?|entity_id = \? AND created_by/.test(sql)) perBirthday += 1;
+    return prepare(sql);
+  });
+  await call('GET', '/');
+  spy.mock.restore();
+  assert.equal(perBirthday, 0);
+});

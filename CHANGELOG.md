@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **The birthdays and inventory lists load faster.** Settings and storage places are read once per
   request instead of once per row. What the lists show is unchanged.
+- **Tasks, budget and birthdays stay quick as the history grows.** Budget months and totals look only
+  at the bookings they cover, the task list skips the archive, and birthdays are checked in two
+  reads instead of two per person.
 
 ## [2.102.0] - 2026-12-26
 

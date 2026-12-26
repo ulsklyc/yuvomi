@@ -5,6 +5,7 @@ import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
 import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
 import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queue.js';
 import { householdDisabledModules } from './household-modules.js';
+import { sqlInList } from '../utils/sql-in-list.ts';
 
 const BIRTHDAY_COLOR = '#E11D48';
 const BIRTHDAY_RRULE = 'FREQ=YEARLY;INTERVAL=1';
@@ -317,17 +318,44 @@ function deleteCalendarEvent(database, eventId) {
  * per birthday, and only when something asks. Holds for a synchronous run only,
  * which writes no setting itself; never keep it across requests.
  *
- * @param {object} database
+ * @param {any} database
  * @param {Date} from
  */
 function syncRun(database, from) {
   let formats;
   let today;
   let timeZone;
+  const events = new Map();
+  const reminders = new Map();
+  /** A preloaded value is handed out once; after that the caller reads afresh. */
+  const take = (/** @type {Map<number, any>} */ map, /** @type {number} */ id) => {
+    const value = map.get(id);
+    map.delete(id);
+    return value;
+  };
   return {
     formats: () => (formats ??= resolveHouseholdFormats(database)),
     today: () => (today ??= todayKey(database, from)),
     timeZone: () => (timeZone ??= householdTimeZone(database)),
+    /** The events and reminders of all these birthdays in two queries instead of two per birthday. */
+    preload(/** @type {any[]} */ birthdays, /** @type {number} */ userId) {
+      const ids = birthdays.flatMap((b) => [b.calendar_event_id, b.name_day_calendar_event_id]).filter(Boolean);
+      if (!ids.length) return;
+      const list = sqlInList(ids);
+      for (const event of /** @type {{id: number}[]} */ (database.prepare(`SELECT * FROM calendar_events WHERE id IN (${list.sql})`).all(list.param))) {
+        events.set(event.id, event);
+      }
+      for (const id of ids) reminders.set(id, []);
+      for (const row of /** @type {{entity_id: number}[]} */ (database.prepare(`
+        SELECT * FROM reminders
+        WHERE entity_type = 'event' AND entity_id IN (${list.sql}) AND created_by = ?
+        ORDER BY created_at DESC
+      `).all(list.param, userId))) {
+        reminders.get(row.entity_id)?.push(row);
+      }
+    },
+    event: (/** @type {number} */ id) => take(events, id),
+    reminders: (/** @type {number} */ id) => take(reminders, id),
   };
 }
 
@@ -371,7 +399,8 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
   };
 
   if (linkedEventId) {
-    const existing = database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(linkedEventId);
+    const existing = run.event(linkedEventId)
+      ?? database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(linkedEventId);
     if (existing) {
       // `external_source` wird bewusst NICHT auf 'local' zurückgesetzt. Das tat
       // diese Anweisung seit dem ersten Geburtstags-Commit, lange bevor es einen
@@ -497,7 +526,7 @@ function syncBirthdayReminder(database, birthday, /** @type {ReturnType<typeof s
 
   const offsetMin = getOffsetMinutes(birthday);
   const desired = birthdayReminderAt(sourceDate, offsetMin, run.today(), run.timeZone());
-  const existing = database.prepare(`
+  const existing = run.reminders(eventId) ?? database.prepare(`
     SELECT * FROM reminders
     WHERE entity_type = 'event' AND entity_id = ? AND created_by = ?
     ORDER BY created_at DESC
@@ -685,6 +714,7 @@ function syncAllBirthdayReminders(database, userId, from = new Date()) {
     SELECT * FROM birthdays WHERE created_by = ? ORDER BY birth_date ASC
   `).all(userId);
   const run = syncRun(database, from);
+  run.preload(birthdays, userId);
   birthdays.forEach((birthday) => syncBirthdayArtifacts(database, birthday, from, run));
 }
 
