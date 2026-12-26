@@ -229,7 +229,10 @@ test('#3740: no dialog opens with stale members while the new group loads', asyn
     assert.deepEqual(opened, []);
     // Loaded now, but the expense belongs to the group before: these are not its members.
     split.state.activityGroupId = 5;
-    split.openExpenseModal({ id: 7, group_id: 2, title: 'Hotel', amount: '12.00', currency: 'EUR', splits: [] });
+    split.openExpenseModal({
+      id: 7, group_id: 2, title: 'Hotel', amount: '12.00', currency: 'EUR', splits: [],
+      expense_date: '2099-01-01', created_at: '2099-01-01T08:00:00Z',
+    });
     assert.deepEqual(opened, []);
   } finally {
     clearPermissions();
