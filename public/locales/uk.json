@@ -1015,7 +1015,17 @@
         "summaryTotal": "Разом",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "приблизно {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Запланований магазин",
+        "plannedStorePlaceholder": "Виберіть або введіть",
+        "shopFilterLabel": "Фільтр за магазином",
+        "shopFilterAll": "Усі магазини",
+        "shopFilterNone": "Без магазину",
+        "groupByLabel": "Групування позицій",
+        "groupByAisle": "За відділами",
+        "groupByShop": "За магазинами",
+        "noItemsForShop": "Немає позицій для цього магазину.",
+        "showAllShops": "Показати всі магазини"
     },
     "meals": {
         "randomizeSuccess_few": "Заплановано {{count}} прийоми їжі.",

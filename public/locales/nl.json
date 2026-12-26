@@ -875,7 +875,17 @@
         "summaryTotal": "Totaal",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "ongeveer {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Geplande winkel",
+        "plannedStorePlaceholder": "Kies of typ",
+        "shopFilterLabel": "Filteren op winkel",
+        "shopFilterAll": "Alle winkels",
+        "shopFilterNone": "Zonder winkel",
+        "groupByLabel": "Items groeperen",
+        "groupByAisle": "Per gangpad",
+        "groupByShop": "Per winkel",
+        "noItemsForShop": "Geen items voor deze winkel.",
+        "showAllShops": "Alle winkels tonen"
     },
     "meals": {
         "ingredientCount_one": "{{count}} ingrediënt",

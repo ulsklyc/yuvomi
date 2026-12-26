@@ -475,7 +475,7 @@ test('shopping-Route validiert und persistiert notes/url', () => {
   const source = readFileSync(new URL('../server/routes/shopping/items.ts', import.meta.url), 'utf8');
   assert(/import\s*\{[^}]*\burl\b[^}]*\}\s*from\s*'\.\.\/\.\.\/api\/formats\.ts'/.test(source), 'Route muss den url()-Validator importieren');
   assert(/url\(req\.body\.url,\s*'URL'\)/.test(source), 'POST muss req.body.url über url() validieren');
-  assert(/INSERT INTO shopping_items \(list_id, name, quantity, category, notes, url\)/.test(source), 'INSERT muss notes/url enthalten');
+  assert(/INSERT INTO shopping_items \(list_id, name, quantity, category, notes, url(, [a-z_]+)*\)/.test(source), 'INSERT muss notes/url enthalten');
   assert(/SET is_checked = \?, name = \?, quantity = \?, category = \?, notes = \?, url = \?/.test(source), 'UPDATE muss notes/url enthalten');
 });
 

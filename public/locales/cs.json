@@ -948,7 +948,17 @@
         "summaryTotal": "Celkem",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "přibližně {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Plánovaný obchod",
+        "plannedStorePlaceholder": "Vybrat nebo napsat",
+        "shopFilterLabel": "Filtrovat podle obchodu",
+        "shopFilterAll": "Všechny obchody",
+        "shopFilterNone": "Bez obchodu",
+        "groupByLabel": "Seskupení položek",
+        "groupByAisle": "Podle uličky",
+        "groupByShop": "Podle obchodu",
+        "noItemsForShop": "Pro tento obchod nejsou žádné položky.",
+        "showAllShops": "Zobrazit všechny obchody"
     },
     "meals": {
         "randomizeSuccess_few": "Naplánována {{count}} jídla.",

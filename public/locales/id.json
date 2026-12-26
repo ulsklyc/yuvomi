@@ -893,7 +893,17 @@
         "summaryTotal": "Total",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "sekitar {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Toko rencana",
+        "plannedStorePlaceholder": "Pilih atau ketik",
+        "shopFilterLabel": "Filter menurut toko",
+        "shopFilterAll": "Semua toko",
+        "shopFilterNone": "Tanpa toko",
+        "groupByLabel": "Kelompokkan item",
+        "groupByAisle": "Menurut lorong",
+        "groupByShop": "Menurut toko",
+        "noItemsForShop": "Tidak ada item untuk toko ini.",
+        "showAllShops": "Tampilkan semua toko"
     },
     "meals": {
         "ingredientCount_one": "{{count}} bahan",

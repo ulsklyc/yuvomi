@@ -893,7 +893,17 @@
         "summaryTotal": "مجموع",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "حدود {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "فروشگاه برنامه‌ریزی‌شده",
+        "plannedStorePlaceholder": "انتخاب یا تایپ کنید",
+        "shopFilterLabel": "فیلتر بر اساس فروشگاه",
+        "shopFilterAll": "همه فروشگاه‌ها",
+        "shopFilterNone": "بدون فروشگاه",
+        "groupByLabel": "گروه‌بندی موارد",
+        "groupByAisle": "بر اساس راهرو",
+        "groupByShop": "بر اساس فروشگاه",
+        "noItemsForShop": "موردی برای این فروشگاه وجود ندارد.",
+        "showAllShops": "نمایش همه فروشگاه‌ها"
     },
     "meals": {
         "ingredientCount_one": "{{count}} مادهٔ لازم",

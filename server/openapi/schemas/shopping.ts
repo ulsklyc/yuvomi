@@ -123,6 +123,7 @@ export const shoppingSchemas = {
       price_cents: { type: ['integer', 'null'], description: 'What was paid, in whole cents.' },
       estimated_price_cents: { type: ['integer', 'null'], description: 'Estimated price based on the most recent purchase of an item with the same name, in cents.' },
       store_id: { type: ['integer', 'null'] },
+      planned_store_id: { type: ['integer', 'null'], description: 'Planned shop where the household intends to buy this item (#2825). Never copied into store_id or purchase history.' },
       sort_order: { type: 'integer', description: 'Rank within the category of this list.' },
       added_from_meal: { type: ['integer', 'null'], description: 'The meal the item was transferred from.' },
       created_at: { type: 'string', format: 'date-time' },
@@ -183,6 +184,10 @@ export const shoppingSchemas = {
       },
       notes: { type: ['string', 'null'] },
       url: { type: ['string', 'null'], description: 'http or https only, checked by the route after trimming; `null` or `""` means none.' },
+      planned_store_id: {
+        anyOf: [{ type: ['integer', 'null'], minimum: 1 }, { type: 'string', pattern: '^(?:[1-9][0-9]*)?$' }],
+        description: 'Optional planned shop id: a positive integer or a string of decimal digits without a leading zero. `null` or an empty string means none.',
+      },
     },
     required: ['name'],
   },
@@ -208,6 +213,10 @@ export const shoppingSchemas = {
       store_id: {
         anyOf: [{ type: ['integer', 'null'], minimum: 1 }, { type: 'string', pattern: '^(?:[1-9][0-9]*)?$' }],
         description: 'A shop id: a positive integer or a string of decimal digits without a leading zero. `null` or an empty string clears it.',
+      },
+      planned_store_id: {
+        anyOf: [{ type: ['integer', 'null'], minimum: 1 }, { type: 'string', pattern: '^(?:[1-9][0-9]*)?$' }],
+        description: 'A planned shop id: a positive integer or a string of decimal digits without a leading zero. `null` or an empty string clears it. Never copied into `store_id` or purchase history.',
       },
       list_id: {
         anyOf: [{ type: ['integer', 'null'], minimum: 1 }, { type: 'string', pattern: '^[1-9][0-9]*$' }],

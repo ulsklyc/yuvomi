@@ -3,6 +3,66 @@
  */
 
 import { state } from './state.ts';
+import type { GroupMode, ShopFilter } from './types.ts';
+
+// --------------------------------------------------------
+// Laden-Filter & Gruppierung (#2825)
+//
+// Wie der Einklapp-Zustand pro Haushaltsmitglied und pro Liste im Geraet
+// gespeichert (localStorage). Standard ist 'all' bzw. 'aisle', daher wird nur
+// eine Abweichung abgelegt.
+// --------------------------------------------------------
+
+const SHOP_FILTER_VERSION = 1;
+const GROUP_MODE_VERSION = 1;
+
+export function shopFilterStorageKey(userId: number | null, listId: number | null) {
+  return `yuvomi:shopping:shopFilter:v${SHOP_FILTER_VERSION}:${userId ?? 'anon'}:${listId}`;
+}
+
+export function loadShopFilter(userId: number | null, listId: number | null): ShopFilter {
+  try {
+    const raw = localStorage.getItem(shopFilterStorageKey(userId, listId));
+    if (!raw || raw === 'all') return 'all';
+    if (raw === 'none') return 'none';
+    const n = Number(raw);
+    return Number.isSafeInteger(n) && n > 0 ? n : 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+export function saveShopFilter(userId: number | null, listId: number | null, filter: ShopFilter) {
+  try {
+    if (filter === 'all') localStorage.removeItem(shopFilterStorageKey(userId, listId));
+    else localStorage.setItem(shopFilterStorageKey(userId, listId), String(filter));
+  } catch { /* Privatmodus/Quota: gilt nur fuer diese Sitzung */ }
+}
+
+/** Faellt auf 'all' zurueck, wenn ein gemerkter Laden geloescht wurde. */
+export function sanitizeShopFilter(filter: ShopFilter, stores: { id: number }[]): ShopFilter {
+  if (typeof filter !== 'number') return filter;
+  return stores.some((s) => s.id === filter) ? filter : 'all';
+}
+
+export function groupModeStorageKey(userId: number | null, listId: number | null) {
+  return `yuvomi:shopping:groupMode:v${GROUP_MODE_VERSION}:${userId ?? 'anon'}:${listId}`;
+}
+
+export function loadGroupMode(userId: number | null, listId: number | null): GroupMode {
+  try {
+    return localStorage.getItem(groupModeStorageKey(userId, listId)) === 'shop' ? 'shop' : 'aisle';
+  } catch {
+    return 'aisle';
+  }
+}
+
+export function saveGroupMode(userId: number | null, listId: number | null, mode: GroupMode) {
+  try {
+    if (mode === 'aisle') localStorage.removeItem(groupModeStorageKey(userId, listId));
+    else localStorage.setItem(groupModeStorageKey(userId, listId), mode);
+  } catch { /* Privatmodus/Quota: gilt nur fuer diese Sitzung */ }
+}
 
 // --------------------------------------------------------
 // Abschnitt „Abgehakt": auf oder zu (#1816)

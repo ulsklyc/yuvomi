@@ -875,7 +875,17 @@
         "summaryTotal": "Total",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "alrededor de {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Tienda prevista",
+        "plannedStorePlaceholder": "Elegir o escribir",
+        "shopFilterLabel": "Filtrar por tienda",
+        "shopFilterAll": "Todas las tiendas",
+        "shopFilterNone": "Sin tienda",
+        "groupByLabel": "Agrupar artículos",
+        "groupByAisle": "Por pasillo",
+        "groupByShop": "Por tienda",
+        "noItemsForShop": "No hay artículos para esta tienda.",
+        "showAllShops": "Mostrar todas las tiendas"
     },
     "meals": {
         "ingredientCount_one": "{{count}} ingrediente",

@@ -1583,6 +1583,7 @@
       "response 200.data[].outbound_move_attempts",
       "response 200.data[].outbound_move_by",
       "response 200.data[].outbound_move_since",
+      "response 200.data[].planned_store_id",
       "response 200.data[].seen_on_server"
     ],
     "enums": [
@@ -1624,6 +1625,7 @@
       "response 201.data.outbound_move_attempts",
       "response 201.data.outbound_move_by",
       "response 201.data.outbound_move_since",
+      "response 201.data.planned_store_id",
       "response 201.data.seen_on_server"
     ],
     "enums": [
@@ -1665,6 +1667,7 @@
       "response 200.data.outbound_move_attempts",
       "response 200.data.outbound_move_by",
       "response 200.data.outbound_move_since",
+      "response 200.data.planned_store_id",
       "response 200.data.seen_on_server"
     ],
     "enums": [

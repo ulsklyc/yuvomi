@@ -893,7 +893,17 @@
         "summaryTotal": "Kabuuan",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "humigit-kumulang {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Nakaplanong tindahan",
+        "plannedStorePlaceholder": "Pumili o mag-type",
+        "shopFilterLabel": "Salain ayon sa tindahan",
+        "shopFilterAll": "Lahat ng tindahan",
+        "shopFilterNone": "Walang tindahan",
+        "groupByLabel": "Pagpangkat ng mga item",
+        "groupByAisle": "Ayon sa pasilyo",
+        "groupByShop": "Ayon sa tindahan",
+        "noItemsForShop": "Walang item para sa tindahang ito.",
+        "showAllShops": "Ipakita lahat ng tindahan"
     },
     "meals": {
         "ingredientCount_one": "{{count}} sangkap",

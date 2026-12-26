@@ -875,7 +875,17 @@
         "summaryTotal": "總計",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "約 {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "預定商店",
+        "plannedStorePlaceholder": "選擇或輸入",
+        "shopFilterLabel": "依商店篩選",
+        "shopFilterAll": "所有商店",
+        "shopFilterNone": "無商店",
+        "groupByLabel": "項目分組",
+        "groupByAisle": "依走道",
+        "groupByShop": "依商店",
+        "noItemsForShop": "此商店沒有項目。",
+        "showAllShops": "顯示所有商店"
     },
     "meals": {
         "ingredientCount_one": "{{count}} 種食材",

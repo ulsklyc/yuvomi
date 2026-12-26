@@ -11,7 +11,7 @@ import { renderTabs } from './views/tabs.ts';
 import { updateCheckedActions } from './bulk.ts';
 import { renderListContent } from './views/list.ts';
 import { placeOrHold, updateItemRow, updateItemsList } from './views/placement.ts';
-import { loadLists, loadItems, switchList } from './data.ts';
+import { loadLists, loadItems, loadStores, switchList } from './data.ts';
 import type { ShoppingItem } from './types.ts';
 
 // --------------------------------------------------------
@@ -64,7 +64,7 @@ export function acknowledgeOwnChange(response: any) {
 export function liveRefreshPlan(previous: ShoppingItem[], fresh: ShoppingItem[]) {
   const shape = (i: ShoppingItem) => JSON.stringify([
     i.id, i.category, i.name, i.quantity ?? '', i.notes ? 1 : 0, i.url ? 1 : 0,
-    i.price_cents ?? '', i.store_id ?? '', i.tags ?? [], i.sort_order ?? '',
+    i.price_cents ?? '', i.store_id ?? '', i.planned_store_id ?? '', i.tags ?? [], i.sort_order ?? '',
   ]);
   const before = previous.map(shape).sort();
   const after  = fresh.map(shape).sort();
@@ -76,6 +76,14 @@ export function liveRefreshPlan(previous: ShoppingItem[], fresh: ShoppingItem[])
     rebuild: false,
     changed: fresh.filter((i) => checkedBefore.get(i.id) !== i.is_checked),
   };
+}
+
+/** Nennt der frische Stand einen unbekannten Laden, oder hat sich ein Plan bewegt? */
+function storesOutdated(previous: ShoppingItem[], fresh: ShoppingItem[]) {
+  const known = new Set(state.stores.map((st) => st.id));
+  const planBefore = new Map(previous.map((i) => [i.id, i.planned_store_id ?? null]));
+  return fresh.some((i) => (i.planned_store_id != null && !known.has(i.planned_store_id))
+    || (planBefore.has(i.id) && planBefore.get(i.id) !== (i.planned_store_id ?? null)));
 }
 
 /**
@@ -117,6 +125,9 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
     state.listsError = null;
     state.lists = previousLists;
   }
+  // Ein Laden, den ein anderes Geraet angelegt oder geloescht hat (#2825):
+  // ohne seine Zeile fehlten Label, Chip und Gruppe.
+  if (active && !itemsFailed && storesOutdated(previous, state.items)) await loadStores({ keepOnError: true });
   if (signal.aborted) return;
   // Was `loadItems` in `state.items` eingetragen hat, kommt auf den Schirm -
   // auch wenn die Listenzeile daneben gescheitert ist. Kehrte die Auffrischung

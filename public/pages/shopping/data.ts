@@ -8,7 +8,7 @@ import { clearBulkPill } from '/utils/bulk-pill.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { shopState, shopHooks, state } from './state.ts';
 import { intents, pendingRemovals, settledAt, _appliedLoad, beginLoad, endLoad, removalHides, clearItems, checkedOf, settleIntents } from './sync.ts';
-import { loadTickedOpen, loadCollapsedCategories } from './storage.ts';
+import { loadTickedOpen, loadCollapsedCategories, loadShopFilter, sanitizeShopFilter, loadGroupMode } from './storage.ts';
 import { renderTabs } from './views/tabs.ts';
 import { resetPillMachine } from './bulk.ts';
 import { renderListContent } from './views/list.ts';
@@ -150,8 +150,13 @@ export async function loadCategories({ keepOnError = false } = {}) {
 // vor den Artikeln (400 ms Latenz: Artikel erst nach 2,1 s).
 export async function loadStores({ keepOnError = false } = {}) {
   const [stores, prefs] = await Promise.allSettled([api.get('/shopping/stores'), api.get('/preferences')]);
-  if (stores.status === 'fulfilled') state.stores = stores.value.data ?? [];
-  else if (!keepOnError) state.stores = [];
+  if (stores.status === 'fulfilled') {
+    state.stores = stores.value.data ?? [];
+    state.shopFilter = sanitizeShopFilter(state.shopFilter, state.stores);
+  } else if (!keepOnError) {
+    state.stores = [];
+    state.shopFilter = sanitizeShopFilter(state.shopFilter, state.stores);
+  }
   if (prefs.status === 'fulfilled') state.currency = prefs.value.data?.currency ?? 'EUR';
 }
 
@@ -292,6 +297,9 @@ export async function switchList(listId: number, container: HTMLElement) {
   shopState.laneBreak = { listId: null, key: null };
   state.activeListId = listId;
   state.collapsedCategories = loadCollapsedCategories(state.currentUserId, listId);
+  state.collapsedShops = new Set();
+  state.shopFilter = sanitizeShopFilter(loadShopFilter(state.currentUserId, listId), state.stores);
+  state.groupMode = loadGroupMode(state.currentUserId, listId);
   state.tickedOpen = loadTickedOpen(state.currentUserId, listId);
   renderTabs(container);
   // Lade-Feedback beim Listenwechsel: dimmt den alten Inhalt (CSS), meldet
@@ -330,6 +338,9 @@ export async function loadPageData() {
       const target = listParam && state.lists.find((l) => l.id === listParam);
       state.activeListId = target ? target.id : state.lists[0].id;
       state.collapsedCategories = loadCollapsedCategories(state.currentUserId, state.activeListId);
+      state.collapsedShops = new Set();
+      state.shopFilter = sanitizeShopFilter(loadShopFilter(state.currentUserId, state.activeListId), state.stores);
+      state.groupMode = loadGroupMode(state.currentUserId, state.activeListId);
       state.tickedOpen = loadTickedOpen(state.currentUserId, state.activeListId);
       if (prefetched?.listId !== state.activeListId) dropItemsPrefetch(prefetched);
       try {

@@ -875,7 +875,17 @@
         "summaryTotal": "Összesen",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "körülbelül {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Tervezett bolt",
+        "plannedStorePlaceholder": "Válassz vagy írj",
+        "shopFilterLabel": "Szűrés bolt szerint",
+        "shopFilterAll": "Minden bolt",
+        "shopFilterNone": "Bolt nélkül",
+        "groupByLabel": "Tételek csoportosítása",
+        "groupByAisle": "Sor szerint",
+        "groupByShop": "Bolt szerint",
+        "noItemsForShop": "Nincs tétel ehhez a bolthoz.",
+        "showAllShops": "Minden bolt mutatása"
     },
     "meals": {
         "ingredientCount_one": "{{count}} hozzávaló",

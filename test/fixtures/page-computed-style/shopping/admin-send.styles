@@ -1352,6 +1352,10 @@ main#component-root.has-kitchen-tabs
             text-align: center
             white-space: nowrap
             cursor: pointer
+      div#shopping-controls-slot
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
       div#items-list.items-list.list-scroller.page-scrollport
         display: grid
         position: relative

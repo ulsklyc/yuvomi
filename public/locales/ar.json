@@ -1085,7 +1085,17 @@
         "summaryTotal": "الإجمالي",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "حوالي {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "المتجر المخطط",
+        "plannedStorePlaceholder": "اختر أو اكتب",
+        "shopFilterLabel": "التصفية حسب المتجر",
+        "shopFilterAll": "كل المتاجر",
+        "shopFilterNone": "بدون متجر",
+        "groupByLabel": "تجميع العناصر",
+        "groupByAisle": "حسب الممر",
+        "groupByShop": "حسب المتجر",
+        "noItemsForShop": "لا توجد عناصر لهذا المتجر.",
+        "showAllShops": "عرض كل المتاجر"
     },
     "meals": {
         "randomizeSuccess_few": "تم تخطيط {{count}} وجبات.",

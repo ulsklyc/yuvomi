@@ -215,16 +215,17 @@ function shoppingHistoryAndItemPaths() {
       patch: op({
         summary: 'Update shopping item',
         operationId: 'updateShoppingItem',
-        description: 'Body: { is_checked?, name?, quantity?, category?, notes?, url?, price_cents?, store_id?, list_id? } - '
+        description: 'Body: { is_checked?, name?, quantity?, category?, notes?, url?, price_cents?, store_id?, planned_store_id?, list_id? } - '
           + 'a field that is not sent stays as it is. `list_id` moves the item to another list: it keeps its name, quantity, '
-          + 'category, note, link, price and shop, and goes to the end of its category on the list it lands on. `list_id` and '
-          + '`store_id` are positive integers, as a number or a string of digits; anything else and an unknown '
-          + '`list_id` are refused with 400 and nothing changes, as is a move to a list with `accepts_new_items: 0`. If the item is mirrored from a CalDAV list and the target '
+          + 'category, note, link, price, shop and planned shop, and goes to the end of its category on the list it lands on. `list_id`, '
+          + '`store_id` and `planned_store_id` are positive integers, as a number or a string of digits; anything else and an unknown '
+          + '`list_id` are refused with 400 and nothing changes, as is a move to a list with `accepts_new_items: 0`. `planned_store_id` is an '
+          + 'intention only and is never copied into `store_id` or purchase history. If the item is mirrored from a CalDAV list and the target '
           + 'list is mirrored too, its object on the server moves along after the response, unchanged and under the same UID; '
           + 'if the target list is not mirrored, the object is removed on the server and its mirrored tags are dropped. '
           + '`list_change` in the response names the list the item came from. A case a household member can run into carries a '
           + 'machine-readable `reason` next to `error`: `shopping_item_not_found` (404, the item is gone), '
-          + '`shopping_list_not_found` (400, unknown `list_id`), `shopping_store_not_found` (400, unknown `store_id`), '
+          + '`shopping_list_not_found` (400, unknown `list_id`), `shopping_store_not_found` (400, unknown `store_id` or `planned_store_id`), '
           + '`shopping_category_not_found` (400, unknown `category`). Every shopping route that works on a list answers a '
           + 'missing list with 404 and `reason: "shopping_list_not_found"`. Validation errors carry no `reason`.',
         tag: 'Shopping',
@@ -249,8 +250,8 @@ function shoppingListPaths() {
       post: op({
         summary: 'Duplicate a shopping list',
         description: 'Body: { name, resetChecked?, keepQuantities?, keepNotes? } - the three flags default to true. '
-          + 'Category assignment and manual per-category order are always carried over, since preserving them is '
-          + 'the point of duplicating. CalDAV sync fields, the meal-plan origin, the recorded price and the shop '
+          + 'Category assignment, manual per-category order and the planned shop (`planned_store_id`) are always '
+          + 'carried over, since preserving them is the point of duplicating. CalDAV sync fields, the meal-plan origin, the recorded price and the shop '
           + 'are never copied: each is a fact about the ORIGINAL item (a synced remote object, a specific meal, a '
           + 'price actually paid in a specific shop) that is not true of a fresh copy.',
         tag: 'Shopping',

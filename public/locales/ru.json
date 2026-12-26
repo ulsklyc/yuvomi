@@ -1015,7 +1015,17 @@
         "summaryTotal": "Итого",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "около {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "plannedStoreLabel": "Запланированный магазин",
+        "plannedStorePlaceholder": "Выберите или введите",
+        "shopFilterLabel": "Фильтр по магазину",
+        "shopFilterAll": "Все магазины",
+        "shopFilterNone": "Без магазина",
+        "groupByLabel": "Группировка позиций",
+        "groupByAisle": "По отделам",
+        "groupByShop": "По магазинам",
+        "noItemsForShop": "Нет позиций для этого магазина.",
+        "showAllShops": "Показать все магазины"
     },
     "meals": {
         "randomizeSuccess_few": "Запланировано {{count}} приёма пищи.",
