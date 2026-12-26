@@ -60,6 +60,31 @@ export async function commitPendingDelete(area: PendingArea, id: number, run: ()
   pendingDeletes[area].set(id, loadCounter[area]);
 }
 
+/** A medication or lab report deleted on this page, by id: settles to whether the server did it. */
+const containerDeletes = { labResults: new Map<number, Promise<boolean>>(), medSchedules: new Map<number, Promise<boolean>>() };
+
+/** Deletes a container and remembers it for the rows still in their undo window. */
+export async function deleteContainer(area: keyof typeof containerDeletes, id: number, path: string) {
+  const request = api.delete(path);
+  containerDeletes[area].set(id, request.then(() => true, () => false));
+  await request;
+}
+
+/**
+ * Deletes one row of a container once its undo window is over. "Not found" is
+ * the wanted end only when the container was deleted HERE and took the row
+ * along; otherwise it may also mean that the care grant is gone (see below).
+ */
+export function commitRowOfContainer(area: keyof typeof containerDeletes, id: number, containerId: number, path: string, keepalive?: boolean) {
+  return commitPendingDelete(area, id, async () => {
+    try {
+      await api.delete(path, { keepalive });
+    } catch (err) {
+      if (!isGone(err) || !(await containerDeletes[area].get(containerId))) throw err;
+    }
+  });
+}
+
 export function markPendingDelete(area: PendingArea, id: number) {
   pendingDeletes[area].set(id, Infinity);
 }

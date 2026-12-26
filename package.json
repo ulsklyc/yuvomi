@@ -408,7 +408,7 @@
     "test:settings-google-setup": "node --loader ./test/test-browser-loader.mjs --test test/test-settings-google-setup.js",
     "test:health-meds": "node --loader ./test/test-browser-loader.mjs --test test/test-health-meds.js test/test-health-meds-inactive.js test/test-health-meds-end-date.js",
     "test:medication-scheduler": "node scripts/with-env.mjs DB_PATH=:memory: node --test test/test-medication-scheduler.js",
-    "test:health-labs": "node --loader ./test/test-browser-loader.mjs --test test/test-health-labs.js",
+    "test:health-labs": "node --loader ./test/test-browser-loader.mjs --test test/test-health-labs.js test/test-health-row-undo.js",
     "test:health-activity": "node --loader ./test/test-browser-loader.mjs --test test/test-health-activity.js",
     "test:health-overview": "node --loader ./test/test-browser-loader.mjs --test test/test-health-overview.js",
     "test:health-cycle": "node --loader ./test/test-browser-loader.mjs --test test/test-health-cycle.js",

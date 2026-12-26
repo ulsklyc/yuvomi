@@ -24,7 +24,8 @@ import { WEEKDAY_KEYS, WEEKDAY_LABEL_KEYS, meds } from '../views/meds-model.ts';
 import { overview } from '../views/overview-model.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
-import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
+import { commitRowOfContainer, deleteContainer, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
+import { redrawKeepingInput } from './keep-input.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
 import { showToast } from '/utils/toast-show.ts';
 
@@ -256,7 +257,7 @@ export async function deleteMed(med: MedicationRow | null) {
   if (!(await confirmOverModal(t('health.meds.deleteConfirm'),
     { danger: true, confirmLabel: t('common.delete'), detail: t('health.meds.deleteConfirmDetail') }))) return;
   try {
-    await api.delete(`/health/medications/${med.id}`);
+    await deleteContainer('medSchedules', med.id, `/health/medications/${med.id}`);
     showToast(t('health.meds.deleted'), 'success');
     await healthHooks.reloadMedViews!();
     refocusAfterRender();
@@ -266,6 +267,20 @@ export async function deleteMed(med: MedicationRow | null) {
   }
 }
 
+/** The editor drawn last: a medication opened again within the undo window has another panel. */
+let shownEditor: { panel: HTMLElement; medId: number } | null = null;
+
+/** Draws the open plan editor of a medication again and keeps what stands in its form. */
+function redrawShownEditor(med: MedicationRow) {
+  if (shownEditor?.medId !== med.id) return;
+  const { panel } = shownEditor;
+  const host = panel.querySelector('#med-sched-editor');
+  if (!host) return;
+  const off = [...host.querySelectorAll<HTMLElement>('.health-weekday:not(.is-active)')].map((day) => day.dataset.day);
+  redrawKeepingInput(host, ['#sched-time', '#sched-dose'], () => renderSchedEditor(panel, med));
+  for (const day of off) host.querySelector<HTMLElement>(`.health-weekday[data-day="${day}"]`)?.click();
+}
+
 // Zeichnet den Einnahmeplan-Editor im Modal (Liste + Hinzufügen-Formular) und
 // verdrahtet ihn. Für ein noch nicht gespeichertes Medikament arbeitet er auf
 // dem Entwurf (`draft`), den das Speichern des Medikaments anlegt (R20).
@@ -273,6 +288,7 @@ function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft:
   const host = panel.querySelector('#med-sched-editor');
   if (!host) return;
 
+  shownEditor = med?.id ? { panel, medId: med.id } : null;
   const isDraft = !med?.id;
   // Ein Entwurf hat noch keine id; die Zeile braucht eine zum Loeschen.
   const schedules = isDraft
@@ -421,12 +437,12 @@ function deleteScheduleWithUndo(panel: HTMLElement, med: MedicationRow, id: numb
   healthHooks.renderMedsShell?.();
   healthHooks.renderOverviewShell?.();
   scheduleUndoableDelete({
-    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitPendingDelete('medSchedules', id,
-      () => api.delete(`/health/schedules/${id}`, { keepalive })),
+    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitRowOfContainer('medSchedules', id, med.id,
+      `/health/schedules/${id}`, keepalive),
     restore: (err: unknown) => restoreOrReload(err, 'health.meds.saveError', healthHooks.reloadMedViews, () => {
       pendingDeletes.medSchedules.delete(id);
       putScheduleBack(med.id, removed, idx);
-      if (panel.querySelector('#med-sched-editor')) renderSchedEditor(panel, med);
+      redrawShownEditor(med);
       healthHooks.renderMedsShell?.();
       healthHooks.renderOverviewShell?.();
     }),

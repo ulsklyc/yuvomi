@@ -22,7 +22,8 @@ import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
-import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
+import { commitRowOfContainer, deleteContainer, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
+import { redrawKeepingInput } from './keep-input.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
@@ -142,7 +143,7 @@ export async function deleteLabReport(report: LabReportRow | null) {
   if (!(await confirmOverModal(t('health.labs.deleteConfirm'),
     { danger: true, confirmLabel: t('common.delete'), detail: t('health.labs.deleteConfirmDetail') }))) return;
   try {
-    await api.delete(`/health/labs/${report.id}`);
+    await deleteContainer('labResults', report.id, `/health/labs/${report.id}`);
     showToast(t('health.labs.deleted'), 'success');
     if (labs.selectedReportId === report.id) labs.selectedReportId = null;
     await healthHooks.reloadLabs!();
@@ -151,6 +152,21 @@ export async function deleteLabReport(report: LabReportRow | null) {
     console.error('[Health] lab delete error:', err);
     reportError(err, 'health.labs.deleteError', healthHooks.reloadLabs);
   }
+}
+
+/** The editor drawn last: a report opened again within the undo window has another panel. */
+let shownEditor: { panel: HTMLElement; reportId: number } | null = null;
+
+/** Draws the open editor of a report again and keeps what stands in its form. */
+function redrawShownEditor(report: LabReportRow) {
+  if (shownEditor?.reportId !== report.id) return;
+  const { panel } = shownEditor;
+  const host = panel.querySelector('#lab-results-editor');
+  if (!host) return;
+  const editing = host.querySelector<HTMLElement>('.health-results-add')?.dataset.editing;
+  redrawKeepingInput(host, ['#res-analyte', '#res-value', '#res-unit', '#res-ref-low', '#res-ref-high'],
+    () => renderResultEditor(panel, report, { editId: editing ? Number(editing) : null }));
+  host.querySelector('#res-value')?.dispatchEvent(new Event('input'));
 }
 
 // Zeichnet den Analyt-Editor im Modal (Liste + Hinzufügen-Formular mit Flag-
@@ -164,6 +180,7 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
     return;
   }
 
+  shownEditor = { panel, reportId: report.id };
   const results = Array.isArray(report.results) ? report.results : [];
   const editing = editId != null ? results.find((r) => r.id === editId) || null : null;
   const list = results.length
@@ -362,12 +379,11 @@ function deleteLabResultWithUndo(panel: HTMLElement, report: LabReportRow, id: n
   if (panel.querySelector('#lab-results-editor')) renderResultEditor(panel, live);
   syncLabsAfterResultChange();
   scheduleUndoableDelete({
-    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitPendingDelete('labResults', id,
-      () => api.delete(`/health/results/${id}`, { keepalive })),
+    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitRowOfContainer('labResults', id, report.id,
+      `/health/results/${id}`, keepalive),
     restore: (err: unknown) => restoreOrReload(err, 'health.labs.saveError', healthHooks.reloadLabs, () => {
       pendingDeletes.labResults.delete(id);
-      const restored = putLabResultBack(report, removed, idx);
-      if (panel.querySelector('#lab-results-editor')) renderResultEditor(panel, restored);
+      redrawShownEditor(putLabResultBack(report, removed, idx));
       syncLabsAfterResultChange();
     }),
     message: t('health.labs.results.deleted'),
