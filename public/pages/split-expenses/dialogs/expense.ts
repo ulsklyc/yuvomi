@@ -312,10 +312,13 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
         const ownDialog = isOwnModalOpen(dialog);
         closeModal({ force: true, context: dialog });
-        if (groupSelect) await pageToGroup(groupId, members);
-        await refreshDashboard();
-        await loadGroupData();
-        splitHooks.renderAll!({ motion: true });
+        try {
+          if (groupSelect) await pageToGroup(groupId, members);
+          await refreshDashboard();
+        } finally {
+          // The page may already be on the group of the handover: its data belongs there too.
+          await loadGroupData().finally(() => splitHooks.renderAll!({ motion: true }));
+        }
         if (ownDialog) refocusAfterRender();
       });
     },

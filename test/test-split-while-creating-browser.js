@@ -59,6 +59,8 @@ let groupsDelay = 0;
 // How late the next answers to it come, one after the other.
 /** @type {number[]} */
 let groupsAnswers = [];
+// The next answer to the group list or to the dashboard is a failure.
+let failNext = '';
 // How long the answer to GET /split-expenses/dashboard takes.
 let dashboardDelay = 0;
 
@@ -77,6 +79,10 @@ before(async () => {
     next();
   });
   app.use('/api/v1', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
+    if (failNext && req.method === 'GET' && req.path === failNext) {
+      failNext = '';
+      return res.status(500).json({ error: 'boom', code: 500 });
+    }
     if (groupsAnswers.length && req.method === 'GET' && req.path === '/split-expenses/groups') return setTimeout(next, groupsAnswers.shift());
     if (groupsDelay && req.method === 'GET' && req.path === '/split-expenses/groups') return setTimeout(next, groupsDelay);
     if (dashboardDelay && req.path === '/split-expenses/dashboard') return setTimeout(next, dashboardDelay);
@@ -655,6 +661,95 @@ test('after the save of the handover the page is on its group at once, with its 
       });
       assert.deepEqual(seen, { active: HOME, members: [Number(A), Number(B)], query: '', field: '', groups: 2 }, searched ? 'under a search' : 'in the open list');
     }, { lastGroup: TRIP });
+  }
+});
+
+/**
+ * After a load that failed: the page is on `groupId` with its members, its list has the group, it says so once,
+ * and the button for a new expense opens the dialog of that group.
+ */
+async function standsOn(/** @type {any} */ page, /** @type {number} */ groupId, /** @type {(number | bigint)[]} */ members, /** @type {string} */ what) {
+  await page.waitForFunction(() => /** @type {any} */ (window).__unhandled.length > 0, { timeout: 5000 });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const seen = await page.evaluate(async () => {
+    const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+    return {
+      active: split.activeGroupId, loaded: split.activityGroupId, status: split.groupStatus,
+      members: split.groupMembers.map((/** @type {any} */ m) => Number(m.user_id ?? m.id)),
+      listed: split.groups.some((/** @type {any} */ g) => g.id === split.activeGroupId),
+      drawn: Number(/** @type {HTMLElement | null} */ (document.querySelector('#split-groups .split-group--active'))?.dataset.groupId),
+      tab: /** @type {HTMLElement} */ (document.querySelector('#split-status-filter [aria-checked="true"]')).dataset.tabId,
+      failures: /** @type {any} */ (window).__unhandled.length,
+    };
+  });
+  assert.deepEqual(seen, {
+    active: groupId, loaded: groupId, status: 'active', members: members.map(Number), listed: true, drawn: groupId, tab: 'active', failures: 1,
+  }, what);
+  await press(page, '#fab-new-budget');
+  await page.waitForSelector('#split-expense-form', { timeout: 5000 });
+  assert.deepEqual(await sharers(page, '#split-expense-form'), members.map(Number), what);
+  await discard(page);
+  await dialogClosed(page);
+}
+/** The shell shows a rejection nobody caught as a toast (shell/router/global-events.ts); the probe has no shell and counts them. */
+const countUnhandled = (/** @type {any} */ page) => page.evaluate(() => {
+  /** @type {any} */ (window).__unhandled = [];
+  window.addEventListener('unhandledrejection', (e) => { e.preventDefault(); /** @type {any} */ (window).__unhandled.push(String(e.reason)); });
+});
+
+test('a group, a filter or a search whose load fails leaves the page on the group whose data it shows', async (t) => {
+  t.after(() => { memberAnswers = []; failNext = ''; });
+  const fails = {
+    'the group': async (/** @type {any} */ page) => {
+      memberAnswers = [{ delay: 0, fail: true }];
+      await press(page, `#split-groups [data-group-id="${HOME}"]`);
+    },
+    'the list of the filter': async (/** @type {any} */ page) => {
+      failNext = '/split-expenses/groups';
+      await press(page, '#split-status-filter [data-tab-id="archived"]');
+    },
+    'the list of the search': async (/** @type {any} */ page) => {
+      failNext = '/split-expenses/groups';
+      await setValue(page, '#split-group-search', 'Home');
+    },
+    'the group the search found': async (/** @type {any} */ page) => {
+      memberAnswers = [{ delay: 0, fail: true }];
+      await setValue(page, '#split-group-search', 'Home');
+    },
+  };
+  for (const [what, fail] of Object.entries(fails)) {
+    wipe();
+    saveEntry();
+    await withPage(async (page) => {
+      await openHandover(page);
+      await discard(page);
+      await dialogClosed(page);
+      await countUnhandled(page);
+      await fail(page);
+      await standsOn(page, TRIP, [A, C], what);
+    }, { lastGroup: TRIP });
+  }
+});
+
+test('a saved handover whose reload fails leaves the page on one group, with its dialogs alive', async (t) => {
+  t.after(() => { memberAnswers = []; failNext = ''; });
+  for (const [what, fail, stands, members] of /** @type {[string, () => void, number, (number | bigint)[]][]} */ ([
+    ['the dashboard', () => { failNext = '/split-expenses/dashboard'; }, HOME, [A, B]],
+    ['the group', () => { memberAnswers = [{ delay: 0, fail: true }]; }, TRIP, [A, C]],
+  ])) {
+    wipe();
+    saveEntry();
+    await withPage(async (page) => {
+      await openHandover(page);
+      await setValue(page, '#split-handover-group', String(HOME), 'change');
+      await waitRows(page, '#split-expense-form', B);
+      await countUnhandled(page);
+      fail();
+      await press(page, '#split-save-expense');
+      await dialogClosed(page);
+      await standsOn(page, stands, members, what);
+    }, { lastGroup: TRIP });
+    assert.equal(count('expenses'), 1, what);
   }
 });
 

@@ -9,7 +9,7 @@ import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { state, splitState } from './state.ts';
 import { isArchivedView, readOnly } from './common.ts';
-import { loadGroupData, loadGroups } from './data.ts';
+import { loadGroupData, reloadGroups } from './data.ts';
 import { openGroupModal } from './dialogs/group.ts';
 import { openExpenseModal } from './dialogs/expense.ts';
 import { renderSummary } from './views/summary.ts';
@@ -27,9 +27,7 @@ export function bindShell() {
     delay: 250,
     onQuery: async (value) => {
       state.query = value.trim();
-      await loadGroups();
-      await loadGroupData();
-      renderAll();
+      await reloadGroups().finally(renderAll);
     },
   });
   splitState._statusTablist = wireTablist(splitState._container!.querySelector('#split-status-filter'), {
@@ -39,9 +37,7 @@ export function bindShell() {
     onChange: async (id) => {
       state.groupStatus = id as GroupStatus;
       state.activeGroupId = null;
-      await loadGroups();
-      await loadGroupData();
-      renderAll();
+      await reloadGroups().finally(renderAll);
     },
   });
   // Gleitende Auswahl-Kapsel wie jede Segmentleiste (Kanon, Runde 7 D8).
@@ -59,8 +55,7 @@ export function bindShell() {
     state.activeGroupId = groupId;
     // Gewaehlt ist gewaehlt: die Zeile klappt wieder zu, die Ausgaben stehen.
     splitState._groupPickerOpen = false;
-    await loadGroupData();
-    renderAll();
+    await loadGroupData().finally(renderAll);
   });
 }
 

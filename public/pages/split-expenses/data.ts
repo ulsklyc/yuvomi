@@ -6,13 +6,39 @@
 import { api } from '/api.js';
 import { state, splitState } from './state.ts';
 import { isSplitGuest } from './common.ts';
-import type { ActivityCursor, ActivityItem, ExpenseCursor, PagedAnswer, SplitExpense, SplitGroup, SplitMember } from './types.ts';
+import type { ActivityCursor, ActivityItem, ExpenseCursor, GroupStatus, PagedAnswer, SplitExpense, SplitGroup, SplitMember, SplitPageState } from './types.ts';
 
 /** Counts the questions for the group list: only the answer to the latest one counts. */
 let groupsRequest = 0;
 
 // The budget draws this tab twice on a tab switch: only the latest first load counts.
 let initialRequest = 0;
+
+/** The group whose data the page shows, with the list and the filter it came from. */
+type Shown = Pick<SplitPageState, 'activeGroupId' | 'groups' | 'groupMembers' | 'groupStatus' | 'category'>;
+let shown: Shown | null = null;
+/** The filter `state.groups` was asked with. */
+let listedStatus: GroupStatus = state.groupStatus;
+
+function rememberShown() {
+  const { activeGroupId, groups, groupMembers, category } = state;
+  shown = { activeGroupId, groups, groupMembers, groupStatus: listedStatus, category };
+}
+
+/**
+ * A load failed: the page goes back to the group whose data it still shows. Otherwise it would stand on a
+ * group without members, and no dialog would open (`loadedGroupId`). A list that has that group stays.
+ */
+function backToShown() {
+  if (!shown) return;
+  const { activeGroupId, groups, groupMembers, groupStatus, category } = shown;
+  if (listedStatus !== groupStatus || !state.groups.some((g) => g.id === activeGroupId)) {
+    state.groups = groups;
+    listedStatus = groupStatus;
+  }
+  if (state.activeGroupId !== activeGroupId) state.category = category;
+  Object.assign(state, { activeGroupId, groupMembers, groupStatus });
+}
 
 export async function loadInitial(preferredGroupId: number | null = null) {
   const own = ++initialRequest;
@@ -35,6 +61,9 @@ export async function loadInitial(preferredGroupId: number | null = null) {
   state.meta = meta.data;
   state.dashboard = dashboard.data;
   state.groups = groups.data || [];
+  listedStatus = state.groupStatus;
+  // From here on a failure is the error of the whole page, with its own retry.
+  shown = null;
   state.members = members?.data || [];
   // Sprungziel von aussen (Dashboard-Kachel „Ausgleich offen"): ?group= oeffnet
   // die Gruppe, in der die genannte Position steht - sonst die erste wie bisher.
@@ -56,9 +85,17 @@ export function groupFromQuery(search: string | null | undefined, groups: SplitG
 
 export async function loadGroups() {
   const own = ++groupsRequest;
-  const res = await api.get(`/split-expenses/groups?status=${state.groupStatus}&q=${encodeURIComponent(state.query)}`);
+  const status = state.groupStatus;
+  let res;
+  try {
+    res = await api.get(`/split-expenses/groups?status=${status}&q=${encodeURIComponent(state.query)}`);
+  } catch (err) {
+    if (own === groupsRequest) backToShown();
+    throw err;
+  }
   if (own !== groupsRequest) return;
   state.groups = res.data || [];
+  listedStatus = status;
   if (!state.activeGroupId || !state.groups.some((g) => g.id === state.activeGroupId)) {
     state.activeGroupId = state.groups[0]?.id || null;
   }
@@ -180,6 +217,7 @@ export async function loadGroupData() {
     state.activity = [];
     state.activityCursor = null;
     state.activityGroupId = null;
+    rememberShown();
     return;
   }
   const groupId = state.activeGroupId;
@@ -206,7 +244,11 @@ export async function loadGroupData() {
     fetchActivity(groupId, activityRequest),
     api.get(`/split-expenses/groups/${groupId}/members`),
     api.get(`/split-expenses/groups/${groupId}/recurring`),
-  ]);
+  ]).catch((err) => {
+    // A later load decides where the page stands.
+    if (generation === splitState._activityGeneration) backToShown();
+    throw err;
+  });
   // Ein spaeteres Laden hat inzwischen begonnen: dessen Stand gilt, nicht dieser.
   if (generation !== splitState._activityGeneration) return;
   state.expenses = expenses.items.filter((entry) => !pendingExpenseDeletes.has(entry.id));
@@ -218,6 +260,13 @@ export async function loadGroupData() {
   state.activityGroupId = groupId;
   state.groupMembers = groupMembers.data || [];
   state.recurring = recurring?.data || [];
+  rememberShown();
+}
+
+/** The list again, then the group it leaves active. A failure puts the page back and is still thrown. */
+export async function reloadGroups() {
+  await loadGroups();
+  await loadGroupData();
 }
 
 /** Ausgaben in der Ruecknahmefrist: lokal weg, am Server noch da (R23, D6). */

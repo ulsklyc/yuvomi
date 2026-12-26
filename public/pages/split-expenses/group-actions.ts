@@ -69,8 +69,8 @@ export async function archiveGroup(groupId: number) {
 export async function restoreGroup(groupId: number) {
   if (readOnly()) return;
   await api.post(`/split-expenses/groups/${groupId}/unarchive`, {});
-  state.groupStatus = 'active';
   await refreshDashboard();
+  state.groupStatus = 'active';
   await loadGroups();
   // Only once the list has it: the page draws the group it finds there.
   if (state.groups.some((g) => g.id === groupId)) state.activeGroupId = groupId;
