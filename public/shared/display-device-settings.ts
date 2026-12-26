@@ -4,7 +4,7 @@ export const DISPLAY_DEVICE_DEFAULTS = Object.freeze({
   night_only: false,
 });
 /** "Never" (#2590): the idle timer starts no screensaver. A step like the others, stored as 0. */
-export const DISPLAY_IDLE_NEVER = 0;
+const DISPLAY_IDLE_NEVER = 0;
 export const DISPLAY_IDLE_STEPS = Object.freeze([60, 120, 300, 600, 900, DISPLAY_IDLE_NEVER]);
 
 /** The validated per-display settings. */

@@ -614,7 +614,8 @@
        "night_until": 7,
        "idle_seconds": 600,
        "show_clock": false,
-       "cover_photo": true
+       "cover_photo": true,
+       "night_only": false
       }
      }
     }

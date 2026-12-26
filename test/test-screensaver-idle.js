@@ -142,6 +142,7 @@ test('theme-init.js sets the delay before any module loads - and only a valid st
 const listeners = {};
 const documentListeners = {};
 const toasts = [];
+/** @type {any[]} */
 const requests = [];
 const observers = [];
 const pageStorage = makeStorage();

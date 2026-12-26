@@ -106,7 +106,7 @@ export function syncScreensaverIdleFromStorage(event: StorageEvent): void {
 
 export const SCREENSAVER_CLOCK_KEY = 'yuvomi-screensaver-clock';
 export const SCREENSAVER_COVER_KEY = 'yuvomi-screensaver-cover';
-export const SCREENSAVER_NIGHT_ONLY_KEY = 'yuvomi-screensaver-night-only';
+const SCREENSAVER_NIGHT_ONLY_KEY = 'yuvomi-screensaver-night-only';
 
 function readFlag(key: string): string | null {
   try {

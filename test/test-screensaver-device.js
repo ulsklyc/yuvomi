@@ -103,6 +103,7 @@ test('a junk value and a blocked storage fall back to the defaults without throw
 
 const listeners = {};
 const toasts = [];
+/** @type {any[]} */
 const requests = [];
 const pageStorage = makeStorage();
 
@@ -649,7 +650,7 @@ test('the screensaver dims at night without wall mode, and the hour turns it whi
   }
 });
 
-/** Night at the mocked hour, or not. */
+/** Night at the mocked hour, or not. @param {boolean} on */
 const nightNow = (on) => {
   const hour = new Date().getUTCHours();
   if (on) night.setNightHours(hour, (hour + 2) % 24);
@@ -700,7 +701,7 @@ test('only during the night hours: a start by hand works by day and stays, and e
   prefs.setScreensaverNightOnly(true);
   try {
     nightNow(false);
-    const start = await startByHand();
+    const start = /** @type {any} */ (await startByHand());
     await start.answer();
     assert.equal(start.result, true);
     mock.timers.tick(60_000);

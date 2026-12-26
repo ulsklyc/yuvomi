@@ -241,14 +241,14 @@ test('das Laeuten wiederholt sich in ruhigem Abstand, bis jemand ausschaltet (#2
 });
 
 test('ein Neuaufbau der Flaeche faengt den Abstand nicht von vorn an, und anderswo quittiert ist quittiert', () => {
-  withWallGlobals((signal) => {
+  withWallGlobals((/** @type {AbortSignal} */ signal) => {
     startWallTimer(0, Date.now() - 1);
     let renders = 0;
     /** @type {(() => void)[]} */
     const ticks = [];
     const every = globalThis.setInterval;
     globalThis.setInterval = /** @type {any} */ ((/** @type {() => void} */ run) => { ticks.push(run); return ticks.length; });
-    const { wall } = fakeWall({ awake: true });
+    const wall = /** @type {any} */ (fakeWall({ awake: true }).wall);
     const value = { textContent: '' };
     wall.querySelector = (/** @type {string} */ sel) => (sel === '.wall__timer-value' ? value : null);
     try {
