@@ -5524,6 +5524,7 @@
                 "daily": "Daglig",
                 "none": "Ingen tidsrom ennå.",
                 "delete": "Slett tidsrom",
+                "deleted": "Dosetid slettet",
                 "timeRequired": "Tid er påkrevd."
             },
             "weekday": {
@@ -5674,6 +5675,7 @@
                 "add": "Legg til analyt",
                 "update": "Lagre analyt",
                 "delete": "Slett analyt",
+                "deleted": "Analytt slettet",
                 "flagPreview": "Flagg:",
                 "analyteRequired": "Analyttnavn er påkrevd.",
                 "valueRequired": "Vennligst skriv inn en gyldig verdi."

@@ -5524,6 +5524,7 @@
                 "daily": "Dagelijks",
                 "none": "Nog geen tijdstippen.",
                 "delete": "Tijdstip verwijderen",
+                "deleted": "Innametijd verwijderd",
                 "timeRequired": "Tijd is verplicht."
             },
             "weekday": {
@@ -5674,6 +5675,7 @@
                 "add": "Analyt toevoegen",
                 "update": "Analyt opslaan",
                 "delete": "Analyt verwijderen",
+                "deleted": "Analyt verwijderd",
                 "flagPreview": "Beoordeling:",
                 "analyteRequired": "Analytnaam is verplicht.",
                 "valueRequired": "Voer een geldige waarde in."

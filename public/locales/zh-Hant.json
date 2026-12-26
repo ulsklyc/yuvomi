@@ -5524,6 +5524,7 @@
                 "daily": "每天",
                 "none": "暫無時間。",
                 "delete": "刪除時間",
+                "deleted": "已刪除服藥時間",
                 "timeRequired": "時間為必填項。"
             },
             "weekday": {
@@ -5674,6 +5675,7 @@
                 "add": "新增指標",
                 "update": "儲存指標",
                 "delete": "刪除指標",
+                "deleted": "已刪除檢驗項目",
                 "flagPreview": "評估：",
                 "analyteRequired": "指標名稱為必填項。",
                 "valueRequired": "請輸入有效的數值。"

@@ -5524,6 +5524,7 @@
                 "daily": "Dagligen",
                 "none": "Inga tidpunkter ännu.",
                 "delete": "Ta bort tidpunkt",
+                "deleted": "Dostid borttagen",
                 "timeRequired": "Tid krävs."
             },
             "weekday": {
@@ -5674,6 +5675,7 @@
                 "add": "Lägg till analyt",
                 "update": "Spara analyt",
                 "delete": "Ta bort analyt",
+                "deleted": "Analyt borttagen",
                 "flagPreview": "Bedömning:",
                 "analyteRequired": "Analytnamn krävs.",
                 "valueRequired": "Ange ett giltigt värde."

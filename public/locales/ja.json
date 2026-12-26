@@ -5524,6 +5524,7 @@
                 "daily": "毎日",
                 "none": "時間帯はまだありません。",
                 "delete": "時間帯を削除",
+                "deleted": "服用時刻を削除しました",
                 "timeRequired": "時刻は必須です。"
             },
             "weekday": {
@@ -5674,6 +5675,7 @@
                 "add": "項目を追加",
                 "update": "項目を保存",
                 "delete": "項目を削除",
+                "deleted": "分析項目を削除しました",
                 "flagPreview": "評価:",
                 "analyteRequired": "項目名は必須です。",
                 "valueRequired": "有効な値を入力してください。"

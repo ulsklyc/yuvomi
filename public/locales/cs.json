@@ -5665,6 +5665,7 @@
                 "daily": "Denně",
                 "none": "Zatím žádné časy.",
                 "delete": "Smazat čas",
+                "deleted": "Čas dávky smazán",
                 "timeRequired": "Čas je povinný."
             },
             "weekday": {
@@ -5817,6 +5818,7 @@
                 "add": "Přidat analyt",
                 "update": "Uložit analyt",
                 "delete": "Smazat analyt",
+                "deleted": "Analyt smazán",
                 "flagPreview": "Hodnocení:",
                 "analyteRequired": "Název analytu je povinný.",
                 "valueRequired": "Zadejte platnou hodnotu."

@@ -5524,6 +5524,7 @@
                 "daily": "Araw-araw",
                 "none": "Wala pang oras na nakatakda.",
                 "delete": "Tanggalin ang oras",
+                "deleted": "Natanggal ang oras ng dosis",
                 "timeRequired": "Kailangan ang oras."
             },
             "weekday": {
@@ -5674,6 +5675,7 @@
                 "add": "Magdagdag ng analyte",
                 "update": "I-save ang analyte",
                 "delete": "Tanggalin ang analyte",
+                "deleted": "Natanggal ang analyte",
                 "flagPreview": "Marka:",
                 "analyteRequired": "Kailangan ang pangalan ng analyte.",
                 "valueRequired": "Pakilagay ang wastong halaga."
