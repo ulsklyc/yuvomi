@@ -43,10 +43,14 @@ function group(name, members) {
 }
 const HOME = group('Home', [A, B]);
 const TRIP = group('Trip', [A, C]);
+// The group used last belongs to the account, not to the device.
+const LAST_GROUP = `yuvomi-split-last-group:${A}`;
 // The answer to the next POST of this path is lost after the server has saved.
 let loseNextAnswer = '';
 // The next member list of a split group fails.
 let failMembers = false;
+// How long the answer to GET /split-expenses/groups takes.
+let groupsDelay = 0;
 
 /** @type {any} */
 let server;
@@ -63,6 +67,7 @@ before(async () => {
     next();
   });
   app.use('/api/v1', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
+    if (groupsDelay && req.method === 'GET' && req.path === '/split-expenses/groups') return setTimeout(next, groupsDelay);
     if (failMembers && req.method === 'GET' && /^\/split-expenses\/groups\/\d+\/members$/.test(req.path)) {
       failMembers = false;
       return res.status(500).json({ error: 'boom', code: 500 });
@@ -126,18 +131,18 @@ const setValue = (/** @type {any} */ page, /** @type {string} */ selector, /** @
 
 /**
  * @param {(page: any) => Promise<any>} probe
- * @param {{ lastGroup?: number | null }} [options]
+ * @param {{ lastGroup?: number | null, stored?: Record<string, string> }} [options]
  */
-async function withPage(probe, { lastGroup = null } = {}) {
+async function withPage(probe, { lastGroup = null, stored = {} } = {}) {
   const page = await browser.newPage();
   /** @type {string[]} */
   const errors = [];
   page.on('pageerror', (/** @type {Error} */ e) => errors.push(e.message));
   try {
-    await page.evaluateOnNewDocument((/** @type {number | null} */ id) => {
+    await page.evaluateOnNewDocument((/** @type {Record<string, string>} */ entries) => {
       localStorage.clear();
-      if (id) localStorage.setItem('yuvomi-split-last-group', String(id));
-    }, lastGroup);
+      for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+    }, { ...stored, ...(lastGroup ? { [LAST_GROUP]: String(lastGroup) } : {}) });
     await page.goto(`${baseUrl}/__budget-probe.html`);
     await page.waitForFunction(() => /** @type {any} */ (window).__ready === true, { timeout: 20000 });
     const result = await probe(page);
@@ -185,7 +190,7 @@ test('the switch preselects the group used last, saves both and remembers the ch
     await waitToast(page);
     return {
       closed, preselected, beforeSave,
-      remembered: await page.evaluate(() => localStorage.getItem('yuvomi-split-last-group')),
+      remembered: await page.evaluate((/** @type {string} */ key) => localStorage.getItem(key), LAST_GROUP),
     };
   }, { lastGroup: TRIP });
   assert.deepEqual(seen, { closed: true, preselected: String(TRIP), beforeSave: [0, 0], remembered: String(HOME) });
@@ -349,4 +354,59 @@ test('the handover lists the members of the preselected group, not the household
     return page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value)));
   }, { lastGroup: TRIP });
   assert.deepEqual(rows, [Number(A), Number(C)]);
+});
+
+test('groups that arrive late leave an untouched dialog untouched, and a typed one changed', async (t) => {
+  groupsDelay = 700;
+  t.after(() => { groupsDelay = 0; });
+  for (const typed of [false, true]) {
+    const open = await withPage(async (page) => {
+      await press(page, '#fab-new-budget');
+      await page.waitForSelector('#bm-title', { timeout: 5000 });
+      if (typed) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await setValue(page, '#bm-title', 'Dinner');
+      }
+      await page.waitForSelector('#bm-split:not([hidden])', { timeout: 5000 });
+      await page.keyboard.press('Escape');
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return Boolean(await page.$('.modal-panel'));
+    });
+    assert.equal(open, typed, typed ? 'typed text still asks' : 'nothing typed, nothing to discard');
+  }
+});
+
+test('the group another account used last on this device is not preselected', async () => {
+  wipe();
+  const preselected = [];
+  for (const id of [HOME, TRIP]) {
+    preselected.push(await withPage(async (page) => {
+      await openNewExpense(page);
+      return value(page, '#bm-split-group');
+    }, { stored: { [`yuvomi-split-last-group:${B}`]: String(id), 'yuvomi-split-last-group': String(id) } }));
+  }
+  assert.equal(preselected[0], preselected[1], 'the choice of the other account decides nothing');
+});
+
+test('a group that cannot be loaded in the handover leaves the one before, in the dialog and behind it', async () => {
+  wipe();
+  saveEntry();
+  const seen = await withPage(async (page) => {
+    await openHandover(page);
+    failMembers = true;
+    await setValue(page, '#split-handover-group', String(HOME), 'change');
+    await waitToast(page);
+    const state = {
+      group: await value(page, '#split-handover-group'),
+      members: await page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value))),
+      saveOff: await page.$eval('#split-save-expense', (/** @type {HTMLButtonElement} */ el) => el.disabled),
+    };
+    // The page behind the dialog: a new expense belongs to the group it shows.
+    const behind = await page.evaluate(async () => {
+      const { state: split } = await import(/** @type {any} */ ('/pages/split-expenses/state.ts'));
+      return { active: split.activeGroupId, loaded: split.groupMembers.length };
+    });
+    return { ...state, ...behind };
+  }, { lastGroup: TRIP });
+  assert.deepEqual(seen, { group: String(TRIP), members: [Number(A), Number(C)], saveOff: false, active: TRIP, loaded: 2 });
 });

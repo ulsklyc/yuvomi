@@ -20,7 +20,11 @@ import { defaultSplitValues } from '../split-values.ts';
 import { collectSplitPayload, drawParticipantRows, fillPayerSelect, groupMemberCheckboxes, rejectSplitAmounts, reportSplitProblem, wireParticipantRows, wireSplitFields } from './split-form.ts';
 import type { SplitGroup, SplitMember } from '../types.ts';
 
-/** Hidden until the household turns out to have a split group. */
+/**
+ * Hidden until the household turns out to have a split group. Group and currency
+ * are filled once the groups have arrived, however late that is, and count only
+ * with the switch on: the switch is what makes the dialog changed.
+ */
 export function entrySplitFields(): Markup {
   return html`
     <div class="form-group" id="bm-split" hidden>
@@ -29,8 +33,8 @@ export function entrySplitFields(): Markup {
         hint: t('budget.splitToggleHint'), hintId: 'bm-split-toggle-hint', attrs: { id: 'bm-split-on' },
       }))}
       <div class="split-form" id="bm-split-fields" hidden>
-        <input type="hidden" name="currency">
-        <label class="form-field"><span class="form-label">${t('splitExpenses.groupLabel')}</span><select class="form-input" id="bm-split-group"></select></label>
+        <input type="hidden" name="currency" data-dirty-ignore>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.groupLabel')}</span><select class="form-input" id="bm-split-group" data-dirty-ignore></select></label>
         <div class="split-form-row">
           <label class="form-field"><span class="form-label">${t('splitExpenses.paidBy')}</span><select class="form-input" id="bm-split-payer"></select></label>
           <label class="form-field"><span class="form-label">${t('splitExpenses.splitMethod')}</span><select class="form-input" name="split_method">
@@ -106,7 +110,7 @@ export function wireEntrySplit(panel: HTMLElement, { userId, applies, currency }
     // Without a split group there is nothing to wire and nothing to show.
     if (!groups.length) return;
     wireSplitFields(panel, '#bm-split');
-    const preferred = preferredGroup(groups);
+    const preferred = preferredGroup(groups, userId);
     groupSelect.replaceChildren(...groups.map((g) => {
       const option = document.createElement('option');
       option.value = String(g.id);

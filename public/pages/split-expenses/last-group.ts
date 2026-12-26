@@ -1,29 +1,35 @@
 /**
- * The split group an expense was last recorded in, on this device (#2592): the
+ * The split group this account last recorded an expense in, on this device (#2592): the
  * preselection of the group field in the handover and in a new budget entry.
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
-const KEY = 'yuvomi-split-last-group';
+import { accountKey } from '/utils/account-storage.ts';
 
-export function lastGroupId(): number | null {
+const BASE = 'yuvomi-split-last-group';
+type UserId = number | null | undefined;
+
+export function lastGroupId(userId: UserId): number | null {
+  const key = accountKey(BASE, userId);
   try {
-    return Number(localStorage.getItem(KEY)) || null;
+    return (key && Number(localStorage.getItem(key))) || null;
   } catch {
     return null;
   }
 }
 
-export function rememberGroup(id: number) {
+export function rememberGroup(id: number, userId: UserId) {
+  const key = accountKey(BASE, userId);
+  if (!key) return;
   try {
-    localStorage.setItem(KEY, String(id));
+    localStorage.setItem(key, String(id));
   } catch {
     // Private mode or full storage: the first group is preselected instead.
   }
 }
 
 /** The group to preselect among `groups`: the last one used, else the first. */
-export function preferredGroup<T extends { id: number }>(groups: T[]): T | undefined {
-  const last = lastGroupId();
+export function preferredGroup<T extends { id: number }>(groups: T[], userId: UserId): T | undefined {
+  const last = lastGroupId(userId);
   return groups.find((g) => g.id === last) ?? groups[0];
 }

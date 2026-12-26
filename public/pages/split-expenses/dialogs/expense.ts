@@ -289,7 +289,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
           } else {
             const groupId = groupSelect ? Number(groupSelect.value) : state.activeGroupId!;
             await api.post(`/split-expenses/groups/${groupId}/expenses`, payload, { headers: createHeaders([groupId, payload]) });
-            rememberGroup(groupId);
+            rememberGroup(groupId, state.user?.id);
           }
         } catch (err) {
           if (isEdit) throw err;
@@ -312,11 +312,13 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
 
 /**
  * The group field of the handover from the budget (#2592): another group brings
- * its members, payer and default split. Save stays off until they are there.
+ * its members, payer and default split. Save stays off until they are there; if
+ * they cannot be loaded, the dialog and the page behind it stay with the group before.
  * Returns the field, or null in a dialog without one.
  */
 function wireHandoverGroup(panel: HTMLElement, redrawParticipants: (group: SplitGroup) => void) {
   const select = panel.querySelector<HTMLSelectElement>('#split-handover-group');
+  let shown = { activeGroupId: state.activeGroupId, groupMembers: state.groupMembers, category: state.category };
   select?.addEventListener('change', async () => {
     const save = panel.querySelector<HTMLButtonElement>('#split-save-expense')!;
     const groupId = Number(select.value);
@@ -326,12 +328,17 @@ function wireHandoverGroup(panel: HTMLElement, redrawParticipants: (group: Split
     try {
       await loadGroupData();
     } catch (err) {
-      // Save stays off: the rows still belong to the group before.
       showToast(errorSentence(err), 'danger');
+      // Another group was chosen meanwhile, here or on the page: that one counts.
+      if (Number(select.value) !== groupId || state.activeGroupId !== groupId) return;
+      Object.assign(state, shown);
+      select.value = String(shown.activeGroupId);
+      save.disabled = false;
       return;
     }
     // Another group was chosen meanwhile: its load draws.
     if (Number(select.value) !== groupId) return;
+    shown = { activeGroupId: groupId, groupMembers: state.groupMembers, category: state.category };
     splitHooks.renderAll!();
     const group = state.groups.find((g) => g.id === groupId)!;
     fillPayerSelect(panel.querySelector<HTMLSelectElement>('[name="payer_id"]')!, state.groupMembers, state.user?.id);

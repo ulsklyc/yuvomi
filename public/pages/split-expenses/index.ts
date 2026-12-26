@@ -139,7 +139,7 @@ export async function render(container: HTMLElement, { user, embedded = false, o
   if (window.lucide) lucide.createIcons({ el: splitState._container });
   // Eingebettet verdrahtet budget.js die Menues an seiner Seitenwurzel.
   if (!embedded) installPopoverMenus(splitState._container!);
-  await loadInitial(splitState._pendingPrefill ? lastGroupId() : null);
+  await loadInitial(splitState._pendingPrefill ? lastGroupId(state.user?.id) : null);
   // The later render loads the members; this one would open the handover without them (#2592).
   if (own !== latestRender) return;
   bindShell();

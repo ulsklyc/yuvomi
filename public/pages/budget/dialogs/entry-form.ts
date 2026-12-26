@@ -681,7 +681,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           if (mode === 'create') {
             const payload = await withReceipts();
             const res = await api.post('/budget', payload, { headers: createHeaders(payload) });
-            if (split) rememberGroup(split.group_id);
+            if (split) rememberGroup(split.group_id, budgetMod._user?.id);
             state.entries.unshift(res.data);
             await reloadAfterSave(() => reloadMonth());
             closeModal({ force: true, context: modalContext });
