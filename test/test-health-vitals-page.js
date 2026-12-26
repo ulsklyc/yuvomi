@@ -259,13 +259,15 @@ test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderr
   const { weekSummary, stepActivityAnchor } = await import('../public/utils/health-activity.ts');
   const heute = '2026-12-07';
   for (const range of /** @type {const} */ (['day', 'week', 'month', 'year'])) {
-    await vitalSeite(t, {}, ({ container }) => {
+    await vitalSeite(t, {}, async ({ container }) => {
       const leiste = () => container.querySelector('.health-vitals__toolbar');
       leiste().querySelector(`[data-range="${range}"]`).click();
       const erwartet = (/** @type {string} */ anchor) => vitalPeriodText(/** @type {any} */ (computeVitalSeries(MESSUNGEN, { type: 'bp', range, anchor })));
       let anker = heute;
       for (const dir of [-1, -1, 1]) {
         leiste().querySelector(`[data-step="${dir}"]`).click();
+        // Ein Zeitraum ausserhalb der geladenen Tage wird erst geholt.
+        await zug();
         anker = vitalsModule.stepVitalAnchor(range, anker, dir);
         assert.equal(leiste().querySelector('.health-vitals__period').textContent.trim(), erwartet(anker), `${range}, Schritt ${dir}: derselbe Zeitraum wie stepVitalAnchor()`);
       }
@@ -458,5 +460,98 @@ test('R21 D6: der Satz steht ueber den Karten', async (t) => {
     const karten = folge.findIndex((n) => klassenVon(n).includes('health-overview__vitals-grid'));
     assert.ok(satz > 0 && karten > 0, `Reichweite: Satz (${satz}) und Karten (${karten}) sind gezeichnet`);
     assert.ok(satz < karten, 'der Satz steht ueber den Karten');
+  });
+});
+
+/* IN TEILEN GELADEN: die Seite holt nur den gezeigten Zeitraum. Waehrend einer
+ * fehlt, bleibt das Bild; eine alte Antwort landet in keiner neuen Ansicht. */
+const MITGLIEDER = { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Ben' }, { id: 3, display_name: 'Cy' }] };
+
+/** `/health/vitals` mit Antworten von Hand: `offen` sammelt die Anfragen. */
+function vonHand() {
+  /** @type {{ path: string, gib: (rows: unknown[]) => void, scheitere: (err: Error) => void }[]} */
+  const offen = [];
+  // Die Statuszeile der Bereichsliste (latest=1) wartet nicht.
+  const antwort = (/** @type {string} */ path) => (/latest=1$/.test(path) ? { data: [] } : new Promise((gib, scheitere) => {
+    offen.push({ path, gib: (rows) => gib({ data: structuredClone(rows), unit_counts: [] }), scheitere });
+  }));
+  return { offen, answers: { '/family/members': MITGLIEDER, '/health/vitals': antwort } };
+}
+
+/** Die gezeichnete Seite, deren erste Antwort `rows` ist.
+ * @param {import('node:test').TestContext} t @param {unknown[]} rows @param {(seite: any) => Promise<void>} fn */
+async function seiteVonHand(t, rows, fn) {
+  uhr(t);
+  health.setViewStateForTest('vitals', { range: 'month', anchor: '2026-12-07', selectedType: 'weight', sheetType: null, moreExpanded: false, members: [] });
+  const netz = vonHand();
+  await withHealth({ route: '/health/vitals', width: 1280, answers: netz.answers }, async (page) => {
+    for (let i = 0; i < 20 && !netz.offen.length; i++) await zug();
+    netz.offen.shift()?.gib(rows);
+    await zug();
+    const container = /** @type {any} */ (page.container);
+    await fn({
+      offen: netz.offen,
+      container,
+      zeitraum: () => container.querySelector('.health-vitals__period')?.textContent.trim(),
+      zurueck: () => container.querySelector('.health-vitals__toolbar [data-step="-1"]').click(),
+      wechsle: (/** @type {number} */ id) => container.querySelector(`.health-person-switcher [data-person-id="${id}"]`).click(),
+      karte: () => container.querySelector('.metric-card[data-type="weight"] .metric-card__value')?.textContent.trim(),
+    });
+    health.setViewStateForTest('vitals', { rows: [], spans: null, unitCounts: null, members: [], personId: null, error: false });
+  });
+}
+
+const GEWICHT = (/** @type {number} */ id, /** @type {number} */ wert) => [{ id, user_id: 1, type: 'weight', value_num: wert, unit: 'kg', measured_at: '2026-12-05T07:00' }];
+
+test('Teile: beim Blaettern bleibt das Bild, bis der Zeitraum da ist', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, zeitraum, zurueck, karte }) => {
+    const vorher = zeitraum();
+    zurueck();
+    assert.equal(offen.length, 1, 'der November wird geholt');
+    assert.match(offen[0].path, /from=2026-11-01&to=2026-11-30~$/);
+    assert.equal(zeitraum(), vorher, 'solange bleibt, was stand');
+    assert.equal(karte(), '66', 'ohne leere Kachel dazwischen');
+    offen.shift().gib([]);
+    await zug();
+    assert.notEqual(zeitraum(), vorher, 'mit der Antwort kommt der neue Zeitraum');
+    assert.equal(karte(), '66', 'der letzte Wert bleibt der letzte');
+  });
+});
+
+test('Teile: ein gescheiterter Zeitraum zeigt den Ladefehler, keinen leeren Verlauf', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, container, zurueck, karte }) => {
+    zurueck();
+    offen.shift().scheitere(Object.assign(new Error('weg'), { status: 500 }));
+    await zug();
+    assert.equal(karte(), undefined);
+    assert.match(container.textContent, /health\.vitals\.loadError/);
+  });
+});
+
+test('Teile: die Antwort eines alten Zeitraums landet nicht bei der naechsten Person', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, zurueck, wechsle, karte }) => {
+    zurueck();
+    wechsle(2);
+    const [alt, neu] = offen.splice(0);
+    neu.gib(GEWICHT(31, 90));
+    await zug();
+    alt.gib([{ id: 22, user_id: 1, type: 'weight', value_num: 12, unit: 'kg', measured_at: '2026-12-06T07:00' }]);
+    await zug();
+    assert.equal(karte(), '90');
+  });
+});
+
+test('Teile: nach zwei Personenwechseln gilt die Antwort der zweiten, auch wenn sie zuerst kommt', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, wechsle, zurueck, karte }) => {
+    wechsle(2);
+    wechsle(3);
+    const [b, c] = offen.splice(0);
+    c.gib(GEWICHT(41, 55));
+    await zug();
+    b.gib(GEWICHT(31, 90));
+    await zug();
+    assert.equal(karte(), '55');
+    zurueck();
+    assert.match(offen[0]?.path ?? '', /user_id=3&/, 'und die Seite blaettert weiter bei dieser Person');
   });
 });

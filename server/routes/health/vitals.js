@@ -21,20 +21,55 @@ import { MAX_TYPE } from '../../services/health-fields.js';
 
 const router = express.Router();
 
-// GET /vitals?user_id=&type=&from=&to=
+/**
+ * The vitals a viewer may read, newest first - the one read of this table's list.
+ *
+ * With `latest` the answer no longer grows with the history: it holds the
+ * `latest` newest readings of every type, plus the readings between `from` and
+ * `to` when one of them is given, and `unit_counts` over ALL readings of the
+ * filter (the page shows the unit used most). Every query carries the same
+ * visibility clause, so neither a row nor a count tells more than the list.
+ *
+ * @param {number} viewer
+ * @param {{ user_id?: any, type?: unknown, from?: unknown, to?: unknown, latest?: unknown }} query  as GET /vitals takes it
+ * @returns {{ data: any[], unit_counts?: any[] }}
+ */
+function listVitals(viewer, { user_id, type, from, to, latest }) {
+  const personId = user_id ? parseInt(user_id, 10) : null;
+  const clause = careAwareClause('v', viewer, personId);
+  let where = clause.sql;
+  const params = [...clause.params];
+  if (type) { where += ' AND v.type = ?'; params.push(String(type)); }
+
+  const rows = (/** @type {string} */ extra, /** @type {unknown[]} */ extraParams, tail = '') => db.get()
+    .prepare(`SELECT v.* FROM health_vitals v WHERE ${where}${extra} ORDER BY v.measured_at DESC, v.id DESC${tail}`)
+    .all(...params, ...extraParams);
+  let between = '';
+  const bounds = [];
+  if (from) { between += ' AND v.measured_at >= ?'; bounds.push(String(from)); }
+  if (to)   { between += ' AND v.measured_at <= ?'; bounds.push(String(to)); }
+  if (!latest) return { data: rows(between, bounds) };
+  const newest = Number(latest);
+
+  /** @type {any[]} */
+  const unitCounts = db.get()
+    .prepare(`SELECT v.type, v.unit, COUNT(*) AS count FROM health_vitals v WHERE ${where} GROUP BY v.type, v.unit`)
+    .all(...params);
+  /** @type {any[]} */
+  const found = between ? rows(between, bounds) : [];
+  for (const t of new Set(unitCounts.map((u) => u.type))) {
+    found.push(...rows(' AND v.type = ?', [t, newest], ' LIMIT ?'));
+  }
+  // One row can be both new and in the period; the order stays the list's.
+  const data = [...new Map(found.map((row) => [row.id, row])).values()].sort((a, b) => (
+    a.measured_at === b.measured_at ? b.id - a.id : (a.measured_at < b.measured_at ? 1 : -1)
+  ));
+  return { data, unit_counts: unitCounts };
+}
+
+// GET /vitals?user_id=&type=&from=&to=&latest=
 router.get('/vitals', validateRequest(), (req, res) => {
-  const viewer   = viewerId(req);
-  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
-  const clause   = careAwareClause('v', viewer, personId);
-  const params   = [...clause.params];
-  let sql = `SELECT v.* FROM health_vitals v WHERE ${clause.sql}`;
-
-  if (req.query.type) { sql += ' AND v.type = ?'; params.push(String(req.query.type)); }
-  if (req.query.from) { sql += ' AND v.measured_at >= ?'; params.push(String(req.query.from)); }
-  if (req.query.to)   { sql += ' AND v.measured_at <= ?'; params.push(String(req.query.to)); }
-
-  sql += ' ORDER BY v.measured_at DESC, v.id DESC';
-  res.json({ data: db.get().prepare(sql).all(...params) });
+  res.json(listVitals(viewerId(req), req.query));
 });
 
 // POST /vitals

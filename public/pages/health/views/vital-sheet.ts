@@ -18,7 +18,8 @@ import { vitalUnitText, vitalValueText, type VitalMetric } from '../format.ts';
 import { RANGE_LABELS, VITAL_RANGES, VITAL_SHEET_CHART, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { wireTablistKeys } from '../ui-parts.ts';
-import { vitals } from '../vitals-state.ts';
+import { vitals, vitalPeriodReady } from '../vitals-state.ts';
+import { mountAreaLoadError } from '../common.ts';
 import { chartMarkup, readingTime } from './vital-chart.ts';
 import { openVitalModal } from '../dialogs/vital.ts';
 import type { VitalRow } from '../types.ts';
@@ -129,7 +130,7 @@ export function refreshVitalSheet() {
 
 export function vitalSheetMarkup(metric: VitalMetric) {
   const series = computeVitalSeries(vitals.rows, {
-    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor,
+    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor, unitCounts: vitals.unitCounts,
   }) as unknown as VitalSeries;
   // Eine Metrik ohne jeden Wert (aus „Weitere Messwerte") hat keinen
   // Zeitraum, durch den man blaettern koennte - das Blatt sagt nur das, und
@@ -158,6 +159,12 @@ export function vitalSheetMarkup(metric: VitalMetric) {
 
 function renderVitalSheet(host: HTMLElement | null) {
   if (!host) return;
+  if (vitals.error) {
+    // The page behind shows the failed load; the sheet says the same.
+    mountAreaLoadError({ ...vitals, root: host }, 'vitals', () => healthHooks.retryVitals!());
+    return;
+  }
+  if (!vitalPeriodReady()) return;
   const metric = vitalMetric(vitals.sheetType) || VITAL_METRICS[0];
   // Der Fokus lag auf einem Knopf, den der Neuaufbau ersetzt - er kommt an
   // denselben Knopf zurueck statt auf <body>.

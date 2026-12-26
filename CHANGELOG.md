@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Health opens without loading the whole history of readings.** The vitals page, the health
+  overview and the area list load the readings of the period they show plus the newest ones of each
+  type, and earlier periods when you step back to them. What you see is the same.
+  `GET /api/v1/health/vitals` takes a new `latest` parameter for this; without it the answer is
+  unchanged.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added

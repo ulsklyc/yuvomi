@@ -12,6 +12,7 @@ import { addLocalDays, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
+import { vitalSpan, vitalsPath } from '/utils/health-vitals-window.ts';
 import { healthState } from '../state.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { isPhone } from '../charts.ts';
@@ -96,7 +97,8 @@ async function loadOverview() {
   // Welle stehen. Ein Fehler bei den Einstellungen bleibt folgenlos (leere
   // Einstellungen), jeder andere bricht das Laden ab wie vorher.
   const [vRes, mRes, cpRes, clRes, cycleSettings] = await Promise.all([
-    api.get(`/health/vitals${query}`),
+    // The month the tiles draw, and per type the latest reading and the one before.
+    api.get(vitalsPath(overview.personId, { span: vitalSpan('month', todayKey()), latest: 2 })),
     api.get(medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
     healthState.cycleEnabled ? api.get(`/health/cycle/periods${query}`) : empty,
     healthState.cycleEnabled ? api.get(`/health/cycle/logs${query}`) : empty,
@@ -105,6 +107,7 @@ async function loadOverview() {
       : null,
   ]);
   overview.vitals = vRes.data || [];
+  overview.vitalUnits = vRes.unit_counts ?? null;
   const medPlans = splitMedPlans(mRes.data, OVERVIEW_ADHERENCE_DAYS);
   overview.meds = medPlans.list;
   overview.schedulesByMed = medPlans.schedulesByMed;
