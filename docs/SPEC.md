@@ -3859,8 +3859,9 @@ on the 1st, #1631), each carrying the loan's `installment_amount` with the last 
 remaining total. Those rows deliberately have **no coupled budget entry**: a regular installment books
 into the budget because it is being paid now, whereas these were paid before Yuvomi existed and never
 went through the household — booking them would fill past months with expenses that never happened and
-move account balances with them. The form derives a suggestion from the first due month but does not
-enforce it, since a payment-free start or a deferral makes the computed number wrong.
+move account balances with them. The form derives a suggestion from the first due month (counted in
+budget months without a due day, in calendar months with one, #2063) but does not enforce it,
+since a payment-free start or a deferral makes the computed number wrong.
 
 ### Housekeeping Workers
 Staff profiles for the Housekeeping module (migrations v34, v48).

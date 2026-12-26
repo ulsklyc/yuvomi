@@ -39,7 +39,7 @@ import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
 import { responsiblePicker } from '../responsible.ts';
 import { loadBudgetMeta, reloadMonth } from '../data.ts';
 import { redrawEntries } from '../views/ledger.ts';
-import { loanFormFields, wireLoanFormFields } from './loan-form.ts';
+import { defaultLoanStart, loanFormFields, wireLoanFormFields } from './loan-form.ts';
 import { recurringChoiceModal, occurrenceSeriesBody, anchorSeriesBody } from './series.ts';
 import { deleteEntry } from '../entry-actions.ts';
 import { optionalAttr } from '../attrs.ts';
@@ -323,7 +323,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
     <div id="bm-transfer-fields" hidden>${isEdit ? nothing : transferFields(transferDialogOptions())}</div>
 
     <div id="bm-loan-fields" hidden>
-      ${loanFormFields(null, { startMonth: defaultDate.slice(0, 7) })}
+      ${loanFormFields(null, { startMonth: defaultLoanStart(defaultDate) })}
     </div>
 
     <div class="modal-panel__footer modal-panel__footer--plain">
@@ -510,7 +510,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         onChange: (id) => setType(id),
       });
       attachSegmentIndicator(panel.querySelector('.budget-type-toggle'));
-      wireLoanFormFields(panel);
+      wireLoanFormFields(panel, { newOn: defaultDate });
       // Belege (#583): landen als Dokumente im Dokumente-Modul, deshalb die
       // Finanz-Kategorie und ein eigener Ordner - ein Kassenbon soll dort
       // auffindbar sein, nicht namenlos zwischen den Verträgen liegen.

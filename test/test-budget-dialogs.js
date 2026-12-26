@@ -410,6 +410,94 @@ test('#1648: in beiden Einstiegen schlaegt die Verdrahtung die gezahlten Raten v
   }
 });
 
+// The defaults of a new loan count the way the loan does: in budget months
+// without a due day, in calendar months with one (#2063).
+const loanValue = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => String(/** @type {any} */ (panel.querySelector(`#${id}`)).value);
+
+test('#2063: the suggested paid installments count budget months without a due day, calendar months with one', async () => {
+  // [start day, today, first month, without a due day, on day 10]
+  for (const [startDay, now, start, without, withDay] of /** @type {const} */ ([
+    [6, '2026-11-03', '2026-10', '0', '1'],
+    [6, '2026-11-06', '2026-10', '1', '1'],
+    [27, '2026-10-28', '2026-10', '1', '0'],
+    [27, '2026-10-26', '2026-10', '0', '0'],
+    [1, '2026-11-03', '2026-10', '1', '1'],
+  ])) {
+    for (const [name, options, open] of LOAN_DIALOGS) {
+      const at = `${name}, start day ${startDay}, today ${now}`;
+      await withBudget({ entries: [], ...options, now: `${now}T12:00:00`, preferences: { budget_month_start: startDay } }, async (page) => {
+        const panel = await open(page);
+        set(panel, 'lm-start', start);
+        assert.equal(loanValue(panel, 'lm-paid'), without, `${at}: no due day`);
+        set(panel, 'lm-due-day', '10');
+        assert.equal(loanValue(panel, 'lm-paid'), withDay, `${at}: due day set`);
+        assert.equal(loanValue(panel, 'lm-start'), start, `${at}: a month the user set stays`);
+        set(panel, 'lm-due-day', '');
+        assert.equal(loanValue(panel, 'lm-paid'), without, `${at}: due day cleared`);
+        set(panel, 'lm-paid', '3');
+        set(panel, 'lm-due-day', '10');
+        assert.equal(loanValue(panel, 'lm-paid'), '3', `${at}: a number the user set stays`);
+      });
+    }
+  }
+});
+
+test('#2063: a new loan opens on the running budget month, and on the calendar month once it has a due day', async () => {
+  for (const [startDay, now, without, withDay] of /** @type {const} */ ([
+    [6, '2026-11-03', '2026-10', '2026-11'],
+    [27, '2026-10-28', '2026-11', '2026-10'],
+    [1, '2026-11-03', '2026-11', '2026-11'],
+  ])) {
+    for (const [name, options, open] of LOAN_DIALOGS) {
+      const at = `${name}, start day ${startDay}, today ${now}`;
+      await withBudget({ entries: [], ...options, now: `${now}T12:00:00`, preferences: { budget_month_start: startDay } }, async (page) => {
+        const panel = await open(page);
+        const both = () => [loanValue(panel, 'lm-start'), loanValue(panel, 'lm-paid')];
+        assert.deepEqual(both(), [without, '0'], `${at}: no due day`);
+        set(panel, 'lm-due-day', '10');
+        assert.deepEqual(both(), [withDay, '0'], `${at}: due day set`);
+        set(panel, 'lm-due-day', '');
+        assert.deepEqual(both(), [without, '0'], `${at}: due day cleared`);
+      });
+    }
+  }
+});
+
+test('#2063: a loan added in another month starts in the month shown, whatever its due day', async () => {
+  // With a due day the first month is the calendar month whose due date lies in the month shown.
+  for (const [startDay, dueDays] of /** @type {const} */ ([
+    [28, [['10', '2027-03'], ['28', '2027-02']]],
+    [27, [['10', '2027-03'], ['28', '2027-02'], ['31', '2027-02']]],
+    [16, [['15', '2027-03'], ['16', '2027-02']]],
+    [15, [['15', '2027-03'], ['14', '2027-04']]],
+    [6, [['10', '2027-03'], ['5', '2027-04']]],
+    [1, [['1', '2027-03'], ['31', '2027-03']]],
+  ])) {
+    await withBudget({ entries: [], preferences: { budget_month_start: startDay } }, async (page) => {
+      for (let i = 0; i < 6 && page.state.month < '2027-03'; i += 1) await page.tap('#budget-next');
+      assert.equal(page.state.month, '2027-03', 'precondition: March 2027 is open');
+      const panel = await LOAN_DIALOGS[0][2](page);
+      for (const [dueDay, month] of [['', '2027-03'], ...dueDays, ['', '2027-03']]) {
+        if (dueDay !== loanValue(panel, 'lm-due-day')) set(panel, 'lm-due-day', dueDay);
+        assert.equal(loanValue(panel, 'lm-start'), month, `start day ${startDay}, due day "${dueDay}"`);
+      }
+    });
+  }
+});
+
+test('#2063: a week of the running budget month without today opens a loan like the overview does', async () => {
+  const options = { entries: [], now: '2026-11-03T12:00:00', preferences: { budget_month_start: 6 } };
+  await withBudget(options, async (page) => {
+    (await formular()).openBudgetModal({ mode: 'create', initialType: 'loan', period: { from: '2026-10-12', to: '2026-10-18' } });
+    await settle(20);
+    const panel = await page.dialog();
+    const both = () => [loanValue(panel, 'lm-start'), loanValue(panel, 'lm-paid')];
+    assert.deepEqual(both(), ['2026-10', '0'], 'no due day: the running budget month');
+    set(panel, 'lm-due-day', '10');
+    assert.deepEqual(both(), ['2026-11', '0'], 'a due day: the running calendar month, nothing paid yet');
+  });
+});
+
 // --------------------------------------------------------
 // Umbuchung: zwei verschiedene Konten (#3342 Punkt 2)
 // --------------------------------------------------------
