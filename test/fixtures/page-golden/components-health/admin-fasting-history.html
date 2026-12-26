@@ -1,13 +1,13 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/family/members 200
-# GET /api/v1/health/activities 200
+# GET /api/v1/health/activities?user_id=1 200
 # GET /api/v1/health/caregivers/me 200
 # GET /api/v1/health/cycle/logs?user_id=1 200
 # GET /api/v1/health/cycle/periods?user_id=1 200
 # GET /api/v1/health/cycle/settings 200
 # GET /api/v1/health/fasting/state 200
 # GET /api/v1/health/fasting/stats 200
-# GET /api/v1/health/labs 200
+# GET /api/v1/health/labs?user_id=1 200
 # GET /api/v1/health/medications?user_id=1&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59 200
 # GET /api/v1/health/nutrition/summary 200
 # GET /api/v1/health/prevention/due 200
@@ -1152,10 +1152,19 @@
                                 <i aria-hidden="true" data-lucide="pencil">
                                 </i>
                               </button>
-                              <button aria-label="Fasten 10.03. · 18:00 löschen" class="row-action row-action--danger" data-fast-delete="1" type="button">
-                                <i aria-hidden="true" data-lucide="trash-2">
+                              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Fasten 10.03. · 18:00" class="popover-menu__trigger row-action row-action--more" popovertarget="fasting-row-menu-1" title="Weitere Aktionen für Fasten 10.03. · 18:00" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                                 </i>
                               </button>
+                              <div class="popover-menu" id="fasting-row-menu-1" popover role="menu">
+                                <button class="popover-menu__item popover-menu__item--danger" data-action="fast-delete" data-fast-delete="1" role="menuitem" type="button">
+                                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                                  </i>
+                                  <span>
+                                    Löschen
+                                  </span>
+                                </button>
+                              </div>
                             </div>
                           </li>
                           <li class="fasting-history__row">
@@ -1180,10 +1189,19 @@
                                 <i aria-hidden="true" data-lucide="pencil">
                                 </i>
                               </button>
-                              <button aria-label="Fasten 08.03. · 19:00 löschen" class="row-action row-action--danger" data-fast-delete="3" type="button">
-                                <i aria-hidden="true" data-lucide="trash-2">
+                              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Fasten 08.03. · 19:00" class="popover-menu__trigger row-action row-action--more" popovertarget="fasting-row-menu-3" title="Weitere Aktionen für Fasten 08.03. · 19:00" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                                 </i>
                               </button>
+                              <div class="popover-menu" id="fasting-row-menu-3" popover role="menu">
+                                <button class="popover-menu__item popover-menu__item--danger" data-action="fast-delete" data-fast-delete="3" role="menuitem" type="button">
+                                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                                  </i>
+                                  <span>
+                                    Löschen
+                                  </span>
+                                </button>
+                              </div>
                             </div>
                           </li>
                           <li class="fasting-history__row">
@@ -1205,10 +1223,19 @@
                                 <i aria-hidden="true" data-lucide="pencil">
                                 </i>
                               </button>
-                              <button aria-label="Fasten 06.03. · 20:00 löschen" class="row-action row-action--danger" data-fast-delete="4" type="button">
-                                <i aria-hidden="true" data-lucide="trash-2">
+                              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Fasten 06.03. · 20:00" class="popover-menu__trigger row-action row-action--more" popovertarget="fasting-row-menu-4" title="Weitere Aktionen für Fasten 06.03. · 20:00" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                                 </i>
                               </button>
+                              <div class="popover-menu" id="fasting-row-menu-4" popover role="menu">
+                                <button class="popover-menu__item popover-menu__item--danger" data-action="fast-delete" data-fast-delete="4" role="menuitem" type="button">
+                                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                                  </i>
+                                  <span>
+                                    Löschen
+                                  </span>
+                                </button>
+                              </div>
                             </div>
                           </li>
                         </ul>

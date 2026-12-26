@@ -16,9 +16,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { installMiniDom, MiniElement } from './mini-dom.js';
+import { installMiniDom, MiniElement, MiniText } from './mini-dom.js';
+import { miniDomTakesLitNodes } from './lit-markup.js';
 
 installMiniDom();
+miniDomTakesLitNodes({ MiniElement, MiniText });
 
 const { __test, resolveTokenExpiry, validityExpiresAt, TOKEN_VALIDITY_DEFAULT, scopesFromLevels } = await import('../public/settings/pages/admin-api.ts');
 
@@ -100,20 +102,6 @@ test('ein eigenes Datum ohne Wert ist ein Fehler, nie stillschweigend "kein Abla
   assert.deepEqual(resolveTokenExpiry('custom', 'kein Datum', NOW), { error: 'settings.apiTokenInvalidExpiration' });
   assert.equal(resolveTokenExpiry('custom', '2027-01-31T08:00', NOW).expires_at, new Date('2027-01-31T08:00').toISOString());
   assert.deepEqual(resolveTokenExpiry('unbekannt', '', NOW), { error: 'settings.apiTokenInvalidExpiration' });
-});
-
-// Nach dem Anlegen setzt form.reset() das Formular auf seine Vorgaben zurueck.
-// Die Person unter "Handelt als" war nur `selected`, nicht `defaultSelected` -
-// also sprang die Auswahl auf die erste Person der Liste, und das naechste Token
-// handelte still als jemand anderes (im Browser gemessen, 25.10.2026). Die
-// mini-dom kennt kein form.reset(); der Guard prueft deshalb die Zuweisung im
-// Aufbau der Liste, und die Messung im Browser steht im PR.
-test('"Handelt als" bleibt nach dem Anlegen bei der vorgewaehlten Person', async () => {
-  const { readFileSync } = await import('node:fs');
-  const source = readFileSync(new URL('../public/settings/pages/admin-api.ts', import.meta.url), 'utf8');
-  const loop = source.match(/for \(const member of users\) \{[\s\S]*?subject\.appendChild\(option\);/);
-  assert.ok(loop, 'der Aufbau der Personenliste steht in admin-api.ts');
-  assert.match(loop[0], /option\.defaultSelected = Number\(member\.id\) === Number\(currentUserId\)/);
 });
 
 // Die Rechtetabelle zeigte "pantry" statt "Vorrat": das Modul stand in

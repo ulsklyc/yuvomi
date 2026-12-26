@@ -5,12 +5,11 @@
  */
 
 import { validateRequest } from '../../../api/validate-request.ts';
-import { sqlInList } from '../../../utils/sql-in-list.ts';
 import * as db from '../../../db.js';
 import { withTx } from '../../../db/tx.ts';
 import { DATE_RE } from '../../../api/formats.ts';
 import { householdTimeZone } from '../../../utils/timezone.js';
-import { queueEventDeletion, flushOutbound } from '../../../services/calendar-outbound.js';
+import { queueEventDeletion, occurrencesInObjectOf, flushOutbound } from '../../../services/calendar-outbound.js';
 import { isOccurrenceKey, occurrenceSlotOf } from '../../../services/calendar-events.js';
 import {
   baseOccurrenceFor,
@@ -18,8 +17,10 @@ import {
   isEligibleLocalSeries,
   isLocallyOwnedSeries,
   followInboundStartChange,
+  deleteEventWithOccurrences,
 } from '../../../services/calendar-occurrence-overrides.js';
 import { isAdminRequest } from '../../../middleware/require-admin.js';
+import { sendNotOwner } from '../../../authorize/index.ts';
 import { getUserId } from '../helpers.js';
 import {
   log,
@@ -29,12 +30,28 @@ import {
   refuseForeignEvent,
   sendCalendarOccurrenceError,
   linkedOccurrenceRefusal,
+  mayEditEventNow,
+  RefusedAfterUploadError,
+  runDeletion,
 } from './core.ts';
 
-function rejectLinkedOccurrenceResource(res: any, event: any, req: any) {
-  if (event.recurrence_parent_id == null) return false;
-  sendCalendarOccurrenceError(res, linkedOccurrenceRefusal(event, req));
-  return true;
+// Bewusst nach der Antwort: der Provider-Aufruf darf das lokale Löschen weder
+// verzögern noch scheitern lassen. Schlägt er fehl, bleibt der Tombstone
+// liegen und der nächste Sync-Lauf holt die Löschung nach.
+function pushDeletion() {
+  flushOutbound()
+    .catch((err) => log.warn('Löschung vorgemerkt, Sofortversuch fehlgeschlagen:', err.message));
+}
+
+/**
+ * Deletes the rows this person could delete one by one. The others go with the
+ * next sync, once the provider has really removed the object.
+ */
+function deletePermittedRows(ids: number[], req: any, cloneOptions: any) {
+  for (const id of ids) {
+    const row = loadVisibleEvent(id, req);
+    if (row && mayEditEventNow(req, row)) deleteEventWithOccurrences(db.get(), row, getUserId(req), cloneOptions);
+  }
 }
 
 export function registerSeriesRoutes(router: any) {
@@ -168,45 +185,25 @@ export function registerSeriesRoutes(router: any) {
   // Response: 204 No Content
   // --------------------------------------------------------
   router.delete('/:id', validateRequest(), (req: any, res: any) => {
-    const id    = pathId(req);
-    const event = loadVisibleEvent(id, req);
-    if (!event) return sendEventGone(res);
-    if (refuseForeignEvent(req, res, event)) return;
-    if (rejectLinkedOccurrenceResource(res, event, req)) return;
-    const queued = queueEventDeletion(db.get(), event);
-
-    // Die Erinnerungen abzuraeumen ist seit Migration v217 Sache eines
-    // AFTER-DELETE-Triggers auf `calendar_events` - dieser Block hier ist
-    // seitdem der Guertel zum Hosentraeger und findet im Normalfall nichts
-    // mehr. Er bleibt stehen, weil er die Absicht an der Stelle ausspricht, an
-    // der sie entsteht; die Regel selbst darf nur nicht in dieser Route WOHNEN
-    // (Google-/ICS-/CalDAV-Sync und calendar-prune.js loeschen Termine ohne je
-    // hier vorbeizukommen).
-    const result = withTx(db.get(), () => {
-      const ownedIds = db.get().prepare(`
-      SELECT id FROM calendar_events
-      WHERE id = ? OR recurrence_parent_id = ?
-    `).all(id, id).map((row: any) => Number(row.id));
-      if (ownedIds.length) {
-        const ownedList = sqlInList(ownedIds);
-        db.get().prepare(`
-        DELETE FROM reminders
-        WHERE entity_type = 'event'
-          AND entity_id IN (${ownedList.sql})
-      `).run(ownedList.param);
-      }
-      return db.get().prepare('DELETE FROM calendar_events WHERE id = ?').run(id);
+    const id = pathId(req);
+    return runDeletion(res, (cloneOptions) => {
+      const event = loadVisibleEvent(id, req);
+      if (!event) throw new RefusedAfterUploadError(sendEventGone);
+      if (!mayEditEventNow(req, event)) throw new RefusedAfterUploadError(sendNotOwner);
+      if (event.recurrence_parent_id != null) throw linkedOccurrenceRefusal(event, req);
+      return withTx(db.get(), () => {
+        const queued = queueEventDeletion(db.get(), event);
+        // The changed occurrences lie in the same object at the provider and go
+        // with it; left here they would stay on screen until the next sync.
+        if (queued) deletePermittedRows(occurrencesInObjectOf(db.get(), event), req, cloneOptions);
+        if (!deleteEventWithOccurrences(db.get(), event, getUserId(req), cloneOptions)) {
+          throw new RefusedAfterUploadError(sendEventGone);
+        }
+        return queued;
+      });
+    }, (queued) => {
+      res.status(204).end();
+      if (queued) pushDeletion();
     });
-    if (result.changes === 0) return sendEventGone(res);
-
-    res.status(204).end();
-
-    // Bewusst nach der Antwort: der Provider-Aufruf darf das lokale Löschen weder
-    // verzögern noch scheitern lassen. Schlägt er fehl, bleibt der Tombstone
-    // liegen und der nächste Sync-Lauf holt die Löschung nach.
-    if (queued) {
-      flushOutbound()
-        .catch((err) => log.warn('Löschung vorgemerkt, Sofortversuch fehlgeschlagen:', err.message));
-    }
   });
 }

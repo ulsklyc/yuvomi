@@ -50,7 +50,7 @@ globalThis.__renderUserMultiSelect = echterPicker.renderUserMultiSelect;
 globalThis.__getSelectedUserIds = echterPicker.getSelectedUserIds;
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { __test: detail } = await import('../public/components/task-detail.ts');
+const { taskDetailInternals: detail } = await import('./task-detail-internals.js');
 
 const MITGLIEDER = [
   { id: 1, display_name: 'Anna', avatar_color: '#FF3B30' },
@@ -456,18 +456,20 @@ test('ein unbekannter Modusname bleibt ohne Zeile, statt zu raten', () => {
   assert.equal(row.value, '');
 });
 
-test('die Rotationszeile steht direkt unter der Wiederholungszeile der Leseansicht', async () => {
+test('die Rotationszeile steht direkt unter der Wiederholungszeile der Leseansicht', () => {
   // Die Reihenfolge ist die Aussage: Rotation ohne Wiederholung waere ein
-  // Modus ins Leere. Gemessen an der Auslieferung selbst, nicht an einem
-  // Nachbau - faellt die recurrenceRow-Zeile weg, faellt die Reihenfolge mit.
-  const quelle = (await import('node:fs')).readFileSync(
-    new URL('../public/components/task-detail.ts', import.meta.url), 'utf8',
-  );
-  const rows = quelle.slice(quelle.indexOf('function renderTaskDetail'));
-  assert.ok(
-    rows.indexOf('recurrenceRow(') < rows.indexOf('rotationDetailRow('),
-    'die Rotationszeile muss AUF die Wiederholungszeile folgen, nicht vor ihr stehen',
-  );
+  // Modus ins Leere. Zwischen beiden steht nur der Hinweis auf eine fremde
+  // Serie, und der ist ohne Inhalt keine Zeile.
+  const g = /** @type {any} */ (globalThis);
+  g.__recurrenceRow = () => ({ label: 'recurrence', value: 'weekly' });
+  try {
+    const rows = detail.renderTaskDetail(/** @type {any} */ ({ id: 7, title: 'A', status: 'open', recurrence_rule: 'FREQ=WEEKLY', rotation_mode: 'round_robin', rotation_pool: [1, 2] }),
+      [], /** @type {any} */ ({ ...LESEKONTEXT, categories: [], onChanged() {} }));
+    const labels = rows.filter((row) => row && 'value' in row && row.value).map((row) => /** @type {any} */ (row).label);
+    assert.equal(labels.indexOf('tasks.rotationLabel'), labels.indexOf('recurrence') + 1, labels.join(', '));
+  } finally {
+    delete g.__recurrenceRow;
+  }
 });
 
 // --------------------------------------------------------

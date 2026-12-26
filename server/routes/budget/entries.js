@@ -11,6 +11,9 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, oneOf, date as validateDate, num, rrule, MAX_TITLE, MONTH_RE } from '../../api/formats.ts';
 import { normalizeBudgetVisibility, BUDGET_MASKED_CATEGORY } from '../../authorize/index.ts';
+import { resolveExportRange } from './ranges.js';
+import { budgetPeriod, budgetPeriodDays, budgetMonthOf, budgetPeriodCalendarMonths } from '../../../public/shared/budget-period.ts';
+import { budgetMonthStart } from '../../services/budget-month-start.js';
 import { todayKey } from '../../utils/timezone.js';
 import { foldSearchText } from '../../services/search.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
@@ -18,7 +21,7 @@ import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRef
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
 import {
   budgetFilter, expectedSubscriptionFilter, budgetCategoryExpr, budgetChartCategorySql, maskEntries, getBudgetMode, mayEdit, bookedOnly,
-  DATE_RE, thisMonthLocalKey, cents,
+  DATE_RE, budgetToday, cents,
   generateRecurringInstances, RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT,
   normalizeIntervalCount, effectiveMonthly, occurrencesPerYear,
   validCategoryKeys, defaultCategory, validateSubcategory, validateAccountRef, transferCurrenciesMatch, isArchivedBudgetAccount, transferAmountFitsCurrency,
@@ -68,7 +71,7 @@ function intervalCountCheck(value) {
  * GET /api/v1/budget/summary
  * Monatsübersicht: Einnahmen, Ausgaben, Saldo, Aufschlüsselung nach Kategorie.
  * Query: ?month=YYYY-MM  (default: aktueller Monat), optional &account_id=
- * Response: { data: { month, income, expenses, balance, byCategory: [], transfers, transfers_in? } }
+ * Response: { data: { month, period: { from, to }, income, expenses, balance, byCategory: [], transfers, transfers_in? } }
  *
  * `account_id` grenzt alle Summen auf ein Konto ein, wie die Liste
  * (Re-Critique 2026-10-17): mit gefiltertem Hauptbuch blieben Saldo und
@@ -84,13 +87,13 @@ router.get('/summary', validateRequest(), (req, res) => {
   // Zeitraum, ohne dass jemand etwas anders gemacht haette
   // (dieselbe Familie wie die Tagesschluessel-Falle; die Datei importiert
   // `todayKey` fuer genau diese Frage schon, nur nicht hier).
-  const month = req.query.month || todayKey(db.get()).slice(0, 7);
+  const startDay = budgetMonthStart(db.get());
+  const month = req.query.month || budgetMonthOf(todayKey(db.get()), startDay);
 
   if (!MONTH_RE.test(month))
     return res.status(400).json({ error: 'month must be in YYYY-MM format.', code: 400 });
 
-  const from = `${month}-01`;
-  const to   = `${month}-31`;
+  const { from, to } = budgetPeriod(month, startDay);
 
   // Sichtbarkeit/Scope (#476/#505): dieselbe Filterung wie die Eintragsliste,
   // damit Summen private Fremd-Einträge nicht mit einrechnen.
@@ -166,6 +169,8 @@ router.get('/summary', validateRequest(), (req, res) => {
   res.json({
     data: {
       month,
+      // The days summed (#2063): the page shows these, not its own reckoning.
+      period: budgetPeriodDays(month, startDay),
       income:     totals.income   || 0,
       expenses:   totals.expenses || 0,
       balance:    totals.balance  || 0,
@@ -191,27 +196,18 @@ router.get('/summary', validateRequest(), (req, res) => {
 });
 
 /**
- * Leitet Zeitraum aus from/to oder month ab.
- * @param {object} query - { from?, to?, month? }
- * @returns {object} { from: YYYY-MM-DD, to: YYYY-MM-DD }
- */
-export function resolveExportRange({ from, to, month }) {
-  if (DATE_RE.test(from || '') && DATE_RE.test(to || '')) return { from, to };
-  const m = MONTH_RE.test(month || '') ? month : thisMonthLocalKey();
-  return { from: `${m}-01`, to: `${m}-31` };
-}
-
-/**
  * GET /api/v1/budget/export
  * Monatseinträge als CSV-Download.
  * Query: ?month=YYYY-MM or ?from=YYYY-MM-DD&to=YYYY-MM-DD
  * Response: text/csv
  */
 router.get('/export', validateRequest(), (req, res) => {
-  const { from, to } = resolveExportRange(req.query);
+  const startDay = budgetMonthStart(db.get());
+  const today = budgetToday(db.get(), startDay);
+  const { from, to } = resolveExportRange(req.query, startDay, today);
   const filename = (DATE_RE.test(req.query.from || '') && DATE_RE.test(req.query.to || ''))
     ? `budget-${from}_${to}.csv`
-    : `budget-${req.query.month || thisMonthLocalKey()}.csv`;
+    : `budget-${req.query.month || budgetMonthOf(today, startDay)}.csv`;
   const filter = budgetFilter(req, 'b');
   // Der Export ist ein Lesepfad wie jeder andere: fremde 'shared_amount'-
   // Eintraege muessen auch hier ihren Betrag beitragen, ohne ihren Zweck zu
@@ -301,16 +297,19 @@ router.get('/', validateRequest(), (req, res) => {
   // darueber. Beide Vorgaben muessen denselben Monat nennen: die Liste und
   // die Zusammenfassung darueber stehen auf einer Seite, und zwei Stunden
   // im Monat zeigten sie verschiedene Zeitraeume.
-  const month = req.query.month || todayKey(db.get()).slice(0, 7);
+  const startDay = budgetMonthStart(db.get());
+  const month = req.query.month || budgetMonthOf(todayKey(db.get()), startDay);
   const loanId = req.query.loan_id ? parseInt(req.query.loan_id, 10) : null;
 
   if (!loanId && !MONTH_RE.test(month))
     return res.status(400).json({ error: 'month must be in YYYY-MM format.', code: 400 });
 
-  if (!loanId) generateRecurringInstances(db.get(), month);
+  // A drilldown into a loan has no period. Otherwise the series are laid out for
+  // every calendar month the budget month touches.
+  if (!loanId) {
+    for (const key of budgetPeriodCalendarMonths(month, startDay)) generateRecurringInstances(db.get(), key);
+  }
 
-  const from   = `${month}-01`;
-  const to     = `${month}-31`;
   let sql      = `
     SELECT b.*, u.display_name AS creator_name,
            (SELECT account_id FROM budget_entries WHERE id = b.transfer_entry_id) AS transfer_account_id,
@@ -334,7 +333,8 @@ router.get('/', validateRequest(), (req, res) => {
     params.push(loanId);
   } else {
     sql += ' WHERE b.date BETWEEN ? AND ?';
-    params.push(from, to);
+    const period = budgetPeriod(month, startDay);
+    params.push(period.from, period.to);
   }
 
   // GEFILTERT WIRD AUF DIE MASKIERTE KATEGORIE (#659), nicht auf die Spalte.
@@ -387,6 +387,7 @@ router.get('/', validateRequest(), (req, res) => {
     && parseInt(req.query.account_id, 10) > 0;
   let expectedOmitted = false;
   if (!loanId) {
+    const { from, to } = budgetPeriod(month, startDay);
     const expected = expectedSubscriptionEntries(db.get(), {
       from, to, filter: expectedSubscriptionFilter(req),
       accountId: accountFiltered ? parseInt(req.query.account_id, 10) : null,
@@ -582,19 +583,18 @@ router.post('/', validateRequest(), (req, res) => {
 
 /**
  * Die Unterkategorie nach einer Serien-Aenderung; null: sie passt nicht zur
- * Kategorie. Beim Neustart gilt dieselbe Pruefung wie an PUT /:id (#3493), an der
- * laufenden Serie behaelt eine unpassende Angabe die gespeicherte.
+ * Kategorie. Dieselbe Pruefung wie an PUT /:id, beim Neustart (#3493) wie an
+ * der laufenden Serie (#3558): eine Kategorie- oder Unterkategorie-Angabe
+ * prueft das Paar neu, statt eine unpassende still an der gespeicherten
+ * Angabe vorbeizulassen.
  * @param {{ category: string, subcategory: string }} base
  * @param {{ category?: string|null, subcategory?: string|null }} body
- * @param {boolean} resumed
  * @returns {string|null}
  */
-function seriesSubcategory(base, { category, subcategory }, resumed) {
-  if (subcategory === undefined && (category === undefined || !resumed)) return base.subcategory;
+function seriesSubcategory(base, { category, subcategory }) {
+  if (subcategory === undefined && category === undefined) return base.subcategory;
   const next = category ?? base.category;
-  return resumed
-    ? validateSubcategory(next, subcategory ?? base.subcategory)
-    : validateSubcategory(next, subcategory) ?? base.subcategory;
+  return validateSubcategory(next, subcategory ?? base.subcategory);
 }
 
 /**
@@ -709,7 +709,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   // Eine beendete Serie, die hier wieder laufen soll, hat ihr Raster noch (#3493).
   const resumed = finalRecurring && !series ? endedGrid(db.get(), parent) : null;
   const finalCategory = category ?? base.category;
-  const finalSubcat   = seriesSubcategory(base, req.body, Boolean(resumed));
+  const finalSubcat   = seriesSubcategory(base, req.body);
   if (finalSubcat === null) return refuse(res, [refusal('entry_subcategory_invalid', 'Invalid subcategory.')]);
   const finalInterval  = req.body.recurrence_interval !== undefined
     ? req.body.recurrence_interval

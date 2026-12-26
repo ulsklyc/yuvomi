@@ -66,6 +66,8 @@ interface PlansCtx {
   expenseCategories: BudgetCategoryOption[];
   categoryColor?: (category: string) => string | null;
   categoryTexture?: (category: string) => string | null;
+  /** The days the answer covers (#2063). */
+  onPeriod?: (period: { from: string; to: string }) => void;
 }
 
 interface PlansView {
@@ -113,6 +115,7 @@ async function load(): Promise<void> {
     const res = await api.get(`/budget/plans?month=${view.month}${scope}`);
     view.data = res.data;
     view.error = false;
+    if (res.data?.period) view.ctx?.onPeriod?.(res.data.period);
   } catch (err) {
     console.error('[Budget] plans load error:', err);
     view.data = null;

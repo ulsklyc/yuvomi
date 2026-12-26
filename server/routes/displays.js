@@ -38,6 +38,7 @@ import {
   displayCookieOptions,
   issuePairingCode,
   listDisplayDevices,
+  pairingCodeIsOpen,
   redeemPairingCode,
   removeRevokedDisplayDevice,
   revokeDisplayDevice,
@@ -110,11 +111,10 @@ pairingRouter.post('/pair', pairingLimiter, validateRequest(), (req, res, /** @t
   // ZERSTOEREN. Zuerst zerstoeren kostet dagegen nichts, was nicht ohnehin weg
   // soll.
   //
-  // DER PREIS, offen benannt: auch ein FALSCH eingetippter Code meldet die
-  // Sitzung ab. Auf dem Tablett ist das kein Verlust - wer dort koppelt, will
-  // die Sitzung ohnehin loswerden, und die Seite fuehrt danach zur Anmeldung
-  // zurueck. Fremdauslösung scheidet aus: das Sitzungscookie ist `sameSite:
-  // lax`, ein Formular von aussen schickt es gar nicht erst mit.
+  // GEFRAGT WIRD DER CODE VORHER, ohne ihn zu verbrauchen: ein falscher Code
+  // beendet keine Sitzung und raeumt kein Cookie ab. Sonst koennte eine fremde
+  // Seite mit einem Formular abmelden - das Sitzungscookie schickt der Browser
+  // dabei nicht mit, das Loeschen in der Antwort nimmt er aber an.
   //
   // EIN UNERWARTETER FEHLER GEHT PER next() AN DEN ZENTRALEN HANDLER (#2810),
   // NICHT PER throw: `redeem` laeuft auch im Callback des Session-Stores, und
@@ -137,6 +137,9 @@ pairingRouter.post('/pair', pairingLimiter, validateRequest(), (req, res, /** @t
     }
   };
 
+  if (!pairingCodeIsOpen(db.get(), req.body?.code)) {
+    return res.status(400).json({ error: 'This pairing code is not valid.', code: 400 });
+  }
   if (typeof req.session?.destroy !== 'function') return redeem();
   return req.session.destroy((err) => {
     // Ein Store, der nicht loeschen kann, darf hier NICHT durchwinken: der
