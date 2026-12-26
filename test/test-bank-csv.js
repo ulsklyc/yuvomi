@@ -104,6 +104,10 @@ test('a reversal in a debit or credit column goes the other way; a column signed
   };
   assert.deepEqual(pair('2026-01-01;Bakery;5,00;\n2026-01-02;refund;-2,00;\n2026-01-03;Wage;;7,50\n2026-01-04;taken back;;-1,00\n'), [-5, 2, 7.5, -1]);
   assert.deepEqual(pair('2026-01-01;Bakery;-5,00;\n2026-01-02;Grocer;-2,00;\n2026-01-03;Wage;;7,50\n'), [-5, -2, 7.5]);
+  // One value with the other sign turns itself, not the column.
+  assert.deepEqual(pair('2026-01-01;Bakery;-5,00;\n2026-01-02;Grocer;-2,00;\n2026-01-03;refund;2,00;\n2026-01-04;Wage;;7,50\n'), [-5, -2, 2, 7.5]);
+  // Nor does a total below the table, which is no booking.
+  assert.deepEqual(pair('2026-01-01;Bakery;-5,00;\n;Total;5,00;7,50\n;Total;5,00;7,50\n'), [-5]);
   // A card statement in one column: purchases without a sign, the payment with a minus.
   const card = readTable('Date;Text;Amount\n2026-01-01;a;3,50\n2026-01-02;payment;-200,00\n');
   assert.deepEqual(mapRows(card, assignColumn(card, guessMapping(card), 'debit', 2), none).rows.map((r) => r.amount), [-3.5, 200]);
@@ -302,17 +306,20 @@ const LAYOUTS = /** @type {Record<string, { header: string, cells: (cents: numbe
   signed: { header: 'Betrag', cells: (c, w) => [w(c)], pick: [['amount', 2]] },
   balance: { header: 'Betrag;Saldo', cells: (c, w) => [w(c), w(-c)], pick: [['amount', 2]] },
   pair: { header: 'Soll;Haben', cells: (c, w) => (c < 0 ? [w(-c), ''] : ['', w(c)]), pick: [['debit', 2], ['credit', 3]] },
+  // Money back in the debit column itself.
+  reversals: { header: 'Soll;Haben', cells: (c, w) => [w(-c), ''], pick: [['debit', 2], ['credit', 3]] },
+  signedReversals: { header: 'Soll;Haben', cells: (c, w) => [w(c), ''], pick: [['debit', 2], ['credit', 3]] },
   signedPair: { header: 'Soll;Haben', cells: (c, w) => (c < 0 ? [w(c), ''] : ['', w(c)]), pick: [['debit', 2], ['credit', 3]] },
   card: { header: 'Betrag', cells: (c, w) => [w(-c)], pick: [['debit', 2]] },
 });
 
 test('property: every layout is asked for its amount, and the picked columns keep spending apart from income', () => {
   const read = Object.fromEntries(Object.keys(LAYOUTS).map((name) => [name, 0]));
-  forSeeds(500, (g) => {
+  forSeeds(700, (g) => {
     const name = g.pick(Object.keys(LAYOUTS));
     const { header, cells, pick } = LAYOUTS[name];
-    // The first movement is spending: a card statement of nothing but payments says nothing about its sign.
-    const expected = Array.from({ length: g.int(1, 8) }, (_, i) => (i && !g.int(0, 3) ? 1 : -1) * g.int(1, 9999999));
+    // Spending is the majority: a column of mostly reversals says nothing about its usual sign.
+    const expected = Array.from({ length: g.int(1, 8) }, (_, i) => (i % 4 === 3 && g.int(0, 1) ? 1 : -1) * g.int(1, 9999999));
     const lines = expected.map((cents, i) => ['2026-01-13', `Shop number ${i}`, ...cells(cents, (c) => written(c, ',', g))].join(';'));
     const table = readTable(`Datum;Text;${header}\n${lines.join('\n')}\n`);
     let mapping = guessMapping(table);

@@ -349,13 +349,19 @@ export function missingChoices(m: Mapping): Array<'date' | 'amount' | 'title' | 
 }
 
 /**
- * A debit column takes money out and a credit column puts it in. A column that
- * is negative throughout only repeats its side as a sign; in one that holds
- * unsigned amounts too, a minus is a reversal and goes the other way.
+ * A debit column takes money out and a credit column puts it in, whichever sign
+ * the file writes there. The sign most of its bookings carry is the usual one; a
+ * value with the other sign is a reversal and goes the other way. Rows without a
+ * date (a total below the table) have no say.
  */
-function columnSide(table: CsvTable, index: number | null, decimal: Decimal, side: 1 | -1): (cents: number) => number {
-  const reversals = index !== null && column(table, index).some((v) => (parseAmount(v, decimal) ?? 0) > 0);
-  return (cents) => side * (reversals ? cents : Math.abs(cents));
+function columnSide(table: CsvTable, m: Mapping, index: number | null, side: 1 | -1): (cents: number) => number {
+  let balance = 0;
+  for (const { cells } of index === null ? [] : table.records) {
+    if (parseDate((cells[m.date ?? -1] ?? '').trim(), m.dateFormat as DateFormat)) balance += Math.sign(parseAmount(cells[index!] ?? '', m.decimal as Decimal) ?? 0);
+  }
+  const usual = balance < 0 ? -1 : 1;
+  // As many of one as of the other: amounts without a sign are the common way to write a column.
+  return (cents) => side * usual * cents;
 }
 
 function rowCents(cells: string[], m: Mapping, out: (cents: number) => number, into: (cents: number) => number): number | null {
@@ -385,8 +391,8 @@ export function mapRows(
   const failed: FailedRow[] = [];
   const own = isOwnExport(table.header);
   const width = table.header.length;
-  const out = columnSide(table, m.debit, m.decimal as Decimal, -1);
-  const into = columnSide(table, m.credit, m.decimal as Decimal, 1);
+  const out = columnSide(table, m, m.debit, -1);
+  const into = columnSide(table, m, m.credit, 1);
   for (const { line, cells } of table.records) {
     const text = (index: number | null) => (index === null ? '' : (cells[index] ?? '').trim());
     // The export puts a quote before text a spreadsheet would run; take it off again.
