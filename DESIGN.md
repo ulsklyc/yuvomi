@@ -5722,9 +5722,11 @@ Angabe braeuchte einen zweiten Timer, nur damit sie sich selbst aktuell haelt.
   Grund nur noch fuer die Tinte darauf.
 - **Do** den Rang eines Blocks ueber Radius und Elevation setzen, nie ueber Material
   (Rang-Regel); der wichtigste Block einer Seite darf nicht der leiseste sein.
-- **Do** einer Karte mit Fusszeile den Koerper strecken und die Fusszeile verankern
-  (`flex: 1` plus `margin-block-start: auto`), damit Ueberschuss zwischen Inhalt und
-  Abschluss faellt statt dahinter.
+- **Do** einer Kachel mit Fusszeile, die im Raster ein Loch schliesst und dadurch hoeher ist als
+  ihr Inhalt, den Koerper strecken und die Fusszeile verankern (`flex: 1` plus
+  `margin-block-start: auto`), damit der Rest zwischen Inhalt und Abschluss faellt statt dahinter
+  (Belohnungen ausgenommen, ihre Freigaben folgen dem Inhalt). In jeder anderen Kachel schliesst
+  die Fusszeile an die letzte Zeile an (Fusszeilen-Regel).
 - **Do** eine Spaltenzahl, die von der Breite eines BAUSTEINS abhaengt, per `@container`
   fragen - und den `container` am VORFAHREN deklarieren, nie am fragenden Element.
 - **Do** die Kennzahl einer Karte gestapelt setzen (kleines Label darueber, Zahl in Title 1
