@@ -481,3 +481,38 @@ test('ein Termin ohne Titel, der vor seinem Beginn endet, nennt beide Fehler auf
   }
   assert.deepEqual(marks, ['modal-title', 'modal-end-date']);
 });
+
+for (const mode of /** @type {const} */ (['create', 'edit'])) {
+  for (const allDay of [false, true]) {
+    test(`an empty start is marked at the field the form shows and nothing is sent (#3714): ${mode}, ${allDay ? 'all-day' : 'timed'}`, async () => {
+      const event = mode === 'edit' ? asEvent(row(insertEvent(allDay
+        ? { title: 'Trip', start: '2026-10-14', end: '2026-10-15', allDay: true, source: 'local' }
+        : { title: 'Dentist', start: '2026-10-14T09:00', end: '2026-10-14T10:00', source: 'local' }))) : null;
+      const panel = openDialog(event, event ? null : /** @type {any} */ ({ date: '2026-10-14', time: '09:00' }));
+      panel.querySelector('#modal-title').value = 'Dentist';
+      panel.querySelector('#modal-allday').checked = allDay;
+      const shown = allDay ? 'modal-allday-start' : 'modal-start-date';
+      const hidden = allDay ? 'modal-start-date' : 'modal-allday-start';
+      panel.querySelector(`#${shown}`).value = '';
+      assert.ok(panel.querySelector(`#${hidden}`).value, 'the field of the other form still holds a date');
+      /** @type {string[]} */
+      const marks = [];
+      /** @type {string[]} */
+      const sent = [];
+      const g = /** @type {any} */ (globalThis);
+      g.__apiStub = Object.fromEntries(['get', 'post', 'put', 'patch', 'delete'].map((m) => [m, async (/** @type {string} */ path) => {
+        sent.push(`${m} ${path}`);
+        return { data: null };
+      }]));
+      g.__rruleValues = { recurrence_rule: null, valid_until: true };
+      g.__reportFieldError = (/** @type {FakeEl} */ input) => marks.push(String(input.id));
+      try {
+        await calendar.saveEvent(/** @type {any} */ (panel), mode, event, [], null);
+      } finally {
+        delete g.__apiStub; delete g.__rruleValues; delete g.__reportFieldError;
+      }
+      assert.deepEqual(marks, [shown], 'one message, at the empty field');
+      assert.deepEqual(sent, [], 'nothing went to the server');
+    });
+  }
+}
