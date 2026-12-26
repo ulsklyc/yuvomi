@@ -4,12 +4,12 @@
  *          question is a dialog and opens, opening closes the one before; Escape, the back gesture, the
  *          swipe and a parked dialog that comes back close as well. They stay in one file, so there is
  *          neither an import cycle nor a pointer set at run time. What does not call back lives beside it.
- * Dependencies: the other parts of components/modal/ (none of them imports this file but questions.ts and test-hooks.ts).
+ * Dependencies: the other parts of components/modal/ (none of them imports this file but questions.ts).
  */
 import { focusRestoreTarget, focusWithFallback, forgetRestore, holdRestore, rememberFocus, type FocusMemo } from '/components/dialog-focus.ts';
 import { _wireAdvancedReveal } from './advanced-section.ts';
 import { wireConfirmation } from './confirm-answer.ts';
-import { armPointerDeadTime } from './dead-time.ts';
+import { armPointerDeadTime, isPointerActivation } from './dead-time.ts';
 import { _snapshotNow, isFormDirty } from './dirty.ts';
 import { _dockOverlay, _takeDockIntent } from './dock.ts';
 import { _focusInitialUnlessClaimed, resolveInitialFocus, trapFocus } from './focus-trap.ts';
@@ -236,22 +236,33 @@ export function openModal({
   // darunter zu wechseln (#871).
   _syncOverlayRegistration();
 
-  // Overlay-Click schließt Modal
+  // Overlay-Click schließt Modal - wenn auch der Druck dort begann (#3636). Drinnen gedrueckt und
+  // draussen losgelassen (Text markieren) meldet der Browser denselben Klick auf das Overlay.
+  let pressedBackdrop = false;
+  modal.overlay.addEventListener('mousedown', (e) => { pressedBackdrop = e.target === modal.overlay; });
+  // Umgekehrt ebenso: draussen gedrueckt und drinnen losgelassen ist ein Klick auf das Overlay.
+  modal.overlay.addEventListener('mouseup', (e) => { if (e.target !== modal.overlay) pressedBackdrop = false; });
   modal.overlay.addEventListener('click', (e) => {
-    if (e.target === modal.overlay) closeModal();
+    const meant = pressedBackdrop || !isPointerActivation(e);
+    pressedBackdrop = false;
+    if (meant && e.target === modal.overlay) closeModal();
   });
 
-  // iOS PWA: touchend als Fallback
+  // iOS PWA: touchend als Fallback. Der Klick desselben Tipps kommt erst danach,
+  // wenn der Dialog schon offen fuer Zeiger ist - er traefe die Seite dahinter
+  // (im Kalender: einen anderen Tag, #3574). preventDefault nimmt ihn weg.
   modal.overlay.addEventListener('touchend', (e) => {
-    if (e.target === modal.overlay) closeModal();
-  }, { passive: true });
+    if (e.target !== modal.overlay) return;
+    if (e.cancelable) e.preventDefault();
+    closeModal();
+  }, { passive: false });
 
   // Close-Buttons: Header-X und jedes Footer-„Abbrechen" mit data-action="close-modal"
   // (kanonische Abbrechen-API der Modal-Fußzeilen, laeuft durch den Dirty-Guard).
   //
   // DELEGIERT, NICHT JE KNOTEN GEBUNDEN: Ein querySelectorAll erreicht nur, was
   // beim Öffnen schon im DOM steht. Der Bearbeiten-Pfad der Detailansicht baut
-  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view.ts,
+  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view/form-switch.ts,
   // switchToForm → edit.mount), und dessen „Abbrechen" bekam deshalb nie einen
   // Listener - der Klick tat sichtbar nichts (#738). Betroffen war jedes Modul
   // mit Leseansicht: Aufgaben, Einkauf, Vorrat, Haushalt, Rezepte.

@@ -303,7 +303,8 @@ test('jede Geometrie: im Bild, und keine Bedienleiste verdeckt, wo es eine freie
  */
 const DIALOG_REGISTRY = {
   'public/components/modal/dialog.ts': [{ panel: ['modal-panel__header'] }],
-  'public/components/detail-view.ts': [{ panel: ['modal-panel__footer'], via: 'detailFooterEl(' }],
+  // Der Fuss kommt aus detail-view/footer.ts; dass er im Popover die Klasse traegt, misst test:detail-view-browser.
+  'public/components/detail-view/popover.ts': [{ none: true, why: 'Leseansicht am Ausloeser: der Fuss (modal-panel__footer) kommt fertig aus detail-view/footer.ts' }],
   'public/components/document-attach.ts': [{ bars: ['doc-attach-picker__header', 'doc-attach-picker__footer'] }],
   'public/components/datepicker/index.ts': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
   'public/pages/budget/dialogs/entry-form.ts': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],

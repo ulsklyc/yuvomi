@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------ */
 
-@layer legacy {
+@layer components {
 /* Avatar-Stack (Mehrfach-Zuweisung Anzeige)                           */
 /* ------------------------------------------------------------------ */
 
@@ -176,4 +176,4 @@
   align-items: center;
   flex-shrink: 0;
 }
-} /* @layer legacy */
+} /* @layer components */

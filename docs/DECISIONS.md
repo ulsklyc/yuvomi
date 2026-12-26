@@ -1180,7 +1180,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
   `renderOverview()` puts the grid in `#schedule-week-scroll` (`.page-scrollport`), every other
   tab scrolls in `.schedule-content.page-scrollport`. `public/styles/schedule.css` caps
   `.schedule-page` (`overflow: hidden`), so the shell's collapsing head runs in its "inner list"
-  architecture (`public/utils/ux.js`). On a phone the tools are the last head row, under the tabs:
+  architecture (`public/utils/collapsing-header.ts`). On a phone the tools are the last head row, under the tabs:
   next to the large title the name kept 125 of 184px, and above the tabs they would have moved the
   tabs on every switch to a tab without tools.
 - `scrollGridToNow()` in `public/utils/time-grid.ts` aligns both grids to the current hour, from
@@ -1324,8 +1324,8 @@ rather than the ends. By autumn 2026 the means were in the way: `index.html` car
 `modulepreload` lines, the service worker a hand-kept list of 368 paths that changed in 268 commits
 over 90 days, the server stripped comments at delivery time to keep the transport bearable, and
 the cold start of the calendar loaded 226 files. The architecture review of 7 and 8 November 2026
-([docs/plans/2026-11-08-architecture-roadmap.md](plans/2026-11-08-architecture-roadmap.md),
-decisions 3, 10 and 12) separated the two: a build is a tool, the guarantees are the promise.
+(decisions 3, 10 and 12 of the internal architecture roadmap) separated the two: a build is a tool,
+the guarantees are the promise.
 Measured on the first built release: 0 preload lines, the precache from the manifest, 103 files to
 the calendar's first paint instead of 226, median largest contentful paint on a slow connection
 2.9 s instead of 5.6 s, and no change on screen.
@@ -1391,8 +1391,8 @@ runtime this project does not install; this one is about the runtime it does). T
 script lines and 155 test headers, and type stripping became stable, which lets the build scripts
 and later the server run TypeScript as written. A floor below that would have meant two
 code paths. A floor above it would have dropped the LTS line every NAS image and YunoHost ship
-with. The decision is in the architecture roadmap (decision 1) and in the phase plan
-([docs/plans/2026-11-08-phase-1a-plan.md](plans/2026-11-08-phase-1a-plan.md), section B).
+with. The decision is in the architecture roadmap (decision 1) and in section B of the
+internal phase plan.
 
 ### How to sort the next case
 
@@ -1465,3 +1465,45 @@ design would build on.
 
 A credible design for end-to-end encrypted hosting, with search and reminders solved, discussed
 in a thread of its own. Not a request for a hosted plan, however often it comes.
+
+---
+
+## 23. A budget month may start on payday, and changing that day rewrites nothing
+
+**The household picks one start day (1 to 28, default 1) and every reader of "budget month"
+asks one helper which days `YYYY-MM` covers. Nothing stored depends on the day, so changing it
+recomputes and reverses without loss.**
+
+Discussions #1481 and #2039 asked for a month that runs from payday to payday (#2063).
+
+- **Naming.** A period is named by its start day: with 1 to 15 it carries the month it starts in,
+  with 16 to 28 the month it ends in. #1481 (27 Sep - 26 Oct, "October") and #2039 (6 Oct - 5 Nov,
+  "October") both come out as their threads expect. Naming it after the month that holds most of
+  its days was rejected: from day 16 two periods in a row would both be "March" and every year
+  would skip February. The date range stands next to the name whenever it is not the calendar month.
+- **Recompute, do not keep.** Category limits and the savings goal are one amount per category with
+  no month of their own, so they simply apply to the new periods. Month comparisons and past months
+  are regrouped. A stored history of start days would be a second definition of the month.
+- **The running period turns on the household's day.** Off the calendar month, a request without a
+  month takes the household time zone's day.
+- **Calendar facts stay calendar facts.** Booking dates, a loan's first month and due day and a
+  subscription's payment date are not rewritten; only the month they are listed under changes. The
+  loan contract, the dates of a recurring series, housekeeping, allowances and the monthly subscription
+  budget keep counting calendar months.
+- **A loan without a due day counts in budget months.** It knows a month and no day, so its installment
+  belongs to the budget month of the same name and is booked there: today while that month runs, a day
+  inside it once it is over. Paid ahead of its month it is dated today, like any advance payment.
+- **The server says which days it summed.** `period` in the summary and the plan is what the page shows
+  beside the name, so a page left open across a change of the day never names other days than its figures.
+
+### Where the rule lives
+
+- `public/shared/budget-period.ts`, the only place that turns a month into days, for server and
+  client. `server/services/budget-month-start.js` reads the household's setting
+  (`budget_month_start`, admin only, `server/settings/registry.ts`).
+- `npm run test:budget-month-start`.
+
+### What would reopen it
+
+Households that need closed months frozen as they were after moving the day, or a start day per
+member or per account.

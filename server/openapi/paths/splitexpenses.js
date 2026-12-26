@@ -2,7 +2,7 @@ import { op, idParam, DOCUMENT_LINKS_READ_NOTE, withCaseReasons, withValidationR
 import { MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { CURRENCY_CODES } from '../../../public/shared/currency-codes.ts';
 import {
-  CATEGORIES, FAMILY_ROLES, FREQUENCIES, GROUP_ROLES, GROUP_STATUSES, GROUP_TYPES, MAX_CURSOR_TEXT, MAX_GUEST_EMAIL, MAX_GUEST_NAME,
+  CATEGORIES, FAMILY_ROLES, FREQUENCIES, GROUP_ROLES, GROUP_STATUSES, GROUP_TYPES, MAX_CURSOR_TEXT, MAX_EXCHANGE_SNAPSHOT, SERIES_START_PATTERN, MAX_GUEST_EMAIL, MAX_GUEST_NAME,
   MAX_GUEST_PHONE, MISSED_MODES, SPLIT_METHODS,
 } from '../../services/split-expense-fields.js';
 import { MAX_ATTACHMENTS, MAX_MEMBER_IDS } from '../array-limits.js';
@@ -326,8 +326,8 @@ function expenseProperties({ update = false } = {}) {
     exchange_snapshot: {
       type: ['object', 'null'],
       description: update
-        ? `An object the client wants kept with the expense (exchange rate and source); stored as sent, \`null\` for none. Any other JSON value (\`false\`, \`0\`, \`""\`, a string, a number, an array) is refused since v2.94 (#2810); up to v2.93 it was stored as sent, and \`false\`, \`0\` and \`""\` as none. ${wasReset('cleared the stored one')}`
-        : 'An object the client wants kept with the expense (exchange rate and source); stored as sent. `null` or left out: none. Any other JSON value (`false`, `0`, `""`, a string, a number, an array) is refused since v2.94 (#2810); up to v2.93 it was stored as sent, and `false`, `0` and `""` as none.',
+        ? `An object the client wants kept with the expense (exchange rate and source); stored as sent, at most ${MAX_EXCHANGE_SNAPSHOT} characters as JSON (a larger one already stored may be sent back unchanged), \`null\` for none. Any other JSON value (\`false\`, \`0\`, \`""\`, a string, a number, an array) is refused since v2.94 (#2810); up to v2.93 it was stored as sent, and \`false\`, \`0\` and \`""\` as none. ${wasReset('cleared the stored one')}`
+        : `An object the client wants kept with the expense (exchange rate and source); stored as sent, at most ${MAX_EXCHANGE_SNAPSHOT} characters as JSON. ` + '`null` or left out: none. Any other JSON value (`false`, `0`, `""`, a string, a number, an array) is refused since v2.94 (#2810); up to v2.93 it was stored as sent, and `false`, `0` and `""` as none.',
     },
     payer_id: bodyId(update ? 'Who paid; left out: the stored payer.' : 'Who paid; left out: the caller.'),
     split_method: oneOf(SPLIT_METHODS, update ? `How the amount is split. ${wasReset('split it `equal`')}` : 'How the amount is split; left out: `equal`.'),
@@ -386,7 +386,7 @@ const RECURRING_CREATE = {
     category: oneOf(CATEGORIES, 'The older split-expense category; left out: `general`.'),
     budget_category: BUDGET_CATEGORY,
     frequency: oneOf(FREQUENCIES, 'The rhythm of the series.'),
-    next_run_date: { type: 'string', description: '`YYYY-MM-DD` of the first date; left out or `""`: today in the household time zone.' },
+    next_run_date: { type: 'string', pattern: SERIES_START_PATTERN, description: '`YYYY-MM-DD` of the first date, not before 2000; left out or `""`: today in the household time zone.' },
     missed: MISSED,
   },
 };
@@ -404,7 +404,7 @@ const RECURRING_UPDATE = {
     category: oneOf(CATEGORIES, 'The older split-expense category.'),
     budget_category: BUDGET_CATEGORY,
     frequency: oneOf(FREQUENCIES, 'The rhythm of the recurring expense.'),
-    next_run_date: { type: 'string', description: '`YYYY-MM-DD`.' },
+    next_run_date: { type: 'string', pattern: SERIES_START_PATTERN, description: '`YYYY-MM-DD`, not before 2000.' },
     missed: MISSED,
   },
 };

@@ -20,24 +20,28 @@
  *          - `todayKey()` ist der Tag der Haushaltszone, nicht der des Browsers
  *          - `toLocalDateKey`/`parseLocalDateKey` bleiben ein Paar: der
  *            Round-Trip darf die Zone NICHT sehen, sonst kippt jeder Datums-Key
- *          - der Guard: kein Frontend-Modul leitet einen Kalendertag oder eine
- *            Uhrzeit noch aus den Browser-Gettern eines Instants ab
+ *          - die Verbraucher folgen ihr: die Formatierer aus i18n.ts, Tag und
+ *            Uhrzeit eines Termins, Router und Einstellungsblatt
+ *
+ *        Dass kein Frontend-Modul sich eine zweite Uhr baut, halten die harten
+ *        Lint-Regeln BROWSER-CLOCK und ZONE-FORMATTER
+ *        (scripts/oxlint-rules/browser-clock.mjs). Dass die Gesundheits-Dialoge
+ *        ihr "jetzt" aus der Haushaltszone nehmen, misst test:health-nav.
  *
  *        Die Browser-Zone wird explizit gesetzt. In der UTC-CI faellt kein
  *        Kalendertag um, ein Test ohne Vorgabe waere gruen und blind - dieselbe
  *        Falle wie bei test-household-timezone.js und
  *        test-calendar-timezone-window.js (#824).
- * Ausfuehren: node --test test/test-display-timezone.js
+ * Ausfuehren: npm run test:display-timezone
  */
 process.env.TZ = 'America/Toronto';   // UTC-5/-4: ein Abend-Instant faellt hier auf den Vortag
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { pageSource, routerSource } from './page-files.js';
-import { appSourceAsJs, appSources } from './app-sources.js';
+import { settle, withStage } from './overview-harness/stage.js';
+import { useLivePublic } from './live-public-loader.js';
+
+useLivePublic();
 
 const tz = await import('../public/shared/timezone.ts');
 test('explicit recorded zone retains fold offset and rejects a missing local hour', () => {
@@ -260,211 +264,12 @@ test('unlesbare Werte geben leer zurueck statt zu werfen', () => {
 });
 
 // --------------------------------------------------------
-// Der Guard: keine zweite Uhr im Frontend
+// Die Verbraucher
 // --------------------------------------------------------
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PUBLIC = path.join(HERE, '..', 'public');
-
-/**
- * Kommentarzeilen raus, bevor ein Guard sucht.
- *
- * Ein Guard, der Prosa liest, meldet die Erklaerung, warum etwas erlaubt ist,
- * als Verstoss - genau das ist beim ersten Lauf passiert: der Satz „`timeZone:
- * 'UTC'`: so bleibt die Schreibweise erhalten" schlug an. Bewusst zeilenweise
- * und nicht mit einem Parser: ein Regex ueber `/* … *\/` und `//` muesste
- * Strings verschonen (`'https://…'`), und die Fehlerrichtung waere dann still
- * falsch statt laut.
- */
-function withoutComments(text) {
-  return text.split('\n')
-    .filter((line) => {
-      const trimmed = line.trimStart();
-      return !trimmed.startsWith('//') && !trimmed.startsWith('*') && !trimmed.startsWith('/*');
-    })
-    .join('\n');
-}
-
-const SOURCES = appSources().map((rel) => ({
-  file: path.join(PUBLIC, rel),
-  rel: rel.split('/').join(path.sep),
-  text: readFileSync(path.join(PUBLIC, rel), 'utf8'),
-  // Ohne Typen: ein Parameter `timeZone: string | null` ist kein Formatter.
-  code: withoutComments(appSourceAsJs(rel)),
-}));
-
-test('der Guard sieht ueberhaupt Dateien - sonst waere er gruen und blind', () => {
-  assert.ok(SOURCES.length > 50, `nur ${SOURCES.length} Dateien gefunden`);
-  assert.ok(SOURCES.some((s) => s.rel === 'i18n.ts'));
-  assert.ok(SOURCES.some((s) => s.rel === path.join('pages', 'calendar', 'index.ts')));
-});
-
-/** `const x = new Date(`${key}T00:00:00`)` - ein Datums-Key, zur Browser-Mitternacht gemacht. */
-const KEY_DATE_BINDING = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*new Date\(\s*`\$\{[^`]*\}T00:00(?::00)?`\s*\)/;
-
-test('formatDate/formatTime bekommen keinen Date-Umweg um einen Datums-Key', () => {
-  // `formatDate(new Date(key + 'T00:00:00'))` ist Mitternacht der BROWSER-Zone.
-  // In einer Haushaltszone westlich davon zeigt das den Vortag. Der Key gehoert
-  // direkt hinein - formatDate() kennt die reine Datumsform.
-  const pattern = /format(?:Date|DayMonth|Time)\(\s*new Date\(\s*`\$\{[^`]*\}T00:00:00`/;
-  const offenders = SOURCES.filter((s) => pattern.test(s.code)).map((s) => s.rel);
-  // Derselbe Umweg mit einem Namen dazwischen: `const d = new Date(`${key}T00:00:00`)`
-  // und ein paar Zeilen spaeter `formatDate(d)`. Das Muster darueber sah nur
-  // den Ausdruck IM Aufruf, und so stand der Start-Badge der Aufgaben daneben.
-  for (const s of SOURCES) {
-    const lines = s.code.split('\n');
-    lines.forEach((line, i) => {
-      const bound = KEY_DATE_BINDING.exec(line);
-      if (!bound) return;
-      const window = lines.slice(i, i + 12).join('\n');
-      if (new RegExp(`format(?:Date|DayMonth|Time)\\(\\s*${bound[1]}\\s*[,)]`).test(window)) {
-        offenders.push(`${s.rel}:${i + 1} (${bound[1]})`);
-      }
-    });
-  }
-  assert.deepEqual(offenders, [], 'Datums-Key direkt an formatDate() uebergeben');
-});
-
-test('ausser shared/timezone.ts liest kein Modul eine Uhrzeit aus einem Instant', () => {
-  // Die Formulierung `new Date(irgendwas).getHours()` (oder getDate/getFullYear)
-  // ist die Browser-Uhr - genau die sechste Uhr, die Teil 3 abgeschafft hat.
-  // Erlaubt bleibt sie auf einem Date, das aus lokalen Kalenderfeldern gebaut
-  // wurde (`new Date(y, m, d)`), denn das IST Browser-Wanduhrzeit.
-  const pattern = /new Date\(\s*(?:[A-Za-z_$][\w$.?[\]]*|`[^`]*`|'[^']*'|"[^"]*")\s*\)\s*\.\s*get(?:Hours|Minutes|Date|FullYear|Month|Day)\(/;
-  const allowed = new Set([
-    path.join('shared', 'timezone.ts'),
-    path.join('shared', 'date.js'),        // parseLocalDateKey: Browser-Wanduhr ist dort die Absicht
-  ]);
-  const offenders = SOURCES
-    .filter((s) => !allowed.has(s.rel) && pattern.test(s.code))
-    .map((s) => s.rel);
-  assert.deepEqual(offenders, [], 'Uhrzeit/Tag aus der Browser-Zone eines Instants abgeleitet');
-});
-
-/* DIE UHR STEHT AUCH DANN DA, WENN SIE EINEN NAMEN HAT.
- *
- * Der Guard darueber trifft `new Date(x).getHours()` - die Getter direkt am
- * Ausdruck. Die haeufigere Schreibweise ist aber
- *
- *     const now = new Date();
- *     now.getFullYear()
- *
- * und die sah er nicht. Sieben Stellen standen so im Baum, darunter beide
- * Faelligkeits-Beschriftungen (#851): eine Aufgabe konnte im Aufgabenmodul unter
- * „Morgen" stehen und „Heute faellig" heissen, weil die Gruppierung daneben
- * laengst `todayKey()` fragte. Der Guard war gruen und blind.
- *
- * Gesucht wird deshalb der ARGUMENTLOSE `new Date()` - das ist "jetzt", also
- * eine Frage an die Uhr, und die hat genau eine Antwort: `nowFields()` bzw.
- * `todayKey()`. `new Date(wert)` bleibt unberuehrt; einen gespeicherten Wert zu
- * lesen ist etwas anderes als die Uhr zu fragen.
- *
- * `getSeconds`/`getMilliseconds` stehen NICHT im Muster: sie sind in jeder Zone
- * dieselben. Wer sie liest, misst eine Dauer und fragt keinen Kalender - der
- * Minutentakt der Uhr-Kachel etwa. `getMinutes` dagegen steht drin, denn es gibt
- * Zonen mit halben und viertel Stunden (Indien +05:30, Nepal +05:45).
- *
- * Ohne Ausnahmeliste, mit einer Ausnahme, die keine ist:
- *   - shared/timezone.ts beantwortet die Frage, es darf sie stellen.
- * theme-init.js stand bis #2234 auch hier, fuer seine Geraeteuhr beim
- * Nachtthema. Seitdem fragt es /night-hours.js nach der Haushaltszone wie die
- * Wand, und die Ausnahme ist weg.
- */
-test('kein Frontend-Modul baut sich sein eigenes "jetzt" aus der Browser-Uhr', () => {
-  const allowed = new Set([
-    path.join('shared', 'timezone.ts'),
-  ]);
-
-  const offenders = [];
-  for (const s of SOURCES) {
-    if (allowed.has(s.rel)) continue;
-    const lines = s.code.split('\n');
-    lines.forEach((line, i) => {
-      // `new Date()` ohne Argument, einer Bindung zugewiesen oder direkt gelesen.
-      const bound = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*new Date\(\s*\)/.exec(line);
-      if (bound) {
-        const window = lines.slice(i, i + 12).join('\n');
-        // Auch die SETTER: `today.setHours(0, 0, 0, 0)` macht aus "jetzt" die
-        // Mitternacht des Geraets, also "heute" nach der Browser-Uhr - so stand
-        // der Start-Badge der Aufgaben neben dem Guard.
-        const getter = new RegExp(`\\b${bound[1]}\\.[gs]et(?:Hours|Minutes|Date|Day|FullYear|Month)\\(`);
-        if (getter.test(window)) offenders.push(`${s.rel}:${i + 1} (${bound[1]})`);
-        return;
-      }
-      if (/new Date\(\s*\)\s*\.\s*[gs]et(?:Hours|Minutes|Date|Day|FullYear|Month)\(/.test(line)) {
-        offenders.push(`${s.rel}:${i + 1}`);
-      }
-    });
-  }
-
-  assert.deepEqual(offenders, [],
-    'ein "jetzt" aus der Browser-Uhr statt aus der Anzeigezone - `nowFields()` bzw. `todayKey()` fragen');
-});
-
-/* `toDateString()` ist dieselbe Uhr unter anderem Namen.
- *
- * Sie kam beim Aufraeumen der sieben Uhren mit heraus und stand nicht im Muster
- * darueber, weil sie keinen Getter benutzt:
- *
- *     const today = new Date().toDateString();
- *     if (d.toDateString() === today) ...
- *
- * Das ist ein Kalendertagsvergleich in der BROWSER-Zone, und er stand an drei
- * Stellen im Dashboard - einmal fuer „ist dieser Termin heute", einmal fuer die
- * Auswahl der heutigen Termine, einmal im Heute/Morgen-Label. Wer Kalendertage
- * vergleicht, vergleicht Keys: `zonedDateKey()` bzw. `todayKey()`.
- */
-test('kein Frontend-Modul vergleicht Kalendertage ueber toDateString()', () => {
-  const offenders = [];
-  for (const s of SOURCES) {
-    if (s.rel === path.join('shared', 'timezone.ts')) continue;
-    s.code.split('\n').forEach((line, i) => {
-      if (/\.toDateString\(\s*\)/.test(line)) offenders.push(`${s.rel}:${i + 1}`);
-    });
-  }
-  assert.deepEqual(offenders, [],
-    'Kalendertage ueber toDateString() verglichen - das ist die Browser-Zone, `zonedDateKey()`/`todayKey()` nehmen');
-});
-
-test('der Guard erkennt die Schreibweise, an der er vorbeigesehen hat', () => {
-  // Die Gegenprobe zum Guard selbst: er ist auf eine BINDUNG gebaut, und genau
-  // die hat ihm gefehlt. Ein Guard ohne diese Zeile behauptet nur, er koenne es.
-  const bound = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*new Date\(\s*\)/;
-  assert.ok(bound.test('const now = new Date();'));
-  assert.ok(bound.test('  let today = new Date()'));
-  // Ein Wert im Konstruktor ist kein "jetzt".
-  assert.equal(bound.test('const d = new Date(iso);'), false);
-  assert.equal(bound.test('const d = new Date(y, m, 1);'), false);
-  // Der Umweg eines Datums-Keys ueber einen Namen (Start-Badge der Aufgaben).
-  assert.equal(KEY_DATE_BINDING.exec('  const startDay = new Date(`${startDateStr}T00:00:00`);')?.[1], 'startDay');
-  assert.equal(KEY_DATE_BINDING.test('const d = new Date(`${day}T${time}`);'), false,
-    'eine Wanduhrzeit mit Uhrzeit ist kein Datums-Key');
-});
-
-test('shared/timezone.ts ist die einzige Stelle mit einem zonenbehafteten Formatter', () => {
-  // Ein zweiter `Intl.DateTimeFormat` mit eigenem `timeZone` waere eine zweite
-  // Uhr. Erlaubt ist `timeZone: 'UTC'` - das ist keine Zone, sondern die
-  // Zusicherung, NICHT umzurechnen (i18n.js formatiert damit die bereits in der
-  // Anzeigezone berechneten Felder, datepicker.js ein reines Kalenderraster).
-  //
-  // EINE Ausnahme mit Gegenprobe: /night-hours.js (#2234) laeuft als
-  // klassisches Skript vor jedem Modul, fuer das erste Bild der Wand, und kann
-  // shared/timezone.ts nicht importieren. Dass seine Stunde dieselbe ist wie
-  // `nowFields().hour`, haelt der Test direkt darunter.
-  const allowed = new Set([path.join('shared', 'timezone.ts'), 'night-hours.js']);
-  const offenders = [];
-  for (const s of SOURCES) {
-    if (allowed.has(s.rel)) continue;
-    for (const m of s.code.matchAll(/timeZone:\s*([^,\n}]+)/g)) {
-      const value = m[1].trim();
-      if (value !== "'UTC'" && value !== '"UTC"') offenders.push(`${s.rel}: ${value}`);
-    }
-  }
-  assert.deepEqual(offenders, [], 'zweiter zonenbehafteter Formatter neben shared/timezone.ts');
-});
-
 test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () => {
-  // Die Gegenprobe zur Ausnahme oben: die Stunde, nach der die Wand im ersten
+  // Die Gegenprobe zur Ausnahme von ZONE-FORMATTER: das Skript laeuft vor jedem
+  // Modul und kann shared/timezone.ts nicht importieren. Die Stunde, nach der die Wand im ersten
   // Bild abdunkelt, ist die, nach der der Router es danach tut.
   await import('../public/night-hours.js');
   const core = globalThis.yuvomiNightHours;
@@ -485,56 +290,119 @@ test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () =
   assert.equal(core.hourIn(new Date(), 'Not/AZone'), new Date().getHours(), 'unbekannte Zone: Geraeteuhr');
 });
 
-test('i18n.js formatiert ueber zonedFields, nicht ueber die Browser-Getter', () => {
-  const src = SOURCES.find((s) => s.rel === 'i18n.ts').text;
-  assert.match(src, /import \{[^}]*zonedFields[^}]*\} from '\.\/shared\/timezone\.(?:js|ts)'/);
-  // Die drei Formatierer, die vor Teil 3 auf getFullYear/getHours standen.
-  for (const fn of ['formatDateParts', 'formatDayMonth', 'formatTime']) {
-    const body = src.slice(src.indexOf(`function ${fn}(`));
-    const end = body.indexOf('\n}\n');
-    assert.match(body.slice(0, end), /zonedFields\(/, `${fn} geht nicht ueber zonedFields`);
+test('die Formatierer der App zeigen einen Zeitpunkt in der Haushaltszone', async () => {
+  await withPreferences({}, async () => {
+    const { formatDate, formatDayMonth, formatTime } = await import('../public/i18n.ts');
+    const shown = () => [formatDate('2026-08-21T23:30:00Z'), formatDayMonth('2026-08-21T23:30:00Z'), formatTime('2026-08-21T23:30:00Z')];
+    assert.deepEqual(withZone('Asia/Tokyo', shown), ['22.08.2026', '22.08.', '08:30']);
+    assert.deepEqual(withZone('America/Los_Angeles', shown), ['21.08.2026', '21.08.', '16:30']);
+    // Eingetippt ist eingetippt: Wanduhrzeit, Datums-Key und Uhrzeit bleiben stehen.
+    assert.deepEqual(withZone('Asia/Tokyo', () => [formatDate('2026-08-21'), formatTime('2026-08-21T19:00'), formatTime('09:00')]), ['21.08.2026', '19:00', '09:00']);
+  });
+});
+
+test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', async () => {
+  const { localDate, localTime } = await import('../public/pages/calendar/dates.ts');
+  const read = (/** @type {string} */ start) => [localDate(start), localTime(start)];
+  assert.deepEqual(withZone('Asia/Tokyo', () => read('2026-08-21T23:30:00Z')), ['2026-08-22', '08:30']);
+  assert.deepEqual(withZone('America/Los_Angeles', () => read('2026-08-21T23:30:00Z')), ['2026-08-21', '16:30']);
+  assert.deepEqual(withZone('Asia/Tokyo', () => read('2026-08-21T19:00')), ['2026-08-21', '19:00']);
+  assert.deepEqual(withZone('Asia/Tokyo', () => read('2026-08-21')), ['2026-08-21', '00:00'], 'ganztaegig');
+});
+
+/**
+ * Buehne mit der echten Netzschicht: `/preferences` antwortet mit `preferences`,
+ * ein PUT schreibt hinein.
+ * @param {Record<string, unknown>} preferences
+ * @param {(page: any) => Promise<void>} fn
+ */
+async function withPreferences(preferences, fn) {
+  const answer = (/** @type {unknown} */ body) => ({ ok: true, status: 200, headers: { get: () => null, has: () => false }, json: async () => body });
+  await withStage({
+    globals: {
+      Element: class {}, HTMLElement: class {}, customElements: { define() {}, get() {} },
+      // Das Ereignis des Knotens weist sein `target` nicht zu, der Baum der Buehne setzt es.
+      CustomEvent: class { constructor(/** @type {string} */ type, /** @type {object} */ init = {}) { Object.assign(this, { type }, init); } },
+      fetch: async (/** @type {string} */ url, /** @type {{ method?: string, body?: string }} */ init = {}) => {
+        if (String(url).startsWith('/locales/')) return answer({ settings: { hintWithCurrent: 'Zurzeit: {{value}}.' } });
+        if (!String(url).includes('/preferences')) return answer({ data: [] });
+        if (init.method === 'PUT') Object.assign(preferences, JSON.parse(init.body ?? '{}'));
+        return answer({ data: { ...preferences } });
+      },
+    },
+  }, async (page) => {
+    /** @type {any} */ (page.doc).cookie = '';
+    try { await fn(page); } finally { setDisplayTimeZone(null); }
+  });
+}
+
+test('beim Start gilt die gewaehlte Haushaltszone; ohne Wahl bleibt es beim Browser, nicht bei der TZ des Containers', async () => {
+  for (const [timezone, shown] of [['Asia/Tokyo', 'Asia/Tokyo'], [null, null]]) {
+    await withPreferences({ timezone, timezone_effective: 'Europe/Berlin' }, async () => {
+      const { routerState } = await import('../public/shell/router/state.ts');
+      const { syncPreferencesOnce } = await import('../public/shell/router/session-sync.ts');
+      const { registerRouterPorts } = await import('../public/shell/router/ports.ts');
+      registerRouterPorts(/** @type {any} */ ({ updateNav() {}, rebuildNavigation() {}, syncSidebarTools() {}, syncSidebarAccount() {} }));
+      setDisplayTimeZone('America/Los_Angeles');
+      routerState._preferencesLoaded = false;
+      await syncPreferencesOnce();
+      assert.equal(displayTimeZone(), shown);
+    });
   }
 });
 
-test('meals.js leitet den Wochentag ueber zonedWeekday ab', () => {
-  const src = SOURCES.filter((s) => s.rel.startsWith(path.join('pages', 'meals') + path.sep)).map((s) => s.code).join('\n');
-  assert.ok(src, 'the meals folder page is read');
-  assert.match(src, /zonedWeekday\(/);
+test('ein Zonenwechsel gilt sofort: die Anzeige folgt, die Seite zeichnet neu, das Blatt zeigt danach die Wahl', async () => {
+  const preferences = { timezone: null, timezone_effective: 'Europe/Berlin' };
+  await withPreferences(preferences, async ({ doc, window }) => {
+    const { render } = await import('../public/settings/pages/personal-appearance.ts');
+    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const open = async () => {
+      resetPreferencesCache();
+      const container = doc.createElement('div');
+      doc.body.append(container);
+      await render(container, /** @type {any} */ ({ user: { id: 1, role: 'admin' } }));
+      return container;
+    };
+    const chosen = (/** @type {any} */ container) => container.querySelectorAll('#timezone-select option').filter((/** @type {any} */ o) => o.selected).map((/** @type {any} */ o) => o.getAttribute('value'));
+    /** @type {unknown[]} */
+    const heard = [];
+    window.addEventListener('timezone-changed', (/** @type {any} */ event) => heard.push([event.detail.timezone, displayTimeZone()]));
+
+    const { initI18n } = await import('../public/i18n.ts');
+    await initI18n();
+    const container = await open();
+    assert.deepEqual(chosen(container), [''], 'automatisch');
+    assert.match(container.querySelector('#timezone-hint').textContent, /Europe\/Berlin/, '"Automatisch" nennt die Zone, die gerade gilt');
+    const select = container.querySelector('#timezone-select');
+    select.value = 'Asia/Tokyo';
+    select.dispatchEvent({ type: 'change', bubbles: true });
+    await settle();
+    assert.deepEqual(heard, [['Asia/Tokyo', 'Asia/Tokyo']], 'wer auf das Ereignis neu zeichnet, liest schon die neue Zone');
+
+    setDisplayTimeZone(null);
+    assert.deepEqual(chosen(await open()), ['Asia/Tokyo'], 'v2.34.0: das Feld stand nach dem Speichern wieder auf automatisch');
+    assert.equal(displayTimeZone(), 'Asia/Tokyo', 'das Blatt spiegelt, was der Server sagt');
+  });
 });
 
-test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', () => {
-  const src = pageSource('calendar');
-  assert.match(src, /import \{[^}]*zonedDateKey[^}]*\} from '\/shared\/timezone\.(?:js|ts)'/);
-  for (const fn of ['localDate', 'localTime']) {
-    const body = src.slice(src.indexOf(`function ${fn}(`));
-    assert.match(body.slice(0, body.indexOf('\n}\n')), /zoned(?:Date|Time)Key\(/, `${fn}`);
-  }
-});
-
-test('die Haushaltszone wird beim Laden und beim Umstellen gespiegelt', () => {
-  const router = routerSource();
-  assert.match(router, /setDisplayTimeZone\(res\?\.data\?\.timezone/,
-    'shell/router/session-sync.ts spiegelt die Zone nicht aus /preferences');
-  // Bewusst `timezone`, nicht `timezone_effective`: letzteres ist nie leer und
-  // wuerde die Anzeige eines Bestandshaushalts still auf die Container-`TZ`
-  // umstellen.
-  assert.doesNotMatch(router, /setDisplayTimeZone\([^)]*timezone_effective/,
-    'shell/router/session-sync.ts spiegelt die Rueckfallkette statt der getroffenen Wahl');
-  assert.match(router, /addEventListener\('timezone-changed'/,
-    'shell/router/nav-update.ts zeichnet nach einem Zonenwechsel nicht neu');
-
-  // The sheet and its section "region" (./personal-appearance/region.ts).
-  const settings = ['personal-appearance.ts', path.join('personal-appearance', 'region.ts')]
-    .map((file) => SOURCES.find((s) => s.rel === path.join('settings', 'pages', file)).text).join('\n');
-  assert.match(settings, /setDisplayTimeZone\(/, 'die Settings-Seite spiegelt die Zone nicht');
-  assert.match(settings, /dispatchEvent\(new CustomEvent\('timezone-changed'/,
-    'ein Zonenwechsel loest kein Neuzeichnen aus');
-  // Der Bug aus v2.34.0: renderPage liest beide Felder, render() reichte keines
-  // durch - das Auswahlfeld stand nach dem Speichern wieder auf "Automatisch".
-  assert.match(settings, /timezone:\s*loaded\.timezone/,
-    'render() reicht die gewaehlte Zone nicht an das Formular durch');
-  assert.match(settings, /timezone_effective:\s*loaded\.timezone_effective/,
-    'render() reicht die geltende Zone nicht an das Automatik-Label durch');
+test('auf timezone-changed laedt der Router die gezeigte Seite neu', async () => {
+  await withPreferences({}, async ({ window }) => {
+    /** @type {unknown[][]} */
+    const navigated = [];
+    const { registerNavigation } = await import('../public/shell/navigation.ts');
+    const { routerState } = await import('../public/shell/router/state.ts');
+    // Der Horcher haengt am Fenster dieser Buehne: ein eigener Stand des Moduls.
+    const url = new URL('../public/shell/router/nav-update.ts?zone', import.meta.url).href;
+    await import(url);
+    registerNavigation(/** @type {any} */ ({ navigate: async (/** @type {unknown[]} */ ...args) => { navigated.push(args.slice(0, 2)); } }));
+    const before = routerState.currentPath;
+    routerState.currentPath = '/calendar';
+    try {
+      window.dispatchEvent(new CustomEvent('timezone-changed', { detail: { timezone: 'Asia/Tokyo' } }));
+      await new Promise((resolve) => setTimeout(resolve, 5)); // refreshCurrentRoute() zeichnet im naechsten Task
+      assert.deepEqual(navigated, [['/calendar', false]]);
+    } finally { routerState.currentPath = before; }
+  });
 });
 
 // --------------------------------------------------------------------------
@@ -652,15 +520,4 @@ test('nowDateTimeValue: "jetzt" fuer ein datetime-local-Feld in der Anzeigezone'
   });
   // Ohne Haushaltszone bleibt es beim Browser, wie vor #829.
   assert.equal(tz.nowDateTimeValue(instant), '2026-06-14T22:30');
-});
-
-test('Health-Formulare belegen "jetzt" ueber nowDateTimeValue vor, nicht ueber die Browser-Uhr', () => {
-  // The page is a folder since phase 4 (pages/health/); fasting stays its own view, as before.
-  const parts = SOURCES.filter((s) => s.rel.startsWith(path.join('pages', 'health') + path.sep) && s.rel !== path.join('pages', 'health', 'views', 'fasting.ts'));
-  assert.ok(parts.length > 40, 'pages/health/ gefunden');
-  const health = { code: parts.map((s) => s.code).join('\n') };
-  assert.doesNotMatch(health.code, /\.getHours\(\)/,
-    'pages/health.js liest die Stunde aus der Browser-Uhr');
-  const calls = health.code.match(/\bnowDateTimeValue\(/g) || [];
-  assert.ok(calls.length >= 3, `Vitalwert, Aktivitaet und Ernaehrung nutzen den Helfer (gefunden: ${calls.length})`);
 });
