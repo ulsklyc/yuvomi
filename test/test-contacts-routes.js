@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import { createContactsMealsApp } from './contacts-meals-app.js';
 import { buildOpenApiSpec } from '../server/openapi.js';
 import { responseValidator } from './openapi-response-validator.js';
+import { parseVCards } from '../public/utils/vcard.ts';
 
 let passed = 0, failed = 0;
 async function asyncTest(name, fn) {
@@ -262,6 +263,25 @@ try {
 
     const { text } = await tget(`${base}/${bId}/vcard`);
     assert(text.includes('BDAY:1990-07-18'), 'vCard enthält BDAY');
+  });
+
+  // Der Weg des vCard-Imports von der Karte bis zur Antwort: der Server weist
+  // einen Kontakt ganz ab, wenn EIN Listeneintrag nicht passt - der Parser darf
+  // ihm also keinen solchen geben.
+  await asyncTest('POST /import speichert alle Werte einer geparsten vCard', async () => {
+    const tels = Array.from({ length: 25 }, (_, i) => `TEL:${1000 + i}`);
+    const contacts = parseVCards([
+      'BEGIN:VCARD', 'FN:Ada Import', 'TEL;TYPE=CELL:111', 'item1.TEL;TYPE=WORK:222',
+      'item2.EMAIL;TYPE=INTERNET:ada@example.com', 'item2.X-ABLabel:', 'EMAIL:kein-at', 'END:VCARD',
+      'BEGIN:VCARD', 'ORG:Import GmbH', `TEL;TYPE=${'x'.repeat(80)}:1`, ...tels, `TEL:${'9'.repeat(101)}`, 'END:VCARD',
+    ].join('\r\n')).map(({ birthdayYearUnknown: _unused, ...fields }) => fields);
+    const { status, body } = await jsend(`${base}/import`, 'POST', { contacts });
+    assert(status === 201, `Status ${status}: ${JSON.stringify(body)}`);
+    assert(body.data.failed.length === 0, `abgewiesen: ${JSON.stringify(body.data.failed)}`);
+    const [ada, firma] = body.data.created;
+    assert(ada.phones.map((/** @type {any} */ p) => `${p.label}:${p.value}`).join() === 'cell:111,work:222', JSON.stringify(ada.phones));
+    assert(ada.emails.map((/** @type {any} */ e) => e.value).join() === 'ada@example.com', JSON.stringify(ada.emails));
+    assert(firma.name === 'Import GmbH' && firma.phones.length === 20, `${firma.name}, ${firma.phones.length} Nummern`);
   });
 
   await asyncTest('POST / mit ungültigem birthday-Format → 400', async () => {
