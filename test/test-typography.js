@@ -18,7 +18,7 @@ import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { DESKTOP, PHONE, at, elementOf, px, rootTokens } from './css-cascade.js';
-import { SHELL_SHEETS, fontSize, inherited, masters, nameOf, typeCss, within } from './drawn-app.js';
+import { COMPONENT_SHEETS, SHELL_SHEETS, appCss, fontSize, inherited, masters, nameOf, typeCss, within } from './drawn-app.js';
 import { readFileSync } from './read-source.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} El */
@@ -44,9 +44,9 @@ function texts() {
     /** @type {Text[]} */
     const out = [];
     const seen = new Set();
-    for (const { page, sheet, width, root } of await masters()) {
+    for (const { page, sheet, width, env: base, root } of await masters()) {
       const css = typeCss(sheet);
-      const env = within(css, width === 1280 ? DESKTOP : width === 834 ? TABLET : PHONE);
+      const env = within(css, base);
       for (const el of root.descendants()) {
         if (['option', 'title', 'style', 'script', 'html', 'body', 'text', 'tspan'].includes(el.tag) || !el.childNodes.some((n) => n.nodeType === 3 && n.textContent.trim() !== '')) continue;
         let chain = `${page}|${width}`;
@@ -145,7 +145,8 @@ test('keine Regel der App setzt eine Groesse oder Laufweite ausserhalb der Token
 test('kein max-width einer Media-Query sitzt auf einem Breakpoint - sonst gelten dort beide Seiten', () => {
   // Gemessen bei 640px: mobile Kompaktregeln UND 3-Spalten-Kanban zugleich (Audit 2026-08-31).
   const edges = ['--bp-mobile', '--bp-tablet', '--bp-desktop', '--bp-wide'].map((bp) => tok(bp));
-  const queries = new Set(SHEETS.flatMap((sheet) => typeCss(sheet).rules.flatMap((r) => r.at)).filter((a) => a.startsWith('@media')));
+  // Alle Regeln, nicht nur die der Schrift: die meisten Grenzen tragen nur Layout.
+  const queries = new Set(['', ...SHEETS].flatMap((sheet) => appCss(sheet).rules.flatMap((r) => r.at)).filter((a) => a.startsWith('@media')));
   assert.ok(queries.size >= 10, 'Reichweite: die Media-Queries der Seiten');
   assert.deepEqual([...queries].filter((q) => [...q.matchAll(/max-width:\s*([\d.]+)px/g)].some((m) => edges.includes(Number(m[1])))), [],
     'die Grenze gehoert der grossen Seite: max-width eins darunter');
@@ -155,6 +156,15 @@ test('die Kaskade dieser Suite laedt die Blaetter der Shell wie index.html', () 
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const linked = [...html.matchAll(/<link[^>]+href="\/?styles\/([\w-]+\.css)/g)].map((m) => m[1]);
   assert.deepEqual(linked.filter((f) => SHELL_SHEETS.includes(f)), SHELL_SHEETS, 'Reihenfolge und Bestand - sonst misst jede Suite ueber drawn-app.js eine andere App');
+  const slot = html.match(/<meta name="component-styles" content="([^"]*)"/);
+  assert.deepEqual(slot?.[1].split(' ').map((f) => `${f}.css`), COMPONENT_SHEETS, 'die nachgeladenen Blaetter der Bausteine');
+  assert.ok(html.indexOf('user-multi-select.css') < Number(slot?.index) && Number(slot?.index) < html.indexOf('detail-view.css'), 'und ihr Platz in der Kaskade');
+});
+
+test('ein Baustein rechnet mit seinem nachgeladenen Blatt: der Monat der Datumswahl', async () => {
+  const months = (await texts()).filter((t) => t.el.classList.contains('ydp-cal__label'));
+  assert.ok(months.length >= 1, 'Reichweite: ein Abzug mit offener Datumswahl');
+  assert.deepEqual(report(months.filter((t) => t.size !== 14 || t.weight !== WEIGHT.semibold)), []);
 });
 
 // ------------------------------------------------------------------ die Titelleiter
@@ -179,10 +189,10 @@ test('kein gezeichneter Text greift eine entfallene Titelklasse auf', async () =
   assert.deepEqual(report(back), []);
 });
 
-test('der Kopftitel jeder Seite: 34 unter 1024px, 22 am Desktop, nie kleiner', async () => {
+test('der Kopftitel jeder Seite: 34 unter 1024px, 22 am Desktop und in kompakter Hoehe, nie kleiner', async () => {
   const titles = (await texts()).filter((t) => t.el.classList.contains('page-toolbar__title') && !t.el.closest('.page-toolbar--in-group'));
   assert.ok(new Set(titles.map((t) => t.page)).size >= 12, 'Reichweite: die Modulkoepfe');
-  assert.deepEqual(report(titles.filter((t) => t.size !== (t.width < 1024 ? 34 : 22) || t.weight !== WEIGHT.bold)), []);
+  assert.deepEqual(report(titles.filter((t) => t.size !== (t.width < 1024 && t.env.viewportHeight >= 500 ? 34 : 22) || t.weight !== WEIGHT.bold)), []);
 });
 
 test('R24: die Titelleiter - jede Ueberschrift nimmt ihre Rolle', () => {
@@ -467,22 +477,21 @@ test('kein sichtbarer Titel wiederholt den gewaehlten Eintrag oder einen Namen s
   // `.day-rail`: die Spalte neben dem Kalender heisst wie die Ansicht, die sie im Kleinen zeigt - kein Kopf unter der Leiste.
   // `.recipe-sidebar`: die Rezeptspalte neben dem Wochenplan steht im Koerper und traegt den Namen ihres Inhalts.
   const TITLE = 'h1, h2, h3, .page-toolbar__title, .panel-head__title, .list-header__name';
-  const all = await texts();
+  const BAR = '[role="tab"], .sub-tab, .list-tab';
   const label = (/** @type {any} */ el) => el.textContent.replace(/\s+/g, ' ').trim().toLowerCase();
   let bars = 0;
   /** @type {string[]} */
   const twice = [];
-  for (const page of new Set(all.map((t) => t.page))) {
-    for (const width of [390, 1280]) {
-      const here = all.filter((t) => t.page === page && t.width === width);
-      const names = new Set(here.map((t) => t.el.closest('[role="tab"], .sub-tab, .list-tab')).filter(Boolean).map(label).filter(Boolean));
-      if (!names.size) continue;
-      bars += 1;
-      for (const t of here) {
-        const title = t.el.closest(TITLE);
-        if (!title || title.closest('[role="tab"], .sub-tab, .list-tab, .sr-only, [hidden], .day-rail, .recipe-sidebar') || t.css.value(title, 'display', { env: t.env }) === 'none') continue;
-        if (names.has(label(title))) twice.push(`${page} ${width}px: „${label(title)}" steht in der Leiste und in ${nameOf(title)}`);
-      }
+  // Der ganze Abzug, nicht `texts()`: dort steht dieselbe Klassenkette nur einmal, hier zaehlt jeder Name.
+  for (const { page, state, sheet, env: base, root } of await masters()) {
+    const names = new Set(root.querySelectorAll(BAR).map(label).filter(Boolean));
+    if (!names.size) continue;
+    bars += 1;
+    const css = typeCss(sheet);
+    const env = within(css, base);
+    for (const title of root.querySelectorAll(TITLE)) {
+      if (!names.has(label(title)) || title.closest(`${BAR}, .sr-only, [hidden], .day-rail, .recipe-sidebar`) || css.value(title, 'display', { env }) === 'none') continue;
+      twice.push(`${page}/${state}: „${label(title)}" steht in der Leiste und in ${nameOf(title)}`);
     }
   }
   assert.ok(bars >= 8, `Reichweite: ${bars} Ansichten mit Leiste`);

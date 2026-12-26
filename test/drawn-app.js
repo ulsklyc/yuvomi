@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { register } from 'node:module';
 import { matchesComplex, parseHtml } from './fake-dom.js';
-import { px, rootTokens, splitTop, stylesheet } from './css-cascade.js';
+import { DESKTOP, PHONE, at, px, rootTokens, splitTop, stylesheet } from './css-cascade.js';
 import { readFileSync } from './read-source.js';
 import { stage } from './overview-harness/stage.js';
 
@@ -46,16 +46,24 @@ register(`data:text/javascript,${encodeURIComponent(`
 export const SHELL_SHEETS = ['tokens.css', 'reset.css', 'pwa.css', 'layout.css', 'glass.css', 'filter-chip.css', 'sub-tabs.css', 'page-search.css', 'kitchen-tabs.css',
   'list-row.css', 'markdown-toolbar.css', 'panel.css', 'user-multi-select.css', 'detail-view.css', 'typography.css'];
 
+/** Die Blaetter der Bausteine; die App reiht sie an `<meta name="component-styles">` ein, sobald einer steht (utils/component-style.ts). */
+export const COMPONENT_SHEETS = ['datepicker.css', 'category-manager.css', 'icon-picker.css', 'document-attach.css', 'screensaver.css'];
+/** Alles in Kaskadenfolge, dahinter das Seitenblatt `own`. @param {string} own */
+const importsFor = (own) => {
+  const slot = SHELL_SHEETS.indexOf('detail-view.css');
+  return [...SHELL_SHEETS.slice(0, slot), ...COMPONENT_SHEETS, ...SHELL_SHEETS.slice(slot), ...(own ? [own] : [])].map((f) => `@import url('/styles/${f}');`).join('\n');
+};
+
 /** @type {Map<string, ReturnType<typeof stylesheet>>} */
 const cascades = new Map();
 /**
- * Die Kaskade einer Seite: die Blaetter der Shell, dahinter ihr eigenes.
+ * Die Kaskade einer Seite: die Blaetter der Shell und der Bausteine, dahinter ihr eigenes.
  * @param {string} [own] Seitenblatt, etwa `tasks.css`; ohne: nur die Shell
  */
 export function appCss(own = '') {
   let css = cascades.get(own);
   if (!css) {
-    css = stylesheet(`../public/styles/${own || 'layout.css'}`, [...SHELL_SHEETS, ...(own ? [own] : [])].map((f) => `@import url('/styles/${f}');`).join('\n'));
+    css = stylesheet(`../public/styles/${own || 'layout.css'}`, importsFor(own));
     cascades.set(own, css);
   }
   return css;
@@ -279,7 +287,7 @@ const typeCascades = new Map();
 export function typeCss(own = '') {
   let css = typeCascades.get(own);
   if (!css) {
-    css = stylesheet(`../public/styles/${own || 'layout.css'}`, [...SHELL_SHEETS, ...(own ? [own] : [])].map((f) => `@import url('/styles/${f}');`).join('\n'));
+    css = stylesheet(`../public/styles/${own || 'layout.css'}`, importsFor(own));
     for (const rule of css.rules) {
       rule.decls = rule.decls.filter((/** @type {any} */ d) => TYPE_PROPS.test(d.prop))
         .flatMap((/** @type {any} */ d) => (d.prop === 'font' && d.value === 'inherit' ? ['font-size', 'font-weight', 'font-variant-numeric'].map((prop) => ({ ...d, prop })) : [d]));
@@ -315,25 +323,38 @@ export function fontSize(css, el, env) {
   return /\d(?:v[whib]|vmin|vmax|cq\w+)\b/.test(got.value) ? null : px(got.value);
 }
 
+/**
+ * Die Fenster der Abzuege: DEVICES aus test/document-guards-harness.js. Abgeschrieben, weil jener Helfer
+ * den Browser und die Datenbank mitbringt.
+ */
+const DEVICES = {
+  desktop: { ...at(DESKTOP, { width: 1280 }), viewportHeight: 900 },
+  short: { ...at(DESKTOP, { width: 640 }), viewportHeight: 400 },
+  tablet: { ...at(PHONE, { width: 820 }), viewportHeight: 1180 },
+  mobile: { ...at(PHONE, { width: 375 }), viewportHeight: 812 },
+};
 const MASTERS = new URL('./fixtures/page-golden/', import.meta.url);
 /**
  * Die Abzuege des Seiten-Golden-Masters (test/test-page-golden.js): das Markup jeder Seite mit den Daten
  * des Seeds, samt ihren Dialogen, den Einstellungsblaettern und dem Kalender-Koerper. Nur gelesen; ein
  * eigener CI-Job haelt sie auf dem Stand der App. Um jeden Abzug steht die Shell als leerer Rahmen.
  * @param {(state: string) => boolean} [wanted] welche Zustaende (Dateiname ohne Endung)
- * @returns {Promise<{ page: string, state: string, sheet: string, width: number, root: FakeElement }[]>}
+ * @returns {Promise<{ page: string, state: string, sheet: string, width: number, env: typeof DESKTOP, root: FakeElement }[]>}
  */
 export async function masters(wanted = (state) => /^(?:admin|display)/.test(state)) {
   const out = [];
   for (const page of readdirSync(MASTERS).sort()) {
-    const specs = await import(`./page-golden/${page}.js`).catch(() => null);
-    const sheet = String(specs?.spec?.style ?? '').split('/').pop() ?? '';
+    const { spec } = await import(`./page-golden/${page}.js`);
+    const sheet = String(spec.style ?? '').split('/').pop() ?? '';
     for (const file of readdirSync(new URL(`${page}/`, MASTERS)).filter((f) => f.endsWith('.html')).sort()) {
       const state = file.replace('.html', '');
       if (!wanted(state)) continue;
+      // Das Fenster steht in der Beschreibung des Zustands, nicht in seinem Namen (`admin-more` ist ein Telefon).
+      assert.ok(spec.states[state], `test/page-golden/${page}.js kennt den Abzug ${state} nicht`);
+      const env = DEVICES[/** @type {keyof typeof DEVICES} */ (spec.states[state].device ?? 'desktop')];
       const html = readFileSync(new URL(`${page}/${file}`, MASTERS), 'utf8').replace(/^#.*\n/gm, '');
       const doc = parseHtml(`<html><body><div class="app-shell"><div class="app-content">${html}</div></div></body></html>`);
-      out.push({ page, state, sheet, width: /mobile/.test(state) ? 390 : /tablet|short/.test(state) ? 834 : 1280, root: /** @type {any} */ (doc) });
+      out.push({ page, state, sheet, width: env.viewport, env, root: /** @type {any} */ (doc) });
     }
   }
   return out;
