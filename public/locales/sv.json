@@ -3305,6 +3305,9 @@
         "budgetModeHint": "Personliga budgetar låter varje medlem ha privata poster och dela bara det som hör till hela hushållet.",
         "budgetModePersonalLabel": "Aktivera personliga budgetar med delade poster",
         "budgetModeSaved": "Budgetläge sparat",
+        "budgetMonthStartHint": "En månad som börjar dag 1 till 15 får namn efter månaden den börjar i, dag 16 till 28 efter månaden den slutar i. Om du ändrar dagen grupperas poster och jämförelser med planen om, inga sparade data ändras.",
+        "budgetMonthStartLabel": "Startdag för budgetmånaden",
+        "budgetMonthStartSaved": "Startdagen sparad",
         "documentStorageWebdavTitle": "WebDAV",
         "documentStorageDestination": "Uppladdningsmål",
         "documentStorageDestinationHint": "När du ansluter en leverantör väljs den inte automatiskt. Det här valet gäller framtida uppladdningar.",
@@ -4980,6 +4983,7 @@
     },
     "category": {
         "errorInUse": "Den här kategorin används fortfarande ({{count}}).",
+        "errorStillInUse": "Den här kategorin används fortfarande.",
         "errorLast": "Den sista kategorin kan inte tas bort.",
         "errorExists": "Den här kategorin finns redan.",
         "errorSubInUse": "Den här underkategorin används fortfarande ({{count}}).",
@@ -6842,6 +6846,7 @@
         "errorBookingGone": "Den här transaktionen finns inte längre.",
         "errorBookingAlreadyLinked": "Den här transaktionen är redan kopplad.",
         "errorLocationExists": "Den här platsen finns redan här. Välj ett annat namn.",
+        "errorHoldsItemsOfOthers": "Här finns föremål som tillhör andra. Du har inte behörighet att ta bort.",
         "errorLocationGone": "Den här platsen finns inte längre.",
         "errorCategoryGone": "Den här kategorin finns inte längre.",
         "editItem": "Redigera föremål"

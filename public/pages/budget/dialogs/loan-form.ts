@@ -11,11 +11,12 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { todayKey } from '/shared/date.ts';
+import { budgetPeriod } from '/shared/budget-period.ts';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldHtml, setAmountUnit } from '/utils/amount-field.ts';
 import { appendCurrencyOptions } from '/components/currency-select.ts';
 import { state } from '../state.ts';
-import { isBorrowedLoan, formatAmount } from '../format.ts';
+import { isBorrowedLoan, formatAmount, monthOfDay } from '../format.ts';
 import { refusalText, LOAN_REFUSALS } from '../refusals.ts';
 import type { BudgetLoan } from '../types.ts';
 
@@ -302,6 +303,37 @@ function wireLoanInterestFields(
 }
 
 /**
+ * The first month a new loan opens on, `day` being the entry's default day. A
+ * loan without a due day counts budget months, one with a due day calendar
+ * months (#2063): the running one, or away from the running budget month the one
+ * whose due date lies in the month shown.
+ */
+export function defaultLoanStart(day: string, dueDay: number | null = null): string {
+  const shown = monthOfDay(day);
+  if (dueDay === null) return shown;
+  const today = todayKey();
+  if (shown === monthOfDay(today)) return today.slice(0, 7);
+  const { from, end } = budgetPeriod(shown, state.budgetMonthStart);
+  return (dueDay >= state.budgetMonthStart ? from : end).slice(0, 7);
+}
+
+/** The due day as typed; null while there is none (the save checks the field). */
+function typedDueDay(panel: HTMLElement): number | null {
+  const day = Number(panel.querySelector<HTMLInputElement>('#lm-due-day')?.value || NaN);
+  return Number.isInteger(day) && day >= 1 && day <= 31 ? day : null;
+}
+
+/** Keeps the default first month in step with the due day until the user sets one. */
+function wireLoanStartField(panel: HTMLElement, day: string): void {
+  const start = panel.querySelector<HTMLInputElement>('#lm-start');
+  let touched = false;
+  for (const type of ['input', 'change']) start?.addEventListener(type, () => { touched = true; });
+  panel.querySelector('#lm-due-day')?.addEventListener('input', () => {
+    if (start && !touched) start.value = defaultLoanStart(day, typedDueDay(panel));
+  });
+}
+
+/**
  * Schlägt die bereits gezahlten Raten aus dem Startmonat vor (#813).
  *
  * Vorschlag, keine Ableitung: sobald der Nutzer die Zahl einmal selbst anfasst,
@@ -312,6 +344,9 @@ function wireLoanInterestFields(
  * Die Differenz wird auf den Monats-Strings gerechnet, nicht über Date-Objekte:
  * ein "YYYY-MM" ist kein Zeitpunkt, und der Umweg über Date kippt westlich von
  * UTC auf den Vormonat.
+ *
+ * Gezählt wird wie am Server (loanSummaryRow): ohne Fälligkeitstag in
+ * Budgetmonaten, mit einem in Kalendermonaten (#2063).
  *
  * "Heute" holt sich die Funktion selbst (#1648): sie las `todayMonth` aus dem
  * Geltungsbereich eines Aufrufers, den es dort nie gab, und wurde zugleich nur
@@ -342,7 +377,8 @@ function wireLoanPaidInstallmentsField(panel: HTMLElement): { setTerm: (months: 
     if (touched) return;
     const m = /^(\d{4})-(\d{2})$/.exec(start.value || '');
     if (!m) return;
-    const now = todayKey().slice(0, 7).split('-');
+    const today = todayKey();
+    const now = (typedDueDay(panel) === null ? monthOfDay(today) : today.slice(0, 7)).split('-');
     let months = Math.max(0, (Number(now[0]) - Number(m[1])) * 12 + (Number(now[1]) - Number(m[2])));
     if ((modeSel?.value ?? 'none') === 'none') {
       const count = parseInt(installments?.value as string, 10);
@@ -353,6 +389,7 @@ function wireLoanPaidInstallmentsField(panel: HTMLElement): { setTerm: (months: 
     paid.value = String(months);
   };
   start.addEventListener('change', suggest);
+  panel.querySelector('#lm-due-day')?.addEventListener('input', suggest);
   installments?.addEventListener('input', suggest);
   modeSel?.addEventListener('change', suggest);
   suggest();
@@ -438,8 +475,13 @@ export function loanFormFields(loan: BudgetLoan | null, { startMonth }: { startM
     </div>`, { hint: t('budget.loanMoreDetailsHint'), open: more })}`;
 }
 
-/** Verhalten zu loanFormFields() - ebenfalls die eine Stelle für beide Dialoge. */
-export function wireLoanFormFields(panel: HTMLElement): void {
+/**
+ * Verhalten zu loanFormFields() - ebenfalls die eine Stelle für beide Dialoge.
+ * `newOn` is the default day of a new loan; an existing one keeps its first month.
+ */
+export function wireLoanFormFields(panel: HTMLElement, { newOn = null }: { newOn?: string | null } = {}): void {
+  // Before the paid installments: their suggestion reads the first month.
+  if (newOn) wireLoanStartField(panel, newOn);
   wireLoanDirectionField(panel);
   wireLoanCurrencyFields(panel);
   // Erst das Feld der gezahlten Raten, dann die Zinsfelder: die Vorschau meldet

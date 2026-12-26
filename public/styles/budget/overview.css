@@ -88,6 +88,16 @@
     column-gap: var(--space-3);
   }
 
+  /* Off the calendar month the comparison carries its days (#2063) and is wider
+   * than the room beside the label: it stands under the figure. */
+  .budget-overview__aside .metric-grid--dated > .metric-card:has(> .metric-card__trend) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "label"
+      "value"
+      "trend";
+  }
+
   .budget-overview__aside .metric-grid > .metric-card > .metric-card__label { grid-area: label; }
   .budget-overview__aside .metric-grid > .metric-card > .metric-card__value { grid-area: value; }
   .budget-overview__aside .metric-grid > .metric-card > .metric-card__trend { grid-area: trend; }

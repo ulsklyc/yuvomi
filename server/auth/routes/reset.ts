@@ -24,6 +24,7 @@ import { accountIdsByEmail } from '../../utils/email-match.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as passkeys from '../../services/passkeys.js';
 import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
+import { renewFeedAddresses } from '../../services/user-removal.js';
 import { invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest } from '../users-shared.ts';
 import type { AccountLimits } from '../limits.ts';
 
@@ -46,6 +47,7 @@ export function createResetRoutes({ passwordResetLimiter, accountLimits }: { pas
     resetService = defaultResetService,
     baseUrl = process.env.BASE_URL || '',
     limiter = passwordResetLimiter,
+    requestLimiter = accountLimits.resetRequest as Middleware,
     defer = (fn: () => void) => setImmediate(fn),
     sendSignInChange = sendSignInChangePush,
   }: {
@@ -54,6 +56,7 @@ export function createResetRoutes({ passwordResetLimiter, accountLimits }: { pas
     resetService?: any,
     baseUrl?: string,
     limiter?: Middleware,
+    requestLimiter?: Middleware,
     defer?: (fn: () => void) => void,
     sendSignInChange?: typeof sendSignInChangePush,
   } = {}) {
@@ -179,7 +182,7 @@ export function createResetRoutes({ passwordResetLimiter, accountLimits }: { pas
       }
     }
 
-    targetRouter.post('/forgot-password', limiter, validateRequest(), (req: any, res: any) => {
+    targetRouter.post('/forgot-password', limiter, validateRequest(), requestLimiter, (req: any, res: any) => {
       try {
         const { identifier } = req.body || {};
         // Erst antworten, dann arbeiten: dieselbe Antwort, dieselbe Zeit, fuer ein
@@ -272,6 +275,7 @@ export function createResetRoutes({ passwordResetLimiter, accountLimits }: { pas
         if (!resetService.redeemToken(current, token)) return false;
         if (!accountAcceptsReset(current, userId)) return false;
         const removedPasskeys = passkeys.revokeAll(current, userId);
+        renewFeedAddresses(current, userId);
         current.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
         // Lueckenlos (#3002): dass die Passkeys mit fielen, steht eigens im Verlauf.
         if (removedPasskeys > 0) recordSignInChange(current, userId, 'passkeys_removed', req.get('User-Agent'));

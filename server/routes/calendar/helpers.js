@@ -200,7 +200,7 @@ export function caldavTargetOffered(database, target, event = null) {
 
 // Outlook-Push-Ziel eines Events validieren (Muster caldavTarget). Leere/fehlende
 // account_id bedeutet "Lokal" (kein Push zu Outlook).
-export function outlookTarget(body) {
+function outlookTarget(body) {
   const rawId  = body.target_outlook_account_id;
   const rawCal = body.target_outlook_calendar_id;
   if (rawId === null || rawId === undefined || rawId === '') {
@@ -233,6 +233,35 @@ export function googleTarget(body) {
     return { value: null, error: 'target_google_calendar_id is too long.' };
   }
   return { value: id, error: null };
+}
+
+/**
+ * Is a new Google target offered (GET /calendar/sync-targets)? An enabled calendar
+ * of the selection; whether Google lets the account write there only Google knows.
+ * The stored target of the event passes unchecked, as for CalDAV
+ * (caldavTargetOffered).
+ * @param {any} database @param {any} body @param {any} [event]
+ */
+export function googleTargetOffered(database, body, event = null) {
+  const target = googleTarget(body);
+  if (target.error || target.value === null || target.value === event?.target_google_calendar_id) return target;
+  const offered = database.prepare('SELECT 1 FROM google_calendar_selection WHERE calendar_id = ? AND enabled = 1').get(target.value);
+  return offered ? target : { value: null, error: 'target_google_calendar_id is not an enabled calendar.' };
+}
+
+/**
+ * The same for Outlook, where the selection also says whether the calendar can be edited.
+ * @param {any} database @param {any} body @param {any} [event]
+ */
+export function outlookTargetOffered(database, body, event = null) {
+  const target = /** @type {any} */ (outlookTarget(body));
+  if (target.error || target.value.accountId === null) return target;
+  const { accountId, calendarId } = target.value;
+  if (accountId === event?.target_outlook_account_id && calendarId === event?.target_outlook_calendar_id) return target;
+  const offered = database.prepare(`
+    SELECT 1 FROM outlook_calendar_selection WHERE account_id = ? AND calendar_id = ? AND enabled = 1 AND can_edit = 1
+  `).get(accountId, calendarId);
+  return offered ? target : { value: null, error: 'target_outlook_calendar_id is not an enabled calendar of this account.' };
 }
 
 /**

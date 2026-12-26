@@ -431,7 +431,6 @@ export const EXPECTED = {
   "sub create assignees unknown": {"status":400,"body":{"error":"Unknown user ID: 999.","code":400,"reason":"calendar_assignee_unknown"}},
   "sub create no body": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body","rule":"required"}]}},
   "sub list": {"status":200,"body":{"data":[{"id":3,"name":"Fehlt","url":"<volatile>","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":null,"created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":null,"default_assignee_user_ids":[]},{"id":1,"name":"Schule","url":"<volatile>","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":"<volatile>","created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":2,"default_assignee_user_ids":[2]},{"id":4,"name":"Webcal","url":"<volatile>","color":"#336699","shared":0,"created_by":1,"etag":null,"last_modified":null,"last_sync":null,"created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":null,"default_assignee_user_ids":[]}]}},
-  "sub list other": {"status":200,"body":{"data":[{"id":3,"name":"Fehlt","url":"<volatile>","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":null,"created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":null,"default_assignee_user_ids":[]},{"id":1,"name":"Schule","url":"<volatile>","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":"<volatile>","created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":2,"default_assignee_user_ids":[2]}]}},
   "sub list display": {"status":200,"body":{"data":[{"id":3,"name":"Fehlt","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":null,"created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":null,"default_assignee_user_ids":[]},{"id":1,"name":"Schule","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":"<volatile>","created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":2,"default_assignee_user_ids":[2]}]}},
   "sub update": {"status":200,"body":{"data":{"id":1,"name":"Schule neu","url":"<volatile>","color":"#aabbcc","shared":0,"created_by":1,"etag":null,"last_modified":null,"last_sync":"<volatile>","created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":2,"default_assignee_user_ids":[2,3]}}},
   "sub update shared": {"status":200,"body":{"data":{"id":1,"name":"Schule neu","url":"<volatile>","color":"#aabbcc","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":"<volatile>","created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":2,"default_assignee_user_ids":[2,3]}}},
@@ -562,6 +561,13 @@ export const EXPECTED = {
 
 /** @type {Record<string, { before: { status: number, body: unknown }, now: { status: number, body: unknown }, log: string | null }>} */
 export const CHANGED = {
+  // The address of a shared subscription belongs to who manages it: its owner
+  // and the administrators. Everybody else gets the entry without it. No log line.
+  "sub list other": {
+    before: {"status":200,"body":{"data":[{"id":3,"name":"Fehlt","url":"<volatile>","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":null,"created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":null,"default_assignee_user_ids":[]},{"id":1,"name":"Schule","url":"<volatile>","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":"<volatile>","created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":2,"default_assignee_user_ids":[2]}]}},
+    now: {"status":200,"body":{"data":[{"id":3,"name":"Fehlt","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":null,"created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":null,"default_assignee_user_ids":[]},{"id":1,"name":"Schule","color":"#336699","shared":1,"created_by":1,"etag":null,"last_modified":null,"last_sync":"<volatile>","created_at":"2026-11-18T12:00:00Z","default_assignee_user_id":2,"default_assignee_user_ids":[2]}]}},
+    log: null,
+  },
   // An assignee id that is no user failed the foreign key of
   // `event_assignments`; the existence check of the occurrence routes now
   // answers first (#2810). No log line.

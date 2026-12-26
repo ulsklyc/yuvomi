@@ -367,6 +367,7 @@ describe('#2519: ein gescheiterter Lauf meldet sich bei den Admins', () => {
       assert.match(payload.url, /settings/, 'die Meldung zeigt auf die Seite, die den Grund nennt');
       assert.strictEqual(payload.tag, 'backup-failure',
         'ein gemeinsames Etikett: zwei gescheiterte Naechte ersetzen eine Meldung, sie stapeln nicht');
+      assert.ok(!('renotify' in payload), 'und sie ersetzen still, anders als eine Erinnerung (#3734)');
     } finally {
       await unblockBackupDir();
       db.close();

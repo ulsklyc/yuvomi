@@ -6,7 +6,8 @@ import { html, svg, nothing } from 'lit-html';
 import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, categoryColorIndex, categoryColor, categoryTexture } from '/utils/budget-category-colors.ts';
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
-import { dateRangeText, dateText } from '/utils/date-format.ts';
+import { dateRangeText, dateText, withBudgetRange, withBudgetYearRange } from '/utils/date-format.ts';
+import { state } from './state.ts';
 import { renderSkeletonChart } from '/utils/skeleton.ts';
 import { growBars, drawChartOnce } from '/utils/chart-motion.ts';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
@@ -17,7 +18,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { optionalAttr } from './attrs.ts';
-import { trendTemplate } from './format.ts';
+import { trendTemplate, monthOfDay } from './format.ts';
 
 interface ChartGeo {
   readonly W: number;
@@ -314,10 +315,12 @@ function categoryAmounts(byCategory: StatsCategory[] | null | undefined, kind: s
 // Der Vorzeitraum als Text: „August 2026", „2025" oder „01.09. - 07.09.".
 function previousPeriodLabel(prev: StatsData | null | undefined): string {
   if (!prev?.from) return '';
-  if (view.range === 'year') return prev.from.slice(0, 4);
+  if (view.range === 'year') return withBudgetYearRange(monthOfDay(prev.from).slice(0, 4), state.budgetMonthStart);
   if (view.range === 'month') {
-    const [y, m] = prev.from.split('-').map(Number);
-    return new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1));
+    const month = monthOfDay(prev.from);
+    const [y, m] = month.split('-').map(Number);
+    const name = new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1));
+    return withBudgetRange(name, month, state.budgetMonthStart);
   }
   return dateRangeText(prev.from, prev.to);
 }
@@ -873,7 +876,8 @@ function axisLabels(periods: string[]): string[] {
 function periodLabel(period: string): string {
   if (/^\d{4}-\d{2}$/.test(period)) {
     const [y, m] = period.split('-').map(Number);
-    return new Intl.DateTimeFormat(getLocale(), { month: 'short', year: 'numeric' }).format(new Date(y, m - 1, 1));
+    const name = new Intl.DateTimeFormat(getLocale(), { month: 'short', year: 'numeric' }).format(new Date(y, m - 1, 1));
+    return withBudgetRange(name, period, state.budgetMonthStart);
   }
   return dateText(period);
 }
