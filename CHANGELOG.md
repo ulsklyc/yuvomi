@@ -55,6 +55,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   On the phone, Cancel after saving or resetting the head band brought back the earlier setting, and
   the following save stored that. The remembered overview and the saved head band now follow what was
   last stored.
+- **The overview's cycle tile no longer counts from a period another member shared** (#3703). When
+  another member shared a newer period with the household, the tile showed their cycle day instead
+  of your own. It now asks for your own periods only, as the Health area list already does.
 
 ## [2.102.0] - 2026-12-26
 
