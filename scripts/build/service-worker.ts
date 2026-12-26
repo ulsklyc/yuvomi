@@ -13,7 +13,7 @@
  *     commit, else the version), the tokens `__YUVOMI_APP_RELEASE__` and
  *     `__YUVOMI_BUILD_REVISION__`.
  * The hand lists (368 lines) are gone; test:sw-precache checks the output.
- * Abhaengigkeiten: node:child_process (git), node:fs, ./static-files.ts, ./vite-plugins.ts, vite (Typen)
+ * Abhaengigkeiten: node:child_process (git), node:fs, ./static-files.ts, ./vite-plugins.ts (which names the versioned addresses), vite (Typen)
  */
 
 import { spawnSync } from 'node:child_process';
@@ -21,7 +21,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { OFFLINE_EXCLUDED, copyEntryFor } from './static-files.ts';
-import { copiedFiles } from './vite-plugins.ts';
+import { copiedFiles, versionedBuildFiles } from './vite-plugins.ts';
 
 export const APP_RELEASE_TOKEN = '__YUVOMI_APP_RELEASE__';
 export const BUILD_REVISION_TOKEN = '__YUVOMI_BUILD_REVISION__';
@@ -42,9 +42,10 @@ export type Manifest = Record<string, ManifestChunk>;
 /**
  * The precache list: `/`, `/index.html`, then every file reached from the
  * manifest entries and every copied file marked for the precache, sorted.
- * `copied` are paths relative to public/. Deterministic: same input, same list.
+ * `copied` are paths relative to public/; `urls` names those the app asks for
+ * under a versioned address. Deterministic: same input, same list.
  */
-export function computePrecache(manifest: Manifest, copied: readonly string[]): string[] {
+export function computePrecache(manifest: Manifest, copied: readonly string[], urls: ReadonlyMap<string, string> = new Map()): string[] {
   const excluded = new Set(OFFLINE_EXCLUDED);
   const files = new Set<string>();
   const seen = new Set<string>();
@@ -65,14 +66,14 @@ export function computePrecache(manifest: Manifest, copied: readonly string[]): 
   }
   for (const rel of copied) {
     if (excluded.has(rel)) continue;
-    if (copyEntryFor(rel)?.precache) files.add(`/${rel}`);
+    if (copyEntryFor(rel)?.precache) files.add(urls.get(rel) ?? `/${rel}`);
   }
   return ['/', '/index.html', ...[...files].sort()];
 }
 
 /** Every copied locale file, as the URL the worker sees. */
-export function localeList(copied: readonly string[]): string[] {
-  return copied.filter((rel) => /^locales\/[^/]+\.json$/.test(rel)).map((rel) => `/${rel}`).sort();
+export function localeList(copied: readonly string[], urls: ReadonlyMap<string, string> = new Map()): string[] {
+  return copied.filter((rel) => /^locales\/[^/]+\.json$/.test(rel)).map((rel) => urls.get(rel) ?? `/${rel}`).sort();
 }
 
 /** APP_BUILD_REVISION from the environment, else the git commit, else the version. */
@@ -104,7 +105,7 @@ export function renderServiceWorker(source: string, opts: {
   return head + source.replaceAll(APP_RELEASE_TOKEN, opts.release).replaceAll(BUILD_REVISION_TOKEN, opts.revision);
 }
 
-export function serviceWorkerPlugin(repoRoot: string, publicDir: string): Plugin {
+export function serviceWorkerPlugin(repoRoot: string, publicDir: string, { versioned = false } = {}): Plugin {
   return {
     name: 'yuvomi:service-worker',
     apply: 'build',
@@ -113,10 +114,11 @@ export function serviceWorkerPlugin(repoRoot: string, publicDir: string): Plugin
       if (!asset || asset.type !== 'asset') throw new Error('[yuvomi:sw] build.manifest is off - the precache needs it');
       const manifest = JSON.parse(String(asset.source)) as Manifest;
       const copied = copiedFiles(publicDir);
+      const urls = new Map(versioned ? [...versionedBuildFiles(publicDir)].map(([rel, file]) => [rel, file.url] as const) : []);
       const { version } = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as { version: string };
       const text = renderServiceWorker(readFileSync(join(publicDir, 'sw.js'), 'utf8'), {
-        precache: computePrecache(manifest, copied),
-        locales: localeList(copied),
+        precache: computePrecache(manifest, copied, urls),
+        locales: localeList(copied, urls),
         release: version,
         revision: buildRevision(repoRoot, version),
       });

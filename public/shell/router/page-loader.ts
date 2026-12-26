@@ -3,6 +3,7 @@ import type { PageModule } from './state.ts';
 import { allRoutes } from './routes.ts';
 import { preloadStyleImports } from './page-style.ts';
 import { navItems } from './ports.ts';
+import { assetUrl } from '/utils/asset-url.ts';
 
 // --------------------------------------------------------
 // Modul-Cache: verhindert redundante dynamic imports bei Navigation
@@ -28,6 +29,21 @@ const moduleCache = new Map<string, PageModule>();
 const PAGE_LOADERS = import.meta.glob('../../pages/*/index.ts');
 
 let _pageUrls: Record<string, string> | null = null;
+let _pageImports: { files?: string[]; pages?: Record<string, number[]> } | null = null;
+
+/** The chunks a page chunk imports statically and the start does not already load (#yuvomi-page-imports). */
+function pageImportUrls(pagePath: string): string[] {
+  if (_pageImports === null) {
+    try {
+      _pageImports = JSON.parse(document.getElementById('yuvomi-page-imports')?.textContent || '{}');
+    } catch {
+      _pageImports = {};
+    }
+  }
+  const named = Object.prototype.hasOwnProperty.call(_pageImports?.pages ?? {}, pagePath) ? _pageImports?.pages?.[pagePath] ?? [] : [];
+  // DOM text that ends up in `link.href`: only a chunk under /assets/, as in pageModuleUrl().
+  return named.map((at) => _pageImports?.files?.[at] ?? '').filter((url) => /^\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/.test(url));
+}
 
 // Vite replaces `import.meta.env.DEV` with a constant; in Node (tests) it is absent.
 const VITE_DEV_SERVER = Boolean(import.meta.env?.DEV);
@@ -123,6 +139,20 @@ export async function importPage(pagePath: string): Promise<PageModule> {
 // --------------------------------------------------------
 const _prefetchedPages = new Set<string>();
 const _prefetchedStyles = new Set<string>();
+const _prefetchedChunks = new Set<string>();
+
+/** The page's static imports, each once: pages share most of them. */
+function preloadPageImports(pagePath: string, priority: 'high' | 'low' | null) {
+  for (const url of pageImportUrls(pagePath)) {
+    if (_prefetchedChunks.has(url)) continue;
+    _prefetchedChunks.add(url);
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = url;
+    if (priority) link.fetchPriority = priority;
+    document.head.appendChild(link);
+  }
+}
 
 export function prefetchRoute(path: string | null | undefined, { now = false, priority = null }: { now?: boolean; priority?: 'high' | 'low' | null } = {}) {
   if (!path) return;
@@ -144,9 +174,11 @@ export function prefetchRoute(path: string | null | undefined, { now = false, pr
     // bleibt es beim Standard (Modern-Web-Guidance-Audit, Befund 11). Die
     // statischen Importe der Seite holt Chrome dabei nicht mit (gemessen:
     // 15 Seitenmodule, alle `Low`, keine Abhaengigkeit); die kommen erst
-    // beim Aufruf.
+    // beim Aufruf. Deshalb nennt der Build sie (#yuvomi-page-imports) und sie
+    // werden mit derselben Prioritaet einzeln vorgeladen.
     if (priority) link.fetchPriority = priority;
     document.head.appendChild(link);
+    preloadPageImports(route.page, priority);
   }
 
   const cssHref = route.style || (route.module && !route.thirdPartyModule ? `/styles/${route.module}.css` : null);
@@ -154,13 +186,13 @@ export function prefetchRoute(path: string | null | undefined, { now = false, pr
     _prefetchedStyles.add(cssHref);
     const link = document.createElement('link');
     // Die Startroute braucht ihr Blatt SOFORT (Critique R19): `prefetch` legte
-    // es nur in den HTTP-Cache, und weil Blaetter mit `no-cache` ausgeliefert
-    // werden, holte loadPageStyle() es gleich danach ein zweites Mal ueber die
+    // es nur in den HTTP-Cache, und solange Blaetter mit `no-cache` ausgeliefert
+    // wurden, holte loadPageStyle() es gleich danach ein zweites Mal ueber die
     // Leitung (gemessen: dashboard.css zweimal, 57 KB und eine Rundreise).
     // `preload` reicht die Antwort direkt an den <link rel="stylesheet"> weiter.
     link.rel = now ? 'preload' : 'prefetch';
     link.as = 'style';
-    link.href = cssHref;
+    link.href = assetUrl(cssHref);
     document.head.appendChild(link);
     // Die Startroute laedt ihre Importe gleich mit; beim Vorwaermen im
     // Leerlauf genuegt das, was loadPageStyle() beim Aufruf nachholt.

@@ -94,10 +94,10 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       packageFilesDevPlugin(repoRoot),
       nonModuleTagsPlugin(),
       facadesPlugin(publicDir),
-      staticCopyPlugin(publicDir),
+      staticCopyPlugin(publicDir, { versioned: true }),
       indexHtmlPlugin(publicDir, 'pages/dashboard/index.ts'),
       moduleListPlugin(repoRoot),
-      serviceWorkerPlugin(repoRoot, publicDir),
+      serviceWorkerPlugin(repoRoot, publicDir, { versioned: true }),
       noticesPlugin(repoRoot),
     ],
     build: {
