@@ -173,8 +173,8 @@
  * die auch die naechste Bildliste haben wird, keine Eigenheit der Kontakte. */
 
 /* Den Hover-Ton der Zeile setzt glass.css (`.contacts-page .contact-item:hover`).
- * Eine eigene `.contact-item:hover`-Regel stand hier und verlor in `@layer
- * legacy` immer gegen die spezifischere dort; aus `@layer pages` gewaenne sie. */
+ * Eine eigene `.contact-item:hover`-Regel stand hier und verlor immer
+ * gegen die spezifischere dort; aus `@layer pages` gewaenne sie. */
 
 /* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (Modern-Web-Guidance-Audit,
  * Befund 18; Guide defer-rendering-heavy-content). 500 Kontakte sind 22.000
@@ -496,8 +496,7 @@
 
 /* Liegt die Fusszeile direkt im Panel (modal.js hebt sie dorthin), gilt die
  * Panel-Fusszeile aus layout.css (`.modal-panel > .modal-panel__footer`): sie
- * steht in `@layer legacy` und schlug die Regel oben dort ueber die
- * Spezifitaet. Aus `@layer pages` gewaenne die Regel oben - `revert-layer` gibt
+ * steht in `@layer components`. Aus `@layer pages` gewaenne die Regel oben - `revert-layer` gibt
  * dieser Lage Rand, Innenabstand und Abstand der aelteren Schicht zurueck. */
 .modal-panel > .contact-modal__footer {
   border: revert-layer;
