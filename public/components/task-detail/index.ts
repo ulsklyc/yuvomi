@@ -97,6 +97,9 @@ import type { TaskDetailContext, TaskDetailOptions } from './types.ts';
  * Nachladen danach scheiterte: was dasteht, ist veraltet. Die Umgebung zeichnet
  * neu (in der Spalte: frisch vom Server oder der Fehlerzustand mit „Erneut
  * versuchen", utils/master-detail.ts) - die alten Aktionen kommen nie zurueck.
+ *
+ * `displayPeople` is set on a paired wall tablet only (#3353): who may tick off there. The footer
+ * then holds that one action. The caller answers it because the view does not know the device.
  */
 export function openTaskDetail({
   task,
@@ -113,8 +116,9 @@ export function openTaskDetail({
   onStale = null,
   composeSubtask = false,
   showCreator = false,
+  displayPeople = null,
 }: TaskDetailOptions) {
-  const ctx: TaskDetailContext = { users, currentUserId, isAdmin, categories, container, onChanged, onStale, inPane: Boolean(pane), composeSubtask, showCreator };
+  const ctx: TaskDetailContext = { users, currentUserId, isAdmin, categories, container, onChanged, onStale, inPane: Boolean(pane), composeSubtask, showCreator, displayPeople };
   const archived = isArchived(task);
   const statusActions = archived ? [] : (STATUS_ACTIONS[task.status] ?? []);
   // Gesperrte Aufgabe (#830): der Weiterschalt-Knopf bleibt, Loeschen, Ablegen
@@ -174,7 +178,17 @@ export function openTaskDetail({
   // dessen Eintraege spaeter kommen - der Ausloeser merkt sie sich deshalb.
   let viewClose: DetailClose = closeDetailView;
   const doers = doerChoices(task, ctx, archived);
-  if (!isNavModuleReadOnly('tasks')) {
+  if (displayPeople) {
+    if (doers.length) {
+      actions.push({
+        id: DOER_BUTTON_ID,
+        label: t('tasks.doneByMenuItem'),
+        variant: 'primary',
+        icon: 'user-round-check',
+        onClick: ({ close }) => { viewClose = close; },
+      });
+    }
+  } else if (!isNavModuleReadOnly('tasks')) {
     // Der Primaerknopf (Erledigen/Wieder oeffnen) steht zuletzt, direkt vor
     // seinem Personenknopf: am Ende des Fusses, wo der Daumen liegt, und
     // Bearbeiten tritt sekundaer davor (withPrimaryEdit, `keepPrimary`).
@@ -208,7 +222,8 @@ export function openTaskDetail({
   // „Erledigen", das keiner als Frage las. Im Menue steht er als erster
   // Eintrag mit Wort („Erledigt von ..."); die Personen gehen ueber dem
   // Mehr-Knopf auf.
-  const overflowIds = [DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'];
+  // On a wall tablet the person button is the only action and stays in the footer.
+  const overflowIds = displayPeople ? [] : [DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'];
   if (actions.some((a) => overflowIds.includes(a.id!))) {
     actions.push({ id: MORE_BUTTON_ID, label: '', variant: 'ghost', icon: 'more-horizontal' });
   }

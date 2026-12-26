@@ -11,7 +11,7 @@ import { normalizeTagList } from '/utils/task-fields.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { openTaskDetail } from '/components/task-detail/index.ts';
 import { taskState, state } from './state.ts';
-import { readOnly } from './access.ts';
+import { actingAsDisplay, readOnly } from './access.ts';
 import { loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
 import { TASK_DETAIL_PARAM, mdRowIds, visibleMdIds, taskSig, moveSelectionOn, syncSplitHeight } from './pane-sync.ts';
 import { renderModalContent } from './dialogs/task-form.ts';
@@ -35,6 +35,7 @@ export function openTaskView(task: Task, reminder: object | object[] | null, con
     composeSubtask,
     reminder,
     users: state.users as any,
+    displayPeople: actingAsDisplay() ? state.displayPeople as any : null,
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,

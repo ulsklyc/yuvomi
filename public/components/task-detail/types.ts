@@ -103,6 +103,8 @@ export interface TaskDetailContext {
   inPane?: boolean;
   composeSubtask?: boolean;
   showCreator?: boolean;
+  /** Set only on a paired wall tablet: who may tick off there (`GET /displays/people`). */
+  displayPeople?: TaskPerson[] | null;
 }
 
 // Was ein Baustein aus der Umgebung liest: nur das steht in seiner Signatur.
@@ -153,6 +155,7 @@ export interface TaskDetailOptions {
   pane?: HTMLElement | null;
   onClose?: (() => void) | null;
   onStale?: OnChanged | null;
+  displayPeople?: TaskPerson[] | null;
   composeSubtask?: boolean;
   showCreator?: boolean;
 }
