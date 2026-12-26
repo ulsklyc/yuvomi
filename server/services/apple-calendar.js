@@ -39,6 +39,7 @@ import { authoredAfterInbound, outboundEvent, outboundRecurrenceRule } from './o
 import { icsReading, icsSnapshot, isEcho } from './outbound-echo.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
 import { storeImportedExceptions } from './imported-occurrence-key.js';
+import { uploadExdateLines } from './ics-occurrence-slot.js';
 
 /** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
 
@@ -263,6 +264,9 @@ function buildICS(conn, event, householdZone = null) {
   // Formular an einer eigenen Serie ohne Zone zuvor zum Datum (#1992).
   if (event.recurrence_rule) {
     lines.push(rruleLine(rruleForDtstart(outboundRecurrenceRule(event), when)));
+    // Ausgenommene Tage gehen mit: ohne sie stuende ein hier geloeschtes
+    // Vorkommen beim Anbieter wieder im Kalender.
+    lines.push(...uploadExdateLines(conn, event, householdZone));
   }
 
   lines.push('END:VEVENT', 'END:VCALENDAR');
@@ -571,7 +575,9 @@ async function runSync(conn, { makeClient } = {}) {
 
           // Vom Nutzer gelöscht und noch nicht auf dem Server: nicht wieder
           // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
-          if (pendingDeletionUids.has(ev.uid)) continue;
+          // Mit der Serie gehen ihre geänderten Vorkommen aus demselben Objekt.
+          const { uid, seriesUid } = /** @type {{ uid: string, seriesUid?: string }} */ (ev);
+          if (pendingDeletionUids.has(uid) || (seriesUid && pendingDeletionUids.has(seriesUid))) continue;
 
           const selExisting = conn.prepare(
             `SELECT id, outbound_dirty, calendar_ref_id, start_datetime, end_datetime, all_day, recurrence_rule, tzid,

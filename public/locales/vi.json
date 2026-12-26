@@ -1300,6 +1300,7 @@
         "errorCalendarOrderChanged": "Các lịch đã thay đổi trong lúc đó.",
         "errorDeleteFeedAdminOnly": "Lịch này đang được xuất. Chỉ quản trị viên mới có thể xóa.",
         "errorEventGone": "Sự kiện này không còn tồn tại.",
+        "errorForeignOccurrence": "Sự kiện đã thay đổi này thuộc một chuỗi trong lịch đã đồng bộ và không thể xóa riêng tại đây. Hãy xóa sự kiện trong lịch gốc.",
         "errorSelectedCalendarGone": "Lịch đã chọn không còn tồn tại.",
         "errorMoveTargetSame": "Chọn một lịch khác để chuyển các sự kiện đến.",
         "errorSeriesNoOccurrence": "Với kiểu lặp lại này sẽ không có sự kiện nào từ ngày bắt đầu.",
