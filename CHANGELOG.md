@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to skip the code. Signing in with a password and changing your passkeys ask for it as before.
 
 ### Fixed
+- **Pantry changes left behind around closing, two tabs and other edits are handled consistently**
+  (#3729). Parked changes are cleared when a session ends during the CSRF token retry, two tabs
+  sending the same saved change no longer report the second one as unsent when the server already
+  holds that exact amount and version, confirmed reads settle fallen changes before a recipe take,
+  shopping transfer or edit dialog can confuse them (without letting a read from before a resend
+  landed decide them), and the notice now says only that the change was not confirmed and asks to
+  check the stock.
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific
   password in `.env`, the account counted as not set up. Apple's usual address is now the default;
   an address you set comes first. **Installations with name and password but no address start
