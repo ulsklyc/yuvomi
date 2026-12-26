@@ -56,6 +56,9 @@ let memberAnswers = [];
 let failUpload = false;
 // How long the answer to GET /split-expenses/groups takes.
 let groupsDelay = 0;
+// How late the next answers to it come, one after the other.
+/** @type {number[]} */
+let groupsAnswers = [];
 // How long the answer to GET /split-expenses/dashboard takes.
 let dashboardDelay = 0;
 
@@ -74,6 +77,7 @@ before(async () => {
     next();
   });
   app.use('/api/v1', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
+    if (groupsAnswers.length && req.method === 'GET' && req.path === '/split-expenses/groups') return setTimeout(next, groupsAnswers.shift());
     if (groupsDelay && req.method === 'GET' && req.path === '/split-expenses/groups') return setTimeout(next, groupsDelay);
     if (dashboardDelay && req.path === '/split-expenses/dashboard') return setTimeout(next, dashboardDelay);
     if (failMembers && req.method === 'GET' && /^\/split-expenses\/groups\/\d+\/members$/.test(req.path)) {
@@ -368,6 +372,39 @@ test('the handover lists the members of the preselected group, not the household
   saveEntry();
   const rows = await withPage(async (page) => {
     await openHandover(page);
+    return page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value)));
+  }, { lastGroup: TRIP });
+  assert.deepEqual(rows, [Number(A), Number(C)]);
+});
+
+test('the handover opens when the first of its two draws gets its answers last', async (t) => {
+  t.after(() => { groupsAnswers = []; memberAnswers = []; });
+  wipe();
+  saveEntry();
+  const rows = await withPage(async (page) => {
+    groupsAnswers = [600];
+    memberAnswers = [{ delay: 1200 }, { delay: 1500 }];
+    await openHandover(page);
+    return page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value)));
+  }, { lastGroup: TRIP });
+  assert.deepEqual(rows, [Number(A), Number(C)]);
+});
+
+test('the handover opens when another load of the group starts while it loads', async (t) => {
+  t.after(() => { memberAnswers = []; });
+  wipe();
+  saveEntry();
+  const rows = await withPage(async (page) => {
+    // Both draws of the handover, then the load that overtakes them (an ended undo window does this).
+    memberAnswers = [{ delay: 900 }, { delay: 900 }, { delay: 1500 }];
+    const opened = openHandover(page);
+    await page.waitForSelector('#split-groups', { timeout: 5000 });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await page.evaluate(async () => {
+      const { loadGroupData } = await import(/** @type {any} */ ('/pages/split-expenses/data.ts'));
+      void loadGroupData();
+    });
+    await opened;
     return page.$$eval('#split-expense-form input[name="participants"]', (/** @type {HTMLInputElement[]} */ inputs) => inputs.map((i) => Number(i.value)));
   }, { lastGroup: TRIP });
   assert.deepEqual(rows, [Number(A), Number(C)]);

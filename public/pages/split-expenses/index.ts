@@ -13,8 +13,8 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { metricGlanceSkeletonHtml, metricCardsSkeletonHtml } from '/utils/metric-glance.ts';
 import { state, splitState, splitHooks } from './state.ts';
-import { readOnly } from './common.ts';
-import { loadInitial } from './data.ts';
+import { loadedGroupId, readOnly } from './common.ts';
+import { loadGroupData, loadInitial } from './data.ts';
 import { lastGroupId } from './last-group.ts';
 import { openExpenseModal } from './dialogs/expense.ts';
 import { groupsPanelHead } from './views/groups.ts';
@@ -148,6 +148,12 @@ export async function render(container: HTMLElement, { user, embedded = false, o
   // Erst NACH renderAll(): der Dialog braucht die geladenen Gruppen und
   // Mitglieder, sonst stuende er ohne Beteiligte da.
   if (splitState._pendingPrefill) {
+    // Another load of the group overtook this one: the dialog would not open without its members (#3740).
+    if (state.activeGroupId && !loadedGroupId()) {
+      await loadGroupData();
+      if (own !== latestRender) return;
+      renderAll();
+    }
     const prefill = splitState._pendingPrefill;
     splitState._pendingPrefill = null;
     openExpenseModal(null, prefill);

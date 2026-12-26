@@ -11,7 +11,11 @@ import type { ActivityCursor, ActivityItem, ExpenseCursor, PagedAnswer, SplitExp
 /** Counts the questions for the group list: only the answer to the latest one counts. */
 let groupsRequest = 0;
 
+// The budget draws this tab twice on a tab switch: only the latest first load counts.
+let initialRequest = 0;
+
 export async function loadInitial(preferredGroupId: number | null = null) {
+  const own = ++initialRequest;
   groupsRequest += 1;
   const calls = [
     api.get('/split-expenses/meta'),
@@ -25,6 +29,7 @@ export async function loadInitial(preferredGroupId: number | null = null) {
   const budgetMeta = api.get('/budget/meta').catch(() => null);
   const [meta, dashboard, groups, members] = await Promise.all(calls);
   const budget = (await budgetMeta)?.data;
+  if (own !== initialRequest) return;
   state.budgetCategories = budget?.expenseCategories ?? [];
   state.budgetSubcategories = budget?.subcategories ?? {};
   state.meta = meta.data;
