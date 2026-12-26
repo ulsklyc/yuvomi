@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Signing in with a passkey no longer asks for the two-factor code** (#3568). This holds for a
+  passkey that confirmed it is you, by fingerprint, face or PIN, and that was added after two-factor
+  sign-in was turned on. With an older passkey the code is still asked; remove it and add it again
+  to skip the code. Signing in with a password and changing your passkeys ask for it as before.
+
 ## [2.102.0] - 2026-12-26
 
 ### Added
