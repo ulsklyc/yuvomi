@@ -58,15 +58,15 @@ async function versions(send = call) {
   return Object.fromEntries(r.body.data.map((/** @type {{ area: string, version: number }} */ row) => [row.area, row.version]));
 }
 
-/** Runs `write` and returns how far each area moved. */
+/** Runs `write` and returns which areas moved (1) or not (0): how far says nothing. */
 async function moved(/** @type {() => unknown} */ write) {
   const before = await versions();
   await write();
   const after = await versions();
   return {
-    tasks: after.tasks - before.tasks,
-    calendar: after.calendar - before.calendar,
-    rewards: after.rewards - before.rewards,
+    tasks: Math.sign(after.tasks - before.tasks),
+    calendar: Math.sign(after.calendar - before.calendar),
+    rewards: Math.sign(after.rewards - before.rewards),
   };
 }
 
@@ -184,6 +184,22 @@ test('the name and colour an event takes from its calendar move the number, a sy
   };
   for (const [name, write] of Object.entries(moves)) assert.deepEqual(await moved(write), { tasks: 0, calendar: 1, rewards: 0 }, name);
   assert.deepEqual(await moved(() => upsert('#778899')), { tasks: 0, calendar: 0, rewards: 0 }, 'the same again');
+});
+
+test('writing back what is already there moves nothing, and a rolled back write neither', async () => {
+  const { withTx } = await import('../server/db/tx.ts');
+  const [task, event] = [newTask(), newEvent()];
+  run('INSERT INTO task_assignments (task_id, user_id) VALUES (?, 1)', task);
+  run('INSERT INTO event_assignments (event_id, user_id) VALUES (?, 1)', event);
+  const still = { tasks: 0, calendar: 0, rewards: 0 };
+  assert.deepEqual(await moved(() => {
+    run('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, 1)', task);
+    run('INSERT OR IGNORE INTO event_assignments (event_id, user_id) VALUES (?, 1)', event);
+  }), still, 'the same people again');
+  assert.deepEqual(await moved(() => assert.throws(() => withTx(db, () => {
+    run("UPDATE tasks SET title = 'Never' WHERE id = ?", task);
+    throw new Error('no');
+  }))), still, 'rolled back');
 });
 
 test('every column of tasks and calendar_events is either watched or listed as bookkeeping', () => {
@@ -309,8 +325,8 @@ test('the triggers and the row rule name the same readers, for every kind of row
   const levels = ['all', 'assignees', 'private'];
   const people = [[], [helper], [former, helper]];
 
-  const numbers = (/** @type {string} */ area) => new Map(db.prepare('SELECT user_id, version FROM live_change_counters WHERE area = ?')
-    .all(area).map((/** @type {any} */ row) => [row.user_id, row.version]));
+  const { liveVersions } = await import('../server/services/live-versions.ts');
+  const numbers = (/** @type {string} */ area) => new Map(readers.map((id) => [id, liveVersions(db, /** @type {any} */ ({ authUserId: id })).find((row) => row.area === area)?.version]));
   /** The readers whose number of `area` moved. */
   const told = (/** @type {string} */ area, /** @type {() => unknown} */ write) => {
     const before = numbers(area);
@@ -410,5 +426,72 @@ test('a handler that waits before it answers gets no receipt: another write may 
     assert.equal((await fetch(`${at}/later`, { method: 'POST' })).headers.get('x-live-receipt'), null);
   } finally {
     server.close();
+  }
+});
+
+test('visibility and people changed in one step: the state in between moves nobody\'s number', async () => {
+  const { liveVersions } = await import('../server/services/live-versions.ts');
+  const [bob, carol] = ['bob', 'carol'].map((name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('s-${name}', '${name}', 'x')`));
+  const names = new Map([[bob, 'bob'], [carol, 'carol']]);
+  const number = (/** @type {number} */ user, /** @type {string} */ area) => liveVersions(db, /** @type {any} */ ({ authUserId: user })).find((row) => row.area === area)?.version;
+  const kinds = [
+    { area: 'tasks', path: '/tasks', link: 'task_assignments (task_id', body: { title: 'Gift' },
+      add: (/** @type {string} */ v, /** @type {number} */ who) => insert(`INSERT INTO tasks (title, created_by, visibility, assigned_to) VALUES ('Gift', 1, '${v}', ${who})`) },
+    { area: 'calendar', path: '/calendar', link: 'event_assignments (event_id', body: { title: 'Surprise', start_datetime: '2030-03-01T10:00', end_datetime: '2030-03-01T11:00' },
+      add: (/** @type {string} */ v, /** @type {number} */ who) => insert(`INSERT INTO calendar_events (title, start_datetime, end_datetime, created_by, visibility, assigned_to) VALUES ('Surprise', '2030-03-01T10:00', '2030-03-01T11:00', 1, '${v}', ${who})`) },
+  ];
+  const states = ['private', 'assignees', 'all'].flatMap((visibility) => [bob, carol].map((who) => ({ visibility, who })));
+  const sees = (/** @type {{ visibility: string, who: number }} */ state, /** @type {number} */ user) => state.visibility === 'all' || (state.visibility === 'assignees' && state.who === user);
+  const label = (/** @type {{ visibility: string, who: number }} */ state) => `${state.visibility}/${names.get(state.who)}`;
+  /** @type {string[]} */
+  const wrong = [];
+  for (const { area, path, link, body, add } of kinds) {
+    for (const from of states) for (const to of states) {
+      if (from === to) continue;
+      const id = add(from.visibility, from.who);
+      run(`INSERT INTO ${link}, user_id) VALUES (?, ?)`, id, from.who);
+      const before = [bob, carol].map((user) => number(user, area));
+      const put = await call('PUT', `${path}/${id}`, { ...body, visibility: to.visibility, assigned_to: [to.who] });
+      assert.equal(put.status, 200, JSON.stringify(put.body));
+      assert.equal(put.body.data.visibility, to.visibility);
+      [bob, carol].forEach((user, i) => {
+        const moved = number(user, area) !== before[i];
+        if (moved !== (sees(from, user) || sees(to, user))) wrong.push(`${area} ${label(from)} -> ${label(to)}: ${names.get(user)} ${moved ? 'moved' : 'did not move'}`);
+      });
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('whatever the order of the writes in a transaction, only the readers before and after are told', async () => {
+  const { withTx } = await import('../server/db/tx.ts');
+  const { rowVisible } = await import('../server/authorize/index.ts');
+  const { liveVersions } = await import('../server/services/live-versions.ts');
+  const [owner, bob, carol] = ['owner', 'bob', 'carol'].map((name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('o-${name}', '${name}', 'x')`));
+  const readers = [owner, bob, carol];
+  const numbers = () => readers.map((id) => liveVersions(db, /** @type {any} */ ({ authUserId: id })).map((row) => row.version).join());
+  const seenBy = (/** @type {string} */ kind, /** @type {string} */ table, /** @type {number[]} */ ids) => readers.map((id) => ids.some((row) => rowVisible(db, /** @type {'tasks' | 'events'} */ (kind), db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(row), id)));
+  for (const { kind, table, link, key, columns, values } of [
+    { kind: 'tasks', table: 'tasks', link: 'task_assignments', key: 'task_id', columns: '', values: '' },
+    { kind: 'events', table: 'calendar_events', link: 'event_assignments', key: 'event_id', columns: ', start_datetime', values: ", '2030-05-01T10:00'" },
+  ]) {
+    for (const from of ['private', 'assignees']) for (const to of ['private', 'assignees']) for (const first of ['visibility', 'people', 'sub-step']) {
+      if (first === 'sub-step' && kind !== 'tasks') continue;
+      const id = insert(`INSERT INTO ${table} (title, created_by, visibility${columns}) VALUES ('x', ${owner}, '${from}'${values})`);
+      run(`INSERT INTO ${link} (${key}, user_id) VALUES (?, ?)`, id, bob);
+      const sub = first === 'sub-step' ? [insert(`INSERT INTO tasks (title, created_by, parent_task_id) VALUES ('y', ${owner}, ${id})`)] : [];
+      const steps = [
+        () => run(`UPDATE ${table} SET visibility = ? WHERE id = ?`, to, id),
+        // A sub-step written while its task is half changed.
+        () => sub.forEach((one) => run("UPDATE tasks SET title = 'z' WHERE id = ?", one)),
+        () => run(`DELETE FROM ${link} WHERE ${key} = ?`, id),
+        () => run(`INSERT INTO ${link} (${key}, user_id) VALUES (?, ?)`, id, carol),
+      ];
+      if (first === 'people') steps.push(/** @type {any} */ (steps.shift()));
+      const [before, saw] = [numbers(), seenBy(kind, table, [id, ...sub])];
+      withTx(db, () => { for (const step of steps) step(); });
+      const [after, see] = [numbers(), seenBy(kind, table, [id, ...sub])];
+      assert.deepEqual(after.map((n, i) => n !== before[i]), saw.map((was, i) => was || see[i]), `${kind}, ${from} to ${to}, ${first} first`);
+    }
   }
 });

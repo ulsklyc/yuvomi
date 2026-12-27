@@ -6,6 +6,13 @@
 // member that somebody's private task or event was just written. A row moves
 // only the numbers of the accounts that see it, before or after the write.
 //
+// WHO SEES IT AFTERWARDS IS NOT ASKED HERE. A route writes the visibility and the
+// people of a task or event one after the other, and between the two the row can be
+// open to somebody who sees it neither before nor after. So the first write to a row
+// counts for those who saw it until then and notes the row in `live_change_touched`;
+// services/live-versions.ts counts for those who see it now, on committed rows, when
+// a number is read, and empties the notes.
+//
 // THE VISIBILITY RULE IS COPIED HERE (authorize/rows/assignees.ts, tasks.ts and
 // ics-subscriptions.ts): a trigger cannot call it, and a migration must not
 // change when the rule does. A changed rule needs a migration that rebuilds these
@@ -26,58 +33,58 @@ export default {
   up(db: import('../authorize/index.ts').Database) {
     type Row = 'OLD' | 'NEW';
 
-    /** all / assignees / private of the task or event `x`, asked for account `u`. */
-    const sees = (x: string, assignments: string, key: string) => `(${x}.visibility = 'all' OR ${x}.created_by = u.id
+    /**
+     * all / assignees / private of the task or event `x`, asked for account `u`.
+     * `but`: an assignment that was not there before this write.
+     */
+    const sees = (x: string, assignments: string, key: string, but: string) => `(${x}.visibility = 'all' OR ${x}.created_by = u.id
       OR (${x}.visibility = 'assignees' AND EXISTS (
-        SELECT 1 FROM ${assignments} a WHERE a.${key} = ${x}.id AND a.user_id = u.id)))`;
-    const seesTask = (x: string) => sees(x, 'task_assignments', 'task_id');
-    /** A subtask is never more visible than its parent. */
-    const seesParent = (x: string) => `(${x}.parent_task_id IS NULL OR EXISTS (
-      SELECT 1 FROM tasks p WHERE p.id = ${x}.parent_task_id AND ${seesTask('p')}))`;
-    const task = (x: string) => `(${seesTask(x)} AND ${seesParent(x)})`;
+        SELECT 1 FROM ${assignments} a WHERE a.${key} = ${x}.id AND a.user_id = u.id${but})))`;
+    const seesTask = (x: string, but = '') => sees(x, 'task_assignments', 'task_id', but);
+    const touched = (area: string, id: string) => `EXISTS (SELECT 1 FROM live_change_touched n WHERE n.area = '${area}' AND n.row_id = ${id})`;
+    /**
+     * A subtask is never more visible than its parent. A parent that is noted may be
+     * half written, and whoever saw it before was counted then.
+     */
+    const seesParent = (x: string) => `(${x}.parent_task_id IS NULL OR (NOT ${touched('tasks', `${x}.parent_task_id`)} AND EXISTS (
+      SELECT 1 FROM tasks p WHERE p.id = ${x}.parent_task_id AND ${seesTask('p')})))`;
+    const task = (x: string, but = '') => `(${seesTask(x, but)} AND ${seesParent(x)})`;
     /** An event of an unshared feed is only its owner's, assigned or not. */
     const seesFeed = (x: string) => `(${x}.external_source <> 'ics' OR EXISTS (SELECT 1 FROM ics_subscriptions s
       WHERE s.id = ${x}.subscription_id AND (s.shared = 1 OR s.created_by = u.id)))`;
-    const event = (x: string) => `(${sees(x, 'event_assignments', 'event_id')} AND ${seesFeed(x)})`;
+    const event = (x: string, but = '') => `(${sees(x, 'event_assignments', 'event_id', but)} AND ${seesFeed(x)})`;
 
-    /** For a row that hangs on a task: whoever sees that task. */
-    const ofTask = (row: Row) => `EXISTS (SELECT 1 FROM tasks t WHERE t.id = ${row}.task_id AND ${task('t')})`;
-    const ofEvent = (row: Row) => `EXISTS (SELECT 1 FROM calendar_events e WHERE e.id = ${row}.event_id AND ${event('e')})`;
-    // Whoever is taken off an 'assignees' row no longer sees it, and has to learn that.
-    const ofTaskAssignment = (row: Row) => `EXISTS (SELECT 1 FROM tasks t WHERE t.id = ${row}.task_id
-      AND (${seesTask('t')} OR (t.visibility = 'assignees' AND u.id = ${row}.user_id)) AND ${seesParent('t')})`;
-    const ofEventAssignment = (row: Row) => `(${ofEvent(row)} OR EXISTS (SELECT 1 FROM calendar_events e
-      WHERE e.id = ${row}.event_id AND e.visibility = 'assignees' AND u.id = ${row}.user_id AND ${seesFeed('e')}))`;
     /** Points are listed for everyone; allowance money is between its owner and the admins. */
     const ofLedger = (row: Row) => `(${row}.unit <> 'money' OR u.id = ${row}.user_id OR u.role = 'admin')`;
     const ofFeed = (row: Row) => `(${row}.shared = 1 OR u.id = ${row}.created_by)`;
-    /** Whoever sees an event shown under this synced calendar (SOURCE_CALENDAR_JOIN). */
+    /** Whoever sees an event shown under this synced calendar (SOURCE_CALENDAR_JOIN). A noted event is counted anyway. */
     const ofSyncedCalendar = (row: Row) => `EXISTS (SELECT 1 FROM calendar_events e
       WHERE (e.calendar_ref_id = ${row}.id
         OR ${row}.external_id IN (e.outbound_move_to, e.target_google_calendar_id, e.target_caldav_calendar_url))
-        AND ${event('e')})`;
+        AND NOT ${touched('calendar', 'e.id')} AND ${event('e')})`;
 
-    type Watch = {
-      area: 'tasks' | 'calendar' | 'rewards';
-      audience: (row: Row) => string;
-      columns: string;
-    };
+    type Watch = { columns: string } & (
+      // A row whose readers stand in the row itself: counted at once.
+      | { area: 'calendar' | 'rewards'; audience: (row: Row) => string }
+      // A task or event, or a row that hangs on one by the column `of`.
+      | { area: 'tasks' | 'calendar'; of: 'id' | 'task_id' | 'event_id'; people?: true }
+    );
 
     const WATCHED: Record<string, Watch> = {
       tasks: {
         area: 'tasks',
-        audience: task,
+        of: 'id',
         columns: `id title description category priority status due_date due_time assigned_to created_by
           is_recurring recurrence_rule parent_task_id created_at start_date external_uid external_source
           external_account_id external_object_url points visibility recurrence_origin_id recurrence_from_completion archived_at
           target_caldav_account_id target_caldav_list_url countdown locked recurrence_series_id sort_order
           rotation_mode rotation_last_user rotation_last_position external_rrule is_routine`,
       },
-      task_assignments: { area: 'tasks', audience: ofTaskAssignment, columns: 'task_id user_id' },
-      task_tags: { area: 'tasks', audience: ofTask, columns: 'task_id tag tag_key' },
+      task_assignments: { area: 'tasks', of: 'task_id', people: true, columns: 'task_id user_id' },
+      task_tags: { area: 'tasks', of: 'task_id', columns: 'task_id tag tag_key' },
       task_completions: {
         area: 'tasks',
-        audience: ofTask,
+        of: 'task_id',
         columns: 'id task_id series_id user_id completed_at done_by_user_id source',
       },
       reward_ledger: {
@@ -88,7 +95,7 @@ export default {
       },
       calendar_events: {
         area: 'calendar',
-        audience: event,
+        of: 'id',
         columns: `id title description start_datetime end_datetime all_day location color assigned_to created_by
           external_calendar_id external_source recurrence_rule subscription_id user_modified calendar_ref_id icon
           attachment_name attachment_mime attachment_size attachment_data target_caldav_account_id
@@ -97,8 +104,8 @@ export default {
           recurrence_id overridden_fields caldav_account_id local_calendar_id series_authored provider_status
           outbound_move_to`,
       },
-      event_assignments: { area: 'calendar', audience: ofEventAssignment, columns: 'event_id user_id' },
-      calendar_event_exceptions: { area: 'calendar', audience: ofEvent, columns: 'event_id exception_date created_at' },
+      event_assignments: { area: 'calendar', of: 'event_id', people: true, columns: 'event_id user_id' },
+      calendar_event_exceptions: { area: 'calendar', of: 'event_id', columns: 'event_id exception_date created_at' },
       // Sharing a feed, or taking it back, shows or hides its events.
       ics_subscriptions: { area: 'calendar', audience: ofFeed, columns: 'name color shared created_by' },
       // An event takes its name and colour from its calendar. The household's own
@@ -115,14 +122,38 @@ export default {
       UPDATE live_change_counters SET version = version + 1
         WHERE area = '${area}' AND user_id IN (SELECT u.id FROM users u WHERE ${audience});`;
 
-    const triggers = Object.entries(WATCHED).map(([table, { area, audience, columns }]) => {
+    /** The first write to a task or event: counts for its readers until now (a new one has none), and notes it. */
+    const note = (area: 'tasks' | 'calendar', id: string, readers?: string) => `
+      ${readers ? bump(area, `(NOT ${touched(area, id)} AND ${readers})`) : ''}
+      INSERT INTO live_change_touched (area, row_id) SELECT '${area}', ${id} WHERE NOT ${touched(area, id)};`;
+
+    const triggers = Object.entries(WATCHED).map(([table, watch]) => {
+      const { area, columns } = watch;
       const changed = columns.trim().split(/\s+/).map((column) => `NEW.${column} IS NOT OLD.${column}`).join(' OR ');
+      const on = (name: string, when: string, body: string) => `
+        CREATE TRIGGER trg_live_${table}_${name} ${when} BEGIN ${body} END;`;
+      // AFTER INSERT, because BEFORE also runs for a row that OR IGNORE then skips.
       // BEFORE DELETE: the assignments that say who saw the row are still there.
-      return `
-        CREATE TRIGGER trg_live_${table}_ai AFTER INSERT ON ${table} BEGIN ${bump(area, audience('NEW'))} END;
-        CREATE TRIGGER trg_live_${table}_au AFTER UPDATE ON ${table} WHEN ${changed}
-          BEGIN ${bump(area, `(${audience('OLD')} OR ${audience('NEW')})`)} END;
-        CREATE TRIGGER trg_live_${table}_bd BEFORE DELETE ON ${table} BEGIN ${bump(area, audience('OLD'))} END;`;
+      const insert = `AFTER INSERT ON ${table}`;
+      const remove = `BEFORE DELETE ON ${table}`;
+      if ('audience' in watch) {
+        const { audience } = watch;
+        return on('ai', insert, bump(area, audience('NEW')))
+          + on('au', `AFTER UPDATE ON ${table} WHEN ${changed}`, bump(area, `(${audience('OLD')} OR ${audience('NEW')})`))
+          + on('bd', remove, bump(area, audience('OLD')));
+      }
+      const rule = area === 'tasks' ? task : event;
+      if (watch.of === 'id') {
+        return on('ai', insert, note(watch.area, 'NEW.id'))
+          + on('au', `AFTER UPDATE ON ${table} WHEN ${changed}`, note(watch.area, 'OLD.id', rule('OLD')))
+          + on('bd', remove, note(watch.area, 'OLD.id', rule('OLD')));
+      }
+      const owner = area === 'tasks' ? 'tasks' : 'calendar_events';
+      const noteOwner = (row: Row, but = '') => note(watch.area, `${row}.${watch.of}`,
+        `EXISTS (SELECT 1 FROM ${owner} x WHERE x.id = ${row}.${watch.of} AND ${rule('x', but)})`);
+      return on('ai', insert, noteOwner('NEW', watch.people ? ' AND a.user_id <> NEW.user_id' : ''))
+        + on('au', `BEFORE UPDATE ON ${table} WHEN ${changed}`, noteOwner('OLD') + noteOwner('NEW'))
+        + on('bd', remove, noteOwner('OLD'));
     });
 
     db.exec(`
@@ -132,6 +163,11 @@ export default {
         version INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (area, user_id)
       );
+      CREATE TABLE live_change_touched (
+        area   TEXT    NOT NULL,
+        row_id INTEGER NOT NULL,
+        PRIMARY KEY (area, row_id)
+      ) WITHOUT ROWID;
       ${triggers.join('\n')}
     `);
   },
