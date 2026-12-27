@@ -118,6 +118,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Estimated prices follow the purchase history** (#3280). Recording, correcting or taking back a
+  purchase now updates the estimate and the totals on every open shopping list that has an item of
+  the same name without a price, including another row of the list you are editing.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
