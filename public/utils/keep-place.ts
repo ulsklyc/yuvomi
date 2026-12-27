@@ -18,22 +18,29 @@ function pathOf(el: Element, root: Element): string {
 }
 
 /**
- * A control named by its row and its own attributes: rows move, their data stays.
- * One without such data (the grip of a task) goes by its classes. Null without
- * either: the first button of the row is the check, and Space would complete the task.
+ * What a control is: its tag and data and those of everything around it, up to `root`.
+ * Compared as a whole, because a near match is another task's button, and Enter on it
+ * completes or moves that one.
  */
-function nameOf(el: Element): string | null {
-  const attrs = (node: Element) => [...node.attributes]
-    .filter((a) => a.name === 'id' || /^data-(id|swipe-id|md-id|date|action|group-toggle)$/.test(a.name))
-    .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
-  const row = el.parentElement?.closest('[data-id], [data-swipe-id], [data-md-id], [data-date]');
-  const own = attrs(el) || [...el.classList].map((name) => `.${CSS.escape(name)}`).join('');
-  return own ? `${row ? `${attrs(row)} ` : ''}${el.localName}${own}` : null;
+function identityOf(el: Element, root: Element): string {
+  const steps: string[] = [];
+  for (let node: Element | null = el; node && node !== root; node = node.parentElement) {
+    const data = node.getAttributeNames().filter((name) => name === 'id' || name === 'popovertarget' || name.startsWith('data-')).sort();
+    steps.push([node.localName, ...data.map((name) => `${name}=${node!.getAttribute(name)}`)].join(' '));
+  }
+  return steps.join(' < ');
+}
+
+/** The one control with this identity; null if there is none, or several that cannot be told apart. */
+function theOne(root: Element, tag: string, identity: string): HTMLElement | null {
+  const same = [...root.querySelectorAll<HTMLElement>(tag)].filter((el) => identityOf(el, root) === identity);
+  return same.length === 1 ? same[0]! : null;
 }
 
 /**
  * Runs `draw` and puts back what it took: the scroll of `root`, of everything
- * in it and around it, and the focus on a control inside it.
+ * in it and around it, and the focus on a control inside it. A control that cannot
+ * be told for certain gets no focus; the page's own choice then stands.
  */
 export async function keepPlace(root: HTMLElement, draw: () => unknown): Promise<void> {
   const outer: Element[] = [];
@@ -43,7 +50,8 @@ export async function keepPlace(root: HTMLElement, draw: () => unknown): Promise
     .map((el) => ({ path: el === root ? null : pathOf(el, root), top: el.scrollTop, left: el.scrollLeft }));
   const around = outer.filter(scrolled).map((el) => ({ el, top: el.scrollTop, left: el.scrollLeft }));
   const active = document.activeElement;
-  const focus = active && root.contains(active) ? nameOf(active) : null;
+  const focused = active && active !== root && root.contains(active) ? { tag: active.localName, identity: identityOf(active, root) } : null;
+  const focus = focused && theOne(root, focused.tag, focused.identity) ? focused : null;
 
   await draw();
 
@@ -52,7 +60,5 @@ export async function keepPlace(root: HTMLElement, draw: () => unknown): Promise
     if (el) { el.scrollTop = top; el.scrollLeft = left; }
   }
   for (const { el, top, left } of around) { el.scrollTop = top; el.scrollLeft = left; }
-  if (focus && (!active?.isConnected || document.activeElement !== active)) {
-    root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
-  }
+  if (focus && document.activeElement !== active) theOne(root, focus.tag, focus.identity)?.focus({ preventScroll: true });
 }
