@@ -1099,7 +1099,7 @@ export function registerTaskDeleteRoute(router: any) {
       detachSubtasks(db.get(), victim, hidden);
       const doomed = [victim, ...seen].filter((row: any) => row.external_source === 'caldav');
       const count = doomed.reduce((n: number, row: any) => n + (queueTodoDeletion('tasks', row) ? 1 : 0), 0);
-      keepSeriesOfSuccessors(db.get(), victim);
+      keepSeriesOfSuccessors(db.get(), victim.id);
       db.get().prepare('DELETE FROM tasks WHERE id = ?').run(victim.id);
       return count;
     });

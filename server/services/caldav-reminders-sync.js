@@ -18,6 +18,7 @@ import { createdHere } from './calendar-prune.js';
 import { householdTimeZone, utcToWall } from '../utils/timezone.js';
 import { setItemTags, setTags } from '../utils/task-tags.js';
 import { syncTaskCompletion, recordCompletion, revokeCompletion } from './task-completions.js';
+import { keepSeriesOfSuccessors } from './rewards.js';
 import * as todoOutbound from './caldav-todo-outbound.js';
 import { isOwnUidOfRow } from '../utils/own-uid.js';
 import { createRefusalStop } from './calendar-outbound/policy.js';
@@ -798,6 +799,7 @@ export function pruneRemoved(database, table, accountId, seenUids, keepUids = []
     if (seen.has(row.external_uid)) continue;
     if (!inReadList(row.external_object_url)) continue;
     if (row.seen_on_server) {
+      if (table === 'tasks') keepSeriesOfSuccessors(database, row.id);
       removed += Number(del.run(row.id).changes);
     } else if (createdHere(database, row.external_uid, kind, row.id)) {
       restored += todoBackToLocal(database, table, row, accountId);

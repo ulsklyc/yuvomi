@@ -129,6 +129,19 @@ test('a chain from before the series id keeps its link when its first occurrence
   }
 });
 
+test('the same when another app deletes the first occurrence and the list is synced', async () => {
+  const { pruneRemoved } = await import('../server/services/caldav-reminders-sync.js');
+  const first = await daily();
+  await done(first.id);
+  const second = (await tap(first.id)).body.data.task_id;
+  db.prepare('UPDATE tasks SET recurrence_series_id = NULL WHERE id = ?').run(second);
+  const account = Number(db.prepare("INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('a', 'https://dav.example', 'u', 'p')").run().lastInsertRowid);
+  db.prepare("UPDATE tasks SET external_source = 'caldav', external_account_id = ?, external_uid = 'gone', seen_on_server = 1 WHERE id = ?").run(account, first.id);
+
+  assert.equal(pruneRemoved(db, 'tasks', account, ['another']), 1);
+  assert.equal((await tap(first.id)).body.data?.task_id, second, 'the printed link still finds the open occurrence');
+});
+
 test('a series with no open occurrence left says done; an archived task says archived', async () => {
   const series = await create({ is_recurring: true, recurrence_rule: 'FREQ=DAILY;UNTIL=20300101', due_date: '2030-01-01' });
   await done(series.id);

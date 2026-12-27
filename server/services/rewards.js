@@ -279,11 +279,14 @@ export function seriesOfTask(d, task) {
  * deleted, where they have none (chains from before v230). They find their series
  * through recurrence_origin_id only, and ON DELETE SET NULL cuts that: the limit
  * of points and a printed tap link (#1712) would start over with another id.
- * Call it in the transaction of the DELETE.
+ * Call it right before the DELETE, wherever an occurrence that is not the last can go.
  * @param {import('../authorize/index.ts').Database} d
- * @param {{ id: number, recurrence_series_id: number|null }} task
+ * @param {number} taskId
  */
-export function keepSeriesOfSuccessors(d, task) {
+export function keepSeriesOfSuccessors(d, taskId) {
+  const task = /** @type {{ id: number, recurrence_series_id: number|null } | undefined} */ (
+    d.prepare('SELECT id, recurrence_series_id FROM tasks WHERE id = ?').get(taskId));
+  if (!task) return;
   d.prepare(`
     WITH RECURSIVE later(id) AS (
       SELECT id FROM tasks WHERE recurrence_origin_id = @id
