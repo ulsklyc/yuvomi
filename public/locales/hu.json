@@ -1623,6 +1623,10 @@
         "deleteConfirm": "Valóban törölni szeretné ezt a bejegyzést?",
         "deletePersonConfirm": "Valóban törölni szeretné \"{{title}}\"?",
         "addedToast": "Bejegyzés hozzáadva",
+        "splitToggle": "A kiadás megosztása",
+        "splitToggleHint": "Megosztott kiadást is létrehoz. Semmi sem mentődik, ha nem menthető mindkettő. A csoport minden tagja látja a címet, az összeget, a dátumot és a kategóriát.",
+        "splitFailed": "A megosztást nem sikerült menteni, ezért semmi sem került hozzáadásra.",
+        "addedSplitToast": "Tétel hozzáadva és megosztva",
         "savedToast": "Bejegyzés mentve",
         "deletedToast": "Bejegyzés törölve",
         "loadError": "A költségvetés betöltése sikertelen.",
@@ -4739,6 +4743,8 @@
         "date": "Dátum",
         "paidBy": "Fizette",
         "categoryLabel": "Kategória",
+        "groupLabel": "Csoport",
+        "noSubcategory": "Nincs alkategória",
         "splitMethod": "Megosztás módja",
         "defaultSplit": "Alapértelmezett felosztás",
         "defaultSplitHint": "A csoport új kiadásai ezzel a felosztással és ezekkel az értékekkel indulnak.",
@@ -5526,6 +5532,7 @@
                 "daily": "Naponta",
                 "none": "Még nincsenek időpontok.",
                 "delete": "Időpont törlése",
+                "deleted": "Az adagolási idő törölve",
                 "timeRequired": "Az időpont kötelező."
             },
             "weekday": {
@@ -5676,6 +5683,7 @@
                 "add": "Paraméter hozzáadása",
                 "update": "Paraméter mentése",
                 "delete": "Paraméter törlése",
+                "deleted": "Az analit törölve",
                 "flagPreview": "Értékelés:",
                 "analyteRequired": "A paraméter neve kötelező.",
                 "valueRequired": "Adj meg érvényes értéket."

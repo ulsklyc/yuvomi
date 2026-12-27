@@ -1623,6 +1623,10 @@
         "deleteConfirm": "Vil du virkelig slette denne oppføringen?",
         "deletePersonConfirm": "Vil du virkelig slette \"{{title}}\"?",
         "addedToast": "Oppføring lagt til",
+        "splitToggle": "Del denne utgiften",
+        "splitToggleHint": "Oppretter også en delt utgift. Ingenting lagres med mindre begge kan lagres. Alle i gruppen ser tittel, beløp, dato og kategori.",
+        "splitFailed": "Delingen kunne ikke lagres, så ingenting ble lagt til.",
+        "addedSplitToast": "Posten er lagt til og delt",
         "savedToast": "Oppføring lagret",
         "deletedToast": "Oppføring slettet",
         "loadError": "Budsjettet kunne ikke lastes.",
@@ -4739,6 +4743,8 @@
         "date": "Dato",
         "paidBy": "Betalt av",
         "categoryLabel": "Kategori",
+        "groupLabel": "Gruppe",
+        "noSubcategory": "Ingen underkategori",
         "splitMethod": "Splittemetode",
         "defaultSplit": "Standard splitting",
         "defaultSplitHint": "Nye utgifter i denne gruppen starter med denne splittingen og disse verdiene.",
@@ -5526,6 +5532,7 @@
                 "daily": "Daglig",
                 "none": "Ingen tidsrom ennå.",
                 "delete": "Slett tidsrom",
+                "deleted": "Dosetid slettet",
                 "timeRequired": "Tid er påkrevd."
             },
             "weekday": {
@@ -5676,6 +5683,7 @@
                 "add": "Legg til analyt",
                 "update": "Lagre analyt",
                 "delete": "Slett analyt",
+                "deleted": "Analytt slettet",
                 "flagPreview": "Flagg:",
                 "analyteRequired": "Analyttnavn er påkrevd.",
                 "valueRequired": "Vennligst skriv inn en gyldig verdi."

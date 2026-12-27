@@ -1816,6 +1816,10 @@
         "deleteConfirm": "Naprawdę usunąć wpis?",
         "deletePersonConfirm": "Naprawdę usunąć \"{{title}}\"?",
         "addedToast": "Wpis dodany",
+        "splitToggle": "Podziel ten wydatek",
+        "splitToggleHint": "Tworzy także wydatek wspólny. Nic nie zostanie zapisane, jeśli nie da się zapisać obu. Wszyscy w grupie widzą tytuł, kwotę, datę i kategorię.",
+        "splitFailed": "Nie udało się zapisać podziału, więc nic nie dodano.",
+        "addedSplitToast": "Dodano wpis i podzielono",
         "savedToast": "Wpis zapisany",
         "deletedToast": "Wpis usunięty",
         "loadError": "Nie udało się załadować budżetu.",
@@ -4989,6 +4993,8 @@
         "date": "Data",
         "paidBy": "Zapłacone przez",
         "categoryLabel": "Kategoria",
+        "groupLabel": "Grupa",
+        "noSubcategory": "Bez podkategorii",
         "splitMethod": "Metoda podziału",
         "defaultSplit": "Domyślny podział",
         "defaultSplitHint": "Nowe wydatki w tej grupie zaczynają się od tego podziału i tych wartości.",
@@ -5796,6 +5802,7 @@
                 "daily": "Codziennie",
                 "none": "Brak pór.",
                 "delete": "Usuń porę",
+                "deleted": "Usunięto godzinę dawki",
                 "timeRequired": "Godzina jest wymagana."
             },
             "weekday": {
@@ -5950,6 +5957,7 @@
                 "add": "Dodaj analit",
                 "update": "Zapisz analit",
                 "delete": "Usuń analit",
+                "deleted": "Usunięto analit",
                 "flagPreview": "Ocena:",
                 "analyteRequired": "Nazwa analitu jest wymagana.",
                 "valueRequired": "Wprowadź prawidłową wartość."

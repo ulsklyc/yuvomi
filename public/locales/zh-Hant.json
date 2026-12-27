@@ -1623,6 +1623,10 @@
         "deleteConfirm": "確定刪除條目？",
         "deletePersonConfirm": "確定刪除 \"{{title}}\"？",
         "addedToast": "條目已新增",
+        "splitToggle": "分攤這筆支出",
+        "splitToggleHint": "同時建立一筆分攤支出。兩者無法同時儲存時，什麼都不會儲存。群組中的所有人都能看到標題、金額、日期和類別。",
+        "splitFailed": "無法儲存分攤，因此未新增任何內容。",
+        "addedSplitToast": "已新增項目並分攤",
         "savedToast": "條目已儲存",
         "deletedToast": "條目已刪除",
         "loadError": "預算載入失敗。",
@@ -4739,6 +4743,8 @@
         "date": "日期",
         "paidBy": "付款人",
         "categoryLabel": "類別",
+        "groupLabel": "群組",
+        "noSubcategory": "無子分類",
         "splitMethod": "分攤方式",
         "defaultSplit": "預設分攤",
         "defaultSplitHint": "該群組的新支出將以此分攤方式和數值開始。",
@@ -5526,6 +5532,7 @@
                 "daily": "每天",
                 "none": "暫無時間。",
                 "delete": "刪除時間",
+                "deleted": "已刪除服藥時間",
                 "timeRequired": "時間為必填項。"
             },
             "weekday": {
@@ -5676,6 +5683,7 @@
                 "add": "新增指標",
                 "update": "儲存指標",
                 "delete": "刪除指標",
+                "deleted": "已刪除檢驗項目",
                 "flagPreview": "評估：",
                 "analyteRequired": "指標名稱為必填項。",
                 "valueRequired": "請輸入有效的數值。"

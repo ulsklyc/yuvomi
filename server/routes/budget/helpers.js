@@ -682,17 +682,21 @@ export function uniqueKey(table, base) {
  * und Serien der Aufteilung (`budget_category`). Zaehlte bis Codex an #2364
  * nur Buchungen - eine Kategorie, die nur Aufteilungs-Ausgaben trugen, liess
  * sich loeschen, und danach scheiterte jedes Speichern dieser Ausgaben.
+ * Eine geloeschte Ausgabe bleibt als Zeile stehen, traegt aber nichts mehr.
  */
 export function categoryInUseCount(database, key) {
   return database.prepare(`
     SELECT (SELECT COUNT(*) FROM budget_entries WHERE category = @key)
-         + (SELECT COUNT(*) FROM expenses WHERE budget_category = @key)
+         + (SELECT COUNT(*) FROM expenses WHERE budget_category = @key AND status = 'active')
          + (SELECT COUNT(*) FROM recurring_expenses WHERE budget_category = @key) AS n
   `).get({ key }).n;
 }
 
 export function subcategoryInUseCount(database, key) {
-  return database.prepare('SELECT COUNT(*) AS n FROM budget_entries WHERE subcategory = ?').get(key).n;
+  return database.prepare(`
+    SELECT (SELECT COUNT(*) FROM budget_entries WHERE subcategory = @key)
+         + (SELECT COUNT(*) FROM expenses WHERE budget_subcategory = @key AND status = 'active') AS n
+  `).get({ key }).n;
 }
 
 export function categoryCountByType(database, type) {
