@@ -304,7 +304,7 @@
 ["paths /api/v1/budget","ce5a596af9664298db625251e917c984b721962962b0a8629c40efac4a449b7f"],
 ["paths /api/v1/budget/{id}","1bea8243f5781acb6c3f4f336661048f855a63edeb5014a99b643544707ce179"],
 ["paths /api/v1/budget/{id}/confirm","3455d10e33211ca87a1453aa23a9f16f37142644394509f9d669afcd9c2812a7"],
-["paths /api/v1/budget/{id}/series","ae53e5e5ee88e7bc8a69820d4bc0fcfa4f5b4f17ceff7f0a173bc92cacd2cd49"],
+["paths /api/v1/budget/{id}/series","f4e74766b74468649b7ac80144edfd6ce02b1850477e554de64665c642059c55"],
 ["paths /api/v1/budget/stats","527fcb1da3efa2136d0f67409c4e7cb9e1a5e57be03ca82347a0756a7801573d"],
 ["paths /api/v1/budget/subscriptions","efb73291ce81b1fd5109aaa2fbf9d52e1ebac270018feb3811088d32081ac800"],
 ["paths /api/v1/budget/subscriptions/meta","9312a3b0a7164d06a1a7a4788b9c508800193c1cae87eaaa6d9d942c38a6898b"],
