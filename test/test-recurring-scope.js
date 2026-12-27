@@ -795,3 +795,38 @@ test('shiftSeriesStart: INTERVAL counts also right behind the RRULE: prefix (#28
   const old = 'RRULE:INTERVAL=2;FREQ=MONTHLY;BYDAY=3SU';
   assert.equal(shiftSeriesStart('2026-01-20', '2026-05-17', '2026-05-24', true, 'FREQ=MONTHLY;INTERVAL=2;BYDAY=4SU', old), '2026-03-22');
 });
+
+test('shiftSeriesStart: a series in another zone is moved on its own clock (#2876)', () => {
+  // Third Sunday 18:30 in New York, 23:30 in Berlin while New York alone is on summer time. The March
+  // one goes to 29 March 23:30, the first day of summer time in Berlin: 17:30 in New York from then on.
+  const [third, last] = ['FREQ=MONTHLY;BYDAY=3SU', 'FREQ=MONTHLY;BYDAY=-1SU'];
+  for (const browser of ['UTC', 'Europe/Berlin']) {
+    inZones(browser, 'Europe/Berlin', () => {
+      assert.equal(shiftSeriesStart('2026-01-18T23:30:00Z', '2026-03-15T22:30:00Z', '2026-03-29T23:30', false, last, third, 'America/New_York'), '2026-01-25T23:30', browser);
+      // Only the title changes, on the day the two clocks are five hours apart.
+      assert.equal(shiftSeriesStart('2026-01-18T23:30:00Z', '2026-03-15T22:30:00Z', '2026-03-15T23:30', false, third, third, 'America/New_York'), '2026-01-19T00:30', browser);
+    });
+  }
+});
+
+test('shiftSeriesStart: moved across the clock change, the time of day stays (#3889)', () => {
+  inZones('Europe/Berlin', null, () => {
+    assert.equal(shiftSeriesStart('2026-09-06T09:00', '2026-10-18T09:00', '2026-10-25T09:00', false, 'FREQ=WEEKLY', 'FREQ=WEEKLY'), '2026-09-13T09:00');
+    // The start of the series itself moves across the change.
+    assert.equal(shiftSeriesStart('2026-10-18T09:00', '2026-11-01T09:00', '2026-11-08T09:00', false, 'FREQ=WEEKLY', 'FREQ=WEEKLY'), '2026-10-25T09:00');
+    assert.equal(shiftSeriesStart('2026-03-22T09:00', '2026-04-05T09:00', '2026-04-12T10:15', false, 'FREQ=WEEKLY', 'FREQ=WEEKLY'), '2026-03-29T10:15');
+  });
+});
+
+test('truncateRuleBefore: a weekday written with BYSETPOS keeps its week (#2876)', () => {
+  for (const [rule, byday] of [['FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3', '3SU'], ['RRULE:BYSETPOS=-1;FREQ=MONTHLY;INTERVAL=2;BYDAY=FR', '-1FR']]) {
+    assert.match(truncateRuleBefore(rule, '2026-07-19') ?? '', new RegExp(`BYDAY=${byday};UNTIL=20260718$`), rule);
+  }
+  const series = { id: 1, start_datetime: '2026-01-18', end_datetime: null, all_day: 1 };
+  const days = (/** @type {string} */ rule) => expandRecurringEvents([{ ...series, recurrence_rule: rule }], '2026-01-01', '2026-12-31')
+    .map((/** @type {any} */ e) => e.start_datetime.slice(0, 10));
+  const whole = 'FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3';
+  const before = days(whole).filter((/** @type {string} */ day) => day < '2026-07-19');
+  assert.equal(before.length, 6);
+  assert.deepEqual(days(truncateRuleBefore(whole, '2026-07-19') ?? ''), before);
+});

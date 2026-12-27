@@ -18,7 +18,7 @@ import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml, toggleRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget, copiedSyncTarget } from '/shared/sync-target.ts';
-import { dayInZone, nowFields } from '/shared/timezone.ts';
+import { nowFields, wallInZone } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { state } from './state.ts';
@@ -235,7 +235,7 @@ function ruleDateOf(panel: HTMLElement, tzid: string | null | undefined): string
   if (panel.querySelector<HTMLInputElement>('#modal-allday')?.checked) return readDateInput(panel, '#modal-allday-start');
   const date = readDateInput(panel, '#modal-start-date');
   const time = parseTimeInput(panel.querySelector<HTMLInputElement>('#modal-start-time')?.value ?? '');
-  return date && time ? dayInZone(`${date}T${time}`, tzid) : date;
+  return date && time ? wallInZone(`${date}T${time}`, tzid).slice(0, 10) : date;
 }
 
 export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null; assign?: number[] }) {
@@ -917,7 +917,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       // Kanonischer Datums-Key aus dem Kalenderzustand. Das Widget formatiert
       // ihn nur; es kennt weder die Zeit- noch die Ganztags-Feldnamen.
       startDate,
-      ruleDate: isEdit && !event.all_day ? dayInZone(event.start_datetime, event.tzid) : startDate,
+      ruleDate: isEdit && !event.all_day ? wallInZone(event.start_datetime, event.tzid).slice(0, 10) : startDate,
       // Ein UNTIL mit Uhrzeit endet am Ortstag der Serie, so wie der Server es
       // liest (#1974) - dafuer braucht das Formular ihre Zone und ihren Start.
       seriesZone: isEdit ? event.tzid : null,

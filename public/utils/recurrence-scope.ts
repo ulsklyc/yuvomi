@@ -11,7 +11,7 @@
 
 import { firstNthWeekdayFrom, nthWeekdayKey, parseNthWeekday } from './nth-weekday.ts';
 import { parseLocalDateKey, addLocalDays } from '../shared/date.ts';
-import { dayInZone, isValidTimeZone, zonedFields } from '../shared/timezone.ts';
+import { isValidTimeZone, wallFromZone, wallInZone, zonedFields } from '../shared/timezone.ts';
 
 type CalendarOccurrenceEvent = {
   is_local_recurring_series?: boolean;
@@ -423,7 +423,10 @@ export function truncateRuleBefore(rule: string | null | undefined, occurrenceDa
   if (!freq) return null;
   keep.push(`FREQ=${freq}`);
   if (interval && interval !== '1') keep.push(`INTERVAL=${interval}`);
-  if (byday) keep.push(`BYDAY=${byday}`);
+  // "SU;BYSETPOS=3" is "3SU" (#2876): without its position the part left behind loses its days.
+  const nth = parseNthWeekday(raw);
+  if (nth) keep.push(`BYDAY=${nth.ordinal}${nth.weekday}`);
+  else if (byday) keep.push(`BYDAY=${byday}`);
   // Nur bei MONTHLY, wie ueberall sonst auch: der Validator nimmt die Angabe
   // unter keiner anderen Frequenz an.
   if (monthday && String(freq).toUpperCase() === 'MONTHLY') keep.push('BYMONTHDAY=-1');
@@ -447,42 +450,43 @@ export function truncateRuleBefore(rule: string | null | undefined, occurrenceDa
  * @returns              Neuer Master-Start
  */
 export function shiftSeriesStart(masterStart: string, instanceStart: string, editedStart: string, allDay: boolean, rule?: string | null, previousRule?: string | null, seriesZone?: string | null): string {
-  const dayOf = (value: string) => (allDay ? value.slice(0, 10) : dayInZone(value, seriesZone));
+  // Everything counts on the clock of the series: that is where the server expands it, and the clock
+  // of the display can change on another date. Only the result goes back to the display.
+  const [firstStart, instance, edited] = [masterStart, instanceStart, editedStart]
+    .map((value) => (allDay ? value.slice(0, 10) : wallInZone(value, seriesZone))) as [string, string, string];
   let shifted: string;
   if (allDay) {
-    const delta = dayDelta(instanceStart.slice(0, 10), editedStart.slice(0, 10));
-    shifted = addLocalDays(masterStart.slice(0, 10), delta);
+    shifted = addLocalDays(firstStart, dayDelta(instance, edited));
   } else {
-    // Stored starts can be instants, the form sends wall time: all three on the clock of the display.
-    const [master, instance, edited] = [masterStart, instanceStart, editedStart].map((value) => {
-      const f = zonedFields(value)!;
-      return Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute);
-    }) as [number, number, number];
-    // Wall time on both ends, so UTC fields here: no clock change of any zone gets in between.
-    shifted = new Date(master + edited - instance).toISOString().slice(0, 16);
+    // Wall time on both ends, read as UTC: no clock change gets in between (#3889).
+    const at = (wall: string) => Date.parse(`${wall}Z`);
+    shifted = new Date(at(firstStart) + at(edited) - at(instance)).toISOString().slice(0, 16);
   }
+  const shownStart = (start: string) => {
+    if (allDay) return start;
+    return start === firstStart ? wallInZone(masterStart, null) : wallFromZone(start, seriesZone);
+  };
   // MONATLICH AM N-TEN WOCHENTAG ZAEHLT DER MONAT, NICHT DER TAGESVERSATZ
   // (#2876): ein Versatz ueber die Monatsgrenze verschoebe bei INTERVAL > 1
   // alle Monate der Serie. Der Master bleibt in seinem Monat (plus den, um den
   // die Instanz selbst gewandert ist) und nimmt dort den Tag der Regel.
   const nth = parseNthWeekday(rule);
-  const [from, to] = [dayOf(instanceStart), dayOf(editedStart)];
+  const [from, to] = [instance.slice(0, 10), edited.slice(0, 10)];
   // Only a monthly rule has a month to keep; a weekly or daily one would start weeks earlier.
-  if (!nth || (previousRule && !/(?:^|[;:])FREQ=MONTHLY(?:;|$)/i.test(previousRule))) return shifted;
+  if (!nth || (previousRule && !/(?:^|[;:])FREQ=MONTHLY(?:;|$)/i.test(previousRule))) return shownStart(shifted);
   // The month that counts is the one of the FIRST occurrence: a start beside the rule may have none
   // left in its own month, and the new day there would be an appointment the series never had.
   const previous = parseNthWeekday(previousRule);
   const intervalOf = (text?: string | null) => Number(/(?:^|[;:])INTERVAL=(\d+)/i.exec(text ?? '')?.[1]) || 1;
-  const master = (previous && firstNthWeekdayFrom(dayOf(masterStart), previous, intervalOf(previousRule))) || dayOf(masterStart);
-  // The rule names a day in the zone of the series; the start is written on the clock of the display.
-  const startOn = (day: string) => addLocalDays(shifted.slice(0, 10), dayDelta(dayOf(shifted), day)) + shifted.slice(10);
+  const masterDay = firstStart.slice(0, 10);
+  const master = (previous && firstNthWeekdayFrom(masterDay, previous, intervalOf(previousRule))) || masterDay;
   if (from === to) {
     // Another weekday or interval goes on from that first occurrence; anything else moves nothing.
     const sameChoice = !previous || (previous.ordinal === nth.ordinal && previous.weekday === nth.weekday && intervalOf(previousRule) === intervalOf(rule));
-    return sameChoice ? shifted : startOn(master);
+    return shownStart(sameChoice ? shifted : master + shifted.slice(10));
   }
   const monthsMoved = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
-  return startOn(nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth));
+  return shownStart(nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth) + shifted.slice(10));
 }
 
 /**
