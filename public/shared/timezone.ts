@@ -231,6 +231,26 @@ export function wallTimeValue(value: Date | string | number | null | undefined, 
   return f ? `${String(f.year).padStart(4, '0')}-${pad2(f.month)}-${pad2(f.day)}T${pad2(f.hour)}:${pad2(f.minute)}:${pad2(f.second)}` : '';
 }
 
+/**
+ * The calendar day a stored or typed start falls on in another zone: a series is counted in its own
+ * (`tzid`), which can be the day before or after the one on screen. A value without a zone is wall
+ * time in the display zone. Without a usable zone it stays the day on screen.
+ */
+export function dayInZone(value: string, zone: string | null | undefined): string {
+  const shown = displayTimeZone();
+  const fields = zonedFields(value, shown);
+  if (!fields) return '';
+  const day = `${String(fields.year).padStart(4, '0')}-${pad2(fields.month)}-${pad2(fields.day)}`;
+  if (!isValidTimeZone(zone) || isDateOnly(value)) return day;
+  let instant: Date | string | undefined = value;
+  if (!hasExplicitZone(value)) {
+    instant = shown
+      ? wallTimeCandidates(`${day}T${pad2(fields.hour)}:${pad2(fields.minute)}`, shown)[0]?.instant
+      : new Date(value);
+  }
+  return instant ? wallTimeValue(instant, zone).slice(0, 10) : day;
+}
+
 function wallEpoch(value: string): number {
   const date = new Date(`${value}Z`);
   return date.getTime();

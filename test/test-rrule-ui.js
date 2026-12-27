@@ -956,6 +956,26 @@ test('#2876: passt der Start nicht zur Wahl, nennt der Hinweis den ersten Termin
   assert.match(hint().textContent, /2026-03-15/, 'Januar ist vorbei, mit Intervall 2 folgt der Maerz');
 });
 
+test('#2876: a series with its own zone counts the weekday there, the hint speaks in the dates of the form', () => {
+  // 2026-02-16T04:30Z: third Sunday 23:30 in New York, Monday the 16th in the form in Berlin.
+  const state = { start: '2026-02-16', rule: '2026-02-15' };
+  const root = /** @type {any} */ (eventRoot(renderRRuleFields('event', 'FREQ=MONTHLY', { ...EVENT_OPTS, startDate: state.start, ruleDate: state.rule })));
+  const binding = bindRRuleEvents(root, 'event', { expandsFromStart: true, getStartDate: () => state.start, getRuleDate: () => state.rule });
+  const rule = () => getRRuleValues(root, 'event').recurrence_rule;
+  const hint = root.get('#event-rrule-nth-hint');
+  root.get('#event-rrule-nth').checked = true;
+  root.get('#event-rrule-nth').fire('change');
+  assert.equal(rule(), 'FREQ=MONTHLY;BYDAY=3SU');
+  assert.equal(hint.hidden, true);
+  Object.assign(state, { start: '2026-02-23', rule: '2026-02-22' });
+  binding.refreshStartDate();
+  assert.equal(rule(), 'FREQ=MONTHLY;BYDAY=4SU', 'the choice follows in that zone');
+  const ordinal = root.get('#event-rrule-nth-ordinal');
+  ordinal.value = '1';
+  ordinal.fire('change');
+  assert.match(hint.textContent, /"startDate":"2026-02-23","firstDate":"2026-03-02"/, 'Sunday 1 March there, Monday the 2nd in the form');
+});
+
 test('#2876: die Zusammenfassung nennt den Wochentag', () => {
   assert.equal(describeRRule('FREQ=MONTHLY;BYDAY=3SU'), 'rrule.freqMonthly (rrule.nthSU3)');
   assert.equal(describeRRule('FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1'), 'rrule.freqMonthly (rrule.nthFRlast)');

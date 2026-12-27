@@ -11,7 +11,7 @@
 
 import { firstNthWeekdayFrom, nthWeekdayKey, parseNthWeekday } from './nth-weekday.ts';
 import { parseLocalDateKey, addLocalDays } from '../shared/date.ts';
-import { isValidTimeZone, zonedFields } from '../shared/timezone.ts';
+import { dayInZone, isValidTimeZone, zonedFields } from '../shared/timezone.ts';
 
 type CalendarOccurrenceEvent = {
   is_local_recurring_series?: boolean;
@@ -443,17 +443,23 @@ export function truncateRuleBefore(rule: string | null | undefined, occurrenceDa
  * @param allDay        Ganztägig (datums-genaue Verschiebung)
  * @param rule          Die gespeichert werdende Regel
  * @param previousRule  Die bisher gespeicherte Regel der Serie
+ * @param seriesZone    `tzid` of the series: the zone its weekday rule is counted in
  * @returns              Neuer Master-Start
  */
-export function shiftSeriesStart(masterStart: string, instanceStart: string, editedStart: string, allDay: boolean, rule?: string | null, previousRule?: string | null): string {
-  const dayOf = (value: string) => (allDay ? value.slice(0, 10) : formatLocalDateTime(new Date(value)).slice(0, 10));
+export function shiftSeriesStart(masterStart: string, instanceStart: string, editedStart: string, allDay: boolean, rule?: string | null, previousRule?: string | null, seriesZone?: string | null): string {
+  const dayOf = (value: string) => (allDay ? value.slice(0, 10) : dayInZone(value, seriesZone));
   let shifted: string;
   if (allDay) {
     const delta = dayDelta(instanceStart.slice(0, 10), editedStart.slice(0, 10));
     shifted = addLocalDays(masterStart.slice(0, 10), delta);
   } else {
-    const deltaMs = new Date(editedStart).getTime() - new Date(instanceStart).getTime();
-    shifted = formatLocalDateTime(new Date(new Date(masterStart).getTime() + deltaMs));
+    // Stored starts can be instants, the form sends wall time: all three on the clock of the display.
+    const [master, instance, edited] = [masterStart, instanceStart, editedStart].map((value) => {
+      const f = zonedFields(value)!;
+      return Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute);
+    }) as [number, number, number];
+    // Wall time on both ends, so UTC fields here: no clock change of any zone gets in between.
+    shifted = new Date(master + edited - instance).toISOString().slice(0, 16);
   }
   // MONATLICH AM N-TEN WOCHENTAG ZAEHLT DER MONAT, NICHT DER TAGESVERSATZ
   // (#2876): ein Versatz ueber die Monatsgrenze verschoebe bei INTERVAL > 1
@@ -466,15 +472,17 @@ export function shiftSeriesStart(masterStart: string, instanceStart: string, edi
   // The month that counts is the one of the FIRST occurrence: a start beside the rule may have none
   // left in its own month, and the new day there would be an appointment the series never had.
   const previous = parseNthWeekday(previousRule);
-  const intervalOf = (text?: string | null) => Number(/(?:^|;)INTERVAL=(\d+)/i.exec(text ?? '')?.[1]) || 1;
+  const intervalOf = (text?: string | null) => Number(/(?:^|[;:])INTERVAL=(\d+)/i.exec(text ?? '')?.[1]) || 1;
   const master = (previous && firstNthWeekdayFrom(dayOf(masterStart), previous, intervalOf(previousRule))) || dayOf(masterStart);
+  // The rule names a day in the zone of the series; the start is written on the clock of the display.
+  const startOn = (day: string) => addLocalDays(shifted.slice(0, 10), dayDelta(dayOf(shifted), day)) + shifted.slice(10);
   if (from === to) {
     // Another weekday or interval goes on from that first occurrence; anything else moves nothing.
     const sameChoice = !previous || (previous.ordinal === nth.ordinal && previous.weekday === nth.weekday && intervalOf(previousRule) === intervalOf(rule));
-    return sameChoice ? shifted : master + shifted.slice(10);
+    return sameChoice ? shifted : startOn(master);
   }
   const monthsMoved = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
-  return nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth) + shifted.slice(10);
+  return startOn(nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth));
 }
 
 /**

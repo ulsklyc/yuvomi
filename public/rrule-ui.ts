@@ -6,6 +6,7 @@
 
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
+import { shiftEndDateKey } from '/shared/date.ts';
 import { hasExplicitZone, isValidTimeZone, wallTimeValue } from '/shared/timezone.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import {
@@ -312,6 +313,8 @@ export interface RRuleFieldOptions extends RRuleSeries {
   fromCompletion?: boolean;
   /** Tagesschluessel des Starts, vom Aufrufer geliefert; das Widget kennt keine Feld-IDs des Moduls */
   startDate?: string | null;
+  /** The day of the start in the zone the series is counted in, where it differs (#2876) */
+  ruleDate?: string | null;
 }
 
 export function renderRRuleFields(prefix: string, existingRule: string | null | undefined, opts: RRuleFieldOptions): string {
@@ -380,7 +383,7 @@ export function renderRRuleFields(prefix: string, existingRule: string | null | 
     : '';
 
   // Ohne gespeicherte Wahl steht der Vorschlag zum Start bereit, noch verborgen.
-  const nth = parsed.nth ?? nthWeekdayOf(parseDateInput(opts.startDate)) ?? { ordinal: 1, weekday: 'MO' };
+  const nth = parsed.nth ?? nthWeekdayOf(parseDateInput(opts.ruleDate ?? opts.startDate)) ?? { ordinal: 1, weekday: 'MO' };
   const nthHtml = opts.allowNthWeekday ? `
           ${formSwitchRowHtml({ label: t('rrule.nthWeekday'), checked: Boolean(parsed.nth), attrs: { id: `${prefix}-rrule-nth` } })}
           <div class="rrule-row" id="${prefix}-rrule-nth-fields"${parsed.nth ? '' : ' hidden'}>
@@ -581,7 +584,7 @@ export function recurrenceRow(rule: string | null | undefined, opts: Parameters<
  * @param root   Container-Element
  * @param prefix ID-Prefix
  * @param opts   Das aufrufende Modul liefert bei Bedarf sein aktuelles Startdatum;
- *        der RRULE-Baustein kennt keine fremden Feldselektoren.
+ *        der RRULE-Baustein kennt keine fremden Feldselektoren. `getRuleDate`: see `ruleDate`.
  * @returns `refreshStartDate` ruft der Aufrufer bei JEDER Aenderung seines
  *          Startdatums: Monatsletzten-Vorschau und Wochentags-Vorauswahl
  *          haengen beide daran.
@@ -589,7 +592,11 @@ export function recurrenceRow(rule: string | null | undefined, opts: Parameters<
 export function bindRRuleEvents(
   root: ParentNode,
   prefix: string,
-  opts: { expandsFromStart?: boolean; getStartDate?: () => string | null | undefined } = {},
+  opts: {
+    expandsFromStart?: boolean;
+    getStartDate?: () => string | null | undefined;
+    getRuleDate?: () => string | null | undefined;
+  } = {},
 ) {
   const freqSelect  = root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-freq`);
   const details     = root.querySelector<HTMLElement>(`#${prefix}-rrule-details`);
@@ -612,7 +619,7 @@ export function bindRRuleEvents(
   const nthHint      = root.querySelector<HTMLElement>(`#${prefix}-rrule-nth-hint`);
 
   // Der zuletzt gueltige Start: an ihm haengt, ob die Wahl mitwandert.
-  const startKey = () => parseDateInput(opts.getStartDate?.());
+  const startKey = () => parseDateInput((opts.getRuleDate ?? opts.getStartDate)?.());
   let nthStart = nthWeekdayOf(startKey()) ? startKey() : '';
 
   /** Anzeige zur Wahl: Felder, Ordnungswoerter im Geschlecht des Tages, erster Termin. */
@@ -632,9 +639,11 @@ export function bindRRuleEvents(
     if (nthHint.hidden) nthInput.removeAttribute('aria-describedby');
     else {
       nthInput.setAttribute('aria-describedby', nthHint.id);
+      // The form shows the start on the clock of the display, so the first one is named there too.
+      const shown = parseDateInput(opts.getStartDate?.()) || start;
       nthHint.textContent = t('rrule.lastDayOfMonthHintOverride', {
-        startDate: dateText(start, { year: true }),
-        firstDate: dateText(first!, { year: true }),
+        startDate: dateText(shown, { year: true }),
+        firstDate: dateText(shiftEndDateKey(start, shown, first!), { year: true }),
       });
     }
   };

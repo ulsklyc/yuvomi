@@ -56,6 +56,7 @@ globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: (message, type) => toasts.push({ message, type }) }));
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
@@ -417,6 +418,51 @@ test('whole series, monthly on a weekday: the stored rule says which month it st
   });
   const put = writes.find((c) => c.method === 'put' && c.path === '/calendar/41');
   assert.equal(put?.body.start_datetime, '2026-12-27T09:00');
+});
+
+test('a series with its own zone: form and save count the weekday there (#2876)', async () => {
+  // 2026-02-16T04:30Z: third Sunday 23:30 in New York, Monday 05:30 for a household in Berlin.
+  setDisplayTimeZone('Europe/Berlin');
+  /** @type {any} */
+  const g = globalThis;
+  try {
+    const recurrence_rule = 'FREQ=MONTHLY;BYDAY=3SU';
+    const tzid = 'America/New_York';
+    const event = { ...OCCURRENCE, recurrence_rule, tzid, recurrence_id: '2026-02-16T04:30:00Z', start_datetime: '2026-02-16T04:30:00Z', end_datetime: '2026-02-16T05:30:00Z' };
+    const master = { ...MASTER, recurrence_rule, tzid, start_datetime: '2026-01-19T04:30:00Z', end_datetime: '2026-01-19T05:30:00Z' };
+    /** @type {any} */
+    let rendered;
+    /** @type {any} */
+    let bound;
+    let refreshed = 0;
+    g.__renderRRuleFields = (/** @type {any[]} */ ...args) => { rendered = args[2]; return ''; };
+    g.__bindRRuleEvents = (/** @type {any[]} */ ...args) => {
+      bound = args[2];
+      return { refreshMonthdayHint() {}, refreshStartDate() { refreshed += 1; } };
+    };
+    calendar.buildEventModalContent({ mode: 'edit', event });
+    const panel = openForm(event);
+    const time = panel.querySelector('#modal-start-time');
+    userTypes(time, '05:30');
+    userTypes(panel.querySelector('#modal-end-time'), '06:30');
+    assert.deepEqual([rendered.startDate, rendered.ruleDate], ['2026-02-16', '2026-02-15']);
+    assert.equal(bound.getRuleDate(), '2026-02-15');
+    userTypes(time, '06:30');
+    time.dispatch('change');
+    assert.equal(bound.getRuleDate(), '2026-02-16', '00:30 on Monday in New York');
+    assert.ok(refreshed > 0, 'a changed time can change the day');
+    userTypes(time, '05:30');
+    for (const field of ['start', 'end']) userTypes(panel.querySelector(`#modal-${field}-date`), '2026-02-23');
+    const { writes } = await clickSave(panel, event, {
+      answer: 'series', master, rrule: { recurrence_rule: 'FREQ=MONTHLY;BYDAY=4SU', valid_until: true },
+    });
+    const put = writes.find((c) => c.method === 'put' && c.path === '/calendar/41');
+    assert.equal(put?.body.start_datetime, '2026-01-26T05:30', 'fourth Sunday of January in New York');
+  } finally {
+    delete g.__renderRRuleFields;
+    delete g.__bindRRuleEvents;
+    setDisplayTimeZone(null);
+  }
 });
 
 test('Wahl „Nur diesen Termin": genau dieser Termin, mit der Person', async () => {

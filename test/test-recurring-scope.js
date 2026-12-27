@@ -21,6 +21,7 @@ const { truncateRuleBefore, shiftSeriesStart, shiftEndForStart,
         isLocalRecurringSeries, isExternalRecurringSeries, canOverrideCalendarOccurrence,
         followingMeansWholeSeries, requiresWholeSeriesConfirmation } = recurrenceScope;
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 
 test('outbound-local occurrence editing uses legacy detach and carries provider targets', async () => {
   const calls = [];
@@ -752,4 +753,45 @@ test('shiftSeriesStart: a weekly or daily series that becomes monthly does not s
   }
   // From another monthly rule the month counts as before.
   assert.equal(shiftSeriesStart('2026-01-18', '2026-03-18', '2026-03-31', true, 'FREQ=MONTHLY;BYDAY=-1TU', 'FREQ=MONTHLY'), '2026-01-27');
+});
+
+/** Browser zone and household zone apart, both set back afterwards. */
+function inZones(/** @type {string} */ browser, /** @type {string | null} */ household, /** @type {() => void} */ fn) {
+  const before = process.env.TZ;
+  process.env.TZ = browser;
+  setDisplayTimeZone(household);
+  try { fn(); } finally {
+    setDisplayTimeZone(null);
+    if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+  }
+}
+
+test('shiftSeriesStart: an instant and the wall time of the form are read in one zone (#2876)', () => {
+  const rule = 'FREQ=MONTHLY;BYDAY=1SU';
+  // First Sunday 00:30 in Berlin, stored as instants. Only the title changes; the browser stands elsewhere.
+  for (const browser of ['UTC', 'America/New_York', 'Europe/Berlin']) {
+    inZones(browser, 'Europe/Berlin', () => {
+      assert.equal(shiftSeriesStart('2026-01-31T23:30:00Z', '2026-02-28T23:30:00Z', '2026-03-01T00:30', false, rule, rule, 'Europe/Berlin'), '2026-02-01T00:30', browser);
+      // Across the change to summer time the clock of the series stays.
+      assert.equal(shiftSeriesStart('2026-01-31T23:30:00Z', '2026-05-02T22:30:00Z', '2026-05-03T00:30', false, rule, rule, 'Europe/Berlin'), '2026-02-01T00:30', browser);
+    });
+  }
+});
+
+test('shiftSeriesStart: the weekday of the rule counts in the zone of the series (#2876)', () => {
+  const [third, fourth] = ['FREQ=MONTHLY;BYDAY=3SU', 'FREQ=MONTHLY;BYDAY=4SU'];
+  for (const browser of ['UTC', 'Europe/Berlin']) {
+    inZones(browser, 'Europe/Berlin', () => {
+      // Sunday 23:30 in New York is Monday 05:30 in Berlin. The March one moves a week on: the series
+      // starts on the fourth Sunday of January in New York, which Berlin shows as Monday the 26th.
+      assert.equal(shiftSeriesStart('2026-01-19T04:30:00Z', '2026-03-16T03:30:00Z', '2026-03-23T04:30', false, fourth, third, 'America/New_York').slice(0, 10), '2026-01-26', browser);
+      // Another weekday without another date: the start is an occurrence in New York, nothing moves.
+      assert.equal(shiftSeriesStart('2026-01-19T04:30:00Z', '2026-02-16T04:30:00Z', '2026-02-16T05:30', false, fourth, third, 'America/New_York'), '2026-01-19T05:30', browser);
+    });
+  }
+});
+
+test('shiftSeriesStart: INTERVAL counts also right behind the RRULE: prefix (#2876)', () => {
+  const old = 'RRULE:INTERVAL=2;FREQ=MONTHLY;BYDAY=3SU';
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-05-17', '2026-05-24', true, 'FREQ=MONTHLY;INTERVAL=2;BYDAY=4SU', old), '2026-03-22');
 });
