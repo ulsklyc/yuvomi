@@ -1,31 +1,22 @@
 export default {
     version: 304,
-    description: 'one comments table for records, starting with calendar events (#3799)',
-    // One table for every record type that is not a task or an expense. `entity_id`
-    // carries no foreign key because it points at a different table per type, so the
-    // trigger below removes the comments of a deleted event on every delete path.
-    //
-    // `held_key` / `held_at`: a Google sync run deletes the row of an event that moved
-    // to another calendar and inserts it again. Its comments wait under the provider's
-    // event id until the new row is there (services/event-comments.ts).
+    description: 'calendar: people and a visibility for new events per own calendar (#3793)',
     up: `
-    CREATE TABLE IF NOT EXISTS comments (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      entity_type TEXT    NOT NULL CHECK (entity_type IN ('calendar_event', 'budget_entry', 'document')),
-      entity_id   INTEGER,
-      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      comment     TEXT    NOT NULL,
-      created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-      updated_at  TEXT,
-      held_key    TEXT,
-      held_at     TEXT,
-      CHECK (entity_id IS NOT NULL OR held_key IS NOT NULL)
-    );
-    CREATE INDEX IF NOT EXISTS idx_comments_entity ON comments(entity_type, entity_id, id);
-    CREATE INDEX IF NOT EXISTS idx_comments_held ON comments(held_key) WHERE held_key IS NOT NULL;
+      -- VORGABEN JE EIGENEM KALENDER (#3793): "Eltern" bringt seine Personen und
+      -- "Nur Zugewiesene" mit, sobald jemand dort einen Termin anlegt. Sie fuellen
+      -- das Formular vor; an einem bestehenden Termin aendern sie nichts.
+      --
+      -- 'all' ist zugleich "keine Vorgabe": so startet ein neuer Termin ohnehin.
+      ALTER TABLE local_calendars ADD COLUMN default_visibility TEXT NOT NULL DEFAULT 'all'
+        CHECK (default_visibility IN ('all', 'assignees', 'private'));
 
-    CREATE TRIGGER IF NOT EXISTS trg_comments_event_ad AFTER DELETE ON calendar_events BEGIN
-      DELETE FROM comments WHERE entity_type = 'calendar_event' AND entity_id = OLD.id;
-    END;
-`,
+      -- Dieselbe Form wie die drei Tabellen aus Migration 265.
+      CREATE TABLE local_calendar_assignees (
+        calendar_id INTEGER NOT NULL REFERENCES local_calendars(id) ON DELETE CASCADE,
+        user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        position    INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (calendar_id, user_id)
+      );
+      CREATE INDEX idx_local_calendar_assignees_user ON local_calendar_assignees(user_id);
+    `,
   };
