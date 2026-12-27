@@ -1,14 +1,16 @@
 /**
  * Modul: Settings – E-Mail (SMTP)
  * Zweck: Admin-Konfiguration des SMTP-Servers inkl. Verbindungstest.
- * Abhängigkeiten: /api.js (email), /i18n.js, /utils/html.ts
+ * Abhängigkeiten: /api.js (email), /i18n.js, /utils/lit-draw.ts, /settings/components.ts
  */
+import { html } from 'lit-html';
 import { email } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
-import { createInlineError, createRetryState, settingRowHtml } from '/settings/components.ts';
+import { draw, elementsOf, fieldDefault, type Markup } from '/utils/lit-draw.ts';
+import { createInlineError, createRetryState, settingRowTemplate } from '/settings/components.ts';
 import { reportFieldError, reportFieldErrors } from '/components/modal.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 
 type EmailField = 'host' | 'port' | 'secure' | 'user' | 'pass' | 'fromAddress' | 'fromName';
 type EnvControlled = Partial<Record<EmailField, boolean>>;
@@ -67,25 +69,74 @@ function testFailureKey(reason: string | null | undefined) {
 
 export const __test = { emailConfigProblems, testFailureKey, REFUSAL_FIELDS };
 
-/** Der Pfad des Kontoblatts, auf das die Testmail ohne eigene Adresse verweist. */
-const ACCOUNT_PATH = '/settings/personal/account';
-
 const DEFAULTS = {
   host: '', port: 587, secure: 'starttls', user: '',
   fromAddress: '', fromName: 'Yuvomi', passwordSet: false, envControlled: {},
 };
 
-// Formularfeld je Konfigurationsfeld. Dieselben Namen wie CONFIG_KEYS in
-// server/services/email.js, damit env_controlled 1:1 zuzuordnen ist.
-const FIELD_IDS = {
-  host: 'email-host',
-  port: 'email-port',
-  secure: 'email-secure',
-  user: 'email-user',
-  pass: 'email-pass',
-  fromAddress: 'email-from',
-  fromName: 'email-fromname',
-};
+const SECURITY = [['ssl', 'email.securitySsl'], ['starttls', 'email.securityStarttls'], ['none', 'email.securityNone']];
+
+/**
+ * EIN FORMULAR-DIALEKT (R19, Critique 2026-10-16, Einstellungen B7): hier standen sieben Felder
+ * UNTER ihren Etiketten in einer Karte - der zweite Dialekt neben den gruppierten Zeilen der
+ * anderen Blaetter (Kueche, Darstellung). Jetzt Zeilen im Traeger: Etikett links, Feld rechts,
+ * Hinweise darunter; der Zweck steht als Fuss der Gruppe.
+ */
+function formTemplate(cfg: typeof DEFAULTS, envControlled: EnvControlled): Markup {
+  const locked = (field: EmailField) => envControlled[field] === true;
+  const envHint = (field: EmailField) => html`<p class="form-hint" data-env-hint="${field}" ?hidden=${!locked(field)}>${t('settings.documentStorageEnvHint')}</p>`;
+  return html`
+    <section class="settings-section">
+      <form class="settings-form" id="email-form" novalidate>
+        <div class="row-carrier settings-group">
+          ${settingRowTemplate({
+            label: t('email.host'), labelFor: 'email-host', extra: envHint('host'),
+            control: html`<input class="form-input" id="email-host" name="host" ${fieldDefault(cfg.host)} autocomplete="off"
+              ?disabled=${locked('host')} ?readonly=${locked('host')} />`,
+          })}
+          ${settingRowTemplate({
+            label: t('email.port'), labelFor: 'email-port', field: true, extra: envHint('port'),
+            control: html`<input class="form-input" id="email-port" name="port" type="number" inputmode="numeric" min="${PORT_MIN}" max="${PORT_MAX}" step="1"
+              ${fieldDefault(String(cfg.port))} ?disabled=${locked('port')} ?readonly=${locked('port')} />`,
+          })}
+          ${settingRowTemplate({
+            label: t('email.security'), labelFor: 'email-secure', extra: envHint('secure'),
+            control: html`<select class="form-input" id="email-secure" name="secure" ?disabled=${locked('secure')}>
+              ${SECURITY.map(([value, key]) => html`<option value="${value}" ?selected=${value === cfg.secure}>${t(key)}</option>`)}
+            </select>`,
+          })}
+          ${settingRowTemplate({
+            label: t('email.user'), labelFor: 'email-user', extra: envHint('user'),
+            control: html`<input class="form-input" id="email-user" name="user" ${fieldDefault(cfg.user)} autocomplete="off"
+              ?disabled=${locked('user')} ?readonly=${locked('user')} />`,
+          })}
+          ${settingRowTemplate({
+            label: t('email.password'), labelFor: 'email-pass', extra: envHint('pass'),
+            description: t('email.passwordKeep'), descriptionId: 'email-pass-hint',
+            control: html`<input class="form-input" id="email-pass" name="pass" type="password" autocomplete="new-password" aria-describedby="email-pass-hint"
+              placeholder="${cfg.passwordSet ? '••••••••' : ''}" ?disabled=${locked('pass')} ?readonly=${locked('pass')} />`,
+          })}
+          ${settingRowTemplate({
+            label: t('email.fromAddress'), labelFor: 'email-from', field: true, extra: envHint('fromAddress'),
+            control: html`<input class="form-input" id="email-from" name="fromAddress" type="email" ${fieldDefault(cfg.fromAddress)}
+              ?disabled=${locked('fromAddress')} ?readonly=${locked('fromAddress')} />`,
+          })}
+          ${settingRowTemplate({
+            label: t('email.fromName'), labelFor: 'email-fromname', extra: envHint('fromName'),
+            control: html`<input class="form-input" id="email-fromname" name="fromName" ${fieldDefault(cfg.fromName)}
+              ?disabled=${locked('fromName')} ?readonly=${locked('fromName')} />`,
+          })}
+        </div>
+        <p class="form-hint settings-group__footer">${t('email.purposeHint')}</p>
+        <div id="email-notice"></div>
+        <div class="settings-form-actions">
+          <button type="button" class="btn btn--secondary" id="email-test">${t('email.test')}</button>
+          <button type="submit" class="btn btn--primary" id="email-save">${t('email.save')}</button>
+        </div>
+      </form>
+    </section>
+  `;
+}
 
 export async function render(container: HTMLElement) {
   let cfg: typeof DEFAULTS;
@@ -105,87 +156,14 @@ export async function render(container: HTMLElement) {
     return;
   }
 
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
-    <section class="settings-section">
-      ${/* EIN FORMULAR-DIALEKT (R19, Critique 2026-10-16, Einstellungen B7):
-           hier standen sieben Felder UNTER ihren Etiketten in einer Karte -
-           der zweite Dialekt neben den gruppierten Zeilen der anderen Blaetter
-           (Kueche, Darstellung). Jetzt Zeilen im Traeger: Etikett links, Feld
-           rechts, Hinweise darunter; der Zweck steht als Fuss der Gruppe. */ ''}
-      <form class="settings-form" id="email-form" novalidate>
-        <div class="row-carrier settings-group">
-          ${settingRowHtml({
-            label: t('email.host'), labelFor: 'email-host',
-            control: `<input class="form-input" id="email-host" name="host" value="${esc(cfg.host)}" autocomplete="off" />`,
-            extra: `<p class="form-hint" data-env-hint="host" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
-          })}
-          ${settingRowHtml({
-            label: t('email.port'), labelFor: 'email-port', field: true,
-            control: `<input class="form-input" id="email-port" name="port" type="number" inputmode="numeric" min="${PORT_MIN}" max="${PORT_MAX}" step="1" value="${esc(String(cfg.port))}" />`,
-            extra: `<p class="form-hint" data-env-hint="port" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
-          })}
-          ${settingRowHtml({
-            label: t('email.security'), labelFor: 'email-secure',
-            control: `<select class="form-input" id="email-secure" name="secure">
-              <option value="ssl">${esc(t('email.securitySsl'))}</option>
-              <option value="starttls">${esc(t('email.securityStarttls'))}</option>
-              <option value="none">${esc(t('email.securityNone'))}</option>
-            </select>`,
-            extra: `<p class="form-hint" data-env-hint="secure" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
-          })}
-          ${settingRowHtml({
-            label: t('email.user'), labelFor: 'email-user',
-            control: `<input class="form-input" id="email-user" name="user" value="${esc(cfg.user)}" autocomplete="off" />`,
-            extra: `<p class="form-hint" data-env-hint="user" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
-          })}
-          ${settingRowHtml({
-            label: t('email.password'), labelFor: 'email-pass',
-            description: t('email.passwordKeep'),
-            descriptionId: 'email-pass-hint',
-            control: `<input class="form-input" id="email-pass" name="pass" type="password" autocomplete="new-password" aria-describedby="email-pass-hint" placeholder="${cfg.passwordSet ? '••••••••' : ''}" />`,
-            extra: `<p class="form-hint" data-env-hint="pass" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
-          })}
-          ${settingRowHtml({
-            label: t('email.fromAddress'), labelFor: 'email-from', field: true,
-            control: `<input class="form-input" id="email-from" name="fromAddress" type="email" value="${esc(cfg.fromAddress)}" />`,
-            extra: `<p class="form-hint" data-env-hint="fromAddress" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
-          })}
-          ${settingRowHtml({
-            label: t('email.fromName'), labelFor: 'email-fromname',
-            control: `<input class="form-input" id="email-fromname" name="fromName" value="${esc(cfg.fromName)}" />`,
-            extra: `<p class="form-hint" data-env-hint="fromName" hidden>${esc(t('settings.documentStorageEnvHint'))}</p>`,
-          })}
-        </div>
-        <p class="form-hint settings-group__footer">${esc(t('email.purposeHint'))}</p>
-        <div id="email-notice"></div>
-        <div class="settings-form-actions">
-          <button type="button" class="btn btn--secondary" id="email-test">${esc(t('email.test'))}</button>
-          <button type="submit" class="btn btn--primary" id="email-save">${esc(t('email.save'))}</button>
-        </div>
-      </form>
-    </section>
-  `);
-
-  const form = container.querySelector<EmailForm>('#email-form')!;
-  form.secure.value = cfg.secure;
-
   // env gewinnt über die Datenbank (server/services/email.js:resolve). Vorher
   // stand das nur im Code: die Seite zeigte Eingabefelder, speicherte in die
   // Datenbank, und der Wert wirkte nie - ohne jeden Hinweis. Was die Umgebung
   // bestimmt, ist jetzt sichtbar gesperrt, Feld für Feld.
   const envControlled: EnvControlled = cfg.envControlled ?? {};
-  for (const [field, id] of Object.entries(FIELD_IDS) as Array<[EmailField, string]>) {
-    const controlled = envControlled[field] === true;
-    const input = container.querySelector<HTMLInputElement>(`#${id}`);
-    if (input) {
-      input.readOnly = controlled && input.tagName !== 'SELECT';
-      input.disabled = controlled;
-    }
-    const hint = container.querySelector<HTMLElement>(`[data-env-hint="${field}"]`);
-    if (hint) hint.hidden = !controlled;
-  }
+  draw(container, formTemplate(cfg, envControlled));
 
+  const form = container.querySelector<EmailForm>('#email-form')!;
   const notice = container.querySelector<HTMLElement>('#email-notice')!;
   const saveBtn = container.querySelector<HTMLButtonElement>('#email-save')!;
   const testBtn = container.querySelector<HTMLButtonElement>('#email-test')!;
@@ -198,7 +176,7 @@ export async function render(container: HTMLElement) {
   const showError = (msg: string) => notice.replaceChildren(createInlineError(msg));
   const showSuccess = (msg: string) => {
     notice.replaceChildren();
-    window.yuvomi?.showToast(msg, 'success');
+    showToast(msg, 'success');
   };
 
   /**
@@ -220,14 +198,10 @@ export async function render(container: HTMLElement) {
     return true;
   }
 
-  /** Testmail ohne eigene Adresse: der Satz und der Weg dorthin. */
+  /** Testmail ohne eigene Adresse: der Satz und der Weg dorthin (Konto -> E-Mail). */
   function showNoRecipient() {
     const error = createInlineError(t('email.testNoRecipient'));
-    const link = document.createElement('a');
-    link.href = ACCOUNT_PATH;
-    link.setAttribute('data-nav', '');
-    link.textContent = t('email.testNoRecipientLink');
-    error.append(' ', link);
+    error.append(' ', ...elementsOf(html`<a href="/settings/personal/account" data-nav>${t('email.testNoRecipientLink')}</a>`));
     notice.replaceChildren(error);
   }
 

@@ -9,6 +9,7 @@ import { loadPendingReminders } from './helpers.ts';
 import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';
 import { expandIn } from '/utils/collapse.ts';
+import { loadWallPeople } from '../wall/tick-off.ts';
 
 export function installRefresh(ses: OverviewSession): void {
   // Was der neue Stand nicht mehr nennt, klappt aus, bevor die Flaeche ohne
@@ -36,12 +37,14 @@ export function installRefresh(ses: OverviewSession): void {
       // Die Erinnerungen haengen an nichts davon: sie laufen neben der
       // Uebersicht, nicht danach - nach einer Blatt-Aktion wartet die Flaeche
       // sonst eine Runde laenger auf ihren neuen Stand.
-      const [fresh, pendingReminders] = await Promise.all([
+      const [fresh, pendingReminders, wallPeople] = await Promise.all([
         api.get(ses.overviewRequest(dashboardQuery(ses.widgetConfig))),
         loadPendingReminders(ses.overviewRequest),
+        ses.wallMode ? loadWallPeople(ses.user) : null,
       ]);
       if (ses.signal.aborted) return;
       localizeEventLists(fresh);
+      if (wallPeople) ses.wallPeople = wallPeople;
       // DIE EIGENEN SLICES WERDEN NEU GEHOLT, NICHT WEITERGEREICHT. /dashboard
       // liefert Zyklus (owner-only), Dienstplan und Abfuhr nie mit, und ein
       // Refresh darf sie nicht auf „nie geladen" zurueckwerfen - nur

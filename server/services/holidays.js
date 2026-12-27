@@ -624,6 +624,23 @@ function finishEmpty(database, fetchFailed, country, type, year) {
   return { count: 0, failed: false };
 }
 
+// SCHULFERIEN OHNE GEWAEHLTE REGION STEHEN UNTER '' IM CACHE, NICHT UNTER NULL
+// (#3575). Unter NULL liegt der Bestand von davor: die Ferien aller Regionen
+// eines Landes, die der Kalender zu einem Balken verschmolz. Der Lesepfad kennt
+// fuer Schulferien nur noch '' und die Region, also verschwindet der falsche
+// Balken sofort und nicht erst nach dem naechsten geglueckten Abruf.
+const NO_REGION = '';
+
+/**
+ * Laesst sich dieser Ferien-Eintrag zeigen, wenn keine Region gewaehlt ist
+ * (#3575)? Ja, wenn er im ganzen Land gilt. Dazu die Eintraege, die nur an einer
+ * Gruppe haengen: Belgien fuehrt keine Regionen, seine Gemeinschaften waehlt der
+ * Haushalt als Gruppe, und erst mit ihr zeigt `getForRange` sie.
+ * @param {any} h  an entry as the source sends it
+ */
+const fitsWithoutRegion = (h) => h.nationwide === true
+  || (h.groups?.length > 0 && !h.subdivisions?.length);
+
 /**
  * Ein Jahr eines Typs holen und in den Cache legen.
  *
@@ -702,6 +719,7 @@ async function syncYearAndType(database, country, subdivision, year, type, langC
   // Für einen Familienkalender ist der reguläre Regions-Eintrag maßgeblich; die
   // Insel-Ausnahmen werden verworfen. (#434)
   holidays = holidays.filter((h) => !(Array.isArray(h.tags) && h.tags.includes('Exception')));
+  if (type === 'school' && !subdivision) holidays = holidays.filter(fitsWithoutRegion);
   if (holidays.length === 0) return finishEmpty(database, fetchFailed, country, type, year);
 
   const insert = database.prepare(`
@@ -720,7 +738,7 @@ async function syncYearAndType(database, country, subdivision, year, type, langC
       const groupCode = Array.isArray(h.groups) && h.groups.length > 0
         ? (h.groups[0].code ?? h.groups[0].isoCode ?? null)
         : null;
-      insert.run(type, country, subdivision ?? null, h.startDate, h.endDate, name, year, groupCode);
+      insert.run(type, country, subdivision ?? (type === 'school' ? NO_REGION : null), h.startDate, h.endDate, name, year, groupCode);
     }
   });
 
@@ -781,7 +799,7 @@ async function syncQueued(database, force = false) {
 /** @param {Connection} database */
 async function syncNow(database, force = false) {
   const country     = database.prepare("SELECT value FROM sync_config WHERE key='holiday_country'").get()?.value;
-  const subdivision = database.prepare("SELECT value FROM sync_config WHERE key='holiday_subdivision'").get()?.value ?? null;
+  const subdivision = database.prepare("SELECT value FROM sync_config WHERE key='holiday_subdivision'").get()?.value || null;
   const showPublic  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_public'").get()?.value === '1';
   const showSchool  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_school'").get()?.value === '1';
 
@@ -819,7 +837,9 @@ async function syncNow(database, force = false) {
   // (beim Wiedereinschalten blieben ihre alten Namen stehen); ein Wechsel des
   // Landes lief in dieselbe Falle; und ein Fehlschlag OHNE Sprachwechsel wurde
   // gar nicht wiederholt, weil die Reparatur an `languageChanged` hing.
-  const scope = [langCode, country, subdivision ?? '', showPublic ? 'P' : '', showSchool ? 'S' : ''].join('|');
+  const scope = [langCode, country, subdivision ?? '', showPublic ? 'P' : '', showSchool ? (subdivision ? 'S' : 'N') : ''].join('|');
+  // 'N' statt 'S' (#3575): ohne Region holt dieser Lauf nur, was im ganzen Land
+  // gilt. Ein Bestand von davor traegt 'S' und wird so einmal neu geholt.
   const lastScope = database.prepare("SELECT value FROM sync_config WHERE key='holiday_last_sync_scope'").get()?.value ?? null;
   const scopeChanged = lastScope !== scope;
 
@@ -983,7 +1003,7 @@ function mergeOverlappingByName(rows) {
  */
 function getForRange(database, from, to) {
   const country     = database.prepare("SELECT value FROM sync_config WHERE key='holiday_country'").get()?.value;
-  const subdivision = database.prepare("SELECT value FROM sync_config WHERE key='holiday_subdivision'").get()?.value ?? null;
+  const subdivision = database.prepare("SELECT value FROM sync_config WHERE key='holiday_subdivision'").get()?.value || null;
   const group       = database.prepare("SELECT value FROM sync_config WHERE key='holiday_group'").get()?.value || null;
   const showPublic  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_public'").get()?.value === '1';
   const showSchool  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_school'").get()?.value === '1';
@@ -1010,6 +1030,8 @@ function getForRange(database, from, to) {
   const groupApplies = group !== null && group.startsWith(`${country}-`);
   const groupClause = groupApplies ? 'AND (group_code IS NULL OR group_code = ?)' : '';
   const groupArgs   = groupApplies ? [group] : [];
+  // Ohne Region und ohne Gruppe bleibt, was an einer Gruppe haengt, draussen (#3575).
+  const nationwideClause = groupApplies ? '' : 'AND group_code IS NULL';
 
   // GROUP BY kollabiert identische Feiertage, die aus mehreren Scopes im Cache
   // liegen (z. B. länderweite NULL-Zeilen aus der Zeit vor #434 neben dem heutigen
@@ -1019,14 +1041,14 @@ function getForRange(database, from, to) {
     SELECT MIN(id) AS id, type, start_date, end_date, name
     FROM holiday_cache
     WHERE country = ?
-      AND (subdivision IS NULL OR subdivision = ? OR subdivision = '')
+      AND (subdivision = ? OR (type = 'public' AND subdivision IS NULL) OR (subdivision = '' ${nationwideClause}))
       ${groupClause}
       AND type IN (${typeList.sql})
       AND start_date <= ?
       AND end_date   >= ?
     GROUP BY type, start_date, end_date, name
     ORDER BY start_date ASC
-  `).all(country, subdivision ?? '', ...groupArgs, typeList.param, to, from);
+  `).all(country, subdivision, ...groupArgs, typeList.param, to, from);
 
   // OpenHolidays modelliert innerhalb EINER Subdivision teils mehrere
   // gleichnamige Schulferien-Varianten mit abweichenden Datumsbereichen –

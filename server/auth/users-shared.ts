@@ -19,6 +19,7 @@ import {
 } from '../services/household-members.js';
 import { endPairingCodesIssuedBy, isDisplayAccount } from '../services/display-accounts.js';
 import { endDevicePairingCodes } from '../services/device-pairing.js';
+import { endResetLinks, endResetLinksOnNewAddress } from '../services/password-reset.js';
 import { birthDateInput, deleteBirthdayArtifacts, placeholderBirthDate, syncBirthdayArtifacts, validateYearUnknown } from '../services/birthdays.js';
 import {
   isOidcEnabled,
@@ -289,6 +290,7 @@ export function syncFamilyMemberArtifacts(database: ReturnType<typeof db.get>, u
       email !== undefined ? email : contact.email,
       contact.id,
     );
+    if (email !== undefined) endResetLinksOnNewAddress(database, userId, contact.email, email);
 
     // Der gespiegelte Anzeigename hat keine strukturierte Quelle (#535). Ändert
     // er sich, sind zuvor im Kontakt gepflegte Namensteile veraltet - sonst
@@ -488,6 +490,10 @@ export function invalidateUserSessions(userId: number, exceptSid: string, databa
     if (row.sid === exceptSid) continue;
     try {
       const sess = JSON.parse(row.sess);
+      // A sign-in that waits for its second factor ends too: the password, the
+      // passkey or the SSO link it began with may be what is gone. Not counted,
+      // nobody was signed in with it.
+      if (sess.pendingTwoFactor?.userId === userId) database.prepare('DELETE FROM sessions WHERE sid = ?').run(row.sid);
       if (sess.userId === userId) {
         const { changes } = database.prepare('DELETE FROM sessions WHERE sid = ?').run(row.sid);
         // Geloescht wird auch eine abgelaufene Zeile, die der 15-Minuten-Sweep
@@ -501,10 +507,12 @@ export function invalidateUserSessions(userId: number, exceptSid: string, databa
     UPDATE api_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
      WHERE kind = 'device' AND subject_user_id = ? AND revoked_at IS NULL
   `).run(userId).changes;
+  // Ein Link zum Zuruecksetzen ist ebenso ein offener Zugang und endet mit.
   // Ein offener Kopplungscode ist ein Geraet, das nur noch nicht eingeloest ist.
   // Ohne diese Zeile laege er nach "Auf anderen Geraeten abmelden" noch bis zu
   // fuenf Minuten in der Welt. Er zaehlt nicht mit: `ended` nennt, was lief.
   endDevicePairingCodes(database, userId);
+  endResetLinks(database, userId);
   return ended;
 }
 
@@ -571,6 +579,11 @@ export function canSignIn(database: ReturnType<typeof db.get>, userId: number) {
  *   Ein Gast gehoert nicht zum Haushalt und steht nicht in dessen
  *   Identitaetsanbieter; verknuepft wird er nie ueber die Adresse.
  *
+ * - eine weitere Adresse (`contact_emails`) zaehlt nur bei Admins. Bei allen
+ *   anderen hat sie die Person selbst eingetragen, und sie bliebe stehen, wenn
+ *   ein Admin das Konto spaeter auf "Nur SSO" stellt: er sieht und bestaetigt
+ *   dort die Hauptadresse.
+ *
  * @param {object} database
  * @param {unknown} address
  * @param {{ excludeUserId?: number|null }} [opts]
@@ -578,7 +591,7 @@ export function canSignIn(database: ReturnType<typeof db.get>, userId: number) {
  */
 export function ssoLinkCandidates(database: ReturnType<typeof db.get>, address: unknown, { excludeUserId = null }: { excludeUserId?: number | null } = {}) {
   return accountIdsByEmail(database, address, {
-    secondary: true, unlinkedOnly: true, withoutSplitGuests: true, excludeUserId,
+    secondary: 'admins', unlinkedOnly: true, withoutSplitGuests: true, excludeUserId,
   });
 }
 

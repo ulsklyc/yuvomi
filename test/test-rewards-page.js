@@ -284,6 +284,7 @@ test('Anfrage und Buchung: das Datum der Anfrage, der Wunschtext an beiden', asy
     const asked = one(page.container, '.rw-pending .rw-pending__meta');
     assert.ok(asked.textContent.includes(dayKey), `Anfrage: das Datum der Anfrage fehlt - ${asked.textContent}`);
     assert.ok(asked.textContent.includes(note), `Anfrage: der Wunschtext fehlt - ${asked.textContent}`);
+    assert.equal(css.value(one(page.container, '.rw-recent .rw-ledger-row__icon'), 'background', { env: PHONE }), token('--color-fill-well'), 'die Mulde hinter dem Zeichen ist kein Loch (R19)');
     const booked = one(page.container, '.rw-recent .rw-ledger-row__meta');
     assert.ok(booked.textContent.includes(dayKey), `Verlauf: das Datum der Buchung fehlt - ${booked.textContent}`);
     assert.ok(booked.textContent.includes(note), `Verlauf: der Wunschtext der Anfrage fehlt - ${booked.textContent}`);
@@ -585,4 +586,25 @@ test('#1359: the card and the dialog of one member show the same goal, whoever s
     assert.deepEqual([card().value, field.value], ['9', '9']);
     assert.match(hint(), /Zoo/);
   });
+});
+
+// Intl shows HUF without decimals, ISO and the server keep two: 12,34 Ft is a valid amount, and the
+// message names the server's smallest step. The sentence is the shared one (utils/amount-field.ts).
+test('a money amount is refused with the shared sentence, in the steps the server counts', async () => {
+  const { readMoneyAmount } = await import('../public/pages/rewards/money/format.ts');
+  const account = /** @type {any} */ ({ currency: 'HUF', minor_unit: 2 });
+  const read = (/** @type {string} */ value) => {
+    const attrs = new Map();
+    const input = /** @type {any} */ ({ value, setAttribute: (/** @type {string} */ k, /** @type {string} */ v) => attrs.set(k, v), removeAttribute: (/** @type {string} */ k) => attrs.delete(k) });
+    const error = /** @type {any} */ ({ textContent: '', hidden: true });
+    return [readMoneyAmount(input, error, account), error.hidden ? '' : error.textContent, attrs.get('aria-invalid') ?? null];
+  };
+  const g = /** @type {any} */ (globalThis);
+  const before = g.__tDict;
+  g.__tDict = { 'common.amountPrecisionRequired': '{{currency}} step {{step}}', 'common.amountGrouped': 'grouped' };
+  try {
+    assert.deepEqual(read('12,34'), ['12.34', '', null]);
+    assert.deepEqual(read('12,345'), [null, 'HUF step 0,01', 'true']);
+    assert.deepEqual(read('1.200'), [null, 'grouped', 'true']);
+  } finally { g.__tDict = before; }
 });

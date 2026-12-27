@@ -726,7 +726,7 @@ function listBirthdayImportCandidates(database) {
   const withBirthday = [];
   const withoutBirthday = [];
   for (const r of rows) {
-    if (r.birthday && String(r.birthday).trim()) {
+    if (birthdayFromContact(r)) {
       withBirthday.push({
         id: r.id,
         name: r.name,
@@ -787,13 +787,11 @@ function importBirthdaysFromContacts(database, contactIds, userId, from = new Da
     if (!Number.isInteger(id)) { skipped++; continue; }
 
     const contact = getContact.get(id);
-    if (!contact || !contact.birthday || !String(contact.birthday).trim()) { skipped++; continue; }
+    const date = contact && birthdayFromContact(contact);
+    if (!date) { skipped++; continue; }
     if (alreadyLinked.get(id)) { skipped++; continue; }
 
-    // "Jahr unbekannt" geht mit (#2095). A value that is no full date is copied
-    // as it stands, as before; the follow leaves such a contact alone.
-    const date = birthdayFromContact(contact)
-      ?? { birthDate: contact.birthday, yearUnknown: contact.birthday_year_unknown === 1 ? 1 : 0 };
+    // "Jahr unbekannt" geht mit (#2095).
     const newId = insert.run(contact.name, date.birthDate, date.yearUnknown, userId, id).lastInsertRowid;
     syncBirthdayArtifacts(database, load.get(newId), from);
     imported++;

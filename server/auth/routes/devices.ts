@@ -26,6 +26,7 @@ import { API_TOKEN_PREFIX, apiTokenUsableSql, hashApiToken } from '../tokens.ts'
 import { canSignIn, invalidateUserSessions } from '../users-shared.ts';
 import * as passkeys from '../../services/passkeys.js';
 import { actorFor, recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
+import { renewFeedAddresses } from '../../services/user-removal.js';
 import { requireBrowserSession, requireSignInSession } from '../require-auth.ts';
 
 type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
@@ -282,6 +283,7 @@ export function buildDeviceRoutes(targetRouter: TargetRouter, { requireAuth, dev
     const removedPasskeys = withTx(database, () => {
       const had = passkeys.count(database, id);
       invalidateUserSessions(id, id === req.authUserId ? req.sessionID : null, database, true);
+      renewFeedAddresses(database, id);
       if (had > 0) recordSignInChange(database, id, 'passkeys_removed', req.get('User-Agent'), actorFor(id, req.authUserId));
       return had;
     });

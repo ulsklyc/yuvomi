@@ -79,7 +79,7 @@ const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.ts');
-const { __test: detail } = await import('../public/components/task-detail.ts');
+const { taskDetailInternals: detail } = await import('./task-detail-internals.js');
 const { renderMarkdownLight } = await import('../public/utils/html.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
@@ -247,7 +247,7 @@ test('Zustandszeichen bei `tasks: read`: eine begonnene Aufgabe heisst "In Bearb
       assert.equal(teil.getAttribute('aria-label'), `Tonne: ${key}`, `Teilaufgabe der Liste im Zustand ${status}`);
 
       const ctx = { users: [], currentUserId: 1, isAdmin: false, categories: [], container: null, onChanged: () => {} };
-      const zeile = detail.subtaskListNode(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status }] }), ctx).childNodes[0];
+      const zeile = detail.subtaskListNode(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status }] }), ctx).children[0];
       assert.equal(zeile.getAttribute('aria-label'), `Tonne: ${key}`, `Teilaufgabe der Leseansicht im Zustand ${status}`);
     }
   });
@@ -549,7 +549,7 @@ test('Beschreibungs-Checkliste: bedienbar mit Schreibrecht, Zeichen ohne', () =>
       // Nur-lesen-Nutzer die Auskunft selbst.
       assert.deepEqual(optionen.stateLabels, { checked: 'tasks.statusDone', unchecked: 'tasks.statusOpen' });
       // Der Klick-Weg wird gar nicht erst verdrahtet.
-      assert.equal(knoten.listener, undefined);
+      assert.deepEqual([...knoten.listeners.keys()], []);
     });
   } finally {
     delete globalThis.__renderMarkdownLight;
@@ -561,15 +561,15 @@ test('Teilaufgabe der Leseansicht: Knopf mit Schreibrecht, Zustandszeichen ohne'
   const ctx = { users: [], currentUserId: 1, isAdmin: false, categories: [], container: null, onChanged: () => {} };
 
   withAccess({ tasks: 'write' }, () => {
-    const zeile = detail.subtaskListNode(task, ctx).childNodes[0];
-    assert.equal(zeile.tagName, 'button');
+    const zeile = detail.subtaskListNode(task, ctx).children[0];
+    assert.equal(zeile.localName, 'button');
     assert.equal(zeile.getAttribute('aria-pressed'), 'true', 'ein Knopf, der einen Zustand umschaltet');
     assert.match(zeile.getAttribute('aria-label'), /tasks\.subtaskMarkDone/);
   });
 
   withAccess({ tasks: 'read' }, () => {
-    const zeile = detail.subtaskListNode(task, ctx).childNodes[0];
-    assert.equal(zeile.tagName, 'span',
+    const zeile = detail.subtaskListNode(task, ctx).children[0];
+    assert.equal(zeile.localName, 'span',
       'kein disabled-Knopf: .detail-subtask:disabled heisst in diesem Stylesheet "gerade unterwegs" (cursor: progress)');
     assert.equal(zeile.getAttribute('role'), 'img');
     assert.equal(zeile.getAttribute('aria-pressed'), null, 'nichts wird hier gedrueckt');
@@ -577,7 +577,7 @@ test('Teilaufgabe der Leseansicht: Knopf mit Schreibrecht, Zustandszeichen ohne'
       'die Beschriftung nennt den ZUSTAND, nicht eine Handlung');
     assert.match(zeile.className, /detail-subtask--static/);
     // Und der Anlegen-Knopf darunter faellt ganz weg - er sagt nichts.
-    assert.equal(detail.subtaskListNode(task, ctx).childNodes.length, 1);
+    assert.equal(detail.subtaskListNode(task, ctx).children.length, 1);
   });
 });
 
@@ -3644,6 +3644,10 @@ test('R8 H9: ein Laborwert laesst sich korrigieren, nicht nur loeschen', async (
   assert.match(zeile, /<li class="list-row health-results-row"[^>]*>\s*<button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="3">\s*<span class="health-results-row__analyte">Ferritin<\/span>/);
   assert.doesNotMatch(zeile, /data-lucide="pencil"|common\.editNamed/, 'kein Stift neben dem Papierkorb');
   assert.match(zeile, /data-result-del="3"/);
+  // #1800: das Loeschen (sofort am Server) steht im Mehr-Knopf, der den Analyten nennt.
+  assert.doesNotMatch(zeile, /row-action--danger/, 'kein dauerhaft sichtbarer Papierkorb');
+  assert.match(zeile, /aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Ferritin&quot;\}"/);
+  assert.match(zeile, /role="menuitem"\s+class="popover-menu__item popover-menu__item--danger"\s+data-action="result-del" data-result-del="3"/);
   // 2c: die Felder tragen den Bestand als Eigenschaft (`.value`), nicht als Attribut -
   // gelesen am gezeichneten Baum.
   /** @param {unknown} vorlage */
@@ -3680,6 +3684,8 @@ async function analytSpeichern(report, { editId = null, felder = {}, badInput = 
   let markup = '';
   const host = {
     ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
     replaceChildren(/** @type {any[]} */ ...nodes) { markup = nodesMarkup(nodes); elemente.clear(); },
     querySelector: (sel) => element(sel),
     querySelectorAll: () => [],
@@ -5482,7 +5488,7 @@ test('Aufgaben-Dokumente ohne Dokumentenrecht: keine Zahl, keine Zeile, kein Lin
     assert.equal(detail.documentListNode(null), null, 'keine Zeile ohne Liste');
     assert.equal(detail.documentListNode([{ id: null, name: null }]), null, 'ein Eintrag ohne ID wird kein Link');
     const node = detail.documentListNode(mitDokumenten.documents);
-    assert.equal(node.childNodes[0].href, '/api/v1/documents/5/preview', 'Gegenfall: mit ID der Link');
+    assert.equal(node.children[0].href, '/api/v1/documents/5/preview', 'Gegenfall: mit ID der Link');
   });
   withAccess({ tasks: 'write', documents: 'none' }, () => {
     assert.equal(detail.documentListNode(mitDokumenten.documents), null,
@@ -5725,7 +5731,7 @@ test('Kanon R5: Aufgabenkarte nennt die Aufgabe an Bearbeiten, Ablegen und Teila
 });
 
 test('Kanon R5: "Teilaufgabe hinzufuegen" traegt kein "+" im Text - beide Knoepfe bringen das Plus-Icon mit', async () => {
-  // In der Detailansicht (task-detail.ts) stand das Icon neben einem Text, der
+  // In der Detailansicht (components/task-detail) stand das Icon neben einem Text, der
   // selbst mit "+ " begann: "+ + Teilaufgabe hinzufuegen".
   const { readdirSync } = await import('node:fs');
   const { readFileSync } = await import('./read-source.js');
