@@ -4821,6 +4821,7 @@
         "settlementSamePerson": "Betaler og mottaker må være to forskjellige personer.",
         "member": "Medlem",
         "role": "Rolle",
+        "exportJson": "Eksporter JSON",
         "roleGuest": "Gjest",
         "roleAdmin": "Administrator",
         "groupType": {

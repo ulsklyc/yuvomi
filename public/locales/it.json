@@ -4821,6 +4821,7 @@
         "settlementSamePerson": "Il pagante e il destinatario devono essere due persone diverse.",
         "member": "Membro",
         "role": "Ruolo",
+        "exportJson": "Esporta JSON",
         "roleGuest": "Ospite",
         "roleAdmin": "Admin",
         "groupType": {

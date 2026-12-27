@@ -5077,6 +5077,7 @@
         "settlementSamePerson": "Плательщик и получатель должны быть разными людьми.",
         "member": "Участник",
         "role": "Роль",
+        "exportJson": "Экспорт JSON",
         "roleGuest": "Гость",
         "roleAdmin": "Администратор",
         "groupType": {
