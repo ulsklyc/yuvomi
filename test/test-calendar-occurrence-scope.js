@@ -465,6 +465,31 @@ test('a series with its own zone: form and save count the weekday there (#2876)'
   }
 });
 
+test('whole series through the night of a clock change: the end keeps its time (#3918)', async () => {
+  // Saturday 23:00 to Sunday 07:00; on 25 October that night is an hour longer.
+  const event = { ...OCCURRENCE, recurrence_id: '2026-10-24', start_datetime: '2026-10-24T23:00', end_datetime: '2026-10-25T07:00' };
+  const master = { ...MASTER, start_datetime: '2026-09-12T23:00', end_datetime: '2026-09-13T07:00' };
+  const panel = openForm(event);
+  userChecks(personBox(panel, 2));
+  const { writes } = await clickSave(panel, event, { answer: 'series', master });
+  const put = writes.find((c) => c.method === 'put' && c.path === '/calendar/41');
+  assert.deepEqual([put?.body.start_datetime, put?.body.end_datetime], ['2026-09-12T23:00', '2026-09-13T07:00']);
+});
+
+test('whole series from a night the server shows an hour short: the end of the series stays, a typed one counts (#3918)', async () => {
+  // With the server in the zone of the household the occurrence keeps eight elapsed hours and ends at 06:00.
+  const event = { ...OCCURRENCE, recurrence_id: '2026-10-24', start_datetime: '2026-10-24T23:00', end_datetime: '2026-10-25T06:00' };
+  const master = { ...MASTER, start_datetime: '2026-09-12T23:00', end_datetime: '2026-09-13T07:00' };
+  for (const [typed, expected] of [[null, '2026-09-13T07:00'], ['08:30', '2026-09-13T08:30']]) {
+    const panel = openForm(event);
+    userChecks(personBox(panel, 2));
+    if (typed) userTypes(panel.querySelector('#modal-end-time'), typed);
+    const { writes } = await clickSave(panel, event, { answer: 'series', master });
+    const put = writes.find((c) => c.method === 'put' && c.path === '/calendar/41');
+    assert.deepEqual([put?.body.start_datetime, put?.body.end_datetime], ['2026-09-12T23:00', expected], String(typed));
+  }
+});
+
 test('Wahl „Nur diesen Termin": genau dieser Termin, mit der Person', async () => {
   const panel = openForm(OCCURRENCE);
   userChecks(personBox(panel, 2));
