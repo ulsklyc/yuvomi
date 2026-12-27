@@ -1050,6 +1050,7 @@
         "dayEmptyHintTouch": "Δεν υπάρχουν ραντεβού. Πάτησε παρατεταμένα μια ώρα για να προσθέσεις.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "Εβδ{{week}} · {{month}} {{year}}",
+        "weekOfYear": "Εβδομάδα {{week}}",
         "titleLabel": "Τίτλος",
         "titlePlaceholder": "π.χ. Οδοντίατρος",
         "allDayToggle": "Όλη μέρα",
