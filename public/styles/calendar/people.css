@@ -96,6 +96,12 @@
     min-height: var(--space-6);
   }
 
+  /* One line as high as the chip: a time that does not fit beside the name wraps
+   * and is cut off whole, as filter.css has it (which comes later, hence three classes). */
+  .cal-people .allday-holiday.schedule-entry {
+    line-height: calc(var(--space-6) - 2 * var(--space-px));
+  }
+
   .cal-people__event {
     --ev-color: var(--color-accent);
     display: flex;

@@ -55,17 +55,19 @@ interface Line {
  */
 function columnsFor(days: DayGroup[]): Column[] {
   const people = new Map<number, Column>(state.users.map((u) => [u.id, { id: u.id, name: u.display_name, color: u.avatar_color ?? u.color, avatar_data: u.avatar_data, canAdd: true }]));
-  for (const { events, tasks, schedule } of days) {
+  for (const { events, tasks } of days) {
     for (const item of [...events, ...tasks]) {
       for (const u of item.assigned_users ?? []) {
         if (!people.has(u.id)) people.set(u.id, { id: u.id, name: u.display_name, color: u.color, avatar_data: u.avatar_data, canAdd: false });
       }
     }
-    // Household staff has shifts but is no member.
-    for (const entry of schedule) {
-      const id = entry.user_id;
-      if (id != null && !people.has(id)) people.set(id, { id, name: scheduleOwnerName(entry), canAdd: false });
-    }
+  }
+  // Household staff has shifts but is no member.
+  for (const entry of days.flatMap((day) => day.schedule)) {
+    const id = entry.user_id;
+    if (id == null || people.has(id)) continue;
+    const owner = state.userDirectory?.find((u) => u.id === id);
+    people.set(id, { id, name: scheduleOwnerName(entry), color: owner?.avatar_color ?? owner?.color, avatar_data: owner?.avatar_data, canAdd: false });
   }
   const family: Column = { id: UNASSIGNED, name: t('calendar.wholeFamily'), canAdd: true };
   const members = [...people.values()].filter((c) => showsPerson(c.id));

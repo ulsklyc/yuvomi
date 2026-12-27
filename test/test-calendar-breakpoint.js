@@ -160,7 +160,7 @@ test('Gleiches Fenster: der Wechsel zeichnet neu, ohne nachzuladen', async () =>
   });
 });
 
-test('People on a desktop, then the phone width during a search: closing the search draws the agenda (#1062)', async () => {
+test('People on a desktop, then the phone width during a search: the agenda stands behind it (#1062)', async () => {
   phone = false;
   await withWeek({ cursor: '2026-06-17' }, async () => {
     calendar.state.view = 'people';
