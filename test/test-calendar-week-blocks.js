@@ -12,6 +12,7 @@ import { test } from 'node:test';
 globalThis.window = /** @type {any} */ ({ matchMedia: () => ({ matches: false }) });
 
 const { __test: cal } = await import('../public/pages/calendar/index.ts');
+const { alignPeriodGhost } = await import('../public/pages/calendar/views/period-swipe.ts');
 
 /** The seven days a range covers, as the calendar itself steps them. */
 const range = (/** @type {string} */ cursor, /** @type {number} */ weekStart) => {
@@ -258,4 +259,17 @@ test('over the year end the phone has a form without years to fall back on', () 
 test('the view is the third entry of the view switcher and has a key', () => {
   const items = [...cal.viewMenuHtml('blocks').matchAll(/data-cal-view="(\w+)"\s+aria-keyshortcuts="(\w)"/g)].map((m) => `${m[1]}:${m[2]}`);
   assert.deepEqual(items, ['month:m', 'week:w', 'blocks:b', 'people:p', 'day:d', 'agenda:a']);
+});
+
+test('a swiped-in week stands as far down as the old one: here the panel is the scrollport (#3886)', () => {
+  const panel = (/** @type {number} */ scrollTop) => /** @type {any} */ ({
+    scrollTop, style: {}, matches: (/** @type {string} */ s) => s === '.page-scrollport',
+    querySelector: () => null, querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 100, width: 700 }),
+  });
+  const live = panel(120);
+  const ghost = panel(0);
+  const before = cal.state.view;
+  cal.state.view = 'blocks';
+  try { alignPeriodGhost(ghost, live); } finally { cal.state.view = before; }
+  assert.equal(ghost.scrollTop, 120);
 });
