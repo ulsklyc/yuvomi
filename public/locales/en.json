@@ -5526,6 +5526,7 @@
                 "daily": "Daily",
                 "none": "No time slots yet.",
                 "delete": "Delete time slot",
+                "deleted": "Dose time deleted",
                 "timeRequired": "Time is required."
             },
             "weekday": {
@@ -5676,6 +5677,7 @@
                 "add": "Add analyte",
                 "update": "Save analyte",
                 "delete": "Delete analyte",
+                "deleted": "Analyte deleted",
                 "flagPreview": "Flag:",
                 "analyteRequired": "Analyte name is required.",
                 "valueRequired": "Please enter a valid value."

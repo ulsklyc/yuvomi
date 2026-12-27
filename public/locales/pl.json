@@ -5796,6 +5796,7 @@
                 "daily": "Codziennie",
                 "none": "Brak pór.",
                 "delete": "Usuń porę",
+                "deleted": "Usunięto godzinę dawki",
                 "timeRequired": "Godzina jest wymagana."
             },
             "weekday": {
@@ -5950,6 +5951,7 @@
                 "add": "Dodaj analit",
                 "update": "Zapisz analit",
                 "delete": "Usuń analit",
+                "deleted": "Usunięto analit",
                 "flagPreview": "Ocena:",
                 "analyteRequired": "Nazwa analitu jest wymagana.",
                 "valueRequired": "Wprowadź prawidłową wartość."

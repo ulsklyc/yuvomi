@@ -5526,6 +5526,7 @@
                 "daily": "Täglich",
                 "none": "Noch keine Zeitfenster.",
                 "delete": "Zeitfenster löschen",
+                "deleted": "Zeitfenster gelöscht",
                 "timeRequired": "Uhrzeit ist erforderlich."
             },
             "weekday": {
@@ -5676,6 +5677,7 @@
                 "add": "Analyt hinzufügen",
                 "update": "Analyt speichern",
                 "delete": "Analyt löschen",
+                "deleted": "Analyt gelöscht",
                 "flagPreview": "Bewertung:",
                 "analyteRequired": "Analyt-Name ist erforderlich.",
                 "valueRequired": "Bitte einen gültigen Wert eingeben."
