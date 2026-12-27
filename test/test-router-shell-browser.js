@@ -724,6 +724,40 @@ test('4c: a page that keeps unsaved work holds the address and itself', async ()
 });
 
 /**
+ * What the service worker sends when a push message is tapped (sw.js), and the answer of the window.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {string} url
+ */
+const tapPush = (tab, url) => tab.page.evaluate((address) => new Promise((resolve) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = (event) => resolve(event.data.ok);
+  setTimeout(() => resolve('no answer'), 1000);
+  navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'OPEN_PAGE', url: address }, ports: [port2] }));
+}), url);
+
+// The reminders do not run for every window (#3834): the answer to the worker does not hang on them.
+test('4c: every window answers a tap on a push message, and one without a session leaves the load to the worker', async () => {
+  const tab = await app();
+  await tab.load('/tasks');
+  assert.equal(await tapPush(tab, '/notes'), true, 'an ordinary session');
+  await tab.arrived('/notes');
+
+  const me = await tab.page.evaluate(async () => (await fetch('/api/v1/auth/me')).json());
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  await tab.load('/tasks');
+  assert.equal(await tapPush(tab, '/notes'), true, 'started from the stored state');
+  await tab.arrived('/notes');
+
+  tab.stub('GET', '/api/v1/auth/me', { ...me, user: { ...me.user, access_scope: 'split_guest' } });
+  await tab.load('/budget');
+  assert.equal(await tapPush(tab, '/budget'), true, 'a guest of the shared expenses');
+
+  const out = await app({ signedIn: false });
+  await out.load('/login');
+  assert.equal(await tapPush(out, '/notes'), false, 'nobody is signed in');
+  assert.equal(await out.page.evaluate('location.pathname'), '/login');
+});
+
+/**
  * Scrolls the open page down, presses its own entry in the sidebar and tells whether the page stayed.
  * @param {Awaited<ReturnType<typeof openRouterApp>>} tab
  */
