@@ -20,21 +20,22 @@ import { productMarkup } from './product.ts';
 import { renderBulkBar } from './bulk-bar.ts';
 import { openItemModal } from '../dialogs/item.ts';
 import { wirePantrySwipe } from '../events.ts';
-import type { PantryItem, PantryListSection, PantryProductEntry } from '../types.ts';
+import type { PantryHold, PantryItem, PantryListSection, PantryProductEntry } from '../types.ts';
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (Artikel angelegt,
  * gespeichert, geloescht): dann zieht die neue Zeile auf, und was dadurch die
  * Stelle wechselt, gleitet (utils/list-motion.ts). Filter und Suche zeichnen
  * ohne Bewegung neu - dort wechselt die Frage, nicht die Liste, und jede
- * hinzukommende Zeile einzeln aufzuziehen waere Unruhe. */
-export function renderList({ motion = false }: { motion?: boolean } = {}): void {
+ * hinzukommende Zeile einzeln aufzuziehen waere Unruhe.
+ * `hold` keeps one product where it stands under "Running low" (lowProducts). */
+export function renderList({ motion = false, hold = null }: { motion?: boolean; hold?: PantryHold | null } = {}): void {
   const list = pantryMod._container?.querySelector<HTMLElement>('#pantry-list');
   if (!list) return;
-  if (motion) redrawList(list, () => drawList(list), { selector: PANTRY_ROW, keyAttr: 'data-swipe-id' });
-  else drawList(list);
+  if (motion) redrawList(list, () => drawList(list, hold), { selector: PANTRY_ROW, keyAttr: 'data-swipe-id' });
+  else drawList(list, hold);
 }
 
-function drawList(list: HTMLElement) {
+function drawList(list: HTMLElement, hold: PantryHold | null) {
   list.removeAttribute('aria-busy');
   // Die Chipreihe ist das erste Kind des Ports und ueberlebt den Neuaufbau.
   const chipRow = list.querySelector(':scope > #pantry-filters');
@@ -58,7 +59,7 @@ function drawList(list: HTMLElement) {
   // "Running low" lists products, as one flat group without a heading.
   const sections: PantryListSection[] | null = state.filter === 'all'
     ? productSections(items) as PantryListSection[]
-    : (state.filter === 'low' ? [{ key: 'flat', label: null, products: lowProducts() as PantryProductEntry[] }] : null);
+    : (state.filter === 'low' ? [{ key: 'flat', label: null, products: lowProducts(hold) as PantryProductEntry[] }] : null);
   const shown = sections ? sections.reduce((n, s) => n + s.products!.length, 0) : items.length;
   // Filtern und Suchen ändern die Liste, ohne dass sich der Fokus bewegt -
   // ohne Ansage bleibt die neue Trefferzahl für Screenreader unsichtbar.

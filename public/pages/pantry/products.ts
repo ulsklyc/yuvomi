@@ -10,7 +10,7 @@ import { fuzzyScore } from '/utils/fuzzy.ts';
 import { matchesPantryFilter, pantryItemStatus, pantryProductStock, pantryStockStatus } from '/utils/pantry-status.ts';
 import { state, pendingDeletes, pendingProductDeletes } from './state.ts';
 import { withIntent, quantityText, expiryBadge, stockBadge } from './format.ts';
-import type { PantryItem, PantryProduct, PantryBadge, PantryProductEntry, PantryProductSection, PantryStock } from './types.ts';
+import type { PantryHold, PantryItem, PantryProduct, PantryBadge, PantryProductEntry, PantryProductSection, PantryStock } from './types.ts';
 
 /**
  * The stock of every product as the rows show it: with the intent of a step
@@ -215,18 +215,27 @@ export function productSections(matching: PantryItem[]): PantryProductSection[] 
  * 2 of 3 cans: units do not compare), then by name; each one in the shape of the unfiltered list
  * (one batch: its row, several: the product row with its batches, none: the
  * empty product). The search narrows it like the unfiltered list.
+ *
+ * `hold` is the product whose stepper is in use (#3845): it stays at its
+ * index, also when it is no longer low.
  */
-export function lowProducts(): PantryProductEntry[] {
+export function lowProducts(hold: PantryHold | null = null): PantryProductEntry[] {
   const search = activeSearch();
   const matching = state.items.map(withIntent).filter((item) => !search || search.item(item));
   const nameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
   // A low product has a minimum above 0 (out wins at 0), so the share is defined.
   const share = (p: PantryProductEntry) => (p.stock.out ? 0 : p.stock.total / Number(p.stock.min));
-  return productEntries(matching)
+  const entries = productEntries(matching);
+  const low = entries
     .filter((product) => product.stock.low || product.stock.out)
     .sort((a, b) => (Number(b.stock.out) - Number(a.stock.out))
       || (share(a) - share(b))
       || nameOrder(a.name, b.name));
+  const held = hold && entries.find((product) => product.key === hold.key);
+  if (!held) return low;
+  const others = low.filter((product) => product !== held);
+  others.splice(hold.index, 0, held);
+  return others;
 }
 
 /**

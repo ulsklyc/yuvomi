@@ -413,3 +413,41 @@ test('#3339/9: liest ein Schritt zuerst den Bestand, zeichnet die Liste neu und 
     }
   });
 });
+
+/** Rows of the list from top to bottom, by batch. @param {any} page */
+const rowIds = (page) => page.container.querySelectorAll('.pantry-row').map((/** @type {any} */ row) => row.dataset.id);
+
+for (const { was, quantity } of [
+  { was: 'ruecken (1 von 2)', quantity: 1 },
+  { was: 'herausfallen (2 von 2)', quantity: 2 },
+]) {
+  test(`#3845: "Fast leer": die benutzte Zeile behaelt nach dem Lesen mitten im Schritt ihren Platz, sie wuerde sonst ${was}`, async () => {
+    const items = [
+      batchRow({ id: 1, product_id: 1, name: 'A', quantity, min_quantity: 2 }),
+      batchRow({ id: 2, product_id: 2, name: 'B', quantity: 1, min_quantity: 2 }),
+      batchRow({ id: 3, product_id: 3, name: 'C', quantity: 2, min_quantity: 2 }),
+    ];
+    const products = items.map((/** @type {any} */ item) => productRow({ id: item.product_id, name: item.name, min_quantity: 2, total_quantity: item.quantity }));
+    await withPantry({ items, products, search: '?filter=low' }, async (page) => {
+      const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
+      const plus = () => page.container.querySelector('.pantry-row[data-id="1"] [data-action="increase"]');
+      const before = rowIds(page);
+      assert.equal(before.length, 3);
+      const drawn = plus();
+      unknownStock.set(1, pantryMod._pantryLoadSeq);
+      page.door.setQuantityDebounceMsForTest(1);
+      try {
+        drawn.focus();
+        await page.tap('.pantry-row[data-id="1"] [data-action="increase"]');
+        await settle(40);
+        assert.notEqual(plus(), drawn, 'die Liste ist neu gezeichnet');
+        assert.deepEqual(rowIds(page), before, 'keine Zeile rutscht unter den Finger');
+        assert.equal(page.doc.activeElement, plus());
+        page.door.renderList();
+        assert.notDeepEqual(rowIds(page), before, 'der naechste volle Aufbau ordnet neu');
+      } finally {
+        page.door.setQuantityDebounceMsForTest(null);
+      }
+    });
+  });
+}
