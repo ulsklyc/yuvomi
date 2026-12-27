@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "Återställ till original",
             "resetToast": "Ändringar återställda.",
-            "resetPendingToast": "Återställt. Originaltexten kommer tillbaka vid nästa synkronisering."
+            "resetPendingToast": "Återställt. Originaltexten kommer tillbaka vid nästa synkronisering.",
+            "readOnlySource": "Från en prenumererad kalender som är skrivskyddad. Ändringar här stannar i Yuvomi.",
+            "editedHere": "Den här händelsen har ändrats i Yuvomi."
         },
         "iconLabel": "Ikon",
         "iconSearchPlaceholder": "Sök ikon",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "Fäst (visas på instrumentpanelen)",
         "pinAction": "Fäst",
         "unpinAction": "Lossa",
+        "pinNamed": "Fäst {{name}}",
+        "unpinNamed": "Lossa {{name}}",
         "deleteLabel": "Ta bort anteckning",
         "deleteConfirm": "Vill du verkligen ta bort den här anteckningen?",
         "createdToast": "Anteckning skapad",
@@ -5498,6 +5502,7 @@
             "logTitle": "Intagslogg",
             "personsLabel": "Person",
             "skip": "Hoppa över",
+            "overdue": "Försenad",
             "takeNamed": "Ta {{name}}",
             "skipNamed": "Hoppa över {{name}}",
             "dueToday": {
@@ -6613,6 +6618,7 @@
         "bonusCredit": "Lägg till",
         "bonusDebit": "Dra av",
         "notEnoughPoints": "Inte tillräckligt med poäng för den här belöningen.",
+        "pointsToGo": "{{points}} kvar",
         "bonusPoints": "Poäng"
     },
     "datepicker": {

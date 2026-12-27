@@ -705,8 +705,6 @@ test('403 mit einem anderen reason: Servertext und Rumpf bleiben, wie sie sind',
     ['required', 'Two-factor authentication is required for this household.'],
     ['FOLDER_DOCUMENTS_NOT_MANAGEABLE', 'Not authorized to delete every document in this folder.'],
     ['ATTACHMENT_CHANGE_REFUSED', 'Changing an attachment requires write access to documents.'],
-    ['FASTING_SUBJECT_FORBIDDEN', 'This person does not permit fasting access.'],
-    ['not_authorized', 'Not authorized.'],
     ['some_future_reason', 'A sentence this client has never seen.'],
   ]) {
     setup();
@@ -721,6 +719,16 @@ test('403 mit einem anderen reason: Servertext und Rumpf bleiben, wie sie sind',
         return true;
       },
     );
+  }
+});
+
+test('#1669: ein Grund, hinter dem nur "das darfst du nicht" steht, traegt den Satz der App statt des englischen', async () => {
+  for (const reason of ['not_authorized', 'family_member_contact', 'rewards_reopen_not_allowed',
+    'FASTING_CAPABILITY_REQUIRED', 'FASTING_SUBJECT_FORBIDDEN', 'FASTING_ACK_FORBIDDEN', 'FASTING_SETTINGS_FORBIDDEN']) {
+    setup();
+    _mockFetch = () => mockResponse(403, { error: 'Server sentence.', code: 403, reason });
+    await assert.rejects(() => api.get('/tasks/1'), (/** @type {any} */ err) => err.message === 'common.errorNoPermission'
+      && err.data.error === 'common.errorNoPermission' && err.data.reason === reason, reason);
   }
 });
 
@@ -895,16 +903,6 @@ const REASONS_WITHOUT_SENTENCE = new Set([
   'display_account', 'display_only', 'display_action', 'acting_person_no_access', 'split_guest_scope',
   // Taschengeld am Wandtablett (#1734): die Seite fragt dort gar nicht erst nach Geld.
   'money_not_on_display',
-  // Rueckgaengig einer Entscheidung (R23, D6): der Toast bietet es nur dem an,
-  // der eben entschieden hat; der Fall (fremde oder Auto-Erfuellung) ist aus der
-  // Oberflaeche nicht erreichbar, der Fehlerweg sagt "keine Berechtigung".
-  'rewards_reopen_not_allowed',
-  // Die Oberflaeche bietet das Loeschen dort nicht an; der Servertext ist deutsch.
-  'family_member_contact',
-  'FASTING_CAPABILITY_REQUIRED', 'FASTING_SUBJECT_FORBIDDEN', 'FASTING_ACK_FORBIDDEN', 'FASTING_SETTINGS_FORBIDDEN',
-  // Fremde Terminserie (Einzelausnahme): der Grund reist als `reason: error.code`
-  // durch eine Variable und fehlte dem Leser bis #1669. Der Servertext ist deutsch.
-  'not_authorized',
 ]);
 
 // ─── #1669: ein Grund, der durch eine Variable gereicht wird ────────────────
