@@ -405,7 +405,7 @@
     "test:settings-sync-calendar-browser": "node --test --test-concurrency=1 --test-timeout=60000 test/test-settings-sync-calendar-browser.js",
     "pretest:modal-signal-browser": "npm run build:browser-tests",
     "test:modal-signal-browser": "node --test --test-concurrency=1 test/test-modal-signal-browser.js",
-    "test:health-vitals": "node --loader ./test/test-browser-loader.mjs --test test/test-health-vitals.js",
+    "test:health-vitals": "node --loader ./test/test-browser-loader.mjs --test test/test-health-vitals.js test/test-health-vitals-parts.js",
     "test:health-vitals-page": "node --loader ./test/test-browser-loader.mjs --test test/test-health-vitals-page.js",
     "test:health-visibility-defaults": "node --test test/test-health-visibility-defaults.js",
     "test:settings-google-setup": "node --loader ./test/test-browser-loader.mjs --test test/test-settings-google-setup.js",

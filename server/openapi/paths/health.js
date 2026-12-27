@@ -453,7 +453,15 @@ const CYCLE_IMPORT_RESPONSES = {
 function healthRecordPaths() {
   return {
     '/api/v1/health/vitals': {
-      get: checked({ summary: 'List vital measurements', tag: 'Health', params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at')], description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).' }),
+      get: checked({
+        summary: 'List vital measurements',
+        tag: 'Health',
+        params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at'), {
+          name: 'latest', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 },
+          description: `Answer only the newest readings, this many of every type, plus those between \`from\` and \`to\` when one of the two is given. The answer then also holds \`unit_counts\`: \`{ type, unit, count }\` over all readings the other filters match, whatever \`from\` and \`to\` say. ${QUERY_NOTE}`,
+        }],
+        description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).',
+      }),
       post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, type: VITAL_TYPE, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
     },
     '/api/v1/health/vitals/{id}': {
