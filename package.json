@@ -225,7 +225,7 @@
     "test:subscription-renew-permission": "node --test test/test-subscription-renew-permission.js",
     "test:subscription-budget-projection": "node --test test/test-subscription-budget-projection.js",
     "test:subscription-meta-labels": "node --test test/test-subscription-meta-labels.js",
-    "test:subscriptions-errors": "node --loader ./test/test-browser-loader.mjs --test test/test-subscriptions-errors.js",
+    "test:subscriptions-errors": "node --loader ./test/test-browser-loader.mjs --test test/test-subscriptions-errors.js test/test-subscription-missed-payments.js",
     "test:inventory-notes-errors": "node --loader ./test/test-browser-loader.mjs --test test/test-inventory-notes-errors.js",
     "test:tasks-errors": "node --loader ./test/test-browser-loader.mjs --test test/test-tasks-errors.js",
     "test:task-detail-errors": "node --loader ./test/test-browser-loader.mjs --test test/test-task-detail-errors.js",

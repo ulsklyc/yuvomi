@@ -126,6 +126,9 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
   }
   if (reportFieldErrors(fieldErrors)) return;
 
+  // Der Dialog und die Seite dieser Handlung, vor der Rueckfrage und jeder Anfrage gemerkt (reportError).
+  const dialog = captureModalContext();
+  const owner = pageOwner();
   const submit = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
   submit.disabled = true;
   // Automatic renewal with a date before today asks first (#1233); cancelled, the form stays open.
@@ -145,9 +148,6 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
   }
   if (missed === null || readOnly()) return;
   submit.disabled = true;
-  // Der Dialog und die Seite dieser Handlung, vor jeder Anfrage gemerkt (reportError).
-  const dialog = captureModalContext();
-  const owner = pageOwner();
   try {
     const file = panel.querySelector<HTMLInputElement>('#subscription-logo')!.files![0];
     const logoData = searchedLogoData || (file ? await fileToDataUrl(file) : existing?.logo_data || null);

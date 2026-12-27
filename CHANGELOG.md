@@ -118,6 +118,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Saving a subscription no longer closes a dialog opened while the missed-payments question closes** (#3876).
+  The save now remembers its own dialog and page before asking about missed payments. If you leave
+  the page or open another dialog in the moment that question closes, the confirmed save still goes
+  through without closing the other dialog or reloading the new page.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
