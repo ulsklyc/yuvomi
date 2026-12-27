@@ -2,7 +2,7 @@
  * The change numbers of migration 307 (#2994): those of the account that asks,
  * for the areas its request may read.
  */
-import { hiddenModulesFor, visibleWhere } from '../authorize/index.ts';
+import { hiddenModulesFor, personReader, readerVisibleWhere, rowReader } from '../authorize/index.ts';
 import type * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 
@@ -11,11 +11,17 @@ type LiveRequest = Parameters<typeof hiddenModulesFor>[0] & { authUserId?: unkno
 
 const AREAS = ['calendar', 'rewards', 'tasks'];
 
+/** A paired display reads as the wall, everybody else as a person. */
+const WALL = rowReader(null, { household: true });
+const PERSON = personReader(null);
+const IS_DISPLAY = 'EXISTS (SELECT 1 FROM display_accounts d WHERE d.user_id = u.id)';
+const sees = (type: 'tasks' | 'events' | 'ics_subscriptions') => `CASE WHEN ${IS_DISPLAY}
+  THEN ${readerVisibleWhere(WALL, type, 'x', 'u.id')} ELSE ${readerVisibleWhere(PERSON, type, 'x', 'u.id')} END`;
+
 /** Who sees the noted row `x`, asked for account `u`. */
 const READERS = {
-  tasks: `tasks x WHERE x.id = n.row_id AND ${visibleWhere('tasks', 'x', 'u.id')}`,
-  calendar: `calendar_events x WHERE x.id = n.row_id AND ${visibleWhere('events', 'x', 'u.id')}
-    AND ${visibleWhere('ics_subscriptions', 'x', 'u.id')}`,
+  tasks: `tasks x WHERE x.id = n.row_id AND ${sees('tasks')}`,
+  calendar: `calendar_events x WHERE x.id = n.row_id AND ${sees('events')} AND ${sees('ics_subscriptions')}`,
 };
 
 /**

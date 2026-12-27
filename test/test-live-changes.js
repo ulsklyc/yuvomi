@@ -316,14 +316,16 @@ test('the triggers and the row rule name the same readers, for every kind of row
   // Migration 307 carries a copy of the rule. Both ways are asked about the same row: whose number
   // moved, and who may read it. A row the copy knows and the rule does not would tell somebody of a
   // write they cannot see; the other way round their screen stays old.
-  const { householdTaskVisible, rowVisible, visibleWhere } = await import('../server/authorize/index.ts');
+  const { readerRowVisible, readerVisibleWhere, rowReader } = await import('../server/authorize/index.ts');
   const account = (/** @type {string} */ name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('m-${name}', '${name}', 'x')`);
   const [owner, helper, other, former, wall] = ['owner', 'helper', 'other', 'former', 'wall'].map(account);
   run("UPDATE users SET deactivated_at = '2030-01-01T00:00:00Z' WHERE id = ?", former);
   run('INSERT INTO display_accounts (user_id, created_by) VALUES (?, 1)', wall);
   const readers = [1, owner, helper, other, former, wall];
   const levels = ['all', 'assignees', 'private'];
-  const people = [[], [helper], [former, helper]];
+  // The app never offers a display as an assignee, but such rows exist: it reads as the wall all the same.
+  const people = [[], [helper], [former, helper], [helper, wall]];
+  const readerOf = (/** @type {number} */ user) => rowReader({ authUserId: user, authMethod: user === wall ? 'display' : 'session' });
 
   const { liveVersions } = await import('../server/services/live-versions.ts');
   const numbers = (/** @type {string} */ area) => new Map(readers.map((id) => [id, liveVersions(db, /** @type {any} */ ({ authUserId: id })).find((row) => row.area === area)?.version]));
@@ -350,8 +352,7 @@ test('the triggers and the row rule name the same readers, for every kind of row
   };
   const compareTask = (/** @type {number} */ id, /** @type {string} */ name) => {
     const row = load('tasks', id);
-    const expected = readers.filter((user) => rowVisible(db, 'tasks', row, user));
-    assert.equal(expected.includes(wall), householdTaskVisible(db, row), `${name}: the wall is told of what it shows`);
+    const expected = readers.filter((user) => readerRowVisible(db, readerOf(user), 'tasks', row));
     compare('tasks', 'tasks', id, expected, name);
   };
   for (const visibility of levels) {
@@ -374,7 +375,7 @@ test('the triggers and the row rule name the same readers, for every kind of row
     'an event of an unshared feed': `'ics', ${feed(0)}, NULL`,
     'an event of a calendar that starts private': `'local', NULL, ${calendar}`,
   };
-  const feedRule = db.prepare(`SELECT 1 FROM calendar_events e WHERE e.id = @id AND ${visibleWhere('ics_subscriptions', 'e', '@me')}`);
+  const feedRule = (/** @type {number} */ user, /** @type {number} */ id) => !!db.prepare(`SELECT 1 FROM calendar_events e WHERE e.id = @id AND ${readerVisibleWhere(readerOf(user), 'ics_subscriptions', 'e', '@me')}`).get({ id, me: user });
   for (const [origin, values] of Object.entries(origins)) {
     for (const visibility of levels) {
       for (const assigned of people) {
@@ -382,12 +383,12 @@ test('the triggers and the row rule name the same readers, for every kind of row
           VALUES ('e', '2030-04-01T10:00', ${owner}, '${visibility}', ${values})`);
         for (const user of assigned) run('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)', id, user);
         const row = load('calendar_events', id);
-        const expected = readers.filter((user) => rowVisible(db, 'events', row, user) && !!feedRule.get({ id, me: user }));
+        const expected = readers.filter((user) => readerRowVisible(db, readerOf(user), 'events', row) && feedRule(user, id));
         compare('calendar', 'calendar_events', id, expected, `${origin}, ${visibility}, assigned to ${assigned.length}`);
       }
     }
   }
-  assert.equal(rows, 9 * 4 + 4 * 9);
+  assert.equal(rows, 12 * 4 + 4 * 12);
 });
 
 // --------------------------------------------------------------------------

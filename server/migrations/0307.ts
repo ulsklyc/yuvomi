@@ -13,8 +13,8 @@
 // services/live-versions.ts counts for those who see it now, on committed rows, when
 // a number is read, and empties the notes.
 //
-// THE VISIBILITY RULE IS COPIED HERE (authorize/rows/assignees.ts, tasks.ts and
-// ics-subscriptions.ts): a trigger cannot call it, and a migration must not
+// THE VISIBILITY RULE IS COPIED HERE (authorize/rows/assignees.ts, tasks.ts,
+// ics-subscriptions.ts and reader.ts): a trigger cannot call it, and a migration must not
 // change when the rule does. A changed rule needs a migration that rebuilds these
 // triggers (test:live-changes asks what moved whose number).
 //
@@ -33,13 +33,15 @@ export default {
   up(db: import('../authorize/index.ts').Database) {
     type Row = 'OLD' | 'NEW';
 
+    /** A paired display reads as the wall (authorize/rows/reader.ts): only what everyone sees. */
+    const person = 'NOT EXISTS (SELECT 1 FROM display_accounts d WHERE d.user_id = u.id)';
     /**
      * all / assignees / private of the task or event `x`, asked for account `u`.
      * `but`: an assignment that was not there before this write.
      */
-    const sees = (x: string, assignments: string, key: string, but: string) => `(${x}.visibility = 'all' OR ${x}.created_by = u.id
+    const sees = (x: string, assignments: string, key: string, but: string) => `(${x}.visibility = 'all' OR ((${x}.created_by = u.id
       OR (${x}.visibility = 'assignees' AND EXISTS (
-        SELECT 1 FROM ${assignments} a WHERE a.${key} = ${x}.id AND a.user_id = u.id${but})))`;
+        SELECT 1 FROM ${assignments} a WHERE a.${key} = ${x}.id AND a.user_id = u.id${but}))) AND ${person}))`;
     const seesTask = (x: string, but = '') => sees(x, 'task_assignments', 'task_id', but);
     const touched = (area: string, id: string) => `EXISTS (SELECT 1 FROM live_change_touched n WHERE n.area = '${area}' AND n.row_id = ${id})`;
     /**
@@ -51,12 +53,12 @@ export default {
     const task = (x: string, but = '') => `(${seesTask(x, but)} AND ${seesParent(x)})`;
     /** An event of an unshared feed is only its owner's, assigned or not. */
     const seesFeed = (x: string) => `(${x}.external_source <> 'ics' OR EXISTS (SELECT 1 FROM ics_subscriptions s
-      WHERE s.id = ${x}.subscription_id AND (s.shared = 1 OR s.created_by = u.id)))`;
+      WHERE s.id = ${x}.subscription_id AND (s.shared = 1 OR (s.created_by = u.id AND ${person}))))`;
     const event = (x: string, but = '') => `(${sees(x, 'event_assignments', 'event_id', but)} AND ${seesFeed(x)})`;
 
     /** Points are listed for everyone; allowance money is between its owner and the admins. */
     const ofLedger = (row: Row) => `(${row}.unit <> 'money' OR u.id = ${row}.user_id OR u.role = 'admin')`;
-    const ofFeed = (row: Row) => `(${row}.shared = 1 OR u.id = ${row}.created_by)`;
+    const ofFeed = (row: Row) => `(${row}.shared = 1 OR (u.id = ${row}.created_by AND ${person}))`;
     /** Whoever sees an event shown under this synced calendar (SOURCE_CALENDAR_JOIN). A noted event is counted anyway. */
     const ofSyncedCalendar = (row: Row) => `EXISTS (SELECT 1 FROM calendar_events e
       WHERE (e.calendar_ref_id = ${row}.id
@@ -167,7 +169,7 @@ export default {
         area   TEXT    NOT NULL,
         row_id INTEGER NOT NULL,
         PRIMARY KEY (area, row_id)
-      ) WITHOUT ROWID;
+      );
       ${triggers.join('\n')}
     `);
   },
