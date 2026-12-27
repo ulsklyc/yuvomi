@@ -210,27 +210,30 @@ router.put('/calendars/:id', requireCalendarWrite, validateRequest(), (req, res)
   const people = presetPeople(database, req.body, readDefaultAssignees(database, 'localCalendar', id));
   checks.push(people);
   if (checks.some((check) => check.error)) return sendValidationErrors(res, checks);
-  if (people.present) writeDefaultAssignees(database, 'localCalendar', id, people.ids);
-  if (Object.keys(changes).length) {
-    // Importierte Termine trugen bis #2303 eine Kopie der Kalenderfarbe und
-    // blieben beim Umfaerben auf der alten stehen. Im selben Schritt wie das
-    // Umfaerben, damit keine Antwort dazwischen den halben Stand liest.
-    if (changes.color && changes.color !== row.color) releaseCopiedCalendarColor(database, id, row.color);
-    database.prepare(`
-      UPDATE local_calendars
-      SET name = COALESCE(@name, name),
-          color = COALESCE(@color, color),
-          sort_order = COALESCE(@sort_order, sort_order),
-          default_visibility = COALESCE(@default_visibility, default_visibility)
-      WHERE id = @id
-    `).run({
-      id,
-      name: changes.name ?? null,
-      color: changes.color ?? null,
-      sort_order: changes.sort_order ?? null,
-      default_visibility: changes.default_visibility ?? null,
-    });
-  }
+  // One step: people and visibility stand together or not at all (#3793).
+  withTx(database, () => {
+    if (people.present) writeDefaultAssignees(database, 'localCalendar', id, people.ids);
+    if (Object.keys(changes).length) {
+      // Importierte Termine trugen bis #2303 eine Kopie der Kalenderfarbe und
+      // blieben beim Umfaerben auf der alten stehen. Im selben Schritt wie das
+      // Umfaerben, damit keine Antwort dazwischen den halben Stand liest.
+      if (changes.color && changes.color !== row.color) releaseCopiedCalendarColor(database, id, row.color);
+      database.prepare(`
+        UPDATE local_calendars
+        SET name = COALESCE(@name, name),
+            color = COALESCE(@color, color),
+            sort_order = COALESCE(@sort_order, sort_order),
+            default_visibility = COALESCE(@default_visibility, default_visibility)
+        WHERE id = @id
+      `).run({
+        id,
+        name: changes.name ?? null,
+        color: changes.color ?? null,
+        sort_order: changes.sort_order ?? null,
+        default_visibility: changes.default_visibility ?? null,
+      });
+    }
+  });
   res.json({ data: calendarAnswer(req, database, id, { includeFeedToken: mayAdminister(req) }) });
 });
 

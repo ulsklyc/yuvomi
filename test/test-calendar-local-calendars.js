@@ -1310,6 +1310,17 @@ test('presets a calendar cannot take are refused and change nothing (#3793)', as
   } finally { actor = ADMIN; }
 });
 
+test('people and visibility of a calendar are saved together or not at all (#3793)', async () => {
+  const [old, next] = [addUser('Preset Old'), addUser('Preset Next')];
+  const { id } = (await call('POST', '/calendars', { body: { name: 'Together', default_assignee_user_ids: [old], default_visibility: 'private' } })).body.data;
+  db.exec("CREATE TRIGGER preset_update_fails BEFORE UPDATE ON local_calendars BEGIN SELECT RAISE(ABORT, 'disk'); END");
+  try {
+    const res = await call('PUT', `/calendars/${id}`, { body: { default_assignee_user_ids: [next], default_visibility: 'all' } });
+    assert.equal(res.status, 500);
+  } finally { db.exec('DROP TRIGGER preset_update_fails'); }
+  assert.deepEqual(await listed(id), { default_assignee_user_ids: [old], default_visibility: 'private' });
+});
+
 test('a removed account leaves the presets of a calendar, a deleted calendar takes them along (#3793)', async () => {
   const { removeUser } = await import('../server/services/user-removal.js');
   const [leaves, stays] = [addUser('Preset Leaves'), addUser('Preset Stays')];
