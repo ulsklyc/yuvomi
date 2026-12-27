@@ -1661,6 +1661,8 @@
         "splitToggle": "Bu gideri paylaştır",
         "splitToggleHint": "Ayrıca ortak bir gider oluşturur. İkisi birden kaydedilemezse hiçbir şey kaydedilmez. Gruptaki herkes başlığı, tutarı, tarihi ve kategoriyi görür.",
         "splitFailed": "Paylaştırma kaydedilemediği için hiçbir şey eklenmedi.",
+        "splitGroupArchived": "Bu grup arşivlendiği için hiçbir şey eklenmedi. Başka bir grup seçin.",
+        "splitNotMember": "Siz, ödeyen veya paylaştırmadaki biri bu grubun üyesi olmadığı için hiçbir şey eklenmedi. Başka bir grup seçin veya üyelerini kontrol edin.",
         "addedSplitToast": "Kayıt eklendi ve paylaştırıldı",
         "savedToast": "Kayıt kaydedildi",
         "deletedToast": "Kayıt silindi",

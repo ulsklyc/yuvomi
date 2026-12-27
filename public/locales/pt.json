@@ -1661,6 +1661,8 @@
         "splitToggle": "Dividir esta despesa",
         "splitToggleHint": "Também cria uma despesa partilhada. Nada é guardado se não for possível guardar as duas. Todos no grupo veem o título, o valor, a data e a categoria.",
         "splitFailed": "Não foi possível guardar a divisão, por isso nada foi adicionado.",
+        "splitGroupArchived": "Este grupo está arquivado, por isso nada foi adicionado. Escolha outro grupo.",
+        "splitNotMember": "Você, o pagador ou alguém da divisão não é membro deste grupo, por isso nada foi adicionado. Escolha outro grupo ou verifique os membros.",
         "addedSplitToast": "Lançamento adicionado e dividido",
         "savedToast": "Entrada salva",
         "deletedToast": "Entrada excluída",
