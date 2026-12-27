@@ -73,6 +73,18 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     },
   };
   globalThis.Notification = FakeNotification;
+  const hadServiceWorker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+  const worker = new EventTarget();
+  Object.defineProperty(navigator, 'serviceWorker', { value: worker, configurable: true });
+  /** What the service worker sends when a push message is tapped (sw.js). */
+  const tapPush = (/** @type {unknown} */ url, type = 'OPEN_PAGE') => {
+    let answered = false;
+    worker.dispatchEvent(Object.assign(new Event('message'), {
+      data: { type, url },
+      ports: [{ postMessage: () => { answered = true; } }],
+    }));
+    return answered;
+  };
   // Die Glocke fragt, ob sie ueber einer Wand laeuft (wallShowsOn, #1817): eine
   // Seite hat immer einen Pfad. Ohne ihn scheiterte die Frage im stillen catch
   // des Polls, und kein Toast erschien.
@@ -187,6 +199,22 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     assert.equal(dismissed.length, 2, 'the page stayed, so did the reminder');
     pageStays = false;
 
+    // A tap on a push message (#3817) asks before it leaves an open form as well. The
+    // answer to the worker does not wait for the user: it would load the page otherwise.
+    keepsForm = true;
+    assert.equal(tapPush('/budget?tab=subscriptions'), true);
+    await settle();
+    assert.equal(navigated.length, 3, 'whoever keeps the form stays on the page');
+    keepsForm = false;
+    assert.equal(tapPush('/budget?tab=subscriptions'), true);
+    await settle();
+    assert.deepEqual(navigated.splice(3), ['/budget?tab=subscriptions']);
+    assert.equal(tapPush('//elsewhere.test/'), false);
+    assert.equal(tapPush(undefined), false);
+    assert.equal(tapPush('/tasks', 'SOMETHING_ELSE'), false);
+    await settle();
+    assert.equal(navigated.length, 3);
+
     // An origin this client does not know has no page: a tap keeps the reminder.
     pending = [{ id: 104, entity_type: 'from_a_newer_server', entity_id: 7, entity_title: null }];
     refresh();
@@ -216,6 +244,10 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
       await settle();
       assert.equal(told(), times, why);
     }
+
+    // Nobody is signed in: no answer, so the worker loads the address itself.
+    stop();
+    assert.equal(tapPush('/tasks'), false);
   } finally {
     stop();
     globalThis.setTimeout = realSetTimeout;
@@ -226,6 +258,8 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     if (hadLocation) Object.defineProperty(globalThis, 'location', hadLocation);
     else delete globalThis.location;
     delete globalThis.Notification;
+    if (hadServiceWorker) Object.defineProperty(navigator, 'serviceWorker', hadServiceWorker);
+    else Reflect.deleteProperty(navigator, 'serviceWorker');
     delete globalThis.window;
     delete globalThis.document;
   }
