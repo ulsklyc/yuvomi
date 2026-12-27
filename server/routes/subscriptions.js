@@ -796,6 +796,9 @@ router.delete('/categories/:id', validateRequest(), (req, res) => {
       // statt auf einen toten Schlüssel zu zeigen.
       database.prepare("UPDATE budget_entries SET subcategory = '' WHERE category = 'subscriptions' AND subcategory = ?")
         .run(existing.budget_subcategory_key);
+      // Split-Ausgaben ebenso (#2592): dort heisst "keine" NULL.
+      database.prepare("UPDATE expenses SET budget_subcategory = NULL WHERE budget_category = 'subscriptions' AND budget_subcategory = ?")
+        .run(existing.budget_subcategory_key);
       database.prepare('DELETE FROM budget_subcategories WHERE key = ?').run(existing.budget_subcategory_key);
     }
     // FK ON DELETE SET NULL setzt category_id der betroffenen Abos auf NULL.

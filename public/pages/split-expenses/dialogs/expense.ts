@@ -16,16 +16,18 @@ import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { todayKey } from '/shared/date.ts';
+import { idempotentHeaders } from '/utils/health-meds.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { keptConversion } from '/utils/split-conversion.ts';
-import { state, splitHooks } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly } from '../common.ts';
+import { state, splitHooks, splitState } from '../state.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, loadedGroupId, money, readOnly, subcategoryLabel, wireSubcategory } from '../common.ts';
+import { rememberGroup } from '../last-group.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
-import { loadGroupData, pendingExpenseDeletes, refreshDashboard } from '../data.ts';
-import { collectSplitPayload, decimalString, editedExpenses, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireSplitFields } from './split-form.ts';
+import { loadGroupData, loadGroups, pendingExpenseDeletes, refreshDashboard, showGroup } from '../data.ts';
+import { collectSplitPayload, decimalString, drawParticipantRows, editedExpenses, fillPayerSelect, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireParticipantRows, wireSplitFields } from './split-form.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openGroupModal } from './group.ts';
-import type { ExpenseDraft, SplitExpense, SplitPrefill } from '../types.ts';
+import type { ExpenseDraft, SplitExpense, SplitGroup, SplitMember, SplitPrefill } from '../types.ts';
 
 /**
  * Die Zeilen der Leseansicht einer Ausgabe (#1265 P7): was der
@@ -43,6 +45,7 @@ export function expenseReadSections(expense: SplitExpense) {
     { icon: 'user', label: t('splitExpenses.paidBy'), value: expense.payer_name || '' },
     { icon: 'calendar', label: t('splitExpenses.date'), value: expense.expense_date ? dateText(expense.expense_date) : '' },
     { icon: 'tag', label: t('splitExpenses.categoryLabel'), value: expense.budget_category ? categoryLabel(expense.budget_category) : '' },
+    { icon: 'tags', label: t('budget.subcategoryLabel'), value: expense.budget_subcategory ? subcategoryLabel(expense.budget_category, expense.budget_subcategory) : '' },
     { icon: 'split', label: t('splitExpenses.splitMethod'),
       value: t(`splitExpenses.split${method.charAt(0).toUpperCase()}${method.slice(1)}`) },
     { icon: 'users', label: t('splitExpenses.participants'), value: shares, multiline: true },
@@ -86,7 +89,13 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
     return;
   }
   if (!state.activeGroupId) return openGroupModal();
-  const group = state.groups.find((g) => g.id === state.activeGroupId)!;
+  // The groups and members this dialog was opened with; the page behind may load others.
+  const offered = state.groups;
+  let members = state.groupMembers;
+  const active = offered.find((g) => g.id === state.activeGroupId);
+  // Its members have to be loaded, and a stored expense has to be one of this group (#3740).
+  if (!active || active.id !== loadedGroupId() || (expense?.group_id ?? active.id) !== active.id) return;
+  let group = active;
   const isEdit = Boolean(expense && expense.id);
   // Eine Vorbelegung aus dem Budget (#1057) verhaelt sich wie eine NEUE Ausgabe,
   // deren Felder schon ausgefuellt sind - nicht wie eine bearbeitete.
@@ -96,6 +105,10 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
       amount: prefill.amount ?? '',
       currency: prefill.currency ?? group.default_currency,
       expense_date: prefill.date ?? null,
+      // Nur eine Kategorie, die die Aufteilung kennt: die einer Einnahme faellt weg.
+      ...(state.budgetCategories.some((c) => c.key === prefill.category)
+        ? { budget_category: prefill.category, budget_subcategory: prefill.subcategory || null }
+        : {}),
     };
   }
   // Neue Ausgaben starten mit der Standard-Aufteilung der Gruppe (#517),
@@ -107,12 +120,14 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
   // aber nicht zur Gruppe gehoert, kann hier nichts tragen. Bleibt davon
   // niemand uebrig, faellt es auf die Standard-Aufteilung zurueck statt auf
   // eine Ausgabe ohne Beteiligte.
-  const prefilledIds = prefill?.participantIds?.length
-    ? prefill.participantIds.filter((id) => state.groupMembers.some((m) => Number(m.id ?? m.user_id) === Number(id)))
-    : [];
-  const selectedIds = isEdit
-    ? (expense!.splits || []).map((s) => s.user_id)
-    : (prefilledIds.length ? prefilledIds : null);
+  const prefilled = () => {
+    const ids = prefill?.participantIds?.filter((id) => members.some((m) => Number(m.id ?? m.user_id) === Number(id))) ?? [];
+    return ids.length ? ids : null;
+  };
+  const selectedIds = isEdit ? (expense!.splits || []).map((s) => s.user_id) : prefilled();
+  // Die Uebergabe aus dem Budget nennt die Gruppe im Formular (#2592): sonst
+  // landete die Ausgabe in der gerade offenen, ohne dass es jemand saehe.
+  const askGroup = Boolean(prefill) && !isEdit;
   const splitValues = isEdit ? deriveSplitValues(expense as SplitExpense) : defaultSplitValues(group);
   // Der vorbelegte Tag ist „heute" und geht deshalb nach der Anzeigezone - aus
   // der Browser-Uhr gebaut trug eine neue Ausgabe abends in einer anderen Zone
@@ -133,6 +148,8 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
     initialFocus: isEdit ? 'edit' : 'first-field',
     mount: dialogBody(html`
       <form id="split-expense-form" class="split-form" novalidate>
+        ${askGroup ? html`<label class="form-field"><span class="form-label">${t('splitExpenses.groupLabel')}</span><select class="form-input" id="split-handover-group">${offered.map((g) =>
+          html`<option value="${g.id}" ?selected=${g.id === group.id}>${g.name}</option>`)}</select></label>` : nothing}
         <div class="form-field">
           <label class="form-label" for="split-amount">${t('splitExpenses.amount')}${foreign(REQUIRED_MARK)}</label>
           ${foreign(amountFieldHtml({ id: 'split-amount', name: 'amount', currency, value: expense?.amount || '', currencies: state.meta!.currencies, describedBy: 'split-amount-reason' }))}
@@ -152,7 +169,8 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
           </select></label>
           <label class="form-field"><span class="form-label">${t('splitExpenses.categoryLabel')}</span><select class="form-input" name="budget_category">${categoryOptions(expense?.budget_category ?? null)}</select></label>
         </div>
-        ${groupMemberCheckboxes(selectedIds, splitValues)}
+        <label class="form-field" hidden><span class="form-label">${t('budget.subcategoryLabel')}</span><select class="form-input" name="budget_subcategory"></select></label>
+        <div id="split-participants-mount">${groupMemberCheckboxes(selectedIds, splitValues)}</div>
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
         ${advancedSectionMarkup(html`
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${expense?.description || ''}></textarea></label>
@@ -191,6 +209,13 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
       panel.querySelector('#split-cancel-expense')?.addEventListener('click', () => closeModal());
       if (isEdit) editedExpenses.set(panel, expense as SplitExpense);
       wireSplitFields(panel, '#split-expense-form');
+      wireSubcategory(panel, expense?.budget_category ?? null, expense?.budget_subcategory ?? null);
+      const groupSelect = wireHandoverGroup(panel, offered, (chosen, itsMembers) => {
+        group = chosen;
+        members = itsMembers;
+        drawParticipantRows(panel.querySelector<HTMLElement>('#split-participants-mount')!,
+          groupMemberCheckboxes(prefilled(), defaultSplitValues(group), members));
+      });
       panel.querySelector('#split-delete-expense')?.addEventListener('click', async () => {
         if (readOnly()) return;
         // RUECKGAENGIG STATT RUECKFRAGE (Critique R23, D6): eine Ausgabe ist
@@ -222,6 +247,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
           message: expense!.title ? t('common.deletedNamed', { name: expense!.title }) : t('splitExpenses.expenseDeleted'),
         });
       });
+      const createHeaders = idempotentHeaders();
       panel.querySelector('#split-expense-form')?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         if (readOnly()) return;
@@ -239,37 +265,111 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         const { participants, splits } = collectSplitPayload(form);
         // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
         const payload: Record<string, unknown> = { ...data, payer_id: Number(data.payer_id), participants, splits };
+        // The group of this dialog, not the one the page behind may have gone to.
+        const groupId = group.id;
         const dialog = captureModalContext();
-        // commit() lädt wartende Dateien erst jetzt hoch: ein abgebrochenes
-        // Formular hinterlässt keine verwaiste Datei im Dokumente-Modul.
-        if (receipts) payload.attachment_document_ids = await receipts.commit();
-        if (isEdit) {
-          // Die ganze Ausgabe (#2810): jedes Pflichtfeld des Schemas steht hier
-          // als eigener Schluessel, nie `undefined` (test:validate-split-backup-core
-          // liest diesen Aufruf gegen `required`).
-          const kept = keptConversion(expense, data.amount, expenseCurrency);
-          await api.put(`/split-expenses/expenses/${expense!.id}`, {
-            ...payload,
-            title: data.title,
-            amount: data.amount,
-            description: data.description ?? null,
-            currency: expenseCurrency,
-            converted_amount: kept.converted_amount,
-            converted_currency: kept.converted_currency,
-            exchange_snapshot: kept.exchange_snapshot,
-            split_method: data.split_method || 'equal',
-            expense_date: data.expense_date ?? '',
-          });
-        } else await api.post(`/split-expenses/groups/${state.activeGroupId}/expenses`, payload);
+        // A new expense is sent once at a time, and a failed one can be sent again (#2592).
+        const save = panel.querySelector<HTMLButtonElement>('#split-save-expense')!;
+        if (!isEdit) {
+          if (save.disabled) return;
+          save.disabled = true;
+          // The upload below may take a while: the expense belongs to the group it was split in.
+          if (groupSelect) groupSelect.disabled = true;
+        }
+        try {
+          // commit() lädt wartende Dateien erst jetzt hoch: ein abgebrochenes
+          // Formular hinterlässt keine verwaiste Datei im Dokumente-Modul.
+          if (receipts) payload.attachment_document_ids = await receipts.commit();
+          if (isEdit) {
+            // Die ganze Ausgabe (#2810): jedes Pflichtfeld des Schemas steht hier
+            // als eigener Schluessel, nie `undefined` (test:validate-split-backup-core
+            // liest diesen Aufruf gegen `required`).
+            const kept = keptConversion(expense, data.amount, expenseCurrency);
+            await api.put(`/split-expenses/expenses/${expense!.id}`, {
+              ...payload,
+              title: data.title,
+              amount: data.amount,
+              description: data.description ?? null,
+              currency: expenseCurrency,
+              converted_amount: kept.converted_amount,
+              converted_currency: kept.converted_currency,
+              exchange_snapshot: kept.exchange_snapshot,
+              split_method: data.split_method || 'equal',
+              expense_date: data.expense_date ?? '',
+            });
+          } else {
+            await api.post(`/split-expenses/groups/${groupId}/expenses`, payload, { headers: createHeaders([groupId, payload]) });
+            rememberGroup(groupId, state.user?.id);
+          }
+        } catch (err) {
+          if (isEdit) throw err;
+          save.disabled = false;
+          if (groupSelect) groupSelect.disabled = false;
+          showToast(errorSentence(err), 'danger');
+          return;
+        }
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
         const ownDialog = isOwnModalOpen(dialog);
         closeModal({ force: true, context: dialog });
-        await refreshDashboard();
-        await loadGroupData();
-        splitHooks.renderAll!({ motion: true });
+        try {
+          if (groupSelect) await pageToGroup(groupId, members);
+          await refreshDashboard();
+        } finally {
+          // The page may already be on the group of the handover: its data belongs there too.
+          await loadGroupData().finally(() => splitHooks.renderAll!({ motion: true }));
+        }
         if (ownDialog) refocusAfterRender();
       });
     },
   });
+}
+
+/**
+ * The group field of the handover from the budget (#2592): another group brings
+ * its members, payer and default split. Save stays off until they are there; if
+ * they cannot be loaded, the dialog stays with the group before. The page behind
+ * keeps its own group until the expense is saved, so its loads and this one
+ * never meet. Returns the field, or null in a dialog without one.
+ */
+function wireHandoverGroup(panel: HTMLElement, offered: SplitGroup[], redrawParticipants: (group: SplitGroup, members: SplitMember[]) => void) {
+  const select = panel.querySelector<HTMLSelectElement>('#split-handover-group');
+  let shown = select?.value ?? '';
+  let request = 0;
+  select?.addEventListener('change', async () => {
+    const save = panel.querySelector<HTMLButtonElement>('#split-save-expense')!;
+    const group = offered.find((g) => g.id === Number(select.value))!;
+    const own = ++request;
+    save.disabled = true;
+    let members: SplitMember[];
+    try {
+      members = (await api.get(`/split-expenses/groups/${group.id}/members`)).data || [];
+    } catch (err) {
+      // A later choice counts instead, and a closed dialog has nothing to say.
+      if (own !== request || !select.isConnected) return;
+      showToast(errorSentence(err), 'danger');
+      select.value = shown;
+      save.disabled = false;
+      return;
+    }
+    if (own !== request) return;
+    shown = String(group.id);
+    fillPayerSelect(panel.querySelector<HTMLSelectElement>('[name="payer_id"]')!, members, state.user?.id);
+    redrawParticipants(group, members);
+    const method = panel.querySelector<HTMLSelectElement>('[name="split_method"]')!;
+    method.value = group.default_split_method || 'equal';
+    wireParticipantRows(panel);
+    method.dispatchEvent(new Event('change', { bubbles: true }));
+    save.disabled = false;
+  });
+  return select;
+}
+
+/** The page goes to the group of a handed over expense, at once if its list has it; a search that hides it ends. */
+async function pageToGroup(groupId: number, members: SplitMember[]) {
+  if (showGroup(groupId, members)) return;
+  Object.assign(state, { groupStatus: 'active', query: '' });
+  splitState._groupSearch?.clear();
+  await loadGroups();
+  showGroup(groupId, members);
 }
