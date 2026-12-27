@@ -332,7 +332,7 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
         putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
-        putLabResult(report, res.data);
+        putLabResult(report, res.data, { added: true });
       }
       if (panel.isConnected === false) {
         if (shownEditor?.reportId === report.id) redrawShownEditor(liveLabReport(report));
@@ -358,14 +358,15 @@ function liveLabReport(report: LabReportRow) {
 
 /**
  * Ein gespeicherter Laborwert gehoert in den Befund, den die Seite jetzt haelt;
- * das Formular kann noch den von vor einem Nachladen haben (#3808).
+ * das Formular kann noch den von vor einem Nachladen haben (#3808). Nur ein
+ * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht.
  */
-function putLabResult(report: LabReportRow, saved: LabResultRow) {
+function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false } = {}) {
   const target = liveLabReport(report);
   const results = target.results || [];
   target.results = results.some((row) => row.id === saved.id)
     ? results.map((row) => (row.id === saved.id ? saved : row))
-    : [...results, saved];
+    : (added ? [...results, saved] : results);
   report.results = target.results;
 }
 
