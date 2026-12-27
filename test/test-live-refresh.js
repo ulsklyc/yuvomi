@@ -136,6 +136,32 @@ test('the receipt of an own write spares the second load', async (t) => {
   assert.equal(state.loads, 0);
 });
 
+test('an own write during a load makes its answer too old to draw, and the page loads again', async (t) => {
+  let answer = () => {};
+  /** @type {boolean[]} */
+  const drawn = [];
+  const { state } = await start(t, {
+    refresh: async (interrupted) => {
+      await new Promise((resolve) => { answer = () => resolve(undefined); });
+      drawn.push(!interrupted());
+      return drawn.at(-1);
+    },
+  });
+  state.tasks = 2;
+  await advance(10_000);
+  state.tasks = 3;
+  window.dispatchEvent(new CustomEvent('yuvomi:write', { detail: { path: '/tasks/reorder', receipt: 'tasks:2:3' } }));
+  answer();
+  await settle();
+  assert.deepEqual(drawn, [false], 'the answer from before the write is not drawn');
+  await advance(10_000);
+  answer();
+  await settle();
+  assert.deepEqual(drawn, [false, true]);
+  await advance(30_000);
+  assert.equal(drawn.length, 2);
+});
+
 test('a receipt that does not start where the page stands does not hide the other change', async (t) => {
   const { state } = await start(t);
   state.tasks = 5;

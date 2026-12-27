@@ -48,6 +48,9 @@ export function startLiveRefresh({
   const busy = isBusy ? () => isBusy() || personBusy() : personBusy;
   let due = false;
   let loading = false;
+  // The person wrote while a load was under way: its answer may be older than the
+  // write, and the receipt counts the write as seen, so nothing would load again.
+  let wrote = false;
   let waiting: ReturnType<typeof setTimeout> | undefined;
 
   const later = (ms: number) => {
@@ -59,14 +62,15 @@ export function startLiveRefresh({
     if (isHidden() || busy()) { later(BUSY_CHECK_MS); return; }
     due = false;
     loading = true;
+    wrote = false;
     let ok = false;
     try {
-      ok = (await refresh(() => signal.aborted || busy())) !== false;
+      ok = (await refresh(() => signal.aborted || wrote || busy())) !== false;
     } catch (err) {
       console.warn('[Live] refresh failed:', err);
     }
     loading = false;
-    if (!ok) { due = true; later(POLL_MS); return; }
+    if (!ok || wrote) { due = true; later(POLL_MS); return; }
     load();
   }
 
@@ -87,6 +91,7 @@ export function startLiveRefresh({
 
   signal.addEventListener('abort', () => clearTimeout(waiting), { once: true });
   window.addEventListener('yuvomi:write', (event) => {
+    wrote = true;
     const receipt: string = (event as CustomEvent).detail?.receipt ?? '';
     for (const part of receipt.split(',')) {
       const [area, before, after] = part.split(':');
