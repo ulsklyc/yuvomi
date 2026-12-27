@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Copia l'adreça",
+        "addressCopied": "S'ha copiat l'adreça",
+        "copyAddressNamed": "Copia l'adreça {{address}}",
         "swipeSidesSwapped": "S'han intercanviat les direccions de lliscament: l'acció principal ara és a l'altre costat.",
         "apply": "Afegeix",
         "datePlaceholderDay": "DD",
