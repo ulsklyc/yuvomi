@@ -56,8 +56,8 @@ export default {
       WHERE s.id = ${x}.subscription_id AND (s.shared = 1 OR (s.created_by = u.id AND ${person}))))`;
     const event = (x: string, but = '') => `(${sees(x, 'event_assignments', 'event_id', but)} AND ${seesFeed(x)})`;
 
-    /** Points are listed for everyone; allowance money is between its owner and the admins. */
-    const ofLedger = (row: Row) => `(${row}.unit <> 'money' OR u.id = ${row}.user_id OR u.role = 'admin')`;
+    /** Points are listed for everyone; allowance money is between its owner and the admins, never on a display. */
+    const ofLedger = (row: Row) => `(${row}.unit <> 'money' OR ((u.id = ${row}.user_id OR u.role = 'admin') AND ${person}))`;
     const ofFeed = (row: Row) => `(${row}.shared = 1 OR (u.id = ${row}.created_by AND ${person}))`;
     /** Whoever sees an event shown under this synced calendar (SOURCE_CALENDAR_JOIN). A noted event is counted anyway. */
     const ofSyncedCalendar = (row: Row) => `EXISTS (SELECT 1 FROM calendar_events e

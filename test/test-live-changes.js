@@ -389,6 +389,11 @@ test('the triggers and the row rule name the same readers, for every kind of row
     }
   }
   assert.equal(rows, 12 * 4 + 4 * 12);
+
+  // Money is never read by a display, not even its own (moneyVisibleSql()).
+  for (const [unit, expected] of /** @type {[string, number[]][]} */ ([['money', [1]], ['points', readers]])) {
+    assert.deepEqual(told('rewards', () => run("INSERT INTO reward_ledger (user_id, delta, type, unit, currency) VALUES (?, 5, 'bonus', ?, ?)", wall, unit, unit === 'money' ? 'EUR' : null)), expected, `${unit} booked for a display`);
+  }
 });
 
 // --------------------------------------------------------------------------
