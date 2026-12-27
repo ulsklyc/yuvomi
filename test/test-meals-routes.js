@@ -1091,6 +1091,84 @@ test('#2877 eine Serie speichern traegt eine uebertragene Zutat nicht ein zweite
   assert.deepEqual(openAmounts(list), ['200 g', '2']);
 });
 
+test('#3814 undo leaves an ingredient marked whose amount somebody changed since; one whose item is gone is open again', async () => {
+  const list = d2List('3814-marks');
+  const add = db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)');
+  const [bacon, gone] = ['Speck', 'Mehl'].map((name) => Number(add.run(list, name, '200 g').lastInsertRowid));
+  const plan = async (/** @type {string} */ title) => (await createMeal({
+    date: '2027-05-05', title, ingredients: [{ name: ' speck', quantity: '100 g' }, { name: 'Mehl', quantity: '100 g' }, { name: 'Ei', quantity: '2' }],
+  })).body.data;
+  const [first, second] = [await plan('M1'), await plan('M2')];
+  const one = (await call('POST', `/${first.id}/to-shopping-list`, { listId: list })).body.data;
+  await call('POST', `/${second.id}/to-shopping-list`, { listId: list });
+  db.prepare('DELETE FROM shopping_items WHERE id = ?').run(gone);
+
+  const undo = await call('POST', '/shopping/items/undo-transfer', { ids: one.added_ids, ingredient_ids: one.ingredient_ids, updated_items: one.updated_items });
+  assert.equal(undo.body.data.restored, 0);
+  const amount = () => db.prepare('SELECT quantity FROM shopping_items WHERE id = ?').get(bacon).quantity;
+  assert.equal(amount(), '400 g');
+  assert.deepEqual(db.prepare('SELECT name, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(first.id)
+    .map((/** @type {any} */ i) => [i.name, i.on_shopping_list]), [['speck', 1], ['Mehl', 0], ['Ei', 0]]);
+  await call('POST', `/${first.id}/to-shopping-list`, { listId: list });
+  assert.equal(amount(), '400 g', 'the 100 g are not added a second time');
+});
+
+test('#3814 saving a series keeps the ids of its ingredients, so an open undo still finds them', async () => {
+  const list = d2List('3814-series');
+  const meal = (await createMeal({
+    date: '2027-06-08', title: 'Serie', repeat_weekly: true, repeat_until: '2027-06-08',
+    ingredients: [{ name: 'Speck', quantity: '200 g' }, { name: 'Ei', quantity: '2' }, { name: 'Salz' }],
+  })).body.data;
+  const rows = () => db.prepare('SELECT id, name, quantity, on_shopping_list AS marked FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(meal.id)
+    .map((/** @type {any} */ i) => [i.id, i.name, i.quantity, i.marked]);
+  const [bacon, egg, salt] = rows().map((/** @type {any[]} */ i) => i[0]);
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  const save = (/** @type {unknown[]} */ ingredients) => call('PUT', `/${meal.id}?scope=series`, { ingredients });
+
+  // Changed amount, renamed in place, one more at the end.
+  await save([{ name: 'speck', quantity: '300 g' }, { name: 'Eier', quantity: '2' }, { name: 'Salz' }, { name: 'Öl' }]);
+  const oil = rows()[3]?.[0];
+  assert.deepEqual(rows(), [[bacon, 'speck', '300 g', 1], [egg, 'Eier', '2', 0], [salt, 'Salz', null, 1], [oil, 'Öl', null, 0]]);
+
+  await call('POST', '/shopping/items/undo-transfer', { ids: data.added_ids, ingredient_ids: data.ingredient_ids });
+  assert.deepEqual(openNames(list), []);
+  assert.deepEqual(rows().map((/** @type {any[]} */ i) => i[3]), [0, 0, 0, 0], 'nothing stays marked');
+
+  // One taken out: the rest keeps its ids. A new order cannot, the list is shown by id; the marks stay by name.
+  await save([{ name: 'speck' }, { name: 'Salz' }]);
+  assert.deepEqual(rows().map((/** @type {any[]} */ i) => i[0]), [bacon, salt]);
+  await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+  await save([{ name: 'Salz' }, { name: 'Pfeffer' }, { name: 'speck' }]);
+  assert.deepEqual(rows().map((/** @type {any[]} */ i) => [i[1], i[3]]), [['Salz', 1], ['Pfeffer', 0], ['speck', 1]]);
+});
+
+test('#3814 an amount longer than a field may be typed can go back', async () => {
+  const list = d2List('3814-long');
+  // One transfer joins the amounts of a name without a limit; the next one sums them up and is short again.
+  const long = Array.from({ length: 20 }, (_, i) => `${i + 1} kg`).join(' + ');
+  assert.ok(long.length > 100);
+  db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)').run(list, 'Reis', long);
+  const meal = (await createMeal({ date: '2027-05-06', title: 'Lang', ingredients: [{ name: 'Reis', quantity: '1 kg' }] })).body.data;
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.deepEqual(data.updated_items.map((/** @type {any} */ i) => [i.before, i.after]), [[long, '211 kg']]);
+  const undo = await call('POST', '/shopping/items/undo-transfer', { ids: [], ingredient_ids: data.ingredient_ids, updated_items: data.updated_items });
+  assert.equal(undo.status, 200, JSON.stringify(undo.body));
+  assert.deepEqual(openAmounts(list), [long]);
+});
+
+test('#3814 an amount of more or longer parts than a transfer can leave is not taken apart', async () => {
+  const list = d2List('3814-parts');
+  const add = db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)');
+  const parts = (/** @type {number} */ count) => Array.from({ length: count }, () => '1 kg').join(' + ');
+  add.run(list, 'Reis', parts(1000));
+  add.run(list, 'Mehl', parts(1001));
+  add.run(list, 'Salz', `1 ${'k'.repeat(119)}`);
+  const meal = (await createMeal({ date: '2027-05-07', title: 'Teile', ingredients: [{ name: 'Reis', quantity: '1 kg' }, { name: 'Mehl', quantity: '1 kg' }, { name: 'Salz', quantity: '1 g' }] })).body.data;
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.deepEqual([data.updated, data.skipped], [1, 2]);
+  assert.deepEqual(openAmounts(list).map((/** @type {string} */ a) => a.length), ['1001 kg'.length, parts(1001).length, 121]);
+});
+
 test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Name normalisiert', async () => {
   const list = d2List('D2-Karte');
   // " öl " ist dieselbe Zutat wie "Öl": SQLites NOCASE kannte das "Ö" nicht.

@@ -31,8 +31,13 @@ export interface SuspendedModal {
   trigger: Element | null;
 }
 
-/** Every dialog parked so far that may still wait under a question. */
-const _parked = new Set<Element>();
+/** The dialogs waiting under a question. One leaves when it comes back or is given up (#3822). */
+export const _parked = new Set<Element>();
+
+/** Drops the ones something else took off the page under their question. */
+function dropStaleParked(): void {
+  for (const overlay of _parked) if (!_isParked(overlay)) _parked.delete(overlay);
+}
 
 export function _suspendActiveModal(): SuspendedModal {
   const overlay = modal.overlay as ModalOverlay;
@@ -76,6 +81,7 @@ export function _suspendActiveModal(): SuspendedModal {
   // bedienbar. Der Focus-Trap des Dialogs allein deckt das nicht ab - er hält
   // den Tab-Fokus, aber nicht den Lesecursor.
   overlay.inert = true;
+  dropStaleParked();
   _parked.add(overlay);
   modal.overlay = null;
   modal.phase = 'confirming';
@@ -100,7 +106,7 @@ export function _isParked(overlay: Element | null | undefined): overlay is HTMLE
  * navigation would take the form along that nobody agreed to give up.
  */
 export function isModalParked(): boolean {
-  for (const overlay of _parked) if (!_isParked(overlay)) _parked.delete(overlay);
+  dropStaleParked();
   return _parked.size > 0;
 }
 
@@ -110,6 +116,7 @@ export function isModalParked(): boolean {
 export function _discardSuspendedModal({ overlay, restoreFocus }: SuspendedModal): void {
   // Geht ohnehin zu - ein gemerktes spaetes Schliessen ist damit erledigt.
   _closeOnResume.delete(overlay);
+  _parked.delete(overlay);
   // Auch der Weg nach draußen hebt inert auf: das Overlay durchläuft noch die
   // reguläre Schließ-Logik samt Animation und soll dabei kein Sonderzustand sein.
   overlay.inert = false;

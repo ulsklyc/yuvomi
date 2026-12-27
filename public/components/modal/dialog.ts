@@ -17,7 +17,7 @@ import { mountFooter, type HeaderActionButton } from './footer.ts';
 import { _abortDialog, _follow, DIALOG_CLOSED, isOwnModalOpen, NEWER_DIALOG, pageSignals, takeSlot, type OwnDialog } from './lifecycle.ts';
 import { _afterNextPaint, _canStage } from './stage.ts';
 import { modal, type ModalOverlay, type ModalPanel } from './state.ts';
-import { _closeOnResume, _discardSuspendedModal, _isParked, _suspendActiveModal, type SuspendedModal } from './suspend.ts';
+import { _closeOnResume, _discardSuspendedModal, _isParked, _parked, _suspendActiveModal, type SuspendedModal } from './suspend.ts';
 import { _enterTopLayer, _fade, _leaveTopLayer, _reducedMotion, _removeOverlay, _syncTopLayerGuests, OVERLAY_THEME_COLOR } from './top-layer.ts';
 import type { ConfirmOptions, DialogHandle, ModalOptions } from './types.ts';
 import { _awaitOverlayRemoval, _releaseCloseWaiters } from './waiters.ts';
@@ -618,6 +618,7 @@ export function _resumeSuspendedModal({ overlay, id, title, titleId, snapshot, d
    * die Scroll-Sperre auf die naechste Seite: die Anmeldeseite blieb
    * unscrollbar, mit einem Escape-Handler auf einem Phantom, und heilte erst,
    * wenn irgendwo das naechste Modal aufging. */
+  _parked.delete(overlay);
   if (!overlay.isConnected) {
     _syncOverlayRegistration();
     return;
