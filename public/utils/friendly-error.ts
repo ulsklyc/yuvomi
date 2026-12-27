@@ -63,6 +63,15 @@ export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['reorder_not_allowed', 'tasks.errorReorderNotAllowed'],
   // Die eine Absage jedes Admin-Gates (Phase 2, C2): derselbe Satz wie ohne Grund.
   ['admin_required', 'common.errorNoPermission'],
+  // #1669: hinter diesen steht nur "das darfst du nicht" - die Oberflaeche bietet
+  // die Handlung nicht an, der Servertext waere der einzige englische Satz.
+  ['not_authorized', 'common.errorNoPermission'],
+  ['family_member_contact', 'common.errorNoPermission'],
+  ['rewards_reopen_not_allowed', 'common.errorNoPermission'],
+  ['FASTING_CAPABILITY_REQUIRED', 'common.errorNoPermission'],
+  ['FASTING_SUBJECT_FORBIDDEN', 'common.errorNoPermission'],
+  ['FASTING_ACK_FORBIDDEN', 'common.errorNoPermission'],
+  ['FASTING_SETTINGS_FORBIDDEN', 'common.errorNoPermission'],
 ]);
 
 /**

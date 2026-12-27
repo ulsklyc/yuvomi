@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "Återställ till original",
             "resetToast": "Ändringar återställda.",
-            "resetPendingToast": "Återställt. Originaltexten kommer tillbaka vid nästa synkronisering."
+            "resetPendingToast": "Återställt. Originaltexten kommer tillbaka vid nästa synkronisering.",
+            "readOnlySource": "Från en prenumererad kalender som är skrivskyddad. Ändringar här stannar i Yuvomi.",
+            "editedHere": "Den här händelsen har ändrats i Yuvomi."
         },
         "iconLabel": "Ikon",
         "iconSearchPlaceholder": "Sök ikon",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "Fäst (visas på instrumentpanelen)",
         "pinAction": "Fäst",
         "unpinAction": "Lossa",
+        "pinNamed": "Fäst {{name}}",
+        "unpinNamed": "Lossa {{name}}",
         "deleteLabel": "Ta bort anteckning",
         "deleteConfirm": "Vill du verkligen ta bort den här anteckningen?",
         "createdToast": "Anteckning skapad",
@@ -1895,6 +1899,7 @@
         "netWorth": "Nettoförmögenhet",
         "netWorthApproxNote": "Omräknat till kurser från {{date}}",
         "netWorthPerCurrencyNote": "Utan växelkurs - summa per valuta",
+        "missingRateNote": "Ingår inte eftersom en växelkurs saknas: {{amounts}}",
         "addAccount": "Lägg till konto",
         "accountsEmptyTitle": "Inga konton ännu",
         "accountsEmptyDescription": "Lägg till konton som lönekonto eller sparkonto för att följa dina saldon.",
@@ -3958,7 +3963,13 @@
         "servingsHint": "Hur många portioner mängderna gäller för. Lämna tomt om du inte vet.",
         "servingsInvalid": "Ett heltal från 1 till 99.",
         "moreDetailsHint": "Anteckningar, bild, länk",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Kan lagas",
+        "stockInStock": "I lager: {{count}}",
+        "stockOutOfStock": "Slut: {{count}}",
+        "stockUnknown": "Okänt lagersaldo: {{count}}",
+        "stockBadgeInStock": "I lager",
+        "stockBadgeOutOfStock": "Slut"
     },
     "search": {
         "emptyHint": "Skriv för att gå till en del eller skapa något. Från 2 tecken hittar du även dina poster, också på delar av ord.",
@@ -5497,6 +5508,7 @@
             "logTitle": "Intagslogg",
             "personsLabel": "Person",
             "skip": "Hoppa över",
+            "overdue": "Försenad",
             "takeNamed": "Ta {{name}}",
             "skipNamed": "Hoppa över {{name}}",
             "dueToday": {
@@ -6612,6 +6624,7 @@
         "bonusCredit": "Lägg till",
         "bonusDebit": "Dra av",
         "notEnoughPoints": "Inte tillräckligt med poäng för den här belöningen.",
+        "pointsToGo": "{{points}} kvar",
         "bonusPoints": "Poäng"
     },
     "datepicker": {
@@ -7284,5 +7297,13 @@
         "oidc_linked": "SSO-inloggning kopplad.",
         "oidc_unlinked": "SSO-koppling borttagen.",
         "byAdmin": "Av en administratör"
+    },
+    "quickAdd": {
+        "eventHint": "Tips: t.ex. ”Dentist Tuesday at four” fyller i datum och tid.",
+        "taskHint": "Tips: t.ex. ”Pay taxes tomorrow at 9” fyller i förfallodatum och tid.",
+        "unsupportedHint": "Vanligt titelfält - automatisk tolkning av datum och tid finns för närvarande bara på tyska och engelska.",
+        "apply": "Använd",
+        "applied": "Fälten har fyllts i - granska innan du sparar.",
+        "shoppingPrefilled": "Ifyllt: {{qty}} · {{name}} - tryck på Lägg till igen för att spara."
     }
 }

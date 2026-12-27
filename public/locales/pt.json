@@ -617,7 +617,7 @@
         "bulkDeleteLabel": "Excluir {{count}} tarefas",
         "bulkDeleteLabel_one": "Excluir {{count}} tarefa",
         "bulkDeleted": "Tarefas excluídas.",
-        "bulkMarkDone": "Concluído",
+        "bulkMarkDone": "Marcar como concluída",
         "bulkMarkOpen": "Aberto",
         "bulkSelect": "Seleção múltipla",
         "bulkSelectedCount": "{{count}} selecionadas",
@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "Restaurar original",
             "resetToast": "Alterações restauradas.",
-            "resetPendingToast": "Redefinido. O texto original volta na próxima sincronização."
+            "resetPendingToast": "Redefinido. O texto original volta na próxima sincronização.",
+            "readOnlySource": "De um calendário subscrito só de leitura. As alterações feitas aqui ficam no Yuvomi.",
+            "editedHere": "Este evento foi alterado no Yuvomi."
         },
         "iconLabel": "Ícone",
         "iconSearchPlaceholder": "Pesquisar ícone",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "Fixar (aparece no painel)",
         "pinAction": "Fixar",
         "unpinAction": "Desafixar",
+        "pinNamed": "Fixar {{name}}",
+        "unpinNamed": "Desafixar {{name}}",
         "deleteLabel": "Excluir nota",
         "deleteConfirm": "Excluir nota?",
         "createdToast": "Nota criada",
@@ -1895,6 +1899,7 @@
         "netWorth": "Património líquido",
         "netWorthApproxNote": "Convertido às taxas de {{date}}",
         "netWorthPerCurrencyNote": "Sem taxa de câmbio - total por moeda",
+        "missingRateNote": "Não incluído por falta de taxa de câmbio: {{amounts}}",
         "addAccount": "Adicionar conta",
         "accountsEmptyTitle": "Ainda não há contas",
         "accountsEmptyDescription": "Adicione contas como corrente ou poupança para acompanhar os seus saldos.",
@@ -3958,7 +3963,13 @@
         "servingsHint": "Para quantas porções valem as quantidades. Deixe vazio se não souber.",
         "servingsInvalid": "Um número inteiro de 1 a 99.",
         "moreDetailsHint": "Notas, imagem, ligação",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Dá para cozinhar",
+        "stockInStock": "Em stock: {{count}}",
+        "stockOutOfStock": "Esgotado: {{count}}",
+        "stockUnknown": "Stock desconhecido: {{count}}",
+        "stockBadgeInStock": "Em stock",
+        "stockBadgeOutOfStock": "Esgotado"
     },
     "search": {
         "emptyHint": "Digita para ir a uma área ou criar algo. A partir de 2 caracteres também encontras os teus registos, até por partes de palavras.",
@@ -5497,6 +5508,7 @@
             "logTitle": "Registo de tomas",
             "personsLabel": "Pessoa",
             "skip": "Ignorar",
+            "overdue": "Atrasada",
             "takeNamed": "Tomar {{name}}",
             "skipNamed": "Ignorar {{name}}",
             "dueToday": {
@@ -6612,6 +6624,7 @@
         "bonusCredit": "Creditar",
         "bonusDebit": "Deduzir",
         "notEnoughPoints": "Pontos insuficientes para este prêmio.",
+        "pointsToGo": "faltam {{points}}",
         "bonusPoints": "Pontos"
     },
     "datepicker": {
@@ -7284,5 +7297,13 @@
         "oidc_linked": "Início de sessão com SSO associado.",
         "oidc_unlinked": "Associação SSO removida.",
         "byAdmin": "Por um administrador"
+    },
+    "quickAdd": {
+        "eventHint": "Dica: ex. «Dentist Tuesday at four» preenche a data e a hora.",
+        "taskHint": "Dica: ex. «Pay taxes tomorrow at 9» preenche o prazo e a hora.",
+        "unsupportedHint": "Campo de título simples - o reconhecimento automático de data e hora está disponível apenas em alemão e inglês por enquanto.",
+        "apply": "Aplicar",
+        "applied": "Campos preenchidos - reveja antes de guardar.",
+        "shoppingPrefilled": "Preenchido: {{qty}} · {{name}} - prima Adicionar para guardar."
     }
 }

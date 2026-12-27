@@ -138,6 +138,13 @@
   margin: 0;
 }
 
+/* Ungefragt sagt der Betrachter nichts ueber Teilen (#1511): im LAN ueber http
+ * ist das der Normalfall. Breit nennt es der Titel von "Herunterladen", schmal
+ * steht es hinter dem Aufklapper. */
+.document-viewer__note--on-demand {
+  display: none;
+}
+
 /* `safe center`: ist der Rumpf kuerzer als der Inhalt (iframe fest 65vh,
  * Meta-Zeile mit Ablaufzeile und Teilen-Hinweis hoch), laeuft der Inhalt nur
  * nach UNTEN ueber und der Modal-Rumpf scrollt. Mit `center` lief er nach
@@ -911,6 +918,10 @@
 
   .document-viewer__info-toggle[aria-expanded="true"] .document-viewer__info-chevron {
     rotate: 180deg;
+  }
+
+  .document-viewer__note--on-demand {
+    display: block;
   }
 
   /* Die Kategorie traegt schmal der Knopf. */

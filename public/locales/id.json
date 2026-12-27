@@ -621,7 +621,7 @@
         "bulkSelect": "Pilih beberapa",
         "selectTaskNamed": "Pilih {{title}}",
         "bulkSelectedCount": "{{count}} dipilih",
-        "bulkMarkDone": "Selesai",
+        "bulkMarkDone": "Selesaikan",
         "bulkMarkOpen": "Terbuka",
         "bulkArchive": "Arsipkan",
         "bulkDelete": "Hapus",
@@ -1126,7 +1126,9 @@
         "ics": {
             "reset": "Kembalikan ke asli",
             "resetToast": "Perubahan diatur ulang.",
-            "resetPendingToast": "Diatur ulang. Teks asli kembali pada sinkronisasi berikutnya."
+            "resetPendingToast": "Diatur ulang. Teks asli kembali pada sinkronisasi berikutnya.",
+            "readOnlySource": "Dari kalender langganan yang hanya bisa dibaca. Perubahan di sini tetap di Yuvomi.",
+            "editedHere": "Acara ini telah diubah di Yuvomi."
         },
         "iconLabel": "Ikon",
         "iconSearchPlaceholder": "Cari ikon",
@@ -1398,6 +1400,8 @@
         "pinnedLabel": "Sematkan (muncul di dasbor)",
         "pinAction": "Sematkan",
         "unpinAction": "Lepas sematan",
+        "pinNamed": "Sematkan {{name}}",
+        "unpinNamed": "Lepas sematan {{name}}",
         "deleteLabel": "Hapus catatan",
         "deleteConfirm": "Benar-benar hapus catatan?",
         "createdToast": "Catatan dibuat",
@@ -1913,6 +1917,7 @@
         "netWorth": "Kekayaan bersih",
         "netWorthApproxNote": "Dikonversi dengan kurs per {{date}}",
         "netWorthPerCurrencyNote": "Tanpa kurs - total per mata uang",
+        "missingRateNote": "Tidak dihitung karena kurs tidak tersedia: {{amounts}}",
         "addAccount": "Tambah akun",
         "accountsEmptyTitle": "Belum ada akun",
         "accountsEmptyDescription": "Tambahkan akun seperti giro atau tabungan untuk melacak saldo Anda.",
@@ -4094,7 +4099,13 @@
         "servingsHint": "Untuk berapa porsi jumlah bahan ini. Biarkan kosong jika tidak tahu.",
         "servingsInvalid": "Bilangan bulat dari 1 sampai 99.",
         "moreDetailsHint": "Catatan, gambar, tautan",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Bisa dimasak",
+        "stockInStock": "Tersedia: {{count}}",
+        "stockOutOfStock": "Habis: {{count}}",
+        "stockUnknown": "Stok tidak diketahui: {{count}}",
+        "stockBadgeInStock": "Tersedia",
+        "stockBadgeOutOfStock": "Habis"
     },
     "onboarding": {
         "step1Title": "Selamat datang di {{name}}",
@@ -5497,6 +5508,7 @@
             "logTitle": "Log konsumsi",
             "personsLabel": "Orang",
             "skip": "Lewati",
+            "overdue": "Terlambat",
             "takeNamed": "Minum {{name}}",
             "skipNamed": "Lewati {{name}}",
             "dueToday": {
@@ -6612,6 +6624,7 @@
         "bonusCredit": "Tambahkan",
         "bonusDebit": "Kurangi",
         "notEnoughPoints": "Poin tidak cukup untuk hadiah ini.",
+        "pointsToGo": "kurang {{points}}",
         "bonusPoints": "Poin"
     },
     "datepicker": {
@@ -7284,5 +7297,13 @@
         "oidc_linked": "Masuk dengan SSO ditautkan.",
         "oidc_unlinked": "Tautan SSO diputuskan.",
         "byAdmin": "Oleh administrator"
+    },
+    "quickAdd": {
+        "eventHint": "Tips: mis. \"Dentist Tuesday at four\" mengisi tanggal dan waktu otomatis.",
+        "taskHint": "Tips: mis. \"Pay taxes tomorrow at 9\" mengisi tenggat dan waktu otomatis.",
+        "unsupportedHint": "Kolom judul biasa - pengenalan tanggal dan waktu otomatis saat ini hanya tersedia dalam bahasa Jerman dan Inggris.",
+        "apply": "Terapkan",
+        "applied": "Kolom telah diisi - periksa sebelum menyimpan.",
+        "shoppingPrefilled": "Diisi: {{qty}} · {{name}} - tekan Tambah lagi untuk menyimpan."
     }
 }

@@ -327,12 +327,15 @@
 /* Ziel-Marker im Reports-Tab: kleine Tick-Linie auf dem Kategorie-Balken beim
  * geplanten Monatswert (nur bei range='month'). */
 .budget-bar-row__track { position: relative; }
+/* The marker stands 3px above and below the track, whose clip cut that off (#1689).
+ * Fill and stub carry their own radius. */
+.budget-bar-row__track:has(> .budget-bar-row__target) { overflow: visible; }
 .budget-bar-row__target {
   position: absolute;
   top: -3px;
   bottom: -3px;
   width: 3px;
-  left: calc(var(--target-pos, 0) * 100%);
+  inset-inline-start: calc(var(--target-pos, 0) * 100%);
   transform: translateX(-1px);
   background-color: var(--color-text-primary);
   border-radius: var(--radius-full);
