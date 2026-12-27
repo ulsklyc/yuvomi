@@ -3766,6 +3766,8 @@
         "memberErrorGone": "Anggota ini sudah tidak ada.",
         "memberErrorSsoEmailRequired": "Akun khusus SSO memerlukan alamat email agar masuk pertama lewat SSO dapat menemukannya.",
         "memberErrorSsoEmailAmbiguous": "Anggota lain sudah memakai alamat email ini. SSO tidak dapat membedakan akun-akun tersebut.",
+        "backupUploadFailedPushTitle": "Salinan WebDAV gagal",
+        "backupUploadFailedPushBody": "Cadangan ada di server, tetapi penyalinannya ke WebDAV gagal. Buka {{path}} untuk melihat alasannya.",
         "backupSchedulerFailedPushTitle": "Pencadangan gagal",
         "backupSchedulerFailedPushBody": "Pencadangan otomatis tidak berjalan. Buka {{path}} untuk melihat alasannya.",
         "twoFactorAlreadyEnabled": "Autentikasi dua faktor sudah aktif. Muat ulang halaman untuk melihat status terkini.",

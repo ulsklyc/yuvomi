@@ -3747,6 +3747,8 @@
         "memberErrorGone": "Bu üye artık yok.",
         "memberErrorSsoEmailRequired": "Yalnızca SSO kullanan bir hesabın, ilk SSO girişinin onu bulabilmesi için bir e-posta adresine ihtiyacı var.",
         "memberErrorSsoEmailAmbiguous": "Bu e-posta adresi zaten başka bir üyede. SSO hesapları birbirinden ayıramaz.",
+        "backupUploadFailedPushTitle": "WebDAV kopyası başarısız oldu",
+        "backupUploadFailedPushBody": "Yedek sunucuda duruyor, ancak WebDAV'a kopyalanamadı. Nedenini {{path}} bölümünde görebilirsiniz.",
         "backupSchedulerFailedPushTitle": "Yedekleme başarısız",
         "backupSchedulerFailedPushBody": "Otomatik yedekleme çalışmadı. Nedenini {{path}} bölümünde görebilirsiniz.",
         "twoFactorAlreadyEnabled": "İki adımlı doğrulama zaten etkin. Güncel durumu görmek için sayfayı yeniden yükle.",

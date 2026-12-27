@@ -3979,6 +3979,8 @@
         "memberErrorGone": "Этого участника больше нет.",
         "memberErrorSsoEmailRequired": "Учётной записи только с SSO нужен адрес электронной почты, чтобы первый вход через SSO смог её найти.",
         "memberErrorSsoEmailAmbiguous": "Этот адрес электронной почты уже у другого участника. SSO не сможет различить учётные записи.",
+        "backupUploadFailedPushTitle": "Не удалось скопировать на WebDAV",
+        "backupUploadFailedPushBody": "Резервная копия есть на сервере, но скопировать её на WebDAV не удалось. Причина указана в {{path}}.",
         "backupSchedulerFailedPushTitle": "Резервное копирование не удалось",
         "backupSchedulerFailedPushBody": "Автоматическое резервное копирование не выполнено. Причина указана в {{path}}.",
         "twoFactorAlreadyEnabled": "Двухфакторная аутентификация уже включена. Перезагрузите страницу, чтобы увидеть текущее состояние.",

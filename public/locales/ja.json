@@ -3747,6 +3747,8 @@
         "memberErrorGone": "このメンバーはもう存在しません。",
         "memberErrorSsoEmailRequired": "SSOのみのアカウントには、最初のSSOサインインで見つけられるようにメールアドレスが必要です。",
         "memberErrorSsoEmailAmbiguous": "このメールアドレスは別のメンバーが使用しています。SSOではアカウントを区別できません。",
+        "backupUploadFailedPushTitle": "WebDAVへのコピーに失敗しました",
+        "backupUploadFailedPushBody": "バックアップはサーバーにありますが、WebDAVへのコピーに失敗しました。理由は{{path}}で確認できます。",
         "backupSchedulerFailedPushTitle": "バックアップに失敗しました",
         "backupSchedulerFailedPushBody": "自動バックアップが実行されませんでした。理由は{{path}}で確認できます。",
         "twoFactorAlreadyEnabled": "二要素認証はすでに有効です。ページを再読み込みして現在の状態を確認してください。",

@@ -7625,7 +7625,9 @@ shows them as `scheduler.lastBackup`, `scheduler.lastSuccess`, `scheduler.lastEr
 (`{ timestamp, reason, message }`, `null` after a success) and `scheduler.nextRun`; `message` is
 the fixed sentence of the reason, the text of the error is in the server log only. A client
 translates by `reason` (`settings.backupSchedulerReason*`). `POST /api/v1/backup/trigger` answers a
-failed run with `200` and `success: false`.
+failed run with `200` and `success: false`. When the automatic run fails, every administrator gets a push (tag
+`backup-failure`); when only the copy to WebDAV fails, it is a message of its own (tag
+`backup-upload-failure`, #2519). A run started by hand sends neither.
 
 **Diagnostics.** `GET /api/v1/system/diagnostics` (admin, not cached) returns a fixed set of
 fields: `version`, `build_revision`, `node`, `platform`, `arch`, `sqlite` (`version`, `encrypted`),

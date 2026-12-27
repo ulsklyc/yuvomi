@@ -285,7 +285,7 @@ describe('#2519: ein gescheiterter Lauf meldet sich bei den Admins', () => {
       CREATE TABLE housekeeping_workers (user_id INTEGER);
       CREATE TABLE split_expense_guest_users (user_id INTEGER);
       CREATE TABLE display_accounts (user_id INTEGER);
-      CREATE TABLE sync_config (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE sync_config (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT);
     `);
     const ins = db.prepare('INSERT INTO users (id, username, role, deactivated_at) VALUES (?, ?, ?, ?)');
     for (const r of rows) ins.run(r.id, r.username, r.role, r.deactivatedAt ?? null);
@@ -439,6 +439,57 @@ describe('#2519: ein gescheiterter Lauf meldet sich bei den Admins', () => {
       send.mock.restore();
       db.prepare('DELETE FROM users WHERE id = ?').run(admin);
     }
+  });
+
+  /** WebDAV set up on a port nobody listens on: the local copy works, the upload is refused. */
+  function brokenWebdav(/** @type {DatabaseSync} */ target, enabled = '1') {
+    const set = target.prepare('INSERT INTO sync_config (key, value) VALUES (?, ?)');
+    for (const [key, value] of [['enabled', enabled], ['url', 'http://127.0.0.1:2/dav'], ['username', 'nas'], ['password', 'geheim']]) set.run(`webdav_backup_${key}`, value);
+  }
+
+  it('a failed WebDAV upload tells every admin once, in its own words (#2519)', async () => {
+    const db = dbWithUsers([
+      { id: 1, username: 'admin-a', role: 'admin' },
+      { id: 2, username: 'admin-b', role: 'admin' },
+      { id: 3, username: 'mitglied', role: 'member' },
+    ]);
+    brokenWebdav(db);
+    const push = recordingPush();
+    const run = await backupScheduler.triggerBackup(db, { pushService: push, notify: true });
+    assert.strictEqual(run.success, true, 'the local backup itself worked');
+    assert.deepEqual(push.sent.map((x) => x.userId).sort(), [1, 2]);
+    const { payload } = push.sent[0];
+    assert.strictEqual(payload.tag, 'backup-upload-failure', 'it does not replace the message about a missing backup');
+    assert.strictEqual(payload.url, '/settings/admin/backup');
+    assert.match(payload.title, /WebDAV/);
+    const text = `${payload.title} ${payload.body}`;
+    assert.doesNotMatch(text, /127\.0\.0\.1|ECONNREFUSED|geheim|nas|\{\{/, text);
+    assert.strictEqual(backupScheduler.getStatus(db).lastBackup?.webdav?.error, 'ECONNREFUSED', 'the page it points to names the reason');
+    db.close();
+  });
+
+  it('no message about the upload by hand, without WebDAV, or when the backup itself failed (#2519)', async () => {
+    const admins = () => dbWithUsers([{ id: 1, username: 'admin-a', role: 'admin' }]);
+    const byHand = admins();
+    brokenWebdav(byHand);
+    const push = recordingPush();
+    await backupScheduler.triggerBackup(byHand, { pushService: push });
+    assert.deepEqual(push.sent, []);
+
+    const off = admins();
+    brokenWebdav(off, '0');
+    await backupScheduler.triggerBackup(off, { pushService: push, notify: true });
+    assert.deepEqual(push.sent, []);
+
+    await blockBackupDir();
+    try {
+      await backupScheduler.triggerBackup(byHand, { pushService: push, notify: true });
+    } finally {
+      await unblockBackupDir();
+    }
+    assert.deepEqual(push.sent.map((x) => x.payload.tag), ['backup-failure']);
+    byHand.close();
+    off.close();
   });
 
   it('ein erfolgreicher Lauf danach raeumt lastError weg und meldet nichts (#2519)', async () => {

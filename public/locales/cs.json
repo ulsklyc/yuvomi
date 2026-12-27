@@ -3868,6 +3868,8 @@
         "memberErrorGone": "Tento člen už neexistuje.",
         "memberErrorSsoEmailRequired": "Účet jen pro SSO potřebuje e-mailovou adresu, aby ho první přihlášení přes SSO našlo.",
         "memberErrorSsoEmailAmbiguous": "Tuto e-mailovou adresu už má jiný člen. SSO by účty nedokázalo rozlišit.",
+        "backupUploadFailedPushTitle": "Kopie na WebDAV selhala",
+        "backupUploadFailedPushBody": "Záloha je na serveru, ale její zkopírování na WebDAV selhalo. Důvod najdete v {{path}}.",
         "backupSchedulerFailedPushTitle": "Záloha se nezdařila",
         "backupSchedulerFailedPushBody": "Automatická záloha neproběhla. Důvod najdete v {{path}}.",
         "twoFactorAlreadyEnabled": "Dvoufázové ověření je už zapnuté. Načti stránku znovu, abys viděl aktuální stav.",

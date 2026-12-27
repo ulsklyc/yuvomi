@@ -3747,6 +3747,8 @@
         "memberErrorGone": "Thành viên này không còn nữa.",
         "memberErrorSsoEmailRequired": "Tài khoản chỉ dùng SSO cần một địa chỉ email để lần đăng nhập SSO đầu tiên tìm thấy nó.",
         "memberErrorSsoEmailAmbiguous": "Một thành viên khác đã có địa chỉ email này. SSO không thể phân biệt các tài khoản.",
+        "backupUploadFailedPushTitle": "Sao chép lên WebDAV thất bại",
+        "backupUploadFailedPushBody": "Bản sao lưu đã có trên máy chủ, nhưng việc sao chép lên WebDAV thất bại. Mở {{path}} để xem lý do.",
         "backupSchedulerFailedPushTitle": "Sao lưu thất bại",
         "backupSchedulerFailedPushBody": "Bản sao lưu tự động đã không chạy. Mở {{path}} để xem lý do.",
         "twoFactorAlreadyEnabled": "Xác thực hai bước đã được bật. Tải lại trang để xem trạng thái hiện tại.",

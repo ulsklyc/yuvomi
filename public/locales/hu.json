@@ -3747,6 +3747,8 @@
         "memberErrorGone": "Ez a tag már nem létezik.",
         "memberErrorSsoEmailRequired": "A csak SSO-s fióknak e-mail-cím kell, hogy az első SSO-bejelentkezés megtalálja.",
         "memberErrorSsoEmailAmbiguous": "Ez az e-mail-cím már egy másik tagé. Az SSO nem tudná megkülönböztetni a fiókokat.",
+        "backupUploadFailedPushTitle": "A WebDAV-másolat nem sikerült",
+        "backupUploadFailedPushBody": "A biztonsági mentés a kiszolgálón van, de a WebDAV-ra másolás nem sikerült. Az okát a {{path}} alatt találja.",
         "backupSchedulerFailedPushTitle": "A biztonsági mentés nem sikerült",
         "backupSchedulerFailedPushBody": "Az automatikus biztonsági mentés nem futott le. Az okát a {{path}} alatt találja.",
         "twoFactorAlreadyEnabled": "A kétlépcsős azonosítás már be van kapcsolva. Töltsd újra az oldalt az aktuális állapotért.",
