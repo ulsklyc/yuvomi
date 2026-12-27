@@ -610,7 +610,7 @@
         "statsCount": "Đã hoàn thành",
         "statsMax": "Nhiều nhất: {{count}}",
         "statsNone": "Không có việc nào hoàn thành trong những ngày này.",
-        "statsFiltered": "Số liệu theo bộ lọc của danh sách công việc.",
+        "statsFiltered": "Ba số liệu này theo bộ lọc của danh sách công việc, còn biểu đồ thì không.",
         "statsLoadError": "Không tải được thống kê",
         "historySeriesTitle": "Lần hoàn thành gần nhất",
         "historySeriesEmpty": "Chưa từng hoàn thành",

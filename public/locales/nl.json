@@ -610,7 +610,7 @@
         "statsCount": "Voltooid",
         "statsMax": "Meeste: {{count}}",
         "statsNone": "In deze dagen is niets voltooid.",
-        "statsFiltered": "De aantallen volgen de filters van je takenlijst.",
+        "statsFiltered": "De drie aantallen volgen de filters van je takenlijst, de grafiek niet.",
         "statsLoadError": "Statistieken konden niet worden geladen",
         "historySeriesTitle": "Laatst afgerond",
         "historySeriesEmpty": "Nog nooit afgerond",

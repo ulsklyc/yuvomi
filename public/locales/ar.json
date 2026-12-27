@@ -729,7 +729,7 @@
         "statsCount": "المنجزة",
         "statsMax": "الحد الأقصى: {{count}}",
         "statsNone": "لم يُنجز شيء في هذه الأيام.",
-        "statsFiltered": "تتبع الأعداد عوامل تصفية قائمة المهام.",
+        "statsFiltered": "تتبع الأعداد الثلاثة عوامل تصفية قائمة المهام، أما المخطط فلا.",
         "statsLoadError": "تعذر تحميل الإحصاءات",
         "historySeriesTitle": "آخر إنجاز",
         "historySeriesEmpty": "لم تُنجز بعد",

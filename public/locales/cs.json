@@ -662,7 +662,7 @@
         "statsCount": "Dokončeno",
         "statsMax": "Maximum: {{count}}",
         "statsNone": "V těchto dnech nebylo nic dokončeno.",
-        "statsFiltered": "Počty se řídí filtry seznamu úkolů.",
+        "statsFiltered": "Tato tři čísla se řídí filtry seznamu úkolů, graf ne.",
         "statsLoadError": "Statistiky se nepodařilo načíst",
         "historySeriesTitle": "Naposledy hotovo",
         "historySeriesEmpty": "Zatím nikdy hotovo",

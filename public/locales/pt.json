@@ -594,7 +594,7 @@
         "statsCount": "Concluídas",
         "statsMax": "Máximo: {{count}}",
         "statsNone": "Nada foi concluído nestes dias.",
-        "statsFiltered": "As contagens seguem os filtros da sua lista de tarefas.",
+        "statsFiltered": "As três contagens seguem os filtros da sua lista de tarefas; o gráfico, não.",
         "statsLoadError": "Não foi possível carregar as estatísticas",
         "historySeriesTitle": "Última vez concluída",
         "historySeriesEmpty": "Ainda nunca concluída",

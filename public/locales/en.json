@@ -610,7 +610,7 @@
         "statsCount": "Completed",
         "statsMax": "Most: {{count}}",
         "statsNone": "Nothing completed in these days.",
-        "statsFiltered": "Counts follow your task list filters.",
+        "statsFiltered": "The three counts follow your task list filters, the chart does not.",
         "statsLoadError": "Statistics could not be loaded",
         "historySeriesTitle": "Last completed",
         "historySeriesEmpty": "Never completed yet",

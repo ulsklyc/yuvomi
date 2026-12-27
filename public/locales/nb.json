@@ -610,7 +610,7 @@
         "statsCount": "Fullført",
         "statsMax": "Flest: {{count}}",
         "statsNone": "Ingenting ble fullført disse dagene.",
-        "statsFiltered": "Antallene følger filtrene i oppgavelisten din.",
+        "statsFiltered": "De tre antallene følger filtrene i oppgavelisten din, men ikke diagrammet.",
         "statsLoadError": "Kunne ikke laste inn statistikken",
         "historySeriesTitle": "Sist fullført",
         "historySeriesEmpty": "Aldri fullført",

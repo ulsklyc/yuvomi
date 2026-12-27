@@ -125,10 +125,12 @@ export function registerStatsRoute(router: any) {
     // Status and archive are not filters here: every status is counted, and the
     // archive stays out, as in the list.
     const filter = taskListWhere(reader, { ...req.query, status: undefined, archived: undefined });
+    // Routines (#1713) have their own tab: the list leaves them out in the browser,
+    // and every finished turn would add one to `done`.
     const counts: Record<string, number> = { open: 0, in_progress: 0, done: 0 };
     // The list filters by creator in the browser; a count has to do it here.
     const creator = req.query.created_by ? ' AND t.created_by = ?' : '';
-    const rows = db.get().prepare(`SELECT t.status, COUNT(*) AS n FROM tasks t WHERE ${filter.sql}${creator} GROUP BY t.status`)
+    const rows = db.get().prepare(`SELECT t.status, COUNT(*) AS n FROM tasks t WHERE ${filter.sql} AND t.is_routine = 0${creator} GROUP BY t.status`)
       .all(...filter.params, ...(creator ? [Number(req.query.created_by)] : []), { me: reader.userId });
     for (const row of rows) counts[row.status as string] = Number(row.n);
     res.json({

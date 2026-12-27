@@ -604,7 +604,7 @@
         "statsCount": "Natapos",
         "statsMax": "Pinakamarami: {{count}}",
         "statsNone": "Walang natapos sa mga araw na ito.",
-        "statsFiltered": "Sumusunod ang mga bilang sa mga filter ng listahan ng gawain.",
+        "statsFiltered": "Sumusunod ang tatlong bilang sa mga filter ng listahan ng gawain, pero hindi ang tsart.",
         "statsLoadError": "Hindi ma-load ang estadistika",
         "historySeriesTitle": "Huling natapos",
         "historySeriesEmpty": "Hindi pa natatapos kailanman",

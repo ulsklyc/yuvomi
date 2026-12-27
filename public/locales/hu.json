@@ -610,7 +610,7 @@
         "statsCount": "Elvégzett",
         "statsMax": "Legtöbb: {{count}}",
         "statsNone": "Ezekben a napokban semmi sem készült el.",
-        "statsFiltered": "A számok a feladatlista szűrőit követik.",
+        "statsFiltered": "A három szám a feladatlista szűrőit követi, a diagram nem.",
         "statsLoadError": "A statisztika nem tölthető be",
         "historySeriesTitle": "Utoljára elvégezve",
         "historySeriesEmpty": "Még soha nem volt elvégezve",

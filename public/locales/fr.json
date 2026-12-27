@@ -585,7 +585,7 @@
         "statsCount": "Terminées",
         "statsMax": "Maximum : {{count}}",
         "statsNone": "Rien n'a été terminé ces jours-ci.",
-        "statsFiltered": "Les totaux suivent les filtres de votre liste de tâches.",
+        "statsFiltered": "Les trois totaux suivent les filtres de votre liste de tâches, pas le graphique.",
         "statsLoadError": "Impossible de charger les statistiques",
         "historySeriesTitle": "Dernière fois effectuée",
         "historySeriesEmpty": "Jamais encore effectuée",

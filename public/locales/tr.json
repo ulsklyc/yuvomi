@@ -585,7 +585,7 @@
         "statsCount": "Tamamlanan",
         "statsMax": "En çok: {{count}}",
         "statsNone": "Bu günlerde hiçbir şey tamamlanmadı.",
-        "statsFiltered": "Sayılar görev listenizin filtrelerine göredir.",
+        "statsFiltered": "Üç sayı görev listenizin filtrelerine göredir, grafik değil.",
         "statsLoadError": "İstatistikler yüklenemedi",
         "historySeriesTitle": "Son tamamlanma",
         "historySeriesEmpty": "Henüz hiç tamamlanmadı",

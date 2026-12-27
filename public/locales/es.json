@@ -585,7 +585,7 @@
         "statsCount": "Completadas",
         "statsMax": "Máximo: {{count}}",
         "statsNone": "No se completó nada en estos días.",
-        "statsFiltered": "Los recuentos siguen los filtros de tu lista de tareas.",
+        "statsFiltered": "Los tres recuentos siguen los filtros de tu lista de tareas; el gráfico, no.",
         "statsLoadError": "No se pudieron cargar las estadísticas",
         "historySeriesTitle": "Última vez completada",
         "historySeriesEmpty": "Nunca completada",

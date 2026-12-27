@@ -57,7 +57,8 @@ async function listCounts(/** @type {any} */ as, /** @type {string} */ query) {
   const res = await as('GET', `/tasks${query}`);
   assert.equal(res.status, 200);
   const counts = { open: 0, in_progress: 0, done: 0 };
-  for (const task of res.body.data) counts[/** @type {'open'} */ (task.status)] += 1;
+  // Routines have their own tab, the list leaves them out in the browser (tasks/data.ts).
+  for (const task of res.body.data) if (!task.is_routine) counts[/** @type {'open'} */ (task.status)] += 1;
   return counts;
 }
 
@@ -114,6 +115,16 @@ test('statistics over HTTP', async (t) => {
     const after = (await admin('GET', '/tasks/stats')).body.data;
     assert.equal(total(after.days), before + 1);
     assert.deepEqual(after.counts, await listCounts(admin, ''));
+  });
+
+  await t.test('a routine is in no status count, its finished turn is in the days', async () => {
+    const before = (await admin('GET', '/tasks/stats')).body.data;
+    const routine = await makeTask(admin, { title: 'water plants', is_routine: 1, is_recurring: 1, recurrence_rule: 'FREQ=DAILY' });
+    assert.deepEqual((await admin('GET', '/tasks/stats')).body.data.counts, before.counts);
+    assert.equal((await admin('PATCH', `/tasks/${routine}/status`, { status: 'done' })).status, 200);
+    const after = (await admin('GET', '/tasks/stats')).body.data;
+    assert.deepEqual(after.counts, before.counts, 'neither the finished turn nor the next one');
+    assert.equal(total(after.days), total(before.days) + 1);
   });
 
   await t.test('the range is 7, 30 or 90 days', async () => {

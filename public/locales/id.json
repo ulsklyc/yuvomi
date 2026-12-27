@@ -604,7 +604,7 @@
         "statsCount": "Selesai",
         "statsMax": "Terbanyak: {{count}}",
         "statsNone": "Tidak ada yang selesai pada hari-hari ini.",
-        "statsFiltered": "Jumlah mengikuti filter daftar tugas Anda.",
+        "statsFiltered": "Ketiga jumlah mengikuti filter daftar tugas Anda, grafik tidak.",
         "statsLoadError": "Statistik tidak dapat dimuat",
         "historySeriesTitle": "Terakhir diselesaikan",
         "historySeriesEmpty": "Belum pernah diselesaikan",

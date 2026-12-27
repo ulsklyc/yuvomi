@@ -585,7 +585,7 @@
         "statsCount": "完了数",
         "statsMax": "最大: {{count}}",
         "statsNone": "この期間に完了したものはありません。",
-        "statsFiltered": "件数はタスク一覧の絞り込みに従います。",
+        "statsFiltered": "3つの件数はタスク一覧の絞り込みに従いますが、グラフは従いません。",
         "statsLoadError": "統計を読み込めませんでした",
         "historySeriesTitle": "最後の完了",
         "historySeriesEmpty": "まだ一度も完了していません",

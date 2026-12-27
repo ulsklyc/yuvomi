@@ -604,7 +604,7 @@
         "statsCount": "완료",
         "statsMax": "최대: {{count}}",
         "statsNone": "이 기간에 완료한 항목이 없습니다.",
-        "statsFiltered": "개수는 할 일 목록의 필터를 따릅니다.",
+        "statsFiltered": "세 개수는 할 일 목록의 필터를 따르지만 차트는 따르지 않습니다.",
         "statsLoadError": "통계를 불러올 수 없습니다",
         "historySeriesTitle": "마지막 완료",
         "historySeriesEmpty": "아직 완료한 적이 없습니다",
