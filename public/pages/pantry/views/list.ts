@@ -12,7 +12,7 @@ import { redrawList } from '/utils/list-motion.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { pantryMod, state } from '../state.ts';
 import { withIntent } from '../format.ts';
-import { productStock, placeFilterId, visibleItems, flatItems, batchesByProduct, productSections, lowProducts, similarNamesOnly } from '../products.ts';
+import { productStock, placeFilterId, visibleItems, flatItems, batchesByProduct, productSections, lowProducts, presentItems, similarNamesOnly } from '../products.ts';
 import { readOnly, PANTRY_ROW, announce } from '../common.ts';
 import { renderFilters } from './filters.ts';
 import { rowOptions, rowMarkup } from './row.ts';
@@ -49,7 +49,7 @@ function drawList(list: HTMLElement, hold: PantryHold | null) {
 
   // A product outlives its last batch (#1448): with products left, the page is
   // not empty, it shows them as out of stock.
-  if (!state.items.length && !state.products.length) {
+  if (!presentItems().length && !state.products.length) {
     list.appendChild(emptyStateEl());
     if (window.lucide) window.lucide.createIcons({ el: list });
     return;
