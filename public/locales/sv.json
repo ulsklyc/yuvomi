@@ -5221,6 +5221,7 @@
         "logoSearchError": "Logotyper kunde inte läsas in.",
         "errorSubscriptionGone": "Den här prenumerationen finns inte längre.",
         "errorSubscriptionCompleted": "Den här prenumerationen är avslutad. En ny betalning kan registreras först när den är aktiv igen.",
+        "errorNoExchangeRate": "Ingen växelkurs är känd för kontots valuta. Välj ett annat konto för prenumerationen, eller inget.",
         "errorCategoryGone": "Den här kategorin finns inte längre.",
         "errorPaymentMethodGone": "Den här betalningsmetoden finns inte längre.",
         "errorSelectedCategoryGone": "Den valda kategorin finns inte längre.",

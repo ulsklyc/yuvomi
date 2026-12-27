@@ -1289,30 +1289,48 @@ router.put('/:id', validateRequest(), async (req, res) => {
 router.post('/:id/renew', validateRequest(), async (req, res) => {
   try {
     const id = pathId(req);
-    const current = loadSubscription(id);
-    if (!current) return subscriptionGone(res);
-    // Verlaengern SCHREIBT: es rueckt den Zahlungstag vor, zaehlt eine Zahlung,
-    // legt eine Buchung an und schliesst ein endliches Abo ab. Es folgt
-    // deshalb derselben Regel wie PUT und DELETE - sie fehlte hier.
-    if (!mayEditSub(req, current)) return res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
-    // The page shows the due date it books (#1233). Is that no longer the next one,
-    // somebody else or the hourly run booked it: nothing is booked again, and the
-    // answer is the subscription as it stands, without an undo.
-    if (req.body?.due_date !== undefined && req.body.due_date !== current.next_payment_date) {
-      return res.json({ data: decorate(current) });
+    /** @type {any} the rate a missing entry needs (see below) */
+    let rate = null;
+    for (let attempt = 0; ; attempt += 1) {
+      let current = loadSubscription(id);
+      if (!current) return subscriptionGone(res);
+      // Verlaengern SCHREIBT: es rueckt den Zahlungstag vor, zaehlt eine Zahlung,
+      // legt eine Buchung an und schliesst ein endliches Abo ab. Es folgt
+      // deshalb derselben Regel wie PUT und DELETE - sie fehlte hier.
+      if (!mayEditSub(req, current)) return res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
+      // The page shows the due date it books (#1233). Is that no longer the next one,
+      // somebody else or the hourly run booked it: nothing is booked again, and the
+      // answer is the subscription as it stands, without an undo.
+      if (req.body?.due_date !== undefined && req.body.due_date !== current.next_payment_date) {
+        return res.json({ data: decorate(current) });
+      }
+      // Ein abgeschlossenes Abo hat keine naechste Zahlung (#2011). Ohne diese
+      // Absage zaehlte jedes "Bezahlt" eine Zahlung, die es nie gab, setzte den
+      // Abschluss neu und rueckte das Datum weiter - ein spaeteres Reaktivieren
+      // begann zu spaet. Die Pruefung liest `current` aus demselben synchronen
+      // Schritt, in dem renewOnce schreibt: kein await dazwischen.
+      if (current.completed_at) {
+        return res.status(409).json({ error: 'A completed subscription cannot be renewed.', code: 409, reason: 'subscriptions_subscription_completed' });
+      }
+      // No payment without its entry, as in the hourly run (#1233): a missing one is
+      // written first. That may need a rate, and after its await everything above is
+      // asked again. Without a rate nothing is counted, and the answer says why.
+      if (current.enabled && !current.budget_entry_id && !isPaid(current)) {
+        const { row, needs } = applyBooking(id, rate);
+        if (needs && attempt < RATE_ATTEMPTS) {
+          rate = await fetchBookingRates(needs.currency, needs.budgetCurrency);
+          continue;
+        }
+        if (!row?.budget_entry_id) {
+          return res.status(409).json({ error: 'There is no exchange rate to the currency of the account.', code: 409, reason: 'subscriptions_no_exchange_rate' });
+        }
+        current = row;
+      }
+      // Bis hierher kein await: renewOnce schreibt Datum, Zaehler, Abschluss und die
+      // Uebergabe der bezahlten Buchung im selben synchronen Schritt (#2004).
+      const { row, undo } = await renewOnce(current, actorId(req));
+      return res.json({ data: decorate(row), undo });
     }
-    // Ein abgeschlossenes Abo hat keine naechste Zahlung (#2011). Ohne diese
-    // Absage zaehlte jedes "Bezahlt" eine Zahlung, die es nie gab, setzte den
-    // Abschluss neu und rueckte das Datum weiter - ein spaeteres Reaktivieren
-    // begann zu spaet. Die Pruefung liest `current` aus demselben synchronen
-    // Schritt, in dem renewOnce schreibt: kein await dazwischen.
-    if (current.completed_at) {
-      return res.status(409).json({ error: 'A completed subscription cannot be renewed.', code: 409, reason: 'subscriptions_subscription_completed' });
-    }
-    // Bis hierher kein await: renewOnce schreibt Datum, Zaehler, Abschluss und die
-    // Uebergabe der bezahlten Buchung im selben synchronen Schritt (#2004).
-    const { row, undo } = await renewOnce(current, actorId(req));
-    res.json({ data: decorate(row), undo });
   } catch (err) {
     if (err instanceof SubscriptionGoneError) return subscriptionGone(res);
     throw err;

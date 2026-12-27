@@ -5221,6 +5221,7 @@
         "logoSearchError": "Logo tidak dapat dimuat.",
         "errorSubscriptionGone": "Langganan ini sudah tidak ada.",
         "errorSubscriptionCompleted": "Langganan ini sudah selesai. Pembayaran berikutnya baru bisa dicatat setelah langganan aktif kembali.",
+        "errorNoExchangeRate": "Kurs untuk mata uang akun ini tidak diketahui. Pilih akun lain pada langganan, atau tanpa akun.",
         "errorCategoryGone": "Kategori ini sudah tidak ada.",
         "errorPaymentMethodGone": "Metode pembayaran ini sudah tidak ada.",
         "errorSelectedCategoryGone": "Kategori yang dipilih sudah tidak ada.",

@@ -301,7 +301,7 @@ test('Server: verlaengert jemand, waehrend eine Aenderung den Kurs holt, steht d
 });
 
 const SERVER_REASONS = [
-  'subscriptions_subscription_not_found', 'subscriptions_subscription_completed', 'subscriptions_category_not_found', 'subscriptions_payment_method_not_found',
+  'subscriptions_subscription_not_found', 'subscriptions_subscription_completed', 'subscriptions_no_exchange_rate', 'subscriptions_category_not_found', 'subscriptions_payment_method_not_found',
   'subscriptions_selected_category_not_found', 'subscriptions_selected_payment_method_not_found',
   'subscriptions_account_not_found',
   'subscriptions_category_exists', 'subscriptions_payment_method_exists',
@@ -760,7 +760,7 @@ test('Seite: verlaengern - keine Rueckfrage, Toast mit Name und Datum, Rueckgaen
       lastAction = null;
       const renewed = { ...abo(), next_payment_date: '2026-12-05' };
       let gezeigt = null;
-      const { calls } = await mit({ post: async (_p, b) => { gezeigt = b; return { data: renewed, undo: { token: 'abc' } }; } }, () => page.renewSubscription(abo()));
+      const { calls } = await mit({ post: async (/** @type {any} */ _p, /** @type {any} */ b) => { gezeigt = b; return { data: renewed, undo: { token: 'abc' } }; } }, () => page.renewSubscription(abo()));
       assert.deepEqual(gezeigt, { due_date: abo().next_payment_date }, 'das Datum, das die Karte zeigt (#1233)');
       assert.equal(gefragt, 0, 'keine Rueckfrage');
       assert.deepEqual(calls.filter(([v]) => v === 'POST').map(([, p]) => p), ['/budget/subscriptions/3/renew']);

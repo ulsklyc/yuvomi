@@ -5221,6 +5221,7 @@
         "logoSearchError": "No se pudieron cargar los logotipos.",
         "errorSubscriptionGone": "Esta suscripción ya no existe.",
         "errorSubscriptionCompleted": "Esta suscripción está completada. Solo se puede registrar otro pago cuando vuelva a estar activa.",
+        "errorNoExchangeRate": "No se conoce ningún tipo de cambio para la moneda de la cuenta. Elige otra cuenta en la suscripción o ninguna.",
         "errorCategoryGone": "Esta categoría ya no existe.",
         "errorPaymentMethodGone": "Este método de pago ya no existe.",
         "errorSelectedCategoryGone": "La categoría seleccionada ya no existe.",

@@ -5221,6 +5221,7 @@
         "logoSearchError": "Impossibile caricare i loghi.",
         "errorSubscriptionGone": "Questo abbonamento non esiste più.",
         "errorSubscriptionCompleted": "Questo abbonamento è completato. Un altro pagamento si può registrare solo quando è di nuovo attivo.",
+        "errorNoExchangeRate": "Nessun tasso di cambio noto per la valuta del conto. Scegli un altro conto per l'abbonamento, o nessuno.",
         "errorCategoryGone": "Questa categoria non esiste più.",
         "errorPaymentMethodGone": "Questo metodo di pagamento non esiste più.",
         "errorSelectedCategoryGone": "La categoria selezionata non esiste più.",

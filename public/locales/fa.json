@@ -5221,6 +5221,7 @@
         "logoSearchError": "لوگوها بارگذاری نشدند.",
         "errorSubscriptionGone": "این اشتراک دیگر وجود ندارد.",
         "errorSubscriptionCompleted": "این اشتراک تکمیل شده است. پرداخت دیگری تنها زمانی ثبت می‌شود که دوباره فعال شود.",
+        "errorNoExchangeRate": "نرخ تبدیلی برای ارز این حساب شناخته نشده است. برای اشتراک حساب دیگری انتخاب کنید یا هیچ حسابی.",
         "errorCategoryGone": "این دسته دیگر وجود ندارد.",
         "errorPaymentMethodGone": "این روش پرداخت دیگر وجود ندارد.",
         "errorSelectedCategoryGone": "دستهٔ انتخاب‌شده دیگر وجود ندارد.",

@@ -401,6 +401,60 @@ test('an expected entry that somebody deleted is written again and booked, on ev
   }
 });
 
+test('"Mark as renewed" writes and books a missing expected entry too, and its undo takes it back', async () => {
+  useRates({ EUR: 2, USD: 2 });
+  const usd = usdAccount();
+  try {
+    for (const [label, fields, amount] of /** @type {[string, Record<string, unknown>, number][]} */ ([
+      ['same currency', {}, -10],
+      ['another currency than the budget', { currency: 'USD' }, -20],
+      ['an account in another currency', { account_id: usd }, -20],
+      ['the last payment', { end_type: 'after_count', occurrence_count: 1 }, -10],
+    ])) {
+      const { id } = await create({ auto_renew: false, ...fields });
+      db.prepare('DELETE FROM budget_entries').run();
+      const paid = await call('POST', `/${id}/renew`, { due_date: '2030-01-15' });
+      assert.equal(paid.status, 200, `${label}: ${JSON.stringify(paid.body)}`);
+      const last = fields.end_type === 'after_count';
+      assert.deepEqual(entries('Radio'), [`2030-01-15 ${amount}`, ...(last ? [] : [`2030-02-15 ${amount}`])], label);
+      assert.equal(row(id).occurrences_done, 1, label);
+      assert.equal((await call('POST', `/${id}/renew/undo`, paid.body.undo)).status, 200, label);
+      assert.deepEqual(entries('Radio'), [`2030-01-15 ${amount}`], `${label}: undone`);
+      assert.equal(row(id).occurrences_done, 0, label);
+      db.prepare('DELETE FROM budget_subscriptions').run();
+      db.prepare('DELETE FROM budget_entries').run();
+    }
+    // Without a rate to the currency of the account nothing is counted, and the answer says why.
+    useRates({});
+    const { id } = await create({ auto_renew: false, account_id: usd });
+    const refused = await call('POST', `/${id}/renew`, { due_date: '2030-01-15' });
+    assert.deepEqual([refused.status, refused.body.reason], [409, 'subscriptions_no_exchange_rate']);
+    assert.deepEqual([row(id).next_payment_date, row(id).occurrences_done, entries('Radio')], ['2030-01-15', 0, []]);
+    // A paused one books nothing, as before.
+    const paused = await create({ name: 'Paused', auto_renew: false, enabled: false });
+    assert.equal((await call('POST', `/${paused.id}/renew`, {})).status, 200);
+    assert.deepEqual(entries('Paused'), []);
+  } finally {
+    _setRatesForTest(null);
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_accounts').run();
+  }
+});
+
+test('two clicks while the rate of a missing entry is on its way book one payment', async () => {
+  useRates({ USD: 2 });
+  try {
+    const { id } = await create({ auto_renew: false, currency: 'USD' });
+    db.prepare('DELETE FROM budget_entries').run();
+    const click = () => call('POST', `/${id}/renew`, { due_date: '2030-01-15' });
+    assert.deepEqual((await Promise.all([click(), click()])).map((res) => res.status), [200, 200]);
+    assert.deepEqual(entries('Radio'), ['2030-01-15 -20', '2030-02-15 -20']);
+    assert.equal(row(id).occurrences_done, 1);
+  } finally {
+    _setRatesForTest(null);
+  }
+});
+
 test('an expected entry deleted while the run is deciding is written with a rate', async () => {
   useRates({ USD: 2 });
   try {

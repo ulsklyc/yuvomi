@@ -5221,6 +5221,7 @@
         "logoSearchError": "Não foi possível carregar os logotipos.",
         "errorSubscriptionGone": "Esta assinatura não existe mais.",
         "errorSubscriptionCompleted": "Esta assinatura está concluída. Outro pagamento só pode ser registrado quando ela estiver ativa de novo.",
+        "errorNoExchangeRate": "Nenhuma taxa de câmbio é conhecida para a moeda da conta. Escolha outra conta na assinatura, ou nenhuma.",
         "errorCategoryGone": "Esta categoria não existe mais.",
         "errorPaymentMethodGone": "Este método de pagamento não existe mais.",
         "errorSelectedCategoryGone": "A categoria selecionada não existe mais.",

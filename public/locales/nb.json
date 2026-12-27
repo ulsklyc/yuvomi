@@ -5221,6 +5221,7 @@
         "logoSearchError": "Logoer kunne ikke lastes.",
         "errorSubscriptionGone": "Dette abonnementet finnes ikke lenger.",
         "errorSubscriptionCompleted": "Dette abonnementet er fullført. En ny betaling kan først registreres når det er aktivt igjen.",
+        "errorNoExchangeRate": "Ingen valutakurs er kjent for kontoens valuta. Velg en annen konto for abonnementet, eller ingen.",
         "errorCategoryGone": "Denne kategorien finnes ikke lenger.",
         "errorPaymentMethodGone": "Denne betalingsmetoden finnes ikke lenger.",
         "errorSelectedCategoryGone": "Den valgte kategorien finnes ikke lenger.",
