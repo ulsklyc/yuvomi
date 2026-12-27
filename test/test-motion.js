@@ -2086,9 +2086,8 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
   // Der Fehlerpfad der Dokument-Verknuepfung haelt das Formular weiter offen.
   assert.match(save, /resetSubmit\(t\('tasks\.documentsLinkFailed'\)\);\s*btnError\(submitBtn\);/);
   // btnSuccess bleibt als Baustein fuer Formulare, die OFFEN bleiben.
-  // Since phase 4, B3 it lives in form-feedback.ts; modal.js re-exports it.
+  // Since phase 4, B3 it lives in form-feedback.ts.
   assert.match(publicSource('components/form-feedback.ts'), /export function btnSuccess\(/);
-  assert.match(publicSource('components/modal/index.ts'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
 });
 
 // --------------------------------------------------------------------------

@@ -4,7 +4,7 @@
  *          with `import type`, nothing of this file is left at run time.
  * Dependencies: /components/modal.js (type of the focus note)
  */
-import type { rememberFocus } from '/components/modal.js';
+import type { rememberFocus } from '/components/dialog-focus.ts';
 
 /** Schliesst DIESE Ansicht: das Blatt, das Popover oder das Abmelden der Spalte. */
 export type DetailClose = (options?: { force?: boolean; fokus?: boolean }) => Promise<unknown>;
