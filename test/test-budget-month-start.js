@@ -15,49 +15,6 @@ import { startTestServer, cookieHeader } from './server-ready.js';
 
 const range = (/** @type {string} */ month, /** @type {number} */ day) => { const p = budgetPeriod(month, day); return [p.from, p.end]; };
 
-test('start day 1 is the calendar month, with the query bound it always had', () => {
-  assert.deepEqual(budgetPeriod('2026-02', 1), { from: '2026-02-01', to: '2026-02-31', end: '2026-02-28' });
-  assert.equal(budgetMonthOf('2026-02-28', 1), '2026-02');
-});
-
-test('1 to 15 names the month it starts in, 16 to 28 the month it ends in', () => {
-  assert.deepEqual(range('2026-10', 6), ['2026-10-06', '2026-11-05']);
-  assert.deepEqual(range('2026-10', 15), ['2026-10-15', '2026-11-14']);
-  assert.deepEqual(range('2026-10', 16), ['2026-09-16', '2026-10-15']);
-  assert.deepEqual(range('2026-10', 27), ['2026-09-27', '2026-10-26']);
-});
-
-test('across a year and across February', () => {
-  assert.deepEqual(range('2026-12', 6), ['2026-12-06', '2027-01-05']);
-  assert.deepEqual(range('2027-01', 27), ['2026-12-27', '2027-01-26']);
-  assert.deepEqual(range('2026-02', 16), ['2026-01-16', '2026-02-15']);
-  assert.deepEqual(range('2026-03', 16), ['2026-02-16', '2026-03-15']);
-  assert.deepEqual(range('2028-03', 28), ['2028-02-28', '2028-03-27']);
-  assert.deepEqual(range('2028-02', 28), ['2028-01-28', '2028-02-27']);
-});
-
-test('every day of five years falls in exactly the period its name covers, for every start day', () => {
-  for (let day = 1; day <= 28; day += 1) {
-    let previous = '';
-    for (let key = '2025-12-01'; key < '2030-12-31'; key = addLocalDays(key, 1)) {
-      const month = budgetMonthOf(key, day);
-      const { from, to } = budgetPeriod(month, day);
-      assert.ok(key >= from && key <= to, `${key} not in ${month} (start ${day})`);
-      assert.ok(month >= previous, `${key}: the name went backwards (start ${day})`);
-      previous = month;
-    }
-  }
-});
-
-test('an unusable stored value reads as 1', () => {
-  for (const value of [undefined, null, '', '0', '29', '1.5', 'x']) assert.equal(normalizeBudgetMonthStart(value), 1);
-  assert.equal(normalizeBudgetMonthStart('27'), 27);
-});
-
-// --------------------------------------------------------------------------
-// The server
-// --------------------------------------------------------------------------
-
 mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-28T12:00:00Z') });
 
 const { baseUrl: BASE } = await startTestServer({
@@ -101,6 +58,49 @@ await book('2026-09-26', -1);
 await book('2026-09-27', -10);
 await book('2026-10-26', -100);
 await book('2026-10-27', -1000);
+
+test('start day 1 is the calendar month, with the query bound it always had', () => {
+  assert.deepEqual(budgetPeriod('2026-02', 1), { from: '2026-02-01', to: '2026-02-31', end: '2026-02-28' });
+  assert.equal(budgetMonthOf('2026-02-28', 1), '2026-02');
+});
+
+test('1 to 15 names the month it starts in, 16 to 28 the month it ends in', () => {
+  assert.deepEqual(range('2026-10', 6), ['2026-10-06', '2026-11-05']);
+  assert.deepEqual(range('2026-10', 15), ['2026-10-15', '2026-11-14']);
+  assert.deepEqual(range('2026-10', 16), ['2026-09-16', '2026-10-15']);
+  assert.deepEqual(range('2026-10', 27), ['2026-09-27', '2026-10-26']);
+});
+
+test('across a year and across February', () => {
+  assert.deepEqual(range('2026-12', 6), ['2026-12-06', '2027-01-05']);
+  assert.deepEqual(range('2027-01', 27), ['2026-12-27', '2027-01-26']);
+  assert.deepEqual(range('2026-02', 16), ['2026-01-16', '2026-02-15']);
+  assert.deepEqual(range('2026-03', 16), ['2026-02-16', '2026-03-15']);
+  assert.deepEqual(range('2028-03', 28), ['2028-02-28', '2028-03-27']);
+  assert.deepEqual(range('2028-02', 28), ['2028-01-28', '2028-02-27']);
+});
+
+test('every day of five years falls in exactly the period its name covers, for every start day', () => {
+  for (let day = 1; day <= 28; day += 1) {
+    let previous = '';
+    for (let key = '2025-12-01'; key < '2030-12-31'; key = addLocalDays(key, 1)) {
+      const month = budgetMonthOf(key, day);
+      const { from, to } = budgetPeriod(month, day);
+      assert.ok(key >= from && key <= to, `${key} not in ${month} (start ${day})`);
+      assert.ok(month >= previous, `${key}: the name went backwards (start ${day})`);
+      previous = month;
+    }
+  }
+});
+
+test('an unusable stored value reads as 1', () => {
+  for (const value of [undefined, null, '', '0', '29', '1.5', 'x']) assert.equal(normalizeBudgetMonthStart(value), 1);
+  assert.equal(normalizeBudgetMonthStart('27'), 27);
+});
+
+// --------------------------------------------------------------------------
+// The server
+// --------------------------------------------------------------------------
 
 test('only an admin may set the start day, and only 1 to 28', async () => {
   assert.equal((await call(admin, 'GET', '/preferences')).data.budget_month_start, 1);
