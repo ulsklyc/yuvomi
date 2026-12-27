@@ -1229,6 +1229,7 @@ test('#2085: deleting a product without batches folds the row away, undo brings 
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(stage.style.display, 'none', 'the row is gone at once');
     assert.deepEqual(productNames().includes('Zahnpasta'), false, 'a redraw in the window does not bring it back');
+    assert.equal(__test.filterCounts().low, 1, 'an empty product in the window no longer counts as running low (#3815)');
     assert.deepEqual(deleted, [], 'nothing sent yet');
 
     // Undo: the row comes back, nothing was sent.
@@ -2340,6 +2341,7 @@ test('#1448/5: deleting a product with batches asks with the count; the batches 
     assert.deepEqual([...__test.pendingDeletes].sort(), [1, 2], 'its batches are in the window too');
     assert.equal(productNames().includes('Milch'), false, 'a redraw in the window does not bring it back');
     assert.equal(__test.visibleItems().some((/** @type {any} */ i) => i.product_id === 10), false, "the filters count without them");
+    assert.equal(__test.filterCounts().low, 1, 'and "Running low" without the product, which has no stock left in the window (#3815)');
     assert.deepEqual(deleted, [], 'nothing sent yet');
 
     pending.restore();
