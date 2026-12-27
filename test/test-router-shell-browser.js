@@ -1277,3 +1277,63 @@ for (const { name, sends, go } of WAYS) {
     await tab.arrived('/');
   });
 }
+
+// #3737: rotating from landscape back to portrait on a later bottom-nav tab must not widen the
+// layout viewport or leave Blink zoomed out while the tab indicator still sits at its landscape x.
+test('4b: rotating back from landscape to portrait keeps the mobile viewport at scale 1 (#3737)', async () => {
+  const portrait = { width: 412, height: 915, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
+  const landscape = { width: 915, height: 412, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
+  const measure = () => ({
+    innerWidth: window.innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    scale: window.visualViewport?.scale ?? 1,
+    navOverflowX: (() => {
+      const nav = document.querySelector('.nav-bottom');
+      return nav ? getComputedStyle(nav).overflowX : null;
+    })(),
+    navOverflowY: (() => {
+      const nav = document.querySelector('.nav-bottom');
+      return nav ? getComputedStyle(nav).overflowY : null;
+    })(),
+  });
+
+  for (const route of ['/tasks', '/settings']) {
+    const tab = await app({ device: 'mobile' });
+    await tab.page.setViewport(portrait);
+    await tab.load(route);
+    // Ensure the indicator has been positioned at the portrait tab before rotating.
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.dataset.placed === "1" && i.getBoundingClientRect().right <= 412); })()',
+      `the portrait tab indicator on ${route}`,
+    );
+
+    await tab.page.setViewport(landscape);
+    // Wait until the indicator moves past the portrait width in landscape so the test actually
+    // exercises the transient overflow condition on rotation back to portrait.
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.getBoundingClientRect().right > 412); })()',
+      `the landscape tab indicator past 412px on ${route}`,
+    );
+
+    await tab.page.setViewport(portrait);
+    const immediate = await tab.page.evaluate(measure);
+    assert.deepEqual(
+      { innerWidth: immediate.innerWidth, scrollWidth: immediate.scrollWidth, scale: immediate.scale },
+      { innerWidth: 412, scrollWidth: 412, scale: 1 },
+      `${route}: rotating back to portrait must not expand scrollWidth or zoom out`,
+    );
+    assert.equal(immediate.navOverflowX, 'clip', `${route}: .nav-bottom clips horizontal overflow`);
+    assert.equal(immediate.navOverflowY, 'visible', `${route}: .nav-bottom keeps vertical shadows unclipped`);
+
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.getBoundingClientRect().right <= 412); })()',
+      `the portrait tab indicator to settle on ${route}`,
+    );
+    const settled = await tab.page.evaluate(measure);
+    assert.deepEqual(
+      { innerWidth: settled.innerWidth, scrollWidth: settled.scrollWidth, scale: settled.scale },
+      { innerWidth: 412, scrollWidth: 412, scale: 1 },
+      `${route}: settled portrait viewport stays at scale 1`,
+    );
+  }
+});

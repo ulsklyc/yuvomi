@@ -54,6 +54,9 @@ const importsFor = (own) => {
   return [...SHELL_SHEETS.slice(0, slot), ...COMPONENT_SHEETS, ...SHELL_SHEETS.slice(slot), ...(own ? [own] : [])].map((f) => `@import url('/styles/${f}');`).join('\n');
 };
 
+/** Dieselbe Kaskade wie `appCss`, frisch gelesen: der Aufrufer darf ihre Regeln aendern. @param {string} [own] */
+export const freshCss = (own = '') => stylesheet(`../public/styles/${own || 'layout.css'}`, importsFor(own));
+
 /** @type {Map<string, ReturnType<typeof stylesheet>>} */
 const cascades = new Map();
 /**
@@ -63,7 +66,7 @@ const cascades = new Map();
 export function appCss(own = '') {
   let css = cascades.get(own);
   if (!css) {
-    css = stylesheet(`../public/styles/${own || 'layout.css'}`, importsFor(own));
+    css = freshCss(own);
     cascades.set(own, css);
   }
   return css;
@@ -113,6 +116,12 @@ export function live(more) {
   };
   return state;
 }
+
+/**
+ * `live()` fuer ein Markup, das sich nicht mehr aendert: die Kaskade merkt sich damit je Element ihre
+ * Antwort. Nach jeder Aenderung am Baum (Klasse, `data-theme`, Stil) braucht es eine neue.
+ */
+export const snapshot = () => Object.assign(live(), { snapshot: true });
 
 /**
  * Die Elemente unter `root`, an denen eine Regel `prop` auf einen Wert setzt, den `wanted` trifft:
@@ -287,7 +296,7 @@ const typeCascades = new Map();
 export function typeCss(own = '') {
   let css = typeCascades.get(own);
   if (!css) {
-    css = stylesheet(`../public/styles/${own || 'layout.css'}`, importsFor(own));
+    css = freshCss(own);
     for (const rule of css.rules) {
       rule.decls = rule.decls.filter((/** @type {any} */ d) => TYPE_PROPS.test(d.prop))
         .flatMap((/** @type {any} */ d) => (d.prop === 'font' && d.value === 'inherit' ? ['font-size', 'font-weight', 'font-variant-numeric'].map((prop) => ({ ...d, prop })) : [d]));
@@ -337,7 +346,7 @@ const MASTERS = new URL('./fixtures/page-golden/', import.meta.url);
 /**
  * Die Abzuege des Seiten-Golden-Masters (test/test-page-golden.js): das Markup jeder Seite mit den Daten
  * des Seeds, samt ihren Dialogen, den Einstellungsblaettern und dem Kalender-Koerper. Nur gelesen; ein
- * eigener CI-Job haelt sie auf dem Stand der App. Um jeden Abzug steht die Shell als leerer Rahmen.
+ * eigener CI-Job haelt sie auf dem Stand der App.
  * @param {(state: string) => boolean} [wanted] welche Zustaende (Dateiname ohne Endung)
  * @returns {Promise<{ page: string, state: string, sheet: string, width: number, env: typeof DESKTOP, root: FakeElement }[]>}
  */
@@ -353,7 +362,9 @@ export async function masters(wanted = (state) => /^(?:admin|display)/.test(stat
       assert.ok(spec.states[state], `test/page-golden/${page}.js kennt den Abzug ${state} nicht`);
       const env = DEVICES[/** @type {keyof typeof DEVICES} */ (spec.states[state].device ?? 'desktop')];
       const html = readFileSync(new URL(`${page}/${file}`, MASTERS), 'utf8').replace(/^#.*\n/gm, '');
-      const doc = parseHtml(`<html><body><div class="app-shell"><div class="app-content">${html}</div></div></body></html>`);
+      // Die Abzuege der App selbst (`shell/`) bringen die Shell mit; alle anderen stehen in ihrem leeren Rahmen.
+      const framed = /<div class="app-shell"/.test(html) ? html : `<div class="app-shell"><div class="app-content">${html}</div></div>`;
+      const doc = parseHtml(`<html><body>${framed}</body></html>`);
       out.push({ page, state, sheet, width: env.viewport, env, root: /** @type {any} */ (doc) });
     }
   }
