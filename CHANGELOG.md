@@ -118,6 +118,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Adding a location or category from the pantry item form** (#3923). A name that differs only in
+  capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
+  told apart the way the server does it, and after write access was taken away the form no longer
+  asks for a name.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
