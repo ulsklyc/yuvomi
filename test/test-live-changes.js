@@ -263,6 +263,84 @@ test('what a member may not see never moves their numbers', async () => {
   assert.deepEqual(await who(() => run("INSERT INTO reward_ledger (user_id, delta, type, unit, currency) VALUES (1, 100, 'bonus', 'money', 'EUR')")), mine('rewards'));
 });
 
+test('the triggers and the row rule name the same readers, for every kind of row', async () => {
+  // Migration 307 carries a copy of the rule. Both ways are asked about the same row: whose number
+  // moved, and who may read it. A row the copy knows and the rule does not would tell somebody of a
+  // write they cannot see; the other way round their screen stays old.
+  const { householdTaskVisible, rowVisible, visibleWhere } = await import('../server/authorize/index.ts');
+  const account = (/** @type {string} */ name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('m-${name}', '${name}', 'x')`);
+  const [owner, helper, other, former, wall] = ['owner', 'helper', 'other', 'former', 'wall'].map(account);
+  run("UPDATE users SET deactivated_at = '2030-01-01T00:00:00Z' WHERE id = ?", former);
+  run('INSERT INTO display_accounts (user_id, created_by) VALUES (?, 1)', wall);
+  const readers = [1, owner, helper, other, former, wall];
+  const levels = ['all', 'assignees', 'private'];
+  const people = [[], [helper], [former, helper]];
+
+  const numbers = (/** @type {string} */ area) => new Map(db.prepare('SELECT user_id, version FROM live_change_counters WHERE area = ?')
+    .all(area).map((/** @type {any} */ row) => [row.user_id, row.version]));
+  /** The readers whose number of `area` moved. */
+  const told = (/** @type {string} */ area, /** @type {() => unknown} */ write) => {
+    const before = numbers(area);
+    write();
+    const after = numbers(area);
+    return readers.filter((id) => (after.get(id) ?? 0) !== (before.get(id) ?? 0));
+  };
+  const load = (/** @type {string} */ table, /** @type {number} */ id) => db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
+  let rows = 0;
+  /** Changed, then deleted: the same readers learn of both. */
+  const compare = (/** @type {string} */ area, /** @type {string} */ table, /** @type {number} */ id, /** @type {number[]} */ expected, /** @type {string} */ name) => {
+    assert.deepEqual(told(area, () => run(`UPDATE ${table} SET title = title || '.' WHERE id = ?`, id)), expected, `${name}, changed`);
+    assert.deepEqual(told(area, () => run(`DELETE FROM ${table} WHERE id = ?`, id)), expected, `${name}, deleted`);
+    rows += 1;
+  };
+
+  const addTask = (/** @type {string} */ visibility, /** @type {number[]} */ assigned, /** @type {number | null} */ parent = null, creator = owner) => {
+    const id = insert(`INSERT INTO tasks (title, created_by, visibility, parent_task_id) VALUES ('t', ${creator}, '${visibility}', ${parent})`);
+    for (const user of assigned) run('INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)', id, user);
+    return id;
+  };
+  const compareTask = (/** @type {number} */ id, /** @type {string} */ name) => {
+    const row = load('tasks', id);
+    const expected = readers.filter((user) => rowVisible(db, 'tasks', row, user));
+    assert.equal(expected.includes(wall), householdTaskVisible(db, row), `${name}: the wall is told of what it shows`);
+    compare('tasks', 'tasks', id, expected, name);
+  };
+  for (const visibility of levels) {
+    for (const assigned of people) {
+      const name = `${visibility} task, assigned to ${assigned.length}`;
+      compareTask(addTask(visibility, assigned), name);
+      for (const own of levels) {
+        // Somebody else's sub-step: its creator does not see it past the parent.
+        const parent = addTask(visibility, assigned);
+        compareTask(addTask(own, [other], parent, helper), `${own} sub-step of a ${name}`);
+      }
+    }
+  }
+
+  const feed = (/** @type {number} */ shared) => insert(`INSERT INTO ics_subscriptions (name, url, created_by, shared) VALUES ('f', 'https://example.invalid/${shared}.ics', ${other}, ${shared})`);
+  const calendar = insert(`INSERT INTO local_calendars (name, color, created_by, default_visibility) VALUES ('Own', '#123456', ${owner}, 'private')`);
+  const origins = {
+    'an event': "'local', NULL, NULL",
+    'an event of a shared feed': `'ics', ${feed(1)}, NULL`,
+    'an event of an unshared feed': `'ics', ${feed(0)}, NULL`,
+    'an event of a calendar that starts private': `'local', NULL, ${calendar}`,
+  };
+  const feedRule = db.prepare(`SELECT 1 FROM calendar_events e WHERE e.id = @id AND ${visibleWhere('ics_subscriptions', 'e', '@me')}`);
+  for (const [origin, values] of Object.entries(origins)) {
+    for (const visibility of levels) {
+      for (const assigned of people) {
+        const id = insert(`INSERT INTO calendar_events (title, start_datetime, created_by, visibility, external_source, subscription_id, local_calendar_id)
+          VALUES ('e', '2030-04-01T10:00', ${owner}, '${visibility}', ${values})`);
+        for (const user of assigned) run('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)', id, user);
+        const row = load('calendar_events', id);
+        const expected = readers.filter((user) => rowVisible(db, 'events', row, user) && !!feedRule.get({ id, me: user }));
+        compare('calendar', 'calendar_events', id, expected, `${origin}, ${visibility}, assigned to ${assigned.length}`);
+      }
+    }
+  }
+  assert.equal(rows, 9 * 4 + 4 * 9);
+});
+
 // --------------------------------------------------------------------------
 // The receipt of an own write
 // --------------------------------------------------------------------------
