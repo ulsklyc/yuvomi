@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appCss, live, masters, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
-import { DESKTOP, PHONE, at, px, token } from './css-cascade.js';
+import { DESKTOP, PHONE, at, parseHtml, px, token } from './css-cascade.js';
 import { FakeElement } from './fake-dom.js';
 import { withMeals } from './meals-harness.js';
 import { stage } from './overview-harness/stage.js';
@@ -154,6 +154,10 @@ test('Indikator: jede Leiste mit Kapsel ist deren Bezugsrahmen, in jeder Fassung
   for (const m of INDICATED) {
     for (const env of [m.env, at(PHONE, { width: 375 }), at(PHONE, { width: 820 }), DESKTOP]) assert.match(String(read(m, m.bar, 'position', env)), /^(?:relative|sticky)$/, `${m.where} bei ${env.viewport}px`);
   }
+  // Das Vitalwert-Blatt steht in keinem Abzug.
+  const sheet = appCss('health.css');
+  const ranges = one(parseHtml('<div class="segmented health-vitals__ranges health-vital-sheet__ranges has-seg-indicator"></div>'), '.has-seg-indicator');
+  for (const env of [PHONE, DESKTOP]) assert.equal(read({ css: sheet }, ranges, 'position', env), 'relative', 'Vitalwert-Blatt');
 });
 
 test('Indikator: eine Kapsel je Leiste, hinter den Worten, gemessen an ihrer Ecke; der aktive Eintrag gibt seine Flaeche ab', () => {

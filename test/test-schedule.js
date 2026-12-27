@@ -1367,7 +1367,33 @@ test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen
   assert.equal(alignedHourScroll({ hour: 15, hourHeight: h, max: 24 * h, visible: 13 * h, morning: 9 }), 7 * h, 'nie spaeter als 07:00');
   assert.equal(alignedHourScroll({ hour: 22, hourHeight: h, max: 24 * h, visible: 10 * h, morning: 6 }), 13 * h, 'abends steht die laufende Stunde unten im Bild');
   // Die Seite misst test-schedule-page.js an der gezeichneten Uebersicht, den
-  // Kalender test-calendar.js an seinem scrollToHour().
+  // Morgen des Kalenders test-calendar.js an seinem scrollToHour().
+});
+
+// Abends haengt der Stand an der laufenden Stunde, und die ist die des Haushalts, nicht die des Geraets.
+test('R22 D6: der Kalender steht abends auf der laufenden Stunde des Haushalts', async () => {
+  const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+  const { frozenDate } = await import('./overview-harness/stage.js');
+  const HOUR = 56;
+  const g = /** @type {any} */ (globalThis);
+  const saved = { Date: g.Date, gcs: g.getComputedStyle };
+  const at = (/** @type {string} */ zone) => {
+    setDisplayTimeZone(zone);
+    const port = /** @type {any} */ ({ scrollTop: 0, scrollHeight: 24 * HOUR + 60, clientHeight: 800 });
+    calendar.scrollToHour(port, /** @type {any} */ ({ getBoundingClientRect: () => ({ top: 0, height: 24 * HOUR }), querySelectorAll: () => [] }));
+    return port.scrollTop / HOUR;
+  };
+  try {
+    // 13:00 UTC ist 22:00 in Tokio und 00:00 auf Guadalcanal.
+    g.Date = frozenDate('2026-10-28T13:00:00Z');
+    g.getComputedStyle = () => ({ scrollPaddingBlockEnd: '0px' });
+    assert.deepEqual([at('UTC'), at('Asia/Tokyo'), at('Pacific/Guadalcanal')], [7, 9, 0], '13, 22 und 0 Uhr');
+  } finally {
+    setDisplayTimeZone(null);
+    g.Date = saved.Date;
+    g.getComputedStyle = saved.gcs;
+  }
 });
 
 // R24 S7b: die Tab-Leiste unten zaehlt nicht als sichtbar - der geteilte Weg
@@ -2642,11 +2668,12 @@ test('R21: der erste Reiter heisst Uebersicht', () => {
 // das Kuerzel wiederholte den Namen. EIN Etikett (utils/shift-label.ts) fuer
 // Schichtplan, Kalender, Uebersicht und Heute-Blatt. Die Reiter des
 // Schichtplans misst test-schedule-page.js, hier stehen die anderen Orte.
-test('R22 D5: Kalender-Detail, Heute-Blatt, Tageszeile und Schichtplan-Kachel doppeln das Kuerzel nicht', async () => {
+test('R22 D5: Kalender-Detail, Heute-Blatt, Tageszeile, Schichtplan- und Familien-Kachel doppeln das Kuerzel nicht', async () => {
   const { openScheduleEntryDetailModal } = await import('../public/pages/calendar/overlays.ts');
   const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.ts');
   const { buildTodayTimeline } = await import('../public/pages/dashboard/today/timeline.ts');
   const { renderScheduleWidget } = await import('../public/pages/dashboard/tiles/schedule.ts');
+  const { renderFamilyWidget } = await import('../public/pages/dashboard/tiles/family.ts');
   const { markupOf } = await import('./lit-markup.js');
   const g = /** @type {any} */ (globalThis);
   const saved = g.__openModal;
@@ -2666,6 +2693,8 @@ test('R22 D5: Kalender-Detail, Heute-Blatt, Tageszeile und Schichtplan-Kachel do
       assert.deepEqual([...new Set([...JSON.stringify(timeline).matchAll(/"title":"([^"]*)"/g)].map((m) => m[1]))], [label], 'Tageszeile, auch ihre Blattzeile');
       const tile = markupOf(renderScheduleWidget({ hasTypes: true, entries: [entry], people: [viewer] }, [viewer], '2x2'));
       assert.equal(/schedule-widget-row__dot[^>]*><\/span>([^<]*)</.exec(tile.replace(/<!--[\s\S]*?-->/g, ''))?.[1].trim(), label, 'Schichtplan-Kachel');
+      const family = markupOf(renderFamilyWidget([viewer], /** @type {any} */ ({ schedule: { entries: [entry] } }))).replace(/<!--[\s\S]*?-->/g, '');
+      assert.equal(/family-member__status[^>]*>([^<]*)</.exec(family)?.[1].trim(), label, 'Familien-Kachel');
     }
   } finally {
     g.__openModal = saved;

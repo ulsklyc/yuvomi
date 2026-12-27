@@ -58,9 +58,10 @@ test('R22 D6: Tageskopf, Stundenachse und Jetzt-Linie sehen aus wie in der Kalen
   /** @type {Array<[string, string[]]>} */
   const parts = [
     ['.week-view__day-header', ['display', 'align-items', 'padding-block-start', 'text-align']],
-    ['.week-view__day-num', ['font-size', 'font-weight', 'line-height']],
-    ['.week-view__day-num--today', ['background-color', 'color', 'border-top-left-radius', 'display']],
-    ['.week-view__time-slot', ['height', 'font-size', 'color']],
+    ['.week-view__day-num', ['font-size', 'font-weight']],
+    ['.week-view__day-num--today', ['background-color', 'color', 'border-radius', 'display']],
+    ['.week-view__time-slot', ['height', 'padding-top']],
+    ['.week-view__time-label', ['font-size', 'color', 'font-variant-numeric']],
     ['.week-view__now-line', ['position', 'height', 'background-color', 'z-index']],
   ];
   for (const env of [PHONE, DESKTOP]) {
@@ -69,7 +70,7 @@ test('R22 D6: Tageskopf, Stundenachse und Jetzt-Linie sehen aus wie in der Kalen
       const theirs = calendar.root.querySelector(sel);
       assert.ok(ours && theirs, `Vorbedingung: beide Wochen zeichnen ${sel}`);
       const values = props.map((prop) => read(theirs, prop, env, { css }));
-      assert.ok(values.some((v) => v != null), `Vorbedingung: ${sel} ist im Kalender gestaltet`);
+      assert.ok(values.every((v) => v != null), `Vorbedingung: ${sel} traegt im Kalender jede Eigenschaft: ${values}`);
       assert.deepEqual(props.map((prop) => read(ours, prop, env)), values, `${sel} bei ${env.viewport}px`);
     }
   }
@@ -384,8 +385,8 @@ test('R19: die Zeilen der Statistik-Karten stehen oben, und in der Karte liegt k
     const list = one(card, '.schedule-stat-list');
     for (const env of [PHONE, DESKTOP]) {
       assert.equal(read(card, 'align-content', env), 'start');
-      assert.equal(read(list, 'background-color', env), null, 'keine Karte in der Karte');
-      assert.equal(px(read(list, 'padding-inline-start', env) ?? '0'), 0);
+      for (const prop of ['background', 'background-color']) assert.equal(read(list, prop, env), null, 'keine Karte in der Karte');
+      for (const side of ['inline-start', 'inline-end', 'block-start', 'block-end']) assert.equal(px(read(list, `padding-${side}`, env) ?? '0'), 0, side);
     }
   }
 });

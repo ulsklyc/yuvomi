@@ -92,6 +92,7 @@ test('px() rechnet round(down), cqi und vw, und wirft ohne ihre Basis', () => {
   assert.equal(px('round(down, (100cqi - 64px) / 112px, 1)', { cqi: 804 }), 6);
   assert.equal(px('round(down, 100px, 30px)'), 90);
   assert.equal(px('calc(100vw - 2 * 16px)', { vw: 390 }), 358);
+  assert.throws(() => px('round(down, 5)'), /genau zwei/);
   assert.throws(() => px('100cqi'), /cqi ohne Basis/);
   assert.throws(() => px('10vw', { cqi: 100 }), /vw ohne Basis/);
 });

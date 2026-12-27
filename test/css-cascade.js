@@ -737,6 +737,7 @@ export function px(expr, { percent = null, cqi = null, vw = null } = {}) {
       while (src[i] === ',') { i += 1; args.push(sum()); ws(); }
       if (src[i] !== ')') fail('erwartet )');
       i += 1;
+      if (!fn[1] && args.length !== 2) fail('round() mit genau zwei Werten');
       if (!fn[1]) return Math.floor(args[0] / args[1]) * args[1];
       if (fn[1] === 'calc') return args[0];
       if (fn[1] === 'min') return Math.min(...args);
