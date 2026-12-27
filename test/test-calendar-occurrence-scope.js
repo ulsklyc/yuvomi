@@ -56,6 +56,7 @@ globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: (message, type) => toasts.push({ message, type }) }));
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
@@ -321,15 +322,15 @@ function userTypes(el, value) {
  * @typedef {ReturnType<typeof scopeQuestion>['dialogs']} ScopeDialogs
  * @param {FakeEl} panel
  * @param {{ recurrence_rule?: string | null }} event
- * @param {{ answer?: string, whileOpen?: ((seen: { calls: unknown[], log: unknown[][], dialogs: ScopeDialogs }) => unknown) | null, rrule?: RRuleValues | null }} [opts]
+ * @param {{ answer?: string, whileOpen?: ((seen: { calls: unknown[], log: unknown[][], dialogs: ScopeDialogs }) => unknown) | null, rrule?: RRuleValues | null, master?: Record<string, unknown> }} [opts]
  */
-async function clickSave(panel, event, { answer, whileOpen = null, rrule = null } = {}) {
+async function clickSave(panel, event, { answer, whileOpen = null, rrule = null, master = MASTER } = {}) {
   const calls = [];
   const log = [];
   stubs.__apiStub = {
     get: async (path) => {
       calls.push({ method: 'get', path });
-      if (path === `/calendar/${MASTER.id}`) return { data: MASTER };
+      if (path === `/calendar/${MASTER.id}`) return { data: master };
       return { data: [] };
     },
     post: async (path, body) => { calls.push({ method: 'post', path, body }); return { data: { id: 500 } }; },
@@ -402,6 +403,66 @@ test('Wahl „Ganze Serie": die Person geht an die Serie, nicht an einen Einzelt
   assert.equal(put.body.start_datetime, '2026-09-18T09:00', 'am Serienbeginn, nicht am geoeffneten Termin');
   assert.equal(writes.some((c) => c.path.includes('/occurrences/')), false, 'kein Einzeltermin');
   assert.ok(formClosed(log), 'danach schliesst das Formular');
+});
+
+test('whole series, monthly on a weekday: the stored rule says which month it starts in (#2876)', async () => {
+  // Start 18 November, "third Sunday": the first occurrence is 20 December. Moved to the 27th the
+  // series starts there, not on 22 November.
+  const recurrence_rule = 'FREQ=MONTHLY;BYDAY=3SU';
+  const event = { ...OCCURRENCE, recurrence_rule, recurrence_id: '2026-12-20', start_datetime: '2026-12-20T09:00', end_datetime: '2026-12-20T10:00' };
+  const master = { ...MASTER, recurrence_rule, start_datetime: '2026-11-18T09:00', end_datetime: '2026-11-18T10:00' };
+  const panel = openForm(event);
+  for (const field of ['start', 'end']) userTypes(panel.querySelector(`#modal-${field}-date`), '2026-12-27');
+  const { writes } = await clickSave(panel, event, {
+    answer: 'series', master, rrule: { recurrence_rule: 'FREQ=MONTHLY;BYDAY=4SU', valid_until: true },
+  });
+  const put = writes.find((c) => c.method === 'put' && c.path === '/calendar/41');
+  assert.equal(put?.body.start_datetime, '2026-12-27T09:00');
+});
+
+test('a series with its own zone: form and save count the weekday there (#2876)', async () => {
+  // 2026-02-16T04:30Z: third Sunday 23:30 in New York, Monday 05:30 for a household in Berlin.
+  setDisplayTimeZone('Europe/Berlin');
+  /** @type {any} */
+  const g = globalThis;
+  try {
+    const recurrence_rule = 'FREQ=MONTHLY;BYDAY=3SU';
+    const tzid = 'America/New_York';
+    const event = { ...OCCURRENCE, recurrence_rule, tzid, recurrence_id: '2026-02-16T04:30:00Z', start_datetime: '2026-02-16T04:30:00Z', end_datetime: '2026-02-16T05:30:00Z' };
+    const master = { ...MASTER, recurrence_rule, tzid, start_datetime: '2026-01-19T04:30:00Z', end_datetime: '2026-01-19T05:30:00Z' };
+    /** @type {any} */
+    let rendered;
+    /** @type {any} */
+    let bound;
+    let refreshed = 0;
+    g.__renderRRuleFields = (/** @type {any[]} */ ...args) => { rendered = args[2]; return ''; };
+    g.__bindRRuleEvents = (/** @type {any[]} */ ...args) => {
+      bound = args[2];
+      return { refreshMonthdayHint() {}, refreshStartDate() { refreshed += 1; } };
+    };
+    calendar.buildEventModalContent({ mode: 'edit', event });
+    const panel = openForm(event);
+    const time = panel.querySelector('#modal-start-time');
+    userTypes(time, '05:30');
+    userTypes(panel.querySelector('#modal-end-time'), '06:30');
+    assert.deepEqual([rendered.startDate, rendered.ruleDate], ['2026-02-16', '2026-02-15']);
+    assert.equal(bound.getRuleDate(), '2026-02-15');
+    userTypes(time, '06:30');
+    time.dispatch('change');
+    assert.equal(bound.getRuleDate(), '2026-02-16', '00:30 on Monday in New York');
+    assert.ok(refreshed > 0, 'a changed time can change the day');
+    userTypes(time, '05:30');
+    for (const field of ['start', 'end']) userTypes(panel.querySelector(`#modal-${field}-date`), '2026-02-23');
+    const { writes } = await clickSave(panel, event, {
+      answer: 'series', master, rrule: { recurrence_rule: 'FREQ=MONTHLY;BYDAY=4SU', valid_until: true },
+    });
+    const put = writes.find((c) => c.method === 'put' && c.path === '/calendar/41');
+    assert.equal(put?.body.start_datetime, '2026-01-26T05:30', 'fourth Sunday of January in New York');
+  } finally {
+    delete g.__renderRRuleFields;
+    delete g.__bindRRuleEvents;
+    setDisplayTimeZone(null);
+  }
 });
 
 test('Wahl „Nur diesen Termin": genau dieser Termin, mit der Person', async () => {

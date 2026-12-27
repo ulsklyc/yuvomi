@@ -64,6 +64,8 @@ export interface DetailTask {
   rotation_next_user?: number | null;
   subtasks?: TaskStep[];
   documents?: TaskDocument[] | null;
+  /** The reminder list a synced task comes from (#3800). */
+  synced_list?: { id: number; name: string; account_name: string | null } | null;
 }
 
 /** Ein Kommentar aus `GET /tasks/{id}/comments`. */

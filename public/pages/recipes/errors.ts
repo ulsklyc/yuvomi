@@ -3,7 +3,7 @@
  */
 
 import { computeRecipeCookability } from '/shared/recipe-cookability.ts';
-import { refocusAfterRender } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
