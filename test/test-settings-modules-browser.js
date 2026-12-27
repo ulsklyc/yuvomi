@@ -459,10 +459,8 @@ test('who only reads tasks is asked for no list: no field, no empty state, no er
   const asked = () => sheet.takeRequests().filter(({ path }) => path === '/tasks/sync-targets').length;
   assert.ok(await sheet.see('#tasks-default-target'), 'with write access the field stands');
   assert.equal(asked(), 1);
-  const rights = await sheet.page.evaluate(`import('/permissions.js').then(({ getPermissions, setPermissions }) => {
-    const before = getPermissions();
+  await sheet.page.evaluate(`import('/permissions.js').then(({ setPermissions }) => {
     setPermissions({ admin: false, modules: { tasks: 'read' }, widgets: {}, capabilities: {} });
-    return before;
   })`);
   try {
     for (const preferences of [{}, { tasks_default_target: 'caldav:3|https://dav/l' }]) {
@@ -474,7 +472,7 @@ test('who only reads tasks is asked for no list: no field, no empty state, no er
       assert.equal(asked(), 0, 'the server would refuse it');
     }
   } finally {
-    await sheet.page.evaluate(`import('/permissions.js').then(({ setPermissions }) => setPermissions(${JSON.stringify(rights)}))`);
+    await sheet.page.evaluate(`import('/api.js').then(({ auth }) => auth.me()).then(() => true)`);
   }
 });
 
