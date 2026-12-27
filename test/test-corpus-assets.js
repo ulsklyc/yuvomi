@@ -151,7 +151,11 @@ test('the CLI still writes the list when it exits 1, so the drill can run the re
   assert.equal(readFileSync(out, 'utf8'), 'v2.87.0 yuvomi-2.87.0-corpus.db\nv2.87.0 yuvomi-2.87.0-corpus.db.sha256\n');
 });
 
-/** Replaces globalThis.fetch for the duration of fn, then puts the real one back. */
+/**
+ * Replaces globalThis.fetch for the duration of fn, then puts the real one back.
+ * @param {typeof fetch} stub
+ * @param {() => Promise<void>} fn
+ */
 async function withFetch(stub, fn) {
   const real = globalThis.fetch;
   globalThis.fetch = stub;
