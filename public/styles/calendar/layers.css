@@ -28,10 +28,11 @@
    * Skalen-Regel gibt einer Rangmarke keine Fläche, die Stufe trägt der Punkt
    * davor, derselbe wie in der Aufgabenliste.
    *
-   * GEMESSEN, warum das mehr als eine Formfrage ist: vier getönte Felder lägen
-   * wahrnehmungsnah nur 6,61 (medium↔high) und 6,77 (high↔urgent) auseinander,
-   * bei 11,3 für die Diagrammserien dieses Projekts. Die Bar bleibt eine Bar,
-   * weil das Monatsraster sie neben die Event-Bars stellt. */
+   * GEMESSEN (bei 13-%-Tönung), warum das mehr als eine Formfrage ist: vier
+   * getönte Felder lagen wahrnehmungsnah nur 6,61 (medium↔high) und 6,77
+   * (high↔urgent) auseinander, bei 11,3 für die Diagrammserien dieses Projekts.
+   * Die Bar bleibt eine Bar, weil das Monatsraster sie neben die Event-Bars
+   * stellt. */
   background: var(--color-fill-well);
   color: var(--color-text-primary);
 }

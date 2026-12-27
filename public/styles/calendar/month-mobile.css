@@ -91,12 +91,12 @@
    * die Fläche.
    *
    * AUFGABE UND TERMIN UNTERSCHEIDET DIE FORM, NICHT EINE RINGFARBE (Critique
-   * 2026-09-24, P2). Ein Ring in der Farbe der Flaeche, auf der er steht, ist im
-   * Light kaum und im Dark gar nicht zu sehen. Die Aufgabe ist ein Quadrat mit 2px-Rundung (das
-   * Kaestchen, das sie in der Liste darunter als Checkbox-Glyph traegt), der
-   * Termin bleibt rund. Der Ring ist fuer beide derselbe: `--color-text-tertiary`,
-   * die Fassung aus der Ring-Regel oben - er haelt die 3:1, die Form sagt, was
-   * es ist. */
+   * 2026-09-24, P2). Ein Ring in der Farbe der Flaeche, auf der er steht, taugt
+   * nicht als Unterscheidung: im Light ist er kaum, im Dark gar nicht zu
+   * sehen. Die Aufgabe ist ein Quadrat mit 2px-Rundung (das Kaestchen, das sie
+   * in der Liste darunter als Checkbox-Glyph traegt), der Termin bleibt rund.
+   * Der Ring ist fuer beide derselbe: `--color-text-tertiary`, die Fassung aus
+   * der Ring-Regel oben - er haelt die 3:1, die Form sagt, was es ist. */
   .month-view:not(.month-view--titles) .cal-task-chip {
     background: var(--prio-color, var(--color-text-secondary));
     border-radius: var(--radius-2xs);

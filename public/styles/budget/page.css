@@ -433,10 +433,10 @@
   white-space: nowrap;
 }
 
-/* Der Betrag einer erwarteten Buchung behält seine Einnahme-/Ausgabefarbe
- * (#1230, Entscheidung Ulas). Die Ansage tragen das „erwartet"-Badge und der
- * gestreifte Indikator der Zeile; eine auf 0.65 gedämpfte Zahl läge bei 3,52:1
- * (light) und 2,99:1 (dark) und wäre nur unleserlich. */
+/* Der Betrag einer erwarteten Buchung wird nicht per `opacity` gedämpft (#1230,
+ * Entscheidung Ulas): bei 0.65 läge das Einnahme-Grün bei 2,75:1 (light) und
+ * 3,88:1 (dark). Die Ansage tragen das „erwartet"-Badge und der gestreifte
+ * Indikator der Zeile; die Farbe im Abschnitt „Geplant" setzt ledger.css. */
 
 .budget-entry--pending .budget-entry__indicator {
   background: repeating-linear-gradient(

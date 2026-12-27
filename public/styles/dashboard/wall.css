@@ -828,12 +828,13 @@
 }
 
 /* ── Fuß: Datenstand und der leise Ausstieg ── */
-/* DREI SPALTEN, DIE MITTE STEHT FEST. Der Ausstieg waechst beim Wecken um seine
- * Beschriftung; mit `space-between` laege die Mitte zwischen Stand und Ausstieg,
- * und die Startknoepfe rutschten dabei um 91px (gemessen 1440): wer die
- * schlafende Wand auf „5 Min" antippt (das weckt nur, wall-timer.ts) und an
- * derselben Stelle nachtippt, startete „10 Min". Zwei gleich breite
- * Aussenspalten halten die Mitte unbewegt, egal was rechts oder links waechst. */
+/* DREI SPALTEN, DIE MITTE STEHT FEST. Stand und Ausstieg sind verschieden breit,
+ * und der Schoner-Knopf daneben kommt und geht: mit `space-between` laege die
+ * Mitte zwischen den beiden statt in der Mitte der Flaeche und wanderte mit
+ * ihnen. Ein wandernder Startknopf ist ein Fehlgriff - der erste Tipp auf die
+ * schlafende Wand weckt nur (wall-timer.ts), der Nachtipp an derselben Stelle
+ * muss denselben Knopf treffen. Zwei gleich breite Aussenspalten halten die
+ * Mitte unbewegt. */
 .wall__foot {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);

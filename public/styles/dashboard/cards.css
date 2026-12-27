@@ -424,8 +424,8 @@
    * (R21 S7: "... und Linda Joh" schob den Termin hinaus) - sie schrumpft
    * hundertfach schneller -, der Termin erst, wenn auch sie am Ende ist. Er ist
    * die Nachricht, die Namen sind ihr Absender. Keine Prozentbreite am Termin:
-   * sie rechnet am Koerper, der selbst nur so breit wie sein Inhalt ist, und
-   * kuerzt "20:00 Filmabend" bei 390px auf 82px in einer 332px-Zeile. */
+   * sie rechnet am Koerper, der selbst nur so breit wie sein Inhalt ist - 60 %
+   * kuerzten "20:00 Filmabend" bei 390px auf 82px, in einer 332px-Zeile. */
   .family-member--shared .family-member__status {
     flex: 0 1 auto;
     min-inline-size: 0;
