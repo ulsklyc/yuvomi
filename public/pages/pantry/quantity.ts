@@ -11,6 +11,7 @@ import { pantryMod, pantryHooks, state, intents, unknownStock, QUANTITY_DEBOUNCE
 import { quantityOf, withIntent } from './format.ts';
 import { readOnly, liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
+import { productKeyOf } from './products.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import {
@@ -125,15 +126,20 @@ function showServerStock(id: number, row: HTMLElement, current: PantryItem | und
 
 /**
  * The list after a read in the middle of a step (#3339/9). Nobody asked for
- * it, so the button the user is on keeps the focus.
+ * it, so the button the user is on keeps the focus, and the row being stepped
+ * keeps its place under "Running low" (#3845): the next tap must not hit
+ * another product. The other rows show what was read.
  */
-function redrawInPlace(): void {
+function redrawInPlace(item: PantryItem): void {
   const list = pantryMod._container?.querySelector<HTMLElement>('#pantry-list');
   const active = document.activeElement as HTMLElement | null;
   const id = list?.contains(active) ? active?.closest<HTMLElement>('.pantry-row')?.dataset.id : undefined;
   const action = active?.dataset?.action;
+  let entry: HTMLElement | null = list?.querySelector<HTMLElement>(`.pantry-row[data-id="${item.id}"]`) ?? null;
+  while (entry && !entry.parentElement?.classList.contains('pantry-rows')) entry = entry.parentElement;
+  const hold = entry ? { key: productKeyOf(item), index: [...entry.parentElement!.children].indexOf(entry) } : null;
   renderFilters();
-  pantryHooks.renderList!();
+  pantryHooks.renderList!({ hold });
   if (id && action) list!.querySelector<HTMLElement>(`.pantry-row[data-id="${id}"] [data-action="${action}"]`)?.focus({ preventScroll: true });
 }
 
@@ -251,7 +257,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
         if (signal.aborted) return;
         settleUnknownStock(item.id, load ?? pantryMod._pantryAppliedLoad);
         // The read replaced every row of the state, not only this batch's.
-        if (load !== null) redrawInPlace();
+        if (load !== null) redrawInPlace(item);
       }
       const own = intents.get(item.id);
       if (own?.seq !== seq) return;

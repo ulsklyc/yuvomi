@@ -48,7 +48,11 @@ export async function removeItem(item: PantryItem): Promise<void> {
       restored = true;
       pendingDeletes.delete(item.id);
       refreshProductTotals(item, { speak: false });
-      if (rowEl_) {
+      if (!rowEl_?.isConnected) {
+        // Redrawn in the window (search, chip): the list is drawn anew (#3842).
+        renderFilters();
+        pantryHooks.renderList!();
+      } else {
         rowEl_.style.display = '';
         // collapseOut haelt die Hoehe 0 (fill: forwards) - verwerfen, dann aufziehen.
         rowEl_.getAnimations?.().forEach((anim) => anim.cancel());

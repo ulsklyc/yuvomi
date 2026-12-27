@@ -413,3 +413,76 @@ test('#3339/9: liest ein Schritt zuerst den Bestand, zeichnet die Liste neu und 
     }
   });
 });
+
+/** Rows of the list from top to bottom, by batch. @param {any} page */
+const rowIds = (page) => page.container.querySelectorAll('.pantry-row').map((/** @type {any} */ row) => row.dataset.id);
+
+for (const { was, quantity } of [
+  { was: 'ruecken (1 von 2)', quantity: 1 },
+  { was: 'herausfallen (2 von 2)', quantity: 2 },
+]) {
+  test(`#3845: "Fast leer": die benutzte Zeile behaelt nach dem Lesen mitten im Schritt ihren Platz, sie wuerde sonst ${was}`, async () => {
+    const items = [
+      batchRow({ id: 1, product_id: 1, name: 'A', quantity, min_quantity: 2 }),
+      batchRow({ id: 2, product_id: 2, name: 'B', quantity: 1, min_quantity: 2 }),
+      batchRow({ id: 3, product_id: 3, name: 'C', quantity: 2, min_quantity: 2 }),
+    ];
+    const products = items.map((/** @type {any} */ item) => productRow({ id: item.product_id, name: item.name, min_quantity: 2, total_quantity: item.quantity }));
+    await withPantry({ items, products, search: '?filter=low' }, async (page) => {
+      const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
+      const plus = () => page.at('.pantry-row[data-id="1"] [data-action="increase"]');
+      const before = rowIds(page);
+      assert.equal(before.length, 3);
+      const drawn = plus();
+      unknownStock.set(1, pantryMod._pantryLoadSeq);
+      page.door.setQuantityDebounceMsForTest(1);
+      try {
+        drawn.focus();
+        await page.tap('.pantry-row[data-id="1"] [data-action="increase"]');
+        await settle(40);
+        assert.notEqual(plus(), drawn, 'die Liste ist neu gezeichnet');
+        assert.deepEqual(rowIds(page), before, 'keine Zeile rutscht unter den Finger');
+        assert.equal(page.doc.activeElement, plus());
+        page.door.renderList();
+        assert.notDeepEqual(rowIds(page), before, 'der naechste volle Aufbau ordnet neu');
+      } finally {
+        page.door.setQuantityDebounceMsForTest(null);
+      }
+    });
+  });
+}
+
+test('#3842: aehnliche Namen: die Liste sagt es sichtbar und in der Ansage, ein genauer Treffer nicht', async () => {
+  await withPantry(FULL, async (page) => {
+    const search = (/** @type {string} */ query) => { page.door.state.query = query; page.door.renderList(); };
+    const note = () => page.container.querySelector('#pantry-list .pantry-similar');
+    const live = page.at('#pantry-live');
+    search('mlch');
+    assert.ok(page.container.querySelector(MILK), 'die Milch steht da');
+    assert.equal(note()?.textContent, 'pantry.similarOnly');
+    assert.equal(live.textContent, 'pantry.similarOnly pantry.resultCount{"count":1}');
+    search('milch');
+    assert.ok(page.container.querySelector(MILK));
+    assert.equal(note(), null);
+    assert.equal(live.textContent, 'pantry.resultCount{"count":1}');
+    search('xyzq');
+    assert.equal(note(), null, 'ohne Treffer sagt es der Leerzustand');
+    search('');
+    assert.equal(note(), null);
+  });
+});
+
+test('#3842: Rueckgaengig zeigt die Charge wieder, auch wenn die Liste im Fenster neu gezeichnet wurde', async () => {
+  const items = [batchRow({ id: 1, product_id: 1, name: 'Reis', notes: 'fuer Risotto' }), batchRow({ id: 2, product_id: 2, name: 'Mehl' })];
+  const products = items.map((/** @type {any} */ item) => productRow({ id: item.product_id, name: item.name }));
+  await withPantry({ items, products }, async (page) => {
+    page.door.state.query = 'risotto';
+    page.door.renderList();
+    assert.deepEqual(rowIds(page), ['1'], 'ueber die Notiz gefunden');
+    await page.swipe('.swipe-row[data-swipe-id="1"]', -120);
+    page.door.renderList();
+    assert.deepEqual(rowIds(page), [], 'im Fenster zaehlt sie nicht als Treffer');
+    page.undos[0].restore();
+    assert.deepEqual(rowIds(page), ['1'], 'ohne neuen Tastendruck');
+  });
+});

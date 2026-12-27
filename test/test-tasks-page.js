@@ -846,3 +846,135 @@ test('#1503: die Sammelaktion heisst in jeder Sprache anders als der Zustand "Er
     assert.notEqual(tasks.bulkMarkDone, tasks.bulkFinish, file);
   }
 });
+
+// ── Die Zahlen ueber dem Verlauf (#3841) ──────────────────────────────────
+
+/** Eine Antwort von GET /tasks/stats. @param {number} open */
+const statsAnswer = (open, days = 30) => ({
+  data: { counts: { open, in_progress: 0, done: 0 }, days: Array.from({ length: days }, (_, i) => ({ date: `2026-09-${String((i % 28) + 1).padStart(2, '0')}`, count: 1 })) },
+});
+const ENTRY = { id: 1, task_id: 7, title: 'Tisch decken', completed_at: '2026-09-30T08:00:00Z', user_id: 1, person_name: 'Linda', is_recurring: 0 };
+const FEED = { data: [ENTRY], has_more: false, next_cursor: null };
+
+/**
+ * Der Verlauf, dessen Statistik-Abrufe der Fall der Reihe nach selbst beantwortet.
+ * @param {(page: any, asks: Array<ReturnType<typeof deferred> & { path: string }>, shown: () => { open?: string, error: boolean, days: string[] }) => Promise<void>} fn
+ * @param {Record<string, unknown>} [state]
+ */
+async function withHistory(fn, state = {}) {
+  /** @type {Array<ReturnType<typeof deferred> & { path: string }>} */
+  const asks = [];
+  await withTasks({
+    answers: {
+      '/tasks/stats': (/** @type {string} */ path) => { const ask = { ...deferred(), path }; asks.push(ask); return ask.promise; },
+      '/tasks/completions': FEED,
+    },
+  }, async (page) => {
+    Object.assign(page.state, state);
+    page.tasks.setViewMode(/** @type {any} */ (page.container), 'history');
+    await until(() => asks.length === 1);
+    await fn(page, asks, () => ({
+      open: page.container.querySelector('[data-stats-count="open"] dd')?.textContent,
+      error: page.container.textContent.includes('tasks.statsLoadError'),
+      days: page.container.querySelectorAll('[data-stats-days]').map((/** @type {any} */ el) => String(el.dataset.statsDays)),
+    }));
+    for (const ask of asks) ask.resolve(statsAnswer(0));
+  });
+}
+
+test('#3841: nur der juengste Abruf der Statistik schreibt, auch wenn der aeltere spaeter antwortet oder scheitert', async () => {
+  for (const late of ['resolve', 'reject']) {
+    await withHistory(async (page, asks, shown) => {
+      asks[0].resolve(statsAnswer(3));
+      await until(() => shown().open === '3');
+      one(page.container, '[data-stats-days="7"]').click();
+      one(page.container, '[data-stats-days="90"]').click();
+      await until(() => asks.length === 3);
+      asks[2].resolve(statsAnswer(9, 90));
+      await until(() => shown().open === '9');
+      if (late === 'reject') asks[1].reject(failure(500));
+      else asks[1].resolve(statsAnswer(7, 7));
+      await settle(20);
+      assert.deepEqual([shown().open, shown().error], ['9', false], late);
+      assert.equal(one(page.container, '[data-stats-days="90"]').getAttribute('aria-pressed'), 'true');
+    });
+  }
+});
+
+test('#3841: gleicher Zeitraum, andere Filter: die aeltere Antwort gewinnt nicht', async () => {
+  await withHistory(async (page, asks, shown) => {
+    asks[0].resolve(statsAnswer(3));
+    await until(() => shown().open === '3');
+    const again = one(page.container, '[data-stats-days="30"]');
+    again.click();
+    page.state.filters.priority = ['high'];
+    again.click();
+    await until(() => asks.length === 3);
+    assert.notEqual(asks[1].path, asks[2].path, 'zwei Abrufe mit verschiedenen Filtern');
+    asks[2].resolve(statsAnswer(2));
+    await until(() => shown().open === '2');
+    asks[1].resolve(statsAnswer(5));
+    await settle(20);
+    assert.equal(shown().open, '2');
+    page.state.filters.priority = [];
+  });
+});
+
+test('#3841: der Verlauf wartet nicht auf die Statistik; kommt sie, bleibt er stehen', async () => {
+  await withHistory(async (page, asks, shown) => {
+    await until(() => !!page.container.querySelector('[data-history-task="7"]'));
+    const row = one(page.container, '[data-history-task="7"]');
+    assert.deepEqual(shown().days, ['7', '30', '90'], 'der Zeitraum steht schon da');
+    asks[0].resolve(statsAnswer(4));
+    await until(() => shown().open === '4');
+    assert.equal(one(page.container, '[data-history-task="7"]'), row, 'dieselbe Zeile, nicht neu gezeichnet');
+    assert.equal(page.container.querySelectorAll('.task-stats').length, 1);
+  });
+});
+
+test('#3841: scheitert die Statistik, bleiben Ueberschrift und Zeitraum, und "Erneut versuchen" laedt sie', async () => {
+  await withHistory(async (page, asks, shown) => {
+    asks[0].reject(failure(500));
+    await until(() => shown().error);
+    assert.deepEqual(shown().days, ['7', '30', '90']);
+    assert.equal(one(page.container, '.task-stats__title').textContent, 'tasks.statsPerDay');
+    const retry = one(page.container, '[data-stats-retry]');
+    assert.equal(retry.textContent.trim(), 'common.retry');
+    retry.focus();
+    retry.click();
+    await until(() => asks.length === 2);
+    asks[1].resolve(statsAnswer(6));
+    await until(() => shown().open === '6');
+    assert.equal(shown().error, false);
+    assert.equal(page.doc.activeElement, one(page.container, '[data-stats-days="30"]'), 'der Fokus faellt nicht aus dem Abschnitt');
+  });
+});
+
+test('#3841: der Satz ueber die Filter steht nur da, wenn er stimmt', async () => {
+  const cases = /** @type {Array<[string, Record<string, unknown>, string | null]>} */ ([
+    ['ohne Filter', {}, null],
+    ['nur kuenftige einschliessen', { showFuture: true }, null],
+    ['nur "Bis heute faellig"', { dueToday: true }, null],
+    ['nur die Suche', { searchQuery: 'tisch' }, null],
+    ['Prioritaet', { priority: ['high'] }, 'tasks.statsFiltered'],
+    ['Prioritaet und Suche', { priority: ['high'], searchQuery: 'tisch' }, 'tasks.statsFilteredPart{"filter":"tasks.filterDueToday"}'],
+    ['Prioritaet und "Bis heute faellig"', { priority: ['high'], dueToday: true }, 'tasks.statsFilteredPart{"filter":"tasks.filterDueToday"}'],
+  ]);
+  for (const [name, { priority = [], ...state }, expected] of cases) {
+    await withHistory(async (page, asks, shown) => {
+      page.state.filters.priority = priority;
+      asks[0].resolve(statsAnswer(1));
+      await until(() => shown().open === '1');
+      const note = page.container.querySelectorAll('.task-stats__note').map((/** @type {any} */ el) => String(el.textContent)).find((/** @type {string} */ text) => text.startsWith('tasks.statsFiltered'));
+      assert.equal(note ?? null, expected, name);
+      page.state.filters.priority = [];
+    }, state);
+  }
+});
+
+test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {
+  const { tasks } = JSON.parse(readFileSync(new URL('../public/locales/ar.json', import.meta.url), 'utf8'));
+  assert.equal(new Intl.PluralRules('ar').select(7), 'few');
+  assert.equal(tasks.statsDays_few, '{{count}} أيام');
+  assert.notEqual(tasks.statsDays_few, tasks.statsDays);
+});

@@ -95,7 +95,9 @@ ${bar('host-tight', 'btn--icon-tight')}
 ${bar('host-plain', '')}
 </body></html>`;
 
+/** @type {any} */
 let browser;
+/** @type {string} */
 let url;
 
 before(async () => {
@@ -211,4 +213,59 @@ test('die Gegenprobe: ohne die Variante kostet der Schalter die Leiste genau die
     `die Variante muss der Leiste ${erwartet}px sparen, gemessen: ${gewinn}px `
     + `(${plain.barScrollWidth}px ohne, ${tight.barScrollWidth}px mit). Spart sie nichts, `
     + 'steht der Knopf nicht in der Zone, die die Breite der Leiste bestimmt.');
+});
+
+/* DIE ZONE DECKT NUR AB, WAS HINTER IHR DURCHSCROLLT (#3848). Ihr Grund und ihr
+ * weicher Rand lagen auch dann auf dem letzten Tab, wenn die Leiste Platz hatte
+ * und nichts scrollte. Den Zustand meldet dieselbe Klasse wie in der App
+ * (`has-fade-end`, utils/scroll-fade.ts); hier setzt ihn die Sonde nach der
+ * gemessenen Breite. */
+/** @param {number} width @param {string} [dir] */
+async function cover(width, dir = 'ltr') {
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width, height: 760, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.goto(url);
+    await page.evaluate(() => document.fonts.ready);
+    return await page.evaluate((/** @type {string} */ dir) => {
+      document.documentElement.dir = dir;
+      const nav = /** @type {HTMLElement} */ (document.querySelector('#host-tight .kitchen-tabs-bar'));
+      const zone = /** @type {HTMLElement} */ (nav.querySelector('.kitchen-tabs-bar__trailing'));
+      const read = () => {
+        const hidden = nav.scrollWidth - nav.clientWidth - Math.abs(nav.scrollLeft);
+        nav.classList.toggle('has-fade-end', hidden > 0.5);
+        const style = getComputedStyle(zone);
+        return { hidden, shadow: style.boxShadow, ground: style.backgroundColor };
+      };
+      const start = read();
+      nav.scrollLeft = (dir === 'rtl' ? -1 : 1) * nav.scrollWidth;
+      return { start, end: read() };
+    }, dir);
+  } finally {
+    await page.close();
+  }
+}
+
+const CLEAR = 'rgba(0, 0, 0, 0)';
+
+test('#3848: hat die Leiste Platz, liegt nichts von der Zone auf dem letzten Tab', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const { start } = await cover(600, dir);
+    assert.ok(start.hidden <= 0.5, `bei 600px darf nichts ueberlaufen, gemessen: ${start.hidden}px`);
+    assert.deepEqual([start.shadow, start.ground], ['none', CLEAR], dir);
+  }
+});
+
+test('#3848: scrollt die Leiste, deckt die Zone die Tabs ab, bis das Ende erreicht ist', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const { start, end } = await cover(300, dir);
+    assert.ok(start.hidden > 2, `bei 300px muss die Leiste ueberlaufen, gemessen: ${start.hidden}px`);
+    assert.notEqual(start.shadow, 'none', dir);
+    assert.notEqual(start.ground, CLEAR, dir);
+    // Der weiche Rand liegt auf der Seite der Tabs: links, von rechts nach links rechts.
+    const x = Number(/(-?[\d.]+)px/.exec(start.shadow.replace(/^\w+\([^)]*\)/, ''))?.[1]);
+    assert.ok(dir === 'rtl' ? x > 0 : x < 0, `${dir}: ${start.shadow}`);
+    assert.ok(end.hidden <= 0.5);
+    assert.deepEqual([end.shadow, end.ground], ['none', CLEAR], `${dir}: am Ende steht der letzte Tab frei`);
+  }
 });
