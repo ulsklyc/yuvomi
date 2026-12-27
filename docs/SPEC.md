@@ -397,6 +397,25 @@ answer the question the photo was attached for. `GET /api/v1/tasks/{id}` now ret
 array (same visibility rule as `GET /{id}/documents`) — the detail view had been rendering that field
 since it was built, but the API never filled it, so the row was always empty.
 
+### Task Templates (migration v306, #1278)
+A task and its sub-steps saved under a name, to make new tasks from. A template is a copy, not a link: it keeps no reference to the task it was saved from and tasks made from it keep none back, so deleting either side leaves the other alone.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| id | INTEGER | PRIMARY KEY |
+| name | TEXT | NOT NULL — the name in the picker, at most 200 characters |
+| title | TEXT | NOT NULL — title of the task it makes |
+| steps | TEXT | NOT NULL, default `[]` — JSON array of the sub-step titles in order, read and written whole |
+| visibility | TEXT | NOT NULL, `all` (default) or `private`; a template has no assignees |
+| created_by | INTEGER | FK → Users (CASCADE delete), NOT NULL |
+| created_at | TEXT | |
+
+**What is copied:** the title of a top-level task and the titles of the sub-steps the saver can see, at most 100 of them, each title at most 200 characters (`task_template_too_large` otherwise). Nothing else: no description, category, priority, dates, repetition, assignee, points, tags, documents or status. A sub-step cannot be saved as a template.
+
+**Who sees it:** the template is `private` (the saver's alone, administrators included) unless the task and every copied sub-step are open to the whole household. Whoever sees a template and may write tasks may use, rename and delete it; for everyone else it answers 404. Removing the account that saved one deactivates that account, and household templates stay.
+
+**Using it** (`POST /api/v1/tasks/templates/:id/tasks`) creates an open task and its sub-steps in one transaction, without due date or assignee, with the household's default points and the category `misc` (or the first one, if the household deleted it). `visibility` and `locked` come from the request; from a private template the task is private whatever it says. `sync_target` is checked as in `POST /api/v1/tasks` and applies to the task, not its sub-steps. The app sends the caller's personal defaults (below), the reminder list only while `GET /tasks/sync-targets` offers it.
+
 ### Task Comments (migration v149, #734)
 A conversation about a task, next to the task. Modelled on `expense_comments` (v44), which answers the
 same question for a shared expense.
@@ -1599,7 +1618,7 @@ is offered, but only "Apply" uses it. A dismissed reminder is not copied.
 
 ### Task defaults for new tasks (per-user)
 - **`tasks_default_target`** (#695) — the CalDAV reminder list a new task starts out pointing at, in the same identifier format as `calendar_default_target` (`''` or `caldav:<accountId>|<listUrl>`; a `google:` value is rejected, because the VTODO sync runs over CalDAV only). The server validates the shape here and the *eligibility* in `POST/PUT /api/v1/tasks` — a list that was deselected in the meantime must not make the setting unsavable, but it must not silently park a task in a queue that will never drain either.
-- **`tasks_default_visibility`** and **`tasks_default_locked`** (#2125) - the visibility (`all` | `assignees` | `private`, default `all`; anything else is a 400) and the lock (boolean, stored as `'1'`/`'0'`, default off) the new-task dialog opens with. They only prefill the dialog: an edit keeps the task's own values, every new task can still pick others, and `POST /api/v1/tasks` applies neither, so API and MCP clients keep sending their own.
+- **`tasks_default_visibility`** and **`tasks_default_locked`** (#2125) - the visibility (`all` | `assignees` | `private`, default `all`; anything else is a 400) and the lock (boolean, stored as `'1'`/`'0'`, default off) the new-task dialog opens with. They only prefill the dialog: an edit keeps the task's own values, every new task can still pick others, and `POST /api/v1/tasks` applies neither, so API and MCP clients keep sending their own. A task made from a template takes all three from the app the same way (Task Templates).
 
 Configured in Settings → **Modules → Tasks** → Defaults for new tasks ("For me"; the reminder list there only while a list is enabled), deliberately not in the same section as the reminder lists (Settings → Modules → Tasks → Reminder sync, "For the household"): which lists the household syncs at all is an admin decision, which of them *my* new tasks go to is mine, and the value is written per user. While no list is enabled for tasks, the field gives way to an explanation (a reminder list is a CalDAV task list, an admin enables it), and admins get a link to Reminder sync; a failed `GET /tasks/sync-targets` shows an error with a retry instead of that empty state (#1516). The section stays visible either way: settings visibility is role-based and synchronous (`public/settings/registry.ts`), and for members it is the only section of the Tasks sheet.
 

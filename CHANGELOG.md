@@ -118,6 +118,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **A task made from a template goes to your default reminder list** (#3928), like a task from the
+  form. Until now it stayed local. If the list is no longer offered for tasks, it stays local.
+  `POST /api/v1/tasks/templates/{id}/tasks` accepts `sync_target`; a request without it stays local.
+- **Smaller faults of the task templates** (#3927). The picker says it when the list cannot be
+  refreshed after creating a task, and when a new name is only spaces. The focus stays in the list
+  after cancelling, renaming or deleting. With "assignees only" as your default, the picker says
+  that only you will see the task. The name of a new template stops at 200 characters instead of
+  being refused after it was typed.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
