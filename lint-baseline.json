@@ -22,8 +22,6 @@
  "public/shared/pantry-units.ts\tknip/exports": 1,
  "public/shared/quick-link-url.ts\tknip/exports": 1,
  "public/shared/timezone.ts\tknip/exports": 1,
- "public/styles/contacts.css\tcss/tombstone": 1,
- "public/styles/detail-view.css\tcss/tombstone": 1,
  "public/styles/pantry.css\tcss/tombstone": 2,
  "public/theme-init.js\toxlint/no-unused-vars": 5,
  "public/utils/calendar-delete.ts\tknip/exports": 1,
