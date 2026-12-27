@@ -81,7 +81,7 @@ async function lastTapWins({ tapPush, tapToast, navigated }) {
 
 /**
  * An ordinary navigation overtaking a reminder tap keeps the reminder (#3863).
- * @param {{ tapToast: () => void, dismissed: number[] }} app
+ * @param {{ tapToast: () => void, dismissed: string[] }} app
  */
 async function overtakenByOrdinaryNavigation({ tapToast, dismissed }) {
   const { navigate } = window.yuvomi;
@@ -106,7 +106,7 @@ async function overtakenByOrdinaryNavigation({ tapToast, dismissed }) {
 /**
  * A page that sends on inside its own area is reached, its reminder goes (#3863): without
  * fasting `/health/fasting` lands on `/health`, and the toast would come back with every poll.
- * @param {{ tapToast: () => void, dismissed: number[], url: string }} app
+ * @param {{ tapToast: () => void, dismissed: string[], url: string }} app
  */
 async function sentOnInsideItsArea({ tapToast, dismissed, url }) {
   const { navigate } = window.yuvomi;
