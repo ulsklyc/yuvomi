@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Birthdays also holds anniversaries, memorial days and other yearly days** (#3789). Pick the kind
+  (`birthday`, `anniversary`, `memorial`, `other`) when adding or editing an entry, with or without a
+  contact (even one that already has a birthday). Non-birthday entries count the years in the list,
+  calendar and reminder when the year is known, send no congratulations, and leave contacts without
+  extra date fields. Existing birthdays and the page name stay unchanged.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
