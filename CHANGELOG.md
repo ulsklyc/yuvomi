@@ -118,6 +118,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **A subscription's expected entry no longer changes currency without its amount** (#3867).
+  Without an exchange rate, 10 EUR could turn into 10 USD. Now the change of the subscription's
+  account is refused and nothing is saved, and so is "Mark as renewed" for an entry on an account in
+  another currency. Undoing a renewal, bringing an archived account back or changing its currency
+  no longer move an entry to an account in another currency without a rate. Entries already stored
+  with a wrong amount are not rewritten without a rate.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.

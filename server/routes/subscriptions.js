@@ -80,6 +80,10 @@ function subscriptionGone(res) {
   return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'subscriptions_subscription_not_found' });
 }
 
+function noExchangeRate(res) {
+  return res.status(409).json({ error: 'There is no exchange rate to the currency of the account.', code: 409, reason: 'subscriptions_no_exchange_rate' });
+}
+
 /**
  * Die Antwort auf eine oder mehrere Pruefungen. Ein Eintrag ist ein Satz oder
  * `{ error, reason }`. Ein Grund steht nur an einer Absage mit GENAU einem
@@ -418,6 +422,13 @@ const applyBooking = (id, fetched) => withTx(db.get(), () => {
   }
   const budgetCur = bookingCurrency(row);
   const amount = bookingAmount(row, budgetCur, fetched);
+  // ACCOUNT AND AMOUNT ARE ONLY WRITTEN TOGETHER (#3867). Without an amount the
+  // account moves only within one currency; otherwise 10 EUR would read as 10 USD.
+  const moveWithinCurrency = () => {
+    if (!row.budget_entry_id || bookedCurrency(row) !== budgetCur) return;
+    db.get().prepare('UPDATE budget_entries SET account_id = ? WHERE id = ? AND account_id IS NOT ?')
+      .run(bookingAccountId(row), row.budget_entry_id, bookingAccountId(row));
+  };
   if (amount === undefined) {
     // Bis der Kurs da ist, wird die Buchung nur ENGER, nie weiter: steht das
     // Abo auf privat, ist sie es SOFORT - nicht erst nach dem Kursabruf und
@@ -431,13 +442,10 @@ const applyBooking = (id, fetched) => withTx(db.get(), () => {
       db.get().prepare("UPDATE budget_entries SET visibility = 'private' WHERE id = ? AND visibility <> 'private'")
         .run(row.budget_entry_id);
     }
-    // Das Konto haengt an keinem Kurs (#1277): es geht SOFORT auf die Buchung.
-    // Sonst gaebe ein Verlaengern waehrend des Kursabrufs die Buchung mit dem
-    // alten Konto ab, und sie bliebe dort, waehrend die naechste das neue traegt.
-    if (row.budget_entry_id) {
-      db.get().prepare('UPDATE budget_entries SET account_id = ? WHERE id = ? AND account_id IS NOT ?')
-        .run(bookingAccountId(row), row.budget_entry_id, bookingAccountId(row));
-    }
+    // In derselben Waehrung haengt das Konto an keinem Kurs (#1277): es geht
+    // SOFORT auf die Buchung. Sonst gaebe ein Verlaengern waehrend des
+    // Kursabrufs die Buchung mit dem alten Konto ab, und sie bliebe dort.
+    moveWithinCurrency();
     return { needs: { currency: row.currency, budgetCurrency: budgetCur } };
   }
   if (amount === null) {
@@ -446,8 +454,7 @@ const applyBooking = (id, fetched) => withTx(db.get(), () => {
         db.get().prepare("UPDATE budget_entries SET visibility = 'private' WHERE id = ? AND visibility <> 'private'")
           .run(row.budget_entry_id);
       }
-      db.get().prepare('UPDATE budget_entries SET account_id = ? WHERE id = ? AND account_id IS NOT ?')
-        .run(bookingAccountId(row), row.budget_entry_id, bookingAccountId(row));
+      moveWithinCurrency();
     }
     log.warn(`Booking of subscription ${id} left as it is: no exchange rate from ${row.currency} to ${budgetCur}.`);
     return { row: loadSubscription(id) };
@@ -627,7 +634,8 @@ async function renewOnce(current, userId = null, known = null) {
       // kommt aus dem Schnappschuss `current`, dem Stand im Moment der Zahlung.
       fetched = await fetchBookingRates(current.currency, paid.budgetCurrency);
       const paidAmount = bookingAmount(current, paid.budgetCurrency, fetched);
-      if (paidAmount != null) {
+      // Moved to another currency during the await: the amount stays with its account.
+      if (paidAmount != null && bookedCurrency({ budget_entry_id: paid.id }) === paid.budgetCurrency) {
         db.get().prepare('UPDATE budget_entries SET amount = ? WHERE id = ?').run(-paidAmount, paid.id);
       }
     }
@@ -1224,7 +1232,16 @@ router.post('/', validateRequest(), async (req, res) => {
   }
 });
 
-router.put('/:id', validateRequest(), async (req, res) => {
+router.put('/:id', validateRequest(), (req, res) => updateSubscription(req, res));
+
+/**
+ * @param {any} req
+ * @param {any} res
+ * @param {any} [rate]  the rate a move to another currency needs
+ * @param {number} [attempt]
+ * @returns {Promise<any>}
+ */
+async function updateSubscription(req, res, rate = null, attempt = 0) {
   try {
     const id = pathId(req);
     const current = loadSubscription(id);
@@ -1263,6 +1280,22 @@ router.put('/:id', validateRequest(), async (req, res) => {
     if (metaGone) return res.status(400).json(metaGone);
     const account = accountChoice(req, current);
     if (account.problem) return res.status(400).json(account.problem);
+    // Another account in another currency takes the expected entry along only
+    // with its amount (#3867). Without a rate nothing is saved. The rate is an
+    // await, so everything above is asked again after it.
+    if (nextEnabled && current.budget_entry_id && account.value !== current.account_id) {
+      const target = account.value == null ? budgetCurrency() : budgetAccountCurrency(account.value);
+      if (target !== bookedCurrency(current)) {
+        const next = {
+          ...current, currency: validated.currency || current.currency, amount: Number(value('amount', current.amount)),
+        };
+        const amount = bookingAmount(next, target, rate);
+        if (amount === undefined && attempt < RATE_ATTEMPTS) {
+          return updateSubscription(req, res, await fetchBookingRates(next.currency, target), attempt + 1);
+        }
+        if (amount == null) return noExchangeRate(res);
+      }
+    }
     db.get().prepare(`
       UPDATE budget_subscriptions SET
         name = ?, description = ?, amount = ?, currency = ?, billing_cycle = ?, cycle_interval = ?,
@@ -1283,14 +1316,14 @@ router.put('/:id', validateRequest(), async (req, res) => {
       value('account_username', current.account_username)?.trim() || null, nextVisibility,
       endType, endDate, occurrenceCount, completedAt, account.value, autoRenew, id,
     );
-    const row = await syncBudgetExpense(id);
+    const row = await syncBudgetExpense(id, rate);
     syncReminder(row);
     res.json({ data: decorate(row) });
   } catch (err) {
     if (err instanceof SubscriptionGoneError) return subscriptionGone(res);
     throw err;
   }
-});
+}
 
 router.post('/:id/renew', validateRequest(), async (req, res) => {
   try {
@@ -1334,9 +1367,21 @@ router.post('/:id/renew', validateRequest(), async (req, res) => {
             rate = await fetchBookingRates(current.currency, currency);
             continue;
           }
-          return res.status(409).json({ error: 'There is no exchange rate to the currency of the account.', code: 409, reason: 'subscriptions_no_exchange_rate' });
+          return noExchangeRate(res);
         }
         if (!paid) current = applyBooking(id, rate).row;
+      } else if (current.enabled && !isPaid(current)) {
+        // An entry on an account in another currency waits for its rate here as in
+        // the hourly run: nothing says its amount is in that currency (#3867).
+        const currency = bookedCurrency(current);
+        if (currency !== current.currency && currency !== budgetCurrency()) {
+          const amount = bookingAmount(current, currency, rate);
+          if (amount === undefined && attempt < RATE_ATTEMPTS) {
+            rate = await fetchBookingRates(current.currency, currency);
+            continue;
+          }
+          if (amount == null) return noExchangeRate(res);
+        }
       }
       // Bis hierher kein await: renewOnce schreibt Datum, Zaehler, Abschluss und die
       // Uebergabe der bezahlten Buchung im selben synchronen Schritt (#2004).
