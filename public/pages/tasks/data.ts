@@ -117,7 +117,7 @@ export async function refreshTags() {
 
 /**
  * The reminder lists for the filter sheet (#3800). Never throws: without them the
- * page stands, only the filter group is missing - or keeps what it had.
+ * page stands, only the filter group is missing.
  */
 export async function loadSyncedLists() {
   try {
@@ -125,8 +125,21 @@ export async function loadSyncedLists() {
     state.syncedLists = data?.data ?? [];
     state.metaStale.syncedLists = fromCache === true;
   } catch {
+    state.syncedLists = [];
     state.metaStale.syncedLists = true;
   }
+}
+
+/**
+ * Drops the lists from the filter that the sheet cannot show - gone since the last visit,
+ * or not loaded: they would narrow the page with no chip to take them back. True: dropped.
+ */
+export function dropHiddenListFilter(): boolean {
+  const chosen = state.filters.synced_list ?? [];
+  const shown = chosen.filter((id) => state.syncedLists.some((list) => String(list.id) === id));
+  if (shown.length === chosen.length) return false;
+  state.filters.synced_list = shown;
+  return true;
 }
 
 export async function loadTaskForEdit(id: number | string) {

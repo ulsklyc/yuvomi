@@ -24,7 +24,7 @@ import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
 import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
-import { taskQuery, loadTasks, loadSyncedLists, loadTaskForEdit, loadReminderForTask } from './data.ts';
+import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask } from './data.ts';
 import { wireTagBadgeFilter } from './views/card.ts';
 import { syncSplitHeight } from './pane-sync.ts';
 import { destroyKanbanSortables, kanbanColsShown } from './views/kanban.ts';
@@ -328,7 +328,6 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   syncSplitHeight(container);
 
   // Daten laden (Filter-State aus vorheriger Session berücksichtigen)
-  state.syncedLists = []; // loadSyncedLists() keeps the old ones when it fails
   try {
     const [tasksData, metaData, preferencesData, displayPeople] = await Promise.all([
       api.get(`/tasks${taskQuery()}`),
@@ -346,7 +345,8 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     // `/tasks/meta/options` bringt als einziger Pfad alle drei.
     const alleStale = metaData.fromCache === true;
     state.metaStale = { ...state.metaStale, users: alleStale, categories: alleStale, tags: alleStale };
-    state.tasks = tasksData.data ?? [];
+    // Asked with a list filter nobody can see any more: ask again without it (#3800).
+    state.tasks = (dropHiddenListFilter() ? await api.get(`/tasks${taskQuery()}`) : tasksData).data ?? [];
     state.users = meta.users ?? [];
     state.displayPeople = displayPeople;
     state.categories = meta.categories ?? [];
@@ -370,7 +370,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     state.categories = [];
     state.allTags = [];
     state.syncedLists = [];
-    state.metaStale = { users: false, categories: false, tags: false };
+    state.metaStale = { users: false, categories: false, tags: false, syncedLists: false };
     state.defaultPoints = 0;
     state.subtasksExpandedByDefault = false;
     state.showCreator = false;

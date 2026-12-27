@@ -1344,6 +1344,9 @@ test('a saved set keeps its list, two lists of one name stay two sets, a list th
   assert.equal(raw().length, 2, 'the storage stays as it is');
   tasks.state.metaStale.syncedLists = true;
   assert.equal(tasks.getRecentFilters().length, 2, 'an old copy of the lists takes nothing away');
+  put({ status: ['open'], synced_list: ['9'] });
+  assert.equal(tasks.filterSheetGroups().some((group) => group.heading === 'tasks.filterGroupRecent'), false,
+    'but a chip never sets a list it cannot name');
   tasks.state.metaStale.syncedLists = false;
   put({ status: ['open'] });
   assert.deepEqual(tasks.getRecentFilters()[0].synced_list, [], 'a set saved before the axis existed');

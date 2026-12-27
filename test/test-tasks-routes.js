@@ -2419,5 +2419,8 @@ test('synced_list: no address and no account id in the new fields (#3800)', asyn
   const id = seedSyncedTask('L-Offen', dav.account, `${dav.root}offen/1.ics`);
   const one = (await call('GET', `/${id}`, asBob)).body.data.synced_list;
   const [entry] = (await call('GET', '/synced-lists')).body.data;
-  for (const answer of [one, entry]) assert.deepEqual(Object.keys(answer).sort(), ['account_name', 'id', 'name']);
+  for (const answer of [one, entry]) {
+    assert.deepEqual(Object.keys(answer).sort(), ['account_name', 'id', 'name']);
+    assert.doesNotMatch(JSON.stringify(answer), /dav/);
+  }
 });

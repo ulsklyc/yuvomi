@@ -184,10 +184,12 @@ export function filterSheetGroups() {
     });
     f.category.forEach((v) => parts.push(catLabel(v)));
     parts.push(...f.tags);
-    f.synced_list?.forEach((id) => {
+    for (const id of f.synced_list ?? []) {
       const list = state.syncedLists.find((entry) => String(entry.id) === id);
-      if (list) parts.push(syncedListLabel(list));
-    });
+      // Not loaded: a chip that cannot name the list must not set it either.
+      if (!list) return null;
+      parts.push(syncedListLabel(list));
+    }
     if (f.creator) {
       const u = /** @type {{id: number, display_name: string}|undefined} */ (
         state.users.find((/** @type {{id: number, display_name: string}} */ user) => user.id === f.creator)

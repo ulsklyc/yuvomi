@@ -991,3 +991,23 @@ test('#3800: the page loads the reminder lists for its filter; without them it s
     assert.equal(page.state.metaStale.syncedLists, true);
   });
 });
+
+test('#3800: a list filter the sheet can no longer show is dropped, and the tasks are asked again', async () => {
+  const list = { id: 4, name: 'Garten', account_name: null };
+  for (const [name, lists, kept] of /** @type {Array<[string, unknown, string[]]>} */ ([
+    ['the list is gone', { data: { data: [list] } }, ['4']],
+    ['the lists did not load', () => { throw failure(500); }, []],
+  ])) {
+    await withTasks({ answers: { '/tasks/synced-lists': lists } }, async (page) => {
+      page.state.filters.synced_list = ['4', '7'];
+      const from = page.asked.length;
+      const { render } = await import('../public/pages/tasks/index.ts');
+      await render(/** @type {any} */ (page.container), { user: /** @type {any} */ (page.state.user), signal: new AbortController().signal });
+      const lists = page.asked.slice(from).filter((/** @type {string} */ path) => path === '/tasks' || path.startsWith('/tasks?'));
+      assert.deepEqual(page.state.filters.synced_list, kept, name);
+      assert.equal(lists.length, 2, `${name}: the first answer was narrowed by a filter nobody sees`);
+      assert.doesNotMatch(lists[1], /synced_list=7/, name);
+      page.state.filters.synced_list = [];
+    });
+  }
+});
