@@ -17,6 +17,12 @@ export const OPENDOCUMENT_TYPES: readonly string[] = Object.freeze(Object.values
 /** For `accept`: a system without the MIME types still offers these files. */
 export const OPENDOCUMENT_EXTENSIONS = Object.keys(BY_EXTENSION).map((ext) => `.${ext}`).join(',');
 
+/** The server's list as `accept`, with the extensions when it takes these formats. */
+export function withOpenDocumentExtensions(types: readonly string[]): string {
+  const extra = OPENDOCUMENT_TYPES.some((type) => types.includes(type)) ? [OPENDOCUMENT_EXTENSIONS] : [];
+  return [...types, ...extra].join(',');
+}
+
 // What a browser sends when the system knows no type for the file, or only
 // sees the ZIP it is packed in.
 const UNNAMED = new Set(['', 'application/octet-stream', 'application/zip', 'application/x-zip-compressed']);
