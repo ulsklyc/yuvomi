@@ -517,18 +517,21 @@ export function replayParkedSteps(now: number = Date.now(), own: boolean = false
   // telling the user "wasn't sent" would be wrong for what was.
   const sentBatches = new Set<number>();
   let decided = false;
-  const tellOne = (uniqueNames: ReadonlySet<string>, oneKey: string, manyKey: string) => {
-    const names = [...uniqueNames];
-    if (!names.length) return;
-    showToast(names.length === 1
+  const sentence = (all: string[], oneKey: string, manyKey: string): string[] => {
+    const names = [...new Set(all)];
+    if (!names.length) return [];
+    return [names.length === 1
       ? t(oneKey, { name: names[0] })
-      : t(manyKey, { names: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(names) }), 'warning');
+      : t(manyKey, { names: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(names) })];
   };
   const tell = () => {
-    const dropped = new Set([...fell].filter(([id]) => !sentBatches.has(id)).map(([, name]) => name));
-    const unclear = new Set([...fell].filter(([id]) => sentBatches.has(id)).map(([, name]) => name));
-    tellOne(dropped, 'pantry.parkedStepDropped', 'pantry.parkedStepsDropped');
-    tellOne(unclear, 'pantry.parkedStepUnclear', 'pantry.parkedStepsUnclear');
+    const namesOf = (sent: boolean) => [...fell].filter(([id]) => sentBatches.has(id) === sent).map(([, name]) => name);
+    const sentences = [
+      ...sentence(namesOf(false), 'pantry.parkedStepDropped', 'pantry.parkedStepsDropped'),
+      ...sentence(namesOf(true), 'pantry.parkedStepUnclear', 'pantry.parkedStepsUnclear'),
+    ];
+    // One message, also for both kinds: a second toast would end the first unread.
+    if (sentences.length) showToast(sentences.join(' '), 'warning', 3000 * sentences.length);
   };
   const drop = (id: number, name: string, sent = false) => {
     fell.set(id, name);

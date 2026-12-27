@@ -836,7 +836,7 @@ test('#3706: a notice for a step that went out says its outcome is unclear, not 
   }
 });
 
-test('#3706: one batch never sent, another sent and unclear: two separate toasts, each its own wording', async () => {
+test('#3706: one batch never sent, another sent and unclear: one message, each in its own wording', async () => {
   const milk = { id: 8, product_id: 71, name: 'Milk', quantity: 5, unit: 'pcs', min_quantity: null, expires_on: null, category: 'Sonstiges', location_id: null };
   try {
     // Storage holds both entries before the load, so the page's own replay on
@@ -857,7 +857,7 @@ test('#3706: one batch never sent, another sent and unclear: two separate toasts
     await until(quiet(server), 'nothing on its way');
     await drain();
     assert.deepEqual(page.toasts.map((/** @type {any} */ toast) => toast.msg),
-      [DROPPED, 'pantry.parkedStepUnclear{"name":"Milk"}']);
+      [`${DROPPED} pantry.parkedStepUnclear{"name":"Milk"}`], 'a second toast would end the first');
     assert.deepEqual(parked(), []);
   } finally {
     cleanup();
