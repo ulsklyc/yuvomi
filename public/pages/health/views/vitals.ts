@@ -23,11 +23,11 @@ import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { RANGE_LABELS, VITAL_RANGES, type VitalRange } from '../charts.ts';
 import { canEditFor } from '../access.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
-import { vitals, vitalPeriodReady } from '../vitals-state.ts';
+import { vitals, vitalPeriodFailed, vitalPeriodKey, vitalPeriodReady } from '../vitals-state.ts';
 import { beginLoad, commitPendingDelete, markPendingDelete, pendingDeletes, withoutPendingDeletes } from '../undo-delete.ts';
 import { restoreOrReload } from '../reload.ts';
 import { refreshHealthFab } from '../fab.ts';
-import { refreshVitalSheet, stepAnchor, vitalPeriodText } from './vital-sheet.ts';
+import { mountVitalPeriodError, refreshVitalSheet, showVitalPeriodLoading, stepAnchor, vitalPeriodText } from './vital-sheet.ts';
 import { renderCards, renderDetail } from './vitals-cards.ts';
 
 // ========================================================
@@ -136,22 +136,25 @@ async function loadPeriod() {
   if (vitals.loadedPerson !== vitals.personId) return;
   const gen = vitals.gen;
   const span = vitalSpan(vitals.range, vitals.anchor);
+  const key = vitalPeriodKey();
   const load = beginLoad('vitals');
+  vitals.periodError = null;
+  // The step shows at once, over the old picture (#3838).
+  showVitalPeriodLoading(vitals.root!.querySelector('.health-vitals__toolbar'), ['cards', 'detail'].map((part) => vitals.root!.querySelector(`#health-vitals-${part}`)));
+  refreshVitalSheet();
   try {
     const res = await api.get(vitalsPath(vitals.personId, { span }));
     if (gen !== vitals.gen) return;
     vitals.rows = mergeVitalRows(vitals.rows, withoutPendingDeletes('vitals', res.data || [], load));
     vitals.spans!.push(span);
-    // The step before may have failed; what is shown now is here.
-    if (vitalPeriodReady()) vitals.error = false;
+    // A later step may still be on its way; its own answer draws then.
+    if (!vitalPeriodReady()) return;
   } catch (err) {
-    // Stepped back to a held period meanwhile: nothing is missing on screen.
-    if (gen !== vitals.gen || vitalPeriodReady()) return;
+    // Stepped on or back meanwhile: this period is not the one on screen.
+    if (gen !== vitals.gen || vitalPeriodReady() || key !== vitalPeriodKey()) return;
     console.error('[Health] vitals load error:', err);
-    vitals.error = err;
+    vitals.periodError = { key, error: err };
   }
-  // A later step may still be on its way; its own answer draws then.
-  if (!vitals.error && !vitalPeriodReady()) return;
   const step = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null)?.dataset?.step : undefined;
   renderVitalsShell();
   if (step) vitals.root?.querySelector<HTMLElement>(`.health-vitals__toolbar [data-step="${step}"]`)?.focus();
@@ -171,7 +174,9 @@ function vitalStepperMarkup() {
 
 export function renderVitalsShell() {
   if (!vitals.root?.isConnected) return;
-  if (!vitals.error && !vitalPeriodReady()) {
+  // Back on a held period: the failed one is asked for again on the next step.
+  if (vitalPeriodReady()) vitals.periodError = null;
+  if (!vitals.error && !vitalPeriodReady() && !vitalPeriodFailed()) {
     loadPeriod();
     return;
   }
@@ -212,6 +217,9 @@ export function renderVitalsShell() {
   refreshHealthFab();
   renderCards();
   renderDetail();
+  // A period that failed stands in for its chart: the stepper above stays, so
+  // the way back to what is held is open (#3838).
+  if (vitalPeriodFailed()) mountVitalPeriodError(vitals.root.querySelector<HTMLElement>('#health-vitals-detail')!);
   // Ein offenes Detailblatt liest dieselben Zeilen: nach Speichern, Loeschen
   // und Rueckgaengig zieht es mit, statt einen alten Stand zu zeigen.
   refreshVitalSheet();

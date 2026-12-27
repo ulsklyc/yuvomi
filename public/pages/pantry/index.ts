@@ -20,7 +20,7 @@ import { pantryFilterFromSearch } from '/utils/pantry-status.ts';
 import { pantryMod, pantryHooks, state, expandedProducts } from './state.ts';
 import { readOnly } from './common.ts';
 import { loadPantry } from './data.ts';
-import { replayParkedSteps } from './stock.ts';
+import { replayParkedSteps, settleLoaded } from './stock.ts';
 import { renderFilters } from './views/filters.ts';
 import { openItemModal } from './dialogs/item.ts';
 import { openLocationManager } from './dialogs/locations.ts';
@@ -167,7 +167,7 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
   installPopoverMenus(list);
 
   try {
-    await loadPantry();
+    settleLoaded(await loadPantry());
   } catch (err) {
     renderLoadError(list, err);
     return;

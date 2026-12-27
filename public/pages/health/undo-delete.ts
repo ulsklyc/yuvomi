@@ -19,9 +19,10 @@ import { showToast } from '/utils/toast-show.ts';
  * Je Bereich: Id -> Ladenummer, ab der die Zeile nicht mehr zu filtern ist.
  * Solange das Loeschen aussteht, Infinity. Ist es gelungen, die Nummer des
  * letzten BEGONNENEN Ladens: eine Antwort, die vorher losging, kann die Zeile
- * noch tragen und bleibt gefiltert; erst ein Laden, das danach beginnt, ist
- * massgeblich und raeumt den Eintrag ab (eine spaeter vergebene gleiche Id
- * bliebe sonst unsichtbar). Scheitert das Loeschen oder wird es
+ * noch tragen und bleibt gefiltert, auch wenn eine spaeter begonnene schon da
+ * war (#3838); ein Laden, das danach beginnt, ist massgeblich und wird nicht
+ * gefiltert (eine spaeter vergebene gleiche Id bliebe sonst unsichtbar). Der
+ * Eintrag bleibt dafuer stehen, eine Zahl je Loeschen. Scheitert das Loeschen oder wird es
  * zurueckgenommen, geht der Eintrag sofort.
  */
 /** Bereiche mit Ruecknahmefrist und ihre laufende Ladenummer. */
@@ -43,11 +44,7 @@ export function beginLoad(area: PendingArea) {
 export function withoutPendingDeletes<T extends { id: number }>(area: PendingArea, rows: T[], load: number) {
   const pending = pendingDeletes[area];
   if (!pending.size) return rows;
-  const kept = rows.filter((row) => !pending.has(row.id));
-  for (const [id, until] of pending) {
-    if (load > until) pending.delete(id);
-  }
-  return kept;
+  return rows.filter((row) => !(load <= (pending.get(row.id) ?? -1)));
 }
 
 export async function commitPendingDelete(area: PendingArea, id: number, run: () => Promise<unknown>) {

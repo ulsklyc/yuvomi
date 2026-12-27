@@ -418,6 +418,31 @@ test('#3307: a step tapped while the stock is unknown after an open undo counts 
   }
 });
 
+test('#3339/9: a step that reads the unknown stock first draws the whole list from that read, before it writes', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  const { pantryHooks } = await import('../public/pages/pantry/state.ts');
+  const real = pantryHooks.renderList;
+  try {
+    const undo = await take(page, '30');
+    server.lose.undo = true;
+    server.hold.get = gate();
+    await undo();
+    await until(() => server.reads.length === 1, 'the reload to be sent');
+    /** @type {number[]} */
+    const draws = [];
+    pantryHooks.renderList = () => { draws.push(server.log.length); };
+    const sent = server.log.length;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(quiet(server), 'the step to settle');
+    assert.deepEqual(draws, [sent], 'once, with the read and ahead of the PATCH');
+    assert.equal(server.log.at(-1), 'patch 150');
+  } finally {
+    pantryHooks.renderList = real;
+    cleanup();
+  }
+});
+
 test('#3307: a reload that lands before the step is sent moves it at once, and the step then needs no read of its own', async () => {
   const page = stage(250);
   const server = stubServer(250);

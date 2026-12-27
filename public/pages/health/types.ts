@@ -254,6 +254,8 @@ export interface VitalsState extends AreaState {
   /** The days `rows` holds completely, and whose; null: nothing to load. */
   spans: VitalSpan[] | null;
   loadedPerson: number | null;
+  /** The period whose load failed (`vitalPeriodKey`) and why; what was held before stays. */
+  periodError: { key: string; error: unknown } | null;
   /** Counts full loads: an answer to an older one is dropped. */
   gen: number;
   /** Deletes sent since the last read of the newest readings. */

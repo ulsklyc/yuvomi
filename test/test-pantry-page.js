@@ -384,3 +384,32 @@ test('Die Filterchips sind die geteilten kleinen Chips, ihre Glyphe hat keine ei
     assert.deepEqual(chips.filter((c) => c.classList.contains('filter-chip--active')).map((c) => c.dataset.filter), ['all']);
   });
 });
+
+test('#3339/9: der erste Abruf einer Seite klaert, was die vorige offen liess', async () => {
+  await withPantry(FULL, async (page) => {
+    const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
+    const { render } = await import('../public/pages/pantry/index.ts');
+    unknownStock.set(3, pantryMod._pantryLoadSeq);
+    await render(/** @type {any} */ (page.container), { user: { id: 1 } });
+    assert.equal(unknownStock.has(3), false, 'der naechste Schritt braucht keinen eigenen Abruf');
+  });
+});
+
+test('#3339/9: liest ein Schritt zuerst den Bestand, zeichnet die Liste neu und der Fokus bleibt auf dem Knopf', async () => {
+  await withPantry(FULL, async (page) => {
+    const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
+    const plus = () => page.at('.pantry-row[data-id="3"] [data-action="increase"]');
+    const before = plus();
+    unknownStock.set(3, pantryMod._pantryLoadSeq);
+    page.door.setQuantityDebounceMsForTest(1);
+    try {
+      before.focus();
+      await page.tap('.pantry-row[data-id="3"] [data-action="increase"]');
+      await settle(40);
+      assert.notEqual(plus(), before, 'die Liste ist neu gezeichnet');
+      assert.equal(page.doc.activeElement, plus());
+    } finally {
+      page.door.setQuantityDebounceMsForTest(null);
+    }
+  });
+});

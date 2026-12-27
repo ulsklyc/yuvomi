@@ -124,6 +124,20 @@ function showServerStock(id: number, row: HTMLElement, current: PantryItem | und
 }
 
 /**
+ * The list after a read in the middle of a step (#3339/9). Nobody asked for
+ * it, so the button the user is on keeps the focus.
+ */
+function redrawInPlace(): void {
+  const list = pantryMod._container?.querySelector<HTMLElement>('#pantry-list');
+  const active = document.activeElement as HTMLElement | null;
+  const id = list?.contains(active) ? active?.closest<HTMLElement>('.pantry-row')?.dataset.id : undefined;
+  const action = active?.dataset?.action;
+  renderFilters();
+  pantryHooks.renderList!();
+  if (id && action) list!.querySelector<HTMLElement>(`.pantry-row[data-id="${id}"] [data-action="${action}"]`)?.focus({ preventScroll: true });
+}
+
+/**
  * Optimistischer ±-Schritt. Der PATCH wird entprellt, damit mehrfaches Tippen
  * einen Request auslöst statt fünf; beim Fehlschlag kehrt die Zeile auf den
  * Serverstand zurück.
@@ -236,6 +250,8 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
         // writes nothing.
         if (signal.aborted) return;
         settleUnknownStock(item.id, load ?? pantryMod._pantryAppliedLoad);
+        // The read replaced every row of the state, not only this batch's.
+        if (load !== null) redrawInPlace();
       }
       const own = intents.get(item.id);
       if (own?.seq !== seq) return;
