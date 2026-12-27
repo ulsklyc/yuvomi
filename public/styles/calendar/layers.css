@@ -24,24 +24,14 @@
   line-height: 1.3;
   user-select: none;
   margin-bottom: var(--space-0h);
-  /* FLACHE BAR, WIE .month-day__event - und ihre Fläche sagt nichts mehr.
+  /* FLACHE BAR, WIE .month-day__event - und ihre Fläche sagt nichts: die
+   * Skalen-Regel gibt einer Rangmarke keine Fläche, die Stufe trägt der Punkt
+   * davor, derselbe wie in der Aufgabenliste.
    *
-   * Hier stand eine 13-%-Tönung aus `currentColor`, also aus dem Prioritätston,
-   * mit demselben Ton als Schrift darauf. Der Kommentar, der die 13 % gegen die
-   * dokumentierten 16 % begründete, war korrekt und ist trotzdem hinfällig: er
-   * argumentierte gegen die alte Tönungsregel („wieviel Prozent verträgt die
-   * Fläche"), während die Skalen-Regel aus v2.23.0 die Fläche für eine Rangmarke
-   * ganz abgeschafft hat. Sie war schon damals eine Warnung - bei nicht
-   * kuratierten Tönen sei „die Reserve schon weg".
-   *
-   * GEMESSEN, warum das mehr als eine Formfrage war: die vier getönten Felder
-   * lagen wahrnehmungsnah 6,61 (medium↔high) und 6,77 (high↔urgent) auseinander,
-   * bei 11,3 für die Diagrammserien dieses Projekts - und in der Aufgabenliste
-   * stand dieselbe Stufe längst als 8px-Vollton-Punkt. Dieselbe Aufgabe sprach
-   * zwei Sprachen, je nachdem in welchem Modul man sie ansah.
-   *
-   * Die Bar bleibt eine Bar (das Monatsraster stellt sie neben die Event-Bars),
-   * ihre Fläche ist jetzt neutral, und die Stufe trägt der Punkt davor. */
+   * GEMESSEN, warum das mehr als eine Formfrage ist: vier getönte Felder lägen
+   * wahrnehmungsnah nur 6,61 (medium↔high) und 6,77 (high↔urgent) auseinander,
+   * bei 11,3 für die Diagrammserien dieses Projekts. Die Bar bleibt eine Bar,
+   * weil das Monatsraster sie neben die Event-Bars stellt. */
   background: var(--color-fill-well);
   color: var(--color-text-primary);
 }
@@ -74,25 +64,22 @@
 .cal-task-chip--medium { --prio-color: var(--color-priority-medium); }
 .cal-task-chip--low    { --prio-color: var(--color-priority-low); }
 
-/* Im Monatsgrid werden auch Aufgaben-Chips zu flachen Bars nach Kanon: die
- * currentColor-Tönung bleibt, Border und Schatten entfallen; das check-square-
- * Icon rendert calendar.js dort gar nicht erst (renderTaskChip icon:false).
- * Padding fluchtet mit den Event-Bars. Die mobilen Punkt-Overrides weiter
- * unten gewinnen per Quellreihenfolge bei gleicher Spezifität. */
+/* Im Monatsgrid sind auch Aufgaben-Chips flache Bars nach Kanon, ohne Border und
+ * Schatten; das check-square-Icon rendert der Monat gar nicht erst
+ * (renderTaskChip mit icon: false). Padding fluchtet mit den Event-Bars. Die
+ * mobilen Punkt-Overrides (month-mobile.css) gewinnen ueber ihre Spezifität. */
 .month-day .cal-task-chip {
   border: none;
   box-shadow: none;
   padding: var(--cal-chip-pad-block) var(--space-1);
 }
 
-/* TABLET: EINE ZEILE MIT ELLIPSE (R23, D14 - Entscheidung Ulas 2026-10-24).
- * R21 (D4) liess den Titel zwischen 640 und 1023px zwei Zeilen nehmen und an
- * der Silbe trennen; gemessen hiess das "Fussball- / training", Zellen mit
- * halb so vielen Chips und ein Raster, das je Woche anders hoch war. Der Chip
- * ist am Tablet wie am Desktop eine Zeile mit Ellipse; den ganzen Titel
- * nennt der Tag (Antippen) und der Screenreader. Hier stand der Zweizeilen-
- * Block; `.month-day__event` und `.cal-task-chip` tragen ihre einzeilige
- * Grundregel (white-space: nowrap, text-overflow: ellipsis) wieder allein. */
+/* TABLET: EINE ZEILE MIT ELLIPSE (R23, D14 - Entscheidung Ulas 2026-10-24), wie
+ * am Desktop: `.month-day__event` und `.cal-task-chip` tragen ihre einzeilige
+ * Grundregel (white-space: nowrap, text-overflow: ellipsis) hier unverändert.
+ * Zwei Zeilen mit Silbentrennung hiessen "Fussball- / training", Zellen mit halb
+ * so vielen Chips und ein Raster, das je Woche anders hoch ist. Den ganzen Titel
+ * nennt der Tag (Antippen) und der Screenreader. */
 
 /* In der Ganztags-Zeile von Woche und Tag stehen Aufgaben als STAPEL - eine
  * Reihe, die ihre Dichte gemeinsam traegt (WCAG 2.5.8, Spacing-Ausnahme).
