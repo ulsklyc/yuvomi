@@ -129,6 +129,25 @@ async function onlyTheUserLeavesThePage({ tapPush, navigated }) {
   window.yuvomi.navigate = navigate;
 }
 
+/**
+ * A routine moves the same row on to its next turn (#3813): nobody dismissed
+ * the first toast, and the new time still has to be told, once.
+ * @param {{ notifications: any[], setPending: (rows: any[]) => void, refresh: () => unknown }} app
+ */
+async function routineTurnsRepeatOnce({ notifications, setPending, refresh }) {
+  const routine = (/** @type {string} */ at) => [{ id: 106, entity_type: 'task', entity_title: 'Feed the cat', remind_at: at }];
+  const told = () => notifications.filter((n) => n.options.body === 'Feed the cat').length;
+  for (const [at, times, why] of /** @type {[string, number, string][]} */ ([
+    ['2026-12-27T08:00:00', 1, 'the first turn'], ['2026-12-27T08:00:00', 1, 'the same turn asked again'],
+    ['2026-12-28T08:00:00', 2, 'the next turn'], ['2026-12-28T08:00:00', 2, 'and that one once'],
+  ])) {
+    setPending(routine(at));
+    refresh();
+    await settle();
+    assert.equal(told(), times, why);
+  }
+}
+
 test('reminder toast text follows the document direction in RTL locales', () => {
   const css = readFileSync(new URL('../public/styles/reminders.css', import.meta.url), 'utf8');
   const rule = css.match(/\.toast__reminder-text\s*\{[^}]+\}/)?.[0] || '';
@@ -331,19 +350,7 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     assert.equal(unknownToast.removed, true);
     assert.equal(dismissed.at(-1), '/reminders/104/dismiss');
 
-    // A routine moves the same row on to its next turn (#3813): nobody dismissed
-    // the first toast, and the new time still has to be told, once.
-    const routine = (/** @type {string} */ at) => [{ id: 106, entity_type: 'task', entity_title: 'Feed the cat', remind_at: at }];
-    const told = () => notifications.filter((n) => n.options.body === 'Feed the cat').length;
-    for (const [at, times, why] of /** @type {[string, number, string][]} */ ([
-      ['2026-12-27T08:00:00', 1, 'the first turn'], ['2026-12-27T08:00:00', 1, 'the same turn asked again'],
-      ['2026-12-28T08:00:00', 2, 'the next turn'], ['2026-12-28T08:00:00', 2, 'and that one once'],
-    ])) {
-      pending = routine(at);
-      refresh();
-      await settle();
-      assert.equal(told(), times, why);
-    }
+    await routineTurnsRepeatOnce({ notifications, setPending: (rows) => { pending = rows; }, refresh });
 
     // Nobody is signed in: the answer says so, and the worker loads the address at once (#3834).
     stop();
