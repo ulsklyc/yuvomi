@@ -7,7 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import { litDocument } from './lit-markup.js';
+import { until } from './overview-harness/stage.js';
 import { MAX_PANTRY_QUANTITY } from '../public/shared/pantry-units.ts';
+
+export { until };
 
 /** The stubs read globals; untyped on purpose, like the API answers they stand for. */
 export const G = /** @type {any} */ (globalThis);
@@ -96,21 +99,6 @@ G.document = {
 export const P = /** @type {any} */ ((await import('../public/pages/pantry/index.ts')).__test);
 
 export const BUTTER_ID = 7;
-
-/**
- * Waits until `ready()` holds, one timer turn at a time, so a debounced write
- * and every answer queued behind it can run. Fails after a bounded number of
- * turns instead of hanging.
- * @param {() => boolean} ready
- * @param {string} what
- */
-export async function until(ready, what) {
-  for (let turn = 0; turn < 2000; turn += 1) {
-    if (ready()) return;
-    await new Promise((resolve) => setTimeout(resolve, 1));
-  }
-  assert.fail(`timed out waiting for: ${what}`);
-}
 
 /**
  * One macrotask turn: every promise chain already started has run to its end.
