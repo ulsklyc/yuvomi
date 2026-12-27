@@ -23288,6 +23288,16 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
   assert.ok(!shopRow.at.some((at) => /@container/.test(at)), 'Einkaufszeilen: auch ab 60rem aufschieben');
 });
 
+test('#3832: Dokumentzeilen im Auswahlmodus nutzen --target-base als Platzhalterhoehe', () => {
+  const rule = [...eachRule(read('../public/styles/documents/card-and-viewer.css'))].find(
+    (r) => r.selector.replace(/\s+/g, ' ').trim() === '.documents-list--list.documents-list--selecting > .document-row:nth-child(n+20)'
+      && r.at.some((at) => /@container list-rows \(min-width: 30rem\)/.test(at))
+      && r.at.some((at) => at.includes('(contain-intrinsic-size: auto none auto 1px)')),
+  );
+  assert.ok(rule, 'selection-mode rule missing under @container list-rows (min-width: 30rem) and @supports');
+  assert.match(rule.body, /contain-intrinsic-size:\s*auto none auto var\(--target-base\)/);
+});
+
 /**
  * Critique R22-F (F2.1): LANGE LISTEN ZEICHNEN BEIM ERSTEN AUFBAU NUR, WAS IM
  * BILD STEHT (utils/row-fill.ts). Der Wechsel in die Aufgaben (261 Eintraege)
