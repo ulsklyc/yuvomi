@@ -334,7 +334,7 @@ test('a kind of prevention reads as name, sort and rhythm: years as years, none 
     [EYES.name, `${checkup} · ${await sheet.t('settings.healthPreventionIntervalMonths', { count: 18 })}`, await edit(EYES)],
     [ONCE.name, `${vaccination} · ${await sheet.t('settings.healthPreventionOneOff')}`, await edit(ONCE)],
   ]);
-  const icons = await sheet.page.$$eval(`${LIST} .list-row__name [data-lucide]`, (all) => all.map((el) => el.getAttribute('data-lucide')));
+  const icons = await sheet.page.$$eval(`${LIST} .settings-prevention-type__name [data-lucide]`, (all) => all.map((el) => el.getAttribute('data-lucide')));
   assert.deepEqual(icons, ['syringe', 'shield-check', 'syringe', 'syringe'], 'without a sign of its own the syringe');
 });
 
