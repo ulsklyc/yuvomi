@@ -341,7 +341,8 @@ test('jede dvh-Deklaration in den Stylesheets hat einen Rueckfall, der in Chrome
  * EIN ALTER BROWSER ALS KASKADE. Er verwirft beim Lesen eine Deklaration, deren Wert er nicht
  * kennt, und eine Regel, in deren Selektorliste ein unbekannter Selektor steht; `@supports`
  * beantwortet er nach dem, was er kann. Eine Deklaration mit var()/env() behaelt er dagegen: sie
- * gewinnt und wird erst beim Berechnen ungueltig - `lost()` sagt, ob das geschehen ist.
+ * gewinnt und wird erst beim Berechnen ungueltig - `lost()` sagt, ob das geschehen ist. Ebenso eine
+ * Custom Property. Grenze: die Langform einer so verlorenen Kurzform liest sich noch heil.
  * @typedef {{ dvh: boolean, fill: boolean, popover: boolean, mix: boolean, translate: boolean }} Knows
  */
 const EVERYTHING = { dvh: true, fill: true, popover: true, mix: true, translate: true };
@@ -360,7 +361,7 @@ function cssOf(knows, own = '') {
     css = freshCss(own);
     const drops = (/** @type {string} */ value) => !/\b(?:var|env)\s*\(/i.test(value)
       && ((!knows.dvh && hasUnit(value)) || (!knows.mix && /color-mix\(/i.test(value)) || (!knows.fill && /-webkit-fill-available/.test(value)));
-    for (const rule of css.rules) rule.decls = rule.decls.filter((d) => !drops(d.value));
+    for (const rule of css.rules) rule.decls = rule.decls.filter((d) => d.prop.startsWith('--') || !drops(d.value));
     if (!knows.popover) css.rules.splice(0, css.rules.length, ...css.rules.filter((r) => !r.selectors.some((s) => OPEN_PSEUDO.test(s))));
     browsers.set(key, css);
   }
@@ -1335,7 +1336,7 @@ function drawn(selector) {
 
 /**
  * Was einen Rueckfall braucht: das Element, die Eigenschaft und was daran haengt. `width`: das Fenster
- * (Vorgabe 1280). `keeps`: `ink` - die Schrift steht lesbar darauf; `covers` - die Flaeche verdeckt;
+ * (Vorgabe 1280). `keeps`: `ink` - die Schrift steht lesbar darauf; `covers` - die Flaeche verdeckt; `dims` - sie blendet ab;
  * `selected` - der Zustand ohne die genannte Klasse oder das Attribut sieht anders aus; `chosen` - die
  * gewaehlte Farbe ist zu sehen; `line` - die Kante steht.
  */
