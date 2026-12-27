@@ -124,7 +124,7 @@ const PERSON_QUERY = {
  */
 const boundQuery = (name, column) => ({
   name, in: 'query', required: false, schema: { type: 'string' },
-  description: `${name === 'from' ? 'Lower' : 'Upper'} bound (inclusive) on \`${column}\`, compared as text: a day \`YYYY-MM-DD\` or a wall-clock time \`YYYY-MM-DDTHH:MM\`. ${QUERY_NOTE}`,
+  description: `${name === 'from' ? 'Lower' : 'Upper'} bound (inclusive) on \`${column}\`, compared as text: a day \`YYYY-MM-DD\` or a wall-clock time \`YYYY-MM-DDTHH:MM\`.${name === 'to' && column.endsWith('_at') ? ' A bare day sorts before every time of that day; `YYYY-MM-DD~` takes the whole day in.' : ''} ${QUERY_NOTE}`,
 });
 /** @param {string} column */
 const boundQueries = (column) => [boundQuery('from', column), boundQuery('to', column)];

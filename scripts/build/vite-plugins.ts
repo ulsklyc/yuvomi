@@ -20,6 +20,7 @@ import { dirname, extname, join, relative, sep } from 'node:path';
 import type { Plugin } from 'vite';
 import { writeNotices } from '../build-third-party-notices.mjs';
 import { assertPartsHaveSheet, isStylePart } from './css-parts.ts';
+import { completeLocale } from './locale-files.ts';
 import { renderStylesheet, versionHtml, versionedFiles, type VersionedFile } from './file-versions.ts';
 import { FACADES, NOT_COPIED, PACKAGE_COPIES, copyEntryFor } from './static-files.ts';
 
@@ -112,13 +113,19 @@ export function facadesPlugin(publicDir: string): Plugin {
   };
 }
 
+/** The bytes the build writes for a copied file that is not a stylesheet: a language file is completed (locale-files.ts). */
+function copiedContent(publicDir: string, rel: string, fromPackages: ReturnType<typeof packageFiles>): Buffer {
+  const packageFile = fromPackages.get(rel);
+  if (packageFile) return packageFileContent(rel, packageFile);
+  const source = readFileSync(join(publicDir, rel));
+  if (!/^locales\/[^/]+\.json$/.test(rel) || rel === 'locales/de.json') return source;
+  return Buffer.from(completeLocale(JSON.parse(source.toString('utf8')), JSON.parse(readFileSync(join(publicDir, 'locales/de.json'), 'utf8'))));
+}
+
 /** The versioned files of public/ and the packages, as the build writes them (file-versions.ts). */
 export function versionedBuildFiles(publicDir: string): Map<string, VersionedFile> {
   const fromPackages = packageFiles(join(publicDir, '..'));
-  return versionedFiles(publicDir, copiedFiles(publicDir), (rel) => {
-    const packageFile = fromPackages.get(rel);
-    return packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel));
-  });
+  return versionedFiles(publicDir, copiedFiles(publicDir), (rel) => copiedContent(publicDir, rel, fromPackages));
 }
 
 /**
@@ -142,8 +149,7 @@ export function staticCopyPlugin(publicDir: string, { versioned = false } = {}):
           writeFileSync(target, sheet.code);
           if (sheet.map) writeFileSync(`${target}.map`, sheet.map);
         } else {
-          const packageFile = fromPackages.get(rel);
-          writeFileSync(target, file?.content ?? (packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel))));
+          writeFileSync(target, file?.content ?? copiedContent(publicDir, rel, fromPackages));
         }
       }
     },

@@ -76,13 +76,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Die Kennzahl-Zeile ist .metric-grid (budget.css). Die frühere eigene
- * .split-summary-card war die dritte von fünf Kartenbauarten im selben Modul
- * (Critique 2026-07-30, P0) - ersatzlos entfallen, das Markup trägt jetzt
- * .metric-card. */
+/* Die Kennzahl-Zeile ist .metric-grid mit .metric-card (panel.css), keine eigene
+ * Kartenbauart (Critique 2026-07-30, P0). */
 
 /* Arbeitsflächen sind opak: Glass bleibt Overlays und Modals vorbehalten
- * (Begründung an .metric-card in budget.css). Diese Datei setzte auf
+ * (Begründung an .metric-card in panel.css). Diese Datei setzte auf
  * denselben Rollen --glass-bg-card und widersprach damit der Regel innerhalb
  * des eigenen Moduls. */
 .split-groups-panel {
@@ -912,10 +910,9 @@ button.split-expense:hover {
 }
 
 @container split-page (max-width: 639px) {
-  /* Die Kennzahl-Zeile bricht über .metric-grid (budget.css) um. Die Karte
-     „Aktive Gruppen" ist seit R19 ganz entfallen (split-expenses.js,
-     renderSummary): die Zahl steht am Kopf der Gruppenliste, die sie zaehlt
-     (`.split-panel-count`), mobil wie am Desktop. */
+  /* Die Kennzahl-Zeile bricht über .metric-grid (panel.css) um. Die Zahl der
+     aktiven Gruppen steht am Kopf der Liste, die sie zaehlt
+     (`.split-panel-count`), nicht in einer eigenen Karte (R19). */
   .split-group-header,
   .split-topbar {
     align-items: stretch;

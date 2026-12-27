@@ -4,19 +4,18 @@
    Mehrfachauswahl: der Auswahlkreis (Re-Critique 2026-09-27, D5)
 
    Er STEHT AN DER STELLE des Statuskreises, nicht daneben, und traegt dessen
-   Geometrie: dieselbe Trefflaeche im ::before, derselbe Ausgleich, der die
+   Geometrie: dieselbe Trefflaeche, derselbe Ausgleich, der die
    Zeilenhoehe nicht mitbestimmen laesst, derselbe 20px-Ring. Nur die Bedeutung
-   wechselt - gefuellt im App-Akzent heisst "gewaehlt". NICHT im Modulton: der
+   wechselt - Ring und Haken im App-Akzent heissen "gewaehlt". NICHT im Modulton: der
    ist bei den Aufgaben Gruen (#157F3D) und damit vom erledigten Haken
    (--color-success, #1E7B35) nicht zu unterscheiden - gemessen im Browser,
    2026-09-27. Der Akzent ist auch die Farbe des Fokusrings, also die Farbe
-   von "hier bin ich dran". Vorher stand hier eine native Checkbox im Browser-Blau
-   (`appearance: auto`), die einzige ungestaltete Auswahl der App.
+   von "hier bin ich dran".
 
-   Die Leiste dazu ist die Pille der Shell (utils/bulk-pill.ts); eine eigene
-   Leiste ueber der Liste gibt es nicht mehr. Der Kreis selbst ist seit R8 der
-   Shell-Baustein `.select-circle` (layout.css), den auch Kontakte und
-   Dokumente tragen; hier steht nur der Ausgleich an der Statuskreis-Stelle.
+   Die Leiste dazu ist die Pille der Shell (utils/bulk-pill.ts). Der Kreis
+   selbst ist der Shell-Baustein `.select-circle`
+   (layout/selection-and-drag.css), den auch Kontakte und Dokumente tragen;
+   hier steht nur der Ausgleich an der Statuskreis-Stelle.
    -------------------------------------------------------- */
 .task-select-btn {
   margin-top: calc((var(--target-base) - var(--space-5)) / -2);

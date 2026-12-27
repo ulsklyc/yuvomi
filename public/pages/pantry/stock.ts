@@ -238,22 +238,31 @@ function rebaseWaitingStep(id: number, fresh: number, freshVersion: number | nul
  */
 export function reloadList(): Promise<boolean> {
   return loadPantry().then((load) => {
-    // A batch with a write queued settles in its queue, behind that write
-    // (#3339/7): a take or undo still on its way would otherwise be counted
-    // twice, once here and once in its answer's shift. Its answer settles the
-    // batch first; an outcome that stays open marks it again, newer than
-    // this load, and this load settles nothing. Dropped as stale, the state
-    // holds the newer load that won: it started later still, so it settles
-    // as well (as in quantity.ts).
-    const settledBy = load ?? pantryMod._pantryAppliedLoad;
-    for (const id of [...unknownStock.keys()]) {
-      if (!hasQueuedWrite(id)) settleUnknownStock(id, settledBy);
-      else queueWrite(id, async () => settleUnknownStock(id, settledBy), { kind: 'settle' }).catch(() => {});
-    }
+    settleLoaded(load);
     renderFilters();
     pantryHooks.renderList!();
     return true;
   }).catch(() => false);
+}
+
+/**
+ * What a read of the list means for the batches nobody knew: also the first
+ * one of a page, which would otherwise read again for its next step (#3339/9).
+ * @param load as loadPantry() resolved
+ */
+export function settleLoaded(load: number | null): void {
+  // A batch with a write queued settles in its queue, behind that write
+  // (#3339/7): a take or undo still on its way would otherwise be counted
+  // twice, once here and once in its answer's shift. Its answer settles the
+  // batch first; an outcome that stays open marks it again, newer than
+  // this load, and this load settles nothing. Dropped as stale, the state
+  // holds the newer load that won: it started later still, so it settles
+  // as well (as in quantity.ts).
+  const settledBy = load ?? pantryMod._pantryAppliedLoad;
+  for (const id of [...unknownStock.keys()]) {
+    if (!hasQueuedWrite(id)) settleUnknownStock(id, settledBy);
+    else queueWrite(id, async () => settleUnknownStock(id, settledBy), { kind: 'settle' }).catch(() => {});
+  }
 }
 
 /**

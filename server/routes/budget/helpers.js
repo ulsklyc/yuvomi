@@ -1425,14 +1425,15 @@ export function listAccounts(includeArchived = false, filter = { clause: '', par
            a.starting_balance + COALESCE(s.projected, 0) AS projected_balance,
            COALESCE(s.entries, 0)                        AS entry_count
     FROM budget_accounts a
-    -- One pass over the entries for all three figures of every account.
+    -- One pass over the entries for all three figures of every account asked for:
+    -- the history of archived ones is not read for nothing (#3831).
     LEFT JOIN (
       SELECT e.account_id,
              SUM(e.amount) FILTER (WHERE e.date <= ?${bookedOnly('e')}) AS booked,
              SUM(e.amount) FILTER (WHERE TRUE${bookedOnly('e')})     AS projected,
              COUNT(*)                                                AS entries
       FROM budget_entries e
-      WHERE e.account_id IS NOT NULL${f.clause}
+      WHERE ${includeArchived ? 'e.account_id IS NOT NULL' : 'e.account_id IN (SELECT id FROM budget_accounts WHERE archived = 0)'}${f.clause}
       GROUP BY e.account_id
     ) s ON s.account_id = a.id
     WHERE ? = 1 OR a.archived = 0
