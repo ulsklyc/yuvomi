@@ -103,7 +103,32 @@ const lastCompletionField = {
   },
 };
 
+const syncedListProperties = {
+  id: { type: 'integer', description: 'Value of the filter `synced_list` of `GET /tasks`.' },
+  name: { type: 'string' },
+  account_name: { type: ['string', 'null'], description: 'Name of the account, only where another list the caller sees has the same name.' },
+};
+// Only the two reads attach it (attachSyncedLists, services/task-synced-list.ts). Written
+// out, not a `oneOf` with null: the generator of the iOS app drops that.
+const syncedListField = {
+  type: ['object', 'null'],
+  description: 'The CalDAV reminder list a synced task comes from. Null on a task that comes from none, is not uploaded yet, or whose list was removed. Always sent; optional for clients of older servers (DECISIONS 18).',
+  required: ['id', 'name', 'account_name'],
+  properties: syncedListProperties,
+};
+
 export const tasksSchemas = {
+  TaskSyncedList: {
+    type: 'object',
+    description: 'A CalDAV reminder list the caller sees at least one task from.',
+    required: ['id', 'name', 'account_name'],
+    properties: syncedListProperties,
+  },
+  TaskSyncedListsResponse: {
+    type: 'object',
+    required: ['data'],
+    properties: { data: { type: 'array', items: { $ref: '#/components/schemas/TaskSyncedList' } } },
+  },
   Task: {
     type: 'object',
     description: 'A task as `POST /tasks` returns it, and each entry of `subtasks` in the single-task answers.',
@@ -127,6 +152,7 @@ export const tasksSchemas = {
     properties: {
       ...taskProperties,
       last_completion: lastCompletionField,
+      synced_list: syncedListField,
       subtask_total: { type: 'integer', minimum: 0 },
       subtask_done: { type: 'integer', minimum: 0 },
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/TaskSubtaskSummary' } },
@@ -159,6 +185,7 @@ export const tasksSchemas = {
     properties: {
       ...taskProperties,
       last_completion: lastCompletionField,
+      synced_list: syncedListField,
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/Task' } },
       document_count: DOCUMENT_COUNT_FIELD,
       documents: {
