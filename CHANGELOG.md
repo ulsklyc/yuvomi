@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Calendar events have comments** (#3799). Open an event to write, mention members with `@Name`,
+  edit your comment or remove it with undo, as on tasks. Who may see the event may read its
+  comments; a recurring event has one thread for the series. Comments stay in Yuvomi and are not
+  written to a synced calendar. They go when the event is deleted.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

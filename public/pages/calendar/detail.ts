@@ -7,6 +7,7 @@ import { api } from '/api.js';
 import { recurrenceRow } from '/rrule-ui.ts';
 import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
 import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view/index.ts';
+import { commentThreadNode } from '/components/comments/thread.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
@@ -573,6 +574,10 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     });
   }
 
+  // One node for the life of this view: `view.update` below must not redraw it and
+  // drop what was typed.
+  const comments = eventCommentsRow(ev, formReady);
+
   const view = openDetailView({
     title: ev.title,
     // Kopf statt Farbstreifen (R18): Farbpunkt, Zeit in Worten, Personen.
@@ -585,6 +590,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     sections: [
       ...renderEventDetail(ev, reminders),
       ...hints,
+      comments,
     ],
     actions,
     // Ohne `edit` baut die geteilte Ansicht keinen Bearbeiten-Knopf
@@ -621,7 +627,30 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
   // selbst, wenn der Nutzer inzwischen etwas anderes geöffnet hat.
   await remindersReady;
   const shown = remindersShownInDetail(ev, reminders);
-  if (shown.length) view.update([...renderEventDetail(ev, shown), ...hints]);
+  if (shown.length) view.update([...renderEventDetail(ev, shown), ...hints, comments]);
+}
+
+/**
+ * The comment thread of an event (#3799). `ready` is the context a foreign page is
+ * still loading (members, the signed-in person).
+ */
+function eventCommentsRow(ev: CalendarEventDetail, ready?: Promise<unknown>) {
+  return {
+    icon: 'message-square',
+    label: t('tasks.commentsLabel'),
+    multiline: true,
+    node: commentThreadNode({
+      path: `/calendar/${ev.id}/comments`,
+      mayWrite: !readOnly(),
+      commentGone: 'calendar_comment_not_found',
+      recordGone: 'calendar_event_not_found',
+      ctx: {
+        get users() { return state.users; },
+        get currentUserId() { return state.user?.id ?? null; },
+        get isAdmin() { return state.user?.role === 'admin'; },
+      },
+    }, ready),
+  };
 }
 
 /**

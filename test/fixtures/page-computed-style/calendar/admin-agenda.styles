@@ -4550,6 +4550,140 @@ main#component-root
                           line-height: 24.99px
                           white-space: pre-wrap
                           overflow-wrap: anywhere
+                    div.detail-row.detail-row--multiline
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: flex-start
+                      row-gap: 12px
+                      column-gap: 12px
+                      i.detail-row__icon
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        margin-top: 2px
+                        flex-shrink: 0
+                        color: rgb(107, 103, 95)
+                        font-style: italic
+                      div.detail-row__text
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-direction: column
+                        flex-grow: 1
+                        flex-basis: 0%
+                        align-items: flex-start
+                        row-gap: 1px
+                        column-gap: 1px
+                        span.detail-row__label
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          color: rgb(107, 103, 95)
+                          font-size: 13px
+                          font-weight: 500
+                          line-height: 19.11px
+                        div.detail-row__value.task-comments
+                          display: flex
+                          box-sizing: border-box
+                          min-width: auto
+                          max-width: 100%
+                          min-height: auto
+                          flex-direction: column
+                          row-gap: 12px
+                          column-gap: 12px
+                          font-size: 17px
+                          line-height: 24.99px
+                          white-space: pre-wrap
+                          overflow-wrap: anywhere
+                          div.task-comments__list
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-direction: column
+                            row-gap: 12px
+                            column-gap: 12px
+                            p.task-comments__status
+                              box-sizing: border-box
+                              min-width: auto
+                              min-height: auto
+                              margin-top: 0px
+                              margin-bottom: 0px
+                              color: rgb(107, 103, 95)
+                              font-size: 15px
+                              line-height: 22.05px
+                          form.task-comments__form
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            margin-bottom: 0px
+                            flex-direction: column
+                            align-items: flex-end
+                            row-gap: 8px
+                            column-gap: 8px
+                            div.task-comments__field
+                              position: relative
+                              box-sizing: border-box
+                              min-width: auto
+                              min-height: auto
+                              textarea.input.task-comment__input
+                                display: block
+                                min-height: 48px
+                                max-height: 192px
+                                padding-top: 8px
+                                padding-right: 52px
+                                padding-bottom: 8px
+                                padding-left: 12px
+                                border-top-color: rgb(140, 136, 128)
+                                border-right-color: rgb(140, 136, 128)
+                                border-bottom-color: rgb(140, 136, 128)
+                                border-left-color: rgb(140, 136, 128)
+                                border-top-left-radius: 10px
+                                border-top-right-radius: 10px
+                                border-bottom-right-radius: 10px
+                                border-bottom-left-radius: 10px
+                                overflow-x: hidden
+                                overflow-y: hidden
+                                font-size: 16px
+                                line-height: 23.52px
+                                overflow-wrap: break-word
+                                cursor: text
+                              button.task-comments__send
+                                display: flex
+                                position: absolute
+                                padding-top: 0px
+                                padding-right: 0px
+                                padding-bottom: 0px
+                                padding-left: 0px
+                                border-top-width: 0px
+                                border-right-width: 0px
+                                border-bottom-width: 0px
+                                border-left-width: 0px
+                                border-top-style: none
+                                border-right-style: none
+                                border-bottom-style: none
+                                border-left-style: none
+                                border-top-left-radius: 9999px
+                                border-top-right-radius: 9999px
+                                border-bottom-right-radius: 9999px
+                                border-bottom-left-radius: 9999px
+                                background-color: rgba(0, 0, 0, 0)
+                                justify-content: center
+                                align-items: center
+                                color: rgb(107, 103, 95)
+                                text-align: center
+                                cursor: pointer
+                                i
+                                  display: block
+                                  box-sizing: border-box
+                                  min-width: auto
+                                  min-height: auto
+                                  pointer-events: none
+                                  font-style: italic
                 div.detail-view__footer.split-view__detail-footer
                   display: flex
                   position: sticky

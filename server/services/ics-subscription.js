@@ -14,6 +14,7 @@ import dns from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { createLogger } from '../logger.js';
 import { withTx } from '../db/tx.ts';
+import { carrySeriesComments } from './event-comments.ts';
 import { assignDefaultToEvent, settlePastInheritedReminders } from './sync-assignment.js';
 import { assigneeFields, readAllDefaultAssignees, readDefaultAssignees, validateAssigneeIds, writeDefaultAssignees } from './default-assignees.js';
 import { setEventAssignments } from './event-assignments.ts';
@@ -277,12 +278,13 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
             )
     `);
 
-    const deleteStale = database.prepare(`
-      DELETE FROM calendar_events
+    const staleWhere = `
       WHERE subscription_id = ?
         AND external_calendar_id NOT IN (SELECT value FROM json_each(?))
         AND user_modified = 0
-    `);
+    `;
+    const selectStale = database.prepare(`SELECT id FROM calendar_events ${staleWhere}`);
+    const deleteStale = database.prepare(`DELETE FROM calendar_events ${staleWhere}`);
 
     // Zählt, was den lokalen Stand wirklich verändert hat. Gesehen ist nicht
     // geändert: ein Abo mit 200 Terminen liefert bei jedem Lauf 200 Events,
@@ -331,7 +333,11 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
           }
         } catch (err) { log.error(`Upsert UID ${ev.uid}: ${err.message}`); }
       }
-      changedEvents += deleteStale.run(sub.id, JSON.stringify([...seenUids])).changes;
+      const staleArgs = [sub.id, JSON.stringify([...seenUids])];
+      // Comments belong to the series, and the window drops single occurrences of it.
+      const stale = /** @type {{ id: number }[]} */ (selectStale.all(...staleArgs));
+      carrySeriesComments(database, stale.map((row) => row.id));
+      changedEvents += deleteStale.run(...staleArgs).changes;
 
       // #459, #1897: neu importierte Termine den Standard-Personen zuweisen.
       const defaultAssignees = readDefaultAssignees(database, 'subscription', sub.id);

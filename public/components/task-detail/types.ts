@@ -124,12 +124,6 @@ export type LoadingButton = object;
 /** Der Ort der Fusszeile: die Detailspalte oder, ohne sie, das Dokument. */
 export type FooterRoot = Pick<ParentNode, 'querySelector'>;
 
-/** Was eine Kommentarzeile von ihrem Abschnitt braucht. */
-export interface CommentRowOptions {
-  onChanged: OnChanged;
-  ctx: CommentContext;
-}
-
 /** Eine Weiterschaltung des Status, siehe STATUS_ACTIONS. */
 export interface StatusStep {
   id: string;
