@@ -8,6 +8,7 @@ import express from 'express';
 import { get } from '../server/db.js';
 import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor } from '../server/routes/schedule.js';
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
+import { parseHtml, select } from './fake-dom.js';
 import { litDocument, nodesMarkup } from './lit-markup.js';
 import { readFileSync } from './read-source.js';
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
@@ -2691,10 +2692,10 @@ test('R22 D5: Kalender-Detail, Heute-Blatt, Tageszeile, Schichtplan- und Familie
       assert.equal(row?.title, label, 'Heute-Blatt');
       const timeline = buildTodayTimeline(/** @type {any} */ ({ myShiftsToday: [entry] }), { now: new Date(2026, 9, 14, 12), includeShifts: true, viewer });
       assert.deepEqual([...new Set([...JSON.stringify(timeline).matchAll(/"title":"([^"]*)"/g)].map((m) => m[1]))], [label], 'Tageszeile, auch ihre Blattzeile');
-      const tile = markupOf(renderScheduleWidget({ hasTypes: true, entries: [entry], people: [viewer] }, [viewer], '2x2'));
-      assert.equal(/schedule-widget-row__dot[^>]*><\/span>([^<]*)</.exec(tile.replace(/<!--[\s\S]*?-->/g, ''))?.[1].trim(), label, 'Schichtplan-Kachel');
-      const family = markupOf(renderFamilyWidget([viewer], /** @type {any} */ ({ schedule: { entries: [entry] } }))).replace(/<!--[\s\S]*?-->/g, '');
-      assert.equal(/family-member__status[^>]*>([^<]*)</.exec(family)?.[1].trim(), label, 'Familien-Kachel');
+      const tile = parseHtml(markupOf(renderScheduleWidget({ hasTypes: true, entries: [entry], people: [viewer] }, [viewer], '2x2')));
+      assert.equal(select(tile, '.schedule-widget-row__shift')[0]?.textContent.trim(), label, 'Schichtplan-Kachel');
+      const family = parseHtml(markupOf(renderFamilyWidget([viewer], /** @type {any} */ ({ schedule: { entries: [entry] } }))));
+      assert.equal(select(family, '.family-member__status')[0]?.textContent.trim(), label, 'Familien-Kachel');
     }
   } finally {
     g.__openModal = saved;
