@@ -580,6 +580,7 @@
         "historyLoadMore": "Εμφάνιση περισσότερων",
         "statsRange": "Περίοδος",
         "statsDays": "{{count}} ημέρες",
+        "statsDays_one": "{{count}} ημέρα",
         "statsPerDay": "Ολοκληρώσεις ανά ημέρα",
         "statsDate": "Ημερομηνία",
         "statsCount": "Ολοκληρώθηκαν",

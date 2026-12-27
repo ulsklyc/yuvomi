@@ -336,8 +336,6 @@ const PLURAL_EXCEPTIONS = {
   // subscriptions.js:150-154 - dueLabel() faengt d<0, d===0 und d===1 vorher ab,
   // diese Zeile sieht nur noch d >= 2.
   'subscriptions.dueInDays': 'GUARDED',
-  // tasks/views/stats.ts - the value is one of RANGES (7, 30, 90).
-  'tasks.statsDays': 'GUARDED',
 
   // --- echte Luecken, eingefroren statt behoben ---------------------------
   // Alle unten sind bei n=1 grammatisch falsch und n=1 ist erreichbar.

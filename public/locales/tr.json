@@ -580,6 +580,7 @@
         "historyLoadMore": "Daha fazla göster",
         "statsRange": "Aralık",
         "statsDays": "{{count}} gün",
+        "statsDays_one": "{{count}} gün",
         "statsPerDay": "Günlük tamamlanan",
         "statsDate": "Tarih",
         "statsCount": "Tamamlanan",

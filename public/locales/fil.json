@@ -600,6 +600,7 @@
         "historyLoadMore": "Magpakita pa",
         "statsRange": "Saklaw",
         "statsDays": "{{count}} araw",
+        "statsDays_one": "{{count}} araw",
         "statsPerDay": "Natapos bawat araw",
         "statsDate": "Petsa",
         "statsCount": "Natapos",

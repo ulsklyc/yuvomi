@@ -600,6 +600,7 @@
         "historyLoadMore": "더 보기",
         "statsRange": "기간",
         "statsDays": "{{count}}일",
+        "statsDays_one": "{{count}}일",
         "statsPerDay": "일별 완료",
         "statsDate": "날짜",
         "statsCount": "완료",

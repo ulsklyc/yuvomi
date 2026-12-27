@@ -580,6 +580,7 @@
         "historyLoadMore": "और दिखाएँ",
         "statsRange": "अवधि",
         "statsDays": "{{count}} दिन",
+        "statsDays_one": "{{count}} दिन",
         "statsPerDay": "प्रतिदिन पूर्ण",
         "statsDate": "तारीख",
         "statsCount": "पूर्ण",

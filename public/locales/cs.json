@@ -657,6 +657,8 @@
         "historyLoadMore": "Zobrazit více",
         "statsRange": "Období",
         "statsDays": "{{count}} dní",
+        "statsDays_one": "{{count}} den",
+        "statsDays_few": "{{count}} dny",
         "statsPerDay": "Dokončeno za den",
         "statsDate": "Datum",
         "statsCount": "Dokončeno",

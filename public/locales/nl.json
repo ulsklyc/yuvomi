@@ -605,6 +605,7 @@
         "historyLoadMore": "Meer tonen",
         "statsRange": "Periode",
         "statsDays": "{{count}} dagen",
+        "statsDays_one": "{{count}} dag",
         "statsPerDay": "Voltooid per dag",
         "statsDate": "Datum",
         "statsCount": "Voltooid",

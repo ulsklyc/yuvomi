@@ -580,6 +580,7 @@
         "historyLoadMore": "Visa fler",
         "statsRange": "Period",
         "statsDays": "{{count}} dagar",
+        "statsDays_one": "{{count}} dag",
         "statsPerDay": "Slutförda per dag",
         "statsDate": "Datum",
         "statsCount": "Slutförda",

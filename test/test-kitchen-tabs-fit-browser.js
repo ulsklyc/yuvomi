@@ -95,7 +95,9 @@ ${bar('host-tight', 'btn--icon-tight')}
 ${bar('host-plain', '')}
 </body></html>`;
 
+/** @type {any} */
 let browser;
+/** @type {string} */
 let url;
 
 before(async () => {
@@ -218,16 +220,17 @@ test('die Gegenprobe: ohne die Variante kostet der Schalter die Leiste genau die
  * und nichts scrollte. Den Zustand meldet dieselbe Klasse wie in der App
  * (`has-fade-end`, utils/scroll-fade.ts); hier setzt ihn die Sonde nach der
  * gemessenen Breite. */
+/** @param {number} width @param {string} [dir] */
 async function cover(width, dir = 'ltr') {
   const page = await browser.newPage();
   try {
     await page.setViewport({ width, height: 760, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
-    return await page.evaluate((dir) => {
+    return await page.evaluate((/** @type {string} */ dir) => {
       document.documentElement.dir = dir;
-      const nav = document.querySelector('#host-tight .kitchen-tabs-bar');
-      const zone = nav.querySelector('.kitchen-tabs-bar__trailing');
+      const nav = /** @type {HTMLElement} */ (document.querySelector('#host-tight .kitchen-tabs-bar'));
+      const zone = /** @type {HTMLElement} */ (nav.querySelector('.kitchen-tabs-bar__trailing'));
       const read = () => {
         const hidden = nav.scrollWidth - nav.clientWidth - Math.abs(nav.scrollLeft);
         nav.classList.toggle('has-fade-end', hidden > 0.5);
@@ -260,7 +263,7 @@ test('#3848: scrollt die Leiste, deckt die Zone die Tabs ab, bis das Ende erreic
     assert.notEqual(start.shadow, 'none', dir);
     assert.notEqual(start.ground, CLEAR, dir);
     // Der weiche Rand liegt auf der Seite der Tabs: links, von rechts nach links rechts.
-    const x = Number(/(-?[\d.]+)px/.exec(start.shadow.replace(/^\w+\([^)]*\)/, ''))[1]);
+    const x = Number(/(-?[\d.]+)px/.exec(start.shadow.replace(/^\w+\([^)]*\)/, ''))?.[1]);
     assert.ok(dir === 'rtl' ? x > 0 : x < 0, `${dir}: ${start.shadow}`);
     assert.ok(end.hidden <= 0.5);
     assert.deepEqual([end.shadow, end.ground], ['none', CLEAR], `${dir}: am Ende steht der letzte Tab frei`);

@@ -129,10 +129,9 @@ export function renderStats(): Markup {
 /** Draws the section again in place; the feed below keeps its rows and its scroll position. */
 export function redrawStats(root: HTMLElement): void {
   const old = root.querySelector<HTMLElement>('.task-stats');
-  const hadFocus = !!old?.contains(document.activeElement);
-  const drawn = elementsOf(renderStats(), root.ownerDocument);
-  if (old) old.replaceWith(...drawn);
-  else root.prepend(...drawn);
+  if (!old) return;
+  const hadFocus = old.contains(document.activeElement);
+  old.replaceWith(...elementsOf(renderStats(), root.ownerDocument));
   wireStats(root);
   if (hadFocus) root.querySelector<HTMLElement>('[data-stats-days][aria-pressed="true"]')?.focus({ preventScroll: true });
 }

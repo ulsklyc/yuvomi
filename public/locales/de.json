@@ -600,6 +600,7 @@
         "historyLoadMore": "Mehr anzeigen",
         "statsRange": "Zeitraum",
         "statsDays": "{{count}} Tage",
+        "statsDays_one": "{{count}} Tag",
         "statsPerDay": "Erledigt pro Tag",
         "statsDate": "Datum",
         "statsCount": "Erledigt",

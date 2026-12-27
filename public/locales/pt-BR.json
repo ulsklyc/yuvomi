@@ -589,6 +589,7 @@
         "historyLoadMore": "Mostrar mais",
         "statsRange": "Período",
         "statsDays": "{{count}} dias",
+        "statsDays_one": "{{count}} dia",
         "statsPerDay": "Concluídas por dia",
         "statsDate": "Data",
         "statsCount": "Concluídas",

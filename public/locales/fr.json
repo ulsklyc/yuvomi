@@ -580,6 +580,7 @@
         "historyLoadMore": "Afficher plus",
         "statsRange": "Période",
         "statsDays": "{{count}} jours",
+        "statsDays_one": "{{count}} jour",
         "statsPerDay": "Terminées par jour",
         "statsDate": "Date",
         "statsCount": "Terminées",

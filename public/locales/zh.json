@@ -580,6 +580,7 @@
         "historyLoadMore": "显示更多",
         "statsRange": "范围",
         "statsDays": "{{count}} 天",
+        "statsDays_one": "{{count}} 天",
         "statsPerDay": "每日完成数",
         "statsDate": "日期",
         "statsCount": "完成数",

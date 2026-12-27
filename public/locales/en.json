@@ -605,6 +605,7 @@
         "historyLoadMore": "Show more",
         "statsRange": "Range",
         "statsDays": "{{count}} days",
+        "statsDays_one": "{{count}} day",
         "statsPerDay": "Completed per day",
         "statsDate": "Date",
         "statsCount": "Completed",

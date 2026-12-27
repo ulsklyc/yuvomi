@@ -605,6 +605,7 @@
         "historyLoadMore": "Xem thêm",
         "statsRange": "Khoảng thời gian",
         "statsDays": "{{count}} ngày",
+        "statsDays_one": "{{count}} ngày",
         "statsPerDay": "Hoàn thành mỗi ngày",
         "statsDate": "Ngày",
         "statsCount": "Đã hoàn thành",

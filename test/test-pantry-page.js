@@ -430,7 +430,7 @@ for (const { was, quantity } of [
     const products = items.map((/** @type {any} */ item) => productRow({ id: item.product_id, name: item.name, min_quantity: 2, total_quantity: item.quantity }));
     await withPantry({ items, products, search: '?filter=low' }, async (page) => {
       const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
-      const plus = () => page.container.querySelector('.pantry-row[data-id="1"] [data-action="increase"]');
+      const plus = () => page.at('.pantry-row[data-id="1"] [data-action="increase"]');
       const before = rowIds(page);
       assert.equal(before.length, 3);
       const drawn = plus();

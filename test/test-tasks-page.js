@@ -876,7 +876,7 @@ async function withHistory(fn, state = {}) {
     await fn(page, asks, () => ({
       open: page.container.querySelector('[data-stats-count="open"] dd')?.textContent,
       error: page.container.textContent.includes('tasks.statsLoadError'),
-      days: page.container.querySelectorAll('[data-stats-days]').map((el) => String(el.dataset.statsDays)),
+      days: page.container.querySelectorAll('[data-stats-days]').map((/** @type {any} */ el) => String(el.dataset.statsDays)),
     }));
     for (const ask of asks) ask.resolve(statsAnswer(0));
   });
@@ -965,7 +965,7 @@ test('#3841: der Satz ueber die Filter steht nur da, wenn er stimmt', async () =
       page.state.filters.priority = priority;
       asks[0].resolve(statsAnswer(1));
       await until(() => shown().open === '1');
-      const note = page.container.querySelectorAll('.task-stats__note').map((el) => el.textContent).find((text) => text.startsWith('tasks.statsFiltered'));
+      const note = page.container.querySelectorAll('.task-stats__note').map((/** @type {any} */ el) => String(el.textContent)).find((/** @type {string} */ text) => text.startsWith('tasks.statsFiltered'));
       assert.equal(note ?? null, expected, name);
       page.state.filters.priority = [];
     }, state);

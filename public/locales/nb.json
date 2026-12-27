@@ -605,6 +605,7 @@
         "historyLoadMore": "Vis mer",
         "statsRange": "Periode",
         "statsDays": "{{count}} dager",
+        "statsDays_one": "{{count}} dag",
         "statsPerDay": "Fullført per dag",
         "statsDate": "Dato",
         "statsCount": "Fullført",

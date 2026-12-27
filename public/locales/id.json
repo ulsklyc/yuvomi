@@ -600,6 +600,7 @@
         "historyLoadMore": "Tampilkan lebih banyak",
         "statsRange": "Rentang",
         "statsDays": "{{count}} hari",
+        "statsDays_one": "{{count}} hari",
         "statsPerDay": "Selesai per hari",
         "statsDate": "Tanggal",
         "statsCount": "Selesai",

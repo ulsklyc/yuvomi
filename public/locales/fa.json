@@ -600,6 +600,7 @@
         "historyLoadMore": "نمایش بیشتر",
         "statsRange": "بازه",
         "statsDays": "{{count}} روز",
+        "statsDays_one": "{{count}} روز",
         "statsPerDay": "انجام‌شده در هر روز",
         "statsDate": "تاریخ",
         "statsCount": "انجام‌شده",
