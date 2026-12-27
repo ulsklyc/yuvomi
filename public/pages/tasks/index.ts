@@ -24,7 +24,7 @@ import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
 import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
-import { taskQuery, loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
+import { taskQuery, loadTasks, loadSyncedLists, loadTaskForEdit, loadReminderForTask } from './data.ts';
 import { wireTagBadgeFilter } from './views/card.ts';
 import { syncSplitHeight } from './pane-sync.ts';
 import { destroyKanbanSortables, kanbanColsShown } from './views/kanban.ts';
@@ -103,7 +103,7 @@ async function ensureAwayMeta(user: any) {
     try {
       const { data: meta = {}, fromCache } = await api.getWithSource('/tasks/meta/options');
       const alleStale = fromCache === true;
-      state.metaStale = { users: alleStale, categories: alleStale, tags: alleStale };
+      state.metaStale = { ...state.metaStale, users: alleStale, categories: alleStale, tags: alleStale };
       state.users         = meta.users      ?? state.users;
       state.categories    = meta.categories ?? state.categories;
       state.allTags       = meta.tags       ?? state.allTags;
@@ -328,6 +328,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   syncSplitHeight(container);
 
   // Daten laden (Filter-State aus vorheriger Session berücksichtigen)
+  state.syncedLists = []; // loadSyncedLists() keeps the old ones when it fails
   try {
     const [tasksData, metaData, preferencesData, displayPeople] = await Promise.all([
       api.get(`/tasks${taskQuery()}`),
@@ -336,13 +337,15 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       // mit in den Ladefehler ziehen, deshalb eigener Fallback.
       api.get('/preferences').catch(() => ({ data: {} })),
       loadDisplayPeople(state.user),
+      // Catches its own error: without the lists the page stands without that filter.
+      loadSyncedLists(),
     ]);
     state.loadError = null;
     // `metaData` traegt jetzt `{ data, fromCache }` - der Rumpf steht in `.data`.
     const meta = metaData.data ?? {};
     // `/tasks/meta/options` bringt als einziger Pfad alle drei.
     const alleStale = metaData.fromCache === true;
-    state.metaStale = { users: alleStale, categories: alleStale, tags: alleStale };
+    state.metaStale = { ...state.metaStale, users: alleStale, categories: alleStale, tags: alleStale };
     state.tasks = tasksData.data ?? [];
     state.users = meta.users ?? [];
     state.displayPeople = displayPeople;
@@ -366,6 +369,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     state.displayPeople = [];
     state.categories = [];
     state.allTags = [];
+    state.syncedLists = [];
     state.metaStale = { users: false, categories: false, tags: false };
     state.defaultPoints = 0;
     state.subtasksExpandedByDefault = false;

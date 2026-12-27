@@ -978,3 +978,16 @@ test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {
   assert.equal(tasks.statsDays_few, '{{count}} أيام');
   assert.notEqual(tasks.statsDays_few, tasks.statsDays);
 });
+
+test('#3800: the page loads the reminder lists for its filter; without them it still stands', async () => {
+  const list = { id: 4, name: 'Garten', account_name: null };
+  // The harness hands on `data` of an answer as the body (it stands for /tasks/meta/options).
+  await withTasks({ answers: { '/tasks/synced-lists': { data: { data: [list] } } } }, async (page) => {
+    assert.deepEqual(page.state.syncedLists, [list]);
+  });
+  await withTasks({ answers: { '/tasks/synced-lists': () => { throw failure(500); } } }, async (page) => {
+    assert.equal(page.state.loadError, null, 'an older server or a failure costs the filter group, not the list');
+    assert.deepEqual(page.state.syncedLists, [], 'and never shows the lists of the last visit');
+    assert.equal(page.state.metaStale.syncedLists, true);
+  });
+});

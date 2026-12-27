@@ -111,6 +111,7 @@
  "GET /api/v1/dashboard [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/tasks router",
  "GET /api/v1/tasks/categories [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/tasks/synced-lists [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/tasks/sync-targets [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/tasks/completions [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/tasks/stats [validateRequestMiddleware, <anonymous>]",
