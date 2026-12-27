@@ -118,6 +118,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Settings, Navigation: a custom module can lose its place in the bottom bar, or stand in the
+  navigation without its own access gate** (#3860). Choosing one of the three phone places saved all
+  three as the bar showed them; a custom module currently off, broken, or just unlisted because the
+  module request failed had already been resolved away from its place in favor of a stand-in, so
+  picking a *different* place baked the stand-in in and lost the real favorite for good. Choosing a
+  place now changes only that one, leaving the others exactly as last stored, and choosing the place
+  a stand-in sits in replaces the favorite it stands in for rather than a place next to it. A custom
+  module a member may not even open could also be listed here and put on a place, and could appear
+  in the navigation itself, for lack of the same `canAccessNavModule()` check every built-in module
+  already gets - both now leave it out, too.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.

@@ -1244,6 +1244,36 @@ test('mobile navigation fills unavailable favorites from defaults and remaining 
   );
 });
 
+// #3860: a custom module without its own access gate could be listed here, and put on a place, even
+// though the person who opens this sheet may not open it at all - the one thing a built-in module
+// never gets to do (canAccessNavModule() already gates every built-in row above).
+test('a custom module I may not open gets no row here, the same as a built-in one (#3860)', async () => {
+  const { buildRows } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const { setPermissions, setExtensionNavMap, clearPermissions } = await import('../public/permissions.ts');
+  const LAMP = { id: 'lamp', name: 'Lampen', enabled: true, status: 'enabled' };
+  try {
+    assert.ok(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), 'ohne Sperre steht die Zeile da');
+    setExtensionNavMap([{ id: 'lamp', capabilities: { permissionModuleKey: 'ext:lamp' } }]);
+    setPermissions({ modules: { 'ext:lamp': 'none' } });
+    assert.equal(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), false);
+  } finally {
+    clearPermissions();
+    setExtensionNavMap([]);
+  }
+});
+
+// navItems() pulls in kitchen-tabs.ts and other shell modules this suite's browser loader only
+// stubs partway, so a case cannot import and run it directly here the way buildRows() above can be
+// run; the same filter is checked at the source instead (the pattern test-module-registry-parity.js
+// already uses for this file).
+test('navItems() filtert eigene Module nach canAccessNavModule, wie die eingebauten (#3860)', async () => {
+  const source = await readRaw(new URL('../public/shell/router/nav-items.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('const sortable = [');
+  assert.notEqual(start, -1, 'sortable nicht gefunden');
+  const sortableBlock = source.slice(start, source.indexOf('];', start));
+  assert.match(sortableBlock, /\.\.\.thirdPartyItems\.filter\(.*canAccessNavModule/);
+});
+
 // #1723: die Laenderliste stand in jeder UI-Sprache auf Englisch, weil die
 // Seite den Namen des Servers druckte. Die Tests importieren dynamisch, damit
 // ein fehlender Export EINEN Fall rot macht und nicht die ganze Datei.

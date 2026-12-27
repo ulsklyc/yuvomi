@@ -21,6 +21,7 @@ import {
 } from '/shell/module-order.ts';
 import { MODULE_ICON } from '/nav-icons.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
+import { canAccessNavModule } from '/permissions.ts';
 
 export type KitchenChild = { id: string; label?: string; icon: string; enabled?: boolean; hidden?: boolean };
 
@@ -112,26 +113,31 @@ export function buildRows(preferences: Preferences, thirdPartyModules: ThirdPart
     sortable: true,
   };
 
-  const thirdPartyRows = thirdPartyModules.map((module): NavigationRow => {
-    const menuHidden = module.menu?.show === false;
-    return {
-      type: 'third-party',
-      id: module.id,
-      orderId: `third-party-${module.id}`,
-      section: NAV_SECTION.customModules,
-      label: moduleDisplayLabel(module),
-      icon: module.menu?.icon || module.icon || 'box',
-      enabled: module.enabled && module.status === 'enabled',
-      status: menuHidden ? t('settings.modulesMenuDisabled') : thirdPartyStatusLabel(module),
-      error: module.error,
-      toggleDisabled: module.status === 'error',
-      hasError: module.status === 'error',
-      menuHidden,
-      sortable: !menuHidden,
-      accent: module.accent,
-      locked: false,
-    };
-  });
+  // A custom module the person may not even open does not get a row here
+  // either (#3860) - the same cut the built-in catalog never needed, since
+  // it has no per-member access gate of its own.
+  const thirdPartyRows = thirdPartyModules
+    .filter((module) => canAccessNavModule(`third-party-${module.id}`))
+    .map((module): NavigationRow => {
+      const menuHidden = module.menu?.show === false;
+      return {
+        type: 'third-party',
+        id: module.id,
+        orderId: `third-party-${module.id}`,
+        section: NAV_SECTION.customModules,
+        label: moduleDisplayLabel(module),
+        icon: module.menu?.icon || module.icon || 'box',
+        enabled: module.enabled && module.status === 'enabled',
+        status: menuHidden ? t('settings.modulesMenuDisabled') : thirdPartyStatusLabel(module),
+        error: module.error,
+        toggleDisabled: module.status === 'error',
+        hasError: module.status === 'error',
+        menuHidden,
+        sortable: !menuHidden,
+        accent: module.accent,
+        locked: false,
+      };
+    });
 
   // Kitchen an erster Definitionsposition einfügen (vor das erste Haushalts-Modul),
   // damit es konsistent mit der globalen Navigation erscheint.

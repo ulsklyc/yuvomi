@@ -267,6 +267,29 @@ test('a place that moves while the order is being saved is stored with the hidin
   assert.deepEqual([hiding.body.hidden_modules, hiding.body.mobile_nav_order], [['calendar'], await slots()], 'what the bar shows is what is saved');
 });
 
+// #3860: a custom module parked on a place, switched off (or its list just failed to load) at the
+// moment the sheet opens, is resolved away for the bar - a stand-in sits in the bar instead, in a
+// place of its own, not necessarily its old one. Choosing a DIFFERENT place must not bake the
+// stand-in in as the real favourite and lose the custom module's place for good.
+test('a place filled in for an unavailable custom favourite is not overwritten by choosing a different place (#3860)', async () => {
+  await openNavigation({ mobile_nav_order: ['third-party-lamp', 'tasks', 'kitchen'] });
+  assert.deepEqual(await slots(), ['tasks', 'kitchen', 'calendar'], 'the custom favourite is unavailable, a default fills in for it');
+  savesAll();
+  await sheet.choose('#mobile-nav-slot-2', 'birthdays');
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['third-party-lamp', 'birthdays', 'kitchen'] },
+    'the untouched custom favourite is still there, not the default that stood in for it');
+  await hands.told('settings.mobileNavigationSaved');
+});
+
+test('choosing the place a default filled in for a custom favourite replaces that favourite, not a place next to it (#3860)', async () => {
+  await openNavigation({ mobile_nav_order: ['third-party-lamp', 'tasks', 'kitchen'] });
+  savesAll();
+  await sheet.choose('#mobile-nav-slot-3', 'birthdays');
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['birthdays', 'tasks', 'kitchen'] },
+    'choosing the stand-in itself replaces the favourite it stood in for, leaving the others as they were');
+  await hands.told('settings.mobileNavigationSaved');
+});
+
 /** The next save waits for `refuse()` and is turned down then; every save after it goes to the server. */
 async function refusesNext() {
   await sheet.page.evaluate(() => {

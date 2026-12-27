@@ -20,11 +20,13 @@ import { sortableSet } from '/utils/sortable.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
+import { normalizeMobileNavOrder } from '/shell/module-order.ts';
 import {
   buildMobileNavigationPayload,
   buildOrderPayload,
   buildRows,
   hiddenModuleIds,
+  mobileCandidates,
   mobilePlaces,
   moveRow,
   restoreHidden,
@@ -78,8 +80,13 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     await saving;
   };
 
-  /** Die Plaetze, wie sie gespeichert sind, und die eine Wahl, die noch auf ihr Speichern wartet. */
-  let storedPlaces = state.mobile;
+  /*
+   * Die Plaetze, wie sie gespeichert sind - roh, nicht die fuer die Leiste aufgeloeste Fassung
+   * (state.mobile): ein Favorit, der gerade abgeschaltet oder fehlerhaft ist, faellt in der Leiste
+   * auf einen Ersatz, bliebe aber in Wahrheit weiter mein Favorit. `place()` darf diesen Ersatz nicht
+   * an seiner Stelle festschreiben, nur weil ich einen ANDEREN Platz gewaehlt habe (#3860).
+   */
+  let storedPlaces = normalizeMobileNavOrder(preferences.mobile_nav_order || []);
   let chosen: { index: number; orderId: string } | null = null;
   const placesStored = (order: string[]) => {
     storedPlaces = order;
@@ -172,12 +179,28 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
   }
 
   function place(index: number, orderId: string) {
+    const previousId = state.mobile[index];
     state.mobile = state.mobile.map((id, slot) => (slot === index ? orderId : id));
     state.savingPlaces = true;
     chosen = { index, orderId };
     paint();
     void inTurn(async () => {
-      const payload = buildMobileNavigationPayload(state.mobile);
+      /*
+       * Resolving for the bar compacts away a favourite that is currently unavailable (#3860):
+       * `storedPlaces` (my real favourites) and `state.mobile` (what the bar shows) can then list
+       * them at different slots, so overwriting `storedPlaces[index]` could drop the WRONG one.
+       * What the chosen slot showed before is this change's true target: still one of my raw
+       * favourites, overwrite it by its id, wherever it sits; stood in for one that fell out
+       * (fewer of `storedPlaces` are available than the bar has slots for), overwrite that one
+       * instead - it is the one this slot is actually standing in for. Only with nothing to stand
+       * in for (my favourites are fewer than three) is this a new, fourth choice, appended.
+       */
+      const available = new Set(mobileCandidates(state.rows).map((row) => row.orderId));
+      const orphan = storedPlaces.includes(previousId) ? -1 : storedPlaces.findIndex((id) => !available.has(id));
+      const rawPlaces = storedPlaces.includes(previousId)
+        ? storedPlaces.map((id) => (id === previousId ? orderId : id))
+        : orphan === -1 ? [...storedPlaces, orderId] : storedPlaces.map((id, slot) => (slot === orphan ? orderId : id));
+      const payload = buildMobileNavigationPayload(rawPlaces);
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;
         placesStored(saved);
