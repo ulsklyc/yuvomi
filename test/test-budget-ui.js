@@ -3101,7 +3101,8 @@ test('#1781: ein spaet gescheiterter aelterer Abruf macht aus dem geladenen Mona
 });
 
 test('#3819: loadMonth aktualisiert Konten und household_rate gemeinsam mit dem Monat', async () => {
-  const apiBefore = globalThis.__apiStub;
+  const g = /** @type {any} */ (globalThis);
+  const apiBefore = g.__apiStub;
   const saved = { ...budgetUi.state };
   const accountsBefore = budgetUi.state.accounts;
   let rate = 1.25;
@@ -3110,8 +3111,8 @@ test('#3819: loadMonth aktualisiert Konten und household_rate gemeinsam mit dem 
     budgetUi.state.budgetMode = 'household';
     budgetUi.state.accountFilterId = null;
     budgetUi.state.ledgerQuery = '';
-    globalThis.__apiStub = {
-      get: (url) => {
+    g.__apiStub = {
+      get: (/** @type {string} */ url) => {
         if (url.startsWith('/budget/accounts')) {
           return Promise.resolve({
             data: {
@@ -3136,7 +3137,7 @@ test('#3819: loadMonth aktualisiert Konten und household_rate gemeinsam mit dem 
   } finally {
     budgetUi.state.accounts = accountsBefore;
     Object.assign(budgetUi.state, saved);
-    globalThis.__apiStub = apiBefore;
+    g.__apiStub = apiBefore;
   }
 });
 
