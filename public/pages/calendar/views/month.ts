@@ -15,7 +15,7 @@ import { addDays, dayHeadingText, eventGlyphsHtml, isMonthSplit, isProviderCance
 import { eventLocalCalendarDisplayName, eventsOnDay } from '../filters-model.ts';
 import { bandClasses, bandContinuationHtml, bandSegments, bandSpokenWhen, multiDayPositionText } from '../bands.ts';
 import { monthShiftMarksHtml, navigateToWasteOccurrence, renderWasteChip, scheduleEntriesOnDay, scheduleEntryLabel, wasteOccurrencesOnDay } from '../overlays.ts';
-import { eventForChip, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
+import { eventForChip, holidayLabelHtml, holidayTitleText, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar, reloadForView } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
 import { getRowWeekNumber, switchToDayView, syncTodayButton, updateLabel } from '../period-title.ts';
@@ -389,8 +389,8 @@ export function renderMonthDay(date: string, inMonth: boolean, { selected = fals
   const taskShown = dayTasks.slice(0, Math.max(0, MONTH_DAY_MAX_CHIPS - holShown.length - evShown.length));
 
   const holHtml = holShown.map((h) => `
-    <div class="month-day__holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}">
-      <span>${esc(h.name)}</span>
+    <div class="month-day__holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">
+      ${holidayLabelHtml(h)}
     </div>
   `).join('');
 
@@ -428,7 +428,7 @@ export function renderMonthDay(date: string, inMonth: boolean, { selected = fals
   return `
     <div class="${classes}" data-date="${date}" data-total="${total}"
          role="gridcell" tabindex="${focusable ? '0' : '-1'}"${isToday ? ' aria-current="date"' : ''}${split ? ` aria-selected="${selected ? 'true' : 'false'}"` : ''}>
-      <span class="sr-only month-day__label">${esc(monthDayAriaLabel(date, labelTotal, evs, { tasks: dayTasks, others: [...dayHols.map((h) => h.name), ...daySchedule.map(scheduleEntryLabel)], isToday }))}</span>
+      <span class="sr-only month-day__label">${esc(monthDayAriaLabel(date, labelTotal, evs, { tasks: dayTasks, others: [...dayHols.map(holidayTitleText), ...daySchedule.map(scheduleEntryLabel)], isToday }))}</span>
       <div class="month-day__visual" aria-hidden="true">
       <div class="month-day__number">${new Date(date + 'T00:00:00').getDate()}</div>
       ${scheduleHtml}

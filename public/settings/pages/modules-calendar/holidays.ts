@@ -10,19 +10,26 @@ import { getLocale, t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.ts';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
+import { rowActionHtml } from '/utils/row-action.ts';
+import { USER_COLORS } from '/utils/color.ts';
+import { openModal } from '/components/modal.js';
 import { bindInstantSwitch, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
-import { savePreferences, type Preferences } from '/settings/preferences-cache.ts';
+import { savePreferences, type HolidayExtraRegion, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import {
+  MAX_HOLIDAY_EXTRA_REGIONS,
   applyHolidaySubdivisionSelection,
   countrySchoolHolidaysAvailable,
   ensureHolidayLayerSelection,
   groupLookupAfterSubdivisions,
+  hasHolidayRegion,
   holidayPlaceNeedsSync,
+  holidayRegionLabel,
   isHolidayCountryResolved,
   isHolidayValueResolved,
   localizeHolidayCountries,
+  pickNextHolidayRegionColor,
   resolveHolidayGroup,
   resolveHolidayLocation,
   runHolidayDiscovery,
@@ -132,6 +139,19 @@ export function holidaysSection(preferences: Preferences): Markup {
           <button type="button" class="btn btn--secondary btn--sm" id="holiday-sync-btn">
             <i data-lucide="refresh-cw" aria-hidden="true"></i>
             ${t('settings.holidaySyncBtn')}
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-card" id="holiday-extra-card">
+        <h3 class="settings-card__title">${t('settings.holidayExtraTitle')}</h3>
+        <p class="settings-card-description">${t('settings.holidayExtraDescription')}</p>
+        <div id="holiday-extra-list"></div>
+        <p class="form-hint" id="holiday-extra-hint" hidden></p>
+        <div class="settings-form-actions">
+          <button type="button" class="btn btn--secondary btn--sm" id="holiday-extra-add-btn" disabled>
+            <i data-lucide="plus" aria-hidden="true"></i>
+            ${t('settings.holidayExtraAddBtn')}
           </button>
         </div>
       </div>
@@ -444,6 +464,271 @@ async function syncHolidays(container: ParentNode) {
   return complete;
 }
 
+/** Opens the dialog to add an extra holiday region beside the primary one (#3786). */
+function openAddExtraRegionModal({
+  countriesData,
+  usedColors,
+  existingRegions,
+  onAdd,
+}: {
+  countriesData: HolidayEntry[];
+  usedColors: string[];
+  existingRegions: Array<{ country: string; subdivision: string | null; group: string | null }>;
+  onAdd: (candidate: HolidayExtraRegion) => Promise<boolean>;
+}) {
+  const defaultColor = pickNextHolidayRegionColor(usedColors, USER_COLORS);
+  const modalSubRequests = { latestRequestId: 0 };
+  const modalGroupRequests = { latestRequestId: 0 };
+
+  const handle = openModal({
+    title: t('settings.holidayExtraAddTitle'),
+    size: 'sm',
+    mount: (body: HTMLElement) => {
+      draw(body, html`
+        <form class="settings-form settings-form--compact" id="holiday-extra-form" novalidate>
+          <div class="row-carrier settings-group">
+            ${settingRowTemplate({
+              label: t('settings.holidayCountryLabel'), labelFor: 'holiday-extra-country',
+              control: html`<select class="form-input" id="holiday-extra-country">
+                <option value="">${t('settings.holidayCountryPlaceholder')}</option>
+                ${countriesData.map((entry) => html`<option value="${entry.isoCode}">${entry.name}</option>`)}
+              </select>`,
+            })}
+            ${settingRowTemplate({
+              label: t('settings.holidaySubdivisionLabel'), labelFor: 'holiday-extra-subdivision',
+              control: placeSelect({ id: 'holiday-extra-subdivision', none: t('settings.holidaySubdivisionNone') }),
+            })}
+            ${settingRowTemplate({
+              label: t('settings.holidayGroupLabel'), labelFor: 'holiday-extra-group',
+              id: 'holiday-extra-group-wrap', hidden: true,
+              control: placeSelect({ id: 'holiday-extra-group', none: t('settings.holidayGroupNone') }),
+            })}
+            ${settingRowTemplate({
+              label: t('settings.holidayExtraColorLabel'), labelId: 'holiday-extra-new-color-label', stacked: true,
+              control: foreign(colorPickerHtml({ id: 'holiday-extra-new-color', value: defaultColor, labelledBy: 'holiday-extra-new-color-label' })),
+            })}
+          </div>
+          <div id="holiday-extra-form-error" class="form-error" role="alert" hidden></div>
+          <div class="modal-panel__footer modal-panel__footer--plain">
+            <button type="button" class="btn btn--secondary" id="holiday-extra-cancel">${t('common.cancel')}</button>
+            <button type="submit" class="btn btn--primary" id="holiday-extra-submit">${t('settings.holidayExtraAddBtn')}</button>
+          </div>
+        </form>`);
+    },
+    onSave: (panel: HTMLElement, { signal }: { signal: AbortSignal }) => {
+      wireColorPicker(panel);
+      const modalForm = panel.querySelector<HTMLFormElement>('#holiday-extra-form');
+      const modalCountry = panel.querySelector<HTMLSelectElement>('#holiday-extra-country');
+      const modalSub = panel.querySelector<HTMLSelectElement>('#holiday-extra-subdivision');
+      const modalGroup = panel.querySelector<HTMLSelectElement>('#holiday-extra-group');
+      const modalGroupWrap = panel.querySelector<HTMLElement>('#holiday-extra-group-wrap');
+      const modalError = panel.querySelector<HTMLElement>('#holiday-extra-form-error');
+      const modalColor = panel.querySelector<HTMLInputElement>('#holiday-extra-new-color');
+      const cancelBtn = panel.querySelector<HTMLButtonElement>('#holiday-extra-cancel');
+      const submitBtn = panel.querySelector<HTMLButtonElement>('#holiday-extra-submit');
+
+      cancelBtn?.addEventListener('click', () => { void handle.close(); });
+
+      modalCountry?.addEventListener('change', async () => {
+        if (!modalCountry || !modalSub || !modalGroup || !modalGroupWrap || !modalError) return;
+        modalError.hidden = true;
+        const code = modalCountry.value;
+        clearGroupPicker(modalGroup, modalGroupWrap, modalGroupRequests);
+        const result = await runHolidayDiscovery(
+          () => loadSubdivisions(modalSub, modalCountry, code, '', modalSubRequests),
+          (err) => {
+            if (signal.aborted || !modalError) return;
+            modalError.textContent = loadErrorSentence(err) ?? t('common.errorGeneric');
+            modalError.hidden = false;
+          },
+        );
+        if (signal.aborted) return;
+        const lookup = groupLookupAfterSubdivisions({
+          discovery: result,
+          requestedCountry: code,
+          currentCountry: modalCountry.value,
+          subdivisionCount: modalSub.options.length - 1,
+          schoolHolidaysAvailable: countrySchoolHolidaysAvailable(countriesData, code),
+        });
+        if (lookup) {
+          await loadGroups(modalGroup, modalGroupWrap, code, modalSub.value, '', modalGroupRequests, lookup);
+        }
+      });
+
+      modalSub?.addEventListener('change', async () => {
+        if (!modalCountry || !modalSub || !modalGroup || !modalGroupWrap) return;
+        await loadGroups(modalGroup, modalGroupWrap, modalCountry.value, modalSub.value, '', modalGroupRequests);
+      });
+
+      modalForm?.addEventListener('submit', async (submitEvent) => {
+        submitEvent.preventDefault();
+        if (signal.aborted || !modalCountry || !modalError || !submitBtn) return;
+        modalError.hidden = true;
+        const country = modalCountry.value;
+        if (!country) {
+          modalError.textContent = t('settings.holidayCountryRequired');
+          modalError.hidden = false;
+          modalCountry.focus();
+          return;
+        }
+        const subdivision = modalSub?.value || null;
+        const group = modalGroupWrap && !modalGroupWrap.hidden && modalGroup?.value ? modalGroup.value : null;
+        const color = modalColor?.value || defaultColor;
+        const candidate: HolidayExtraRegion = { country, subdivision, group, color };
+        if (hasHolidayRegion(existingRegions, candidate)) {
+          modalError.textContent = t('settings.holidayExtraDuplicate');
+          modalError.hidden = false;
+          return;
+        }
+        submitBtn.disabled = true;
+        const ok = await onAdd(candidate);
+        if (signal.aborted) return;
+        submitBtn.disabled = false;
+        if (ok) void handle.close({ force: true });
+      });
+    },
+  });
+}
+
+/** Wires the additional-regions card below the primary holiday form (#3786). */
+function bindExtraRegions({
+  container,
+  preferences,
+  discoveryState,
+  getCountries,
+}: {
+  container: HTMLElement;
+  preferences: Preferences;
+  discoveryState: HolidayDiscoveryState;
+  getCountries: () => HolidayEntry[];
+}) {
+  let extraRegions: HolidayExtraRegion[] = Array.isArray(preferences.holiday_extra_regions)
+    ? preferences.holiday_extra_regions.map((r) => ({ ...r }))
+    : [];
+  let savingExtra = false;
+  const extraList = container.querySelector<HTMLElement>('#holiday-extra-list');
+  const extraHint = container.querySelector<HTMLElement>('#holiday-extra-hint');
+  const extraAddBtn = container.querySelector<HTMLButtonElement>('#holiday-extra-add-btn');
+
+  const updateControls = () => {
+    if (!extraAddBtn || !extraHint) return;
+    const hasPrimary = Boolean(discoveryState.persistedCountry);
+    const atLimit = extraRegions.length >= MAX_HOLIDAY_EXTRA_REGIONS;
+    const ready = getCountries().length > 0;
+    extraAddBtn.disabled = savingExtra || !ready || !hasPrimary || atLimit;
+    if (!hasPrimary) {
+      extraHint.textContent = t('settings.holidayExtraPrimaryRequired');
+      extraHint.hidden = false;
+    } else if (atLimit) {
+      extraHint.textContent = t('settings.holidayExtraLimit', { max: MAX_HOLIDAY_EXTRA_REGIONS });
+      extraHint.hidden = false;
+    } else {
+      extraHint.hidden = true;
+    }
+  };
+
+  const render = () => {
+    if (!extraList) return;
+    const countries = getCountries();
+    if (extraRegions.length === 0) {
+      draw(extraList, html`<p class="settings-card-description holiday-extra-empty">${t('settings.holidayExtraEmpty')}</p>`);
+    } else {
+      draw(extraList, html`<div class="row-carrier settings-group holiday-extra-list">${extraRegions.map((region, index) => {
+        const label = holidayRegionLabel(region, countries);
+        return html`<div class="settings-setting-row settings-setting-row--stacked holiday-extra-row" data-extra-index="${index}">
+          <div class="holiday-extra-row__head">
+            <span class="settings-setting-row__label" id="holiday-extra-color-${index}-label">${label}</span>
+            ${foreign(rowActionHtml({
+              icon: 'x',
+              label: t('settings.holidayExtraRemove', { region: label }),
+              attrs: { 'data-extra-remove': index, disabled: savingExtra },
+            }))}
+          </div>
+          <div class="settings-setting-row__control">
+            ${foreign(colorPickerHtml({
+              id: `holiday-extra-color-${index}`,
+              value: region.color,
+              label: t('settings.holidayExtraColorAria', { region: label }),
+            }))}
+          </div>
+        </div>`;
+      })}</div>`);
+      wireColorPicker(extraList);
+      if (window.lucide) window.lucide.createIcons({ el: extraList });
+    }
+    updateControls();
+  };
+
+  const persist = async (next: HolidayExtraRegion[], { syncAfter = false } = {}) => {
+    savingExtra = true;
+    render();
+    try {
+      await savePreferences({ holiday_extra_regions: next });
+      if (!container.isConnected) return false;
+      extraRegions = next;
+      showToast(t('settings.holidaySaved'), 'success');
+      if (syncAfter) {
+        try {
+          await syncHolidays(container);
+        } catch (error) {
+          showToast(errorSentence(error, 'settings.holidaySyncError'), 'danger');
+        }
+      }
+      return true;
+    } catch (error) {
+      if (container.isConnected) showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      return false;
+    } finally {
+      savingExtra = false;
+      if (container.isConnected) render();
+    }
+  };
+
+  extraList?.addEventListener('change', (event) => {
+    const input = (event.target as Element | null)?.closest<HTMLInputElement>('input[id^="holiday-extra-color-"]');
+    if (!input || savingExtra) return;
+    const index = Number(input.closest<HTMLElement>('[data-extra-index]')?.dataset.extraIndex);
+    if (!Number.isInteger(index) || !extraRegions[index]) return;
+    if (input.value.toUpperCase() === extraRegions[index].color.toUpperCase()) return;
+    void persist(extraRegions.map((r, i) => (i === index ? { ...r, color: input.value } : r)));
+  });
+
+  extraList?.addEventListener('click', async (event) => {
+    const btn = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-extra-remove]');
+    if (!btn || savingExtra) return;
+    const index = Number(btn.dataset.extraRemove);
+    if (!Number.isInteger(index) || !extraRegions[index]) return;
+    const next = extraRegions.filter((_, i) => i !== index);
+    await persist(next, { syncAfter: true });
+    if (!container.isConnected) return;
+    const focusTarget = extraList.querySelector<HTMLButtonElement>(`[data-extra-remove="${Math.min(index, next.length - 1)}"]`)
+      ?? extraAddBtn;
+    focusTarget?.focus();
+  });
+
+  extraAddBtn?.addEventListener('click', () => {
+    const countries = getCountries();
+    if (savingExtra || !countries.length || !discoveryState.persistedCountry) return;
+    if (extraRegions.length >= MAX_HOLIDAY_EXTRA_REGIONS) return;
+    openAddExtraRegionModal({
+      countriesData: countries,
+      usedColors: [
+        container.querySelector<HTMLInputElement>('#holiday-public-color')?.value ?? preferences.holiday_public_color ?? '',
+        container.querySelector<HTMLInputElement>('#holiday-school-color')?.value ?? preferences.holiday_school_color ?? '',
+        ...extraRegions.map((r) => r.color),
+      ],
+      existingRegions: [
+        { country: discoveryState.persistedCountry, subdivision: discoveryState.persistedSubdivision, group: discoveryState.persistedGroup },
+        ...extraRegions,
+      ],
+      onAdd: (candidate) => (savingExtra ? Promise.resolve(false) : persist([...extraRegions, candidate], { syncAfter: true })),
+    });
+  });
+
+  render();
+  return { render };
+}
+
 export async function bindHolidays(container: HTMLElement, preferences: Preferences) {
   const nodes = holidayNodes(container);
   const {
@@ -575,6 +860,8 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
   // Gruppe und Farben bleiben im Formular - sie haengen aneinander.
   bindHolidayLayerSwitches({ showPublic, showSchool, publicColorGroup, schoolColorGroup, onSchoolRevert: updateSyncState });
 
+  const extra = bindExtraRegions({ container, preferences, discoveryState, getCountries: () => countriesData });
+
   /** Speichert das ganze Formular und merkt sich den Ort als gespeichert. Sagt, ob dessen Termine noch fehlen. */
   const saveHolidays = async () => {
     const data = holidayPreferenceData(container, discoveryState);
@@ -583,6 +870,7 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
     discoveryState.persistedCountry = data.holiday_country;
     discoveryState.persistedSubdivision = data.holiday_subdivision;
     discoveryState.persistedGroup = data.holiday_group;
+    extra.render();
     return needsSync;
   };
 
@@ -655,4 +943,5 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
     nodes, preferences, discoveryState, countriesData, subdivisionRequests, groupRequests, showDiscoveryError,
   });
   updateSyncState();
+  extra.render();
 }

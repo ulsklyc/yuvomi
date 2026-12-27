@@ -25,7 +25,7 @@ import { emptyPatternState } from './patterns.ts';
 import { planningNeedsShiftTypes, emptyPlanningNeedsTypesState } from './planning.ts';
 import type { ScheduleEntry } from '../types.ts';
 
-type OverviewHoliday = { start_date: string; end_date: string; color?: string | null; name?: string | null };
+type OverviewHoliday = { start_date: string; end_date: string; color?: string | null; name?: string | null; region?: string | null };
 type OverviewPerson = { id: number | string; display_name: string; color: string | null; avatar_data: string | null };
 type OverviewLane = { userId: number; laneIndex: number; entries: ScheduleEntry[] };
 type OverviewDay = { dateKey: string; lanes: OverviewLane[] };
@@ -276,7 +276,7 @@ export function renderOverview(): Markup {
   const heads = lanesByDay.map(({ dateKey, lanes }) => {
     const date = parseLocalDateKey(dateKey);
     const holidays = overviewHolidaysOnDay(dateKey)
-      .map((h) => html`<div class="schedule-overview__holiday" style="--holi-color:${h.color}" title="${h.name}"><span>${h.name}</span></div>`);
+      .map((h) => html`<div class="schedule-overview__holiday" style="--holi-color:${h.color}" title="${h.region ? `${h.name} (${h.region})` : h.name}"><span>${h.region ? `${h.region} · ${h.name}` : h.name}</span></div>`);
     // Der Tageskopf fuehrt in den Tag, wie im Kalender - nur in der Woche.
     const attrs = scheduleMod.overview.viewMode === 'week'
       ? { role: 'button', tabindex: '0', 'data-action': 'overview-open-day', 'data-date': dateKey, 'aria-label': t('calendar.monthOpenDay', { date: dateText(dateKey) }) }

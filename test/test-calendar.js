@@ -7922,6 +7922,18 @@ test('#2878: CSS - die Bandschicht beginnt hinter der KW-Spalte, der letzte Tag 
   assert(/border-inline-end:\s*var/.test(body('.month-view--weeknums .month-day:nth-child(7)')), 'vorletzter Tag');
 });
 
+test('#3786: holiday labels stay unchanged for a single region and show the region code when multiple are configured', async () => {
+  const { holidayLabelHtml, holidayTitleText } = await import('../public/pages/calendar/day-items.ts');
+  const single = { id: 1, type: /** @type {const} */ ('public'), start_date: '2026-12-25', end_date: '2026-12-25', name: 'Christmas', color: '#FF3B30' };
+  const multi = { ...single, region: 'DE-NW', color: '#0066CC' };
+  const xss = { ...single, name: '<img src=x>', region: '<b>AT</b>' };
+  assert(holidayTitleText(single) === 'Christmas', 'single title unchanged');
+  assert(holidayLabelHtml(single) === '<span>Christmas</span>', 'single markup unchanged');
+  assert(holidayTitleText(multi) === 'Christmas (DE-NW)', 'multi title names region');
+  assert(holidayLabelHtml(multi) === '<span class="cal-holiday__region">DE-NW</span><span>Christmas</span>', 'multi markup puts code before name');
+  assert(!holidayLabelHtml(xss).includes('<img') && !holidayLabelHtml(xss).includes('<b>'), 'escapes name and region');
+});
+
 // --------------------------------------------------------
 // Ergebnis
 // --------------------------------------------------------

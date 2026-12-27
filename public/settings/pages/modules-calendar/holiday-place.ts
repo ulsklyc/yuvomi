@@ -240,3 +240,37 @@ export function groupLookupAfterSubdivisions({
   if (!discovery.ok || discovery.value === null) return null;
   return { countryLevel: subdivisionCount === 0 && schoolHolidaysAvailable !== false };
 }
+
+export const MAX_HOLIDAY_EXTRA_REGIONS = 9;
+
+export type HolidayRegionRef = {
+  country: string;
+  subdivision?: string | null;
+  group?: string | null;
+};
+
+/** Unique identity key for deduplicating configured holiday regions. */
+export function holidayRegionKey(region: HolidayRegionRef): string {
+  return `${region.country}|${region.subdivision || ''}|${region.group || ''}`;
+}
+
+/** True when candidate matches an existing holiday region. */
+export function hasHolidayRegion(regions: HolidayRegionRef[], candidate: HolidayRegionRef): boolean {
+  const key = holidayRegionKey(candidate);
+  return regions.some((r) => holidayRegionKey(r) === key);
+}
+
+/** Picks the first palette colour not already in use, wrapping to the first entry. */
+export function pickNextHolidayRegionColor(usedColors: string[], palette: string[]): string {
+  const used = new Set(usedColors.filter(Boolean).map((c) => c.toUpperCase()));
+  return palette.find((c) => !used.has(c.toUpperCase())) ?? palette[0];
+}
+
+/** Short display label for a stored holiday region using localized country names when loaded. */
+export function holidayRegionLabel(region: HolidayRegionRef, countries: HolidayEntry[] = []): string {
+  const countryName = countries.find((c) => c.isoCode === region.country)?.name ?? region.country;
+  const parts = [countryName];
+  if (region.subdivision) parts.push(region.subdivision);
+  if (region.group) parts.push(region.group);
+  return parts.join(' · ');
+}

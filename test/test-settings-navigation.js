@@ -48,6 +48,10 @@ import {
   ensureHolidayLayerSelection,
   isHolidayCountryResolved,
   groupLookupAfterSubdivisions,
+  hasHolidayRegion,
+  holidayRegionKey,
+  holidayRegionLabel,
+  pickNextHolidayRegionColor,
   resolveHolidayGroup,
   resolveHolidayLocation,
   runHolidayDiscovery,
@@ -1510,6 +1514,29 @@ test('holiday sync enables public holidays when every layer is disabled', () => 
     showPublic: false,
     showSchool: true,
   });
+});
+
+test('#3786: extra holiday region helpers deduplicate, label and pick unused colours', () => {
+  assert.equal(holidayRegionKey({ country: 'DE', subdivision: 'DE-BY', group: null }), 'DE|DE-BY|');
+  assert.equal(holidayRegionKey({ country: 'BE', subdivision: null, group: 'BE-FR' }), 'BE||BE-FR');
+  assert.equal(hasHolidayRegion(
+    [{ country: 'DE', subdivision: 'DE-BY', group: null }],
+    { country: 'DE', subdivision: 'DE-BY', group: null },
+  ), true);
+  assert.equal(hasHolidayRegion(
+    [{ country: 'DE', subdivision: 'DE-BY', group: null }],
+    { country: 'DE', subdivision: 'DE-NW', group: null },
+  ), false);
+  assert.equal(hasHolidayRegion(
+    [{ country: 'BE', subdivision: null, group: 'BE-FR' }],
+    { country: 'BE', subdivision: null, group: 'BE-NL' },
+  ), false);
+  assert.equal(pickNextHolidayRegionColor(['#ff3b30', '#34c759'], ['#FF3B30', '#34C759', '#0066CC']), '#0066CC');
+  assert.equal(pickNextHolidayRegionColor(['#FF3B30', '#34C759'], ['#FF3B30', '#34C759']), '#FF3B30');
+  const countries = [{ isoCode: 'DE', name: 'Deutschland' }, { isoCode: 'AT', name: 'Österreich' }];
+  assert.equal(holidayRegionLabel({ country: 'DE', subdivision: 'DE-BY', group: null }, countries), 'Deutschland · DE-BY');
+  assert.equal(holidayRegionLabel({ country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-VS' }, countries), 'CH · CH-BE · CH-BE-VS');
+  assert.equal(holidayRegionLabel({ country: 'AT', subdivision: null, group: null }, countries), 'Österreich');
 });
 
 test('#965: school holidays are available unless the country entry says otherwise', () => {

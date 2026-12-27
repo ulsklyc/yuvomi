@@ -17,7 +17,7 @@ import { addDays, dayHeadingText, eventGlyphsHtml, startOfWeekOf, timeToMinutes 
 import { agendaSegmentKind, showsPerson } from '../filters-model.ts';
 import { eventTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderWasteChip, scheduleBlockTimeRange, scheduleHasTimes, scheduleIsFullDayShift, scheduleOwnerName } from '../overlays.ts';
-import { dayGroup, eventForChip, occurrenceAttr, renderTaskChip } from '../day-items.ts';
+import { dayGroup, eventForChip, holidayLabelHtml, holidayTitleText, occurrenceAttr, renderTaskChip } from '../day-items.ts';
 import type { DayGroup } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventModal } from '../event-form.ts';
@@ -113,7 +113,7 @@ function linesFor(column: Column, { date, events, tasks, schedule }: DayGroup): 
 /** What belongs to the household and not to a person: holidays, birthdays, waste collections. */
 function acrossHtml({ date, holidays, waste, events }: DayGroup): string {
   return [
-    ...holidays.map((h) => `<div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}"><span>${esc(h.name)}</span></div>`),
+    ...holidays.map((h) => `<div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">${holidayLabelHtml(h)}</div>`),
     ...events.filter((ev) => ev.birthday_name).map((ev) => eventLine(ev, date).html()),
     ...waste.map((occ) => renderWasteChip(occ, { interactive: true })),
   ].join('');

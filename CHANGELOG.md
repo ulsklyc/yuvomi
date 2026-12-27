@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
+  add up to nine additional countries, subdivisions or school-holiday groups beside the existing
+  primary region, each with its own color. Overlapping days keep each region separate with its
+  color and short region code; households with one region see no change.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

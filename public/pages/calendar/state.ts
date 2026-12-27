@@ -128,6 +128,8 @@ export interface CalendarHoliday {
   end_date: string;
   name: string;
   color: string;
+  /** Short region code, sent only when more than one holiday region is configured. */
+  region?: string;
 }
 
 /** A custom field of a shift type; shown in the overlay when `show_in_overlay` is set. */

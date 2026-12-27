@@ -1739,6 +1739,7 @@ test('module-specific settings leaves only reference their owned preferences and
         'holiday_show_school',
         'holiday_public_color',
         'holiday_school_color',
+        'holiday_extra_regions',
         'holiday_last_sync',
       ],
     },
