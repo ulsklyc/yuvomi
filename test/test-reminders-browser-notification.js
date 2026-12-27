@@ -80,6 +80,30 @@ async function lastTapWins({ tapPush, tapToast, navigated }) {
 }
 
 /**
+ * An ordinary navigation overtaking a reminder tap keeps the reminder (#3863).
+ * @param {{ tapToast: () => void, dismissed: number[] }} app
+ */
+async function overtakenByOrdinaryNavigation({ tapToast, dismissed }) {
+  const { navigate } = window.yuvomi;
+  const beforePath = globalThis.location.pathname;
+  /** @type {() => void} */
+  let finishReminder = () => {};
+  window.yuvomi.navigate = () => new Promise((resolve) => {
+    finishReminder = () => resolve(undefined);
+  });
+  const dismissedBefore = dismissed.length;
+  globalThis.location.pathname = '/tasks';
+  tapToast();
+  await settle();
+  globalThis.location.pathname = '/budget';
+  finishReminder();
+  await settle();
+  assert.equal(dismissed.length, dismissedBefore, 'reminder must stay when another navigation took over');
+  globalThis.location.pathname = beforePath;
+  window.yuvomi.navigate = navigate;
+}
+
+/**
  * A page that asks before it is left (utils/leave-guard.ts) gets its answer from the user only.
  * @param {{ tapPush: (url: unknown) => unknown, navigated: string[] }} app
  */
@@ -287,6 +311,7 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     await otherMessagesDoNothing({ tapPush, navigated });
     await lastTapWins({ tapPush, tapToast: eventAction.listeners.click, navigated });
     assert.equal(dismissed.length, 2, 'the overtaken page counts as not seen, its reminder stays');
+    await overtakenByOrdinaryNavigation({ tapToast: eventAction.listeners.click, dismissed });
     await onlyTheUserLeavesThePage({ tapPush, navigated });
     Object.assign(globalThis, { __closeModal: async () => !keepsForm });
 
