@@ -254,8 +254,9 @@ export function openHistoryEntry(id: number | string, trigger: HTMLElement | nul
  * aus der Spalte selbst, sie zeigt sie schon.
  *
  * `quietDraw`: nobody asked for this load (#2994). It gets the drawing as a function
- * and decides whether it happens; a failed load then changes nothing on screen.
- * @returns whether the history was drawn from a fresh answer
+ * and decides whether it happens; a failed load, or a copy out of the offline cache,
+ * then changes nothing on screen, neither the rows nor the numbers above them.
+ * @returns whether what stands there now came fresh from the server
  */
 export async function loadHistory(container: HTMLElement, { append = false, afterWrite = false, quiet = false, beforeRender = null, quietDraw = null }: { append?: boolean; afterWrite?: boolean; quiet?: boolean; beforeRender?: (() => boolean) | null; quietDraw?: ((draw: () => void) => void) | null } = {}): Promise<boolean> {
   // Ein zweiter Aufruf, waehrend einer laeuft, WARTET auf den ersten und faehrt
@@ -278,14 +279,17 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
   // The feed does not wait for them (#3841): what comes later is drawn in place.
   let drawn = false;
   let failed = false;
+  let statsAsked: Promise<boolean> | null = null;
   if (!append) {
-    void loadStats().then((current) => {
+    statsAsked = loadStats({ keepOnFailure: !!quietDraw }).then(({ current, ok }) => {
       const listEl = container.querySelector<HTMLElement>('#task-list');
       if (current && drawn && listEl && state.viewMode === 'history') redrawStats(listEl);
+      return ok;
     });
   }
   try {
-    const res = await api.get(`/tasks/completions?${params}`);
+    const { data: res, fromCache } = await api.getWithSource(`/tasks/completions?${params}`);
+    if (quietDraw && fromCache) throw new Error('offline copy');
     state.history.entries = append ? [...state.history.entries, ...(res.data ?? [])] : (res.data ?? []);
     state.history.hasMore = !!res.has_more;
     state.history.cursor = res.next_cursor ?? null;
@@ -306,5 +310,6 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
     const draw = () => { renderHistory(container, { afterWrite, quiet }); drawn = true; };
     if (!quietDraw) { if (wanted) draw(); } else if (wanted && !failed) quietDraw(draw);
   }
+  if (quietDraw && !await statsAsked) return false;
   return drawn && !failed;
 }

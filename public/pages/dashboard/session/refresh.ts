@@ -11,6 +11,8 @@ import { expandIn } from '/utils/collapse.ts';
 import { loadWallPeople } from '../wall/tick-off.ts';
 
 export function installRefresh(ses: OverviewSession): void {
+  /** The day whose "today" and "tomorrow" are on screen. */
+  let drawnDay = householdToday();
   // Was der neue Stand nicht mehr nennt, klappt aus, bevor die Flaeche ohne
   // es neu entsteht (utils/list-motion.ts: collapseRow VOR dem Neuzeichnen).
   // Nachgeladen, nicht im Startgraphen: gebraucht wird es erst nach einem
@@ -47,7 +49,14 @@ export function installRefresh(ses: OverviewSession): void {
       ]);
       if (ses.signal.aborted) return;
       // The service worker's copy is older than what is on screen, or the same (#3936).
-      if (fromCache) return false;
+      // Only a new day still needs a redraw: "today" and "tomorrow" move on without the server.
+      if (fromCache) {
+        if (drawnDay !== requestDay && !interrupted()) {
+          drawnDay = requestDay;
+          ses.rebuildDashboard(ses.widgetConfig);
+        }
+        return false;
+      }
       localizeEventLists(fresh);
       if (wallPeople) ses.wallPeople = wallPeople;
       // DIE EIGENEN SLICES WERDEN NEU GEHOLT, NICHT WEITERGEREICHT. /dashboard
@@ -95,8 +104,10 @@ export function installRefresh(ses: OverviewSession): void {
       // ein im Blatt angelegter Countdown bringt sie mit (Review zu #2314).
       setCountdownAvailability(ses.data?.countdowns);
       ses.markLoaded(requestDay);
+      const sameDay = drawnDay === requestDay;
+      drawnDay = requestDay;
       ses.rememberOverview();
-      if (unchanged) return;
+      if (unchanged && sameDay) return;
       const scrollTop = ses.container.querySelector('#dashboard-shell')?.closest?.('.app-content')?.scrollTop ?? null;
       await ses.closeLeavingRows(ses.widgetConfig);
       // Waehrenddessen verlassen oder ins Anpassen gewechselt: dort hat der

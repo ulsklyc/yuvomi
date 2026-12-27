@@ -904,6 +904,9 @@ test('the live refresh brings the list of own calendars too, and a failure keeps
     answer = () => { throw Object.assign(new Error('500'), { status: 500 }); };
     await assert.rejects(reload(), 'asked again later');
     assert.deepEqual(names(), ['Yuvomi', 'School']);
+    answer = () => ({ data: { data: fresh }, fromCache: true });
+    await assert.rejects(reload(), /offline copy/, 'an old copy of the list is no new state');
+    assert.deepEqual(names(), ['Yuvomi', 'School']);
     answer = () => { throw Object.assign(new Error('403'), { status: 403 }); };
     assert.equal(await reload(), true, 'without access to the list the events still come');
     assert.deepEqual(names(), ['Yuvomi', 'School']);

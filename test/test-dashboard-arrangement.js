@@ -447,6 +447,26 @@ test('an overview from the offline cache is not taken for the new state, and the
   });
 });
 
+test('without the server a new day is drawn once from what is there, and still asked for (#3936)', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 28, 23, 50) });
+  const shown = { path: 'what is on screen' };
+  let drawn = 0;
+  await withHeldAnswers([calendarTile()], { data: shown, rebuildDashboard: () => { drawn += 1; } }, async (ses, held) => {
+    const offline = async () => {
+      const refresh = ses.refreshDashboardData({ onlyIfChanged: true });
+      await settle();
+      held.at(-1)?.answer(true);
+      assert.equal(await refresh, false);
+      return drawn;
+    };
+    assert.equal(await offline(), 0, 'the same day: nothing to draw');
+    t.mock.timers.setTime(new Date(2026, 11, 29, 0, 10).getTime());
+    assert.equal(await offline(), 1, 'today and tomorrow moved on');
+    assert.equal(ses.data, shown);
+    assert.equal(await offline(), 1, 'once');
+  });
+});
+
 test('of two filter changes the later one stays, whichever answer comes last (#3717)', async () => {
   await withHeldAnswers([calendarTile()], {}, async (ses, held) => {
     const first = ses.persistWidgetConfig([calendarTile({ scope: 'mine' })]);

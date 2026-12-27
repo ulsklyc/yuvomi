@@ -51,7 +51,7 @@ export async function keepPlace(root: HTMLElement, draw: () => unknown): Promise
   const scrolled = (el: Element) => el.scrollTop !== 0 || el.scrollLeft !== 0;
   // At 0 as well, where there is something to scroll: a day read from midnight stays
   // there although the view scrolls to its own hour on every redraw (#3937).
-  const scrolls = (el: Element) => scrolled(el) || el.scrollHeight > el.clientHeight;
+  const scrolls = (el: Element) => scrolled(el) || el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
   const inner = [root, ...root.querySelectorAll('*')].filter(scrolls)
     .map((el) => ({ path: el === root ? null : pathOf(el, root), top: el.scrollTop, left: el.scrollLeft }));
   const around = outer.filter(scrolled).map((el) => ({ el, top: el.scrollTop, left: el.scrollLeft }));
