@@ -90,6 +90,7 @@ const { buildResetRoutes } = await import('../server/auth.js');
 const { passwordResetService } = await import('../server/services/password-reset.js');
 const { createPushService } = await import('../server/services/push.js');
 const { processDueNotifications } = await import('../server/services/notifications.js');
+const { syncAllPreventionReminders } = await import('../server/services/prevention-reminders.js');
 const { memberEmail } = await import('../server/services/member-email.js');
 const { generateSecret, hashRecoveryCode } = await import('../server/utils/totp.js');
 
@@ -1048,25 +1049,32 @@ test('Betreuung: wird die betreute Person geloescht, geht die geerbte Erinnerung
   const typeId = db.prepare(`
     INSERT INTO health_prevention_types (name, kind, default_interval_months, icon) VALUES ('Impfung Waise', 'vaccination', 12, 'syringe')
   `).run().lastInsertRowid;
-  const recordId = db.prepare(`
+  const record = (/** @type {number} */ userId) => db.prepare(`
     INSERT INTO health_prevention_records (user_id, type_id, given_on, visibility, created_by) VALUES (?, ?, '2025-07-01', 'private', ?)
-  `).run(kid.id, typeId, kid.id).lastInsertRowid;
-  const insert = db.prepare(`
-    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, assigned_from)
-    VALUES ('health_prevention_due', ?, '2026-06-01T09:00:00', ?, ?) RETURNING id
-  `);
-  insert.get(recordId, kid.id, null);
-  const inherited = insert.get(recordId, carer.id, kid.id).id;
-  // Eine eigene Zeile der Betreuung, die mit dem Kind nichts zu tun hat.
-  const own = insert.get(recordId + 100000, carer.id, null).id;
+  `).run(userId, typeId, userId).lastInsertRowid;
+  const kidRecord = record(kid.id);
+  // Eine eigene Vorsorge der Betreuung, die mit dem Kind nichts zu tun hat.
+  const ownRecord = record(carer.id);
+  assert.equal((await admin('PUT', `/health/caregivers/${kid.id}`, { caregiver_ids: [carer.id] })).status, 200);
+  db.prepare("INSERT INTO sync_config (key, value) VALUES (?, '1')").run(`health_prevention_notify_caregivers:user:${kid.id}`);
+  // Die Zeilen legt derselbe Lauf an, den der Server 10 s nach dem Start und
+  // dann jede Minute macht. Von Hand eingefuegte ohne Datensatz raeumte er weg,
+  // sobald er zwischen Anlegen und Pruefen fiel (#3716).
+  syncAllPreventionReminders(db);
+  const rows = () => db.prepare(`
+    SELECT entity_id, assigned_from FROM reminders
+    WHERE entity_type = 'health_prevention_due' AND created_by = ? ORDER BY entity_id
+  `).all(carer.id).map((/** @type {any} */ r) => ({ ...r }));
+  const own = { entity_id: ownRecord, assigned_from: null };
+  assert.deepEqual(rows(), [{ entity_id: kidRecord, assigned_from: kid.id }, own]);
 
   const r = await remove(kid);
   assert.equal(r.body.outcome, 'deleted');
   // ON DELETE SET NULL machte aus der geerbten Zeile sonst eine scheinbar
   // selbst gesetzte (assigned_from leer), die auf einen geloeschten Datensatz zeigt.
-  assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(inherited), undefined, 'die geerbte Zeile ist weg');
-  assert.ok(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(own), 'die eigene Zeile der Betreuung bleibt');
-  db.prepare('DELETE FROM reminders WHERE id = ?').run(own);
+  assert.deepEqual(rows(), [own], 'die geerbte Zeile ist weg, die eigene der Betreuung bleibt');
+  syncAllPreventionReminders(db);
+  assert.deepEqual(rows(), [own], 'auch nach dem naechsten Lauf');
 });
 
 // --------------------------------------------------------------------------
