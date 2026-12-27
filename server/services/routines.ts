@@ -90,7 +90,8 @@ const RING_FIRST_MS = 5 * 60 * 1000;
  * A reminder of the passed turn that has just come due and is not sent yet.
  * "At the due time" without a time is 23:59:59: the turn passes one second
  * later, and moving it on then would take the reminder away before it ever
- * rang - on every turn. The next notification run (once a minute) sends it and
+ * rang - on every turn. The same holds for a reminder of a checklist item, which
+ * moves along (#3813). The next notification run (once a minute) sends it and
  * notes it as sent, also without any push target; the limit is for the cases
  * where that note never comes.
  */
@@ -98,10 +99,11 @@ function waitsToRing(d: Database, taskId: number, now: Date): boolean {
   const at = remindAtUtcSql('remind_at');
   return Boolean(d.prepare(`
     SELECT 1 FROM reminders
-     WHERE entity_type = 'task' AND entity_id = ? AND dismissed = 0 AND pushed_at IS NULL
+     WHERE entity_type = 'task' AND entity_id IN (SELECT id FROM tasks WHERE id = ? OR parent_task_id = ?)
+       AND dismissed = 0 AND pushed_at IS NULL
        AND ${at} <= ? AND ${at} > ?
      LIMIT 1
-  `).get(taskId, remindAtCompareKey(now), remindAtCompareKey(new Date(now.getTime() - RING_FIRST_MS))));
+  `).get(taskId, taskId, remindAtCompareKey(now), remindAtCompareKey(new Date(now.getTime() - RING_FIRST_MS))));
 }
 
 /**
@@ -142,8 +144,7 @@ export function moveRoutinesOn(d: Database, today: string = todayKey(d), now: Da
         .run(next, later(task.start_date), task.id, task.due_date);
       if (!changes) return false;
       syncTaskCompletion(d, task.id, task.status, 'open', null);
-      carryChecklist(d, task.id, later);
-      carryReminders(d, task.id, days, today, now);
+      for (const id of [task.id, ...carryChecklist(d, task.id, later)]) carryReminders(d, id, days, today, now);
       return true;
     });
     if (took) moved += 1;
@@ -151,8 +152,8 @@ export function moveRoutinesOn(d: Database, today: string = todayKey(d), now: Da
   return moved;
 }
 
-/** A new turn starts with an unticked checklist, like a spawned follow-up. */
-function carryChecklist(d: Database, taskId: number, later: (date: string | null) => string | null): void {
+/** A new turn starts with an unticked checklist, like a spawned follow-up. Returns its items. */
+function carryChecklist(d: Database, taskId: number, later: (date: string | null) => string | null): number[] {
   const subtasks = d.prepare('SELECT id, status, start_date, due_date FROM tasks WHERE parent_task_id = ?')
     .all(taskId) as { id: number; status: string; start_date: string | null; due_date: string | null }[];
   for (const sub of subtasks) {
@@ -161,6 +162,7 @@ function carryChecklist(d: Database, taskId: number, later: (date: string | null
     syncTaskCompletion(d, sub.id, sub.status, 'open', null);
     if (sub.status === 'done') releaseTaskEarnings(d, sub.id);
   }
+  return subtasks.map((sub) => sub.id);
 }
 
 /**
