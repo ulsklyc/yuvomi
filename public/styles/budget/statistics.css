@@ -3,9 +3,8 @@
 /* --------------------------------------------------------
  * Statistik-Tab (Task 10)
  * -------------------------------------------------------- */
-/* .budget-stats__range* und __stepper/__period sind entfallen: die Auflösung
- * läuft über .segmented (aus genau dieser Leiste extrahiert), der
- * Zeitraum über den geteilten Kopf-Stepper des Moduls. */
+/* Zeitraum und Aufloesung stehen im geteilten Kopf des Moduls: die Aufloesung
+ * ist ein Menue am Wert des Steppers (`statsRangeMenu`, budget/shell/nav.ts). */
 .budget-stats__trend { height:auto; display:block; }
 /* Die Breite gehoert `svg.chart` (panel.css, calc(100% - var(--chart-inset))):
  * ein `width:100%` hier gewaenne aus `@layer pages` und naehme der Y-Achse ihr Polster. */
