@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withPantry, batchRow, productRow } from './pantry-harness.js';
-import { settle } from './overview-harness/stage.js';
+import { settle, until } from './overview-harness/stage.js';
 import { sheet, elementOf, hasState, token, at, PHONE, DESKTOP } from './css-cascade.js';
 
 /** Zwei Chargen Milch an zwei Orten (3 l, Minimum 6) und Dosen Bohnen mit einer Charge. */
@@ -443,8 +443,7 @@ test('#3339/9: liest ein Schritt zuerst den Bestand, zeichnet die Liste neu und 
     try {
       before.focus();
       await page.tap('.pantry-row[data-id="3"] [data-action="increase"]');
-      await settle(40);
-      assert.notEqual(plus(), before, 'die Liste ist neu gezeichnet');
+      await until(() => plus() !== before && !page.door.intents.has(3), 'die neu gezeichnete Liste und das Ende des Schritts');
       assert.equal(page.doc.activeElement, plus());
     } finally {
       page.door.setQuantityDebounceMsForTest(null);
@@ -477,8 +476,7 @@ for (const { was, quantity } of [
       try {
         drawn.focus();
         await page.tap('.pantry-row[data-id="1"] [data-action="increase"]');
-        await settle(40);
-        assert.notEqual(plus(), drawn, 'die Liste ist neu gezeichnet');
+        await until(() => plus() !== drawn && !page.door.intents.has(1), 'die neu gezeichnete Liste und das Ende des Schritts');
         assert.deepEqual(rowIds(page), before, 'keine Zeile rutscht unter den Finger');
         assert.equal(page.doc.activeElement, plus());
         page.door.renderList();
