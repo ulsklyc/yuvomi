@@ -9,7 +9,7 @@ import { eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.ts
 import { timeSpanText } from '/utils/date-format.ts';
 import { calState, state } from './state.ts';
 import { EVENT_COLORS, UNASSIGNED, colorToSave, pickerColors, readOnly, sameColor } from './constants.ts';
-import { attachmentUrls, calendarReminderIconHtml, calendarRepeatIconHtml, dayDeepLinkDate, deepLinkTargetDate, defaultCalendarViewFromState, eventGlyphsHtml, findDeepLinkedOccurrence, getMonthRange, getRangeForView, getWeekRange, hasAttachment, monthDayTapAction, monthGridSpan, monthStepCursor, neighborCursor, newEventDate, newEventDefaultDate, normalizeCalendarView, openDeepLink, periodArrowLabels, periodStepOf, validDateParam } from './dates.ts';
+import { attachmentUrls, calendarReminderIconHtml, calendarRepeatIconHtml, dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, setSavedCalendarView, defaultCalendarViewFromState, eventGlyphsHtml, findDeepLinkedOccurrence, getMonthRange, getRangeForView, getWeekRange, hasAttachment, monthDayTapAction, monthGridSpan, monthStepCursor, neighborCursor, newEventDate, newEventDefaultDate, normalizeCalendarView, openDeepLink, periodArrowLabels, periodStepOf, validDateParam } from './dates.ts';
 import { activeFilterCount, agendaSegmentKind, calendarSources, eventEndDate, eventLocalCalendarDisplayName, eventSourceKey, eventsOnDay, isAllDayLike, isMultiDayEvent, isVisibleLayer, localCalendarDisplayName, passesPersonFilters, passesSourceFilter, sidebarShown, wasteEnabled } from './filters-model.ts';
 import { chronological, clickedTime, eventTimeText, layoutOverlaps } from './time-text.ts';
 import { bandSegments, bandSpokenWhen, isBandEvent, multiDayPosition, multiDayPositionText, spokenDateSpan } from './bands.ts';
@@ -25,7 +25,7 @@ import { saveEvent } from './event-save.ts';
 import { deleteEvent, deleteSingleOccurrence, deleteThisAndFollowing, requestDeleteEvent } from './event-delete.ts';
 import { buildEventModalContent, eventAdvancedTopics, hasCurrentAttachment, openEventModal, wireEventForm, wireVisibilityWarning } from './event-form.ts';
 import { agendaEventAriaLabel, attachmentNode, eventBlockAttrs, eventDetailHead, eventMapUrl, eventWhenRelative, eventWhenText, reminderSummary, remindersShownInDetail, renderAgendaEvent, renderEventDetail, unbreakable } from './detail.ts';
-import { fitPeriodLabel, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
+import { fitPeriodLabel, getRowWeekNumber, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
 import { addMonthsClamped, monthGridKeyTarget, monthRovingDate } from './views/month-keys.ts';
 import { agendaDayHeadHtml, eventForAgendaMdId, renderAgendaView } from './views/agenda.ts';
 import { closeCalendarSearch } from './search.ts';
@@ -35,6 +35,7 @@ import { monthCollapseStep, monthListHtml, renderMonthList } from './views/month
 import { monthBandsHtml, monthDayAriaLabel, monthDayClasses, monthViewClasses, renderMonthDay, renderMonthView } from './views/month.ts';
 import { renderWeekView } from './views/week.ts';
 import { renderDayEvent, renderDayView } from './views/day.ts';
+import { renderPeopleView } from './views/people.ts';
 import { CAL_SWIPE_AXIS, _neighborData, alignPeriodGhost, buildPeriodGhost, periodSpan, prefetchNeighbors, stepFromSwipe } from './views/period-swipe.ts';
 import type { NeighborPeriod } from './views/period-swipe.ts';
 import { loadUpNext, miniMonthHtml, miniMonthWanted, sidebarFiltersHtml, upNextEvents, upNextHtml, upNextNeedsLoad } from './sidebar.ts';
@@ -60,6 +61,7 @@ export const __test = {
   periodTitleParts, scheduleStatusHtml, openScheduleWarnings,
   // R17 Schritt 8: der Fokus nach der Suche, wenn ihr Knopf gefaltet ist.
   closeSearchForTest(container: HTMLElement) { calState._container = container; calState.searchActive = true; closeCalendarSearch({ restoreView: false }); },
+  setSearchActiveForTest(active: boolean) { calState.searchActive = active; },
   // #1504: der Wechsel ueber die Telefonschwelle, gemessen am echten Renderer.
   onPhoneQueryChange,
   setContainerForTest(container: HTMLElement) { calState._container = container; },
@@ -93,7 +95,6 @@ export const __test = {
   attachmentNode,
   fetchWindow,
   getWeekRange,
-  getRangeForView,
   resolveEventColor,
   isVisibleLayer,
   normalizeCalendarView,
@@ -178,6 +179,10 @@ export const __test = {
   scheduleBandLanes,
   renderWeekView,
   renderDayView,
+  renderPeopleView,
+  defaultCalendarView,
+  setSavedCalendarView,
+  getRangeForView,
   wasteEnabled,
   wasteOccurrencesOnDay,
   renderWasteChip,
@@ -226,4 +231,6 @@ export const __test = {
   renderAgendaEvent,
   scheduleTimeLabel,
   restoreLayers,
+  // #2878: die Kalenderwoche einer Zeile - Monat und Wochentitel.
+  getRowWeekNumber,
 };
