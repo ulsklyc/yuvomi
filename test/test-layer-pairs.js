@@ -242,3 +242,8 @@ test("#3704: today's birthday that is selected in the split view shows the selec
 test('meals: the suggestions of the dialog are opaque like a menu (#1507)', () => {
   shows('meals', '<div class="meal-modal__autocomplete"></div>', '.meal-modal__autocomplete', [], 'background-color', 'var(--color-surface)');
 });
+
+test('settings: a section title starts on the line of the content it heads (#1772)', () => {
+  const title = '<section class="settings-section"><h2 class="settings-section__title">T</h2></section>';
+  shows('settings', title, 'h2', [], 'margin', '0 0 var(--space-3)', PHONE);
+});
