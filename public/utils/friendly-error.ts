@@ -367,6 +367,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Die Aufgabe, an die eine neue Teilaufgabe sollte, ist inzwischen weg; ein
   // Kommentar, der geaendert oder geloescht werden sollte, ebenso (#1909).
   ['tasks_parent_not_found', 'tasks.errorParentGone'],
+  ['task_template_not_found', 'tasks.errorTemplateGone'],
+  ['task_template_too_large', 'tasks.errorTemplateTooLarge'],
   ['tasks_comment_not_found', 'tasks.errorCommentGone'],
   // Routinen (#1713): das Formular bietet den Schalter dort gar nicht an; eine
   // zweite Ansicht, die hinterherhinkt, kann die Absage trotzdem bekommen.
@@ -731,6 +733,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'pantry_location_not_found',
   'tasks_task_not_found',
   'tasks_parent_not_found',
+  'task_template_not_found',
   'tasks_comment_not_found',
   'schedule_shift_type_not_found',
   'schedule_custom_field_not_found',
