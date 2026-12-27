@@ -10,7 +10,7 @@ import { reportFieldError, reportFieldErrors } from '/components/form-feedback.t
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, isDateInputValid, parseTimeInput } from '/i18n.js';
 import { isEndBeforeStart } from '/shared/date.ts';
-import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEditCalendarOccurrence, followingMeansWholeSeries, isLocalRecurringSeries, requestCalendarOccurrenceMutation, requiresWholeSeriesConfirmation, shiftEndForStart, shiftSeriesStart } from '/utils/recurrence-scope.ts';
+import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEditCalendarOccurrence, followingMeansWholeSeries, isLocalRecurringSeries, requestCalendarOccurrenceMutation, requiresWholeSeriesConfirmation, shiftSeriesEnd, shiftSeriesStart } from '/utils/recurrence-scope.ts';
 import { eventIconName } from '/utils/event-icon.ts';
 import { refresh as refreshReminders } from '/reminders.ts';
 import { naiveUtc } from '/utils/reminder-offset.ts';
@@ -23,7 +23,7 @@ import type { CalendarEvent } from './state.ts';
 import { colorToSave, mayChangeEvent, readOnly } from './constants.ts';
 import { readFileAsDataUrl } from './dates.ts';
 import { includesSeries, loadLocalCalendars, reloadCalendarEventsOnly } from './data.ts';
-import { eventEndFromForm, eventStartFromForm, eventTimesUntouched, keepsStoredInstant, occurrenceReminderOffsets, reminderList, reminderRowFromReminder, reminderRowsFromForm, reminderRowsUnchanged, reminderTimesFromRows } from './reminders.ts';
+import { eventEndFromForm, eventStartFromForm, eventTimeBaselines, eventTimesUntouched, keepsStoredInstant, occurrenceReminderOffsets, reminderList, reminderRowFromReminder, reminderRowsFromForm, reminderRowsUnchanged, reminderTimesFromRows } from './reminders.ts';
 import type { CalendarReminder, ReminderEvent } from './reminders.ts';
 import { givesIcloudRemovalUp, populateLocalCalendarSelect, storedSyncTarget, syncLocalCalendarUploadHint, wantsIcloudRemoval } from './sync-targets.ts';
 import { calendarSaveErrorMessage, confirmCalendarOverrideOrphans, confirmLocalWholeSeriesEdit, eventFormChanged, eventGone, hostedHere, notifyAwayChanged, recurringScopeChoice, reloadEventsAfterGone, seriesEndConflict } from './series-scope.ts';
@@ -410,7 +410,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
           const master  = (await api.get(target.path)).data;
           const allDay  = !!body.all_day;
           const newStart = shiftSeriesStart(master.start_datetime, event!.start_datetime, start_datetime, allDay, rrule.recurrence_rule, master.recurrence_rule, master.tzid);
-          const newEnd   = shiftEndForStart(newStart, start_datetime, end_datetime, allDay);
+          const newEnd   = shiftSeriesEnd(newStart, eventTimeBaselines.get(overlay), { allDay, start: start_datetime, end: end_datetime }, master);
           seriesBody = { ...body, start_datetime: newStart, end_datetime: newEnd };
           savePath = target.path;
           reminderBaseStart = newStart;
