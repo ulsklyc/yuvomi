@@ -474,6 +474,7 @@ test('kein sichtbarer Titel wiederholt den gewaehlten Eintrag oder einen Namen s
   // UNSICHTBAR wiederholen ist erlaubt: die Ueberschrift haelt die Gliederung zwischen h1 und h3.
   // `.day-rail`: die Spalte neben dem Kalender heisst wie die Ansicht, die sie im Kleinen zeigt - kein Kopf unter der Leiste.
   // `.recipe-sidebar`: die Rezeptspalte neben dem Wochenplan steht im Koerper und traegt den Namen ihres Inhalts.
+  // `.filter-sheet__heading`: das Filterblatt liegt ueber der Seite; seine Gruppe „Personen" heisst wie die Ansicht (#1062).
   const TITLE = 'h1, h2, h3, .page-toolbar__title, .panel-head__title, .list-header__name';
   const BAR = '[role="tab"], .sub-tab, .list-tab';
   const label = (/** @type {any} */ el) => el.textContent.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -488,7 +489,7 @@ test('kein sichtbarer Titel wiederholt den gewaehlten Eintrag oder einen Namen s
     const css = typeCss(sheet);
     const env = within(css, base);
     for (const title of root.querySelectorAll(TITLE)) {
-      if (!names.has(label(title)) || title.closest(`${BAR}, .sr-only, [hidden], .day-rail, .recipe-sidebar`) || css.value(title, 'display', { env }) === 'none') continue;
+      if (!names.has(label(title)) || title.closest(`${BAR}, .sr-only, [hidden], .day-rail, .recipe-sidebar, .filter-sheet__heading`) || css.value(title, 'display', { env }) === 'none') continue;
       twice.push(`${page}/${state}: „${label(title)}" steht in der Leiste und in ${nameOf(title)}`);
     }
   }
