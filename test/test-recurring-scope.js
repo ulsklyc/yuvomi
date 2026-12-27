@@ -273,14 +273,14 @@ test('seriesSpan: an untouched length is the one of the series, for every stored
   try {
     for (const serverZone of ['UTC', 'Europe/Berlin']) for (const [day, next] of [['2026-10-24', '2026-10-25'], ['2027-03-27', '2027-03-28']]) {
       process.env.TZ = serverZone;
-      for (const [start_datetime, end_datetime, tzid] of [
+      for (const [start_datetime, end_datetime, tzid] of /** @type {[string, string, string | null][]} */ ([
         ['2026-09-12T23:00', '2026-09-13T07:00', null],
         ['2026-09-12T21:00:00Z', '2026-09-13T05:00:00Z', 'Europe/Berlin'],
         ['2026-09-12T21:00:00Z', '2026-09-13T05:00:00Z', null],
-      ]) {
+      ])) {
         const master = { id: 1, start_datetime, end_datetime, tzid, recurrence_rule: 'FREQ=WEEKLY' };
-        const [night] = expandRecurringEvents([master], day, next, null, { householdZone: 'Europe/Berlin' })
-          .filter((/** @type {any} */ e) => wallInZone(e.start_datetime, null).startsWith(day));
+        const [night] = /** @type {any[]} */ (expandRecurringEvents(/** @type {any} */ ([master]), day, next, null, { householdZone: 'Europe/Berlin' }))
+          .filter((e) => wallInZone(e.start_datetime, null).startsWith(day));
         const shown = { allDay: false, start: wallInZone(night.start_datetime, null), end: wallInZone(night.end_datetime, null) };
         shownEnds.add(shown.end.slice(11));
         const name = `${serverZone}, ${start_datetime}, ${tzid}, ${day}`;
