@@ -1891,6 +1891,7 @@
         "netWorth": "Kekayaan bersih",
         "netWorthApproxNote": "Dikonversi dengan kurs per {{date}}",
         "netWorthPerCurrencyNote": "Tanpa kurs - total per mata uang",
+        "missingRateNote": "Tidak dihitung karena kurs tidak tersedia: {{amounts}}",
         "addAccount": "Tambah akun",
         "accountsEmptyTitle": "Belum ada akun",
         "accountsEmptyDescription": "Tambahkan akun seperti giro atau tabungan untuk melacak saldo Anda.",

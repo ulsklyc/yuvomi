@@ -2135,6 +2135,7 @@
         "netWorth": "صافي الثروة",
         "netWorthApproxNote": "محوّل بأسعار صرف بتاريخ {{date}}",
         "netWorthPerCurrencyNote": "بلا سعر صرف - المجموع لكل عملة",
+        "missingRateNote": "غير مُدرج لعدم وجود سعر صرف: {{amounts}}",
         "addAccount": "إضافة حساب",
         "accountsEmptyTitle": "لا توجد حسابات بعد",
         "accountsEmptyDescription": "أضف حسابات مثل الجاري أو التوفير لتتبع أرصدتك.",

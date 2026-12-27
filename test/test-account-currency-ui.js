@@ -192,3 +192,43 @@ test('Filter: die Vergleichszeile unter einer Karte steht in derselben Waehrung'
   assert.ok(trend.includes(currencySymbol('USD')), trend);
   assert.ok(!trend.includes(currencySymbol('EUR')));
 });
+
+// --------------------------------------------------------------------------
+// Sums over accounts in several currencies (#3785)
+// --------------------------------------------------------------------------
+
+const RATED = ACCOUNTS.map((a) => (a.id === 2 ? { ...a, household_rate: 0.006 } : a.id === 3 ? { ...a, household_rate: null } : a));
+const booking = (/** @type {number} */ id, /** @type {number} */ account_id, /** @type {number} */ amount, extra = {}) => ({
+  id, account_id, amount, title: `B${id}`, category: 'food', subcategory: '', date: '2026-06-03', ...extra,
+});
+
+test('Tage, Unterkategorien, Filterzeile: umgerechnet, ohne Kurs in eigener Waehrung daneben', () => {
+  withState({ accounts: RATED }, () => {
+    const rows = [booking(1, 1, -500), booking(2, 2, -20000)];
+    assert.equal(budgetUi.sumText(rows, 'total'), formatMoney(620, 'EUR'));
+    assert.equal(budgetUi.sumText([...rows, booking(3, 3, -40)], 'total'), `${formatMoney(620, 'EUR')} · ${formatMoney(40, 'USD')}`);
+    assert.equal(budgetUi.sumText([booking(3, 3, -40)], 'total'), formatMoney(40, 'USD'), 'kein 0 € davor');
+    assert.equal(budgetUi.sumText([], 'total'), formatMoney(0, 'EUR'));
+  });
+  withState({ accounts: RATED, accountFilterId: 2 }, () => {
+    assert.equal(budgetUi.sumText([booking(2, 2, -20000)], 'total'), formatMoney(20000, 'JPY'), 'im Kontofilter die Kontowaehrung');
+  });
+});
+
+test('Loeschen rechnet eine Buchung mit dem Betrag heraus, mit dem sie in der Bilanz steht', () => {
+  withState({ accounts: RATED }, () => {
+    const summary = { month: '2026-06', income: 0, expenses: -620, balance: -620, byCategory: [{ category: 'food', income: 0, expenses: -620, total: -620 }] };
+    assert.equal(budgetUi.summaryWith(summary, [booking(2, 2, -20000)], -1).expenses, -500);
+    assert.equal(budgetUi.summaryWith(summary, [booking(3, 3, -40)], -1).expenses, -620, 'ohne Kurs stand sie nie darin');
+  });
+});
+
+test('Der Hinweis nennt das Kursdatum und jeden Betrag ohne Kurs', async () => {
+  const { conversionText } = await import('../public/utils/budget-conversion.ts');
+  const { formatSignedAmount } = await import('../public/utils/money.ts');
+  assert.equal(conversionText(undefined), '');
+  assert.match(conversionText({ approx: true, rates_at: '2026-10-01T06:00:00Z', unconverted: [] }), /netWorthApproxNote/);
+  const text = conversionText({ approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] });
+  assert.match(text, /^budget\.missingRateNote/);
+  assert.ok(text.includes(formatSignedAmount(-20000, { role: 'flow', currency: 'JPY' }).text), text);
+});

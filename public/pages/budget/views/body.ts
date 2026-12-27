@@ -27,6 +27,7 @@ import { writeTabToUrl, tabCaps, TAB_CAPS } from '../tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS } from '../read-only.ts';
 import { categoryLabel, expenseCategories, categoryColors, getMonthName } from '../categories.ts';
 import { viewCurrency, accountName } from '../accounts.ts';
+import { conversionText } from '/utils/budget-conversion.ts';
 import { setHtml, formatAmount, isForecastMonth, amountByRole, transferSummary } from '../format.ts';
 import { responsibleFilterLabel, toggleResponsibleFilter } from '../responsible.ts';
 import { watchAsideFit } from '../shell/fit.ts';
@@ -129,6 +130,11 @@ export function renderBody() {
        </p>`
     : nothing;
 
+  // Summed over accounts in other currencies: at which rates, and what is missing (#3785).
+  const conversion = conversionText(s.conversion);
+  const conversionNote = conversion
+    ? html`<p class="budget-conversion-note">${conversion}</p>` : nothing;
+
   // „Nur Ausgaben" (#504): Einnahmen- und Saldo-Karte entfallen ganz, die Ausgaben-
   // Karte trägt die Zeile allein. Wer ausschließlich Ausgaben erfasst, sieht so keinen
   // (neutralen) Saldo und keine Dauer-Null bei den Einnahmen. Liste, Diagramm und
@@ -202,6 +208,7 @@ export function renderBody() {
     </div>
     ${transferSummary(s)}
     </div>
+    ${conversionNote}
     ${pendingNote}
 
     <!-- Kategorie-Balken -->

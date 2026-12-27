@@ -2140,3 +2140,10 @@ test('Budget-Kachel: eine eigene Kategorie steht mit ihrem Namen, eine eingebaut
   const gone = markupOf(renderBudgetWidget({ ...amounts, topExpenses: [{ ...own, categoryName: null }] }, 'EUR', '1x1'));
   assert.match(gone, /hund_katze/, 'ohne Namen bleibt der Schluessel');
 });
+
+test('Budget-Kachel (#3785): was ohne Wechselkurs in keiner Summe steht, nennt sie selbst', () => {
+  const data = { income: 0, expenses: 500, balance: -500, entryCount: 2 };
+  assert.doesNotMatch(markupOf(renderBudgetWidget(data, 'EUR')), /budget-widget__conversion/);
+  const conversion = { approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] };
+  assert.match(markupOf(renderBudgetWidget({ ...data, conversion }, 'EUR')), /budget-widget__conversion">[^<]*missingRateNote/);
+});

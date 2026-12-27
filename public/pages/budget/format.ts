@@ -12,7 +12,7 @@ import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
-import { viewCurrency } from './accounts.ts';
+import { viewCurrency, summableAmount } from './accounts.ts';
 import type { BudgetEntry, BudgetLoan, BudgetSummary } from './types.ts';
 
 interface CategorySummaryRow {
@@ -221,8 +221,8 @@ export function summaryWith(summary: BudgetSummary | null, entries: BudgetEntry[
     pending: summary.pending ? { ...summary.pending } : summary.pending,
   };
   for (const e of entries) {
-    const amount = Number(e?.amount);
-    if (!Number.isFinite(amount) || e.transfer_entry_id) continue;
+    if (!Number.isFinite(Number(e?.amount)) || e.transfer_entry_id) continue;
+    const amount = summableAmount(e) ?? 0; // without a rate it is in no total (#3785)
     if (summary.month && monthOfDay(String(e.date ?? '')) !== summary.month) continue;
     const income = amount > 0 ? amount : 0;
     const expenses = amount < 0 ? amount : 0;

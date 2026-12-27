@@ -5,7 +5,7 @@ const log = createLogger('SubscriptionRates');
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const FIXER_ENDPOINT = 'https://data.fixer.io/api/latest';
 
-/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers (Spalten gelesen, Zeilen ungetypt) */
+/** @param {any} db - die Verbindung des Aufrufers (Spalten gelesen, Zeilen ungetypt) */
 function cachedRates(db, baseCurrency, currencies) {
   const rows = db.prepare(`
     SELECT quote_currency, rate, fetched_at
@@ -23,7 +23,7 @@ function cachedRates(db, baseCurrency, currencies) {
   };
 }
 
-/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers; geschrieben in withTx(db, ...) */
+/** @param {any} db - die Verbindung des Aufrufers; geschrieben in withTx(db, ...) */
 async function fetchFixerRates(db, baseCurrency, currencies) {
   const accessKey = process.env.FIXER_API_KEY?.trim();
   if (!accessKey) return null;
@@ -64,7 +64,7 @@ async function fetchFixerRates(db, baseCurrency, currencies) {
   return { rates: converted, fetchedAt, source: 'fixer' };
 }
 
-/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers */
+/** @param {any} db - die Verbindung des Aufrufers */
 async function getRates(db, baseCurrency, currencies, { refresh = false } = {}) {
   const unique = [...new Set(currencies.filter((currency) => currency !== baseCurrency))];
   const cached = cachedRates(db, baseCurrency, unique);
@@ -87,7 +87,7 @@ async function getRates(db, baseCurrency, currencies, { refresh = false } = {}) 
  * je Basis die Kurse ihrer Gegenwaehrungen (1 quote = rate base); eine Zeile in
  * der Gegenrichtung gilt umgekehrt.
  *
- * @param {ReturnType<typeof import('../db.js').get>} db  die Verbindung des Aufrufers
+ * @param {any} db  die Verbindung des Aufrufers
  */
 function cachedRateInfo(db, from, to) {
   if (from === to) return { rate: 1, fetchedAt: null };
@@ -103,7 +103,7 @@ function cachedRateInfo(db, from, to) {
 
 /**
  * Nur der Kurs aus cachedRateInfo(), oder null.
- * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {any} db
  */
 function cachedRate(db, from, to) {
   return cachedRateInfo(db, from, to)?.rate ?? null;

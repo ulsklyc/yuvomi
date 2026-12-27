@@ -19,6 +19,8 @@ import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { optionalAttr } from './attrs.ts';
 import { trendTemplate, monthOfDay } from './format.ts';
+import { conversionText } from '/utils/budget-conversion.ts';
+import type { BudgetConversion } from '/utils/budget-conversion.ts';
 
 interface ChartGeo {
   readonly W: number;
@@ -54,6 +56,7 @@ interface StatsData {
   series: StatsSeriesPoint[];
   byCategory: StatsCategory[];
   comparison?: StatsComparison | null;
+  conversion?: BudgetConversion;
   plans?: Record<string, number | string> | null;
 }
 
@@ -230,7 +233,7 @@ function renderBodyContent(body: HTMLElement): void {
     return;
   }
   const d = view.data;
-  if (!d || (d.totals.income === 0 && d.totals.expenses === 0 && !d.series.some((s) => s.income || s.expenses))) {
+  if (!d || (!d.conversion && d.totals.income === 0 && d.totals.expenses === 0 && !d.series.some((s) => s.income || s.expenses))) {
     body.replaceChildren();
     // EIN LEERZUSTAND MIT HANDLUNG (Critique R17): „Keine Daten im Zeitraum"
     // endete in einer Sackgasse - der Reiter hat keinen Anlege-Knopf im Kopf.
@@ -274,6 +277,7 @@ function renderBodyContent(body: HTMLElement): void {
         * rechts), die Balken nehmen darunter die ganze Bahn; einspaltig steht
         * der Ring zwischen Verlauf und Balken. Keine leere Leiste, kein
         * Anheften. */ nothing}
+    ${d.conversion ? html`<p class="budget-conversion-note">${conversionText(d.conversion)}</p>` : nothing}
     <div class="budget-stats__grid">
       <div id="budget-stats-trend" class="budget-stats__main"></div>
       <div id="budget-stats-donut" class="budget-stats__aside"></div>

@@ -1441,3 +1441,23 @@ test('Nach Tagen (#1889): beim Loeschen kennt die Zeile ihren Tag - mit der letz
     assert.deepEqual(dayGroups(page).map((d) => d.day), ['2026-10-14', '2026-10-05'], 'der leere Tag ist weg');
   });
 });
+
+// --------------------------------------------------------
+// Totals over accounts in several currencies (#3785)
+// --------------------------------------------------------
+
+const JPY_MISSING = { approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] };
+const noteOf = (/** @type {any} */ page) => [...page.container.querySelectorAll('.budget-conversion-note')].map((n) => String(n.textContent).trim());
+
+test('Fremdwaehrung (#3785): Uebersicht, Statistik und Plan sagen, was in ihren Summen fehlt', async () => {
+  const entries = [entryRow({ id: 301, title: 'Miete', amount: -500, category: 'housing', date: '2026-10-05' })];
+  await withBudget({ entries }, async (page) => assert.deepEqual(noteOf(page), [], 'ohne Fremdwaehrung kein Hinweis'));
+  const summary = { month: '2026-10', income: 0, expenses: -500, balance: -500, transfers: 0, pending: { count: 0, income: 0, expenses: 0 },
+    byCategory: [{ category: 'housing', income: 0, expenses: -500, total: -500 }], conversion: JPY_MISSING };
+  await withBudget({ entries, answers: { '/budget/summary': { data: summary } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
+  });
+  await withBudget({ tab: 'plan', answers: { '/budget/plans': { data: { plans: [], savings: null, isCurrentMonth: true, conversion: JPY_MISSING } } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
+  });
+});

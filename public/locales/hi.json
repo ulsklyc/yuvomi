@@ -1873,6 +1873,7 @@
         "netWorth": "निवल संपत्ति",
         "netWorthApproxNote": "{{date}} की दरों पर परिवर्तित",
         "netWorthPerCurrencyNote": "विनिमय दर नहीं - हर मुद्रा का अलग योग",
+        "missingRateNote": "विनिमय दर न होने से शामिल नहीं: {{amounts}}",
         "addAccount": "खाता जोड़ें",
         "accountsEmptyTitle": "अभी कोई खाता नहीं",
         "accountsEmptyDescription": "शेष राशि ट्रैक करने के लिए चालू या बचत जैसे खाते जोड़ें।",

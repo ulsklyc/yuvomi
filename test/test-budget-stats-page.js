@@ -112,6 +112,14 @@ test('Am Telefon stehen alle drei Abschnitte der Statistik: das Einklappen gehoe
   });
 });
 
+test('Nur Betraege ohne Kurs (#3785): die Statistik nennt sie, statt den Zeitraum leer zu nennen', async () => {
+  const conversion = { approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] };
+  const leer = statsOf({ from: '2026-10-01', to: '2026-10-31', series: month('2026-10', {}), byCategory: [] });
+  await withStats({ '2026-10': { ...leer, conversion }, '2026-09': SEPTEMBER }, async (page) => {
+    assert.match(text($$(page, '.budget-conversion-note')[0]), /^budget\.missingRateNote/);
+  });
+});
+
 // --------------------------------------------------------
 // Verlauf: Textalternative, Achse im Bild, Ablesen ohne Zeigegeraet
 // --------------------------------------------------------
