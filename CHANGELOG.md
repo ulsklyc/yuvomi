@@ -150,6 +150,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrow keys keep your choice in a task comment's @mention list** (#3713). Pressing Arrow Down or
   Arrow Up moved the highlighted name, but releasing the key snapped it back to the first match, so
   Enter always inserted that one instead of the one you had chosen.
+- **Uploading a new event to a CalDAV calendar keeps the calendar's stored colour** (#3942). Previously the upload cleared the stored colour until the next sync run.
 - **The overview keeps the arrangement and head band that were just saved** (#3701). After saving,
   resetting, undoing or publishing the household default, leaving the overview and coming back within
   a minute drew the arrangement from before that save, and the next save wrote it over the new one.
