@@ -229,7 +229,7 @@
 ["paths /api/v1/calendar/caldav/accounts/{id}/calendars","28d5c1a5f7e62a699a44c59d3f015d447b66feb080f34b93ab0d7407b2a33a86"],
 ["paths /api/v1/calendar/caldav/sync","b662dd47c09f61dea54c1dcb35d53efa26f63faf225eed3ad13572304537bcf9"],
 ["paths /api/v1/calendar/caldav/status","3e5f4757fb23dab910a7fe50da9ddb9b1d47dc4be7ee4b25e9a3dc7d49ec0aaf"],
-["paths /api/v1/calendar/caldav/accounts/{id}/reminder-lists","eeaf458f525ecaa9d6140f94c4e3d98141715e485b9dd295401245e11bf7ee3d"],
+["paths /api/v1/calendar/caldav/accounts/{id}/reminder-lists","bf9d264a80c7c1da0e7197c5aa4ce68aa8a9eb8d3e8f4c056d052730b33ab8a7"],
 ["paths /api/v1/calendar/caldav/reminders/sync","6e9d73109ae18ecbcef09cf65f0ca30e12c883a0e6437429f1d79e805eefd0a3"],
 ["paths /api/v1/calendar/caldav/reminders/status","8172b6992d2deece7532eab88318980348497a9c1c911a783f077b8cb4bf96bd"],
 ["paths /api/v1/calendar/outlook/auth","c7331c166c62760167f714cc543c516ef5d2e3a7e562433a821e8dbefc0e15bd"],

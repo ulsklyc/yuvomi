@@ -94,6 +94,13 @@ function expire(id) {
 // --------------------------------------------------------
 // API-Tokens
 // --------------------------------------------------------
+
+// Vor dem ersten test(): ein await danach ueberlebt den Server (#3217).
+const restoreDom = installMiniDom();
+miniDomTakesLitNodes({ MiniElement, MiniText });
+test.after(restoreDom);
+const page = await import('../public/settings/pages/admin-api.ts');
+
 test('ein AKTIVES Token wird nicht entfernt: 409 mit Grund, die Zeile bleibt, das Token gilt weiter', async () => {
   const { id, token } = await mint('Lebt noch');
   const res = await admin('POST', `/auth/api-tokens/${id}/remove`, {});
@@ -304,10 +311,6 @@ test('der Katalog nennt beide Routen mit ihrer Absage, und DELETE bleibt der Wid
 // --------------------------------------------------------
 // Oberflaeche: API-Zugang
 // --------------------------------------------------------
-const restoreDom = installMiniDom();
-miniDomTakesLitNodes({ MiniElement, MiniText });
-test.after(restoreDom);
-const page = await import('../public/settings/pages/admin-api.ts');
 
 const NOW = Date.parse('2026-10-06T12:00:00Z');
 const TOKENS = [
