@@ -171,8 +171,13 @@ export function loadLinkedEntries(itemId, viewer) {
 /**
  * Vorzeichenbehaftete Summe ueber die (bereits gebucht/sichtbar gefilterten) Verknuepfungen,
  * in the household currency; `conversion` as in the budget totals, or null.
+ * @param {any[]} links
  */
 export function computeTotal(links) {
+  // The list asks this per item: accounts and rates are read only where a booking needs them.
+  if (!links.some((link) => link.currency)) {
+    return { total: Math.round(links.reduce((sum, link) => sum + link.amount, 0) * 100) / 100, conversion: null };
+  }
   const { expenses: total, conversion } = householdAmounts(db.get()).convertRows(
     links.map((link) => ({ account_id: link.account_id ?? null, amount: link.amount })));
   return { total, conversion };
