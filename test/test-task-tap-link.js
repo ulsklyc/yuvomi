@@ -113,6 +113,22 @@ test('a chain from before the series id is followed through recurrence_origin_id
   assert.equal(link.body.data.path, `/tasks?tap=${first.id}`);
 });
 
+test('a chain from before the series id keeps its link when its first occurrences are deleted', async () => {
+  const first = await daily();
+  await done(first.id);
+  const second = (await tap(first.id)).body.data.task_id;
+  await done(second);
+  const third = (await tap(first.id)).body.data.task_id;
+  db.prepare('UPDATE tasks SET recurrence_series_id = NULL WHERE id IN (?, ?)').run(second, third);
+
+  for (const gone of [first.id, second]) {
+    assert.equal((await call('DELETE', `/${gone}`)).status, 200);
+    assert.deepEqual([(await tap(first.id)).body.data?.task_id, gone], [third, gone], 'the printed link still finds the open occurrence');
+    const link = await call('GET', `/${third}/tap-link?origin=http://x.test`);
+    assert.equal(link.body.data.path, `/tasks?tap=${first.id}`, 'and a new print shows the same address');
+  }
+});
+
 test('a series with no open occurrence left says done; an archived task says archived', async () => {
   const series = await create({ is_recurring: true, recurrence_rule: 'FREQ=DAILY;UNTIL=20300101', due_date: '2030-01-01' });
   await done(series.id);

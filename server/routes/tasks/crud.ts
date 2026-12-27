@@ -7,7 +7,7 @@ import { normalizeVisibility } from '../../authorize/index.ts';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { documentViewer } from '../../services/document-links.js';
-import { syncTaskRewards } from '../../services/rewards.js';
+import { keepSeriesOfSuccessors, syncTaskRewards } from '../../services/rewards.js';
 import {
   nextRotationEntry,
   setRotation,
@@ -1099,6 +1099,7 @@ export function registerTaskDeleteRoute(router: any) {
       detachSubtasks(db.get(), victim, hidden);
       const doomed = [victim, ...seen].filter((row: any) => row.external_source === 'caldav');
       const count = doomed.reduce((n: number, row: any) => n + (queueTodoDeletion('tasks', row) ? 1 : 0), 0);
+      keepSeriesOfSuccessors(db.get(), victim);
       db.get().prepare('DELETE FROM tasks WHERE id = ?').run(victim.id);
       return count;
     });

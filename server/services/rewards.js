@@ -274,6 +274,27 @@ export function seriesOfTask(d, task) {
   return task.recurrence_series_id ?? seriesRootOf(d, task.id);
 }
 
+/**
+ * Writes the series id onto the later occurrences of a task that is about to be
+ * deleted, where they have none (chains from before v230). They find their series
+ * through recurrence_origin_id only, and ON DELETE SET NULL cuts that: the limit
+ * of points and a printed tap link (#1712) would start over with another id.
+ * Call it in the transaction of the DELETE.
+ * @param {import('../authorize/index.ts').Database} d
+ * @param {{ id: number, recurrence_series_id: number|null }} task
+ */
+export function keepSeriesOfSuccessors(d, task) {
+  d.prepare(`
+    WITH RECURSIVE later(id) AS (
+      SELECT id FROM tasks WHERE recurrence_origin_id = @id
+      UNION
+      SELECT n.id FROM tasks n JOIN later l ON n.recurrence_origin_id = l.id
+    )
+    UPDATE tasks SET recurrence_series_id = @series
+     WHERE recurrence_series_id IS NULL AND id IN (SELECT id FROM later)
+  `).run({ id: task.id, series: seriesOfTask(d, task) });
+}
+
 /*
  * Spaetabzug bei Erledigung (Late-Completion-Decay, Haushalt opt-in): pro
  * Ueberfaelligkeitstag einen Punkt weniger, mindestens bleibt 1 - eine
