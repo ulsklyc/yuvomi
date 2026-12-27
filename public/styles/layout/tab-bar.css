@@ -15,11 +15,11 @@
    *
    * UEBER DEM INHALT, NICHT DARUNTER (Kopfregel mobil). Als Flex-Kind
    * naehme die Leiste dem Scrollport ihre Zone ab, und die Kapsel waere Glas
-   * ueber leerem Grund (A1 P1-3, A8). Aus dem Fluss genommen reicht `.app-content` bis zur Unterkante, die Kapsel schwebt ueber dem,
-   * was darunter scrollt, und `--nav-tail` (oben bei den Summanden) haelt das
+   * ueber leerem Grund (A1 P1-3, A8). Aus dem Fluss genommen reicht
+   * `.app-content` bis zur Unterkante, die Kapsel schwebt ueber dem, was
+   * darunter scrollt, und `--nav-tail` (oben bei den Summanden) haelt das
    * Seitenende ueber ihr. FAB, Toasts und Mehr-Blatt rechnen mit
-   * `--nav-bottom-height` ab dem Viewport-Bottom.
-   * Guard: test:mobile-chrome.
+   * `--nav-bottom-height` ab dem Viewport-Bottom. Guard: test:mobile-chrome.
    *
    * Liquid Glass: die Bar selbst ist eine transparente Zone; das
    * Glas-Material trägt die schwebende Kapsel .nav-bottom__items. Der
