@@ -70,6 +70,8 @@ export interface CalendarEvent {
   icloud_removal_pending?: boolean;
   icloud_removal_refused?: boolean;
   subscription_id?: number | null;
+  /** 0: only the owner of the subscription sees the event, whatever `visibility` says. */
+  subscription_shared?: 0 | 1 | null;
   calendar_ref_id?: number | null;
   source_calendar_ref_id?: number | null;
   source_calendar_name?: string | null;

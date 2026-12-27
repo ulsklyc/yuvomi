@@ -2,10 +2,12 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
+import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
 import { openModal, closeModal, captureModalContext } from '/components/modal.js';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.ts';
@@ -17,6 +19,8 @@ import { renderTabs } from '../views/tabs.ts';
 import { renderListContent } from '../views/list.ts';
 import { loadLists, loadItems } from '../data.ts';
 import { reportError } from '../errors.ts';
+
+type PreviewItem = { name: string; quantity: string | null; outcome: 'added' | 'updated' | 'skipped' };
 
 export function openMealPlanImport(container: HTMLElement) {
   if (!state.activeListId) return;
@@ -36,6 +40,7 @@ export function openMealPlanImport(container: HTMLElement) {
           <yuvomi-datepicker type="date" id="shopping-import-to" value="${defaultTo}"></yuvomi-datepicker>
         </div>
         <p class="form-hint" id="shopping-import-preview" role="status" aria-live="polite"></p>
+        <div id="shopping-import-items"></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button type="button" class="btn btn--secondary" id="shopping-import-cancel">${t('common.cancel')}</button>
           <!-- IMMER BEDIENBAR (R24, Dialogregel „primary-disabled"): bis R24 startete
@@ -59,6 +64,32 @@ export function openMealPlanImport(container: HTMLElement) {
       // Vorschau vor dem Import (Audit A1-22): dieselbe Route rechnet mit
       // preview:true nur, statt zu schreiben - der Dialog sagt, was passiert.
       const previewEl = panel.querySelector('#shopping-import-preview');
+      // Je Name, nicht je Zeile, und mit dem Schluessel, nach dem der Server
+      // weglaesst: was hier abgewaehlt ist, bleibt es auch, wenn der Zeitraum
+      // sich aendert (#3792).
+      const leftOut = new Map<string, string>();
+      let previewRun = 0;
+      let listDrawn = false;
+      let noneChosen = false;
+      function drawItems(items: PreviewItem[]) {
+        // Was schon auf der Liste steht und sich nicht aendert, ist keine Wahl.
+        const choices = items.filter((item) => item.outcome !== 'skipped');
+        if (!choices.length && !listDrawn) return;
+        listDrawn = true;
+        draw(panel.querySelector('#shopping-import-items')!, choices.length ? html`
+          <p class="form-hint" id="shopping-import-items-hint">${t('shopping.importMealsChoose')}</p>
+          <ul class="shopping-import-items" aria-labelledby="shopping-import-items-hint">${choices.map((item) => html`
+            <li><label class="shopping-import-row">
+              <input type="checkbox" .checked=${live(!leftOut.has(ingredientMatchKey(item.name)))} @change=${(event: Event) => {
+                if ((event.currentTarget as HTMLInputElement).checked) leftOut.delete(ingredientMatchKey(item.name));
+                else leftOut.set(ingredientMatchKey(item.name), item.name);
+                return updatePreview();
+              }}>
+              <span class="shopping-import-items__name">${item.name}</span>
+              ${item.quantity ? html`<span class="shopping-import-items__quantity">${item.quantity}</span>` : nothing}
+            </label></li>`)}</ul>` : nothing);
+      }
+      const excluded = () => (leftOut.size ? { exclude: [...leftOut.values()] } : {});
       async function updatePreview() {
         const from = panel.querySelector('#shopping-import-from')?.value || '';
         const to = panel.querySelector('#shopping-import-to')?.value || '';
@@ -66,8 +97,14 @@ export function openMealPlanImport(container: HTMLElement) {
         // Die Rechte koennen sich aendern, waehrend der Dialog offen steht; die
         // Vorschau verlangt serverseitig dieselben zwei wie der Import (#1290).
         if (!mayImportMealPlan(state.activeListId!)) return;
+        // Die letzte Frage gilt, nicht die letzte Antwort.
+        previewRun += 1;
+        const run = previewRun;
         try {
-          const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true });
+          const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true, ...excluded() });
+          if (run !== previewRun) return;
+          const items: PreviewItem[] = data.data?.items ?? [];
+          drawItems(items);
           const transferred = Number(data.data?.transferred) || 0;
           const added = Number(data.data?.added) || 0;
           const updated = Number(data.data?.updated) || 0;
@@ -89,8 +126,12 @@ export function openMealPlanImport(container: HTMLElement) {
           }
           if (updated) parts.push(t('shopping.importMealsPreviewUpdated', { number: updated }));
           if (skipped) parts.push(t(added || updated ? 'shopping.importMealsPreviewSkipped' : 'kitchen.transferAllPresent', { count: skipped }));
-          previewEl.textContent = transferred ? parts.join(' ') : t('shopping.importMealsEmpty');
+          noneChosen = !added && !updated && items.some((item) => item.outcome !== 'skipped');
+          if (noneChosen) previewEl.textContent = t('shopping.importMealsNoneChosen');
+          else previewEl.textContent = transferred ? parts.join(' ') : t('shopping.importMealsEmpty');
         } catch (err) {
+          if (run !== previewRun) return;
+          noneChosen = false;
           // Ein Zeitraum mit mehr Zutaten, als ein Rueckgaengig fasst (#2810,
           // Folge 5b): die Vorschau sagt es, bevor der Import es ablehnt.
           previewEl.textContent = /** @type {any} */ ((err as any))?.data?.reason === 'kitchen_transfer_too_large' ? errorSentence(err) : '';
@@ -105,10 +146,12 @@ export function openMealPlanImport(container: HTMLElement) {
         const to = panel.querySelector('#shopping-import-to')?.value || '';
         if (!from || !to) return;
         if (!mayImportMealPlan(state.activeListId!)) return;
+        // Die Zeile darueber sagt es schon.
+        if (noneChosen) return;
         const modalContext = captureModalContext();
         try {
           const listId = state.activeListId;
-          const data = await api.post(`/shopping/${listId}/import-meal-plan`, { from, to });
+          const data = await api.post(`/shopping/${listId}/import-meal-plan`, { from, to, ...excluded() });
           if (!data.data?.transferred) {
             // Die Antwort steht dort, wo die Vorschau sie schon sagte.
             if (previewEl) previewEl.textContent = t('shopping.importMealsEmpty');

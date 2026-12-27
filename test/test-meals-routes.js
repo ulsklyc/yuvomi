@@ -1241,7 +1241,9 @@ test('D2 "Aus dem Essensplan": Vorschau zaehlt Rezept-Mahlzeiten ohne zu schreib
 
   const preview = await call('POST', `/shopping/${list}/import-meal-plan`, { from: '2027-03-01', to: '2027-03-07', preview: true });
   assert.equal(preview.status, 200);
-  assert.deepEqual(preview.body.data, { transferred: 3, added: 2, updated: 1, skipped: 0, meals: 2, preview: true });
+  const { items, ...counts } = preview.body.data;
+  assert.deepEqual(counts, { transferred: 3, added: 2, updated: 1, skipped: 0, meals: 2, preview: true });
+  assert.deepEqual(items.map((/** @type {{ outcome: string }} */ item) => item.outcome).sort(), ['added', 'added', 'updated']);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(m.id).c, 0,
     'die Vorschau kopiert keine Rezeptzutaten');
 
