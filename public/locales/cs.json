@@ -4352,6 +4352,7 @@
         "settlementSamePerson": "Plátce a příjemce musí být dvě různé osoby.",
         "member": "Člen",
         "role": "Role",
+        "exportJson": "Exportovat JSON",
         "roleGuest": "Host",
         "roleAdmin": "Správce",
         "groupType": {
