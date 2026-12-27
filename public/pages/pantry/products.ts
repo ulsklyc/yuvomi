@@ -22,28 +22,43 @@ export function productStock(): Map<string, PantryStock> {
 }
 
 // --------------------------------------------------------
-// Suche
+// Search
 // --------------------------------------------------------
 
-/** Best fuzzy score for a batch's name, notes or place; 0 when nothing matches. */
-function itemSearchScore(item: PantryItem, query: string): number {
-  if (!query) return 0;
-  return Math.max(
-    fuzzyScore(query, item.name),
-    fuzzyScore(query, item.notes),
-    item.location_name ? fuzzyScore(query, locationLabel(item.location_name)) : 0,
-  );
+/** Below this many characters a scattered match says nothing: "ei" is in half of all names. */
+const FUZZY_MIN_CHARS = 3;
+
+interface PantrySearch {
+  /** Does the product name (or the name of a batch) match? */
+  name: (name: string | null | undefined) => boolean;
+  /** Does the batch match: its name and, for a query found as typed, its note or place? */
+  item: (item: PantryItem) => boolean;
+  /** Orders fuzzy matches, better ones higher; 0 for every name when the query is found as typed. */
+  score: (name: string) => number;
 }
 
-/** Best fuzzy score for a product's name or one of its batches; 0 when nothing matches. */
-function productSearchScore(name: string, batches: PantryItem[], query: string): number {
-  if (!query) return 0;
-  let best = fuzzyScore(query, name);
-  for (const batch of batches) {
-    const score = itemSearchScore(batch, query);
-    if (score > best) best = score;
-  }
-  return best;
+/**
+ * The active search, or null without one. A query is looked up as typed, in
+ * name, note and place. Only when the WHOLE pantry holds no such match does it
+ * fall back to names with the typed characters in order ("mlch" finds "Milch").
+ * The whole pantry and not the filtered part: otherwise "milch" under
+ * "Expired" would list other products as soon as no milk has expired. Notes
+ * and places stay out of the fallback: "eier" is scattered over "Gefrierschrank".
+ */
+function activeSearch(): PantrySearch | null {
+  const q = state.query.toLowerCase();
+  if (!q) return null;
+  const name = (value: string | null | undefined) => Boolean(value?.toLowerCase().includes(q));
+  const item = (batch: PantryItem) => name(batch.name) || name(batch.notes)
+    || Boolean(batch.location_name && name(locationLabel(batch.location_name)));
+  const typed: PantrySearch = { name, item, score: () => 0 };
+  if ([...q].length < FUZZY_MIN_CHARS) return typed;
+  const found = state.items.some((batch) => !pendingDeletes.has(batch.id)
+      && !(batch.product_id != null && pendingProductDeletes.has(batch.product_id)) && item(batch))
+    || state.products.some((product) => !pendingProductDeletes.has(product.id) && name(product.name));
+  if (found) return typed;
+  const fuzzy = (value: string | null | undefined) => fuzzyScore(q, value) > 0;
+  return { name: fuzzy, item: (batch) => fuzzy(batch.name), score: (value) => fuzzyScore(q, value) };
 }
 
 // --------------------------------------------------------
@@ -57,7 +72,7 @@ export function placeFilterId(filter: string | null = state.filter): number | nu
 }
 
 export function visibleItems(): PantryItem[] {
-  const q = state.query.trim();
+  const search = activeSearch();
   const place = placeFilterId();
   // Gefiltert wird nach dem, was die Zeile ZEIGT - sonst faellt ein Artikel aus
   // „Fast leer", waehrend die Zeile ihn noch dort zeigt.
@@ -67,7 +82,7 @@ export function visibleItems(): PantryItem[] {
     if (item.product_id != null && pendingProductDeletes.has(item.product_id)) return false;
     // A place chip (#1448) asks "what is in the freezer?": the batches there.
     if (place != null ? item.location_id !== place : !matchesPantryFilter(item, state.filter, state.todayKey, stock as any)) return false;
-    return !q || itemSearchScore(item, q) > 0;
+    return !search || search.item(item);
   });
 }
 
@@ -78,25 +93,20 @@ export function visibleItems(): PantryItem[] {
  * auch dessen Summe. "Running low" lists products instead (lowProducts).
  */
 export function flatItems(items: PantryItem[]): PantryItem[] {
-  const q = state.query.trim();
-  const scores = q ? new Map(items.map((item) => [item.id, itemSearchScore(item, q)])) : null;
-  const byRelevance = (a: PantryItem, b: PantryItem) => (scores ? (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) : 0);
-  const byName = (a: PantryItem, b: PantryItem) => String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, { sensitivity: 'base' });
-
-  let order: (a: PantryItem, b: PantryItem) => number;
+  const flat = [...items];
   if (placeFilterId() != null) {
     // A place lists its batches like the page lists products: by name, then
     // best-before (none last), then id.
-    order = (a, b) => byName(a, b)
+    flat.sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, { sensitivity: 'base' })
       || (a.expires_on ? 0 : 1) - (b.expires_on ? 0 : 1)
       || String(a.expires_on ?? '').localeCompare(String(b.expires_on ?? ''))
-      || a.id - b.id;
+      || a.id - b.id);
   } else if (state.filter === 'expired' || state.filter === 'soon') {
-    order = (a, b) => String(a.expires_on).localeCompare(String(b.expires_on));
+    flat.sort((a, b) => String(a.expires_on).localeCompare(String(b.expires_on)));
   } else {
-    order = (a, b) => Number(a.quantity) - Number(b.quantity);
+    flat.sort((a, b) => Number(a.quantity) - Number(b.quantity));
   }
-  return [...items].sort((a, b) => byRelevance(a, b) || order(a, b));
+  return flat;
 }
 
 /** The product a batch belongs to; a batch without one stands for itself. */
@@ -171,14 +181,15 @@ export function productBadges(batches: PantryItem[], stock: PantryStock | null |
  * of Shopping (`sort_order`), a category without a known entry goes last, and
  * no category means the default one ("Other"). Products sort by name like the
  * server sorts batches (case-insensitive); batches by place order, best-before
- * (none last) and id. While a search is active, products and their sections
- * sort by fuzzy score first, so consecutive matches come before scattered ones.
+ * (none last) and id. When the search fell back to fuzzy matches, the closest
+ * name leads its section; the sections keep their order.
  *
  * @returns {PantryProductSection[]}
  */
 export function productSections(matching: PantryItem[]): PantryProductSection[] {
   const products = productEntries(matching);
-  const q = state.query.trim();
+  const search = activeSearch();
+  const score = new Map(products.map((p): [PantryProductEntry, number] => [p, search?.score(p.name) ?? 0]));
 
   const catOrder = new Map<string, number>(state.categories.map((c, idx): [string, number] => [c.name, idx]));
   const sections = new Map<string, PantryProductEntry[]>();
@@ -188,18 +199,12 @@ export function productSections(matching: PantryItem[]): PantryProductSection[] 
   }
   const rank = (name: string) => catOrder.get(name) ?? state.categories.length;
   const nameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
-  const byRelevance = (a: PantryProductEntry, b: PantryProductEntry) => (q ? b.searchScore - a.searchScore : 0);
   return [...sections.entries()]
+    .sort(([a], [b]) => (rank(a) - rank(b)) || nameOrder(a, b))
     .map(([category, list]) => ({
-      category,
-      list: list.sort((a, b) => byRelevance(a, b) || nameOrder(a.name, b.name) || ((a.id ?? 0) - (b.id ?? 0))),
-      score: q ? list.reduce((max, product) => Math.max(max, product.searchScore), 0) : 0,
-    }))
-    .sort((a, b) => (q ? b.score - a.score : 0) || (rank(a.category) - rank(b.category)) || nameOrder(a.category, b.category))
-    .map(({ category, list }) => ({
       key: category,
       label: categoryLabel(category),
-      products: list,
+      products: list.sort((a, b) => (score.get(b)! - score.get(a)!) || nameOrder(a.name, b.name) || ((a.id ?? 0) - (b.id ?? 0))),
     }));
 }
 
@@ -212,15 +217,14 @@ export function productSections(matching: PantryItem[]): PantryProductSection[] 
  * empty product). The search narrows it like the unfiltered list.
  */
 export function lowProducts(): PantryProductEntry[] {
-  const q = state.query.trim();
-  const matching = state.items.map(withIntent).filter((item) => !q || itemSearchScore(item, q) > 0);
+  const search = activeSearch();
+  const matching = state.items.map(withIntent).filter((item) => !search || search.item(item));
   const nameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
   // A low product has a minimum above 0 (out wins at 0), so the share is defined.
   const share = (p: PantryProductEntry) => (p.stock.out ? 0 : p.stock.total / Number(p.stock.min));
   return productEntries(matching)
     .filter((product) => product.stock.low || product.stock.out)
-    .sort((a, b) => (q ? b.searchScore - a.searchScore : 0)
-      || (Number(b.stock.out) - Number(a.stock.out))
+    .sort((a, b) => (Number(b.stock.out) - Number(a.stock.out))
       || (share(a) - share(b))
       || nameOrder(a.name, b.name));
 }
@@ -234,17 +238,11 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
   const byProduct = batchesByProduct();
   const stock = productStock();
   const known = new Map<string, PantryProduct>(state.products.map((p): [string, PantryProduct] => [`p${p.id}`, p]));
-  const q = state.query.trim();
+  const search = activeSearch();
   const keys = new Set(matching.map(productKeyOf));
-  const matchedByKey = new Map<string, PantryItem[]>();
-  for (const item of matching) {
-    const key = productKeyOf(item);
-    if (!matchedByKey.has(key)) matchedByKey.set(key, []);
-    matchedByKey.get(key)!.push(item);
-  }
   for (const p of state.products) {
     if (pendingProductDeletes.has(p.id)) continue;
-    if (!byProduct.has(`p${p.id}`) && (!q || fuzzyScore(q, p.name) > 0)) keys.add(`p${p.id}`);
+    if (!byProduct.has(`p${p.id}`) && (!search || search.name(p.name))) keys.add(`p${p.id}`);
   }
   // Nor one deleted with its batches, while its undo window runs (step 5).
   for (const id of pendingProductDeletes) keys.delete(`p${id}`);
@@ -261,11 +259,10 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
     const batches = [...(byProduct.get(key) ?? [])].sort(byBatchOrder);
     const product = known.get(key);
     const first = batches[0];
-    const name = product?.name ?? first?.name ?? '';
     return {
       key,
       id: product?.id ?? null,
-      name,
+      name: product?.name ?? first?.name ?? '',
       unit: product?.unit ?? first?.unit,
       category: product?.category || first?.category || DEFAULT_CATEGORY_NAME,
       minQuantity: product ? (product.min_quantity ?? null) : (first?.min_quantity ?? null),
@@ -273,8 +270,7 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
       stock: (stock.get(key) ?? pantryStockStatus(0, null)) as PantryStock,
       // Matched through a batch only (a place, a note): open it, so the hit is
       // visible. The remembered state stays as it is.
-      openForSearch: Boolean(q) && batches.length > 1 && fuzzyScore(q, name) === 0,
-      searchScore: productSearchScore(name, matchedByKey.get(key) ?? batches, q),
+      openForSearch: search !== null && batches.length > 1 && !search.name(product?.name ?? first?.name),
     };
   });
 }
