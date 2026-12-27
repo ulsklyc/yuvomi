@@ -7353,11 +7353,12 @@ test('R21 D2: der Kalender verdrahtet den Nachbarn, die stehende Achse und den W
 test('R21 S9a: der Tag blaettert um seine Spalte, der Nachbar zeigt nur seine Spalte', () => {
   const rect = (left, width) => ({ left, right: left + width, width, top: 0 });
   const live = {
+    matches: () => false,
     getBoundingClientRect: () => rect(0, 390),
     querySelector: (sel) => (sel === '.day-view__col' ? { getBoundingClientRect: () => rect(60, 314) }
       : sel === '.week-view__times' ? { getBoundingClientRect: () => rect(0, 44) } : null),
   };
-  const ghost = { style: {}, querySelector: () => null };
+  const ghost = { style: {}, matches: () => false, querySelector: () => null };
   const zuvor = calendarHelpers.state.view;
   try {
     calendarHelpers.state.view = 'day';
@@ -7366,7 +7367,7 @@ test('R21 S9a: der Tag blaettert um seine Spalte, der Nachbar zeigt nur seine Sp
     assert(ghost.style.clipPath === 'inset(0 0 0 60px)', `Rand und Achse des Nachbarn stehen sichtbar: ${ghost.style.clipPath}`);
     calendarHelpers.state.view = 'week';
     assert(calendarHelpers.periodSpan(/** @type {HTMLElement} */ (/** @type {unknown} */ (live))) === 346, 'die Woche blaettert weiter ohne ihre Achse');
-    const weekGhost = { style: {}, querySelector: () => null };
+    const weekGhost = { style: {}, matches: () => false, querySelector: () => null };
     calendarHelpers.alignPeriodGhost(/** @type {HTMLElement & { _fittedWidth?: number | undefined; }} */ (/** @type {unknown} */ (weekGhost)), /** @type {HTMLElement} */ (/** @type {unknown} */ (live)));
     assert(!weekGhost.style.clipPath, 'die Woche schneidet nichts ab');
     calendarHelpers.state.view = 'month';
