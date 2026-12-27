@@ -236,6 +236,32 @@ test('shiftEndForStart: ganztägig mehrtägig, Dauer in Tagen erhalten', () => {
   );
 });
 
+// --- shiftEndForStart: the night of a clock change (#3918) ---
+// The clock changes on other nights in Europe and in North America, so every case runs in a zone on
+// each side of UTC, whatever TZ the suite itself runs under.
+for (const [zone, spring, autumn] of /** @type {[string, string[], string[]][]} */ ([
+  ['Europe/Berlin', ['2026-03-28', '2026-03-29'], ['2026-10-24', '2026-10-25']],
+  ['America/New_York', ['2026-03-07', '2026-03-08'], ['2026-10-31', '2026-11-01']],
+])) {
+  test(`shiftEndForStart keeps the two times of the form across a clock change (#3918, ${zone})`, () => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      for (const [from, to] of [spring, autumn]) {
+        assert.equal(shiftEndForStart('2026-09-12T23:00', `${from}T23:00`, `${to}T07:00`, false), '2026-09-13T07:00', from);
+        // The other way round: the new start of the series is the night of the change itself.
+        assert.equal(shiftEndForStart(`${from}T23:00`, '2026-09-12T23:00', '2026-09-13T07:00', false), `${to}T07:00`, from);
+        // Over several days.
+        assert.equal(shiftEndForStart('2026-09-12T23:00', `${from}T23:00`, `${to.slice(0, 8)}${String(Number(to.slice(8)) + 2).padStart(2, '0')}T07:00`, false), '2026-09-15T07:00', from);
+        assert.equal(shiftEndForStart('2026-09-12', from, to, true), '2026-09-13', from);
+      }
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+}
+
 // --------------------------------------------------------
 // Welche Serie lässt sich zerlegen? (#880)
 //

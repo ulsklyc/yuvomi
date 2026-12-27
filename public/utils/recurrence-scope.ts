@@ -358,13 +358,6 @@ function dayDelta(fromKey: string, toKey: string): number {
   return Math.round(((parseLocalDateKey(toKey) as Date & number) - (parseLocalDateKey(fromKey) as Date & number)) / 86400000);
 }
 
-/** 'YYYY-MM-DDTHH:MM' aus einem lokalen Date-Objekt (Sekunden werden verworfen). */
-function formatLocalDateTime(date: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`
-       + `T${p(date.getHours())}:${p(date.getMinutes())}`;
-}
-
 /**
  * Endet die Regel vor dem Tag, an dem die Serie beginnt? (#1607)
  *
@@ -505,7 +498,8 @@ export function shiftEndForStart(newStart: string, editedStart: string, editedEn
     const durationDays = dayDelta(editedStart.slice(0, 10), editedEnd.slice(0, 10));
     return addLocalDays(newStart.slice(0, 10), durationDays);
   }
-  const durationMs = new Date(editedEnd).getTime() - new Date(editedStart).getTime();
-  const shifted = new Date(new Date(newStart).getTime() + durationMs);
-  return formatLocalDateTime(shifted);
+  // Wall time on all three, read as UTC: the end keeps its days and time of day from the start on
+  // the form, also where a night is an hour longer or shorter (#3918).
+  const at = (wall: string) => Date.parse(wall.includes('T') ? `${wall}Z` : wall);
+  return new Date(at(newStart) + at(editedEnd) - at(editedStart)).toISOString().slice(0, 16);
 }

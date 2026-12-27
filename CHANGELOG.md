@@ -118,6 +118,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Saving a whole series from the night of a clock change keeps its end** (#3918). The length of the
+  edited occurrence was carried over in elapsed hours, so the end of the series moved by an hour
+  although nobody had touched it. It now keeps the days and time of day shown in the form.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
