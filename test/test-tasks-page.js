@@ -978,3 +978,77 @@ test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {
   assert.equal(tasks.statsDays_few, '{{count}} أيام');
   assert.notEqual(tasks.statsDays_few, tasks.statsDays);
 });
+
+test('#3800: the page loads the reminder lists for its filter; without them it still stands', async () => {
+  const list = { id: 4, name: 'Garten', account_name: null };
+  // The harness hands on `data` of an answer as the body (it stands for /tasks/meta/options).
+  await withTasks({ answers: { '/tasks/synced-lists': { data: { data: [list] } } } }, async (page) => {
+    assert.deepEqual(page.state.syncedLists, [list]);
+  });
+  await withTasks({ answers: { '/tasks/synced-lists': () => { throw failure(500); } } }, async (page) => {
+    assert.equal(page.state.loadError, null, 'an older server or a failure costs the filter group, not the list');
+    assert.deepEqual(page.state.syncedLists, [], 'and never shows the lists of the last visit');
+    assert.equal(page.state.metaStale.syncedLists, true);
+  });
+});
+
+test('#3800: a list filter the sheet can no longer show is dropped, and the tasks are asked again', async () => {
+  const list = { id: 4, name: 'Garten', account_name: null };
+  for (const [name, lists, kept] of /** @type {Array<[string, unknown, string[]]>} */ ([
+    ['the list is gone', { data: { data: [list] } }, ['4']],
+    ['the lists did not load', () => { throw failure(500); }, []],
+  ])) {
+    await withTasks({ answers: { '/tasks/synced-lists': lists } }, async (page) => {
+      page.state.filters.synced_list = ['4', '7'];
+      const from = page.asked.length;
+      const { render } = await import('../public/pages/tasks/index.ts');
+      await render(/** @type {any} */ (page.container), { user: /** @type {any} */ (page.state.user), signal: new AbortController().signal });
+      const lists = page.asked.slice(from).filter((/** @type {string} */ path) => path === '/tasks' || path.startsWith('/tasks?'));
+      assert.deepEqual(page.state.filters.synced_list, kept, name);
+      assert.equal(lists.length, 2, `${name}: the first answer was narrowed by a filter nobody sees`);
+      assert.doesNotMatch(lists[1], /synced_list=7/, name);
+      page.state.filters.synced_list = [];
+    });
+  }
+});
+
+for (const viewMode of /** @type {const} */ (['list', 'kanban'])) {
+  test(`#2994: ein Neuzeichnen von aussen gibt den Fokus demselben Knopf zurueck, nie dem einer anderen Aufgabe (${viewMode})`, async () => {
+    const { keepPlace } = await import('../public/utils/keep-place.ts');
+    const subtasks = (/** @type {number} */ id) => [1, 2].map((n) => ({ id: id * 10 + n, title: `Teil ${id}${n}`, status: 'open' }));
+    const row = (/** @type {number} */ id, /** @type {string} */ category) => taskRow({ id, title: `Aufgabe ${id}`, category, sort_order: id, tags: ['Garten'], subtasks: subtasks(id), subtask_total: 2, subtask_done: 0 });
+    const tasks = [row(5, 'household'), row(6, 'household'), row(7, 'school'), row(8, 'school')];
+    await withTasks({ tasks }, async (page) => {
+      const root = /** @type {any} */ (page.container);
+      const redraw = async (/** @type {any[]} */ list) => {
+        page.state.tasks = structuredClone(list);
+        page.tasks.renderTaskList(root);
+        await rowsDrawn(page.container);
+      };
+      /** Wessen Knopf es ist und welcher: Aufgabe, Teilaufgabe, Gruppe, Klasse. */
+      const which = (/** @type {FakeEl | null} */ el) => el && [
+        el.closest('[data-task-id]')?.getAttribute('data-task-id'), el.closest('[data-subtask-id]')?.getAttribute('data-subtask-id'),
+        el.getAttribute('data-group-reset'), el.getAttribute('data-tag-filter'), el.getAttribute('data-action'), el.className,
+      ].join('|');
+      page.state.viewMode = viewMode;
+      await redraw(tasks);
+      const count = page.container.querySelectorAll('#task-list button').length;
+      /** @type {string[]} */
+      const back = [];
+      for (let i = 0; i < count; i += 1) {
+        await redraw(tasks);
+        const button = page.container.querySelectorAll('#task-list button')[i];
+        const before = which(button);
+        button.focus();
+        // Ein anderes Geraet hat die erste Aufgabe geloescht: alles rueckt auf.
+        await keepPlace(root, () => redraw(tasks.slice(1)));
+        const active = page.doc.activeElement;
+        if (!active || active === page.doc.body) continue;
+        assert.equal(which(active), before, 'der Fokus steht auf einem anderen Knopf');
+        back.push(String(before));
+      }
+      const expected = viewMode === 'list' ? ['list-row__drag', 'toggle-status', 'list-group__reset'] : ['kanban-card__status-btn', 'kanban-card__title'];
+      for (const name of expected) assert.ok(back.some((x) => x.includes(name)), `${name}: der Fokus kommt zurueck`);
+    });
+  });
+}

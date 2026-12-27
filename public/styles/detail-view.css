@@ -274,6 +274,11 @@
   margin-inline-start: auto;
 }
 
+/* Die zweite schliesst an die erste an, statt den Rest der Zeile zu teilen. */
+.detail-row__action + .detail-row__action {
+  margin-inline-start: 0;
+}
+
 /* DER WERT WIRD NICHT ZERHACKT (R19, Critique 2026-10-16). Im 320px-Popover
  * liess "In Maps oeffnen" dem Ort 130px, und `overflow-wrap: anywhere` brach
  * "Zahnarztpraxi|s Mueller" mitten im Wort. Der Text beansprucht jetzt
@@ -538,7 +543,7 @@
  * wäre die einzige echte Alternative, und er lässt den Moduswechsel wie einen
  * Seitenwechsel aussehen statt wie zwei Seiten derselben Karte.
  *
- * Wer diesen Übergang trotzdem entfernen will, entfernt auch die Regel unten im
+ * Wer diesen Übergang trotzdem streichen will, streicht auch die Regel unten im
  * prefers-reduced-motion-Block und `withHeightTransition` in detail-view/form-switch.ts -
  * die Funktion misst sonst zweimal die Panelhöhe für nichts. */
 .modal-panel--resizing {

@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { btnLoading } from '/components/modal.js';
+import { btnLoading } from '/components/form-feedback.ts';
 import { stagger } from '/utils/stagger.ts';
 import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t, formatTime } from '/i18n.js';
