@@ -157,6 +157,9 @@ export default {
     // - server/services/medication-scheduler.js: recipients with Health denied are
     //   skipped (#2602), and only channels the recipient owns get a dose - never a
     //   household channel (#2598). Held by test:medication-scheduler.
+    // - server/services/daily-summary.ts: a former member is out, every module is asked
+    //   `receive` for the recipient and every row through the row rule, and nothing goes
+    //   into a household channel (#3798). Held by test:medication-scheduler.
     // - server/routes/tasks/comments.ts: the @-mention push asks for each mentioned member
     //   whether they can see the task and whether Tasks is denied to them
     //   (resolvePermissions, own spelling; moves to authorize() in phase 2).
@@ -189,6 +192,7 @@ export default {
           '^server/routes/tasks/comments\\.[jt]s$',
           '^server/routes/push\\.[jt]s$',
           '^server/services/admin-notices\\.[jt]s$',
+          '^server/services/daily-summary\\.[jt]s$',
           '^server/services/medication-scheduler\\.[jt]s$',
           '^server/services/notifications\\.[jt]s$',
           '^server/services/push\\.[jt]s$',
@@ -200,12 +204,13 @@ export default {
     {
       name: 'channel-delivery-importers',
       comment: 'Channel messages (Gotify, ntfy, webhook, e-mail) go through server/services/channel-delivery.js; '
-        + 'only notifications.js and medication-scheduler.js may import it, each with its recipient check named above.',
+        + 'only notifications.js, medication-scheduler.js and daily-summary.ts may import it, each with its recipient check named above.',
       severity: 'error',
       from: {
         pathNot: [
           '^server/services/notifications\\.[jt]s$',
           '^server/services/medication-scheduler\\.[jt]s$',
+          '^server/services/daily-summary\\.[jt]s$',
         ],
       },
       to: { path: '^server/services/channel-delivery\\.[jt]s$' },

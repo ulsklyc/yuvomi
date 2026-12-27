@@ -1,7 +1,7 @@
 /**
  * Test: Anniversaries and other yearly days in Birthdays (#3789)
  * Covers:
- * - Migration 0305 upgrade safety on populated DBs (existing birthdays -> 'birthday',
+ * - Migration 0306 upgrade safety on populated DBs (existing birthdays -> 'birthday',
  *   unique contact link applies to kind='birthday' only)
  * - CRUD validation for kind ('birthday', 'anniversary', 'memorial', 'other')
  * - With/without contact (including a contact that already has a birthday)
@@ -91,19 +91,19 @@ async function api(method, path, body, as = actor) {
 
 const CONGRATS_RE = /happy birthday|congratulat|glückwunsch|alles gute|herzlichen|feiert/i;
 
-test('migration 0305 upgrades populated DB, defaults existing birthdays to birthday, and scopes contact uniqueness to birthdays', () => {
+test('migration 0306 upgrades populated DB, defaults existing birthdays to birthday, and scopes contact uniqueness to birthdays', () => {
   const mem = new Database(':memory:');
   try {
-    const before305 = MIGRATIONS.filter((m) => m.version < 305);
-    const upTo305 = MIGRATIONS.filter((m) => m.version <= 305);
-    assert.ok(upTo305.length > before305.length, 'migration 0305 must exist');
+    const before306 = MIGRATIONS.filter((m) => m.version < 306);
+    const upTo306 = MIGRATIONS.filter((m) => m.version <= 306);
+    assert.ok(upTo306.length > before306.length, 'migration 0306 must exist');
 
-    migrate(mem, before305);
+    migrate(mem, before306);
     const uid = Number(mem.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('u', 'U', 'x', 'member')").run().lastInsertRowid);
     const cid = Number(mem.prepare("INSERT INTO contacts (name, birthday) VALUES ('Claire', '1990-05-10')").run().lastInsertRowid);
     const bid = Number(mem.prepare("INSERT INTO birthdays (name, birth_date, created_by, contact_id) VALUES ('Claire', '1990-05-10', ?, ?)").run(uid, cid).lastInsertRowid);
 
-    migrate(mem, upTo305);
+    migrate(mem, upTo306);
     const existing = mem.prepare('SELECT kind, contact_id FROM birthdays WHERE id = ?').get(bid);
     assert.equal(existing.kind, 'birthday');
     assert.equal(existing.contact_id, cid);
