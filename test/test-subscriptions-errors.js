@@ -1428,6 +1428,17 @@ test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote,
   }
 });
 
+// "Mark as renewed" names the due date it shows: the server books no other one (#1233).
+test('Seite: "Verlaengert" schickt das Faelligkeitsdatum mit, das die Karte zeigt', async () => {
+  /** @type {any[]} */
+  const gesendet = [];
+  await mitSeite(() => mit({
+    get: serverDanach(),
+    post: async (/** @type {string} */ pfad, /** @type {any} */ body) => { gesendet.push([pfad, body]); return { data: abo() }; },
+  }, () => page.renewSubscription(abo())));
+  assert.deepEqual(gesendet, [[`/budget/subscriptions/${abo().id}/renew`, { due_date: abo().next_payment_date }]]);
+});
+
 // --------------------------------------------------------
 // Automatic renewal from a date in the past asks first (#1233)
 // --------------------------------------------------------
@@ -1463,7 +1474,7 @@ test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; A
     const { fragen, gesendet } = await speichern({}, null, antwort);
     assert.equal(fragen.length, 1);
     assert.match(fragen[0], /pastDetail[^<]*3/, 'drei Zahlungen: vor 15, 8 und 1 Tag');
-    assert.deepEqual(gesendet.map((body) => [body.missed, body.next_payment_date]), [[antwort, tag(-15)]]);
+    assert.deepEqual(gesendet.map((body) => [body.auto_renew, body.missed, body.next_payment_date]), [[true, antwort, tag(-15)]]);
   }
   assert.deepEqual((await speichern({}, null, 'cancel')).gesendet, [], 'abgebrochen');
   // Der Schalter kommt bei einem bestehenden Abo dazu, oder sein Datum wandert zurueck.

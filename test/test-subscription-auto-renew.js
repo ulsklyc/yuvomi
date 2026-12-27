@@ -359,3 +359,87 @@ test('an account changed while the rate is on its way is seen: no amount in the 
     db.prepare('DELETE FROM budget_accounts').run();
   }
 });
+
+/** Rates of a test: what one unit of each currency is in the base currency. Empty: there are none. */
+const useRates = (/** @type {Record<string, number>} */ rates) => _setRatesForTest(async (/** @type {string} */ _base, /** @type {string[]} */ currencies) => ({
+  rates: Object.fromEntries(currencies.filter((code) => rates[code]).map((code) => [code, rates[code]])),
+}));
+const usdAccount = () => Number(db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES ('Chase', 'checking', 'USD', ?)").run(ADA).lastInsertRowid);
+
+test('an expected entry that somebody deleted is written again and booked, on every account', async () => {
+  useRates({ EUR: 2, USD: 2 });
+  try {
+    for (const [label, fields, amount] of /** @type {[string, Record<string, unknown>, number][]} */ ([
+      ['same currency', {}, -10],
+      ['another currency than the budget', { currency: 'USD' }, -20],
+      ['an account in another currency', { account_id: usdAccount() }, -20],
+    ])) {
+      const { id } = await create(fields);
+      db.prepare('DELETE FROM budget_entries').run();
+      assert.equal(row(id).budget_entry_id, null, label);
+      assert.deepEqual(await bookDueSubscriptions(at('2030-01-15T12:00:00Z')), { booked: 1, failed: 0 }, label);
+      assert.deepEqual(entries('Radio'), [`2030-01-15 ${amount}`, `2030-02-15 ${amount}`], label);
+      assert.equal(row(id).occurrences_done, 1, label);
+      const paid = /** @type {any} */ (db.prepare('SELECT due_date, budget_entry_id FROM subscription_payments WHERE subscription_id = ?').all(id));
+      assert.deepEqual(paid.map((/** @type {any} */ p) => p.due_date), ['2030-01-15'], label);
+      assert.notEqual(paid[0].budget_entry_id, row(id).budget_entry_id, label);
+      db.prepare('DELETE FROM budget_subscriptions').run();
+      db.prepare('DELETE FROM budget_entries').run();
+    }
+    // Set back to a due date that is paid, without an expected entry: nothing is written for it again.
+    const { id } = await create({});
+    await bookDueSubscriptions(at('2030-01-15T12:00:00Z'));
+    await call('PUT', `/${id}`, { next_payment_date: '2030-01-15' });
+    db.prepare('DELETE FROM budget_entries WHERE id = ?').run(row(id).budget_entry_id);
+    await bookDueSubscriptions(at('2030-01-15T13:00:00Z'));
+    assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -10']);
+    assert.equal(row(id).occurrences_done, 1);
+  } finally {
+    _setRatesForTest(null);
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_accounts').run();
+  }
+});
+
+test('a run while the subscription is still being saved books an entry too', async () => {
+  // The first request for a rate, the one of the save, is held back; the run gets its own.
+  let release = () => {};
+  const held = new Promise((resolve) => { release = () => resolve(undefined); });
+  let asked = 0;
+  _setRatesForTest(async () => {
+    asked += 1;
+    if (asked === 1) await held;
+    return { rates: { USD: 2 } };
+  });
+  try {
+    const saving = create({ currency: 'USD' });
+    while (!asked) await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(entries('Radio'), [], 'stored, but its entry waits for the rate');
+    assert.deepEqual(await bookDueSubscriptions(at('2030-01-15T12:00:00Z')), { booked: 1, failed: 0 });
+    release();
+    const { id } = await saving;
+    assert.deepEqual(entries('Radio'), ['2030-01-15 -20', '2030-02-15 -20']);
+    assert.equal(row(id).occurrences_done, 1);
+  } finally {
+    release();
+    _setRatesForTest(null);
+  }
+});
+
+test('the currency of the household changed while a subscription waits for a rate: it books an entry', async () => {
+  useRates({});
+  try {
+    const { id } = await create({ account_id: usdAccount() });
+    assert.equal((await bookDueSubscriptions(at('2030-01-15T12:00:00Z'))).booked, 0, 'it waits');
+    config('currency', 'USD');
+    assert.deepEqual(await bookDueSubscriptions(at('2030-01-15T13:00:00Z')), { booked: 1, failed: 0 });
+    // The currency of the budget has its fallback, as everywhere: the amount as it is.
+    assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -10']);
+    assert.equal(row(id).occurrences_done, 1);
+  } finally {
+    config('currency', 'EUR');
+    _setRatesForTest(null);
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_accounts').run();
+  }
+});

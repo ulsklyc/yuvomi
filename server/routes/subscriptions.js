@@ -652,13 +652,14 @@ function bookedCurrency(/** @type {any} */ row) {
 }
 
 /**
- * The rate a payment needs when its account is in another currency than the
- * subscription: null when there is none, undefined when it needs none. Without
- * it the run would book 30 EUR as 30 USD with nobody looking, so it waits and
- * the next one asks again. The currency of the budget has its fallback (bookingAmount).
+ * The rate the run needs before it books: null when there is none, undefined
+ * when it needs none. For an account in another currency than the subscription
+ * it waits without one, or 30 EUR would be booked as 30 USD with nobody looking;
+ * the next run asks again. In the currency of the budget only an entry that is
+ * still to be written needs it, and there the amount has its fallback (bookingAmount).
  */
 async function accountRate(/** @type {any} */ row, /** @type {string} */ currency) {
-  if (currency === row.currency || currency === budgetCurrency()) return undefined;
+  if (currency === row.currency || (row.budget_entry_id && currency === budgetCurrency())) return undefined;
   const fetched = await fetchBookingRates(row.currency, currency);
   return bookingAmount(row, currency, fetched) == null ? null : fetched;
 }
@@ -711,10 +712,13 @@ export async function bookDueSubscriptions(now = new Date()) {
           log.warn(`Automatic renewal of subscription ${id} waits: no exchange rate from ${row.currency} to ${currency}.`);
           break;
         }
-        // No entry was written while the rate was missing; this payment needs one.
-        if (rate && !current.budget_entry_id) {
-          applyBooking(id, rate);
-          await renewOnce(loadSubscription(id));
+        // No payment without its entry: is the expected one missing (deleted, not
+        // written yet, left out for want of a rate), it is written now and booked.
+        // Not writable with this rate, the step is decided again.
+        if (!current.budget_entry_id && !isPaid(current)) {
+          const written = applyBooking(id, rate).row;
+          if (!written?.budget_entry_id) continue;
+          await renewOnce(written);
         } else await renewOnce(current);
         booked += 1;
         // The driver is synchronous: without this, a long backlog holds every request.
