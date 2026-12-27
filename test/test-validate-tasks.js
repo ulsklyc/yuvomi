@@ -599,12 +599,12 @@ test('the own caller: the PUT of tasks.js sends every required field of TaskDocu
   }
 });
 
-test('the document: 33 task operations, each with input answering the 400', () => {
+test('the document: 35 task operations, each with input answering the 400', () => {
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const ops = Object.entries(spec.paths)
     .filter(([path]) => path === '/api/v1/tasks' || path.startsWith('/api/v1/tasks/'))
     .flatMap(([path, item]) => Object.entries(/** @type {Record<string, any>} */ (item)).map(([method, op]) => ({ path, method, op })));
-  assert.equal(ops.length, 33);
+  assert.equal(ops.length, 35);
   for (const { path, method, op } of ops) {
     const where = `${method.toUpperCase()} ${path}`;
     const input = (op.parameters ?? []).some((/** @type {any} */ p) => p.in !== 'header') || op.requestBody;
@@ -715,7 +715,7 @@ test('only guard: the types, lists and bounds the task handlers no longer check 
       }
     }
   }
-  assert.equal(ids, 15, 'the 13 {id} operations, two of them with a commentId');
+  assert.equal(ids, 16, 'the 14 {id} operations, two of them with a commentId');
 });
 
 test('array limits: assignees, tags and linked documents, at the limit and one above (#2810)', async () => {
