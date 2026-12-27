@@ -237,7 +237,8 @@ test('#3698: a dose time saved on a closed form does not take undo away from the
   }
 });
 
-test('#3698: a lab value saved on a closed form does not take undo away from the form opened again', async () => {
+/** @param {boolean} reloaded The list of reports was loaded again, without the new value, before the save finished. */
+const labValueSavedOnClosedForm = async (reloaded) => {
   const report = { id: 2, report_date: '2026-01-01', results: [{ id: 4, analyte: 'Hb', value_num: 14 }, { id: 5, analyte: 'CRP', value_num: 3 }] };
   page.setViewStateForTest('labs', { reports: [report], selectedReportId: 2 });
   const keep = { api: g.__apiStub, undo: g.__undoStub };
@@ -289,6 +290,7 @@ test('#3698: a lab value saved on a closed form does not take undo away from the
     renderResultEditor(/** @type {any} */ (first.panel), labs.reports[0]);
     const pending = first.add();
     first.panel.isConnected = false;
+    if (reloaded) page.setViewStateForTest('labs', { reports: [structuredClone(report)], selectedReportId: 2 });
     const again = make(true);
     renderResultEditor(/** @type {any} */ (again.panel), labs.reports[0]);
     again.press(0);
@@ -296,13 +298,17 @@ test('#3698: a lab value saved on a closed form does not take undo away from the
     finishAdd({ data: { id: 6, analyte: 'Ferritin', value_num: 40 } });
     await pending;
     assert.equal(again.shows(6), true, 'the finished save shows on the form that is open');
+    assert.equal(labs.reports[0].results?.filter((/** @type {any} */ r) => r.id === 6).length, 1, 'and in the list, once');
     undo.restore();
     assert.equal(again.shows(4), true, 'undo puts the value back on the form that is open');
   } finally {
     page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
     g.__apiStub = keep.api; g.__undoStub = keep.undo;
   }
-});
+};
+
+test('#3698: a lab value saved on a closed form does not take undo away from the form opened again', () => labValueSavedOnClosedForm(false));
+test('#3808: a lab value saved on a closed form is there after the reports were loaded again', () => labValueSavedOnClosedForm(true));
 
 test('#3698: a row that is gone for another reason still says so', async () => {
   // Other ids than above: containers 2 and 7 were deleted here.

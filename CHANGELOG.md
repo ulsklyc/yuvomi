@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A lab value saved after its form was closed shows up in the report opened again** (#3808). If the
+  reports were loaded again while the save was still running, the value was missing from the form and
+  the list until the next load.
+
 ## [2.103.0] - 2026-12-27
 
 ### Changed

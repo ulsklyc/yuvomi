@@ -329,10 +329,10 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
         const res = await api.patch(`/health/results/${editing.id}`, {
           unit: null, ref_low: null, ref_high: null, ...body,
         });
-        report.results = (report.results || []).map((r) => (r.id === editing.id ? res.data : r));
+        putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
-        report.results = [...(report.results || []), res.data];
+        putLabResult(report, res.data);
       }
       if (panel.isConnected === false) {
         if (shownEditor?.reportId === report.id) redrawShownEditor(liveLabReport(report));
@@ -354,6 +354,19 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
 /** Der Befund, den die Seite gerade haelt - nach einem Nachladen ein anderes Objekt. */
 function liveLabReport(report: LabReportRow) {
   return labs.reports.find((row) => row.id === report.id) || report;
+}
+
+/**
+ * Ein gespeicherter Laborwert gehoert in den Befund, den die Seite jetzt haelt;
+ * das Formular kann noch den von vor einem Nachladen haben (#3808).
+ */
+function putLabResult(report: LabReportRow, saved: LabResultRow) {
+  const target = liveLabReport(report);
+  const results = target.results || [];
+  target.results = results.some((row) => row.id === saved.id)
+    ? results.map((row) => (row.id === saved.id ? saved : row))
+    : [...results, saved];
+  report.results = target.results;
 }
 
 function putLabResultBack(report: LabReportRow, removed: LabResultRow, idx: number) {
