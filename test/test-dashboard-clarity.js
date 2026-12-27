@@ -1932,7 +1932,7 @@ test('R21 Rueckweg: die stille Nachfrage holt jeden eigenen Slice neu, bevor sie
   const shown = await refreshSlices([{ id: 'waste', visible: true, order: 0 }, { id: 'cycle', visible: true, order: 1 }], old);
   assert.ok(shown.stamps.length >= 1, 'Reichweite: die Nachfrage hat den Stand neu gestempelt');
   assert.ok(shown.asked.includes('/waste/occurrences/next'), 'die Abfuhr wird neu gefragt, nicht weitergereicht');
-  assert.ok(shown.asked.includes('/health/cycle/periods'), 'der Zyklus wird neu gefragt, nicht weitergereicht');
+  assert.ok(shown.asked.includes('/health/cycle/periods?user_id=7'), 'der eigene Zyklus wird neu gefragt (#3703), nicht weitergereicht');
   for (const stamp of shown.stamps) {
     assert.equal(stamp.waste?.items[0]?.next.date_key, '2026-11-05', 'gestempelt wird nur der neue Abholtermin');
     assert.equal(stamp.cycle?.periods[0]?.start_date, '2026-10-29', 'gestempelt wird nur der neue Zyklus');

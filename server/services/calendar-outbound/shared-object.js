@@ -10,7 +10,7 @@
 import { sameObjectAddress } from '../../utils/caldav-client.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Db */
-/** @typedef {{ id: number, uid: string, url: string|null, calendar_ref_id: number|null }} ObjectRow */
+/** @typedef {{ id: number, uid: string, url: string|null, calendar_ref_id: number|null } & Record<string, any>} ObjectRow the whole row of calendar_events, with `uid` and `url` as short names */
 /**
  * A calendar_events row, or a queued deletion in the same words. Without
  * `calendar_ref_id` the calendar is unknown and does not tell two rows apart.
@@ -37,12 +37,12 @@ const isOccurrenceOf = (/** @type {string} */ uid, /** @type {string} */ seriesU
  * @param {ObjectMember} event
  * @returns {ObjectRow[]}
  */
-function rowsOfSameObject(conn, event) {
+export function rowsOfSameObject(conn, event) {
   const uid = event.external_calendar_id;
   if (!uid || !OBJECT_SOURCES.includes(event.external_source ?? '')) return [];
   const url = event.external_object_url || null;
   const candidates = /** @type {ObjectRow[]} */ (conn.prepare(`
-    SELECT id, external_calendar_id AS uid, external_object_url AS url, calendar_ref_id
+    SELECT *, external_calendar_id AS uid, external_object_url AS url
     FROM calendar_events
     WHERE external_source = @source AND caldav_account_id IS @accountId AND id <> @id
       AND external_calendar_id IS NOT NULL
@@ -84,9 +84,12 @@ export function sharedObjectOf(conn, event) {
  * The changed occurrences that go with the object of this series.
  * @param {Db} conn
  * @param {ObjectMember} event
- * @returns {number[]}
+ * @returns {ObjectRow[]}
  */
-export function occurrencesInObjectOf(conn, event) {
+export function occurrenceRowsOf(conn, event) {
   const uid = event.external_calendar_id ?? '';
-  return rowsOfSameObject(conn, event).filter((row) => isOccurrenceOf(row.uid, uid)).map((row) => row.id);
+  return rowsOfSameObject(conn, event).filter((row) => isOccurrenceOf(row.uid, uid));
 }
+
+/** @param {Db} conn @param {ObjectMember} event @returns {number[]} */
+export const occurrencesInObjectOf = (conn, event) => occurrenceRowsOf(conn, event).map((row) => row.id);

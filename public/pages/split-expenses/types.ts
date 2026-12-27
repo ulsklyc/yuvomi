@@ -89,6 +89,7 @@ interface ExpenseAttachment extends LinkedAttachment {
 /** An expense of a group (/groups/:id/expenses). */
 export interface SplitExpense {
   id: number;
+  group_id?: number;
   title: string;
   description?: string | null;
   amount: string;
