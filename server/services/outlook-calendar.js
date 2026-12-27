@@ -541,7 +541,8 @@ const GRAPH_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'fri
 
 /**
  * Yuvomi-RRULE-Subset → Graph-recurrence ({pattern, range}).
- * MONTHLY mit BYDAY degradiert bewusst zum absoluten Monatstag (PoC-Grenze).
+ * MONTHLY am n-ten Wochentag wird relativeMonthly (#2876); jedes andere BYDAY
+ * unter MONTHLY degradiert bewusst zum absoluten Monatstag (PoC-Grenze).
  * @param {string} rrule - RRULE-Body (mit oder ohne "RRULE:"-Prefix)
  * @param {string} startDate - 'YYYY-MM-DD' (DTSTART-Datum)
  * @param {string} tz - Haushaltszone für `recurrenceTimeZone`
@@ -573,7 +574,11 @@ function rruleToGraphRecurrence(rrule, startDate, tz) {
     // Also lieber GAR KEINE Wiederholung als eine andere: ein Einzeltermin ist
     // sichtbar unvollstaendig, eine Serie am falschen Tag nicht.
     if (parsed.bymonthday === -1) return null;
-    pattern = { type: 'absoluteMonthly', interval: parsed.interval, dayOfMonth: start.getUTCDate() };
+    const nth = parsed.bydayOrdinal;
+    pattern = nth
+      ? { type: 'relativeMonthly', interval: parsed.interval, daysOfWeek: [GRAPH_DAYS[nth.weekday]],
+        index: nth.ordinal === -1 ? 'last' : ['first', 'second', 'third', 'fourth'][nth.ordinal - 1] }
+      : { type: 'absoluteMonthly', interval: parsed.interval, dayOfMonth: start.getUTCDate() };
   } else if (parsed.freq === 'YEARLY') {
     pattern = {
       type: 'absoluteYearly',
