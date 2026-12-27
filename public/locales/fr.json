@@ -4829,6 +4829,7 @@
         "settlementSamePerson": "Le payeur et le bénéficiaire doivent être deux personnes différentes.",
         "member": "Membre",
         "role": "Rôle",
+        "exportJson": "Exporter JSON",
         "roleGuest": "Invité",
         "roleAdmin": "Admin",
         "groupType": {
