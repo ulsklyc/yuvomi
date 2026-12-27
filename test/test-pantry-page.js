@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withPantry, batchRow, productRow } from './pantry-harness.js';
-import { settle } from './overview-harness/stage.js';
+import { settle, until } from './overview-harness/stage.js';
 import { sheet, elementOf, hasState, token, at, PHONE, DESKTOP } from './css-cascade.js';
 
 /** Zwei Chargen Milch an zwei Orten (3 l, Minimum 6) und Dosen Bohnen mit einer Charge. */
@@ -121,6 +121,44 @@ test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die Charge nicht, R
     assert.ok(!page.container.querySelector('.pantry-row[data-id="2"]'));
     assert.match(page.at('.pantry-row[data-id="1"] .pantry-row__quantity').textContent, /^2 /, 'mit einer Charge ist die Milch wieder eine Zeile');
     assert.equal(page.door.pendingDeletes.size, 0, 'nichts bleibt vorgemerkt');
+  });
+});
+
+test('#3853: redrawn in the undo window, a deleted batch stays out of the list, its counts and its places; undo brings it back', async () => {
+  const items = [
+    batchRow({ id: 1, product_id: 1, name: 'Rice' }), batchRow({ id: 2, product_id: 1, name: 'Rice' }),
+    batchRow({ id: 3, product_id: null, name: 'Flour', location_id: 2, location_name: 'Freezer' }),
+  ];
+  await withPantry({ items, products: [productRow({ id: 1, name: 'Rice' })] }, async (page) => {
+    const rows = () => page.container.querySelectorAll('.pantry-row').map((/** @type {any} */ row) => row.dataset.id).sort();
+    assert.deepEqual(rows(), ['1', '2', '3'], 'Reichweite: three batches');
+    const place = page.container.querySelectorAll('[data-filter]').map((/** @type {any} */ el) => el.dataset.filter).find((/** @type {string} */ id) => id === 'place:2');
+    assert.equal(place, 'place:2', 'Reichweite: the freezer has a chip');
+    await page.swipe('.swipe-row[data-swipe-id="3"]', -120);
+    page.door.state.query = 'r';
+    page.door.renderFilters();
+    page.door.renderList();
+    assert.deepEqual(rows(), ['1', '2']);
+    assert.match(page.at('#pantry-live').textContent, /"count":1\}/, 'one product is found');
+    assert.equal(page.container.querySelector('[data-filter="place:2"]'), null, 'nothing is left in the freezer');
+    page.undos[0].restore();
+    assert.deepEqual(rows(), ['1', '2', '3']);
+
+    // One of two batches: the product row turns into the row of the batch that is left.
+    await page.swipe('.swipe-row[data-swipe-id="2"]', -120);
+    page.door.renderList();
+    assert.deepEqual(rows(), ['1', '3']);
+    page.undos[1].restore();
+    assert.deepEqual(rows(), ['1', '2', '3']);
+  });
+});
+
+test('#3853: the only batch of the pantry, deleted and redrawn, leaves the empty page and not "nothing found"', async () => {
+  await withPantry({ items: [batchRow({ id: 3, product_id: null, name: 'Flour' })], products: [] }, async (page) => {
+    await page.swipe('.swipe-row[data-swipe-id="3"]', -120);
+    page.door.renderList();
+    assert.equal(page.container.querySelectorAll('.pantry-row').length, 0);
+    assert.ok(page.container.textContent.includes('pantry.emptyTitle'), page.container.textContent);
   });
 });
 
@@ -283,12 +321,23 @@ test('Der Stepper ist ruhig wie die Zeilenaktion, am Finger mit dem Fingermass',
 test('Die Aktionszone eines Produkts ohne Warenkorb nimmt keinen Platz, mit Mehr-Knopf bleibt sie', async () => {
   const empty = productRow({ id: 3, name: 'Mehl', batch_count: 0, total_quantity: 0 });
   const stocked = [batchRow({ id: 1 }), batchRow({ id: 2, location_id: 2 })];
-  await withPantry({ items: stocked, products: [productRow({ batch_count: 2, total_quantity: 4 }), empty] }, (page) => {
-    const display = (/** @type {string} */ key) => sheet('pantry.css').value(
-      /** @type {any} */ (page.at(`[data-product-key="${key}"] .pantry-product__actions`)), 'display', { env: DESKTOP, state: hasState() });
-    assert.equal(display('p1'), 'none', 'genug Milch: die Zone ist leer');
+  const setup = { items: stocked, products: [productRow({ batch_count: 2, total_quantity: 4 }), empty] };
+  /** @param {any} page @param {string} key */
+  const display = (page, key) => sheet('pantry.css').value(
+    /** @type {any} */ (page.at(`[data-product-key="${key}"] .pantry-product__actions`)), 'display', { env: DESKTOP, state: hasState() });
+  await withPantry(setup, (page) => {
+    // #1448, step 5: genug Milch hat keinen Warenkorb, aber ihr Menue
+    // (bearbeiten, zusammenfuehren, loeschen) haelt die Zone.
+    assert.equal(page.container.querySelector('[data-product-key="p1"] .pantry-row__cart'), null);
+    assert.ok(page.at('[data-product-key="p1"] .pantry-product__actions .row-action--more'));
+    assert.notEqual(display(page, 'p1'), 'none');
     assert.ok(page.at('[data-product-key="p3"] .pantry-product__actions .row-action--more'));
-    assert.notEqual(display('p3'), 'none');
+    assert.notEqual(display(page, 'p3'), 'none');
+  });
+  await withPantry({ ...setup, modules: { pantry: 'read', shopping: 'write', meals: 'write' } }, (page) => {
+    assert.equal(page.container.querySelector('[data-product-key="p1"] .row-action--more'), null, 'lesend: kein Menue');
+    const zone = page.container.querySelector('[data-product-key="p1"] .pantry-product__actions');
+    if (zone) assert.equal(display(page, 'p1'), 'none', 'lesend und genug Milch: die Zone ist leer');
   });
   await withPantry(FULL, (page) => {
     const zone = /** @type {any} */ (page.at(`${MILK} .pantry-product__actions`));
@@ -311,7 +360,7 @@ test('#1448: die schmale Produktzeile bricht mit Status um, ihre Summe nicht in 
   });
 });
 
-// pantry.css liegt in `@layer pages` und schlaegt `.row-action:hover` (layout.css, `legacy`)
+// pantry.css liegt in `@layer pages` und schlaegt `.row-action:hover` (layout.css, `components`)
 // unabhaengig von der Spezifitaet: der Akzent des Warenkorbs braucht seinen Hover selbst.
 test('Der Warenkorb nimmt unter dem Zeiger die Farbe jeder Zeilenaktion an', async () => {
   await withPantry(FULL, (page) => {
@@ -489,5 +538,105 @@ test('#3014: without write access to Shopping there is no action for a new categ
   await withNewChoice({ answers: [], options: { modules: NO_SHOPPING } }, async ({ panel }) => {
     assert.ok(panel.querySelector('#pantry-new-location'));
     assert.equal(panel.querySelector('#pantry-new-category'), null);
+  });
+});
+
+test('#3339/9: der erste Abruf einer Seite klaert, was die vorige offen liess', async () => {
+  await withPantry(FULL, async (page) => {
+    const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
+    const { render } = await import('../public/pages/pantry/index.ts');
+    unknownStock.set(3, pantryMod._pantryLoadSeq);
+    await render(/** @type {any} */ (page.container), { user: { id: 1 } });
+    assert.equal(unknownStock.has(3), false, 'der naechste Schritt braucht keinen eigenen Abruf');
+  });
+});
+
+test('#3339/9: liest ein Schritt zuerst den Bestand, zeichnet die Liste neu und der Fokus bleibt auf dem Knopf', async () => {
+  await withPantry(FULL, async (page) => {
+    const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
+    const plus = () => page.at('.pantry-row[data-id="3"] [data-action="increase"]');
+    const before = plus();
+    unknownStock.set(3, pantryMod._pantryLoadSeq);
+    page.door.setQuantityDebounceMsForTest(1);
+    try {
+      before.focus();
+      await page.tap('.pantry-row[data-id="3"] [data-action="increase"]');
+      await until(() => plus() !== before && !page.door.intents.has(3), 'die neu gezeichnete Liste und das Ende des Schritts');
+      assert.equal(page.doc.activeElement, plus());
+    } finally {
+      page.door.setQuantityDebounceMsForTest(null);
+    }
+  });
+});
+
+/** Rows of the list from top to bottom, by batch. @param {any} page */
+const rowIds = (page) => page.container.querySelectorAll('.pantry-row').map((/** @type {any} */ row) => row.dataset.id);
+
+for (const { was, quantity } of [
+  { was: 'ruecken (1 von 2)', quantity: 1 },
+  { was: 'herausfallen (2 von 2)', quantity: 2 },
+]) {
+  test(`#3845: "Fast leer": die benutzte Zeile behaelt nach dem Lesen mitten im Schritt ihren Platz, sie wuerde sonst ${was}`, async () => {
+    const items = [
+      batchRow({ id: 1, product_id: 1, name: 'A', quantity, min_quantity: 2 }),
+      batchRow({ id: 2, product_id: 2, name: 'B', quantity: 1, min_quantity: 2 }),
+      batchRow({ id: 3, product_id: 3, name: 'C', quantity: 2, min_quantity: 2 }),
+    ];
+    const products = items.map((/** @type {any} */ item) => productRow({ id: item.product_id, name: item.name, min_quantity: 2, total_quantity: item.quantity }));
+    await withPantry({ items, products, search: '?filter=low' }, async (page) => {
+      const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
+      const plus = () => page.at('.pantry-row[data-id="1"] [data-action="increase"]');
+      const before = rowIds(page);
+      assert.equal(before.length, 3);
+      const drawn = plus();
+      unknownStock.set(1, pantryMod._pantryLoadSeq);
+      page.door.setQuantityDebounceMsForTest(1);
+      try {
+        drawn.focus();
+        await page.tap('.pantry-row[data-id="1"] [data-action="increase"]');
+        await until(() => plus() !== drawn && !page.door.intents.has(1), 'die neu gezeichnete Liste und das Ende des Schritts');
+        assert.deepEqual(rowIds(page), before, 'keine Zeile rutscht unter den Finger');
+        assert.equal(page.doc.activeElement, plus());
+        page.door.renderList();
+        assert.notDeepEqual(rowIds(page), before, 'der naechste volle Aufbau ordnet neu');
+      } finally {
+        page.door.setQuantityDebounceMsForTest(null);
+      }
+    });
+  });
+}
+
+test('#3842: aehnliche Namen: die Liste sagt es sichtbar und in der Ansage, ein genauer Treffer nicht', async () => {
+  await withPantry(FULL, async (page) => {
+    const search = (/** @type {string} */ query) => { page.door.state.query = query; page.door.renderList(); };
+    const note = () => page.container.querySelector('#pantry-list .pantry-similar');
+    const live = page.at('#pantry-live');
+    search('mlch');
+    assert.ok(page.container.querySelector(MILK), 'die Milch steht da');
+    assert.equal(note()?.textContent, 'pantry.similarOnly');
+    assert.equal(live.textContent, 'pantry.similarOnly pantry.resultCount{"count":1}');
+    search('milch');
+    assert.ok(page.container.querySelector(MILK));
+    assert.equal(note(), null);
+    assert.equal(live.textContent, 'pantry.resultCount{"count":1}');
+    search('xyzq');
+    assert.equal(note(), null, 'ohne Treffer sagt es der Leerzustand');
+    search('');
+    assert.equal(note(), null);
+  });
+});
+
+test('#3842: Rueckgaengig zeigt die Charge wieder, auch wenn die Liste im Fenster neu gezeichnet wurde', async () => {
+  const items = [batchRow({ id: 1, product_id: 1, name: 'Reis', notes: 'fuer Risotto' }), batchRow({ id: 2, product_id: 2, name: 'Mehl' })];
+  const products = items.map((/** @type {any} */ item) => productRow({ id: item.product_id, name: item.name }));
+  await withPantry({ items, products }, async (page) => {
+    page.door.state.query = 'risotto';
+    page.door.renderList();
+    assert.deepEqual(rowIds(page), ['1'], 'ueber die Notiz gefunden');
+    await page.swipe('.swipe-row[data-swipe-id="1"]', -120);
+    page.door.renderList();
+    assert.deepEqual(rowIds(page), [], 'im Fenster zaehlt sie nicht als Treffer');
+    page.undos[0].restore();
+    assert.deepEqual(rowIds(page), ['1'], 'ohne neuen Tastendruck');
   });
 });

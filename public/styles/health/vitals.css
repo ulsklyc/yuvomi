@@ -134,14 +134,12 @@
 
 /* --------------------------------------------------------
  * Vitalwerte mobil: Kachel oeffnet ein Blatt (Re-Critique 2026-09-27, M3;
- * health.js `openVitalSheet`)
+ * `openVitalSheet`)
  *
- * Unter 640px lag das Diagramm unter neun Kacheln (y=1060, 324x96) und der
- * Zeitraum-Umschalter 800px darueber. Jetzt oeffnet der Tipp auf die Kachel
- * ein Blatt mit Umschalter, Diagramm und Messliste; Umschalter und Detail der
- * Seite entfallen dort. Leere Metriken stehen nicht mehr als volle Kachel da,
- * sondern in EINER Zeile „Weitere Messwerte". Ab 640px bleibt alles, wie es
- * war - dieselbe Grenze wie `PHONE_QUERY` in health.js.
+ * Unter 640px oeffnet der Tipp auf die Kachel ein Blatt mit Umschalter,
+ * Diagramm und Messliste; Umschalter und Detail der Seite sind dort
+ * ausgeblendet. Leere Metriken stehen in EINER Zeile „Weitere Messwerte" statt
+ * als volle Kachel. Dieselbe Grenze wie `PHONE_QUERY`.
  * -------------------------------------------------------- */
 /* SEIT R21 AUF JEDER BREITE (Critique 2026-10-21, D6): die leeren Messarten
  * stehen nicht mehr als graue Kacheln im Raster, sondern hier - renderCards()
@@ -154,7 +152,7 @@
   }
 }
 
-/* Ohne jede Messung entfallen Zeitraum und Diagramm; es bleibt die ruhige
+/* Ohne jede Messung stehen Zeitraum und Diagramm nicht da; es bleibt die ruhige
  * Zeile mit der Erfassen-Aktion (renderCards). */
 .health-vitals--empty .health-vitals__toolbar,
 .health-vitals--empty .health-vitals__detail {

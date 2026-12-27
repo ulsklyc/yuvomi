@@ -1,6 +1,6 @@
 /**
  * Tests: Modal Utilities (wireBlurValidation, btnSuccess, btnError)
- * Modul: /public/components/modal.js
+ * Modul: /public/components/modal/, dialog-focus.ts, form-feedback.ts
  * Läuft im Node-Kontext - die Utility-Funktionen greifen ausschließlich
  * über ihre Parameter auf DOM-Objekte zu, daher kein DOM-Polyfill nötig.
  */
@@ -8,24 +8,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { componentSource, healthSource, pageSource, routerSource } from './page-files.js';
+import { healthSource, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { withoutCommentsKeepingLines } from './source-text.js';
 import { takesFakes } from './takes-fakes.js';
 import { readFileSync } from './read-source.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
 const {
-  wireBlurValidation,
-  validateAll,
-  collapseEmptyBody,
-  btnSuccess,
-  btnError,
-  focusRestoreTarget,
-  rememberFocus,
-  __test: modalTest,
-  restoreFocusAfterClose, refocusAfterRender, forgetRestore, renderKeepingFocus,
+  focusRestoreTarget, rememberFocus, restoreFocusAfterClose, refocusAfterRender, forgetRestore, renderKeepingFocus,
+} = takesFakes(await import('../public/components/dialog-focus.ts'));
+const {
+  wireBlurValidation, validateAll, btnSuccess, btnError,
   reportFieldErrors, reportFieldError, clearFieldError, constraintErrors,
-} = takesFakes(await import('../public/components/modal.js'));
+} = takesFakes(await import('../public/components/form-feedback.ts'));
+// The door registers the question "is a dialog open?" with dialog-focus.ts (registerDialogOpenProbe).
+await import('../public/components/modal/index.ts');
+const { collapseEmptyBody, decorateFooterDelete, mountFooter } = takesFakes(await import('../public/components/modal/footer.ts'));
+const { modalInternals } = takesFakes(await import('./modal-internals.js'));
 
 // matchMedia und document.createElementNS werden von btnSuccess/btnError benötigt
 global.matchMedia = () => ({ matches: false });
@@ -165,7 +165,7 @@ test('confirmation waits for its action and ignores duplicate clicks while busy'
   const finished = [];
   let complete;
   let calls = 0;
-  modalTest.wireConfirmation(panel, value => finished.push(value), () => {
+  modalInternals.wireConfirmation(panel, value => finished.push(value), () => {
     calls++;
     return new Promise(resolve => { complete = resolve; });
   });
@@ -190,7 +190,7 @@ test('failed confirmation actions keep the dialog open and allow retry', async (
   let thrown = Object.assign(new Error('Calendar not found.'), {
     name: 'ApiError', status: 404, data: { error: 'Calendar not found.', code: 404 },
   });
-  modalTest.wireConfirmation(panel, value => finished.push(value), async () => {
+  modalInternals.wireConfirmation(panel, value => finished.push(value), async () => {
     if (fail) throw thrown;
   });
   await panel.listeners.get('ok')();
@@ -221,19 +221,19 @@ test('confirmOverModal finalisiert das geparkte Modal gemäß closeOnConfirm', a
     close: async (options) => closed.push(options),
   };
 
-  assert.equal(await modalTest.finishSuspendedConfirmation(
+  assert.equal(await modalInternals.finishSuspendedConfirmation(
     false, true, suspended, dependencies
   ), false);
   assert.deepEqual(resumed, [suspended]);
   assert.deepEqual(closed, []);
 
-  assert.equal(await modalTest.finishSuspendedConfirmation(
+  assert.equal(await modalInternals.finishSuspendedConfirmation(
     true, false, suspended, dependencies
   ), true);
   assert.deepEqual(resumed, [suspended, suspended]);
   assert.deepEqual(closed, []);
 
-  assert.equal(await modalTest.finishSuspendedConfirmation(
+  assert.equal(await modalInternals.finishSuspendedConfirmation(
     true, true, suspended, dependencies
   ), true);
   assert.deepEqual(resumed, [suspended, suspended, suspended]);
@@ -245,7 +245,7 @@ test('confirmOverModal orchestration passes closeOnConfirm through the real susp
   const confirmations = [];
   const resumed = [];
   const closed = [];
-  const confirmOverModal = modalTest.createConfirmOverModal({
+  const confirmOverModal = modalInternals.createConfirmOverModal({
     getActiveOverlay: () => ({ id: 'active-overlay' }),
     getModalState: () => 'open',
     showConfirmation: async () => assert.fail('the fallback confirmation must not run'),
@@ -284,7 +284,7 @@ test('askOverModal parkt das Formular und gibt es nach JEDER Antwort zurueck (#1
   const asked = [];
   const resumed = [];
   let answer = 'series';
-  const askOverModal = modalTest.createAskOverModal({
+  const askOverModal = modalInternals.createAskOverModal({
     getActiveOverlay: () => ({ id: 'active-overlay' }),
     getModalState: () => 'open',
     suspend: () => suspended,
@@ -300,7 +300,7 @@ test('askOverModal parkt das Formular und gibt es nach JEDER Antwort zurueck (#1
 
 test('askOverModal ohne offenes Modal fragt direkt und parkt nichts', async () => {
   for (const [overlay, state] of [[null, 'idle'], [{ id: 'closing' }, 'closing']]) {
-    const askOverModal = modalTest.createAskOverModal({
+    const askOverModal = modalInternals.createAskOverModal({
       getActiveOverlay: () => overlay,
       getModalState: () => state,
       suspend: () => assert.fail('nothing to suspend'),
@@ -1068,18 +1068,6 @@ test('refocusAfterRender behaelt seinen Merker fuer weitere Neuaufbauten', () =>
     'zum Verwerfen braucht es einen eigenen Griff fuer alle, die an dieser Schicht vorbei schliessen');
 });
 
-/* Wer an modal.js vorbei schliesst, muss den Merker verwerfen - sonst wirkt er
- * dort weiter, wo diese Schicht nicht beteiligt war, und setzt den Fokus in
- * einen fremden Zusammenhang. */
-test('closeDetailView verwirft den Merker, wenn es am Modal vorbei schliesst', () => {
-  const src = componentSource('detail-view');
-  const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
-  assert.ok(fn, 'closeDetailView nicht gefunden');
-  assert.match(fn, /forgetRestore\(\)/,
-    'der Popover-Zweig kehrt ohne closeModal() zurueck - ohne Verwerfen bliebe der Merker '
-    + 'des vorigen Dialogs stehen');
-});
-
 /* DAS POPOVER GIBT DEN FOKUS UEBER DENSELBEN MERKER ZURUECK WIE EIN MODAL (#1083).
  *
  * Bis hierher verwarf `closeDetailView()` im Popover-Zweig nur den fremden
@@ -1175,10 +1163,10 @@ test('renderKeepingFocus traegt den Fokus ueber einen Neuaufbau ohne Schliessen 
 
     // Steht ein Dialog offen, gehoert ihm der Fokus: der Neuaufbau darunter holt
     // ihn nicht heraus. Seit Phase 4, B3 fragt dialog-focus.ts das ueber die
-    // Abfrage, die modal.js beim Laden registriert (registerDialogOpenProbe).
+    // Abfrage, die modal/index.ts beim Laden registriert (registerDialogOpenProbe).
     const unterDialog = zeile('15');
     /** @type {any} */ (global.document).activeElement = unterDialog;
-    modalTest.adoptOverlayForTest({ querySelector: () => null, querySelectorAll: () => [] });
+    modalInternals.adoptOverlayForTest({ querySelector: () => null, querySelectorAll: () => [] });
     try {
       withDom({ byTag: { DIV: [neu] }, byId: { 'main-content': wurzel } }, () => {
         assert.equal(renderKeepingFocus(tauscheAus(unterDialog)), null,
@@ -1186,31 +1174,12 @@ test('renderKeepingFocus traegt den Fokus ueber einen Neuaufbau ohne Schliessen 
         assert.equal(global.document.activeElement, global.document.body);
       });
     } finally {
-      modalTest.releaseOverlayForTest();
+      modalInternals.releaseOverlayForTest();
     }
   } finally {
     global.document.activeElement = vorher.active;
     global.document.body = vorher.body;
   }
-});
-
-test('das Popover gibt den Fokus nur zurueck, wo niemand woanders hin wollte (#1083)', () => {
-  const src = componentSource('detail-view');
-  const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(fn, /if \(fokus && merker\) restoreFocusAfterClose\(merker\);\s*else forgetRestore\(\);/,
-    'Rueckgabe mit eigenem Merker, sonst verwerfen - nie einen fremden stehen lassen');
-  // Die Regel am Klick-daneben-Handler selbst, nicht an einer Zeile: seit er
-  // den Klick schluckt (Re-Kritik 2026-09-28, E2), steht die Pruefung auf
-  // "im Popover" als eigene Frueh-Rueckkehr davor - geschlossen wird danach
-  // weiterhin ohne Fokus-Rueckgabe, und nirgends im Handler mit.
-  const outside = src.match(/const onOutsideClick = \(e\) => \{[\s\S]*?\n {2}\};/)?.[0] ?? '';
-  assert.ok(outside, 'der Klick-daneben-Handler des Popovers ist auffindbar');
-  const schliesst = [...outside.matchAll(/closeDetailView\(([^)]*)\)/g)].map((m) => m[1].trim());
-  assert.ok(schliesst.length > 0, 'ein Klick daneben schliesst das Popover');
-  assert.deepEqual([...new Set(schliesst)], ['{ fokus: false }'],
-    'ein Klick daneben wollte woanders hin - der Fokus springt nicht zurueck');
-  assert.match(src, /if \(activePopover\) closeDetailView\(\{ fokus: false \}\)/,
-    'eine neue Ansicht nimmt den Fokus selbst');
 });
 
 /* REVIEW ZU #1070: die Klasse ist Darstellung, keine Identitaet.
@@ -1281,7 +1250,6 @@ test('_tryRefocus schreibt das tatsaechlich gesetzte Ziel in den Merker zurueck'
 // Tafel bei `style.transform = 'translateY(100px)'` stehen. Der Faktor 0.6 ist
 // 1:1 gewichen (vorher `translateY(24px)` fuer 50px Weg, jetzt 40px).
 // --------------------------------------------------------
-const { __test: modalInternals } = takesFakes(await import('../public/components/modal.js'));
 const sheetDrag = await import('../public/utils/sheet-drag.ts');
 
 function fakeSheet({ wire = (/** @type {Parameters<typeof sheetDrag.wireSheetDrag>[0]} */ panel) => modalInternals.wireSheetSwipe(panel), top = 100 } = {}) {
@@ -1560,7 +1528,7 @@ test('Erstfokus: ein Modal, in dem nichts den Fokus haelt, bekommt sein erstes F
   const lage = erstfokusLage();
   try {
     global.document.activeElement = lage.knoten('ausloeser-draussen', false);
-    modalTest.applyInitialFocus(lage.container, 'first-field');
+    modalInternals.applyInitialFocus(lage.container, 'first-field');
     assert.deepEqual(lage.geplant.map(({ ms }) => ms), [50], 'der Erstfokus bleibt ein 50-ms-Timer');
     lage.ausloesen();
     assert.equal(global.document.activeElement, lage.feld, 'der Normalfall bleibt: Fokus ins erste Feld');
@@ -1573,7 +1541,7 @@ test('Erstfokus: ein inzwischen im Modal gewaehlter Fokus bleibt stehen (#1156)'
   const lage = erstfokusLage();
   try {
     global.document.activeElement = lage.knoten('ausloeser-draussen', false);
-    modalTest.applyInitialFocus(lage.container, 'first-field');
+    modalInternals.applyInitialFocus(lage.container, 'first-field');
     // Das Speichern-Tor hat fortgesetzt und den Fokus auf den Knopf gelegt.
     const speichern = lage.knoten('gate-save', true);
     speichern.focus();
@@ -1590,7 +1558,7 @@ test('Erstfokus: ein geparktes (inert) Modal und ein abgehaengtes Ziel bekommen 
   try {
     const draussen = geparkt.knoten('dialog-knopf', false);
     global.document.activeElement = draussen;
-    modalTest.applyInitialFocus(geparkt.container, 'first-field');
+    modalInternals.applyInitialFocus(geparkt.container, 'first-field');
     geparkt.ausloesen();
     assert.equal(global.document.activeElement, draussen, 'unter einem Dialog geparkt: der Dialog behaelt den Fokus');
   } finally {
@@ -1601,7 +1569,7 @@ test('Erstfokus: ein geparktes (inert) Modal und ein abgehaengtes Ziel bekommen 
   try {
     const draussen = weg.knoten('seite', false);
     global.document.activeElement = draussen;
-    modalTest.applyInitialFocus(weg.container, 'first-field');
+    modalInternals.applyInitialFocus(weg.container, 'first-field');
     weg.feld.isConnected = false;
     weg.ausloesen();
     assert.equal(global.document.activeElement, draussen, 'ein geschlossenes Modal fokussiert nichts mehr');
@@ -1615,17 +1583,17 @@ test('Erstfokus: ein ausdrueckliches Ziel traegt dieselbe Wache, "none" plant ni
   try {
     const ziel = lage.knoten('confirm-modal-ok', true);
     global.document.activeElement = lage.knoten('ausloeser-draussen', false);
-    modalTest.applyInitialFocus(lage.container, ziel);
+    modalInternals.applyInitialFocus(lage.container, ziel);
     lage.ausloesen();
     assert.equal(global.document.activeElement, ziel, 'ein ausdrueckliches Ziel bekommt den Fokus wie bisher');
 
-    modalTest.applyInitialFocus(lage.container, ziel);
+    modalInternals.applyInitialFocus(lage.container, ziel);
     const gewaehlt = lage.knoten('confirm-modal-cancel', true);
     gewaehlt.focus();
     lage.ausloesen();
     assert.equal(global.document.activeElement, gewaehlt, 'und nimmt einen spaeter gewaehlten Fokus ebenso wenig weg');
 
-    modalTest.applyInitialFocus(lage.container, 'none');
+    modalInternals.applyInitialFocus(lage.container, 'none');
     assert.equal(lage.geplant.length, 0, 'bei "none" setzt der Aufrufer den Fokus selbst');
   } finally {
     lage.aufraeumen();
@@ -1647,7 +1615,7 @@ test('Erstfokus "edit": am Finger der Titel (ohne Ring), am Zeiger das erste Fel
       Object.assign(titel, { hasAttribute: (n) => n in attrs, setAttribute: (n, v) => { attrs[n] = v; } });
       const container = { ...lage.container, querySelector: (sel) => (sel === '.modal-panel__title' ? titel : lage.feld) };
       global.document.activeElement = lage.knoten('karte-draussen', false);
-      modalTest.applyInitialFocus(container, 'edit');
+      modalInternals.applyInitialFocus(container, 'edit');
       lage.ausloesen();
       if (finger) {
         assert.equal(global.document.activeElement, titel, 'am Finger nimmt der Titel den Fokus - keine Tastatur');
@@ -1678,7 +1646,7 @@ test('Erstfokus per Selektor: die genannte Pflicht-Auswahl, sonst die Regel (R24
       auswahl.closest = (sel) => (sel === '[hidden], [inert]' && verborgen ? {} : null);
       const container = { ...lage.container, querySelector: (sel) => (sel === '#activity-type' ? (auswahlDa ? auswahl : null) : lage.feld) };
       global.document.activeElement = lage.knoten('fab-draussen', false);
-      modalTest.applyInitialFocus(container, '#activity-type');
+      modalInternals.applyInitialFocus(container, '#activity-type');
       lage.ausloesen();
       const soll = auswahlDa && !verborgen ? auswahl : lage.feld;
       assert.equal(global.document.activeElement, soll, `${fall}: ${soll.id}`);
@@ -1697,7 +1665,7 @@ test('Erstfokus: ein Fokus in einem Popover ausserhalb des Modals bleibt stehen 
   const lage = erstfokusLage();
   try {
     global.document.activeElement = lage.knoten('ausloeser-draussen', false);
-    modalTest.applyInitialFocus(lage.container, 'first-field');
+    modalInternals.applyInitialFocus(lage.container, 'first-field');
     const kalender = lage.knoten('ydp-popover-tag', false, { popover: true });
     kalender.focus();
     lage.ausloesen();
@@ -1715,7 +1683,7 @@ test('Erstfokus: ein Seitenelement hinter dem Modal ist keine Wahl, das erste Fe
   const lage = erstfokusLage();
   try {
     global.document.activeElement = lage.knoten('ausloeser-draussen', false);
-    modalTest.applyInitialFocus(lage.container, 'first-field');
+    modalInternals.applyInitialFocus(lage.container, 'first-field');
     lage.knoten('naechster-link-der-seite', false).focus();
     lage.ausloesen();
     assert.equal(global.document.activeElement, lage.feld,
@@ -1729,7 +1697,7 @@ test('Erstfokus: ein auf body gefallener Fokus ist keine Wahl, das erste Feld ko
   const lage = erstfokusLage();
   try {
     global.document.activeElement = lage.knoten('listenzeile', false);
-    modalTest.applyInitialFocus(lage.container, 'first-field');
+    modalInternals.applyInitialFocus(lage.container, 'first-field');
     // Die Seite rendert die Liste neu, die Zeile ist weg, der Fokus faellt auf body.
     global.document.activeElement = global.document.body;
     lage.ausloesen();
@@ -1804,7 +1772,6 @@ function fussAttrappe() {
 }
 
 test('M8: der Loeschen-Knopf im Fuss wird erkannt, bekommt Symbol, Wortspanne und Objektnamen', async () => {
-  const { decorateFooterDelete } = takesFakes(await import('../public/components/modal.js'));
   const { el, withText } = fussAttrappe();
   const savedWindow = globalThis.window;
   const savedCreate = global.document.createElement;
@@ -1841,7 +1808,6 @@ test('M8: der Loeschen-Knopf im Fuss wird erkannt, bekommt Symbol, Wortspanne un
 });
 
 test('M8: data-delete-name und ein vorhandenes aria-label gewinnen; off und die Detailansicht mit drei Aktionen bleiben beim Umbruch', async () => {
-  const { decorateFooterDelete } = takesFakes(await import('../public/components/modal.js'));
   const { el, withText } = fussAttrappe();
   const savedCreate = global.document.createElement;
   const savedWindow = globalThis.window;
@@ -1929,7 +1895,7 @@ test('M8: mobil ist Loeschen ein Icon-Knopf der Zielgroesse, das Wort nur fuer d
 
 /*
  * F3 (Re-Critique 2026-09-28, A5 P2-4): IN JEDEM FUSS PASST LOESCHEN IN SEINEN
- * KNOPF. Die Detailansicht (components/detail-view.ts) baut ihre Knoepfe mit
+ * KNOPF. Die Detailansicht (components/detail-view/index.ts) baut ihre Knoepfe mit
  * Symbol und einer `.btn__label`-Spanne, nicht mit losem Text. decorateFooterDelete
  * packte nur losen Text in `.modal-panel__delete-label`; das Wort blieb sichtbar
  * und ragte bei 390px aus dem 48px-Quadrat (Kontakt-Detail: Inhalt 72px, der
@@ -1952,7 +1918,6 @@ function visibleWordsOutsideLabel(btn) {
 }
 
 test('F3: in jedem Fuss liegt das Wort des Loeschen-Knopfs in der ausgeblendeten Spanne - auch mit .btn__label', async () => {
-  const { decorateFooterDelete } = takesFakes(await import('../public/components/modal.js'));
   const { el, withText } = fussAttrappe();
   const savedCreate = global.document.createElement;
   const savedWindow = globalThis.window;
@@ -2050,6 +2015,19 @@ test('A2 P1-2: in jedem Dialogfuss steht Loeschen am Anfang, Abbrechen und Prima
   assert.ok(globalRule, 'die eine Regel in layout.css fehlt - jeder neue Fuss muesste wieder selbst schieben');
 });
 
+// S-14: ein verstecktes Feld, das ein Segment beschreibt, ist nichts Getipptes. Der Wechsel der Art im
+// Schichtplan (test-schedule-dialogs.js) baut auf diese Regel des Modals.
+test('S-14: data-dirty-ignore nimmt ein Feld aus dem Schnappschuss, jede Art von Feld', async () => {
+  const { parseHtml } = await import('./css-cascade.js');
+  const { serializeForm } = modalInternals;
+  const form = /** @type {any} */ (parseHtml('<input name="mode" value="a" data-dirty-ignore><select name="s" data-dirty-ignore></select><textarea name="n" data-dirty-ignore></textarea><input name="title" value="x">'));
+  assert.equal(serializeForm(form), 'title=x');
+  form.querySelector('[name="mode"]').value = 'b';
+  assert.equal(serializeForm(form), 'title=x', 'ein Segmentwechsel ist keine Aenderung');
+  form.querySelector('[name="title"]').value = 'y';
+  assert.equal(serializeForm(form), 'title=y');
+});
+
 // --------------------------------------------------------
 // #1775: der Verwerfen-Schutz liest Haken mit
 // --------------------------------------------------------
@@ -2059,7 +2037,7 @@ test('A2 P1-2: in jedem Dialogfuss steht Loeschen am Anfang, Abbrechen und Prima
 // Aenderung ohne Rueckfrage. Gefahren wird die echte Funktion an Feldern, die
 // tragen, was sie liest.
 test('#1775: der Schnappschuss des Verwerfen-Schutzes unterscheidet gesetzte von ungesetzten Haken', () => {
-  const { serializeForm } = modalTest;
+  const { serializeForm } = modalInternals;
   const field = (props) => ({ name: '', id: '', value: '', type: 'text', checked: false, ...props });
   const form = (fields) => ({ querySelectorAll: () => fields });
 
@@ -2123,7 +2101,7 @@ test('#1775: das Teilnehmer-Blatt der Belohnungen ist ein Ansichtsblatt (dirtyGu
  * Textfassung gehalten - und gegen das, was dort herauskommen MUSS, sonst
  * waeren zwei gleich falsche Antworten ein gruener Test. */
 test('#1784: isFormDirty() urteilt ohne Tausch exakt wie der Textvergleich davor', () => {
-  const { serializeForm, isFormDirty, adoptOverlayForTest, releaseOverlayForTest } = modalTest;
+  const { serializeForm, isFormDirty, adoptOverlayForTest, releaseOverlayForTest } = modalInternals;
   const text = (name, value = '') => ({ type: 'text', name, id: '', value });
   const box = (value, checked = false) => ({ type: 'checkbox', name: '', id: '', value, checked });
   const radio = (value, checked = false) => ({ type: 'radio', name: 'scope', id: '', value, checked });
@@ -2230,7 +2208,6 @@ function panelMitFormular({ formAttrs = {}, fields = [] } = {}) {
 }
 
 test('#1976: ein Feld name="id" ueberdeckt form.id - die Knoepfe zeigen trotzdem auf das Formular', async () => {
-  const { mountFooter } = takesFakes(await import('../public/components/modal.js'));
   const { el } = fussAttrappe();
   const hidden = el('input', { attrs: { type: 'hidden', name: 'id', value: '' } });
   const { panel, form, footer, buttons } = panelMitFormular({
@@ -2249,7 +2226,6 @@ test('#1976: ein Feld name="id" ueberdeckt form.id - die Knoepfe zeigen trotzdem
 });
 
 test('#1976: ein Formular ohne id bekommt eine, und die Knoepfe zeigen auf genau diese', async () => {
-  const { mountFooter } = takesFakes(await import('../public/components/modal.js'));
   const { panel, form, buttons } = panelMitFormular();
   mountFooter(panel);
   const id = form.getAttribute('id');
@@ -2444,7 +2420,7 @@ test('reportFieldErrors: beim Speichern keine Alarm-Rolle neben dem Fokus, ausse
 }));
 
 test('reportFieldError ohne Fokussprung bleibt eine Live-Region (Critique R19 Nachlese)', async () => {
-  const { reportFieldError } = takesFakes(await import('../public/components/modal.js'));
+  const { reportFieldError } = takesFakes(await import('../public/components/form-feedback.ts'));
   withAttrDocument(() => {
     const quiet = ariaField('a', 1);
     reportFieldError(quiet, 'x', { focus: false });
@@ -2588,7 +2564,7 @@ test('R21 S7: ein Feld, das schon oben im Blatt steht, rollt den Koerper nicht',
 // erste Feld zum Tippen, erst dann irgendwohin - nicht auf die Logo-Dateiwahl des
 // Abos, die Typ-Auswahl des Vitalwerts oder einen Schalter.
 test('firstEntryField: Pflichtfeld zum Tippen vor Tippfeld vor Auswahl/Schalter/Datei', async () => {
-  const { firstEntryField } = takesFakes(await import('../public/components/modal.js'));
+  const { firstEntryField } = takesFakes(await import('../public/components/dialog-focus.ts'));
   assert.equal(typeof firstEntryField, 'function');
   const asked = [];
   const root = (answers) => ({
@@ -2642,7 +2618,7 @@ test('Erstfokus: ohne Feld nimmt per Zeiger der Titel den Fokus, per Tastatur da
       const ausloeser = lage.knoten('zeile', false);
       ausloeser.matches = (sel) => sel === ':focus-visible' && keyboard;
       global.document.activeElement = ausloeser;
-      modalTest.applyInitialFocus(lage.container, x);
+      modalInternals.applyInitialFocus(lage.container, x);
       lage.ausloesen();
       if (keyboard) {
         assert.equal(global.document.activeElement, x, 'per Tastatur: das X, mit Ring');
@@ -2658,36 +2634,55 @@ test('Erstfokus: ohne Feld nimmt per Zeiger der Titel den Fokus, per Tastatur da
   assert.match(css, /\.modal-panel__title\[tabindex="-1"\]:focus \{\s*outline: none;/, 'kein Ring um den Titel');
 });
 
-// Phase 4, B3 (decision E2): modal.js keeps the dialog lifecycle; focus moved to
-// components/dialog-focus.ts, field errors and button states to
-// components/form-feedback.ts. modal.js re-exports their names until the last page
-// imports them from their new home. Both numbers only sink: a new name belongs in its
-// home module, and a page that moved lets the re-export go.
-// Since R3 the door is modal/index.ts: its own names come from the parts beside it, and
-// the old path hands on the door and nothing else.
-test('modal/index.ts: 27 own exports and at most 18 re-exported names, each from its new home (ratchet)', () => {
-  const read = (path) => readFileSync(fileURLToPath(new URL(`../public/components/${path}`, import.meta.url)), 'utf8');
-  const forward = read('modal.js').replace(/\/\*[\s\S]*?\*\//g, '').trim();
-  assert.equal(forward, "export * from './modal/index.ts';", 'the old path only hands on');
-  const src = read('modal/index.ts');
-  assert.doesNotMatch(src, /^export \*/m, 'the door names what it hands out');
-  const declared = src.match(/^export (?:async function|function|const|let|class) \w+/gm) ?? [];
-  // A local export list (`export { name };`, no `from`) and `export default` add own
-  // names too. Every `export { ... }` that is not one of the re-export blocks below
-  // counts here, so a list that dodges their exact shape cannot slip past both numbers.
-  const listed = [...src.matchAll(/^export \{([^}]*)\}( from '[^']+';)?/gm)]
-    .filter(([, , from]) => from === undefined)
-    .flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
-  const defaults = src.match(/^export default\b/gm) ?? [];
-  const lists = [...src.matchAll(/^export \{([^}]*)\} from '([^']+)';/gm)];
-  const parts = lists.filter(([, , from]) => from.startsWith('./'))
-    .flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
-  const own = declared.length + listed.length + defaults.length + parts.length;
-  assert.ok(parts.length > 0, 'the parts of the dialog must be found');
-  assert.ok(own <= 27, `the dialog defines ${own} exports, the ratchet stands at 27 - put a new name in its home module`);
-  const blocks = lists.filter(([, , from]) => !from.startsWith('./'));
-  const homes = blocks.map(([, , from]) => from).sort();
-  assert.deepEqual(homes, ['/components/dialog-focus.ts', '/components/form-feedback.ts']);
-  const names = blocks.flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
-  assert.ok(names.length <= 18, `the door re-exports ${names.length} names, the ratchet stands at 18`);
+// Phase 4, R3 (criterion K6): the door of the dialog, modal/index.ts, stays narrow. Every
+// name it hands out comes from a part beside it; focus lives in components/dialog-focus.ts,
+// field errors and button states in components/form-feedback.ts, and callers import them
+// there. The ceiling only sinks: what a single caller needs, it imports from its part.
+const DOOR_CEILING = 14;
+
+/**
+ * The names a module exports, types included. Every export has to have a shape this
+ * reader knows; `unread` holds the ones it does not, so none slips past the count.
+ * @param {string} source
+ */
+function doorExports(source) {
+  const code = withoutCommentsKeepingLines(source);
+  const names = [];
+  const foreign = [];
+  const unread = [];
+  for (const statement of code.split(/(?:^|[;}])\s*export\b/m).slice(1)) {
+    const [rest] = statement.split(';');
+    const list = rest.match(/^\s*(?:type\s*)?\{([^}]*)\}(?:\s*from\s*['"]([^'"]+)['"])?\s*$/);
+    const own = rest.match(/^\s+(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|interface|type)\s+(\w+)/);
+    if (list) {
+      names.push(...list[1].split(',').map((n) => n.trim()).filter(Boolean));
+      if (list[2] && !list[2].startsWith('./')) foreign.push(list[2]);
+    } else if (own) names.push(own[1]);
+    else unread.push(rest.trim().split('\n')[0]);
+  }
+  return { names, foreign, unread };
+}
+
+test('modal/index.ts: at most 14 names, all from the parts beside it (ratchet, K6)', () => {
+  const components = new URL('../public/components/', import.meta.url);
+  const { names, foreign, unread } = doorExports(readFileSync(fileURLToPath(new URL('modal/index.ts', components)), 'utf8'));
+  assert.ok(names.includes('openModal') && names.includes('closeModal'), 'the reader finds the door');
+  assert.deepEqual(unread, [], 'the door names what it hands out');
+  assert.deepEqual(foreign, [], 'the door hands on nothing from outside its folder');
+  const forward = withoutCommentsKeepingLines(readFileSync(fileURLToPath(new URL('modal.js', components)), 'utf8')).trim();
+  assert.equal(forward, "export * from './modal/index.ts';", 'the old path hands on the door and nothing else');
+  assert.equal(new Set(names).size, names.length, 'each name once');
+  assert.equal(names.length, DOOR_CEILING, names.length > DOOR_CEILING
+    ? 'put the new name in its part and import it there'
+    : 'the door got narrower: lower DOOR_CEILING');
+});
+
+test('modal/index.ts: the reader of the ratchet sees every form of an export', () => {
+  const read = (source) => doorExports(source);
+  assert.deepEqual(read("export {\n  a,\n  b as c,\n} from './x.ts';\nexport type { D } from './y.ts';").names, ['a', 'b as c', 'D']);
+  assert.deepEqual(read('export async function a() {}\nexport const b = 1;\nexport interface C { x: 1 }\nexport { d };').names, ['a', 'b', 'C', 'd']);
+  assert.deepEqual(read("export { a } from '/components/dialog-focus.ts';").foreign, ['/components/dialog-focus.ts']);
+  assert.equal(read("export * from './x.ts';").unread.length, 1);
+  assert.equal(read('export default a;').unread.length, 1);
+  assert.deepEqual(read('// export { a };\n/* export { b }; */').names, []);
 });

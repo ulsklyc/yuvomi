@@ -6195,7 +6195,7 @@ dialog#shared-modal-overlay.modal-overlay
           border-top-right-radius: 18px
           border-bottom-right-radius: 18px
           border-bottom-left-radius: 18px
-          background-color: rgba(251, 250, 247, 0.62)
+          background-color: rgb(255, 255, 255)
           box-shadow: rgba(0, 0, 0, 0.1) 0px 6px 24px 0px, rgba(255, 255, 255, 0.5) 0px 0px 0px 1px
           overflow-x: hidden
           overflow-y: auto

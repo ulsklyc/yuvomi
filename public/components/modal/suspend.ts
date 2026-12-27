@@ -3,7 +3,7 @@
  * Purpose: Takes the open dialog out of the one slot and keeps what it needs to come back.
  * Dependencies: ./dirty.ts, ./state.ts.
  */
-import type { FocusMemo } from '/components/dialog-focus.ts';
+import type { FocusMemo } from '../dialog-focus.ts';
 import { _takeDirtyBase } from './dirty.ts';
 import { modal, type DirtyBase, type ModalOverlay } from './state.ts';
 
@@ -29,6 +29,14 @@ export interface SuspendedModal {
   dirtyGuard?: boolean;
   restoreFocus: FocusMemo | null;
   trigger: Element | null;
+}
+
+/** The dialogs waiting under a question. One leaves when it comes back or is given up (#3822). */
+export const _parked = new Set<Element>();
+
+/** Drops the ones something else took off the page under their question. */
+function dropStaleParked(): void {
+  for (const overlay of _parked) if (!_isParked(overlay)) _parked.delete(overlay);
 }
 
 export function _suspendActiveModal(): SuspendedModal {
@@ -73,6 +81,8 @@ export function _suspendActiveModal(): SuspendedModal {
   // bedienbar. Der Focus-Trap des Dialogs allein deckt das nicht ab - er hält
   // den Tab-Fokus, aber nicht den Lesecursor.
   overlay.inert = true;
+  dropStaleParked();
+  _parked.add(overlay);
   modal.overlay = null;
   modal.phase = 'confirming';
   return token;
@@ -90,12 +100,23 @@ export function _isParked(overlay: Element | null | undefined): overlay is HTMLE
   return Boolean(overlay?.isConnected) && (overlay as HTMLElement).inert === true && overlay !== modal.overlay;
 }
 
+/**
+ * Whether a dialog waits under a question ("Discard changes?"). Then the open
+ * dialog is only the question: closeModal() would answer it, say `true`, and a
+ * navigation would take the form along that nobody agreed to give up.
+ */
+export function isModalParked(): boolean {
+  dropStaleParked();
+  return _parked.size > 0;
+}
+
 // Nutzer bestätigt das Verwerfen → dirty Modal wieder zum aktiven Overlay
 // machen, damit die nachfolgende Schließ-Logik es regulär abräumt. Der geparkte
 // Fokus kommt mit, sonst läuft der Focus-Restore in _doClose ins Leere.
 export function _discardSuspendedModal({ overlay, restoreFocus }: SuspendedModal): void {
   // Geht ohnehin zu - ein gemerktes spaetes Schliessen ist damit erledigt.
   _closeOnResume.delete(overlay);
+  _parked.delete(overlay);
   // Auch der Weg nach draußen hebt inert auf: das Overlay durchläuft noch die
   // reguläre Schließ-Logik samt Animation und soll dabei kein Sonderzustand sein.
   overlay.inert = false;

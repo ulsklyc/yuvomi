@@ -1057,9 +1057,12 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
           isConnected: true,
         };
         globalThis.__isOwnModalOpen = () => eigenerOffen;
+        // Spalte und offenes Blatt: gesucht wird im Dokument (#3816), nicht nur in der Seite.
+        const imDokument = document.querySelectorAll;
         try {
           await mitSeite({}, async () => {
             page.setContainerForTest(seite);
+            document.querySelectorAll = /** @type {any} */ (seite.querySelectorAll);
             await mit({
               get: (path) => (path === '/pantry' ? PANTRY : { data: [] }),
               put: async () => {
@@ -1070,6 +1073,7 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
             }, lauf);
           });
         } finally {
+          document.querySelectorAll = imDokument;
           delete globalThis.__isOwnModalOpen;
         }
         const label = `${name}, ${fall}`;

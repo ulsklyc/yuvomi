@@ -77,6 +77,14 @@ const closeFastingSettings = async (page) => {
   await page.waitForFunction(() => !document.querySelector('.modal-panel'));
 };
 
+// #1800: Loeschen steht im Mehr-Knopf der Verlaufszeile.
+/** @param {import('puppeteer').Page} page */
+async function deleteFromRowMenu(page) {
+  await page.click('.fasting-history__row .row-action--more');
+  await page.waitForSelector('.fasting-history__row .popover-menu:popover-open [data-fast-delete]');
+  await page.click('.fasting-history__row .popover-menu:popover-open [data-fast-delete]');
+}
+
 // Bis R14 nannte der Filter die Zeitzone des Haushalts ("Casove pasmo
 // domacnosti - Europe/Prague"). Die Re-Critique 2026-09-28 (A6 P2-1/P2-5)
 // strich den Satz: die Tage sind die des Haushalts wie ueberall in der App.
@@ -207,29 +215,31 @@ test('retired clock writes cannot repaint another subject or a refreshed same-ro
       const { api } = await import('/api.js');
       const { startFastingClock, fastingClockSwitchHtml } = await import('/components/fasting-controls.js');
       const root = document.createElement('section'); document.body.append(root);
-      const markup = () => `${fastingClockSwitchHtml()}<span data-fasting-timer></span><span data-fasting-segments></span><select data-fasting-clock-default><option>elapsed</option><option>remaining</option></select>`;
-      const put = api.put, toast = window.yuvomi.showToast;
-      let toasts = 0;
-      window.yuvomi.showToast = () => { toasts++; };
+      const drawPath = '/utils/lit-draw.js';
+      const { draw } = await import(drawPath);
+      const rest = `<span data-fasting-timer></span><span data-fasting-segments></span><select data-fasting-clock-default><option>elapsed</option><option>remaining</option></select>`;
+      const put = api.put;
+      const toasts = () => document.querySelectorAll('.toast').length;
+      const standing = toasts();
       const checks = [];
       try {
         for (const replacement of ['subject', 'refresh']) for (const reject of [false, true]) {
-          root.replaceChildren();
-          root.insertAdjacentHTML('beforeend', markup());
+          draw(root, fastingClockSwitchHtml());
+          root.insertAdjacentHTML('beforeend', rest);
           let settle;
           api.put = () => new Promise((resolve, fail) => { settle = () => reject ? fail(new Error('late failure')) : resolve({ data: { clock_mode: 'remaining' } }); });
           const stopOld = startFastingClock(root, { start_at: new Date(Date.now() - 48 * 3600000).toISOString(), goal_minutes: 60 }, null);
           root.querySelector('[data-fasting-clock-mode="remaining"]').click();
           stopOld();
-          root.replaceChildren();
-          root.insertAdjacentHTML('beforeend', markup());
+          draw(root, fastingClockSwitchHtml());
+          root.insertAdjacentHTML('beforeend', rest);
           const stopNew = startFastingClock(root, { start_at: new Date(Date.now() - 3600000).toISOString(), goal_minutes: null }, null, { clock_mode: 'elapsed' }, { writable: replacement !== 'subject' });
           const before = root.innerHTML;
           settle(); await new Promise((resolve) => setTimeout(resolve, 0));
-          checks.push({ replacement, reject, unchanged: before === root.innerHTML, toasts });
+          checks.push({ replacement, reject, unchanged: before === root.innerHTML, toasts: toasts() - standing });
           stopNew();
         }
-      } finally { api.put = put; window.yuvomi.showToast = toast; root.remove(); }
+      } finally { api.put = put; root.remove(); }
       return checks;
     });
     assert.deepEqual(results.map(({ unchanged, toasts }) => ({ unchanged, toasts })), Array.from({ length: 4 }, () => ({ unchanged: true, toasts: 0 })));
@@ -381,7 +391,7 @@ test('delete expiry and failed pagehide flush settle pending identity; stale Und
       window.fastingRestoreDelete = () => { api.delete = remove; };
       api.delete = async (path, options) => { window.fastingKeepalive = options.keepalive; throw new Error('Unavailable'); };
     });
-    await page.click('[data-fast-delete]');
+    await deleteFromRowMenu(page);
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     await page.waitForSelector('[data-fast-delete]');
     assert.equal(await page.evaluate(() => window.fastingKeepalive), true);
@@ -396,13 +406,16 @@ test('delete expiry and failed pagehide flush settle pending identity; stale Und
     await resumed; await statsBack;
     await page.waitForSelector('.fasting-stats'); await page.waitForSelector('[data-fast-delete]'); await settle(page);
     // The failure toast temporarily covers the mobile history button.
+    // A pointer left on the menu entry rests on that toast and pauses its timer.
+    await page.mouse.move(0, 0);
     await page.waitForFunction(() => !document.querySelector('.toast'));
     const deleted = page.waitForResponse((response) => response.request().method() === 'DELETE' && response.url().includes('/health/fasting/')).catch(() => null);
     // Ohne die Einstellungen im Inhalt (R14) steht die Zeile mobil so weit
     // oben, dass Puppeteer nicht scrollt - und die Tab-Leiste liegt ueber ihr.
-    await page.$eval('[data-fast-delete]', (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await page.click('[data-fast-delete]');
+    await page.$eval('.fasting-history__row .row-action--more', (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await deleteFromRowMenu(page);
     assert.equal(await page.$('[data-fast-delete]'), null, 'Expiry deletion was actually scheduled by the rendered control');
+    await page.mouse.move(0, 0);
     assert.equal((await deleted).status(), 204);
     assert.equal((await call(page, 'get', '/health/fasting/history')).data.length, 0, await page.$$eval('.toast', (els) => els.map((el) => el.textContent).join(' | ')));
     await settle(page);
@@ -590,7 +603,7 @@ test('family selector, offline resume and undo deletion survive route remount', 
     await call(page, 'post', '/health/fasting', { start_at: '2025-01-01T00:00Z', end_at: '2025-01-01T01:00Z', start_tzid: 'UTC', acknowledge_safety: true });
     await gotoRoute(page, '/health/fasting');
     await page.waitForSelector('[data-fast-delete]');
-    await page.click('[data-fast-delete]');
+    await deleteFromRowMenu(page);
     await page.evaluate(async () => {
       const { mountFasting } = await import('/pages/health/views/fasting.js');
       const { setPageFabAction } = await import('/utils/fab.js');

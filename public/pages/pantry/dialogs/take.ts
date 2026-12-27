@@ -6,7 +6,8 @@ import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal as closeSharedModal, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.ts';
 import { showToast, feedbackScope } from '/utils/toast-show.ts';
 import { offerUndo } from '/utils/undo-delete.ts';
@@ -16,8 +17,8 @@ import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/uti
 import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { quantityOf, withIntent, formatQuantity, quantityText } from '../format.ts';
 import { readOnly, stateItem } from '../common.ts';
-import { applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown, writeErrorSentence } from '../stock.ts';
-import { queueWrite, writeTimedOut } from '../write-queue.ts';
+import { applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown, writeErrorSentence, stepsHeard, queueBooking } from '../stock.ts';
+import { writeTimedOut } from '../write-queue.ts';
 import type { PantryItem } from '../types.ts';
 
 // --------------------------------------------------------
@@ -85,9 +86,7 @@ export function openTakeModal(item: PantryItem) {
   // One Idempotency-Key per dialog (#2069, the rule of a dose): a second tap
   // after an answer that never came sends the same key, and the server answers
   // with the first take instead of taking a second time.
-  // `openKey`: the key of the last try whose outcome stayed open, so that the
-  // answer to its retry is known to be maybe a replay (submitTake).
-  const attempt: { key: string; amount: number | null; openKey: string | null } = { key: randomIdempotencyKey(), amount: null, openKey: null };
+  const attempt: { key: string; amount: number | null } = { key: randomIdempotencyKey(), amount: null };
   /**
    * This dialog's own handle from openModal() (#3059): the answer closes this
    * dialog and no other, the successor of captureModalContext(). Set before the
@@ -167,10 +166,10 @@ function takeAmountOf(input: HTMLInputElement | null) {
 /**
  * Sends the amount; the server subtracts.
  * @param {HTMLElement} panel
- * @param {{ key: string, amount: number | null, openKey?: string | null }} [attempt] the dialog's key (openTakeModal)
+ * @param {{ key: string, amount: number | null }} [attempt] the dialog's key (openTakeModal)
  * @param {DialogHandle | null} [dialog] the take dialog's handle (openTakeModal)
  */
-export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: { key: string; amount: number | null; openKey?: string | null } = { key: randomIdempotencyKey(), amount: null }, dialog: DialogHandle | null = null) {
+export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: { key: string; amount: number | null } = { key: randomIdempotencyKey(), amount: null }, dialog: DialogHandle | null = null) {
   // A dialog overtaken by a change of rights: the POST would end in a 403.
   if (readOnly()) return;
   const form = panel.querySelector<HTMLFormElement>('#pantry-take-form');
@@ -196,28 +195,37 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
   // Close only this dialog, not one opened while the request ran (#1997: the
   // handle closes its own dialog), and no receipt in the next module (R24).
   const scope = feedbackScope();
+  // ONE MESSAGE STANDS AT A TIME (showToast ends the one before), so the
+  // message of the take or the undo also says that the step waiting behind it
+  // fell (#3417, #3722), and then stands longer.
+  const dropped = t('pantry.stepDropped', { name: item.name });
+  const failed = (err: unknown, fell: boolean) => {
+    if (!fell) showToast(writeErrorSentence(err), 'danger');
+    else showToast(`${writeErrorSentence(err)} ${dropped}`, 'danger', 10_000);
+    if (fell) stepsHeard(item.id);
+  };
+  // Whether the waiting step fell: someone else booked too, or the outcome stayed open.
+  let stepFell = false;
   try {
     // In the batch's queue (#3307): after a step's PATCH already on its way,
     // and with the state updated before the next write of the batch starts.
     // The retry of a try whose outcome stayed open, with its key: if the first
-    // try was booked, the server answers with ITS receipt (Idempotent-Replayed),
-    // a snapshot from before every write since, and what the waiting step was
-    // counted from is unknown again. `taken` in it still holds; the quantity
-    // is read from the server instead (#3307).
-    // The answer says someone else booked too: the step waiting behind fell.
-    let stepFell = false;
-    const mayBeReplay = attempt.openKey === attempt.key;
-    const res = await queueWrite(item.id, async (signal) => {
+    // try was booked, the server answers with ITS receipt and says so
+    // (`replayed`, #3339/6), a snapshot from before every write since, and what
+    // the waiting step was counted from is unknown again. `taken` in it still
+    // holds; the quantity is read from the server instead (#3307). Was the
+    // first try not booked, the retry is an ordinary take.
+    const res = await queueBooking(item.id, { kind: 'take', amount }, async (signal) => {
       try {
-        const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key }, signal });
+        const { data: answer, replayed } = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key }, signal, withReplay: true });
         if (signal.aborted) return answer;
         // A 200 whose body broke off on the way comes out of apiFetch() as
-        // `null` (#3307): the take may be booked, and nothing was read. An open
+        // `data: null` (#3307): the take may be booked, and nothing was read. An open
         // outcome (status 0) like the recipe's take (#3288): the dialog stays,
         // and the next tap sends the same key.
         if (!answer?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
-        if (mayBeReplay) {
-          markStockUnknown(item.id);
+        if (replayed) {
+          stepFell = markStockUnknown(item.id);
         } else {
           stepFell = applyServerQuantity(item.id, answer.data, { kind: 'take', amount: normalizePantryQuantity(answer.taken, { fallback: 0 }) });
         }
@@ -226,23 +234,23 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         // Booked or not, nobody knows: the waiting step falls, and the next
         // one counts from what the server holds (markStockUnknown). An abort
         // by the queue's timeout is reported where the queue's error arrives.
-        if (!signal.aborted && stockOutcomeOpen(err)) markStockUnknown(item.id);
+        if (!signal.aborted && stockOutcomeOpen(err)) stepFell = markStockUnknown(item.id);
         throw err;
       }
-    }, { kind: 'take', amount });
+    });
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
     const what = quantityText({ quantity: taken, unit: item.unit });
-    // ONE MESSAGE STANDS AT A TIME (showToast ends the one before): a second
-    // one would take the undo away, or be taken away by it. So the receipt
-    // says both (#3417), and stands longer. With the page left meanwhile the
-    // receipt does not appear; that the step fell still does.
-    const dropped = t('pantry.stepDropped', { name: item.name });
+    // A second message would take the undo away, or be taken away by it. With
+    // the page left meanwhile the receipt does not appear; that the step fell
+    // still does.
     const receipt = (text: string) => (stepFell ? `${text} ${dropped}` : text);
     if (!(taken > 0)) {
       showToast(receipt(t('pantry.takenNothing', { name: item.name })), stepFell ? 'warning' : 'default', undefined, null, { scope });
+      if (stepFell) stepsHeard(item.id);
       return;
     }
+    let undoFell = false;
     const { shown } = offerUndo({
       scope,
       ...(stepFell ? { duration: 10_000 } : {}),
@@ -252,37 +260,39 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         : t('pantry.taken', { name: item.name, quantity: what })),
       // Behind a step's write pressed before it, and before one pressed while
       // it runs (#3307): the undo adds on the server, so it composes with both.
-      undo: () => queueWrite(item.id, async (signal) => {
+      undo: () => queueBooking(item.id, { kind: 'undo', amount: taken }, async (signal) => {
         try {
           const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken }, { signal });
           if (signal.aborted) return;
           if (!back?.data) throw Object.assign(new Error('The undo answered without a readable receipt.'), { status: 0 });
-          if (applyServerQuantity(item.id, back.data, { kind: 'undo', amount: taken })) showToast(dropped, 'warning');
+          if (applyServerQuantity(item.id, back.data, { kind: 'undo', amount: taken })) {
+            showToast(dropped, 'warning');
+            stepsHeard(item.id);
+          }
         } catch (err) {
           // Put back or not, nobody knows (the undo carries no key to ask
           // again with): the step falls, and the list asks the server.
-          if (!signal.aborted && stockOutcomeOpen(err)) markStockUnknown(item.id);
+          if (!signal.aborted && stockOutcomeOpen(err)) undoFell = markStockUnknown(item.id);
           throw err;
         }
-      }, { kind: 'undo', amount: taken }).catch((err) => {
+      }).catch((err) => {
         // Given up by the queue (#3339/2): an open outcome like a lost answer.
-        if (writeTimedOut(err)) markStockUnknown(item.id);
+        if (writeTimedOut(err)) undoFell = markStockUnknown(item.id);
         throw err;
       }),
-      onError: (err: unknown) => showToast(writeErrorSentence(err), 'danger'),
+      onError: (err: unknown) => failed(err, undoFell),
     });
     if (stepFell && !shown) showToast(dropped, 'warning');
+    if (stepFell) stepsHeard(item.id);
   } catch (err) {
     if (submit) submit.disabled = false;
     // Given up by the queue (#3339/2): booked or not, nobody knows.
-    if (writeTimedOut(err)) markStockUnknown(item.id);
+    if (writeTimedOut(err)) stepFell = markStockUnknown(item.id);
     // An answer that never came (network, 5xx, still running): the take may
     // have been booked, so a second tap keeps the key. Any other refusal
-    // booked nothing, and a new tap is a new take. A 429 keeps the key but
-    // books nothing either: its retry is no possible replay (#3339/12).
+    // booked nothing, and a new tap is a new take.
     if (!outcomeUnknown(err as { status?: number })) attempt.key = randomIdempotencyKey();
-    else if (stockOutcomeOpen(err)) attempt.openKey = attempt.key;
-    showToast(writeErrorSentence(err), 'danger');
+    failed(err, stepFell);
     // The batch is gone (deleted elsewhere): the list shows what is there.
     if ((err as { status?: number })?.status === 404) {
       dialog?.close({ force: true });

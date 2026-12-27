@@ -6,7 +6,7 @@
  *          route, 32) before the handler runs. Held here against the real
  *          router at its real prefix (test/tasks-app.js):
  *            - THE OWN CALLERS: the requests public/pages/tasks.js,
- *              public/components/task-detail.ts, the category and tag
+ *              public/components/task-detail/, the category and tag
  *              managers and the rewards settings send pass - the task form
  *              with its switches as 1/0, `null` in the empty fields and
  *              `sync_target: ''`, and GET /tasks with two values per filter.
@@ -221,7 +221,7 @@ test('the own callers: GET /tasks takes two values for status, priority, assigne
 
 test('the own callers: the detail, the managers and the settings reach the handler', async () => {
   const parent = (await call('POST', '', { json: { title: 'Eltern' } })).body.data.id;
-  // task-detail.ts
+  // components/task-detail
   assert.equal((await call('POST', '', { json: { title: 'Schritt', parent_task_id: parent } })).status, 201);
   assert.equal((await call('PATCH', `/${parent}/status`, { json: { status: 'in_progress' } })).status, 200);
   assert.equal((await call('PATCH', `/${parent}/status`, { json: { status: 'done', done_by_user_id: MEM } })).status, 200);
@@ -268,7 +268,7 @@ test('the own callers: the detail, the managers and the settings reach the handl
   // modules-rewards.ts (admin) and the reads of the page.
   assert.equal((await call('GET', '/points/affected?points=5')).status, 200);
   assert.equal((await call('POST', '/points/rebase', { json: { from: 5, to: 8 } })).status, 200);
-  for (const route of ['/meta/options', '/categories', '/tags', '/sync-targets']) {
+  for (const route of ['/meta/options', '/categories', '/tags', '/sync-targets', '/stats?days=7']) {
     assert.equal((await call('GET', route)).status, 200, route);
   }
 });
@@ -599,12 +599,12 @@ test('the own caller: the PUT of tasks.js sends every required field of TaskDocu
   }
 });
 
-test('the document: 32 task operations, each with input answering the 400', () => {
+test('the document: 34 task operations, each with input answering the 400', () => {
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const ops = Object.entries(spec.paths)
     .filter(([path]) => path === '/api/v1/tasks' || path.startsWith('/api/v1/tasks/'))
     .flatMap(([path, item]) => Object.entries(/** @type {Record<string, any>} */ (item)).map(([method, op]) => ({ path, method, op })));
-  assert.equal(ops.length, 32);
+  assert.equal(ops.length, 34);
   for (const { path, method, op } of ops) {
     const where = `${method.toUpperCase()} ${path}`;
     const input = (op.parameters ?? []).some((/** @type {any} */ p) => p.in !== 'header') || op.requestBody;

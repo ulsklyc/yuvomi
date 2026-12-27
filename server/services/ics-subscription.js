@@ -7,6 +7,7 @@
  *                  server/utils/http.js (node-nativer Safe-HTTP-Client)
  */
 
+import { parseRRule } from './recurrence.js';
 import { localCalendarIdSql, defaultCalendarId, validateCalendarId, importedEventColor } from './local-calendars.js';
 
 import { runDbJob } from '../utils/db-job.ts';
@@ -405,6 +406,14 @@ function getOne(database, subId) {
   return sub ? withAssignees(database, sub) : undefined;
 }
 
+/**
+ * Who has this subscription in the list (getAll): its owner, and everybody when it is shared.
+ * @param {any} sub @param {any} userId
+ */
+function isKnownTo(sub, userId) {
+  return Boolean(sub.shared) || Number(sub.created_by) === Number(userId);
+}
+
 /** @param {Connection} database */
 function getAll(database, userId) {
   const sets = readAllDefaultAssignees(database, 'subscription');
@@ -415,9 +424,9 @@ function getAll(database, userId) {
 
 /**
  * Reduziert eine ICS-RRULE auf das lokal unterstützte Subset
- * (FREQ / INTERVAL / BYDAY / UNTIL / COUNT) und gibt sie ohne "RRULE:"-Präfix
+ * (FREQ / INTERVAL / BYDAY, monatlich auch mit Ordnungszahl / UNTIL / COUNT) und gibt sie ohne "RRULE:"-Präfix
  * zurück – passend zum rrule()-Validator und zur Recurrence-Engine. Nicht
- * abbildbare Regeln (BYMONTHDAY, Ordinal-BYDAY …) ergeben null → Einzeltermin.
+ * abbildbare Angaben (BYMONTHDAY ausser -1, andere Ordinalzahlen …) fallen weg.
  * COUNT begrenzt endliche Serien; ohne Erhalt würde aus einer 10-fachen
  * Wiederholung eine unendliche Serie (#513). COUNT und UNTIL schließen sich
  * laut RFC 5545 aus – bei beidem gewinnt COUNT (die konkrete Anzahl).
@@ -436,7 +445,12 @@ function toLocalRRule(raw) {
   let rule = `FREQ=${freq}`;
   const interval = parseInt(parts.INTERVAL ?? '1', 10);
   if (Number.isInteger(interval) && interval > 1 && interval < 100) rule += `;INTERVAL=${interval}`;
-  if (parts.BYDAY) {
+  // Monatlich am n-ten Wochentag (#2876), auch als BYDAY + BYSETPOS geschrieben:
+  // gelesen wird mit derselben Funktion, die spaeter rechnet.
+  const nth = parseRRule(body.toUpperCase())?.bydayOrdinal;
+  if (nth) {
+    rule += `;BYDAY=${nth.ordinal}${['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][nth.weekday]}`;
+  } else if (parts.BYDAY) {
     const days = parts.BYDAY.split(',')
       .map((d) => d.trim())
       .filter((d) => /^(MO|TU|WE|TH|FR|SA|SU)$/.test(d));
@@ -676,8 +690,10 @@ async function create(database, userId, { name, url, color, shared, default_assi
 /** @param {Connection} database */
 function update(database, userId, subId, fields, isAdmin) {
   const sub = database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
-  if (!sub) return null;
+  if (!sub || (!isAdmin && !isKnownTo(sub, userId))) return null;
   if (!isAdmin && sub.created_by !== userId) throw new Error('Not authorized.');
+  // Only the owner shares a private one: shared, its address is shown to the administrators.
+  if (fields.shared && !isKnownTo(sub, userId)) throw new Error('Not authorized.');
   const name   = fields.name   !== undefined ? fields.name   : sub.name;
   const color  = fields.color  !== undefined ? fields.color  : sub.color;
   const shared = fields.shared !== undefined ? (fields.shared ? 1 : 0) : sub.shared;
@@ -694,10 +710,10 @@ function update(database, userId, subId, fields, isAdmin) {
 /** @param {Connection} database */
 function remove(database, userId, subId, isAdmin) {
   const sub = database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
-  if (!sub) return false;
+  if (!sub || (!isAdmin && !isKnownTo(sub, userId))) return false;
   if (!isAdmin && sub.created_by !== userId) throw new Error('Not authorized.');
   database.prepare('DELETE FROM ics_subscriptions WHERE id = ?').run(subId);
   return true;
 }
 
-export { sync, getAll, getOne, create, update, remove, importToLocal, ImportRefusedAfterFeed, toLocalRRule, fetchAndParse, normalizeUrl, checkSSRF, isPrivateNetworkAllowed };
+export { isKnownTo, sync, getAll, getOne, create, update, remove, importToLocal, ImportRefusedAfterFeed, toLocalRRule, fetchAndParse, normalizeUrl, checkSSRF, isPrivateNetworkAllowed };

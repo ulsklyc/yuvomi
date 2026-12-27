@@ -3306,8 +3306,6 @@ main#component-root
                             border-bottom-right-radius: 9999px
                             border-bottom-left-radius: 9999px
                             background-color: rgb(237, 234, 227)
-                            overflow-x: hidden
-                            overflow-y: hidden
                             grid-column-start: 2
                             grid-row-start: 1
                             ::after content: ""

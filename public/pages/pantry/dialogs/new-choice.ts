@@ -8,7 +8,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { askOverModal, promptModal, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { askOverModal, promptModal, captureModalContext } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
@@ -93,7 +93,7 @@ export async function createChoice(panel: HTMLElement, which: keyof typeof KINDS
     } catch (err) {
       showToast(errorSentence(err), 'danger');
       // Ask again with the name, unless the form was closed meanwhile.
-      if (!isOwnModalOpen(dialog)) return;
+      if (!dialog.isOpen()) return;
       draft = name;
     } finally {
       hold(false);

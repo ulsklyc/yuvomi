@@ -139,7 +139,7 @@ function buildDialog(current: string | null, resolve: ResolveChoice, suggestions
       <div class="icon-picker__results" id="icon-picker-results" role="group"
            aria-label="${t('iconPicker.resultsLabel')}"></div>
       <p class="icon-picker__empty" id="icon-picker-empty" hidden>${t('iconPicker.noResults')}</p>
-      <footer class="icon-picker__footer">
+      <footer class="icon-picker__footer" data-dialog-actions>
         <button type="button" class="btn btn--ghost" id="icon-picker-clear">${t('iconPicker.clear')}</button>
         <button type="button" class="btn btn--secondary" id="icon-picker-cancel">${t('common.cancel')}</button>
       </footer>

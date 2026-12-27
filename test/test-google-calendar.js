@@ -294,6 +294,32 @@ test('localEventToGoogle: all-day-Event bleibt ohne timeZone (reines DATE)', () 
   assertEqual(g.start.date, '2026-06-03');
 });
 
+// #3409: ein PATCH fasst nur die Felder an, die im Body stehen - ein Umschalten
+// von ganztaegig auf getimt (oder zurueck) muss das jeweils andere Feld
+// EXPLIZIT auf null setzen, sonst behaelt Google sein altes start.date neben
+// dem neuen start.dateTime und lehnt die Mischung als "Invalid start time." ab.
+test('localEventToGoogle: getimtes Event loescht start/end.date explizit (#3409, Wechsel von ganztaegig)', () => {
+  const g = /** @type {any} */ (localEventToGoogle(db, {
+    title: 'Jetzt getimt', all_day: 0,
+    start_datetime: '2026-06-05T19:00', end_datetime: '2026-06-05T20:00',
+    recurrence_rule: null,
+  }));
+  assertEqual(g.start.date, null, 'start.date muss explizit null sein, nicht nur fehlen');
+  assertEqual(g.end.date, null);
+  assert(!!g.start.dateTime, 'start.dateTime gesetzt');
+});
+
+test('localEventToGoogle: ganztaegiges Event loescht start/end.dateTime explizit (#3409, Wechsel von getimt)', () => {
+  const g = /** @type {any} */ (localEventToGoogle(db, {
+    title: 'Jetzt ganztaegig', all_day: 1,
+    start_datetime: '2026-06-05', end_datetime: '2026-06-06',
+    recurrence_rule: null,
+  }));
+  assertEqual(g.start.dateTime, null, 'start.dateTime muss explizit null sein, nicht nur fehlen');
+  assertEqual(g.end.dateTime, null);
+  assert(!!g.start.date, 'start.date gesetzt');
+});
+
 // Ohne Verbindung (null) faellt householdTimeZone auf die Umgebung zurueck -
 // genau der Rueckfall, den der Google-Outbound nimmt, wenn der Zielkalender
 // keine Zone meldet. Die Einstellung selbst prueft test-household-timezone.js.

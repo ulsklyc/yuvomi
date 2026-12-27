@@ -4,6 +4,7 @@
 // Überblick und Schichtung: server/services/calendar-occurrence-overrides.js.
 // --------------------------------------------------------
 
+import { ATTACHMENT_NARROW_ONLY } from '../../authorize/index.ts';
 import { endsBeforeStart, hasAnyOccurrence, parseRRule } from '../recurrence.js';
 import { expandRecurringEvents, occurrenceClock, occurrenceSlotOf } from '../calendar-events.js';
 import { fanOutEventReminders } from '../event-reminder-fanout.js';
@@ -26,6 +27,7 @@ import {
 } from './write.js';
 import {
   linkedChildren, hasOutboundTarget, orphanConflict, classifyOrphans, slotRekeyer, rekeyChildren,
+  hiddenChildren, keepHiddenChildrenClosed,
   updateSeriesWithOverrides,
 } from './series.js';
 
@@ -152,12 +154,65 @@ export function deleteOccurrence(database, {
   });
 }
 
+/**
+ * Occurrences the deleting person does not see stay: they become events of their
+ * own, with what they show today. Nobody is told, the answer is the same as
+ * without them. Call it before the series is deleted or shortened, in the same
+ * transaction. An inherited attachment needs a copy, as for every detached
+ * occurrence (CalendarAttachmentCloneRequiredError).
+ *
+ * @param {any} database @param {any} master @param {any[]} children @param {any} actorId
+ * @param {any} cloneDetachedAttachment
+ * @returns {any[]} the rows of `children` that go with the series
+ */
+function keepHiddenOccurrences(database, master, children, actorId, cloneDetachedAttachment) {
+  const hidden = hiddenChildren(database, children, actorId);
+  if (hidden.length === 0) return children;
+  const requests = detachedAttachmentCloneRequests(database, hidden, master);
+  if (requests.length > 0 && typeof cloneDetachedAttachment !== 'function') {
+    throw new CalendarAttachmentCloneRequiredError(requests);
+  }
+  const claimedDocumentIds = new Set([
+    Number(master.attachment_document_id),
+    ...linkedChildren(database, master.id).map((child) => Number(child.attachment_document_id)),
+  ].filter((documentId) => Number.isInteger(documentId) && documentId > 0));
+  const tz = householdTimeZone(database);
+  for (const child of hidden) {
+    materializeDetachedChild(database, child, master, /** @type {any} */ ({
+      cloneDetachedAttachment,
+      claimedDocumentIds,
+      tz,
+      // The copy was made here and carries the rights of the source: it follows the
+      // audience of its event, or it would show the household what was closed.
+      mayWidenAttachment: () => ATTACHMENT_NARROW_ONLY,
+    }));
+  }
+  const kept = new Set(hidden.map((child) => child.id));
+  return children.filter((child) => !kept.has(child.id));
+}
+
+/**
+ * Deletes an event, or a series with the occurrences the person sees.
+ * @param {any} database @param {any} event @param {any} actorId
+ * @param {{ cloneDetachedAttachment?: any }} [options]
+ */
+export function deleteEventWithOccurrences(database, event, actorId, { cloneDetachedAttachment } = {}) {
+  return runTransaction(database, () => {
+    const children = keepHiddenOccurrences(
+      database, event, linkedChildren(database, event.id), actorId, cloneDetachedAttachment,
+    );
+    deleteEventReminders(database, [event.id, ...children.map((row) => row.id)]);
+    return database.prepare('DELETE FROM calendar_events WHERE id = ?').run(event.id).changes > 0;
+  });
+}
+
 /** Truncates immediately before an original slot, or deletes from the first slot. */
 export function truncateSeries(database, {
   seriesId,
   recurrenceId,
   actorId,
   isAdmin = false,
+  cloneDetachedAttachment = /** @type {any} */ (undefined),
 }) {
   return runTransaction(database, () => {
     const master = loadSeriesForMutation(database, seriesId, actorId, isAdmin);
@@ -167,15 +222,14 @@ export function truncateSeries(database, {
       database, findSlotChild(database, master.id, slotKeyForms(master, selected, zone)), actorId,
     );
     const seriesDay = occurrenceSlotOf(selected).day;
-    const futureChildren = linkedChildren(
-      database, master.id, seriesDay, occurrenceClock(master, zone).keyOrder,
-    );
     if (selected.is_series_start) {
-      const allChildren = linkedChildren(database, master.id);
-      deleteEventReminders(database, [master.id, ...allChildren.map((row) => row.id)]);
-      database.prepare('DELETE FROM calendar_events WHERE id = ?').run(master.id);
+      const row = database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(master.id);
+      deleteEventWithOccurrences(database, row, actorId, { cloneDetachedAttachment });
       return { wholeSeries: true, eventId: Number(master.id) };
     }
+    const futureChildren = keepHiddenOccurrences(database, master, linkedChildren(
+      database, master.id, seriesDay, occurrenceClock(master, zone).keyOrder,
+    ), actorId, cloneDetachedAttachment);
 
     deleteEventReminders(database, futureChildren.map((row) => row.id));
     const deleteChild = database.prepare('DELETE FROM calendar_events WHERE id = ?');
@@ -390,6 +444,9 @@ export function splitSeries(database, {
     successorValues.assigned_to = people.assignedTo;
     assertValidEffectiveInterval(successorValues);
     assertSuccessorHasOccurrence(successorValues, seriesZone);
+    keepHiddenChildrenClosed(database, split.children, master, actorId, {
+      assignments: people.successor, visibility: successorValues.visibility,
+    });
     const orphans = confirmedSplitOrphans(database, master, split, successorValues, people.successor, {
       seriesZone, confirmedOrphanCount,
     });
