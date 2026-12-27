@@ -982,23 +982,6 @@ function requireShoppingWrite(req, res, next) {
 }
 
 /**
- * POST /api/v1/meals/:id/to-shopping-list
- * Alle noch nicht übertragenen Zutaten einer Mahlzeit auf eine Einkaufsliste übernehmen.
- * Body: { listId: number, category?: string }
- * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
- *
- * Seit R23 (D2) unter der EINEN Regel der Kueche (services/kitchen-handover.js):
- * was unabgehakt unter demselben Namen auf der Liste steht, wird uebersprungen
- * und als `skipped` gezaehlt, statt ein zweites Mal zu entstehen.
- *
- * `added_ids` trägt das Undo im Client (Audit 2026-07-30, P1-B). Zurückgenommen
- * wird über `POST /shopping/items/undo-transfer` und nicht durch einfaches
- * Löschen der Artikel: dieser Pfad setzt zusätzlich `on_shopping_list` auf den
- * Zutaten. Wer nur die Einkaufsartikel entfernt, lässt die Mahlzeit für immer als
- * „schon übertragen" zurück - die Zutaten wären dann weder auf der Liste noch
- * erneut übertragbar.
- */
-/**
  * Prepare open ingredients of a meal or range, leaving out names marked as
  * usually at home (#3792) without marking them transferred or materializing
  * recipe meals whose ingredients are all usual.
@@ -1015,6 +998,23 @@ function prepareMealHandover(range) {
   return { rows, usualSkipped };
 }
 
+/**
+ * POST /api/v1/meals/:id/to-shopping-list
+ * Alle noch nicht übertragenen Zutaten einer Mahlzeit auf eine Einkaufsliste übernehmen.
+ * Body: { listId: number, category?: string }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
+ *
+ * Seit R23 (D2) unter der EINEN Regel der Kueche (services/kitchen-handover.js):
+ * was unabgehakt unter demselben Namen auf der Liste steht, wird uebersprungen
+ * und als `skipped` gezaehlt, statt ein zweites Mal zu entstehen.
+ *
+ * `added_ids` trägt das Undo im Client (Audit 2026-07-30, P1-B). Zurückgenommen
+ * wird über `POST /shopping/items/undo-transfer` und nicht durch einfaches
+ * Löschen der Artikel: dieser Pfad setzt zusätzlich `on_shopping_list` auf den
+ * Zutaten. Wer nur die Einkaufsartikel entfernt, lässt die Mahlzeit für immer als
+ * „schon übertragen" zurück - die Zutaten wären dann weder auf der Liste noch
+ * erneut übertragbar.
+ */
 router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (req, res) => {
   // Das Einkaufs-Recht prueft requireShoppingWrite() vor diesem Handler.
   const mealId = pathId(req);

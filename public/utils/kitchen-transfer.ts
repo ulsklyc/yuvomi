@@ -62,7 +62,7 @@ type MissingShoppingListOptions = { beforeLeave?: (() => void) | null };
 
 type ShoppingListTarget = { id: number; name: string };
 
-type TransferCounts = { added: number; updated?: number; skipped?: number; list: string };
+type TransferCounts = { added: number; updated?: number; skipped?: number; usual?: number; list: string };
 
 /** An item whose amount the transfer raised (#2877). */
 type RaisedItem = { id: number; before: string | null; after: string };
@@ -289,12 +289,20 @@ export function mountMissingShoppingList(target: HTMLElement | null, opts?: Miss
  * @param successKey  Erfolgssatz des Moduls mit `count` und `list`
  * @param counts
  */
-export function transferMessage(successKey: string, { added, updated = 0, skipped = 0, list }: TransferCounts): string {
+export function transferMessage(successKey: string, { added, updated = 0, skipped = 0, usual = 0, list }: TransferCounts): string {
   return [
     added > 0 || !updated ? t(successKey, { count: added, list }) : '',
     updated > 0 ? t('kitchen.transferUpdated', { number: updated }) : '',
     skipped > 0 ? t('kitchen.transferSkipped', { count: skipped }) : '',
+    usual > 0 ? t('kitchen.transferUsualSkipped', { count: usual }) : '',
   ].filter(Boolean).join(' ');
+}
+
+/** Why a transfer put nothing on the list: it is there already, or usually at home (#3792). */
+export function nothingTransferredMessage({ skipped = 0, usual = 0 }: { skipped?: number; usual?: number }): string {
+  if (!usual) return t('kitchen.transferAllPresent');
+  if (!skipped) return t('kitchen.transferAllUsual');
+  return `${t('kitchen.transferSkipped', { count: skipped })} ${t('kitchen.transferUsualSkipped', { count: usual })}`;
 }
 
 /**
