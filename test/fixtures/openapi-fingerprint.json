@@ -382,7 +382,7 @@
 ["paths /api/v1/split-expenses/groups/{id}/guests","6a779c4e52f7dcfb8afadb2b75d293664a987d632f0978a60f59417979ea0545"],
 ["paths /api/v1/split-expenses/groups/{id}/expenses","58afc5927170afad3728d66fa85d555b92ee84a41a643642c61a5d63ba89594d"],
 ["paths /api/v1/split-expenses/groups/{id}/balances","e739a3b162dff6c02714fd12b4cd190f5b84bfb13a483e2a84a79823a75fd7b9"],
-["paths /api/v1/split-expenses/groups/{id}/export","fef15b747899f56c0c5b78f6ac3b47c03ef33ded336d673634bf971f18856cdd"],
+["paths /api/v1/split-expenses/groups/{id}/export","66943f83a192cbfa9ab7bb582a1b93b8d49b0d0469f2b89e9359ed451eb6fdb3"],
 ["paths /api/v1/split-expenses/groups/{id}/settlements","6896b8e1fc1b8fe690528febb1cb51170b6762883a28e4fffc6389496237b24a"],
 ["paths /api/v1/split-expenses/groups/{id}/settlements/{settlementId}/reverse","c21bc789185b357c5d0dcc7ebe263e4823e58f6d60c291e2aa4a2f087869613f"],
 ["paths /api/v1/split-expenses/groups/{id}/activity","e6ab2956c4475bf95170627c13f56a8caefed9b38f2f580d32a57bf4ff847b94"],

@@ -246,11 +246,35 @@ test('the JSON carries group, participants, shares, settlements and recurring te
   assert.deepEqual(data.recurring[0].participants, [OWNER, GUEST]);
   assert.doesNotMatch(res.text, /password|username|email|phone|proof_document/);
 
-  // A guest gets what the app shows a guest: no settlement note, and the
-  // category by its key (the budget catalog is closed to guests).
+  // A guest gets the category by its key (the budget catalog is closed to guests).
   const asGuest = (await call('GET', `/groups/${group}/export?format=json`, { as: GUEST })).body.data;
-  assert.equal(asGuest.settlements[0].notes, null);
   assert.equal(asGuest.expenses[0].category_name, 'housing');
+});
+
+test('the note of a settlement goes only to whoever may change that settlement', async () => {
+  const group = await mkGroup('Notes', [TWIN1, TWIN2, GUEST]);
+  db.prepare('INSERT OR REPLACE INTO split_expense_guest_users (user_id, group_id, created_by) VALUES (?, ?, ?)').run(GUEST, group, OWNER);
+  await mkSettlement(group, { payer_id: TWIN1, payee_id: OWNER, amount: '1.00', notes: 'by the owner' });
+  const own = await call('POST', `/groups/${group}/settlements`, { as: TWIN1, body: { currency: 'EUR', payer_id: TWIN1, payee_id: TWIN2, amount: '2.00', notes: 'by Sam' } });
+  assert.equal(own.status, 201, own.text);
+
+  /** Both formats, by amount. @param {any} opts */
+  const notes = async (opts) => {
+    const { data } = (await call('GET', `/groups/${group}/export?format=json`, opts)).body;
+    const json = Object.fromEntries(data.settlements.map((/** @type {any} */ s) => [s.amount, s.notes]));
+    const csv = Object.fromEntries((await csvOf(group, opts)).rows.map((r) => [r.Amount, r.Notes || null]));
+    assert.deepEqual(csv, json, 'CSV and JSON agree');
+    return json;
+  };
+  const both = { '1.00': 'by the owner', '2.00': 'by Sam' };
+  assert.deepEqual(await notes({ as: OWNER }), both, 'manages the group');
+  assert.deepEqual(await notes({ as: ADMIN, role: 'admin' }), both, 'admin');
+  assert.deepEqual(await notes({ as: TWIN1 }), { '1.00': null, '2.00': 'by Sam' }, 'entered one of the two');
+  assert.deepEqual(await notes({ as: TWIN2 }), { '1.00': null, '2.00': null }, 'payee, but may change neither');
+  assert.deepEqual(await notes({ as: GUEST }), { '1.00': null, '2.00': null }, 'guest');
+  // The same people the reversal answers.
+  const [first] = db.prepare('SELECT id FROM settlements WHERE group_id = ? ORDER BY id').all(group);
+  assert.equal((await call('POST', `/groups/${group}/settlements/${first.id}/reverse`, { as: TWIN2 })).status, 403);
 });
 
 test('the export has the permission of reading the group', async () => {

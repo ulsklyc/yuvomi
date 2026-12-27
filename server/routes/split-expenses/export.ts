@@ -7,7 +7,7 @@ import * as db from '../../db.js';
 import { memberOrderSql } from '../../services/household-members.js';
 import { groupExportCsv, groupExportData, groupExportFilename } from '../../services/split-export.js';
 import { validateRequest } from '../../api/validate-request.ts';
-import { isSplitGuest, pathId, requireGroupAccess } from './core.ts';
+import { canManageGroup, isSplitGuest, mayChangeGroupRecord, pathId, requireGroupAccess } from './core.ts';
 import { storedSplitInput } from './recurring.ts';
 
 export function registerExportRoutes(router: any) {
@@ -16,9 +16,11 @@ export function registerExportRoutes(router: any) {
     const group = requireGroupAccess(pathId(req), req);
     if (!group) return res.status(404).json({ error: 'Group not found.', code: 404 });
     const format = req.query.format ?? 'csv';
+    const manages = canManageGroup(group.id, req);
     const data = groupExportData(db.get(), group, {
       memberOrder: memberOrderSql('u'),
       guestViewer: isSplitGuest(req),
+      mayReadNote: (settlement: any) => mayChangeGroupRecord(settlement, req, manages),
       recurringSplit: storedSplitInput,
     });
     res.setHeader('Content-Disposition', `attachment; filename="${groupExportFilename(group, format)}"`);

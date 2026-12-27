@@ -14,14 +14,16 @@ import { householdTimeZone, utcToWall } from '../utils/timezone.js';
  * rows the group's balances are summed from, so the columns of the file add up
  * to them. A reversed or deleted booking sums to zero there.
  *
- * `guestViewer`: a guest gets what the app shows a guest - no settlement note
- * (no view shows it) and a category by its key (the budget catalog is closed).
+ * `guestViewer`: a guest gets a category by its key (the budget catalog is closed).
+ *
+ * `mayReadNote`: no view of the app shows the note of a settlement, so the file
+ * gives it only to whoever may change that settlement.
  *
  * @param {any} database
  * @param {any} group   the row of expense_groups
- * @param {{ memberOrder: string, guestViewer: boolean, recurringSplit: (row: any) => { participants: number[] | null, splits: any[] } }} options
+ * @param {{ memberOrder: string, guestViewer: boolean, mayReadNote: (settlement: any) => boolean, recurringSplit: (row: any) => { participants: number[] | null, splits: any[] } }} options
  */
-export function groupExportData(database, group, { memberOrder, guestViewer, recurringSplit }) {
+export function groupExportData(database, group, { memberOrder, guestViewer, mayReadNote, recurringSplit }) {
   const zone = householdTimeZone(database);
   const all = (/** @type {any} */ sql) => database.prepare(sql).all(group.id);
 
@@ -80,7 +82,7 @@ export function groupExportData(database, group, { memberOrder, guestViewer, rec
     payee_id: s.payee_id,
     amount: minorToDecimal(s.amount_minor, s.currency),
     currency: s.currency,
-    notes: guestViewer ? null : s.notes,
+    notes: mayReadNote(s) ? s.notes : null,
     reversed_at: s.reversed_at,
   }));
 
