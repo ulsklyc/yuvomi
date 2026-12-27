@@ -269,3 +269,76 @@ test('#3848: scrollt die Leiste, deckt die Zone die Tabs ab, bis das Ende erreic
     assert.deepEqual([end.shadow, end.ground], ['none', CLEAR], `${dir}: am Ende steht der letzte Tab frei`);
   }
 });
+
+/* DIE LUPE STEHT AM ENDE DER LEISTE (#3861). Mit Platz liegt er zwischen dem letzten
+ * Tab und der Lupe, sonst beruehrt sie die Kapsel eines aktiven "Vorrat". Ohne
+ * Platz bleibt alles, wie es war: die Zone waechst nicht, die Leiste wird nicht
+ * breiter. Gemessen je Tab der Kueche; Mahlzeiten und Einkauf haben keine Lupe. */
+/** @param {number} width @param {number} active @param {string} dir */
+async function place(width, active, dir) {
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width, height: 760, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.goto(url);
+    await page.evaluate(() => document.fonts.ready);
+    return await page.evaluate((/** @type {number} */ active, /** @type {string} */ dir) => {
+      document.documentElement.dir = dir;
+      const host = /** @type {HTMLElement} */ (document.querySelector('#host-tight'));
+      // As in the app: the bar spans the window and carries the inline pad itself.
+      host.style.padding = '0';
+      const nav = /** @type {HTMLElement} */ (host.querySelector('.kitchen-tabs-bar'));
+      const tabs = [...nav.querySelectorAll('.sub-tab')];
+      tabs.forEach((el, i) => {
+        el.classList.toggle('sub-tab--active', i === active);
+        const badge = /** @type {HTMLElement} */ (el.querySelector('.sub-tab__badge'));
+        badge.hidden = i === active || !badge.textContent;
+      });
+      const zone = /** @type {HTMLElement} */ (nav.querySelector('.kitchen-tabs-bar__trailing'));
+      const lens = zone.querySelector('.btn--icon');
+      if (active === 0 || active === 2) zone.replaceChildren();
+      nav.scrollLeft = (dir === 'rtl' ? -1 : 1) * nav.scrollWidth;
+      const last = tabs[tabs.length - 1].getBoundingClientRect();
+      const box = lens?.isConnected ? lens.getBoundingClientRect() : null;
+      const bar = nav.getBoundingClientRect();
+      const px = (/** @type {number} */ value) => Math.round(value * 10) / 10;
+      return {
+        overflow: nav.scrollWidth - nav.clientWidth,
+        zone: px(zone.getBoundingClientRect().width),
+        pad: parseFloat(getComputedStyle(nav).paddingInlineEnd),
+        pill: parseFloat(getComputedStyle(nav).getPropertyValue('--space-1')),
+        gap: box ? px(dir === 'rtl' ? last.left - box.right : box.left - last.right) : null,
+        edge: box ? px(dir === 'rtl' ? box.left - bar.left : bar.right - box.right) : null,
+      };
+    }, active, dir);
+  } finally {
+    await page.close();
+  }
+}
+
+test('#3861: hat die Leiste Platz, steht die Lupe am Seitenrand und frei neben dem letzten Tab', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    for (const active of [1, 3]) {
+      const m = await place(600, active, dir);
+      const name = `${dir}, Tab ${active}: ${JSON.stringify(m)}`;
+      assert.equal(m.overflow, 0, name);
+      assert.ok(Math.abs(Number(m.edge) - m.pad) < 1, name);
+      assert.ok(Number(m.gap) > m.pill, name);
+    }
+  }
+});
+
+test('#3861: ohne Platz bleibt die Zone so breit wie die Lupe mit ihrem Rand, ohne Lupe nimmt sie keinen', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    for (const active of [1, 3]) {
+      const m = await place(280, active, dir);
+      const name = `${dir}, Tab ${active}: ${JSON.stringify(m)}`;
+      assert.ok(m.overflow > 2, name);
+      assert.equal(m.zone, 24 + m.pad, name);
+      assert.ok(Math.abs(Number(m.edge) - m.pad) < 1, name);
+      assert.ok(Math.abs(Number(m.gap) + 2) < 1, `${name} - am Ende der Leiste liegt die Lupe wie bisher am letzten Tab`);
+    }
+    for (const active of [0, 2]) {
+      for (const width of [280, 600]) assert.equal((await place(width, active, dir)).zone, 0, `${dir}, Tab ${active}, ${width}px`);
+    }
+  }
+});

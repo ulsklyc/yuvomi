@@ -15,6 +15,7 @@ import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from 
 import { wallShowsOn } from '/utils/wall-mode.ts';
 import { navigate } from '/shell/navigation.ts';
 import { closeModal, isModalParked } from '/components/modal.js';
+import { isAskingToLeave } from '/utils/leave-guard.ts';
 
 // --------------------------------------------------------
 // Konfiguration
@@ -73,28 +74,33 @@ async function requestPermission(): Promise<NotificationPermission | 'unsupporte
   return Notification.requestPermission();
 }
 
-let _leaving = false;
+let _closing = false;
+let _lastOpened = 0;
 
 /**
  * Leads to the page of a reminder, from the toast and from the system
  * notification alike. navigate() closes an open form without asking, so the
  * question about unsaved input comes first. While such a question is up, from
- * here or from the form itself, only the user answers it. `opened` runs once
- * the page has changed: whoever stays keeps the reminder.
+ * here, from the form itself or from the page, only the user answers it. After
+ * that the last call wins, as in navigate(). `opened` runs once the page has
+ * changed: whoever stays, or went elsewhere meanwhile, keeps the reminder.
  */
 async function openReminderPage(url: string, opened: () => void): Promise<void> {
-  if (_leaving || isModalParked()) return;
-  _leaving = true;
+  if (_closing || isModalParked() || isAskingToLeave()) return;
+  _closing = true;
   try {
     if (!(await closeModal())) return;
-    const before = location.pathname;
-    await navigate(url);
-    // The page may refuse to be left (utils/leave-guard.ts), and navigate() does not say so.
-    if (location.pathname === before && !isPath(url, before)) return;
-    opened();
   } finally {
-    _leaving = false;
+    _closing = false;
   }
+  _lastOpened += 1;
+  const call = _lastOpened;
+  const before = location.pathname;
+  await navigate(url);
+  if (call !== _lastOpened) return;
+  // The page may refuse to be left (utils/leave-guard.ts), and navigate() does not say so.
+  if (location.pathname === before && !isPath(url, before)) return;
+  opened();
 }
 
 const isPath = (url: string, path: string): boolean => url.split('?')[0] === path;
@@ -103,12 +109,17 @@ const isAppUrl = (url: unknown): url is string => typeof url === 'string' && url
 
 /**
  * A tap on a push message: the service worker hands over the address (sw.js,
- * notificationclick) and loads it itself when no answer comes back.
+ * notificationclick) and loads it itself when the window does not take it or
+ * does not answer. Apart from init(): the reminders do not run for every
+ * account, nor before the server has confirmed the session (#3834).
  */
-function onWorkerMessage(event: MessageEvent): void {
-  if (event.data?.type !== 'OPEN_PAGE' || !isAppUrl(event.data.url)) return;
-  event.ports[0]?.postMessage({ ok: true });
-  void openReminderPage(event.data.url, () => {});
+function answerPushTaps(isSignedIn: () => boolean): void {
+  navigator.serviceWorker?.addEventListener('message', (event: MessageEvent) => {
+    if (event.data?.type !== 'OPEN_PAGE' || !isAppUrl(event.data.url)) return;
+    const ok = isSignedIn();
+    event.ports[0]?.postMessage({ ok });
+    if (ok) void openReminderPage(event.data.url, () => {});
+  });
 }
 
 /**
@@ -521,7 +532,6 @@ async function poll({ fresh = false } = {}) {
 function init() {
   if (_isInitialized) return;
   _isInitialized = true;
-  navigator.serviceWorker?.addEventListener('message', onWorkerMessage);
   poll();
   _pollTimer = setInterval(poll, POLL_INTERVAL_MS);
 }
@@ -535,7 +545,6 @@ function stop() {
     _pollTimer = null;
   }
   _isInitialized = false;
-  navigator.serviceWorker?.removeEventListener('message', onWorkerMessage);
   forgetPendingReminders();
   _shown.clear();
   _deferredRetries = 0;
@@ -550,5 +559,5 @@ function refresh() {
 }
 
 export {
-  init, stop, refresh, requestPermission, notificationStatus,
+  answerPushTaps, init, stop, refresh, requestPermission, notificationStatus,
 };
