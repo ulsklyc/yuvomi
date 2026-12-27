@@ -563,6 +563,57 @@
         <p aria-live="polite" class="form-hint" id="shopping-import-preview" role="status">
           4 Zutaten aus 2 Mahlzeiten werden übernommen.
         </p>
+        <div id="shopping-import-items">
+          <p class="form-hint" id="shopping-import-items-hint">
+            Was ihr nicht braucht, könnt ihr abwählen.
+          </p>
+          <ul aria-labelledby="shopping-import-items-hint" class="shopping-import-items">
+            <li>
+              <label class="form-check">
+                <input :checked type="checkbox">
+                <span class="shopping-import-items__name">
+                  golden.ingredient.oats
+                </span>
+                <span class="shopping-import-items__quantity">
+                  100 g
+                </span>
+              </label>
+            </li>
+            <li>
+              <label class="form-check">
+                <input :checked type="checkbox">
+                <span class="shopping-import-items__name">
+                  golden.ingredient.milk
+                </span>
+                <span class="shopping-import-items__quantity">
+                  300 ml
+                </span>
+              </label>
+            </li>
+            <li>
+              <label class="form-check">
+                <input :checked type="checkbox">
+                <span class="shopping-import-items__name">
+                  golden.ingredient.tofu
+                </span>
+                <span class="shopping-import-items__quantity">
+                  400 g
+                </span>
+              </label>
+            </li>
+            <li>
+              <label class="form-check">
+                <input :checked type="checkbox">
+                <span class="shopping-import-items__name">
+                  golden.ingredient.pepper
+                </span>
+                <span class="shopping-import-items__quantity">
+                  2
+                </span>
+              </label>
+            </li>
+          </ul>
+        </div>
       </form>
     </div>
     <div class="modal-panel__footer modal-panel__footer--plain">
