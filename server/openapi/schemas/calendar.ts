@@ -63,6 +63,8 @@ export const calendarSchemas = {
       // name answers `calendar_name_invalid` with `params.limit`.
       name: { type: 'string', description: `Trimmed, 1 to ${CALENDAR_NAME_MAX} characters; otherwise 400 with \`reason: calendar_name_invalid\` and \`params: { limit }\`.` },
       color: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$', description: 'Omitted: `#007AFF`.' },
+      default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 }, description: 'Household members the app preselects for a new event in this calendar. Omitted: nobody.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar. Omitted: `all`.' },
     },
   },
   LocalCalendarReorderInput: {
@@ -77,6 +79,8 @@ export const calendarSchemas = {
       name: { type: 'string', description: `Trimmed, 1 to ${CALENDAR_NAME_MAX} characters; otherwise 400 with \`reason: calendar_name_invalid\` and \`params: { limit }\`.` },
       color: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' },
       sort_order: { type: 'integer', minimum: 0 },
+      default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 }, description: 'Household members the app preselects for a new event in this calendar. Replaces the set; an empty list clears it.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar.' },
     },
   },
   LocalCalendarDeleteInput: {
@@ -337,7 +341,7 @@ export const calendarSchemas = {
   },
   LocalCalendarListItem: {
     type: 'object',
-    required: ['id', 'name', 'color', 'is_default', 'sort_order', 'feed_token', 'feed_url', 'event_count', 'uploads_to_icloud'],
+    required: ['id', 'name', 'color', 'is_default', 'sort_order', 'feed_token', 'feed_url', 'default_assignee_user_ids', 'default_visibility', 'event_count', 'uploads_to_icloud'],
     properties: {
       id: { type: 'integer' },
       name: { type: 'string' },
@@ -346,6 +350,8 @@ export const calendarSchemas = {
       sort_order: { type: 'integer', minimum: 0 },
       feed_token: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
       feed_url: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
+      default_assignee_user_ids: { type: 'array', items: { type: 'integer' }, description: 'Household members the app preselects for a new event in this calendar, in the order chosen.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar.' },
       event_count: { type: 'integer', minimum: 0, description: 'Events of this calendar the caller can see.' },
       uploads_to_icloud: { type: 'boolean' },
     },

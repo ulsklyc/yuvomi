@@ -30,6 +30,7 @@ import { addDurationToDateTime } from './time-text.ts';
 import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
 import type { CalendarReminder } from './reminders.ts';
 import { applyDefaultSyncTarget, canLeaveIcloud, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
+import { newEventStartValues, wireCalendarPresets } from './calendar-presets.ts';
 import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
 import { requestDeleteEvent } from './event-delete.ts';
@@ -113,7 +114,7 @@ export function openEventModal({ mode, event = null, date = null, reminder = nul
     // Tippen die Absicht, hier ist der Autofokus richtig. Bearbeiten holt am
     // Finger keine Tastatur (D4, R23 D13): der Titel des Blatts nimmt ihn.
     initialFocus: dialogInitialFocus(isEdit),
-    onSave(panel) { wireEventForm(panel, { mode, event, reminder }); },
+    onSave(panel) { wireEventForm(panel, { mode, event, reminder, assign }); },
   });
 }
 
@@ -223,7 +224,7 @@ function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | nu
   return attachmentState;
 }
 
-export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null }) {
+export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null; assign?: number[] }) {
   const isEdit = mode === 'edit';
   // Der Wiederholungsbaustein kennt absichtlich keine Feld-IDs des Kalenders.
   // Der Kalender liefert ihm das aktive Startdatum ausdrücklich: bei einem
@@ -320,6 +321,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   // Populate the local calendar destination when several calendars exist.
   populateLocalCalendarSelect(panel.querySelector('#event-local-calendar'), event);
   wireLocalCalendarUploadHint(panel);
+  // Personen und Sichtbarkeit aus dem Kalender (#3793), nur beim Anlegen.
+  const presets = isEdit ? null : wireCalendarPresets(panel, { assign });
 
   // Load unified sync targets (Google + CalDAV)
   const syncTargetSelect = panel.querySelector<HTMLSelectElement>('#event-sync-target');
@@ -356,7 +359,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     let ziele: Awaited<ReturnType<typeof loadSyncTargets>> | null = null;
     const zielNachZuweisung = () => {
       if (mode !== 'create' || zielVonHand || !ziele) return;
-      const { value, ambiguous, severalAssignees } = assigneeSyncTarget(ziele, getSelectedUserIds(panel, 'cal_assigned'));
+      const { value, ambiguous, severalAssignees } = assigneeSyncTarget(ziele, presets!.peopleForTarget());
       if (mehrdeutigHint) {
         mehrdeutigHint.hidden = !ambiguous;
         // Die Zielwahl steht unter „Weitere Einstellungen", und das ist beim
@@ -392,6 +395,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       zielVonHand = true;
       if (mehrdeutigHint) mehrdeutigHint.hidden = true;
       if (mehrerePersonenHint) mehrerePersonenHint.hidden = true;
+      presets?.refresh();
       syncOutlookHint();
     });
     // Einen Tick spaeter lesen: bindUserMultiSelect raeumt "Niemand" im selben change ab.
@@ -400,6 +404,9 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     loadSyncTargets(syncTargetSelect, event).then((geladen) => {
       ziele = geladen ?? null;
       zielNachZuweisung();
+      // Wird der eigene Standard nicht (mehr) angeboten, bleibt der Termin doch
+      // hier, und die Vorgaben seines Kalenders gelten.
+      if (/^(google|caldav):/.test(state.defaultSyncTarget ?? '')) presets?.refresh();
       syncOutlookHint();
       // Das Laden stellt das bestehende Ziel erst jetzt ein (auch ueber eine
       // Wahl hinweg, die schneller war). Das ist der Ausgangsstand, keine
@@ -685,11 +692,12 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     : derivedEnd.time;
   const selectedIcon = eventIconName(isEdit ? event.icon : 'calendar');
 
-  // Neue Termine: optional den aktuellen Nutzer vorbelegen (#498). A People cell names the person itself (#1062).
+  // Neue Termine: Wahl > Kalender > eigene Vorgabe (calendar-presets.ts, #3793).
+  const start = isEdit ? null : newEventStartValues(assign);
   const selectedUserIds = isEdit
     ? (event.assigned_users?.map((u) => u.id) ?? (event.assigned_to ? [event.assigned_to] : []))
-    : (assign ?? (state.defaultAssignMe && state.currentUserId != null ? [state.currentUserId] : []));
-  const visibility = (isEdit ? event.visibility : null) || 'all';
+    : start!.people;
+  const visibility = (isEdit ? event.visibility : start!.visibility) || 'all';
 
   // WAS OFT GEBRAUCHT WIRD, STEHT OBEN (Critique 2026-09-24, P2). Die
   // Reihenfolge folgt der Haeufigkeit: Titel, Wann, Wer, Wiederholung,
@@ -704,7 +712,9 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
   // selbst, dafuer muss niemand aufklappen.
   const visibilityOffered = state.users.length > 1 || othersCanRead('calendar');
   const attachmentHtml = eventAttachmentFieldHtml(isEdit ? event : null);
-  const advancedFieldsOpen = isEdit && (
+  // Ein neuer Termin oeffnet ihn nur fuer eine Sichtbarkeit, die sein Kalender
+  // vorgibt: wer sie nicht gewaehlt hat, muss sie sehen (#3793).
+  const advancedFieldsOpen = !isEdit ? visibilityOffered && visibility !== 'all' : (
     Boolean(event.description?.trim())
     || (visibilityOffered && visibility !== 'all')
     || !!event.countdown

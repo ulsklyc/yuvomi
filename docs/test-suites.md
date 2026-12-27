@@ -874,6 +874,8 @@ the same holds for a series that gets its first single-occurrence override in th
 The calendar manager cases (gone calendar, invalid name, changed order, export only an admin may
 delete) carry a `reason` at the route and reach the toast as the app's sentence, never the server
 text (#1909).
+The presets of a calendar (#3793) are checked at the route (stored, refused, dropped with an account)
+and at the sheet; how they fill the event form is in `npm run test:calendar-sync-target-hint`.
 Saving, resetting and the three delete paths of an event say the app's sentence as well; an event
 or series someone else deleted counts as deleted (the row stays gone), every other failure keeps the
 toast and brings the row back (#1909).
