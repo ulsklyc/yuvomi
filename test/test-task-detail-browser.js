@@ -505,8 +505,8 @@ test('footer: one menu carries the rare actions, by name, and each entry presses
   assert.deepEqual(await components.page.$eval(MORE, (el) => [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('aria-haspopup'), el.getAttribute('aria-expanded'), el.getAttribute('popovertarget'), el.nextElementSibling?.id]),
     [await said('common.moreActionsNamed', { name: MARKUP }), await said('common.moreActionsNamed', { name: MARKUP }), 'menu', 'false', 'task-detail-more-7', 'task-detail-more-7']);
   const words = [];
-  for (const key of ['tasks.doneByMenuItem', 'tasks.detailStart', 'tasks.clearDue', 'tasks.archiveButton', 'common.delete']) words.push(await said(key));
-  assert.deepEqual(await entries('#task-detail-more-7'), words.map((word, i) => [word, i === 4, true]));
+  for (const key of ['tasks.doneByMenuItem', 'tasks.detailStart', 'tasks.clearDue', 'tasks.saveAsTemplate', 'tasks.archiveButton', 'common.delete']) words.push(await said(key));
+  assert.deepEqual(await entries('#task-detail-more-7'), words.map((word, i) => [word, i === 5, true]));
   assert.deepEqual(await components.page.$$eval('.modal-panel__footer .btn', (els) => els.filter((el) => /** @type {HTMLElement} */ (el).offsetParent !== null).map((el) => el.id)), ['task-detail-finish', 'task-detail-more'], 'what the menu carries stands nowhere else');
   await components.page.focus(MORE);
   await components.page.keyboard.press('Enter');

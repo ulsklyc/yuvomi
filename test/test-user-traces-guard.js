@@ -250,6 +250,7 @@ const SHARED_USER_COLUMNS = new Set([
   'task_completions.user_id',
   'task_documents.created_by',
   'task_rotation_pool.user_id',
+  'task_templates.created_by',
   'tasks.assigned_to',
   'tasks.created_by',
   'tasks.rotation_last_user',
