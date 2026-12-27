@@ -159,6 +159,15 @@ test('tasks and shifts stand with their person; holidays, birthdays and waste go
   assert.match(across(html)[2][2], /Paper/);
 });
 
+test('a shift of household staff, who are no members, gets a column named after them, without a "+"', () => {
+  const entry = { user_id: 9, date_key: '2026-12-24', source: 'pattern', shift_type_id: 1, shift_type: { id: 1, name: 'Early', short_code: 'F', start_time: '06:00', end_time: '14:00', color: '#047857', icon: null, fields: [] }, crosses_midnight: false, is_free: false, note: null, field_values: {} };
+  const html = draw({ scheduleEntries: [entry], userDirectory: [ANNA, BEN, { id: 9, display_name: 'Nora', color: '#047857' }] });
+  assert.deepEqual(columns(html), ['none', '1', '2', '9']);
+  assert.match(html, /data-person="9"[\s\S]*?Nora/);
+  assert.match(cell(html, '2026-12-24', 9), /schedule-entry/);
+  assert.doesNotMatch(cell(html, '2026-12-24', 9), /<button[^>]*cal-people__add/);
+});
+
 test('"+" names person and day, and is absent without write permission', async () => {
   const html = draw();
   assert.match(cell(html, '2026-12-22', 2), /data-people-add="2026-12-22" data-person="2"[^>]*aria-label="calendar\.newEvent, Ben, /);

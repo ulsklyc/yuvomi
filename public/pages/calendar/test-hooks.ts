@@ -61,6 +61,7 @@ export const __test = {
   periodTitleParts, scheduleStatusHtml, openScheduleWarnings,
   // R17 Schritt 8: der Fokus nach der Suche, wenn ihr Knopf gefaltet ist.
   closeSearchForTest(container: HTMLElement) { calState._container = container; calState.searchActive = true; closeCalendarSearch({ restoreView: false }); },
+  setSearchActiveForTest(active: boolean) { calState.searchActive = active; },
   // #1504: der Wechsel ueber die Telefonschwelle, gemessen am echten Renderer.
   onPhoneQueryChange,
   setContainerForTest(container: HTMLElement) { calState._container = container; },

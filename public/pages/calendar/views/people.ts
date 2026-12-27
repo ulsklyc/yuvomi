@@ -16,7 +16,7 @@ import { eventSurfaceStyle } from '../colors.ts';
 import { addDays, dayHeadingText, eventGlyphsHtml, startOfWeekOf, timeToMinutes } from '../dates.ts';
 import { agendaSegmentKind, showsPerson } from '../filters-model.ts';
 import { eventTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
-import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderWasteChip, scheduleBlockTimeRange, scheduleHasTimes, scheduleIsFullDayShift } from '../overlays.ts';
+import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderWasteChip, scheduleBlockTimeRange, scheduleHasTimes, scheduleIsFullDayShift, scheduleOwnerName } from '../overlays.ts';
 import { dayGroup, eventForChip, occurrenceAttr, renderTaskChip } from '../day-items.ts';
 import type { DayGroup } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
@@ -50,16 +50,21 @@ interface Line {
 
 /**
  * The columns: the family first, then the members, as the person filter and
- * "assigned to me" choose them. Somebody who is assigned but is no member gets a
+ * "assigned to me" choose them. Somebody who is assigned or has a shift but is no member gets a
  * column too, otherwise their entries would stand nowhere.
  */
 function columnsFor(days: DayGroup[]): Column[] {
   const people = new Map<number, Column>(state.users.map((u) => [u.id, { id: u.id, name: u.display_name, color: u.avatar_color ?? u.color, avatar_data: u.avatar_data, canAdd: true }]));
-  for (const { events, tasks } of days) {
+  for (const { events, tasks, schedule } of days) {
     for (const item of [...events, ...tasks]) {
       for (const u of item.assigned_users ?? []) {
         if (!people.has(u.id)) people.set(u.id, { id: u.id, name: u.display_name, color: u.color, avatar_data: u.avatar_data, canAdd: false });
       }
+    }
+    // Household staff has shifts but is no member.
+    for (const entry of schedule) {
+      const id = entry.user_id;
+      if (id != null && !people.has(id)) people.set(id, { id, name: scheduleOwnerName(entry), canAdd: false });
     }
   }
   const family: Column = { id: UNASSIGNED, name: t('calendar.wholeFamily'), canAdd: true };

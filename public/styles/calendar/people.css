@@ -80,7 +80,7 @@
     flex-direction: column;
     align-items: center;
     width: 100%;
-    min-height: var(--target-md);
+    min-height: var(--target-base);
     padding: var(--space-1) 0;
     border: 0;
     background: transparent;
@@ -90,6 +90,10 @@
 
   .cal-people__across > * {
     margin-bottom: var(--space-0h);
+  }
+
+  .cal-people :is(.cal-people__event, .cal-task-chip, .schedule-entry, .waste-occurrence-chip) {
+    min-height: var(--space-6);
   }
 
   .cal-people__event {
@@ -136,8 +140,8 @@
 
   .cal-people__more,
   .cal-people__add {
-    min-height: var(--target-md);
-    min-width: var(--target-md);
+    min-height: var(--target-base);
+    min-width: var(--target-base);
     border: 0;
     border-radius: var(--radius-full);
     background: transparent;

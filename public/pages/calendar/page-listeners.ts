@@ -37,12 +37,21 @@ import { renderToolbar } from './toolbar.ts';
  * sonst darf die Engine sie einsammeln; angehaengt wird in bindPageListeners().
  */
 export async function onPhoneQueryChange() {
-  if (!calState._container?.isConnected || calState.searchActive) return;
-  // The switcher offers People only past the phone width (#1062).
+  if (!calState._container?.isConnected) return;
+  // The switcher offers People only past the phone width (#1062), during a search
+  // too: closing it draws the view that stands here.
   const leavePeople = state.view === 'people' && isMonthSplit();
   if (leavePeople) state.view = 'agenda';
   renderToolbar();
-  if (leavePeople) { await reloadForView(); updateLabel(); renderView(); return; }
+  if (leavePeople) {
+    await reloadForView();
+    if (!calState._container?.isConnected || calState.searchActive) return;
+    updateLabel();
+    syncPeriodArrows();
+    renderView();
+    return;
+  }
+  if (calState.searchActive) return;
   if (state.view === 'month') { renderView(); return; }
   if (state.view === 'day') { updateLabel(); return; }
   if (state.view !== 'week') return;
