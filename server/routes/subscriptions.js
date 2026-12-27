@@ -516,7 +516,7 @@ export async function resyncSubscriptionBookings(ids) {
  * nicht, steht in keiner Vorschau, und die Karte zeigt es nicht als faellig.
  * Reaktivieren ohne spaeteres Ende lehnt endConfigErrors ab.
  */
-const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean, nextDate: string, occurrencesDone: number, alreadyPaid: boolean}} */ { completed, nextDate, occurrencesDone, alreadyPaid }) => withTx(db.get(), () => {
+const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean, nextDate: string, occurrencesDone: number, alreadyPaid: boolean}} */ { completed, nextDate, occurrencesDone, alreadyPaid }, /** @type {any} */ fetched = null) => withTx(db.get(), () => {
   const database = db.get();
   if (completed) {
     database.prepare(`
@@ -535,7 +535,7 @@ const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean
   if (!current.enabled) return { paid: null };
   database.prepare('UPDATE budget_subscriptions SET budget_entry_id = NULL WHERE id = ?').run(current.id);
   const budgetCur = bookingCurrency(current);
-  const amount = bookingAmount(current, budgetCur, null);
+  const amount = bookingAmount(current, budgetCur, fetched);
   const linked = current.budget_entry_id
     ? database.prepare('SELECT id, amount, account_id FROM budget_entries WHERE id = ?').get(current.budget_entry_id)
     : null;
@@ -604,11 +604,12 @@ function renewalStep(row, alreadyPaid) {
  * of `current` (#2004); only converted amounts follow after the await.
  * @param {any} current  the row, read in the same synchronous step
  * @param {number|null} userId  who can take it back; null for the hourly run
+ * @param {any} known  a rate that is already here; without it the next entry gets its amount after the await
  */
-async function renewOnce(current, userId = null) {
+async function renewOnce(current, userId = null, known = null) {
   const { id } = current;
   const alreadyPaid = isPaid(current);
-  const { paid } = renewBooking(current, renewalStep(current, alreadyPaid));
+  const { paid } = renewBooking(current, renewalStep(current, alreadyPaid), known);
   // Der Rueckweg des Toasts (R23, D6): was vor der Zahlung stand, AM SERVER
   // gemerkt. Der Client bekommt nur eine Marke - keine Buchungs-Id, die er
   // gegen eine fremde tauschen koennte (Sicherheitspruefung zu R23).
@@ -718,8 +719,8 @@ export async function bookDueSubscriptions(now = new Date()) {
         if (!current.budget_entry_id && !isPaid(current)) {
           const written = applyBooking(id, rate).row;
           if (!written?.budget_entry_id) continue;
-          await renewOnce(written);
-        } else await renewOnce(current);
+          await renewOnce(written, null, rate);
+        } else await renewOnce(current, null, rate);
         booked += 1;
         // The driver is synchronous: without this, a long backlog holds every request.
         await new Promise((resolve) => setImmediate(resolve));
@@ -1316,22 +1317,25 @@ router.post('/:id/renew', validateRequest(), async (req, res) => {
         return res.status(409).json({ error: 'A completed subscription cannot be renewed.', code: 409, reason: 'subscriptions_subscription_completed' });
       }
       // No payment without its entry, as in the hourly run (#1233): a missing one is
-      // written first. That may need a rate, and after its await everything above is
-      // asked again. Without a rate nothing is counted, and the answer says why.
-      if (current.enabled && !current.budget_entry_id && !isPaid(current)) {
-        const { row, needs } = applyBooking(id, rate);
-        if (needs && attempt < RATE_ATTEMPTS) {
-          rate = await fetchBookingRates(needs.currency, needs.budgetCurrency);
-          continue;
-        }
-        if (!row?.budget_entry_id) {
+      // written first. On a day that is already paid only the next one is written. Both
+      // may need a rate, and after its await everything above is asked again. Without
+      // a rate nothing is counted or written, and the answer says why.
+      if (current.enabled && !current.budget_entry_id) {
+        const paid = isPaid(current);
+        const currency = bookingCurrency(current);
+        const amount = bookingAmount(current, currency, rate);
+        if (amount == null && !(paid && renewalStep(current, true).completed)) {
+          if (amount === undefined && attempt < RATE_ATTEMPTS) {
+            rate = await fetchBookingRates(current.currency, currency);
+            continue;
+          }
           return res.status(409).json({ error: 'There is no exchange rate to the currency of the account.', code: 409, reason: 'subscriptions_no_exchange_rate' });
         }
-        current = row;
+        if (!paid) current = applyBooking(id, rate).row;
       }
       // Bis hierher kein await: renewOnce schreibt Datum, Zaehler, Abschluss und die
       // Uebergabe der bezahlten Buchung im selben synchronen Schritt (#2004).
-      const { row, undo } = await renewOnce(current, actorId(req));
+      const { row, undo } = await renewOnce(current, actorId(req), rate);
       return res.json({ data: decorate(row), undo });
     }
   } catch (err) {

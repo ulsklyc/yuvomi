@@ -441,6 +441,50 @@ test('"Mark as renewed" writes and books a missing expected entry too, and its u
   }
 });
 
+test('a due date that is already paid: the next entry is never written in the wrong currency', async () => {
+  const usd = usdAccount();
+  try {
+    /** Paid, the date set back to the paid day, the expected entry gone. */
+    const paidBefore = async (/** @type {boolean} */ auto) => {
+      useRates({ EUR: 2, USD: 2 });
+      const { id } = await create({ auto_renew: auto, account_id: usd });
+      assert.equal((await call('POST', `/${id}/renew`, {})).status, 200);
+      db.prepare("DELETE FROM budget_entries WHERE date = '2030-02-15'").run();
+      db.prepare("UPDATE budget_subscriptions SET next_payment_date = '2030-01-15' WHERE id = ?").run(id);
+      return id;
+    };
+    const clear = () => { db.prepare('DELETE FROM budget_entries').run(); db.prepare('DELETE FROM budget_subscriptions').run(); };
+    const id = await paidBefore(false);
+    useRates({});
+    const refused = await call('POST', `/${id}/renew`, {});
+    assert.deepEqual([refused.status, refused.body.reason], [409, 'subscriptions_no_exchange_rate']);
+    assert.deepEqual([row(id).next_payment_date, row(id).occurrences_done, entries('Radio')], ['2030-01-15', 1, ['2030-01-15 -20']]);
+    // The rate is known when it is asked for, and gone right after.
+    for (const auto of [false, true]) {
+      clear();
+      const paid = await paidBefore(auto);
+      let asked = 0;
+      _setRatesForTest(async () => { asked += 1; if (asked > 1) throw new Error('rates down'); return { rates: { EUR: 2, USD: 2 } }; });
+      if (auto) assert.equal((await bookDueSubscriptions(at('2030-01-15T12:00:00Z'))).failed, 0);
+      else assert.equal((await call('POST', `/${paid}/renew`, {})).status, 200);
+      assert.deepEqual(entries('Radio'), ['2030-01-15 -20', '2030-02-15 -20'], auto ? 'run' : 'click');
+      assert.equal(row(paid).occurrences_done, 1);
+    }
+    // The last date needs no next entry, and so no rate.
+    clear();
+    const last = await paidBefore(false);
+    db.prepare("UPDATE budget_subscriptions SET end_type = 'on_date', end_date = '2030-01-20' WHERE id = ?").run(last);
+    useRates({});
+    assert.equal((await call('POST', `/${last}/renew`, {})).status, 200);
+    assert.deepEqual([Boolean(row(last).completed_at), entries('Radio')], [true, ['2030-01-15 -20']]);
+  } finally {
+    _setRatesForTest(null);
+    db.prepare('DELETE FROM budget_entries').run();
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_accounts').run();
+  }
+});
+
 test('clicks that wait for the rate of a missing entry together book one payment, and ask everything again', async () => {
   /** Holds every rate until `count` clicks wait for one, does `meanwhile`, and lets go. */
   const together = async (/** @type {number} */ id, /** @type {object[]} */ bodies, meanwhile = () => {}) => {
