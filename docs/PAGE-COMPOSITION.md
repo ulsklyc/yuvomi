@@ -47,11 +47,12 @@ Application
 
 | Mode | Purpose | Width token |
 |------|---------|-------------|
-| `reading` | contacts, recipes, tasks list, forms | `--layout-reading` (~720px) |
+| `reading` | contacts, recipes, birthdays, forms | `--layout-reading` (~720px) |
 | `data` | extension manifests only - no core page (width rule, DESIGN.md) | `--layout-content` (~960px) |
 | `dashboard` | KPI grids, health, analytics | `--layout-wide` (~1200px) |
 | `form` | complex forms inside reading column | `--layout-reading` |
 | `split` | master/detail; stacks on mobile | split rails |
+| `full` | calendar, tasks, notes, schedule, documents, subscriptions, immersive | usable width |
 
 The composition modes are the implementation of three **width regimes** (DESIGN.md, "Die
 Breitenregel", 2026-09-26): *Lesemass* (`reading`, `form`), *Liste + Detail*
@@ -153,7 +154,7 @@ Documented exceptions - not forced through composition modes in v1:
 
 ### Layout width tokens
 
-Defined in [`public/styles/tokens.css`](../public/styles/tokens.css):
+Defined in [`public/styles/tokens/scale-and-layout.css`](../public/styles/tokens/scale-and-layout.css), a part of `tokens.css`:
 
 | Token | Default | Role |
 |-------|---------|------|
@@ -165,12 +166,13 @@ Defined in [`public/styles/tokens.css`](../public/styles/tokens.css):
 
 Legacy aliases remain for one release cycle:
 
-- `--content-max-width-narrow` → `--layout-reading`
+- `--content-max-width-narrow`: still the source value, `--layout-reading` reads it; new code uses
+  `--layout-reading`
 - `.page-measure--narrow` → reading mode compat class
 
 ### CSS primitives
 
-Defined in [`public/styles/layout.css`](../public/styles/layout.css):
+Defined in [`public/styles/layout/page-composition.css`](../public/styles/layout/page-composition.css), a part of `layout.css`:
 
 | Class | Role |
 |-------|------|
@@ -252,13 +254,13 @@ Enforced in [`test/test-frontend-audit.js`](../test/test-frontend-audit.js):
 | PAGE-001 | Page has exactly one composition mode |
 | PAGE-002 | PageHeader and PageBody share composition context |
 | PAGE-003 | Primary content does not define arbitrary width |
-| PAGE-004 | Page-level spacing uses layout tokens |
+| PAGE-004 | The layout width tokens and primitives exist and are wired |
 | PAGE-005 | Page does not define local breakpoints (allowlisted exceptions) |
 | PAGE-006 | Page-level negative margins are prohibited |
 | PAGE-006b | A page without a measure does not narrow its header |
 | PAGE-007 | Helpers export the approved layout surface |
 | PAGE-007b | A header keeps its slots as direct children, whatever the options |
-| PAGE-008 | Primary content edges align with declared grid |
+| PAGE-008 | DESIGN.md links this document, and its relative links resolve |
 | PAGE-009 | Responsive transformation follows composition mode |
 | PAGE-010 | Full-bleed regions are explicitly declared (`--bleed`) |
 | PAGE-011 | The exception list does not grow and names only real pages |
@@ -305,7 +307,7 @@ in the production markup says otherwise.
 Open **`/birthdays`** on a wide desktop (1440 / 1920) to see the structure:
 
 ```text
-.app-page--reading
+.app-page--reading.app-page--list-detail.app-page--fold-head
 |- .page-toolbar.page-toolbar--narrow
 |  |- .page-toolbar__title                <- direct children, no rail element:
 |  |- .page-search                           the collapsing header and the
@@ -322,13 +324,13 @@ kept a rail box for `measured` without `narrow`; it made the title a grandchild
 and hid it from the selectors that build the head seal and the dock title, so
 the option and the element are gone (PAGE-007b, and a guard that fails on the
 class names anywhere under `public/`). Do not recreate the wrapper by hand; if a
-page ever needs one, `ux.js` and `typography.css` have to learn to find the
+page ever needs one, `head-seal.ts`, `collapsing-header.ts` and `typography.css` have to learn to find the
 title through it first.
 
 ### Visual regression (phase 2+)
 
 Viewports **390 / 768 / 1024 / 1440 / 1920**: screenshot plus width, alignment and
-overflow checks. Not wired into CI yet.
+overflow checks by hand. CI compares markup and computed style per page instead (job `page-golden`).
 
 ---
 
@@ -337,18 +339,18 @@ overflow checks. Not wired into CI yet.
 | Question | Answer |
 |----------|--------|
 | Is Budget the layout reference? | **No.** There is no reference page. Budget is an offender; the rules are the contract. |
-| Must every page use `page-layout.js`? | Every page behind the app shell must declare a mode. Deep helper migration follows page by page; the three pending pages are named in the guard. |
+| Must every page use `page-layout.ts`? | Every page behind the app shell must declare a mode. Deep helper migration follows page by page; the three pending pages are named in the guard. |
 | Why still `page-toolbar--narrow`? | Large-Title / wrap CSS and the head seal (`:scope > .page-toolbar__title`) key off direct toolbar children. `narrow` holds the row end with a pseudo-element, so no wrapper is needed and those selectors keep working. A `measured` rail box was tried and removed: it put the title one level down. |
 | Why `--layout-*` and `--content-max-width-narrow`? | `--layout-*` is the contract; narrow is a one-cycle alias. |
 | Can extensions invent width? | **No.** Declare `page.composition` and use helpers / `.app-page--*`. |
 | What about shopping / meals / settings / auth? | Documented v1 exceptions - do not force composition modes yet. |
-| How do I review this PR visually? | Open `/birthdays` at 1920px: one reading column, header actions flush with list edge. |
+| How do I review a layout change visually? | Open `/birthdays` at 1920px: list and detail column side by side, the header actions on the page's edge. |
 
 ---
 
 ## Migration checklist
 
-| Wave | Mode | Modules | Status in this PR |
+| Wave | Mode | Modules | Status |
 |------|------|---------|-------------------|
 | Reference | `reading` | **birthdays** | **Done (helpers + CSS)** |
 | A | `reading` | contacts, pantry, recipes | Mode declared |

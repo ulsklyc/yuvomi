@@ -967,3 +967,10 @@ test('#2876: ohne das Angebot (Aufgaben) bleibt eine ordinale Regel unberuehrt',
   assert.doesNotMatch(renderRRuleFields('event', rule, opts), /rrule-nth/);
   assert.equal(kept(rule, opts), rule);
 });
+
+test('das Ende der Serie traegt den geteilten Datumswaehler, kein natives Feld (#442)', () => {
+  const html = renderRRuleFields('event', 'FREQ=WEEKLY;UNTIL=20260930', { expandsFromStart: false, allowCount: true });
+  assert.match(html, /<yuvomi-datepicker [^>]*id="event-rrule-until"/);
+  assert.equal(/<yuvomi-datepicker [^>]*id="event-rrule-until"[^>]*>/.exec(html)?.[0].includes('type="date"'), true);
+  assert.equal(html.includes('<input type="date"'), false);
+});

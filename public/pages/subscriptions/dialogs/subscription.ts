@@ -143,6 +143,11 @@ function subscriptionFormMarkup(subscription: Subscription | null, { edit, formC
 
       <section class="subscription-form__section">
         <h3 class="subscription-form__title">${t('subscriptions.renewalDetails')}</h3>
+        ${foreign(formSwitchRowHtml({
+          label: t('subscriptions.autoRenewLabel'), hint: t('subscriptions.autoRenewHint'), hintId: 'subscription-auto-renew-hint',
+          checked: Boolean(subscription?.auto_renew),
+          attrs: { id: 'subscription-auto-renew' },
+        }))}
         ${foreign(toggleRowHtml({
           label: t('subscriptions.reminderEnabledLabel'), control: 'switch',
           checked: subscription?.reminder_enabled !== false,

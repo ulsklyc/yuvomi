@@ -9,7 +9,7 @@
  * Request-Auswahl bleiben DOM-frei testbar.
  */
 
-import { nthWeekdayKey, parseNthWeekday } from './nth-weekday.ts';
+import { firstNthWeekdayFrom, nthWeekdayKey, parseNthWeekday } from './nth-weekday.ts';
 import { parseLocalDateKey, addLocalDays } from '../shared/date.ts';
 import { isValidTimeZone, zonedFields } from '../shared/timezone.ts';
 
@@ -442,9 +442,10 @@ export function truncateRuleBefore(rule: string | null | undefined, occurrenceDa
  * @param editedStart   Im Modal gewählter Start
  * @param allDay        Ganztägig (datums-genaue Verschiebung)
  * @param rule          Die gespeichert werdende Regel
+ * @param previousRule  Die bisher gespeicherte Regel der Serie
  * @returns              Neuer Master-Start
  */
-export function shiftSeriesStart(masterStart: string, instanceStart: string, editedStart: string, allDay: boolean, rule?: string | null): string {
+export function shiftSeriesStart(masterStart: string, instanceStart: string, editedStart: string, allDay: boolean, rule?: string | null, previousRule?: string | null): string {
   const dayOf = (value: string) => (allDay ? value.slice(0, 10) : formatLocalDateTime(new Date(value)).slice(0, 10));
   let shifted: string;
   if (allDay) {
@@ -462,7 +463,11 @@ export function shiftSeriesStart(masterStart: string, instanceStart: string, edi
   const [from, to] = [dayOf(instanceStart), dayOf(editedStart)];
   if (!nth || from === to) return shifted;
   const monthsMoved = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
-  const master = dayOf(masterStart);
+  // The month that counts is the one of the FIRST occurrence: a start beside the rule may have none
+  // left in its own month, and the new day there would be an appointment the series never had.
+  const previous = parseNthWeekday(previousRule);
+  const interval = Number(/(?:^|;)INTERVAL=(\d+)/i.exec(previousRule ?? '')?.[1]) || 1;
+  const master = (previous && firstNthWeekdayFrom(dayOf(masterStart), previous, interval)) || dayOf(masterStart);
   return nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth) + shifted.slice(10);
 }
 

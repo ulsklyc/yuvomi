@@ -24,6 +24,7 @@
  *   series-scope.ts
  *   event-save.ts
  *   event-delete.ts
+ *   event-duplicate.ts
  *   event-form.ts
  *   detail.ts
  *   period-title.ts
@@ -37,6 +38,8 @@
  *   views/month.ts
  *   views/week.ts
  *   views/day.ts
+ *   views/blocks.ts
+ *   views/people.ts
  *   views/period-swipe.ts
  *   sidebar.ts
  *   views/dispatch.ts
@@ -62,7 +65,7 @@ import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
 import { dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, findDeepLinkedOccurrence, getRangeForView, newEventDate, openDeepLink, validDateParam } from './dates.ts';
 import { restoreWasteTypeFilter } from './overlays.ts';
-import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers } from './data.ts';
+import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers, reloadForView } from './data.ts';
 import { restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeopleFilter } from './filters-sheet.ts';
 import { openEventModal } from './event-form.ts';
 import { openEventDetail } from './detail.ts';
@@ -198,10 +201,13 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     api.get('/preferences').catch(() => ({ data: {} })),
     api.get('/documents/meta/options').catch(() => ({ data: {} })),
   ]);
-  toolbarEl.inert = false;
   applyEventFormPreferences(prefsRes.data, documentOptionsRes.data);
+  // Der Zeitraum oben rechnet mit dem Wochenstart, den erst die Praeferenzen
+  // kennen. Weicht er ab, wird nachgeladen, bevor etwas gezeichnet ist (#3870).
+  await reloadForView();
+  toolbarEl.inert = false;
   restoreLayers();
-  state.wasteVisibleTypeIds = restoreWasteTypeFilter();
+  state.wasteVisibleTypeIds = restoreWasteTypeFilter(user?.id);
   // Gegen 'compact' geprueft (R23 D14): wer nie umgeschaltet hat, sieht Bloecke;
   // wer die Chips bewusst gewaehlt hat, behaelt sie.
   state.scheduleDisplay = localStorage.getItem(SCHEDULE_DISPLAY_KEY) === 'compact' ? 'compact' : 'blocks';
@@ -211,7 +217,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   state.currentUserId = user?.id ?? null;
   state.user          = user ?? null;
   state.assignedToMe  = restoreAssignedToMe(state.user);
-  state.people = restorePeopleFilter(state.users);
+  state.people = restorePeopleFilter(state.users, state.user?.id);
   state.hiddenSources = restoreHiddenSources(state.user?.id);
 
   calState._miniMonth = null;
@@ -252,7 +258,8 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       ?? container.querySelector<HTMLElement>(`[data-id="${CSS.escape(openId!)}"][data-date="${CSS.escape(targetDate)}"]`)
       ?? container.querySelector<HTMLElement>(`[data-id="${CSS.escape(openId!)}"]`);
 
-    if (chip) {
+    // A day block folds entries behind "+N": a hidden chip anchors nothing.
+    if (chip && !chip.hidden) {
       chip.scrollIntoView({ block: 'center', behavior: 'instant' });
       // In der Agenda mit Detailspalte: der Link WAEHLT den Termin aus, statt
       // ein Popover neben die Spalte zu setzen - und die Adresse nimmt die

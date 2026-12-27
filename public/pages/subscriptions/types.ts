@@ -43,6 +43,8 @@ export interface Subscription {
   monthly_base?: number | null;
   monthly_native?: number | null;
   reminder_enabled?: Flag;
+  /** The server books each due date by itself (#1233). */
+  auto_renew?: Flag;
   reminder_days?: number | null;
   category_id?: number | null;
   category_name?: string | null;
@@ -132,6 +134,8 @@ export interface SubscriptionsPageState {
   status: StatusFilter;
   sort: SortKey;
   user: { id: number; role?: string } | null;
+  /** Day the budget month starts on (#2063), handed in by the budget page. */
+  budgetMonthStart: number;
 }
 
 /** The handle of the open dialog (captureModalContext() of components/modal.js). */

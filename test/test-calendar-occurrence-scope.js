@@ -321,15 +321,15 @@ function userTypes(el, value) {
  * @typedef {ReturnType<typeof scopeQuestion>['dialogs']} ScopeDialogs
  * @param {FakeEl} panel
  * @param {{ recurrence_rule?: string | null }} event
- * @param {{ answer?: string, whileOpen?: ((seen: { calls: unknown[], log: unknown[][], dialogs: ScopeDialogs }) => unknown) | null, rrule?: RRuleValues | null }} [opts]
+ * @param {{ answer?: string, whileOpen?: ((seen: { calls: unknown[], log: unknown[][], dialogs: ScopeDialogs }) => unknown) | null, rrule?: RRuleValues | null, master?: Record<string, unknown> }} [opts]
  */
-async function clickSave(panel, event, { answer, whileOpen = null, rrule = null } = {}) {
+async function clickSave(panel, event, { answer, whileOpen = null, rrule = null, master = MASTER } = {}) {
   const calls = [];
   const log = [];
   stubs.__apiStub = {
     get: async (path) => {
       calls.push({ method: 'get', path });
-      if (path === `/calendar/${MASTER.id}`) return { data: MASTER };
+      if (path === `/calendar/${MASTER.id}`) return { data: master };
       return { data: [] };
     },
     post: async (path, body) => { calls.push({ method: 'post', path, body }); return { data: { id: 500 } }; },
@@ -402,6 +402,21 @@ test('Wahl „Ganze Serie": die Person geht an die Serie, nicht an einen Einzelt
   assert.equal(put.body.start_datetime, '2026-09-18T09:00', 'am Serienbeginn, nicht am geoeffneten Termin');
   assert.equal(writes.some((c) => c.path.includes('/occurrences/')), false, 'kein Einzeltermin');
   assert.ok(formClosed(log), 'danach schliesst das Formular');
+});
+
+test('whole series, monthly on a weekday: the stored rule says which month it starts in (#2876)', async () => {
+  // Start 18 November, "third Sunday": the first occurrence is 20 December. Moved to the 27th the
+  // series starts there, not on 22 November.
+  const recurrence_rule = 'FREQ=MONTHLY;BYDAY=3SU';
+  const event = { ...OCCURRENCE, recurrence_rule, recurrence_id: '2026-12-20', start_datetime: '2026-12-20T09:00', end_datetime: '2026-12-20T10:00' };
+  const master = { ...MASTER, recurrence_rule, start_datetime: '2026-11-18T09:00', end_datetime: '2026-11-18T10:00' };
+  const panel = openForm(event);
+  for (const field of ['start', 'end']) userTypes(panel.querySelector(`#modal-${field}-date`), '2026-12-27');
+  const { writes } = await clickSave(panel, event, {
+    answer: 'series', master, rrule: { recurrence_rule: 'FREQ=MONTHLY;BYDAY=4SU', valid_until: true },
+  });
+  const put = writes.find((c) => c.method === 'put' && c.path === '/calendar/41');
+  assert.equal(put?.body.start_datetime, '2026-12-27T09:00');
 });
 
 test('Wahl „Nur diesen Termin": genau dieser Termin, mit der Person', async () => {
@@ -846,6 +861,72 @@ test('fremde Serie: jeder Fall hat seinen eigenen Text, und jede Rueckfrage ist 
     assert.equal(prompt.confirmLabel, `calendar.delete${kind}Confirm`);
     assert.equal(prompt.danger, true, `${kind}: als zerstoerend ausgewiesen`);
   }
+});
+
+// Ein geaendertes Vorkommen einer synchronisierten Serie ist hier ein Termin
+// ohne Regel. Der Server loescht es nicht einzeln (409); ob und welche Serie
+// angeboten wird, sagt GET /calendar/{id}.
+const FOREIGN_OCCURRENCE = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
+  ...EXTERNAL, id: 56, series_id: undefined, recurrence_id: undefined, title: 'Verlegt', recurrence_rule: null,
+  external_calendar_id: 's@t::2026-10-02T16:00:00Z',
+}));
+
+/** @param {Record<string, unknown>} answers @param {{ confirm: boolean }} answer */
+async function requestForeignDelete(answers, { confirm }) {
+  /** @type {string[]} */
+  const asked = [];
+  stubs.__apiStub = {
+    get: async (path) => {
+      asked.push(path);
+      if (!(path in answers)) throw Object.assign(new Error('offline'), { status: 0 });
+      return { data: answers[path] };
+    },
+  };
+  try {
+    return { ...(await requestDelete(FOREIGN_OCCURRENCE, { confirm })), asked };
+  } finally {
+    delete stubs.__apiStub;
+  }
+}
+
+test('geaendertes Vorkommen einer fremden Serie: angeboten wird die ganze Serie, mit der Rueckfrage aus #880', async () => {
+  const answers = {
+    '/calendar/56': { ...FOREIGN_OCCURRENCE, foreign_series_occurrence: true, foreign_series_id: 55 },
+    '/calendar/55': EXTERNAL,
+  };
+  const no = await requestForeignDelete(answers, { confirm: false });
+  assert.deepEqual(no.confirms.map((c) => [c.title, c.detail, c.danger]), [[
+    'calendar.deleteExternalSeriesTitle', `calendar.deleteExternalSeriesDetail${JSON.stringify({ title: 'Vereinstraining' })}`, true,
+  ]], 'die Rueckfrage nennt die Serie');
+  assert.deepEqual(no.deletes, [], 'ein Nein loescht nichts');
+
+  /** @type {string[]} */
+  const calls = [];
+  const yes = await requestForeignDelete(answers, { confirm: true });
+  assert.equal(yes.deletes.length, 1);
+  stubs.__apiStub = { delete: async (path) => { calls.push(path); return { data: null }; } };
+  try {
+    await settles(yes.deletes[0].commit({ keepalive: true }), 'Abschicken');
+  } finally {
+    delete stubs.__apiStub;
+  }
+  assert.deepEqual(calls, ['/calendar/55'], 'geloescht wird die Serie, nicht das Vorkommen');
+});
+
+test('geaendertes Vorkommen einer fremden Serie: ohne erreichbare Serie ein Satz und kein Loeschen', async () => {
+  const before = toasts.length;
+  const res = await requestForeignDelete({
+    '/calendar/56': { ...FOREIGN_OCCURRENCE, foreign_series_occurrence: true, foreign_series_id: null },
+  }, { confirm: true });
+  assert.deepEqual([res.confirms, res.deletes], [[], []]);
+  assert.deepEqual(toasts.slice(before), [{ message: 'calendar.errorForeignOccurrence', type: 'danger' }]);
+});
+
+test('ein Termin mit eigenem Objekt loescht wie bisher, auch wenn die Auskunft scheitert', async () => {
+  const own = await requestForeignDelete({ '/calendar/56': FOREIGN_OCCURRENCE }, { confirm: true });
+  assert.deepEqual([own.confirms.length, own.deletes.length], [0, 1]);
+  const offline = await requestForeignDelete({}, { confirm: true });
+  assert.deepEqual([offline.confirms.length, offline.deletes.length], [0, 1], 'der Server lehnt es notfalls ab');
 });
 
 test('lokale Serie ohne Recht auf Einzeltermine: Loeschen bestaetigt die ganze Serie', async () => {

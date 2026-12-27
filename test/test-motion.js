@@ -37,7 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { componentSource, pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
@@ -1648,7 +1648,8 @@ test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent
     ['meals', /swapPeriod\(mealsState\._container\?\.querySelector\('#week-grid'\) \?\? null, step, renderWeekGrid\)/, 'Woche'],
     ['schedule', /swapContent\(bodyEl\(\), renderPage, \{ direction \}\)/, 'Reiterwechsel'],
     ['schedule', /swapPeriod\(bodyEl\(\), step, renderPage\)/, 'Woche/Tag der Uebersicht'],
-    ['health', /swapContent\(panel, null, \{ direction \}\)/, 'Bereichswechsel in jeder Breite (schmal mit Richtung, R18)'],
+    ['health', /swapContent\(panel, null\)/, 'Bereichswechsel in der Spalte'],
+    ['health', /swapRegion\(container\.querySelector\('\.health-browse'\)/, 'Bereichswechsel schmal (R18, #2361)'],
   ];
   const missing = carriers.filter(([name, pattern]) => !pattern.test(name === 'calendar' ? calendarSource() : pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
   assert.deepEqual(missing, [], `Traeger ohne den geteilten Uebergang:\n  ${missing.join('\n  ')}`);
@@ -1670,7 +1671,7 @@ test('Listenbewegung: Module, die ihre Zeilen neu bauen, nutzen list-motion bzw.
     ['waste', /redrawList\(host, \(\) => drawUpcoming\(host\)/, 'Abholungen'],
     ['waste', /redrawList\(host, \(\) => drawTypes\(host\)/, 'Abfallarten'],
     ['waste', /redrawList\(host, \(\) => drawSources\(host\)/, 'Quellen'],
-    ['pantry', /redrawList\(list, \(\) => drawList\(list\)/, 'Vorrat nach Datenaenderung'],
+    ['pantry', /redrawList\(list, \(\) => drawList\(list, hold\)/, 'Vorrat nach Datenaenderung'],
     ['pantry', /collapseOut\(rowEl_\)/, 'geloeschter Artikel klappt aus'],
     ['shopping', /flipPlay\(listEl,/, 'Einkauf (Bestand)'],
     ['tasks', /await collapseOut\(lastInGroup \? group : row\)/, 'Aufgaben (Bestand)'],
@@ -1712,7 +1713,7 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['budget', /redrawList\(body, budgetHooks\.renderBody!, \{ selector: BUDGET_ENTRY, keyAttr: 'data-id' \}\)/, 'Buchungsliste'],
     ['budget', /summaryWith\(state\.summary, \[entry\], -1\);[\s\S]{0,260}collapseEntryThenRedraw\(id\);/, 'geloeschte Buchung klappt aus'],
     // Seit Stufe C (Budget PR 2b) kommt showToast als Import aus utils/toast-show.ts.
-    ['budget', /closeModal\(\{ force: true, context: modalContext \}\);\s*redrawEntries\(\);\s*showToast\(t\('budget\.addedToast'\)/, 'neue Buchung zieht auf'],
+    ['budget', /closeModal\(\{ force: true, context: modalContext \}\);\s*redrawEntries\(\);\s*showToast\(t\(split \? 'budget\.addedSplitToast' : 'budget\.addedToast'\)/, 'neue Buchung zieht auf'],
     ['inventory', /redrawList\(host, renderListBody, \{ selector: INVENTORY_ITEM_ROW, keyAttr: 'data-id' \}\)/, 'Gegenstaende'],
     // Seit dem Schnitt (Inventar PR 2) liest der Teil `inventoryState._container` und fragt typisiert.
     ['inventory', /await collapseRow\(inventoryState\._container\?\.querySelector<HTMLElement>\(`#inventory-list \.list-row\[data-id="\$\{id\}"\]`\)/, 'geloeschter Gegenstand klappt aus'],
@@ -2055,7 +2056,7 @@ test('R18: jeder Abhak-Handler quittiert selbst - die Zeilen-Auffrischung nicht'
   assert.match(tasks, /const settled = acknowledgeCheck\(target, \{ checked: subtaskDone \}\);[\s\S]{0,200}await toggleSubtaskStatus\(id, target\.dataset\.status\);\s*await settled;/, 'Teilaufgabe ebenso');
   assert.match(pageSource('housekeeping'), /const settled = acknowledgeCheck\(button, \{ checked: true \}\);/);
   assert.match(pageSource('notes'), /paintCheck\(noteId, line, checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Notiz-Checkliste: am angetippten Kasten, nicht an jeder Ansicht');
-  assert.match(componentSource('task-detail'), /paint\(checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Checkliste in der Aufgabenbeschreibung');
+  // Die Checkliste in der Aufgabenbeschreibung quittiert im Tipp: test:task-detail-finish.
   // Der alte Warter hing an `animationend` - das feuert die Web Animations API nicht.
   for (const file of appSources({ dirs: ['utils'] })) assert.doesNotMatch(publicSource(file), /export function animationSettled/, file);
 });
@@ -2100,20 +2101,20 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
 // (Guard weiter oben): die gilt dem TAB-WECHSEL - Geschwister ohne Raumbezug,
 // das Chrome steht. Ein Drill-down ist eine Ebene tiefer im SELBEN Modul; dort
 // sagt die Richtung, wohin Zurueck fuehrt. Er laeuft nicht ueber
-// `.page-transition--*`, sondern ueber `swapContent(host, ..., { direction })`:
-// 8px, RTL-fest, unter reduzierter Bewegung nur die Blende (alles oben am
-// Helfer getestet). Hinein +1, zurueck -1 - und nur dort, wo die Ebenen
+// `.page-transition--*`, sondern ueber `swapRegion(host, ..., { direction })`
+// (seit #2361; ohne View Transition swapContent): RTL-fest, unter reduzierter
+// Bewegung nur die Blende (am Helfer getestet). Hinein +1, zurueck -1 - und nur dort, wo die Ebenen
 // einander ERSETZEN: neben der Seitenleiste bzw. in der Split-Ansicht bleibt
 // es bei der Blende.
 // --------------------------------------------------------------------------
 // Die Einstellungen (Uebersicht <-> Blatt) haelt test-settings-loading-browser.js am
 // gezeichneten Wechsel; hier die Gesundheit.
 const DRILL_DOWN_HOSTS = [
-  ['pages/health/areas-nav.ts', /const drill = !narrow \? 0 : id === HEALTH_OVERVIEW_ID \? -1 : previous === HEALTH_OVERVIEW_ID \? 1 : 0;\s*if \(previous && previous !== id\) markAreaEntering\(route, drill\);/, 'Gesundheit: Uebersicht <-> Bereich, nur schmal'],
-  ['pages/health/areas-nav.ts', /if \(panel\) swapContent\(panel, null, \{ direction \}\);/, 'Gesundheit: ueber den geteilten Helfer'],
+  ['pages/health/areas-nav.ts', /isSplitNow\(\)\) \{\s*showArea\(id\);\s*return;[\s\S]*?const direction = id === HEALTH_OVERVIEW_ID \? -1 : previous === HEALTH_OVERVIEW_ID \? 1 : 0;/, 'Gesundheit: Uebersicht <-> Bereich, nur schmal'],
+  ['pages/health/areas-nav.ts', /swapRegion\(container\.querySelector\('\.health-browse'\)[\s\S]*?\{ direction, fade: /, 'Gesundheit: ueber den geteilten Helfer'],
 ];
 
-test('R18: Drill-down gleitet mit Richtung - hinein +1, zurueck -1, ueber swapContent', () => {
+test('R18: Drill-down gleitet mit Richtung - hinein +1, zurueck -1, ueber den geteilten Helfer', () => {
   const missing = DRILL_DOWN_HOSTS.filter(([file, pattern]) => !pattern.test(publicSource(file))).map(([file, , what]) => `${file}: ${what}`);
   assert.deepEqual(missing, [], `Drill-down ohne Richtung:\n  ${missing.join('\n  ')}`);
   // Die Ausnahme oeffnet die Tab-Regel nicht: keine `.page-transition--*`-Regel
@@ -2168,15 +2169,16 @@ function hoverRules() {
   return out;
 }
 
-function pressRule() {
-  return [...eachRule(css('list-row.css'))].find((r) => /^:is\(/.test(r.selector.trim()) && /:active/.test(r.selector) && /--duration-2xs/.test(r.body));
+/** The press rule stands twice, once per layer of its rows; test:layer-pairs holds both blocks equal. */
+function pressRules() {
+  return [...eachRule(css('list-row.css'))].filter((r) => /^:is\(/.test(r.selector.trim()) && /:active/.test(r.selector) && /--duration-2xs/.test(r.body));
 }
+const pressRule = () => pressRules()[0];
 
 test('R18: geteilte Zeilen und Karten tragen Hover nur unter (hover: hover) und quittieren den Druck', () => {
   const hovers = hoverRules();
-  const press = pressRule();
-  assert.ok(press, 'der Press-Baustein in list-row.css fehlt');
-  const pressSelectors = selectorList(press.selector.trim().replace(/^:is\(/, '').replace(/\):active[\s\S]*$/, ''));
+  assert.ok(pressRule(), 'der Press-Baustein in list-row.css fehlt');
+  const pressSelectors = pressRules().flatMap((r) => selectorList(r.selector.trim().replace(/^:is\(/, '').replace(/\):active[\s\S]*$/, '')));
   const failures = [];
   for (const [base, via] of SHARED_PRESSABLE) {
     const own = hovers.filter((h) => h.selectors.includes(`${base}:hover`));
@@ -2633,16 +2635,7 @@ test('R18: das Detail-Popover hat einen Ausgang - in der Grammatik des Popover-M
   const enter = ruleBodies('detail-view.css', '.detail-popover').join(';');
   assert.match(enter, /animation:\s*detail-pane-enter var\(--duration-sm\) var\(--ease-out\)/, 'Einfahrt (150ms) laenger als der Ausgang (120ms)');
   assert.match(ruleBodies('detail-view.css', '.detail-popover.detail-popover--closing').join(';'), /pointer-events:\s*none/, 'der Ausgang nimmt keinen Zeiger mehr');
-  // Der Ursprung kommt mit der Position aus JS - die Karte waechst vom Anker aus.
-  const dv = publicSource('components/detail-view.ts');
-  assert.match(dv, /popover\.style\.transformOrigin = /);
-  // Schliessen: Zustand sofort (Marker, Fokus, onClose), der Knoten geht nach dem Ausgang.
-  const close = dv.slice(dv.indexOf('export function closeDetailView('), dv.indexOf('export function closeDetailView(') + 1800);
-  assert.match(close, /leavePopover\(el\);/);
-  assert.doesNotMatch(stripComments(close), /^\s*el\.remove\(\);/m, 'ein sofortiges remove() schnitte den Ausgang ab');
-  const leave = dv.slice(dv.indexOf('function leavePopover('), dv.indexOf('function leavePopover(') + 900);
-  assert.match(leave, /el\.removeAttribute\('id'\);/, 'die Kennung ist sofort frei - das naechste Popover traegt sie');
-  assert.match(leave, /setTimeout\(\(\) => el\.remove\(\), durationToken\('--duration-xs', 120\) \+ 40\);/);
+  // Ursprung und Ausgang des Knotens misst test:detail-view-browser.
 });
 
 test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Knopf', () => {

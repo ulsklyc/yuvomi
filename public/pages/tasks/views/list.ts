@@ -18,6 +18,7 @@ import { filteredTasks } from '../data.ts';
 import { renderSwipeRow, renderTaskCard, taskResetButton, wireTaskSearchReset } from './card.ts';
 import { mdRowIds, syncPaneAfterRender } from '../pane-sync.ts';
 import { renderKanban } from './kanban.ts';
+import { renderRoutineGroups } from './routines.ts';
 import { loadHistory } from './history.ts';
 import { wireTaskReorder, refreshTaskHandleLabels } from '../reorder.ts';
 import { updateBulkActionsBar } from '../bulk.ts';
@@ -105,7 +106,7 @@ export function renderTaskGroups(tasks: Task[], groupMode: string, rowsMarkup: R
 }
 
 /** Builds the rows of one group from its tasks and the renderer of one row. */
-type RowsMarkup = (items: Task[], render: (task: Task) => Markup) => Markup | Markup[];
+export type RowsMarkup = (items: Task[], render: (task: Task) => Markup) => Markup | Markup[];
 
 /**
  * The rows of the first build through row-fill: placeholders in their height
@@ -193,7 +194,9 @@ export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {
   const fill = beginRowFill(listEl, { group: '.task-group' });
   // `icons: false`: die Zeichen kommen in Sicht-Reihenfolge (drawTaskIcons,
   // R20) - draw() wuerde sie alle im Frame des Wechsels materialisieren.
-  draw(listEl, renderTaskGroups(filteredTasks(), state.groupMode, filledRows(fill, listEl.ownerDocument)), 'replace', { icons: false });
+  draw(listEl, state.viewMode === 'routines'
+    ? renderRoutineGroups(filteredTasks(), filledRows(fill, listEl.ownerDocument))
+    : renderTaskGroups(filteredTasks(), state.groupMode, filledRows(fill, listEl.ownerDocument)), 'replace', { icons: false });
   // Nachgekommene Zeilen bekommen Zeichen und Wischgeste wie die ersten
   // (die Verdrahtung uebergeht Zeilen, die sie schon haben).
   fill.start({ onRows: (rows) => {

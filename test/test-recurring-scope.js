@@ -721,3 +721,14 @@ test('shiftSeriesStart: ohne Datumswechsel oder ohne Wochentagsregel bleibt es b
   assert.equal(shiftSeriesStart('2026-01-05', '2026-03-15', '2026-03-15', true, 'FREQ=MONTHLY;BYDAY=3SU'), '2026-01-05');
   assert.equal(shiftSeriesStart('2026-01-18', '2026-03-15', '2026-03-31', true, 'FREQ=MONTHLY'), '2026-02-03');
 });
+
+test('shiftSeriesStart: a start beside the rule adds no earlier occurrence when the series moves (#2876)', () => {
+  // Start 20 January, "third Sunday": the first occurrence is 15 February. Dragging that one to the
+  // 22nd must start the series there, not on 25 January, a day the series never had.
+  const old = 'FREQ=MONTHLY;BYDAY=3SU';
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-02-15', '2026-02-22', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-02-22');
+  // Every 2 months: January has none left, so the months are March, May.
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-05-17', '2026-05-24', true, 'FREQ=MONTHLY;INTERVAL=2;BYDAY=4SU', `${old};INTERVAL=2`), '2026-03-22');
+  // The start is itself an occurrence: nothing changes.
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-02-15', '2026-02-22', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-01-25');
+});
