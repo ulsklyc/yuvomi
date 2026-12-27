@@ -85,7 +85,7 @@ function eventLine(ev: CalendarEvent, date: string, column: number | string | nu
   return {
     ...(untimed ? { start: -1, end: -1 } : timeRangeForEvent(ev, date)),
     html: () => `
-      <div class="cal-people__event" data-id="${ev.id}"${column === null ? '' : ` data-column-id="${column}" data-on-date="${date}"`} style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, untimed ? t('calendar.allDay') : eventTimeText(ev, date), date)}${occurrenceAttr(ev)} title="${esc([time, ev.title].filter(Boolean).join(' '))}">
+      <div class="cal-people__event" data-id="${ev.id}"${column === null ? '' : ` data-copy-column="${column}" data-copy-date="${date}"`} style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, untimed ? t('calendar.allDay') : eventTimeText(ev, date), date)}${occurrenceAttr(ev)} title="${esc([time, ev.title].filter(Boolean).join(' '))}">
         ${eventGlyphsHtml(ev)}<span class="cal-people__text">${time ? `<span class="cal-people__time">${esc(time)}</span> ` : ''}<span class="cal-people__title">${esc(ev.title)}</span></span>
       </div>`,
   };

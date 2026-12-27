@@ -255,8 +255,13 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   // Rueckfall auf die Wurzel laufen, obwohl der Knopf eindeutig bestimmt waere
   // (Review zu #1070).
   const istIdentitaet = (k: string) => k === 'action' || k === 'id' || /Id$/.test(k);
-  const identitaet = alle.filter(istIdentitaet);
-  const engerAlsAlle = identitaet.length && identitaet.length < alle.length;
+  // DERSELBE EINTRAG MEHRFACH IM BILD (#3875): in "Personen" steht ein Termin in
+  // jeder zugewiesenen Spalte und an jedem Tag. `data-copy-*` nennt die Kopie,
+  // nicht den Eintrag: es entscheidet zuerst mit und faellt dann weg, sonst
+  // faende ein Termin, der die Spalte gewechselt hat, sich nicht wieder.
+  const eintrag = alle.filter((k) => !k.startsWith('copy'));
+  const identitaet = eintrag.filter(istIdentitaet);
+  const engerAlsAlle = identitaet.length && identitaet.length < eintrag.length;
   // DIE KLASSE IST DARSTELLUNG, KEINE IDENTITAET - im dritten Anlauf faellt sie
   // weg. Eine Mahlzeitenkarte traegt `meal-card__open--with-thumb`, sobald das
   // Rezept ein Bild hat; wer beim Bearbeiten eines hinzufuegt, aendert damit die
@@ -265,6 +270,9 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   // Darstellung - jeder besteht auf Eindeutigkeit, es wird also nichts geraten.
   const runden = [
     { keys: alle, mitKlasse: true },
+    ...(eintrag.length < alle.length
+      ? [{ keys: eintrag, mitKlasse: true }, { keys: [...identitaet, 'copyColumn'], mitKlasse: true }]
+      : []),
     ...(engerAlsAlle ? [{ keys: identitaet, mitKlasse: true }] : []),
     // Der klassenlose Anlauf nur bei STARKER Identitaet: eine Aktion UND ein
     // Schluesselfeld. Ein Schluessel allein reicht nicht - dieselbe Nummer steht
