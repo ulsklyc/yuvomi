@@ -341,7 +341,7 @@ export const calendarSchemas = {
   },
   LocalCalendarListItem: {
     type: 'object',
-    required: ['id', 'name', 'color', 'is_default', 'sort_order', 'feed_token', 'feed_url', 'default_assignee_user_ids', 'default_visibility', 'event_count', 'uploads_to_icloud'],
+    required: ['id', 'name', 'color', 'is_default', 'sort_order', 'feed_token', 'feed_url', 'event_count', 'uploads_to_icloud'],
     properties: {
       id: { type: 'integer' },
       name: { type: 'string' },
