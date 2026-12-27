@@ -73,7 +73,7 @@ export function activeFilterCount() {
  *   und zaehlt als einer.
  */
 function statusDeviationCount() {
-  if (state.viewMode === 'kanban') return 0;
+  if (state.viewMode === 'kanban' || state.viewMode === 'routines') return 0;
   const status = state.filters.status;
   const isDefault = status.length === DEFAULT_STATUS_FILTER.length
     && DEFAULT_STATUS_FILTER.every((value) => status.includes(value));
@@ -107,6 +107,7 @@ export function toolsMenuItems() {
       { action: 'view-list', label: t('tasks.listView'), icon: 'list', checked: isList, attrs: { 'data-view-choice': 'list' } },
       { action: 'view-kanban', label: t('tasks.kanbanView'), icon: 'columns', checked: state.viewMode === 'kanban', attrs: { 'data-view-choice': 'kanban' } },
       { action: 'view-history', label: t('tasks.historyView'), icon: 'history', checked: state.viewMode === 'history', attrs: { 'data-view-choice': 'history' } },
+      { action: 'view-routines', label: t('tasks.routinesView'), icon: 'rotate-cw', checked: state.viewMode === 'routines', attrs: { 'data-view-choice': 'routines' } },
     ],
   }, { separator: true }];
   // DER FILTER IM MENUE, NUR IN EINEM MODUL UNTER 390px (#2425; tasks.css blendet
@@ -209,7 +210,7 @@ export function filterSheetGroups() {
     html: toggleRowHtml({ label: t('tasks.filterDueToday'), icon: 'calendar-check', checked: state.dueToday,
       control: 'switch', attrs: { 'data-filter-due-today': 'true' } }) });
 
-  if (state.viewMode !== 'kanban') {
+  if (state.viewMode !== 'kanban' && state.viewMode !== 'routines') {
     groups.push({ heading: t('tasks.filterGroupStatus'),
       html: chipsHtml('status', t('tasks.filterGroupStatus'), FILTER_STATUSES().map((s) => ({ value: s.value, label: s.label }))) });
   }

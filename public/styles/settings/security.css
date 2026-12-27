@@ -288,9 +288,10 @@
 }
 
 /* Das Symbol der Vorsorge-Art steht VOR dem Namen, nicht darueber: Lucide
- * rendert ein block-SVG, und `.list-row__name` ist ein Block - ohne diese
- * Regel stand das Symbol auf einer eigenen Zeile (Sichtpruefung 2026-09-26). */
+ * rendert ein block-SVG. Der Name daneben ist ein eigenes `.list-row__name`,
+ * sonst hebt `flex` seine Grenze von zwei Zeilen auf (#3821). */
 .settings-prevention-type__name {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);

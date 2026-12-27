@@ -25,10 +25,10 @@
   height: 100vh;
   height: -webkit-fill-available;
   height: 100dvh;
-  /* Positioniert, seit hier der Backdrop hing (gestrichen mit R18); absolut
-   * gesetzte Shell-Kinder messen sich seither an dieser Box. Bewusst KEIN
-   * isolation/z-index: .app-shell bleibt kein eigener Stacking-Context, damit
-   * die globale z-Reihenfolge (Toast 300 > Modal 200 etc.) unveraendert bleibt. */
+  /* Positioniert: absolut gesetzte Shell-Kinder messen sich an dieser Box.
+   * Bewusst KEIN isolation/z-index: .app-shell bleibt kein eigener
+   * Stacking-Context, damit die globale z-Reihenfolge (Toast 300 > Modal 200
+   * etc.) unveraendert bleibt. */
   position: relative;
 }
 

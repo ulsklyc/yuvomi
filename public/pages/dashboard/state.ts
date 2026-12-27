@@ -46,6 +46,7 @@ export interface OverviewTask {
   status?: string | null;
   due_date?: string | null;
   due_time?: string | null;
+  is_routine?: number | boolean | null;
   assigned_users?: OverviewMember[] | null;
 }
 

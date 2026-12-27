@@ -9,6 +9,7 @@
 import type { onSplitClick } from './actions.ts';
 import type { mountMasterDetail } from '/utils/master-detail.ts';
 import type { wirePageSearch } from '/utils/page-search.ts';
+import type { IngredientStockStatus, RecipeCookability } from '/shared/recipe-cookability.ts';
 
 /** An ingredient of a recipe (GET /recipes, `ingredients`), with its household pantry match. */
 export interface RecipeIngredient {
@@ -20,6 +21,7 @@ export interface RecipeIngredient {
   pantry_product_name?: string | null;
   pantry_item_id?: number | null;
   pantry_item_name?: string | null;
+  pantry_stock_status?: IngredientStockStatus | null;
   [key: string]: any;
 }
 
@@ -40,6 +42,7 @@ export interface Recipe {
   provider_updated_at?: string | null;
   has_own_image?: number | boolean | null;
   ingredients?: RecipeIngredient[];
+  cookability?: RecipeCookability | null;
   [key: string]: any;
 }
 
@@ -58,6 +61,7 @@ export interface RecipesPageState {
   query: string;
   loadError: unknown;
   sourceFilter: string;
+  cookableOnly: boolean;
   plannedRecipeIds: Set<number>;
   servingsChoice: Map<number, number>;
 }
@@ -99,6 +103,7 @@ export interface IngredientMatchAnswer {
   pantry_product_name: string | null;
   pantry_item_id?: number | null;
   pantry_item_name?: string | null;
+  pantry_stock_status?: IngredientStockStatus | null;
 }
 
 /** A line of the take receipt (POST /recipes/:id/take-from-pantry, `taken`). */

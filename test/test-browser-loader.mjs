@@ -23,6 +23,8 @@ function shellStub(name, register) {
 const STUBS = {
   '/sw-register.js': `
     export function clearApiCache() {}
+    export const UPDATE_RELOAD_DELAY_MS = 200;
+    export function onServiceWorkerUpdate() { return () => {}; }
   `,
   '/api.js': `
     // Tests, die eine REIHENFOLGE pruefen (die Antwort kommt NACH der
@@ -92,6 +94,7 @@ const STUBS = {
       syncAccount: async () => ({ data: null }),
       getStatus: async () => ({ data: [] }),
     };
+    export const isAbortError = (err) => err?.name === 'AbortError';
   `,
   '/i18n.js': `
     export const t = (key, values = {}) => {
@@ -116,6 +119,7 @@ const STUBS = {
     // genau das pruefen (utils/money.ts und alles, was dessen Umschrift nutzt),
     // setzen globalThis.__formatLocale; ohne das bleibt es bei 'de' wie bisher.
     export const getFormatLocale = () => globalThis.__formatLocale ?? 'de';
+    export const getDateFormat = () => globalThis.__dateFormat ?? 'mdy';
     export const getNumberFormat = (options = {}) =>
       new Intl.NumberFormat(globalThis.__formatLocale ?? 'de', options);
     // Wert mit Einheit: das Wort aus der UI-Sprache (__locale), die Zahl aus der
@@ -227,6 +231,8 @@ const STUBS = {
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
     // globalThis.__lastInputKeyboard = true.
     export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
+    // Whether a form waits under a question; a suite sets globalThis.__modalParked = true.
+    export const isModalParked = () => globalThis.__modalParked === true;
     // Suiten, die pruefen wollen, OB und WANN ein Handler schliesst (das
     // Formular bleibt nach einem Abbrechen offen), setzen globalThis.__closeModal.
     // Liefert, was der Haken liefert: das Original sagt mit false, dass das

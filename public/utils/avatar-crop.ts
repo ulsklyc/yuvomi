@@ -139,6 +139,7 @@ function buildDialog(img: HTMLImageElement, resolve: (value: string | null) => v
 
   const footer = document.createElement('div');
   footer.className = 'avatar-crop-dialog__footer';
+  footer.dataset.dialogActions = '';
   const cancelBtn = document.createElement('button');
   cancelBtn.type = 'button';
   cancelBtn.className = 'btn btn--secondary';

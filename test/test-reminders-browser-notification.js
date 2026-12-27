@@ -35,12 +35,15 @@ test('reminder toast text follows the document direction in RTL locales', () => 
   assert.doesNotMatch(rule, /text-align:\s*left/);
 });
 
-test('polling localizes fasting reminders on the device and exposes a keyboard link', async () => {
+test('polling localizes fasting reminders on the device, and a tap opens the page of the origin', async () => {
   const container = new Element('div');
+  /** @type {any[]} */
   const notifications = [];
   const navigated = [];
   const dismissed = [];
   let focused = 0;
+  let pageStays = false;
+  /** @type {any[]} */
   let pending = [{ id: 101, entity_type: 'fasting_goal', entity_id: 7, entity_title: null }];
 
   class FakeNotification {
@@ -62,9 +65,26 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
   globalThis.window = {
     Notification: FakeNotification,
     focus: () => { focused += 1; },
-    yuvomi: { navigate: (path) => navigated.push(path) },
+    yuvomi: {
+      navigate: async (/** @type {string} */ path) => {
+        navigated.push(path);
+        if (!pageStays) globalThis.location.pathname = path;
+      },
+    },
   };
   globalThis.Notification = FakeNotification;
+  const hadServiceWorker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+  const worker = new EventTarget();
+  Object.defineProperty(navigator, 'serviceWorker', { value: worker, configurable: true });
+  /** What the service worker sends when a push message is tapped (sw.js). */
+  const tapPush = (/** @type {unknown} */ url, type = 'OPEN_PAGE') => {
+    let answered = false;
+    worker.dispatchEvent(Object.assign(new Event('message'), {
+      data: { type, url },
+      ports: [{ postMessage: () => { answered = true; } }],
+    }));
+    return answered;
+  };
   // Die Glocke fragt, ob sie ueber einer Wand laeuft (wallShowsOn, #1817): eine
   // Seite hat immer einen Pfad. Ohne ihn scheiterte die Frage im stillen catch
   // des Polls, und kein Toast erschien.
@@ -74,6 +94,8 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
     get: async () => ({ data: pending }),
     patch: async (path) => { dismissed.push(path); return {}; },
   };
+  let keepsForm = false;
+  Object.assign(globalThis, { __closeModal: async () => !keepsForm });
   const realSetTimeout = globalThis.setTimeout;
   const realSetInterval = globalThis.setInterval;
   const realClearInterval = globalThis.clearInterval;
@@ -94,11 +116,19 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
     assert.equal(notifications.at(-1).title, 'health.fasting.title');
     assert.equal(notifications.at(-1).options.body, 'health.fasting.goalReached');
     goalAction.listeners.click();
+    await settle();
     assert.deepEqual(navigated, ['/health/fasting']);
     assert.deepEqual(dismissed, ['/reminders/101/dismiss']);
 
+    // The system notification asks before it leaves an open form, like the toast.
+    keepsForm = true;
     notifications[0].onclick();
-    assert.equal(focused, 1);
+    await settle();
+    assert.deepEqual(navigated, ['/health/fasting'], 'whoever keeps the form stays on the page');
+    keepsForm = false;
+    notifications[0].onclick();
+    await settle();
+    assert.equal(focused, 2);
     assert.deepEqual(navigated, ['/health/fasting', '/health/fasting']);
     assert.equal(notifications[0].closed, true);
 
@@ -116,22 +146,120 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
     assert.equal(taskAction.tag, 'button');
     assert.equal(taskAction.type, 'button');
     assert.equal(taskAction.children[1].textContent, 'Buy milk');
-    assert.equal(notifications.at(-1).options.body, 'Buy milk');
-    assert.equal(notifications.at(-1).onclick, undefined);
+    const taskNotification = notifications.at(-1);
+    assert.equal(taskNotification.options.body, 'Buy milk');
+    assert.equal(typeof taskNotification.onclick, 'function');
+    // An open form with unsaved input asks first: whoever keeps it keeps the reminder.
+    keepsForm = true;
+    taskAction.listeners.click();
+    await settle();
+    assert.notEqual(taskToast.removed, true);
+    assert.equal(dismissed.length, 1);
+    assert.equal(navigated.length, 2);
+    keepsForm = false;
     taskAction.listeners.click();
     await settle();
     assert.equal(taskToast.removed, true);
     assert.deepEqual(dismissed, ['/reminders/101/dismiss', '/reminders/103/dismiss']);
-    assert.deepEqual(navigated, ['/health/fasting', '/health/fasting']);
+
+    // While the question is up, a second activation must not close the question itself.
+    pending = [{ id: 105, entity_type: 'event', entity_title: 'Dentist' }];
+    refresh();
+    await settle();
+    const eventAction = container.children.at(-1).children[1];
+    const eventNotification = notifications.at(-1);
+    let asked = 0;
+    let answer = (/** @type {boolean} */ _closed) => {};
+    Object.assign(globalThis, { __closeModal: () => { asked += 1; return asked === 1 ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve(true); } });
+    eventAction.listeners.click();
+    eventAction.listeners.click();
+    eventNotification.onclick();
+    await settle();
+    assert.equal(asked, 1, 'one question at a time');
+    assert.equal(navigated.length, 3, 'nothing leaves the page before the answer');
+    answer(false);
+    await settle();
+    assert.equal(navigated.length, 3);
+    assert.equal(dismissed.length, 2, 'the form and the reminder stay');
+    Object.assign(globalThis, { __closeModal: async () => !keepsForm });
+
+    // A question asked by something else (the X of the form) already lies over a parked form.
+    Object.assign(globalThis, { __modalParked: true });
+    eventAction.listeners.click();
+    eventNotification.onclick();
+    await settle();
+    assert.equal(navigated.length, 3, 'nobody but the user answers that question');
+    Object.assign(globalThis, { __modalParked: false });
+
+    // The page itself may refuse to be left (utils/leave-guard.ts): the reminder stays then.
+    pageStays = true;
+    eventAction.listeners.click();
+    await settle();
+    assert.deepEqual(navigated.splice(3), ['/calendar']);
+    assert.equal(dismissed.length, 2, 'the page stayed, so did the reminder');
+    pageStays = false;
+
+    // A tap on a push message (#3817) asks before it leaves an open form as well. The
+    // answer to the worker does not wait for the user: it would load the page otherwise.
+    keepsForm = true;
+    assert.equal(tapPush('/budget?tab=subscriptions'), true);
+    await settle();
+    assert.equal(navigated.length, 3, 'whoever keeps the form stays on the page');
+    keepsForm = false;
+    assert.equal(tapPush('/budget?tab=subscriptions'), true);
+    await settle();
+    assert.deepEqual(navigated.splice(3), ['/budget?tab=subscriptions']);
+    assert.equal(tapPush('//elsewhere.test/'), false);
+    assert.equal(tapPush(undefined), false);
+    assert.equal(tapPush('/tasks', 'SOMETHING_ELSE'), false);
+    await settle();
+    assert.equal(navigated.length, 3);
+
+    // An origin this client does not know has no page: a tap keeps the reminder.
+    pending = [{ id: 104, entity_type: 'from_a_newer_server', entity_id: 7, entity_title: null }];
+    refresh();
+    await settle();
+    const unknownToast = container.children.at(-1);
+    assert.equal(notifications.at(-1).onclick, undefined);
+    unknownToast.children[1].listeners.click();
+    await settle();
+    assert.notEqual(unknownToast.removed, true);
+    assert.equal(dismissed.length, 2);
+    assert.deepEqual(navigated, ['/health/fasting', '/health/fasting', '/tasks']);
+    unknownToast.children[2].listeners.click();
+    await settle();
+    assert.equal(unknownToast.removed, true);
+    assert.equal(dismissed.at(-1), '/reminders/104/dismiss');
+
+    // A routine moves the same row on to its next turn (#3813): nobody dismissed
+    // the first toast, and the new time still has to be told, once.
+    const routine = (/** @type {string} */ at) => [{ id: 106, entity_type: 'task', entity_title: 'Feed the cat', remind_at: at }];
+    const told = () => notifications.filter((n) => n.options.body === 'Feed the cat').length;
+    for (const [at, times, why] of /** @type {[string, number, string][]} */ ([
+      ['2026-12-27T08:00:00', 1, 'the first turn'], ['2026-12-27T08:00:00', 1, 'the same turn asked again'],
+      ['2026-12-28T08:00:00', 2, 'the next turn'], ['2026-12-28T08:00:00', 2, 'and that one once'],
+    ])) {
+      pending = routine(at);
+      refresh();
+      await settle();
+      assert.equal(told(), times, why);
+    }
+
+    // Nobody is signed in: no answer, so the worker loads the address itself.
+    stop();
+    assert.equal(tapPush('/tasks'), false);
   } finally {
     stop();
     globalThis.setTimeout = realSetTimeout;
     globalThis.setInterval = realSetInterval;
     globalThis.clearInterval = realClearInterval;
     delete globalThis.__apiStub;
+    Reflect.deleteProperty(globalThis, '__closeModal');
     if (hadLocation) Object.defineProperty(globalThis, 'location', hadLocation);
     else delete globalThis.location;
     delete globalThis.Notification;
+    if (hadServiceWorker) Object.defineProperty(navigator, 'serviceWorker', hadServiceWorker);
+    else Reflect.deleteProperty(navigator, 'serviceWorker');
     delete globalThis.window;
     delete globalThis.document;
   }

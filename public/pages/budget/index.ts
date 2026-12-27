@@ -140,8 +140,8 @@ export async function render(container: HTMLElement, { user }: { user?: { access
   syncCurrentButton();
 
   if (user?.access_scope !== 'split_guest') {
-    // Konten einmalig beim Mount laden (Salden sind monatsunabhängig; kein
-    // Nachladen pro Monatswechsel). Namensliste versorgt die Transaktions-Meta.
+    // Konten beim Mount laden (Salden sind monatsunabhängig). Ein Monatswechsel lädt sie nur
+    // mit Fremdwährung nach (loadMonth). Namensliste versorgt die Transaktions-Meta.
     await Promise.all([loadMonth(state.month), loadAccounts()]);
   } else {
     state.summary = { income: 0, expenses: 0, balance: 0, byCategory: [] };
