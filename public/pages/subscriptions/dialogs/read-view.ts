@@ -35,6 +35,8 @@ export function subscriptionReadSections(subscription: Subscription) {
       // Abgeschlossen: keine naechste Zahlung (#2009, wie die Karte).
       value: subscription.next_payment_date && !isCompleted(subscription)
         ? `${dateText(subscription.next_payment_date, { weekday: true })} · ${dueLabel(subscription)}` : '' },
+    { icon: 'refresh-cw', label: t('subscriptions.renewalDetails'),
+      value: subscription.auto_renew && !isCompleted(subscription) ? t('subscriptions.autoRenewLabel') : '' },
     // Abgeschlossen: keine Erinnerung (#2011) - syncReminder hat sie entfernt.
     { icon: subscription.reminder_enabled === false ? 'bell-off' : 'bell', label: t('subscriptions.reminderDaysLabel'),
       value: isCompleted(subscription) ? '' : subscription.reminder_enabled === false ? t('subscriptions.noReminder') : t('subscriptions.reminderMeta', { count: subscription.reminder_days }) },

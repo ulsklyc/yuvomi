@@ -243,6 +243,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['subscriptions_subscription_not_found', 'subscriptions.errorSubscriptionGone'],
   // Ein abgeschlossenes Abo laesst sich nicht als bezahlt markieren (#2011).
   ['subscriptions_subscription_completed', 'subscriptions.errorSubscriptionCompleted'],
+  ['subscriptions_no_exchange_rate', 'subscriptions.errorNoExchangeRate'],
   ['subscriptions_category_not_found', 'subscriptions.errorCategoryGone'],
   ['subscriptions_payment_method_not_found', 'subscriptions.errorPaymentMethodGone'],
   // Nicht die Kategorie, um die es geht, sondern die im Abo-Dialog GEWAEHLTE:

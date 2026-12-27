@@ -7,7 +7,7 @@ import {
 } from '../../services/budget-fields.js';
 import { MAX_ATTACHMENTS, MAX_MEMBER_IDS, MAX_ORDER_ROWS } from '../array-limits.js';
 import { SPLIT_ENTRY } from './splitexpenses.js';
-import { SPLIT_METHODS } from '../../services/split-expense-fields.js';
+import { MISSED_MODES, SPLIT_METHODS } from '../../services/split-expense-fields.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 9). Das Schema traegt Typ und
@@ -223,6 +223,8 @@ const SUBSCRIPTION_FIELDS = {
   next_payment_date: DAY,
   reminder_days: NUMBER,
   reminder_enabled: { type: 'boolean' },
+  auto_renew: { type: 'boolean', description: 'The server books every due date up to today (household time zone) as POST /renew does and moves the date on; days missed while it runs are caught up. Default false. A paused subscription is left alone. See `missed` for a date before today.' },
+  missed: { type: ['string', 'null'], enum: [...MISSED_MODES, null], description: 'With `auto_renew`: what happens to payments due before today when the subscription starts to renew automatically (created, switched on, resumed) or gets another date. `skip` (also `null` or left out): nothing is booked for them, `next_payment_date` moves to the first due date from today. `book`: the date stays and the server books each of them at the current amount. Not stored.' },
   enabled: { type: 'boolean' },
   category_id: ROW_ID_OR_NULL,
   payment_method_id: ROW_ID_OR_NULL,
@@ -422,7 +424,7 @@ export function budgetPaths() {
       post: op({ summary: 'Find selectable logo options from a website URL or service name', tag: 'Budget', stateChanging: true, requestBody: body({ query: TEXT, website_url: TEXT }), description: 'Body: { query } (or the older { website_url }): a website address or a service name.', responses: answers({ ...OK, 404: apiError('No supported logo was found.'), 502: apiError('The website could not be reached.') }) }),
     },
     '/api/v1/budget/subscriptions/{id}/renew': {
-      post: withValidationRefusal(op({ summary: 'Advance a subscription to its next renewal date, or complete it when its end condition is reached', description: 'Preserves `reminder_enabled`. A renewed subscription with reminders disabled has no reminder row. Besides `data` the answer carries `undo: { token }`; the state before the payment stays on the server, and POST /renew/undo with that token takes the payment back (R23).', tag: 'Budget', params: [subscriptionId()], stateChanging: true, responses: answers({ ...OK, 403: NO_RIGHT, 404: SUBSCRIPTION_GONE_ANSWER, 409: apiError('The subscription is completed.') }) })),
+      post: withValidationRefusal(op({ summary: 'Advance a subscription to its next renewal date, or complete it when its end condition is reached', description: 'Preserves `reminder_enabled`. A renewed subscription with reminders disabled has no reminder row. Besides `data` the answer carries `undo: { token }`; the state before the payment stays on the server, and POST /renew/undo with that token takes the payment back (R23). Optional `due_date`: the due date to book, without it the next one at the time of the call. Is it no longer the next payment date, nothing is booked and the answer is the subscription as it stands, without `undo` (#1233). A due date that already has its paid entry is never booked again; the date moves on and the payment count stays. When the expected entry of an active subscription is missing (deleted, or not written yet), it is written again and booked.', tag: 'Budget', params: [subscriptionId()], stateChanging: true, requestBody: body({ due_date: DAY }, { optional: true }), responses: answers({ ...OK, 403: NO_RIGHT, 404: SUBSCRIPTION_GONE_ANSWER, 409: apiError('The subscription is completed, or its missing entry cannot be written without an exchange rate.') }) })),
     },
     '/api/v1/budget/subscriptions/{id}/renew/undo': {
       post: op({ summary: 'Take a payment back (undo a renewal)', description: 'Body: { token } from the `undo` block of POST /renew. Valid for the latest payment only, for the account that paid, within 10 minutes; the bookings involved come from what the renewal recorded on the server, never from the request. Due date and payment count go back, a completion is lifted, the booking of the next payment that the renewal created is deleted, and the paid booking is the linked next-payment booking again (rewritten from the subscription). Only valid while the subscription is exactly what ONE renewal made of the recorded state; otherwise (or with an unknown, used or expired token) 409 with `reason: "subscriptions_renew_undo_stale"`. Same write rule as PUT. A body outside the schema is a 400 with reason validation before the subscription is looked up.', tag: 'Budget', params: [subscriptionId()], stateChanging: true, requestBody: body({ token: TEXT }), responses: answers({ ...OK, 403: NO_RIGHT, 404: SUBSCRIPTION_GONE_ANSWER, 409: apiError('The renewal can no longer be taken back.') }) }),
@@ -450,7 +452,7 @@ const CASE_REASONS = {
     put: `${SUBSCRIPTION_GONE}, ${SELECTED_META_GONE}, ${SUBSCRIPTION_CHECKS}`,
     delete: SUBSCRIPTION_GONE,
   },
-  '/api/v1/budget/subscriptions/{id}/renew': { post: `${SUBSCRIPTION_GONE}, \`subscriptions_subscription_completed\` (409, the subscription is completed; reactivate it first)` },
+  '/api/v1/budget/subscriptions/{id}/renew': { post: `${SUBSCRIPTION_GONE}, \`subscriptions_subscription_completed\` (409, the subscription is completed; reactivate it first), \`subscriptions_no_exchange_rate\` (409, the expected entry is missing and there is no rate to write it in the currency of its account; nothing is counted)` },
   '/api/v1/budget/subscriptions/{id}/renew/undo': { post: `${SUBSCRIPTION_GONE}, \`subscriptions_renew_undo_stale\` (409, somebody renewed or edited the subscription since)` },
   '/api/v1/budget/subscriptions/categories': { post: '`subscriptions_category_exists` (409)' },
   '/api/v1/budget/subscriptions/categories/{id}': {
