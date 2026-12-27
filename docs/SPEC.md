@@ -396,6 +396,26 @@ answer the question the photo was attached for. `GET /api/v1/tasks/{id}` now ret
 array (same visibility rule as `GET /{id}/documents`) — the detail view had been rendering that field
 since it was built, but the API never filled it, so the row was always empty.
 
+### Comments on records (migration v305, #3799)
+One table for the conversation at a record, starting with calendar events. Task and expense comments
+keep their own tables.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| entity_type | TEXT | `calendar_event` / `budget_entry` / `document`, NOT NULL |
+| entity_id | INTEGER | the record; no foreign key, a trigger removes the comments of a deleted event |
+| user_id | INTEGER | FK → Users (CASCADE delete), NOT NULL |
+| comment | TEXT | NOT NULL, max 5000 characters |
+| created_at | TEXT | ISO 8601, default now |
+| updated_at | TEXT | NULL until someone edits |
+| held_key, held_at | TEXT | a Google event that left one calendar and may return from another |
+
+API: `GET/POST /api/v1/calendar/{id}/comments`, `PATCH/DELETE /api/v1/calendar/{id}/comments/{commentId}`.
+Rights, mentions and undo as for task comments; who may see the event may read them. A recurring event
+has one thread for the series. Nothing is written to a synced calendar. A synced event that is deleted
+loses its comments. A Google event that moves to another calendar keeps them if the whole household
+could see it.
+
 ### Task Comments (migration v149, #734)
 A conversation about a task, next to the task. Modelled on `expense_comments` (v44), which answers the
 same question for a shared expense.
