@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "複製地址",
+        "addressCopied": "地址已複製",
+        "copyAddressNamed": "複製地址 {{address}}",
         "swipeSidesSwapped": "滑動方向已互換，主要操作現在位於另一側。",
         "apply": "新增",
         "datePlaceholderDay": "DD",

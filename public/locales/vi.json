@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Sao chép địa chỉ",
+        "addressCopied": "Đã sao chép địa chỉ",
+        "copyAddressNamed": "Sao chép địa chỉ {{address}}",
         "swipeSidesSwapped": "Các hướng vuốt đã được hoán đổi - hành động chính giờ nằm ở phía bên kia.",
         "apply": "Thêm",
         "datePlaceholderDay": "DD",

@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Copia indirizzo",
+        "addressCopied": "Indirizzo copiato",
+        "copyAddressNamed": "Copia l’indirizzo {{address}}",
         "swipeSidesSwapped": "Le direzioni di scorrimento sono state invertite: l'azione principale ora si trova sull'altro lato.",
         "apply": "Applica",
         "datePlaceholderDay": "GG",

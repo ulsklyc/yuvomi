@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "نسخ العنوان",
+        "addressCopied": "تم نسخ العنوان",
+        "copyAddressNamed": "نسخ العنوان {{address}}",
         "swipeSidesSwapped": "تم تبديل اتجاهات السحب - الإجراء الرئيسي الآن على الجانب الآخر.",
         "apply": "إضافة",
         "datePlaceholderDay": "يي",

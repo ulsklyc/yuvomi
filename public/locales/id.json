@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Salin alamat",
+        "addressCopied": "Alamat disalin",
+        "copyAddressNamed": "Salin alamat {{address}}",
         "swipeSidesSwapped": "Arah geser telah ditukar - tindakan utama kini ada di sisi lain.",
         "apply": "Tambahkan",
         "datePlaceholderDay": "HH",

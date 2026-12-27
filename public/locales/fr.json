@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Copier l’adresse",
+        "addressCopied": "Adresse copiée",
+        "copyAddressNamed": "Copier l’adresse {{address}}",
         "swipeSidesSwapped": "Les directions de balayage ont été inversées - l'action principale se trouve maintenant de l'autre côté.",
         "apply": "Ajouter",
         "datePlaceholderDay": "JJ",

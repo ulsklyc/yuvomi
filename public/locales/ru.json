@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Копировать адрес",
+        "addressCopied": "Адрес скопирован",
+        "copyAddressNamed": "Копировать адрес {{address}}",
         "swipeSidesSwapped": "Направления смахивания поменялись местами - основное действие теперь с другой стороны.",
         "apply": "Добавить",
         "datePlaceholderDay": "ДД",

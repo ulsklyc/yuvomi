@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "पता कॉपी करें",
+        "addressCopied": "पता कॉपी हो गया",
+        "copyAddressNamed": "पता {{address}} कॉपी करें",
         "swipeSidesSwapped": "स्वाइप दिशाएँ बदल दी गई हैं - मुख्य क्रिया अब दूसरी ओर है।",
         "apply": "जोड़ें",
         "datePlaceholderDay": "DD",
