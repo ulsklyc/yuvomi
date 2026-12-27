@@ -1329,6 +1329,9 @@
         "manageCalendars": "تقویم‌ها",
         "localCalendarName": "نام تقویم",
         "localCalendarColor": "رنگ تقویم",
+        "localCalendarNewEventsPeople": "افراد رویدادهای جدید",
+        "localCalendarNewEventsVisibility": "نمایانی رویدادهای جدید",
+        "localCalendarNewEventsHint": "رویداد جدید در این تقویم این‌گونه آغاز می‌شود. رویدادهای موجود بدون تغییر می‌مانند.",
         "localCalendarEventCount": "{{count}} رویداد",
         "localCalendarEventCount_one": "{{count}} رویداد",
         "localCalendarEventCount_other": "{{count}} رویداد",
@@ -4819,6 +4822,7 @@
         "settlementSamePerson": "پرداخت‌کننده و گیرنده باید دو نفر متفاوت باشند.",
         "member": "عضو",
         "role": "نقش",
+        "exportJson": "برون‌ریزی JSON",
         "roleGuest": "مهمان",
         "roleAdmin": "مدیر",
         "groupType": {

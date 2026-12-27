@@ -1478,6 +1478,9 @@
         "manageCalendars": "Календарі",
         "localCalendarName": "Назва календаря",
         "localCalendarColor": "Колір календаря",
+        "localCalendarNewEventsPeople": "Люди для нових подій",
+        "localCalendarNewEventsVisibility": "Видимість нових подій",
+        "localCalendarNewEventsHint": "Так починається нова подія в цьому календарі. Наявні події залишаються без змін.",
         "localCalendarEventCount": "{{count}} подій",
         "localCalendarEventCount_one": "{{count}} подія",
         "localCalendarEventCount_few": "{{count}} події",
@@ -5075,6 +5078,7 @@
         "settlementSamePerson": "Платник і отримувач мають бути різними людьми.",
         "member": "Учасник",
         "role": "Роль",
+        "exportJson": "Експорт JSON",
         "roleGuest": "Гість",
         "roleAdmin": "Адмін",
         "groupType": {

@@ -1310,6 +1310,9 @@
         "manageCalendars": "Calendriers",
         "localCalendarName": "Nom du calendrier",
         "localCalendarColor": "Couleur du calendrier",
+        "localCalendarNewEventsPeople": "Personnes des nouveaux événements",
+        "localCalendarNewEventsVisibility": "Visibilité des nouveaux événements",
+        "localCalendarNewEventsHint": "Un nouvel événement dans ce calendrier commence ainsi. Les événements existants ne changent pas.",
         "localCalendarEventCount": "{{count}} événements",
         "localCalendarEventCount_one": "{{count}} événement",
         "localCalendarEventCount_other": "{{count}} événements",
@@ -4819,6 +4822,7 @@
         "settlementSamePerson": "Le payeur et le bénéficiaire doivent être deux personnes différentes.",
         "member": "Membre",
         "role": "Rôle",
+        "exportJson": "Exporter JSON",
         "roleGuest": "Invité",
         "roleAdmin": "Admin",
         "groupType": {

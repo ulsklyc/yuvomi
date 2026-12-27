@@ -1310,6 +1310,9 @@
         "manageCalendars": "Naptárak",
         "localCalendarName": "Naptár neve",
         "localCalendarColor": "Naptár színe",
+        "localCalendarNewEventsPeople": "Új események résztvevői",
+        "localCalendarNewEventsVisibility": "Új események láthatósága",
+        "localCalendarNewEventsHint": "Ebben a naptárban így indul egy új esemény. A meglévő események változatlanok maradnak.",
         "localCalendarEventCount": "{{count}} esemény",
         "localCalendarEventCount_one": "{{count}} esemény",
         "localCalendarEventCount_other": "{{count}} esemény",
@@ -4819,6 +4822,7 @@
         "settlementSamePerson": "A fizető és a kedvezményezett két különböző személy legyen.",
         "member": "Tag",
         "role": "Szerep",
+        "exportJson": "JSON exportálása",
         "roleGuest": "Vendég",
         "roleAdmin": "Admin",
         "groupType": {

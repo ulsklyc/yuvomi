@@ -1310,6 +1310,9 @@
         "manageCalendars": "Kalendere",
         "localCalendarName": "Kalendernavn",
         "localCalendarColor": "Kalenderfarge",
+        "localCalendarNewEventsPeople": "Personer for nye hendelser",
+        "localCalendarNewEventsVisibility": "Synlighet for nye hendelser",
+        "localCalendarNewEventsHint": "En ny hendelse i denne kalenderen starter slik. Eksisterende hendelser endres ikke.",
         "localCalendarEventCount": "{{count}} hendelser",
         "localCalendarEventCount_one": "{{count}} hendelse",
         "localCalendarEventCount_other": "{{count}} hendelser",
@@ -4819,6 +4822,7 @@
         "settlementSamePerson": "Betaler og mottaker må være to forskjellige personer.",
         "member": "Medlem",
         "role": "Rolle",
+        "exportJson": "Eksporter JSON",
         "roleGuest": "Gjest",
         "roleAdmin": "Administrator",
         "groupType": {

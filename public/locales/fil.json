@@ -1329,6 +1329,9 @@
         "manageCalendars": "Mga kalendaryo",
         "localCalendarName": "Pangalan ng kalendaryo",
         "localCalendarColor": "Kulay ng kalendaryo",
+        "localCalendarNewEventsPeople": "Mga tao para sa mga bagong kaganapan",
+        "localCalendarNewEventsVisibility": "Visibility ng mga bagong kaganapan",
+        "localCalendarNewEventsHint": "Ganito nagsisimula ang bagong kaganapan sa kalendaryong ito. Mananatiling pareho ang mga umiiral na kaganapan.",
         "localCalendarEventCount": "{{count}} kaganapan",
         "localCalendarEventCount_one": "{{count}} kaganapan",
         "localCalendarEventCount_other": "{{count}} kaganapan",
@@ -4819,6 +4822,7 @@
         "settlementSamePerson": "Dapat magkaibang tao ang nagbayad at ang tumanggap.",
         "member": "Miyembro",
         "role": "Papel",
+        "exportJson": "I-export ang JSON",
         "roleGuest": "Bisita",
         "roleAdmin": "Admin",
         "groupType": {

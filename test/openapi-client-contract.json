@@ -2115,8 +2115,15 @@
       "response 200.sources[].key",
       "response 200.sources[].name"
     ],
-    "optional": [],
-    "enums": []
+    "optional": [
+      "response 200.data[].default_assignee_user_ids",
+      "response 200.data[].default_visibility"
+    ],
+    "enums": [
+      "response 200.data[].default_visibility = \"all\"",
+      "response 200.data[].default_visibility = \"assignees\"",
+      "response 200.data[].default_visibility = \"private\""
+    ]
   },
   "GET /api/v1/calendar/{id}": {
     "required": [

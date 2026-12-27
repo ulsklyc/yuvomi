@@ -1310,6 +1310,9 @@
         "manageCalendars": "カレンダー",
         "localCalendarName": "カレンダー名",
         "localCalendarColor": "カレンダーの色",
+        "localCalendarNewEventsPeople": "新しい予定のメンバー",
+        "localCalendarNewEventsVisibility": "新しい予定の公開範囲",
+        "localCalendarNewEventsHint": "このカレンダーの新しい予定は、この設定で始まります。既存の予定は変わりません。",
         "localCalendarEventCount": "{{count}}件の予定",
         "localCalendarEventCount_other": "{{count}}件の予定",
         "localCalendarEmpty": "カレンダーはまだありません。",
@@ -4819,6 +4822,7 @@
         "settlementSamePerson": "支払う人と受け取る人は別の人にしてください。",
         "member": "メンバー",
         "role": "役割",
+        "exportJson": "JSONエクスポート",
         "roleGuest": "ゲスト",
         "roleAdmin": "管理者",
         "groupType": {

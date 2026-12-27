@@ -1310,6 +1310,9 @@
         "manageCalendars": "Lịch",
         "localCalendarName": "Tên lịch",
         "localCalendarColor": "Màu lịch",
+        "localCalendarNewEventsPeople": "Người tham gia sự kiện mới",
+        "localCalendarNewEventsVisibility": "Hiển thị sự kiện mới",
+        "localCalendarNewEventsHint": "Sự kiện mới trong lịch này bắt đầu như vậy. Các sự kiện hiện có giữ nguyên.",
         "localCalendarEventCount": "{{count}} sự kiện",
         "localCalendarEventCount_other": "{{count}} sự kiện",
         "localCalendarEmpty": "Chưa có lịch nào.",
@@ -4819,6 +4822,7 @@
         "settlementSamePerson": "Người trả và người nhận phải là hai người khác nhau.",
         "member": "Thành viên",
         "role": "Vai trò",
+        "exportJson": "Xuất JSON",
         "roleGuest": "Khách",
         "roleAdmin": "Quản trị viên",
         "groupType": {

@@ -1310,6 +1310,9 @@
         "manageCalendars": "日历",
         "localCalendarName": "日历名称",
         "localCalendarColor": "日历颜色",
+        "localCalendarNewEventsPeople": "新日程的成员",
+        "localCalendarNewEventsVisibility": "新日程的可见范围",
+        "localCalendarNewEventsHint": "此日历中的新日程会以这些设置开始。现有日程保持不变。",
         "localCalendarEventCount": "{{count}} 个事件",
         "localCalendarEventCount_other": "{{count}} 个事件",
         "localCalendarEmpty": "还没有日历。",
@@ -4819,6 +4822,7 @@
         "settlementSamePerson": "付款人和收款人必须是两个不同的人。",
         "member": "成员",
         "role": "角色",
+        "exportJson": "导出 JSON",
         "roleGuest": "访客",
         "roleAdmin": "管理员",
         "groupType": {
