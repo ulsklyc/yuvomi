@@ -945,6 +945,101 @@ test('the test message says what really arrived, and repairs the subscription on
   } finally { await resetPush(); }
 });
 
+// ------------------------------------------------------------------ notifications: daily summary (#3798)
+
+const SUMMARY = 'GET /push/daily-summary';
+/** The sheet with the time field in it: in the app the router loads that element for every page. */
+async function openSummary() {
+  await sheet.page.evaluate("import('/components/datepicker/index.js').then(() => customElements.whenDefined('yuvomi-datepicker')).then(() => true)");
+  await open(NOTIFICATIONS);
+}
+const summaryWrites = () => sheet.takeWrites().filter(({ path }) => path === '/push/daily-summary').map(({ body }) => body);
+/** Switch and time: `[on, usable, time shown, time]`. */
+const summaryState = () => sheet.page.evaluate(() => {
+  const toggle = /** @type {HTMLInputElement} */ (document.querySelector('#daily-summary-toggle'));
+  const time = /** @type {any} */ (document.querySelector('#daily-summary-time'));
+  return [toggle.checked, !toggle.disabled, time.getClientRects().length > 0, time.value];
+});
+
+/** Time for a request and its answer. */
+const settled = () => new Promise((resolve) => { setTimeout(resolve, 150); });
+
+test('the daily summary is switched on with its time, in the language of the app', async () => {
+  sheet.answer(SUMMARY, { data: { enabled: false, time: '07:00', locale: null } });
+  await openSummary();
+  await sheet.until('the setting stands', () => !(/** @type {HTMLInputElement} */ (document.querySelector('#daily-summary-toggle')).disabled));
+  assert.deepEqual(await summaryState(), [false, true, false, '07:00'], 'off by default, no time to choose yet');
+  assert.ok((await sheet.described('#daily-summary-toggle')).includes(await sheet.t('settings.dailySummaryDescription')));
+  const locale = await sheet.page.evaluate(() => document.documentElement.lang);
+  sheet.takeWrites();
+
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '07:00', locale } });
+  await sheet.click('#daily-summary-toggle');
+  await sheet.until('the time shows', () => /** @type {HTMLElement} */ (document.querySelector('#daily-summary-time')).getClientRects().length > 0);
+  assert.deepEqual(summaryWrites(), [{ enabled: true, locale }]);
+
+  // Typed key by key: "06" reads as a time already, and must neither be saved nor written over the rest.
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '06:30', locale } });
+  await sheet.page.click('#daily-summary-time .ydp__input', { count: 3 });
+  await sheet.page.keyboard.type('06:30', { delay: 40 });
+  assert.deepEqual(summaryWrites(), [], 'nothing goes out while somebody types');
+  await sheet.page.keyboard.press('Tab');
+  await settled();
+  assert.deepEqual(summaryWrites(), [{ time: '06:30', locale }]);
+  assert.deepEqual(await summaryState(), [true, true, true, '06:30']);
+
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '06:45', locale } });
+  await sheet.page.click('#daily-summary-time .ydp__input', { count: 3 });
+  await sheet.page.keyboard.type('06:45');
+  await sheet.page.keyboard.press('Enter');
+  await settled();
+  assert.deepEqual(summaryWrites(), [{ time: '06:45', locale }], 'Enter saves as well');
+  await sheet.page.click('#daily-summary-time .ydp__input', { count: 3 });
+  await sheet.page.keyboard.press('Backspace');
+  await sheet.page.keyboard.press('Tab');
+  await settled();
+  assert.deepEqual([summaryWrites(), (await summaryState())[3]], [[], '06:45'], 'an emptied field goes back');
+
+  // Hour and minute picked right after each other: the answer to the first never undoes the second.
+  await sheet.page.evaluate(async () => {
+    const { api } = await import(/** @type {string} */ ('/api.js'));
+    const real = api.put;
+    let stored = '06:45';
+    /** @type {any} */ (window).__restorePut = () => { api.put = real; };
+    /** @type {any} */ (window).__sent = [];
+    api.put = async (/** @type {string} */ _path, /** @type {any} */ body) => {
+      /** @type {any} */ (window).__sent.push(body.time);
+      await new Promise((resolve) => { setTimeout(resolve, 60); });
+      stored = body.time ?? stored;
+      return { data: { enabled: true, time: stored, locale: body.locale } };
+    };
+    const field = /** @type {any} */ (document.querySelector('#daily-summary-time'));
+    for (const picked of ['08:45', '08:15']) { field.value = picked; field.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  await new Promise((resolve) => { setTimeout(resolve, 250); });
+  assert.deepEqual(await sheet.page.evaluate(() => { /** @type {any} */ (window).__restorePut(); return /** @type {any} */ (window).__sent; }), ['08:45', '08:15']);
+  assert.deepEqual(await summaryState(), [true, true, true, '08:15']);
+
+  sheet.answer('PUT /push/daily-summary', refusal(undefined, 500), 500);
+  await sheet.click('#daily-summary-toggle');
+  await sheet.until('the failure is said', () => !(/** @type {HTMLElement} */ (document.querySelector('#daily-summary-error')).hidden));
+  assert.deepEqual(await summaryState(), [true, true, true, '08:15'], 'back to what is saved');
+});
+
+test('a summary in another language than this app follows it; a setting that does not load stays closed', async () => {
+  sheet.answer(SUMMARY, { data: { enabled: true, time: '07:00', locale: 'fil' } });
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '07:00', locale: 'en' } });
+  await openSummary();
+  const locale = await sheet.page.evaluate(() => document.documentElement.lang);
+  assert.deepEqual(summaryWrites(), [{ locale }]);
+
+  sheet.answer(SUMMARY, refusal(undefined, 500), 500);
+  await openSummary();
+  await sheet.until('the failure is said', () => !(/** @type {HTMLElement} */ (document.querySelector('#daily-summary-error')).hidden));
+  assert.equal((await summaryState())[1], false);
+  sheet.answer(SUMMARY, { data: { enabled: false, time: '07:00', locale: null } });
+});
+
 // ------------------------------------------------------------------ notifications: channels
 
 const PROVIDERS = [{ id: 'gotify', name: 'Gotify' }, { id: 'ntfy', name: 'ntfy' }, { id: 'webhook', name: 'Webhook' }, { id: 'email', name: 'Email', ready: false }];

@@ -231,6 +231,33 @@ export function wallTimeValue(value: Date | string | number | null | undefined, 
   return f ? `${String(f.year).padStart(4, '0')}-${pad2(f.month)}-${pad2(f.day)}T${pad2(f.hour)}:${pad2(f.minute)}:${pad2(f.second)}` : '';
 }
 
+/** The instant of a wall time (`YYYY-MM-DDTHH:MM`); `null` is the browser's zone. A time a clock change skips moves on by an hour. */
+function instantOfWall(wall: string, zone: string | null): Date {
+  if (!zone) return new Date(wall);
+  const later = new Date(wallEpoch(`${wall}:00`) + 3600000).toISOString().slice(0, 16);
+  const candidate = wallTimeCandidates(wall, zone)[0] ?? wallTimeCandidates(later, zone)[0];
+  return new Date(candidate?.instant ?? wall);
+}
+
+/**
+ * A stored or typed start on the clock of a series (`tzid`), which can stand on another day than the
+ * one on screen. A value without a zone is wall time in the display zone. Without a usable zone the
+ * clock is that of the display.
+ */
+export function wallInZone(value: string, zone: string | null | undefined): string {
+  const shown = displayTimeZone();
+  const fields = zonedFields(value, shown);
+  if (!fields) return '';
+  const wall = `${String(fields.year).padStart(4, '0')}-${pad2(fields.month)}-${pad2(fields.day)}T${pad2(fields.hour)}:${pad2(fields.minute)}`;
+  if (!isValidTimeZone(zone) || isDateOnly(value)) return wall;
+  return wallTimeValue(hasExplicitZone(value) ? value : instantOfWall(wall, shown), zone).slice(0, 16);
+}
+
+/** The way back: a wall time of `zone` as the display shows it. */
+export function wallFromZone(wall: string, zone: string | null | undefined): string {
+  return isValidTimeZone(zone) ? wallInZone(instantOfWall(wall, zone).toISOString(), null) : wall;
+}
+
 function wallEpoch(value: string): number {
   const date = new Date(`${value}Z`);
   return date.getTime();
