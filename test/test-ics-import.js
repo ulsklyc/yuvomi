@@ -134,9 +134,9 @@ test('toLocalRRule: every rule it returns passes the rrule() check (#3921)', asy
   const parts = [
     ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=MONTHLY', 'FREQ=YEARLY'],
     ['', 'INTERVAL=2', 'INTERVAL=99', 'INTERVAL=100', 'INTERVAL=0'],
-    ['', 'BYDAY=FR', 'BYDAY=MO,TU', 'BYDAY=-1FR', 'BYDAY=+2MO', 'BYDAY=5MO', 'BYDAY=2MO,3TU', 'BYDAY=FR;BYSETPOS=-1'],
+    ['', 'BYDAY=FR', 'BYDAY=MO,TU', 'BYDAY=-1FR', 'BYDAY=+2MO', 'BYDAY=4SU', 'BYDAY=-2FR', 'BYDAY=0MO', 'BYDAY=5MO', 'BYDAY=2MO,3TU', 'BYDAY=2MO,FR', 'BYDAY=FR;BYSETPOS=-1'],
     ['', 'BYMONTHDAY=-1', 'BYMONTHDAY=13', 'BYMONTHDAY=1,-1'],
-    ['', 'COUNT=3', 'COUNT=10000', 'COUNT=99999999999999999999999', 'UNTIL=20261231', 'UNTIL=20261231T235959Z', 'UNTIL=20261231T235959'],
+    ['', 'COUNT=0', 'COUNT=3', 'COUNT=9999', 'COUNT=10000', 'COUNT=99999999999999999999999', 'COUNT=0;UNTIL=20261231', 'COUNT=10000;UNTIL=20261231', 'UNTIL=20261231', 'UNTIL=20261231T235959Z', 'UNTIL=20261231T235959'],
   ];
   const sources = parts.reduce((rules, values) => rules.flatMap((rule) => values.map((v) => (v ? `${rule};${v}` : rule))), ['']);
   for (const source of sources) {
@@ -147,8 +147,18 @@ test('toLocalRRule: every rule it returns passes the rrule() check (#3921)', asy
 
 test('toLocalRRule: beside a weekday with a position the day of the month goes (#3921)', () => {
   assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=-1FR');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYMONTHDAY=-1;BYDAY=-1FR'), 'FREQ=MONTHLY;BYDAY=-1FR');
+  assert.equal(toLocalRRule('freq=monthly;byday=-1fr;bymonthday=-1'), 'FREQ=MONTHLY;BYDAY=-1FR');
   assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=2MO;BYMONTHDAY=-1;COUNT=4'), 'FREQ=MONTHLY;BYDAY=2MO;COUNT=4');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1;COUNT=10000'), 'FREQ=MONTHLY;BYDAY=-1FR;COUNT=9999');
   assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=MO;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=MO;BYMONTHDAY=-1');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=-1');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=2MO,FR;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=-1');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=-2FR;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYMONTHDAY=-1');
+  assert.equal(toLocalRRule('FREQ=DAILY;COUNT=9999'), 'FREQ=DAILY;COUNT=9999');
+  assert.equal(toLocalRRule('FREQ=DAILY;COUNT=10000'), 'FREQ=DAILY;COUNT=9999');
+  assert.equal(toLocalRRule('FREQ=DAILY;COUNT=0;UNTIL=20261231'), 'FREQ=DAILY;UNTIL=20261231');
+  assert.equal(toLocalRRule('FREQ=DAILY;COUNT=10000;UNTIL=20261231'), 'FREQ=DAILY;COUNT=9999');
 });
 
 test('toLocalRRule: keeps BYMONTHDAY=-1, drops every other value (#960)', () => {
