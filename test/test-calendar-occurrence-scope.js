@@ -232,19 +232,20 @@ const PEOPLE = [{ id: 2, name: 'Alex' }, { id: 3, name: 'Kim' }];
 
 /**
  * Das Formular eines Termins, verdrahtet wie im Browser. `syncTargets`
- * beantwortet GET /calendar/sync-targets beim Verdrahten.
+ * beantwortet GET /calendar/sync-targets beim Verdrahten. `shown`: Beginn und
+ * Ende, wie das Formular sie zeigt, wenn sie anders gespeichert sind.
  */
-function openForm(event, { mode = /** @type {'create' | 'edit'} */ ('edit'), syncTargets = null, attachment = false } = {}) {
+function openForm(event, { mode = /** @type {'create' | 'edit'} */ ('edit'), syncTargets = null, attachment = false, shown = [event.start_datetime, event.end_datetime] } = {}) {
   const panel = new FakeEl('div');
   const add = (tag, id, props = {}, parent = panel) => parent.append(new FakeEl(tag, { id, ...props }));
   add('input', 'modal-title', { value: event.title });
   add('input', 'modal-allday', { type: 'checkbox', checked: !!event.all_day });
   add('div', 'time-fields');
   add('div', 'allday-fields');
-  add('input', 'modal-start-date', { value: event.start_datetime.slice(0, 10) });
-  add('input', 'modal-start-time', { value: event.start_datetime.slice(11, 16) });
-  add('input', 'modal-end-date', { value: event.end_datetime.slice(0, 10) });
-  add('input', 'modal-end-time', { value: event.end_datetime.slice(11, 16) });
+  add('input', 'modal-start-date', { value: shown[0].slice(0, 10) });
+  add('input', 'modal-start-time', { value: shown[0].slice(11, 16) });
+  add('input', 'modal-end-date', { value: shown[1].slice(0, 10) });
+  add('input', 'modal-end-time', { value: shown[1].slice(11, 16) });
   add('input', 'modal-allday-start', { value: event.start_datetime.slice(0, 10) });
   add('input', 'modal-allday-end', { value: event.end_datetime.slice(0, 10) });
   add('input', 'modal-location', { value: event.location ?? '' });
@@ -487,11 +488,12 @@ function captureRRuleForEvent(event, { mode = 'edit', displayZone = null, shownD
       return { refreshMonthdayHint() {}, refreshStartDate() { refreshed += 1; } };
     };
     calendar.buildEventModalContent({ mode, event });
-    const panel = openForm(event, { mode });
+    // The fields stand on the display clock from the start; every case lasts an hour.
+    const shown = shownDate && shownTime
+      ? [`${shownDate}T${shownTime}`, new Date(Date.parse(`${shownDate}T${shownTime}Z`) + 3600000).toISOString().slice(0, 16)] : undefined;
+    const panel = openForm(event, { mode, shown });
     const dateInput = panel.querySelector('#modal-start-date');
     const timeInput = panel.querySelector('#modal-start-time');
-    if (shownDate !== undefined) userTypes(dateInput, shownDate);
-    if (shownTime !== undefined) userTypes(timeInput, shownTime);
     const countRefreshes = () => refreshed;
     return { rendered, bound, panel, dateInput, timeInput, countRefreshes };
   } finally {
@@ -505,7 +507,7 @@ const nthCode = (/** @type {string} */ key) => {
   return nth ? `${nth.ordinal}${nth.weekday}` : null;
 };
 
-test('synced UTC series without tzid: nth weekday counts in UTC, also while editing (#3920)', () => {
+test('synced UTC series without tzid: nth weekday counts in UTC until the times are changed (#3920)', () => {
   try {
     // Crossing midnight forward: 2026-02-15T23:30:00Z is Sunday Feb 15 in UTC, Monday Feb 16 00:30 in Berlin.
     for (const tzid of ['', null]) {
@@ -519,20 +521,27 @@ test('synced UTC series without tzid: nth weekday counts in UTC, also while edit
       assert.equal(form.bound.getRuleDate(), '2026-02-15');
       assert.equal(nthCode(form.bound.getRuleDate()), '3SU');
 
-      // Changing time across UTC midnight updates the suggestion on UTC.
+      // A moved start is stored without an offset (PUT writes wall time), and
+      // the server then repeats on the day the form shows.
       const before = form.countRefreshes();
-      userTypes(form.timeInput, '01:30');
-      form.timeInput.dispatch('change');
-      assert.equal(form.bound.getRuleDate(), '2026-02-16', '00:30 on Monday in UTC');
-      assert.equal(nthCode(form.bound.getRuleDate()), '3MO');
-      assert.ok(form.countRefreshes() > before);
-
-      // Moving the date back to 00:30 a week later keeps counting in UTC.
-      userTypes(form.timeInput, '00:30');
       userTypes(form.dateInput, '2026-02-23');
       form.dateInput.dispatch('change');
-      assert.equal(form.bound.getRuleDate(), '2026-02-22');
-      assert.equal(nthCode(form.bound.getRuleDate()), '4SU');
+      assert.equal(form.bound.getRuleDate(), '2026-02-23');
+      assert.equal(nthCode(form.bound.getRuleDate()), '4MO');
+      assert.ok(form.countRefreshes() > before);
+
+      // Back at the stored time nothing is sent, and UTC counts again.
+      userTypes(form.dateInput, '2026-02-16');
+      form.dateInput.dispatch('change');
+      assert.equal(form.bound.getRuleDate(), '2026-02-15');
+
+      // Start and end are sent together, so a new end alone counts as well.
+      const again = form.countRefreshes();
+      const end = form.panel.querySelector('#modal-end-time');
+      userTypes(end, '03:00');
+      end.dispatch('change');
+      assert.equal(form.bound.getRuleDate(), '2026-02-16');
+      assert.ok(form.countRefreshes() > again);
     }
 
     // Crossing midnight backward: 2026-02-16T01:30:00Z is Monday Feb 16 in UTC, Sunday Feb 15 20:30 in New York.
@@ -545,7 +554,7 @@ test('synced UTC series without tzid: nth weekday counts in UTC, also while edit
     assert.equal(nthCode(nyForm.rendered.ruleDate), '3MO');
     assert.equal(nyForm.bound.getRuleDate(), '2026-02-16');
     userTypes(nyForm.timeInput, '18:30');
-    assert.equal(nyForm.bound.getRuleDate(), '2026-02-15', '23:30 on Sunday in UTC');
+    assert.equal(nyForm.bound.getRuleDate(), '2026-02-15', 'Sunday, as the form shows it');
     assert.equal(nthCode(nyForm.bound.getRuleDate()), '3SU');
   } finally {
     setDisplayTimeZone(null);
@@ -615,6 +624,9 @@ test('synced offset and invalid tzid match occurrenceClock(); local, all-day and
       ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: 'Not/A_Zone',
       start_datetime: '2026-02-16T00:30', end_datetime: '2026-02-16T01:30',
     };
+    // The zone of the series outlives a new time, an unreadable one too: it still counts in UTC.
+    userTypes(invalidUtcForm.dateInput, '2026-02-23');
+    assert.equal(invalidUtcForm.bound.getRuleDate(), '2026-02-22');
     const invalidNaiveForm = captureRRuleForEvent(invalidTzNaive, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
     assert.equal(invalidNaiveForm.rendered.ruleDate, '2026-02-15');
     assert.equal(invalidNaiveForm.bound.getRuleDate(), '2026-02-15');

@@ -29,7 +29,7 @@ import { COLOR_INHERIT, EVENT_COLOR_NAMES, mayChangeEvent, pickerColors, readOnl
 import { openIconPickerDialog } from './icon-picker.ts';
 import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, localTime, pad, readDateInput, selectedAttachmentLabel, timeToMinutes } from './dates.ts';
 import { addDurationToDateTime } from './time-text.ts';
-import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
+import { eventTimeBaselines, eventTimesFromForm, eventTimesUntouched, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
 import type { CalendarReminder } from './reminders.ts';
 import { applyDefaultSyncTarget, canLeaveIcloud, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
 import { newEventStartValues, wireCalendarPresets } from './calendar-presets.ts';
@@ -232,11 +232,15 @@ function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | nu
   return attachmentState;
 }
 
-/** The clock a series' recurrence rule is counted on, matching `occurrenceClock()` on the server (#3920). */
-function ruleZoneOf(event: CalendarEventDetail | null | undefined): string | null {
-  if (!event || event.all_day) return null;
+/**
+ * The clock a series' recurrence rule is counted on, matching `occurrenceClock()` on the server (#3920).
+ * `rewritten`: the save sends the times of the form. The server then stores them without an offset, so the
+ * offset the start has now no longer counts; the zone of the series stays.
+ */
+function ruleZoneOf(event: CalendarEventDetail | null | undefined, rewritten = false): string | null {
+  if (!event || (event.all_day && !rewritten)) return null;
   if (isValidTimeZone(event.tzid)) return event.tzid;
-  const start = String(event.start_datetime ?? '');
+  const start = rewritten ? '' : String(event.start_datetime ?? '');
   if (!hasExplicitZone(start)) return String(event.tzid ?? '').trim() ? 'UTC' : null;
   const offset = /([+-])(\d{2}):?(\d{2})$/.exec(start);
   if (!offset || (offset[2] === '00' && offset[3] === '00')) return 'UTC';
@@ -267,7 +271,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       panel,
       panel.querySelector<HTMLInputElement>('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
     ),
-    getRuleDate: () => ruleDateOf(panel, ruleZoneOf(isEdit ? event : null)),
+    // Asked for the first time while the form is being wired: nothing is touched yet.
+    getRuleDate: () => ruleDateOf(panel, ruleZoneOf(isEdit ? event : null, eventTimeBaselines.has(panel) && !eventTimesUntouched(panel))),
   });
   bindUserMultiSelect(panel, 'cal_assigned');
   wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
@@ -480,14 +485,14 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   };
   wireDateFollow('#modal-start-date', '#modal-end-date');
   wireDateFollow('#modal-allday-start', '#modal-allday-end');
-  panel.querySelector('#modal-start-date')?.addEventListener('change', recurrenceBinding.refreshStartDate);
-  panel.querySelector('#modal-allday-start')?.addEventListener('change', recurrenceBinding.refreshStartDate);
-  panel.querySelector('#modal-start-time')?.addEventListener('change', recurrenceBinding.refreshStartDate);
-
   // Dynamische Termindauer (#441): das Ende folgt dem Start um die gemerkte
   // Dauer. Ändert der Nutzer das Ende, wird die neue Dauer übernommen und bei
   // der nächsten Start-Änderung angewendet. Nur für Zeit-Termine.
   const durationMemory = wireDurationMemory(panel);
+  // After the end has followed: a changed end counts too, see ruleZoneOf().
+  for (const id of ['start-date', 'allday-start', 'start-time', 'end-date', 'allday-end', 'end-time']) {
+    panel.querySelector(`#modal-${id}`)?.addEventListener('change', recurrenceBinding.refreshStartDate);
+  }
 
   panel.querySelector('#modal-cancel')!.addEventListener('click', closeModal as EventListener);
 
