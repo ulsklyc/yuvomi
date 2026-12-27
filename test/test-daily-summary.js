@@ -263,8 +263,31 @@ test('a failed delivery is tried again, three times in all', async () => {
   db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/x', 'p', 'a')").run(me);
   event('Zahnarzt', `${TODAY}T09:30`);
   const out = outlets({ pushAnswer: () => 0 });
-  for (const minute of ['05', '06', '10', '15', '20', '25']) await run(out, new Date(`2026-06-15T05:${minute}:00Z`));
+  await run(out);
+  await run(out, new Date('2026-06-15T05:06:00Z'));
+  assert.equal(out.pushed.length, 1, 'a minute later is too early');
+  for (const minute of ['10', '15', '20', '25']) await run(out, new Date(`2026-06-15T05:${minute}:00Z`));
   assert.equal(out.pushed.length, 3, 'at :05, :10 and :15, not in between and not after');
+});
+
+test('switched off again it stays silent', async () => {
+  clear();
+  const me = freshUser();
+  switchOn(me);
+  event('Zahnarzt', `${TODAY}T09:30`);
+  db.prepare('UPDATE daily_summary_settings SET enabled = 0 WHERE user_id = ?').run(me);
+  const out = outlets();
+  await run(out);
+  assert.equal(out.pushed.length, 0);
+});
+
+test('a very long title is shortened, without breaking a character', async () => {
+  clear();
+  switchOn(freshUser());
+  event('🎂'.repeat(100), TODAY, { allDay: 1 });
+  const out = outlets();
+  await run(out);
+  assert.equal(out.pushed[0].payload.body, `${'🎂'.repeat(77)}...`);
 });
 
 test('a former member gets nothing', async () => {
