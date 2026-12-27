@@ -23,6 +23,8 @@ function shellStub(name, register) {
 const STUBS = {
   '/sw-register.js': `
     export function clearApiCache() {}
+    export const UPDATE_RELOAD_DELAY_MS = 200;
+    export function onServiceWorkerUpdate() { return () => {}; }
   `,
   '/api.js': `
     // Tests, die eine REIHENFOLGE pruefen (die Antwort kommt NACH der
@@ -92,6 +94,7 @@ const STUBS = {
       syncAccount: async () => ({ data: null }),
       getStatus: async () => ({ data: [] }),
     };
+    export const isAbortError = (err) => err?.name === 'AbortError';
   `,
   '/i18n.js': `
     export const t = (key, values = {}) => {

@@ -1,9 +1,9 @@
 import { buildTodayCockpitModel } from '../today/cockpit-model.ts';
 import { eventHasEnded, householdNowStamp } from '../events.ts';
 import { buildTodayTimeline } from '../today/timeline.ts';
-import { fetchPendingReminders } from '/utils/dashboard-widgets.ts';
+import { dashboardQuery, fetchPendingReminders } from '/utils/dashboard-widgets.ts';
 import { api } from '/api.js';
-import type { SessionData } from './types.ts';
+import type { OverviewSession, SessionData } from './types.ts';
 import type { WidgetConfig } from '../widgets.ts';
 
 
@@ -88,4 +88,15 @@ export async function loadScheduleSlice(day: string) {
     hasTypes: (typesRes.data ?? []).length > 0,
     people: peopleRes.data ?? [],
   };
+}
+
+/** The arrangement the shown data belongs to. While customizing, `widgetConfig` is a draft, and on the phone it is the
+ * phone arrangement, which carries no tile options. */
+export function storedArrangement(ses: OverviewSession): WidgetConfig[] {
+  return ses.desktopWidgetConfig ?? ses.savedWidgetConfig;
+}
+
+/** The overview request of the stored options. An answer to another one is out of date (#3717). */
+export function storedQuery(ses: OverviewSession): string {
+  return dashboardQuery(storedArrangement(ses));
 }

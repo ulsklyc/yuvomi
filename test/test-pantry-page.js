@@ -282,12 +282,23 @@ test('Der Stepper ist ruhig wie die Zeilenaktion, am Finger mit dem Fingermass',
 test('Die Aktionszone eines Produkts ohne Warenkorb nimmt keinen Platz, mit Mehr-Knopf bleibt sie', async () => {
   const empty = productRow({ id: 3, name: 'Mehl', batch_count: 0, total_quantity: 0 });
   const stocked = [batchRow({ id: 1 }), batchRow({ id: 2, location_id: 2 })];
-  await withPantry({ items: stocked, products: [productRow({ batch_count: 2, total_quantity: 4 }), empty] }, (page) => {
-    const display = (/** @type {string} */ key) => sheet('pantry.css').value(
-      /** @type {any} */ (page.at(`[data-product-key="${key}"] .pantry-product__actions`)), 'display', { env: DESKTOP, state: hasState() });
-    assert.equal(display('p1'), 'none', 'genug Milch: die Zone ist leer');
+  const setup = { items: stocked, products: [productRow({ batch_count: 2, total_quantity: 4 }), empty] };
+  /** @param {any} page @param {string} key */
+  const display = (page, key) => sheet('pantry.css').value(
+    /** @type {any} */ (page.at(`[data-product-key="${key}"] .pantry-product__actions`)), 'display', { env: DESKTOP, state: hasState() });
+  await withPantry(setup, (page) => {
+    // #1448, step 5: genug Milch hat keinen Warenkorb, aber ihr Menue
+    // (bearbeiten, zusammenfuehren, loeschen) haelt die Zone.
+    assert.equal(page.container.querySelector('[data-product-key="p1"] .pantry-row__cart'), null);
+    assert.ok(page.at('[data-product-key="p1"] .pantry-product__actions .row-action--more'));
+    assert.notEqual(display(page, 'p1'), 'none');
     assert.ok(page.at('[data-product-key="p3"] .pantry-product__actions .row-action--more'));
-    assert.notEqual(display('p3'), 'none');
+    assert.notEqual(display(page, 'p3'), 'none');
+  });
+  await withPantry({ ...setup, modules: { pantry: 'read', shopping: 'write', meals: 'write' } }, (page) => {
+    assert.equal(page.container.querySelector('[data-product-key="p1"] .row-action--more'), null, 'lesend: kein Menue');
+    const zone = page.container.querySelector('[data-product-key="p1"] .pantry-product__actions');
+    if (zone) assert.equal(display(page, 'p1'), 'none', 'lesend und genug Milch: die Zone ist leer');
   });
   await withPantry(FULL, (page) => {
     const zone = /** @type {any} */ (page.at(`${MILK} .pantry-product__actions`));

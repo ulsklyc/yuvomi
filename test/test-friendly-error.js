@@ -286,6 +286,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // test:housekeeping-routes und test:rewards-routes.
     ...readdirSync(new URL('../server/routes/housekeeping/', import.meta.url)).map((name) => `../server/routes/housekeeping/${name}`),
     '../server/routes/rewards.js',
+    // Routines (#1713): the service holds the refusal; measured in
+    // test:task-routines.
+    '../server/services/routines.ts',
     // Schnellzugriffe (#1909); die echte Antwort misst test:quick-links.
     '../server/routes/quick-links.js',
     // Rezeptdienste in den Kuechen-Einstellungen (#1909); die echte Antwort
@@ -818,4 +821,22 @@ test('unhandledErrorSentence: die bekannten Faelle, nie der Text des Servers (#1
   setOnline(false);
   assert.equal(unhandledErrorSentence(server(409)), 'common.errorOffline');
   assert.equal(unhandledErrorSentence({ status: 0 }), 'common.errorOfflineMutation');
+});
+
+// #1448, Schritt 5: jede Absage beim Bearbeiten, Zusammenfuehren und Loeschen
+// eines Produkts sagt ihren eigenen Satz, nicht den allgemeinen.
+test('Vorrat: die Absagen an einem Produkt haben je ihren Satz (#1448, Schritt 5)', async () => {
+  const { errorSentence, CASE_MESSAGES } = await load();
+  /** @type {Array<[string, number, string]>} */
+  const cases = [
+    ['pantry_product_exists', 409, 'pantry.errorProductExists'],
+    ['pantry_product_unit_mismatch', 409, 'pantry.errorProductUnitMismatch'],
+    ['pantry_product_merge_same', 400, 'pantry.errorProductMergeSame'],
+    ['pantry_product_batches_changed', 409, 'pantry.errorProductBatchesChanged'],
+  ];
+  for (const [reason, status, key] of cases) {
+    assert.equal(CASE_MESSAGES.get(reason), key, `${reason} ist zugeordnet`);
+    const err = Object.assign(new Error('Server sentence.'), { status, data: { error: 'Server sentence.', reason } });
+    assert.equal(errorSentence(err), key, reason);
+  }
 });
