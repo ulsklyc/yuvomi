@@ -441,17 +441,41 @@ test('"Mark as renewed" writes and books a missing expected entry too, and its u
   }
 });
 
-test('two clicks while the rate of a missing entry is on its way book one payment', async () => {
-  useRates({ USD: 2 });
-  try {
+test('clicks that wait for the rate of a missing entry together book one payment, and ask everything again', async () => {
+  /** Holds every rate until `count` clicks wait for one, does `meanwhile`, and lets go. */
+  const together = async (/** @type {number} */ id, /** @type {object[]} */ bodies, meanwhile = () => {}) => {
+    let release = () => {};
+    const held = new Promise((resolve) => { release = () => resolve(undefined); });
+    let asked = 0;
+    _setRatesForTest(async () => { asked += 1; await held; return { rates: { USD: 2 } }; });
+    const clicks = bodies.map((body) => call('POST', `/${id}/renew`, body));
+    while (asked < bodies.length) await new Promise((resolve) => setImmediate(resolve));
+    meanwhile();
+    release();
+    return (await Promise.all(clicks)).map((res) => res.status);
+  };
+  const missing = async () => {
+    useRates({ USD: 2 });
     const { id } = await create({ auto_renew: false, currency: 'USD' });
     db.prepare('DELETE FROM budget_entries').run();
-    const click = () => call('POST', `/${id}/renew`, { due_date: '2030-01-15' });
-    assert.deepEqual((await Promise.all([click(), click()])).map((res) => res.status), [200, 200]);
-    assert.deepEqual(entries('Radio'), ['2030-01-15 -20', '2030-02-15 -20']);
-    assert.equal(row(id).occurrences_done, 1);
+    return id;
+  };
+  try {
+    for (const body of [{ due_date: '2030-01-15' }, {}]) {
+      const id = await missing();
+      assert.deepEqual(await together(id, [body, body]), [200, 200]);
+      assert.deepEqual(entries('Radio'), ['2030-01-15 -20', '2030-02-15 -20'], JSON.stringify(body));
+      assert.equal(row(id).occurrences_done, 1);
+    }
+    const moved = await missing();
+    assert.deepEqual(await together(moved, [{}], () => db.prepare("UPDATE budget_subscriptions SET next_payment_date = '2030-06-01' WHERE id = ?").run(moved)), [200]);
+    assert.deepEqual([row(moved).next_payment_date, row(moved).occurrences_done, entries('Radio')], ['2030-06-01', 0, []], 'another date is not booked');
+    const gone = await missing();
+    assert.deepEqual(await together(gone, [{}], () => db.prepare('DELETE FROM budget_subscriptions WHERE id = ?').run(gone)), [404]);
+    assert.deepEqual(entries('Radio'), []);
   } finally {
     _setRatesForTest(null);
+    db.prepare('DELETE FROM budget_subscriptions').run();
   }
 });
 

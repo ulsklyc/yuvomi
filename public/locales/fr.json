@@ -5221,7 +5221,7 @@
         "logoSearchError": "Les logos n’ont pas pu être chargés.",
         "errorSubscriptionGone": "Cet abonnement n’existe plus.",
         "errorSubscriptionCompleted": "Cet abonnement est terminé. Un autre paiement ne peut être enregistré qu’une fois qu’il est de nouveau actif.",
-        "errorNoExchangeRate": "Aucun taux de change n'est connu pour la devise du compte. Choisissez un autre compte pour l’abonnement, ou aucun.",
+        "errorNoExchangeRate": "Aucun taux de change n’est connu pour la devise du compte. Choisissez un autre compte pour l’abonnement, ou aucun.",
         "errorCategoryGone": "Cette catégorie n’existe plus.",
         "errorPaymentMethodGone": "Ce moyen de paiement n’existe plus.",
         "errorSelectedCategoryGone": "La catégorie choisie n’existe plus.",

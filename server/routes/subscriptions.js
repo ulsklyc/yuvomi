@@ -1291,6 +1291,7 @@ router.post('/:id/renew', validateRequest(), async (req, res) => {
     const id = pathId(req);
     /** @type {any} the rate a missing entry needs (see below) */
     let rate = null;
+    let due = req.body?.due_date;
     for (let attempt = 0; ; attempt += 1) {
       let current = loadSubscription(id);
       if (!current) return subscriptionGone(res);
@@ -1298,10 +1299,12 @@ router.post('/:id/renew', validateRequest(), async (req, res) => {
       // legt eine Buchung an und schliesst ein endliches Abo ab. Es folgt
       // deshalb derselben Regel wie PUT und DELETE - sie fehlte hier.
       if (!mayEditSub(req, current)) return res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
-      // The page shows the due date it books (#1233). Is that no longer the next one,
+      // The page shows the due date it books (#1233); without one it is the next at the
+      // time of the click, also while that waits for a rate. Is it no longer the next one,
       // somebody else or the hourly run booked it: nothing is booked again, and the
       // answer is the subscription as it stands, without an undo.
-      if (req.body?.due_date !== undefined && req.body.due_date !== current.next_payment_date) {
+      due ??= current.next_payment_date;
+      if (due !== current.next_payment_date) {
         return res.json({ data: decorate(current) });
       }
       // Ein abgeschlossenes Abo hat keine naechste Zahlung (#2011). Ohne diese
