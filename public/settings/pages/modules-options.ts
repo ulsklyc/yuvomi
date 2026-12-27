@@ -2,9 +2,10 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, type Markup } from '/utils/lit-draw.ts';
 import { navigate } from '/shell/navigation.ts';
-import { bindInstantSwitch, settingSwitchRowTemplate } from '/settings/components.ts';
+import { bindInstantSwitch, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { MAX_BUDGET_MONTH_START, normalizeBudgetMonthStart } from '/shared/budget-period.ts';
 import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
@@ -113,16 +114,31 @@ function groupTemplate({ titleKey = null, rows, footer }: { titleKey?: string | 
       ${footer}`;
 }
 
+/** The day the budget month starts on (#2063): 1 to 28. */
+function monthStartSelect(current: number): Markup {
+  return html`<select class="form-input" id="budget-month-start" aria-describedby="budget-month-start-hint">${
+    Array.from({ length: MAX_BUDGET_MONTH_START }, (_, index) => index + 1)
+      .map((day) => html`<option value="${day}" ?selected=${day === current}>${day}</option>`)}</select>`;
+}
+
 function partTemplate(part: string | undefined, preferences: Preferences, checked: Map<string, boolean>): Markup {
   switch (part) {
     case 'budget':
       return groupTemplate({
-        rows: settingSwitchRowTemplate({
-          label: t('settings.budgetModePersonalLabel'),
-          checked: checked.get('budget-mode-personal'),
-          attrs: { id: 'budget-mode-personal', 'aria-describedby': 'budget-mode-hint' },
-        }),
+        rows: [
+          settingSwitchRowTemplate({
+            label: t('settings.budgetModePersonalLabel'),
+            checked: checked.get('budget-mode-personal'),
+            attrs: { id: 'budget-mode-personal', 'aria-describedby': 'budget-mode-hint' },
+          }),
+          settingRowTemplate({
+            label: t('settings.budgetMonthStartLabel'),
+            labelFor: 'budget-month-start',
+            control: monthStartSelect(normalizeBudgetMonthStart(preferences.budget_month_start)),
+          }),
+        ],
         footer: html`
+      <p class="form-hint settings-group__footer" id="budget-month-start-hint">${t('settings.budgetMonthStartHint')}</p>
       <p class="form-hint settings-group__footer" id="budget-mode-hint">${t('settings.budgetModeHint')}</p>
       <p class="form-hint settings-group__footer">
         ${t('settings.currencyMovedHint')}
@@ -189,7 +205,26 @@ function renderPage(container: HTMLElement, preferences: Preferences, part: stri
   draw(container, html`${parts.map((entry) => html`<section class="settings-section">${partTemplate(entry, preferences, checked)}</section>`)}`);
 }
 
+function bindMonthStart(select: HTMLSelectElement | null) {
+  if (!select) return;
+  let saved = select.value;
+  select.addEventListener('change', async () => {
+    select.disabled = true;
+    try {
+      await savePreferences({ budget_month_start: Number(select.value) });
+      saved = select.value;
+      showToast(t('settings.budgetMonthStartSaved'), 'success');
+    } catch (error) {
+      select.value = saved;
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+    } finally {
+      if (select.isConnected) select.disabled = false;
+    }
+  });
+}
+
 function bindEvents(container: HTMLElement) {
+  bindMonthStart(container.querySelector<HTMLSelectElement>('#budget-month-start'));
   for (const toggle of TOGGLES) {
     bindInstantSwitch(container.querySelector<HTMLInputElement>(`#${toggle.id}`), {
       save: (checked) => savePreferences(toggle.payload(checked)),

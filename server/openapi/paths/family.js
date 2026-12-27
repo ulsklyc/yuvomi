@@ -58,6 +58,7 @@ export function familyPaths() {
         summary: 'List family members',
         tag: 'Family',
         description: 'Family-member profiles: household members only, without housekeeping staff, split-expense guests, wall displays and deactivated accounts. It does not expose usernames or system access roles. '
+          + '`phone` and `email` need read access to contacts, `birth_date` to the calendar; without it they are `null`, except in your own entry and for administrators. '
           + 'The list comes in the household member order: members with a position (`sort_order`) first, by position; members without one (`sort_order: null` - new members, and everyone in a household that never arranged its members) after them, by display name without regard to ASCII letter case, then by id. '
           + 'Every list of people the API returns follows this one order; it is set with `PATCH /api/v1/family/members/reorder`.',
         responses: {

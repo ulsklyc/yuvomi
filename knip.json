@@ -13,7 +13,7 @@
     "public/browser-floor.js",
     "public/static-page-title.js",
     "public/lucide-scope.js",
-    "public/pages/**/*.js",
+    "public/pages/*/index.ts",
     "test/test-*.js",
     "test/page-golden/*.js",
     "test/*.mjs",
@@ -30,5 +30,5 @@
   ],
   "ignore": ["public/vendor/**", "test/fixtures/lint/**"],
   "ignoreDependencies": ["oxlint", "dependency-cruiser", "@swc/core", "knip", "lucide", "pdfjs-dist"],
-  "ignoreBinaries": ["jq"]
+  "ignoreBinaries": ["jq", "openssl"]
 }

@@ -156,6 +156,9 @@ function decodeBody(res) {
 function fetchLike(res) {
   return {
     status: res.statusCode,
+    statusText: res.statusMessage ?? '',
+    // Name and value in turn, as they arrived: for a caller that builds a real Headers.
+    rawHeaders: res.rawHeaders,
     get ok() { return res.statusCode >= 200 && res.statusCode < 300; },
     headers: {
       get(name) {
@@ -165,6 +168,22 @@ function fetchLike(res) {
     },
     body: decodeBody(res),
   };
+}
+
+/**
+ * Bricht ab, wenn die Verbindung nicht rechtzeitig steht; der Code ist der von fetch().
+ * @param {import('node:http').ClientRequest} req
+ * @param {any} socket
+ * @param {number} ms
+ */
+function limitConnect(req, socket, ms) {
+  if (!socket.connecting) return;
+  const timer = setTimeout(() => {
+    req.destroy(Object.assign(new Error(`No connection within ${ms} ms`), { code: 'UND_ERR_CONNECT_TIMEOUT' }));
+  }, ms);
+  const clear = () => clearTimeout(timer);
+  socket.once(socket.encrypted ? 'secureConnect' : 'connect', clear);
+  socket.once('close', clear);
 }
 
 /**
@@ -190,7 +209,13 @@ function fetchLike(res) {
  * @param {number}   [options.idleTimeout]  Millisekunden ohne Bewegung auf der
  *        Verbindung, den Aufbau eingeschlossen. Anders als ein `signal` mit fester
  *        Frist bricht er einen langen, aber laufenden Upload nicht ab.
- * @returns {Promise<{status:number, ok:boolean, headers:{get:Function}, body:import('node:http').IncomingMessage}>}
+ * @param {number}   [options.connectTimeout]  Millisekunden, bis die Verbindung samt TLS
+ *        steht. Eine wiederverwendete Verbindung steht schon.
+ * @param {{ http: import('node:http').Agent, https: import('node:https').Agent }} [options.agents]
+ *        Eigene Verbindungen statt der gemeinsamen. Der `lookup` prueft nur den AUFBAU:
+ *        eine offene Verbindung zum selben Namen, die ein Aufrufer mit anderer Regel
+ *        aufgebaut hat, ginge sonst ungeprueft mit.
+ * @returns {Promise<{status:number, statusText:string, ok:boolean, headers:{get:Function}, rawHeaders:string[], body:import('node:http').IncomingMessage}>}
  */
 export function safeRequest(rawUrl, {
   method = 'GET',
@@ -202,6 +227,8 @@ export function safeRequest(rawUrl, {
   maxRedirects = DEFAULT_MAX_REDIRECTS,
   mayFollow,
   idleTimeout,
+  connectTimeout,
+  agents,
 } = {}) {
   return new Promise((resolve, reject) => {
     let url;
@@ -232,7 +259,8 @@ export function safeRequest(rawUrl, {
 
     /** @type {import('node:http').IncomingMessage|null} */
     let answer = null;
-    const start = () => transport.request(url, { method, headers: outHeaders, lookup, signal, timeout: idleTimeout }, (res) => {
+    const agent = agents && (transport === https ? agents.https : agents.http);
+    const start = () => transport.request(url, { method, headers: outHeaders, lookup, signal, timeout: idleTimeout, agent }, (res) => {
       answer = res;
       const status = res.statusCode;
       if (redirect === 'follow' && status >= 300 && status < 400 && res.headers.location) {
@@ -264,6 +292,8 @@ export function safeRequest(rawUrl, {
           maxRedirects: maxRedirects - 1,
           mayFollow,
           idleTimeout,
+          connectTimeout,
+          agents,
         }));
         return;
       }
@@ -281,6 +311,7 @@ export function safeRequest(rawUrl, {
         const err = Object.assign(new Error(`No data for ${idleTimeout} ms`), { name: 'TimeoutError' });
         (answer ?? req).destroy(err);
       });
+      if (connectTimeout) req.once('socket', (socket) => limitConnect(req, socket, connectTimeout));
       if (hasBody) req.write(body);
       req.end();
     }).catch(reject);
@@ -342,6 +373,7 @@ function isTimeout(err) {
  *   any other HTTP status            -> remote_http_status, detail `HTTP 503`, params.status
  *   timeout                          -> remote_unreachable, detail `timeout`
  *   private address refused (SSRF)   -> remote_unreachable, detail `blocked`
+ *   step down to http refused        -> remote_redirect_refused, detail `redirect` (only ./remote-fetch.js)
  *   network or TLS code              -> remote_unreachable, detail the code (`ECONNREFUSED`)
  *   anything else                    -> remote_failed, no detail
  *
@@ -360,6 +392,7 @@ export function remoteFailure(err) {
   if (isTimeout(err)) return { reason: 'remote_unreachable', detail: 'timeout' };
   for (const e of errorChain(err)) {
     if (e.name === 'BlockedAddressError') return { reason: 'remote_unreachable', detail: 'blocked' };
+    if (e.name === 'RedirectRefusedError') return { reason: 'remote_redirect_refused', detail: 'redirect' };
     if (typeof e.code === 'string' && REMOTE_NETWORK_CODES.has(e.code)) return { reason: 'remote_unreachable', detail: e.code };
     // nodemailer replaces `code` with its own type (ESOCKET, EDNS) and keeps
     // the socket's code in `originalCode`.

@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.ts';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
@@ -19,7 +19,7 @@ import { todayKey } from '/shared/date.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { keptConversion } from '/utils/split-conversion.ts';
 import { state, splitHooks } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, loadedGroupId, money, readOnly } from '../common.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
 import { loadGroupData, pendingExpenseDeletes, refreshDashboard } from '../data.ts';
 import { collectSplitPayload, decimalString, editedExpenses, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireSplitFields } from './split-form.ts';
@@ -86,7 +86,9 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
     return;
   }
   if (!state.activeGroupId) return openGroupModal();
-  const group = state.groups.find((g) => g.id === state.activeGroupId)!;
+  const group = state.groups.find((g) => g.id === state.activeGroupId);
+  // Its members have to be loaded, and a stored expense has to be one of this group (#3740).
+  if (!group || group.id !== loadedGroupId() || (expense?.group_id ?? group.id) !== group.id) return;
   const isEdit = Boolean(expense && expense.id);
   // Eine Vorbelegung aus dem Budget (#1057) verhaelt sich wie eine NEUE Ausgabe,
   // deren Felder schon ausgefuellt sind - nicht wie eine bearbeitete.
@@ -156,12 +158,12 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
         ${advancedSectionMarkup(html`
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${expense?.description || ''}></textarea></label>
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           attachments: isEdit ? (expense!.attachments || []) : [],
           label: t('splitExpenses.receiptsLabel'),
           hint: t('splitExpenses.receiptsHint'),
           icon: 'receipt',
-        }))}`, {
+        })}`, {
           hint: t('splitExpenses.moreDetailsHint'),
           open: isEdit && (Boolean(expense!.description) || (expense!.attachments?.length ?? 0) > 0),
         })}
@@ -260,7 +262,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
             split_method: data.split_method || 'equal',
             expense_date: data.expense_date ?? '',
           });
-        } else await api.post(`/split-expenses/groups/${state.activeGroupId}/expenses`, payload);
+        } else await api.post(`/split-expenses/groups/${group.id}/expenses`, payload);
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
         const ownDialog = isOwnModalOpen(dialog);

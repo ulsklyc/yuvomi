@@ -508,6 +508,28 @@ test('#1539: Einnahmeprotokoll mit Geraet in der Haushaltszone - Wanduhrzeit unv
   ]);
 }));
 
+test('#3705: toLocalStamp/parseLogInstant lesen die Haushaltszone, nicht die des Geraets', () => withZones('America/New_York', 'Europe/Berlin', () => {
+  // 2026-08-16T12:00:00Z ist in New York 08:00, in Berlin 14:00.
+  const at = new Date('2026-08-16T12:00:00Z');
+  assert.equal(toLocalStamp(at), '2026-08-16T14:00', 'die Haushaltszone, nicht die Geraetezone');
+  // Hin und zurueck bleibt derselbe Moment, egal welche Zone das Geraet hat.
+  const back = parseLogInstant(toLocalStamp(at));
+  assert.ok(back);
+  assert.equal(back.getTime(), at.getTime());
+}));
+
+test('#3705: in the repeated hour of the autumn change a dose counts from its first occurrence', async () => {
+  for (const device of ['Europe/Berlin', 'America/New_York']) {
+    await withZones(device, 'Europe/Berlin', () => {
+      const read = (/** @type {string} */ value) => parseLogInstant(value)?.toISOString();
+      assert.equal(read('2026-10-25T02:30'), '2026-10-25T00:30:00.000Z', `${device}: the first 02:30`);
+      assert.equal(read('2026-10-25 02:30:15'), '2026-10-25T00:30:15.000Z', `${device}: with a space and seconds`);
+      assert.equal(read('2026-10-25T03:00'), '2026-10-25T02:00:00.000Z', `${device}: the hour after is not moved`);
+      assert.equal(read('2026-03-29T02:30'), '2026-03-29T01:30:00.000Z', `${device}: a time the spring change skips moves on`);
+    });
+  }
+});
+
 // --------------------------------------------------------
 // Einnahmetreue: EIN Zeitraum auf beiden Flaechen (Critique 2026-10-05, R16)
 // --------------------------------------------------------
@@ -671,6 +693,8 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
   // Der Editor zeichnet per draw() (lit-html): die Attrappe nimmt den Baum und liest sein Markup.
   const host = {
     ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
     replaceChildren(/** @type {any[]} */ ...nodes) { editorHtml = nodesMarkup(nodes); },
     querySelector(sel) {
       if (sel === '#sched-time') return { value: '08:00' };
@@ -751,9 +775,15 @@ test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehl
   const addButton = { disabled: false, addEventListener(type, fn) { listeners.schedAdd = fn; } };
   let time = '08:00';
   let draftRows = 0;
+  let scheduleMarkup = '';
   const host = {
     ownerDocument: litDocument,
-    replaceChildren(/** @type {any[]} */ ...nodes) { draftRows = (nodesMarkup(nodes).match(/data-sched-del="draft-/g) || []).length; },
+    dataset: {},
+    addEventListener() {},
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      scheduleMarkup = nodesMarkup(nodes);
+      draftRows = (scheduleMarkup.match(/data-sched-del="draft-/g) || []).length;
+    },
     querySelector(sel) {
       if (sel === '#sched-time') return { value: time };
       if (sel === '#sched-dose') return { value: '1' };
@@ -798,6 +828,11 @@ test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehl
     // lokal, am Server steht davon nichts.
     calls.length = 0;
     assert.equal(deleteButtons.length, 2, 'Reichweite: beide Entwurfszeilen haben einen Loeschknopf');
+    // #1800: Loeschen steht je Zeile im Mehr-Knopf, mit dem Zeitfenster im Namen.
+    assert.doesNotMatch(scheduleMarkup, /row-action--danger/, 'kein dauerhaft sichtbarer Papierkorb');
+    assert.equal((scheduleMarkup.match(/row-action--more/g) || []).length, 2, 'ein Mehr-Knopf je Zeitfenster');
+    assert.match(scheduleMarkup, /aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;08:00, health\.meds\.schedule\.daily&quot;\}"/);
+    assert.match(scheduleMarkup, /popover-menu__item--danger"\s+data-action="sched-del" data-sched-del="draft-0"/);
     await deleteButtons[0].click();
     assert.deepEqual(calls, [], 'kein Request beim Loeschen einer Entwurfszeile');
 
@@ -1142,5 +1177,119 @@ test('#2879: paging keeps the focus at the end of the list, then on the first ne
       const first = details().querySelectorAll('.health-medlog__row')[20];
       assert.ok(first === page.doc.activeElement || first.contains(page.doc.activeElement), `${access}: the first new entry`);
     });
+  }
+});
+
+// #3698: ein gespeichertes Zeitfenster verschwand mit einem Klick. Der Entwurf
+// eines noch nicht gespeicherten Medikaments bleibt lokal (siehe #2054).
+test('#3698: deleting a saved dose time offers undo and waits to delete on the server', async () => {
+  const morning = { id: 11, medication_id: 7, time_of_day: '08:00', days_mask: null, dose_qty: 1, start_date: null, end_date: null, active: /** @type {1} */ (1) };
+  const evening = { id: 12, medication_id: 7, time_of_day: '20:00', days_mask: null, dose_qty: 1, start_date: null, end_date: null, active: /** @type {1} */ (1) };
+  const med = { id: 7, name: 'Vitamin D', active: 1 };
+  healthHelpers.setViewStateForTest('meds', { schedulesByMed: { 7: [morning, evening] } });
+  healthHelpers.setViewStateForTest('overview', { schedulesByMed: { 7: [morning, evening] } });
+
+  /** @type {string[]} */
+  const calls = [];
+  const g = /** @type {any} */ (globalThis);
+  const keep = { open: g.__openModal, api: g.__apiStub, undo: g.__undoStub, window: g.window };
+  /** @type {any[]} */
+  const opened = [];
+  /** @type {{ commit: (ctx?: { keepalive?: boolean }) => unknown, restore: (err?: unknown) => void } | null} */
+  let undo = null;
+  g.__openModal = (/** @type {any} */ opts) => { opened.push(opts); };
+  g.__apiStub = {
+    get: async () => ({ data: [{ ...med, schedules: [morning, evening], logs: [] }] }),
+    delete: async (/** @type {string} */ path) => { calls.push(path); return { data: {} }; },
+  };
+  g.__undoStub = (/** @type {typeof undo} */ opts) => { undo = opts; };
+  g.window = g.window ?? {};
+
+  let markup = '';
+  /** @type {{ click: () => void }[]} */
+  let deleteButtons = [];
+  const host = {
+    ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      markup = nodesMarkup(nodes);
+      deleteButtons = [...markup.matchAll(/data-sched-del="(\d+)"/g)].map((m) => {
+        const btn = {
+          disabled: false,
+          dataset: { schedDel: m[1] },
+          /** @type {() => void} */
+          click: () => {},
+          addEventListener(/** @type {string} */ type, /** @type {() => void} */ fn) { if (type === 'click') btn.click = fn; },
+        };
+        return btn;
+      });
+    },
+    querySelector(/** @type {string} */ sel) {
+      if (sel === '#sched-time') return { value: '08:00' };
+      if (sel === '#sched-dose') return { value: '' };
+      return null;
+    },
+    querySelectorAll(/** @type {string} */ sel) { return sel === '[data-sched-del]' ? deleteButtons : []; },
+  };
+  const panel = /** @type {any} */ ({
+    querySelector(/** @type {string} */ sel) {
+      if (sel === '#med-sched-editor') return host;
+      if (sel === '#med-form') return { addEventListener() {} };
+      if (sel === '[type="submit"]') return { disabled: false };
+      return { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} };
+    },
+    querySelectorAll: () => [],
+  });
+
+  try {
+    healthHelpers.openMedModal(/** @type {any} */ (med));
+    opened.at(-1).onSave(panel);
+    assert.equal(deleteButtons.length, 2, 'both saved dose times have a delete button');
+    deleteButtons[0].click();
+    assert.deepEqual(calls, [], 'the server delete waits for the undo window');
+    assert.ok(undo, 'an undo is offered');
+    const { meds } = await import('../public/pages/health/views/meds-model.ts');
+    const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [12], 'the dose time leaves the open form at once');
+
+    // A reload during the window must not bring the dose time back from the server.
+    // Close the intake log first: an open one re-reads after the reload and would outlive the stub.
+    meds.history.open = false;
+    meds.history.loaded = false;
+    meds.history.depth = undefined;
+    await reloadMeds();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [12], 'a reload keeps the pending dose time hidden');
+
+    /** @type {any} */ (undo).restore();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [11, 12], 'undo puts the dose time back');
+
+    undo = null;
+    opened.at(-1).onSave(panel);
+    deleteButtons[0].click();
+    assert.ok(undo, 'deleting again offers undo');
+    // Closed form: the editor host is gone, undo still restores the schedule.
+    panel.querySelector = (/** @type {string} */ sel) => (sel === '#med-sched-editor' ? null : { addEventListener() {} });
+    /** @type {any} */ (undo).restore();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [11, 12], 'undo works after the form is closed');
+
+    undo = null;
+    panel.querySelector = (/** @type {string} */ sel) => {
+      if (sel === '#med-sched-editor') return host;
+      if (sel === '#med-form') return { addEventListener() {} };
+      if (sel === '[type="submit"]') return { disabled: false };
+      return { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} };
+    };
+    opened.at(-1).onSave(panel);
+    deleteButtons[0].click();
+    assert.ok(undo, 'the third delete offers undo');
+    await /** @type {any} */ (undo).commit({ keepalive: false });
+    assert.deepEqual(calls, ['/health/schedules/11'], 'the dose time is deleted only after the undo window');
+  } finally {
+    healthHelpers.setViewStateForTest('meds', { schedulesByMed: {} });
+    healthHelpers.setViewStateForTest('overview', { schedulesByMed: {} });
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['__undoStub', keep.undo], ['window', keep.window]]) {
+      if (v === undefined) delete g[k]; else g[k] = v;
+    }
   }
 });

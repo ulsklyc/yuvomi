@@ -3,7 +3,7 @@
  * Zweck: Den Kopplungscode entgegennehmen und gegen das Geraete-Credential
  *        tauschen. Danach ist dieses Geraet ein Display.
  * Abhaengigkeiten: /api.js, /sw-register.ts, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts,
- *                  /utils/friendly-error.ts, /shell/navigation.ts
+ *                  /utils/friendly-error.ts, /shell/navigation.ts, /utils/account-storage.ts
  *
  * SIE BRAUCHT KEINE ANMELDUNG, UND ZWAR AUS DEMSELBEN GRUND WIE /login: ein
  * frisch aufgehaengtes Tablett hat nichts, womit es sich ausweisen koennte. Was
@@ -26,6 +26,7 @@ import { draw } from '/utils/lit-draw.ts';
 import { authHero, flagField, showAuthError } from '/utils/auth-ui.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { navigate } from '/shell/navigation.ts';
+import { dropDeviceChoices } from '/utils/account-storage.ts';
 
 // Die Laenge des Kopplungscodes (server/services/display-accounts.js CODE_LENGTH).
 const PAIR_CODE_LENGTH = 10;
@@ -36,6 +37,7 @@ function wireLinks(container: HTMLElement) {
 }
 
 export async function render(container: HTMLElement) {
+  dropDeviceChoices();
   draw(container, html`
     <main class="auth-page" id="main-content">
       ${/* DIE MARKE WIE AUF JEDER AUTH-SEITE (R23 S10, Critique G6 P3

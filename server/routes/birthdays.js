@@ -5,7 +5,7 @@ import { withTx } from '../db/tx.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { collectErrors, date as validateDate, oneOf, str, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
-import { mayReadModule } from '../authorize/index.ts';
+import { mayChangeRecord, mayReadModule, sendNotOwner } from '../authorize/index.ts';
 import {
   deleteBirthdayArtifacts,
   hydrateBirthday,
@@ -157,6 +157,20 @@ const BIRTHDAY_SELECT = `
          u.avatar_data  AS family_avatar_data
     FROM birthdays
     LEFT JOIN users u ON u.id = birthdays.family_user_id`;
+
+/**
+ * The birthday of somebody else is changed and deleted like an event of theirs:
+ * with `calendar_edit_others`. Own is what the account created, and the birthday
+ * of the account itself.
+ * @param {any} req @param {any} res @param {any} birthday
+ */
+function refuseForeignBirthday(req, res, birthday) {
+  const me = Number(req.authUserId || req.session?.userId);
+  const own = Number(birthday.created_by) === me || Number(birthday.family_user_id) === me;
+  if (mayChangeRecord(db.get(), req, 'calendar_edit_others', own)) return false;
+  sendNotOwner(res);
+  return true;
+}
 
 function loadBirthday(id) {
   return db.get().prepare(`${BIRTHDAY_SELECT} WHERE birthdays.id = ?`).get(id);
@@ -400,6 +414,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     const id = parseInt(req.params.id, 10);
     const existing = loadBirthday(id);
     if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
+    if (refuseForeignBirthday(req, res, existing)) return;
 
     // Fehlt `year_unknown`, bleibt die gespeicherte Marke. Wer sie abnimmt, muss
     // das Jahr mitschicken: sonst wuerde das Platzhalterjahr 2000 still zum
@@ -481,6 +496,7 @@ router.delete('/:id', validateRequest(), (req, res) => {
   const id = parseInt(req.params.id, 10);
   const existing = loadBirthday(id);
   if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
+  if (refuseForeignBirthday(req, res, existing)) return;
 
   withTx(db.get(), () => {
     deleteBirthdayArtifacts(db.get(), existing);

@@ -14,7 +14,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withMeals, mealRow } from './meals-harness.js';
+import { withMeals, mealRow, settle } from './meals-harness.js';
 import { sheet, token, px, at, DESKTOP, PHONE } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -148,6 +148,35 @@ test('Dialog aus dem Slot: Tag und Mahlzeitart stehen, die Chips sind verdrahtet
     const { mealsHooks } = await import('../public/pages/meals/state.ts');
     mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (WEEK[0]), date: MONDAY, mealType: 'lunch' });
     assert.ok(one(page.openDialog().panel, '#modal-delete').classList.contains('btn--danger-outline'));
+  });
+});
+
+// Die eine Regel aus utils/period-stepper.ts, an der Seite: „Heute" gibt es nur neben der aktuellen Woche (#1164, #1200).
+test('„Heute" ruht in der aktuellen Woche und erscheint, sobald man weiterblaettert', async () => {
+  await withMeals({}, async (page) => {
+    const reset = () => { const el = one(page.container, '#week-today'); return [el.classList.contains('is-current'), Boolean(/** @type {any} */ (el).inert)]; };
+    assert.deepEqual(reset(), [true, true]);
+    await page.tap('#week-next');
+    assert.deepEqual(reset(), [false, false], 'eine Woche weiter fuehrt „Heute" zurueck');
+    await page.tap('#week-today');
+    assert.deepEqual(reset(), [true, true]);
+  });
+});
+
+// Critique R19: der Titel steht oben, wurde aber zuletzt geprueft - und wer zwei Felder falsch hatte, klickte zweimal.
+test('eine Mahlzeit ohne Titel und ohne Datum nennt beide Fehler auf einmal, in Lesereihenfolge', async () => {
+  /** @type {string[]} */
+  const marks = [];
+  await withMeals({ meals: WEEK, globals: { __reportFieldError: (/** @type {FakeEl} */ el) => marks.push(el.id) } }, async (page) => {
+    await page.tap(`.meal-slot--empty[data-date="${MONDAY}"][data-type="breakfast"] [data-action="add-meal"]`);
+    const { panel } = page.openDialog();
+    one(panel, '#modal-title').value = '';
+    one(panel, '#modal-date').value = '';
+    const before = page.asked.length;
+    one(panel, '#modal-save').click();
+    await settle(20);
+    assert.deepEqual(marks, ['modal-title', 'modal-date']);
+    assert.equal(page.asked.length, before, 'gespeichert wird nichts');
   });
 });
 
