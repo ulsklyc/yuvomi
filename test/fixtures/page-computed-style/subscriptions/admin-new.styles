@@ -2281,6 +2281,18 @@ dialog#shared-modal-overlay.modal-overlay
                     column-gap: 8px
                     font-weight: 400
                     white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
             div.form-group.subscription-form__cycle
               display: flex
               box-sizing: border-box

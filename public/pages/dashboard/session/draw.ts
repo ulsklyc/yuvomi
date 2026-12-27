@@ -65,7 +65,7 @@ export function installDraw(ses: OverviewSession): void {
     if (ses.wallMode) {
       rebuildWall(ses.container, shell, {
         data: ses.data, weather: ses.weather, failed: ses.loadFailed, updatedAt: ses.lastLoadedAt, rerender: ses.rerender, signal: ses.signal, fit: ses.wallFit, screensaverEnabled: ses.screensaverEnabled,
-        isDisplay: ses.user?.access_scope === 'display',
+        isDisplay: ses.user?.access_scope === 'display', people: ses.wallPeople, refresh: () => ses.refreshDashboardData(),
       });
       return;
     }

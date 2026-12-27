@@ -178,7 +178,7 @@ export function tasksOverviewSlice(
         AND ${taskScopeWhere('t', { bind: '@today' })}
         AND ${taskVisibleSql}${taskCategoryAnd}
       ORDER BY
-        CASE WHEN __due_sort < @now THEN 0 ELSE 1 END ASC,
+        CASE WHEN t.is_routine = 0 AND __due_sort < @now THEN 0 ELSE 1 END ASC,
         __due_sort IS NULL ASC,
         __due_sort ASC,
         CASE t.priority
@@ -207,6 +207,8 @@ export function tasksOverviewSlice(
       SELECT COUNT(*) AS n FROM tasks t
       WHERE t.status != 'done' AND t.archived_at IS NULL
         AND t.due_date < @today
+        -- A routine is not overdue: it moves on or waits for its turn (#1713).
+        AND t.is_routine = 0
         AND ${taskScopeWhere('t', { bind: '@today' })}
         AND ${taskVisibleSql}${taskCategoryAnd}
     `).get({ today, me: userId, ...taskCategoryBinds }) as { n: number }).n, TASKS_BLOCK_FAILED.overdueTaskCount);

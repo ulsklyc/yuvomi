@@ -1111,13 +1111,14 @@ test('R24 E9: die Uebersicht erfasst ueber ein Menue am FAB - vier Wege, ausserh
   });
 });
 
-test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne Versatz, schmal mit Richtung', async () => {
+test('R16: der Bereichswechsel blendet - in der Spalte am Panel, schmal am Scrollport und mit Richtung (#2361)', async () => {
   const { update } = await import('../public/pages/health/index.ts');
   // Der Loader leitet swapContent() an __motionStub: Host und Richtung je Wechsel.
   const blenden = /** @type {[FakeEl, number][]} */ ([]);
   const vorher = /** @type {TestGlobals} */ (globalThis).__motionStub;
-  // Nur die Panels der Gesundheit: der Master-Detail-Baustein blendet seine Spalte selbst.
-  /** @type {TestGlobals} */ (globalThis).__motionStub = (name, host, opts) => { if (name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) blenden.push([host, opts?.direction ?? 0]); };
+  // Nur Panels und Scrollport der Gesundheit: der Master-Detail-Baustein blendet seine
+  // Spalte selbst. Schmal laeuft der Wechsel ueber swapRegion().
+  /** @type {TestGlobals} */ (globalThis).__motionStub = (name, host, opts) => { if ((name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) || (name === 'swapRegion' && host?.getAttribute?.('data-scroll-port') === 'health')) blenden.push([host, opts?.direction ?? 0]); };
   try {
     for (const [breite, hinein] of [[1280, 0], [390, 1]]) {
       blenden.length = 0;
@@ -1131,17 +1132,21 @@ test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne
           await zug();
         };
         const panel = (/** @type {string} */ pfad) => container.querySelector(`[data-health-panel="${pfad}"]`);
+        const traeger = (/** @type {string} */ pfad) => (breite === 390 ? container.querySelector('[data-scroll-port="health"]') : panel(pfad));
         assert.equal(blenden.length, 0, `${breite}: der erste Aufbau blendet nicht`);
         await gehe('/health/vitals');
         assert.equal(blenden.length, 1, `${breite}: der Wechsel blendet einmal`);
-        assert.ok(blenden[0][0] === panel('/health/vitals'), `${breite}: am neuen Panel`);
+        assert.ok(blenden[0][0] === traeger('/health/vitals'), `${breite}: ${breite === 390 ? 'am Scrollport' : 'am neuen Panel'}`);
         assert.equal(blenden[0][1], hinein, `${breite}: ${hinein ? 'eine Ebene tiefer gleitet hinein' : 'die Detailspalte blendet nur'}`);
         await gehe('/health/vitals');
         assert.equal(blenden.length, 1, 'dieselbe Auswahl ist kein Wechsel');
         await gehe('/health/labs');
         assert.equal(blenden.length, 2, `${breite}: Bereich zu Bereich blendet auch`);
-        assert.ok(blenden[1][0] === panel('/health/labs'));
+        assert.ok(blenden[1][0] === traeger('/health/labs'));
         assert.equal(blenden[1][1], 0, 'zwischen zwei Bereichen nur Deckkraft');
+        await gehe('/health');
+        assert.equal(blenden.length, 3, `${breite}: zurueck blendet auch`);
+        assert.equal(blenden[2][1], breite === 390 ? -1 : 0, `${breite}: zurueck in der Gegenrichtung, in der Spalte nur Deckkraft`);
         assert.equal(container.querySelectorAll('.health-panel--entering').length, 0);
       });
     }

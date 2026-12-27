@@ -242,14 +242,15 @@
   cursor: default;
 }
 
-/* Caps-Lock-Hinweis am Passwortfeld */
+/* Caps-Lock-Hinweis am Passwortfeld. `-ink`, weil er auf der Glastafel ueber
+ * dem Lichtfeld steht: `--color-warning` faellt dort auf 4,35:1. */
 .auth-capslock {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-2);
   font-size: var(--text-sm);
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
 }
 
 /* Der Rueckweg unter dem Formular ("Zurueck zur Anmeldung", "Passwort

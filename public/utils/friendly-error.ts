@@ -342,6 +342,14 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Vorrat (#1448): ein Produkt ohne Charge wird geloescht, und im
   // Rueckgaengig-Fenster hat jemand wieder eine Charge eingebucht.
   ['pantry_product_has_batches', 'pantry.errorProductHasStock'],
+  // Ein Produkt bearbeitet, zusammengefuehrt, mit Chargen geloescht (#1448,
+  // Schritt 5): Name und Einheit eines anderen Produkts (die Seite fragt dann
+  // nach dem Zusammenfuehren), verschiedene Einheiten, ein Produkt in sich
+  // selbst, und die Chargen haben sich im Rueckgaengig-Fenster geaendert.
+  ['pantry_product_exists', 'pantry.errorProductExists'],
+  ['pantry_product_unit_mismatch', 'pantry.errorProductUnitMismatch'],
+  ['pantry_product_merge_same', 'pantry.errorProductMergeSame'],
+  ['pantry_product_batches_changed', 'pantry.errorProductBatchesChanged'],
   // Aufgaben (#1909). Die 404 heisst "geloescht oder nicht mehr sichtbar"
   // (privat gestellt) - fuer diese Person ist die Aufgabe in beiden Faellen
   // weg, ein Loeschen mit diesem Grund ist deshalb ein Erfolg.
@@ -350,6 +358,11 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Kommentar, der geaendert oder geloescht werden sollte, ebenso (#1909).
   ['tasks_parent_not_found', 'tasks.errorParentGone'],
   ['tasks_comment_not_found', 'tasks.errorCommentGone'],
+  // Routinen (#1713): das Formular bietet den Schalter dort gar nicht an; eine
+  // zweite Ansicht, die hinterherhinkt, kann die Absage trotzdem bekommen.
+  ['tasks_routine_subtask', 'tasks.errorRoutine'],
+  ['tasks_routine_needs_interval', 'tasks.errorRoutine'],
+  ['tasks_routine_synced', 'tasks.errorRoutine'],
   // Eine Serie, deren Regel eine andere App fuehrt (#2506): abgehakt wird dort.
   // Alle Wege nach 'done' erreichen ihn (Liste, Wisch, Detail, Tablett, Kanban).
   ['task_foreign_series', 'tasks.errorForeignSeries'],
@@ -454,6 +467,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
   // hochgeladen wurden (#2956): nichts ist gespeichert, nochmal speichern hilft.
   ['calendar_series_changed', 'calendar.errorSeriesChanged'],
+  // Der Haken "Aus iCloud entfernen": in beiden Faellen ist nichts gespeichert.
+  ['calendar_icloud_not_connected', 'calendar.errorIcloudNotConnected'],
+  ['calendar_icloud_part_of_series', 'calendar.errorIcloudPartOfSeries'],
   // Personen einer Sync-Quelle oder eines Imports (#1897, #1221, #1940): die
   // Auswahl bietet nur Mitglieder an, beide Saetze erreicht nur ein veralteter
   // Stand (Person entfernt, Konto geloescht). Die Einkaufsliste nennt, warum
@@ -551,6 +567,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['remote_auth_failed', 'settings.remoteErrorAuthFailed'],
   ['remote_http_status', 'settings.remoteErrorStatus'],
   ['remote_unreachable', 'settings.remoteErrorUnreachable'],
+  // Der Server hat geantwortet, fuehrt aber von https auf http.
+  ['remote_redirect_refused', 'settings.remoteErrorRedirect'],
   ['remote_failed', 'settings.remoteErrorFailed'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
@@ -607,8 +625,8 @@ const PARAM_MAX = 1_000_000_000;
 const NO_DETAIL = 'Internal server error.';
 
 // Die Klasse eines Fehlers bei einem fremden Dienst (`detail`, Phase 0 H): ein
-// Statuscode, ein Netzcode oder `timeout`/`blocked`, nie freier Text.
-const REMOTE_DETAIL = /^(?:HTTP [1-5]\d\d|[A-Z][A-Z0-9_]{2,47}|timeout|blocked)$/;
+// Statuscode, ein Netzcode oder `timeout`/`blocked`/`redirect`, nie freier Text.
+const REMOTE_DETAIL = /^(?:HTTP [1-5]\d\d|[A-Z][A-Z0-9_]{2,47}|timeout|blocked|redirect)$/;
 
 /**
  * Die erlaubten Zahlen aus `params`, oder null, wenn eine fehlt oder keine ist.
@@ -868,7 +886,8 @@ export function errorSentenceWithDetail(err: unknown, frameKey: string, fallback
   // englischen Satz in `error`. Die Klasse kommt in den Rahmen; ohne sie sagt
   // ein `remote_*`-Grund seinen Satz, nie den englischen.
   const remote = typeof (err as ErrorLike | null | undefined)?.data?.detail === 'string' ? (err as { data: { detail: string } }).data.detail.trim() : '';
-  if (REMOTE_DETAIL.test(remote)) return t(frameKey, { error: remote });
+  // `redirect` allein sagt niemandem etwas: im Rahmen steht der ganze Satz.
+  if (REMOTE_DETAIL.test(remote)) return t(frameKey, { error: remote === 'redirect' ? t('settings.remoteErrorRedirect') : remote });
   // Without a class a case the app knows says its own sentence (#2622): the
   // server's `error` is a fixed English sentence there ("WebDAV upload
   // failed."), never something to frame. A case whose numbers are missing
