@@ -151,6 +151,130 @@ test('keine RESTRICT- oder NO-ACTION-Spalte ist privat', () => {
   }
 });
 
+/**
+ * Every column on `users(id)` that counts as a TRACE. A new column is red until
+ * it stands here or in PRIVATE_USER_COLUMNS: `user_availability.user_id` was in
+ * neither, and an account with nothing but a status could no longer be deleted
+ * (#3745). Kept as a list of names, one decision per line.
+ */
+const SHARED_USER_COLUMNS = new Set([
+  'api_tokens.created_by',
+  'birthdays.created_by',
+  'budget_accounts.created_by',
+  'budget_entries.created_by',
+  'budget_entries.owner_id',
+  'budget_entry_attachments.created_by',
+  'budget_entry_responsibles.user_id',
+  'budget_loan_payments.created_by',
+  'budget_loans.created_by',
+  'budget_loans.owner_id',
+  'budget_series_responsibles.user_id',
+  'budget_subscriptions.created_by',
+  'budget_subscriptions.owner_id',
+  'calendar_events.assigned_to',
+  'calendar_events.created_by',
+  'display_accounts.created_by',
+  'event_assignments.user_id',
+  'expense_activity.actor_id',
+  'expense_attachments.created_by',
+  'expense_comments.user_id',
+  'expense_group_members.invited_by',
+  'expense_groups.created_by',
+  'expense_ledger_entries.counterparty_id',
+  'expense_ledger_entries.created_by',
+  'expense_ledger_entries.user_id',
+  'expense_splits.user_id',
+  'expenses.created_by',
+  'expenses.payer_id',
+  'family_document_folders.created_by',
+  'family_documents.created_by',
+  'family_documents.subject_user_id',
+  'health_fasting_settings.safety_acknowledged_by',
+  'health_fasts.created_by',
+  'health_fasts.updated_by',
+  'health_nutrition_entries.created_by',
+  'health_prevention_records.created_by',
+  'housekeeping_decay_tasks.created_by',
+  'housekeeping_maintenance_log.created_by',
+  'housekeeping_supply_requests.created_by',
+  'housekeeping_work_sessions.created_by',
+  'ics_subscriptions.created_by',
+  'inventory_item_dates.created_by',
+  'inventory_item_documents.created_by',
+  'inventory_item_entries.created_by',
+  'inventory_item_service_log.created_by',
+  'inventory_items.created_by',
+  'invites.created_by',
+  'local_calendars.created_by',
+  'meal_recurrence_exceptions.created_by',
+  'meal_recurrence_templates.cook_user_id',
+  'meal_recurrence_templates.created_by',
+  'meals.cook_user_id',
+  'meals.created_by',
+  'note_categories.created_by',
+  'note_category_assignments.assigned_by',
+  'notes.created_by',
+  'outlook_accounts.owner_user_id',
+  'pantry_items.created_by',
+  'pantry_product_matches.confirmed_by',
+  'pantry_products.created_by',
+  'paperless_view_folders.created_by',
+  'quick_links.created_by',
+  'recipe_ingredient_pantry_matches.confirmed_by',
+  'recipe_provider_accounts.created_by',
+  'recipes.created_by',
+  'recurring_expenses.created_by',
+  'recurring_expenses.payer_id',
+  'reward_allowances.created_by',
+  'reward_catalog.created_by',
+  'reward_ledger.created_by',
+  'reward_ledger.user_id',
+  'reward_money_accounts.created_by',
+  'reward_redemptions.decided_by',
+  'reward_redemptions.requested_by',
+  'reward_redemptions.user_id',
+  'schedule_custom_fields.created_by',
+  'schedule_extra_shifts.created_by',
+  'schedule_shift_types.created_by',
+  'settlement_entries.from_user_id',
+  'settlement_entries.to_user_id',
+  'settlements.created_by',
+  'settlements.payee_id',
+  'settlements.payer_id',
+  'shopping_lists.created_by',
+  'shopping_stores.created_by',
+  'split_expense_guest_users.created_by',
+  'task_assignments.user_id',
+  'task_comments.user_id',
+  'task_completions.done_by_user_id',
+  'task_completions.user_id',
+  'task_documents.created_by',
+  'task_rotation_pool.user_id',
+  'tasks.assigned_to',
+  'tasks.created_by',
+  'tasks.rotation_last_user',
+  'waste_one_off_pickups.created_by',
+  'waste_schedules.created_by',
+  'waste_sources.created_by',
+  'waste_types.created_by',
+]);
+
+test('every column on users has a decision: private or a trace', () => {
+  const undecided = COLUMNS.filter((col) => !PRIVATE_USER_COLUMNS.has(col.key) && !SHARED_USER_COLUMNS.has(col.key))
+    .map((col) => `${col.key} (${col.onDelete})`);
+  assert.deepEqual(undecided, [],
+    'new column on users(id): data of the account alone goes into PRIVATE_USER_COLUMNS (server/services/user-removal.js), everything else into SHARED_USER_COLUMNS here');
+  assert.deepEqual([...SHARED_USER_COLUMNS].filter((key) => !KEYS.has(key)), [], 'entry without a column - remove it');
+  assert.deepEqual([...SHARED_USER_COLUMNS].filter((key) => PRIVATE_USER_COLUMNS.has(key)), [], 'a column is private or a trace, not both');
+});
+
+test('an account with only an availability status is deleted, the status goes with it', () => {
+  const id = addUser('Nur Status');
+  db.prepare("INSERT INTO user_availability (user_id, state, expires_at) VALUES (?, 'busy', '2999-01-01T00:00:00Z')").run(id);
+  assert.equal(removeUser(db, id).outcome, 'deleted');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM user_availability WHERE user_id = ?').get(id).n, 0);
+});
+
 test('was als geteilt gilt, obwohl es naheliegt, es privat zu nennen', () => {
   // Diese Abgrenzung ist eine Entscheidung, kein Versehen (#1381). Wer eine
   // davon nach PRIVATE_USER_COLUMNS verschiebt, loescht beim Entfernen eines

@@ -287,8 +287,6 @@ main#component-root.has-kitchen-tabs
       margin-right: calc(max(16px, 50% - 640px) * -1)
       margin-left: -2px
       padding-right: max(16px, 50% - 640px)
-      background-color: rgb(245, 243, 237)
-      box-shadow: rgb(245, 243, 237) -4px 0px 8px 4px
       flex-shrink: 0
       align-items: center
       user-select: none
@@ -519,6 +517,12 @@ main#component-root.has-kitchen-tabs
           display: none
           box-sizing: border-box
           user-select: none
+    div#recipes-cookable-filters.filter-chips.recipes-cookable-filters
+      display: none
+      box-sizing: border-box
+      padding-top: 8px
+      padding-right: max(16px, 50% - 640px)
+      padding-left: max(16px, 50% - 640px)
     div.split-view
       display: flex
       box-sizing: border-box

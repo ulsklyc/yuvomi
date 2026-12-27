@@ -23,6 +23,8 @@ function shellStub(name, register) {
 const STUBS = {
   '/sw-register.js': `
     export function clearApiCache() {}
+    export const UPDATE_RELOAD_DELAY_MS = 200;
+    export function onServiceWorkerUpdate() { return () => {}; }
   `,
   '/api.js': `
     // Tests, die eine REIHENFOLGE pruefen (die Antwort kommt NACH der
@@ -92,6 +94,7 @@ const STUBS = {
       syncAccount: async () => ({ data: null }),
       getStatus: async () => ({ data: [] }),
     };
+    export const isAbortError = (err) => err?.name === 'AbortError';
   `,
   '/i18n.js': `
     export const t = (key, values = {}) => {
@@ -100,7 +103,7 @@ const STUBS = {
       // Text; Platzhalter werden wie im Original eingesetzt, unbekannte bleiben.
       const dict = globalThis.__tDict;
       if (dict && Object.prototype.hasOwnProperty.call(dict, key)) {
-        return String(dict[key]).replace(/\{\{(\w+)\}\}/g, (m, name) => (values && name in values ? String(values[name]) : m));
+        return String(dict[key]).replace(/[{][{]([a-zA-Z0-9_]+)[}][}]/g, (m, name) => (values && name in values ? String(values[name]) : m));
       }
       if (!values || Object.keys(values).length === 0) return key;
       return key + JSON.stringify(values);
@@ -116,6 +119,7 @@ const STUBS = {
     // genau das pruefen (utils/money.ts und alles, was dessen Umschrift nutzt),
     // setzen globalThis.__formatLocale; ohne das bleibt es bei 'de' wie bisher.
     export const getFormatLocale = () => globalThis.__formatLocale ?? 'de';
+    export const getDateFormat = () => globalThis.__dateFormat ?? 'mdy';
     export const getNumberFormat = (options = {}) =>
       new Intl.NumberFormat(globalThis.__formatLocale ?? 'de', options);
     // Wert mit Einheit: das Wort aus der UI-Sprache (__locale), die Zahl aus der
@@ -227,6 +231,8 @@ const STUBS = {
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
     // globalThis.__lastInputKeyboard = true.
     export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
+    // Whether a form waits under a question; a suite sets globalThis.__modalParked = true.
+    export const isModalParked = () => globalThis.__modalParked === true;
     // Suiten, die pruefen wollen, OB und WANN ein Handler schliesst (das
     // Formular bleibt nach einem Abbrechen offen), setzen globalThis.__closeModal.
     // Liefert, was der Haken liefert: das Original sagt mit false, dass das
@@ -254,14 +260,6 @@ const STUBS = {
     // bekommt Titel und Optionen - dasselbe Muster wie __promptModal.
     export const selectModal = async (...args) => (
       typeof globalThis.__selectModal === 'function' ? globalThis.__selectModal(...args) : null
-    );
-    // Wer wissen will, OB ein Abschnitt aufgeklappt aufgeht, setzt
-    // globalThis.__advancedSection und bekommt Inhalt UND Optionen - die
-    // Entscheidung trifft der Aufrufer, und hier kaeme sie sonst nie an.
-    export const advancedSection = (inner = '', options = {}) => (
-      typeof globalThis.__advancedSection === 'function'
-        ? globalThis.__advancedSection(inner, options)
-        : String(inner)
     );
     export const wireBlurValidation = () => {};
     // Suiten, die pruefen wollen, WO ein Handler einen Fehler meldet (statt zu
@@ -297,12 +295,6 @@ const STUBS = {
     export const constraintErrors = (...args) => (
       typeof globalThis.__constraintErrors === 'function' ? globalThis.__constraintErrors(...args) : []
     );
-    export const mountFooter = () => null;
-    export const decorateFooterDelete = () => [];
-    // Wer sehen will, WOHIN ein Formular sich legt (R19, Bearbeiten in der
-    // Detailspalte), setzt globalThis.__dockNextModal.
-    export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
-    export const refreshDirtySnapshot = () => {};
     // Der Tausch selbst muss laufen, genau einmal und synchron. Wer die
     // Dirty-Basis dahinter messen will, haengt die ECHTE Funktion aus
     // components/modal.js an globalThis.__swapFieldsKeepingDirtyBase.
@@ -312,16 +304,12 @@ const STUBS = {
         : swap()
     );
     export const captureModalContext = () => globalThis.__modalContextId?.() ?? 'test-modal-context';
-    // Wie das Original: ein Platz in der Reihe der Oeffnungswuensche, und nur
-    // der neueste gilt (#1997, Codex an #2132). Der Kontext selbst bleibt der
-    // von captureModalContext().
-    let openIntent = 0;
-    export const captureOpenContext = () => ({ openContext: captureModalContext(), intent: ++openIntent });
-    // Der Oeffnungswunsch mit Signal (Phase 3, E4), aus denselben Zutaten wie
-    // captureOpenContext oben: er faellt bei einem neueren Wunsch und wenn
-    // __modalContextId wechselt (ein anderer Dialog, eine andere Seite) - beim
-    // Lesen, wie das Original Route und Seitenwurzel. Wer einen Abbruch selbst
+    // Der Oeffnungswunsch mit Signal (Phase 3, E4): ein Platz in der Reihe der
+    // Wuensche, nur der neueste gilt (#1997, Codex an #2132). Er faellt bei einem
+    // neueren Wunsch und wenn __modalContextId wechselt (ein anderer Dialog, eine
+    // andere Seite) - beim Lesen. Wer einen Abbruch selbst
     // ausloesen will, bekommt den Controller ueber globalThis.__modalWish.
+    let openIntent = 0;
     export const beginModalOpen = () => {
       const intent = ++openIntent;
       const openContext = captureModalContext();
@@ -336,17 +324,6 @@ const STUBS = {
         removeEventListener: (...args) => controller.signal.removeEventListener(...args),
       };
     };
-    export const isModalContextCurrent = (context) => {
-      if (context && typeof context === 'object' && 'openContext' in context) {
-        if (context.intent !== openIntent) return false;
-        context = context.openContext;
-      }
-      return globalThis.__modalContextId?.() === undefined
-        ? true
-        : globalThis.__modalContextId() === context;
-    };
-    // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
-    export const bindModalsToPage = () => {};
     // Ob der festgehaltene Dialog noch offen ist (#1997). Wer die spaete
     // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das
     // Original: hat __modalContextId inzwischen gewechselt (ein anderer Dialog
@@ -357,7 +334,6 @@ const STUBS = {
       return current === undefined || typeof context !== 'string' || current === context;
     };
     export const focusFirstField = () => null;
-    export const updateHeaderAction = () => null;
     export const validateAll = () => true;
     export const promptModal = async (...args) => globalThis.__promptModal?.(...args) ?? null;
     // Gibt eine FUNKTION zurueck wie das Original - der Aufrufer haelt sie als
@@ -379,7 +355,37 @@ const STUBS = {
     export const rememberFocus = () => null;
     export const restoreFocusAfterClose = () => {};
   `,
-  '/components/detail-view.ts': `
+  // The parts of the dialog that single callers import (phase 4, M3); the folder itself imports
+  // them relatively and keeps the originals.
+  '/components/modal/advanced-section.ts': `
+    // Wer wissen will, OB ein Abschnitt aufgeklappt aufgeht, setzt
+    // globalThis.__advancedSection und bekommt Inhalt UND Optionen - die
+    // Entscheidung trifft der Aufrufer, und hier kaeme sie sonst nie an.
+    export const advancedSection = (inner = '', options = {}) => (
+      typeof globalThis.__advancedSection === 'function'
+        ? globalThis.__advancedSection(inner, options)
+        : String(inner)
+    );
+  `,
+  '/components/modal/footer.ts': `
+    export const mountFooter = () => null;
+    export const decorateFooterDelete = () => [];
+    export const updateHeaderAction = () => null;
+  `,
+  '/components/modal/dock.ts': `
+    // Wer sehen will, WOHIN ein Formular sich legt (R19, Bearbeiten in der
+    // Detailspalte), setzt globalThis.__dockNextModal.
+    export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
+  `,
+  '/components/modal/dirty.ts': `
+    export const refreshDirtySnapshot = () => {};
+  `,
+  '/components/modal/lifecycle.ts': `
+    // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
+    export const bindModalsToPage = () => {};
+    export const leaveModalRoute = () => {};
+  `,
+  '/components/detail-view/index.ts': `
     // Tests, die pruefen wollen, WELCHE Bedienelemente ein Aufrufer anbietet -
     // die Statusknoepfe der Aufgaben-Leseansicht etwa -, setzen
     // globalThis.__openDetailView und bekommen die Optionen in die Hand,
@@ -422,7 +428,6 @@ const STUBS = {
       }
       return footer;
     };
-    export const detailRowEl = () => null;
     export const visibilityRow = () => ({ icon: 'users', label: '', value: '' });
     export const assignedRow = () => ({ icon: 'user', label: '', value: '' });
   `,

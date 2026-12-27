@@ -177,7 +177,7 @@ export const PEOPLE_FILTER_KEY   = 'yuvomi:calendar:people';
 // einzuschalten sein, wenn im geladenen Zeitraum kein Termin von ihr liegt. Genau
 // deshalb nicht geraeteweit wie die Ebenen: ein privates Abo sieht nur, wer es
 // angelegt hat, und ein geteilter Browser zeigte seinen Namen sonst dem naechsten
-// Konto (Codex-Review zu #1124). Schluessel siehe hiddenSourcesKey().
+// Konto (Codex-Review zu #1124). Schluessel siehe accountKey().
 export const HIDDEN_SOURCES_KEY  = 'yuvomi:calendar:sources-hidden';
 
 // Der Eintrag „Nicht zugewiesen" auf der Personenachse (#1064). Ein String,

@@ -21,6 +21,7 @@ import { isNavModuleReadOnly } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { optionalAttr } from './attrs.ts';
+import { conversionText } from '/utils/budget-conversion.ts';
 
 interface BudgetCategoryOption {
   key: string;
@@ -66,6 +67,8 @@ interface PlansCtx {
   expenseCategories: BudgetCategoryOption[];
   categoryColor?: (category: string) => string | null;
   categoryTexture?: (category: string) => string | null;
+  /** The days the answer covers (#2063). */
+  onPeriod?: (period: { from: string; to: string }) => void;
 }
 
 interface PlansView {
@@ -113,6 +116,7 @@ async function load(): Promise<void> {
     const res = await api.get(`/budget/plans?month=${view.month}${scope}`);
     view.data = res.data;
     view.error = false;
+    if (res.data?.period) view.ctx?.onPeriod?.(res.data.period);
   } catch (err) {
     console.error('[Budget] plans load error:', err);
     view.data = null;
@@ -162,6 +166,7 @@ function renderBody(body: HTMLElement): void {
       <p class="budget-plan__historic-note">
         <i data-lucide="info" class="icon-md" aria-hidden="true"></i>${t('budget.planHistoricNote')}
       </p>`}
+    ${d.conversion ? html`<p class="budget-conversion-note">${conversionText(d.conversion)}</p>` : nothing}
     ${/* DER PLAN BEGINNT MIT DEM PLAN (R21 S7, Critique a4). Ohne Sparziel
           stand mobil zuerst die Aufforderung, eines zu setzen - eine 117px-
           Karte vor dem ersten Kategorie-Budget. Ein gesetztes Ziel ist Zustand

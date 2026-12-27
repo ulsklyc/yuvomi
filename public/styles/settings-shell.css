@@ -398,35 +398,6 @@
 }
 
 /* --------------------------------------------------------
-   Die angesprungene Option (Suchtreffer, shell.js revealSettingsOption)
-
-   Der Traeger der Option leuchtet kurz im Akzent-Ton auf und blendet dann
-   aus: der Blick soll die Stelle finden, ohne dass sie danach anders aussieht
-   als ihre Nachbarn. Der Fokus liegt dabei schon im Bedienelement - die
-   Markierung ist fuer das Auge, der Fokus fuer Tastatur und Screenreader.
-   -------------------------------------------------------- */
-
-.settings-search-target {
-  border-radius: var(--radius-md);
-  background-color: color-mix(in srgb, var(--color-accent) var(--tint-state), transparent);
-  box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--color-accent) var(--tint-state), transparent);
-}
-
-.settings-search-target--fading {
-  background-color: transparent;
-  box-shadow: 0 0 0 var(--space-1) transparent;
-  transition:
-    background-color var(--transition-slow),
-    box-shadow var(--transition-slow);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .settings-search-target--fading {
-    transition: none;
-  }
-}
-
-/* --------------------------------------------------------
    Rueckweg im Blatt (mobil)
 
    Der Kopf traegt auf einem Blatt nur „< Einstellungen" und klebt - der
@@ -1056,8 +1027,8 @@
   display: none;
 }
 
-/* THE PRESS FEEDBACK COMES FROM THE SHARED ROWS (list-row.css, `:active`). It stands in `@layer legacy`
- * and beat the rules above there by its specificity; from `@layer pages` they would win, and a pressed
+/* THE PRESS FEEDBACK COMES FROM THE SHARED ROWS (list-row.css, `:active`). It stands in
+ * `@layer components`; the rules above win from `@layer pages`, and a pressed
  * row would show nothing. `revert-layer` gives it the ground and the pace of the older layer back. */
 .settings-shell__navigation-link:active,
 .settings-shell__navigation-link--active:active,
@@ -1067,3 +1038,39 @@
 }
 
 } /* @layer pages */
+
+@layer utilities {
+
+/* --------------------------------------------------------
+   Die angesprungene Option (Suchtreffer, shell.js revealSettingsOption)
+
+   Der Traeger der Option leuchtet kurz im Akzent-Ton auf und blendet dann
+   aus: der Blick soll die Stelle finden, ohne dass sie danach anders aussieht
+   als ihre Nachbarn. Der Fokus liegt dabei schon im Bedienelement - die
+   Markierung ist fuer das Auge, der Fokus fuer Tastatur und Screenreader.
+
+   IN `utilities`, the layer above the pages: the mark lands on whatever carries the option, a card, a
+   group or a row, and has to show on each of them, whatever ground and corner that one sets itself.
+   -------------------------------------------------------- */
+
+.settings-search-target {
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--color-accent) var(--tint-state), transparent);
+  box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--color-accent) var(--tint-state), transparent);
+}
+
+.settings-search-target--fading {
+  background-color: transparent;
+  box-shadow: 0 0 0 var(--space-1) transparent;
+  transition:
+    background-color var(--transition-slow),
+    box-shadow var(--transition-slow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-search-target--fading {
+    transition: none;
+  }
+}
+
+} /* @layer utilities */

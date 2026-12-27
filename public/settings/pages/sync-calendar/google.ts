@@ -9,14 +9,13 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { navigate } from '/shell/navigation.ts';
 import { confirmModal } from '/components/modal.js';
 import { settingSwitchRowTemplate } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { googleSetupGuide } from './google-setup.ts';
 import {
   askDeleteMirrored, buildCalendarAssigneeMenu, calendarNameId, calendarSwitched, colorDot, hintLine, isAdmin, mirroredCleanup, providerCard,
-  providerConnectionStatus, savesAtOnce, statusLine, syncButton, SYNC_CALENDAR_HREF, type ApiError, type User,
+  providerConnectionStatus, redrawSheet, savesAtOnce, statusLine, syncButton, type ApiError, type User,
 } from './common.ts';
 
 type GoogleStatus = {
@@ -147,7 +146,7 @@ function disconnectButton(status: GoogleStatus): Markup {
           : t('settings.disconnectedToast', { provider: 'Google Calendar' }),
         'default',
       );
-      navigate(SYNC_CALENDAR_HREF);
+      void redrawSheet();
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     }

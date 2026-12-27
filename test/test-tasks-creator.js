@@ -341,7 +341,7 @@ test('der Client-Filter vergleicht created_by, nicht den Namen', async () => {
 // gesetzt oder gemerkt wurde. Ohne sichtbare Ersteller-Gruppe gibt es keinen
 // "Alle"-Chip, also keinen Weg zurueck aus einem solchen Filter.
 
-const RECENT_KEY = 'yuvomi:recentTaskFilters';
+const RECENT_KEY = 'yuvomi:recentTaskFilters:801';
 const EMPTY_SET = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
 const ANNA = { id: 801, display_name: 'Anna', avatar_color: '#FF3B30' };
 const BEN  = { id: 802, display_name: 'Ben',  avatar_color: '#007AFF' };
@@ -465,7 +465,7 @@ test('ein gemerktes Set nennt auch einen deaktivierten Ersteller (Chip-Label aus
 // (creatorDetailRow). Ein Ein-Personen-Haushalt zeigt ihn nie.
 
 const { setHouseholdSize } = await import('../public/utils/household.ts');
-const { __test: taskDetail } = await import('../public/components/task-detail.ts');
+const { taskDetailInternals: taskDetail } = await import('./task-detail-internals.js');
 
 /** setHouseholdSize spiegelt an `document.documentElement` - mehr DOM braucht es nicht. */
 function householdOf(/** @type {number} */ size) {

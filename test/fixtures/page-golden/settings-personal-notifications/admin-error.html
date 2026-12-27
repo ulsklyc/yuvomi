@@ -441,21 +441,23 @@
                 <h2 class="settings-section__title">
                   Haushaltskanäle
                 </h2>
-                <p class="form-hint">
-                  Admins können Kanäle hinzufügen, die Erinnerungen zusätzlich zu Web Push erhalten.
-                </p>
-                <div class="settings-form-actions">
-                  <button class="btn btn--secondary" id="notification-channel-add" type="button">
-                    <i aria-hidden="true" data-lucide="plus">
-                    </i>
-                    <span>
-                      Kanal hinzufügen
-                    </span>
-                  </button>
+                <div class="settings-card settings-form">
+                  <p class="form-hint">
+                    Admins können Kanäle hinzufügen, die Erinnerungen zusätzlich zu Web Push erhalten.
+                  </p>
+                  <div class="settings-form-actions">
+                    <button class="btn btn--secondary" id="notification-channel-add" type="button">
+                      <i aria-hidden="true" data-lucide="plus">
+                      </i>
+                      <span>
+                        Kanal hinzufügen
+                      </span>
+                    </button>
+                  </div>
+                  <p aria-live="polite" class="form-hint" id="notification-channel-status" role="status">
+                    Benachrichtigungskanal konnte nicht aktualisiert werden.
+                  </p>
                 </div>
-                <p aria-live="polite" class="form-hint" id="notification-channel-status" role="status">
-                  Benachrichtigungskanal konnte nicht aktualisiert werden.
-                </p>
                 <div id="notification-channel-list">
                 </div>
               </section>

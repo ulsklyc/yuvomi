@@ -440,6 +440,8 @@ function taskCountdowns(d, { todayKey, graceDays, reader }) {
     SELECT t.id, t.title, t.due_date, t.is_recurring, t.recurrence_from_completion
     FROM tasks t
     WHERE t.countdown = 1
+      -- A routine does not count down (#1713); its switch stays stored.
+      AND t.is_routine = 0
       AND t.status != 'done'
       AND t.archived_at IS NULL
       AND t.due_date IS NOT NULL

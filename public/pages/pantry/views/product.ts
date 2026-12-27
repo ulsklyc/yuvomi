@@ -11,7 +11,7 @@ import { toggleRegion } from '/utils/collapse.ts';
 import { hasPantryMinimum } from '/utils/pantry-status.ts';
 import { pantryMod, state, expandedProducts, pendingDeletes } from '../state.ts';
 import { quantityText } from '../format.ts';
-import { productStock, productKeyOf, batchesByProduct, productTotal, productTotalText, productWhereText, productBadges } from '../products.ts';
+import { productStock, productKeyOf, batchesByProduct, productTotal, productTotalText, productWhereText, productBadges, mergeTargets } from '../products.ts';
 import { readOnly, announce } from '../common.ts';
 import { shortfallText } from '../to-shopping.ts';
 import { whereMarkup, badgesMarkup, deleteReveal, acknowledgeQuantity, rowEl, rowMarkup, cartMarkup } from './row.ts';
@@ -65,7 +65,9 @@ export function productMarkup(product: PantryProductEntry): Markup {
   // The cart of the product, beside the toggle and not in it: a button inside
   // a button is no button. The slot is there when the shopping list may be
   // written, so the row keeps its width when the cart comes and goes.
-  const actions = mayTransferPantryToShopping() ? productCartActions(product) : nothing;
+  // Beside it, for a product that may be written, the more button with its
+  // edit, merge and delete (#1448, step 5).
+  const actions = productCartActions(product, { cart: mayTransferPantryToShopping() });
 
   return html`<li class="pantry-product" data-product-key="${product.key}"><div class="list-row pantry-product__row"><button type="button" class="list-row__main list-row__main--interactive pantry-product__toggle" data-action="toggle-product" aria-expanded="${open ? 'true' : 'false'}" aria-controls="${regionId}">${text}<i data-lucide="chevron-down" class="icon-sm list-group__chevron${open ? '' : ' list-group__chevron--collapsed'}" aria-hidden="true"></i></button>${actions}</div><ul class="pantry-batches" id="${regionId}" ?hidden=${!open}>${product.batches.map((batch) => rowMarkup(batch, { batch: true, byDate: places === 1, total }))}</ul></li>`;
 }
@@ -76,12 +78,10 @@ export function productMarkup(product: PantryProductEntry): Markup {
  * It is out of stock, with the badge and the cart that hands it to Shopping
  * with the shortfall, only when it has a minimum (#2118, point 3): without
  * one it tells nobody that something is missing, so it is listed plainly.
- * Nothing to step and nothing to edit yet (editing a product is step 5).
+ * Nothing to step; its more button edits, merges or deletes it (productMenu).
  *
- * It can be deleted (brought forward from step 5, only while it has no batch):
- * the same swipe to the row end as a batch on touch, and, since it has no
- * dialog whose footer would be the fixed place, the row's more button with
- * "Delete" (component canon: destructive actions sit behind it). Both with
+ * It can be deleted (brought forward from step 5): the same swipe to the row
+ * end as a batch on touch, and "Delete" in the row's more button. Both with
  * the undo toast of a batch (removeProduct).
  */
 export function emptyProductMarkup(product: PantryProductEntry): Markup {
@@ -106,23 +106,45 @@ export function emptyProductMarkup(product: PantryProductEntry): Markup {
 
   // Der Warenkorb schreibt in den EINKAUF: gefragt wird dessen Recht (#1265).
   const cartAllowed = product.id != null && mayTransferPantryToShopping();
-  const menu = deletable ? foreign(rowMenuHtml({
-    id: `pantry-product-menu-${product.id}`,
-    label: t('common.moreActionsNamed', { name: product.name }),
-    items: [{ action: 'delete-product', id: product.id, icon: 'trash-2', label: t('common.delete'), danger: true }],
-  })) : nothing;
-  const actions = cartAllowed || deletable ? productCartActions(product, { cart: cartAllowed, menu }) : nothing;
+  const actions = productCartActions(product, { cart: cartAllowed });
 
   return html`<li class="${stage}" data-product-key="${product.key}" data-swipe-id=${swipeId}>${deletable ? deleteReveal() : nothing}<div class="${rowClass}">${main}${actions}</div></li>`;
 }
 
 /**
- * The actions zone of a product row: the cart slot, with the cart when the
- * product is low or out. The cart hands the PRODUCT over (`pantry_product_id`)
- * with its shortfall over all batches. `cart: false` keeps the slot empty (no
- * right to write Shopping), for a row that still needs the zone for its menu.
+ * The more button of a product row (#1448, step 5): edit the product, merge
+ * it into another one in the same unit (only when there is one), delete it.
+ * Destructive actions sit behind the more button (component canon), and a
+ * product row has no dialog whose footer would be their fixed place. None
+ * without the right to write the pantry, and none for a batch without a
+ * product (an older version wrote it; the next start adopts it).
  */
-function productCartActions(product: PantryProductItem, { cart: withCart = true, menu = nothing }: { cart?: boolean; menu?: unknown } = {}): Markup {
+function productMenu(product: PantryProductItem): unknown {
+  if (readOnly() || product.id == null) return nothing;
+  const known = state.products.find((p) => p.id === product.id);
+  const merge = known != null && mergeTargets(known).length > 0;
+  return foreign(rowMenuHtml({
+    id: `pantry-product-menu-${product.id}`,
+    label: t('common.moreActionsNamed', { name: product.name }),
+    items: [
+      { action: 'edit-product', id: product.id, icon: 'pencil', label: t('pantry.editProduct') },
+      merge && { action: 'merge-product', id: product.id, icon: 'merge', label: t('pantry.mergeProduct') },
+      { action: 'delete-product', id: product.id, icon: 'trash-2', label: t('common.delete'), danger: true },
+    ],
+  }));
+}
+
+/**
+ * The actions zone of a product row: the cart slot, with the cart when the
+ * product is low or out, and the more button (productMenu). The cart hands
+ * the PRODUCT over (`pantry_product_id`) with its shortfall over all batches.
+ * `cart: false` keeps the slot empty (no right to write Shopping), so the row
+ * keeps its width when the cart comes and goes. Nothing at all when neither
+ * may be there.
+ */
+function productCartActions(product: PantryProductItem, { cart: withCart = true }: { cart?: boolean } = {}): Markup | typeof nothing {
+  const menu = productMenu(product);
+  if (!withCart && menu === nothing) return nothing;
   const cart = withCart && product.id != null && (product.stock.out || product.stock.low)
     ? cartMarkup(product, product.name, product.id) : nothing;
   return html`<div class="list-row__actions pantry-product__actions"><div class="pantry-row__cart-slot">${cart}</div>${menu}</div>`;
@@ -189,7 +211,9 @@ export function refreshProductTotals(item: PantryItem, { speak = true }: { speak
   const entry = productEntryOf(key);
   for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__badges`)) draw(el, html`${badgesMarkup(productBadges(batches, entry?.stock))}`);
   if (entry) {
-    for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__actions`)) el.replaceWith(...elementsOf(productCartActions(entry)));
+    for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__actions`)) {
+      el.replaceWith(...elementsOf(productCartActions(entry, { cart: mayTransferPantryToShopping() })));
+    }
   }
   for (const el of pantryMod._container.querySelectorAll(`.pantry-row[data-product-key="${key}"] .pantry-row__total`)) {
     // Its separator only where a part stands before it: as the first part the

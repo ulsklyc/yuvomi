@@ -713,6 +713,7 @@ main#component-root
                   display: contents
                   box-sizing: border-box
                   overflow-wrap: anywhere
+                  hyphens: auto
                   h4.split-section-title.u-section-title
                     box-sizing: border-box
                     min-height: auto
@@ -764,6 +765,7 @@ main#component-root
                   font-weight: 600
                   line-height: 26px
                   overflow-wrap: anywhere
+                  hyphens: auto
                 button#split-category-filter.btn.btn--icon.btn--secondary.page-filter-btn.split-category-filter
                   display: flex
                   position: relative
@@ -801,6 +803,7 @@ main#component-root
                   text-align: center
                   white-space: nowrap
                   overflow-wrap: anywhere
+                  hyphens: auto
                   cursor: pointer
                   i.icon-md
                     display: block
@@ -991,6 +994,7 @@ main#component-root
                   display: contents
                   box-sizing: border-box
                   overflow-wrap: anywhere
+                  hyphens: auto
                   h4.split-section-title.u-section-title
                     box-sizing: border-box
                     min-height: auto
@@ -1157,6 +1161,7 @@ main#component-root
                   font-weight: 600
                   line-height: 26px
                   overflow-wrap: anywhere
+                  hyphens: auto
               div.row-carrier
                 box-sizing: border-box
                 max-width: 100%
@@ -1289,6 +1294,7 @@ main#component-root
                   font-weight: 600
                   line-height: 26px
                   overflow-wrap: anywhere
+                  hyphens: auto
               div#split-recurring-list
                 box-sizing: border-box
                 div.row-carrier
@@ -1421,6 +1427,7 @@ main#component-root
                   font-weight: 600
                   line-height: 26px
                   overflow-wrap: anywhere
+                  hyphens: auto
               div.split-activity
                 box-sizing: border-box
                 div.row-carrier.split-activity-list
