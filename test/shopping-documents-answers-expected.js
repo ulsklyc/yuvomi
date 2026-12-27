@@ -241,7 +241,7 @@ export const EXPECTED = {
   "send missing": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/userId","rule":"required"}]}},
   "send list gone": {"status":404,"body":{"error":"List not found.","code":404,"reason":"shopping_list_not_found"}},
   "send unconfigured": {"status":422,"body":{"error":"Email is not configured. Set up SMTP in Settings first.","code":422,"reason":"smtp_unconfigured"}},
-  "imp meal preview": {"status":200,"body":{"data":{"transferred":2,"added":2,"updated":0,"skipped":0,"meals":1,"preview":true}}},
+  "imp meal preview": {"status":200,"body":{"data":{"transferred":2,"added":2,"updated":0,"skipped":0,"meals":1,"preview":true,"items":[{"name":"Nudeln","quantity":"500 g","outcome":"added"},{"name":"Tomaten","quantity":"4","outcome":"added"}]}}},
   "imp meal": {"status":200,"body":{"data":{"transferred":2,"meals":1,"added_ids":[20,21],"updated":0,"updated_items":[],"skipped":0,"ingredient_ids":[1,2],"added":2}}},
   "imp meal again": {"status":200,"body":{"data":{"transferred":0,"added":0,"updated":0,"updated_items":[],"skipped":0,"meals":0,"added_ids":[],"ingredient_ids":[]}}},
   "imp meal nothing": {"status":200,"body":{"data":{"transferred":0,"added":0,"updated":0,"updated_items":[],"skipped":0,"meals":0,"added_ids":[],"ingredient_ids":[]}}},

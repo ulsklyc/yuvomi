@@ -181,6 +181,65 @@ test('Import aus dem Essensplan: ein Menueeintrag, Von heute bis heute+6, die Vo
   });
 });
 
+test('#3792: Zutaten abwaehlen - der Import laesst sie weg, die Vorschau zaehlt mit, ein neuer Zeitraum vergisst es nicht', async () => {
+  const items = [
+    { name: 'Kartoffeln', quantity: '800 g', outcome: 'added' },
+    { name: '<b>Salz</b>', quantity: null, outcome: 'updated' },
+    { name: 'Brot', quantity: null, outcome: 'skipped' },
+  ];
+  /** @param {string} m @param {string} path @param {any} body */
+  const write = (m, path, body) => {
+    if (!path.endsWith('/import-meal-plan')) return { data: {} };
+    const left = items.filter((item) => !(body.exclude ?? []).includes(item.name));
+    const n = (/** @type {string} */ outcome) => left.filter((item) => item.outcome === outcome).length;
+    const counts = { transferred: left.length, added: n('added'), updated: n('updated'), skipped: n('skipped'), meals: 1 };
+    return { data: body.preview ? { ...counts, preview: true, items } : { ...counts, added_ids: [], updated_items: [], ingredient_ids: [] } };
+  };
+  await withShopping({ items: [BROT], write }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="import-meals"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    const boxes = () => /** @type {any[]} */ ([...panel.querySelectorAll('#shopping-import-items input[type="checkbox"]')]);
+    const text = () => String(panel.querySelector('#shopping-import-preview')?.textContent);
+    const toggle = async (/** @type {any} */ box, /** @type {boolean} */ on) => {
+      box.checked = on;
+      box.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+      await page.quiet();
+    };
+    assert.deepEqual(boxes().map((box) => box.checked), [true, true], 'was schon auf der Liste steht, ist keine Wahl');
+    assert.match(String(panel.querySelector('#shopping-import-items')?.textContent), /Kartoffeln\s*800 g/);
+    assert.equal(panel.querySelector('#shopping-import-items b'), null, 'ein Name ist Text');
+
+    await toggle(boxes()[0], false);
+    assert.match(text(), /importMealsPreviewUpdated/);
+    assert.doesNotMatch(text(), /importMealsPreview\{/, 'die abgewaehlte Zutat zaehlt nicht mehr mit');
+
+    const from = /** @type {any} */ (panel.querySelector('#shopping-import-from'));
+    // Der andere Zeitraum nennt dieselbe Zutat in anderer Schreibweise.
+    items[0].name = 'kartoffeln';
+    from.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change'));
+    await page.quiet();
+    assert.deepEqual(boxes().map((box) => box.checked), [false, true]);
+    items[0].name = 'Kartoffeln';
+
+    await toggle(boxes()[1], false);
+    const posts = () => sent(page.bodies, 'POST', '/shopping/1/import-meal-plan');
+    const before = posts().length;
+    const submit = async () => {
+      panel.querySelector('#shopping-import-meals-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+      await page.quiet();
+    };
+    await submit();
+    assert.match(text(), /importMealsNoneChosen/);
+    assert.equal(posts().length, before, 'nichts gewaehlt: es wird nichts geschickt');
+
+    await toggle(boxes()[1], true);
+    await submit();
+    assert.deepEqual(posts().filter((/** @type {any} */ body) => !body.preview).map((/** @type {any} */ body) => body.exclude), [['Kartoffeln']]);
+  });
+});
+
 test('Abhaken zeichnet nur die eigene Zeile: die Nachbarzeile bleibt derselbe Knoten (#276)', async () => {
   await withShopping({ items: [BROT, MILCH], write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, ...(/** @type {any} */ (body)) } } : { data: {} }) }, async (page) => {
     const list = /** @type {any} */ (page.container.querySelector('#items-list'));
