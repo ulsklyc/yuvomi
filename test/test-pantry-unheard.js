@@ -14,6 +14,8 @@ import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBe
 
 const WQ = /** @type {any} */ (await import('../public/pages/pantry/write-queue.ts'));
 
+const { pantryMod } = /** @type {any} */ (await import('../public/pages/pantry/state.ts'));
+
 const msgs = (/** @type {any} */ page) => page.toasts.map((/** @type {any} */ toast) => toast.msg);
 const STEP_DROPPED = 'pantry.stepDropped{"name":"Butter"}';
 /** The entries of this page that fell and were not heard yet. */
@@ -831,5 +833,134 @@ test('#3729: when a resend fails without landing, the notice is decided after it
   } finally {
     fire('pageshow');
     cleanup();
+  }
+});
+
+test('#3812: once the PATCH has its receipt, the end of its resend leaves a newer tap alone', async () => {
+  // An HTTP 500, a lost connection, and an answer whose body broke off.
+  for (const end of /** @type {(number | null)[]} */ ([500, 0, null])) {
+    try {
+      const { page, server, first } = await sentBeforePagehide();
+      const resend = gate();
+      const patch = G.__apiStub.patch;
+      G.__apiStub.patch = async () => {
+        G.__apiStub.patch = patch;
+        await resend.promise;
+        if (end === null) return null;
+        throw Object.assign(new Error('no receipt'), { status: end, data: {} });
+      };
+      fire('pagehide');
+      await drain();
+      first.release();
+      await until(() => server.quantity === 150 && parked().length === 0, `${end}: the receipt to be read`);
+      fire('pageshow');
+      P.adjustQuantity(butter(), -1, page.row);
+      await drain();
+      assert.equal(P.intents.size, 1, `${end}: the second step waits behind the resend`);
+      page.toasts.length = 0;
+      resend.release();
+      await until(() => P.intents.size === 0, `${end}: the second step to settle`);
+      await drain();
+      assert.deepEqual(server.log, ['patch 150', 'patch 50'], String(end));
+      assert.deepEqual(msgs(page), [], String(end));
+      assert.deepEqual(parked(), [], String(end));
+    } finally {
+      fire('pageshow');
+      cleanup();
+    }
+  }
+});
+
+/**
+ * The pantry is left for another page while a step is held in transit; the step is given up there,
+ * and the read after it shows the old stock. `back` is the next visit.
+ */
+async function givenUpUnseen(/** @type {number} */ lateMs) {
+  pantryMod.LATE_LANDING_MS_OVERRIDE = lateMs;
+  WQ.setWriteTimeoutMsForTest(30);
+  const { page, server, first } = await sentBeforePagehide();
+  const comeBack = leavePantry(page);
+  await until(() => unheard().length === 1 && server.reads.length >= 1 && server.open === 1, 'the step to be given up unseen');
+  await drain();
+  assert.equal(server.quantity, 250);
+  assert.deepEqual(msgs(page), []);
+  const back = async () => {
+    comeBack();
+    await P.loadPantry();
+    P.replayParkedSteps();
+    await drain();
+  };
+  return { page, server, first, back };
+}
+const lateEnd = () => {
+  WQ.setWriteTimeoutMsForTest(null);
+  cleanup();
+  pantryMod.LATE_LANDING_MS_OVERRIDE = null;
+};
+
+test('#3812: a step booked only after the read that followed its timeout is not told as dropped', async () => {
+  try {
+    const { page, server, first, back } = await givenUpUnseen(1000);
+    first.release();
+    await until(() => server.quantity === 150, 'the step to land late');
+    await back();
+    assert.deepEqual(msgs(page), []);
+    assert.deepEqual(parked(), []);
+  } finally { lateEnd(); }
+});
+
+test('#3812: a late landing is looked for once more, then a take of the same amount does not pass for the step', async () => {
+  for (const offline of [false, true]) {
+    try {
+      const { page, server, back } = await givenUpUnseen(40);
+      assert.deepEqual(sentOf(), [[150, 1]], 'the first read decides nothing for good');
+      server.offline = offline;
+      await until(() => parked()[0]?.sent === undefined, `offline ${offline}: the second look`);
+      await drain();
+      server.offline = false;
+      // A recipe takes 100 outside the pantry.
+      server.quantity = 150;
+      server.version = 2;
+      await back();
+      assert.deepEqual(msgs(page), [DROPPED]);
+      assert.deepEqual(parked(), []);
+    } finally { lateEnd(); }
+  }
+});
+
+test('#3812: a take of this page decides a step given up before it, also while that may still land', async () => {
+  try {
+    const { page, server, back } = await givenUpUnseen(1000);
+    takeDialog(page, '100')();
+    await until(() => server.quantity === 150, 'the take to be booked');
+    await drain();
+    page.toasts.length = 0;
+    await back();
+    assert.deepEqual(told(page), [DROPPED]);
+    assert.deepEqual(parked(), []);
+  } finally { lateEnd(); }
+});
+
+test('#3812: a step the server clearly refused keeps no amount a later booking could match', async () => {
+  for (const status of [400, 403, 429]) {
+    try {
+      const { page, server, transit } = await sentOnPagehideEvent();
+      assert.deepEqual(sentOf(), [[150, 1]]);
+      server.refuse.patch = status;
+      transit.release();
+      await until(() => unheard().length === 1, `${status}: the step to fall unseen`);
+      await drain();
+      page.toasts.length = 0;
+      // A recipe takes just that amount.
+      server.quantity = 150;
+      server.version = 2;
+      fire('pageshow');
+      await until(() => parked().length === 0, `${status}: the notice to be decided`);
+      await drain();
+      assert.deepEqual(told(page), [DROPPED], String(status));
+    } finally {
+      fire('pageshow');
+      cleanup();
+    }
   }
 });

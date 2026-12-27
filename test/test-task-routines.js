@@ -177,6 +177,41 @@ test('a missed turn moves on without a row or a history entry, reminders and che
   assert.equal(moveRoutinesOn(db, day()), 0, 'a second look changes nothing');
 });
 
+test('the reminder of a checklist item moves on with its turn, by the rules of the routine (#3813)', async () => {
+  const id = await routine('Water plants', 'FREQ=DAILY', 1);
+  const remind = (/** @type {number} */ task, /** @type {string} */ at, /** @type {string | null} */ pushed) => Number(db.prepare(
+    "INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, pushed_at, dismissed) VALUES ('task', ?, ?, ?, ?, ?)",
+  ).run(task, at, ALICE, pushed, pushed ? 1 : 0).lastInsertRowid);
+  const item = async (/** @type {string} */ title) => (await call('POST', '/tasks', { title, parent_task_id: id, due_date: day(-1) })).data.id;
+  const [rang, waits, early] = [await item('Balcony'), await item('Kitchen'), await item('Cellar')];
+  const reminders = [
+    remind(rang, `${day(-1)}T08:00:00`, `${day(-1)}T08:00:00Z`),
+    remind(waits, `${day(-1)}T20:00:00`, null),
+    remind(early, `${day(-2)}T08:00:00`, `${day(-2)}T08:00:00Z`),
+  ];
+  assert.equal(moveRoutinesOn(db, day(), new Date(`${day()}T06:00:00Z`)), 1);
+  const read = (/** @type {number} */ reminder) => {
+    const r = db.prepare('SELECT * FROM reminders WHERE id = ?').get(reminder);
+    return [r.remind_at, r.pushed_at !== null, r.dismissed];
+  };
+  assert.equal(row(rang).due_date, day());
+  assert.deepEqual(read(reminders[0]), [`${day()}T08:00:00`, false, 0], 'one that rang rings on the new turn');
+  assert.deepEqual(read(reminders[1]), [`${day()}T20:00:00`, false, 0], 'one still to come has the new day');
+  assert.deepEqual(read(reminders[2]), [`${day(-1)}T08:00:00`, true, 1], 'one over before today moves along silently');
+
+  // Just due and not sent yet: the turn waits for it, as for a reminder of the routine.
+  db.prepare('UPDATE reminders SET remind_at = ? WHERE id = ?').run(`${day()}T23:59:59`, reminders[1]);
+  // Other cases leave routines behind, so this one is read, not the number that moved.
+  moveRoutinesOn(db, day(1), new Date(`${day(1)}T00:00:01Z`));
+  assert.equal(row(id).due_date, day(), 'not before it rang');
+  db.prepare('UPDATE reminders SET pushed_at = ? WHERE id = ?').run(`${day(1)}T00:00:02Z`, reminders[1]);
+  moveRoutinesOn(db, day(1), new Date(`${day(1)}T00:00:03Z`));
+  assert.equal(row(id).due_date, day(1));
+  assert.deepEqual(read(reminders[1]), [`${day(1)}T23:59:59`, false, 0]);
+  db.prepare('DELETE FROM reminders').run();
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+});
+
 test('a turn somebody had started and not finished starts over as open', async () => {
   const id = await routine('Vacuum', 'FREQ=DAILY', 1);
   db.prepare("UPDATE tasks SET status = 'in_progress' WHERE id = ?").run(id);
@@ -612,6 +647,11 @@ describe('moving on, saving and reminders', () => {
     assert.equal(offered('FREQ=WEEKLY'), '15m 1d 2d');
     assert.equal(offered('FREQ=WEEKLY;BYDAY=MO,TU'), '15m 1d 2d', 'Monday can still ring on Sunday');
     assert.equal(offered('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU'), '15m');
+    // The longest gap between two chosen days counts, also across the weekend (#3813).
+    assert.equal(offered('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA'), '15m 1d', 'Saturday to Monday is two days');
+    assert.equal(offered('FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR'), '15m 1d 2d', 'Friday to Monday is three');
+    assert.equal(offered('FREQ=WEEKLY;BYDAY=SU,WE'), '15m 1d 2d');
+    assert.equal(offered('FREQ=WEEKLY;BYDAY=TH'), '15m 1d 2d', 'one day: a week');
     for (const rule of [null, 'FREQ=MONTHLY', 'FREQ=WEEKLY;INTERVAL=2']) assert.equal(offered(rule), '15m 1d 2d 1w 2w');
   });
 });

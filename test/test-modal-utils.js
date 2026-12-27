@@ -2015,6 +2015,19 @@ test('A2 P1-2: in jedem Dialogfuss steht Loeschen am Anfang, Abbrechen und Prima
   assert.ok(globalRule, 'die eine Regel in layout.css fehlt - jeder neue Fuss muesste wieder selbst schieben');
 });
 
+// S-14: ein verstecktes Feld, das ein Segment beschreibt, ist nichts Getipptes. Der Wechsel der Art im
+// Schichtplan (test-schedule-dialogs.js) baut auf diese Regel des Modals.
+test('S-14: data-dirty-ignore nimmt ein Feld aus dem Schnappschuss, jede Art von Feld', async () => {
+  const { parseHtml } = await import('./css-cascade.js');
+  const { serializeForm } = modalInternals;
+  const form = /** @type {any} */ (parseHtml('<input name="mode" value="a" data-dirty-ignore><select name="s" data-dirty-ignore></select><textarea name="n" data-dirty-ignore></textarea><input name="title" value="x">'));
+  assert.equal(serializeForm(form), 'title=x');
+  form.querySelector('[name="mode"]').value = 'b';
+  assert.equal(serializeForm(form), 'title=x', 'ein Segmentwechsel ist keine Aenderung');
+  form.querySelector('[name="title"]').value = 'y';
+  assert.equal(serializeForm(form), 'title=y');
+});
+
 // --------------------------------------------------------
 // #1775: der Verwerfen-Schutz liest Haken mit
 // --------------------------------------------------------

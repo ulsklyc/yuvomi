@@ -4,14 +4,18 @@
  * urgency read the same rule the same way.
  */
 
-function parts(rule: string): { freq: string; interval: number; days: number } {
+const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+function parts(rule: string): { freq: string; interval: number; days: number; weekdays: number[] } {
   const map = new Map(String(rule).replace(/^RRULE:/i, '').split(';')
     .map((segment) => segment.split('=') as [string, string])
     .map(([key, value]) => [key.toUpperCase(), String(value ?? '').toUpperCase()]));
+  const byDay = (map.get('BYDAY') ?? '').split(',').filter(Boolean);
   return {
     freq: map.get('FREQ') ?? '',
     interval: Math.max(1, Number.parseInt(map.get('INTERVAL') ?? '1', 10) || 1),
-    days: (map.get('BYDAY') ?? '').split(',').filter(Boolean).length,
+    days: byDay.length,
+    weekdays: WEEKDAYS.flatMap((name, i) => (byDay.some((day) => day.endsWith(name)) ? [i] : [])),
   };
 }
 
@@ -32,9 +36,12 @@ export function routinePeriodDays(rule: string): number {
  */
 export function routineLeadLimitDays(rule: string): number {
   if (!routineMovesOn(rule)) return Infinity;
-  const { freq, interval, days } = parts(rule);
-  if (days === 7) return 1;
-  return freq === 'DAILY' && !days ? interval : 7;
+  const { freq, interval, days, weekdays } = parts(rule);
+  if (freq === 'DAILY' && !days) return interval;
+  // With several weekdays the longest gap between two of them, the one across the
+  // end of the week included (#3813).
+  if (weekdays.length < 2 || interval > 1) return 7;
+  return Math.max(...weekdays.map((day, i) => (weekdays[i + 1] ?? weekdays[0]! + 7) - day));
 }
 
 /**

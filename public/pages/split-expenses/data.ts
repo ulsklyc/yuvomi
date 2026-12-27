@@ -101,9 +101,13 @@ export async function loadGroups() {
   }
 }
 
-/** Puts the page on a group of its list, with that group's members; false if the list does not have it. */
+/**
+ * Puts the page on a group of its list, with that group's members; false if the list does not have it.
+ * A load still running for the group before writes nothing here any more (#3803); the caller loads the new one.
+ */
 export function showGroup(groupId: number, members: SplitMember[]): boolean {
   if (!state.groups.some((g) => g.id === groupId)) return false;
+  if (state.activeGroupId !== groupId) splitState._activityGeneration += 1;
   state.activeGroupId = groupId;
   state.groupMembers = members;
   return true;

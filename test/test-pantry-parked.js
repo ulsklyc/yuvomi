@@ -44,7 +44,8 @@ test('#3719: a step sent only as the page went, failed before it is back: the no
       await until(quiet(server), 'the step to fail');
       await drain();
       assert.deepEqual(parked().map((/** @type {any} */ e) => [e.notice, e.fell]), [[true, true]], `${status}: the fallen notice stays`);
-      assert.deepEqual(parked().map((/** @type {any} */ e) => e.sent), [status === 0 || status === 500 ? undefined : 150], `${status}`);
+      assert.deepEqual(parked().map((/** @type {any} */ e) => e.sent), [status === 0 ? 150 : undefined],
+        `${status}: only what no answer came for may still land (#3812)`);
     } finally {
       fire('pageshow');
       cleanup();
