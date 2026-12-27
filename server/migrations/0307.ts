@@ -1,5 +1,5 @@
 export default {
-  version: 306,
+  version: 307,
   description: 'birthdays: add kind column for anniversaries, memorial days and other yearly days (#3789)',
   // Every existing row becomes 'birthday' unchanged. Contact uniqueness is
   // narrowed to kind = 'birthday' so a contact can keep one birthday and also

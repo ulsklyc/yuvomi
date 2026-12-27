@@ -3270,7 +3270,7 @@ sabre/vobject does. The separate birthday feed is unchanged: it never carried a 
 | Column | Type | Constraint |
 |--------|------|-----------|
 | name | TEXT | NOT NULL |
-| kind | TEXT | NOT NULL, default `'birthday'` (migration v306, #3789) - `CHECK(kind IN ('birthday', 'anniversary', 'memorial', 'other'))`; non-birthday kinds count years when the year is known, send no congratulations, do not accept `name_day`, do not follow a contact's birth date, and may share a `contact_id` |
+| kind | TEXT | NOT NULL, default `'birthday'` (migration v307, #3789) - `CHECK(kind IN ('birthday', 'anniversary', 'memorial', 'other'))`; non-birthday kinds count years when the year is known, send no congratulations, do not accept `name_day`, do not follow a contact's birth date, and may share a `contact_id` |
 | birth_date | TEXT | DATE (YYYY-MM-DD), NOT NULL |
 | year_unknown | INTEGER | 0/1, NOT NULL default 0 (migration v254, #2095) - the year of birth is unknown; `birth_date` then carries the placeholder year 2000 |
 | name_day | TEXT | Month and day (`MM-DD`), nullable |
@@ -3279,7 +3279,7 @@ sabre/vobject does. The separate birthday feed is unchanged: it never carried a 
 | calendar_event_id | INTEGER | FK → calendar_events (SET NULL on delete), nullable |
 | name_day_calendar_event_id | INTEGER | FK → calendar_events (SET NULL on delete), nullable |
 | family_user_id | INTEGER | FK → Users (CASCADE delete), UNIQUE (one linked user per birthday), nullable |
-| contact_id | INTEGER | FK → Contacts (SET NULL on delete), UNIQUE partial for `kind = 'birthday'` (migration v306, #3789); set when imported from a contact or linked in the birthday dialog (R22), nullable |
+| contact_id | INTEGER | FK → Contacts (SET NULL on delete), UNIQUE partial for `kind = 'birthday'` (migration v307, #3789); set when imported from a contact or linked in the birthday dialog (R22), nullable |
 | date_follows_contact | INTEGER | 0/1, NOT NULL default 0 (migration v298, #2124) - the date is taken over from `contact_id`; set by the import, cleared when date or link is changed in Birthdays or a CardDAV adoption replaces the contact's date with a different one. Counts only together with `contact_id`: answers carry 0 without one |
 | created_by | INTEGER | FK → Users (CASCADE delete), NOT NULL |
 | reminder_offset | TEXT | Minutes before 12:00 on the birthday in the household time zone, as text ("1440" = 1 day before), or "custom"; "" = no reminder and no calendar event; NULL = on the day itself. The editor creates birthdays with "1440"; the import from Contacts, a household member's birthday, a split-expense guest and POST without the field store NULL. POST/PUT accept whole minutes from 0 to 10069920 (999 weeks); on PUT, a value equal to the stored one passes unchanged, so rows written before the check (older editors offered "15", "60", "20160"; the API took anything) stay editable |

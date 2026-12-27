@@ -2717,7 +2717,7 @@ describe('Contacts API - Multi-Value Fields', () => {
         family_user_id INTEGER,
         contact_id   INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
         date_follows_contact INTEGER NOT NULL DEFAULT 0, -- Migration 298 (#2124)
-        kind         TEXT NOT NULL DEFAULT 'birthday' CHECK (kind IN ('birthday', 'anniversary', 'memorial', 'other')) -- Migration 306 (#3789)
+        kind         TEXT NOT NULL DEFAULT 'birthday' CHECK (kind IN ('birthday', 'anniversary', 'memorial', 'other')) -- Migration 307 (#3789)
       );
       CREATE UNIQUE INDEX idx_birthdays_contact_id ON birthdays(contact_id) WHERE contact_id IS NOT NULL AND kind = 'birthday';
     `);

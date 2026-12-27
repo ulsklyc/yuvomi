@@ -1,7 +1,7 @@
 /**
  * Test: Anniversaries and other yearly days in Birthdays (#3789)
  * Covers:
- * - Migration 0306 upgrade safety on populated DBs (existing birthdays -> 'birthday',
+ * - Migration 0307 upgrade safety on populated DBs (existing birthdays -> 'birthday',
  *   unique contact link applies to kind='birthday' only)
  * - CRUD validation for kind ('birthday', 'anniversary', 'memorial', 'other')
  * - With/without contact (including a contact that already has a birthday)
@@ -91,12 +91,12 @@ async function api(method, path, body, as = actor) {
 
 const CONGRATS_RE = /happy birthday|congratulat|glückwunsch|alles gute|herzlichen|feiert/i;
 
-test('migration 0306 upgrades populated DB, defaults existing birthdays to birthday, and scopes contact uniqueness to birthdays', () => {
+test('migration 0307 upgrades populated DB, defaults existing birthdays to birthday, and scopes contact uniqueness to birthdays', () => {
   const mem = new Database(':memory:');
   try {
-    const before306 = MIGRATIONS.filter((m) => m.version < 306);
-    const upTo306 = MIGRATIONS.filter((m) => m.version <= 306);
-    assert.ok(upTo306.length > before306.length, 'migration 0306 must exist');
+    const before306 = MIGRATIONS.filter((m) => m.version < 307);
+    const upTo306 = MIGRATIONS.filter((m) => m.version <= 307);
+    assert.ok(upTo306.length > before306.length, 'migration 0307 must exist');
 
     migrate(mem, before306);
     const uid = Number(mem.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('u', 'U', 'x', 'member')").run().lastInsertRowid);
