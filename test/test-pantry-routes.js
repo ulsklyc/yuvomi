@@ -802,7 +802,7 @@ test('write-through after a rename: the minimum goes to the product the batch mo
 test('#2118: a move takes the minimum along: a product it creates takes it over, the product it leaves empty keeps none', async () => {
   db.prepare('DELETE FROM pantry_items').run();
   db.prepare('DELETE FROM pantry_products').run();
-  const productOf = (id) => db.prepare('SELECT product_id FROM pantry_items WHERE id = ?').get(id).product_id;
+  const productOf = (/** @type {number} */ id) => db.prepare('SELECT product_id FROM pantry_items WHERE id = ?').get(id).product_id;
   const milk = (await call('POST', '/pantry', { name: 'Milch', quantity: 3, unit: 'l', min_quantity: 2 })).body.data;
   const from = milk.product_id;
 
@@ -1154,5 +1154,312 @@ test('#3388: migration 297 adds version DEFAULT 1 to existing batches and is ide
     }, 'running migration 297 again is a no-op');
   } finally {
     legacy.close();
+  }
+});
+
+// --------------------------------------------------------------------------
+// Editing a product as a whole: rename, unit, merge, delete with batches
+// (#1448, step 5)
+// --------------------------------------------------------------------------
+const productOf = (/** @type {number} */ id) => db.prepare('SELECT * FROM pantry_products WHERE id = ?').get(id);
+const batchesIn = (/** @type {number} */ productId) => /** @type {any[]} */ (db.prepare('SELECT * FROM pantry_items WHERE product_id = ? ORDER BY id').all(productId));
+const remindersOf = (/** @type {number} */ itemId) => db.prepare("SELECT COUNT(*) AS n FROM reminders WHERE entity_type = 'pantry_item' AND entity_id = ?").get(itemId).n;
+const addReminder = (/** @type {number} */ itemId) => db.prepare(
+  "INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('pantry_item', ?, '2030-01-01T08:00:00Z', ?)",
+).run(itemId, USER);
+const matchOf = (/** @type {string} */ key) => db.prepare('SELECT product_id FROM pantry_product_matches WHERE ingredient_key = ?').get(key)?.product_id ?? null;
+const addMatch = (/** @type {string} */ key, /** @type {number} */ productId) => db.prepare(
+  'INSERT INTO pantry_product_matches (ingredient_key, product_id, confirmed_by) VALUES (?, ?, ?)',
+).run(key, productId, USER);
+
+/**
+ * The answer matches the schema its operation documents for its status.
+ * @param {string} method @param {string} path @param {{ status: number, body: any }} r
+ */
+function answersAsDocumented(method, path, r) {
+  const schema = spec.paths[path][method].responses[r.status]?.content?.['application/json']?.schema;
+  assert.ok(schema, `${method} ${path} documents a body for ${r.status}`);
+  assert.deepEqual(validate(schema, r.body), [], `${method} ${path} ${r.status} as documented`);
+}
+
+/** A best-before day `days` from the household's today, so a batch gets its expiry reminder whenever the suite runs. */
+const { todayKey: householdDay, shiftDateKey } = await import('../server/utils/timezone.js');
+const inDays = (/** @type {number} */ days) => shiftDateKey(householdDay(db), days);
+
+function freshStock() {
+  db.prepare('DELETE FROM pantry_items').run();
+  db.prepare('DELETE FROM pantry_products').run();
+  db.prepare("DELETE FROM reminders WHERE entity_type = 'pantry_item'").run();
+}
+
+test('step 5: PATCH /pantry/products/:id renames a product with all its batches, versions go up, the answer is the product', async () => {
+  freshStock();
+  const a = await call('POST', '/pantry', { name: 'Milch', quantity: 2, unit: 'l', category: 'Milchprodukte' });
+  const b = await call('POST', '/pantry', { name: 'milch ', quantity: 1, unit: 'l', category: 'Milchprodukte' });
+  const productId = a.body.data.product_id;
+  assert.equal(b.body.data.product_id, productId);
+  addMatch('milch', productId);
+  const before = batchesIn(productId).map((row) => row.version);
+
+  const r = await call('PATCH', `/pantry/products/${productId}`, { name: '  Vollmilch ', category: 'Getränke', min_quantity: 3 });
+  assert.equal(r.status, 200);
+  answersAsDocumented('patch', '/api/v1/pantry/products/{productId}', r);
+  assert.deepEqual(
+    (({ id, name, unit, category, min_quantity, batch_count, total_quantity, match_count }) => ({ id, name, unit, category, min_quantity, batch_count, total_quantity, match_count }))(r.body.data),
+    { id: productId, name: 'Vollmilch', unit: 'l', category: 'Getränke', min_quantity: 3, batch_count: 2, total_quantity: 3, match_count: 1 },
+    'the same product, renamed (trimmed), with its batches, total and recipe match',
+  );
+  assert.equal(productOf(productId).name_key, 'vollmilch');
+  const after = batchesIn(productId);
+  assert.deepEqual(after.map((row) => [row.name, row.unit, row.category, row.quantity]),
+    [['Vollmilch', 'l', 'Getränke', 2], ['Vollmilch', 'l', 'Getränke', 1]], 'every batch mirrors the new name and category, quantities stay');
+  assert.deepEqual(after.map((row) => row.version), before.map((/** @type {number} */ v) => v + 1), 'each batch written gets version + 1 (#3388)');
+  assert.equal(matchOf('milch'), productId, 'the recipe match stays on the product');
+
+  // A stale stepper write of a batch is refused now, like after any other batch write.
+  const stale = await call('PATCH', `/pantry/${a.body.data.id}`, { quantity: 5, expected_version: before[0] });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.reason, 'pantry_item_changed');
+
+  // A start of the server finds nothing to re-home: names and keys agree.
+  const { groupBatchesIntoProducts, productKey } = await import('../server/services/pantry-products.js');
+  assert.deepEqual(groupBatchesIntoProducts(db, (name) => productKey(name) ?? ''), { batches: 0, created: 0 });
+});
+
+test('step 5: a unit change relabels every batch without converting, only changed batches count as written', async () => {
+  freshStock();
+  const a = await call('POST', '/pantry', { name: 'Reis', quantity: 500, unit: 'pcs' });
+  const b = await call('POST', '/pantry', { name: 'reis', quantity: 250, unit: 'pcs' });
+  const productId = a.body.data.product_id;
+
+  const r = await call('PATCH', `/pantry/products/${productId}`, { unit: 'g' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(batchesIn(productId).map((row) => [row.name, row.unit, row.quantity]),
+    [['Reis', 'g', 500], ['reis', 'g', 250]], 'the unit changes, the amounts and the spelling of each batch stay');
+
+  // Nothing new: nothing is written, no version moves, not even on a batch
+  // filed in a category of its own.
+  db.prepare("UPDATE pantry_items SET category = 'Haushalt' WHERE id = ?").run(b.body.data.id);
+  const versions = batchesIn(productId).map((row) => row.version);
+  const categories = batchesIn(productId).map((row) => row.category);
+  assert.notEqual(categories[0], categories[1], 'the two batches are in different categories');
+  const same = await call('PATCH', `/pantry/products/${productId}`, { unit: 'g', name: 'Reis', category: productOf(productId).category });
+  assert.equal(same.status, 200);
+  assert.deepEqual(batchesIn(productId).map((row) => row.version), versions);
+  assert.deepEqual(batchesIn(productId).map((row) => row.category), categories);
+  const empty = await call('PATCH', `/pantry/products/${productId}`, {});
+  assert.equal(empty.status, 200);
+  assert.equal(empty.body.data.unit, 'g');
+  assert.equal(b.body.data.product_id, productId);
+
+  // The minimum: sent as null it clears, left out it stays.
+  await call('PATCH', `/pantry/products/${productId}`, { min_quantity: 100 });
+  assert.equal(productOf(productId).min_quantity, 100);
+  await call('PATCH', `/pantry/products/${productId}`, { name: 'Basmati' });
+  assert.equal(productOf(productId).min_quantity, 100);
+  await call('PATCH', `/pantry/products/${productId}`, { min_quantity: null });
+  assert.equal(productOf(productId).min_quantity, null);
+});
+
+test('step 5: a PATCH writes to the batches only the fields it changes; a batch in a category of its own keeps it until the category changes', async () => {
+  freshStock();
+  const a = await call('POST', '/pantry', { name: 'Milch', quantity: 2, unit: 'l', category: 'Milchprodukte' });
+  const b = await call('POST', '/pantry', { name: 'Milch', quantity: 1, unit: 'l', category: 'Milchprodukte', location_id: null });
+  const productId = a.body.data.product_id;
+  assert.equal(b.body.data.product_id, productId);
+  // The batch dialog files the first batch under "Getränke"; the product follows it, the second batch does not.
+  const moved = await call('PUT', `/pantry/${a.body.data.id}`, { name: 'Milch', quantity: 2, unit: 'l', category: 'Getränke' });
+  assert.equal(moved.status, 200);
+  assert.equal(productOf(productId).category, 'Getränke');
+  const state = () => batchesIn(productId).map((row) => [row.id, row.name, row.category, row.version]);
+  const start = state();
+  assert.deepEqual(start.map(([, , category]) => category), ['Getränke', 'Milchprodukte']);
+
+  // The minimum alone touches no batch.
+  assert.equal((await call('PATCH', `/pantry/products/${productId}`, { min_quantity: 5 })).status, 200);
+  assert.equal(productOf(productId).min_quantity, 5);
+  assert.deepEqual(state(), start, 'no category moves, no version moves');
+
+  // A rename writes the name, and only the name.
+  assert.equal((await call('PATCH', `/pantry/products/${productId}`, { name: 'Vollmilch' })).status, 200);
+  const renamed = state();
+  assert.deepEqual(renamed.map(([, name, category]) => [name, category]), [['Vollmilch', 'Getränke'], ['Vollmilch', 'Milchprodukte']]);
+  assert.deepEqual(renamed.map(([, , , version]) => version), start.map(([, , , version]) => /** @type {number} */ (version) + 1));
+
+  // The category, sent and different from the product's, puts every batch in it.
+  assert.equal((await call('PATCH', `/pantry/products/${productId}`, { category: 'Sonstiges' })).status, 200);
+  const unified = state();
+  assert.deepEqual(unified.map(([, , category]) => category), ['Sonstiges', 'Sonstiges']);
+  assert.deepEqual(unified.map(([, , , version]) => version), renamed.map(([, , , version]) => /** @type {number} */ (version) + 1));
+});
+
+test('step 5: renaming into the name and unit of another product is refused with 409, nothing changes', async () => {
+  freshStock();
+  const milk = await call('POST', '/pantry', { name: 'Milch', quantity: 2, unit: 'l' });
+  const whole = await call('POST', '/pantry', { name: 'Vollmilch', quantity: 1, unit: 'l' });
+  const other = await call('POST', '/pantry', { name: 'Vollmilch', quantity: 1, unit: 'pcs' });
+  const milkId = milk.body.data.product_id;
+
+  const r = await call('PATCH', `/pantry/products/${milkId}`, { name: 'VOLLMILCH' });
+  assert.equal(r.status, 409);
+  answersAsDocumented('patch', '/api/v1/pantry/products/{productId}', r);
+  assert.equal(r.body.reason, 'pantry_product_exists');
+  assert.equal(r.body.data.id, whole.body.data.product_id, 'the answer names the product a merge would go into');
+  assert.equal(productOf(milkId).name, 'Milch', 'the product keeps its name');
+  assert.equal(itemRow(milk.body.data.id).name, 'Milch', 'and so does its batch');
+
+  // The same name in another unit is another product: allowed.
+  const pcs = await call('PATCH', `/pantry/products/${milkId}`, { name: 'Vollmilch', unit: 'bottle' });
+  assert.equal(pcs.status, 200);
+  // A unit change into a pair that exists is the same refusal.
+  const unit = await call('PATCH', `/pantry/products/${milkId}`, { unit: 'pcs' });
+  assert.equal(unit.status, 409);
+  assert.equal(unit.body.data.id, other.body.data.product_id);
+  // A change of case only is the product itself, no conflict.
+  const own = await call('PATCH', `/pantry/products/${milkId}`, { name: 'vollMilch' });
+  assert.equal(own.status, 200);
+  assert.equal(itemRow(milk.body.data.id).name, 'vollMilch');
+});
+
+test('step 5: PATCH /pantry/products/:id refuses what the schema and the route cannot take', async () => {
+  freshStock();
+  const made = await call('POST', '/pantry', { name: 'Senf', quantity: 1 });
+  const productId = made.body.data.product_id;
+  for (const bad of [{ name: '   ' }, { unit: 'barrel' }, { category: 'Nope' }, { min_quantity: -1 }, { name: 5 }]) {
+    const r = await call('PATCH', `/pantry/products/${productId}`, bad);
+    assert.equal(r.status, 400, JSON.stringify(bad));
+  }
+  assert.equal(productOf(productId).name, 'Senf');
+  assert.equal((await call('PATCH', '/pantry/products/999999', { name: 'X' })).status, 404);
+  assert.equal((await call('PATCH', '/pantry/products/0', { name: 'X' })).status, 400);
+});
+
+test('step 5: merge moves batches, recipe matches and the minimum rule, then the source goes', async () => {
+  freshStock();
+  const milk = await call('POST', '/pantry', { name: 'Milch', quantity: 2, unit: 'l', category: 'Milchprodukte', min_quantity: 4 });
+  const milk2 = await call('POST', '/pantry', { name: 'milch', quantity: 1, unit: 'l', category: 'Milchprodukte', expires_on: inDays(10) });
+  const whole = await call('POST', '/pantry', { name: 'Vollmilch', quantity: 1, unit: 'l', category: 'Getränke' });
+  const source = milk.body.data.product_id;
+  const target = whole.body.data.product_id;
+  addMatch('milch', source);
+  addMatch('frische milch', source);
+  addMatch('vollmilch', target);
+  // The dated batch has its expiry reminder from the create.
+  assert.equal(remindersOf(milk2.body.data.id), 1);
+  const versions = batchesIn(source).map((row) => row.version);
+
+  const r = await call('POST', `/pantry/products/${source}/merge`, { into: target });
+  assert.equal(r.status, 200);
+  answersAsDocumented('post', '/api/v1/pantry/products/{productId}/merge', r);
+  assert.equal(r.body.batches, 2);
+  assert.equal(r.body.matches, 2);
+  assert.equal(r.body.data.id, target);
+  assert.equal(r.body.data.batch_count, 3);
+  assert.equal(r.body.data.total_quantity, 4);
+  assert.equal(r.body.data.match_count, 3);
+  assert.equal(productOf(source), undefined, 'the source is gone');
+  const moved = /** @type {any[]} */ ([itemRow(milk.body.data.id), itemRow(milk2.body.data.id)]);
+  assert.deepEqual(moved.map((/** @type {any} */ row) => [row.product_id, row.name, row.category, row.quantity, row.expires_on]), [
+    [target, 'Vollmilch', 'Getränke', 2, null],
+    [target, 'Vollmilch', 'Getränke', 1, inDays(10)],
+  ], 'the batches take the name and category of the target and keep amount and date');
+  assert.deepEqual(moved.map((/** @type {any} */ row) => row.version), versions.map((/** @type {number} */ v) => v + 1));
+  assert.equal(matchOf('milch'), target);
+  assert.equal(matchOf('frische milch'), target);
+  assert.equal(remindersOf(milk2.body.data.id), 1, 'a moved batch keeps its reminder');
+  // The target had no minimum: it takes the source's.
+  assert.equal(productOf(target).min_quantity, 4);
+
+  // A target with a minimum of its own keeps it.
+  const beer = await call('POST', '/pantry', { name: 'Bier', quantity: 6, unit: 'bottle', min_quantity: 2 });
+  const pils = await call('POST', '/pantry', { name: 'Pils', quantity: 6, unit: 'bottle', min_quantity: 12 });
+  const merged = await call('POST', `/pantry/products/${beer.body.data.product_id}/merge`, { into: pils.body.data.product_id });
+  assert.equal(merged.status, 200);
+  assert.equal(productOf(pils.body.data.product_id).min_quantity, 12);
+
+  // Nothing for the start-up grouping to undo.
+  const { groupBatchesIntoProducts, productKey } = await import('../server/services/pantry-products.js');
+  assert.deepEqual(groupBatchesIntoProducts(db, (name) => productKey(name) ?? ''), { batches: 0, created: 0 });
+});
+
+test('step 5: merge refuses a unit mismatch, a product into itself and unknown products, nothing changes', async () => {
+  freshStock();
+  const g = await call('POST', '/pantry', { name: 'Mehl', quantity: 500, unit: 'g' });
+  const kg = await call('POST', '/pantry', { name: 'Weizenmehl', quantity: 1, unit: 'kg' });
+  const source = g.body.data.product_id;
+
+  const mismatch = await call('POST', `/pantry/products/${source}/merge`, { into: kg.body.data.product_id });
+  assert.equal(mismatch.status, 409);
+  answersAsDocumented('post', '/api/v1/pantry/products/{productId}/merge', mismatch);
+  assert.equal(mismatch.body.reason, 'pantry_product_unit_mismatch');
+  assert.equal(itemRow(g.body.data.id).product_id, source, 'the batch stays where it was');
+  assert.ok(productOf(source));
+
+  const same = await call('POST', `/pantry/products/${source}/merge`, { into: source });
+  assert.equal(same.status, 400);
+  assert.equal(same.body.reason, 'pantry_product_merge_same');
+  assert.equal((await call('POST', `/pantry/products/${source}/merge`, { into: 999999 })).status, 404);
+  assert.equal((await call('POST', `/pantry/products/999999/merge`, { into: source })).status, 404);
+  assert.equal((await call('POST', `/pantry/products/${source}/merge`, {})).status, 400);
+  assert.equal((await call('POST', `/pantry/products/${source}/merge`, { into: 'x' })).status, 400);
+  assert.ok(productOf(source));
+});
+
+test('step 5: DELETE /pantry/products/:id?batches=N deletes the batches with their reminders, the product and its matches', async () => {
+  freshStock();
+  const a = await call('POST', '/pantry', { name: 'Joghurt', quantity: 2, expires_on: inDays(20) });
+  const b = await call('POST', '/pantry', { name: 'joghurt', quantity: 1, expires_on: inDays(30) });
+  const keep = await call('POST', '/pantry', { name: 'Quark', quantity: 1, expires_on: inDays(20) });
+  const productId = a.body.data.product_id;
+  // Each dated batch has its expiry reminder from the create.
+  for (const id of [a.body.data.id, b.body.data.id, keep.body.data.id]) assert.equal(remindersOf(id), 1);
+  addMatch('joghurt', productId);
+
+  // Without `batches` it stays the refusal of before.
+  const refused = await call('DELETE', `/pantry/products/${productId}`);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.reason, 'pantry_product_has_batches');
+
+  // A number that no longer holds (a batch was booked in meanwhile): nothing goes.
+  const changed = await call('DELETE', `/pantry/products/${productId}?batches=1`);
+  assert.equal(changed.status, 409);
+  assert.equal(changed.body.reason, 'pantry_product_batches_changed');
+  assert.equal(changed.body.count, 2);
+  assert.equal(batchesIn(productId).length, 2);
+  assert.equal(remindersOf(a.body.data.id), 1);
+
+  const r = await call('DELETE', `/pantry/products/${productId}?batches=2`);
+  assert.equal(r.status, 204);
+  assert.equal(productOf(productId), undefined);
+  assert.equal(itemRow(a.body.data.id), undefined);
+  assert.equal(itemRow(b.body.data.id), undefined);
+  assert.equal(remindersOf(a.body.data.id), 0, 'the reminder of each batch goes with it');
+  assert.equal(remindersOf(b.body.data.id), 0);
+  assert.equal(matchOf('joghurt'), null, 'the recipe match goes with the product');
+  assert.equal(remindersOf(keep.body.data.id), 1, 'another product keeps its reminder');
+  assert.ok(itemRow(keep.body.data.id));
+
+  // batches=0 is the delete of an empty product; a malformed number is a 400.
+  const lone = await call('POST', '/pantry', { name: 'Kakao', quantity: 1 });
+  await call('DELETE', `/pantry/${lone.body.data.id}`);
+  assert.equal((await call('DELETE', `/pantry/products/${lone.body.data.product_id}?batches=-1`)).status, 400);
+  assert.equal((await call('DELETE', `/pantry/products/${lone.body.data.product_id}?batches=x`)).status, 400);
+  assert.equal((await call('DELETE', `/pantry/products/${lone.body.data.product_id}?batches=0`)).status, 204);
+});
+
+test('step 5: DELETE /pantry/:id still clears the reminder of the batch (deletePantryBatch)', async () => {
+  freshStock();
+  const a = await call('POST', '/pantry', { name: 'Sahne', quantity: 1 });
+  addReminder(a.body.data.id);
+  assert.equal((await call('DELETE', `/pantry/${a.body.data.id}`)).status, 204);
+  assert.equal(remindersOf(a.body.data.id), 0);
+});
+
+test('step 5: edit, merge and delete of a product are pantry writes on both axes', async () => {
+  const { sessionModuleAccessRequirement, tokenAccessRequirement } = await import('../server/scopes.js');
+  for (const ask of [sessionModuleAccessRequirement, tokenAccessRequirement]) {
+    assert.deepEqual(ask('/pantry/products/5', 'PATCH'), { moduleKey: 'pantry', access: 'write' });
+    assert.deepEqual(ask('/pantry/products/5/merge', 'POST'), { moduleKey: 'pantry', access: 'write' });
+    assert.deepEqual(ask('/pantry/products/5', 'DELETE'), { moduleKey: 'pantry', access: 'write' });
   }
 });

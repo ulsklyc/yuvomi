@@ -320,7 +320,7 @@ export function formerPageName(file) {
 export const PANTRY_PART_ORDER = [
   'state.ts', 'types.ts', 'write-queue.ts', 'outbox.ts', 'stock.ts', 'format.ts', 'products.ts', 'data.ts', 'index.ts', 'views/filters.ts',
   'views/bulk-bar.ts', 'common.ts', 'views/list.ts', 'views/row.ts', 'views/product.ts', 'events.ts', 'quantity.ts',
-  'to-shopping.ts', 'dialogs/item.ts', 'dialogs/take.ts', 'delete.ts', 'dialogs/locations.ts', 'test-hooks.ts',
+  'to-shopping.ts', 'dialogs/item.ts', 'dialogs/take.ts', 'delete.ts', 'dialogs/locations.ts', 'dialogs/product.ts', 'test-hooks.ts',
 ];
 
 /**
