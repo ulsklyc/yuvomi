@@ -519,6 +519,8 @@ export function shiftSeriesEnd(
   const timed = master.start_datetime.includes('T') && Number.isFinite(wallLength(first, last));
   const untouched = timed && shown?.end && !shown.allDay
     && wallLength(shown.start, shown.end) === wallLength(edited.start, edited.end);
+  // Neither the start nor the length changed: the stored end stays, whatever the night.
+  if (untouched && newStart === first) return last;
   const end = untouched ? shiftEndForStart(newStart, first, last, false)! : fromForm;
   if (!crossesClockChange(newStart, end) && !(timed && crossesClockChange(first, last))) return end;
   return wallInZone(new Date(wallTimeToInstantMs(newStart)! + elapsedLength(edited.start, edited.end)).toISOString(), null);

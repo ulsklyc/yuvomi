@@ -366,11 +366,29 @@ test('shiftSeriesEnd: no series ends up worse than with the elapsed length of th
         }
     assert.equal(measured, 564);
     assert.deepEqual(worse, []);
-    assert.equal(better, 82, 'and the nights of #3918 are right');
+    assert.ok(better >= 86, `and the nights of #3918 are right: ${better}`);
   } finally {
     setDisplayTimeZone(null);
     if (before === undefined) delete process.env.TZ;
     else process.env.TZ = before;
+  }
+});
+
+test('shiftSeriesEnd: saving only the title of a series that begins in such a night keeps its end (#3918)', async () => {
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+  setDisplayTimeZone('Europe/Berlin');
+  try {
+    for (const [first, last] of [['2026-10-24T23:00', '2026-10-25T07:00'], ['2026-03-28T23:00', '2026-03-29T07:00']]) {
+      // Opened on an ordinary night, as a server in UTC shows it.
+      const form = { allDay: false, start: '2026-11-14T23:00', end: '2026-11-15T07:00' };
+      assert.equal(shiftSeriesEnd(first, form, form, { start_datetime: first, end_datetime: last }), last);
+    }
+    // 02:30 does not exist in this night, and an empty time sends the bare day: both still give an end.
+    const form = { allDay: false, start: '2026-03-29T02:30', end: '2026-03-29T04:00' };
+    assert.equal(shiftSeriesEnd('2026-03-29T02:30', null, form, { start_datetime: '2026-09-13T02:30', end_datetime: '2026-09-13T04:00' }), '2026-03-29T04:00');
+    assert.equal(shiftSeriesEnd('2026-03-29T00:00', null, { allDay: false, start: '2026-04-05', end: '2026-04-05T04:00' }, { start_datetime: '2026-09-13T00:00', end_datetime: null }), '2026-03-29T05:00');
+  } finally {
+    setDisplayTimeZone(null);
   }
 });
 
