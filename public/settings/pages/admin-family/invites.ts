@@ -8,8 +8,13 @@ import { html } from 'lit-html';
 import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
 import {
-  confirmModal, constraintErrors, openModal, refocusAfterRender, reportFieldErrors, type DialogHandle,
+  confirmModal,
+  constraintErrors,
+  openModal,
+  reportFieldErrors,
+  type DialogHandle,
 } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { refreshDirtySnapshot } from '/components/modal/dirty.ts';
 import { createRetryState, formRowTemplate } from '/settings/components.ts';
 import { dateText } from '/utils/date-format.ts';

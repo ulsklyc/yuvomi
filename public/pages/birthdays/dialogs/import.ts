@@ -3,7 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';

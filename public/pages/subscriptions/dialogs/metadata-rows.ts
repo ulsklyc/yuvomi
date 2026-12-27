@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, refocusAfterRender, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';

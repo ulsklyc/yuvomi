@@ -6,12 +6,12 @@ import { api } from '/api.js';
 import { showToast } from '/utils/toast-show.ts';
 import {
   closeModal,
-  refocusAfterRender,
   captureModalContext,
   reportFieldError,
   reportFieldErrors,
   constraintErrors,
 } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { getSelectedUserIds } from '/components/user-multi-select.ts';
 import { maxUploadBytes } from '/utils/upload-limit.ts';

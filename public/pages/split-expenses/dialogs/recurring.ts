@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, captureModalContext } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { openDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';

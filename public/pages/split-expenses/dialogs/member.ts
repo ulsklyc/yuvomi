@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, beginModalOpen, captureModalContext } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, dateInputPlaceholder, parseDateInput, isDateInputValid } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';

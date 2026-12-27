@@ -229,9 +229,6 @@ const STUBS = {
         isOpen: () => isOwnContext(context),
       };
     };
-    // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
-    // globalThis.__lastInputKeyboard = true.
-    export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
     // Whether a form waits under a question; a suite sets globalThis.__modalParked = true.
     export const isModalParked = () => globalThis.__modalParked === true;
     // Suiten, die pruefen wollen, OB und WANN ein Handler schliesst (das
@@ -265,40 +262,6 @@ const STUBS = {
     // bekommt Titel und Optionen - dasselbe Muster wie __promptModal.
     export const selectModal = async (...args) => (
       typeof globalThis.__selectModal === 'function' ? globalThis.__selectModal(...args) : null
-    );
-    export const wireBlurValidation = () => {};
-    // Suiten, die pruefen wollen, WO ein Handler einen Fehler meldet (statt zu
-    // speichern), setzen globalThis.__reportFieldError - dasselbe Muster wie
-    // __apiStub in /api.js. Ohne das bleibt es beim stummen false.
-    export const reportFieldError = (...args) => {
-      globalThis.__reportFieldError?.(...args);
-      return false;
-    };
-    // Das Gegenstueck: wer sehen will, dass ein Handler einen alten
-    // Feldfehler raeumt, setzt globalThis.__clearFieldError.
-    export const clearFieldError = (...args) => {
-      globalThis.__clearFieldError?.(...args);
-    };
-    // Wie das Original (components/modal.js): alle Eintraege mit Feld, je Feld
-    // der erste - ueber __reportFieldError gemeldet, in der Reihenfolge der
-    // Liste (eine Dokumentreihenfolge kennt der Stub nicht).
-    export const reportFieldErrors = (errors) => {
-      const seen = new Set();
-      let any = false;
-      for (const entry of errors ?? []) {
-        if (!Array.isArray(entry) || !entry[0] || seen.has(entry[0])) continue;
-        seen.add(entry[0]);
-        any = true;
-        globalThis.__reportFieldError?.(entry[0], entry[1]);
-      }
-      return any;
-    };
-    // Die Regeln des Markups (components/modal.js, Critique R21): das Original
-    // liest den ValidityState der Felder - die Attrappen-Panels der Suiten
-    // haben keinen, also meldet der Stub nichts. Wer den Weg messen will,
-    // setzt globalThis.__constraintErrors.
-    export const constraintErrors = (...args) => (
-      typeof globalThis.__constraintErrors === 'function' ? globalThis.__constraintErrors(...args) : []
     );
     // Der Tausch selbst muss laufen, genau einmal und synchron. Wer die
     // Dirty-Basis dahinter messen will, haengt die ECHTE Funktion aus
@@ -343,17 +306,18 @@ const STUBS = {
       const current = globalThis.__modalContextId?.();
       return current === undefined || typeof context !== 'string' || current === context;
     };
-    export const focusFirstField = () => null;
-    export const validateAll = () => true;
     export const promptModal = async (...args) => globalThis.__promptModal?.(...args) ?? null;
-    // Gibt eine FUNKTION zurueck wie das Original - der Aufrufer haelt sie als
-    // stop() fest und ruft sie im Fehlerpfad. Ein leeres Objekt hier liess jeden
-    // Test sterben, der genau diesen Pfad faehrt, und zwar an einem TypeError
-    // statt an der Sache, die er messen wollte. Den Knopfzustand baut der Stub
-    // bewusst NICHT nach: wer ihn pruefen will, wuerde sonst den Stub messen.
-    export const btnLoading = () => () => {};
-    export const btnSuccess = () => {};
-    export const btnError = () => {};
+    // Like the door itself, until the last caller names the new home.
+    export * from '/components/dialog-focus.ts';
+    export * from '/components/form-feedback.ts';
+  `,
+  // Focus and field errors live beside the dialog (phase 4, M5). Its own parts import them
+  // relatively and keep the originals.
+  '/components/dialog-focus.ts': `
+    // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
+    // globalThis.__lastInputKeyboard = true.
+    export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
+    export const focusFirstField = () => null;
     // Wer sehen will, OB eine Seite den Fokus nach dem Neuzeichnen
     // zuruecktraegt, setzt globalThis.__refocusAfterRender.
     export const refocusAfterRender = () => { globalThis.__refocusAfterRender?.(); };
@@ -364,6 +328,51 @@ const STUBS = {
     // Die Fokus-Merker der Detailansicht (Popover): ohne Browser nichts zu merken.
     export const rememberFocus = () => null;
     export const restoreFocusAfterClose = () => {};
+  `,
+  '/components/form-feedback.ts': `
+    export const wireBlurValidation = () => {};
+    // Suiten, die pruefen wollen, WO ein Handler einen Fehler meldet (statt zu
+    // speichern), setzen globalThis.__reportFieldError - dasselbe Muster wie
+    // __apiStub in /api.js. Ohne das bleibt es beim stummen false.
+    export const reportFieldError = (...args) => {
+      globalThis.__reportFieldError?.(...args);
+      return false;
+    };
+    // Das Gegenstueck: wer sehen will, dass ein Handler einen alten
+    // Feldfehler raeumt, setzt globalThis.__clearFieldError.
+    export const clearFieldError = (...args) => {
+      globalThis.__clearFieldError?.(...args);
+    };
+    // Wie das Original (components/modal.js): alle Eintraege mit Feld, je Feld
+    // der erste - ueber __reportFieldError gemeldet, in der Reihenfolge der
+    // Liste (eine Dokumentreihenfolge kennt der Stub nicht).
+    export const reportFieldErrors = (errors) => {
+      const seen = new Set();
+      let any = false;
+      for (const entry of errors ?? []) {
+        if (!Array.isArray(entry) || !entry[0] || seen.has(entry[0])) continue;
+        seen.add(entry[0]);
+        any = true;
+        globalThis.__reportFieldError?.(entry[0], entry[1]);
+      }
+      return any;
+    };
+    // Die Regeln des Markups (components/modal.js, Critique R21): das Original
+    // liest den ValidityState der Felder - die Attrappen-Panels der Suiten
+    // haben keinen, also meldet der Stub nichts. Wer den Weg messen will,
+    // setzt globalThis.__constraintErrors.
+    export const constraintErrors = (...args) => (
+      typeof globalThis.__constraintErrors === 'function' ? globalThis.__constraintErrors(...args) : []
+    );
+    export const validateAll = () => true;
+    // Gibt eine FUNKTION zurueck wie das Original - der Aufrufer haelt sie als
+    // stop() fest und ruft sie im Fehlerpfad. Ein leeres Objekt hier liess jeden
+    // Test sterben, der genau diesen Pfad faehrt, und zwar an einem TypeError
+    // statt an der Sache, die er messen wollte. Den Knopfzustand baut der Stub
+    // bewusst NICHT nach: wer ihn pruefen will, wuerde sonst den Stub messen.
+    export const btnLoading = () => () => {};
+    export const btnSuccess = () => {};
+    export const btnError = () => {};
   `,
   // The parts of the dialog that single callers import (phase 4, M3); the folder itself imports
   // them relatively and keeps the originals.

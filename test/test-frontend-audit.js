@@ -19130,7 +19130,7 @@ function schliessNamen(lines, griffe = []) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
   // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
-  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
+  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal(?:\.js|\/index\.ts)'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
   // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.ts reicht jeder
@@ -20028,15 +20028,19 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
 
 test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
+  let importeure = 0;
   for (const dir of SCREEN_DIRS) {
     for (const datei of flatJsWithFolderPages(dir)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
-      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
+      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/(?:dialog-focus\.ts|modal\.js)'/.test(src);
       if (!importiert) continue;
+      importeure += 1;
       if (/refocusAfterRender\s*\(/.test(src)) continue;
       tot.push(datei);
     }
   }
+  // Zieht der Name noch einmal um, faende die Sonde keinen Importeur und bliebe gruen.
+  assert.ok(importeure >= 35, `nur ${importeure} Importeure gefunden`);
   assert.deepEqual(tot, [],
     `Diese Dateien importieren refocusAfterRender, ohne es zu rufen:\n  ${tot.join('\n  ')}`);
 });

@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { confirmOverModal, refocusAfterRender } from '/components/modal.js';
+import { confirmOverModal } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { showToast } from '/utils/toast-show.ts';

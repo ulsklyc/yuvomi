@@ -2663,7 +2663,7 @@ test('modal/index.ts: 27 own exports and at most 18 re-exported names, each from
   assert.ok(own <= 27, `the dialog defines ${own} exports, the ratchet stands at 27 - put a new name in its home module`);
   const blocks = lists.filter(([, , from]) => !from.startsWith('./'));
   const homes = blocks.map(([, , from]) => from).sort();
-  assert.deepEqual(homes, ['/components/dialog-focus.ts', '/components/form-feedback.ts']);
+  assert.deepEqual(homes, ['../dialog-focus.ts', '../form-feedback.ts']);
   const names = blocks.flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
   assert.ok(names.length <= 18, `the door re-exports ${names.length} names, the ratchet stands at 18`);
 });

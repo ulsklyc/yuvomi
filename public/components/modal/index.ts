@@ -29,7 +29,7 @@
  *   ./advanced-section.ts  advancedSection
  */
 
-import { registerDialogOpenProbe } from '/components/dialog-focus.ts';
+import { registerDialogOpenProbe } from '../dialog-focus.ts';
 import { modal } from './state.ts';
 
 registerDialogOpenProbe(() => Boolean(modal.overlay));
@@ -54,7 +54,7 @@ export {
   renderKeepingFocus,
   forgetRestore,
   restoreFocusAfterClose,
-} from '/components/dialog-focus.ts';
+} from '../dialog-focus.ts';
 export {
   wireBlurValidation,
   validateAll,
@@ -65,4 +65,4 @@ export {
   btnSuccess,
   btnLoading,
   btnError,
-} from '/components/form-feedback.ts';
+} from '../form-feedback.ts';
