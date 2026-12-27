@@ -59,6 +59,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   language.
 - **A lab value shows where it stands to its reference range**: a short bar in each row, with the range as a
   band and the value as a point (#1798).
+- **Task statistics** (#1753). The history view in Tasks shows how many tasks are open, in
+  progress and done, and how many were completed on each of the last 7, 30 or 90 days, counted in
+  the household time zone. Everyone sees only the numbers of tasks they may see. Routines are not in
+  the three counts; their finished turns are in the days.
+- **The search finds the schedule under "timetable"**, in every language, and its settings say that
+  school timetables belong there (#3795).
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
@@ -82,6 +88,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is the tooltip of "Download", and on a phone it stands behind the category button.
 - **An event from a subscribed calendar says so** (#2424): its source is read-only, changes made here
   stay in Yuvomi, and whether it was changed here. Both stand in the event view and in its dialog.
+- **The pantry search forgives missing letters.** When nothing in the pantry matches what you typed,
+  it lists products whose name has those letters in order: "mlch" finds "Milch".
+- **A start no longer asks the server for files that did not change.** Stylesheets, start scripts
+  and language files now have an address that changes with their content, so the browser keeps them
+  until a release changes them. A page you open for the first time also waits less: what it needs
+  is fetched ahead while the app is idle.
+- **The app downloads less when it starts.** In every language but German it no longer loads the
+  German texts beside its own, and the check for a new version no longer fetches all release
+  notes. Integrations can ask `GET /api/v1/changelog?releases=0` for the same.
+- **The server answers faster.** It now compiles each recurring database query once instead of on
+  every request. What it answers is unchanged.
+- **The server starts faster.** The Google library is now loaded the first time Google Calendar or
+  Google Drive is used, not at every start.
+- **Health opens without loading the whole history of readings.** The vitals page, the health
+  overview and the area list load the readings of the period they show plus the newest ones of each
+  type, and earlier periods when you step back to them. What you see is the same.
+  `GET /api/v1/health/vitals` takes a new `latest` parameter for this; without it the answer is
+  unchanged.
+- **The birthdays and inventory lists load faster.** Settings and storage places are read once per
+  request instead of once per row. What the lists show is unchanged.
+- **Tasks, budget and birthdays stay quick as the history grows.** Budget months and totals look only
+  at the bookings they cover, the task list skips the archive, and birthdays are checked in two
+  reads instead of two per person.
+- **Long document lists open and search faster on wide screens.** Rows out of view are drawn when you
+  scroll to them. Nothing looks or behaves differently.
+- **Changing pages takes less work**, most of all when leaving a long list such as documents or
+  inventory. A style rule that changed nothing on screen made the browser restyle the whole page
+  twice on every change.
 
 ### Fixed
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
@@ -204,6 +238,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A pantry product being deleted no longer counts as running low** while it can still be undone (#3815).
 - **Switching groups in split expenses no longer shows members or balances of the group before** for a
   moment when the network is slow (#3803).
+- **Selecting text in a picker no longer closes it** (#3707). A press inside the calendar icon picker,
+  the subscription logo search, the document picker or the budget name dialog that was released over
+  the dimmed area around it counted as a click on that area, and the dialog closed. The other way
+  round, a press on that area released inside closed the document picker and the budget name dialog
+  at once. A mouse press now closes these dialogs only when it starts and ends there, and a click
+  without a pointer still closes them.
+- **An error message in a form no longer squeezes the fields beside it.** When an event ended before
+  it began, the message pushed the date and time fields together until they could not be read or
+  corrected. When the shares of a split expense did not add up, one person's share moved under the
+  message of another. The message now has a line of its own, and the fields stay where they are.
+- **A tap on a push notification no longer throws away a form you are filling in** (#3817). The open
+  app now asks first when there is unsaved input, as it does for a tap on a reminder inside the app.
+- **Switching an event to or from all-day keeps the date you see** (#3829).
+- **Quick-add keeps what you chose**: a picked shopping suggestion such as "7 Up" is not split, a
+  date set by hand is not replaced, and "Team Monday at 4" is read with its day (#3829).
+- **Budget sums and month totals use the same exchange rates** after the rates were refreshed
+  (#3819).
+- **The stock in a recipe follows "Take from pantry" and its undo**, also in the open recipe on a
+  phone and after a visit to another kitchen tab (#3816).
+- **Smaller display fixes**: messages no longer hide behind the icon picker, long names of
+  prevention types end after two lines, and the countdown on the overview is semibold again (#3821).
+- **Stepping through vital readings shows the new period at once**, a period that fails to load
+  leaves the way back open, and a deleted reading no longer returns with a slow answer (#3838).
+- **Undoing a deleted reading after switching to another person no longer shows it under them.** The
+  reading was back in the list and the chart of the person now shown, until the page was opened anew.
+- **The pantry list is fully up to date after a step that had to check the stock first** (#3339).
+- **The account list loads faster in households with a long history on archived accounts** (#3831).
 
 ## [2.103.0] - 2026-12-27
 
