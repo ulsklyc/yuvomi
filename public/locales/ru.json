@@ -4199,7 +4199,13 @@
         "servingsHint": "На сколько порций рассчитаны количества. Оставьте пустым, если не знаете.",
         "servingsInvalid": "Целое число от 1 до 99.",
         "moreDetailsHint": "Заметки, изображение, ссылка",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Можно приготовить",
+        "stockInStock": "В наличии: {{count}}",
+        "stockOutOfStock": "Закончилось: {{count}}",
+        "stockUnknown": "Наличие неизвестно: {{count}}",
+        "stockBadgeInStock": "В наличии",
+        "stockBadgeOutOfStock": "Закончилось"
     },
     "search": {
         "scheduleTimetable": "Расписание уроков",

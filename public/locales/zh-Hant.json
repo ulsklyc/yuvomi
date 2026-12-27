@@ -3963,7 +3963,13 @@
         "servingsHint": "這些用量是幾人份。不確定就留空。",
         "servingsInvalid": "1 到 99 之間的整數。",
         "moreDetailsHint": "備註、圖片、連結",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "可以料理",
+        "stockInStock": "有庫存：{{count}}",
+        "stockOutOfStock": "已用完：{{count}}",
+        "stockUnknown": "庫存未知：{{count}}",
+        "stockBadgeInStock": "有庫存",
+        "stockBadgeOutOfStock": "已用完"
     },
     "search": {
         "scheduleTimetable": "課表",

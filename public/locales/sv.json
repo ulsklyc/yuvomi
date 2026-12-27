@@ -3963,7 +3963,13 @@
         "servingsHint": "Hur många portioner mängderna gäller för. Lämna tomt om du inte vet.",
         "servingsInvalid": "Ett heltal från 1 till 99.",
         "moreDetailsHint": "Anteckningar, bild, länk",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Kan lagas",
+        "stockInStock": "I lager: {{count}}",
+        "stockOutOfStock": "Slut: {{count}}",
+        "stockUnknown": "Okänt lagersaldo: {{count}}",
+        "stockBadgeInStock": "I lager",
+        "stockBadgeOutOfStock": "Slut"
     },
     "search": {
         "scheduleTimetable": "Skolschema",

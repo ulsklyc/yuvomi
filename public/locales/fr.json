@@ -3963,7 +3963,13 @@
         "servingsHint": "Le nombre de portions pour lequel les quantités sont prévues. Laissez vide si inconnu.",
         "servingsInvalid": "Un nombre entier de 1 à 99.",
         "moreDetailsHint": "Notes, image, lien",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Réalisable",
+        "stockInStock": "En stock : {{count}}",
+        "stockOutOfStock": "Épuisé : {{count}}",
+        "stockUnknown": "Stock inconnu : {{count}}",
+        "stockBadgeInStock": "En stock",
+        "stockBadgeOutOfStock": "Épuisé"
     },
     "search": {
         "scheduleTimetable": "Emploi du temps",

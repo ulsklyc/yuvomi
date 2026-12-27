@@ -132,7 +132,7 @@
     "test:meals-routes": "node --test test/test-meals-routes.js",
     "test:meals-cook": "node --loader ./test/test-browser-loader.mjs --test test/test-meals-cook.js test/test-meals-cook-ui.js test/test-meals-cook-series.js",
     "test:meals-type-names": "node --loader ./test/test-browser-loader.mjs --test test/test-meals-type-names.js",
-    "test:recipes-routes": "node --test test/test-recipes-routes.js",
+    "test:recipes-routes": "node --test test/test-recipes-routes.js test/test-recipes-cookability.js",
     "test:recipe-preparation-migration": "node --test test/test-recipe-preparation-migration.js",
     "test:recipe-pantry-match": "node --test test/test-recipe-ingredient-pantry-match.js",
     "test:recipe-take-from-pantry": "node --test test/test-recipe-take-from-pantry.js",
