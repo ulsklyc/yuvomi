@@ -656,15 +656,13 @@
  * im Dokument als `border-top-width: 0px` über alle Zeilen (der Budget-Plan lag
  * genau so daneben). */
 /* DIE ZEILE IST EINE `.list-row` (Critique 2026-09-26, A3 P1-1): Kreis | Titel
- * + Meta | Aktionen, Geometrie aus list-row.css. Ohne Kreis (`read`) rueckt der
- * Text an die Kante, eine reservierte Spalte gibt es nicht.
+ * + Meta, Geometrie aus list-row.css. Ohne Kreis (`read`) rueckt der Text an
+ * die Kante, eine reservierte Spalte gibt es nicht.
  *
- * Der Platz fuer den Titel ist mobil das Mass der Zeile: 334px Inhalt minus
- * Kreis und zwei Aktionen lassen 162px, und „Bettwaesche wechseln" braeche um.
- * Kreis und Aktionen tragen ihre Luft deshalb IN ihrer 48px-Flaeche und reichen
- * mit ihr in die Zeilenpolsterung hinein (der Ring steht damit auf der
- * Inhaltskante); der Zeilenabstand ist 4px, sichtbar bleiben zwischen Ring und
- * Titel 16px. */
+ * Der Platz fuer den Titel ist mobil das Mass der Zeile. Der Kreis traegt seine
+ * Luft deshalb IN seiner 48px-Flaeche und reicht mit ihr in die
+ * Zeilenpolsterung hinein (der Ring steht damit auf der Inhaltskante); der
+ * Zeilenabstand ist 4px, sichtbar bleiben zwischen Ring und Titel 16px. */
 .housekeeping-task {
   gap: var(--space-1);
 }
@@ -815,7 +813,7 @@
 }
 
 /* Die Besuchszeile ist EINE Zeile fuer Uebersicht, Berichte und Protokoll
- * (visitRowHtml(), R10 L10): Datum als Name, Person im Meta. Ohne Avatar -
+ * (visitRow(), R10 L10): Datum als Name, Person im Meta. Ohne Avatar -
  * zehnmal dasselbe Gesicht untereinander sagt nichts, was das Meta nicht sagt. */
 
 /* Seit R18/D6 traegt jede Besuchszeile nur noch den Mehr-Knopf (kein
@@ -992,10 +990,9 @@
  *
  * DIE AKTIONSZONE HAT EINE FORM, und das ist `.row-action`: 48px, Icon,
  * `aria-label`, immer sichtbar (list-row.css, § Bedienzone), wie in Einkauf,
- * Vorrat, Rezepten, Budget und den Darlehensraten. Das `aria-label` nennt
- * zusätzlich das Datum der Zeile, auf die sich das Bearbeiten bezieht - ohne
- * das läse ein Screenreader fünfmal „Besuch bearbeiten", ohne zu sagen,
- * welchen. */
+ * Vorrat, Rezepten, Budget und den Darlehensraten. Das `aria-label` des
+ * Mehr-Knopfs nennt das Datum der Zeile - ohne das läse ein Screenreader
+ * fünfmal dasselbe, ohne zu sagen, welcher Besuch gemeint ist. */
 .housekeeping-staff-log-row + .housekeeping-staff-log-row {
   border-top: 1px solid var(--color-border-subtle);
 }

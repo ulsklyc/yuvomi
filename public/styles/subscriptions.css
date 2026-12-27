@@ -125,8 +125,8 @@
 }
 
 
-/* Die Kennzahl-Zeile ist .metric-grid (panel.css) mit --summary-cards: 4, ihre
- * Karten sind .metric-card. */
+/* Die Kennzahl ist die statische Kurzzeile (`metricGlanceHtml()`, panel.css),
+ * ohne eigene Karten. */
 
 /* Arbeitsflächen sind opak, auch hier: Glass bleibt Overlays und Modals
  * vorbehalten (Begründung an .metric-card in budget.css). Diese Datei
@@ -144,9 +144,6 @@
   background-color: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
-
-/* Der Balken in der Kennzahlkarte ist .metric-card__progress (panel.css) und
- * färbt sich bei Überschreitung um. */
 
 .subscriptions-analytics {
   display: grid;

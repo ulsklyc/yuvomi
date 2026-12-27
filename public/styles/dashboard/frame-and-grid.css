@@ -215,8 +215,8 @@
 
 /* DIE SPALTENZAHL FOLGT DER BREITE, NICHT EINER ZAHL (Critique 2026-08-13, P1).
  *
- * `auto-fit` fragt die Breite des Wrappers: unter 260px passen zwei Spalten a
- * 160px nicht mehr, also bleibt eine. 160px ist die gemessene Untergrenze der
+ * `auto-fit` fragt die Breite des Wrappers: passen zwei Spalten a 160px samt
+ * Luecke nicht hinein, bleibt eine. 160px ist die gemessene Untergrenze der
  * Kachel: darunter bricht „Haushaltshilfe" ueber dem Siegel um und die Kachel
  * wird hoeher als ihre Zahl. Auf dem Telefon stehen damit zwei Kacheln zu
  * 178px, auf 753px vier. */

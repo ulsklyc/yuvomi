@@ -414,7 +414,7 @@
  *
  * DER PREIS: der Slot ist enger, und `.btn.is-current` (layout.css) reserviert
  * den Platz des „Heute"-Knopfs auf jedem Zeitraum, damit der naechste/vorherige
- * Pfeil nicht ruckt (#1200). Dem Zeitraum-Label fehlen diese 66px dauerhaft;
+ * Pfeil nicht ruckt (#1200). Dem Zeitraum-Label fehlen dessen 66px dauerhaft;
  * das ist bewusst in Kauf genommen. Die 7ch-Untergrenze (calendar.css) ist das
  * Sicherheitsnetz fuer eine noch schmalere Kombination aus Locale und Viewport. */
 /* NUR IM AUSGEKLAPPTEN ZUSTAND, und das ist gemessen worden, nicht vermutet.

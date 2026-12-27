@@ -414,9 +414,9 @@
   color: var(--color-text-primary);
   line-height: var(--line-height-snug);
   /* DIE BOX TRAEGT DIE TREFFERFLAECHE, IN JEDER BREITE (R16, Sonde 4 der
-   * Dokument-Guards). Das ::before unten wird von `overflow: hidden` (der
-   * Ellipse) auf die Textzeile beschnitten; mobil hob schon das Polster die
-   * Box, am Desktop blieb sie 22px hoch, seit der Zeilentitel 16px misst.
+   * Dokument-Guards). Ein ::before traegt sie nicht: `overflow: hidden` (die
+   * Titelregel) beschneidet es auf die Textzeile, und ohne Polster ist die Box
+   * am Desktop nur 22px hoch.
    * Polster nach oben bis an die Zeilenkante, nach unten bis an die Metazeile,
    * und der Rand nimmt es zurueck - der Text bleibt, wo er steht. */
   padding-block-start: var(--list-row-pad, var(--space-3));

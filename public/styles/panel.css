@@ -633,9 +633,8 @@
   color: var(--color-warning);
 }
 
-/* Die Ueberschreitung des Abo-Budgets faerbt nur den Balken
- * (`.metric-card__progress--over`, wie im Plan); die Karte nennt die Tatsache
- * in Worten samt Symbol und hat dafuer keine Variante. */
+/* Keine Variante fuer die Ueberschreitung des Abo-Budgets: die nennt die
+ * Kurzzeile der Abos (subscriptions/views/summary.ts). */
 .metric-card--balance-negative .metric-card__value { color: var(--color-danger);  }
 /* Reines Ausgaben-Tracking (keine Einnahmen im Monat): Saldo = -Ausgaben ist eine
    Tautologie, die rote Zahl wird als „im Minus" fehlgelesen (#504). Neutral statt rot. */

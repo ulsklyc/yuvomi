@@ -523,10 +523,10 @@
 
 /* DER ZEITRAUM WIRD SCHMAL ZUR AUSWAHL, NICHT ZUM SCROLLER (R9 M11).
  *
- * Die drei Segmente brauchen 387px. Unter der Breite steht deshalb das native
- * Auswahlfeld mit denselben drei Eintraegen (STATISTICS_RANGES): ein Scroller
- * versteckte "Eigener Zeitraum" hinter dem Rand (A2 P2), ein umbrechendes
- * Segment waeren zwei Zeilen fuer drei Worte.
+ * Die drei Segmente brauchen 387px. Wo das Feld schmaler ist, steht deshalb
+ * das native Auswahlfeld mit denselben drei Eintraegen (STATISTICS_RANGES): ein
+ * Scroller versteckte "Eigener Zeitraum" hinter dem Rand (A2 P2), ein
+ * umbrechendes Segment waeren zwei Zeilen fuer drei Worte.
  *
  * Der Container ist das Feld selbst, nicht das Fenster: ob drei Labels passen,
  * haengt an der Breite der Karte (und der Sprache), und dieselbe Karte steht am

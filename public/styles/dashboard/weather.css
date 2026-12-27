@@ -607,10 +607,10 @@ svg.weather-forecast__icon {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     /* Steht die Vorhersage NEBEN dem Jetzt-Cluster, trennt sie eine senkrechte
      * Linie statt der waagerechten aus der Basisregel. Die Linie nimmt den
-     * Kanten-Token, kein Weiß: die Karte ist hell, und eine unsichtbare
-     * Trennlinie fällt durch jeden Guard, weil sie keinen Textkontrast
-     * verletzt. Logische Kanten, nicht links: in `ar` und `fa` läuft das Widget
-     * in RTL, und dort gehört die Linie auf die andere Seite. */
+     * Kanten-Token, kein Weiß: auf der hellen Karte wäre es unsichtbar, und das
+     * fällt durch jeden Guard, weil eine Linie keinen Textkontrast verletzt.
+     * Logische Kanten, nicht links: in `ar` und `fa` läuft das Widget in RTL,
+     * und dort gehört die Linie auf die andere Seite. */
     border-top: none;
     border-inline-start: 1px solid var(--color-border-subtle);
     flex: 1;

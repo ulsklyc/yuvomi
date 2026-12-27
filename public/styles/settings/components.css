@@ -550,7 +550,8 @@
 /* "IN MEINER NAVIGATION" IST EIN SCHALTER (R24, G6-Einst-P3-2): die geteilte
    Schalterzeile (`toggleRowHtml`, layout.css) mit verborgenem Namen, in der
    Endzone nur die Bahn, so breit wie die Schalter auf `modules-active`. Ohne
-   Polster und eigenen Hover - die Zeile ist die Modulzeile, nicht dieses Label. */
+   das Zeilenpolster und ohne eigenen Hover - die Zeile ist die Modulzeile,
+   nicht dieses Label. */
 .settings-module-hide.toggle-row {
   flex: none;
   min-height: var(--target-base);

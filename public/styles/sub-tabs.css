@@ -142,8 +142,7 @@
 /* Aktiv = getönte Kapsel im Modulton, NICHT die Surface-Pille des Segments (R24
  * E3; die Pille tragen .segmented__item.is-active in panel.css und
  * .group-toggle__btn--active in tasks.css, Rezept tokens.css Abschnitt 6c). Die
- * --tint-ink-Mischung der Schrift hält 7.37:1 hell / 6.61:1 dunkel über alle
- * neun Familien.
+ * Schrift trägt die --tint-ink-Mischung.
  *
  * Diese Leiste liest `--active-module-accent` statt `--module-accent`: sie
  * sitzt in der Shell, nicht auf dem Page-Root, und kennt den Modulton nur über
