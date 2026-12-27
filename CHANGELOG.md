@@ -67,6 +67,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   school timetables belong there (#3795).
 
 ### Changed
+- **The photo screensaver moves on to new photos** (#3865). It loaded 30 random photos when it started
+  and repeated them until somebody touched the screen. Now it loads new ones once all of them have
+  been shown. If that fails, it goes on with the photos it has and asks again after another round.
+  A photo can still come back in a later batch.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands

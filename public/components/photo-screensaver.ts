@@ -137,7 +137,7 @@ async function start(byHand = false): Promise<boolean> {
   try {
     const [payload] = await Promise.all([api.get('/screensaver/photos'), ensureStyle(STYLE)]);
     if (currentRun !== run) return false;
-    const photos: Photo[] = payload?.data?.photos || [];
+    let photos: Photo[] = payload?.data?.photos || [];
     if (!payload?.data?.enabled || !photos.length) return false;
 
     overlay = document.createElement('div');
@@ -183,10 +183,34 @@ async function start(byHand = false): Promise<boolean> {
       else delete overlay.dataset.night;
     };
     markNight();
-    const show = () => {
+    // A NEW BATCH ONCE THIS ONE HAS BEEN SHOWN (#3865). Without an answer, or
+    // with an empty one, the current batch runs for another full round. `index`
+    // keeps counting across batches: the corners of caption and clock hang on
+    // it, and starting over would hold them in one place with a tiny album.
+    let shown = 0;
+    let loading = false;
+    const loadNextBatch = async () => {
+      loading = true;
+      try {
+        const next = await api.get('/screensaver/photos');
+        if (next?.data?.photos?.length) photos = next.data.photos;
+      } catch {
+        // The current batch goes on.
+      }
+      shown = 0;
+      loading = false;
+    };
+    const show = async () => {
       if (!overlay) return;
       markNight();
+      // A request slower than one slide keeps the current photo up.
+      if (loading) return;
+      if (shown >= photos.length) {
+        await loadNextBatch();
+        if (currentRun !== run) return;
+      }
       const photo = photos[index++ % photos.length];
+      shown += 1;
       image.classList.remove('photo-screensaver__visible');
       image.onload = () => image.classList.add('photo-screensaver__visible');
       image.src = `/api/v1/screensaver/photos/${encodeURIComponent(photo.id)}`;
@@ -198,7 +222,7 @@ async function start(byHand = false): Promise<boolean> {
       // caption, so the two never meet and no text stays in one place.
       if (clock) clock.dataset.position = String((index + 2) % 4);
     };
-    show();
+    void show();
     // THE NIGHT IS OVER, OR THIS DEVICE WAS SET OTHERWISE MEANWHILE (#2590, an
     // administrator changes a paired display from afar): the screensaver ends
     // here instead of standing until somebody touches it. One started by hand
@@ -210,7 +234,7 @@ async function start(byHand = false): Promise<boolean> {
         scheduleIdle();
         return;
       }
-      show();
+      void show();
     }, SLIDE_MS);
     return true;
   } catch {

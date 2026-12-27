@@ -3,7 +3,8 @@
 Yuvomi can replace the dashboard with photos from an [Immich](https://immich.app/) server after
 a period without keyboard, pointer, touch, or scroll activity - five minutes unless the device
 chooses otherwise (see [Delay on each device](#delay-on-each-device)). It requests a random set of
-photos, changes the photo every 20 seconds, and returns to Yuvomi on the next interaction. Photo
+photos, changes the photo every 20 seconds, requests a new set once all of them have been shown, and
+returns to Yuvomi on the next interaction. A new set can repeat photos of an earlier one. Photo
 metadata moves between corners so that the screensaver does not introduce another fixed bright
 area. If Immich is unavailable, Yuvomi leaves the current screen visible and tries again after a
 later idle period.
