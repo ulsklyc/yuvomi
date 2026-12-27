@@ -81,6 +81,34 @@ const listed = async (as) => (await as('GET', '/tasks/templates')).data;
 /** @param {Caller} as @param {string} name */
 const named = async (as, name) => (await listed(as)).find((/** @type {any} */ t) => t.name === name);
 
+/* #3928: the app sends the personal default list with the new task, and the server takes
+ * it through the same check and the same outbound step as POST /tasks. The "CalDAV
+ * server" here only counts what reaches it and refuses. Placed before the first test()
+ * so no top-level await follows it (#3217). */
+let davRequests = 0;
+const dav = createServer((req, res) => { davRequests += 1; res.writeHead(401).end(); });
+await new Promise((resolve) => dav.listen(0, '127.0.0.1', () => resolve(undefined)));
+dav.unref();
+const DAV = `http://127.0.0.1:${/** @type {any} */ (dav.address()).port}/`;
+const account = db.prepare("INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Home', ?, 'u', 'p')")
+  .run(DAV).lastInsertRowid;
+for (const [list, enabled, writable] of [['chores', 1, 1], ['off', 0, 1], ['shared', 1, 0]]) {
+  db.prepare(`INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, enabled, target_module, writable)
+    VALUES (?, ?, ?, ?, 'tasks', ?)`).run(account, `${DAV}${list}/`, list, enabled, writable);
+}
+const target = (/** @type {string} */ list) => `caldav:${account}|${DAV}${list}/`;
+/** @param {number} id */
+const targetsOf = (id) => db.prepare('SELECT target_caldav_list_url AS url FROM tasks WHERE id = ? OR parent_task_id = ? ORDER BY id')
+  .all(id, id).map((/** @type {any} */ r) => r.url);
+/** What one write sends to the list server, once it has had time to. */
+async function davRequestsOf(/** @type {() => Promise<unknown>} */ write) {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  davRequests = 0;
+  await write();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return davRequests;
+}
+
 test('a task saved as a template keeps its title and its sub-steps in order', async () => {
   const trip = await taskWithSteps(anna, { title: 'Pack for the trip' }, ['Passports', 'Chargers', 'Swimsuits']);
 
@@ -285,33 +313,6 @@ test('a household that deleted the default category still gets a category it has
   const keys = (await anna('GET', '/tasks/meta/options')).body.categories.map((/** @type {any} */ c) => c.key);
   for (const row of [task, ...task.subtasks]) assert.ok(keys.includes(row.category), row.category);
 });
-
-/* #3928: the app sends the personal default list with the new task, and the server takes
- * it through the same check and the same outbound step as POST /tasks. The "CalDAV
- * server" here only counts what reaches it and refuses. */
-let davRequests = 0;
-const dav = createServer((req, res) => { davRequests += 1; res.writeHead(401).end(); });
-await new Promise((resolve) => dav.listen(0, '127.0.0.1', () => resolve(undefined)));
-dav.unref();
-const DAV = `http://127.0.0.1:${/** @type {any} */ (dav.address()).port}/`;
-const account = db.prepare("INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Home', ?, 'u', 'p')")
-  .run(DAV).lastInsertRowid;
-for (const [list, enabled, writable] of [['chores', 1, 1], ['off', 0, 1], ['shared', 1, 0]]) {
-  db.prepare(`INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, enabled, target_module, writable)
-    VALUES (?, ?, ?, ?, 'tasks', ?)`).run(account, `${DAV}${list}/`, list, enabled, writable);
-}
-const target = (/** @type {string} */ list) => `caldav:${account}|${DAV}${list}/`;
-/** @param {number} id */
-const targetsOf = (id) => db.prepare('SELECT target_caldav_list_url AS url FROM tasks WHERE id = ? OR parent_task_id = ? ORDER BY id')
-  .all(id, id).map((/** @type {any} */ r) => r.url);
-/** What one write sends to the list server, once it has had time to. */
-async function davRequestsOf(/** @type {() => Promise<unknown>} */ write) {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  davRequests = 0;
-  await write();
-  await new Promise((resolve) => setTimeout(resolve, 700));
-  return davRequests;
-}
 
 test('a task from a template goes to the list sent with it, the sub-steps stay without one', async () => {
   const template = await save(anna, await taskWithSteps(anna, { title: 'Listed' }, ['a', 'b']), 'Listed');
