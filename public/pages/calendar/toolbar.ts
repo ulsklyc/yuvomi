@@ -18,8 +18,8 @@ import { dateText } from '/utils/date-format.ts';
 import { moduleAccess } from '/permissions.ts';
 import { calState, state } from './state.ts';
 import type { CalendarScheduleWarning, CalendarView } from './state.ts';
-import { VIEWS, VIEW_LABELS } from './constants.ts';
-import { currentPeriodStep, periodArrowLabels, setSavedCalendarView } from './dates.ts';
+import { VIEW_LABELS } from './constants.ts';
+import { currentPeriodStep, offeredViews, periodArrowLabels, setSavedCalendarView } from './dates.ts';
 import { activeFilterCount, scheduleEnabled } from './filters-model.ts';
 import { scheduleOwnerName } from './overlays.ts';
 import { reloadForView } from './data.ts';
@@ -75,7 +75,7 @@ export function periodNavHtml() {
  */
 export const CAL_SHORTCUT_KEYS = {
   today: 't', prev: 'k', next: 'j',
-  views: { month: 'm', week: 'w', day: 'd', agenda: 'a' },
+  views: { month: 'm', week: 'w', people: 'p', day: 'd', agenda: 'a' },
 };
 
 /**
@@ -144,7 +144,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
            Die Optik ist das Kanon-Segment (.segmented, panel.css) mit der
            gleitenden Kapsel (attachSegmentIndicator) - kein eigenes Well mehr. -->
       <div class="segmented cal-toolbar__views" role="tablist" aria-label="${t('calendar.viewSwitcher')}">
-        ${VIEWS.map((v) => `
+        ${offeredViews().map((v) => `
           <button class="segmented__item cal-toolbar__view-btn${v === state.view ? ' is-active' : ''}"
                   role="tab" id="cal-view-tab-${v}" data-tab-id="${v}"
                   aria-keyshortcuts="${CAL_SHORTCUT_KEYS.views[v]}"
@@ -202,7 +202,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
  * (utils/popover-menu.ts: Einfachauswahl). Der Haken hinten ist dieselbe
  * Marke wie in jedem Werkzeugmenue.
  */
-const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', day: 'calendar-1', agenda: 'list' };
+const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', people: 'users', day: 'calendar-1', agenda: 'list' };
 
 /* DER KNOPF IST SO BREIT WIE SEIN LAENGSTES WORT (Critique R21, a3: der
  * Weiter-Pfeil sprang mobil 26px zwischen den Ansichten). Das Label davor
@@ -220,12 +220,12 @@ export function viewMenuHtml(current = state.view) {
                 data-view="${esc(current)}" aria-label="${esc(label)}" title="${esc(label)}">
           <span class="cal-toolbar__view-menu-words" aria-hidden="true">
             <span class="cal-toolbar__view-menu-label">${esc(VIEW_LABELS()[current] ?? '')}</span>
-            ${VIEWS.map((v) => `<span class="cal-toolbar__view-menu-sizer">${esc(VIEW_LABELS()[v] ?? '')}</span>`).join('')}
+            ${offeredViews().map((v) => `<span class="cal-toolbar__view-menu-sizer">${esc(VIEW_LABELS()[v] ?? '')}</span>`).join('')}
           </span>
           <i data-lucide="chevrons-up-down" class="icon-sm" aria-hidden="true"></i>
         </button>
         <div class="popover-menu" id="cal-views-menu-panel" popover role="menu">
-          ${VIEWS.map((v) => `
+          ${offeredViews().map((v) => `
           <button type="button" role="menuitemradio" aria-checked="${v === current}"
                   class="popover-menu__item" data-cal-view="${v}"
                   aria-keyshortcuts="${CAL_SHORTCUT_KEYS.views[v]}">

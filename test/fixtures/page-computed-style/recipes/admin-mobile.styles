@@ -287,7 +287,9 @@ main#component-root.has-kitchen-tabs
       margin-right: calc(max(16px, 50% - 640px) * -1)
       margin-left: -2px
       padding-right: max(16px, 50% - 640px)
+      flex-grow: 1
       flex-shrink: 0
+      justify-content: flex-end
       align-items: center
       user-select: none
       button.btn.btn--ghost.btn--icon.btn--icon-tight.recipes-search-toggle

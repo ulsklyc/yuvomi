@@ -1859,8 +1859,8 @@ test('die Reihenfolge expandiert die Kuechen-Sammelzeile auf ihre vier Kinder', 
 });
 
 test('die Reihenfolge behaelt, was das Blatt nie gezeigt hat', () => {
-  // Ein Mitglied bekommt `/modules?admin=1` nicht, also stehen seine
-  // Drittanbieter-Module in keiner Zeile dieses Blatts. Sie deshalb aus seiner
+  // Ein Mitglied bekommt nur die eingeschalteten Drittanbieter-Module, ein
+  // ausgeschaltetes steht in keiner Zeile dieses Blatts. Es deshalb aus seiner
   // gespeicherten Reihenfolge zu streichen, waere ein stiller Verlust bei einer
   // Handlung, die damit nichts zu tun hat (Codex-Review zu PR #790).
   const payload = buildOrderPayload(['calendar', 'kitchen'], ['third-party-akahu', 'third-party-solar']);
@@ -1876,6 +1876,18 @@ test('die Reihenfolge behaelt, was das Blatt nie gezeigt hat', () => {
     ['calendar', 'third-party-akahu'],
   );
   assert.deepEqual(buildOrderPayload(['calendar']).module_order, ['calendar']);
+});
+
+test('a module the sheet has no row for keeps its saved place among its neighbours (#3781)', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => `third-party-${id}`);
+  /** Drawn by section: the custom modules stand last. */
+  const order = (/** @type {string[]} */ shown, /** @type {string[]} */ saved) => buildOrderPayload(shown, saved).module_order;
+  assert.deepEqual(order(['tasks', a, c], ['tasks', a, b, c]), ['tasks', a, b, c], 'in between');
+  assert.deepEqual(order(['tasks', b, c], ['tasks', a, b, c]), ['tasks', a, b, c], 'first');
+  assert.deepEqual(order(['tasks', a], ['tasks', a, b, c]), ['tasks', a, b, c], 'two at the end');
+  assert.deepEqual(order(['tasks', c], ['tasks', a, b, c]), ['tasks', a, b, c], 'two at the start');
+  assert.deepEqual(order(['tasks', a, c], [a, 'tasks', b, c]), ['tasks', a, b, c], 'an old order across the sections');
+  assert.deepEqual(order(['tasks', c, a], ['tasks', a, b, c]), ['tasks', c, a, b], 'after sorting it follows the one it stood behind');
 });
 
 test('die zwei Blaetter schreiben zwei disjunkte Schluesselmengen', () => {

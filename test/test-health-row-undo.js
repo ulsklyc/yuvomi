@@ -237,7 +237,11 @@ test('#3698: a dose time saved on a closed form does not take undo away from the
   }
 });
 
-test('#3698: a lab value saved on a closed form does not take undo away from the form opened again', async () => {
+/**
+ * @param {boolean} reloaded The list of reports was loaded again, without the new value, before the save finished.
+ * @param {boolean} [edited] The save changes the value that is deleted meanwhile, instead of adding one.
+ */
+const labValueSavedOnClosedForm = async (reloaded, edited = false) => {
   const report = { id: 2, report_date: '2026-01-01', results: [{ id: 4, analyte: 'Hb', value_num: 14 }, { id: 5, analyte: 'CRP', value_num: 3 }] };
   page.setViewStateForTest('labs', { reports: [report], selectedReportId: 2 });
   const keep = { api: g.__apiStub, undo: g.__undoStub };
@@ -250,6 +254,7 @@ test('#3698: a lab value saved on a closed form does not take undo away from the
     get: async () => ({ data: [] }),
     delete: async () => ({}),
     post: () => new Promise((resolve) => { finishAdd = resolve; }),
+    patch: () => new Promise((resolve) => { finishAdd = resolve; }),
   };
   /** @param {boolean} connected */
   const make = (connected) => {
@@ -286,22 +291,36 @@ test('#3698: a lab value saved on a closed form does not take undo away from the
   };
   try {
     const first = make(true);
-    renderResultEditor(/** @type {any} */ (first.panel), labs.reports[0]);
+    renderResultEditor(/** @type {any} */ (first.panel), labs.reports[0], edited ? { editId: 4 } : undefined);
     const pending = first.add();
     first.panel.isConnected = false;
+    if (reloaded) page.setViewStateForTest('labs', { reports: [structuredClone(report)], selectedReportId: 2 });
     const again = make(true);
     renderResultEditor(/** @type {any} */ (again.panel), labs.reports[0]);
     again.press(0);
     assert.equal(again.shows(4), false, 'precondition: the deleted value is hidden');
-    finishAdd({ data: { id: 6, analyte: 'Ferritin', value_num: 40 } });
+    finishAdd({ data: { id: edited ? 4 : 6, analyte: 'Ferritin', value_num: 40 } });
     await pending;
+    if (edited) {
+      assert.equal(again.shows(4), false, 'the late save does not bring the deleted value back');
+      assert.deepEqual(labs.reports[0].results?.map((/** @type {any} */ r) => r.id), [5]);
+      return;
+    }
     assert.equal(again.shows(6), true, 'the finished save shows on the form that is open');
+    assert.equal(labs.reports[0].results?.filter((/** @type {any} */ r) => r.id === 6).length, 1, 'and in the list, once');
     undo.restore();
     assert.equal(again.shows(4), true, 'undo puts the value back on the form that is open');
   } finally {
     page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
     g.__apiStub = keep.api; g.__undoStub = keep.undo;
   }
+};
+
+test('#3698: a lab value saved on a closed form does not take undo away from the form opened again', () => labValueSavedOnClosedForm(false));
+test('#3808: a lab value saved on a closed form is there after the reports were loaded again', () => labValueSavedOnClosedForm(true));
+test('#3808: a lab value deleted while its change is still being saved stays deleted', async () => {
+  await labValueSavedOnClosedForm(false, true);
+  await labValueSavedOnClosedForm(true, true);
 });
 
 test('#3698: a row that is gone for another reason still says so', async () => {

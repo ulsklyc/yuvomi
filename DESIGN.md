@@ -1641,7 +1641,7 @@ das Verhaeltnis haelt.
   Seitenwechsel. Reduzierte Bewegung: nur Blende (`--duration-sm`). Ohne
   `:active-view-transition-type()` faellt es auf `swapContent` zurueck. Nutzer: Einstellungen
   (Uebersicht <-> Blatt) und der Kalender-Ansichtswechsel (Richtung nach der Leiste Monat ->
-  Woche -> Tag -> Agenda; vorher eine richtungslose Blende). **Seit R21 wie der Seitenwechsel
+  Woche -> Personen -> Tag -> Agenda; vorher eine richtungslose Blende). **Seit R21 wie der Seitenwechsel
   (D1):** gibt `update` ein Promise zurueck, wartet das neue Bild darauf (hoechstens 150 ms);
   die Gruppe schneidet nur waagerecht (`overflow: clip visible`), und ein Kopf ohne gleitende
   Kapsel blendet per `fade` als `page-toolbar` an Ort und Stelle. Der Einstellungs-Drill zeigte
@@ -5450,6 +5450,9 @@ erreicht.** Vorher trugen die Bloecke in Woche und Tag nur `cursor: pointer`, un
   `aria-pressed` - das ist die Semantik eines Umschalters), am Desktop den Tag oeffnen, und der
   Fokus geht mit auf dessen ersten Eintrag. Der Name der Zelle sagt, was dort steht:
   „Donnerstag, 24.09.2026, Heute, 3 Einträge: Zahnarzt, Fußball, Training".
+- **Die Kalenderwoche ist Zeilenkopf, kein Ziel.** Ab 640px beginnt jede Zeile mit ihrer
+  ISO-Woche (`.month-weeknum`, `role=rowheader`, #2878) - ohne Tab-Stopp und ohne Klick. Am
+  Telefon fehlt die Spalte: die Tage behalten ihre Breite.
 - **Termine in der Zelle sind keine eigenen Tab-Stopps.** Das APG-Grid kennt Widgets in Zellen
   nur ueber einen zweiten Modus (Enter hinein, Escape heraus), den niemand findet; ausserdem
   zeigt die Zelle nur, was hineinpasst („+N"). Der Weg fuehrt ueber die Zelle in den Tag, wo
@@ -5468,7 +5471,7 @@ erreicht.** Vorher trugen die Bloecke in Woche und Tag nur `cursor: pointer`, un
   nichts - meldet „Freitag, 25.09.2026, 2 Einträge" nur bei einer Auswahl, nie bei einem
   Neuaufbau.
 - **Kuerzel nach Google Kalender, nur auf /calendar:** `t` heute, `k`/`j` zurueck/vor (dazu die
-  Pfeile, wenn kein Bedienelement den Fokus hat; RTL gespiegelt), `m`/`w`/`d`/`a` die Ansicht.
+  Pfeile, wenn kein Bedienelement den Fokus hat; RTL gespiegelt), `m`/`w`/`p`/`d`/`a` die Ansicht (`p` = Personen, nicht am Telefon).
   Sie stehen in `SHORTCUTS` der Shell mit `route` - EIN Dispatcher, damit „g d" nie zugleich
   „d" ist -, die Hilfe (`?`) zeigt sie nur dort, und die Knoepfe tragen `aria-keyshortcuts`.
   Die Tablist heisst „Ansicht", nicht wie die H1.
