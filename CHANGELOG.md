@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A calendar of your own can preset people and visibility** (#3793). Set them where you edit the
+  calendar, for example "Parents" with both parents and "Assignees only". A new event in it starts
+  with both and you can still change them; what you set yourself stays when you switch calendars.
+  Existing events do not change, the calendar itself does not become private, and events created
+  through the API or MCP get what they got before.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

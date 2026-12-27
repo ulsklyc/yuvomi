@@ -1309,6 +1309,8 @@
         "manageCalendars": "カレンダー",
         "localCalendarName": "カレンダー名",
         "localCalendarColor": "カレンダーの色",
+        "localCalendarDefaultVisibility": "既定の公開範囲",
+        "localCalendarDefaultsHint": "このカレンダーの新しい予定は、これらのメンバーとこの公開範囲で作成されます。カレンダー自体が非公開になるわけではありません。",
         "localCalendarEventCount": "{{count}}件の予定",
         "localCalendarEventCount_other": "{{count}}件の予定",
         "localCalendarEmpty": "カレンダーはまだありません。",

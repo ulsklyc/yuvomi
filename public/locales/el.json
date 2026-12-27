@@ -1309,6 +1309,8 @@
         "manageCalendars": "Ημερολόγια",
         "localCalendarName": "Όνομα ημερολογίου",
         "localCalendarColor": "Χρώμα ημερολογίου",
+        "localCalendarDefaultVisibility": "Προεπιλεγμένη ορατότητα",
+        "localCalendarDefaultsHint": "Τα νέα συμβάντα σε αυτό το ημερολόγιο ξεκινούν με αυτά τα άτομα και αυτή την ορατότητα. Το ίδιο το ημερολόγιο δεν γίνεται ιδιωτικό.",
         "localCalendarEventCount": "{{count}} συμβάντα",
         "localCalendarEventCount_one": "{{count}} συμβάν",
         "localCalendarEventCount_other": "{{count}} συμβάντα",

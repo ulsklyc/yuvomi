@@ -1328,6 +1328,8 @@
         "manageCalendars": "Mga kalendaryo",
         "localCalendarName": "Pangalan ng kalendaryo",
         "localCalendarColor": "Kulay ng kalendaryo",
+        "localCalendarDefaultVisibility": "Default na visibility",
+        "localCalendarDefaultsHint": "Ang mga bagong event sa kalendaryong ito ay nagsisimula sa mga taong ito at sa visibility na ito. Hindi nagiging pribado ang mismong kalendaryo.",
         "localCalendarEventCount": "{{count}} kaganapan",
         "localCalendarEventCount_one": "{{count}} kaganapan",
         "localCalendarEventCount_other": "{{count}} kaganapan",

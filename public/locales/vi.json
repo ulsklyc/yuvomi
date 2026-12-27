@@ -1309,6 +1309,8 @@
         "manageCalendars": "Lịch",
         "localCalendarName": "Tên lịch",
         "localCalendarColor": "Màu lịch",
+        "localCalendarDefaultVisibility": "Chế độ hiển thị mặc định",
+        "localCalendarDefaultsHint": "Sự kiện mới trong lịch này bắt đầu với những người và chế độ hiển thị này. Bản thân lịch không trở thành riêng tư.",
         "localCalendarEventCount": "{{count}} sự kiện",
         "localCalendarEventCount_other": "{{count}} sự kiện",
         "localCalendarEmpty": "Chưa có lịch nào.",

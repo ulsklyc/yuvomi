@@ -114,6 +114,27 @@
   color: var(--color-text-secondary);
 }
 
+/* The default people of a calendar (#3793): the button of a synced calendar's
+ * default people (settings/assignee-menu.ts), whose own rules live in the
+ * settings stylesheet. In the sheet it is a full-width field: names on one line,
+ * cut at the end, the chevron at the edge. */
+#local-calendar-people {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+  text-align: start;
+}
+
+#local-calendar-people .assignee-menu__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cal-calendar-manager {
   display: flex;
   flex-direction: column;

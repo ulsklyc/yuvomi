@@ -1309,6 +1309,8 @@
         "manageCalendars": "日历",
         "localCalendarName": "日历名称",
         "localCalendarColor": "日历颜色",
+        "localCalendarDefaultVisibility": "默认可见范围",
+        "localCalendarDefaultsHint": "此日历中的新日程将使用这些成员和此可见范围。日历本身不会变为私密。",
         "localCalendarEventCount": "{{count}} 个事件",
         "localCalendarEventCount_other": "{{count}} 个事件",
         "localCalendarEmpty": "还没有日历。",

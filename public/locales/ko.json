@@ -1328,6 +1328,8 @@
         "manageCalendars": "캘린더",
         "localCalendarName": "캘린더 이름",
         "localCalendarColor": "캘린더 색상",
+        "localCalendarDefaultVisibility": "기본 공개 범위",
+        "localCalendarDefaultsHint": "이 캘린더의 새 일정은 이 구성원과 이 공개 범위로 시작합니다. 캘린더 자체가 비공개가 되지는 않습니다.",
         "localCalendarEventCount": "일정 {{count}}개",
         "localCalendarEventCount_other": "일정 {{count}}개",
         "localCalendarEmpty": "아직 캘린더가 없습니다.",

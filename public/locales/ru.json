@@ -1477,6 +1477,8 @@
         "manageCalendars": "Календари",
         "localCalendarName": "Название календаря",
         "localCalendarColor": "Цвет календаря",
+        "localCalendarDefaultVisibility": "Видимость по умолчанию",
+        "localCalendarDefaultsHint": "Новые события в этом календаре начинаются с этими людьми и этой видимостью. Сам календарь от этого не становится личным.",
         "localCalendarEventCount": "{{count}} событий",
         "localCalendarEventCount_one": "{{count}} событие",
         "localCalendarEventCount_few": "{{count}} события",

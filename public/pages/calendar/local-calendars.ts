@@ -24,11 +24,16 @@ import type { ApiErrorLike } from './series-scope.ts';
 import { navigate } from '/shell/navigation.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { localCalendarDisplayName } from './filters-model.ts';
+import { visibilityOffered } from './calendar-defaults.ts';
+import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
 
-/** The answer of the calendar sheet: the name and the colour the user chose. */
+/** The answer of the calendar sheet: what the user chose. */
 interface LocalCalendarAnswer {
   name: string;
   color: string;
+  /** What a new event in this calendar starts with (#3793). */
+  default_assignee_user_ids: number[];
+  default_visibility: string;
 }
 
 export function renderLocalCalendarRow(calendar: CalendarLocalCalendar) {
@@ -142,6 +147,17 @@ function localCalendarSheet(calendar: CalendarLocalCalendar | null = null) {
             <span class="form-label" id="local-calendar-color-label">${esc(t('calendar.localCalendarColor'))}</span>
             ${colorPickerHtml({ id: 'local-calendar-color', value: calendar?.color ?? USER_COLOR_DEFAULT, labelledBy: 'local-calendar-color-label' })}
           </div>
+          <div class="form-field">
+            <label class="form-label" for="local-calendar-people">${esc(t('settings.sync.defaultAssignees'))}</label>
+            <div id="local-calendar-people-slot"></div>
+          </div>
+          <div class="form-field"${visibilityOffered() ? '' : ' hidden'}>
+            <label class="form-label" for="local-calendar-visibility">${esc(t('calendar.localCalendarDefaultVisibility'))}</label>
+            <select class="form-input" id="local-calendar-visibility" aria-describedby="local-calendar-defaults-hint">
+              ${['all', 'assignees', 'private'].map((value) => `<option value="${value}"${value === (calendar?.default_visibility ?? 'all') ? ' selected' : ''}>${esc(t(`common.visibility.${value}`))}</option>`).join('')}
+            </select>
+          </div>
+          <p class="form-hint" id="local-calendar-defaults-hint">${esc(t('calendar.localCalendarDefaultsHint'))}</p>
           <div class="modal-panel__footer">
             <button type="button" class="btn btn--secondary" id="local-calendar-cancel">${t('common.cancel')}</button>
             <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
@@ -152,6 +168,12 @@ function localCalendarSheet(calendar: CalendarLocalCalendar | null = null) {
         wireColorPicker(panel);
         const form = panel.querySelector<HTMLFormElement>('#local-calendar-form');
         const input = panel.querySelector<HTMLInputElement>('#local-calendar-name');
+        // The same button and menu as the default people of a synced calendar.
+        const trigger = buildAssigneeMenu({
+          currentIds: calendar?.default_assignee_user_ids ?? [], host: form!, id: 'local-calendar-people', triggerClass: 'form-input',
+        });
+        trigger.setAttribute('aria-describedby', 'local-calendar-defaults-hint');
+        panel.querySelector('#local-calendar-people-slot')?.replaceChildren(trigger);
         panel.querySelector<HTMLButtonElement>('#local-calendar-cancel')?.addEventListener('click', () => finish(null));
         form?.addEventListener('submit', (e) => {
           e.preventDefault();
@@ -160,7 +182,12 @@ function localCalendarSheet(calendar: CalendarLocalCalendar | null = null) {
             reportFieldError(input, t('common.required'));
             return;
           }
-          finish({ name, color: panel.querySelector<HTMLInputElement>('#local-calendar-color')?.value || USER_COLOR_DEFAULT });
+          finish({
+            name,
+            color: panel.querySelector<HTMLInputElement>('#local-calendar-color')?.value || USER_COLOR_DEFAULT,
+            default_assignee_user_ids: assigneeIdsOf(trigger),
+            default_visibility: panel.querySelector<HTMLSelectElement>('#local-calendar-visibility')?.value || 'all',
+          });
         });
       },
     });
@@ -373,7 +400,12 @@ export async function openLocalCalendarsModal() {
       const answer = await askOverModal(() => localCalendarSheet());
       if (!answer) return;
       try {
-        await api.post('/calendar/calendars', answer);
+        const { name, color, default_assignee_user_ids: people, default_visibility: visibility } = answer;
+        await api.post('/calendar/calendars', {
+          name, color,
+          ...(people?.length ? { default_assignee_user_ids: people } : {}),
+          ...(visibility && visibility !== 'all' ? { default_visibility: visibility } : {}),
+        });
         showToast(t('calendar.localCalendarCreated'), 'success');
         await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
       } catch (err) {
@@ -395,9 +427,15 @@ export async function openLocalCalendarsModal() {
       } else if ((e.target as Element).closest('.js-calendar-edit')) {
         const answer = await askOverModal(() => localCalendarSheet(calendar));
         if (!answer) return;
-        const changes: { color?: string; name?: string } = {};
+        const changes: Partial<LocalCalendarAnswer> = {};
         if (!sameColor(answer.color, calendar.color)) changes.color = answer.color;
         if (answer.name !== calendar.name) changes.name = answer.name;
+        // Only what differs from what the sheet opened with, like name and colour.
+        const people = answer.default_assignee_user_ids;
+        if (people && people.join() !== (calendar.default_assignee_user_ids ?? []).join()) changes.default_assignee_user_ids = people;
+        if (answer.default_visibility && answer.default_visibility !== (calendar.default_visibility ?? 'all')) {
+          changes.default_visibility = answer.default_visibility;
+        }
         if (!Object.keys(changes).length) return;
         await api.put(`/calendar/calendars/${id}`, changes);
         showToast(t('calendar.localCalendarSaved'), 'success');

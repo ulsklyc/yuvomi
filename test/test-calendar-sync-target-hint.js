@@ -68,6 +68,9 @@ class FakeEl {
     };
   }
 
+  /** @param {string} value */
+  set className(value) { this.classes = new Set(value.split(' ')); }
+
   get options() { return this.tagName === 'SELECT' ? this.querySelectorAll('option') : undefined; }
 
   get value() {
@@ -189,11 +192,13 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
  * schreibt - ids, `hidden` und Text wie dort. Sie steht in einem <details>,
  * weil `advancedSection` sie im Dialog unter „Weitere Einstellungen" legt (der
  * Loader stubt modal.js, das Markup hier traegt es deshalb nicht selbst).
+ *
+ * @param {any} [options]
  */
-async function openForm({ mode = 'create', event = null, targets = TARGETS, defaultTarget = FAMILIE, assigned = [], visibility = null, opened = /** @type {any} */ (null) } = {}) {
+async function openForm({ mode = 'create', event = null, targets = TARGETS, defaultTarget = FAMILIE, assigned = [], visibility = null, assign = undefined, opened = /** @type {any} */ (null) } = {}) {
   calendar.state.defaultSyncTarget = defaultTarget;
   // `opened`: ein Formular, das ein anderer Weg schon aufgemacht hat (#1632).
-  const markup = opened?.content ?? calendar.buildEventModalContent({ mode, event, date: '2026-10-02', reminder: [] });
+  const markup = opened?.content ?? calendar.buildEventModalContent({ mode, event, date: '2026-10-02', reminder: [], assign });
   const group = /<select class="form-input" id="event-sync-target">[\s\S]*?<\/div>/.exec(markup)?.[0];
   assert.ok(group, 'der Dialog hat eine Zielwahl');
 
@@ -240,12 +245,13 @@ async function openForm({ mode = 'create', event = null, targets = TARGETS, defa
 
   add('button', 'modal-cancel');
   add('button', 'modal-save');
+  add('div', 'modal-quick-add-proposal');
 
   globalThis.__apiStub = {
     get: async (path) => (path === '/calendar/sync-targets' ? { data: targets } : { data: [] }),
   };
   if (opened) opened.onSave(panel);
-  else calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), /** @type {Parameters<typeof calendar.wireEventForm>[1]} */ (/** @type {unknown} */ ({ mode, event, reminder: [] })));
+  else calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), /** @type {Parameters<typeof calendar.wireEventForm>[1]} */ (/** @type {unknown} */ ({ mode, event, reminder: [], assign })));
   delete globalThis.__apiStub;
   await settle();
   return panel;
@@ -713,3 +719,167 @@ test('#2424: ein abonnierter Termin nennt seine Nur-lesen-Quelle, ein hier geaen
     hooks.__openDetailView = before;
   }
 });
+
+// --------------------------------------------------------------------------
+// #3793: Personen und Sichtbarkeit als Vorbelegung eines eigenen Kalenders
+//
+// Der erste Kalender ist der Standard und traegt nichts, "Parents" nennt Papa
+// und Mama mit "Nur Zugewiesene", "Kids" nur Emma.
+// --------------------------------------------------------------------------
+
+const CALENDARS = [
+  { id: 1, name: 'Yuvomi', is_default: true, default_assignee_user_ids: [], default_visibility: 'all' },
+  { id: 2, name: 'Parents', default_assignee_user_ids: [1, 2], default_visibility: 'assignees' },
+  { id: 3, name: 'Kids', default_assignee_user_ids: [3], default_visibility: 'all' },
+  { id: 4, name: 'Diary', default_assignee_user_ids: [], default_visibility: 'private' },
+];
+
+/** @param {() => Promise<void>} fn */
+async function withCalendars(fn, /** @type {any} */ { calendars = CALENDARS, users = PEOPLE, assignMe = false, me = 4 } = {}) {
+  const before = { ...calendar.state };
+  Object.assign(calendar.state, { localCalendars: calendars, users, defaultAssignMe: assignMe, currentUserId: me });
+  try { await fn(); } finally { Object.assign(calendar.state, before); }
+}
+
+const checkedPeople = (/** @type {FakeEl} */ panel) => panel
+  .querySelectorAll('[data-ms-input="cal_assigned"]').filter((box) => box.checked).map((box) => Number(box.value));
+const visibilityNow = (/** @type {FakeEl} */ panel) => panel.querySelector('#modal-visibility').value;
+
+/**
+ * @param {FakeEl} panel
+ * @param {number} id
+ */
+async function picksCalendar(panel, id) {
+  const select = panel.querySelector('#event-local-calendar');
+  select.value = String(id);
+  select.dispatch('change');
+  await settle();
+}
+
+const parentsDefault = [{ ...CALENDARS[1], is_default: true }, { ...CALENDARS[0], is_default: false }, ...CALENDARS.slice(2)];
+const noSync = { targets: { google: [], caldav: [], outlook: [] }, defaultTarget: '' };
+
+test('#3793: a new event starts with the people and visibility of its calendar', () => withCalendars(async () => {
+  const panel = await openForm(noSync);
+  assert.deepEqual(checkedPeople(panel), [1, 2]);
+  assert.equal(visibilityNow(panel), 'assignees');
+  assert.equal(advancedOpen(panel), true, 'a restricted visibility is not hidden behind "more settings"');
+  const markup = calendar.buildEventModalContent(/** @type {any} */ ({ mode: 'create', date: '2026-10-02' }));
+  assert.match(markup, /<option value="assignees" selected/);
+}, { calendars: parentsDefault }));
+
+test('#3793: switching the calendar switches the defaults, there and back', () => withCalendars(async () => {
+  const panel = await openForm(noSync);
+  assert.deepEqual(checkedPeople(panel), []);
+  await picksCalendar(panel, 2);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[1, 2], 'assignees']);
+  await picksCalendar(panel, 3);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[3], 'all']);
+  await picksCalendar(panel, 4);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[], 'private']);
+  await picksCalendar(panel, 1);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[], 'all']);
+}));
+
+test('#3793: people set by hand stay through every later change of calendar, the visibility still follows', () => withCalendars(async () => {
+  const panel = await openForm(noSync);
+  await picksCalendar(panel, 2);
+  await userAssigns(panel, 4);
+  await picksCalendar(panel, 3);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[1, 2, 4], 'all']);
+  await picksCalendar(panel, 4);
+  await picksCalendar(panel, 2);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[1, 2, 4], 'assignees']);
+}));
+
+test('#3793: a visibility set by hand stays, the people still follow', () => withCalendars(async () => {
+  const panel = await openForm(noSync);
+  userPicksVisibility(panel, 'private');
+  await picksCalendar(panel, 2);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[1, 2], 'private']);
+  await picksCalendar(panel, 3);
+  await picksCalendar(panel, 2);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[1, 2], 'private']);
+}));
+
+test('#3793: defaults win over "assign to myself", a calendar without them leaves it in force', () => withCalendars(async () => {
+  const panel = await openForm(noSync);
+  assert.deepEqual(checkedPeople(panel), [4]);
+  await picksCalendar(panel, 2);
+  assert.deepEqual(checkedPeople(panel), [1, 2]);
+  await picksCalendar(panel, 4);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[4], 'private']);
+}, { assignMe: true }));
+
+test('#3793: editing an existing event applies no defaults, not even on a change of calendar', () => withCalendars(async () => {
+  const event = {
+    id: 12, title: 'Elternabend', start_datetime: '2026-10-02T19:00', end_datetime: '2026-10-02T20:30',
+    all_day: 0, created_by: 1, recurrence_rule: null, assigned_users: [{ id: 4 }], local_calendar_id: 1,
+  };
+  const panel = await openForm({ mode: 'edit', event, assigned: [4], ...noSync });
+  await picksCalendar(panel, 2);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[4], 'all']);
+}));
+
+test('#3793: a duplicated event keeps what it copies', () => withCalendars(async () => {
+  const copy = {
+    title: 'Elternabend', start_datetime: '2026-10-02T19:00', end_datetime: '2026-10-02T20:30', all_day: 0,
+    recurrence_rule: null, assigned_users: [{ id: 4 }], visibility: 'all', local_calendar_id: 2, external_source: 'local',
+  };
+  const panel = await openForm({ event: copy, assigned: [4], ...noSync });
+  await picksCalendar(panel, 3);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[4], 'all']);
+}));
+
+test('#3793: the person of a People column wins over the people of the calendar, the visibility applies', () => withCalendars(async () => {
+  const panel = await openForm({ assign: [3], assigned: [3], ...noSync });
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[3], 'assignees']);
+  await picksCalendar(panel, 3);
+  await picksCalendar(panel, 2);
+  assert.deepEqual(checkedPeople(panel), [3]);
+  const nobody = await openForm({ assign: [], ...noSync });
+  assert.deepEqual(checkedPeople(nobody), []);
+}, { calendars: parentsDefault }));
+
+test('#3793: a default person who is no member any more is left out, and "assignees only" says that nobody is left', () => withCalendars(async () => {
+  const panel = await openForm(noSync);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[], 'assignees']);
+  assert.equal(hint(panel, NOBODY).hidden, false);
+}, { calendars: parentsDefault, users: [PEOPLE[2], PEOPLE[3]] }));
+
+test('#3793: the calendar people do not move the event to a synced calendar', () => withCalendars(async () => {
+  const panel = await openForm({ defaultTarget: '' });
+  assert.equal(target(panel), '', 'Emma has a Google calendar, but the event stays in the chosen own one');
+  assert.deepEqual(checkedPeople(panel), [3]);
+  await userAssigns(panel, 1);
+  await userAssigns(panel, 1, false);
+  assert.equal(target(panel), EMMA, 'once set by hand, the target follows the people as before');
+}, { calendars: [{ ...CALENDARS[2], is_default: true }, { ...CALENDARS[0], is_default: false }] }));
+
+test('#3793: an event bound for a synced calendar takes no defaults of an own one', () => withCalendars(async () => {
+  const panel = await openForm({ defaultTarget: FAMILIE });
+  assert.equal(target(panel), FAMILIE);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[], 'all']);
+  const select = panel.querySelector('#event-sync-target');
+  select.value = '';
+  select.dispatch('change');
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[1, 2], 'assignees']);
+}, { calendars: parentsDefault }));
+
+test('#3793: with a single calendar its defaults apply without a choice of calendar', () => withCalendars(async () => {
+  const panel = await openForm(noSync);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[1, 2], 'assignees']);
+}, { calendars: [{ ...CALENDARS[1], is_default: true }] }));
+
+test('#3793: quick-add from free text that names a person changes the title, not people or visibility', () => withCalendars(async () => {
+  /** @type {any} */ (globalThis).__locale = 'en';
+  const panel = await openForm(noSync);
+  const title = panel.querySelector('#modal-title');
+  title.value = 'Dinner with Emma tomorrow';
+  title.dispatch('input');
+  panel.querySelector('#modal-quick-add-proposal').querySelector('.quick-add-proposal__btn').dispatch('click');
+  delete /** @type {any} */ (globalThis).__locale;
+  assert.match(title.value, /Emma/);
+  assert.doesNotMatch(title.value, /tomorrow/);
+  assert.deepEqual([checkedPeople(panel), visibilityNow(panel)], [[1, 2], 'assignees']);
+}, { calendars: parentsDefault }));

@@ -1561,6 +1561,8 @@
         "manageCalendars": "التقاويم",
         "localCalendarName": "اسم التقويم",
         "localCalendarColor": "لون التقويم",
+        "localCalendarDefaultVisibility": "الظهور الافتراضي",
+        "localCalendarDefaultsHint": "تبدأ الأحداث الجديدة في هذا التقويم بهؤلاء الأشخاص وبهذا الظهور. التقويم نفسه لا يصبح خاصًا.",
         "localCalendarEventCount": "{{count}} أحداث",
         "localCalendarEventCount_one": "{{count}} حدث",
         "localCalendarEventCount_few": "{{count}} أحداث",

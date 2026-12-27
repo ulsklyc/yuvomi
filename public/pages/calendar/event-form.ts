@@ -14,7 +14,6 @@ import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { eventIconName, eventIconHtml } from '/utils/event-icon.ts';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
-import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml, toggleRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget, copiedSyncTarget } from '/shared/sync-target.ts';
@@ -29,7 +28,8 @@ import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, loca
 import { addDurationToDateTime } from './time-text.ts';
 import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
 import type { CalendarReminder } from './reminders.ts';
-import { applyDefaultSyncTarget, canLeaveIcloud, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
+import { newEventDefaults, visibilityOffered as offersVisibility, wireCalendarDefaults } from './calendar-defaults.ts';
+import { applyDefaultSyncTarget, canLeaveIcloud, defaultLocalCalendar, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
 import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
 import { requestDeleteEvent } from './event-delete.ts';
@@ -90,6 +90,7 @@ export function wireVisibilityWarning(panel: HTMLElement, selectSel: string, msN
   select.addEventListener('change', update);
   ms?.addEventListener('click', () => setTimeout(update, 0));
   update();
+  return update;
 }
 
 export function openEventModal({ mode, event = null, date = null, reminder = null, time = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null; assign?: number[] }) {
@@ -119,7 +120,7 @@ export function openEventModal({ mode, event = null, date = null, reminder = nul
     // Tippen die Absicht, hier ist der Autofokus richtig. Bearbeiten holt am
     // Finger keine Tastatur (D4, R23 D13): der Titel des Blatts nimmt ihn.
     initialFocus: dialogInitialFocus(isEdit),
-    onSave(panel) { wireEventForm(panel, { mode, event, reminder }); },
+    onSave(panel) { wireEventForm(panel, { mode, event, reminder, assign }); },
   });
 }
 
@@ -229,7 +230,7 @@ function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | nu
   return attachmentState;
 }
 
-export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null }) {
+export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null; assign?: number[] }) {
   const isEdit = mode === 'edit';
   // Der Wiederholungsbaustein kennt absichtlich keine Feld-IDs des Kalenders.
   // Der Kalender liefert ihm das aktive Startdatum ausdrücklich: bei einem
@@ -244,7 +245,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     ),
   });
   bindUserMultiSelect(panel, 'cal_assigned');
-  wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
+  const syncVisibilityWarning = wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
     event?.created_by ?? state.currentUserId);
 
   // Der Farbwaehler war bis v2.35.0 ausgegraut, sobald jemand zugewiesen war,
@@ -327,6 +328,10 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   populateLocalCalendarSelect(panel.querySelector('#event-local-calendar'), event);
   wireLocalCalendarUploadHint(panel);
 
+  // A new event starts with what its calendar presets (#3793); a copy brings its own.
+  const calendarDefaults = mode === 'create' && !event
+    ? wireCalendarDefaults(panel, { assign, syncWarning: syncVisibilityWarning }) : null;
+
   // Load unified sync targets (Google + CalDAV)
   const syncTargetSelect = panel.querySelector<HTMLSelectElement>('#event-sync-target');
   if (syncTargetSelect) {
@@ -345,6 +350,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       }
       // Die iCloud-Zeilen haengen am Ziel (#1927).
       syncLocalCalendarUploadHint(panel);
+      // A synced target takes the event out of the own calendar, and its defaults with it (#3793).
+      calendarDefaults?.apply();
     };
 
     // DAS ZIEL FOLGT DER ZUWEISUNG (#1060) - nur beim Anlegen, und nur bis jemand
@@ -362,7 +369,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     let ziele: Awaited<ReturnType<typeof loadSyncTargets>> | null = null;
     const zielNachZuweisung = () => {
       if (mode !== 'create' || zielVonHand || !ziele) return;
-      const { value, ambiguous, severalAssignees } = assigneeSyncTarget(ziele, getSelectedUserIds(panel, 'cal_assigned'));
+      const { value, ambiguous, severalAssignees } = assigneeSyncTarget(ziele,
+        calendarDefaults?.peopleForTarget() ?? getSelectedUserIds(panel, 'cal_assigned'));
       if (mehrdeutigHint) {
         mehrdeutigHint.hidden = !ambiguous;
         // Die Zielwahl steht unter „Weitere Einstellungen", und das ist beim
@@ -707,10 +715,12 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
   const selectedIcon = eventIconName(from ? from.icon : 'calendar');
 
   // Neue Termine: optional den aktuellen Nutzer vorbelegen (#498). A People cell names the person itself (#1062).
+  // A new one starts with what its calendar presets (#3793).
+  const preset = from ? null : newEventDefaults(defaultLocalCalendar(), assign);
   const selectedUserIds = from
     ? (from.assigned_users?.map((u) => u.id) ?? (from.assigned_to ? [from.assigned_to] : []))
-    : (assign ?? (state.defaultAssignMe && state.currentUserId != null ? [state.currentUserId] : []));
-  const visibility = from?.visibility || 'all';
+    : preset!.people;
+  const visibility = from?.visibility || preset?.visibility || 'all';
 
   // WAS OFT GEBRAUCHT WIRD, STEHT OBEN (Critique 2026-09-24, P2). Die
   // Reihenfolge folgt der Haeufigkeit: Titel, Wann, Wer, Wiederholung,
@@ -723,9 +733,9 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
   // das der Termin sonst nirgends zeigt: eine eingeschraenkte Sichtbarkeit,
   // der Stichtag, ein Anhang. Farbe und Icon traegt der Termin im Raster
   // selbst, dafuer muss niemand aufklappen.
-  const visibilityOffered = state.users.length > 1 || othersCanRead('calendar');
+  const visibilityOffered = offersVisibility();
   const attachmentHtml = eventAttachmentFieldHtml(isEdit ? event : null);
-  const advancedFieldsOpen = Boolean(from) && (
+  const advancedFieldsOpen = (preset && visibility !== 'all') || Boolean(from) && (
     Boolean(from!.description?.trim())
     || (visibilityOffered && visibility !== 'all')
     || !!from!.countdown

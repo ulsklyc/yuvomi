@@ -107,6 +107,9 @@ export interface CalendarTask {
 /** A household calendar of Yuvomi itself (LocalCalendarListItem). */
 export interface CalendarLocalCalendar {
   id: number;
+  /** What the form presets for a new event here (#3793). */
+  default_assignee_user_ids?: number[];
+  default_visibility?: 'all' | 'assignees' | 'private';
   name: string;
   color: string;
   is_default: boolean;

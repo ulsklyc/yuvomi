@@ -342,6 +342,7 @@ function apiError(status, body) {
  * @property {() => unknown} submit
  * @property {Array<[string, string]>} toasts
  * @property {unknown[][]} gets
+ * @property {any} handlers  the listeners of the manager
  * @property {Array<() => Promise<unknown>>} asks  was jede Frage ueber der Verwaltung oeffnen wuerde
  */
 
@@ -391,7 +392,7 @@ async function withManager(api, run) {
       sheetAnswer = { name: 'Work', color: '#112233' };
       return handlers.click({ target: { closest: (selector) => (selector === '.js-calendar-add' ? {} : null) } });
     };
-    await run({ click, submit, toasts, gets, asks });
+    await run({ click, submit, toasts, gets, asks, handlers });
   } finally {
     calendar.localCalendarState.localCalendars = previous.calendars;
     setPermissions(permissions);
@@ -785,4 +786,65 @@ test('the event form says what happens in iCloud when not everyone sees the even
     assert.deepEqual(shown('private').slice(0, 2), [false, false], 'no connection, no line');
     assert.doesNotMatch(open({ external_source: 'apple', external_calendar_id: 'a@test' }), /modal-icloud-remove/, 'nor a checkbox');
   } finally { calendar.localCalendarState.localCalendars = before; }
+});
+
+// #3793: the sheet carries the default people and visibility of a calendar.
+test('#3793: the manager saves defaults only when they changed, and shows the stored ones', async () => {
+  /** @type {Array<[string, unknown]>} */
+  const writes = [];
+  const record = async (/** @type {string} */ path, /** @type {unknown} */ body) => { writes.push([path, body]); return { data: {} }; };
+  await withManager({ post: record, put: record }, async ({ asks, handlers }) => {
+    const stored = { id: 2, name: 'School', color: '#336699', default_assignee_user_ids: [3, 5], default_visibility: 'assignees' };
+    calendar.localCalendarState.localCalendars = /** @type {CalendarLocalCalendar[]} */ (/** @type {unknown} */ ([stored]));
+    const click = (/** @type {string} */ hit) => handlers.click({ target: { closest: (/** @type {string} */ selector) => {
+      if (selector === '.cal-calendar-row' && hit !== '.js-calendar-add') return { dataset: { calendarId: '2' } };
+      return selector === hit ? {} : null;
+    } } });
+    const base = { name: 'School', color: '#336699', default_assignee_user_ids: [3, 5], default_visibility: 'assignees' };
+    const answers = [
+      base,
+      { ...base, default_assignee_user_ids: [5, 3] },
+      { ...base, default_visibility: 'all' },
+    ];
+    for (const answer of answers) {
+      /** @type {any} */ (globalThis).__askOverModal = async () => answer;
+      calendar.localCalendarState.localCalendars = /** @type {CalendarLocalCalendar[]} */ (/** @type {unknown} */ ([stored]));
+      await click('.js-calendar-edit');
+    }
+    assert.deepEqual(writes.map(([, body]) => body), [{ default_assignee_user_ids: [5, 3] }, { default_visibility: 'all' }]);
+
+    writes.length = 0;
+    for (const answer of [
+      { name: 'Plain', color: '#112233', default_assignee_user_ids: [], default_visibility: 'all' },
+      { name: 'Parents', color: '#112233', default_assignee_user_ids: [3], default_visibility: 'private' },
+    ]) {
+      /** @type {any} */ (globalThis).__askOverModal = async () => answer;
+      await click('.js-calendar-add');
+    }
+    assert.deepEqual(writes.map(([, body]) => body), [
+      { name: 'Plain', color: '#112233' },
+      { name: 'Parents', color: '#112233', default_assignee_user_ids: [3], default_visibility: 'private' },
+    ]);
+
+    /** @type {Array<{ content?: string }>} */
+    const sheets = [];
+    const host = /** @type {{ __openModal?: (options: { content?: string }) => void }} */ (/** @type {unknown} */ (globalThis));
+    const previousOpen = host.__openModal;
+    host.__openModal = (options) => { sheets.push(options); };
+    const users = calendar.localCalendarState.users;
+    calendar.localCalendarState.users = /** @type {typeof users} */ (/** @type {unknown} */ ([{ id: 3 }, { id: 5 }]));
+    try {
+      /** @type {any} */ (globalThis).__askOverModal = async (/** @type {any} */ ask) => { asks.push(ask); return null; };
+      calendar.localCalendarState.localCalendars = /** @type {CalendarLocalCalendar[]} */ (/** @type {unknown} */ ([stored]));
+      await click('.js-calendar-edit');
+      void asks.at(-1)?.();
+    } finally {
+      calendar.localCalendarState.users = users;
+      if (previousOpen === undefined) delete host.__openModal; else host.__openModal = previousOpen;
+    }
+    const content = String(sheets[0]?.content);
+    assert.match(content, /id="local-calendar-people-slot"/);
+    assert.match(content, /<option value="assignees" selected/);
+    assert.match(content, /calendar\.localCalendarDefaultsHint/);
+  });
 });

@@ -1309,6 +1309,8 @@
         "manageCalendars": "कैलेंडर",
         "localCalendarName": "कैलेंडर का नाम",
         "localCalendarColor": "कैलेंडर का रंग",
+        "localCalendarDefaultVisibility": "डिफ़ॉल्ट दृश्यता",
+        "localCalendarDefaultsHint": "इस कैलेंडर में नए इवेंट इन लोगों और इस दृश्यता के साथ शुरू होते हैं। कैलेंडर स्वयं निजी नहीं बनता।",
         "localCalendarEventCount": "{{count}} इवेंट",
         "localCalendarEventCount_one": "{{count}} इवेंट",
         "localCalendarEventCount_other": "{{count}} इवेंट",

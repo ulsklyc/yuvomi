@@ -1309,6 +1309,8 @@
         "manageCalendars": "Kalendere",
         "localCalendarName": "Kalendernavn",
         "localCalendarColor": "Kalenderfarge",
+        "localCalendarDefaultVisibility": "Standardsynlighet",
+        "localCalendarDefaultsHint": "Nye hendelser i denne kalenderen starter med disse personene og denne synligheten. Selve kalenderen blir ikke privat.",
         "localCalendarEventCount": "{{count}} hendelser",
         "localCalendarEventCount_one": "{{count}} hendelse",
         "localCalendarEventCount_other": "{{count}} hendelser",

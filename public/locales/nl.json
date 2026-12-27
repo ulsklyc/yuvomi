@@ -1309,6 +1309,8 @@
         "manageCalendars": "Agenda’s",
         "localCalendarName": "Agendanaam",
         "localCalendarColor": "Agendakleur",
+        "localCalendarDefaultVisibility": "Standaardzichtbaarheid",
+        "localCalendarDefaultsHint": "Nieuwe afspraken in deze agenda beginnen met deze personen en deze zichtbaarheid. De agenda zelf wordt niet privé.",
         "localCalendarEventCount": "{{count}} afspraken",
         "localCalendarEventCount_one": "{{count}} afspraak",
         "localCalendarEventCount_other": "{{count}} afspraken",

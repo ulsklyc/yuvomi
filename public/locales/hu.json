@@ -1309,6 +1309,8 @@
         "manageCalendars": "Naptárak",
         "localCalendarName": "Naptár neve",
         "localCalendarColor": "Naptár színe",
+        "localCalendarDefaultVisibility": "Alapértelmezett láthatóság",
+        "localCalendarDefaultsHint": "Az ebben a naptárban létrehozott új események ezekkel a személyekkel és ezzel a láthatósággal indulnak. Maga a naptár nem lesz privát.",
         "localCalendarEventCount": "{{count}} esemény",
         "localCalendarEventCount_one": "{{count}} esemény",
         "localCalendarEventCount_other": "{{count}} esemény",

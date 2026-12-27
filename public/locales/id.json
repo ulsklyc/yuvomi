@@ -1328,6 +1328,8 @@
         "manageCalendars": "Kalender",
         "localCalendarName": "Nama kalender",
         "localCalendarColor": "Warna kalender",
+        "localCalendarDefaultVisibility": "Visibilitas default",
+        "localCalendarDefaultsHint": "Acara baru di kalender ini dimulai dengan orang-orang dan visibilitas ini. Kalender itu sendiri tidak menjadi pribadi.",
         "localCalendarEventCount": "{{count}} acara",
         "localCalendarEventCount_other": "{{count}} acara",
         "localCalendarEmpty": "Belum ada kalender.",

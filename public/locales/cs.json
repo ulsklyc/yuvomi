@@ -1396,6 +1396,8 @@
         "manageCalendars": "Kalendáře",
         "localCalendarName": "Název kalendáře",
         "localCalendarColor": "Barva kalendáře",
+        "localCalendarDefaultVisibility": "Výchozí viditelnost",
+        "localCalendarDefaultsHint": "Nové události v tomto kalendáři začínají s těmito lidmi a touto viditelností. Samotný kalendář se tím nestane soukromým.",
         "localCalendarEventCount": "{{count}} událostí",
         "localCalendarEventCount_one": "{{count}} událost",
         "localCalendarEventCount_few": "{{count}} události",

@@ -1328,6 +1328,8 @@
         "manageCalendars": "تقویم‌ها",
         "localCalendarName": "نام تقویم",
         "localCalendarColor": "رنگ تقویم",
+        "localCalendarDefaultVisibility": "نمایانی پیش‌فرض",
+        "localCalendarDefaultsHint": "رویدادهای تازه در این تقویم با این افراد و این نمایانی آغاز می‌شوند. خود تقویم خصوصی نمی‌شود.",
         "localCalendarEventCount": "{{count}} رویداد",
         "localCalendarEventCount_one": "{{count}} رویداد",
         "localCalendarEventCount_other": "{{count}} رویداد",

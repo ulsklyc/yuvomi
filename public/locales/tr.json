@@ -1309,6 +1309,8 @@
         "manageCalendars": "Takvimler",
         "localCalendarName": "Takvim adı",
         "localCalendarColor": "Takvim rengi",
+        "localCalendarDefaultVisibility": "Varsayılan görünürlük",
+        "localCalendarDefaultsHint": "Bu takvimdeki yeni etkinlikler bu kişiler ve bu görünürlükle başlar. Takvimin kendisi özel olmaz.",
         "localCalendarEventCount": "{{count}} etkinlik",
         "localCalendarEventCount_one": "{{count}} etkinlik",
         "localCalendarEventCount_other": "{{count}} etkinlik",

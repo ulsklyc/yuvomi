@@ -1328,6 +1328,8 @@
         "manageCalendars": "Kalender verwalten",
         "localCalendarName": "Kalendername",
         "localCalendarColor": "Kalenderfarbe",
+        "localCalendarDefaultVisibility": "Standard-Sichtbarkeit",
+        "localCalendarDefaultsHint": "Neue Termine in diesem Kalender starten mit diesen Personen und dieser Sichtbarkeit. Der Kalender selbst wird dadurch nicht privat.",
         "localCalendarEventCount": "{{count}} Termine",
         "localCalendarEventCount_one": "{{count}} Termin",
         "localCalendarEventCount_other": "{{count}} Termine",

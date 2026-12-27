@@ -1496,6 +1496,8 @@
         "manageCalendars": "Kalendarze",
         "localCalendarName": "Nazwa kalendarza",
         "localCalendarColor": "Kolor kalendarza",
+        "localCalendarDefaultVisibility": "Domyślna widoczność",
+        "localCalendarDefaultsHint": "Nowe wydarzenia w tym kalendarzu zaczynają z tymi osobami i tą widocznością. Sam kalendarz nie staje się przez to prywatny.",
         "localCalendarEventCount": "{{count}} wydarzeń",
         "localCalendarEventCount_one": "{{count}} wydarzenie",
         "localCalendarEventCount_few": "{{count}} wydarzenia",

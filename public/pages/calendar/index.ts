@@ -19,6 +19,7 @@
  *   data.ts
  *   reminders.ts
  *   sync-targets.ts
+ *   calendar-defaults.ts
  *   local-calendars.ts
  *   filters-sheet.ts
  *   series-scope.ts
