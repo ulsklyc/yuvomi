@@ -1025,6 +1025,30 @@ test('Uebersicht mobil: die Kurzzeile steht vorn und klappt die Bilanz auf; ab T
   });
 });
 
+test('Uebersicht mobil (#1508): was die Kurzzeile aufklappt, blendet ein statt zu springen; am Desktop bewegt sich das Diagramm nicht', async () => {
+  await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
+    /** @type {string[]} */
+    const moved = [];
+    const names = new Map(['#budget-balance-details', '.budget-chart-section'].map((sel) => [q(page, sel), sel]));
+    const stub = /** @type {any} */ (globalThis);
+    stub.__expandIn = (/** @type {any} */ el) => { moved.push(names.get(el) ?? 'etwas anderes'); };
+    const real = globalThis.getComputedStyle;
+    let folded = 'none';
+    globalThis.getComputedStyle = /** @type {any} */ (() => ({ opacity: '1', display: folded, getPropertyValue: () => '' }));
+    try {
+      await page.tap('#budget-balance-more');
+      assert.deepEqual(moved, ['#budget-balance-details']);
+      await page.tap('#budget-categories-more');
+      assert.deepEqual(moved, ['#budget-balance-details', '.budget-chart-section']);
+      await page.tap('#budget-balance-more');
+      await page.tap('#budget-categories-more');
+      folded = 'block';
+      await page.tap('#budget-categories-more');
+      assert.equal(moved.length, 2, 'Zuklappen und der schon sichtbare Abschnitt bewegen nichts');
+    } finally { globalThis.getComputedStyle = real; delete stub.__expandIn; }
+  });
+});
+
 test('Listenkopf: Gruppierung, Kategorien und CSV stehen in EINEM Menue; ein leerer Monat bietet weder Export noch Gruppierung', async () => {
   const MIT = entryRow({ id: 71, title: 'Kino', amount: -20, category: 'leisure', date: '2026-10-03', responsible_users: [{ id: 3, display_name: 'Clara' }] });
   await withBudget({ entries: [MIT] }, async (page) => {
