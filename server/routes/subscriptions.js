@@ -527,6 +527,12 @@ const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean
     database.prepare('UPDATE budget_subscriptions SET next_payment_date = ?, occurrences_done = ? WHERE id = ?')
       .run(nextDate, occurrencesDone, current.id);
   }
+  // Counted without an entry (#3788): remembered, so earlier payments never count this date again.
+  if (!current.book_expense && !alreadyPaid) {
+    const added = database.prepare('INSERT OR IGNORE INTO subscription_unbooked_payments (subscription_id, due_date) VALUES (?, ?)')
+      .run(current.id, current.next_payment_date);
+    return { paid: null, counted: added.changes > 0 };
+  }
   // Ein pausiertes oder nicht gebuchtes (#3788) Abo bucht nichts und gibt nichts ab: eine Verknuepfung
   // aus dem Altbestand bleibt stehen, und der Sync danach loescht ihre
   // Buchung wie auf main - abgekoppelt bliebe sie als Waise liegen.
@@ -611,11 +617,11 @@ function renewalStep(row, alreadyPaid) {
 async function renewOnce(current, userId = null, known = null) {
   const { id } = current;
   const alreadyPaid = isPaid(current);
-  const { paid } = renewBooking(current, renewalStep(current, alreadyPaid), known);
+  const { paid, counted } = renewBooking(current, renewalStep(current, alreadyPaid), known);
   // Der Rueckweg des Toasts (R23, D6): was vor der Zahlung stand, AM SERVER
   // gemerkt. Der Client bekommt nur eine Marke - keine Buchungs-Id, die er
   // gegen eine fremde tauschen koennte (Sicherheitspruefung zu R23).
-  const undo = userId == null ? null : rememberRenewal(current, userId, alreadyPaid);
+  const undo = userId == null ? null : rememberRenewal(current, userId, alreadyPaid, counted);
   let row;
   try {
     let fetched = null;
@@ -1361,11 +1367,12 @@ const RENEW_UNDO_MINUTES = 10;
  */
 const renewalUndo = new Map();
 
-function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {any} */ alreadyPaid) {
+function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {any} */ alreadyPaid, /** @type {boolean|undefined} */ counted) {
   const token = crypto.randomBytes(16).toString('hex');
   renewalUndo.set(current.id, {
     token, userId, at: Date.now(),
     already_paid: alreadyPaid,
+    counted,
     paid_entry_id: current.enabled && !alreadyPaid ? (current.budget_entry_id ?? null) : null,
     next_entry_id: null,
     next_payment_date: current.next_payment_date,
@@ -1430,6 +1437,7 @@ router.post('/:id/renew/undo', validateRequest(), async (req, res) => {
     withTx(db.get(), () => {
       if (current.budget_entry_id) db.get().prepare('DELETE FROM budget_entries WHERE id = ?').run(current.budget_entry_id);
       if (paid) db.get().prepare('DELETE FROM subscription_payments WHERE budget_entry_id = ?').run(paid.id);
+      if (saved.counted) db.get().prepare('DELETE FROM subscription_unbooked_payments WHERE subscription_id = ? AND due_date = ?').run(id, saved.next_payment_date);
       db.get().prepare(`
         UPDATE budget_subscriptions
         SET next_payment_date = ?, occurrences_done = ?, budget_entry_id = ?,

@@ -63,8 +63,8 @@ export function pastDueDates(
 }
 
 /**
- * What each due date is: `existing` has its booking already and is never booked
- * again; `similar` is an unlinked subscriptions entry of the same name on that
+ * What each due date is: `existing` has its booking already, or was counted
+ * while nothing was booked (#3788), and is never booked again; `similar` is an unlinked subscriptions entry of the same name on that
  * day (a payment from before bookings were recorded, or of a deleted
  * subscription), left out unless the person says otherwise; `new` otherwise.
  */
@@ -74,8 +74,10 @@ export function historyRows(
   const booked = new Set((database.prepare(`
     SELECT due_date AS date FROM subscription_payments WHERE subscription_id = ?
     UNION
+    SELECT due_date FROM subscription_unbooked_payments WHERE subscription_id = ?
+    UNION
     SELECT date FROM budget_entries WHERE id = ?
-  `).all(subscription.id, subscription.budget_entry_id ?? null) as { date: string }[]).map((row) => row.date));
+  `).all(subscription.id, subscription.id, subscription.budget_entry_id ?? null) as { date: string }[]).map((row) => row.date));
   // Only what the viewer can read in the budget: the answer must not tell what a
   // masked entry is for.
   const readable = mode === 'personal' ? ` AND ${budgetDetailsVisibleWhere('b', '?', { mode })}` : '';

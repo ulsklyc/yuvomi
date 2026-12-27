@@ -277,3 +277,20 @@ test('personal mode: a second member sees no private one and cannot switch its b
   assert.deepEqual((await call('GET', '?month=2030-01')).body.data, []);
   assert.deepEqual(entries(), []);
 });
+
+test('booked again: a payment counted without booking is not offered or counted a second time', async () => {
+  const sub = await create({ next_payment_date: '2025-09-15', end_type: 'after_count', occurrence_count: 12 });
+  await renew(sub.id);
+  await renew(sub.id);
+  const third = await renew(sub.id);
+  assert.equal((await undo(sub.id, third)).status, 200);
+  await put(sub.id, { book_expense: true });
+  const range = { from: '2025-09-01', to: '2025-11-30', amount: 10 };
+  const preview = (await call('POST', `/subscriptions/${sub.id}/history/preview`, range)).body.data;
+  assert.deepEqual(preview.rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`),
+    ['2025-09-15 existing', '2025-10-15 existing']);
+  assert.equal(row(sub.id).occurrences_done, 2);
+  // The undone third renewal took its record back.
+  assert.deepEqual(db.prepare('SELECT due_date FROM subscription_unbooked_payments ORDER BY due_date').pluck().all(),
+    ['2025-09-15', '2025-10-15']);
+});

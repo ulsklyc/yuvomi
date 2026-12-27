@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A subscription can stay active without being booked as an expense** (#3788). "Include in budget"
   is now two switches: "Active" (monthly cost, breakdowns, forecast and reminder) and "Book as
   expense". With booking off the budget holds no entry for it, neither planned nor booked, and
-  renewing only moves the date and counts the payment. Switching booking off removes the planned
-  entry of the next payment; paid ones stay. Existing subscriptions keep both switches on.
+  renewing only moves the date and counts the payment, which adding earlier payments later does not
+  count again. Switching booking off removes the planned entry of the next payment; paid ones stay. Existing subscriptions keep both switches on.
 - **The payments from before a subscription was entered can be added** (#1056). The subscription
   dialog offers it after saving: choose a period and the price of that time, check one row per due
   date (paid, not paid yet or left out) and confirm. Dates that are already recorded are not added
