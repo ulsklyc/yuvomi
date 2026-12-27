@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { bindRRuleEvents } from '/rrule-ui.ts';
+import { bindRRuleEvents, getRRuleValues } from '/rrule-ui.ts';
 import { openModal as openSharedModal, wireBlurValidation, dialogInitialFocus } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
@@ -17,7 +17,7 @@ import { readOnly } from '../access.ts';
 import { loadTasks } from '../data.ts';
 import { wireSyncTarget } from './sync-target.ts';
 import { renderTagChips, wireTagEditor } from './tag-editor.ts';
-import { wireVisibilityWarning, wireCountdownGate, syncReminderAfterDue, wireReminderAfterDue } from './reminder.ts';
+import { wireVisibilityWarning, wireCountdownGate, syncReminderAfterDue, wireReminderAfterDue, limitReminderLeads } from './reminder.ts';
 import { wireDueClear, wireReminderArrival } from './due-clear.ts';
 import { wireRotationGate, wireRotationOrder } from './rotation.ts';
 import { renderModalContent } from './task-form.ts';
@@ -70,6 +70,28 @@ function taskDocumentVisibility(panel: HTMLElement) {
 }
 
 /**
+ * The routine switch (#1713) belongs to a repetition: it shows only with one,
+ * and while it is on, "count from completion" is the server's call.
+ */
+function wireRoutineSwitch(panel: HTMLElement) {
+  const row = panel.querySelector<HTMLElement>('#task-routine-row');
+  const toggle = panel.querySelector<HTMLInputElement>('#task-routine');
+  const freq = panel.querySelector<HTMLSelectElement>('#task-rrule-freq');
+  if (!row || !toggle || !freq) return;
+  const sync = () => {
+    row.hidden = !freq.value;
+    const anchor = panel.querySelector<HTMLElement>('#task-rrule-fields .rrule-anchor');
+    if (anchor) anchor.hidden = !row.hidden && toggle.checked;
+    limitReminderLeads(panel, !row.hidden && toggle.checked ? getRRuleValues(document as any, 'task').recurrence_rule : null);
+  };
+  freq.addEventListener('change', sync);
+  // Interval and weekdays decide which leads can still ring.
+  for (const event of ['input', 'click']) panel.querySelector('#task-rrule-details')?.addEventListener(event, sync);
+  toggle.addEventListener('change', sync);
+  sync();
+}
+
+/**
  * @param {HTMLElement} panel
  * @param {{task?: object|null, container?: HTMLElement|null,
  *          onChanged?: () => (void|Promise<void>)}} opts
@@ -93,6 +115,7 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
   wireRotationOrder(panel);
   wireCountdownGate(panel);
   wireDueClear(panel);
+  wireRoutineSwitch(panel);
 
   // Tag-Editor (#586)
   renderTagChips(panel);

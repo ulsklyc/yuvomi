@@ -1530,6 +1530,8 @@ async function speichernUndAufrufeSammeln({
   // Der Vorlauf in der Auswahl; „Keine" bei eingeschaltetem Schalter ist der
   // Fall aus #2705 (Frage 5).
   offset = 'offset_1d',
+  // Was der Server als Faelligkeit antwortet (null: eine Antwort ohne Daten).
+  savedDue = /** @type {string | null} */ (null),
 }) {
   const calls = [];
   /** @type {Array<{field: any, msg: string}>} */
@@ -1538,8 +1540,8 @@ async function speichernUndAufrufeSammeln({
   g.__reportFieldError = (/** @type {any} */ field, /** @type {string} */ msg) => { fieldErrors.push({ field, msg }); };
   const record = (method) => async (path, body) => {
     calls.push({ method, path, body });
-    if (method === 'post' && path === '/tasks') return { data: { id: 7 } };
-    return { data: null };
+    if (method === 'post' && path === '/tasks') return { data: { id: 7, ...(savedDue && { due_date: savedDue }) } };
+    return { data: method === 'put' && savedDue ? { due_date: savedDue } : null };
   };
   globalThis.__apiStub = {
     get: record('get'),
@@ -1637,6 +1639,19 @@ test('calendar: write schreibt die Erinnerung weiter wie bisher', async () => {
   // Zone nagelt das npm-Script fest; geprueft wird hier nur, DASS der Wert
   // unveraendert durchgeht (der Vorlauf selbst haengt an test:reminder-offset).
   assert.equal(posts[0].body.remind_at, '2026-09-30T21:59:59');
+});
+
+test('die Erinnerung folgt der Faelligkeit, die der Server gespeichert hat (#1713)', async () => {
+  // Der Dialog stand ueber Nacht offen: gesendet wird der vergangene Tag, die
+  // Routine steht laengst auf dem naechsten. Der Vorlauf bleibt ein Tag.
+  for (const taskId of ['7', '']) {
+    const { calls } = await speichernUndAufrufeSammeln({
+      modules: { tasks: 'write', calendar: 'write' }, reminderChecked: true, taskId, savedDue: '2026-10-06',
+    });
+    const post = erinnerungsAufrufe(calls)[0];
+    assert.equal(post.method, 'post');
+    assert.equal(post.body.remind_at, '2026-10-05T21:59:59', taskId ? 'beim Speichern' : 'beim Anlegen');
+  }
 });
 
 test('calendar: write loescht die Erinnerung weiter, wenn der Schalter aus ist', async () => {
