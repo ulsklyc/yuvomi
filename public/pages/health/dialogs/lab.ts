@@ -325,10 +325,13 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     addBtn.disabled = true;
     try {
       if (editing) {
+        const saveSeq = ++labResultSaveSeq;
+        latestLabResultSave.set(editing.id, saveSeq);
         // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
         const res = await api.patch(`/health/results/${editing.id}`, {
           unit: null, ref_low: null, ref_high: null, ...body,
         });
+        if (latestLabResultSave.get(editing.id) !== saveSeq) return;
         putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
@@ -351,6 +354,9 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     }));
 }
 
+const latestLabResultSave = new Map<number, number>();
+let labResultSaveSeq = 0;
+
 /** Der Befund, den die Seite gerade haelt - nach einem Nachladen ein anderes Objekt. */
 function liveLabReport(report: LabReportRow) {
   return labs.reports.find((row) => row.id === report.id) || report;
@@ -362,6 +368,7 @@ function liveLabReport(report: LabReportRow) {
  * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht.
  */
 function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false } = {}) {
+  if (saved.id != null && pendingDeletes.labResults.has(saved.id)) return;
   const target = liveLabReport(report);
   const results = target.results || [];
   target.results = results.some((row) => row.id === saved.id)
