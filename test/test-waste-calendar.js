@@ -391,15 +391,15 @@ test('Filterblatt: Zuruecksetzen stellt die Waste-Ebene auf IHRE Vorgabe (aus), 
   }
 });
 
-const { loadRange } = await import('../public/pages/calendar/data.ts');
+const { loadRange, reloadRangeQuietly } = await import('../public/pages/calendar/data.ts');
 
 /**
  * loadRange() fuer die Woche um 2026-09-10 gegen einen api-Stub. `answer`
  * beantwortet jeden Pfad; geworfen wird, was es wirft.
  * @param {(path: string) => unknown} answer
- * @param {{ moduleOff?: boolean }} [opts]
+ * @param {{ moduleOff?: boolean, load?: (from: string, to: string) => Promise<unknown> }} [opts]
  */
-async function loadWeek(answer, { moduleOff = false } = {}) {
+async function loadWeek(answer, { moduleOff = false, load = loadRange } = {}) {
   const before = { ...calendarHelpers.state };
   /** @type {string[]} */
   const requests = [];
@@ -412,9 +412,10 @@ async function loadWeek(answer, { moduleOff = false } = {}) {
   win.yuvomi = { ...(savedYuvomi ?? {}), isModuleDisabled: (/** @type {string} */ m) => moduleOff && m === 'waste' };
   Object.assign(calendarHelpers.state, { view: 'week', cursor: '2026-09-10', wasteOccurrences: [], wasteLoadError: null, loadError: null });
   const { from, to } = calendarHelpers.getRangeForView('week', '2026-09-10');
-  host.__apiStub = { get: async (/** @type {string} */ path) => { requests.push(String(path)); return answer(String(path)); } };
+  const get = async (/** @type {string} */ path) => { requests.push(String(path)); return answer(String(path)); };
+  host.__apiStub = { get, getWithSource: async (/** @type {string} */ path) => ({ data: await get(path), fromCache: false }) };
   try {
-    await loadRange(from, to);
+    await load(from, to);
     return { requests, state: { ...calendarHelpers.state } };
   } finally {
     delete host.__apiStub;
@@ -435,6 +436,36 @@ asyncTest('loadRange(): die Waste-Ebene ist geladen, wenn loadRange() zurueckkeh
     return { data: FOUND };
   });
   assert(state.wasteOccurrences.length === 1, 'render()/reloadForView() saehen sonst eine unvollstaendige Waste-Ebene');
+});
+
+// The quiet reload after a change on another device (#2994).
+const EVENT = { id: 1, title: 'Arzt', start_datetime: '2026-09-10T09:00' };
+const TASK = { id: 5, title: 'Muell', due_date: '2026-09-10', status: 'open' };
+const refused = (/** @type {number} */ status) => Object.assign(new Error(`status ${status}`), { status });
+
+asyncTest('reloadRangeQuietly(): a member without the tasks module still gets the new events', async () => {
+  /** @type {unknown} */
+  let applied;
+  const { state } = await loadWeek((path) => {
+    if (path.startsWith('/tasks')) throw refused(403);
+    return { data: [EVENT] };
+  }, { load: async (from, to) => { applied = await reloadRangeQuietly(from, to, () => false); } });
+  assert(applied === true, 'otherwise the page asks again every ten seconds and never shows the change');
+  assert(state.events.length === 1 && state.tasks.length === 0, 'the events are there, without tasks');
+});
+
+asyncTest('reloadRangeQuietly(): any other failure of the tasks keeps what is on screen', async () => {
+  /** @type {unknown} */
+  let failed = null;
+  const { state } = await loadWeek((path) => {
+    if (path.startsWith('/tasks')) throw refused(500);
+    return { data: [EVENT] };
+  }, { load: async (from, to) => {
+    Object.assign(calendarHelpers.state, { events: [], tasks: [TASK] });
+    failed = await reloadRangeQuietly(from, to, () => false).then((ok) => ok === false, () => true);
+  } });
+  assert(failed === true, 'it counts as failed, so the page tries again');
+  assert(state.tasks.length === 1 && state.events.length === 0, 'nothing on screen changed');
 });
 
 asyncTest('loadRange(): ein Waste-Fehler bleibt bei Waste - die Termine laden, state.loadError bleibt leer', async () => {

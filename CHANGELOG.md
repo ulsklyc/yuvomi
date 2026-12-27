@@ -118,9 +118,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
-- **Saving a whole series from the night of a clock change keeps its end** (#3918). The length of the
-  edited occurrence was carried over in elapsed hours, so the end of the series moved by an hour
-  although nobody had touched it. It now keeps the days and time of day shown in the form.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
@@ -176,6 +173,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for every row of a recipe or meal; now each field names its row. "Remove image" in the recipe form
   is only there when there is an image.
 - **The empty budget month no longer shows a dollar sign** (#1689), whatever the currency.
+- **Saving a whole series from the night of a clock change keeps its end** (#3918). The length of the
+  edited occurrence was carried over in elapsed hours, so the end of the series moved by an hour
+  although nobody had touched it. It now keeps the days and time of day shown in the form.
 - **The overview no longer keeps rows of an older filter** (#3717). When a tile's filter was changed
   while the overview was refreshing, the older rows could come back until the next refresh. After
   publishing the household default, the waste tile kept the pickups of the types chosen before.

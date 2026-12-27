@@ -219,6 +219,8 @@ export const taskState: TaskModuleState = {
   // --------------------------------------------------------
 
   taskSortables: [],
+  /** Gruppen mit laufender Sicherung: Gruppen-ID -> { again }. */
+  orderRuns: new Map(),
 
   /** Zaehler der Ansichtswechsel - nur der juengste zeichnet (setViewMode). */
   viewSwitchSeq: 0,
