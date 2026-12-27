@@ -74,9 +74,25 @@ export function startLiveRefresh({
     load();
   }
 
+  // The first answer only sets where the feed starts. If a question before it failed,
+  // a change since the page's own load may already be in it: load once to be sure (#3936).
+  let answered = false;
+  let failedFirst = false;
+  const askVersions = async () => {
+    try {
+      const rows = await fetchVersions();
+      if (!answered && failedFirst) { due = true; queueMicrotask(load); }
+      answered = true;
+      return rows;
+    } catch (err) {
+      failedFirst = true;
+      throw err;
+    }
+  };
+
   const feed = startLiveFeed<string>({
     keyField: 'area',
-    fetchVersions,
+    fetchVersions: askVersions,
     signal,
     isHidden,
     intervalMs: POLL_MS,

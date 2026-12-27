@@ -40,12 +40,14 @@ export function installRefresh(ses: OverviewSession): void {
       // Die Erinnerungen haengen an nichts davon: sie laufen neben der
       // Uebersicht, nicht danach - nach einer Blatt-Aktion wartet die Flaeche
       // sonst eine Runde laenger auf ihren neuen Stand.
-      const [fresh, pendingReminders, wallPeople] = await Promise.all([
-        api.get(ses.overviewRequest(query)),
+      const [{ data: fresh, fromCache }, pendingReminders, wallPeople] = await Promise.all([
+        api.getWithSource(ses.overviewRequest(query)),
         loadPendingReminders(ses.overviewRequest),
         ses.wallMode ? loadWallPeople(ses.user) : null,
       ]);
       if (ses.signal.aborted) return;
+      // The service worker's copy is older than what is on screen, or the same (#3936).
+      if (fromCache) return false;
       localizeEventLists(fresh);
       if (wallPeople) ses.wallPeople = wallPeople;
       // DIE EIGENEN SLICES WERDEN NEU GEHOLT, NICHT WEITERGEREICHT. /dashboard
