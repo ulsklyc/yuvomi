@@ -258,6 +258,9 @@ main#component-root
             span.cal-toolbar__view-menu-sizer
               box-sizing: border-box
               user-select: none
+            span.cal-toolbar__view-menu-sizer
+              box-sizing: border-box
+              user-select: none
           i.icon-sm
             box-sizing: border-box
             flex-shrink: 0
