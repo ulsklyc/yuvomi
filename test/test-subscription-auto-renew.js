@@ -401,6 +401,20 @@ test('an expected entry that somebody deleted is written again and booked, on ev
   }
 });
 
+test('an expected entry deleted while the run is deciding is written with a rate', async () => {
+  useRates({ USD: 2 });
+  try {
+    const { id } = await create({ currency: 'USD' });
+    const run = bookDueSubscriptions(at('2030-01-15T12:00:00Z'));
+    db.prepare('DELETE FROM budget_entries').run();
+    assert.deepEqual(await run, { booked: 1, failed: 0 });
+    assert.deepEqual(entries('Radio'), ['2030-01-15 -20', '2030-02-15 -20']);
+    assert.equal(row(id).occurrences_done, 1);
+  } finally {
+    _setRatesForTest(null);
+  }
+});
+
 test('a run while the subscription is still being saved books an entry too', async () => {
   // The first request for a rate, the one of the save, is held back; the run gets its own.
   let release = () => {};
