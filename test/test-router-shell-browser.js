@@ -121,6 +121,7 @@ test('4a: accent and status bar colour follow the module and a theme switch with
     accent: document.documentElement.style.getPropertyValue('--active-module-accent').trim(),
     bars: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute('content')),
     canvas: getComputedStyle(document.body).backgroundColor,
+    cookie: document.cookie,
   }));
   const notes = await read();
   await tab.go('/tasks');
@@ -135,6 +136,15 @@ test('4a: accent and status bar colour follow the module and a theme switch with
   assert.notEqual(dark.accent, tasks.accent, 'the accent of the same module in the other theme');
   assert.equal(new Set(dark.bars).size, 1, 'a chosen theme sets one status bar colour for both system themes');
   assert.ok(new Set(tasks.bars).size > 1, 'without a choice the two system themes differ');
+  assert.match(dark.cookie, /(?:^|; )yuvomi-theme=dark(?:;|$)/, 'the manifest route follows an explicit dark choice (#3573)');
+
+  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.applyTheme('light'));
+  await tab.until('document.documentElement.getAttribute("data-theme") === "light"', 'the light theme');
+  assert.match((await read()).cookie, /(?:^|; )yuvomi-theme=light(?:;|$)/);
+  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.applyTheme('system'));
+  await tab.until('document.documentElement.getAttribute("data-theme") === null', 'the system theme');
+  assert.doesNotMatch((await read()).cookie, /(?:^|; )yuvomi-theme=(?:dark|light)(?:;|$)/,
+    'Automatic deletes the cookie and follows the system hint again (#3573)');
 });
 
 // In part: unknown-route "renderPage: ein ueberholtes Ziel ..." (the sheet left behind).

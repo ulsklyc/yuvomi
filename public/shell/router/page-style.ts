@@ -3,6 +3,7 @@ import { currentRoute } from './routes.ts';
 import type { ShellRoute } from './routes.ts';
 import { swapTheme } from '/utils/view-transition.ts';
 import { assetUrl } from '/utils/asset-url.ts';
+import { syncThemeCookie } from '/utils/theme-cookie.ts';
 
 // --------------------------------------------------------
 // Standalone-Modus: Dynamische theme-color Anpassung
@@ -260,4 +261,5 @@ export function applyChosenTheme(value: string) {
   } catch {
     // Theme gilt für diese Sitzung, überlebt den Reload aber nicht.
   }
+  syncThemeCookie(value);
 }

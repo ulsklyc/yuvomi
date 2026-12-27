@@ -118,6 +118,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **The installed Android app gets the manifest colours of the active theme** (#3573). The surface
+  above the keyboard and behind the gesture bar no longer keeps the light page colour in dark mode
+  once Android refreshes the app manifest. An explicit Light or Dark choice is sent with the
+  manifest request; Automatic follows the device colour scheme.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.

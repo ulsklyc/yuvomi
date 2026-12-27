@@ -40,6 +40,21 @@ function serverManifestSource() {
 }
 
 /**
+ * Der Farbwaehler der Route, aus ihrem Quelltext ausgewertet (siehe unten:
+ * server/index.js startet beim Import den Server).
+ * @param {{ headers?: Record<string, string> }} req
+ */
+function manifestColorsForRequest(req) {
+  const routeStart = serverSource.indexOf("app.get('/manifest.webmanifest'");
+  assert.notEqual(routeStart, -1, 'Route /manifest.webmanifest nicht gefunden');
+  const start = serverSource.lastIndexOf('const MANIFEST_COLORS', routeStart);
+  assert.notEqual(start, -1, 'Farbtabelle MANIFEST_COLORS nicht gefunden');
+  const code = serverSource.slice(start, routeStart);
+  const resolve = new Function(`${code}; return manifestColorsForRequest;`)();
+  return resolve(req);
+}
+
+/**
  * Das Manifest der Route als echtes Objekt.
  *
  * Ausgewertet statt zeilenweise gelesen: ein Regex ueber `key: wert,` sieht nur
@@ -47,14 +62,17 @@ function serverManifestSource() {
  * ueber drei Zeilen verteiltes Ternaer haette `orientation` klaglos wieder
  * eingefuehrt. Der Wert wird ausgerechnet, nicht erraten; `appName` ist die
  * einzige Laufzeit-Groesse und bekommt einen festen Platzhalter.
+ * @param {{ headers?: Record<string, string> }} [req]
  */
-function serverManifest() {
+function serverManifest(req = { headers: {} }) {
   const src = serverManifestSource();
   const objStart = src.indexOf('res.json({');
   assert.notEqual(objStart, -1, 'res.json({...}) nicht gefunden');
   const literal = src.slice(objStart + 'res.json('.length).trimEnd().replace(/\);?$/, '');
   // eslint-disable-next-line no-new-func
-  return new Function('appName', `return ${literal};`)('TEST_APP_NAME');
+  return new Function('appName', 'colors', `return ${literal};`)(
+    'TEST_APP_NAME', manifestColorsForRequest(req),
+  );
 }
 
 // --------------------------------------------------------
@@ -156,6 +174,105 @@ test('color_scheme_dark folgt dem Rohwert von --_neutral-100 im Dark-Block', () 
   const meta = html.match(/<meta name="theme-color" content="([^"]*)" media="\(prefers-color-scheme: dark\)"/);
   assert.ok(meta, 'index.html traegt keine dunkle theme-color-Meta');
   assert.equal(meta[1].toUpperCase(), darkValue, 'die dunkle theme-color-Meta ist nicht der dunkle Token-Wert');
+});
+
+// Refs #3573: Android-WebAPKs malen den Bereich ueber der Tastatur und hinter
+// der Gestenleiste mit `background_color` aus dem Manifest. Chromium liest
+// `color_scheme_dark` dafuer nicht; die Route liefert deshalb das zum
+// Geraete- bzw. App-Theme passende Farbpaar direkt.
+test('die Manifest-Route liefert das Farbpaar fuer System- und App-Theme (#3573)', () => {
+  const tokens = readFileSync(path.join(HERE, '..', 'public', 'styles', 'tokens.css'), 'utf8');
+  const light = tokens.match(/--_neutral-100:\s*(#[0-9a-fA-F]{3,8})\s*;/);
+  assert.ok(light, '--_neutral-100 nicht in tokens.css gefunden');
+  const dark = tokens.match(/@media screen and \(prefers-color-scheme: dark\)[\s\S]*?--_neutral-100:\s*(#[0-9a-fA-F]{3,8})\s*;/);
+  assert.ok(dark, '--_neutral-100 nicht im Dark-Media-Block gefunden');
+  const lightValue = light[1].trim().toUpperCase();
+  const darkValue = dark[1].trim().toUpperCase();
+
+  /** @param {Record<string, string>} headers */
+  const colorsFor = (headers) => {
+    const manifest = serverManifest({ headers });
+    return [manifest.theme_color.toUpperCase(), manifest.background_color.toUpperCase()];
+  };
+
+  assert.deepEqual(colorsFor({}), [lightValue, lightValue], 'ohne Hinweis bleibt es beim hellen Paar');
+  assert.deepEqual(colorsFor({ 'sec-ch-prefers-color-scheme': 'light' }), [lightValue, lightValue]);
+  assert.deepEqual(colorsFor({ 'sec-ch-prefers-color-scheme': 'dark' }), [darkValue, darkValue]);
+  assert.deepEqual(colorsFor({ cookie: 'other=1; yuvomi-theme=dark' }), [darkValue, darkValue],
+    'ausdrueckliche Dunkel-Wahl schlaegt helles System');
+  assert.deepEqual(colorsFor({ 'sec-ch-prefers-color-scheme': 'dark', cookie: 'yuvomi-theme=light' }), [lightValue, lightValue],
+    'ausdrueckliche Hell-Wahl schlaegt dunkles System');
+  assert.deepEqual(colorsFor({ 'sec-ch-prefers-color-scheme': 'dark', cookie: 'yuvomi-theme=system' }), [darkValue, darkValue],
+    'Automatisch folgt wieder dem System-Hinweis');
+});
+
+test('Manifest-Route und HTML tragen die Farbschema-Aushandlung (#3573)', () => {
+  const route = serverManifestSource();
+  assert.match(route, /res\.setHeader\('Vary', 'Sec-CH-Prefers-Color-Scheme, Cookie'\)/,
+    'die Manifest-Antwort variiert je Hinweis und App-Wahl');
+  assert.match(serverSource, /res\.setHeader\('Accept-CH', 'Sec-CH-Prefers-Color-Scheme'\)/,
+    'HTML-Antworten muessen den Hinweis an die Manifest-Route anfordern');
+});
+
+test('theme-init.js legt die Theme-Wahl als Cookie fuer die Manifest-Route ab (#3573)', () => {
+  const source = readFileSync(path.join(HERE, '..', 'public', 'theme-init.js'), 'utf8');
+  const nightHours = readFileSync(path.join(HERE, '..', 'public', 'night-hours.js'), 'utf8');
+  new Function(nightHours)();
+
+  /**
+   * @param {Record<string, string>} entries
+   * @param {string} [protocol]
+   */
+  const cookieFor = (entries, protocol = 'http:') => {
+    /** @type {Map<string, string>} */
+    const map = new Map(Object.entries(entries));
+    const storage = {
+      get length() { return map.size; },
+      /** @param {number} i */
+      key: (i) => [...map.keys()][i] ?? null,
+      /** @param {string} k */
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      /** @param {string} k @param {string} v */
+      setItem: (k, v) => { map.set(k, String(v)); },
+      /** @param {string} k */
+      removeItem: (k) => { map.delete(k); },
+    };
+    /** @type {Map<string, string>} */
+    const attrs = new Map();
+    const root = {
+      /** @param {string} k @param {string} v */
+      setAttribute: (k, v) => { attrs.set(k, String(v)); },
+      /** @param {string} k */
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      /** @param {string} k */
+      removeAttribute: (k) => { attrs.delete(k); },
+      /** @param {string} k */
+      hasAttribute: (k) => attrs.has(k),
+    };
+    let cookie = '';
+    const document = {
+      documentElement: root,
+      querySelectorAll: () => [],
+      querySelector: () => null,
+    };
+    Object.defineProperty(document, 'cookie', {
+      get: () => cookie,
+      /** @param {string} value */
+      set: (value) => { cookie = value; },
+    });
+    const DeviceDate = class extends Date { getHours() { return 12; } };
+    new Function('localStorage', 'sessionStorage', 'document', 'location', 'Date', 'window', source)(
+      storage, storage, document, { pathname: '/', protocol }, DeviceDate, {},
+    );
+    return cookie;
+  };
+
+  assert.match(cookieFor({}), /^yuvomi-theme=; Path=\/; Max-Age=0; SameSite=Lax$/,
+    'Automatisch loescht eine fruehere Wahl');
+  assert.equal(cookieFor({ 'yuvomi-theme': 'dark' }), 'yuvomi-theme=dark; Path=/; Max-Age=31536000; SameSite=Lax');
+  assert.match(cookieFor({ 'yuvomi-theme': 'light' }), /^yuvomi-theme=light;/);
+  assert.match(cookieFor({ 'yuvomi-theme': 'dark' }, 'https:'), /; Secure$/,
+    'HTTPS setzt das Cookie Secure');
 });
 
 // Gegenprobe zur Ableitung selbst: liest der Guard die Route ueberhaupt, oder

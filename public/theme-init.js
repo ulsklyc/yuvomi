@@ -41,6 +41,17 @@
     document.documentElement.removeAttribute('data-theme');
   }
 
+  // #3573: Die Manifest-Route waehlt die WebAPK-Fensterfarbe auch nach einer
+  // ausdruecklichen App-Wahl. Eine Wahl hat Vorrang vor dem System-Hinweis;
+  // "Automatisch" loescht das Cookie, damit `Sec-CH-Prefers-Color-Scheme` gilt.
+  try {
+    var choice = stored === 'dark' || stored === 'light' ? stored : '';
+    var secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = 'yuvomi-theme=' + choice
+      + '; Path=/; Max-Age=' + (choice ? 31536000 : 0)
+      + '; SameSite=Lax' + secure;
+  } catch (e) { void e; /* ohne Cookie entscheidet der Farbschema-Hinweis */ }
+
   // DIE STATUSBAR GEHOERT ZUR THEME-ENTSCHEIDUNG, ALSO HIERHER.
   //
   // Beide `<meta name="theme-color">` tragen ein `media="(prefers-color-scheme:

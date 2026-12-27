@@ -1,11 +1,13 @@
 /**
  * Module: appearance sheet, section "design"
  * Purpose: light, dark or system on this device: the segment and its events.
- * Dependencies: lit-html, /shell/theme.ts, /utils/tablist.ts, /utils/segment-indicator.ts, ./common.ts.
+ * Dependencies: lit-html, /shell/theme.ts, /utils/theme-cookie.ts, /utils/tablist.ts,
+ *          /utils/segment-indicator.ts, ./common.ts.
  */
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { applyTheme } from '/shell/theme.ts';
+import { syncThemeCookie } from '/utils/theme-cookie.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireTablist } from '/utils/tablist.ts';
@@ -72,6 +74,7 @@ function chooseTheme(value: string): void {
   } else {
     document.documentElement.removeAttribute('data-theme');
   }
+  syncThemeCookie(value);
 }
 
 export function bindTheme(container: HTMLElement): void {

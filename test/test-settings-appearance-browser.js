@@ -49,6 +49,7 @@ afterEach(async () => {
     for (const [key, value] of Object.entries(start)) localStorage.setItem(key, value);
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-screensaver-idle');
+    document.cookie = 'yuvomi-theme=; Path=/; Max-Age=0';
     window.dispatchEvent(new Event('appinstalled')); // drops a deferred install prompt
     await (await import(`${dir}i18n.js`)).setLocale('de');
   }, stored, '/');
@@ -103,10 +104,14 @@ test('the theme is one choice of three with its icon, kept on this device', asyn
   assert.deepEqual((await look()).items.map(([, on]) => on), ['false', 'false', 'true'], 'the arrow keys choose');
   assert.equal(await kept('yuvomi-theme'), 'dark');
   assert.equal(await sheet.page.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark');
+  assert.match(await sheet.page.evaluate(() => document.cookie), /(?:^|; )yuvomi-theme=dark(?:;|$)/,
+    'the explicit choice reaches the manifest route as a cookie (#3573)');
   await openAppearance();
   assert.equal((await look()).items[2][1], 'true', 'and the sheet opens on it');
   await sheet.click('#theme-toggle [role="radio"]');
   assert.equal(await sheet.page.evaluate(() => document.documentElement.getAttribute('data-theme')), null, 'System leaves it to the device');
+  assert.doesNotMatch(await sheet.page.evaluate(() => document.cookie), /(?:^|; )yuvomi-theme=(?:dark|light)(?:;|$)/,
+    'Automatic deletes the explicit choice again (#3573)');
   assert.deepEqual(sheet.takeWrites(), []);
 });
 

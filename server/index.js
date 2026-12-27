@@ -387,6 +387,12 @@ function setStaticHeaders(res, filePath, stat) {
   if (filePath.endsWith('manifest.json')) {
     res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
   }
+  // #3573: der Farbschema-Hinweis erreicht auf Wunsch auch die Manifest-Route.
+  // Ohne Accept-CH schickt Chromium `Sec-CH-Prefers-Color-Scheme` nur an
+  // Dokumente, nicht an `/manifest.webmanifest`.
+  if (ext === '.html') {
+    res.setHeader('Accept-CH', 'Sec-CH-Prefers-Color-Scheme');
+  }
   // .mjs (z. B. gevendorte pdf.js-Module + Worker) müssen als JS-Modul ausgeliefert
   // werden; nicht jede `send`-Version mappt die Endung, sonst schlägt der Modul-Import fehl.
   if (ext === '.mjs') {
@@ -516,6 +522,30 @@ app.get('/api/v1/version', (req, res) => {
   return requireAuth(req, res, () => res.json(buildVersionPayload(true)));
 });
 
+// #3573/#3291: Ein installierter Android-WebAPK malt freigelegte Fensterflaechen
+// (ueber der Tastatur, hinter der Gestenleiste im Dark-Mode) mit
+// `background_color` aus dem Manifest. Chromium liest heute nur die
+// Top-Level-Farbe, nicht `color_scheme_dark`. Deshalb bekommt die Manifest-Route
+// das zum Geraet bzw. zur ausdruecklichen App-Wahl passende Farbpaar: den
+// Hinweis `Sec-CH-Prefers-Color-Scheme` (Accept-CH an HTML-Antworten) und,
+// falls gesetzt, das Theme-Cookie aus theme-init.js/page-style.ts.
+const MANIFEST_COLORS = {
+  light: { theme_color: '#F5F3ED', background_color: '#F5F3ED' },
+  dark: { theme_color: '#191816', background_color: '#191816' },
+};
+
+/**
+ * Waehlt das Farbpaar fuer `/manifest.webmanifest`.
+ * @param {{ headers?: Record<string, string | undefined> }} req
+ */
+function manifestColorsForRequest(req) {
+  const cookie = String(req.headers?.cookie || '');
+  const chosen = /(?:^|;\s*)yuvomi-theme=(dark|light)(?:;|$)/.exec(cookie)?.[1];
+  if (chosen === 'dark' || chosen === 'light') return MANIFEST_COLORS[chosen];
+  const prefers = req.headers?.['sec-ch-prefers-color-scheme'];
+  return prefers === 'dark' ? MANIFEST_COLORS.dark : MANIFEST_COLORS.light;
+}
+
 app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
   let appName = DEFAULT_APP_NAME;
   try {
@@ -524,9 +554,11 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
   } catch {
     // fall back to default
   }
+  const colors = manifestColorsForRequest(req);
 
   res.type('application/manifest+json');
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.setHeader('Vary', 'Sec-CH-Prefers-Color-Scheme, Cookie');
   res.json({
     name: `${appName} Familienplaner`,
     short_name: appName,
@@ -544,9 +576,10 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // wieder eine Ansage und nicht dasselbe.
     // theme_color/background_color muessen mit public/manifest.json und den
     // theme-color-Metas in index.html zusammenbleiben: der App-Grund
-    // (#F5F3ED = --neutral-100, warmes Papier).
-    theme_color: '#F5F3ED',
-    background_color: '#F5F3ED',
+    // (#F5F3ED = --neutral-100, warmes Papier). Ohne Hinweis bleibt es beim
+    // hellen Paar; im Dark-Mode liefert die Route den dunklen Token-Wert.
+    theme_color: colors.theme_color,
+    background_color: colors.background_color,
     // Fuer Browser, die das lesen (Refs #3291): der W3C-Entwurf definiert
     // color_scheme_dark auf oberster Ebene des Manifests, nicht unter
     // user_preferences (das ist ein frueherer Entwurf, kein geltender). Android
@@ -854,6 +887,7 @@ app.get('/{*path}', spaLimiter, (req, res) => {
   if (req.path.startsWith('/assets/') || /\.[a-z0-9]+$/i.test(lastSegment)) {
     return res.status(404).type('text/plain').send('Not found.');
   }
+  res.setHeader('Accept-CH', 'Sec-CH-Prefers-Color-Scheme');
   res.sendFile('index.html', { root: STATIC_DIR });
 });
 
