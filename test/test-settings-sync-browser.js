@@ -124,11 +124,20 @@ test('reminders: a list is switched on, sent to a module and given to people, ea
   await sheet.choose(`${row(2)} select`, 'tasks');
   await savedToast('settings.reminderMapUpdated');
   assert.equal((await sheet.see(`${row(2)} .caldav-reminder-assignees`)).shown, true);
+  // Entries were left behind in the old module (#3111): the answer says so, and so does the toast.
+  sheet.answer(path, { data: { success: true, released: 2 } });
+  await sheet.choose(`${row(2)} select`, 'shopping');
+  await savedToast('settings.reminderMapReleased');
+  await sheet.choose(`${row(2)} select`, 'tasks');
+  await savedToast('settings.reminderMapReleased');
+  sheet.answer(path, { data: {} });
   await sheet.click(`${row(1)} [data-user-id="2"]`);
   await savedToast('settings.reminderMapUpdated');
   assert.deepEqual(sheet.takeWrites().map(({ body }) => body), [
     { listUrl: SHOP.listUrl, enabled: true, targetModule: 'shopping' },
     { listUrl: TODO.listUrl, enabled: false, targetModule: 'tasks' },
+    { listUrl: SHOP.listUrl, targetModule: 'tasks' },
+    { listUrl: SHOP.listUrl, targetModule: 'shopping' },
     { listUrl: SHOP.listUrl, targetModule: 'tasks' },
     { listUrl: TODO.listUrl, defaultAssigneeUserIds: [2] },
   ]);

@@ -4356,6 +4356,33 @@ test('Kennzahlreihe wiederholt nicht, was ein sichtbares Widget schon sagt', asy
     'und der Nachrueckende ist einer, der vorher nicht dran war');
 });
 
+// #3703: der Zyklus-Slice fragt mit der eigenen user_id, sonst liefert die
+// Route auch Perioden, die ein anderes Mitglied mit visibility: family
+// geteilt hat - ist eine geteilte neuer als die eigene, zaehlt die Kachel von
+// ihr statt von der eigenen (wie #3501 in Health). Beide Faelle in EINEM
+// test(), nacheinander statt nebenlaeufig - zwei withStage({ globals:
+// { __apiStub } }) gleichzeitig ueberschreiben sich sonst gegenseitig.
+test('#3703: ensureCycleSlice fragt /health/cycle/periods mit der eigenen user_id, oder gar nicht ohne sie', async () => {
+  /** @type {string[]} */
+  let asked = [];
+  const __apiStub = { get: async (/** @type {string} */ path) => { asked.push(path); return { data: [] }; } };
+  await withStage({ ...OVERVIEW_STAGE, globals: { __apiStub } }, async () => {
+    const { ses } = await overviewSession({ steps: ['slices'], user: { id: 7, role: 'member', display_name: 'Lea' } });
+    await ses.ensureCycleSlice();
+    const periodsCall = asked.find((path) => path.startsWith('/health/cycle/periods'));
+    nodeAssert.equal(periodsCall, '/health/cycle/periods?user_id=7');
+    nodeAssert.deepEqual(ses.data.cycle, { periods: [], settings: [] });
+  });
+
+  asked = [];
+  await withStage({ ...OVERVIEW_STAGE, globals: { __apiStub } }, async () => {
+    const { ses } = await overviewSession({ steps: ['slices'], user: null });
+    await ses.ensureCycleSlice();
+    nodeAssert.deepEqual(asked, [], 'ohne bekannte eigene Id wird nichts gefragt');
+    nodeAssert.equal(ses.data.cycle, null);
+  });
+});
+
 // --------------------------------------------------------
 // Schedule-Widget: Verdrahtung (Schedule v2)
 // ANLASS: der Zyklus-Slice hat zwei Stellen, an denen `data` bei einem
