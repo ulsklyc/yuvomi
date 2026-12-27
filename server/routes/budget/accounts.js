@@ -9,6 +9,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, oneOf, num, color as validateColor, MAX_SHORT } from '../../api/formats.ts';
 import { resyncSubscriptionBookings } from '../subscriptions.js';
+import { refreshAccountRates } from '../../services/budget-household-amount.ts';
 import { CURRENCY_CODES } from '../../../public/shared/currency-codes.ts';
 import {
   budgetFilter, listAccounts, netWorthSummary, accountGoneFor, ACCOUNT_SHELL, ACCOUNT_TYPE_KEYS, nextAccountSortOrder, cents, refusal, refusals, refuse,
@@ -48,7 +49,7 @@ router.get('/accounts', validateRequest(), (req, res) => {
  * Body: { name, type?, starting_balance?, currency?, color?, credit_bank?, credit_limit? }
  * Response: { data: Account }
  */
-router.post('/accounts', validateRequest(), (req, res) => {
+router.post('/accounts', validateRequest(), async (req, res) => {
   const vName    = str(req.body.name, 'Name', { max: MAX_SHORT });
   const vType    = oneOf(req.body.type || 'checking', ACCOUNT_TYPE_KEYS, 'Account type');
   const vBalance = num(req.body.starting_balance ?? 0, 'Starting balance', { required: false });
@@ -83,6 +84,7 @@ router.post('/accounts', validateRequest(), (req, res) => {
     req.authUserId || req.session.userId,
     vBank.value, vLimit.value === null ? null : cents(vLimit.value)
   );
+  if (currency) await refreshAccountRates(db.get());
 
   const account = listAccounts(true, budgetFilter(req, 'e', { scoped: false })).find((a) => a.id === Number(result.lastInsertRowid));
   res.status(201).json({ data: account });
@@ -189,6 +191,8 @@ router.put('/accounts/:id', validateRequest(), async (req, res) => {
   if (Boolean(archived) !== Boolean(existing.archived) || currency !== existing.currency) {
     await resyncSubscriptionBookings(subscriptionsOn(id));
   }
+
+  if (currency !== existing.currency) await refreshAccountRates(db.get());
 
   const account = listAccounts(true, budgetFilter(req, 'e', { scoped: false })).find((a) => a.id === id);
   res.json({ data: account });

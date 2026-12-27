@@ -23,6 +23,7 @@ delete process.env.FIXER_API_KEY;
 
 const dbmod = await import('../server/db.js');
 const { budgetOverviewSlice } = await import('../server/services/budget-slices.ts');
+const { refreshAccountRates } = await import('../server/services/budget-household-amount.ts');
 
 const db = dbmod.get();
 const ADA = db.prepare(
@@ -210,4 +211,30 @@ test('an account without a currency follows the household, also when that change
   setHousehold.run('JPY');
   assert.equal((await get('/summary?month=2026-10')).expenses, -20500, 'the yen account is now the household currency, and needs no rate');
   setHousehold.run('EUR');
+});
+
+test('picking a currency fetches its rate where a rate service is set up, and only then', async () => {
+  const realFetch = globalThis.fetch;
+  /** @type {string[]} */
+  const asked = [];
+  process.env.FIXER_API_KEY = 'test-key';
+  globalThis.fetch = /** @type {typeof fetch} */ (async (input, init) => {
+    const url = new URL(String(input));
+    if (url.hostname !== 'data.fixer.io') return realFetch(input, init);
+    asked.push(String(url.searchParams.get('symbols')).split(',').sort().join(','));
+    return new Response(JSON.stringify({ success: true, base: 'EUR', rates: { EUR: 1, CHF: 0.8 } }));
+  });
+  try {
+    const swiss = await account('Zurich', 'CHF');
+    assert.deepEqual(asked, ['CHF,EUR,JPY']);
+    await book(-80, swiss);
+    assert.equal((await get('/summary?month=2026-10')).expenses, -100);
+    // Still fresh: another save asks nothing, nor does a read.
+    assert.equal((await call('PUT', `/accounts/${swiss}`, { name: 'Basel' })).status, 200);
+    await refreshAccountRates(db);
+    assert.equal(asked.length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.FIXER_API_KEY;
+  }
 });

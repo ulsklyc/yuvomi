@@ -2823,7 +2823,9 @@ cannot distort a balance. In a one-person household the picker does not appear.
 An account's currency is chosen in its dialog (#3785); without one it follows the household
 currency, also when that changes. A change converts no stored amount, so the dialog asks first;
 the server accepts it, also with linked transfers on the account. Totals over accounts are in the household currency at the cached
-rate of today (#3818); no read fetches.
+rate of today (#3818); no read fetches. `refreshAccountRates()` fills the cache for account
+currencies on a save and with the hourly run, at most twice a day per currency and only with
+`FIXER_API_KEY`.
 
 An account with linked transfers cannot be deleted (`409 account_has_transfers`); archive it
 instead to retain both legs and their account references. Ordinary entries still survive deletion
