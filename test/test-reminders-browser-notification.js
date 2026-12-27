@@ -202,6 +202,20 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     await settle();
     assert.equal(unknownToast.removed, true);
     assert.equal(dismissed.at(-1), '/reminders/104/dismiss');
+
+    // A routine moves the same row on to its next turn (#3813): nobody dismissed
+    // the first toast, and the new time still has to be told, once.
+    const routine = (/** @type {string} */ at) => [{ id: 106, entity_type: 'task', entity_title: 'Feed the cat', remind_at: at }];
+    const told = () => notifications.filter((n) => n.options.body === 'Feed the cat').length;
+    for (const [at, times, why] of /** @type {[string, number, string][]} */ ([
+      ['2026-12-27T08:00:00', 1, 'the first turn'], ['2026-12-27T08:00:00', 1, 'the same turn asked again'],
+      ['2026-12-28T08:00:00', 2, 'the next turn'], ['2026-12-28T08:00:00', 2, 'and that one once'],
+    ])) {
+      pending = routine(at);
+      refresh();
+      await settle();
+      assert.equal(told(), times, why);
+    }
   } finally {
     stop();
     globalThis.setTimeout = realSetTimeout;

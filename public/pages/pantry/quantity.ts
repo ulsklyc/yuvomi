@@ -14,7 +14,7 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import {
-  settleUnknownStock, markStockUnknown, stockOutcomeOpen, writeErrorSentence, stepFalls, stepsHeard, tellStepFell, tellUnheard, decideFallenOnStock,
+  settleUnknownStock, markStockUnknown, stockOutcomeOpen, sentOpen, writeErrorSentence, stepFalls, stepsHeard, tellStepFell, tellUnheard, decideFallenOnStock,
   versionOf, isVersionConflict, versionConflictData, conflictMatches, applyConflictBatch,
 } from './stock.ts';
 import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, pageInView, watchVisibility, type PantryRunningWrite } from './write-queue.ts';
@@ -45,10 +45,19 @@ function closingNotice(key: PantryStepKey) {
   // heard meanwhile that the PATCH beside it failed.
   let resendOut = false;
   let heard = false;
+  // Whether the PATCH beside the resend has its receipt. The stock is a version
+  // on then, so the resend can no longer change it, however it ends (#3812).
+  let booked = false;
   /** The answer was read, or its failure told. */
   const read = () => unparkStep(key);
+  const settled = (body: { expected_version?: number }) => booked && body.expected_version != null;
   return {
     read,
+    /** The step's own receipt was read: it is booked. */
+    receipt() {
+      booked = true;
+      read();
+    },
     /** Parks what goes out now; a later call replaces it (the retry, #3388). */
     park(sent: number, version: number | null | undefined) {
       parkStep(key, {
@@ -75,7 +84,7 @@ function closingNotice(key: PantryStepKey) {
           // from before this resend landed cannot decide the fallen step (#3729).
           if ((res as { data?: unknown } | null)?.data || heard) read();
           else {
-            if (runningWrite(batch)?.seq !== seq && markStockUnknown(batch)) tellStepFell(batch);
+            if (!settled(body) && runningWrite(batch)?.seq !== seq && markStockUnknown(batch)) tellStepFell(batch);
             tellUnheard();
           }
         })
@@ -86,7 +95,7 @@ function closingNotice(key: PantryStepKey) {
           // out: marking drops the step, and the PATCH would then fail unheard.
           // Its own end marks the batch. A step tapped since falls with it, and
           // nothing else would say so (#3722).
-          if (stockOutcomeOpen(err) && runningWrite(batch)?.seq !== seq && markStockUnknown(batch)) tellStepFell(batch);
+          if (stockOutcomeOpen(err) && !settled(body) && runningWrite(batch)?.seq !== seq && markStockUnknown(batch)) tellStepFell(batch);
           // However it ended, the PATCH beside it still decides, unless that
           // failed already: heard by the user, or told now.
           resendOut = false;
@@ -188,7 +197,9 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // What this page parked for the step on a pagehide falls with it (#3339/3):
     // no later load may write it. It stays as fallen until the message below
     // has come up where the user sees it (#3719, #3722).
-    stepFalls(key, running.quantity != null ? { quantity: running.quantity, version: running.expectedVersion } : undefined);
+    // Refused for sure, it keeps no amount, unless a resend of it is out (#3812).
+    stepFalls(key, running.quantity == null ? undefined
+      : hasKeepaliveResend ? { quantity: running.quantity, version: running.expectedVersion } : sentOpen(err, running.quantity, running.expectedVersion));
     // Given up by the queue (#3339/2), its answer lost or unreadable (#3417),
     // refused with 409 (#3388), or carrying an open predecessor (#3388/1):
     // re-read from the server so the row and next step match what is stored.
@@ -297,7 +308,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // A 200 whose body broke off comes out of apiFetch() as `null`: booked
       // or not, nothing was read. An open outcome, as for take and undo (#3417).
       if (!res?.data) throw Object.assign(new Error('The step answered without a readable receipt.'), { status: 0 });
-      notice.read();
+      notice.receipt();
       // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
       // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei

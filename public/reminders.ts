@@ -34,6 +34,7 @@ const MAX_DEFERRED_RETRIES = 5;
 interface Reminder {
   id: number;
   entity_type: string;
+  remind_at?: string | null;
   entity_title?: string | null;
   target_url?: string | null;
   cycle_anchor_kind?: string | null;
@@ -44,7 +45,10 @@ interface Reminder {
 }
 
 let _pollTimer: ReturnType<typeof setInterval> | null = null;
-let _shownIds      = new Set<number>(); // bereits angezeigte Reminder-IDs in dieser Session
+/** Was diese Sitzung schon gezeigt hat: die Erinnerung und ihr Zeitpunkt. Eine Routine
+ * stellt dieselbe Zeile auf den naechsten Durchgang (#3813); die id allein hielte den
+ * fuer schon gezeigt. */
+const _shown = new Map<number, string>();
 let _isInitialized = false;
 let _deferredRetries = 0;
 
@@ -266,21 +270,21 @@ function createOriginSeal(entityType: string) {
  * Verarbeitet eine Liste fälliger Erinnerungen und zeigt Toast + Browser-Notification.
  */
 function processReminders(reminders: Reminder[]) {
-  const newOnes = reminders.filter((r) => !_shownIds.has(r.id));
+  const newOnes = reminders.filter((r) => _shown.get(r.id) !== (r.remind_at ?? ''));
   if (!newOnes.length) return;
 
   let deferred = false;
   newOnes.forEach((reminder) => {
     // NUR MERKEN, WAS AUCH ERSCHIENEN IST.
     //
-    // Vorher wanderte jede Erinnerung in `_shownIds`, BEVOR feststand, ob sie
+    // Vorher wanderte jede Erinnerung in `_shown`, BEVOR feststand, ob sie
     // eine Fläche gefunden hat. Beim ersten Laden gibt es die noch nicht:
     // `initReminders()` läuft im Auth-Guard von `navigate()`, die App-Shell mit
     // ihren Toast-Regionen entsteht ein paar hundert Zeilen später im SELBEN
     // Aufruf. Wer sich das Ungezeigte merkt, zeigt es nie wieder - die
     // Erinnerung war für diese Sitzung verbraucht, ohne je erschienen zu sein.
     if (!showReminderToast(reminder)) { deferred = true; return; }
-    _shownIds.add(reminder.id);
+    _shown.set(reminder.id, reminder.remind_at ?? '');
     const labelKey = REMINDER_ORIGINS[reminder.entity_type]?.labelKey;
     showBrowserNotification(
       labelKey ? t(labelKey) : t('reminders.toastTitle'),
@@ -459,7 +463,7 @@ async function dismissReminder(id: number) {
   try {
     await api.patch(`/reminders/${id}/dismiss`, {});
     forgetPendingReminders();
-    _shownIds.delete(id);
+    _shown.delete(id);
   } catch {
     // Netzwerkfehler ignorieren
   }
@@ -519,7 +523,7 @@ function stop() {
   }
   _isInitialized = false;
   forgetPendingReminders();
-  _shownIds.clear();
+  _shown.clear();
   _deferredRetries = 0;
   updateBellBadge(0);
 }

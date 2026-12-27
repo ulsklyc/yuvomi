@@ -40,7 +40,7 @@
 
 import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.ts';
 import { aggregateMealIngredients } from './shopping-import.js';
-import { MAX_SHOPPING_ITEMS } from '../openapi/array-limits.js';
+import { MAX_QUANTITY_PART, MAX_SHOPPING_ITEMS } from '../openapi/array-limits.js';
 import { MAX_SHORT } from '../api/formats.ts';
 
 /**
@@ -88,16 +88,15 @@ export function mergeSameName(rows = []) {
         category: row.category || 'Sonstiges',
         added_from_meal: row.added_from_meal ?? null,
         ingredientIds: [...ingredientIds],
-        quantities: quantity ? [quantity] : [],
+        quantities: new Set(quantity ? [quantity] : []),
       });
       continue;
     }
-    if (quantity && !known.quantities.includes(quantity)) known.quantities.push(quantity);
-    known.quantity = known.quantities.length ? known.quantities.join(' + ') : null;
+    if (quantity) known.quantities.add(quantity);
     if (known.added_from_meal !== (row.added_from_meal ?? null)) known.added_from_meal = null;
     known.ingredientIds.push(...ingredientIds);
   }
-  return [...merged.values()].map(({ quantities: _q, ...row }) => row);
+  return [...merged.values()].map(({ quantities, ...row }) => ({ ...row, quantity: [...quantities].join(' + ') || null }));
 }
 
 /**
@@ -120,7 +119,9 @@ function openItems(database, listId) {
  * The amount of an open item with a meal's amount added, by the rules of one
  * transfer: what has the same unit is summed, the rest is joined ("2 + 1 Stück").
  * A joined amount is taken apart first, so a third meal still finds its unit.
- * Null: nothing to add, or the text would not fit into the field any more.
+ * Null: nothing to add, the text would not fit into the field any more, or it
+ * has more or longer parts than a transfer can leave: an undo sends the text back
+ * (#3814), and taking it apart must not hold the server up.
  * @param {string|null|undefined} present
  * @param {string|null|undefined} incoming
  * @returns {string|null}
@@ -128,7 +129,9 @@ function openItems(database, listId) {
 function addedQuantity(present, incoming) {
   const parts = (/** @type {string|null|undefined} */ value) => String(value ?? '').split(' + ').map((part) => part.trim()).filter(Boolean);
   if (!parts(incoming).length) return null;
-  const summed = aggregateMealIngredients([...parts(present), ...parts(incoming)].map((quantity) => ({ name: '-', quantity })));
+  const known = parts(present);
+  if (known.length > MAX_SHOPPING_ITEMS || known.some((part) => part.length > MAX_QUANTITY_PART)) return null;
+  const summed = aggregateMealIngredients([...known, ...parts(incoming)].map((quantity) => ({ name: '-', quantity })));
   const { quantity } = mergeSameName(summed)[0];
   return quantity && quantity.length <= MAX_SHORT ? quantity : null;
 }
