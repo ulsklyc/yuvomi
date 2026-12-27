@@ -4855,6 +4855,7 @@
         "settlementSamePerson": "Payer and recipient must be two different people.",
         "member": "Member",
         "role": "Role",
+        "exportJson": "Export JSON",
         "roleGuest": "Guest",
         "roleAdmin": "Admin",
         "groupType": {
