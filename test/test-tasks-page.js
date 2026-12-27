@@ -1052,3 +1052,62 @@ for (const viewMode of /** @type {const} */ (['list', 'kanban'])) {
     });
   });
 }
+
+/** The history on screen while a live refresh waits for its answer; `fn` decides what the person does meanwhile. */
+async function whileHistoryLoads(/** @type {(page: any, answer: (value: any) => void, refreshed: Promise<boolean>) => Promise<void>} */ fn, /** @type {(page: any) => void} */ before = () => {}) {
+  const entry = (/** @type {number} */ id) => ({ id, task_id: id, title: `Erledigt ${id}`, completed_at: '2026-12-20T10:00:00Z', person_user_id: 1, person_name: 'Anna' });
+  /** @type {((value: any) => void) | null} */
+  let answer = null;
+  let hold = false;
+  const completions = () => (hold ? new Promise((resolve, reject) => { answer = (value) => (value instanceof Error ? reject(value) : resolve(value)); }) : { data: [entry(1)], has_more: false });
+  await withTasks({ tasks: [taskRow({ id: 5, title: 'Offene Aufgabe' })], answers: { '/tasks/completions': completions } }, async (page) => {
+    page.tasks.setViewMode(page.container, 'history');
+    await page.quiet();
+    assert.match(page.container.textContent, /Erledigt 1/, 'Reichweite: der Verlauf steht');
+    before(page);
+    hold = true;
+    const refreshed = page.tasks.refreshTaskList(/** @type {any} */ (page.container), () => false);
+    while (!answer) await new Promise((resolve) => { setTimeout(resolve, 5); });
+    hold = false;
+    await fn(Object.assign(page, { entry }), answer, refreshed);
+  });
+}
+
+test('#3936: wer waehrend des Nachladens den Verlauf verlaesst, bekommt ihn nicht ueber die neue Ansicht gezeichnet', async () => {
+  await whileHistoryLoads(async (page, answer, refreshed) => {
+    page.tasks.setViewMode(page.container, 'list');
+    await rowsDrawn(page.container);
+    assert.match(page.container.querySelector('#task-list').textContent, /Offene Aufgabe/, 'Reichweite: die Liste steht');
+    answer({ data: [page.entry(2)], has_more: false });
+    assert.equal(await refreshed, false, 'nichts gezeichnet: spaeter noch einmal');
+    assert.match(page.container.querySelector('#task-list').textContent, /Offene Aufgabe/);
+    assert.doesNotMatch(page.container.querySelector('#task-list').textContent, /Erledigt/);
+  });
+});
+
+test('#3936: scheitert das Nachladen des Verlaufs, bleibt er stehen und wird spaeter noch einmal geladen', async () => {
+  await whileHistoryLoads(async (page, answer, refreshed) => {
+    answer(new Error('offline'));
+    assert.equal(await refreshed, false);
+    assert.match(page.container.querySelector('#task-list').textContent, /Erledigt 1/);
+  });
+});
+
+test('#3937: wer waehrend des Nachladens in das Suchfeld geht oder rollt, bleibt dort', async () => {
+  await whileHistoryLoads(async (page, answer, refreshed) => {
+    const field = page.doc.querySelector('#elsewhere');
+    field.focus();
+    page.doc.querySelector('#main-content').scrollTop = 120;
+    answer({ data: [page.entry(1), page.entry(2)], has_more: false });
+    assert.equal(await refreshed, true);
+    assert.match(page.container.querySelector('#task-list').textContent, /Erledigt 2/, 'Reichweite: neu gezeichnet');
+    assert.equal(page.doc.activeElement, field);
+    assert.equal(page.doc.querySelector('#main-content').scrollTop, 120);
+  }, (page) => {
+    page.container.insertAdjacentHTML('beforeend', '<input id="elsewhere">');
+    page.doc.querySelector('#main-content').scrollTop = 30;
+    const row = page.container.querySelector('[data-history-task="1"]');
+    row.focus();
+    assert.equal(page.doc.activeElement, row, 'Reichweite: der Fokus stand im Verlauf');
+  });
+});

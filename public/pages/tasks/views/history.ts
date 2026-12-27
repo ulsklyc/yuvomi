@@ -252,8 +252,12 @@ export function openHistoryEntry(id: number | string, trigger: HTMLElement | nul
  * `afterWrite`: nachgeladen, weil etwas geschrieben wurde (renderTaskList) -
  * die Spalte zieht dann nach (syncHistoryPane); `quiet`: die Aenderung kam
  * aus der Spalte selbst, sie zeigt sie schon.
+ *
+ * `quietDraw`: nobody asked for this load (#2994). It gets the drawing as a function
+ * and decides whether it happens; a failed load then changes nothing on screen.
+ * @returns whether the history was drawn from a fresh answer
  */
-export async function loadHistory(container: HTMLElement, { append = false, afterWrite = false, quiet = false, beforeRender = null }: { append?: boolean; afterWrite?: boolean; quiet?: boolean; beforeRender?: (() => boolean) | null } = {}) {
+export async function loadHistory(container: HTMLElement, { append = false, afterWrite = false, quiet = false, beforeRender = null, quietDraw = null }: { append?: boolean; afterWrite?: boolean; quiet?: boolean; beforeRender?: (() => boolean) | null; quietDraw?: ((draw: () => void) => void) | null } = {}): Promise<boolean> {
   // Ein zweiter Aufruf, waehrend einer laeuft, WARTET auf den ersten und faehrt
   // dann selbst - er wird nicht verworfen. Ein blosses `return` hier hatte den
   // Klick auf ein Personen-Chip stillschweigend geschluckt: `userId` war schon
@@ -273,6 +277,7 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
   // The numbers above the feed (#1753). `append` only pages the feed.
   // The feed does not wait for them (#3841): what comes later is drawn in place.
   let drawn = false;
+  let failed = false;
   if (!append) {
     void loadStats().then((current) => {
       const listEl = container.querySelector<HTMLElement>('#task-list');
@@ -287,17 +292,19 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
     state.history.error = null;
   } catch (err) {
     console.error('[Tasks] Verlauf-Ladefehler:', err);
-    state.history.error = err;
-    if (!append) { state.history.entries = []; state.history.hasMore = false; state.history.cursor = null; }
+    failed = true;
+    if (!quietDraw) state.history.error = err;
+    if (!append && !quietDraw) { state.history.entries = []; state.history.hasMore = false; state.history.cursor = null; }
   } finally {
     state.history.loading = null;
     release();
     // `beforeRender` (setViewMode): stellt den Kopf im selben Task um, in dem
     // der Verlauf zeichnet - oder sagt `false`, wenn inzwischen eine andere
-    // Ansicht gewaehlt ist.
-    if (!beforeRender || beforeRender() !== false) {
-      renderHistory(container, { afterWrite, quiet });
-      drawn = true;
-    }
+    // Ansicht gewaehlt ist. Ohne ihn gilt dieselbe Frage: Liste und Brett
+    // teilen sich `#task-list` mit dem Verlauf (#3936).
+    const wanted = beforeRender ? beforeRender() !== false : state.viewMode === 'history';
+    const draw = () => { renderHistory(container, { afterWrite, quiet }); drawn = true; };
+    if (!quietDraw) { if (wanted) draw(); } else if (wanted && !failed) quietDraw(draw);
   }
+  return drawn && !failed;
 }

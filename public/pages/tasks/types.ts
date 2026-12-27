@@ -219,6 +219,6 @@ export interface TaskHooks {
   openTaskView: ((task: Task, reminder: object | object[] | null, container: HTMLElement, options?: { pane?: HTMLElement | null }) => unknown) | null;
   render: ((container: HTMLElement, context?: { user?: any; signal?: AbortSignal | null }) => Promise<void>) | null;
   renderFilters: ((container: HTMLElement) => void) | null;
-  renderTaskList: ((container: HTMLElement, options?: { paneQuiet?: boolean }) => void) | null;
+  renderTaskList: ((container: HTMLElement, options?: { paneQuiet?: boolean; quietDraw?: ((draw: () => void) => void) | null }) => unknown) | null;
   updateBulkActionsBar: ((container: HTMLElement) => void) | null;
 }

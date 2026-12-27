@@ -913,3 +913,51 @@ test('the live refresh brings the list of own calendars too, and a failure keeps
     assert.equal(calendar.eventLocalCalendarDisplayName(/** @type {any} */ (event)), 'Sports');
   });
 });
+
+test('the focused day of the month keeps the focus when an entry is added to it (#3937)', async () => {
+  const { keepPlace } = await import('../public/utils/keep-place.ts');
+  const day = '2035-05-02';
+  await withCalendarPage({ view: 'month', cursor: day, today: day, events: [], tasks: [], holidays: [] }, { get: async () => ({ data: [] }) }, async (doc) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div class="page"></div>');
+    const root = doc.querySelector('.page');
+    const draw = () => {
+      root.replaceChildren();
+      root.insertAdjacentHTML('beforeend', [day, '2035-05-03'].map((date) => calendar.renderMonthDay(date, true, { focusable: true })).join(''));
+    };
+    draw();
+    const cell = () => root.querySelector(`.month-day[data-date="${day}"]`);
+    assert.equal(cell().dataset.total, '0');
+    cell().focus();
+    calendar.localCalendarState.events = /** @type {any} */ ([{ id: 1, title: 'Math', start_datetime: `${day}T09:00`, end_datetime: `${day}T10:00` }]);
+    await keepPlace(root, draw);
+    assert.equal(cell().dataset.total, '1', 'reach: the new entry is counted');
+    assert.equal(doc.activeElement, cell());
+  });
+});
+
+test('the agenda column names its occurrence: the focus does not move on to "Delete" of another one (#3937)', async () => {
+  const { keepPlace } = await import('../public/utils/keep-place.ts');
+  const { showAgendaDetail } = await import('../public/pages/calendar/views/agenda.ts');
+  const on = (/** @type {string} */ start) => ({ id: 9, title: 'Swim', start_datetime: start, recurrence_rule: 'FREQ=WEEKLY' });
+  const [first, second] = /** @type {any[]} */ ([on('2035-05-02T09:00'), on('2035-05-09T09:00')]);
+  await withCalendarPage({ view: 'agenda', cursor: '2035-05-02', events: [first, second] }, { get: async () => ({ data: [] }) }, async (doc) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div class="page"></div>');
+    const root = doc.querySelector('.page');
+    const draw = () => {
+      root.replaceChildren();
+      root.insertAdjacentHTML('beforeend', '<div class="split-view__body"></div>');
+      const body = root.querySelector('.split-view__body');
+      showAgendaDetail('9.2035-05-09', body);
+      body.replaceChildren();
+      body.insertAdjacentHTML('beforeend', '<button data-action="delete"></button>');
+    };
+    for (const [events, kept] of /** @type {Array<[any[], boolean]>} */ ([[[first, second], true], [[first], false]])) {
+      calendar.localCalendarState.events = [first, second];
+      draw();
+      root.querySelector('button').focus();
+      calendar.localCalendarState.events = events;
+      await keepPlace(root, draw);
+      assert.equal(doc.activeElement === root.querySelector('button'), kept, kept ? 'the same occurrence' : 'now another occurrence');
+    }
+  });
+});

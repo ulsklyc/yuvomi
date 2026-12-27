@@ -17,6 +17,9 @@ function pathOf(el: Element, root: Element): string {
   return [':scope', ...steps].join(' > ');
 }
 
+/** Counts that a cell carries for its layout. They change with its content and do not name it. */
+const NOT_A_NAME = new Set(['data-total']);
+
 /**
  * What a control is: its tag and data and those of everything around it, up to `root`.
  * Compared as a whole, because a near match is another task's button, and Enter on it
@@ -25,7 +28,7 @@ function pathOf(el: Element, root: Element): string {
 function identityOf(el: Element, root: Element): string {
   const steps: string[] = [];
   for (let node: Element | null = el; node && node !== root; node = node.parentElement) {
-    const data = node.getAttributeNames().filter((name) => name === 'id' || name === 'popovertarget' || name.startsWith('data-')).sort();
+    const data = node.getAttributeNames().filter((name) => name === 'id' || name === 'popovertarget' || (name.startsWith('data-') && !NOT_A_NAME.has(name))).sort();
     steps.push([node.localName, ...data.map((name) => `${name}=${node!.getAttribute(name)}`)].join(' '));
   }
   return steps.join(' < ');
@@ -46,7 +49,10 @@ export async function keepPlace(root: HTMLElement, draw: () => unknown): Promise
   const outer: Element[] = [];
   for (let node = root.parentElement; node; node = node.parentElement) outer.push(node);
   const scrolled = (el: Element) => el.scrollTop !== 0 || el.scrollLeft !== 0;
-  const inner = [root, ...root.querySelectorAll('*')].filter(scrolled)
+  // At 0 as well, where there is something to scroll: a day read from midnight stays
+  // there although the view scrolls to its own hour on every redraw (#3937).
+  const scrolls = (el: Element) => scrolled(el) || el.scrollHeight > el.clientHeight;
+  const inner = [root, ...root.querySelectorAll('*')].filter(scrolls)
     .map((el) => ({ path: el === root ? null : pathOf(el, root), top: el.scrollTop, left: el.scrollLeft }));
   const around = outer.filter(scrolled).map((el) => ({ el, top: el.scrollTop, left: el.scrollLeft }));
   const active = document.activeElement;
