@@ -184,11 +184,19 @@ test('removing a member asks first and says what became of the account', async (
   assert.deepEqual(await ids(), [me, 94, 92, 96]);
   await hands.dialogGone();
 
+  // Open tasks stay assigned, so the message counts them (#3783).
+  sheet.answer('DELETE /auth/users/94', { outcome: 'deactivated', open_tasks: 3 });
+  await sheet.click(REMOVE(94));
+  await hands.answered(true);
+  const name94 = household().find((member) => member.id === 94)?.display_name;
+  assert.deepEqual(await sheet.toast(), ['default', `${await sheet.t('settings.memberDeactivatedToast', { name: name94 })} ${await sheet.t('settings.memberDeactivatedOpenTasks', { number: 3 })}`]);
+  assert.match(await sheet.t('settings.memberDeactivatedOpenTasks', { number: 3 }), /3/);
+
   sheet.answer('DELETE /auth/users/94', refusal(), 500);
   await sheet.click(REMOVE(94));
   await hands.answered(true);
   await hands.failedToast();
-  assert.deepEqual(await ids(), [me, 94, 92, 96]);
+  assert.deepEqual(await ids(), [me, 92, 94, 96], 'the one removed last stands last among the former ones');
 });
 
 test('resetting a layout asks first and is told', async () => {

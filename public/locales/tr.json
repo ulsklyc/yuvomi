@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Yalnızca belgeleri düzenleyebilenler ek ekleyebilir.",
         "newEvent": "Yeni Etkinlik",
         "editEvent": "Etkinliği Düzenle",
+        "duplicateEvent": "Çoğalt",
         "addEvent": "Etkinlik ekle",
         "deleteEvent": "Etkinliği sil",
         "noEvents": "Seçilen dönemde etkinlik yok.",
@@ -2318,6 +2319,7 @@
         "resetMemberLayoutConfirmDetail": "{{name}} için kişisel genel bakış düzeni silinir ve sonraki değişiklikler dahil ev varsayılanı yeniden geçerli olur. Menü sırası, mobil kısayollar ve gizli modüller standarda döner. Erişim izinleri değişmez.",
         "resetMemberLayoutToast": "{{name}} düzeni sıfırlandı.",
         "memberDeactivatedToast": "{{name}} devre dışı bırakıldı. Kayıtlar korunuyor.",
+        "memberDeactivatedOpenTasks": "Hâlâ atanmış açık görevler: {{number}}.",
         "memberFormerBadge": "Eski üye",
         "memberOrderHint": "Bu sıra tüm hanede geçerlidir. Değiştirmek için tutamacı sürükle veya ok tuşlarını kullan.",
         "logout": "Çıkış yap",
@@ -4835,7 +4837,8 @@
             "resume": "Sürdür",
             "reason": {
                 "split_invalid": "Bu paylaşım kaydedilemiyor.",
-                "not_a_member": "Ödeyen veya bir katılımcı artık grupta değil."
+                "not_a_member": "Ödeyen veya bir katılımcı artık grupta değil.",
+                "former_member": "Ödeyen veya bir katılımcı eski bir üye."
             },
             "missedQuestion": "Duraklatma sırasında bazı tarihler geçti",
             "missedSkip": "{{date}} tarihinden devam et",

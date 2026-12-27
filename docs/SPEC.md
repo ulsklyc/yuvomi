@@ -124,7 +124,9 @@ request for sessions (a session whose account is deactivated or no longer exists
 the feed token lookups, `sendPushToUser()`, `memberEmail()` and the due-reminder query ask it too.
 `GET /api/v1/auth/users` keeps listing deactivated accounts, after the active ones, with
 `deactivated_at`. The response of the delete route stays `200 { ok: true }` and adds
-`outcome: 'deactivated' | 'deleted'` and `traces: [{ table, column, rows }]`.
+`outcome: 'deactivated' | 'deleted'` and `traces: [{ table, column, rows }]`. After deactivating it
+also carries `open_tasks`, the open tasks still assigned to the account that the caller can see; the
+message on the page names the number (#3783).
 `npm run test:user-traces-guard` holds the private list against the real schema;
 `npm run test:user-deactivation` measures every way in against the running server.
 
@@ -1404,7 +1406,8 @@ only untouched fields. While the event goes to a Google or CalDAV target it is i
 calendar: nothing is preset then, and picking such a target later changes neither field. A calendar
 with presets keeps its event: its people pick no sync target (#1060). A visibility other than
 `all` opens "More settings". Existing events never change, and `POST /calendar` applies
-no preset on its own.
+no preset on its own. A copy of an event (#1632) takes no preset either: it opens with the people
+and the visibility of its original, and changing its calendar changes neither.
 
 A Google or CalDAV target (including Apple through CalDAV) and a local calendar are mutually
 exclusive. Successful sync clears local membership; database triggers reject overlap. Outlook
@@ -1572,6 +1575,26 @@ Three per-user preferences prefill the new-event dialog (stored in `sync_config`
 - **`calendar_default_target`** (#620) — the sync target a new event starts out pointing at. Stores the same identifier the event dialog uses: `''` (store locally only), `google:<calendarId>`, `caldav:<accountId>|<calendarUrl>` or `outlook:<accountId>|<calendarId>`, built and parsed by the shared isomorphic util `public/shared/sync-target.ts` so that server validation and both front-end call sites cannot drift apart. The server validates the *shape* only, never the existence: a calendar may be disabled, deleted or turned read-only long after it was chosen here, and checking on save would pull a Google API call into every settings write without preventing that. Instead the event dialog resolves it at open time — a target that is no longer offered leaves the selection on "store locally only" rather than pointing a new event at a calendar that cannot accept it. The settings field is hidden while no Google, CalDAV or Outlook calendar is connected, but reappears whenever a target is stored, so a stale one can always be cleared.
 
 All three are configured in Settings → Modules → Calendar → Event defaults and apply only when creating an event (never on edit); a date-based sync default assignee still takes precedence for imported events. Per-user rather than household-wide by design: which calendar a person feeds is a personal decision, and the inverse mapping already exists as `external_calendar_assignees` (which people imported events from a calendar are assigned to).
+
+### Duplicating an event (#1632)
+"Duplicate" in the event view (behind "More" next to Delete and Edit) opens the event form in create
+mode; nothing is created before Save. It follows the right to write to the calendar, not the right to
+edit the original: read-only members and display accounts have no such action, while another member's
+or a subscribed event can be copied. Pre-filled: title, description, start and end, all-day,
+location, colour, icon, assigned household members, visibility, and the local calendar of a local
+event. Not copied: the repeat rule, the countdown flag, the attachment, other people's reminders and
+external ids. One occurrence of a series becomes a single event at that occurrence's times. The
+actor's reminders keep their distance from the start; one that lies after the start is left out, and
+the per-user default reminders do not apply. The sync target is the original's calendar when it is
+among the writable targets (its resolved source `source_calendar_ref_id`, matched against
+`calendarRefId` of `/calendar/sync-targets`, else its target fields) and then stays when assignees
+change. A copy never reaches further than its original unless the user chooses so: without such a
+target "Store locally only" is preselected whatever the own default target is - for an event stored
+locally only, one from iCloud, and one whose calendar is not offered right now. Only an event from a
+shared ICS subscription follows the rules for a new event. One from a subscription that is not
+shared (`subscription_shared` of the event) also starts with visibility `private` - its own
+`visibility` is `all`, only the subscription hides it. A date phrase typed into the title of a copy
+is offered, but only "Apply" uses it. A dismissed reminder is not copied.
 
 ### Task defaults for new tasks (per-user)
 - **`tasks_default_target`** (#695) — the CalDAV reminder list a new task starts out pointing at, in the same identifier format as `calendar_default_target` (`''` or `caldav:<accountId>|<listUrl>`; a `google:` value is rejected, because the VTODO sync runs over CalDAV only). The server validates the shape here and the *eligibility* in `POST/PUT /api/v1/tasks` — a list that was deselected in the meantime must not make the setting unsavable, but it must not silently park a task in a queue that will never drain either.
@@ -4802,7 +4825,7 @@ Template for automatically generated expenses on a fixed schedule.
 
 *Existing series (migration 234).* Every series gets the day of its current `next_run_date` as anchor. A series is moved back only where the drift is evidenced: the first expense booked from it (lowest id with `expenses.recurring_rule_id`, not deleted, never edited, dated before `next_run_date`) lies on the 29th, 30th or 31st and `next_run_date` sits where the overflow could have carried it (29 -> 1st; 30 -> 1st or 2nd; 31 -> 1st to 3rd); for a yearly series, the first expense lies on 29 Feb and `next_run_date` on 1 Mar. "Edited" means either trace: an `expense_edited` activity entry for the expense (written by `PUT /expenses/:id` in the same transaction since shared expenses exist) or `updated_at` differing from `created_at`; the edit may have changed the date, and what an edit changed is not recorded, so any edit removes the evidence. Then the anchor is the day of that first expense, and `next_run_date` moves to the anchor, clamped to the month's last day: into the month after the series' latest expense if that date is not before today and earlier than the drifted one (the skipped month, while it is still ahead: latest expense 31 Oct, `next_run_date` 1 Dec, migrated on 10 Nov -> 30 Nov), otherwise within the month of the drifted date (yearly: February of the same year; the yearly overflow skips no year, so there is no first branch). In that second branch `next_run_date` stays where it is if the series already has an expense in that month (yearly: year), deleted ones included, or if the new date would lie before today in the household time zone and be booked at once; a monthly series then gets the anchor only and returns with its next step, a yearly one is left untouched. Without the first expense there is no evidence and no repair. The skipped month is not booked: the migration writes no expense.
 
-**Seen, edited and deleted in the app (#1647).** A group shows its recurring expenses in a section of their own between the expenses and the activity: title, amount, rhythm, next date, a "paused" mark, and in plain words why a row cannot be booked. `GET /api/v1/split-expenses/groups/:id/recurring` carries what the section needs beside the columns: `payer_name`, the stored split as `participants` and `splits`, `blocked_reason`, `can_edit`, and on a paused row `missed_count` and `resume_date`. `blocked_reason` (`split_invalid`, `not_a_member` or null) is not read from the activity log: it is measured against the current state by the function the hourly run books with (`resolveRecurringSplits` through `unbookableReason`), so it disappears once an edit has repaired the row, and it already shows on a row the next run would pause.
+**Seen, edited and deleted in the app (#1647).** A group shows its recurring expenses in a section of their own between the expenses and the activity: title, amount, rhythm, next date, a "paused" mark, and in plain words why a row cannot be booked. `GET /api/v1/split-expenses/groups/:id/recurring` carries what the section needs beside the columns: `payer_name`, the stored split as `participants` and `splits`, `blocked_reason`, `can_edit`, and on a paused row `missed_count` and `resume_date`. `blocked_reason` (`split_invalid`, `not_a_member`, `former_member` or null) is not read from the activity log: it is measured against the current state by the function the hourly run books with (`resolveRecurringSplits` through `unbookableReason`), so it disappears once an edit has repaired the row, and it already shows on a row the next run would pause.
 
 `PUT /api/v1/split-expenses/recurring/:id` edits and `DELETE` removes, both under the rule of an expense (`mayChangeGroupRecord`: group owner/admin or creator, as for the pause toggle). The PUT is a partial update throughout: the call is laid over the stored row, every omitted field stays (title, amount, currency, payer, category, description, rhythm, date, split method, participants, `splits`; `description: null` or `""` clears it), and the resulting row as a whole goes through the check of creating one (`parseRecurringBody`, shared with POST) - an edit cannot bring a row into a state that creating it would have refused. Reading, checking and writing happen in one transaction. `anchor_day` is set from the date only when the edit changes the date or the frequency: a series from the 31st standing on 28 Feb would otherwise stay on the 28th after an edit of its title. An edit leaves `paused_at` alone - whoever repairs an automatically paused row resumes it afterwards and decides about the missed dates there. Expenses already booked are not touched by either route: the run copies the row into each expense, and `expenses.recurring_rule_id` of a deleted row stays (no foreign key; the id is never reused). Activity types `recurring_edited` and `recurring_deleted` hold title and amount as they were.
 
@@ -4827,7 +4850,7 @@ Per-group event log for expenses, settlements, and member events.
 
 **Entries keep the amount they were written with (#1607).** `expense_created`, `expense_edited` and `expense_deleted` store `{title, amount_minor, currency}` as it was at that moment, and the activity endpoint adds the decimal `amount`, as for `ledger_restored`. The feed reads the amount from the entry, not from the expense as it is now, so a later edit does not rewrite earlier lines. Entries written before this carry only the title and show no amount. `comment_added` stores `{title}`.
 
-**Paused by the booking run (#1645).** `recurring_auto_paused` (`entity_type` 'recurring_expense', `actor_id` NULL, shown as "System") is written when the hourly run pauses a recurring expense it cannot book. Its metadata is `{title, reason}` with `reason` `split_invalid` or `not_a_member`.
+**Paused by the booking run (#1645).** `recurring_auto_paused` (`entity_type` 'recurring_expense', `actor_id` NULL, shown as "System") is written when the hourly run pauses a recurring expense it cannot book. Its metadata is `{title, reason}` with `reason` `split_invalid`, `not_a_member` or `former_member` (#3783: the account of the payer or of a participant is deactivated; its row in the group and its balances stay).
 
 **Restored bookings (#1382).** Migration v226 writes one `ledger_restored` entry (`entity_type` 'expense', `actor_id` NULL, shown as "System") per active expense whose lost ledger rows it rebuilt. Its metadata is `{title, amount_minor, currency}` with the booked (converted) amount, because frozen migration SQL cannot apply per-currency minor units; the activity endpoint adds the decimal `amount` (ISO 4217), and the feed shows title and amount.
 

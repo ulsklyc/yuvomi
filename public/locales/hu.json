@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Mellékletet csak az adhat hozzá, aki szerkesztheti a dokumentumokat.",
         "newEvent": "Új esemény",
         "editEvent": "Esemény szerkesztése",
+        "duplicateEvent": "Másolat",
         "addEvent": "Esemény hozzáadása",
         "deleteEvent": "Esemény törlése",
         "noEvents": "Nincs esemény a kiválasztott időszakban.",
@@ -2435,6 +2436,7 @@
         "resetMemberLayoutConfirmDetail": "{{name}} saját áttekintési elrendezése törlődik, így újra a háztartás alapértelmezését követi, beleértve a későbbi módosításokat is. A menüsorrend, a mobil gyorsgombok és a rejtett modulok visszaállnak alapértelmezettre. A jogosultságok nem változnak.",
         "resetMemberLayoutToast": "{{name}} elrendezése visszaállítva.",
         "memberDeactivatedToast": "{{name}} fiókja inaktiválva. A bejegyzések megmaradnak.",
+        "memberDeactivatedOpenTasks": "Még hozzárendelt nyitott feladatok: {{number}}.",
         "memberFormerBadge": "Korábbi tag",
         "memberOrderHint": "Ez a sorrend az egész háztartásban érvényes. Módosításhoz húzd a fogantyút, vagy használd a nyílbillentyűket.",
         "logout": "Kijelentkezés",
@@ -4835,7 +4837,8 @@
             "resume": "Folytatás",
             "reason": {
                 "split_invalid": "A felosztás nem könyvelhető.",
-                "not_a_member": "A fizető vagy az egyik résztvevő már nem tagja a csoportnak."
+                "not_a_member": "A fizető vagy az egyik résztvevő már nem tagja a csoportnak.",
+                "former_member": "A fizető vagy az egyik résztvevő korábbi tag."
             },
             "missedQuestion": "A szünet alatt időpontok maradtak ki",
             "missedSkip": "Folytatás ettől: {{date}}",

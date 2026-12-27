@@ -1039,6 +1039,7 @@
         "attachmentUploadRefused": "Hanya yang boleh mengedit dokumen yang bisa menambahkan lampiran.",
         "newEvent": "Acara baru",
         "editEvent": "Ubah acara",
+        "duplicateEvent": "Duplikat",
         "addEvent": "Tambah acara",
         "deleteEvent": "Hapus acara",
         "noEvents": "Tidak ada acara pada periode yang dipilih.",
@@ -2484,6 +2485,7 @@
         "resetMemberLayoutConfirmDetail": "Susunan ringkasan pribadi milik {{name}} dihapus agar kembali mengikuti default rumah tangga, termasuk perubahan berikutnya. Urutan menu, pintasan seluler, dan modul tersembunyi kembali ke standar. Izin akses tidak berubah.",
         "resetMemberLayoutToast": "Tata letak {{name}} telah diatur ulang.",
         "memberDeactivatedToast": "{{name}} dinonaktifkan. Entri tetap disimpan.",
+        "memberDeactivatedOpenTasks": "Tugas terbuka yang masih ditugaskan: {{number}}.",
         "memberFormerBadge": "Mantan anggota",
         "memberOrderHint": "Urutan ini berlaku di seluruh rumah tangga. Seret pegangan atau gunakan tombol panah untuk mengubahnya.",
         "logout": "Keluar",
@@ -4835,7 +4837,8 @@
             "resume": "Lanjutkan",
             "reason": {
                 "split_invalid": "Pembagian tidak dapat dibukukan.",
-                "not_a_member": "Pembayar atau salah satu peserta sudah tidak ada di grup."
+                "not_a_member": "Pembayar atau salah satu peserta sudah tidak ada di grup.",
+                "former_member": "Pembayar atau salah satu peserta adalah mantan anggota."
             },
             "missedQuestion": "Ada tanggal yang terlewat selama jeda",
             "missedSkip": "Lanjutkan mulai {{date}}",

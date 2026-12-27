@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Solo chi può modificare i documenti può aggiungere un allegato.",
         "newEvent": "Nuovo evento",
         "editEvent": "Modifica evento",
+        "duplicateEvent": "Duplica",
         "addEvent": "Aggiungi evento",
         "deleteEvent": "Elimina evento",
         "noEvents": "Nessun evento nel periodo selezionato.",
@@ -2318,6 +2319,7 @@
         "resetMemberLayoutConfirmDetail": "La disposizione personale della panoramica di {{name}} viene eliminata così seguirà di nuovo l'impostazione predefinita della casa, incluse le modifiche successive. Ordine del menu, scorciatoie mobili e moduli nascosti tornano standard. I permessi di accesso non cambiano.",
         "resetMemberLayoutToast": "Il layout di {{name}} è stato ripristinato.",
         "memberDeactivatedToast": "Account di {{name}} disattivato. Le voci restano.",
+        "memberDeactivatedOpenTasks": "Attività aperte ancora assegnate: {{number}}.",
         "memberFormerBadge": "Ex membro",
         "memberOrderHint": "Questo ordine vale in tutta la famiglia. Trascina la maniglia o usa le frecce per cambiarlo.",
         "logout": "Esci",
@@ -4835,7 +4837,8 @@
             "resume": "Riprendi",
             "reason": {
                 "split_invalid": "La ripartizione non può essere registrata.",
-                "not_a_member": "Chi paga o un partecipante non fa più parte del gruppo."
+                "not_a_member": "Chi paga o un partecipante non fa più parte del gruppo.",
+                "former_member": "Chi paga o un partecipante è un ex membro."
             },
             "missedQuestion": "Durante la pausa sono state saltate delle scadenze",
             "missedSkip": "Riprendi dal {{date}}",
