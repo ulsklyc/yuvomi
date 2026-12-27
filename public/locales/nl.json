@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Adres kopiëren",
+        "addressCopied": "Adres gekopieerd",
+        "copyAddressNamed": "Adres {{address}} kopiëren",
         "swipeSidesSwapped": "De veegrichtingen zijn verwisseld - de hoofdactie staat nu aan de andere kant.",
         "apply": "Toevoegen",
         "datePlaceholderDay": "DD",

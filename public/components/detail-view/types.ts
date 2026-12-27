@@ -15,6 +15,14 @@ interface DetailActionContext {
   button: HTMLButtonElement;
 }
 
+/** Eine Folgeaktion am Ende einer Zeile. */
+export interface DetailRowAction {
+  id?: string;
+  label: string;
+  icon?: string;
+  onClick: (context: { button: HTMLButtonElement }) => unknown;
+}
+
 /** Eine Metazeile, siehe rowMarkup (rows.ts). `hidden` nimmt sie aus der Ansicht. */
 export interface DetailRow {
   icon?: string;
@@ -23,12 +31,7 @@ export interface DetailRow {
   node?: HTMLElement | null;
   multiline?: boolean;
   hidden?: boolean;
-  action?: {
-    id?: string;
-    label: string;
-    icon?: string;
-    onClick: (context: { button: HTMLButtonElement }) => unknown;
-  } | null;
+  action?: DetailRowAction | DetailRowAction[] | null;
 }
 
 /** Eine benannte Gruppe von Metazeilen, siehe rows.ts. */

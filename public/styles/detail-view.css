@@ -274,6 +274,11 @@
   margin-inline-start: auto;
 }
 
+/* Die zweite schliesst an die erste an, statt den Rest der Zeile zu teilen. */
+.detail-row__action + .detail-row__action {
+  margin-inline-start: 0;
+}
+
 /* DER WERT WIRD NICHT ZERHACKT (R19, Critique 2026-10-16). Im 320px-Popover
  * liess "In Maps oeffnen" dem Ort 130px, und `overflow-wrap: anywhere` brach
  * "Zahnarztpraxi|s Mueller" mitten im Wort. Der Text beansprucht jetzt
