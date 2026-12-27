@@ -1641,7 +1641,7 @@ das Verhaeltnis haelt.
   Seitenwechsel. Reduzierte Bewegung: nur Blende (`--duration-sm`). Ohne
   `:active-view-transition-type()` faellt es auf `swapContent` zurueck. Nutzer: Einstellungen
   (Uebersicht <-> Blatt) und der Kalender-Ansichtswechsel (Richtung nach der Leiste Monat ->
-  Woche -> Tag -> Agenda; vorher eine richtungslose Blende). **Seit R21 wie der Seitenwechsel
+  Woche -> Personen -> Tag -> Agenda; vorher eine richtungslose Blende). **Seit R21 wie der Seitenwechsel
   (D1):** gibt `update` ein Promise zurueck, wartet das neue Bild darauf (hoechstens 150 ms);
   die Gruppe schneidet nur waagerecht (`overflow: clip visible`), und ein Kopf ohne gleitende
   Kapsel blendet per `fade` als `page-toolbar` an Ort und Stelle. Der Einstellungs-Drill zeigte
@@ -5471,7 +5471,7 @@ erreicht.** Vorher trugen die Bloecke in Woche und Tag nur `cursor: pointer`, un
   nichts - meldet „Freitag, 25.09.2026, 2 Einträge" nur bei einer Auswahl, nie bei einem
   Neuaufbau.
 - **Kuerzel nach Google Kalender, nur auf /calendar:** `t` heute, `k`/`j` zurueck/vor (dazu die
-  Pfeile, wenn kein Bedienelement den Fokus hat; RTL gespiegelt), `m`/`w`/`d`/`a` die Ansicht.
+  Pfeile, wenn kein Bedienelement den Fokus hat; RTL gespiegelt), `m`/`w`/`p`/`d`/`a` die Ansicht (`p` = Personen, nicht am Telefon).
   Sie stehen in `SHORTCUTS` der Shell mit `route` - EIN Dispatcher, damit „g d" nie zugleich
   „d" ist -, die Hilfe (`?`) zeigt sie nur dort, und die Knoepfe tragen `aria-keyshortcuts`.
   Die Tablist heisst „Ansicht", nicht wie die H1.

@@ -389,6 +389,8 @@
  * bleiben unveraendert. */
 .schedule-entry[role='button'] {
   cursor: pointer;
+  /* The all-day line it stands in (.allday-holiday) takes no clicks. */
+  pointer-events: auto;
 }
 
 /* S-17: read-only Detail-Modal-Inhalt (renderScheduleEntryDetailContent) -

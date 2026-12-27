@@ -37,6 +37,7 @@
  *   views/month.ts
  *   views/week.ts
  *   views/day.ts
+ *   views/people.ts
  *   views/period-swipe.ts
  *   sidebar.ts
  *   views/dispatch.ts
