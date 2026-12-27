@@ -1475,6 +1475,13 @@ test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; A
     const { fragen, gesendet } = await speichern(form, existing, 'skip');
     assert.deepEqual([fragen.length, gesendet.length, gesendet[0]?.missed], [0, 1, undefined], JSON.stringify(form));
   }
+  // Abgeschlossen und wieder aufgenommen: der Vertrag lief vielleicht weiter.
+  assert.equal((await speichern({}, { ...abo(), auto_renew: true, status: 'completed', next_payment_date: tag(-15) }, 'skip')).fragen.length, 1);
+  // Kein Termin mehr bis zum Ende: "ab dem naechsten beginnen" wiese der Server ab und steht nicht da.
+  const ende = (/** @type {number} */ offset) => ({ werte: { '#subscription-end-type': 'on_date', '#subscription-end-date': tag(offset) } });
+  assert.doesNotMatch((await speichern(ende(2), null, 'book')).fragen[0], /data-resume="skip"/);
+  assert.match((await speichern(ende(2), null, 'book')).fragen[0], /class="btn btn--primary" data-resume="book"/);
+  assert.match((await speichern(ende(6), null, 'book')).fragen[0], /data-resume="skip"/, 'der naechste Termin ist der Endtag');
   // Das Ende begrenzt die Zahl.
   const zwei = await speichern({ werte: { '#subscription-end-type': 'after_count', '#subscription-end-count': '2' } }, null, 'book');
   assert.match(zwei.fragen[0], /pastDetail[^<]*2/);

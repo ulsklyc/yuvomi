@@ -15,17 +15,21 @@ export type MissedAnswer = 'skip' | 'book' | null;
 
 /**
  * A sentence, "start from the next date" as the main button (nothing is booked
- * for the past), "book from the old date", and Cancel. Escape, X, the overlay and
+ * for the past), "book from the old date", and Cancel. Without `skipLabel` there is no next
+ * date to start from, and booking is the only choice besides Cancel. Escape, X, the overlay and
  * Cancel answer null.
  */
-export function missedDatesChoice({ title, detail, skipLabel, bookLabel }: { title: string, detail: string, skipLabel: string, bookLabel: string }): Promise<MissedAnswer> {
+export function missedDatesChoice({ title, detail, skipLabel, bookLabel }: { title: string, detail: string, skipLabel: string | null, bookLabel: string }): Promise<MissedAnswer> {
   // The classes and ids are those of the first caller (split-expenses.css).
+  const choices = skipLabel
+    ? html`<button type="button" class="btn btn--primary" data-resume="skip">${skipLabel}</button>
+        <button type="button" class="btn btn--secondary" data-resume="book">${bookLabel}</button>`
+    : html`<button type="button" class="btn btn--primary" data-resume="book">${bookLabel}</button>`;
   const markup = html`
     <p class="modal-confirm__detail" id="split-resume-detail">${detail}</p>
     <div class="modal-actions modal-actions--stack">
       <div class="modal-actions modal-actions--stack split-resume-choices" role="group" aria-labelledby="split-resume-detail">
-        <button type="button" class="btn btn--primary" data-resume="skip">${skipLabel}</button>
-        <button type="button" class="btn btn--secondary" data-resume="book">${bookLabel}</button>
+        ${choices}
       </div>
       <button type="button" class="btn btn--secondary" id="split-resume-cancel">${t('common.cancel')}</button>
     </div>`;

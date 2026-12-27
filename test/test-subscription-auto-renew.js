@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { createBudgetApp } from './budget-app.js';
 
 const dbmod = await import('../server/db.js');
-const { bookDueSubscriptions } = await import('../server/routes/subscriptions.js');
+const { bookDueSubscriptions, _setRatesForTest } = await import('../server/routes/subscriptions.js');
 const { runDueRenewals } = await import('../server/services/subscription-renewal-scheduler.js');
 const { todayKey } = await import('../server/utils/timezone.js');
 const { addBillingCycle } = await import('../server/services/subscriptions.js');
@@ -293,4 +293,37 @@ test('a long backlog is booked in portions and leaves the server answering', asy
   assert.ok(timerRan, 'other work ran while it was booking');
   assert.equal(row(id).next_payment_date, '2029-02-04');
   assert.equal((await bookDueSubscriptions(at('2030-01-15T13:00:00Z'))).booked, 346, 'the next run goes on');
+});
+
+test('without an exchange rate to the currency of its account the run waits, and books once there is one', async () => {
+  let rates = /** @type {Record<string, number>} */ ({});
+  _setRatesForTest(async (/** @type {string} */ _base, /** @type {string[]} */ currencies) => ({
+    rates: Object.fromEntries(currencies.filter((code) => rates[code]).map((code) => [code, rates[code]])),
+  }));
+  const account = Number(db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES ('Chase', 'checking', 'USD', ?)").run(ADA).lastInsertRowid);
+  try {
+    const { id } = await create({ account_id: account });
+    for (const day of ['2030-01-15', '2030-02-15', '2030-03-15']) {
+      assert.deepEqual(await bookDueSubscriptions(at(`${day}T12:00:00Z`)), { booked: 0, failed: 0 }, day);
+    }
+    assert.equal(row(id).next_payment_date, '2030-01-15', 'the date waits');
+    assert.equal(row(id).occurrences_done, 0);
+    assert.deepEqual(entries('Radio'), [], 'never 10 EUR as 10 USD');
+    // One EUR is two USD: the days are caught up at the right amount.
+    rates = { EUR: 2 };
+    assert.deepEqual(await bookDueSubscriptions(at('2030-03-15T13:00:00Z')), { booked: 3, failed: 0 });
+    assert.deepEqual(entries('Radio'), ['2030-01-15 -20', '2030-02-15 -20', '2030-03-15 -20', '2030-04-15 -20']);
+    // The rate goes away again: the expected entry stays unpaid and keeps its amount.
+    rates = {};
+    assert.equal((await bookDueSubscriptions(at('2030-04-15T12:00:00Z'))).booked, 0);
+    assert.equal(row(id).next_payment_date, '2030-04-15');
+    // In the currency of the budget nothing waits: there the amount stands in for a missing rate, as everywhere.
+    const plain = await create({ name: 'Plain', currency: 'USD' });
+    assert.equal((await bookDueSubscriptions(at('2030-01-15T12:00:00Z'))).booked, 1);
+    assert.equal(row(plain.id).next_payment_date, '2030-02-15');
+  } finally {
+    _setRatesForTest(null);
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_accounts').run();
+  }
 });

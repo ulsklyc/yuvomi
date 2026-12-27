@@ -600,10 +600,10 @@ function renewalStep(row, alreadyPaid) {
 
 /**
  * ONE renewal, the only path that books a payment: "Mark as renewed" and the
- * daily run (#1233). Everything that counts happens synchronously with the read
+ * hourly run (#1233). Everything that counts happens synchronously with the read
  * of `current` (#2004); only converted amounts follow after the await.
  * @param {any} current  the row, read in the same synchronous step
- * @param {number|null} userId  who can take it back; null for the daily run
+ * @param {number|null} userId  who can take it back; null for the hourly run
  */
 async function renewOnce(current, userId = null) {
   const { id } = current;
@@ -642,8 +642,30 @@ async function renewOnce(current, userId = null) {
   return { row, undo };
 }
 
+/** The currency the entry of the next payment is in: that of its own account, which somebody may have changed for this one payment. */
+function bookedCurrency(/** @type {any} */ row) {
+  const linked = row.budget_entry_id
+    ? db.get().prepare('SELECT account_id FROM budget_entries WHERE id = ?').get(row.budget_entry_id)
+    : null;
+  if (!linked) return bookingCurrency(row);
+  return linked.account_id != null ? budgetAccountCurrency(linked.account_id) : budgetCurrency();
+}
+
 /**
- * The daily run (#1233): books every due date up to today in the household time
+ * The rate a payment needs when its account is in another currency than the
+ * subscription: null when there is none, undefined when it needs none. Without
+ * it the run would book 30 EUR as 30 USD with nobody looking, so it waits and
+ * the next one asks again. The currency of the budget has its fallback (bookingAmount).
+ */
+async function accountRate(/** @type {any} */ row) {
+  const currency = bookedCurrency(row);
+  if (currency === row.currency || currency === budgetCurrency()) return undefined;
+  const fetched = await fetchBookingRates(row.currency, currency);
+  return bookingAmount(row, currency, fetched) == null ? null : fetched;
+}
+
+/**
+ * The hourly run (#1233): books every due date up to today in the household time
  * zone for subscriptions that renew automatically. Days missed while the server
  * was off are caught up one by one. A paused or completed one is left alone.
  * With the budget module switched off nothing is booked (DECISIONS 11); the days
@@ -678,7 +700,21 @@ export async function bookDueSubscriptions(now = new Date()) {
     try {
       // Asked again before every step: somebody may pause, edit or renew meanwhile.
       for (let step = 0; step < MAX_BOOKINGS_PER_RUN && nextDue(id); step += 1) {
-        await renewOnce(loadSubscription(id));
+        const row = loadSubscription(id);
+        const rate = await accountRate(row);
+        // The await gave way to other requests: decided again from the row as it is now.
+        const current = loadSubscription(id);
+        if (!current || !nextDue(id)) break;
+        if (current.currency !== row.currency || bookedCurrency(current) !== bookedCurrency(row)) continue;
+        if (rate === null) {
+          log.warn(`Automatic renewal of subscription ${id} waits: no exchange rate from ${row.currency} to ${bookedCurrency(row)}.`);
+          break;
+        }
+        // No entry was written while the rate was missing; this payment needs one.
+        if (rate && !current.budget_entry_id) {
+          applyBooking(id, rate);
+          await renewOnce(loadSubscription(id));
+        } else await renewOnce(current);
         booked += 1;
         // The driver is synchronous: without this, a long backlog holds every request.
         await new Promise((resolve) => setImmediate(resolve));
@@ -1255,7 +1291,7 @@ router.post('/:id/renew', validateRequest(), async (req, res) => {
     // deshalb derselben Regel wie PUT und DELETE - sie fehlte hier.
     if (!mayEditSub(req, current)) return res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
     // The page shows the due date it books (#1233). Is that no longer the next one,
-    // somebody else or the daily run booked it: nothing is booked again, and the
+    // somebody else or the hourly run booked it: nothing is booked again, and the
     // answer is the subscription as it stands, without an undo.
     if (req.body?.due_date !== undefined && req.body.due_date !== current.next_payment_date) {
       return res.json({ data: decorate(current) });
