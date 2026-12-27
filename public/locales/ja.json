@@ -131,6 +131,9 @@
         "transferSkipped": "{{count}}件はすでに載っていました。",
         "transferSkipped_one": "{{count}}件はすでに載っていました。",
         "transferAllPresent": "すべての材料はすでにリストにあります。",
+        "transferUsualSkipped": "{{count}} 件を除外しました (常備品)。",
+        "transferUsualSkipped_one": "{{count}} 件を除外しました (常備品)。",
+        "transferAllUsual": "すべての食材が常備品として登録されています。",
         "errorTransferTooLarge": "一度に扱う材料が多すぎます。まとめて移して元に戻せるのは最大 {{limit}} 件です。"
     },
     "nav": {
@@ -842,6 +845,13 @@
         "importMealsEmpty": "選択した期間内に献立の材料が見つかりませんでした。",
         "importMealsChoose": "不要なものは選択を外してください。",
         "importMealsNoneChosen": "材料が選択されていません。",
+        "manageUsualIngredients": "いつもの常備品",
+        "usualIngredientsTitle": "いつもの常備品",
+        "usualIngredientsHint": "家に常備している食材は、既定でリストから外れます。必要なときだけその場でチェックを入れられます。",
+        "usualIngredientsPlaceholder": "例: 塩",
+        "usualIngredientsEmpty": "まだ登録されている食材はありません。",
+        "usualIngredientsRemoveNamed": "{{name}} を削除",
+        "usuallyAtHome": "常備",
         "manageCategories": "カテゴリを管理",
         "categoryDeleteConfirmDetail": "このカテゴリの品目は失われず、残っている最初のカテゴリへ移ります。振り分けは失われ、最後のカテゴリは削除できません。",
         "toPantry": "在庫へ",

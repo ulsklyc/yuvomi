@@ -131,6 +131,9 @@
         "transferSkipped": "{{count}} पहले से मौजूद थीं।",
         "transferSkipped_one": "{{count}} पहले से मौजूद थी।",
         "transferAllPresent": "सभी सामग्रियाँ पहले से सूची में हैं।",
+        "transferUsualSkipped": "{{count}} छोड़े गए (आमतौर पर घर पर)।",
+        "transferUsualSkipped_one": "{{count}} छोड़ा गया (आमतौर पर घर पर)।",
+        "transferAllUsual": "सभी सामग्रियां आमतौर पर घर पर चिह्नित हैं।",
         "errorTransferTooLarge": "एक साथ बहुत ज़्यादा सामग्री हैं। अधिकतम {{limit}} एक साथ स्थानांतरित और पूर्ववत की जा सकती हैं।"
     },
     "nav": {
@@ -842,6 +845,13 @@
         "importMealsEmpty": "चयनित अवधि में भोजन योजना की कोई सामग्री नहीं मिली।",
         "importMealsChoose": "जिसकी ज़रूरत नहीं है, उसे अचयनित करें।",
         "importMealsNoneChosen": "कोई सामग्री नहीं चुनी गई।",
+        "manageUsualIngredients": "आमतौर पर घर पर",
+        "usualIngredientsTitle": "आमतौर पर घर पर",
+        "usualIngredientsHint": "जो सामग्री आमतौर पर घर पर होती है, वह डिफ़ॉल्ट रूप से सूची में नहीं जुड़ती। जरूरत पड़ने पर आप उसे एक बार के लिए चुन सकते हैं।",
+        "usualIngredientsPlaceholder": "जैसे नमक",
+        "usualIngredientsEmpty": "अभी कोई सामग्री चिह्नित नहीं है।",
+        "usualIngredientsRemoveNamed": "{{name}} हटाएं",
+        "usuallyAtHome": "घर पर",
         "manageCategories": "श्रेणियाँ प्रबंधित करें",
         "categoryDeleteConfirmDetail": "इस श्रेणी की वस्तुएँ खोती नहीं, वे पहली बची श्रेणी में चली जाती हैं। असाइनमेंट मिट जाती है और अंतिम श्रेणी हटाई नहीं जा सकती।",
         "toPantry": "भंडार में",

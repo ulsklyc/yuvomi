@@ -240,6 +240,109 @@ test('#3792: Zutaten abwaehlen - der Import laesst sie weg, die Vorschau zaehlt 
   });
 });
 
+test('#3792 part 2: usual ingredients appear unchecked with indicator, can be re-included once, and keep state across range changes', async () => {
+  const items = [
+    { name: 'Kartoffeln', quantity: '800 g', outcome: 'added' },
+    { name: 'Salz', quantity: '1 TL', outcome: 'added', usual: true },
+  ];
+  /** @param {string} m @param {string} path @param {any} body */
+  const write = (m, path, body) => {
+    if (!path.endsWith('/import-meal-plan')) return { data: {} };
+    const exclude = new Set((body.exclude ?? []).map((/** @type {string} */ s) => s.trim().toLowerCase()));
+    const include = new Set((body.include ?? []).map((/** @type {string} */ s) => s.trim().toLowerCase()));
+    const left = items.filter((item) => {
+      const k = item.name.trim().toLowerCase();
+      if (exclude.has(k)) return false;
+      if (item.usual && !include.has(k)) return false;
+      return true;
+    });
+    const counts = { transferred: left.length, added: left.length, updated: 0, skipped: 0, meals: 1 };
+    return { data: body.preview ? { ...counts, preview: true, items } : { ...counts, added_ids: [], updated_items: [], ingredient_ids: [] } };
+  };
+  await withShopping({ items: [BROT], write }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="import-meals"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    const boxes = () => /** @type {any[]} */ ([...panel.querySelectorAll('#shopping-import-items input[type="checkbox"]')]);
+    const text = () => String(panel.querySelector('#shopping-import-preview')?.textContent);
+    const toggle = async (/** @type {any} */ box, /** @type {boolean} */ on) => {
+      box.checked = on;
+      box.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+      await page.quiet();
+    };
+    assert.deepEqual(boxes().map((box) => box.checked), [true, false], 'usual ingredient starts unchecked');
+    assert.match(String(panel.querySelector('#shopping-import-items')?.textContent), /usuallyAtHome/);
+    assert.match(text(), /importMealsPreview\{"count":1/);
+
+    // Re-check Salz for this one time.
+    await toggle(boxes()[1], true);
+    assert.match(text(), /importMealsPreview\{"count":2/);
+
+    // Changing the date range keeps Salz checked even with different casing.
+    items[1].name = 'salz';
+    const from = /** @type {any} */ (panel.querySelector('#shopping-import-from'));
+    from.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change'));
+    await page.quiet();
+    assert.deepEqual(boxes().map((box) => box.checked), [true, true]);
+    items[1].name = 'Salz';
+
+    panel.querySelector('#shopping-import-meals-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+    await page.quiet();
+    const real = sent(page.bodies, 'POST', '/shopping/1/import-meal-plan').filter((/** @type {any} */ b) => !b.preview);
+    assert.deepEqual(real.map((/** @type {any} */ b) => b.include), [['Salz']]);
+  });
+});
+
+test('#3792 part 2: manage usual ingredients dialog lists, adds, and removes marked names', async () => {
+  /** @type {Array<{ id: number, ingredient_key: string, name: string }>} */
+  let usual = [{ id: 10, ingredient_key: 'salz', name: 'Salz' }];
+  let nextId = 11;
+  /** @param {string} m @param {string} path @param {any} body */
+  const write = (m, path, body) => {
+    if (m === 'POST' && path === '/shopping/usual-ingredients') {
+      const name = String(body.name ?? '').trim();
+      const key = name.replace(/\s+/g, ' ').toLowerCase();
+      const existing = usual.find((r) => r.ingredient_key === key);
+      if (existing) return { data: existing };
+      const row = { id: nextId++, ingredient_key: key, name };
+      usual.push(row);
+      return { data: row };
+    }
+    if (m === 'DELETE' && path.startsWith('/shopping/usual-ingredients/')) {
+      const id = Number(path.split('/').pop());
+      usual = usual.filter((r) => r.id !== id);
+      return {};
+    }
+    return { data: {} };
+  };
+  await withShopping({
+    items: [BROT],
+    answers: { '/shopping/usual-ingredients': () => ({ data: [...usual] }) },
+    write,
+  }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="manage-usual-ingredients"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    assert.match(String(panel.querySelector('#shopping-usual-list')?.textContent), /Salz/);
+
+    const input = /** @type {any} */ (panel.querySelector('#shopping-usual-input'));
+    input.value = 'Pfeffer';
+    panel.querySelector('#shopping-usual-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+    await page.quiet();
+    assert.match(String(panel.querySelector('#shopping-usual-list')?.textContent), /Pfeffer/);
+    assert.equal(input.value, '');
+
+    const removeBtn = /** @type {any} */ (panel.querySelector('[data-remove-usual="10"]'));
+    assert.ok(removeBtn);
+    removeBtn.click();
+    await page.quiet();
+    assert.doesNotMatch(String(panel.querySelector('#shopping-usual-list')?.textContent), /Salz/);
+    assert.match(String(panel.querySelector('#shopping-usual-list')?.textContent), /Pfeffer/);
+  });
+});
+
 test('Abhaken zeichnet nur die eigene Zeile: die Nachbarzeile bleibt derselbe Knoten (#276)', async () => {
   await withShopping({ items: [BROT, MILCH], write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, ...(/** @type {any} */ (body)) } } : { data: {} }) }, async (page) => {
     const list = /** @type {any} */ (page.container.querySelector('#items-list'));

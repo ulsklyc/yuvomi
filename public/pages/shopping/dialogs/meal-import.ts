@@ -20,7 +20,7 @@ import { renderListContent } from '../views/list.ts';
 import { loadLists, loadItems } from '../data.ts';
 import { reportError } from '../errors.ts';
 
-type PreviewItem = { name: string; quantity: string | null; outcome: 'added' | 'updated' | 'skipped' };
+type PreviewItem = { name: string; quantity: string | null; outcome: 'added' | 'updated' | 'skipped'; usual?: boolean };
 
 export function openMealPlanImport(container: HTMLElement) {
   if (!state.activeListId) return;
@@ -65,9 +65,10 @@ export function openMealPlanImport(container: HTMLElement) {
       // preview:true nur, statt zu schreiben - der Dialog sagt, was passiert.
       const previewEl = panel.querySelector('#shopping-import-preview');
       // Je Name, nicht je Zeile, und mit dem Schluessel, nach dem der Server
-      // weglaesst: was hier abgewaehlt ist, bleibt es auch, wenn der Zeitraum
-      // sich aendert (#3792).
+      // weglaesst: was hier abgewaehlt oder fuer uebliche Zutaten wieder
+      // aktiviert ist, bleibt es auch, wenn der Zeitraum sich aendert (#3792).
       const leftOut = new Map<string, string>();
+      const included = new Map<string, string>();
       let previewRun = 0;
       let listDrawn = false;
       let noneChosen = false;
@@ -78,18 +79,31 @@ export function openMealPlanImport(container: HTMLElement) {
         listDrawn = true;
         draw(panel.querySelector('#shopping-import-items')!, choices.length ? html`
           <p class="form-hint" id="shopping-import-items-hint">${t('shopping.importMealsChoose')}</p>
-          <ul class="shopping-import-items" aria-labelledby="shopping-import-items-hint">${choices.map((item) => html`
+          <ul class="shopping-import-items" aria-labelledby="shopping-import-items-hint">${choices.map((item) => {
+            const key = ingredientMatchKey(item.name);
+            const checked = item.usual ? included.has(key) : !leftOut.has(key);
+            return html`
             <li><label class="shopping-import-row">
-              <input type="checkbox" .checked=${live(!leftOut.has(ingredientMatchKey(item.name)))} @change=${(event: Event) => {
-                if ((event.currentTarget as HTMLInputElement).checked) leftOut.delete(ingredientMatchKey(item.name));
-                else leftOut.set(ingredientMatchKey(item.name), item.name);
+              <input type="checkbox" .checked=${live(checked)} @change=${(event: Event) => {
+                const on = (event.currentTarget as HTMLInputElement).checked;
+                if (item.usual) {
+                  if (on) included.set(key, item.name);
+                  else included.delete(key);
+                } else {
+                  if (on) leftOut.delete(key);
+                  else leftOut.set(key, item.name);
+                }
                 return updatePreview();
               }}>
-              <span class="shopping-import-items__name">${item.name}</span>
+              <span class="shopping-import-items__name">${item.name}${item.usual ? html` <span class="shopping-import-items__usual">${t('shopping.usuallyAtHome')}</span>` : nothing}</span>
               ${item.quantity ? html`<span class="shopping-import-items__quantity">${item.quantity}</span>` : nothing}
-            </label></li>`)}</ul>` : nothing);
+            </label></li>`;
+          })}</ul>` : nothing);
       }
-      const excluded = () => (leftOut.size ? { exclude: [...leftOut.values()] } : {});
+      const selection = () => ({
+        ...(leftOut.size ? { exclude: [...leftOut.values()] } : {}),
+        ...(included.size ? { include: [...included.values()] } : {}),
+      });
       async function updatePreview() {
         const from = panel.querySelector('#shopping-import-from')?.value || '';
         const to = panel.querySelector('#shopping-import-to')?.value || '';
@@ -101,7 +115,7 @@ export function openMealPlanImport(container: HTMLElement) {
         previewRun += 1;
         const run = previewRun;
         try {
-          const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true, ...excluded() });
+          const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true, ...selection() });
           if (run !== previewRun) return;
           const items: PreviewItem[] = data.data?.items ?? [];
           drawItems(items);
@@ -151,7 +165,7 @@ export function openMealPlanImport(container: HTMLElement) {
         const modalContext = captureModalContext();
         try {
           const listId = state.activeListId;
-          const data = await api.post(`/shopping/${listId}/import-meal-plan`, { from, to, ...excluded() });
+          const data = await api.post(`/shopping/${listId}/import-meal-plan`, { from, to, ...selection() });
           if (!data.data?.transferred) {
             // Die Antwort steht dort, wo die Vorschau sie schon sagte.
             if (previewEl) previewEl.textContent = t('shopping.importMealsEmpty');

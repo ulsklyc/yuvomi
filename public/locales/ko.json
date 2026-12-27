@@ -131,6 +131,9 @@
         "transferSkipped": "{{count}}개는 이미 있었습니다.",
         "transferSkipped_one": "{{count}}개는 이미 있었습니다.",
         "transferAllPresent": "모든 재료가 이미 목록에 있습니다.",
+        "transferUsualSkipped": "{{count}}개 제외됨 (보통 집에 있음).",
+        "transferUsualSkipped_one": "{{count}}개 제외됨 (보통 집에 있음).",
+        "transferAllUsual": "모든 재료가 보통 집에 있는 재료로 표시되어 있습니다.",
         "errorTransferTooLarge": "한 번에 옮기기에는 재료가 너무 많습니다. 한꺼번에 옮기고 되돌릴 수 있는 것은 최대 {{limit}}개입니다."
     },
     "nav": {
@@ -861,6 +864,13 @@
         "importMealsEmpty": "선택한 기간에 식단 재료가 없습니다.",
         "importMealsChoose": "필요하지 않은 것은 선택을 해제하세요.",
         "importMealsNoneChosen": "선택한 재료가 없습니다.",
+        "manageUsualIngredients": "보통 집에 있는 재료",
+        "usualIngredientsTitle": "보통 집에 있는 재료",
+        "usualIngredientsHint": "보통 집에 있는 재료는 기본으로 목록에서 제외됩니다. 필요할 때만 한 번 더 체크할 수 있습니다.",
+        "usualIngredientsPlaceholder": "예: 소금",
+        "usualIngredientsEmpty": "아직 표시된 재료가 없습니다.",
+        "usualIngredientsRemoveNamed": "{{name}} 제거",
+        "usuallyAtHome": "상비",
         "manageCategories": "카테고리 관리",
         "categoryDeleteConfirmDetail": "이 분류의 품목은 사라지지 않고 남아 있는 첫 번째 분류로 옮겨집니다. 분류 지정은 없어지며, 마지막 분류는 삭제할 수 없습니다.",
         "toPantry": "재고로",

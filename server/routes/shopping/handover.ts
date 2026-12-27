@@ -12,9 +12,11 @@ import {
   handoverTooLarge,
   handoverTooLargeAnswer,
   leaveOut,
+  materializeRecipeIngredients,
   mealPlanSource,
   previewHandover,
   previewItems,
+  usualIngredientKeys,
 } from '../../services/kitchen-handover.js';
 import rateLimit from 'express-rate-limit';
 import { emailService as defaultEmailService } from '../../services/email.js';
@@ -274,22 +276,31 @@ export function registerHandoverRoutes(router: any) {
     // auch die Vorschau, damit der Dialog es vor dem Import sagt. Synchron, also
     // aendert sich zwischen Zaehlen und Schreiben nichts.
     const exclude: string[] = req.body.exclude ?? [];
+    const include: string[] = req.body.include ?? [];
+    const usual = usualIngredientKeys(db.get());
     const whole = mealPlanSource(db.get(), range, { materialize: false });
-    const counted = leaveOut(whole, exclude);
+    const counted = leaveOut(whole, exclude, { usual, include });
     if (handoverTooLarge(counted.ingredients.length)) return res.status(400).json(handoverTooLargeAnswer());
     if (req.body.preview === true) {
       const { ingredients, rows, meals } = counted;
       if (!whole.ingredients.length) return res.json({ data: { ...empty, preview: true } });
       const { added, updated, skipped } = previewHandover(db.get(), listId, rows);
-      // ALLE Zutaten, auch die abgewaehlten: sonst liesse sich keine zurueckholen.
-      const items = previewItems(db.get(), listId, whole.rows);
+      // ALLE Zutaten, auch die abgewaehlten und ueblichen: sonst liesse sich keine zurueckholen.
+      const items = previewItems(db.get(), listId, whole.rows, usual);
       return res.json({ data: { transferred: ingredients.length, added, updated, skipped, meals, preview: true, items } });
     }
     // Vor der Transaktion: sie legt Zutaten aus Rezepten an.
     if (!counted.ingredients.length) return res.json({ data: empty });
 
     const result = withTx(db.get(), () => {
-      const { ingredients, rows, meals } = leaveOut(mealPlanSource(db.get(), range), exclude);
+      const usualNow = usualIngredientKeys(db.get());
+      const dryRun = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), exclude, { usual: usualNow, include });
+      if (!dryRun.ingredients.length) {
+        return { transferred: 0, meals: 0, added_ids: [], updated: 0, updated_items: [], skipped: 0, ingredient_ids: [] };
+      }
+      const activeMealIds = [...new Set(dryRun.ingredients.map((i: any) => i.meal_id))];
+      materializeRecipeIngredients(db.get(), activeMealIds);
+      const { ingredients, rows, meals } = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), exclude, { usual: usualNow, include });
       return { transferred: ingredients.length, meals, ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }) };
     });
     res.json({ data: { ...result, added: result.added_ids.length } });

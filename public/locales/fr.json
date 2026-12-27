@@ -131,6 +131,9 @@
         "transferSkipped": "{{count}} y figuraient déjà.",
         "transferSkipped_one": "{{count}} y figurait déjà.",
         "transferAllPresent": "Tous les ingrédients sont déjà sur la liste.",
+        "transferUsualSkipped": "{{count}} ignorés (souvent à la maison).",
+        "transferUsualSkipped_one": "{{count}} ignoré (souvent à la maison).",
+        "transferAllUsual": "Tous les ingrédients sont marqués comme souvent à la maison.",
         "errorTransferTooLarge": "C’est trop d’ingrédients à la fois. Au plus {{limit}} peuvent être transférés, et annulés, ensemble."
     },
     "nav": {
@@ -842,6 +845,13 @@
         "importMealsEmpty": "Aucun ingrédient de repas n'a été trouvé dans la période sélectionnée.",
         "importMealsChoose": "Décochez ce dont vous n’avez pas besoin.",
         "importMealsNoneChosen": "Aucun ingrédient sélectionné.",
+        "manageUsualIngredients": "Souvent à la maison",
+        "usualIngredientsTitle": "Souvent à la maison",
+        "usualIngredientsHint": "Les ingrédients que vous avez souvent à la maison restent exclus de la liste par défaut. Vous pouvez toujours en cocher un ponctuellement.",
+        "usualIngredientsPlaceholder": "p. ex. Sel",
+        "usualIngredientsEmpty": "Aucun ingrédient marqué pour le moment.",
+        "usualIngredientsRemoveNamed": "Retirer {{name}}",
+        "usuallyAtHome": "À la maison",
         "manageCategories": "Gérer les catégories",
         "categoryDeleteConfirmDetail": "Les articles de cette catégorie ne sont pas perdus, ils passent dans la première catégorie restante. L'attribution disparaît et la dernière catégorie est indélébile.",
         "toPantry": "Vers la réserve",

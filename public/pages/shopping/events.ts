@@ -20,6 +20,7 @@ import { openMealPlanImport } from './dialogs/meal-import.ts';
 import { openItemDetails } from './dialogs/item-details.ts';
 import { openDuplicateListDialog } from './dialogs/duplicate.ts';
 import { openStoreManager, openCategoryManager } from './dialogs/managers.ts';
+import { openUsualIngredientsManager } from './dialogs/usual-ingredients.ts';
 import { reportError, reloadAfterGone } from './errors.ts';
 import { openSendListDialog } from './dialogs/send.ts';
 import { openPantryTransfer } from './dialogs/pantry-transfer.ts';
@@ -108,6 +109,11 @@ export function wireListContentEvents(container: HTMLElement) {
     // ---- Laeden verwalten (#1003) ----
     if (action === 'manage-stores') {
       openStoreManager(container);
+    }
+
+    // ---- Usually-at-home ingredients (#3792) ----
+    if (action === 'manage-usual-ingredients') {
+      openUsualIngredientsManager(container);
     }
 
     // ---- Sortiermodus am Finger (R23, D13) ----

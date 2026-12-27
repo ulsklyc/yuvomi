@@ -131,6 +131,9 @@
         "transferSkipped": "{{count}} 件已在清單中。",
         "transferSkipped_one": "{{count}} 件已在清單中。",
         "transferAllPresent": "所有食材都已在清單中。",
+        "transferUsualSkipped": "已略過 {{count}} 項（家中常備）。",
+        "transferUsualSkipped_one": "已略過 {{count}} 項（家中常備）。",
+        "transferAllUsual": "所有食材都已標記為家中常備。",
         "errorTransferTooLarge": "一次的食材太多了。最多只能一起轉移並復原 {{limit}} 項。"
     },
     "nav": {
@@ -842,6 +845,13 @@
         "importMealsEmpty": "在所選範圍內未找到餐食配料。",
         "importMealsChoose": "取消選取不需要的食材。",
         "importMealsNoneChosen": "未選取任何食材。",
+        "manageUsualIngredients": "家中常備",
+        "usualIngredientsTitle": "家中常備",
+        "usualIngredientsHint": "家中常備的食材預設不會加入清單。需要時仍可為本次採購勾選。",
+        "usualIngredientsPlaceholder": "例如：鹽",
+        "usualIngredientsEmpty": "尚未標記任何食材。",
+        "usualIngredientsRemoveNamed": "移除 {{name}}",
+        "usuallyAtHome": "常備",
         "manageCategories": "管理分類",
         "categoryDeleteConfirmDetail": "該分類下的商品不會丟失，它們會移到剩下的第一個分類。原有歸類會消失，最後一個分類無法刪除。",
         "toPantry": "轉入庫存",

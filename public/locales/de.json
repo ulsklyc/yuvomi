@@ -131,6 +131,9 @@
         "transferSkipped": "{{count}} standen schon darauf.",
         "transferSkipped_one": "{{count}} stand schon darauf.",
         "transferAllPresent": "Alle Zutaten stehen schon auf der Liste.",
+        "transferUsualSkipped": "{{count}} weggelassen (meist zu Hause).",
+        "transferUsualSkipped_one": "{{count}} weggelassen (meist zu Hause).",
+        "transferAllUsual": "Alle Zutaten sind als meist zu Hause markiert.",
         "errorTransferTooLarge": "Das sind zu viele Zutaten auf einmal. Höchstens {{limit}} lassen sich zusammen übernehmen und wieder rückgängig machen."
     },
     "nav": {
@@ -861,6 +864,13 @@
         "importMealsEmpty": "Im gewählten Zeitraum wurden keine Essensplan-Zutaten gefunden.",
         "importMealsChoose": "Was ihr nicht braucht, könnt ihr abwählen.",
         "importMealsNoneChosen": "Keine Zutat ausgewählt.",
+        "manageUsualIngredients": "Meist zu Hause",
+        "usualIngredientsTitle": "Meist zu Hause",
+        "usualIngredientsHint": "Zutaten, die meist zu Hause sind, bleiben standardmäßig von der Liste. Einzeln lassen sie sich trotzdem anhaken.",
+        "usualIngredientsPlaceholder": "z. B. Salz",
+        "usualIngredientsEmpty": "Noch keine Zutaten markiert.",
+        "usualIngredientsRemoveNamed": "{{name}} entfernen",
+        "usuallyAtHome": "Zu Hause",
         "manageCategories": "Kategorien verwalten",
         "categoryDeleteConfirmDetail": "Artikel dieser Kategorie gehen nicht verloren, sie wandern in die erste verbleibende Kategorie. Die Zuordnung ist danach weg, die letzte Kategorie lässt sich nicht löschen.",
         "toPantry": "In den Vorrat",

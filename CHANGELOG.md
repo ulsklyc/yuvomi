@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Ingredients that are usually at home can be marked for the whole household** (#3792). Under the
+  shopping list menu ("Usually at home"), members with shopping write access can keep a list of
+  normalized ingredient names (such as salt or oil) that stays intact across recipe syncs. In the
+  meal-plan import dialog, marked ingredients appear unchecked by default with an "At home" label so
+  you can still check one for a single trip. Adding from a recipe or meal card also skips marked
+  names and keeps meal ingredients open until the mark is removed.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

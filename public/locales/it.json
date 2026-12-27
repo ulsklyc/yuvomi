@@ -131,6 +131,9 @@
         "transferSkipped": "{{count}} erano già presenti.",
         "transferSkipped_one": "{{count}} era già presente.",
         "transferAllPresent": "Tutti gli ingredienti sono già nella lista.",
+        "transferUsualSkipped": "{{count}} esclusi (di solito in casa).",
+        "transferUsualSkipped_one": "{{count}} escluso (di solito in casa).",
+        "transferAllUsual": "Tutti gli ingredienti sono contrassegnati come di solito in casa.",
         "errorTransferTooLarge": "Sono troppi ingredienti in una volta. Se ne possono trasferire, e annullare, al massimo {{limit}} insieme."
     },
     "nav": {
@@ -842,6 +845,13 @@
         "importMealsEmpty": "Nell'intervallo selezionato non sono stati trovati ingredienti dei pasti.",
         "importMealsChoose": "Deseleziona ciò che non ti serve.",
         "importMealsNoneChosen": "Nessun ingrediente selezionato.",
+        "manageUsualIngredients": "Di solito in casa",
+        "usualIngredientsTitle": "Di solito in casa",
+        "usualIngredientsHint": "Gli ingredienti che hai di solito in casa restano fuori dalla lista per impostazione predefinita. Puoi comunque selezionarne uno per una volta.",
+        "usualIngredientsPlaceholder": "es. Sale",
+        "usualIngredientsEmpty": "Nessun ingrediente contrassegnato.",
+        "usualIngredientsRemoveNamed": "Rimuovi {{name}}",
+        "usuallyAtHome": "In casa",
         "manageCategories": "Gestisci categorie",
         "categoryDeleteConfirmDetail": "Gli articoli di questa categoria non vanno persi, passano alla prima categoria rimanente. L'assegnazione sparisce e l'ultima categoria non è eliminabile.",
         "toPantry": "In dispensa",
