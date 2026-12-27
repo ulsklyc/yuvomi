@@ -561,7 +561,7 @@ test('the settings of a tablet go out as one, and the two hours never meet', asy
   assert.equal(await sheet.page.$$eval(`${OPTIONS(8)} :is(input, select, button)`, (all) => all.every((el) => /** @type {HTMLInputElement} */ (el).disabled)), true);
   await held.open();
   const { device_settings } = (await sheet.writes())[0].body;
-  assert.deepEqual({ ...device_settings, cover_photo: null }, { night_from: 20, night_until: 6, idle_seconds: 60, show_clock: !before, cover_photo: null });
+  assert.deepEqual({ ...device_settings, cover_photo: null }, { night_from: 20, night_until: 6, idle_seconds: 60, show_clock: !before, cover_photo: null, night_only: false });
   await sheet.says(`${OPTIONS(8)} [data-display-settings-status]`, await sheet.t('common.savedNamed', { name: 'Office' }));
   assert.equal(await sheet.see(`${CARD(8)} [data-display-local-hint]`), null);
   assert.equal((await sheet.see(`${OPTIONS(8)} [type=submit]`))?.disabled, false);

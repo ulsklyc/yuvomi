@@ -74,7 +74,7 @@
 ["paths /api/v1/availability","e9f0bd9b0dad599672bbd59675485a9d6ba1d8ffd17061d8cf0d169bcacc9c22"],
 ["paths /api/v1/displays","a89080f420429e95569e23f564736e93e77c1511519dd2d4ca75ebe2e96a0176"],
 ["paths /api/v1/displays/pair","207ad014e79c3cf2b23f67b787e7903c64df83240214b2f7b27c35ceb4455343"],
-["paths /api/v1/displays/{id}","45968bd79d7c0e39ed580e301329760e54cca42f369eeccf5f13d8be3e4256ff"],
+["paths /api/v1/displays/{id}","82ac966a267a26e03f55c94f53905e4c43858bbe355f5787495cae3a6cbe4d2d"],
 ["paths /api/v1/displays/{id}/pairing-code","dc4250429c4097dc25cd21c8fd00114c3527ceb5c96b97f75b75201e64bc5ae2"],
 ["paths /api/v1/displays/people","394274b6c7e7089b0621ace236543fdba9a196dbd46be86ee55c2c6a1e684979"],
 ["paths /api/v1/displays/{id}/devices/{deviceId}/revoke","9111c8026cdef0adc618ecb9b9ca534e9dc4d1376ad1366ad99de8f34b99c56e"],

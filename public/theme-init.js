@@ -134,7 +134,9 @@
 (function () {
   try {
     var idle = localStorage.getItem('yuvomi-screensaver-idle');
-    if ([60, 120, 300, 600, 900].indexOf(Number(idle)) === -1) return;
+    // 0 is "never", and Number(null) and Number('') are 0 too: digits only.
+    if (!/^\d+$/.test(String(idle))) return;
+    if ([60, 120, 300, 600, 900, 0].indexOf(Number(idle)) === -1) return;
     document.documentElement.setAttribute('data-screensaver-idle', String(Number(idle)));
   } catch (e) { /* Storage nicht verfuegbar → Standardwert */ }
 })();
