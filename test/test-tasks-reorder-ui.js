@@ -582,7 +582,8 @@ test('ein Zug waehrend der Haltezeit: die abgehakte Zeile geht trotzdem, die Rei
   const prevRender = taskHooks.renderTaskList;
   /** @type {any[]} */
   const renders = [];
-  let animated = false;
+  /** @type {any} */
+  let gone = null;
   tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 }), task({ id: 99, sort_order: 3 })];
   taskHooks.renderTaskList = () => { renders.push(tasks.state.tasks.map((t) => [t.id, t.sort_order])); };
   let gets = 0;
@@ -601,7 +602,7 @@ test('ein Zug waehrend der Haltezeit: die abgehakte Zeile geht trotzdem, die Rei
     exitRow.isConnected = true;
     for (const row of g.rowsEl.children) Object.assign(row, { contains: (/** @type {any} */ other) => other === row });
     exitRow.closest = (/** @type {string} */ sel) => (sel === '.task-group' ? g.group : null);
-    exitRow.animate = () => { animated = true; return { finished: Promise.resolve(), playState: 'finished' }; };
+    /** @type {any} */ (globalThis).__collapseOutStub = (/** @type {any} */ el) => { gone = el; };
     const listEl = {
       dataset: {},
       querySelectorAll: (/** @type {string} */ sel) => (sel === '#task-list .swipe-row' ? g.rowsEl.children : sel === '.task-group' ? [g.group] : []),
@@ -618,11 +619,12 @@ test('ein Zug waehrend der Haltezeit: die abgehakte Zeile geht trotzdem, die Rei
     mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
     await pendingMotion;
 
-    assert.equal(animated, true, 'die Zeile klappt weg');
+    assert.equal(gone, exitRow, 'die Zeile klappt weg');
     assert.deepEqual(renders, [[[12, 1], [11, 2]]], 'gezeichnet wird der Stand nach dem Zug, ohne die abgehakte');
   } finally {
     tasks.state.tasks = prevTasks;
     taskHooks.renderTaskList = prevRender;
+    delete /** @type {any} */ (globalThis).__collapseOutStub;
     clearApiStub();
   }
 });
