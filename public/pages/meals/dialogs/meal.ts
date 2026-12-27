@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, selectModal, askOverModal, wireBlurValidation, reportFieldError, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, selectModal, askOverModal, captureModalContext } from '/components/modal.js';
+import { wireBlurValidation, reportFieldError } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';

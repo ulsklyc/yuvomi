@@ -193,6 +193,12 @@ export function catLabel(key: string, categories: CategoryLike[] | null = []): s
   return c.label_key ? t(c.label_key) : (c.name || c.key);
 }
 
+// The reminder list a synced task comes from (#3800). The server names the account only
+// where two lists the reader sees share a name, so it is there exactly when it is needed.
+export function syncedListLabel(list: { name: string; account_name?: string | null }): string {
+  return list.account_name ? `${list.name} · ${list.account_name}` : list.name;
+}
+
 // DIE REIHENFOLGE DER KATEGORIEN STEHT IN DEN DATEN, NICHT IM ALPHABET (#845).
 //
 // Hier sortierte die Gruppierung `a.localeCompare(b, 'de')` - über den KEY, und

@@ -6,7 +6,7 @@
  *          neither an import cycle nor a pointer set at run time. What does not call back lives beside it.
  * Dependencies: the other parts of components/modal/ (none of them imports this file but questions.ts).
  */
-import { focusRestoreTarget, focusWithFallback, forgetRestore, holdRestore, rememberFocus, type FocusMemo } from '/components/dialog-focus.ts';
+import { focusRestoreTarget, focusWithFallback, forgetRestore, holdRestore, rememberFocus, type FocusMemo } from '../dialog-focus.ts';
 import { _wireAdvancedReveal } from './advanced-section.ts';
 import { wireConfirmation } from './confirm-answer.ts';
 import { closeOnBackdrop } from './backdrop.ts';
