@@ -165,6 +165,7 @@ const GARBAGE = /** @type {const} */ ([
   ['POST', '/users', { username: ['x'], system_admin: 'true' }],
   ['PATCH', '/users/1.5', { system_admin: null }],
   ['DELETE', '/users/5abc', undefined],
+  ['POST', '/users/5abc/reactivate', undefined],
 ]);
 
 test('anonymous callers get 401 before any schema, at all 13 operations', async () => {

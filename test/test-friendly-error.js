@@ -742,6 +742,7 @@ test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#
     ['members_username_invalid', 'settings.memberErrorUsernameInvalid'],
     ['members_username_taken', 'settings.memberErrorUsernameTaken'],
     ['members_member_not_found', 'settings.memberErrorGone'],
+    ['account_already_active', 'settings.memberAlreadyActiveError'],
     ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
     ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
     // SSO-Verknuepfung im Konto-Blatt (#1909); die echte Antwort misst

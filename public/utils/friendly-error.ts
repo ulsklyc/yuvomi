@@ -504,6 +504,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['members_username_invalid', 'settings.memberErrorUsernameInvalid'],
   ['members_username_taken', 'settings.memberErrorUsernameTaken'],
   ['members_member_not_found', 'settings.memberErrorGone'],
+  ['account_already_active', 'settings.memberAlreadyActiveError'],
   ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
   ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
   // Home-Assistant-Bindung im Mitglieder-Dialog: die ID hat nicht 32 Hex-

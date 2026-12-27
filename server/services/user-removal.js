@@ -464,3 +464,33 @@ export function removeUser(database, userId, { refuse } = {}) {
     return { outcome, traces };
   });
 }
+
+/**
+ * Reactivates a deactivated account (#3782).
+ *
+ * Only clears `deactivated_at` and keeps `role = 'member'`. Nothing that
+ * `deactivate()` ended (sessions, API tokens, feed addresses, recovery codes,
+ * push subscriptions, notification channels, unsent reminders, open invites,
+ * pairing codes, personal DMS tokens, outgoing care grants, paused allowance
+ * plans) is revived here. Existing auth credentials (`password_hash`,
+ * `user_totp.secret`, `oidc_sub`/`oidc_provider`) were intentionally kept by
+ * `deactivate()` and remain in place.
+ *
+ * Runs atomically in one transaction: `WHERE id = ? AND deactivated_at IS NOT NULL`
+ * prevents double reactivation from racing into two 200 responses.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {number} userId
+ * @returns {'reactivated'|'already_active'|'not_found'}
+ */
+export function reactivateUser(database, userId) {
+  return withTx(database, () => {
+    const existing = database.prepare('SELECT 1 FROM users WHERE id = ?').get(userId);
+    if (!existing) return 'not_found';
+    const { changes } = database.prepare(`
+      UPDATE users SET deactivated_at = NULL, role = 'member'
+       WHERE id = ? AND deactivated_at IS NOT NULL
+    `).run(userId);
+    return changes > 0 ? 'reactivated' : 'already_active';
+  });
+}

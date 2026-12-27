@@ -526,6 +526,11 @@ const auth = {
     await auth.me().catch(() => {});
     return res;
   },
+  reactivateUser: async (id: Id) => {
+    const res = await api.post(`/auth/users/${id}/reactivate`, {});
+    await auth.me().catch(() => {});
+    return res;
+  },
   forgotPassword: (identifier: string) => api.post('/auth/forgot-password', { identifier }),
   resetPassword: (token: string | null, password: string) => api.post('/auth/reset-password', { token, password }),
   /**

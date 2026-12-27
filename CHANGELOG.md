@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Deactivated accounts can be reactivated** (#3782). In Settings > Family, an administrator can
+  bring a former member back from the account list via the "More" menu. The account stays a
+  `member` (even if it was previously an admin) and keeps its existing sign-in credentials.
+  Sessions, API tokens, feed addresses, recovery codes, push subscriptions, personal notification
+  channels, unsent reminders, open invitations, pairing codes, personal DMS tokens, outgoing care
+  grants and paused pocket-money plans stay ended and are not restored automatically.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
