@@ -486,7 +486,7 @@
         "templatesEmptyTitle": "Chưa có mẫu nào",
         "templatesEmptyHint": "Mở một công việc rồi chọn \"Lưu làm mẫu\".",
         "templateSteps": "{{count}} bước con",
-        "templateSteps_one": "1 bước con",
+        "templateSteps_one": "{{count}} bước con",
         "templateDeleteConfirm": "Xóa mẫu \"{{name}}\"?",
         "errorTemplateGone": "Mẫu này không còn nữa.",
         "errorTemplateTooLarge": "Công việc này quá lớn để làm mẫu: tối đa 100 bước con, mỗi tiêu đề tối đa 200 ký tự.",
