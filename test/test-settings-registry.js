@@ -309,6 +309,7 @@ const GET_STATES = {
       date_format: 'ymd_dot',
       time_format: '12h',
       week_start: 'saturday',
+      contact_name_order: 'family_first',
       region: 'de-CH',
       household_timezone: 'Europe/Zurich',
       household_timezone_hint_dismissed: '1',
@@ -366,6 +367,7 @@ const GET_STATES = {
       date_format: 'iso',
       time_format: '13h',
       week_start: 'friday',
+      contact_name_order: 'sideways',
       region: '',
       household_timezone: 'Mars/Base',
       household_timezone_hint_dismissed: 'yes',
@@ -431,7 +433,7 @@ const GET_STATES = {
 // Every storage key the route reads or writes. The valid and the invalid seed
 // set each of them (personal keys for all three accounts).
 const HOUSEHOLD_KEYS = [
-  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start',
+  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start', 'contact_name_order',
   'region', 'household_timezone', 'household_timezone_hint_dismissed', 'language', 'app_name',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
   'dashboard_widgets', 'dashboard_today_glance', 'module_order', // fossils, household-wide last stage
@@ -445,7 +447,7 @@ const HOUSEHOLD_KEYS = [
 const PERSONAL_KEYS = Object.keys(personalValid('x', 0)).map((key) => key.replace(/:user:x$/, ''));
 
 test('the valid and the invalid GET seed set every storage key of the route', () => {
-  assert.equal(HOUSEHOLD_KEYS.length, 43);
+  assert.equal(HOUSEHOLD_KEYS.length, 44);
   assert.equal(PERSONAL_KEYS.length, 20);
   for (const state of ['valid', 'invalid']) {
     const keys = Object.keys(GET_STATES[state].seed);
@@ -530,6 +532,8 @@ const PUT_CASES = [
   { name: 'time_format invalid', body: { time_format: '13h' } },
   { name: 'week_start valid', body: { week_start: 'sunday' } },
   { name: 'week_start invalid', body: { week_start: 'friday' } },
+  { name: 'contact_name_order valid', body: { contact_name_order: 'family_first' } },
+  { name: 'contact_name_order invalid', body: { contact_name_order: 'sideways' } },
 
   // --- budget_mode, region, timezone, language, app_name --------------------
   { name: 'budget_mode valid', body: { budget_mode: 'personal' } },
@@ -762,7 +766,7 @@ for (const { name, body, seed = {} } of PUT_CASES) {
 // so a swap of any two neighbours is red, not only the pairs named above.
 const CHECK_ORDER = [
   'schedule_hidden_templates', 'timezone_hint_dismissed',
-  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start',
+  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start', 'contact_name_order',
   'budget_mode', 'budget_month_start', 'region', 'timezone', 'language', 'app_name',
   'dashboard_widgets', 'dashboard_widgets_phone', 'dashboard_today_glance',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
@@ -1068,8 +1072,8 @@ const SINGLE_FIELD_CASES = Object.groupBy(
 
 const catalogByField = () => new Map(settingsCatalog().map((entry) => [entry.field, entry]));
 
-test('registry: the measured fields are what this suite expects (55 PUT fields, the route views)', () => {
-  assert.equal(PUT_FIELDS.length, 55, PUT_FIELDS.join(', '));
+test('registry: the measured fields are what this suite expects (56 PUT fields, the route views)', () => {
+  assert.equal(PUT_FIELDS.length, 56, PUT_FIELDS.join(', '));
   for (const field of PUT_FIELDS) assert.ok(SINGLE_FIELD_CASES[field]?.length, `a single-field case for ${field}`);
   for (const view of ROUTE_VIEWS) assert.ok(GET_FIELDS.includes(view), view);
 });

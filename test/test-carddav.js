@@ -2707,6 +2707,8 @@ describe('Contacts API - Multi-Value Fields', () => {
     // "Ein Geburtstag heisst genauso" (`suggested_birthday_id`, GET/PUT /:id)
     // laesst Mitglieder-Geburtstage aus: `family_user_id`.
     contactsApiDb.exec(`
+      -- The contact answers read the household's name order (#3791).
+      CREATE TABLE sync_config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE birthdays (
         id           INTEGER PRIMARY KEY AUTOINCREMENT,
         name         TEXT NOT NULL,
