@@ -393,6 +393,7 @@ const ranked = (order, ranks) => order.map((id, i) => ({ id, sort_order: ranks[i
  * Stand vor dem Zug, die zweite den danach; `calls` haelt fest, was wann hinausging.
  * @param {(container: any) => Promise<unknown>} start
  * @param {any[]} before @param {any[]} after
+ * @returns {Promise<any[]>}
  */
 async function zugWaehrendAbfrage(start, before, after) {
   const firstGet = deferred();
