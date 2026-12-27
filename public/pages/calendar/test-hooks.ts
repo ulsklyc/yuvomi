@@ -25,7 +25,7 @@ import { saveEvent } from './event-save.ts';
 import { deleteEvent, deleteSingleOccurrence, deleteThisAndFollowing, requestDeleteEvent } from './event-delete.ts';
 import { buildEventModalContent, eventAdvancedTopics, hasCurrentAttachment, openEventModal, wireEventForm, wireVisibilityWarning } from './event-form.ts';
 import { agendaEventAriaLabel, attachmentNode, eventBlockAttrs, eventDetailHead, eventMapUrl, eventWhenRelative, eventWhenText, reminderSummary, remindersShownInDetail, renderAgendaEvent, renderEventDetail, unbreakable } from './detail.ts';
-import { fitPeriodLabel, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
+import { fitPeriodLabel, getRowWeekNumber, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
 import { addMonthsClamped, monthGridKeyTarget, monthRovingDate } from './views/month-keys.ts';
 import { agendaDayHeadHtml, eventForAgendaMdId, renderAgendaView } from './views/agenda.ts';
 import { closeCalendarSearch } from './search.ts';
@@ -226,4 +226,6 @@ export const __test = {
   renderAgendaEvent,
   scheduleTimeLabel,
   restoreLayers,
+  // #2878: die Kalenderwoche einer Zeile - Monat und Wochentitel.
+  getRowWeekNumber,
 };
