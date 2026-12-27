@@ -299,7 +299,7 @@ test('context: closeModal({ context }) of a replaced dialog leaves the newer one
     modal.openModal({ title: 'A', content: '<p id="a">A</p>' });
     const ctx = modal.captureModalContext();
     modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
-    const own = modal.isOwnModalOpen(ctx);
+    const own = ctx.isOpen();
     await modal.closeModal({ force: true, context: ctx });
     return { own, title: document.querySelector('#shared-modal-overlay #shared-modal-title')?.textContent };
   });
@@ -308,8 +308,8 @@ test('context: closeModal({ context }) of a replaced dialog leaves the newer one
 
 // --------------------------------------------------------
 // The dialog handle (phase 4, B3, decision E2): openModal() returns
-// { signal, close(), isOpen() }, the successor of captureModalContext(),
-// isOwnModalOpen() and closeModal({ context }).
+// { signal, close(), isOpen() }, the successor of captureModalContext()
+// and closeModal({ context }).
 // --------------------------------------------------------
 
 test('handle: openModal returns the dialog signal, and isOpen() follows close()', async () => {

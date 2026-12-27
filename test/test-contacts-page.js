@@ -77,6 +77,24 @@ test('Liste + Detail: die Zeile waehlt ueber den Baustein, die Spalte zeigt den 
   });
 });
 
+test('Name order: list, search and detail show the name the server hands over (#3791)', async () => {
+  const contacts = [
+    contactRow({ id: 5, name: 'Taro Yamada', display_name: 'Yamada Taro', first_name: 'Taro', last_name: 'Yamada', category: 'family' }),
+    contactRow({ id: 6, name: 'Ben Brandt', first_name: 'Ben', last_name: 'Brandt', category: 'family' }),
+  ];
+  await withContacts({ contacts }, async ({ container, sheets, tap }) => {
+    const names = () => [...container.querySelectorAll('#contacts-rows .contact-item__name')].map((el) => el.textContent.trim());
+    assert.deepEqual(names(), ['Ben Brandt', 'Yamada Taro'], 'an answer without the field shows the stored name');
+    sheets.length = 0;
+    await tap('.contact-item[data-id="5"] [data-open]');
+    assert.equal(sheets.at(-1)?.title, 'Yamada Taro', 'the detail view carries the same title');
+    await typeSearch(container, 'yamada ta');
+    assert.deepEqual(names(), ['Yamada Taro'], 'the search finds the name as it reads');
+    await typeSearch(container, 'taro ya');
+    assert.deepEqual(names(), ['Yamada Taro'], 'and the stored one');
+  });
+});
+
 test('Liste + Detail: unter der Schwelle oeffnet die Zeile die Leseansicht im Blatt', async () => {
   await withContacts({ split: false }, async ({ sheets, tap }) => {
     sheets.length = 0;

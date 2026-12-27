@@ -9,7 +9,8 @@ import { t } from '/i18n.js';
 import { elementsOf, foreign, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { confirmModal, constraintErrors, reportFieldErrors } from '/components/modal.js';
+import { confirmModal } from '/components/modal.js';
+import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
 import { createInlineError, settingRowTemplate } from '/settings/components.ts';
 import { errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
 import {
