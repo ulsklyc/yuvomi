@@ -294,12 +294,13 @@ test('#3831: die Kontenliste liest die Buchungen archivierter Konten nur, wenn s
     const { listAccounts } = await import('../server/routes/budget/helpers.js');
     /** @type {number[]} */
     const read = [];
-    suiteDatabase.function('entry_read', { deterministic: false }, (id) => { read.push(Number(id)); return 1; });
+    suiteDatabase.function('entry_read', { deterministic: false }, (/** @type {unknown} */ id) => { read.push(Number(id)); return 1; });
     const probe = { clause: ' AND entry_read(e.account_id) = 1', params: [] };
 
-    assert.deepEqual(listAccounts(false, probe).map((a) => [a.id, a.current_balance, a.entry_count]), [[open, 90, 1]]);
+    const figures = (/** @type {boolean} */ all) => listAccounts(all, probe).map((/** @type {any} */ a) => [a.id, a.current_balance, a.entry_count]);
+    assert.deepEqual(figures(false), [[open, 90, 1]]);
     assert.deepEqual([...new Set(read)], [open], 'ohne include_archived bleibt das alte Konto ungelesen');
-    assert.deepEqual(listAccounts(true, probe).map((a) => [a.id, a.current_balance, a.entry_count]), [[open, 90, 1], [old, 90, 1]]);
+    assert.deepEqual(figures(true), [[open, 90, 1], [old, 90, 1]]);
   } finally { await h.close(); }
 });
 
