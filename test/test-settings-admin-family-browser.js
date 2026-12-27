@@ -196,7 +196,7 @@ test('removing a member asks first and says what became of the account', async (
   await sheet.click(REMOVE(94));
   await hands.answered(true);
   await hands.failedToast();
-  assert.deepEqual(await ids(), [me, 94, 92, 96]);
+  assert.deepEqual(await ids(), [me, 92, 94, 96], 'the one removed last stands last among the former ones');
 });
 
 test('resetting a layout asks first and is told', async () => {
