@@ -92,7 +92,7 @@ export function wireVisibilityWarning(panel: HTMLElement, selectSel: string, msN
   update();
 }
 
-export function openEventModal({ mode, event = null, date = null, reminder = null, time = null }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null }) {
+export function openEventModal({ mode, event = null, date = null, reminder = null, time = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null; assign?: number[] }) {
   // DER LETZTE RIEGEL VOR DEM FORMULAR. Es gibt sieben Wege hierher - Kopfknopf,
   // FAB, Doppelklick oder langer Druck in eine leere Stunde der Wochen- und der
   // Tagesansicht (wireTimeGridCreate), zwei Leerzustands-CTAs und der
@@ -107,7 +107,7 @@ export function openEventModal({ mode, event = null, date = null, reminder = nul
   }
   const isEdit = mode === 'edit';
   // Create passes no event; the builder reads `event` only behind `isEdit`.
-  const content = buildEventModalContent({ mode, event: event as CalendarEventDetail, date, reminder, time });
+  const content = buildEventModalContent({ mode, event: event as CalendarEventDetail, date, reminder, time, assign });
 
   openSharedModal({
     title: isEdit ? t('calendar.editEvent') : t('calendar.newEvent'),
@@ -686,7 +686,7 @@ export function icsSourceHint(ev: CalendarEventDetail | null | undefined): strin
   return [t('calendar.ics.readOnlySource'), ev.user_modified === 1 ? t('calendar.ics.editedHere') : ''].filter(Boolean).join(' ');
 }
 
-export function buildEventModalContent({ mode, event, date, reminder = null, time = null }: { mode: 'create' | 'edit'; event: CalendarEventDetail; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null }) {
+export function buildEventModalContent({ mode, event, date, reminder = null, time = null, assign }: { mode: 'create' | 'edit'; event: CalendarEventDetail; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null; assign?: number[] }) {
   const isEdit = mode === 'edit';
   // Womit die Felder vorbefuellt sind: der bearbeitete Termin, oder beim
   // Anlegen die Vorlage einer Kopie (#1632). Ohne beides ein leeres Formular.
@@ -706,10 +706,10 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     : derivedEnd.time;
   const selectedIcon = eventIconName(from ? from.icon : 'calendar');
 
-  // Neue Termine: optional den aktuellen Nutzer vorbelegen (#498).
+  // Neue Termine: optional den aktuellen Nutzer vorbelegen (#498). A People cell names the person itself (#1062).
   const selectedUserIds = from
     ? (from.assigned_users?.map((u) => u.id) ?? (from.assigned_to ? [from.assigned_to] : []))
-    : (state.defaultAssignMe && state.currentUserId != null ? [state.currentUserId] : []);
+    : (assign ?? (state.defaultAssignMe && state.currentUserId != null ? [state.currentUserId] : []));
   const visibility = from?.visibility || 'all';
 
   // WAS OFT GEBRAUCHT WIRD, STEHT OBEN (Critique 2026-09-24, P2). Die
