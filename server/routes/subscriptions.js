@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import express from 'express';
 import { validateRequest } from '../api/validate-request.ts';
 import * as db from '../db.js';
@@ -17,6 +16,7 @@ import {
   resolveRenewal,
 } from '../services/subscriptions.js';
 import { getRates } from '../services/subscription-rates.js';
+import { noteRenewalNextEntry, rememberRenewal, takeRenewal } from '../services/subscription-renew-undo.js';
 import {
   subscriptionBudgetAmount, subscriptionBudgetCurrency, subscriptionBudgetTitle,
 } from '../services/subscription-budget-projection.js';
@@ -1348,47 +1348,6 @@ router.post('/:id/renew', validateRequest(), async (req, res) => {
     throw err;
   }
 });
-
-/** So lange nach dem Bezahlen nimmt "Rueckgaengig" es zurueck (Minuten). */
-const RENEW_UNDO_MINUTES = 10;
-/**
- * Der Stand vor einer Zahlung, je Abo der juengste, im Speicher des Servers
- * (Sicherheitspruefung zu R23). Bis dahin trug der Client ihn samt der
- * bezahlten Buchungs-Id zurueck, und die Route haengte die genannte Buchung an
- * das Abo - eine fremde Buchung gleicher Kategorie und gleichen Datums haette
- * genuegt. Jetzt kennt der Client nur eine Marke; Buchungen, Zaehler und
- * `enabled` kommen aus dem, was das Verlaengern selbst hier abgelegt hat. Nach
- * einem Neustart ist der Rueckweg weg - er ist der eines Toasts.
- */
-const renewalUndo = new Map();
-
-function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {any} */ alreadyPaid) {
-  const token = crypto.randomBytes(16).toString('hex');
-  renewalUndo.set(current.id, {
-    token, userId, at: Date.now(),
-    already_paid: alreadyPaid,
-    paid_entry_id: current.enabled && !alreadyPaid ? (current.budget_entry_id ?? null) : null,
-    next_entry_id: null,
-    next_payment_date: current.next_payment_date,
-    occurrences_done: Number(current.occurrences_done || 0),
-    enabled: current.enabled ? 1 : 0,
-  });
-  return { token };
-}
-
-function noteRenewalNextEntry(id, token, entryId) {
-  const saved = renewalUndo.get(id);
-  if (saved?.token === token) saved.next_entry_id = entryId;
-}
-
-/** Der gemerkte Stand, wenn Marke, Person und Frist passen - und dann verbraucht. */
-function takeRenewal(id, token, userId) {
-  const saved = renewalUndo.get(id);
-  if (!saved || typeof token !== 'string' || saved.token !== token || saved.userId !== userId
-    || Date.now() - saved.at > RENEW_UNDO_MINUTES * 60_000) return null;
-  renewalUndo.delete(id);
-  return saved;
-}
 
 /*
  * EINE ZAHLUNG ZURUECKNEHMEN (Critique R23, D6). "Bezahlt" fragte vorher nach,
