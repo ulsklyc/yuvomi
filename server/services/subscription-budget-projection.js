@@ -278,7 +278,7 @@ export function upcomingPaymentDates(subscription, from, to, stats = { steps: 0 
  * Versaeumnis, das im Abo steht (ueberfaellige naechste Zahlung). Im
  * laufenden Monat bleibt ein verstrichener Termin stehen: er wartet.
  *
- * @param {object} database  better-sqlite3-Connection
+ * @param {any} database  better-sqlite3-Connection
  * @param {object} range
  * @param {string} range.from  YYYY-MM-DD
  * @param {string} range.to    YYYY-MM-DD

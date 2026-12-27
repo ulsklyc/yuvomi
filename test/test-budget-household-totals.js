@@ -120,6 +120,17 @@ test('with a rate every total is in the household currency and says that it is c
   assert.deepEqual(tile().conversion, CONVERTED);
 });
 
+test('a rate so small that JavaScript writes it with an exponent converts as well', async () => {
+  // The rate stands in the query as a number literal: 4e-7, not 0.0000004.
+  assert.match(String(0.0000004), /e-/);
+  cacheRate('JPY', 0.0000004);
+  await book(-500, giro);
+  await book(-50000000, tokyo);
+  assert.equal((await get('/summary?month=2026-10')).expenses, -520);
+  assert.equal((await get('/stats?range=month&anchor=2026-10-10')).totals.expenses, -520);
+  assert.equal(tile().expenses, 520);
+});
+
 test('without a rate the amount is left out of the total and named', async () => {
   await book(-500, giro);
   await book(-20000, tokyo);
