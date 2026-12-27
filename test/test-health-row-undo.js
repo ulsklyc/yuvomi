@@ -324,10 +324,9 @@ test('#3808: a lab value deleted while its change is still being saved stays del
 });
 
 test('#3864: a late add response does not restore a deleted lab value', async () => {
-  const { renderResultEditor } = await import('../public/pages/health/dialogs/lab.ts');
   const { markPendingDelete, pendingDeletes } = await import('../public/pages/health/undo-delete.ts');
   const keep = { api: g.__apiStub, undo: g.__undoStub };
-  const report = { id: 3, results: [{ id: 10, analyte: 'Iron', value_num: 20 }] };
+  const report = { id: 3, report_date: '2026-01-01', results: [{ id: 10, analyte: 'Iron', value_num: 20 }] };
   /** @type {(v: any) => void} */
   let finishAdd = () => {};
   g.__apiStub = { post: () => new Promise((resolve) => { finishAdd = resolve; }) };
@@ -335,17 +334,31 @@ test('#3864: a late add response does not restore a deleted lab value', async ()
   page.setViewStateForTest('labs', { reports: [structuredClone(report)], selectedReportId: 3 });
   /** @type {any} */
   let addBtn = null;
+  /** @type {Record<string, any>} */
+  const fields = {
+    '#res-analyte': { value: 'Ferritin' },
+    '#res-value': { value: '40', validity: { badInput: false }, addEventListener() {}, dispatchEvent() {} },
+    '#res-unit': { value: '' },
+    '#res-ref-low': { value: '', addEventListener() {} },
+    '#res-ref-high': { value: '', addEventListener() {} },
+    '#res-flag-preview': { replaceChildren() {} },
+  };
   const host = {
-    innerHTML: '',
-    querySelector: (/** @type {string} */ sel) => {
-      if (sel === '#res-analyte') return { value: 'Ferritin' };
-      if (sel === '#res-value') return { value: '40', validity: { badInput: false } };
-      if (sel === '#res-add') return addBtn;
-      return null;
+    ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
+    replaceChildren() {
+      addBtn = {
+        disabled: false,
+        addEventListener(/** @type {string} */ ev, /** @type {(e: any) => any} */ fn) {
+          if (ev === 'click') addBtn.click = () => fn({ currentTarget: addBtn });
+        },
+        click: async () => {},
+      };
     },
+    querySelector: (/** @type {string} */ sel) => (sel === '[data-action="res-add"], [data-action="res-save"]' ? addBtn : fields[sel] ?? null),
     querySelectorAll: () => [],
   };
-  addBtn = { disabled: false, addEventListener: (/** @type {string} */ ev, /** @type {() => any} */ fn) => { if (ev === 'click') addBtn.click = fn; }, click: async () => {} };
   const panel = { isConnected: true, querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null), querySelectorAll: () => [] };
   try {
     renderResultEditor(/** @type {any} */ (panel), labs.reports[0]);

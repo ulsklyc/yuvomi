@@ -325,13 +325,14 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     addBtn.disabled = true;
     try {
       if (editing) {
+        const editId = editing.id;
         const saveSeq = ++labResultSaveSeq;
-        latestLabResultSave.set(editing.id, saveSeq);
+        if (editId != null) latestLabResultSave.set(editId, saveSeq);
         // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
-        const res = await api.patch(`/health/results/${editing.id}`, {
+        const res = await api.patch(`/health/results/${editId}`, {
           unit: null, ref_low: null, ref_high: null, ...body,
         });
-        if (latestLabResultSave.get(editing.id) !== saveSeq) return;
+        if (editId != null && latestLabResultSave.get(editId) !== saveSeq) return;
         putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
