@@ -2612,7 +2612,7 @@
         "countdownGraceDaysInvalid": "Ange ett heltal mellan 0 och {{max}}.",
         "countdownGraceDaysSaved": "Respitperioden har sparats.",
         "scheduleTemplatesTitle": "Snabbstartsmallar",
-        "scheduleTemplatesHint": "Vilka mallar snabbstarten erbjuder för skifttyper. Redan skapade skifttyper förblir opåverkade i alla fall, och kan alltid döpas om eller tas bort.",
+        "scheduleTemplatesHint": "Vilka mallar snabbstarten erbjuder för skifttyper. Redan skapade skifttyper förblir opåverkade i alla fall, och kan alltid döpas om eller tas bort. För skolscheman finns mallar för lektioner.",
         "scheduleTemplatesSaved": "Snabbstartsmallar sparade.",
         "breadcrumbLabel": "Navigeringssökväg",
         "caldavAccountAdded": "CalDAV-konto har lagts till",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Skapa en väggplatta, parkoppla en enhet och återkalla dess åtkomst.",
         "sheetDashboardDescription": "Ställ in respittiden för utgångna nedräkningar på översikten.",
         "sheetCalendarDescription": "Dina egna händelseinställningar, prenumerationer och exporter, plus helgdagar och veckostart.",
-        "sheetScheduleDescription": "Välj vilka snabbstartsmallar schemat erbjuder.",
+        "sheetScheduleDescription": "Skift och skolscheman. Välj vilka snabbstartsmallar schemat erbjuder.",
         "sheetTasksDescription": "Din påminnelselista för nya uppgifter, deluppgifter och påminnelsesynkronisering.",
         "sheetBudgetDescription": "Slå på personliga budgetar med delade poster.",
         "sheetDocumentsDescription": "Ställ in lagringsplatsen för nya dokument och anslut en extern dokumenthantering.",
@@ -3966,6 +3966,7 @@
         "servingsTimes": "× {{value}}"
     },
     "search": {
+        "scheduleTimetable": "Skolschema",
         "emptyHint": "Skriv för att gå till en del eller skapa något. Från 2 tecken hittar du även dina poster, också på delar av ord.",
         "title": "Sök",
         "open": "Öppna sökning",

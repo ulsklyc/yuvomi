@@ -2858,7 +2858,7 @@
         "countdownGraceDaysInvalid": "Voer een geheel getal tussen 0 en {{max}} in.",
         "countdownGraceDaysSaved": "Respijtperiode opgeslagen.",
         "scheduleTemplatesTitle": "Snelstartsjablonen",
-        "scheduleTemplatesHint": "Welke sjablonen de snelstart voor diensttypes aanbiedt. Al aangemaakte diensttypes blijven hoe dan ook onaangetast en kunnen altijd hernoemd of verwijderd worden.",
+        "scheduleTemplatesHint": "Welke sjablonen de snelstart voor diensttypes aanbiedt. Al aangemaakte diensttypes blijven hoe dan ook onaangetast en kunnen altijd hernoemd of verwijderd worden. Voor lesroosters zijn er sjablonen voor lesuren.",
         "scheduleTemplatesSaved": "Snelstartsjablonen opgeslagen.",
         "breadcrumbLabel": "Navigatiepad",
         "emptyStateAddFirst": "Voeg je eerste account toe",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Een wandtablet aanmaken, een apparaat koppelen en de toegang ervan intrekken.",
         "sheetDashboardDescription": "Stel de uitloopperiode voor verlopen aftellers op het overzicht in.",
         "sheetCalendarDescription": "Je eigen afspraakstandaarden, abonnementen en exports, plus feestdagen en weekstart.",
-        "sheetScheduleDescription": "Kies welke snelstartsjablonen de dienstplanning aanbiedt.",
+        "sheetScheduleDescription": "Diensten en lesroosters. Kies welke snelstartsjablonen de dienstplanning aanbiedt.",
         "sheetTasksDescription": "Je herinneringslijst voor nieuwe taken, subtaken en de herinneringssynchronisatie.",
         "sheetBudgetDescription": "Zet persoonlijke budgetten met gedeelde posten aan.",
         "sheetDocumentsDescription": "Stel de opslaglocatie voor nieuwe documenten in en koppel extern documentbeheer.",
@@ -4084,6 +4084,7 @@
         "servingsTimes": "× {{value}}"
     },
     "search": {
+        "scheduleTimetable": "Lesrooster",
         "emptyHint": "Typ om naar een onderdeel te gaan of iets aan te maken. Vanaf 2 tekens vind je ook je items, zelfs op delen van woorden.",
         "title": "Zoeken",
         "open": "Zoeken openen",

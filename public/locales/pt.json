@@ -2558,7 +2558,7 @@
         "countdownGraceDaysInvalid": "Insira um número inteiro entre 0 e {{max}}.",
         "countdownGraceDaysSaved": "Prazo de carência salvo.",
         "scheduleTemplatesTitle": "Modelos de início rápido",
-        "scheduleTemplatesHint": "Que modelos o início rápido oferece para os tipos de turno. Os tipos de turno já criados permanecem inalterados de qualquer forma, e podem sempre ser renomeados ou eliminados.",
+        "scheduleTemplatesHint": "Que modelos o início rápido oferece para os tipos de turno. Os tipos de turno já criados permanecem inalterados de qualquer forma, e podem sempre ser renomeados ou eliminados. Para horários escolares há modelos de aulas.",
         "scheduleTemplatesSaved": "Modelos de início rápido guardados.",
         "backupSchedulerDisabled": "Desativado",
         "backupSchedulerEnabled": "Ativado",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Criar um tablet de parede, emparelhar um dispositivo e revogar o seu acesso.",
         "sheetDashboardDescription": "Define o prazo de tolerância das contagens decrescentes expiradas na visão geral.",
         "sheetCalendarDescription": "As tuas predefinições de eventos, subscrições e exportações, além de feriados e início da semana.",
-        "sheetScheduleDescription": "Escolhe que modelos de início rápido o plano de turnos oferece.",
+        "sheetScheduleDescription": "Turnos e horários escolares. Escolhe que modelos de início rápido o plano de turnos oferece.",
         "sheetTasksDescription": "A tua lista de lembretes para novas tarefas, subtarefas e a sincronização de lembretes.",
         "sheetBudgetDescription": "Ativa orçamentos pessoais com entradas partilhadas.",
         "sheetDocumentsDescription": "Define o local dos novos documentos e liga uma gestão documental externa.",
@@ -3966,6 +3966,7 @@
         "servingsTimes": "× {{value}}"
     },
     "search": {
+        "scheduleTimetable": "Horário escolar",
         "emptyHint": "Digita para ir a uma área ou criar algo. A partir de 2 caracteres também encontras os teus registos, até por partes de palavras.",
         "title": "Pesquisa",
         "open": "Abrir pesquisa",

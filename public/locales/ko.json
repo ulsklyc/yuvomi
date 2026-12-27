@@ -185,6 +185,7 @@
         "schedule": "근무표"
     },
     "search": {
+        "scheduleTimetable": "시간표",
         "emptyHint": "입력해서 영역으로 이동하거나 새로 만드세요. 2자부터는 내 항목도 찾을 수 있고, 단어의 일부로도 됩니다.",
         "title": "검색",
         "placeholder": "검색",
@@ -2126,7 +2127,7 @@
         "countdownGraceDaysInvalid": "0에서 {{max}} 사이의 정수를 입력하세요.",
         "countdownGraceDaysSaved": "유예 기간이 저장되었습니다.",
         "scheduleTemplatesTitle": "빠른 시작 템플릿",
-        "scheduleTemplatesHint": "근무 유형의 빠른 시작이 어떤 템플릿을 제공하는지입니다. 이미 만들어진 근무 유형은 어떤 경우에도 영향을 받지 않으며 언제든 이름을 바꾸거나 삭제할 수 있습니다.",
+        "scheduleTemplatesHint": "근무 유형의 빠른 시작이 어떤 템플릿을 제공하는지입니다. 이미 만들어진 근무 유형은 어떤 경우에도 영향을 받지 않으며 언제든 이름을 바꾸거나 삭제할 수 있습니다. 시간표용으로는 수업 시간 템플릿이 있습니다.",
         "scheduleTemplatesSaved": "빠른 시작 템플릿이 저장되었습니다.",
         "breadcrumbLabel": "탐색 경로",
         "sectionPersonal": "개인",
@@ -3545,7 +3546,7 @@
         "pageDisplaysDescription": "벽면 태블릿을 만들고, 기기를 페어링하고, 그 접근을 해지합니다.",
         "sheetDashboardDescription": "개요에서 만료된 카운트다운의 유예 기간을 설정합니다.",
         "sheetCalendarDescription": "내 일정 기본값, 구독과 내보내기, 그리고 공휴일과 주 시작일.",
-        "sheetScheduleDescription": "교대 근무표가 제공할 빠른 시작 템플릿을 선택합니다.",
+        "sheetScheduleDescription": "교대 근무와 시간표. 교대 근무표가 제공할 빠른 시작 템플릿을 선택합니다.",
         "sheetTasksDescription": "새 할 일의 미리 알림 목록, 하위 할 일, 미리 알림 동기화.",
         "sheetBudgetDescription": "공유 항목이 있는 개인 예산을 켭니다.",
         "sheetDocumentsDescription": "새 문서의 저장 위치를 정하고 외부 문서 관리를 연결합니다.",

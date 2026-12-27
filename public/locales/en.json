@@ -2895,7 +2895,7 @@
         "countdownGraceDaysInvalid": "Please enter a whole number between 0 and {{max}}.",
         "countdownGraceDaysSaved": "Grace period saved.",
         "scheduleTemplatesTitle": "Quickstart templates",
-        "scheduleTemplatesHint": "Which templates the shift-type quickstart offers. Shift types already created stay untouched either way, and can always be renamed or deleted.",
+        "scheduleTemplatesHint": "Which templates the shift-type quickstart offers. Shift types already created stay untouched either way, and can always be renamed or deleted. For school timetables there are templates for lessons.",
         "scheduleTemplatesSaved": "Quickstart templates saved.",
         "breadcrumbLabel": "Navigation path",
         "emptyStateAddFirst": "Add your first account",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Create a wall tablet, pair a device and revoke its access.",
         "sheetDashboardDescription": "Set the grace period for expired countdowns on the overview.",
         "sheetCalendarDescription": "Your own event defaults, subscriptions and exports, plus holidays and week start.",
-        "sheetScheduleDescription": "Choose which quickstart templates the shift planner offers.",
+        "sheetScheduleDescription": "Shifts and school timetables. Choose which quickstart templates the shift planner offers.",
         "sheetTasksDescription": "Your reminder list for new tasks, subtasks and reminder sync.",
         "sheetBudgetDescription": "Turn on personal budgets with shared entries.",
         "sheetDocumentsDescription": "Set the storage location for new documents and connect an external document management system.",
@@ -4084,6 +4084,7 @@
         "servingsTimes": "× {{value}}"
     },
     "search": {
+        "scheduleTimetable": "School timetable",
         "emptyHint": "Type to jump to an area or create something. From 2 characters you also find your entries, even by parts of words.",
         "title": "Search",
         "open": "Open search",

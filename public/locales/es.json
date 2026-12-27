@@ -2612,7 +2612,7 @@
         "countdownGraceDaysInvalid": "Introduce un número entero entre 0 y {{max}}.",
         "countdownGraceDaysSaved": "Periodo de gracia guardado.",
         "scheduleTemplatesTitle": "Plantillas de inicio rápido",
-        "scheduleTemplatesHint": "Qué plantillas ofrece el inicio rápido de tipos de turno. Los tipos de turno ya creados permanecen intactos en cualquier caso, y siempre se pueden renombrar o eliminar.",
+        "scheduleTemplatesHint": "Qué plantillas ofrece el inicio rápido de tipos de turno. Los tipos de turno ya creados permanecen intactos en cualquier caso, y siempre se pueden renombrar o eliminar. Para los horarios escolares hay plantillas de clases.",
         "scheduleTemplatesSaved": "Plantillas de inicio rápido guardadas.",
         "breadcrumbLabel": "Ruta de navegación",
         "caldavAccountAdded": "Cuenta CalDAV añadida correctamente",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Crear una tableta de pared, vincular un dispositivo y revocar su acceso.",
         "sheetDashboardDescription": "Fija el plazo de gracia de las cuentas atrás vencidas en el resumen.",
         "sheetCalendarDescription": "Tus valores de eventos, suscripciones y exportaciones, además de festivos e inicio de semana.",
-        "sheetScheduleDescription": "Elige qué plantillas de inicio rápido ofrece el plan de turnos.",
+        "sheetScheduleDescription": "Turnos y horarios escolares. Elige qué plantillas de inicio rápido ofrece el plan de turnos.",
         "sheetTasksDescription": "Tu lista de recordatorios para tareas nuevas, subtareas y la sincronización de recordatorios.",
         "sheetBudgetDescription": "Activa presupuestos personales con entradas compartidas.",
         "sheetDocumentsDescription": "Fija la ubicación de los documentos nuevos y conecta una gestión documental externa.",
@@ -3966,6 +3966,7 @@
         "servingsTimes": "× {{value}}"
     },
     "search": {
+        "scheduleTimetable": "Horario escolar",
         "emptyHint": "Escribe para ir a una sección o crear algo. Desde 2 caracteres también encuentras tus entradas, incluso por partes de palabras.",
         "title": "Búsqueda",
         "open": "Abrir búsqueda",

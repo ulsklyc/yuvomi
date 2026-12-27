@@ -2612,7 +2612,7 @@
         "countdownGraceDaysInvalid": "0 から {{max}} の間の整数を入力してください。",
         "countdownGraceDaysSaved": "猶予期間を保存しました。",
         "scheduleTemplatesTitle": "クイックスタートテンプレート",
-        "scheduleTemplatesHint": "シフトの種類のクイックスタートがどのテンプレートを提供するか。既に作成されたシフトの種類はいずれにせよ影響を受けず、いつでも名前を変更したり削除したりできます。",
+        "scheduleTemplatesHint": "シフトの種類のクイックスタートがどのテンプレートを提供するか。既に作成されたシフトの種類はいずれにせよ影響を受けず、いつでも名前を変更したり削除したりできます。時間割には授業時間のテンプレートがあります。",
         "scheduleTemplatesSaved": "クイックスタートテンプレートを保存しました。",
         "breadcrumbLabel": "ナビゲーション経路",
         "caldavAccountAdded": "CalDAV アカウントを追加しました",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "壁掛けタブレットを作成し、端末をペアリングし、そのアクセスを失効させます。",
         "sheetDashboardDescription": "概要に表示される期限切れカウントダウンの猶予期間を設定します。",
         "sheetCalendarDescription": "自分の予定の既定値、購読とエクスポート、さらに祝日と週の始まり。",
-        "sheetScheduleDescription": "シフト表で使えるクイックスタートテンプレートを選びます。",
+        "sheetScheduleDescription": "シフトと時間割。シフト表で使えるクイックスタートテンプレートを選びます。",
         "sheetTasksDescription": "新しいタスク用のリマインダーリスト、サブタスク、リマインダー同期。",
         "sheetBudgetDescription": "共有項目付きの個人予算を有効にします。",
         "sheetDocumentsDescription": "新しい書類の保存先を設定し、外部の文書管理を接続します。",
@@ -3966,6 +3966,7 @@
         "servingsTimes": "× {{value}}"
     },
     "search": {
+        "scheduleTimetable": "時間割",
         "emptyHint": "入力すると項目へ移動したり、新しく作成したりできます。2文字以上で登録内容も検索でき、単語の一部でも見つかります。",
         "title": "検索",
         "open": "検索を開く",

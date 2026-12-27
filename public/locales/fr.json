@@ -2612,7 +2612,7 @@
         "countdownGraceDaysInvalid": "Veuillez saisir un nombre entier entre 0 et {{max}}.",
         "countdownGraceDaysSaved": "Délai de grâce enregistré.",
         "scheduleTemplatesTitle": "Modèles de démarrage rapide",
-        "scheduleTemplatesHint": "Quels modèles le démarrage rapide propose pour les types de poste. Les types de poste déjà créés restent intacts dans tous les cas, et peuvent toujours être renommés ou supprimés.",
+        "scheduleTemplatesHint": "Quels modèles le démarrage rapide propose pour les types de poste. Les types de poste déjà créés restent intacts dans tous les cas, et peuvent toujours être renommés ou supprimés. Pour les emplois du temps, il existe des modèles d’heures de cours.",
         "scheduleTemplatesSaved": "Modèles de démarrage rapide enregistrés.",
         "breadcrumbLabel": "Fil de navigation",
         "caldavAccountAdded": "Compte CalDAV ajouté",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Créer une tablette murale, appairer un appareil et révoquer son accès.",
         "sheetDashboardDescription": "Définir le délai de grâce des comptes à rebours expirés sur l’aperçu.",
         "sheetCalendarDescription": "Vos réglages d’événements, abonnements et exports, plus jours fériés et début de semaine.",
-        "sheetScheduleDescription": "Choisir les modèles de démarrage rapide proposés par le planning d’équipes.",
+        "sheetScheduleDescription": "Horaires d’équipes et emplois du temps. Choisir les modèles de démarrage rapide proposés par le planning d’équipes.",
         "sheetTasksDescription": "Votre liste de rappels pour les nouvelles tâches, les sous-tâches et la synchronisation des rappels.",
         "sheetBudgetDescription": "Activer les budgets personnels avec des entrées partagées.",
         "sheetDocumentsDescription": "Définir l’emplacement des nouveaux documents et connecter une gestion documentaire externe.",
@@ -3966,6 +3966,7 @@
         "servingsTimes": "× {{value}}"
     },
     "search": {
+        "scheduleTimetable": "Emploi du temps",
         "emptyHint": "Tape pour aller à une rubrique ou créer quelque chose. Dès 2 caractères, tu trouves aussi tes entrées, même avec une partie d’un mot.",
         "title": "Recherche",
         "open": "Ouvrir la recherche",
