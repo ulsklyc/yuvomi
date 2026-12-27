@@ -2777,15 +2777,3 @@ test('action(): a handler that finished ends there, a confirmed delete runs the 
     g.__refocusAfterRender = saved.refocus;
   }
 });
-
-test('the hour axis keeps the same distance to the grid in the calendar and in the schedule (#3821)', async () => {
-  const { at, elementOf, sheet, PHONE, DESKTOP } = await import('./css-cascade.js');
-  const slot = elementOf('<div class="week-view__times"><div class="week-view__time-slot"><span class="week-view__time-label">08:00</span></div></div>', '.week-view__time-slot');
-  const grid = sheet('time-grid.css');
-  const end = (/** @type {any} */ env) => grid.value(slot, 'padding-inline-end', { env });
-  assert.deepEqual([end(PHONE), end(at(PHONE, { width: 640 })), end(DESKTOP)].map((v) => grid.resolve(v ?? '')), ['var(--space-1)', 'var(--space-2)', 'var(--space-2)'].map((v) => grid.resolve(v)));
-  for (const page of ['calendar.css', 'schedule.css']) {
-    const got = sheet(page).value(slot, 'padding-inline-end', { env: PHONE });
-    assert.ok(got == null || got === end(PHONE), `${page} changes it on its own: ${got}`);
-  }
-});

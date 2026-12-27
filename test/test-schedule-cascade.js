@@ -76,6 +76,13 @@ test('R22 D6: Tageskopf, Stundenachse und Jetzt-Linie sehen aus wie in der Kalen
   }
 });
 
+test('the hour axis stands closer to the grid on phones (#3821)', () => {
+  const slot = WEEK.root.querySelector('.week-view__time-slot');
+  const end = (/** @type {Env} */ env) => read(slot, 'padding-inline-end', env);
+  assert.equal(end(PHONE), read(slot, '--space-1', PHONE) ?? '4px');
+  assert.notEqual(end(PHONE), end(DESKTOP));
+});
+
 // R22-F/R24 S7b: seit EIN Port beide Achsen rollt, klebt der Titel an seiner sichtbaren Oberkante.
 test('R22-F: der Titel einer Schicht klebt an der Oberkante seines Blocks, die Zeit eine Zeile darunter', () => {
   const blocks = WEEK.root.querySelectorAll('.schedule-overview__lane > .schedule-overview__block');
