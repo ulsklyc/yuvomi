@@ -621,7 +621,7 @@
         "bulkSelect": "Pilih beberapa",
         "selectTaskNamed": "Pilih {{title}}",
         "bulkSelectedCount": "{{count}} dipilih",
-        "bulkMarkDone": "Selesai",
+        "bulkMarkDone": "Selesaikan",
         "bulkMarkOpen": "Terbuka",
         "bulkArchive": "Arsipkan",
         "bulkDelete": "Hapus",
@@ -1126,7 +1126,9 @@
         "ics": {
             "reset": "Kembalikan ke asli",
             "resetToast": "Perubahan diatur ulang.",
-            "resetPendingToast": "Diatur ulang. Teks asli kembali pada sinkronisasi berikutnya."
+            "resetPendingToast": "Diatur ulang. Teks asli kembali pada sinkronisasi berikutnya.",
+            "readOnlySource": "Dari kalender langganan yang hanya bisa dibaca. Perubahan di sini tetap di Yuvomi.",
+            "editedHere": "Acara ini telah diubah di Yuvomi."
         },
         "iconLabel": "Ikon",
         "iconSearchPlaceholder": "Cari ikon",
@@ -1398,6 +1400,8 @@
         "pinnedLabel": "Sematkan (muncul di dasbor)",
         "pinAction": "Sematkan",
         "unpinAction": "Lepas sematan",
+        "pinNamed": "Sematkan {{name}}",
+        "unpinNamed": "Lepas sematan {{name}}",
         "deleteLabel": "Hapus catatan",
         "deleteConfirm": "Benar-benar hapus catatan?",
         "createdToast": "Catatan dibuat",
@@ -5498,6 +5502,7 @@
             "logTitle": "Log konsumsi",
             "personsLabel": "Orang",
             "skip": "Lewati",
+            "overdue": "Terlambat",
             "takeNamed": "Minum {{name}}",
             "skipNamed": "Lewati {{name}}",
             "dueToday": {
@@ -6613,6 +6618,7 @@
         "bonusCredit": "Tambahkan",
         "bonusDebit": "Kurangi",
         "notEnoughPoints": "Poin tidak cukup untuk hadiah ini.",
+        "pointsToGo": "kurang {{points}}",
         "bonusPoints": "Poin"
     },
     "datepicker": {

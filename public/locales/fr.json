@@ -617,7 +617,7 @@
         "bulkDeleteLabel": "Supprimer {{count}} tâches",
         "bulkDeleteLabel_one": "Supprimer {{count}} tâche",
         "bulkDeleted": "Tâches supprimées.",
-        "bulkMarkDone": "Terminé",
+        "bulkMarkDone": "Terminer",
         "bulkMarkOpen": "Ouvert",
         "bulkSelect": "Sélection multiple",
         "bulkSelectedCount": "{{count}} sélectionnées",
@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "Réinitialiser",
             "resetToast": "Modifications annulées.",
-            "resetPendingToast": "Réinitialisé. Le texte d'origine reviendra à la prochaine synchronisation."
+            "resetPendingToast": "Réinitialisé. Le texte d'origine reviendra à la prochaine synchronisation.",
+            "readOnlySource": "Provient d’un calendrier abonné en lecture seule. Les modifications faites ici restent dans Yuvomi.",
+            "editedHere": "Cet événement a été modifié dans Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Rechercher une icône",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "Épingler (apparaît sur le tableau de bord)",
         "pinAction": "Épingler",
         "unpinAction": "Désépingler",
+        "pinNamed": "Épingler {{name}}",
+        "unpinNamed": "Désépingler {{name}}",
         "deleteLabel": "Supprimer la note",
         "deleteConfirm": "Supprimer cette note ?",
         "createdToast": "Note créée",
@@ -5498,6 +5502,7 @@
             "logTitle": "Journal des prises",
             "personsLabel": "Personne",
             "skip": "Ignorer",
+            "overdue": "En retard",
             "takeNamed": "Prendre {{name}}",
             "skipNamed": "Ignorer {{name}}",
             "dueToday": {
@@ -6613,6 +6618,7 @@
         "bonusCredit": "Créditer",
         "bonusDebit": "Déduire",
         "notEnoughPoints": "Pas assez de points pour cette récompense.",
+        "pointsToGo": "encore {{points}}",
         "bonusPoints": "Points"
     },
     "datepicker": {
