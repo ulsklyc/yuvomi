@@ -5,7 +5,7 @@
  * Fragen, beide hier beantwortet, damit der Viewer sie nicht nachbaut:
  *
  *  1. Kennt die Web Share API den Typ überhaupt? Ihre Liste teilbarer Dateien
- *     enthält KEINE Office-Formate: von den zehn Upload-Typen in
+ *     enthält KEINE Office-Formate: von den 13 Upload-Typen in
  *     server/routes/documents/items.ts (ALLOWED_MIME) sind sechs teilbar. Am
  *     03.09.2026 an MDN geprüft, nicht aus dem Gedächtnis - die Analogie
  *     "Download geht, also geht Teilen" hätte vier Typen unterschlagen.

@@ -49,6 +49,9 @@ export const ATTACHMENT_MIME = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
 ]);
 export const ICS_COLOR_RE   = /^#[0-9a-fA-F]{6}$/;
 export const VALID_EVENT_ICONS = new Set([
@@ -111,12 +114,13 @@ const NO_ATTACHMENT = Object.freeze({ mime: null, size: null, buffer: null });
  * geschrieben oder hochgeladen wird. Bis #2810 warf diese Funktion, und die
  * Routen antworteten 500. Leer oder kein Text ist kein Anhang und kein Fehler.
  * @param {unknown} dataUrl
+ * @param {unknown} [name] der Dateiname (`attachment_name`)
  * @returns {{ value: Attachment, error: null } | { value: null, error: string }}
  */
-export function parseAttachment(dataUrl) {
+export function parseAttachment(dataUrl, name) {
   const raw = typeof dataUrl === 'string' ? dataUrl.trim() : '';
   if (!raw) return { value: NO_ATTACHMENT, error: null };
-  const read = readDataUrlFile(raw, { allowed: ATTACHMENT_MIME, maxBytes: MAX_ATTACHMENT_BYTES });
+  const read = readDataUrlFile(raw, { allowed: ATTACHMENT_MIME, maxBytes: MAX_ATTACHMENT_BYTES, name });
   if (read.fault !== null) return { value: null, error: ATTACHMENT_REFUSALS[read.fault] };
   const { mime, size, buffer } = read.file;
   return { value: { mime, size, buffer }, error: null };

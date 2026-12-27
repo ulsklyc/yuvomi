@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Documents take OpenDocument files** (#3797). ODT, ODS and ODP from LibreOffice and others can be
+  uploaded, filed, shared and downloaded unchanged, also as a calendar attachment. There is no
+  preview. Templates and flat XML files are not accepted.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
