@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { askOverModal, isOwnModalOpen } from '/components/modal.js';
+import { askOverModal } from '/components/modal.js';
 import { missedDatesChoice, type MissedAnswer } from '/components/missed-dates-choice.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
@@ -51,7 +51,7 @@ export async function missedPaymentsChoice(form: FormPayments, existing: Subscri
     const list = await api.get('/budget/subscriptions');
     stored = (list.data.subscriptions as Subscription[]).find((row) => row.id === existing.id) ?? existing;
     // A question never goes over a dialog that was opened meanwhile.
-    if (!isOwnModalOpen(dialog)) return null;
+    if (!dialog.isOpen()) return null;
   }
   const count = missedPaymentsToBook(date, form.billing_cycle, form.cycle_interval, today, {
     lastDay: form.end_date,
