@@ -18,10 +18,11 @@ delete process.env.FIXER_API_KEY;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import Database from 'better-sqlite3-multiple-ciphers';
+import { createRequire } from 'node:module';
 import { createBudgetApp } from './budget-app.js';
 import { tempDir } from './tmp-dir.js';
 
+const Database = createRequire(import.meta.url)('better-sqlite3-multiple-ciphers');
 const dbmod = await import('../server/db.js');
 const { bookDueSubscriptions, _setRatesForTest } = await import('../server/routes/subscriptions.js');
 const { MIGRATIONS, migrate } = dbmod;
@@ -51,7 +52,7 @@ const address = /** @type {import('node:net').AddressInfo} */ (server.address())
 test.after(() => { server.close(); });
 
 /** @returns {Promise<{ status: number, body: any }>} */
-async function call(/** @type {string} */ method, /** @type {string} */ route, /** @type {unknown} */ body) {
+async function call(/** @type {string} */ method, /** @type {string} */ route, /** @type {unknown} */ body = undefined) {
   const res = await fetch(`http://127.0.0.1:${address.port}/api/v1/budget${route}`, {
     method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });

@@ -227,7 +227,7 @@ const SUBSCRIPTION_FIELDS = {
   reminder_enabled: { type: 'boolean' },
   auto_renew: { type: 'boolean', description: 'The server books every due date up to today (household time zone) as POST /renew does and moves the date on; days missed while it runs are caught up. Default false. A paused subscription is left alone. See `missed` for a date before today.' },
   missed: { type: ['string', 'null'], enum: [...MISSED_MODES, null], description: 'With `auto_renew`: what happens to payments due before today when the subscription starts to renew automatically (created, switched on, resumed) or gets another date. `skip` (also `null` or left out): nothing is booked for them, `next_payment_date` moves to the first due date from today. `book`: the date stays and the server books each of them at the current amount. Not stored.' },
-  enabled: { type: 'boolean', description: 'Active: it counts in the monthly cost, reminds and renews. Default true.' },
+  enabled: { type: 'boolean' },
   book_expense: { type: 'boolean', description: 'Its payments are entries of the budget. With `false` there is none, expected or booked: renewing only moves the date and counts the payment, and `missed` is read as `skip`. Switching it off removes the expected entry of the next payment, paid ones stay. Default true; left out of a PUT it keeps the stored value.' },
   category_id: ROW_ID_OR_NULL,
   payment_method_id: ROW_ID_OR_NULL,
