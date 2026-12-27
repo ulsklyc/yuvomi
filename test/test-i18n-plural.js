@@ -296,6 +296,11 @@ const PLURAL_EXCEPTIONS = {
   'schedule.freeDaysCount': 'PARENTHETICAL',
   // #1753: "Höchstwert: 3" - the highest bar of the completions chart.
   'tasks.statsMax': 'PARENTHETICAL',
+  // #1688: "In stock: 2" - label, colon, number; the label does not agree with the number.
+  'recipes.stockInStock': 'PARENTHETICAL',
+  'recipes.stockOutOfStock': 'PARENTHETICAL',
+  'recipes.stockUnknown': 'PARENTHETICAL',
+  'settings.appleRemovalRefused': 'PARENTHETICAL', // Neutral count after the label.
   'documents.paperless.tags.selection': 'PARENTHETICAL', // Neutral count after the label.
 
   // --- numerusneutrale Abkuerzung ----------------------------------------

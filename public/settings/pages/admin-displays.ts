@@ -89,8 +89,9 @@ function renderDevice(display: Display, device: DisplayDevice) {
   const action = !revoked
     ? rowActionHtml({
       icon: 'ban',
-      label: t('settings.displayRevokeDevice'),
-      attrs: { 'data-display-revoke': display.id, 'data-device': device.id },
+      // The tablet, not the device: only one device of a tablet is active, its label may repeat (#3699).
+      label: t('settings.displayRevokeNamed', { name: display.display_name }),
+      attrs: { 'data-display-revoke': display.id, 'data-device': device.id, 'data-name': display.display_name },
     })
     : rowMenuHtml({
       id: `display-device-menu-${display.id}-${device.id}`,
@@ -132,7 +133,11 @@ function renderDeviceSettings(display: Display) {
       ${settingRowTemplate({
         label: t('settings.screensaverIdleLabel'), labelFor: `${prefix}-idle`,
         control: html`<select class="form-input" id="${prefix}-idle" name="idle_seconds">${DISPLAY_IDLE_STEPS
-          .map((seconds) => html`<option value="${seconds}" ?selected=${seconds === settings.idle_seconds}>${formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' })}</option>`)}</select>`,
+          .map((seconds) => html`<option value="${seconds}" ?selected=${seconds === settings.idle_seconds}>${seconds ? formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' }) : t('settings.screensaverIdleNever')}</option>`)}</select>`,
+      })}
+      ${settingSwitchRowTemplate({
+        label: t('settings.screensaverNightOnlyLabel'), checked: settings.night_only,
+        attrs: { id: `${prefix}-night-only`, name: 'night_only' },
       })}
       ${settingSwitchRowTemplate({
         label: t('settings.screensaverClockLabel'), checked: settings.show_clock,
@@ -173,6 +178,7 @@ export function bindDisplayDeviceSettings(list: EventList, { onGone }: { onGone?
     const settings = normalizeDisplayDeviceSettings({
       night_from:Number(field('night_from').value), night_until:Number(field('night_until').value),
       idle_seconds:Number(field('idle_seconds').value), show_clock:field('show_clock').checked, cover_photo:field('cover_photo').checked,
+      night_only:field('night_only').checked,
     });
     const status = form.querySelector<HTMLElement>('[data-display-settings-status]')!;
     if (!settings) { status.textContent = t('common.invalidInput'); return; }
@@ -508,7 +514,7 @@ function bindEvents(container: HTMLElement) {
       // Die Frage nennt die HANDLUNG, das Detail die FOLGE - getrennt, weil ein
       // Titel beides nicht traegt und „widerrufen" allein nicht verraet, dass
       // das Tablett an der Wand danach leer ist.
-      const ok = await confirmModal(t('settings.displayRevokeConfirm'), {
+      const ok = await confirmModal(t('settings.displayRevokeConfirm', { name: revoke.dataset.name }), {
         danger: true,
         detail: t('settings.displayRevokeDetail'),
       });

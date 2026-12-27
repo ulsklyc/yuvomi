@@ -774,3 +774,27 @@ test('Ratenzeile: der Betrag steht in der Waehrung des Darlehens, geliehen als A
     assert.equal(row(20), '+100,00 $', 'verliehen: die Rate kommt zurueck, in Dollar');
   });
 });
+
+test('Uebersicht mobil (#1508): was die Kurzzeile aufklappt, blendet ein statt zu springen; am Desktop bewegt sich das Diagramm nicht', async () => {
+  await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
+    /** @type {string[]} */
+    const moved = [];
+    const names = new Map(['#budget-balance-details', '.budget-chart-section'].map((sel) => [page.container.querySelector(sel), sel]));
+    const stub = /** @type {any} */ (globalThis);
+    stub.__expandIn = (/** @type {any} */ el) => { moved.push(names.get(el) ?? 'etwas anderes'); };
+    const real = globalThis.getComputedStyle;
+    let folded = 'none';
+    globalThis.getComputedStyle = /** @type {any} */ (() => ({ opacity: '1', display: folded, getPropertyValue: () => '' }));
+    try {
+      await page.tap('#budget-balance-more');
+      assert.deepEqual(moved, ['#budget-balance-details']);
+      await page.tap('#budget-categories-more');
+      assert.deepEqual(moved, ['#budget-balance-details', '.budget-chart-section']);
+      await page.tap('#budget-balance-more');
+      await page.tap('#budget-categories-more');
+      folded = 'block';
+      await page.tap('#budget-categories-more');
+      assert.equal(moved.length, 2, 'Zuklappen und der schon sichtbare Abschnitt bewegen nichts');
+    } finally { globalThis.getComputedStyle = real; delete stub.__expandIn; }
+  });
+});

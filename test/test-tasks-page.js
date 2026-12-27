@@ -13,6 +13,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
 import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.ts';
@@ -711,6 +713,24 @@ test('Riegel: mit Leserecht erreicht keine schreibende Aktion den Handler - mit 
   }
 });
 
+test('"Edit" in the row menu opens the form, the title keeps opening the read view (#3736)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7 })] }, async (page) => {
+      const edit = await antippen(page, 'edit-task');
+      assert.deepEqual([page.opened.map((/** @type {any} */ o) => o.title), views.length], [['tasks.editTask'], 0]);
+      assert.equal(edit.opened, 1);
+      const read = await antippen(page, 'open-task');
+      assert.deepEqual([read.opened, views.length], [0, 1]);
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
 test('Riegel: Lesen bleibt mit Leserecht offen - die Aufgabe oeffnen, die Teilaufgaben aufklappen', async () => {
   const g = /** @type {any} */ (globalThis);
   const views = [];
@@ -814,4 +834,15 @@ test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, 
       assert.deepEqual(form.querySelectorAll('input[type="date"], input[type="time"]').length, 0);
     }
   });
+});
+
+test('#1503: die Sammelaktion heisst in jeder Sprache anders als der Zustand "Erledigt" und als das Beenden', () => {
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length >= 27, `Reichweite: ${files.length} Sprachen`);
+  for (const file of files) {
+    const { tasks } = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
+    assert.notEqual(tasks.bulkMarkDone, tasks.statusDone, `${file}: die Aktion nennt sich wie ihr Ergebnis`);
+    assert.notEqual(tasks.bulkMarkDone, tasks.bulkFinish, file);
+  }
 });

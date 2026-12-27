@@ -92,7 +92,7 @@ export function todayInHouseholdZone() {
  */
 export function taskListWhere(reader: TaskReader, query: any) {
   const { status, priority, assigned_to, category, tag, include_future, archived } = query;
-  let sql = taskScopeWhere('t', { includeFuture: !!include_future });
+  let sql = taskScopeWhere('t', { includeFuture: !!include_future, indexParent: false });
   const params = [];
 
   // DER TAGESSCHLÜSSEL MUSS ALS ERSTER PARAMETER STEHEN: das Scope-Fragment
