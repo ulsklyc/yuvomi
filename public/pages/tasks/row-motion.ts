@@ -46,11 +46,10 @@ export async function reloadWithRowMotion(container: HTMLElement | null, taskId:
     if (taskState.orderEpoch !== orderEpoch) return;
     const group = row.closest('.task-group');
     const lastInGroup = group && group.querySelectorAll('.swipe-row').length === 1;
-    const target = lastInGroup ? group : row;
     previewGroupCounts(container);
-    await collapseOut(target);
+    await collapseOut(lastInGroup ? group : row);
     if (taskState.orderEpoch !== orderEpoch) {
-      target.remove();
+      (lastInGroup ? group : row).remove();
       return;
     }
     if (patchRowRemoval(container, taskId)) return;
