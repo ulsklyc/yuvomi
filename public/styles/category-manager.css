@@ -48,13 +48,13 @@
 }
 
 /* ── DIE MARKE EINER KATEGORIE ──
+ *
  * Sie ist die VORSCHAU, nicht nur ein Knopf: Ton und Glyph stehen hier genau
  * so, wie die Kategorie danach in der Liste erscheint. Ohne kuratierten Ton
  * bleibt sie neutral - auch das ist die Vorschau (Vollton-Regel, DESIGN.md).
  * Die Fuellung kommt aus `.vivid-mark` (layout.css), sobald ein Ton gesetzt
- * ist; deshalb steht der neutrale Grund hier hinter `:not(.vivid-mark)` -
- * layout.css laedt frueher, und bei gleicher Spezifitaet gewinnt sonst diese
- * Datei. */
+ * ist; deshalb steht der neutrale Grund hinter `:not(.vivid-mark)` - layout.css
+ * laedt vor dieser Datei, und bei gleicher Spezifitaet gewinnt sonst diese. */
 .cat-row__mark {
   display: grid;
   place-items: center;
