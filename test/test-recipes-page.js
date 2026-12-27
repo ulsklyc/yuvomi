@@ -667,6 +667,77 @@ test('#1688: a stock read that answers after the page was left changes nothing',
   });
 });
 
+/** A take that empties the oats and an undo that brings them back; `read` may hold an answer of GET /recipes back. */
+function takeAndUndo(/** @type {(answer: any, reads: number) => any} */ read = (answer) => answer) {
+  const after = cookRecipes();
+  after[0] = recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'out_of_stock')], cookability: reading('missing', 0, 1, 0) });
+  let [out, reads] = [false, 0];
+  /** @type {Array<() => unknown>} */
+  const undos = [];
+  const answers = {
+    '/recipes': () => read({ data: structuredClone(out ? after : cookRecipes()) }, reads += 1),
+    'POST /recipes/1/take-from-pantry': () => {
+      out = true;
+      return { data: { taken: [], skipped: [], changes: [{ pantry_item_id: 1, quantity_taken: 1 }] } };
+    },
+    'POST /pantry/take/undo': () => { out = false; return { data: {} }; },
+  };
+  const yuvomi = { showToast: (/** @type {string} */ _m, /** @type {string} */ _t, /** @type {number} */ _d, /** @type {any} */ undo) => { if (undo) undos.push(undo); return true; } };
+  return { answers, yuvomi, undos };
+}
+
+test('#3816: the open sheet on a phone shows the new stock after a take, and after its undo', async () => {
+  const { answers, yuvomi, undos } = takeAndUndo();
+  await withRecipes({ answers, yuvomi, split: false }, async ({ doc, tap, sheets }) => {
+    await tap('.recipe-row-item[data-id="1"] .recipe-row__toggle');
+    const sheet = sheets[0].sections[0].node;
+    doc.body.append(sheet);
+    const stock = () => at(sheet, '.recipe-detail__cookability').textContent;
+    const before = stock();
+    await tap('[data-action="take-from-pantry"]', sheet);
+    await settle();
+    assert.equal(stock(), 'recipes.stockOutOfStock{"count":1}');
+    await undos[0]();
+    await settle();
+    assert.equal(stock(), before);
+  });
+});
+
+test('#3816: a slow answer from before the undo does not overwrite the newer one', async () => {
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  const { answers, yuvomi, undos } = takeAndUndo((answer, reads) => (reads === 2 ? gate.then(() => answer) : answer));
+  await withRecipes({ answers, yuvomi }, async ({ container, pane, tap }) => {
+    await tap('[data-action="take-from-pantry"]', pane());
+    await undos[0]();
+    await settle();
+    release();
+    await settle();
+    assert.equal(stockLine(container, 1), 'recipes.cookableReady');
+  });
+});
+
+test('#3816: undo refreshes the recipes page that is shown when it is pressed', async () => {
+  const { answers, yuvomi, undos } = takeAndUndo();
+  const { render } = await import('../public/pages/recipes/index.ts');
+  await withRecipes({ answers, yuvomi }, async ({ container, doc, pane, tap }) => {
+    await tap('[data-action="take-from-pantry"]', pane());
+    await settle();
+    // Another kitchen tab and back: the page is mounted anew, the message still stands.
+    container.remove();
+    const again = /** @type {any} */ (doc.createElement('div'));
+    at(doc, '#main-content').append(again);
+    const controller = new AbortController();
+    await render(again, { signal: controller.signal });
+    await settle();
+    assert.equal(stockLine(again, 1), 'recipes.stockOutOfStock{"count":1}', 'precondition: the new page read the stock after the take');
+    await undos[0]();
+    await settle();
+    assert.equal(stockLine(again, 1), 'recipes.cookableReady');
+    controller.abort();
+  });
+});
+
 // ── Die Harness selbst ──────────────────────────────────────────────────────
 
 test('Harness: ein Pfad ohne Antwort laesst den Fall scheitern, auch wenn die Seite den Fehler faengt', async () => {
