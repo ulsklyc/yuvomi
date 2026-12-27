@@ -125,6 +125,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the group whose dialog you opened, even if a delayed search selects another group.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
   use, although nothing was left to see, so the category could never be removed.
+- **Actions on a detail row stay together when they wrap** (#3947). On an event's location row,
+  "Open in Maps" and "Copy address" now move as one group and stay aligned at the end of the row
+  whether they share a line or stack on narrow screens and longer translations.
 - **School holidays no longer mix all regions of a country** (#3575). Without a chosen region, the
   breaks of every region ran together into one long bar. Now only holidays that apply nationwide
   appear, and Settings asks for the region. **Households without a region lose the bars they
