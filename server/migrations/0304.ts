@@ -1,14 +1,22 @@
 export default {
     version: 304,
-    description: 'subscriptions: active and booked as an expense are two choices (#3788)',
-    // 1 for every existing row: paused and completed ones book as before once they run again.
+    description: 'calendar: people and a visibility for new events per own calendar (#3793)',
     up: `
-    ALTER TABLE budget_subscriptions ADD COLUMN book_expense INTEGER NOT NULL DEFAULT 1 CHECK (book_expense IN (0, 1));
-    -- Due dates counted while nothing was booked: they have no entry and are never counted twice.
-    CREATE TABLE IF NOT EXISTS subscription_unbooked_payments (
-      subscription_id INTEGER NOT NULL REFERENCES budget_subscriptions(id) ON DELETE CASCADE,
-      due_date TEXT NOT NULL,
-      PRIMARY KEY (subscription_id, due_date)
-    );
-`,
+      -- VORGABEN JE EIGENEM KALENDER (#3793): "Eltern" bringt seine Personen und
+      -- "Nur Zugewiesene" mit, sobald jemand dort einen Termin anlegt. Sie fuellen
+      -- das Formular vor; an einem bestehenden Termin aendern sie nichts.
+      --
+      -- 'all' ist zugleich "keine Vorgabe": so startet ein neuer Termin ohnehin.
+      ALTER TABLE local_calendars ADD COLUMN default_visibility TEXT NOT NULL DEFAULT 'all'
+        CHECK (default_visibility IN ('all', 'assignees', 'private'));
+
+      -- Dieselbe Form wie die drei Tabellen aus Migration 265.
+      CREATE TABLE local_calendar_assignees (
+        calendar_id INTEGER NOT NULL REFERENCES local_calendars(id) ON DELETE CASCADE,
+        user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        position    INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (calendar_id, user_id)
+      );
+      CREATE INDEX idx_local_calendar_assignees_user ON local_calendar_assignees(user_id);
+    `,
   };
