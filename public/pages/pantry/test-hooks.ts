@@ -13,7 +13,7 @@ import { elementsOf } from '/utils/lit-draw.ts';
 import { rowOptions, rowEl } from './views/row.ts';
 import { productMarkup, emptyProductMarkup, shoppingEntry, toggleProduct, refreshProductTotals, refreshRowQuantity } from './views/product.ts';
 import { adjustQuantity } from './quantity.ts';
-import { replayParkedSteps } from './stock.ts';
+import { dropLateLooks, replayParkedSteps } from './stock.ts';
 import { stockAfterBooking, PAGE_INSTANCE } from './outbox.ts';
 import { removeItem, removeProduct, deleteProduct } from './delete.ts';
 import { openProductModal, saveProduct, mergeProducts, openMergeModal } from './dialogs/product.ts';
@@ -49,7 +49,7 @@ const testDoor = {
   // Aufraeumen am ANFANG: `_pantryLoadSeq` waechst global weiter, und eine
   // Bestaetigung aus einem frueheren Fall schuetzt sonst den Artikel des
   // naechsten vor seiner eigenen Auffrischung.
-  resetLoadOrderForTest: () => { pantryMod._pantryAppliedLoad = 0; settledAt.clear(); unknownStock.clear(); },
+  resetLoadOrderForTest: () => { pantryMod._pantryAppliedLoad = 0; settledAt.clear(); unknownStock.clear(); dropLateLooks(); },
   // #1265 P4: der Warenkorb der Zeile und sein Handler schreiben in den
   // Einkauf - gemessen am echten Knoten und als Programm
   // (test-shopping-readonly-ui.js).

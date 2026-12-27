@@ -134,6 +134,7 @@ export interface PantryModuleState {
   _container: HTMLElement | null;
   _search: PantrySearchHandle | null;
   QUANTITY_DEBOUNCE_MS_OVERRIDE: number | null;
+  LATE_LANDING_MS_OVERRIDE: number | null;
   _quantitySeq: number;
   _pantryLoadSeq: number;
   _pantryAppliedLoad: number;
