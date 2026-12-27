@@ -13,12 +13,21 @@ import { withIntent, quantityText, expiryBadge, stockBadge } from './format.ts';
 import type { PantryHold, PantryItem, PantryProduct, PantryBadge, PantryProductEntry, PantryProductSection, PantryStock } from './types.ts';
 
 /**
+ * The batches the page shows, with the intent of a step still in its debounce
+ * window. One in its undo window stays in `state.items` until the delete
+ * commits, but for the person it is gone: every list and count reads from here,
+ * so a redraw in the window does not bring it back (#3853).
+ */
+export function presentItems(): PantryItem[] {
+  return state.items.filter((i) => !pendingDeletes.has(i.id)).map(withIntent);
+}
+
+/**
  * The stock of every product as the rows show it: with the intent of a step
  * still in its debounce window, and without a batch in its undo window.
  */
 export function productStock(): Map<string, PantryStock> {
-  const shown = state.items.filter((i) => !pendingDeletes.has(i.id)).map(withIntent);
-  return pantryProductStock(shown, state.products) as Map<string, PantryStock>;
+  return pantryProductStock(presentItems(), state.products) as Map<string, PantryStock>;
 }
 
 // --------------------------------------------------------
@@ -56,8 +65,7 @@ function activeSearch(): PantrySearch | null {
     || Boolean(batch.location_name && name(locationLabel(batch.location_name)));
   const typed: PantrySearch = { name, item, score: () => 0, similar: false };
   if ([...q].length < FUZZY_MIN_CHARS) return typed;
-  const found = state.items.some((batch) => !pendingDeletes.has(batch.id)
-      && !(batch.product_id != null && pendingProductDeletes.has(batch.product_id)) && item(batch))
+  const found = presentItems().some((batch) => !(batch.product_id != null && pendingProductDeletes.has(batch.product_id)) && item(batch))
     || state.products.some((product) => !pendingProductDeletes.has(product.id) && name(product.name));
   if (found) return typed;
   const fuzzy = (value: string | null | undefined) => isCloseMatch(q, value);
@@ -85,7 +93,7 @@ export function visibleItems(): PantryItem[] {
   // Gefiltert wird nach dem, was die Zeile ZEIGT - sonst faellt ein Artikel aus
   // „Fast leer", waehrend die Zeile ihn noch dort zeigt.
   const stock = state.filter === 'low' ? productStock() : null;
-  return state.items.map(withIntent).filter((item) => {
+  return presentItems().filter((item) => {
     // A product deleted with its batches is gone in its undo window (#1448, step 5).
     if (item.product_id != null && pendingProductDeletes.has(item.product_id)) return false;
     // A place chip (#1448) asks "what is in the freezer?": the batches there.
@@ -122,13 +130,13 @@ export function productKeyOf(item: PantryItem): string {
   return item.product_id != null ? `p${item.product_id}` : `b${item.id}`;
 }
 
-/** Every batch of the household per product, as the rows show them (with intent). */
+/** Every batch of the household per product, as the rows show them. */
 export function batchesByProduct(): Map<string, PantryItem[]> {
   const byProduct = new Map<string, PantryItem[]>();
-  for (const item of state.items) {
+  for (const item of presentItems()) {
     const key = productKeyOf(item);
     if (!byProduct.has(key)) byProduct.set(key, []);
-    byProduct.get(key)!.push(withIntent(item));
+    byProduct.get(key)!.push(item);
   }
   return byProduct;
 }
@@ -229,7 +237,7 @@ export function productSections(matching: PantryItem[]): PantryProductSection[] 
  */
 export function lowProducts(hold: PantryHold | null = null): PantryProductEntry[] {
   const search = activeSearch();
-  const matching = state.items.map(withIntent).filter((item) => !search || search.item(item));
+  const matching = presentItems().filter((item) => !search || search.item(item));
   const nameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
   // A low product has a minimum above 0 (out wins at 0), so the share is defined.
   const share = (p: PantryProductEntry) => (p.stock.out ? 0 : p.stock.total / Number(p.stock.min));
