@@ -1105,7 +1105,7 @@ const ausgabe = {
 test('Ausgabe: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Handlung', () => {
   const vorher = { ...split.state };
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
     budgetCategories: [{ key: 'essen_x', name: 'Essen' }, { key: 'urlaub_x', name: 'Urlaub' }],
     groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
   });
@@ -1155,7 +1155,7 @@ test('Belege ohne Dokumentenrecht: keine Zeile, kein Hinweis, kein Link ins Leer
   const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const vorher = { ...split.state };
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
     groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
   });
   try {
@@ -1259,7 +1259,7 @@ test('das Paar dazu: mit Schreibrecht oeffnen dieselben drei Einstiege den Edito
   const vorherBudget = budget.state.month;
   const vorherSplit = { ...split.state };
   budget.state.month = '2026-06';
-  Object.assign(split.state, { activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR'] } });
+  Object.assign(split.state, { activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR'] } });
   try {
     for (const [wer, oeffnen] of [
       ['Buchung', () => budget.openBudgetModal({ mode: 'edit', entry: buchung({ attachments: [] }) })],
@@ -1398,7 +1398,7 @@ test('Gruppenkopf bei `budget: read`: Waehrung, Standardaufteilung und Mitgliede
     { source: 'user', user_id: 3, display_name: 'Emma', in_group: true, group_role: 'guest' },
   ];
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [gruppe()], groupMembers: mitglieder, user: null,
+    activeGroupId: 2, activityGroupId: 2, groups: [gruppe()], groupMembers: mitglieder, user: null,
     meta: { currencies: ['EUR', 'USD'], group_types: ['trip', 'household'], default_currency: 'EUR' },
   });
   globalThis.__apiStub = { get: async () => ({ data: kandidaten }) };
