@@ -12,7 +12,8 @@ import { test } from 'node:test';
 globalThis.window = /** @type {any} */ ({ matchMedia: () => ({ matches: false }) });
 
 const { __test: cal } = await import('../public/pages/calendar/index.ts');
-const { alignPeriodGhost } = await import('../public/pages/calendar/views/period-swipe.ts');
+const { alignPeriodGhost, stepFromSwipe } = await import('../public/pages/calendar/views/period-swipe.ts');
+const { calHooks } = await import('../public/pages/calendar/state.ts');
 
 /** The seven days a range covers, as the calendar itself steps them. */
 const range = (/** @type {string} */ cursor, /** @type {number} */ weekStart) => {
@@ -272,4 +273,31 @@ test('a swiped-in week stands as far down as the old one: here the panel is the 
   cal.state.view = 'blocks';
   try { alignPeriodGhost(ghost, live); } finally { cal.state.view = before; }
   assert.equal(ghost.scrollTop, 120);
+});
+
+test('the week drawn after the swipe keeps the place of the one under the finger (#3886)', async () => {
+  const port = (/** @type {number} */ scrollTop, /** @type {number} */ top) => ({
+    scrollTop, matches: (/** @type {string} */ s) => s === '.page-scrollport', querySelector: () => null, getBoundingClientRect: () => ({ top }),
+  });
+  const ghost = port(120, 90);
+  const drawn = port(0, 100);
+  let swapped = false;
+  const body = /** @type {any} */ ({
+    querySelector: (/** @type {string} */ sel) => {
+      if (sel.startsWith('.period-swipe-ghost')) return swapped || sel.includes(' .page-scrollport') ? null : ghost;
+      return drawn;
+    },
+  });
+  const saved = { ...cal.state };
+  const { renderView } = calHooks;
+  calHooks.renderView = () => { swapped = true; };
+  try {
+    Object.assign(cal.state, WEEK);
+    await stepFromSwipe(body, 1);
+  } finally {
+    calHooks.renderView = renderView;
+    Object.assign(cal.state, saved);
+  }
+  assert.equal(swapped, true, 'the next week was drawn');
+  assert.equal(drawn.scrollTop, 130, 'the same hour stands at the same height');
 });
