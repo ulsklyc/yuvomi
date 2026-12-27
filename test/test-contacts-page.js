@@ -455,3 +455,41 @@ test('vCard-Import: ohne Wahl ist der Knopf bedienbar und sagt am Dialog, was fe
     assert.ok(!asked.some((a) => a.startsWith('POST')), 'nichts angelegt');
   });
 });
+
+test('a new category icon is drawn on the chips without a reload (#1991)', async () => {
+  const categories = CATEGORIES.map((c) => ({ ...c }));
+  await withContacts({ categories }, async ({ container }) => {
+    const { state } = await import('../public/pages/contacts/state.ts');
+    const { renderCategoryFilters } = await import('../public/pages/contacts/views/filters.ts');
+    const chip = () => at(container, '#contacts-filters [data-cat="doctor"]').innerHTML;
+    assert.match(chip(), /stethoscope/);
+    state.categories = categories.map((c) => (c.key === 'doctor' ? { ...c, icon: 'bike' } : c));
+    renderCategoryFilters();
+    assert.match(chip(), /bike/);
+  });
+});
+
+test('the contact in the pane draws the new category icon once the manager reports a change (#1991)', async () => {
+  const answers = { '/contacts/categories': { data: CATEGORIES.map((c) => (c.key === 'doctor' ? { ...c, icon: 'bike' } : c)) } };
+  await withContacts({ answers }, async ({ opened, sheets, tap }) => {
+    await tap('.contact-item[data-id="42"] [data-open]');
+    const { openContactCategoryManager } = await import('../public/pages/contacts/dialogs/category-manager.ts');
+    openContactCategoryManager();
+    /** @type {() => Promise<void>} */
+    let changed = async () => {};
+    const manager = { addEventListener: (/** @type {string} */ _n, /** @type {() => Promise<void>} */ fn) => { changed = fn; }, configure: () => {} };
+    opened.at(-1).onSave({ querySelector: () => manager });
+    const before = sheets.length;
+    await changed();
+    await settle(20);
+    assert.equal(sheets.length, before + 1, 'the pane is drawn again');
+    assert.equal(sheets.at(-1).sections.flatMap((/** @type {any} */ s) => s?.rows ?? [s]).find((/** @type {any} */ row) => row?.label === 'contacts.categoryLabel')?.icon, 'bike');
+  });
+});
+
+test('the filter sheet chips carry each category icon (#1991)', async () => {
+  await withContacts({ contacts: fiveContacts(), categories: FIVE_CATEGORIES.map((c) => ({ ...c, icon: c.key === 'school' ? 'bike' : 'tag' })) }, async ({ opened, tap }) => {
+    await tap('#contacts-category-filter');
+    assert.match(opened.at(-1).content, /data-lucide="bike"/);
+  });
+});

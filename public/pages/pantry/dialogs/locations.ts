@@ -60,6 +60,7 @@ export async function openLocationManager() {
       // PATCH /reorder).
       manager.configure({
         basePath: '/pantry/locations',
+        iconFallback: 'package',
         labelResolver: (loc: PantryLocation) => locationLabel(loc.name),
         titleKey: 'pantry.manageLocations',
         hintKey: 'pantry.manageLocationsHint',

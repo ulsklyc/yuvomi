@@ -125,6 +125,7 @@ export async function openCategoryManager() {
       manager.addEventListener('category-manager-changed', onChanged);
       manager.configure({
         basePath: '/inventory/categories',
+        iconFallback: 'package',
         groups: [{ key: '', labelKey: '', addLabelKey: 'inventory.addCategory' }],
         labelResolver: categoryLabel,
         titleKey: 'inventory.manageCategories',

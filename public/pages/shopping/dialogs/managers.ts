@@ -176,6 +176,7 @@ export async function openCategoryManager(container: HTMLElement, { fromDeepLink
       manager.addEventListener('category-manager-changed', onCategoriesChanged);
       manager.configure({
         basePath: '/shopping/categories',
+        iconFallback: 'tag',
         // Die Reihenfolge als Zahlen (#2810), wie Vorrat und Inventar.
         numericKeys: true,
         labelResolver: (item: ShoppingItem) => categoryLabel(item.name),

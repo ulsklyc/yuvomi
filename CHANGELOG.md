@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **You can choose the icon of a category** (#1991). In the managers for shopping, contact and
+  inventory categories and for pantry storage places, the icon of a row is now a button that opens
+  the icon search, also when you add a new one (contacts: under the colour mark). Built-in entries
+  can be changed too, and keep their translated name. Pantry chips and details and the contact
+  category filter and details show the chosen icon. The API takes `icon` on these routes and now
+  refuses a name that is not lowercase letters, digits and hyphens (at most 48 characters).
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
