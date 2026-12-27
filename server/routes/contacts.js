@@ -9,8 +9,12 @@ import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, oneOf, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from '../api/formats.ts';
 import { uniqueKey } from '../utils/category-slug.js';
+import { contactNamer } from '../services/contact-names.ts';
 import { composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.ts';
-import { CONTACT_PHONE_MAX_LENGTH } from '../../public/shared/contact-limits.ts';
+import {
+  CONTACT_PHONE_MAX_LENGTH, CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_PATTERN, CONTACT_FIELD_MAX_LENGTH,
+  CONTACT_LIST_MAX_ENTRIES, CONTACT_LABEL_MAX_LENGTH,
+} from '../../public/shared/contact-limits.ts';
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
 import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch, followContactBirthday } from '../services/birthdays.js';
 import { mayReadModule } from '../authorize/index.ts';
@@ -22,6 +26,7 @@ import {
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
 } from '../services/contact-identity.js';
 import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../services/contacts-fields.js';
+import { endResetLinksOnNewAddress } from '../services/password-reset.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -296,12 +301,12 @@ function loadMultiValueFields(contactId) {
  * ohne gueltige Form haben je einen eigenen Satz, weil der Nutzer daran
  * etwas aendern kann.
  */
-const MV_MAX_ENTRIES = 20;
-const MV_MAX_LABEL = 50;
+const MV_MAX_ENTRIES = CONTACT_LIST_MAX_ENTRIES;
+const MV_MAX_LABEL = CONTACT_LABEL_MAX_LENGTH;
 // Dieselbe Grenze wie das Einzelfeld `phone`: das Formular schickt die erste
 // Nummer in beiden, und zwei Grenzen nannten nacheinander zwei Zahlen.
 const MV_MAX_PHONE = CONTACT_PHONE_MAX_LENGTH;
-const MV_MAX_EMAIL = 255;
+const MV_MAX_EMAIL = CONTACT_EMAIL_MAX_LENGTH;
 const MV_MAX_ADDRESS_PART = 255;
 
 /** Eine Absage eines Mehrfachfelds mit ihrem Fall (`params.limit` nur, wo der Satz eine Grenze nennt). */
@@ -360,7 +365,7 @@ function validateEmails(emails) {
     if (e.value.length > MV_MAX_EMAIL) {
       return refuse('Email value invalid or too long', { reason: 'contacts_email_too_long', params: { limit: MV_MAX_EMAIL } });
     }
-    if (!/^.+@.+$/.test(e.value)) {
+    if (!CONTACT_EMAIL_PATTERN.test(e.value)) {
       return refuse('Email value must be a valid email address', { reason: 'contacts_email_invalid' });
     }
     if (e.isPrimary !== undefined && typeof e.isPrimary !== 'boolean') {
@@ -636,8 +641,9 @@ router.get('/', validateRequest(), (req, res) => {
   // `category` sonst mehrdeutig.
   sql += ' ORDER BY contacts.category ASC, COALESCE(NULLIF(contacts.last_name, \'\'), contacts.name) COLLATE NOCASE ASC, contacts.name COLLATE NOCASE ASC';
 
+  const names = contactNamer(db.get());
   const contacts = db.get().prepare(sql).all(...params)
-    .map((c) => withBirthdayLink(req, withoutPhoto(c)));
+    .map((c) => ({ ...withBirthdayLink(req, withoutPhoto(c)), display_name: names.shown(c) }));
   res.json({ data: contacts });
 });
 
@@ -657,10 +663,10 @@ router.get('/', validateRequest(), (req, res) => {
 function prepareContact(body) {
   // Strukturierte Namensteile haben Vorrang vor einem mitgesendeten `name` (#535).
   const nameParts = readNameParts(body);
-  const vName    = limitedStr(nameParts.displayName ?? body.name, 'name', MAX_TITLE, { reason: 'contacts_name_too_long' }, true);
+  const vName    = limitedStr(nameParts.displayName ?? body.name, 'name', CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_name_too_long' }, true);
   const vCat     = oneOf(body.category || FALLBACK_CATEGORY, validContactCategoryKeys(), 'category');
   const vPhone   = limitedStr(body.phone,   'phone',   CONTACT_PHONE_MAX_LENGTH, { reason: 'contacts_phone_too_long' });
-  const vEmail   = limitedStr(body.email,   'email',   MAX_TITLE, { reason: 'contacts_email_too_long' });
+  const vEmail   = limitedStr(body.email,   'email',   CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_email_too_long' });
   const vAddress = limitedStr(body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' });
   const vNotes   = limitedStr(body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' });
   // Geburtstag (ISO YYYY-MM-DD, optional) - u. a. aus vCard-BDAY beim Import.
@@ -782,6 +788,8 @@ function readContact(req, contactId) {
   if (!contact) return undefined;
   return {
     ...withBirthdaySuggestion(req, withBirthdayLink(req, withoutPhoto(contact))),
+    // The name as the household wants it shown (#3791); `name` stays the stored one.
+    display_name: contactNamer(db.get()).shown(contact),
     ...loadMultiValueFields(contactId)
   };
 }
@@ -844,11 +852,11 @@ router.put('/:id', validateRequest(), (req, res) => {
 
   const checks = [];
   if (nameParts.provided)              checks.push(...namePartChecks(nameParts.parts));
-  if (req.body.name     !== undefined) checks.push(limitedStr(req.body.name, 'name', MAX_TITLE, { reason: 'contacts_name_too_long' }));
+  if (req.body.name     !== undefined) checks.push(limitedStr(req.body.name, 'name', CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_name_too_long' }));
   const vCat = req.body.category !== undefined ? oneOf(req.body.category, validContactCategoryKeys(), 'category') : null;
   if (vCat) checks.push(vCat);
   if (req.body.phone    !== undefined) checks.push(limitedStr(req.body.phone,   'phone',   CONTACT_PHONE_MAX_LENGTH, { reason: 'contacts_phone_too_long' }));
-  if (req.body.email    !== undefined) checks.push(limitedStr(req.body.email,   'email',   MAX_TITLE, { reason: 'contacts_email_too_long' }));
+  if (req.body.email    !== undefined) checks.push(limitedStr(req.body.email,   'email',   CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_email_too_long' }));
   if (req.body.address  !== undefined) checks.push(limitedStr(req.body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' }));
   if (req.body.notes    !== undefined) checks.push(limitedStr(req.body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' }));
   const vPhoto = validateContactPhoto(req.body.photo);
@@ -944,6 +952,10 @@ router.put('/:id', validateRequest(), (req, res) => {
     // darunter: nur ein mitgeschicktes Feld darf die Spalte anfassen.
     if (vPhoto.value !== undefined) {
       db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(vPhoto.value, id);
+    }
+
+    if (contact.family_user_id && req.body.email !== undefined) {
+      endResetLinksOnNewAddress(db.get(), contact.family_user_id, contact.email, req.body.email);
     }
 
     // Update scalar fields

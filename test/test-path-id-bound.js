@@ -170,7 +170,7 @@ const WITHOUT_INTEGER_PATH_ID = [
   'document-storage-google-drive.js',
   'dashboard.js', 'calendar/read.js', 'calendar/feed.js', 'calendar/sync-targets.js',
   'calendar/google.js', 'calendar/apple.js',
-  'preferences.js', 'push.js',
+  'push.js',
 ];
 
 const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));

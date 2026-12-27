@@ -9,7 +9,13 @@ process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
 import { DatabaseSync } from 'node:sqlite';
 import { register } from 'node:module';
+import { mock } from 'node:test';
 import * as nodeAssert from 'node:assert/strict';
+
+// Keep the whole suite on one fixed instant so seeding and later "today" reads
+// never straddle midnight UTC mid-run (#3733).
+const SUITE_NOW = Date.now();
+mock.timers.enable({ apis: ['Date'], now: SUITE_NOW });
 import { openSchemaDb } from './helpers/schema-db.js';
 import { addLocalDays, toLocalDateKey } from '../public/shared/date.ts';
 import { eachRule } from './css-rules.js';
@@ -4356,6 +4362,33 @@ test('Kennzahlreihe wiederholt nicht, was ein sichtbares Widget schon sagt', asy
     'und der Nachrueckende ist einer, der vorher nicht dran war');
 });
 
+// #3703: der Zyklus-Slice fragt mit der eigenen user_id, sonst liefert die
+// Route auch Perioden, die ein anderes Mitglied mit visibility: family
+// geteilt hat - ist eine geteilte neuer als die eigene, zaehlt die Kachel von
+// ihr statt von der eigenen (wie #3501 in Health). Beide Faelle in EINEM
+// test(), nacheinander statt nebenlaeufig - zwei withStage({ globals:
+// { __apiStub } }) gleichzeitig ueberschreiben sich sonst gegenseitig.
+test('#3703: ensureCycleSlice fragt /health/cycle/periods mit der eigenen user_id, oder gar nicht ohne sie', async () => {
+  /** @type {string[]} */
+  let asked = [];
+  const __apiStub = { get: async (/** @type {string} */ path) => { asked.push(path); return { data: [] }; } };
+  await withStage({ ...OVERVIEW_STAGE, globals: { __apiStub } }, async () => {
+    const { ses } = await overviewSession({ steps: ['slices'], user: { id: 7, role: 'member', display_name: 'Lea' } });
+    await ses.ensureCycleSlice();
+    const periodsCall = asked.find((path) => path.startsWith('/health/cycle/periods'));
+    nodeAssert.equal(periodsCall, '/health/cycle/periods?user_id=7');
+    nodeAssert.deepEqual(ses.data.cycle, { periods: [], settings: [] });
+  });
+
+  asked = [];
+  await withStage({ ...OVERVIEW_STAGE, globals: { __apiStub } }, async () => {
+    const { ses } = await overviewSession({ steps: ['slices'], user: null });
+    await ses.ensureCycleSlice();
+    nodeAssert.deepEqual(asked, [], 'ohne bekannte eigene Id wird nichts gefragt');
+    nodeAssert.equal(ses.data.cycle, null);
+  });
+});
+
 // --------------------------------------------------------
 // Schedule-Widget: Verdrahtung (Schedule v2)
 // ANLASS: der Zyklus-Slice hat zwei Stellen, an denen `data` bei einem
@@ -5913,6 +5946,11 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
     const [click] = shell.listeners.get('click') ?? [];
     const [keydown] = grid.listeners.get('keydown') ?? [];
     nodeAssert.ok(click && keydown && sortable, 'Reichweite: Leisten, Tastatur und Ziehen sind verdrahtet');
+    // Gezogen wird die Kachel, und nur an ihrem Griff (DW-P2-3); kein natives Drag-and-Drop daneben.
+    const tile = (await import('./fake-dom.js')).parseHtml(markupOf(__test.renderWidgetWrapper(cfg[3], (await import('lit-html')).html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 }))).children[0];
+    nodeAssert.ok(tile.matches(sortable.draggable), 'die Kachel ist ziehbar');
+    nodeAssert.deepEqual(tile.querySelectorAll('*').filter((/** @type {any} */ el) => el.matches(sortable.handle)).map((/** @type {any} */ el) => el.hasAttribute('data-widget-drag-handle')), [true], 'am Griff, nicht an der ganzen Kachel');
+    nodeAssert.deepEqual([...grid.listeners.keys(), ...shell.listeners.keys()].filter((/** @type {string} */ type) => /^(drag|drop$|touch)/.test(type)), [], 'kein zweiter Drag');
     const wrapper = (/** @type {string} */ id) => grid.children.find((/** @type {any} */ el) => el.dataset.widgetId === id);
     /** @param {Record<string, string>} attrs @param {{ menu?: boolean }} [where] */
     const button = (attrs, { menu = false } = {}) => {
@@ -6521,7 +6559,6 @@ test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus 
 const beforeRouteDay = pendingTests.slice();
 test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async () => {
   await Promise.allSettled(beforeRouteDay);
-  const { mock } = await import('node:test');
   const { get } = await import('../server/db.js');
   const { createCalendarApp } = await import('./calendar-app.js');
   const routeDb = get();
@@ -6551,14 +6588,14 @@ test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async
       { zone: 'America/Los_Angeles', at: '2026-04-01T03:00:00Z', day: '31. Maerz', month: '2026-03' },
     ]) {
       setZone(zone);
-      mock.timers.enable({ apis: ['Date'], now: new Date(at) });
+      mock.timers.setTime(new Date(at).getTime());
       try {
         const body = await (await fetch(`http://127.0.0.1:${server.address().port}/api/v1/dashboard/`)).json();
         const meals = (body.todayMeals ?? []).map((/** @type {{ title: string }} */ m) => m.title).filter((/** @type {string} */ t) => t.startsWith('Mahlzeit '));
         nodeAssert.deepEqual(meals, [`Mahlzeit ${day}`], `${zone}, ${at}: heute ist der ${day} des Haushalts`);
         nodeAssert.equal(body.budget?.month, month, `${zone}, ${at}: der Budget-Monat ist der des Haushalts`);
       } finally {
-        mock.timers.reset();
+        mock.timers.setTime(SUITE_NOW);
       }
     }
   } finally {
@@ -6712,6 +6749,16 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
     if (savedWindow) Object.defineProperty(globalThis, 'window', savedWindow);
     else Reflect.deleteProperty(globalThis, 'window');
   }
+});
+
+test('#2063: the budget tile names the days it sums when the month is not the calendar month', async () => {
+  const { __test } = /** @type {any} */ (await import('../public/pages/dashboard/index.ts'));
+  const data = { entryCount: 1, income: 10, expenses: 5, balance: 5 };
+  const range = markupOf(__test.renderBudgetWidget({ ...data, period: { from: '2026-10-27', to: '2026-11-26' } }, 'EUR', '1x1'));
+  nodeAssert.match(range, /dayRangeLabel.{1,30}2026-10-27.{1,20}2026-11-26/);
+  const plain = markupOf(__test.renderBudgetWidget(data, 'EUR', '1x1'));
+  nodeAssert.equal(plain.includes('2026-10-27'), false);
+  nodeAssert.equal(plain.includes('monthlyBalance</span>'), true, 'the headline stands alone');
 });
 
 await Promise.all(pendingTests);

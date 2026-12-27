@@ -3,7 +3,7 @@
  * Purpose: Entering and leaving it, the guests that move along (toasts), and the fade without motion.
  * Dependencies: components/dialog-focus.ts, ./lifecycle.ts.
  */
-import { lastInputWasKeyboard } from '/components/dialog-focus.ts';
+import { lastInputWasKeyboard } from '../dialog-focus.ts';
 import { _abortDialog, DIALOG_CLOSED } from './lifecycle.ts';
 import type { ModalOverlay } from './state.ts';
 import { durationToken, easingToken } from '/utils/motion-tokens.ts';

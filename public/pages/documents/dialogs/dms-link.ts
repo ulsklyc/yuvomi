@@ -6,9 +6,9 @@ import { api } from '/api.js';
 import {
   openModal as openSharedModal,
   closeModal,
-  refocusAfterRender,
   captureModalContext,
 } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';

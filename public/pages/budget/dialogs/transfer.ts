@@ -3,12 +3,16 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, reportFieldErrors, refocusAfterRender, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
-import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.ts';
+import { todayKey, defaultDateInPeriod } from '/shared/date.ts';
+import { budgetPeriod } from '/shared/budget-period.ts';
+import { state } from '../state.ts';
 import { parseAmountInput, amountToInput } from '/utils/money.ts';
 import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.ts';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.ts';
@@ -78,7 +82,7 @@ export function transferFields({ transfer = null, accounts, categories, month, c
   budgetMode: string;
   [key: string]: any;
 }): Markup {
-  const { from, to } = monthPeriodKeys(month);
+  const { from, end: to } = budgetPeriod(month, state.budgetMonthStart);
   const date = transfer?.date ?? defaultDateInPeriod(from, to, todayKey());
   const options = (selected: number | null | undefined, label: string) => html`<option value="" disabled ?selected=${!selected}>${t(label)}</option>${accounts.map(a =>
     html`<option value="${a.id}" ?selected=${a.id === selected} ?disabled=${Boolean(a.archived) && a.id !== selected}>${a.name}</option>`)}`;

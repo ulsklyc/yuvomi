@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument } from './lit-markup.js';
 
 const { mapsLink, openInMaps, copyAddress } = await import('../public/utils/maps.ts');
 const { safeUrl, SAFE_URL_FALLBACK } = await import('../public/utils/safe-url.ts');
@@ -120,4 +121,25 @@ test('copying confirms, and a refused or missing clipboard still hands out the a
     assert.deepEqual(seen.toasts, []);
     assert.deepEqual(seen.prompts, [['common.copyAddress', 'Hauptstr. 1']]);
   });
+});
+
+test('a row of the read view carries both actions, each with its own handler, and one or none still work (#2535)', async () => {
+  globalThis.HTMLElement ??= /** @type {any} */ (class {});
+  const { bodyEl } = await import('../public/components/detail-view/rows.ts');
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try {
+    const tapped = /** @type {string[]} */ ([]);
+    const action = (/** @type {string} */ id) => ({ id, label: id, icon: 'copy', onClick: () => tapped.push(id) });
+    const buttons = (/** @type {any} */ value) => [.../** @type {any} */ (bodyEl({ sections: [{ label: 'Place', value: 'Berlin', action: value }] })).querySelectorAll('.detail-row__action')];
+    const both = buttons([action('map'), action('copy')]);
+    assert.deepEqual(both.map((b) => b.textContent.trim()), ['map', 'copy']);
+    for (const button of both) button.click();
+    assert.deepEqual(tapped, ['map', 'copy']);
+    assert.equal(buttons(action('map')).length, 1);
+    assert.equal(buttons(null).length, 0);
+  } finally {
+    if (own) Object.defineProperty(globalThis, 'document', own);
+    else Reflect.deleteProperty(globalThis, 'document');
+  }
 });

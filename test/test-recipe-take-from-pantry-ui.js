@@ -317,14 +317,10 @@ test('Codex P2: the first confirmed match puts "take from pantry" into the open 
     insertBefore: (/** @type {any} */ node, /** @type {any} */ ref) => { children.push(node); assert.equal(ref, link); },
     appendChild: (/** @type {any} */ node) => { children.push(node); },
   };
-  /** A stand-in container: only the two lookups the sync makes. */
-  const container = /** @type {any} */ ({
-    isConnected: true,
-    querySelectorAll: (/** @type {string} */ sel) => {
-      return sel.startsWith('.recipe-detail__actions') && sel.includes('"11"') ? [bar] : [];
-    },
-  });
-  recipes.setContainerForTest(container);
+  /** The page and an open sheet are both searched through the document: only the lookups the sync makes. */
+  const before = document.querySelectorAll;
+  document.querySelectorAll = /** @type {any} */ ((/** @type {string} */ sel) => (
+    sel.startsWith('.recipe-detail__actions') && sel.includes('"11"') ? [bar] : []));
   try {
     recipe.ingredients[0].pantry_product_id = 4;
     recipes.renderIngredientSections(recipe);
@@ -339,6 +335,7 @@ test('Codex P2: the first confirmed match puts "take from pantry" into the open 
     recipes.renderIngredientSections(recipe);
     assert.equal(removed, true, 'and goes with the last one');
   } finally {
+    document.querySelectorAll = before;
     clearPermissions();
   }
 });

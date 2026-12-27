@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { selectModal, refocusAfterRender } from '/components/modal.js';
+import { selectModal } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
@@ -206,7 +207,7 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
   if (btn) btn.disabled = true;
   try {
     const res = await api.post(`/meals/${mealId}/to-shopping-list`, { listId: target.id });
-    if (res.data.transferred > 0) {
+    if (res.data.transferred > 0 || res.data.updated > 0) {
       await reloadAfterSave(() => loadWeek(state.currentWeek!));
       mealsHooks.renderWeekGrid!();
       // Der Toast nennt die ZIEL-Liste. „5 Zutaten übernommen." sagte nicht, wohin -
@@ -219,10 +220,11 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
       // Kachel zeigt den Übernahme-Knopf wieder an.
       announceTransfer({
         message: transferMessage('meals.transferSuccess', {
-          added: res.data.transferred, skipped: res.data.skipped ?? 0, list: target.name,
+          added: res.data.transferred, updated: res.data.updated ?? 0, skipped: res.data.skipped ?? 0, list: target.name,
         }),
         addedIds: res.data.added_ids ?? [],
         ingredientIds: res.data.ingredient_ids ?? [],
+        updatedItems: res.data.updated_items ?? [],
         onUndone: async () => {
           await loadWeek(state.currentWeek!);
           mealsHooks.renderWeekGrid!();
