@@ -61,3 +61,17 @@ export function ingredientRowHTML({
     </div>
   `;
 }
+
+/**
+ * Names the fields of every row after its place in the list ("Zutat 2", "Menge, Zutat 2"):
+ * the placeholder is the only visible label, and six rows read as six times "Menge" (#1507).
+ * Call it after every change of the rows, the numbers move up when a row goes.
+ */
+export function numberIngredientRows(list: ParentNode | null | undefined): void {
+  list?.querySelectorAll('.ingredient-row').forEach((row, i) => {
+    const place = `${t('meals.ingredientNamePlaceholder')} ${i + 1}`;
+    row.querySelector('.ingredient-row__name')?.setAttribute('aria-label', place);
+    row.querySelector('.ingredient-row__qty')?.setAttribute('aria-label', `${t('meals.ingredientQtyPlaceholder')}, ${place}`);
+    row.querySelector('.ingredient-row__cat')?.setAttribute('aria-label', `${t('meals.ingredientCategoryLabel')}, ${place}`);
+  });
+}

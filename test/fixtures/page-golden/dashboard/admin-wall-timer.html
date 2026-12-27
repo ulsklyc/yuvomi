@@ -320,13 +320,18 @@
           <p class="wall__updated">
             Stand 10:30
           </p>
-          <button aria-label="Timer abbrechen" class="wall__foot-btn" id="wall-timer-stop" type="button">
-            <i aria-hidden="true" data-lucide="x">
-            </i>
-            <span aria-hidden="true" class="wall__foot-btn-label">
-              Timer abbrechen
-            </span>
-          </button>
+          <div class="wall__timer-actions">
+            <button class="wall__timer-preset" id="wall-timer-extend" type="button">
+              +1 Min
+            </button>
+            <button aria-label="Timer abbrechen" class="wall__foot-btn" id="wall-timer-stop" type="button">
+              <i aria-hidden="true" data-lucide="x">
+              </i>
+              <span aria-hidden="true" class="wall__foot-btn-label">
+                Timer abbrechen
+              </span>
+            </button>
+          </div>
           <div class="wall__foot-end">
             <button aria-label="Wand-Modus beenden" class="wall__foot-btn" id="wall-exit" type="button">
               <i aria-hidden="true" data-lucide="minimize-2">

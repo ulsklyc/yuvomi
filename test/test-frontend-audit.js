@@ -22,6 +22,7 @@ import { reloadsAfterWrite } from './reload-after-write.js';
 import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsSheetSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
+import { ROUTER_COMPONENTS } from './router-components.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -4806,9 +4807,9 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   assert.match(helper, /export const TRANSFER_TOAST_MS = 5000/);
   assert.match(helper, /showToast\(message, 'success', TRANSFER_TOAST_MS, undo\)/,
     'der Erfolgs-Toast muss die Rücknahme tragen');
-  assert.match(helper, /ids\.length\s*\?/,
+  assert.match(helper, /\(ids\.length \|\| updatedItems\.length\)\s*\?/,
     'ohne IDs darf kein Undo-Knopf erscheinen, der nichts zurücknehmen kann');
-  assert.match(helper, /api\.post\('\/shopping\/items\/undo-transfer', ingredient_ids\.length \? \{ ids, ingredient_ids \} : \{ ids \}\)/,
+  assert.match(helper, /api\.post\('\/shopping\/items\/undo-transfer', \{\s*ids,\s*\.\.\.\(ingredient_ids\.length \? \{ ingredient_ids \} : \{\}\),\s*\.\.\.\(updatedItems\.length \? \{ updated_items: updatedItems \} : \{\}\),\s*\}\)/,
     'die Rücknahme läuft über EINEN Aufruf - N einzelne DELETEs können zur Hälfte scheitern - und nimmt die markierten Zutaten mit (R23, D2)');
   assert.match(helper, /refreshKitchenBadges\(\)/,
     'die Zahl des Einkaufs-Tabs ändert sich in beide Richtungen, beide Male hier');
@@ -7208,7 +7209,7 @@ test('calendar agenda events and task chips keep readable contrast in mobile age
   assert.doesNotMatch(eventBody, /background(-color)?:/, 'the agenda row is a row: its surface belongs to the carrier');
   assert.doesNotMatch(eventBody, /border:|box-shadow:/, 'the agenda row is a row: no own edge, no own shadow');
   // Der Traeger heisst seit dem Komponenten-Kanon (2026-09-26) `.row-carrier`.
-  assert.match(read('../public/pages/calendar.js'), /<div class="row-carrier">\$\{events/,
+  assert.match(read('../public/pages/calendar.js'), /<div class="row-carrier">\$\{rows\.join/,
     'agenda events must sit in exactly one carrier (.row-carrier), which carries surface and hairlines');
   // Die Kalenderfarbe ist seit 2026-09-24 die Kante der Bloecke, nicht mehr ein
   // 8px-Punkt (Critique P2, eine Termingrammatik): am TEXT der Zeile, nicht an
@@ -23146,6 +23147,62 @@ test('router: every page sheet @import is preloaded alongside its sheet', () => 
   assert.match(load, /preloadStyleImports\(href\);/, 'loadPageStyle() laedt die Importe mit');
   const prefetch = router.slice(router.indexOf('function prefetchRoute('), router.indexOf('function prefetchRoute(') + 2600);
   assert.match(prefetch, /preloadStyleImports\(cssHref\);/, 'prefetchRoute() waermt die Importe mit vor');
+});
+
+/** @param {string} source */
+function routerBareImports(source) {
+  const code = withoutCommentsKeepingLines(source);
+  const bare = withoutCommentsKeepingLines(source, { blankLiterals: true });
+  const imports = [];
+  for (const m of code.matchAll(/(?:^|(?<=;))[ \t]*(import\s*)(['"])([^'"\n]+)\2[ \t]*(?:;|$)/gm)) {
+    const start = m.index + m[0].indexOf('import');
+    const quote = start + m[1].length;
+    if (bare.slice(start, quote) === code.slice(start, quote)) imports.push(m[3]);
+  }
+  return imports;
+}
+
+test('router: ROUTER_COMPONENTS matches the bare side-effect imports of the router', () => {
+  assert.deepEqual(routerBareImports([
+    "import { api } from '/api.js';",
+    "import * as nav from '/shell/navigation.ts';",
+    "import def from '/utils/def.js';",
+    "import('/components/dynamic.js');",
+    "// import '/components/line-comment.js';",
+    "/* import '/components/block-comment.js'; */",
+    'const sample = `',
+    "import '/components/in-template.js';",
+    '`;',
+    "import '/components/single.js';",
+    'import "/components/double.js";',
+    "import '/components/no-semi.js'",
+    "import '/components/trailing.js'; // side effect",
+    "import'/components/tight.js';",
+    "import '/components/first.js'; import '/components/second.js';",
+    'import',
+    "  '/components/multiline.js';",
+  ].join('\n')), [
+    '/components/single.js',
+    '/components/double.js',
+    '/components/no-semi.js',
+    '/components/trailing.js',
+    '/components/tight.js',
+    '/components/first.js',
+    '/components/second.js',
+    '/components/multiline.js',
+  ]);
+
+  // Bare imports of the router that register listeners, no element: a golden page wants none.
+  const listeners = ['/shell/router/global-events.js'];
+  const actual = [...new Set(routerFiles()
+    .flatMap((file) => routerBareImports(read(`../public/${file}`)))
+    .map((path) => path.replace(/\.ts$/, '.js')))].sort();
+  const declared = [...ROUTER_COMPONENTS, ...listeners].sort();
+  assert.deepEqual(
+    declared,
+    actual,
+    'ROUTER_COMPONENTS in test/router-components.js must match the bare side-effect imports of the router',
+  );
 });
 
 /**

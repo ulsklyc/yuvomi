@@ -18,6 +18,12 @@
  *   means the row is skipped and counted. A checked item does not count - it was
  *   bought, and the next dish needs it again.
  *
+ *   A MEAL ADDS ITS AMOUNT to that open item instead (#2877): bacon for Monday and
+ *   for Thursday is one item with both amounts. Only the meal paths ask for it
+ *   (`addAmounts`): their ingredients carry `on_shopping_list`, so nothing is added
+ *   twice. A recipe is a template without such a mark, and the pantry asks for its
+ *   shortfall, which an open item already covers - both keep skipping.
+ *
  * The name is normalised like every other kitchen identity (ingredientMatchKey:
  * trimmed, inner whitespace collapsed, toLowerCase - which, unlike SQLite's
  * lower(), knows "Ö"). No stemming, no synonyms: "Zwiebel" and "Zwiebeln" stay two
@@ -35,6 +41,7 @@
 import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.ts';
 import { aggregateMealIngredients } from './shopping-import.js';
 import { MAX_SHOPPING_ITEMS } from '../openapi/array-limits.js';
+import { MAX_SHORT } from '../api/formats.ts';
 
 /**
  * THE UNDO HAS TO FIT (#2810, follow-up 5b). Every handover answers `added_ids`
@@ -93,66 +100,105 @@ export function mergeSameName(rows = []) {
   return [...merged.values()].map(({ quantities: _q, ...row }) => row);
 }
 
-/** Keys of the open items of a list. */
-function openItemKeys(database, listId) {
-  const rows = database.prepare('SELECT name FROM shopping_items WHERE list_id = ? AND is_checked = 0').all(listId);
-  return new Set(rows.map((r) => shoppingNameKey(r.name)).filter(Boolean));
+/**
+ * The open items of a list by key; of two with one name the older one.
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {number} listId
+ * @returns {Map<string, {id: number, name: string, quantity: string|null}>}
+ */
+function openItems(database, listId) {
+  const rows = database.prepare('SELECT id, name, quantity FROM shopping_items WHERE list_id = ? AND is_checked = 0 ORDER BY id').all(listId);
+  const items = new Map();
+  for (const row of rows) {
+    const key = shoppingNameKey(row.name);
+    if (key && !items.has(key)) items.set(key, row);
+  }
+  return items;
+}
+
+/**
+ * The amount of an open item with a meal's amount added, by the rules of one
+ * transfer: what has the same unit is summed, the rest is joined ("2 + 1 Stück").
+ * A joined amount is taken apart first, so a third meal still finds its unit.
+ * Null: nothing to add, or the text would not fit into the field any more.
+ * @param {string|null|undefined} present
+ * @param {string|null|undefined} incoming
+ * @returns {string|null}
+ */
+function addedQuantity(present, incoming) {
+  const parts = (/** @type {string|null|undefined} */ value) => String(value ?? '').split(' + ').map((part) => part.trim()).filter(Boolean);
+  if (!parts(incoming).length) return null;
+  const summed = aggregateMealIngredients([...parts(present), ...parts(incoming)].map((quantity) => ({ name: '-', quantity })));
+  const { quantity } = mergeSameName(summed)[0];
+  return quantity && quantity.length <= MAX_SHORT ? quantity : null;
 }
 
 /**
  * What a handover WOULD do, without writing: for the preview of the meal-plan
- * import ("5 new, 2 already on the list").
- * @returns {{ added: number, skipped: number }}
+ * import ("5 new, 2 already on the list"). A meal-plan path, so amounts are added.
+ * @returns {{ added: number, updated: number, skipped: number }}
  */
 export function previewHandover(database, listId, rows) {
-  const present = openItemKeys(database, listId);
+  const present = openItems(database, listId);
   let added = 0;
+  let updated = 0;
   let skipped = 0;
   for (const row of mergeSameName(rows)) {
-    if (present.has(shoppingNameKey(row.name))) skipped += 1;
-    else added += 1;
+    const item = present.get(shoppingNameKey(row.name));
+    if (!item) added += 1;
+    else if (addedQuantity(item.quantity, row.quantity)) updated += 1;
+    else skipped += 1;
   }
-  return { added, skipped };
+  return { added, updated, skipped };
 }
 
 /**
  * Put rows on a shopping list under the one rule above.
  *
- * Meal ingredients (`ingredientIds`) are marked `on_shopping_list = 1` both when
- * their row was added AND when it was skipped: the ingredient is on the list
+ * Meal ingredients (`ingredientIds`) are marked `on_shopping_list = 1` when their
+ * row was added, updated AND when it was skipped: the ingredient is on the list
  * either way, and the card stops offering a transfer it would only answer with
  * "already there". `ingredient_ids` names every ingredient this call marked, so
  * the undo can unmark exactly these (POST /shopping/items/undo-transfer) - until
  * R23 it guessed them back from meal id and name, which missed every row the
  * meal-plan import had summed over two meals.
  *
- * @returns {{ added_ids: number[], skipped: number, ingredient_ids: number[] }}
+ * `updated_items` names each raised item with its amount before and after, for the
+ * same undo.
+ *
+ * @returns {{ added_ids: number[], updated: number, updated_items: {id: number, before: string|null, after: string}[], skipped: number, ingredient_ids: number[] }}
  */
-export function handOverToShoppingList(database, listId, rows) {
-  const present = openItemKeys(database, listId);
+export function handOverToShoppingList(database, listId, rows, { addAmounts = false } = {}) {
+  const present = openItems(database, listId);
   const insert = database.prepare(`
     INSERT INTO shopping_items (list_id, name, quantity, category, added_from_meal)
     VALUES (?, ?, ?, ?, ?)
   `);
+  const raise = database.prepare('UPDATE shopping_items SET quantity = ? WHERE id = ?');
   const mark = database.prepare('UPDATE meal_ingredients SET on_shopping_list = 1 WHERE id = ? AND on_shopping_list = 0');
 
   const addedIds = [];
+  const updatedItems = [];
   const ingredientIds = [];
   let skipped = 0;
   for (const row of mergeSameName(rows)) {
-    const key = shoppingNameKey(row.name);
-    if (present.has(key)) {
-      skipped += 1;
-    } else {
+    // One batch has each name once (mergeSameName), so `present` needs no update.
+    const item = present.get(shoppingNameKey(row.name));
+    const after = item && addAmounts ? addedQuantity(item.quantity, row.quantity) : null;
+    if (!item) {
       const info = insert.run(listId, row.name, row.quantity, row.category || 'Sonstiges', row.added_from_meal ?? null);
       addedIds.push(Number(info.lastInsertRowid));
-      present.add(key);
+    } else if (after) {
+      raise.run(after, item.id);
+      updatedItems.push({ id: Number(item.id), before: item.quantity ?? null, after });
+    } else {
+      skipped += 1;
     }
     for (const id of row.ingredientIds) {
       if (mark.run(id).changes) ingredientIds.push(Number(id));
     }
   }
-  return { added_ids: addedIds, skipped, ingredient_ids: ingredientIds };
+  return { added_ids: addedIds, updated: updatedItems.length, updated_items: updatedItems, skipped, ingredient_ids: ingredientIds };
 }
 
 /**
