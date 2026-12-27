@@ -332,12 +332,9 @@
 /* --------------------------------------------------------
  * Teilaufgaben
  *
- * Abhakbar, nicht nur lesbar (#671). Hier stand bis v1.78.0 die Annahme, die
- * Leseansicht brauche keinen Schalter, weil "das die Liste tut, die sie ohnehin
- * führt". Die Liste tut es - aber hinter einem eingeklappten Fortschrittsbalken,
- * den ein Melder nicht als Zugang erkannt hat: er legte eine Teilaufgabe an, sah
- * sie in der Detailansicht und kam nirgends mehr an sie heran. Ein Stand, der
- * sichtbar ist, muss dort auch änderbar sein.
+ * Abhakbar, nicht nur lesbar (#671): in der Liste liegen sie hinter einem
+ * eingeklappten Fortschrittsbalken, den nicht jeder als Zugang erkennt. Ein
+ * Stand, der sichtbar ist, muss dort auch änderbar sein.
  * -------------------------------------------------------- */
 
 .detail-subtasks {
@@ -372,12 +369,9 @@
 }
 
 /* Das Zeichen ist AUSGENOMMEN, statt seinen Hintergrund zurueckzuschreiben -
- * dieselbe Bauart wie an den beiden Abhak-Zeichen in tasks.css. Hier stand eine
- * Gegenregel (`--static:hover { background: none }`), und die ging nur deshalb
- * gut, weil `--done` daneben zufaellig keinen Hintergrund setzt: sie traegt
- * (0,2,0) und haette jede Zustandsfarbe geschlagen, so wie es an den anderen
- * beiden Stellen tatsaechlich passiert ist (Review zu PR #1252). Eine Bauart,
- * die nur an einer Stelle haelt, ist eine Bauart zu viel. */
+ * dieselbe Bauart wie an den beiden Abhak-Zeichen in tasks.css. Eine Gegenregel
+ * (`--static:hover { background: none }`) traegt (0,2,0) und schlaegt jede
+ * Zustandsfarbe, die eine Modifier-Klasse setzt (Review zu PR #1252). */
 .detail-subtask:not(.detail-subtask--static):hover {
   background: var(--color-surface-2);
 }

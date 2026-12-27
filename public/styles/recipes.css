@@ -511,10 +511,6 @@ button.recipe-detail__ingredient-match:hover {
   color: var(--color-text-secondary);
 }
 
-/* (Hier stand `.recipe-detail__ingredient-match--unset` fuer das kursive „Nicht
- * zugeordnet" an jeder offenen Zutat. Das Wort steht nicht mehr an der Zeile -
- * recipes.js `pantryMatchEl` -, der Weg zu den offenen Zuordnungen ist EIN
- * Knopf unter der Liste.) */
 .recipe-detail__cookability {
   margin: 0;
   font-size: var(--type-secondary);
@@ -573,9 +569,8 @@ button.recipe-detail__ingredient-match:hover {
   gap: var(--space-2);
 }
 
-/* Die Suchzeile (Audit A1-21) ist jetzt der kanonische Kopf in der Variante
- * .page-toolbar--in-group (layout.css); die frühere eigene .recipes-toolbar
- * entfällt samt Padding-Regeln, die der Kopf schon mitbringt. */
+/* Die Suchzeile ist der kanonische Kopf in der Variante .page-toolbar--in-group
+ * (Audit A1-21); das Polster bringt er mit. */
 
 /* .recipes-search traegt keine eigene Breite mehr (Re-Critique 2026-09-27,
  * D4): sie ist der Center-Slot, Breite und Stelle kommen aus page-search.css

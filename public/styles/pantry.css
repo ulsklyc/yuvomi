@@ -67,11 +67,9 @@
 }
 
 /* Die Sammelaktions-Leiste („Alles auf die Einkaufsliste", sobald der
- * Fast-leer-Filter aktiv ist) braucht in dieser Seite keinen Träger mehr: sie
- * ist seit Etappe 5 die Pille der unteren Shell-Zone (.list-bulkbar in
- * layout.css, gesetzt über utils/bulk-pill.ts). Hier stand zuletzt ein
- * `.pantry-bulkbar-slot`, der ihr die Content-Spalte gab - der letzte Rest
- * eines Wohnorts im Inhalt. */
+ * Fast-leer-Filter aktiv ist) braucht in dieser Seite keinen Träger: sie ist die
+ * Pille der unteren Shell-Zone (.list-bulkbar, gesetzt über
+ * utils/bulk-pill.ts). */
 
 /* Scroller, Lesemaß, FAB-Auslauf, Gruppen-Abstand: .list-scroller
  * (styles/list-row.css), im Markup neben .pantry-list.
@@ -96,14 +94,10 @@
   flex-direction: column;
 }
 
-/* KEINE reservierte FAB-Gasse mehr. Sie stand hier und in shopping.css als
- * `padding-inline-end: var(--fab-lane)` und war kollisionsfrei um den Preis von
- * 76px in JEDER Zeile - bei 320px 24% der Viewportbreite. Den Freiraum trägt
- * stattdessen `--fab-safe-zone` (Marge an .app-content, layout.css): kein Platz
- * in der Zeile, sondern ein kürzerer Scrollport. */
-
-/* `.pantry-empty-hint` ist entfallen (Block 2): ohne Fundstelle im Markup -
- * der Vorrat rendert seine Leerzustände über mountEmptyState. */
+/* KEINE reservierte FAB-Gasse: ein `padding-inline-end` in der Zeile kostet 76px
+ * in JEDER Zeile, bei 320px 24% der Viewportbreite. Den Freiraum trägt
+ * `--fab-safe-zone` (Marge an .app-content, layout.css): kein Platz in der Zeile,
+ * sondern ein kürzerer Scrollport. */
 
 /* Der Kopf endet an der Kuechen-Leiste, nicht am Lesemass (Re-Critique
  * 2026-09-27, D3): die Primaeraktion steht in allen vier Kuechen-Tabs an
@@ -520,8 +514,8 @@
  * Formular
  * -------------------------------------------------------- */
 
-/* Zwei Felder nebeneinander (Menge/Einheit, Ort/Kategorie): `.form-pair` in
- * layout.css (R17, E6) - die Regel stand hier und galt im Einkauf nie. */
+/* Zwei Felder nebeneinander (Menge/Einheit, Ort/Kategorie): `.form-pair`
+ * (layout/modal.css; R17, E6). */
 
 /* Löschen links, Abbrechen/Speichern rechts: die destruktive Aktion teilt sich
  * keine Kante mit der Primäraktion. */
