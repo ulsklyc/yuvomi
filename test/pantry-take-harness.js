@@ -136,7 +136,7 @@ export function gate() {
  * A stub server with a quantity of its own. A take subtracts (down to 0), an
  * undo adds, a PATCH sets - as server/routes/pantry.js does - and a take with
  * a key it has seen answers with the first answer, as the idempotency layer
- * does. Per kind of request (`take`, `undo`, `patch`):
+ * does; asked `withReplay`, it says so as api.js does. Per kind of request (`take`, `undo`, `patch`):
  *   - `hold[op]` keeps the next one in transit: it reaches the server only
  *     when released, so a later request can overtake it;
  *   - `holdAnswer[op]` books the next one at once and holds its ANSWER;
@@ -198,6 +198,8 @@ export function stubServer(quantity, version = 1) {
     if (server.lose[op]) { server.lose[op] = false; return null; }
     return answer;
   };
+  /** @param {any} data @param {boolean} replayed @param {any} opts */
+  const takeAnswer = (data, replayed, opts) => (opts?.withReplay ? { data, replayed } : data);
   G.__apiStub = {
     post: async (/** @type {string} */ path, /** @type {any} */ body, /** @type {any} */ opts) => {
       server.open += 1;
@@ -219,7 +221,7 @@ export function stubServer(quantity, version = 1) {
         server.keys.push(key);
         if (key && seenKeys.has(key)) {
           server.log.push('take replayed');
-          return await answerOf('take', seenKeys.get(key));
+          return takeAnswer(await answerOf('take', seenKeys.get(key)), true, opts);
         }
         const taken = Math.min(server.quantity, body.amount);
         server.quantity = Math.round((server.quantity - taken) * 100) / 100;
@@ -227,7 +229,7 @@ export function stubServer(quantity, version = 1) {
         server.log.push(`take -${taken} -> ${server.quantity}`);
         const answer = { data: row(), taken };
         if (key) seenKeys.set(key, answer);
-        return await answerOf('take', answer);
+        return takeAnswer(await answerOf('take', answer), false, opts);
       } finally {
         server.open -= 1;
       }

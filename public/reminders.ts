@@ -14,6 +14,7 @@ import { toastSurface, capPersistentToasts } from '/utils/toast-surface.ts';
 import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from '/utils/dashboard-widgets.ts';
 import { wallShowsOn } from '/utils/wall-mode.ts';
 import { navigate } from '/shell/navigation.ts';
+import { closeModal, isModalParked } from '/components/modal.js';
 
 // --------------------------------------------------------
 // Konfiguration
@@ -68,6 +69,32 @@ async function requestPermission(): Promise<NotificationPermission | 'unsupporte
   return Notification.requestPermission();
 }
 
+let _leaving = false;
+
+/**
+ * Leads to the page of a reminder, from the toast and from the system
+ * notification alike. navigate() closes an open form without asking, so the
+ * question about unsaved input comes first. While such a question is up, from
+ * here or from the form itself, only the user answers it. `opened` runs once
+ * the page has changed: whoever stays keeps the reminder.
+ */
+async function openReminderPage(url: string, opened: () => void): Promise<void> {
+  if (_leaving || isModalParked()) return;
+  _leaving = true;
+  try {
+    if (!(await closeModal())) return;
+    const before = location.pathname;
+    await navigate(url);
+    // The page may refuse to be left (utils/leave-guard.ts), and navigate() does not say so.
+    if (location.pathname === before && !isPath(url, before)) return;
+    opened();
+  } finally {
+    _leaving = false;
+  }
+}
+
+const isPath = (url: string, path: string): boolean => url.split('?')[0] === path;
+
 /**
  * Zeigt eine native Browser-Benachrichtigung an.
  *
@@ -86,8 +113,7 @@ function showBrowserNotification(title: string, body: string, targetUrl: string 
     if (typeof targetUrl === 'string' && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
       n.onclick = () => {
         window.focus?.();
-        navigate(targetUrl);
-        n.close();
+        void openReminderPage(targetUrl, () => n.close());
       };
     }
     setTimeout(() => n.close(), 8000);
@@ -184,25 +210,26 @@ interface ReminderOrigin {
   accent: string;
   icon: string;
   labelKey: string;
-  url?: string;
+  /** Same page as the push notification (REMINDER_ORIGINS in server/services/notifications.js). */
+  url: string;
   toastTitleKey?: string;
   sentence?: boolean;
 }
 
 const REMINDER_ORIGINS: Record<string, ReminderOrigin> = {
-  task:                   { accent: 'var(--module-tasks)',     icon: 'check-square', labelKey: 'nav.tasks' },
-  event:                  { accent: 'var(--module-calendar)',  icon: 'calendar',     labelKey: 'nav.calendar' },
-  subscription:           { accent: 'var(--module-budget)',    icon: 'wallet',       labelKey: 'subscriptions.tabLabel' },
-  inventory_item:         { accent: 'var(--module-inventory)', icon: 'package',      labelKey: 'nav.inventory' },
-  inventory_tracked_date: { accent: 'var(--module-inventory)', icon: 'package',      labelKey: 'nav.inventory' },
-  pantry_item:            { accent: 'var(--module-pantry)',    icon: 'archive',      labelKey: 'nav.pantry' },
-  cycle_period:           { accent: 'var(--module-health)',    icon: 'droplet',      labelKey: 'health.cycle.title' },
-  cycle_log_nudge:        { accent: 'var(--module-health)',    icon: 'droplet',      labelKey: 'health.cycle.title' },
-  schedule_entry:         { accent: 'var(--module-schedule)',  icon: 'briefcase-business', labelKey: 'nav.schedule' },
-  schedule_extra_entry:   { accent: 'var(--module-schedule)',  icon: 'briefcase-business', labelKey: 'nav.schedule' },
-  waste_pickup:           { accent: 'var(--module-waste)',     icon: 'trash-2',      labelKey: 'nav.waste' },
-  document_expiry:        { accent: 'var(--module-documents)', icon: 'calendar-clock', labelKey: 'nav.documents' },
-  health_prevention_due:  { accent: 'var(--module-health)',    icon: 'syringe',      labelKey: 'health.tabs.prevention' },
+  task:                   { accent: 'var(--module-tasks)',     icon: 'check-square', labelKey: 'nav.tasks', url: '/tasks' },
+  event:                  { accent: 'var(--module-calendar)',  icon: 'calendar',     labelKey: 'nav.calendar', url: '/calendar' },
+  subscription:           { accent: 'var(--module-budget)',    icon: 'wallet',       labelKey: 'subscriptions.tabLabel', url: '/budget?tab=subscriptions' },
+  inventory_item:         { accent: 'var(--module-inventory)', icon: 'package',      labelKey: 'nav.inventory', url: '/inventory' },
+  inventory_tracked_date: { accent: 'var(--module-inventory)', icon: 'package',      labelKey: 'nav.inventory', url: '/inventory' },
+  pantry_item:            { accent: 'var(--module-pantry)',    icon: 'archive',      labelKey: 'nav.pantry', url: '/pantry' },
+  cycle_period:           { accent: 'var(--module-health)',    icon: 'droplet',      labelKey: 'health.cycle.title', url: '/health' },
+  cycle_log_nudge:        { accent: 'var(--module-health)',    icon: 'droplet',      labelKey: 'health.cycle.title', url: '/health' },
+  schedule_entry:         { accent: 'var(--module-schedule)',  icon: 'briefcase-business', labelKey: 'nav.schedule', url: '/schedule/patterns' },
+  schedule_extra_entry:   { accent: 'var(--module-schedule)',  icon: 'briefcase-business', labelKey: 'nav.schedule', url: '/schedule/patterns' },
+  waste_pickup:           { accent: 'var(--module-waste)',     icon: 'trash-2',      labelKey: 'nav.waste', url: '/waste' },
+  document_expiry:        { accent: 'var(--module-documents)', icon: 'calendar-clock', labelKey: 'nav.documents', url: '/documents' },
+  health_prevention_due:  { accent: 'var(--module-health)',    icon: 'syringe',      labelKey: 'health.tabs.prevention', url: '/health/prevention' },
   fasting_goal:            { accent: 'var(--module-health)',    icon: 'timer',         labelKey: 'health.fasting.title', url: '/health/fasting' },
   fasting_next_start:      { accent: 'var(--module-health)',    icon: 'timer',         labelKey: 'health.fasting.title', url: '/health/fasting' },
   // Keine Erinnerung, sondern eine Meldung (#1912): der Toast traegt deshalb
@@ -408,10 +435,14 @@ function showReminderToast(reminder: Reminder): boolean {
   }, 30_000);
 
   textBlock.addEventListener('click', () => {
-    clearTimeout(dismissTimer);
-    dismissReminder(reminder.id);
-    toast.remove();
-    if (targetUrl) navigate(targetUrl);
+    // An origin this client does not know has no page: only "Dismiss" may wave it away.
+    if (!targetUrl) return;
+    // On a phone the toast lies above an open form: whoever keeps their input keeps the reminder.
+    void openReminderPage(targetUrl, () => {
+      clearTimeout(dismissTimer);
+      dismissReminder(reminder.id);
+      toast.remove();
+    });
   });
 
   return true;

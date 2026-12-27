@@ -131,6 +131,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'schedule_reminder_entries.user_id',
   'waste_reminder_settings.user_id',
   'waste_reminder_entries.user_id',
+  // The status somebody sets for themselves; one row, always with an end (#1591).
+  'user_availability.user_id',
   // Teilnahme und Einordnung, die nur das Konto selbst betreffen.
   'reward_participants.user_id',
   // Der Taschengeld-PLAN (#1734) ist eine Einstellung am Konto wie die Teilnahme

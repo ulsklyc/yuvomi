@@ -331,6 +331,7 @@ export const calendarSchemas = {
         description: 'Moves a local event to another local calendar. Null answers 400, and so does an event that is no local one.',
       },
       remove_attachment: { type: 'boolean', description: 'Unlinks the attachment; the document stays in the library.' },
+      remove_from_icloud: { type: 'boolean', description: 'For an event of the single iCloud connection (`external_source` is `apple`) whose visibility is, or becomes with this request, `private` or `assignees`: deletes it in iCloud and keeps it here. The event stays connected (`external_source` is `apple`, `icloud_removal_pending` is `true`) until iCloud has deleted it, then it is a local event. If iCloud keeps refusing, it stays connected with its visibility unchanged, carries `icloud_removal_refused`, and the request may be sent again. `false` gives a refused removal up, so that the event syncs again; it has no effect while the removal still waits. Without the field a refused removal stays as it is. Making it visible to everyone before that withdraws the removal. A series takes its changed occurrences along. Without effect on any other event.' },
       confirmed_orphan_count: { type: 'integer', minimum: 0, description: 'The count from a 409 with `calendar_override_orphans`, see the operation.' },
     },
   },

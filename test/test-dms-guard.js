@@ -12,10 +12,10 @@ import {
   assertDmsTargetAllowed, isPrivateNetworkAllowed, DmsTargetError,
   ENV_ALLOW_PRIVATE_NETWORK, _setHostnameLookup,
 } from '../server/services/dms/guard.js';
+import { _setRemoteFetch } from '../server/utils/remote-fetch.js';
 import { PaperlessAdapter } from '../server/services/dms/paperless.js';
 import { PapraAdapter } from '../server/services/dms/papra.js';
 
-const realFetch = globalThis.fetch;
 const realFlag = process.env[ENV_ALLOW_PRIVATE_NETWORK];
 
 // Kein Test darf echtes DNS anfassen (netzfreie Suite): der Lookup wird immer
@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   _setHostnameLookup(null);
-  globalThis.fetch = realFetch;
+  _setRemoteFetch(null);
   if (realFlag === undefined) delete process.env[ENV_ALLOW_PRIVATE_NETWORK];
   else process.env[ENV_ALLOW_PRIVATE_NETWORK] = realFlag;
 });
@@ -85,7 +85,7 @@ test('eingeschaltet: ein Name, der auf eine private Adresse zeigt, wird abgewies
   mockLookup({ 'dms.example.com': [{ address: '192.168.1.10', family: 4 }] });
   await assert.rejects(
     () => assertDmsTargetAllowed('https://dms.example.com'),
-    (err) => err instanceof DmsTargetError && /private address: 192\.168\.1\.10/.test(err.message),
+    (err) => err instanceof DmsTargetError && /private address: dms\.example\.com\./.test(err.message),
   );
 });
 
@@ -109,7 +109,7 @@ test('eingeschaltet: eine private Adresse neben einer öffentlichen genügt zum 
   });
   await assert.rejects(
     () => assertDmsTargetAllowed('https://mixed.example.com'),
-    (err) => /private address: 10\.0\.0\.5/.test(err.message),
+    (err) => /private address: mixed\.example\.com\./.test(err.message),
   );
 });
 
@@ -144,9 +144,9 @@ test('eine unbrauchbare URL fällt in beiden Zuständen auf', async () => {
 // so gebaut, deshalb wird sie hier einzeln nachgewiesen und nicht mitgemeint.
 
 function denyingFetch() {
-  globalThis.fetch = async () => {
+  _setRemoteFetch(async () => {
     throw new Error('fetch must not be reached when the guard rejects');
-  };
+  });
 }
 
 test('Paperless: jede Methode fragt den Guard, bevor ein Request rausgeht', async () => {
@@ -171,7 +171,7 @@ test('Paperless: jede Methode fragt den Guard, bevor ein Request rausgeht', asyn
 test('Paperless testConnection meldet den geblockten Host, statt ihn anzufragen', async () => {
   process.env[ENV_ALLOW_PRIVATE_NETWORK] = 'false';
   let reached = false;
-  globalThis.fetch = async () => { reached = true; return { ok: true, status: 200 }; };
+  _setRemoteFetch(async () => { reached = true; return { ok: true, status: 200 }; });
   const adapter = new PaperlessAdapter({
     provider: 'paperless', base_url: 'http://paperless.local:8000', api_token: 't',
   });
@@ -183,7 +183,7 @@ test('Paperless testConnection meldet den geblockten Host, statt ihn anzufragen'
 test('Papra: auch das selbstgebaute testConnection läuft durch den Guard', async () => {
   process.env[ENV_ALLOW_PRIVATE_NETWORK] = 'false';
   let reached = false;
-  globalThis.fetch = async () => { reached = true; return { ok: true, status: 200 }; };
+  _setRemoteFetch(async () => { reached = true; return { ok: true, status: 200 }; });
   const adapter = new PapraAdapter({
     provider: 'papra', base_url: 'http://papra.local:1221', api_token: 't', org_id: 'org1',
   });
@@ -214,7 +214,7 @@ test('Papra: die übrigen Methoden ebenso', async () => {
 test('im Default erreicht derselbe private Host sein Ziel', async () => {
   delete process.env[ENV_ALLOW_PRIVATE_NETWORK];
   let reached = false;
-  globalThis.fetch = async () => { reached = true; return { ok: true, status: 200 }; };
+  _setRemoteFetch(async () => { reached = true; return { ok: true, status: 200 }; });
   const adapter = new PapraAdapter({
     provider: 'papra', base_url: 'http://papra.local:1221', api_token: 't', org_id: 'org1',
   });

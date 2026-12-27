@@ -110,6 +110,7 @@ export function syncViewChrome(container: HTMLElement) {
   // Sperre der beiden Eintraege, die an der Ansicht haengen, zieht es nach.
   const menu = container.querySelector('#tasks-tools-menu');
   syncPopoverMenuItem(menu, 'view-history', isHistory);
+  syncPopoverMenuItem(menu, 'view-routines', mode === 'routines');
   syncPopoverMenuItem(menu, 'view-list', mode === 'list');
   syncPopoverMenuItem(menu, 'view-kanban', mode === 'kanban');
   syncPopoverMenuItem(menu, 'bulk-select', state.bulkSelectMode);
@@ -238,6 +239,9 @@ export function wireToolbar(container: HTMLElement) {
     switch (item.dataset.action) {
       case 'view-history':
         setViewMode(container, 'history');
+        break;
+      case 'view-routines':
+        setViewMode(container, 'routines');
         break;
       case 'view-list':
         setViewMode(container, 'list');
