@@ -220,6 +220,10 @@ test('Loeschen rechnet eine Buchung mit dem Betrag heraus, mit dem sie in der Bi
     const summary = { month: '2026-06', income: 0, expenses: -620, balance: -620, byCategory: [{ category: 'food', income: 0, expenses: -620, total: -620 }] };
     assert.equal(budgetUi.summaryWith(summary, [booking(2, 2, -20000)], -1).expenses, -500);
     assert.equal(budgetUi.summaryWith(summary, [booking(3, 3, -40)], -1).expenses, -620, 'ohne Kurs stand sie nie darin');
+    // The accounts did not load: nobody knows in which currency the amount is.
+    const unknown = budgetUi.summaryWith({ ...summary, pending: { count: 1, income: 0, expenses: -5 } }, [booking(9, 99, -20000), { ...booking(10, 99, -20000), is_pending: 1 }], -1);
+    assert.equal(unknown.expenses, -620, 'the total waits for the server');
+    assert.deepEqual([unknown.pending.count, unknown.pending.expenses], [0, -5], 'only the count is certain');
   });
 });
 

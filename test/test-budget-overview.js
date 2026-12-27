@@ -1470,6 +1470,11 @@ test('Fremdwaehrung (#3785): Uebersicht, Statistik und Plan sagen, was in ihren 
   await withBudget({ entries, answers: { '/budget/summary': { data: both } } }, async (page) => {
     assert.equal(noteOf(page).length, 1, 'the same sentence stands once');
   });
+  // The month before: its gap is named with the month, or the trend reads as a change that never was.
+  const before = { ...booked, month: '2026-09', pending: summary.pending, conversion };
+  await withBudget({ entries, answers: { '/budget/summary': (/** @type {string} */ path) => ({ data: path.includes('2026-09') ? before : { ...booked, pending: summary.pending } }) } }, async (page) => {
+    assert.match(noteOf(page).join('|'), /^Sep: budget\.missingRateNote[^|]*$/);
+  });
   await withBudget({ tab: 'plan', answers: { '/budget/plans': { data: { plans: [], savings: null, isCurrentMonth: true, conversion: JPY_MISSING } } } }, async (page) => {
     assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
   });

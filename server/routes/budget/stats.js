@@ -97,13 +97,14 @@ export function computeStats(database, { range, anchor }, filter = { clause: '',
   // Sums of stored amounts stay as they were; converted ones are rounded to cents.
   const figures = (/** @type {Record<string, any>} */ row) => (conversion ? roundRow(row, sums) : row);
   const comparison = { income: prevRow.income, expenses: prevRow.expenses, balance: prevRow.balance };
+  const before = noteOf(r.prevFrom, r.prevTo);
 
   return {
     range: r.range, from: r.from, to: r.to,
     totals: figures({ income: totalsRow.income, expenses: totalsRow.expenses, balance: totalsRow.balance }),
     series: series.map(figures),
     byCategory: byCategory.map(figures),
-    comparison: noteOf(r.prevFrom, r.prevTo) ? roundRow(comparison, sums) : comparison,
+    comparison: before ? { ...roundRow(comparison, sums), conversion: before } : comparison,
     plans,
     ...(conversion ? { conversion } : {}),
   };

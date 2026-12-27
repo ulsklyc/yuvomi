@@ -79,6 +79,12 @@ export function summableAmount(entry: BudgetEntry): number | null {
   return account.household_rate === null ? null : amount * account.household_rate;
 }
 
+/** False while the accounts did not load: the currency of the amount is then unknown. */
+export function accountKnown(entry: BudgetEntry): boolean {
+  return state.accountFilterId != null || entry.account_id == null
+    || (state.accounts ?? []).some((a) => a.id === entry.account_id);
+}
+
 /** The entries added up as text; amounts without a rate follow in their own currency. */
 export function sumText(entries: BudgetEntry[], role: 'total' | 'flow' | 'balance'): string {
   let total = 0;

@@ -27,6 +27,17 @@ function missingAmounts(conversion: BudgetConversion): string {
   }).join(' · ');
 }
 
+/**
+ * The same for the period a trend compares with, headed by its name: an amount that is
+ * missing there reads as a change that never was. Empty when the current period already
+ * says the same about the rates.
+ */
+export function previousConversionText(previous: BudgetConversion | null | undefined, label: string, current: BudgetConversion | null | undefined): string {
+  const text = conversionText(previous);
+  if (!text || (!missingAmounts(previous!) && current?.approx)) return '';
+  return `${label}: ${text}`;
+}
+
 /** The sentences, empty when every amount is in the household currency. */
 export function conversionText(conversion: BudgetConversion | null | undefined): string {
   if (!conversion) return '';

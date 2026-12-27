@@ -273,6 +273,15 @@ test('die Statistik wiederholt die Uebersicht nicht: Vergleich je Kategorie gege
   });
 });
 
+test('Fremdwaehrung (#3785): fehlt im Vorzeitraum ein Betrag, steht er mit dessen Namen da', async () => {
+  const missing = { approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] };
+  await withStats({ '2026-10': OKTOBER, '2026-09': { ...SEPTEMBER, conversion: missing } }, async (page) => {
+    const notes = $$(page, '.budget-conversion-note').map(text);
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /^September 2026: budget\.missingRateNote/);
+  });
+});
+
 test('#2063: off the calendar month the comparison note names the previous period with its days', async () => {
   const answers = { '/preferences': { data: { currency: 'EUR', budget_month_start: 27 } } };
   const months = { '2026-10': { ...OKTOBER, from: '2026-09-27', to: '2026-10-26' }, '2026-09': { ...SEPTEMBER, from: '2026-08-27', to: '2026-09-26' } };

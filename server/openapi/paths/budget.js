@@ -374,7 +374,7 @@ export function budgetPaths() {
       delete: op({ summary: 'Delete recurring budget entry series', tag: 'Budget', params: [entryId()], stateChanging: true, responses: answers({ ...NO_CONTENT, 403: NO_RIGHT, 404: ENTRY_NOT_FOUND }) }),
     },
     '/api/v1/budget/stats': {
-      get: op({ summary: 'Get budget statistics for week, month, or year', tag: 'Budget', description: 'The figures are in the household currency; `conversion` as in `GET /api/v1/budget/summary`.', params: [
+      get: op({ summary: 'Get budget statistics for week, month, or year', tag: 'Budget', description: 'The figures are in the household currency; `conversion` as in `GET /api/v1/budget/summary`. `comparison` (the previous period) carries its own `conversion`.', params: [
         query('range', { type: 'string', enum: [...STATS_RANGES] }, 'The period; `month` without it.'),
         query('anchor', DAY, 'A day `YYYY-MM-DD` inside the period; today without it.'),
         SCOPE,

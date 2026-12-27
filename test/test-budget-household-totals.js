@@ -110,7 +110,10 @@ test('with a rate every total is in the household currency and says that it is c
   assert.equal(housing(stats.byCategory).total, -620);
   assert.equal(stats.series.find((/** @type {any} */ row) => row.period === '2026-10-06').expenses, -620);
   assert.deepEqual(stats.conversion, CONVERTED);
-  assert.equal((await get('/stats?range=month&anchor=2026-11-10')).comparison.expenses, -620);
+  const { comparison, conversion } = await get('/stats?range=month&anchor=2026-11-10');
+  assert.equal(comparison.expenses, -620);
+  assert.equal(comparison.conversion.approx, true, 'the previous period says itself that it was converted');
+  assert.equal(conversion, undefined, 'the current one holds nothing to convert');
 
   const plans = await get('/plans?month=2026-10');
   assert.deepEqual([housing(plans.plans).actual, plans.totalActual], [620, 620]);

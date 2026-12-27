@@ -19,7 +19,7 @@ import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { optionalAttr } from './attrs.ts';
 import { trendTemplate, monthOfDay } from './format.ts';
-import { conversionText } from '/utils/budget-conversion.ts';
+import { conversionText, previousConversionText } from '/utils/budget-conversion.ts';
 import type { BudgetConversion } from '/utils/budget-conversion.ts';
 
 interface ChartGeo {
@@ -269,6 +269,8 @@ function renderBodyContent(body: HTMLElement): void {
    * Kategorievergleich auf dem Lesemass, rechts die Ausgaben-Anteile als
    * Seitenleiste. Der Verlauf bleibt links, weil sein SVG mit der Breite auch
    * in der Hoehe und in der Schrift waechst. */
+  const previousConversion = view.prev
+    ? previousConversionText(view.prev.conversion, previousPeriodLabel(view.prev), d.conversion) : '';
   draw(body, html`
     ${/* DER RING IST DER KOPF DER KATEGORIELISTE (R16 Schritt 2b). Er stand im
         * Markup HINTER den Balken: mobil 874px von ihnen entfernt, am Desktop in
@@ -278,6 +280,7 @@ function renderBodyContent(body: HTMLElement): void {
         * der Ring zwischen Verlauf und Balken. Keine leere Leiste, kein
         * Anheften. */ nothing}
     ${d.conversion ? html`<p class="budget-conversion-note">${conversionText(d.conversion)}</p>` : nothing}
+    ${previousConversion ? html`<p class="budget-conversion-note">${previousConversion}</p>` : nothing}
     <div class="budget-stats__grid">
       <div id="budget-stats-trend" class="budget-stats__main"></div>
       <div id="budget-stats-donut" class="budget-stats__aside"></div>
