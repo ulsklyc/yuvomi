@@ -8,7 +8,7 @@
  *          and neither a row nor a count shows more than the full list does.
  *          Histories are random but seeded: mixed units, equal times, gaps,
  *          future dates and old date shapes.
- * Run: npm run test:health-vitals-parts
+ * Run: npm run test:health-vitals
  */
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
