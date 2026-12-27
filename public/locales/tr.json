@@ -617,7 +617,7 @@
         "bulkDeleteLabel": "{{count}} görevi sil",
         "bulkDeleteLabel_one": "{{count}} görevi sil",
         "bulkDeleted": "Görevler silindi.",
-        "bulkMarkDone": "Tamamlandı",
+        "bulkMarkDone": "Tamamla",
         "bulkMarkOpen": "Açık",
         "bulkSelect": "Çoklu seçim",
         "bulkSelectedCount": "{{count}} seçili",
@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "Orijinale sıfırla",
             "resetToast": "Değişiklikler sıfırlandı.",
-            "resetPendingToast": "Sıfırlandı. Özgün metin bir sonraki eşitlemede geri gelir."
+            "resetPendingToast": "Sıfırlandı. Özgün metin bir sonraki eşitlemede geri gelir.",
+            "readOnlySource": "Salt okunur, abone olunan bir takvimden. Burada yapılan değişiklikler Yuvomi'de kalır.",
+            "editedHere": "Bu etkinlik Yuvomi'de değiştirildi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Simge ara",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "Sabitle (gösterge panelinde görünür)",
         "pinAction": "Sabitle",
         "unpinAction": "Sabitlemeyi kaldır",
+        "pinNamed": "{{name}} notunu sabitle",
+        "unpinNamed": "{{name}} sabitlemesini kaldır",
         "deleteLabel": "Notu sil",
         "deleteConfirm": "Bu not silinsin mi?",
         "createdToast": "Not oluşturuldu",
@@ -3959,7 +3963,13 @@
         "servingsHint": "Miktarların kaç porsiyon için olduğu. Bilmiyorsan boş bırak.",
         "servingsInvalid": "1 ile 99 arasında bir tam sayı.",
         "moreDetailsHint": "Notlar, görsel, bağlantı",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Pişirilebilir",
+        "stockInStock": "Stokta: {{count}}",
+        "stockOutOfStock": "Tükendi: {{count}}",
+        "stockUnknown": "Stok bilinmiyor: {{count}}",
+        "stockBadgeInStock": "Stokta",
+        "stockBadgeOutOfStock": "Tükendi"
     },
     "search": {
         "emptyHint": "Bir bölüme gitmek ya da yeni bir şey oluşturmak için yaz. 2 karakterden itibaren kayıtlarını da bulursun, kelimenin bir kısmıyla bile.",
@@ -5498,6 +5508,7 @@
             "logTitle": "Alım kaydı",
             "personsLabel": "Kişi",
             "skip": "Atla",
+            "overdue": "Gecikti",
             "takeNamed": "{{name}} al",
             "skipNamed": "{{name}} atla",
             "dueToday": {
@@ -6613,6 +6624,7 @@
         "bonusCredit": "Ekle",
         "bonusDebit": "Düş",
         "notEnoughPoints": "Bu ödül için yeterli puan yok.",
+        "pointsToGo": "{{points}} eksik",
         "bonusPoints": "Puanlar"
     },
     "datepicker": {
@@ -7285,5 +7297,13 @@
         "oidc_linked": "SSO girişi bağlandı.",
         "oidc_unlinked": "SSO bağlantısı kaldırıldı.",
         "byAdmin": "Bir yönetici tarafından"
+    },
+    "quickAdd": {
+        "eventHint": "İpucu: örn. \"Dentist Tuesday at four\" tarih ve saati önceden doldurur.",
+        "taskHint": "İpucu: örn. \"Pay taxes tomorrow at 9\" son tarih ve saati önceden doldurur.",
+        "unsupportedHint": "Düz başlık alanı - otomatik tarih ve saat ayrıştırma şu anda yalnızca Almanca ve İngilizce için kullanılabilir.",
+        "apply": "Uygula",
+        "applied": "Alanlar dolduruldu - kaydetmeden önce kontrol edin.",
+        "shoppingPrefilled": "Dolduruldu: {{qty}} · {{name}} - kaydetmek için tekrar Ekle’ye basın."
     }
 }

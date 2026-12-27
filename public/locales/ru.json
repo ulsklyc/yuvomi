@@ -717,7 +717,7 @@
         "bulkDeleteLabel_few": "Удалить {{count}} задачи",
         "bulkDeleteLabel_many": "Удалить задачи ({{count}})",
         "bulkDeleted": "Задачи удалены.",
-        "bulkMarkDone": "Выполнено",
+        "bulkMarkDone": "Отметить выполненными",
         "bulkMarkOpen": "Открыто",
         "bulkSelect": "Множественный выбор",
         "bulkSelectedCount": "Выбрано: {{count}}",
@@ -1258,7 +1258,9 @@
         "ics": {
             "reset": "Сбросить к исходному",
             "resetToast": "Изменения сброшены.",
-            "resetPendingToast": "Сброшено. Исходный текст вернётся при следующей синхронизации."
+            "resetPendingToast": "Сброшено. Исходный текст вернётся при следующей синхронизации.",
+            "readOnlySource": "Из календаря по подписке, доступного только для чтения. Изменения здесь остаются в Yuvomi.",
+            "editedHere": "Это событие изменено в Yuvomi."
         },
         "iconLabel": "Иконка",
         "iconSearchPlaceholder": "Поиск иконки",
@@ -1549,6 +1551,8 @@
         "pinnedLabel": "Закрепить (отображается в обзоре)",
         "pinAction": "Закрепить",
         "unpinAction": "Открепить",
+        "pinNamed": "Закрепить: {{name}}",
+        "unpinNamed": "Открепить: {{name}}",
         "deleteLabel": "Удалить заметку",
         "deleteConfirm": "Удалить эту заметку?",
         "createdToast": "Заметка создана",
@@ -4195,7 +4199,13 @@
         "servingsHint": "На сколько порций рассчитаны количества. Оставьте пустым, если не знаете.",
         "servingsInvalid": "Целое число от 1 до 99.",
         "moreDetailsHint": "Заметки, изображение, ссылка",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Можно приготовить",
+        "stockInStock": "В наличии: {{count}}",
+        "stockOutOfStock": "Закончилось: {{count}}",
+        "stockUnknown": "Наличие неизвестно: {{count}}",
+        "stockBadgeInStock": "В наличии",
+        "stockBadgeOutOfStock": "Закончилось"
     },
     "search": {
         "emptyHint": "Печатайте, чтобы перейти в раздел или что-то создать. С 2 символов находятся и ваши записи, даже по части слова.",
@@ -5772,6 +5782,7 @@
             "logTitle": "Журнал приёма",
             "personsLabel": "Человек",
             "skip": "Пропустить",
+            "overdue": "Время прошло",
             "takeNamed": "Принять {{name}}",
             "skipNamed": "Пропустить {{name}}",
             "dueToday": {
@@ -6913,6 +6924,7 @@
         "bonusCredit": "Начислить",
         "bonusDebit": "Списать",
         "notEnoughPoints": "Недостаточно баллов для этой награды.",
+        "pointsToGo": "ещё {{points}}",
         "bonusPoints": "Баллы"
     },
     "datepicker": {
@@ -7645,5 +7657,13 @@
         "oidc_linked": "Вход через SSO связан.",
         "oidc_unlinked": "Связь с SSO удалена.",
         "byAdmin": "Администратором"
+    },
+    "quickAdd": {
+        "eventHint": "Подсказка: например, «Dentist Tuesday at four» заполнит дату и время.",
+        "taskHint": "Подсказка: например, «Pay taxes tomorrow at 9» заполнит срок и время.",
+        "unsupportedHint": "Обычное поле заголовка - автоматическое распознавание даты и времени пока доступно только на немецком и английском языках.",
+        "apply": "Применить",
+        "applied": "Поля заполнены - проверьте перед сохранением.",
+        "shoppingPrefilled": "Заполнено: {{qty}} · {{name}} - нажмите «Добавить» ещё раз для сохранения."
     }
 }

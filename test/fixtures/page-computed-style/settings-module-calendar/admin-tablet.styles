@@ -2205,7 +2205,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -2625,7 +2624,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -3879,7 +3877,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -6000,7 +5997,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -6196,7 +6192,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -6520,7 +6515,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px

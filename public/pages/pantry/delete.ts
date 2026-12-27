@@ -104,7 +104,7 @@ export function removeProduct(product: PantryProduct, batchIds: number[] = []): 
   if (stage) collapseOut(stage).then(() => { if (!restored) stage.style.display = 'none'; });
   pendingProductDeletes.add(product.id);
   for (const id of batchIds) pendingDeletes.add(id);
-  if (batchIds.length) renderFilters();
+  renderFilters();
 
   // The product takes the household's recipe links with it (#1448, part 4:
   // ON DELETE CASCADE on pantry_product_matches): the toast names them, so the
@@ -135,7 +135,7 @@ export function removeProduct(product: PantryProduct, batchIds: number[] = []): 
     restore: (err?: Error) => {
       restored = true;
       release();
-      if (batchIds.length) renderFilters();
+      renderFilters();
       if (stage?.isConnected) {
         stage.style.display = '';
         stage.getAnimations?.().forEach((anim) => anim.cancel());

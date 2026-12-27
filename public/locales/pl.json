@@ -717,7 +717,7 @@
         "bulkSelect": "Wybór wielokrotny",
         "selectTaskNamed": "Zaznacz: {{title}}",
         "bulkSelectedCount": "{{count}} zaznaczonych",
-        "bulkMarkDone": "Zrobione",
+        "bulkMarkDone": "Oznacz jako zrobione",
         "bulkMarkOpen": "Otwarte",
         "bulkArchive": "Archiwizuj",
         "bulkDelete": "Usuń",
@@ -1286,7 +1286,9 @@
         "ics": {
             "reset": "Przywróć oryginał",
             "resetToast": "Zmiany zostały cofnięte.",
-            "resetPendingToast": "Przywrócono. Oryginalny tekst wróci przy następnej synchronizacji."
+            "resetPendingToast": "Przywrócono. Oryginalny tekst wróci przy następnej synchronizacji.",
+            "readOnlySource": "Z subskrybowanego kalendarza tylko do odczytu. Zmiany wprowadzone tutaj pozostają w Yuvomi.",
+            "editedHere": "To wydarzenie zostało zmienione w Yuvomi."
         },
         "iconLabel": "Ikona",
         "iconSearchPlaceholder": "Szukaj ikony",
@@ -1568,6 +1570,8 @@
         "pinnedLabel": "Przypnij (widoczne na pulpicie)",
         "pinAction": "Przypnij",
         "unpinAction": "Odepnij",
+        "pinNamed": "Przypnij: {{name}}",
+        "unpinNamed": "Odepnij: {{name}}",
         "deleteLabel": "Usuń notatkę",
         "deleteConfirm": "Naprawdę usunąć notatkę?",
         "createdToast": "Notatka utworzona",
@@ -4331,7 +4335,13 @@
         "servingsHint": "Na ile porcji są podane ilości. Zostaw puste, jeśli nie wiesz.",
         "servingsInvalid": "Liczba całkowita od 1 do 99.",
         "moreDetailsHint": "Notatki, obraz, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Można ugotować",
+        "stockInStock": "W zapasie: {{count}}",
+        "stockOutOfStock": "Brak: {{count}}",
+        "stockUnknown": "Stan nieznany: {{count}}",
+        "stockBadgeInStock": "W zapasie",
+        "stockBadgeOutOfStock": "Brak"
     },
     "onboarding": {
         "step1Title": "Witaj w {{name}}",
@@ -5772,6 +5782,7 @@
             "logTitle": "Dziennik przyjmowania",
             "personsLabel": "Osoba",
             "skip": "Pomiń",
+            "overdue": "Po czasie",
             "takeNamed": "Przyjmij {{name}}",
             "skipNamed": "Pomiń {{name}}",
             "dueToday": {
@@ -6913,6 +6924,7 @@
         "bonusCredit": "Dodaj",
         "bonusDebit": "Odejmij",
         "notEnoughPoints": "Za mało punktów na tę nagrodę.",
+        "pointsToGo": "jeszcze {{points}}",
         "bonusPoints": "Punkty"
     },
     "datepicker": {
@@ -7645,5 +7657,13 @@
         "oidc_linked": "Powiązano logowanie przez SSO.",
         "oidc_unlinked": "Usunięto powiązanie SSO.",
         "byAdmin": "Przez administratora"
+    },
+    "quickAdd": {
+        "eventHint": "Wskazówka: np. „Dentist Tuesday at four” wstępnie wypełnia datę i godzinę.",
+        "taskHint": "Wskazówka: np. „Pay taxes tomorrow at 9” wstępnie wypełnia termin i godzinę.",
+        "unsupportedHint": "Zwykłe pole tytułu - automatyczne rozpoznawanie daty i godziny jest obecnie dostępne tylko po niemiecku i angielsku.",
+        "apply": "Zastosuj",
+        "applied": "Pola wypełnione - sprawdź przed zapisaniem.",
+        "shoppingPrefilled": "Wypełniono: {{qty}} · {{name}} - naciśnij Dodaj ponownie, aby zapisać."
     }
 }

@@ -172,9 +172,6 @@
 .budget-accounts__toggle:hover { color: var(--color-text-primary); background: var(--color-surface-hover); }
 .budget-accounts__toggle:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 
-/* .budget-networth ist entfallen: das Nettovermögen ist jetzt eine
- * .metric-card wie jede andere Kennzahl im Modul. */
-
 /* DAS NETTOVERMOEGEN STEHT OBEN, IN JEDER BREITE (R24, E2; bis dahin seit
  * R17 E14 eine Leistenkarte neben den Konten). Kurzzeile und Konten bilden
  * EINE Spalte auf dem Lesemass der Budget-Bahn, ohne Seitenspalte; den
@@ -466,10 +463,6 @@
   }
 }
 
-/* Der Chevron ist entfallen (Redesign Runde 6, Phase 1) - dieselbe Bauart wie
- * bei den Kontaktzeilen: letztes Kind des Öffnen-Knopfes, Bearbeiten-Knopf als
- * Geschwister daneben. Regel und Guard stehen bei den Kontakten. */
-
 /* Bearbeiten ist die geteilte Zeilenaktion (`.row-action`, Komponenten-Kanon
  * DESIGN.md), keine eigene Stiftzelle mehr: vorher eine 44px-Spalte ueber die
  * volle Kartenhoehe mit Trennlinie und Kontofarbe im Hover - der vierte
@@ -565,10 +558,9 @@
   max-width: var(--page-measure, none);
 }
 
-/* "Nur Ausgaben" ist seit R22 (D9) der geteilte Chip (`.filter-chip--sm`,
- * filter-chip.css): 40px am Zeiger wie die Werkzeugzeile daneben, 48px am
- * Finger - die eigene 32px-Pille mit ihrer per ::before gedehnten
- * Treffflaeche ist entfallen. Hier bleibt nur, dass er nicht schrumpft. */
+/* "Nur Ausgaben" ist der geteilte Chip (`.filter-chip--sm`, filter-chip.css):
+ * 40px am Zeiger wie die Werkzeugzeile daneben, 48px am Finger. Hier steht nur,
+ * dass er nicht schrumpft. */
 .budget-expenses-toggle {
   flex-shrink: 0;
 }
@@ -579,23 +571,15 @@
   }
 }
 
-/* Kompaktzeile auf schmalen Containern: kleinere Beträge, Trend entfällt
- * (der Monatsvergleich bleibt über den Statistik-Tab erreichbar).
- * MUSS nach den Basisregeln der Karte stehen: Container-Queries erhöhen die
- * Spezifität nicht, bei gleicher Spezifität gewinnt sonst die spätere
- * Basisdeklaration und die Kompaktstufe bleibt wirkungslos (Audit A2-06). */
+/* Kompaktzeile auf schmalen Containern: weniger Polster. MUSS nach den
+ * Basisregeln der Karte stehen: Container-Queries erhöhen die Spezifität nicht,
+ * bei gleicher Spezifität gewinnt sonst die spätere Basisdeklaration und die
+ * Kompaktstufe bleibt wirkungslos (Audit A2-06). */
 @container budget-page (max-width: 479px) {
-  /* Der SCHRIFTGRAD stand hier auch (`--text-base`, 16px) und ist entfallen:
-   * die Kennzahl-Zeile klemmt ihn seit 2026-08-19 selbst, gestuft und mit
-   * Title 3 als Untergrenze (panel.css). Zwei Hosts unterboten sie lokal
-   * auf Fussnotengroesse - genau die Drift, gegen die das geteilte Bauteil
-   * gebaut wurde. Die Polsterung bleibt: sie ist eine Platzfrage, keine
-   * Typo-Entscheidung.
-   *
-   * Der Vormonats-Trend stand hier bis 2026-09-25 auf `display: none` - auf
-   * dem Telefon fehlte damit die einzige Einordnung der Zahlen. Er bleibt
-   * jetzt stehen: in einer halben Zeile (Einnahmen, Ausgaben) passt er, im
-   * Saldo-Kopfwert unten steht er unter dem Label. */
+  /* Nur die Polsterung: sie ist eine Platzfrage. Den Schriftgrad klemmt die
+   * Kennzahl-Zeile selbst, gestuft und mit Title 3 als Untergrenze (panel.css).
+   * Der Vormonats-Trend bleibt auch hier stehen, er ist die einzige Einordnung
+   * der Zahlen. */
   .metric-card { padding: var(--space-2); }
 }
 

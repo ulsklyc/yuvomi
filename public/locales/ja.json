@@ -617,7 +617,7 @@
         "bulkDeleteLabel": "{{count}} 件のタスクを削除",
         "bulkDeleteLabel_one": "{{count}} 件のタスクを削除",
         "bulkDeleted": "タスクを削除しました。",
-        "bulkMarkDone": "完了",
+        "bulkMarkDone": "完了にする",
         "bulkMarkOpen": "未着手",
         "bulkSelect": "複数選択",
         "bulkSelectedCount": "{{count}} 件選択中",
@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "元に戻す",
             "resetToast": "変更がリセットされました。",
-            "resetPendingToast": "リセットしました。元の内容は次回の同期で戻ります。"
+            "resetPendingToast": "リセットしました。元の内容は次回の同期で戻ります。",
+            "readOnlySource": "読み取り専用の購読カレンダーの予定です。ここでの変更はYuvomi内にのみ残ります。",
+            "editedHere": "この予定はYuvomiで変更されています。"
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "アイコンを検索",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "固定（ダッシュボードに表示）",
         "pinAction": "固定",
         "unpinAction": "固定を解除",
+        "pinNamed": "{{name}}を固定",
+        "unpinNamed": "{{name}}の固定を解除",
         "deleteLabel": "メモを削除",
         "deleteConfirm": "メモを削除しますか？",
         "createdToast": "メモを作成しました",
@@ -3959,7 +3963,13 @@
         "servingsHint": "分量が何人分か。分からなければ空欄のままにします。",
         "servingsInvalid": "1から99までの整数。",
         "moreDetailsHint": "メモ・画像・リンク",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "作れます",
+        "stockInStock": "在庫あり：{{count}}",
+        "stockOutOfStock": "在庫切れ：{{count}}",
+        "stockUnknown": "在庫不明：{{count}}",
+        "stockBadgeInStock": "在庫あり",
+        "stockBadgeOutOfStock": "在庫切れ"
     },
     "search": {
         "emptyHint": "入力すると項目へ移動したり、新しく作成したりできます。2文字以上で登録内容も検索でき、単語の一部でも見つかります。",
@@ -5498,6 +5508,7 @@
             "logTitle": "服用記録",
             "personsLabel": "人",
             "skip": "スキップ",
+            "overdue": "時間超過",
             "takeNamed": "{{name}} を服用",
             "skipNamed": "{{name}} をスキップ",
             "dueToday": {
@@ -6613,6 +6624,7 @@
         "bonusCredit": "加算する",
         "bonusDebit": "減算する",
         "notEnoughPoints": "この景品にはポイントが足りません。",
+        "pointsToGo": "あと{{points}}",
         "bonusPoints": "ポイント"
     },
     "datepicker": {
@@ -7285,5 +7297,13 @@
         "oidc_linked": "SSO サインインを連携しました。",
         "oidc_unlinked": "SSO の連携を解除しました。",
         "byAdmin": "管理者による"
+    },
+    "quickAdd": {
+        "eventHint": "ヒント：例「Dentist Tuesday at four」で日時を自動入力できます。",
+        "taskHint": "ヒント：例「Pay taxes tomorrow at 9」で期限と時刻を自動入力できます。",
+        "unsupportedHint": "通常のタイトル欄です。日時の自動解析は現在ドイツ語と英語のみ対応しています。",
+        "apply": "適用",
+        "applied": "項目を入力しました - 保存前に確認してください。",
+        "shoppingPrefilled": "入力しました: {{qty}} · {{name}} - 保存するにはもう一度追加を押してください。"
     }
 }

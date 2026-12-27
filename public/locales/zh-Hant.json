@@ -617,7 +617,7 @@
         "bulkDeleteLabel": "刪除 {{count}} 個任務",
         "bulkDeleteLabel_one": "刪除 {{count}} 個任務",
         "bulkDeleted": "任務已刪除。",
-        "bulkMarkDone": "已完成",
+        "bulkMarkDone": "標記為完成",
         "bulkMarkOpen": "待處理",
         "bulkSelect": "多選",
         "bulkSelectedCount": "已選 {{count}}",
@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "重置為原始",
             "resetToast": "更改已重置。",
-            "resetPendingToast": "已重設。原始內容將在下次同步時恢復。"
+            "resetPendingToast": "已重設。原始內容將在下次同步時恢復。",
+            "readOnlySource": "來自唯讀的訂閱行事曆。在此所做的變更只保留在 Yuvomi 中。",
+            "editedHere": "此活動已在 Yuvomi 中變更。"
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "搜尋圖示",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "置頂（顯示在儀表板）",
         "pinAction": "置頂",
         "unpinAction": "取消置頂",
+        "pinNamed": "置頂 {{name}}",
+        "unpinNamed": "取消置頂 {{name}}",
         "deleteLabel": "刪除便籤",
         "deleteConfirm": "確定刪除便籤？",
         "createdToast": "便籤已建立",
@@ -3959,7 +3963,13 @@
         "servingsHint": "這些用量是幾人份。不確定就留空。",
         "servingsInvalid": "1 到 99 之間的整數。",
         "moreDetailsHint": "備註、圖片、連結",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "可以料理",
+        "stockInStock": "有庫存：{{count}}",
+        "stockOutOfStock": "已用完：{{count}}",
+        "stockUnknown": "庫存未知：{{count}}",
+        "stockBadgeInStock": "有庫存",
+        "stockBadgeOutOfStock": "已用完"
     },
     "search": {
         "emptyHint": "輸入文字即可前往某個模組或新建內容。輸入至少 2 個字元時也能搜尋你的條目，只輸入部分字詞也找得到。",
@@ -5498,6 +5508,7 @@
             "logTitle": "服藥記錄",
             "personsLabel": "成員",
             "skip": "跳過",
+            "overdue": "已過時間",
             "takeNamed": "服用 {{name}}",
             "skipNamed": "跳過 {{name}}",
             "dueToday": {
@@ -6613,6 +6624,7 @@
         "bonusCredit": "增加",
         "bonusDebit": "扣除",
         "notEnoughPoints": "積分不足，無法兌換此獎品。",
+        "pointsToGo": "還差 {{points}}",
         "bonusPoints": "積分"
     },
     "datepicker": {
@@ -7285,5 +7297,13 @@
         "oidc_linked": "已關聯 SSO 登入。",
         "oidc_unlinked": "已解除 SSO 關聯。",
         "byAdmin": "由管理員"
+    },
+    "quickAdd": {
+        "eventHint": "提示：例如「Dentist Tuesday at four」可預填日期與時間。",
+        "taskHint": "提示：例如「Pay taxes tomorrow at 9」可預填截止日期與時間。",
+        "unsupportedHint": "一般標題欄位 - 自動辨識日期與時間目前僅支援德語與英語。",
+        "apply": "套用",
+        "applied": "已填入欄位 - 儲存前請確認。",
+        "shoppingPrefilled": "已填入：{{qty}} · {{name}} - 再次點擊新增以儲存。"
     }
 }

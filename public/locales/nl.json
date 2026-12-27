@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "Terugzetten naar origineel",
             "resetToast": "Wijzigingen teruggedraaid.",
-            "resetPendingToast": "Teruggezet. De oorspronkelijke tekst keert terug bij de volgende synchronisatie."
+            "resetPendingToast": "Teruggezet. De oorspronkelijke tekst keert terug bij de volgende synchronisatie.",
+            "readOnlySource": "Uit een geabonneerde agenda die alleen-lezen is. Wijzigingen hier blijven in Yuvomi.",
+            "editedHere": "Deze afspraak is in Yuvomi gewijzigd."
         },
         "iconLabel": "Pictogram",
         "iconSearchPlaceholder": "Pictogram zoeken",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "Vastpinnen (verschijnt op dashboard)",
         "pinAction": "Vastpinnen",
         "unpinAction": "Losmaken",
+        "pinNamed": "{{name}} vastpinnen",
+        "unpinNamed": "{{name}} losmaken",
         "deleteLabel": "Notitie verwijderen",
         "deleteConfirm": "Deze notitie echt verwijderen?",
         "createdToast": "Notitie aangemaakt",
@@ -4077,7 +4081,13 @@
         "servingsHint": "Voor hoeveel porties de hoeveelheden gelden. Laat leeg als je het niet weet.",
         "servingsInvalid": "Een geheel getal van 1 tot 99.",
         "moreDetailsHint": "Notities, afbeelding, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Te koken",
+        "stockInStock": "Op voorraad: {{count}}",
+        "stockOutOfStock": "Op: {{count}}",
+        "stockUnknown": "Voorraad onbekend: {{count}}",
+        "stockBadgeInStock": "Op voorraad",
+        "stockBadgeOutOfStock": "Op"
     },
     "search": {
         "emptyHint": "Typ om naar een onderdeel te gaan of iets aan te maken. Vanaf 2 tekens vind je ook je items, zelfs op delen van woorden.",
@@ -5498,6 +5508,7 @@
             "logTitle": "Innamelogboek",
             "personsLabel": "Persoon",
             "skip": "Overslaan",
+            "overdue": "Te laat",
             "takeNamed": "{{name}} innemen",
             "skipNamed": "{{name}} overslaan",
             "dueToday": {
@@ -6613,6 +6624,7 @@
         "bonusCredit": "Bijschrijven",
         "bonusDebit": "Aftrekken",
         "notEnoughPoints": "Niet genoeg punten voor deze beloning.",
+        "pointsToGo": "nog {{points}}",
         "bonusPoints": "Punten"
     },
     "datepicker": {
@@ -7285,5 +7297,13 @@
         "oidc_linked": "SSO-aanmelding gekoppeld.",
         "oidc_unlinked": "SSO-koppeling verwijderd.",
         "byAdmin": "Door een beheerder"
+    },
+    "quickAdd": {
+        "eventHint": "Tip: bijv. \"Dentist Tuesday at four\" vult datum en tijd vooraf in.",
+        "taskHint": "Tip: bijv. \"Pay taxes tomorrow at 9\" vult vervaldatum en tijd vooraf in.",
+        "unsupportedHint": "Gewoon titelveld - automatische datum- en tijdherkenning is momenteel alleen beschikbaar in het Duits en Engels.",
+        "apply": "Toepassen",
+        "applied": "Velden ingevuld - controleer voor het opslaan.",
+        "shoppingPrefilled": "Ingevuld: {{qty}} · {{name}} - druk opnieuw op Toevoegen om op te slaan."
     }
 }

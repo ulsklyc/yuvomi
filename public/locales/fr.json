@@ -617,7 +617,7 @@
         "bulkDeleteLabel": "Supprimer {{count}} tâches",
         "bulkDeleteLabel_one": "Supprimer {{count}} tâche",
         "bulkDeleted": "Tâches supprimées.",
-        "bulkMarkDone": "Terminé",
+        "bulkMarkDone": "Terminer",
         "bulkMarkOpen": "Ouvert",
         "bulkSelect": "Sélection multiple",
         "bulkSelectedCount": "{{count}} sélectionnées",
@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "Réinitialiser",
             "resetToast": "Modifications annulées.",
-            "resetPendingToast": "Réinitialisé. Le texte d'origine reviendra à la prochaine synchronisation."
+            "resetPendingToast": "Réinitialisé. Le texte d'origine reviendra à la prochaine synchronisation.",
+            "readOnlySource": "Provient d’un calendrier abonné en lecture seule. Les modifications faites ici restent dans Yuvomi.",
+            "editedHere": "Cet événement a été modifié dans Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Rechercher une icône",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "Épingler (apparaît sur le tableau de bord)",
         "pinAction": "Épingler",
         "unpinAction": "Désépingler",
+        "pinNamed": "Épingler {{name}}",
+        "unpinNamed": "Désépingler {{name}}",
         "deleteLabel": "Supprimer la note",
         "deleteConfirm": "Supprimer cette note ?",
         "createdToast": "Note créée",
@@ -3959,7 +3963,13 @@
         "servingsHint": "Le nombre de portions pour lequel les quantités sont prévues. Laissez vide si inconnu.",
         "servingsInvalid": "Un nombre entier de 1 à 99.",
         "moreDetailsHint": "Notes, image, lien",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Réalisable",
+        "stockInStock": "En stock : {{count}}",
+        "stockOutOfStock": "Épuisé : {{count}}",
+        "stockUnknown": "Stock inconnu : {{count}}",
+        "stockBadgeInStock": "En stock",
+        "stockBadgeOutOfStock": "Épuisé"
     },
     "search": {
         "emptyHint": "Tape pour aller à une rubrique ou créer quelque chose. Dès 2 caractères, tu trouves aussi tes entrées, même avec une partie d’un mot.",
@@ -5498,6 +5508,7 @@
             "logTitle": "Journal des prises",
             "personsLabel": "Personne",
             "skip": "Ignorer",
+            "overdue": "En retard",
             "takeNamed": "Prendre {{name}}",
             "skipNamed": "Ignorer {{name}}",
             "dueToday": {
@@ -6613,6 +6624,7 @@
         "bonusCredit": "Créditer",
         "bonusDebit": "Déduire",
         "notEnoughPoints": "Pas assez de points pour cette récompense.",
+        "pointsToGo": "encore {{points}}",
         "bonusPoints": "Points"
     },
     "datepicker": {
@@ -7285,5 +7297,13 @@
         "oidc_linked": "Connexion SSO associée.",
         "oidc_unlinked": "Association SSO supprimée.",
         "byAdmin": "Par un administrateur"
+    },
+    "quickAdd": {
+        "eventHint": "Astuce : par ex. « Dentist Tuesday at four » préremplit la date et l’heure.",
+        "taskHint": "Astuce : par ex. « Pay taxes tomorrow at 9 » préremplit l’échéance et l’heure.",
+        "unsupportedHint": "Champ de titre simple - la détection automatique de la date et de l’heure n’est disponible qu’en allemand et en anglais pour le moment.",
+        "apply": "Appliquer",
+        "applied": "Champs préremplis - vérifiez avant d’enregistrer.",
+        "shoppingPrefilled": "Prérempli : {{qty}} · {{name}} - appuyez sur Ajouter pour enregistrer."
     }
 }

@@ -20,6 +20,7 @@ import {
   queueTodoDeletions,
   moveShoppingMirror,
 } from '../../services/caldav-todo-outbound.js';
+import { shoppingNameKey } from '../../services/kitchen-handover.js';
 import { mayWriteModule } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
@@ -391,10 +392,20 @@ export function registerItemRoutes(router: any) {
         if (!ingredientIds && item.added_from_meal) unmarkIngredient.run(item.added_from_meal, item.name);
         count += 1;
       }
-      for (const id of ingredientIds ?? []) unmarkById.run(id);
       const restore = db.get().prepare('UPDATE shopping_items SET quantity = ? WHERE id = ? AND quantity = ?');
       let restored = 0;
-      for (const item of updatedItems) restored += Number(restore.run(item.before ?? null, item.id, item.after).changes);
+      // An amount changed since keeps this transfer's share, so its ingredient is
+      // still on the list: unmarked, the next transfer would add it twice (#3814).
+      const kept = new Set<string>();
+      for (const item of updatedItems) {
+        if (restore.run(item.before ?? null, item.id, item.after).changes) { restored += 1; continue; }
+        const name = findItem.get(item.id)?.name;
+        if (name) kept.add(shoppingNameKey(name));
+      }
+      const findIngredient = db.get().prepare('SELECT name FROM meal_ingredients WHERE id = ?');
+      for (const id of ingredientIds ?? []) {
+        if (!kept.size || !kept.has(shoppingNameKey(findIngredient.get(id)?.name))) unmarkById.run(id);
+      }
       return { removed: count, restored };
     });
 

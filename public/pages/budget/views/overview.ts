@@ -8,6 +8,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { sharePercent, roundToCurrency } from '/utils/money.ts';
 import { categoryColor, categoryTexture } from '/utils/budget-category-colors.ts';
 import { glanceLeadClass } from '/utils/metric-glance.ts';
+import { expandIn } from '/utils/collapse.ts';
 import { state, budgetMod } from '../state.ts';
 import { categoryLabel, categoryColors, subcategoryLabel, getSubcategories, expenseCategories } from '../categories.ts';
 import { viewCurrency, summableAmount, sumText } from '../accounts.ts';
@@ -168,7 +169,10 @@ export function chartMoreLabel(count: number): string {
 export function toggleCategoryChart(): void {
   state.categoriesExpanded = !state.categoriesExpanded;
   const section = budgetMod._container?.querySelector('.budget-chart-section');
+  // Folded away entirely only on a phone; the wide view shows its first rows already (#1508).
+  const appears = section && state.categoriesExpanded && getComputedStyle(section).display === 'none';
   section?.classList.toggle('is-expanded', state.categoriesExpanded);
+  if (appears) void expandIn(section);
   for (const btn of budgetMod._container?.querySelectorAll('#budget-chart-more, #budget-categories-more') ?? []) {
     btn.setAttribute('aria-expanded', state.categoriesExpanded ? 'true' : 'false');
     const label = btn.querySelector('.budget-chart-more__label');
@@ -231,7 +235,10 @@ export function balanceGlance(s: BudgetSummary, { expensesOnly, forecast, balanc
 /* Wie toggleCategoryChart: ohne Neuaufbau, der Knopf behaelt den Fokus. */
 export function toggleBalanceDetails(): void {
   state.balanceExpanded = !state.balanceExpanded;
-  budgetMod._container?.querySelector('#budget-balance-details')?.classList.toggle('is-expanded', state.balanceExpanded);
+  const details = budgetMod._container?.querySelector('#budget-balance-details');
+  details?.classList.toggle('is-expanded', state.balanceExpanded);
+  // Unfolds like every region that opens (utils/collapse.ts) instead of snapping (#1508).
+  if (state.balanceExpanded) void expandIn(details);
   budgetMod._container?.querySelector('#budget-balance-more')?.setAttribute('aria-expanded', state.balanceExpanded ? 'true' : 'false');
 }
 

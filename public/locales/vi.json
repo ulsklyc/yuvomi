@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "Đặt lại về ban đầu",
             "resetToast": "Các thay đổi đã được đặt lại.",
-            "resetPendingToast": "Đã đặt lại. Nội dung gốc sẽ trở lại ở lần đồng bộ tiếp theo."
+            "resetPendingToast": "Đã đặt lại. Nội dung gốc sẽ trở lại ở lần đồng bộ tiếp theo.",
+            "readOnlySource": "Từ lịch đăng ký chỉ đọc. Các thay đổi tại đây chỉ lưu trong Yuvomi.",
+            "editedHere": "Sự kiện này đã được thay đổi trong Yuvomi."
         },
         "iconLabel": "Biểu tượng",
         "iconSearchPlaceholder": "Tìm kiếm biểu tượng",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "Ghim (hiển thị trên tổng quan)",
         "pinAction": "Ghim",
         "unpinAction": "Bỏ ghim",
+        "pinNamed": "Ghim {{name}}",
+        "unpinNamed": "Bỏ ghim {{name}}",
         "deleteLabel": "Xóa ghi chú",
         "deleteConfirm": "Thực sự xóa ghi chú này?",
         "createdToast": "Ghi chú đã tạo",
@@ -4077,7 +4081,13 @@
         "servingsHint": "Lượng nguyên liệu dành cho bao nhiêu khẩu phần. Để trống nếu không biết.",
         "servingsInvalid": "Một số nguyên từ 1 đến 99.",
         "moreDetailsHint": "Ghi chú, hình ảnh, liên kết",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Có thể nấu",
+        "stockInStock": "Còn hàng: {{count}}",
+        "stockOutOfStock": "Hết hàng: {{count}}",
+        "stockUnknown": "Chưa rõ tồn kho: {{count}}",
+        "stockBadgeInStock": "Còn hàng",
+        "stockBadgeOutOfStock": "Hết hàng"
     },
     "search": {
         "emptyHint": "Nhập để chuyển đến một mục hoặc tạo mới. Từ 2 ký tự, bạn cũng tìm được các mục của mình, kể cả bằng một phần của từ.",
@@ -5498,6 +5508,7 @@
             "logTitle": "Nhật ký uống thuốc",
             "personsLabel": "Người",
             "skip": "Bỏ qua",
+            "overdue": "Quá giờ",
             "takeNamed": "Uống {{name}}",
             "skipNamed": "Bỏ qua {{name}}",
             "dueToday": {
@@ -6613,6 +6624,7 @@
         "bonusCredit": "Cộng điểm",
         "bonusDebit": "Trừ điểm",
         "notEnoughPoints": "Không đủ điểm cho phần thưởng này.",
+        "pointsToGo": "còn thiếu {{points}}",
         "bonusPoints": "Điểm"
     },
     "datepicker": {
@@ -7285,5 +7297,13 @@
         "oidc_linked": "Đã liên kết đăng nhập SSO.",
         "oidc_unlinked": "Đã hủy liên kết SSO.",
         "byAdmin": "Bởi quản trị viên"
+    },
+    "quickAdd": {
+        "eventHint": "Mẹo: ví dụ \"Dentist Tuesday at four\" sẽ tự điền ngày và giờ.",
+        "taskHint": "Mẹo: ví dụ \"Pay taxes tomorrow at 9\" sẽ tự điền hạn và giờ.",
+        "unsupportedHint": "Ô tiêu đề thông thường - tự động nhận diện ngày và giờ hiện chỉ hỗ trợ tiếng Đức và tiếng Anh.",
+        "apply": "Áp dụng",
+        "applied": "Đã điền các trường - vui lòng kiểm tra trước khi lưu.",
+        "shoppingPrefilled": "Đã điền: {{qty}} · {{name}} - nhấn Thêm lần nữa để lưu."
     }
 }

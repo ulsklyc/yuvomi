@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, entryRow, settle } from './budget-harness.js';
-import { stylesheet, token, sheet, elementOf, DESKTOP, PHONE } from './css-cascade.js';
+import { stylesheet, token, sheet, elementOf, hasState, DESKTOP, PHONE } from './css-cascade.js';
 import { mediaQueries } from './overview-harness/stage.js';
 import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.ts';
 import { sharePercent } from '../public/utils/money.ts';
@@ -703,6 +703,19 @@ test('Der Ring nennt seine Summe in der Mitte und was er teilt, mittig auf seine
     assert.deepEqual([value('.budget-stats__donut-total', 'font-variant-numeric'), value('.budget-stats__donut-total', 'fill')], ['tabular-nums', token('--color-text-primary')]);
     assert.equal(value('.budget-stats__donut-wrap', 'justify-content'), 'center');
     assert.deepEqual($$(page, '#budget-stats-donut p').map((p) => p.className), ['sr-only'], 'kein sichtbarer Fliesstext daneben');
+  });
+});
+
+test('Die Zielmarke (#1689) wird von ihrer Bahn nicht beschnitten und steht in RTL auf der Seite des Balkens', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withStats({ ...MONATE, '2026-10': { ...OKTOBER, plans: { housing: 800 } } }, async (page) => {
+    const marker = $(page, '.budget-bar-row__target');
+    const track = /** @type {FakeEl} */ (marker.closest('.budget-bar-row__track'));
+    assert.equal(css.value(marker, 'top', { env: DESKTOP }), '-3px', 'sie ragt ueber die Bahn');
+    assert.equal(css.value(track, 'overflow', { env: DESKTOP, state: hasState() }), 'visible');
+    assert.ok(!css.value(marker, 'left', { env: DESKTOP }), 'logische Kante statt links');
+    const other = $$(page, '.budget-bar-row__track').find((el) => !el.querySelector('.budget-bar-row__target'));
+    assert.equal(css.value(/** @type {FakeEl} */ (other), 'overflow', { env: DESKTOP, state: hasState() }), 'hidden', 'ohne Marke bleibt die Bahn beschnitten');
   });
 });
 

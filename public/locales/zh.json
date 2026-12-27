@@ -617,7 +617,7 @@
         "bulkDeleteLabel": "删除 {{count}} 个任务",
         "bulkDeleteLabel_one": "删除 {{count}} 个任务",
         "bulkDeleted": "任务已删除。",
-        "bulkMarkDone": "已完成",
+        "bulkMarkDone": "标记为完成",
         "bulkMarkOpen": "待处理",
         "bulkSelect": "多选",
         "bulkSelectedCount": "已选 {{count}}",
@@ -1098,7 +1098,9 @@
         "ics": {
             "reset": "重置为原始",
             "resetToast": "更改已重置。",
-            "resetPendingToast": "已重置。原始内容将在下次同步时恢复。"
+            "resetPendingToast": "已重置。原始内容将在下次同步时恢复。",
+            "readOnlySource": "来自只读的订阅日历。在此所做的更改仅保留在 Yuvomi 中。",
+            "editedHere": "此日程已在 Yuvomi 中更改。"
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "搜索图标",
@@ -1379,6 +1381,8 @@
         "pinnedLabel": "置顶（显示在仪表板）",
         "pinAction": "置顶",
         "unpinAction": "取消置顶",
+        "pinNamed": "置顶 {{name}}",
+        "unpinNamed": "取消置顶 {{name}}",
         "deleteLabel": "删除便签",
         "deleteConfirm": "确定删除便签？",
         "createdToast": "便签已创建",
@@ -3959,7 +3963,13 @@
         "servingsHint": "这些用量是几人份。不确定就留空。",
         "servingsInvalid": "1 到 99 之间的整数。",
         "moreDetailsHint": "备注、图片、链接",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "可以烹饪",
+        "stockInStock": "有库存：{{count}}",
+        "stockOutOfStock": "已用完：{{count}}",
+        "stockUnknown": "库存未知：{{count}}",
+        "stockBadgeInStock": "有库存",
+        "stockBadgeOutOfStock": "已用完"
     },
     "search": {
         "emptyHint": "输入即可跳转到某个模块或新建内容。输入 2 个字符起还能搜索你的条目，词的一部分也能找到。",
@@ -5498,6 +5508,7 @@
             "logTitle": "服药记录",
             "personsLabel": "成员",
             "skip": "跳过",
+            "overdue": "已过时间",
             "takeNamed": "服用 {{name}}",
             "skipNamed": "跳过 {{name}}",
             "dueToday": {
@@ -6613,6 +6624,7 @@
         "bonusCredit": "增加",
         "bonusDebit": "扣除",
         "notEnoughPoints": "积分不足，无法兑换此奖品。",
+        "pointsToGo": "还差 {{points}}",
         "bonusPoints": "积分"
     },
     "datepicker": {
@@ -7285,5 +7297,13 @@
         "oidc_linked": "已关联 SSO 登录。",
         "oidc_unlinked": "已解除 SSO 关联。",
         "byAdmin": "由管理员"
+    },
+    "quickAdd": {
+        "eventHint": "提示：例如“Dentist Tuesday at four”可预填日期和时间。",
+        "taskHint": "提示：例如“Pay taxes tomorrow at 9”可预填截止日期和时间。",
+        "unsupportedHint": "普通标题输入框 - 自动识别日期和时间目前仅支持德语和英语。",
+        "apply": "应用",
+        "applied": "已填入字段 - 保存前请检查。",
+        "shoppingPrefilled": "已填入：{{qty}} · {{name}} - 再次点击添加以保存。"
     }
 }
