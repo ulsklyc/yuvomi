@@ -840,6 +840,8 @@
         "importMealsPreviewSkipped_other": "{{count}} are already on the list.",
         "importMealsPreviewUpdated": "Already on the list, amount will increase: {{number}}.",
         "importMealsEmpty": "No meal ingredients were found in the selected range.",
+        "importMealsChoose": "Deselect what you do not need.",
+        "importMealsNoneChosen": "No ingredient selected.",
         "manageCategories": "Manage categories",
         "categoryDeleteConfirmDetail": "Items in this category are not lost, they move to the first remaining category. The assignment is gone afterwards, and the last category cannot be deleted.",
         "toPantry": "Into pantry",

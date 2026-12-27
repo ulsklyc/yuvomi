@@ -840,6 +840,8 @@
         "importMealsPreviewSkipped_other": "{{count}} finns redan på listan.",
         "importMealsPreviewUpdated": "Redan på listan, mängden ökas: {{number}}.",
         "importMealsEmpty": "Inga måltidsingredienser hittades i det valda intervallet.",
+        "importMealsChoose": "Avmarkera det du inte behöver.",
+        "importMealsNoneChosen": "Ingen ingrediens vald.",
         "manageCategories": "Hantera kategorier",
         "categoryDeleteConfirmDetail": "Varorna i kategorin går inte förlorade, de flyttas till den första kvarvarande kategorin. Kopplingen är borta, och den sista kategorin går inte att radera.",
         "toPantry": "Till skafferiet",

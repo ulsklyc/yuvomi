@@ -840,6 +840,8 @@
         "importMealsPreviewSkipped_other": "{{count}} ya están en la lista.",
         "importMealsPreviewUpdated": "Ya en la lista, se aumentará la cantidad: {{number}}.",
         "importMealsEmpty": "No se encontraron ingredientes de comidas en el rango seleccionado.",
+        "importMealsChoose": "Desmarca lo que no necesites.",
+        "importMealsNoneChosen": "No hay ningún ingrediente seleccionado.",
         "manageCategories": "Gestionar categorías",
         "categoryDeleteConfirmDetail": "Los artículos de esta categoría no se pierden, pasan a la primera categoría que quede. La asignación desaparece y la última categoría no se puede borrar.",
         "toPantry": "A la despensa",

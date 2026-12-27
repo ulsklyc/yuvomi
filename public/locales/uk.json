@@ -982,6 +982,8 @@
         "importMealsPreviewUpdated": "Уже в списку, кількість буде збільшено: {{number}}.",
         "importMealsPreviewMeals_many": "{{count}} прийомів їжі",
         "importMealsEmpty": "У вибраному діапазоні не знайдено інгредієнтів страв.",
+        "importMealsChoose": "Зніміть позначку з того, що вам не потрібно.",
+        "importMealsNoneChosen": "Не вибрано жодного інгредієнта.",
         "manageCategories": "Керувати категоріями",
         "categoryDeleteConfirmDetail": "Товари цієї категорії не зникнуть, вони перейдуть до першої категорії, що залишилася. Прив’язку буде втрачено, а останню категорію видалити не можна.",
         "toPantry": "До запасів",

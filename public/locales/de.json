@@ -859,6 +859,8 @@
         "importMealsPreviewSkipped_other": "{{count}} stehen schon auf der Liste.",
         "importMealsPreviewUpdated": "Schon auf der Liste, Menge wird erhöht: {{number}}.",
         "importMealsEmpty": "Im gewählten Zeitraum wurden keine Essensplan-Zutaten gefunden.",
+        "importMealsChoose": "Was ihr nicht braucht, könnt ihr abwählen.",
+        "importMealsNoneChosen": "Keine Zutat ausgewählt.",
         "manageCategories": "Kategorien verwalten",
         "categoryDeleteConfirmDetail": "Artikel dieser Kategorie gehen nicht verloren, sie wandern in die erste verbleibende Kategorie. Die Zuordnung ist danach weg, die letzte Kategorie lässt sich nicht löschen.",
         "toPantry": "In den Vorrat",

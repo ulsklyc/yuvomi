@@ -277,6 +277,29 @@
   gap: var(--space-4);
 }
 
+/* Zutaten zum Abwaehlen (#3792). Der Dialog rollt, nicht die Liste. */
+.shopping-import-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shopping-import-items .form-check {
+  display: flex;
+}
+
+.shopping-import-items__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shopping-import-items__quantity {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 /* --------------------------------------------------------
  * Quick-Add Eingabe
  * -------------------------------------------------------- */

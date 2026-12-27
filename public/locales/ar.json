@@ -1052,6 +1052,8 @@
         "importMealsPreview_two": "ستتم إضافة مكونين من {{mealsText}}.",
         "importMealsPreview_many": "ستتم إضافة {{count}} مكونًا من {{mealsText}}.",
         "importMealsEmpty": "لم يتم العثور على مكونات وجبات في النطاق المحدد.",
+        "importMealsChoose": "ألغِ تحديد ما لا تحتاج إليه.",
+        "importMealsNoneChosen": "لم يتم تحديد أي مكوّن.",
         "manageCategories": "إدارة الفئات",
         "categoryDeleteConfirmDetail": "لا تضيع أصناف هذه الفئة، بل تنتقل إلى أول فئة متبقية. يزول الإسناد، ولا يمكن حذف الفئة الأخيرة.",
         "toPantry": "إلى المؤن",

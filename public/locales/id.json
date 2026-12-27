@@ -859,6 +859,8 @@
         "importMealsPreviewSkipped_other": "{{count}} sudah ada di daftar.",
         "importMealsPreviewUpdated": "Sudah ada di daftar, jumlah akan ditambah: {{number}}.",
         "importMealsEmpty": "Tidak ada bahan makanan yang ditemukan dalam rentang yang dipilih.",
+        "importMealsChoose": "Hapus centang pada yang tidak dibutuhkan.",
+        "importMealsNoneChosen": "Tidak ada bahan yang dipilih.",
         "manageCategories": "Kelola kategori",
         "categoryDeleteConfirmDetail": "Barang di kategori ini tidak hilang, semuanya pindah ke kategori pertama yang tersisa. Penetapannya hilang, dan kategori terakhir tidak bisa dihapus.",
         "toPantry": "Ke persediaan",

@@ -1001,6 +1001,8 @@
         "importMealsPreviewUpdated": "Już na liście, ilość zostanie zwiększona: {{number}}.",
         "importMealsPreviewMeals_many": "{{count}} posiłków",
         "importMealsEmpty": "Nie znaleziono składników posiłków w wybranym zakresie dat.",
+        "importMealsChoose": "Odznacz to, czego nie potrzebujesz.",
+        "importMealsNoneChosen": "Nie wybrano żadnego składnika.",
         "manageCategories": "Zarządzaj kategoriami",
         "categoryDeleteConfirmDetail": "Produkty z tej kategorii nie przepadną, trafią do pierwszej pozostałej kategorii. Przypisanie zniknie, a ostatniej kategorii nie da się usunąć.",
         "toPantry": "Do spiżarni",

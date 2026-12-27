@@ -840,6 +840,8 @@
         "importMealsPreviewSkipped_other": "{{count}} υπάρχουν ήδη στη λίστα.",
         "importMealsPreviewUpdated": "Ήδη στη λίστα, θα αυξηθεί η ποσότητα: {{number}}.",
         "importMealsEmpty": "Δεν βρέθηκαν υλικά γευμάτων στο επιλεγμένο εύρος.",
+        "importMealsChoose": "Αποεπιλέξτε ό,τι δεν χρειάζεστε.",
+        "importMealsNoneChosen": "Δεν έχει επιλεγεί κανένα υλικό.",
         "manageCategories": "Διαχείριση κατηγοριών",
         "categoryDeleteConfirmDetail": "Τα είδη αυτής της κατηγορίας δεν χάνονται, μεταφέρονται στην πρώτη κατηγορία που απομένει. Η αντιστοίχιση φεύγει και η τελευταία κατηγορία δεν διαγράφεται.",
         "toPantry": "Στο απόθεμα",
