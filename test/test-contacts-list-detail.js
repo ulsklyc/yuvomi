@@ -425,6 +425,10 @@ test('R22 D7: gleichnamiger Geburtstag - der Kontakt zeigt den Hinweis mit "Verk
 
     setPermissions({ admin: false, modules: { calendar: 'read' }, widgets: {}, capabilities: {} });
     assert.equal(hintOf(SAME), null, 'calendar: read - nichts zu tun, also keine Zeile');
+    setPermissions({ admin: false, modules: { calendar: 'write' }, widgets: {}, capabilities: { calendar_edit_others: 'none' } });
+    assert.equal(hintOf(SAME), null, 'ohne das Recht an Fremdem: wem der Geburtstag gehoert, weiss der Kontakt nicht');
+    const guarded = contacts.renderContactDetail(SAME).find((/** @type {any} */ r) => r?.icon === 'cake' && r.label === 'contacts.birthdayLabel');
+    assert.equal(guarded?.action ?? null, null, 'und kein "Hinzufuegen", das eine zweite Zeile anlegte');
     setPermissions({ admin: false, modules: { calendar: 'write' }, widgets: {}, capabilities: {} });
     yuvomi.isModuleDisabled = (key) => key === 'birthdays';
     assert.equal(hintOf(SAME), null, 'haushaltweit abgeschaltet');

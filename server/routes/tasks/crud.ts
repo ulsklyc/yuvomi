@@ -53,9 +53,13 @@ import {
   DOC_VISIBLE_SQL,
   loadTaskDocuments,
 } from './core.ts';
+import { moveRoutinesOn, routineFields, savedTurn } from '../../services/routines.ts';
+import { seriesHistory } from '../../services/task-completions.js';
+import { detachSubtasks, subtasksOf } from './detach.ts';
 import {
   nextDueDateAfter,
   discardRecurrenceFollowup,
+  followupSource,
   spawnRecurrenceFollowup,
 } from './recurrence.ts';
 
@@ -418,6 +422,22 @@ function validateTaskInput(body: any, isCreate: boolean = true, currentRule: any
   ]);
 }
 
+/**
+ * When a routine was last done, and by whom (#1713): the newest entry of its
+ * series that the reader may see. One lookup per routine; a household has few.
+ * The turns already done or filed away are no routines to act on, and there is
+ * one more of them each time: in the list they go without.
+ */
+function attachLastCompletion(rows: any[], reader: ReturnType<typeof taskReader>) {
+  for (const row of rows) {
+    if (!row.is_routine) continue;
+    const [entry] = seriesHistory(db.get(), { reader, taskId: row.id, limit: 1 }) as any[];
+    row.last_completion = entry
+      ? { completed_at: entry.completed_at, person_name: entry.person_name, source: entry.source }
+      : null;
+  }
+}
+
 export function registerTaskReadRoutes(router: any) {
   // --------------------------------------------------------
   // GET /api/v1/tasks
@@ -458,7 +478,7 @@ export function registerTaskReadRoutes(router: any) {
     FROM tasks t
     LEFT JOIN users u ON t.assigned_to = u.id
     LEFT JOIN users cu ON t.created_by = cu.id
-    WHERE ${taskScopeWhere('t', { includeFuture: !!include_future })}
+    WHERE ${taskScopeWhere('t', { includeFuture: !!include_future, indexParent: false })}
   `;
     const params = [];
 
@@ -555,10 +575,13 @@ export function registerTaskReadRoutes(router: any) {
       CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1
                       WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
       t.due_date ASC NULLS LAST,
-      t.created_at DESC
+      t.created_at DESC,
+      -- Ties stand in creation order, whichever index the filters pick.
+      t.id ASC
   `;
 
     const rows = db.get().prepare(sql).all(...params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
+    attachLastCompletion(rows.filter((row: any) => row.status !== 'done' && !row.archived_at), reader);
     res.json({ data: attachReminderFlags(attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))), reader.userId) });
   });
 
@@ -597,6 +620,7 @@ export function registerTaskReadRoutes(router: any) {
     task.documents = loadTaskDocuments(task.id, viewer);
     attachTags([task]);
     attachRotation([task]);
+    attachLastCompletion([task], reader);
     res.json({ data: task });
   });
 }
@@ -614,7 +638,7 @@ export function registerTaskCreateRoute(router: any) {
     const errors = validateTaskInput(req.body, true);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
-    const {
+    let {
       title,
       description     = null,
       category        = FALLBACK_CATEGORY,
@@ -628,6 +652,13 @@ export function registerTaskCreateRoute(router: any) {
       recurrence_from_completion = 0,
       countdown       = 0,
     } = req.body;
+    // A routine (#1713) fixes a few fields by itself.
+    const isRoutine = !!req.body.is_routine;
+    if (isRoutine) {
+      const routine = routineFields({ parent_task_id, is_recurring, recurrence_rule, due_date }, todayInHouseholdZone());
+      if (!routine.ok) return res.status(400).json(routine.refusal);
+      ({ due_date, start_date } = savedTurn(routine.due_date, start_date, recurrence_rule, todayInHouseholdZone()));
+    }
     // Ohne expliziten Wert greift der Haushalt-Standard (#578) — aber nur für
     // Hauptaufgaben: Subtasks sind Checklisten-Punkte der Elternaufgabe und
     // würden den Punktewert sonst vervielfachen. Eine ausdrückliche 0 bleibt 0.
@@ -692,7 +723,9 @@ export function registerTaskCreateRoute(router: any) {
     // abgewiesen - der Dialog bietet es gar nicht erst an, und ein 400 mitten im
     // Anlegen einer Checkliste wäre für den Aufrufer nicht nachvollziehbar.
     let syncTarget = null;
-    if (req.body.sync_target !== undefined && !parent_task_id) {
+    // A routine is never sent out: a to-do with a due date would show in the
+    // other app's calendar and turn overdue there (#1713).
+    if (req.body.sync_target !== undefined && !parent_task_id && !isRoutine) {
       const resolved = resolveTaskSyncTarget(req.body.sync_target);
       if (!resolved.ok) return res.status(400).json({ error: resolved.error, code: 400 });
       syncTarget = resolved.target;
@@ -720,13 +753,13 @@ export function registerTaskCreateRoute(router: any) {
       INSERT INTO tasks
         (title, description, category, priority, status, start_date, due_date, due_time,
          assigned_to, created_by, parent_task_id, is_recurring, recurrence_rule,
-         recurrence_from_completion, points, visibility, countdown, locked)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         recurrence_from_completion, points, visibility, countdown, locked, is_routine)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
         title.trim(), description, category, priority, status,
         start_date, due_date, due_time, firstUid, req.authUserId || req.session.userId, parent_task_id,
         is_recurring ? 1 : 0, recurrence_rule, recurrence_from_completion ? 1 : 0, points, visibility,
-        countdown ? 1 : 0, req.body.locked ? 1 : 0
+        countdown ? 1 : 0, req.body.locked ? 1 : 0, isRoutine ? 1 : 0
       );
       setAssignments(db.get(), result.lastInsertRowid, userIds);
       if (rotationIn.mode !== undefined || rotationIn.pool !== undefined) {
@@ -781,6 +814,18 @@ export function registerTaskCreateRoute(router: any) {
   });
 }
 
+/**
+ * The dates an edited routine (#1713) is stored with. Another day than the
+ * stored one becomes the turn it stands on today, and a start date sent with it
+ * moves along. The stored day itself moves on after the write, with its
+ * reminders and checklist; a done or archived turn is history and keeps its day.
+ */
+function resavedTurn(task: any, due: string, start: string | null, rule: string | null, startSent: boolean) {
+  if (due === task.due_date || task.status === 'done' || task.archived_at) return { due_date: due, start_date: start };
+  const turn = savedTurn(due, start, rule, todayInHouseholdZone());
+  return startSent ? turn : { ...turn, start_date: start };
+}
+
 export function registerTaskUpdateRoute(router: any) {
   // --------------------------------------------------------
   // PUT /api/v1/tasks/:id
@@ -805,7 +850,7 @@ export function registerTaskUpdateRoute(router: any) {
     const errors = validateTaskInput(req.body, false, task.recurrence_rule);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
-    const {
+    let {
       title           = task.title,
       description     = task.description,
       category        = task.category,
@@ -826,6 +871,20 @@ export function registerTaskUpdateRoute(router: any) {
     const visibility = req.body.visibility !== undefined
       ? normalizeVisibility(req.body.visibility, task.visibility)
       : task.visibility;
+
+    // A routine (#1713): the choice stays as stored when it is not sent, and
+    // ends by itself when the repetition is taken away without naming it.
+    const isRoutine = req.body.is_routine !== undefined
+      ? !!req.body.is_routine
+      : !!(task.is_routine && is_recurring && recurrence_rule);
+    if (isRoutine) {
+      const routine = routineFields({
+        parent_task_id: task.parent_task_id, is_recurring, recurrence_rule, due_date,
+        external_source: task.external_source,
+      }, todayInHouseholdZone());
+      if (!routine.ok) return res.status(400).json(routine.refusal);
+      ({ due_date, start_date } = resavedTurn(task, routine.due_date, start_date, recurrence_rule, req.body.start_date !== undefined));
+    }
 
     // `status: 'archived'` aus einem Bestandsclient legt ab, statt den Status zu
     // überschreiben (#688). Das Statusfeld selbst kennt den Wert nicht mehr.
@@ -884,7 +943,10 @@ export function registerTaskUpdateRoute(router: any) {
     // festen Wert, ein 400 träfe also niemanden, der es geändert hätte.
     let syncTarget: any;
     const targetEditable = task.external_source !== 'caldav';
-    if (req.body.sync_target !== undefined && targetEditable && !task.parent_task_id) {
+    if (isRoutine) {
+      // Turning a task into a routine drops a target it was still waiting for.
+      if (task.target_caldav_account_id || task.target_caldav_list_url) syncTarget = null;
+    } else if (req.body.sync_target !== undefined && targetEditable && !task.parent_task_id) {
       const resolved = resolveTaskSyncTarget(req.body.sync_target, task);
       if (!resolved.ok) return res.status(400).json({ error: resolved.error, code: 400 });
       syncTarget = resolved.target;
@@ -904,6 +966,7 @@ export function registerTaskUpdateRoute(router: any) {
         is_recurring: is_recurring ? 1 : 0, recurrence_rule,
         recurrence_from_completion: recurrence_from_completion ? 1 : 0,
         countdown: countdown ? 1 : 0, points, visibility,
+        is_routine: isRoutine ? 1 : 0,
       };
       // Die Beschreibung auf BEIDEN Seiten so gelesen, wie normalizeBlankTaskFields
       // die gesendete liest (getrimmt, leer -> NULL). Ein alter Schreibweg liess
@@ -966,6 +1029,7 @@ export function registerTaskUpdateRoute(router: any) {
     let remindersRemovedOwn: Array<{ remind_at: string; sent: boolean }> = [];
     let updated: any;
     withTx(db.get(), () => {
+      const source = followupSource(task);
       // DAS DATUM GEHT, DIE ERINNERUNGEN GEHEN MIT (#2705, Trigger
       // trg_reminders_tasks_due_cleared, Migration 292). Gezaehlt wird vorher,
       // wie viele davon ANDEREN gehoeren: „Rueckgaengig" kann nur die eigene
@@ -993,13 +1057,13 @@ export function registerTaskUpdateRoute(router: any) {
         title = ?, description = ?, category = ?, priority = ?,
         status = ?, start_date = ?, due_date = ?, due_time = ?, assigned_to = ?,
         is_recurring = ?, recurrence_rule = ?, recurrence_from_completion = ?,
-        points = ?, visibility = ?, countdown = ?, locked = ?,
+        points = ?, visibility = ?, countdown = ?, locked = ?, is_routine = ?,
         sort_order = CASE WHEN category = ? THEN sort_order ELSE NULL END
       WHERE id = ?
     `).run(title.trim(), description, category, priority,
              status, start_date, due_date, due_time, firstUid,
              is_recurring ? 1 : 0, recurrence_rule, recurrence_from_completion ? 1 : 0,
-             points, visibility, countdown ? 1 : 0, locked,
+             points, visibility, countdown ? 1 : 0, locked, isRoutine ? 1 : 0,
              // Der Rang gilt in der alten Nachbarschaft, nicht in der neuen: die
              // Aufgabe landete sonst an einem beliebigen Platz einer Liste, die
              // jemand anderes geordnet hat, meist gleichauf mit der, die diese
@@ -1046,8 +1110,10 @@ export function registerTaskUpdateRoute(router: any) {
       // die Folgeinstanz muss dann genauso verschwinden wie beim Klick auf die
       // Checkbox (#650).
       if (task.status === 'done' && status !== 'done') {
-        undone = discardRecurrenceFollowup(task.id);
+        undone = discardRecurrenceFollowup(task.id, source);
       }
+
+      if (isRoutine) moveRoutinesOn(db.get(), todayInHouseholdZone(), new Date(), task.id);
 
       // Nur was die Schreibarbeit unten braucht, liegt in der Transaktion: die
       // frische Zeile und ihre Tags (der Feldvergleich kennt tags_key). Das
@@ -1114,15 +1180,19 @@ export function registerTaskDeleteRoute(router: any) {
     }
     // Loeschen ist der endgueltigste Eingriff in die Definition (#830).
     if (!mayEditTaskDefinition(victim, req)) return res.status(403).json(LOCKED_ERROR);
+    // Unteraufgaben gehen mit (CASCADE): eine, die diese Person einzeln nicht
+    // loeschen darf, haelt auch die Hauptaufgabe. Eine verborgene haelt sie
+    // nicht, die Absage verriete sie: sie bleibt als eigene Aufgabe stehen.
+    const { seen, hidden } = subtasksOf(db.get(), victim, req.authUserId || req.session.userId);
+    if (seen.some((sub: any) => !mayEditTaskDefinition(sub, req))) return res.status(403).json(LOCKED_ERROR);
 
-    const doomed = db.get().prepare(
-      `SELECT * FROM tasks WHERE (id = ? OR parent_task_id = ?) AND external_source = 'caldav'`
-    ).all(pathId(req), pathId(req));
-    const queued = doomed.reduce((n: number, row: any) => n + (queueTodoDeletion('tasks', row) ? 1 : 0), 0);
-
-    const result = db.get().prepare('DELETE FROM tasks WHERE id = ?').run(pathId(req));
-    if (result.changes === 0)
-      return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
+    const queued = withTx(db.get(), () => {
+      detachSubtasks(db.get(), victim, hidden);
+      const doomed = [victim, ...seen].filter((row: any) => row.external_source === 'caldav');
+      const count = doomed.reduce((n: number, row: any) => n + (queueTodoDeletion('tasks', row) ? 1 : 0), 0);
+      db.get().prepare('DELETE FROM tasks WHERE id = ?').run(victim.id);
+      return count;
+    });
     res.json({ ok: true });
 
     if (queued) pushToCalDAV('Löschung');

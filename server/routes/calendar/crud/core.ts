@@ -8,6 +8,7 @@ import { createLogger } from '../../../logger.js';
 import { sqlInList } from '../../../utils/sql-in-list.ts';
 import * as db from '../../../db.js';
 import {
+  StorageError,
   cleanupStagedUpload,
   readDocumentContent,
   stageDocumentUpload,
@@ -299,6 +300,28 @@ export async function cleanupCalendarUploads(database: ReturnType<typeof db.get>
     }
   }
   if (firstError) throw firstError;
+}
+
+/**
+ * A deletion that may need copies: an occurrence that stays behind takes its own
+ * copy of the attachment of the series along. The copy belongs to the owner of the
+ * source and is for who sees the occurrence, not for who deletes, so the document
+ * rights of the request do not matter here. `operation` runs again after the copy
+ * and asks for its row and rights itself.
+ */
+export async function runDeletion(res: any, operation: (cloneOptions: any) => any, answer: (result: any) => void) {
+  const staged: any[] = [];
+  let result;
+  try {
+    result = await runWithAttachmentClonePlan(db.get(), staged, operation, { mayClone: () => true });
+  } catch (err) {
+    if (staged.length > 0) await cleanupCalendarUploads(db.get(), staged);
+    if (err instanceof RefusedAfterUploadError) return err.respond(res);
+    if (err instanceof CalendarOccurrenceError) return sendCalendarOccurrenceError(res, err);
+    if (err instanceof StorageError) return sendStorageError(res, err, 'Calendar attachment storage copy failed.');
+    throw err;
+  }
+  answer(result);
 }
 
 export function validateOccurrenceAssignments(database: ReturnType<typeof db.get>, value: any) {

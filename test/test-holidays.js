@@ -62,7 +62,9 @@ function setConfig(cfg) {
   }
 }
 
-function seedHoliday({ type, country = 'DE', subdivision = null, group = null, start, end, name = 'Test', year }) {
+// Schulferien ohne Region liegen seit #3575 unter '' im Cache; NULL ist der Bestand davor.
+/** @param {any} row */
+function seedHoliday({ type, country = 'DE', subdivision = type === 'school' ? '' : null, group = null, start, end, name = 'Test', year }) {
   db.prepare(`INSERT INTO holiday_cache (type, country, subdivision, start_date, end_date, name, year, group_code)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(type, country, subdivision, start, end, name, year ?? Number(start.slice(0, 4)), group);
@@ -140,7 +142,7 @@ function makeApiMock() {
       // faelschlich deutsche Sommerferien fuer z. B. die USA zurueckgeben.
       if (['BR', 'US', 'CA', 'GB', 'AU', 'NZ'].includes(country)) return okJson([]);
       return okJson([
-        { startDate: '2026-07-20', endDate: '2026-08-30',
+        { startDate: '2026-07-20', endDate: '2026-08-30', nationwide: true,
           name: [{ language: 'DE', text: 'Sommerferien' }, { language: 'EN', text: 'Summer break' }] },
         // Sub-regionale Insel-Ausnahme (Sylt/Föhr/…): abweichendes Enddatum,
         // von OpenHolidays mit "Exception" getaggt – muss verworfen werden (#434).
@@ -362,9 +364,9 @@ test('getGroups: a country WITH subdivisions has no groups without a region (DE-
 });
 
 test('getForRange: a group of another country filters nothing (PR #1186)', () => {
-  setConfig({ holiday_country: 'DE', holiday_group: 'BE-FR', holiday_show_school: '1' });
-  seedHoliday({ type: 'school', country: 'DE', group: 'DE-MV-ABS', start: '2026-07-13', end: '2026-08-22', name: 'Sommerferien MV' });
-  seedHoliday({ type: 'school', country: 'DE', start: '2026-07-30', end: '2026-09-12', name: 'Sommerferien BY' });
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-MV', holiday_group: 'BE-FR', holiday_show_school: '1' });
+  seedHoliday({ type: 'school', country: 'DE', subdivision: 'DE-MV', group: 'DE-MV-ABS', start: '2026-07-13', end: '2026-08-22', name: 'Sommerferien MV' });
+  seedHoliday({ type: 'school', country: 'DE', subdivision: 'DE-MV', start: '2026-07-30', end: '2026-09-12', name: 'Sommerferien BY' });
   const names = getForRange(db, '2026-07-01', '2026-09-30').map((r) => r.name).sort();
   assert.deepEqual(names, ['Sommerferien BY', 'Sommerferien MV'], 'die belgische Gruppe filtert deutsche Ferien nicht leer');
 });
@@ -1672,6 +1674,88 @@ test('sync: school holidays for a #965 country store nothing and report incomple
 });
 
 // ---- getCountries / getSubdivisions -----------------------------------------
+
+// ---- Schulferien ohne Region (#3575) -------------------------------------------
+
+/** Antwortet auf /SchoolHolidays je Jahr mit diesen Eintraegen (Monat-Tag); alles andere ist leer. */
+const schoolSource = (/** @type {any[]} */ entries) => async (/** @type {unknown} */ url) => {
+  const { pathname, searchParams } = new URL(String(url));
+  if (pathname !== '/SchoolHolidays') return okJson([]);
+  const year = String(searchParams.get('validFrom')).slice(0, 4);
+  return okJson(entries.map(({ start, end, name, ...rest }) => ({
+    startDate: `${year}-${start}`, endDate: `${year}-${end}`, name: [{ language: 'EN', text: name }], ...rest,
+  })));
+};
+const THIS_YEAR = new Date().getFullYear();
+const shownThisYear = () => getForRange(db, `${THIS_YEAR}-01-01`, `${THIS_YEAR}-12-31`)
+  .map((r) => [r.name, r.start_date.slice(5), r.end_date.slice(5)]);
+
+test('school holidays without a region: only the nationwide ones, not the union of all regions (#3575)', async () => {
+  // Frankreich: drei Zonen, gleicher Name, versetzte Wochen - daraus wurde ein Balken ueber vier Wochen.
+  __setFetchImpl(schoolSource([
+    { start: '02-07', end: '02-23', name: 'Winter break', nationwide: false, subdivisions: [{ code: 'FR-ZA' }] },
+    { start: '02-14', end: '03-02', name: 'Winter break', nationwide: false, subdivisions: [{ code: 'FR-ZB' }] },
+    { start: '07-04', end: '08-31', name: 'Summer break', nationwide: true },
+  ]));
+  setConfig({ holiday_country: 'FR', holiday_show_school: '1', language: 'en' });
+  await sync(true);
+  assert.deepEqual(shownThisYear(), [['Summer break', '07-04', '08-31']]);
+});
+
+test('school holidays with a region: everything the source gives for it (#3575)', async () => {
+  __setFetchImpl(schoolSource([
+    { start: '02-07', end: '02-23', name: 'Winter break', nationwide: false, subdivisions: [{ code: 'FR-ZA' }] },
+  ]));
+  setConfig({ holiday_country: 'FR', holiday_subdivision: 'FR-ZA', holiday_show_school: '1', language: 'en' });
+  await sync(true);
+  assert.deepEqual(shownThisYear(), [['Winter break', '02-07', '02-23']]);
+});
+
+test('school holidays of a country with groups only: shown once the group is chosen (#3575, Belgium)', async () => {
+  __setFetchImpl(schoolSource([
+    { start: '02-16', end: '02-22', name: 'Carnival', nationwide: false, groups: [{ code: 'BE-NL' }] },
+    { start: '02-23', end: '03-08', name: 'Carnival', nationwide: false, groups: [{ code: 'BE-FR' }] },
+  ]));
+  setConfig({ holiday_country: 'BE', holiday_show_school: '1', language: 'en' });
+  await sync(true);
+  assert.deepEqual(shownThisYear(), []);
+  // Kein neuer Abruf: die Gruppe filtert nur den Cache.
+  setConfig({ holiday_group: 'BE-FR' });
+  assert.deepEqual(shownThisYear(), [['Carnival', '02-23', '03-08']]);
+});
+
+test('school rows cached before #3575 are not shown, and the next automatic run replaces them', async () => {
+  const lang = 'EN';
+  setConfig({
+    holiday_country: 'FR', holiday_show_school: '1', holiday_show_public: '1', language: 'en',
+    holiday_last_sync: new Date().toISOString(), holiday_last_sync_scope: `${lang}|FR||P|S`,
+  });
+  seedHoliday({ type: 'school', country: 'FR', subdivision: null, start: `${THIS_YEAR}-02-07`, end: `${THIS_YEAR}-03-09`, name: 'Winter break' });
+  seedHoliday({ type: 'public', country: 'FR', start: `${THIS_YEAR}-07-14`, end: `${THIS_YEAR}-07-14`, name: 'Bastille Day' });
+  __setFetchImpl(async () => { throw new Error('offline'); });
+  await sync();
+  assert.deepEqual(shownThisYear().map(([name]) => name), ['Bastille Day'], 'auch ohne Netz kein falscher Balken, und die Feiertage bleiben');
+
+  db.prepare("DELETE FROM sync_config WHERE key LIKE 'holiday_retry_%'").run();
+  __setFetchImpl(schoolSource([{ start: '07-04', end: '08-31', name: 'Summer break', nationwide: true }]));
+  await sync();
+  assert.deepEqual(shownThisYear().map(([name]) => name), ['Summer break']);
+});
+
+test('the changed rule breaks the 30 day pause only for school holidays without a region (#3575)', async () => {
+  let calls = 0;
+  __setFetchImpl(async () => { calls += 1; return okJson([]); });
+  const recent = { holiday_country: 'FR', language: 'en', holiday_last_sync: new Date().toISOString() };
+  setConfig({ ...recent, holiday_show_public: '1', holiday_last_sync_scope: 'EN|FR||P|' });
+  await sync();
+  setConfig({ holiday_show_school: '1', holiday_subdivision: 'FR-ZA', holiday_last_sync_scope: 'EN|FR|FR-ZA|P|S' });
+  await sync();
+  assert.equal(calls, 0);
+  db.prepare("DELETE FROM sync_config WHERE key = 'holiday_subdivision'").run();
+  setConfig({ holiday_last_sync_scope: 'EN|FR||P|S' });
+  await sync();
+  assert.ok(calls > 0);
+});
 
 test('getCountries: prefers EN names and sorts alphabetically', async () => {
   __setFetchImpl(makeApiMock());

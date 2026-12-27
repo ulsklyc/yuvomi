@@ -24,7 +24,7 @@
 }
 
 /* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
- * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * kitchen-tabs.css und gewann dort per Spezifitaet; in `pages`
  * gewaenne `.pantry-page { height: 100% }` jede Spezifitaet, also steht die
  * Regel jetzt bei ihrer Seite (Phase 4, Vorrat PR 2c, wie Mahlzeiten PR 2). */
 .has-kitchen-tabs .pantry-page {
@@ -264,7 +264,7 @@
   color: var(--module-accent);
 }
 
-/* `.row-action:hover` (layout.css, `legacy`) verliert gegen den Akzent oben,
+/* `.row-action:hover` (layout.css, `components`) verliert gegen den Akzent oben,
  * seit dieses Blatt in `@layer pages` liegt. */
 .pantry-row__cart:hover {
   color: var(--color-text-primary);
@@ -440,9 +440,9 @@
 
 /* The cart of a product row (#1448, step 3) stands beside the toggle, not
  * inside it. Without a cart (the product is neither low nor out) the empty
- * actions zone takes no room, unless it carries the more button of a product
- * without batches: without a minimum that row has no cart (#2118) but must
- * keep its delete. */
+ * actions zone takes no room, unless it carries the more button: a product
+ * row someone may write keeps its menu (edit, merge, delete; #1448, step 5),
+ * also one without batches and without a minimum, which has no cart (#2118). */
 .pantry-product__actions:not(:has(.pantry-row__cart, .row-action--more)) {
   display: none;
 }

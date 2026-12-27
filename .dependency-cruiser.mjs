@@ -102,12 +102,18 @@ export const SHARED_MODULES = [
   // Unicode normalization.
   'note-category-name',
   'pantry-units',
+  // #1688: cookability counts and status from confirmed pantry matches only. The server computes
+  // it on GET /recipes, POST /recipes and PUT /recipes/:id; the UI recomputes after editing a
+  // match in place without a second copy of the state rules.
+  'recipe-cookability',
   // #469: what turns an address field into an address, or a refusal. The result becomes the
   // `href` of a home tile; the route checks it because a client check is no boundary, the
   // form checks it to object at once. Two copies would split exactly on the value somebody
   // looking for the split would try.
   'quick-link-url',
   'recipe-meal-types',
+  // #1713: the server moves a routine on and the tasks tab ranks it by the same interval.
+  'routine',
   // #620: the format of the sync target id. The server validates exactly what the event modal
   // and the settings build.
   'sync-target',

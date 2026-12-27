@@ -466,6 +466,8 @@ test('calendar membership moves at series level and following creates a separate
 
 test('sync targets exclude local calendars before and after outbound sync; Outlook remains a mirror', async () => {
   const local = await createCalendar('Sync separation', '#112233');
+  // Only an enabled calendar is accepted as a target.
+  db.prepare("INSERT OR IGNORE INTO google_calendar_selection (calendar_id, name, enabled) VALUES ('target@example.test', 'Target', 1)").run();
   const body = { title: 'Target event', start_datetime: '2035-05-01T09:00', target_google_calendar_id: 'target@example.test' };
   assert.equal((await call('POST', '/', { body: { ...body, local_calendar_id: local.id } })).status, 400);
   const created = await call('POST', '/', { body });

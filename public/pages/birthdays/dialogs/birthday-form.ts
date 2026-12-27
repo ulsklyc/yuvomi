@@ -15,7 +15,7 @@ import { todayKey } from '/shared/date.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
-import { readOnly, dialogBody } from '../common.ts';
+import { mayChangeBirthday, readOnly, dialogBody } from '../common.ts';
 import { reminderOpensAdvanced, REMINDER_AMOUNT_MAX, reminderToSave, renderBirthdayReminderSection } from '../reminders.ts';
 import { daysInNameDayMonth, normalizeNameDaySelection, renderNameDayField } from '../name-day.ts';
 import { loadData, updateBirthdayBadge } from '../data.ts';
@@ -104,7 +104,7 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
 export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOptions) {
   // Der Riegel steht VOR jeder Vorbereitung: der Anlegeweg entfaellt ganz, ein
   // bestehender Geburtstag geht als Leseansicht auf (Muster aus notes.js).
-  if (readOnly()) {
+  if (mode === 'edit' && birthday ? !mayChangeBirthday(birthday) : readOnly()) {
     if (mode === 'edit' && birthday) openBirthdayReadModal(birthday);
     return;
   }

@@ -342,6 +342,14 @@ test('parseQuantity laesst einen Bruch dem Rohtext-Pfad', () => {
   assert(summe[0].quantity === '2 x ١/٢ kg', `erhalten ${summe[0].quantity}`);
 });
 
+test('meal-plan import: a grouped amount is not summed within one transfer either', () => {
+  const rows = aggregateMealIngredients([
+    { id: 1, meal_id: 10, name: 'Mehl', quantity: '1.000 g', category: 'Sonstiges' },
+    { id: 2, meal_id: 11, name: 'Mehl', quantity: '500 g', category: 'Sonstiges' },
+  ]);
+  assert(JSON.stringify(rows.map((r) => r.quantity)) === '["1.000 g","500 g"]', JSON.stringify(rows));
+});
+
 test('Essensplan-Import fasst gleiche Mengen mit Zahlen IM Rest zusammen', () => {
   // Die Einheit bleibt fuer die Anzeige im Original, aber der Schluessel nutzt
   // ihre umgeschriebene Fassung: „۲ x ۵۰۰ g" und „2 x 500 g" sind dieselbe Menge

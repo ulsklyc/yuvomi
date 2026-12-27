@@ -14,7 +14,7 @@
  * Tasks-Darstellung unverändert bleibt.
  */
 
-@layer legacy {
+@layer components {
 
 .filter-chip {
   display: inline-flex;
@@ -331,4 +331,4 @@
     outline-offset: var(--focus-ring-offset);
   }
 }
-} /* @layer legacy */
+} /* @layer components */

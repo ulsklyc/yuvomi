@@ -16,7 +16,7 @@ import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
-import { formSwitchRowHtml } from '/components/toggle-row.ts';
+import { formSwitchRowHtml, toggleRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget } from '/shared/sync-target.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.ts';
@@ -29,11 +29,12 @@ import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, loca
 import { addDurationToDateTime } from './time-text.ts';
 import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
 import type { CalendarReminder } from './reminders.ts';
-import { applyDefaultSyncTarget, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
+import { applyDefaultSyncTarget, canLeaveIcloud, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
 import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
 import { requestDeleteEvent } from './event-delete.ts';
 import { navigate } from '/shell/navigation.ts';
+import { quickAddHintText, wireQuickAddProposal } from '/utils/quick-add/ui.ts';
 
 /** The event fields the form and the detail view read beyond CalendarEvent (state.ts does not list them). */
 export interface CalendarEventDetail extends CalendarEvent {
@@ -320,8 +321,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
         localSelect.disabled = /^(google|caldav):/.test(syncTargetSelect.value);
         localSelect.closest<HTMLElement>('.form-group')!.hidden = localSelect.disabled;
       }
-      // Ohne Kalenderwahl haengt die iCloud-Zeile am Ziel (#1927).
-      if (!localSelect) syncLocalCalendarUploadHint(panel);
+      // Die iCloud-Zeilen haengen am Ziel (#1927).
+      syncLocalCalendarUploadHint(panel);
     };
 
     // DAS ZIEL FOLGT DER ZUWEISUNG (#1060) - nur beim Anlegen, und nur bis jemand
@@ -429,7 +430,45 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     refocusAfterRender();
   });
 
-  panel.querySelector('#modal-save')!.addEventListener('click', () => saveEvent(panel, mode, event, reminder, attachmentState));
+  const quickAdd = !isEdit
+    ? wireQuickAddProposal({
+        titleInput: panel.querySelector<HTMLInputElement>('#modal-title'),
+        proposalEl: panel.querySelector<HTMLElement>('#modal-quick-add-proposal'),
+        focusAfterApply: panel.querySelector<HTMLElement>('#modal-save'),
+        fields: ['#modal-allday', '#modal-start-date', '#modal-allday-start', '#modal-start-time',
+          '#modal-end-date', '#modal-allday-end', '#modal-end-time'].map((sel) => panel.querySelector<HTMLElement>(sel)),
+        applyResult(result) {
+          const titleInput = panel.querySelector<HTMLInputElement>('#modal-title');
+          if (titleInput) titleInput.value = result.title;
+          const setDate = (sel: string, key: string) => {
+            const el = panel.querySelector<HTMLElement & { value: string }>(sel);
+            if (!el) return;
+            el.value = formatDateInput(key);
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+          };
+          if (result.date) {
+            setDate('#modal-start-date', result.date);
+            setDate('#modal-allday-start', result.date);
+          }
+          if (result.time) {
+            if (alldayCheck.checked) {
+              alldayCheck.checked = false;
+              alldayCheck.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            const startTimeEl = panel.querySelector<HTMLElement & { value: string }>('#modal-start-time');
+            if (startTimeEl) {
+              startTimeEl.value = formatTimeInput(result.time);
+              startTimeEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+        },
+      })
+    : null;
+
+  panel.querySelector('#modal-save')!.addEventListener('click', () => {
+    if (quickAdd?.tryApplyOnSubmit()) return;
+    return saveEvent(panel, mode, event, reminder, attachmentState);
+  });
   // Pflichtfelder melden sich beim Verlassen inline statt erst beim
   // Speichern als ortloser Toast (Critique P1).
   wireBlurValidation(panel);
@@ -593,6 +632,16 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
   }
 }
 
+/**
+ * Was ein Termin aus einem Kalender-Abo ueber sich sagt (#2424, D#2330): seine
+ * Quelle ist nur lesbar, und ob er hier geaendert wurde. EINE Regel fuer
+ * Leseansicht und Bearbeiten-Dialog; sonst null.
+ */
+export function icsSourceHint(ev: CalendarEventDetail | null | undefined): string | null {
+  if (ev?.external_source !== 'ics') return null;
+  return [t('calendar.ics.readOnlySource'), ev.user_modified === 1 ? t('calendar.ics.editedHere') : ''].filter(Boolean).join(' ');
+}
+
 export function buildEventModalContent({ mode, event, date, reminder = null, time = null }: { mode: 'create' | 'edit'; event: CalendarEventDetail; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null }) {
   const isEdit = mode === 'edit';
   const today  = date || state.today;
@@ -670,7 +719,18 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       <p class="form-hint">${t('common.visibility.hint')}</p>
       <p class="form-hint field-hint--warn" id="modal-visibility-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.assigneesNobodyHint')}</span></p>
       <p class="form-hint field-hint--warn" id="modal-visibility-private-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.privateAssignedHint')}</span></p>
+      ${!isEdit || (event.external_source ?? 'local') === 'local'
+        ? `<p class="form-hint" id="modal-visibility-icloud-hint" role="status" hidden>${t('calendar.visibilityStaysLocalHint')}</p>` : ''}
     </div>
+    ${isEdit && canLeaveIcloud(event) ? `<div class="form-group" id="event-icloud-remove" hidden>
+      <!-- Ein Haken, kein Schalter: eine Wahl fuer dieses eine Speichern, kein Zustand des Termins.
+           Wartet das Entfernen schon, gibt es nichts mehr zu waehlen. -->
+      ${event.icloud_removal_pending ? `<p class="form-hint" id="modal-icloud-remove-pending" role="status">${t('calendar.icloudRemovePendingHint')}</p>` : `${toggleRowHtml({
+        label: t('calendar.icloudRemoveToggle'),
+        attrs: { id: 'modal-icloud-remove', 'aria-describedby': 'modal-icloud-remove-hint' },
+      })}
+      <p class="form-hint" id="modal-icloud-remove-hint">${t(event.icloud_removal_refused ? 'calendar.icloudRemoveRefusedHint' : 'calendar.icloudRemoveHint')}</p>`}
+    </div>` : ''}
 
     <!-- #647: der Schalter, den @Kyrodan beschrieben hat - „einen Termin als
          Countdown markieren" statt eines zweiten Systems daneben. Er steht
@@ -740,10 +800,13 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
   // steckt; das Zeitfeld bringt seinen eigenen Namen mit (`label`).
   return `
     <div class="cal-event-form">
+    ${isEdit && icsSourceHint(event) ? `<p class="form-hint" id="modal-ics-source">${esc(icsSourceHint(event))}</p>` : ''}
     <div class="form-group">
       <label class="form-label" for="modal-title">${t('calendar.titleLabel')}${REQUIRED_MARK}</label>
       <input type="text" class="form-input" id="modal-title" required
              placeholder="${t('calendar.titlePlaceholder')}" value="${esc(isEdit ? event.title : '')}">
+      ${isEdit ? '' : `<p class="form-hint" id="modal-quick-add-hint">${esc(quickAddHintText('event'))}</p>
+      <div class="quick-add-proposal" id="modal-quick-add-proposal" role="status" aria-live="polite" hidden></div>`}
     </div>
 
     ${state.localCalendars.length > 1 && (!isEdit || event.local_calendar_id) ? `<div class="form-group">

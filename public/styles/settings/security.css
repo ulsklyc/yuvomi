@@ -1,0 +1,448 @@
+/* Part of settings.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+   [hidden] durchsetzen
+   -------------------------------------------------------- */
+
+/* Das UA-`[hidden] { display: none }` hat Spezifitaet (0,1,0) - genau so viel
+   wie jede Layoutklasse dieser Datei, die `display` setzt. Wer spaeter im
+   Stylesheet steht, gewinnt, und das ist hier fast immer die Klasse. Gefunden
+   an `.settings-form` (display:flex): das WebDAV-Formular blieb nach
+   `form.hidden = true` sichtbar, also stand ein leeres Formular unter einer
+   Fehlermeldung, dessen Speichern-Button eine bestehende Verbindung
+   ueberschrieben haette.
+
+   Die Regel galt fuer die gesamte Settings-Flaeche; seit D13 (Critique R21)
+   gilt sie als `[hidden]:not([hidden="until-found"])` in reset.css fuer die
+   ganze App. */
+
+/* --------------------------------------------------------
+   Auf anderen Geraeten abmelden (#1354, #1423)
+
+   Hinweis, Statuszeile und Knopfreihe standen ohne Abstand untereinander:
+   der Status las sich als vierte Zeile des Hinweises, und der Fokusring des
+   Knopfes lag auf dem Statustext. Die Abstaende folgen dem `.settings-form` der
+   Nachbarkarten (--space-3 vor der Aktion), zwischen zwei Hinweiszeilen der
+   kleinere Schritt. Die Statuszeile bekommt ihren nur mit Text - leer bleibt
+   sie eine Live-Region ohne Hoehe und ohne Leerraum.
+   -------------------------------------------------------- */
+.settings-sessions__status:not(:empty),
+.settings-sessions__error {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+}
+
+.settings-sessions__actions {
+  margin-top: var(--space-3);
+}
+
+/* --------------------------------------------------------
+   ANGEMELDETE GERAETE (Refs #255): Liste wie die API-Tokens, darunter die
+   Kopplung als Mulde wie der neue Token. Der QR steht auf Weiss wie beim
+   zweiten Faktor, sonst liest ihn keine Kamera im dunklen Modus. Neben ihm
+   Code und Knopf; schmal rutschen sie darunter.
+   -------------------------------------------------------- */
+.settings-pairing {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.settings-pairing p {
+  margin: 0;
+}
+
+.settings-pairing__warning {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Warnung, Schritte, QR und Code stehen nur, solange es einen Code gibt. Nach
+ * Ablauf oder Anmeldung bleibt allein die Statuszeile. */
+.settings-pairing__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Warnung und Schritte als eigener Block ueber die volle Zeile: einzeln hielt
+ * die Hinweisbreite sie schmal, und auf breiten Schirmen rutschte der QR neben
+ * die Schritte (Lauf am 03.11.2026). */
+.settings-pairing__intro {
+  display: grid;
+  gap: var(--space-2);
+  flex-basis: 100%;
+}
+
+.settings-pairing__qr {
+  padding: var(--space-3);
+  margin-top: var(--space-2);
+  background: #ffffff;
+  border: var(--space-px) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.settings-pairing__qr img {
+  display: block;
+  inline-size: 176px;
+  block-size: 176px;
+}
+
+/* Liste und Knopf halten Abstand wie die Nachbarkarten (--space-3 vor der
+ * Aktion): ohne ihn las sich die leere Liste als zweite Zeile des Hinweises. */
+.settings-devices .settings-members {
+  margin-top: var(--space-2);
+}
+
+.settings-devices > .settings-form-actions {
+  margin-top: var(--space-3);
+}
+
+.settings-pairing__code-block {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.settings-pairing__code {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  letter-spacing: var(--tracking-label);
+  color: var(--color-text-primary);
+  /* Der Code wird abgetippt und markiert - nie mitten in einer Gruppe umbrechen. */
+  white-space: nowrap;
+  user-select: all;
+}
+
+.settings-pairing__status:empty {
+  display: none;
+}
+
+/* --------------------------------------------------------
+   Zwei-Faktor-Anmeldung (#672)
+
+   Der QR-Code steht auf einer eigenen weissen Flaeche, nicht auf der
+   Kartenfarbe: ein Scanner braucht den Kontrast, und im dunklen Erscheinungs-
+   bild waere die Karte selbst dunkel. Das Bild bleibt deshalb in jedem
+   Farbschema auf Weiss.
+
+   Die Abstaende der Karte folgen "Andere Geraete" (#1427): Hinweis und Knopf
+   standen mit 0 px untereinander, der Fokusring des Knopfes lag auf dem
+   Hinweis. Jede Zeile nach der ersten bekommt den kleineren Schritt, die
+   Knopfreihe und das Formular der Rueckfrage den der `.settings-form`-Karten.
+   Eine leere Statuszeile bleibt eine Live-Region ohne Leerraum.
+   -------------------------------------------------------- */
+.settings-2fa__note:not(:empty) {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+}
+
+.settings-2fa__actions,
+.settings-2fa__form {
+  margin-top: var(--space-3);
+}
+
+.settings-2fa__steps {
+  /* Der Reset nimmt Listen ihre Marker. Hier gehoeren sie zurueck: die beiden
+     Schritte haben eine Reihenfolge, und ohne Ziffern stehen sie als zwei
+     lose Zeilen da, die man auch andersherum lesen koennte. */
+  list-style: decimal;
+  margin: var(--space-2) 0 var(--space-4);
+  padding-left: var(--space-5);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.settings-2fa__qr {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  background: #ffffff;
+  border: var(--space-px) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.settings-2fa__qr img {
+  display: block;
+  width: 222px;
+  height: 222px;
+}
+
+.settings-2fa__secret {
+  margin: var(--space-1) 0 var(--space-4);
+}
+
+.settings-2fa__secret code {
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-fill-well);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  /* Das Geheimnis wird abgetippt - Zeilenumbruch statt waagerechtem Scrollen. */
+  overflow-wrap: anywhere;
+}
+
+/* Der Code ist eine kurze Ziffernfolge; ein Feld ueber die volle Breite
+   suggeriert einen Satz. */
+.settings-2fa__code {
+  max-width: 12ch;
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-label);
+}
+
+.settings-2fa__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-2fa__status--on {
+  color: var(--color-success-ink);
+  font-weight: var(--font-weight-medium);
+}
+
+.settings-2fa__status svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* Die Wiederherstellungscodes stehen zweispaltig, damit zehn Zeilen nicht die
+   halbe Seite fuellen und der Blick sie als EINEN Block erfasst. */
+.settings-2fa__codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11ch, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-4);
+  padding: var(--space-4);
+  list-style: none;
+  background: var(--color-fill-well);
+  border-radius: var(--radius-md);
+}
+
+.settings-2fa__codes code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  user-select: all;
+}
+
+/* Uebersicht: wer im Haushalt hat den zweiten Faktor (#672). */
+.settings-2fa__members {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* In der Gruppe (R17, E9) ist die Liste eine eigene Zeile: die Haarlinie des
+ * Traegers trennt sie vom Schalter, also kein eigener Abstand und keine Linie
+ * ueber dem ersten Mitglied; ohne Mitglieder gibt es die Zeile nicht. */
+.settings-2fa__row > .settings-2fa__members {
+  margin: 0;
+}
+
+.settings-2fa__row .settings-2fa__member:first-child {
+  border-top: 0;
+}
+
+.settings-group > .settings-2fa__row:has(> .settings-2fa__members:empty) {
+  display: none;
+}
+
+.settings-2fa__member {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: var(--space-px) solid var(--color-border-subtle);
+}
+
+.settings-2fa__member:first-child {
+  border-top: none;
+}
+
+.settings-2fa__member-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.settings-2fa__member-icon--on  { color: var(--color-success); }
+.settings-2fa__member-icon--off { color: var(--color-text-tertiary); }
+
+.settings-2fa__member-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-2fa__member-state {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* Das Symbol der Vorsorge-Art steht VOR dem Namen, nicht darueber: Lucide
+ * rendert ein block-SVG, und `.list-row__name` ist ein Block - ohne diese
+ * Regel stand das Symbol auf einer eigenen Zeile (Sichtpruefung 2026-09-26). */
+.settings-prevention-type__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Ein Knopf, der ein Icon neben seinem eigenen Icon+Label zeigt (z.B. den
+ * Icon-Picker-Trigger) - war inline style="", Tokens waren richtig, nur nicht
+ * am richtigen Ort (Review #1256, modules-health.ts). */
+.settings-icon-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+}
+
+/* --------------------------------------------------------
+ * Zuweisung nachtragen: Rückfrage mit Einzelliste (#1307)
+ *
+ * Umgezogene Termine stehen einzeln zur Wahl, je Zeile Titel, Datum mit
+ * Kalender und "von X zu Y". Die Liste scrollt in sich, damit die Knöpfe
+ * auch bei vielen Terminen sichtbar bleiben.
+ * -------------------------------------------------------- */
+
+.backfill-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.backfill-review__part {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.backfill-review__heading {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.backfill-moved__all {
+  margin-bottom: var(--space-2);
+}
+
+.backfill-moved__list {
+  display: flex;
+  flex-direction: column;
+  max-height: 50vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.backfill-moved__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--target-md);
+  padding: var(--space-2) var(--space-1);
+  cursor: pointer;
+}
+
+.backfill-moved__item + .backfill-moved__item {
+  border-top: var(--space-px) solid var(--color-border-subtle);
+}
+
+.backfill-moved__item input[type="checkbox"] {
+  width: var(--space-5);
+  height: var(--space-5);
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.backfill-moved__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.backfill-moved__title {
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+}
+
+.backfill-moved__meta,
+.backfill-moved__change {
+  color: var(--color-text-secondary);
+}
+
+/* The tag catalogue uses the same grouped rows as the other settings. */
+.live-folder-settings__tags {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.live-folder-settings__tags .toggle-row {
+  width: 100%;
+}
+/* MODULFARBEN (#1115, Uebernahme #2406): eine Zeile je Modul. Der Knopf
+   rechts zeigt den hellen und den dunklen Ton als Punkt und klappt die beiden
+   Waehler darunter auf; zu bleiben 18 ruhige Zeilen statt 414 Knoepfe. */
+.settings-module-color__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  min-block-size: var(--target-base);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .settings-module-color__toggle:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.settings-module-color__dot {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--swatch, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.settings-module-color__chevron {
+  transition: transform var(--transition-fast);
+}
+
+.settings-module-color__toggle[aria-expanded='true'] .settings-module-color__chevron {
+  transform: rotate(180deg);
+}
+
+.settings-module-color {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+.settings-module-color__side {
+  display: grid;
+  gap: var(--space-1h);
+}
+
+.settings-module-color__theme-label {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+}
