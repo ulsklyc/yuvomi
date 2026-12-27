@@ -475,12 +475,12 @@ describe('#2519: ein gescheiterter Lauf meldet sich bei den Admins', () => {
     brokenWebdav(byHand);
     const push = recordingPush();
     await backupScheduler.triggerBackup(byHand, { pushService: push });
-    assert.deepEqual(push.sent, []);
+    assert.equal(push.sent.length, 0);
 
     const off = admins();
     brokenWebdav(off, '0');
     await backupScheduler.triggerBackup(off, { pushService: push, notify: true });
-    assert.deepEqual(push.sent, []);
+    assert.equal(push.sent.length, 0);
 
     await blockBackupDir();
     try {
@@ -701,5 +701,30 @@ describe('Backup Scheduler: zone of the schedule', () => {
       if (saved === undefined) delete process.env.TZ;
       else process.env.TZ = saved;
     }
+  });
+});
+
+describe('notifyAdmins(): the helper behind both messages (#2519)', () => {
+  it('puts further translated words into the text and counts the devices it reached', async () => {
+    const { notifyAdmins } = await import('../server/services/admin-notices.js');
+    const db = new DatabaseSync(':memory:');
+    db.exec(`
+      CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT NOT NULL, deactivated_at TEXT);
+      CREATE TABLE housekeeping_workers (user_id INTEGER);
+      CREATE TABLE split_expense_guest_users (user_id INTEGER);
+      CREATE TABLE display_accounts (user_id INTEGER);
+      CREATE TABLE sync_config (key TEXT PRIMARY KEY, value TEXT);
+      INSERT INTO users (id, role) VALUES (1, 'admin'), (2, 'member');
+    `);
+    /** @type {{ id: number, body: string }[]} */
+    const sent = [];
+    const reached = await notifyAdmins(db, {
+      titleKey: 'settings.title', bodyKey: 'settings.memberDeactivatedToast', pathKeys: ['settings.title'], url: '/settings', tag: 'probe',
+      params: (t) => ({ name: t('settings.pageBackupRestore') }),
+    }, { pushService: /** @type {any} */ ({ sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ id, /** @type {{ body: string }} */ { body }) => { sent.push({ id, body }); return 2; } }) });
+    db.close();
+    assert.deepEqual([reached, sent.map(({ id }) => id)], [2, [1]]);
+    assert.match(sent[0].body, /Backup/);
+    assert.doesNotMatch(sent[0].body, /\{\{/);
   });
 });
