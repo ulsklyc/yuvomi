@@ -1373,6 +1373,7 @@ Table `local_calendars` (migration 245):
 | is_default | INTEGER | 0/1 - at most one row is the default (partial UNIQUE index) |
 | sort_order | INTEGER | NOT NULL DEFAULT 0 |
 | feed_token | TEXT | nullable, UNIQUE - secret of the calendar's own ICS feed |
+| default_visibility | TEXT | NOT NULL DEFAULT `all`, `all` / `assignees` / `private` - what a new event starts with (migration 304) |
 | created_by | INTEGER | FK → Users (SET NULL on delete), nullable |
 | created_at / updated_at | TEXT | ISO 8601 |
 
@@ -1395,6 +1396,20 @@ here, since a local-calendar event can never carry an active sync target (see be
 `reason: calendar_move_target_same`. The schema refuses a target below 1 and any other field in
 the body. Birthday, name-day and housekeeping events are identified through
 their source links and have no local-calendar membership. MCP-created events are authored.
+
+**What a new event starts with (#3793):** a calendar can carry people (table
+`local_calendar_assignees`: `calendar_id`, `user_id`, `position`, migration 304, the shape of the
+three tables of migration 265) and a `default_visibility`. The sheet that edits a calendar sets
+both, `GET /calendar/calendars` returns them as `default_assignee_user_ids` and
+`default_visibility`. They fill the form of a new event in the order choice, calendar, person: a
+field somebody touched stays, then the calendar counts, then the personal "assign new events to
+me"; a person the People view names counts as chosen. Changing the calendar in the form changes
+only untouched fields. While the event goes to a Google or CalDAV target it is in no local
+calendar: nothing is preset then, and picking such a target later changes neither field. A calendar
+with presets keeps its event: its people pick no sync target (#1060). A visibility other than
+`all` opens "More settings". Existing events never change, and `POST /calendar` applies
+no preset on its own. A copy of an event (#1632) takes no preset either: it opens with the people
+and the visibility of its original, and changing its calendar changes neither.
 
 A Google or CalDAV target (including Apple through CalDAV) and a local calendar are mutually
 exclusive. Successful sync clears local membership; database triggers reject overlap. Outlook
