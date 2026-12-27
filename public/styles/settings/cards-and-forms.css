@@ -197,9 +197,8 @@
   gap: var(--space-1);
 }
 
-/* Die Symbolknoepfe neben dem Bild (Stift, Papierkorb, Gravatar) sind mit
- * R24 entfallen: die Scheibe ist die Wahl (`.media-picker`, layout.css),
- * Entfernen und Gravatar stehen als Text darunter. */
+/* Die Scheibe ist die Wahl des Bilds (`.media-picker`, R24), Entfernen und
+ * Gravatar stehen als Text darunter. */
 
 .settings-profile-editor {
   display: grid;
