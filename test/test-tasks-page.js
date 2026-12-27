@@ -1011,3 +1011,44 @@ test('#3800: a list filter the sheet can no longer show is dropped, and the task
     });
   }
 });
+
+for (const viewMode of /** @type {const} */ (['list', 'kanban'])) {
+  test(`#2994: ein Neuzeichnen von aussen gibt den Fokus demselben Knopf zurueck, nie dem einer anderen Aufgabe (${viewMode})`, async () => {
+    const { keepPlace } = await import('../public/utils/keep-place.ts');
+    const subtasks = (/** @type {number} */ id) => [1, 2].map((n) => ({ id: id * 10 + n, title: `Teil ${id}${n}`, status: 'open' }));
+    const row = (/** @type {number} */ id, /** @type {string} */ category) => taskRow({ id, title: `Aufgabe ${id}`, category, sort_order: id, tags: ['Garten'], subtasks: subtasks(id), subtask_total: 2, subtask_done: 0 });
+    const tasks = [row(5, 'household'), row(6, 'household'), row(7, 'school'), row(8, 'school')];
+    await withTasks({ tasks }, async (page) => {
+      const root = /** @type {any} */ (page.container);
+      const redraw = async (/** @type {any[]} */ list) => {
+        page.state.tasks = structuredClone(list);
+        page.tasks.renderTaskList(root);
+        await rowsDrawn(page.container);
+      };
+      /** Wessen Knopf es ist und welcher: Aufgabe, Teilaufgabe, Gruppe, Klasse. */
+      const which = (/** @type {FakeEl | null} */ el) => el && [
+        el.closest('[data-task-id]')?.getAttribute('data-task-id'), el.closest('[data-subtask-id]')?.getAttribute('data-subtask-id'),
+        el.getAttribute('data-group-reset'), el.getAttribute('data-tag-filter'), el.getAttribute('data-action'), el.className,
+      ].join('|');
+      page.state.viewMode = viewMode;
+      await redraw(tasks);
+      const count = page.container.querySelectorAll('#task-list button').length;
+      /** @type {string[]} */
+      const back = [];
+      for (let i = 0; i < count; i += 1) {
+        await redraw(tasks);
+        const button = page.container.querySelectorAll('#task-list button')[i];
+        const before = which(button);
+        button.focus();
+        // Ein anderes Geraet hat die erste Aufgabe geloescht: alles rueckt auf.
+        await keepPlace(root, () => redraw(tasks.slice(1)));
+        const active = page.doc.activeElement;
+        if (!active || active === page.doc.body) continue;
+        assert.equal(which(active), before, 'der Fokus steht auf einem anderen Knopf');
+        back.push(String(before));
+      }
+      const expected = viewMode === 'list' ? ['list-row__drag', 'toggle-status', 'list-group__reset'] : ['kanban-card__status-btn', 'kanban-card__title'];
+      for (const name of expected) assert.ok(back.some((x) => x.includes(name)), `${name}: der Fokus kommt zurueck`);
+    });
+  });
+}
