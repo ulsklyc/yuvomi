@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Kopírovat adresu",
+        "addressCopied": "Adresa zkopírována",
+        "copyAddressNamed": "Kopírovat adresu {{address}}",
         "swipeSidesSwapped": "Směry přejetí byly prohozeny - hlavní akce je nyní na druhé straně.",
         "apply": "Přidat",
         "datePlaceholderDay": "DD",

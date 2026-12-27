@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Cím másolása",
+        "addressCopied": "Cím másolva",
+        "copyAddressNamed": "A(z) {{address}} cím másolása",
         "swipeSidesSwapped": "A csúsztatási irányok felcserélődtek - a fő művelet most a másik oldalon található.",
         "apply": "Hozzáadás",
         "datePlaceholderDay": "NN",

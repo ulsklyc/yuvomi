@@ -1,5 +1,8 @@
 {
     "common": {
+        "copyAddress": "Αντιγραφή διεύθυνσης",
+        "addressCopied": "Η διεύθυνση αντιγράφηκε",
+        "copyAddressNamed": "Αντιγραφή της διεύθυνσης {{address}}",
         "swipeSidesSwapped": "Οι κατευθύνσεις σάρωσης αντιστράφηκαν - η κύρια ενέργεια βρίσκεται τώρα στην άλλη πλευρά.",
         "apply": "Προσθήκη",
         "datePlaceholderDay": "ΗΗ",
