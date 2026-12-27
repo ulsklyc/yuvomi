@@ -149,20 +149,13 @@
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  padding-inline-start: var(--space-2);
-}
-
-/* DIE ZONE DECKT NUR AB, SOLANGE TABS HINTER IHR LIEGEN (#3848): dann traegt die
- * Leiste `has-fade-end` (wireScrollFade). Passt alles oder ist das Ende
- * erreicht, stuende der Grund sonst auf dem letzten Tab und seinem Zaehler.
- * Leer (Mahlzeiten, Einkauf) deckt sie nie etwas ab. */
-.kitchen-tabs-bar.has-fade-end .kitchen-tabs-bar__trailing:not(:empty) {
   background-color: var(--color-bg);
+  padding-inline-start: var(--space-2);
   /* Farbverlauf-Overlay zur Inline-Start-Seite hin (folgt der Schreibrichtung) */
   box-shadow: calc(-1 * var(--space-1)) 0 var(--space-2) var(--space-1) var(--color-bg);
 }
 
-[dir="rtl"] .kitchen-tabs-bar.has-fade-end .kitchen-tabs-bar__trailing:not(:empty) {
+[dir="rtl"] .kitchen-tabs-bar__trailing {
   box-shadow: var(--space-1) 0 var(--space-2) var(--space-1) var(--color-bg);
 }
 
@@ -182,6 +175,7 @@
   /* Auf Mobilgeräten bekommt die Zone kein zusätzliches Padding, wenn leer */
   .kitchen-tabs-bar__trailing:empty {
     padding-inline-start: 0;
+    box-shadow: none;
     /* Leer deckt sie nichts ab: ein angeschnittener Tab an der Endkante
      * bleibt sichtbar (Mahlzeiten, Einkauf). */
     padding-inline-end: 0;
@@ -216,6 +210,15 @@
     padding-inline-end: var(--page-inline-pad);
     margin-inline-end: calc(-1 * var(--page-inline-pad));
   }
+
+  /* OHNE TABS HINTER IHR DECKT SIE NICHTS AB (#3848). Verborgene Tabs meldet
+   * `has-fade-end` an der Leiste (wireScrollFade). Passt alles oder ist das Ende
+   * erreicht, laege der Grund sonst auf dem letzten Tab und seinem Zaehler. */
+  .kitchen-tabs-bar:not(.has-fade-end) .kitchen-tabs-bar__trailing:not(:empty) {
+    background-color: transparent;
+    box-shadow: none;
+  }
+
   .kitchen-tabs-bar__trailing .btn--icon {
     position: relative;
   }
