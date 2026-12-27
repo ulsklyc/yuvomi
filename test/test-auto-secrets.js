@@ -44,6 +44,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { once } from 'node:events';
 import { tempDir } from './tmp-dir.js';
+import { BACKUP_COMMANDS } from '../public/settings/pages/admin-backup/commands.ts';
 import { _writeStoredForTest } from '../server/utils/auto-secrets.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -381,15 +382,14 @@ test('check-backup erzeugt nie etwas: kein .secrets, kein Schluessel, keine Date
  * abgeschrieben, sonst bliebe der Test gruen ueber einem kaputten Snippet.
  */
 function documentedBackupCommand() {
-  const pick = (text, where) => {
-    const line = text.split('\n')
+  const pick = (lines, where) => {
+    const line = lines
       .find((l) => l.startsWith('docker compose exec yuvomi node ') && l.includes('backupToFile'));
     assert.ok(line, `${where}: kein Backup-Befehl gefunden`);
-    return line.replace('docker compose exec yuvomi ', '').replaceAll('&gt;', '>');
+    return line.replace('docker compose exec yuvomi ', '');
   };
-  const ui = pick(readFileSync(join(ROOT, 'public/settings/pages/admin-backup.ts'), 'utf8')
-    .replace(/^.*<code>/gm, ''), 'admin-backup.ts');
-  const doc = pick(readFileSync(join(ROOT, 'docs/installation.md'), 'utf8'), 'docs/installation.md');
+  const ui = pick(BACKUP_COMMANDS, 'admin-backup/commands.ts');
+  const doc = pick(readFileSync(join(ROOT, 'docs/installation.md'), 'utf8').split('\n'), 'docs/installation.md');
   assert.equal(ui, doc, 'UI und Doku zeigen denselben Backup-Befehl');
   return ui;
 }

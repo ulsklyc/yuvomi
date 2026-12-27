@@ -1,15 +1,12 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Wetter-Widget
  *
- * Der Verlauf aus Akzent-Hover nach Akzent-Tief war der letzte chromatische
- * Verlauf auf Inhalt und stand im ersten Viewport (Finish-Review Runde 2,
- * Fix 3). Er ist entfallen, nicht ersetzt: eine opake Vollfläche in derselben
- * Farbe hätte im Dark-Theme einen HELLEN Block ins dunkle Dashboard gesetzt
- * (--color-accent kippt dort auf #7D7AFF), und die Fläche trug den globalen
- * Akzent, nicht die Wetter-Domäne. Das Widget ist jetzt eine randlose Karte
- * wie seine sechs Nachbarn; die Wetterlage tragen Glyphe und Zahl.
+ * Eine randlose Karte wie ihre Nachbarn, ohne Verlauf und ohne Vollflaeche in
+ * Akzentfarbe: die Wetterlage tragen Glyphe und Zahl. Eine Akzentflaeche waere
+ * im Dark-Theme ein HELLER Block im dunklen Dashboard (--color-accent kippt
+ * dort auf #7D7AFF).
  *
  * Die Inhalte reagieren auf die tatsaechliche Widget-Breite statt auf den
  * Viewport, damit Tiny/Narrow/Standard/Large eigene sinnvolle Dichten haben.
@@ -44,35 +41,25 @@
   --weather-forecast-icon-size: 24px;
 }
 
-/* DER LICHTHAUCH - und warum er kein Rückfall in den Verlauf ist, den Runde 3
- * entfernt hat. Der alte Verlauf WAR die Karte: eine deckende Fläche von Kante
- * zu Kante, im globalen Akzent, unter dem jeder Text stand. Das hier ist ein
- * Lichtfeld (DESIGN.md, "Colors") - ein weiches, kreisrundes Feld
- * HINTER der Glyphe, das aus der Glyphe zu kommen scheint und lange vor dem
- * Text ausläuft. Es teilt deshalb die Ausschalter seiner Gattung
- * (--weather-glow-opacity, in prefers-reduced-transparency und
+/* DER LICHTHAUCH IST EIN LICHTFELD, KEIN VERLAUF (DESIGN.md, "Colors") - ein
+ * weiches, kreisrundes Feld HINTER der Glyphe, das aus der Glyphe zu kommen
+ * scheint und lange vor dem Text ausläuft. Es teilt deshalb die Ausschalter
+ * seiner Gattung (--weather-glow-opacity, in prefers-reduced-transparency und
  * prefers-contrast auf 0) und trägt den Ton der LAGE, nicht den der App.
  *
  * Zwei Stufen, zwei Rollen: der Kern tönt als Objekt (--tint-surface), das
  * auslaufende Feld untergreift fremden Inhalt (--tint-wash). Auf der
  * Kohle-Buehne halb so stark (`--weather-glow-strength`, tokens.css, DW-P3-8).
  *
- * ER HÄNGT AN DER GLYPHE SELBST, und der erste Anlauf hing daneben. Er saß an
- * `__main` und rechnete sich von dessen Inline-Ende zur Glyphe zurück - was
- * bis 860px Containerbreite stimmte und darüber nicht mehr: dort bekommt
- * `__main` eine feste Basis (`min(36%, 300px)`), die Glyphe hört bei 201px auf
- * und der Kasten erst bei 333px. Gemessen lag das Licht 108px rechts neben
- * seiner Sonne. Die Glyphe trägt ihr Licht deshalb selbst - eine Hülle um sie,
- * und die Zentrierung ist eine Zeile statt einer Rechnung.
- *
- * Die Hülle muss existieren, weil ein SVG- oder <img>-Element keine
- * Pseudo-Elemente hat. (Die Marge, die sie fuer den absolut gesetzten
- * Aktualisieren-Knopf trug, ist mit DW-P3-3 entfallen: der Knopf steht im Kopf.)
+ * ES HÄNGT AN DER GLYPHE SELBST, nicht an `__main`: dessen Breite folgt ab
+ * 860px Containerbreite einer festen Basis (`min(36%, 300px)`), nicht der
+ * Glyphe, und das Licht läge 108px rechts neben seiner Sonne. Die Hülle um die
+ * Glyphe muss existieren, weil ein SVG- oder <img>-Element keine
+ * Pseudo-Elemente hat.
  *
  * `isolation: isolate` ist die Bedingung für `z-index: -1`. Ohne sie fiele das
  * Licht aus dem Widget heraus und läge hinter der Kartenfläche, also
- * unsichtbar; mit ihr bleibt es im eigenen Stapel und genau unter der
- * Glyphe. */
+ * unsichtbar; mit ihr bleibt es im eigenen Stapel und genau unter der Glyphe. */
 .weather-widget__glyph {
   position: relative;
   isolation: isolate;
@@ -118,12 +105,9 @@
   95%           { transform: translate(-50%, -50%); opacity: calc(var(--weather-glow-opacity) * 0.55); }
 }
 
-/* DER AKTUALISIEREN-KNOPF IST EIN KOPF-ICON-KNOPF DER SHELL (DW-P3-3):
- * `btn btn--secondary btn--icon` in der Endzone des Widget-Kopfes, wo die
- * anderen Kacheln ihren "Alle"-Link tragen. Hier stand ein grauer Eigenbau-
- * Kreis (28/34px Well), absolut in die Kartenecke gesetzt und per `z-index: 3`
- * ueber den Kopf gehoben, damit er ueberhaupt zu treffen war; die Glyphe
- * darunter hielt ihm eine eigene Marge frei.
+/* DER AKTUALISIEREN-KNOPF IST EIN KOPF-ICON-KNOPF DER SHELL (DW-P3-3): `btn
+ * btn--secondary btn--icon` in der Endzone des Widget-Kopfes, wo die anderen
+ * Kacheln ihren "Alle"-Link tragen.
  *
  * Er misst wie die Kopfknoepfe der Uebersicht (Zeiger 40, Finger 48), und er
  * waechst den Kopf NICHT: die Titelzeile ist das Mass des Kopfes
@@ -248,12 +232,10 @@
   width: var(--weather-icon-size);
   height: var(--weather-icon-size);
   flex-shrink: 0;
-  /* DIE GLYPHE TRÄGT DIE LAGE, NICHT DEN RAUM. Hier stand
-   * `var(--module-accent)`, also das Violett der Übersicht: die Glyphe sagte
-   * damit, in welchem Modul sie hängt - eine Auskunft, die auf einer
-   * Dashboard-Karte niemand braucht, weil sie schon aus der Seite folgt. Der
-   * Fallback bleibt der Modulton: fällt die Lage aus (unbekanntes Icon eines
-   * künftigen Providers), steht die alte Farbe da statt gar keine. */
+  /* DIE GLYPHE TRÄGT DIE LAGE, NICHT DEN RAUM: in welchem Modul sie hängt,
+   * folgt schon aus der Seite. Der Fallback ist der Modulton: fällt die Lage
+   * aus (unbekanntes Icon eines künftigen Providers), steht er da statt gar
+   * keiner Farbe. */
   color: var(--weather-tone, var(--module-accent, var(--color-accent)));
 }
 
@@ -624,15 +606,9 @@ svg.weather-forecast__icon {
   .weather-forecast {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     /* Steht die Vorhersage NEBEN dem Jetzt-Cluster, trennt sie eine senkrechte
-     * Linie statt der waagerechten aus der Basisregel. Sie stand hier als
-     * `color-mix(in srgb, white 20%, transparent)` - ein Rest der violetten
-     * Vollfarb-Karte, auf der Weiß mit 20 % eine sichtbare Kante war. Seit die
-     * Karte randlos und weiß ist (Runde 3, kein Verlauf mehr auf Inhalt), stand
-     * die einzige Gliederung des Widgets weiß auf weiß. Denselben Rest hat der
-     * Rollout eine Regel weiter unten schon einmal gefunden (siehe der
-     * `color: white`-Kommentar in diesem Stylesheet); diese Stelle blieb übrig,
-     * weil eine unsichtbare Trennlinie keinen Textkontrast verletzt und deshalb
-     * durch jeden Guard fällt.
+     * Linie statt der waagerechten aus der Basisregel. Die Linie nimmt den
+     * Kanten-Token, kein Weiß: auf der hellen Karte wäre es unsichtbar, und das
+     * fällt durch jeden Guard, weil eine Linie keinen Textkontrast verletzt.
      * Logische Kanten, nicht links: in `ar` und `fa` läuft das Widget in RTL,
      * und dort gehört die Linie auf die andere Seite. */
     border-top: none;

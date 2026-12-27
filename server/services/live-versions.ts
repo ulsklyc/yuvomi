@@ -1,5 +1,5 @@
 /**
- * The change numbers of migration 301 (#2994): those of the account that asks,
+ * The change numbers of migration 307 (#2994): those of the account that asks,
  * for the areas its request may read.
  */
 import { hiddenModulesFor } from '../authorize/index.ts';

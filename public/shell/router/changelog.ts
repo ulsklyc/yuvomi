@@ -122,7 +122,8 @@ export async function checkForUpdate({ force = false } = {}) {
   }
 
   try {
-    const payload = await api.get('/changelog');
+    // Ohne die Release-Notizen (~180 KB): hier zaehlen nur Version und Herkunft.
+    const payload = await api.get('/changelog?releases=0');
     const latest = String(payload?.data?.latest_version || '').trim();
     // Der mitgelieferte Stand beantwortet die Update-Frage nicht - er kennt
     // per Konstruktion nichts Neueres als sich selbst. Der Zeitstempel bleibt

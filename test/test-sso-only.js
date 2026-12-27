@@ -710,7 +710,7 @@ test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', async () =
   const { inviteService } = await import('../server/services/invites.js');
   await withHousehold(async (/** @type {any} */ db) => {
     const issuer = account(db, 'sso-admin', { role: 'admin', sub: 'sub-admin' });
-    const other = account(db, 'anderes-mitglied', { email: 'haupt@example.com' });
+    const other = account(db, 'anderes-mitglied', { role: 'admin', email: 'haupt@example.com' });
     const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(other).id;
     db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES (?, 'zweit@example.com')").run(contact);
     const invite = (/** @type {string | null} */ email) => /** @type {any} */ (inviteService).createInvite(db, { email, username: `gast-${++ipCounter}`, displayName: 'Gast', createdBy: issuer });
@@ -728,7 +728,7 @@ test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', async () =
 
       for (const [email, why, expected] of [
         [null, 'ohne Adresse', 'An account without a password needs an email address, so the first SSO sign-in can link it. Ask for a new invitation.'],
-        ['zweit@example.com', 'mit der Zweitadresse eines anderen Mitglieds', 'This email address already belongs to another member, so SSO could not tell the accounts apart. Ask for a new invitation.'],
+        ['zweit@example.com', 'mit der Zweitadresse eines Admins', 'This email address already belongs to another member, so SSO could not tell the accounts apart. Ask for a new invitation.'],
       ]) {
         const bad = invite(email);
         const res = await routerCall('POST', '/invites/accept', { body: { token: bad.token } });
@@ -827,8 +827,8 @@ test('die Sichtbarkeit von sso_only haengt am geltenden Zugang, nicht an der Ses
 test('die Doppelpruefung der Adresse folgt exakt dem Linker', async () => {
   // Eine engere Pruefung waere schlimmer als keine: sie gaebe gruenes Licht fuer
   // genau die Faelle, an denen der Linker spaeter scheitert - andere
-  // Schreibweise, oder dieselbe Adresse als ZWEITadresse eines anderen
-  // Mitglieds. Eine weitere waere eine Absage ohne Grund: Gaeste und schon
+  // Schreibweise, oder dieselbe Adresse als ZWEITadresse eines Admins. (Bei
+  // Mitgliedern zaehlt eine weitere Adresse nicht.) Eine weitere waere eine Absage ohne Grund: Gaeste und schon
   // verknuepfte Konten verknuepft der Linker nie. Beide fragen seit
   // GHSA-6pmj-w42g-g6qv `ssoLinkCandidates`. Geprueft wird die Gleichheit am
   // Verhalten: fuer jede Adresse sagt das Anlegen genau dann nein, wenn die
@@ -837,13 +837,16 @@ test('die Doppelpruefung der Adresse folgt exakt dem Linker', async () => {
     const member = account(db, 'unverknuepft', { email: 'Alpha@Example.com' });
     const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(member).id;
     db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES (?, 'zweit@example.com')").run(contact);
+    const lead = account(db, 'zweiter-admin', { role: 'admin', email: 'lead@example.com' });
+    db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES ((SELECT id FROM contacts WHERE family_user_id = ?), 'zweit-admin@example.com')").run(lead);
     const guest = account(db, 'gast', { email: 'gast@example.com' });
     db.prepare('INSERT INTO split_expense_guest_users (user_id) VALUES (?)').run(guest);
     account(db, 'verknuepft', { sub: 'sub-linked', email: 'verknuepft@example.com' });
   };
   const cases = [
     [' alpha@example.COM ', true, 'andere Schreibweise und Leerraum'],
-    ['zweit@example.com', true, 'Zweitadresse eines Mitglieds'],
+    ['zweit@example.com', false, 'Zweitadresse eines Mitglieds'],
+    ['zweit-admin@example.com', true, 'Zweitadresse eines Admins'],
     ['gast@example.com', false, 'Adresse eines Gasts'],
     ['verknuepft@example.com', false, 'Adresse eines verknuepften Kontos'],
   ];

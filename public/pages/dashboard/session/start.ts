@@ -4,6 +4,7 @@ import type { ConfirmModal, MountFirstSteps, OverviewSession } from './types.ts'
 import { overviewState } from '../state.ts';
 import { startLiveRefresh } from '/utils/live-refresh.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
+import { REPLAY_TOUR_MARK } from '/utils/account-storage.ts';
 import { isWallActive, syncWallMode } from '/utils/wall-mode.ts';
 import { overviewMemoKey, overviewSignature, staleOnReturn, usableOverviewMemo, watchOverviewWrites } from '../overview-memo.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
@@ -42,6 +43,7 @@ import { updateTodayTimelineNow } from '../today/timeline.ts';
 import { maybeUpdateAutoLocation } from '../weather.ts';
 import { ONBOARDING_KEY, maybeHintCustomize, showOnboarding } from '../onboarding.ts';
 import { createPhoneProgramFit } from '../today/cockpit.ts';
+import { loadWallPeople } from '../wall/tick-off.ts';
 import { html, nothing } from 'lit-html';
 
 export function phase1(ses: OverviewSession): typeof STOP | void {
@@ -63,6 +65,7 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // Massstab, Dichte und Bedienbarkeit aendern sich. Ob er laeuft, hat der
   // Router bereits an der Wurzel vermerkt (utils/wall-mode.ts).
   ses.wallMode = isWallActive();
+  ses.wallPeople = [];
 
   // Ein frischer Stand von eben zeichnet sofort (`_overviewMemo`, oben) - dann
   // gibt es kein Skelett: der Inhalt steht, bevor der Browser ein Bild malt.
@@ -179,6 +182,26 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   ses.savedPhoneWidgetConfig = null;
   ses.desktopWidgetConfig = null;
   ses.followsPhoneDefault = true;
+  // Blieb `/preferences` aus, steht die Vorgabe da, ohne dass jemand sie gewaehlt
+  // hat: sie darf weder gespeichert noch fuer den Rueckweg gemerkt werden (#3599).
+  ses.arrangementUnknown = false;
+  ses.takeArrangement = (prefs) => {
+    ses.followsDefault = prefs?.dashboard_follows_default !== false;
+    ses.widgetConfig = childDefaultFor(
+      normalizeDashboardConfigWithExtensions(prefs?.dashboard_widgets ?? buildDefaultWidgetConfig()),
+      ses.user,
+      ses.followsDefault,
+    );
+    ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
+    ses.glanceVisible = prefs?.dashboard_today_glance !== false;
+    ses.savedGlanceVisible = ses.glanceVisible;
+    // Telefonansicht (#2109): eigene Anordnung laden, null bleibt null ("folgt Desktop").
+    if (Array.isArray(prefs?.dashboard_widgets_phone)) {
+      ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(prefs.dashboard_widgets_phone);
+      ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
+      ses.followsPhoneDefault = false;
+    }
+  };
   ses.canPublish = ses.user?.role === 'admin';
   // Die Wand fragt die Haushaltsfassung der Uebersicht ab (#1817,
   // `dashboardRequest`). JEDER Abruf dieser Seite geht hier durch - auch der
@@ -223,22 +246,27 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // Aus dem gemerkten Stand dieselben vier Antworten - samt der Slices, die
     // er schon traegt (die ensure*-Aufrufe unten fragen dann nichts; die
     // stille Nachfrage danach holt sie neu, siehe refreshDashboardData).
-    const [dashRes, weatherRes, prefsRes, remindersRes] = ses.memo
-      ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders]
+    const [dashRes, weatherRes, prefsRes, remindersRes, wallPeople] = ses.memo
+      ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders, null]
       : await Promise.all([
         api.get(ses.overviewRequest(layoutHintQuery('/dashboard'))),
         api.get(`/weather?lang=${encodeURIComponent(getLocale())}`).catch(() => ({ data: null })),
         // Beim Start hat der Router dieselbe Antwort schon unterwegs und reicht
         // sie herein (utils/start-handoff.ts) - sonst zwei `/preferences` je
         // Kaltstart. Danach gibt es nichts mehr abzuholen, und die Seite fragt selbst.
-        (takeStartPreferences() ?? api.get('/preferences')).catch(() => ({ data: {} })),
+        (takeStartPreferences() ?? api.get('/preferences')).catch(() => { ses.arrangementUnknown = true; return { data: {} }; }),
         loadPendingReminders(ses.overviewRequest),
+        ses.wallMode ? loadWallPeople(ses.user) : null,
       ]);
     // Ueberholt oder verlassen, waehrend die Antworten unterwegs waren (#977):
     // dieser Aufbau gehoert niemandem mehr und faesst die Flaeche nicht an.
     if (ses.signal.aborted) return STOP;
+    // Der Offline-Abzug des Service Workers (sw.js) kennt nicht jedes Feld, die
+    // Telefon-Anordnung fehlt ihm: er zeigt, aber er gilt nicht als gelesen.
+    if (prefsRes?.offlineSnapshot) ses.arrangementUnknown = true;
     primeMealTypeNames(prefsRes?.data);
     ses.data         = dashRes;
+    ses.wallPeople   = wallPeople ?? [];
     ses.firstSteps.update(Array.isArray(ses.data?.users) ? ses.data.users.length : null);
     /* Die Zahlen an den Nav-Zielen und Modulkacheln kommen aus derselben
      * Antwort (#868). Sie hier hereinzureichen spart die zweite Aggregation,
@@ -260,12 +288,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     ses.weatherPrefs = prefsRes.data ?? null;
     setWeatherAvailability(weatherRes, ses.weatherPrefs);
     ses.weatherAutoLocate = Boolean(prefsRes.data?.weather_user?.auto_locate ?? prefsRes.data?.weather_auto_locate);
-    ses.widgetConfig = childDefaultFor(
-      normalizeDashboardConfigWithExtensions(prefsRes.data?.dashboard_widgets ?? buildDefaultWidgetConfig()),
-      ses.user,
-      prefsRes.data?.dashboard_follows_default !== false,
-    );
-    ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
+    ses.takeArrangement(prefsRes.data);
     /* WIDGET-OPTIONEN KOMMEN EINEN SCHRITT ZU SPAET (#814): die Uebersicht und
      * die Praeferenzen laufen absichtlich parallel los, aber welche Filter
      * gelten, steht erst in der Antwort der zweiten. Die erste Abfrage nimmt
@@ -287,16 +310,6 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
       } catch { /* die ungefilterte Antwort steht bereits - lieber mehr als nichts */ }
     }
     ses.data.pendingReminders = remindersRes;
-    ses.glanceVisible = prefsRes.data?.dashboard_today_glance !== false;
-    ses.savedGlanceVisible = ses.glanceVisible;
-    ses.followsDefault = prefsRes.data?.dashboard_follows_default !== false;
-    // Telefonansicht (#2109): eigene Anordnung laden, null bleibt null ("folgt Desktop").
-    const ownPhoneWidgets = prefsRes.data?.dashboard_widgets_phone;
-    if (Array.isArray(ownPhoneWidgets)) {
-      ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(ownPhoneWidgets);
-      ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
-      ses.followsPhoneDefault = false;
-    }
     // Das Skelett des NAECHSTEN Aufrufs lernt hier seine Kachelform.
     // Auf dem Telefon mit eigener Anordnung die Telefon-Kacheln merken (#2109),
     // damit das Skelett den Phone-Aufriss voraussagt statt den Desktop-Aufriss.
@@ -346,7 +359,8 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
   // Den vollen Stand fuer den Rueckweg merken (`_overviewMemo`, oben): mit den
   // Slices, damit ein Aufbau daraus nichts mehr fragen muss.
   ses.rememberOverview = () => {
-    if (ses.wallMode || ses.loadFailed || !ses.freshAt) return;
+    // A page that was left writes nothing: a late answer would replace what was remembered since (#3701).
+    if (ses.signal.aborted || ses.wallMode || ses.loadFailed || ses.arrangementUnknown || !ses.freshAt) return;
     overviewState.overviewMemo = {
       key: overviewMemoKey(ses.user),
       at: ses.freshAt,
@@ -612,7 +626,7 @@ export function phase4(ses: OverviewSession): typeof STOP | void {
   // Aus der Hilfe gewuenscht (shell/router/shortcuts.ts, "Rundgang ansehen", R23 S10): einmal,
   // unabhaengig vom Merker am Konto.
   ses.replayTour = false;
-  try { ses.replayTour = sessionStorage.getItem('yuvomi-replay-tour') === '1'; sessionStorage.removeItem('yuvomi-replay-tour'); } catch { /* ohne Speicher kein Rundgang */ }
+  try { ses.replayTour = sessionStorage.getItem(REPLAY_TOUR_MARK) === '1'; sessionStorage.removeItem(REPLAY_TOUR_MARK); } catch { /* ohne Speicher kein Rundgang */ }
   if (ses.replayTour || (ses.user?.onboarding_pending && !localStorage.getItem(ONBOARDING_KEY))) {
     setTimeout(() => showOnboarding(ses.container, () => {
       // Nach dem Rundgang keine Sackgasse (R23 D14): die Karte beginnt jetzt -

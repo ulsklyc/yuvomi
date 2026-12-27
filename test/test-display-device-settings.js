@@ -1,19 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '../public/shared/display-device-settings.ts';
+import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings, parseDisplayDeviceSettings } from '../public/shared/display-device-settings.ts';
 import { applyDisplayDeviceSettings, getDisplayDeviceSettings } from '../public/utils/display-device-state.ts';
 import { getNightHours } from '../public/utils/night-hours.ts';
-import { getScreensaverIdleSeconds, isScreensaverClockOn, isScreensaverCoverOn, SCREENSAVER_IDLE_STEPS } from '../public/utils/screensaver-idle.ts';
+import { getScreensaverIdleSeconds, isScreensaverClockOn, isScreensaverCoverOn, isScreensaverNightOnly, SCREENSAVER_IDLE_STEPS } from '../public/utils/screensaver-idle.ts';
 import { createDisplaySettingsSync } from '../public/utils/display-settings-sync.ts';
 
-const chosen = {night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true};
+const chosen = {night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true, night_only:true};
 
 test('display values use the existing idle steps and reject malformed or partial configurations', () => {
   assert.deepEqual(SCREENSAVER_IDLE_STEPS, DISPLAY_IDLE_STEPS);
   assert.deepEqual(normalizeDisplayDeviceSettings(DISPLAY_DEVICE_DEFAULTS), DISPLAY_DEVICE_DEFAULTS);
-  for (const value of [null, [], {}, {...chosen, night_from:7}, {...chosen, night_from:-1}, {...chosen, night_until:1.5}, {...chosen, idle_seconds:'60'}, {...chosen, show_clock:'false'}, {...chosen, cover_photo:1}, {...chosen, extra:true}]) {
+  for (const value of [null, [], {}, {...chosen, night_from:7}, {...chosen, night_from:-1}, {...chosen, night_until:1.5}, {...chosen, idle_seconds:'60'}, {...chosen, show_clock:'false'}, {...chosen, cover_photo:1}, {...chosen, night_only:1}, {...chosen, night_only:null}, {...chosen, extra:true}]) {
     assert.equal(normalizeDisplayDeviceSettings(value), null, JSON.stringify(value));
   }
+});
+
+test('never is a delay like the others, and settings saved before night-only stay valid (#2590)', () => {
+  assert.equal(normalizeDisplayDeviceSettings({...chosen, idle_seconds:0})?.idle_seconds, 0);
+  const { night_only: _, ...before } = chosen;
+  assert.deepEqual(parseDisplayDeviceSettings(JSON.stringify(before)), {...chosen, night_only:false});
+  assert.equal(normalizeDisplayDeviceSettings({...before, extra:true}), null, 'an unknown field is still refused');
 });
 
 test('a display override drives both night and screensaver readers without overwriting personal storage', () => {
@@ -24,11 +31,11 @@ test('a display override drives both night and screensaver readers without overw
     assert.deepEqual(getNightHours(), {from:1,to:5}); assert.equal(getScreensaverIdleSeconds(), 600);
     assert.equal(applyDisplayDeviceSettings(chosen), true);
     assert.deepEqual(getNightHours(), {from:21,to:7}); assert.equal(getScreensaverIdleSeconds(), 60);
-    assert.equal(isScreensaverClockOn(), false); assert.equal(isScreensaverCoverOn(), true);
+    assert.equal(isScreensaverClockOn(), false); assert.equal(isScreensaverCoverOn(), true); assert.equal(isScreensaverNightOnly(), true);
     assert.equal(applyDisplayDeviceSettings({...chosen}), false, 'identical polling data is a no-op');
     applyDisplayDeviceSettings(null);
     assert.deepEqual(getNightHours(), {from:1,to:5}); assert.equal(getScreensaverIdleSeconds(), 600);
-    assert.equal(isScreensaverClockOn(), true); assert.equal(isScreensaverCoverOn(), false);
+    assert.equal(isScreensaverClockOn(), true); assert.equal(isScreensaverCoverOn(), false); assert.equal(isScreensaverNightOnly(), false);
     assert.equal(values.get('yuvomi-night-hours'), '1-5');
   } finally { applyDisplayDeviceSettings(null); globalThis.localStorage = original; }
 });

@@ -35,8 +35,8 @@ export function googleAcceptsRedirect(uri: string) {
  * Kopiert den Wert eines Feldes und sagt, ob es wirklich geklappt hat. Ueber
  * http im Heimnetz - genau dort, wo die Einrichtung meist passiert - gibt es
  * `navigator.clipboard` nicht; dann bleibt der Auswahl-Weg, und das Feld steht
- * markiert, falls auch der scheitert. Dasselbe Muster wie `copyInviteLink`
- * (admin-family.ts).
+ * markiert, falls auch der scheitert. Dasselbe Muster wie `copyLink`
+ * (admin-family/invites.ts).
  */
 export async function copyFieldValue(input: HTMLInputElement) {
   if (navigator.clipboard?.writeText) {

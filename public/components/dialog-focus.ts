@@ -400,7 +400,7 @@ function _tryRefocus(memo: FocusMemo, ziel: HTMLElement): void {
   // NICHT `isConnected` FRAGEN, SONDERN OB DAS ZIEL DEN FOKUS NOCH HAELT. Ein
   // Knoten kann im Dokument haengen und trotzdem unbedienbar sein: der
   // Loesch-Weg der Aufgaben setzt die Zeile auf `display: none`, statt sie zu
-  // entfernen (`deleteTaskWithUndo` in components/task-detail.ts), und der Fokus
+  // entfernen (`deleteTaskWithUndo` in components/task-detail/writes.ts), und der Fokus
   // faellt dabei auf `body`, waehrend der Knoten verbunden bleibt. Dieselbe
   // Familie wie ein `disabled` gewordener Ersatz - beide melden Anwesenheit und
   // nehmen keinen Fokus (Review zu #1070).

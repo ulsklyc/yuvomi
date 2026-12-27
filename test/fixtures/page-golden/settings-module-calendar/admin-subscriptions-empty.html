@@ -515,7 +515,7 @@
                     <p class="settings-card-description">
                       Tipp: Das eignet sich auch für die Feiertage eines Landes, das die eingebaute Feiertags-Synchronisierung noch nicht abdeckt.
                     </p>
-                    <div class="settings-sync-accounts" id="ics-accounts">
+                    <div class="settings-sync-accounts" data-popover-menus="true" id="ics-accounts">
                       <p class="form-hint">
                         Noch keine Abonnements.
                       </p>
@@ -1291,6 +1291,9 @@
                           </label>
                           <p class="form-hint" hidden id="holiday-school-unavailable-hint">
                             Für dieses Land liegen keine Schulferien-Daten vor.
+                          </p>
+                          <p class="form-hint" hidden id="holiday-school-region-hint">
+                            Ohne Region erscheinen nur Schulferien, die im ganzen Land gelten. Wähle oben deine Region, um ihre Ferien zu sehen.
                           </p>
                         </div>
                         <div class="form-row form-row--stacked settings-setting-row settings-setting-row--stacked" hidden id="holiday-school-color-group">

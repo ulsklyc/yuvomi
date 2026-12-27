@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { refocusAfterRender } from '/components/modal.js';
-import { openDetailView, closeDetailView } from '/components/detail-view.ts';
+import { openDetailView, closeDetailView } from '/components/detail-view/index.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { mayChangeItem } from '../common.ts';

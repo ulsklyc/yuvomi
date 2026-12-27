@@ -27,6 +27,7 @@ export type Preferences = {
   date_format?: string;
   time_format?: string;
   week_start?: string;
+  contact_name_order?: string;
   region?: string | null;
   timezone?: string | null;
   timezone_effective?: string;
@@ -49,6 +50,7 @@ export type Preferences = {
   mobile_nav_order?: string[];
   housekeeping_payment_tasks?: boolean;
   budget_mode?: string;
+  budget_month_start?: number;
   calendar_default_duration?: number;
   calendar_default_reminders?: number[];
   calendar_default_assign_me?: boolean;
