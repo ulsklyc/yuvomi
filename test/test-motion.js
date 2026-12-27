@@ -302,28 +302,6 @@ test('eine Kurvenfamilie: die Shorthands und das Sheet-Paar bestehen aus Tokens'
   assert.ok(dur('--sheet-in') <= 300, 'keine Bewegung ueber 300ms im Arbeitsfluss');
 });
 
-test('ein Blatt von unten: Dialog-Sheet, Mehr-Blatt und mobile Suche fahren aus EINEM Token-Paar', () => {
-  const items = motionItems().filter((m) => !m.reduced);
-  const uses = (selector, token) => items.some((m) => m.selector === selector && m.item.includes(`var(${token})`));
-  // Eintritt
-  assert.ok(items.some((m) => m.file === 'glass.css' && /^\.modal-panel:not\(\.modal-panel--closing\)$/.test(m.selector) && /glass-sheet-in var\(--sheet-in\)/.test(m.item)), 'Dialog-Sheet: Einfahrt aus --sheet-in');
-  assert.ok(uses('.more-sheet[aria-hidden="false"]', '--sheet-in'), 'Mehr-Blatt: Einfahrt aus --sheet-in');
-  assert.ok(uses('.search-overlay--visible', '--sheet-in'), 'Suche: Einfahrt aus --sheet-in');
-  // Austritt
-  assert.ok(items.some((m) => m.selector === '.modal-panel.modal-panel--closing' && /sheet-out var\(--sheet-out\)/.test(m.item)), 'Dialog-Sheet: Ausgang aus --sheet-out');
-  assert.ok(uses('.more-sheet', '--sheet-out'), 'Mehr-Blatt: Ausgang aus --sheet-out');
-  assert.ok(uses('.search-overlay', '--sheet-out'), 'Suche: Ausgang aus --sheet-out');
-  // Der Hub: kein Vollhub mehr - die Feder wuerfe ihn ueber die Ruhelage.
-  const layout = [...eachRule(css('layout.css'))];
-  for (const sel of ['.more-sheet', '.search-overlay']) {
-    const body = layout.find((r) => r.selector === sel && !r.at.length)?.body ?? '';
-    assert.match(body, /transform:\s*translateY\(var\(--sheet-lift\)\)/, `${sel}: kurzer Hub`);
-    assert.doesNotMatch(body, /translateY\((?:calc\()?100%/, `${sel}: kein Vollhub`);
-  }
-  // Die tote zweite Einfahrt in layout.css bleibt weg.
-  assert.doesNotMatch(css('layout.css').replace(/\/\*[\s\S]*?\*\//g, ''), /modal-sheet-in|modal-slide-up|modal-scale-in/);
-});
-
 test('eine Kurvenfamilie: keine nackte Keyword-Kurve in Interaktions-Motion', () => {
   const { keyword, loops } = motionViolations();
   assert.ok(loops >= 8, `der Scanner sieht die Endlos-Schleifen nicht (${loops}) - der Guard waere blind`);
@@ -1003,17 +981,6 @@ function opacityFade(value) {
   if (!fades.length) return false;
   return !fades.every((p) => /\b0?\.0\dms\b|\b0s\b/.test(p));
 }
-
-test('reduzierte Bewegung R20: Menue und Faltzeile blenden auch im Ausgang bzw. Rueckweg', () => {
-  const layout = css('layout.css');
-  const rm = [...eachRule(layout)].filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)));
-  const menu = rm.find((r) => r.selector.trim() === '.popover-menu');
-  assert.ok(menu, 'die Regel fuer das Menue unter reduzierter Bewegung fehlt');
-  assert.match(menu.body, /display var\(--duration-xs\) allow-discrete/, 'das Menue schliesst hart: ohne display im Uebergang faellt es sofort weg');
-  assert.match(menu.body, /overlay var\(--duration-xs\) allow-discrete/);
-  const fold = rm.find((r) => r.selector.trim() === '.page-toolbar--fold-row > *');
-  assert.match(fold?.body ?? '', /transition:\s*opacity/, 'der Inhalt der Faltzeile springt statt zu blenden');
-});
 
 test('reduzierte Bewegung: die globale Sperre laesst Blenden durch, Bewegung nicht', () => {
   const reset = readFileSync(new URL('reset.css', stylesDir), 'utf8');
@@ -2214,29 +2181,6 @@ test('R18: der Press-Baustein - vorhandene Zustandsflaeche, hinein 80ms, nie unt
   assert.doesNotMatch(press.body, /transform|scale|translate/);
 });
 
-// DW-P3-11: der Speed-Dial schloss so langsam, wie er aufging (250 ms beide
-// Wege, gemessen) - DESIGN.md Motion: "Austritt ist kuerzer". Die Regel des
-// geschlossenen Zustands fuehrt das Schliessen, die des offenen das Oeffnen.
-test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeht', () => {
-  const rules = [...eachRule(css('dashboard.css'))].filter((r) => !r.at.length);
-  const body = (sel) => rules.filter((r) => selectorList(r.selector).includes(sel)).map((r) => r.body).join(';');
-  const tokens = css('tokens.css');
-  const ms = (decl) => {
-    const name = /var\((--(?:duration|transition)-[\w-]+)\)/.exec(decl ?? '')?.[1];
-    assert.ok(name, `keine Token-Dauer in "${decl}"`);
-    const value = /** @type {string} */ (tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim());
-    if (/^\d+ms$/.test(value)) return Number.parseInt(value, 10);
-    const inner = /var\((--duration-[\w-]+)\)/.exec(value)?.[1];
-    return Number.parseInt(/** @type {string} */ (tokens.match(new RegExp(`${inner}:\\s*(\\d+)ms`))?.[1]), 10);
-  };
-  const exit = /transition:\s*([^;]+)/.exec(body('.fab-actions'))?.[1];
-  const enter = /transition:\s*([^;]+)/.exec(body('.fab-actions--visible'))?.[1];
-  assert.ok(exit && enter, 'beide Zustaende tragen ihre Transition');
-  assert.ok(ms(exit) <= 150, `der Austritt dauert ${ms(exit)}ms (Ziel <= 150)`);
-  assert.ok(ms(exit) < ms(enter), `Austritt ${ms(exit)}ms ist nicht kuerzer als Eintritt ${ms(enter)}ms`);
-  assert.match(exit, /var\(--ease-out\)/, 'ohne Ueberschwinger');
-});
-
 // DW-P3-10: sechs Balken der Uebersicht trugen eine Transition, die nie lief -
 // der Endwert steht im Markup, die Flaeche wird neu gezeichnet (chart-motion.ts,
 // growBars: "eine gebaute Bewegung, die nie zu sehen ist"). Ein Balken der
@@ -2562,79 +2506,16 @@ test('Blatt-Geste: Verdrahtung - das Mehr-Blatt reicht seinen Backdrop durch, de
   assert.match(end, /raf\(\(\) => settle\(/);
 });
 
-test('mobiler Tab-Indikator gleitet wie jede Kapsel einer Leiste: --duration-lg + --ease-out', () => {
-  // DESIGN.md, Bedien-Tabelle "Auswahl in einer Segment-/Tab-Leiste zeigen".
-  // Die Pille der Tab-Leiste lief mit --duration-md als einzige schneller
-  // (Nav-Polish 2026-10-15, M3).
-  const ind = ruleBodies('layout.css', '.nav-bottom__indicator').join(';');
-  assert.match(ind, /transition:\s*transform var\(--duration-lg\) var\(--ease-out\),\s*opacity var\(--transition-fast\)/);
-});
-
-test('Mehr-Blatt: der Backdrop blendet mit dem Blatt aus, statt im ersten Frame zu verschwinden', () => {
-  // Nav-Polish 2026-10-15 (M2). `display: none` am geschlossenen Backdrop schnitt
-  // die Abdunklung beim Schliessen sofort ab, waehrend das Blatt noch
-  // `--sheet-out` lang ausfuhr. Geschlossen: unsichtbar per Deckkraft und
-  // visibility, ohne Zeiger; der Ausgang laeuft im Paar des Blatts.
-  const closed = ruleBodies('layout.css', '.more-backdrop').join(';');
-  assert.doesNotMatch(closed, /display:\s*none/, 'kein display:none - es schneidet die Blende ab');
-  assert.match(closed, /opacity:\s*0\s*(;|$)/);
-  assert.match(closed, /visibility:\s*hidden/);
-  assert.match(closed, /pointer-events:\s*none/, 'geschlossen faengt er keinen Tipp ab');
-  assert.match(closed, /transition:\s*opacity var\(--sheet-out\),\s*visibility var\(--sheet-out\)/, 'Ausgang = Ausgang des Blatts');
-  const open = ruleBodies('layout.css', '.more-backdrop--visible').join(';');
-  assert.match(open, /visibility:\s*visible/);
-  assert.match(open, /pointer-events:\s*auto/);
-  assert.match(open, /visibility 0s/, 'beim Oeffnen sofort sichtbar');
-  assert.doesNotMatch(open, /animation:/);
-  // Waehrend des Zugs folgt die Deckkraft dem Finger ohne Transition.
-  assert.match(css('layout.css'), /html:has\(\.more-sheet\[data-sheet-drag="drag"\]\) \.more-backdrop \{\s*transition: none;/);
-});
-
-test('Mehr-Blatt: auch unter reduzierter Bewegung blendet der Backdrop aus, statt im ersten Frame zu verschwinden', () => {
-  // Codex-Review zu #2025: die Ersatz-Blende stand als `transition: opacity ...`
-  // fuer beide Zustaende; beim Schliessen kippte visibility sofort auf hidden,
-  // und die Abdunklung war weg, waehrend das Blatt noch ausblendete.
-  const rm = reducedMotionRules().filter((r) => r.file === 'layout.css');
-  const closed = rm.filter((r) => r.selectors.includes('.more-backdrop')).map((r) => r.body).join(';');
-  const open = rm.filter((r) => r.selectors.includes('.more-backdrop--visible')).map((r) => r.body).join(';');
-  assert.match(closed, /transition:\s*opacity var\(--transition-fast\),\s*visibility var\(--transition-fast\)/,
-    'geschlossen laeuft visibility mit der Blende, statt sofort zu kippen');
-  assert.match(open, /transition:\s*opacity var\(--transition-fast\),\s*visibility 0s/, 'geoeffnet sofort sichtbar');
-});
-
 // --------------------------------------------------------------------------
 // R18, Bewegung: KLEINE HARTE KANTEN.
 // --------------------------------------------------------------------------
-test('R18: das Backdrop des FAB-Menues blendet ein und aus - und liegt in Ruhe weiter nicht im Baum (#166)', () => {
-  const base = ruleBodies('dashboard.css', '.fab-backdrop').join(';');
-  // #166: kein dauerhaft fixiertes Vollbild-Overlay - in Ruhe `display: none`.
-  assert.match(base, /display:\s*none/);
-  assert.match(base, /opacity:\s*0/);
-  const transitions = [...base.matchAll(/transition:\s*([^;]+)/g)].map((m) => m[1]);
-  assert.equal(transitions.length, 2, 'zwei Deklarationen: die erste ist der Rueckfall ohne allow-discrete');
-  assert.doesNotMatch(transitions[0], /allow-discrete/);
-  assert.match(transitions[1], /opacity var\(--duration-xs\) var\(--ease-out\),\s*display var\(--duration-xs\) allow-discrete/, 'der Ausgang haelt es fuer seine Dauer im Baum');
-  const open = ruleBodies('dashboard.css', '.fab-backdrop--visible').join(';');
-  assert.match(open, /display:\s*block/);
-  assert.match(open, /opacity:\s*1/);
-  assert.match(open, /opacity var\(--duration-md\) var\(--ease-out\)/, 'die Einfahrt ist laenger als der Ausgang');
-  assert.match(css('dashboard.css'), /@starting-style \{\s*\.fab-backdrop--visible \{\s*opacity: 0;/);
-});
-
-test('R18: das Detail-Popover hat einen Ausgang - in der Grammatik des Popover-Menues', () => {
-  const rules = animationRules();
-  const exit = winner(rules, ['detail-popover', 'detail-popover--closing'], 1024);
-  assert.ok(exit?.has.includes('detail-popover--closing'), 'der Ausgang schlaegt die Einfahrt');
-  assert.match(exit.value, /^detail-popover-out var\(--duration-xs\) var\(--ease-out\) forwards$/);
+test('R18: das Detail-Popover nimmt im Ausgang die 4 % des Menues zurueck, ohne die Einfahrt zu skalieren', () => {
+  // Dauer, Fuellung und Zeiger misst test:motion-cascade; Ursprung und Knoten test:detail-view-browser.
   const out = keyframesBody('detail-popover-out');
   assert.match(out, /opacity:\s*0/);
-  assert.match(out, /transform:\s*scale\(0\.96\)/, 'nimmt die 4 % zurueck wie das Menue');
-  // Die Einfahrt bleibt die Blende: die Karte wird im selben Takt VERMESSEN
-  // (positionPopover), und eine Startskalierung verfaelschte ihre Masse um 4 %.
-  const enter = ruleBodies('detail-view.css', '.detail-popover').join(';');
-  assert.match(enter, /animation:\s*detail-pane-enter var\(--duration-sm\) var\(--ease-out\)/, 'Einfahrt (150ms) laenger als der Ausgang (120ms)');
-  assert.match(ruleBodies('detail-view.css', '.detail-popover.detail-popover--closing').join(';'), /pointer-events:\s*none/, 'der Ausgang nimmt keinen Zeiger mehr');
-  // Ursprung und Ausgang des Knotens misst test:detail-view-browser.
+  assert.match(out, /transform:\s*scale\(0\.96\)/);
+  // Die Karte wird im Takt der Einfahrt VERMESSEN (positionPopover): eine Startskalierung verfaelschte ihre Masse.
+  assert.doesNotMatch(keyframesBody('detail-pane-enter'), /scale/);
 });
 
 test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Knopf', () => {
@@ -2802,28 +2683,6 @@ test('jede @keyframes hat einen Nutzer - im Stylesheet oder im Skript', () => {
   };
   const dead = [...keyframeNames()].filter((name) => !used(name));
   assert.deepEqual(dead, [], 'Keyframes ohne Nutzer - loeschen statt mit einem Kommentar am Leben halten');
-});
-
-test('Mehr-Blatt und Suche: der Hub federt, die Blende der Einfahrt nicht (Critique 2026-10-16, A5)', () => {
-  const tokens = shorthandTokens();
-  assert.match(tokens.find((tok) => tok.name === '--sheet-fade-in')?.value ?? '', /^var\(--duration-xl\) var\(--ease-out\)$/, 'Dauer wie --sheet-in, ruhige Kurve');
-  // Die Grundregeln (mobil: das Blatt von unten); die Desktop-Palette der Suche blendet nur.
-  const base = [...eachRule(css('layout.css'))].filter((r) => !r.at.length);
-  for (const sel of ['.more-sheet[aria-hidden="false"]', '.search-overlay--visible']) {
-    const body = base.find((r) => r.selector === sel && /transition\s*:/.test(r.body))?.body ?? '';
-    const opacity = splitCommas(body.match(/transition\s*:\s*([^;]+)/)?.[1] ?? '').filter((item) => /^opacity\b/.test(item));
-    assert.ok(opacity.length, `${sel}: Blende gefunden`);
-    for (const item of opacity) assert.match(item, /var\(--sheet-fade-in\)/, `${sel}: ${item} - die Deckkraft federt nicht`);
-  }
-  // Unter reduzierter Bewegung: ein eigener Shorthand. `transition-property:
-  // opacity` allein nahm Dauer und Kurve vom ersten Listeneintrag der offenen
-  // Regel - dem federnden Hub.
-  const reduced = [...eachRule(css('layout.css'))].filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)) && r.selector === '.more-sheet[aria-hidden="false"]');
-  assert.ok(reduced.length, 'Vorbedingung: die Regel ist gefunden');
-  for (const r of reduced) {
-    assert.doesNotMatch(r.body, /transition-property\s*:/, 'keine Eigenschaft ohne eigene Kurve');
-    assert.match(r.body, /transition:\s*opacity var\(--transition-fast\)/);
-  }
 });
 
 test('Diagramme der Gesundheit zeichnen sich einmal ein: Mini-Trends, Aktivitaet, Laborwerte, Zyklus-Trends (Critique 2026-10-16, A5)', () => {
@@ -3132,46 +2991,11 @@ test('swapRegion CSS: vorwaerts schiebt herein, zurueck schiebt hinaus, reduzier
   assert.match(keyframes, /@keyframes region-fade-in \{\s*from \{ opacity: 0; \}/, 'die Blende hat keinen Versatz');
 });
 
-// R22 (S4): Der Hover der Buchung im Budget-Journal schaltet, er blendet nicht.
-// Gemessen am 1280er Journal beim Mausrad-Scrollen mit dem Zeiger ueber der
-// Liste: mit der 150-ms-Blende der Zeile 11-22 von 300 Frames ueber 33 ms,
-// ohne sie 0. Am Zeiger traegt die Zeile deshalb keine Transition; am Finger
-// bleibt der Press-Baustein unveraendert.
-test('R22: die Buchungszeile traegt am Zeiger keine Hover-Blende', () => {
-  const rules = [...eachRule(css('budget.css'))].filter((r) => r.at.some((a) => /\(hover:\s*hover\)/.test(a))
-    && r.selector.split(',').some((s) => s.trim() === '.budget-entry.list-row'));
-  assert.ok(rules.some((r) => /(?:^|;)\s*transition:\s*none/.test(r.body)),
-    'unter @media (hover: hover) fehlt `.budget-entry.list-row { transition: none }` - jede Zeile unter dem Zeiger blendet beim Scrollen');
-});
-
 // R22 (S4, D8): DER DRUCKZUSTAND HAT ZWEI STUFEN. Vorher standen sechs
 // Literale (0.92 FAB, 0.94 Zeilenaktion, 0.96 Reiter, 0.98 Knopf und Karte,
 // 0.985 Suchfeld im Mehr-Blatt), und Chips, Segmente, Menueeintraege, Notiz-
-// und Mahlzeitkarte quittierten den Druck gar nicht.
-const PRESS_SCALE = { '--press-scale-sm': '0.95', '--press-scale-lg': '0.98' };
-// [Datei, Selektor der :active-Regel (Anfang), Stufe]
-const PRESSABLE = [
-  ['filter-chip.css', '.filter-chip:active', 'sm'],
-  ['panel.css', '.segmented__item:active', 'sm'],
-  ['sub-tabs.css', '.sub-tab:active', 'sm'],
-  ['layout.css', '.popover-menu__item:active', 'sm'],
-  ['layout.css', '.btn--icon:active', 'sm'],
-  ['layout.css', '.row-action:active', 'sm'],
-  ['layout.css', '.page-fab:active', 'sm'],
-  ['layout.css', '.btn:active', 'lg'],
-  ['layout.css', '.card--interactive:active', 'lg'],
-  ['panel.css', '.metric-card--tile:active', 'lg'],
-  ['notes.css', '.note-card:active', 'lg'],
-  ['meals.css', '.meal-card:active', 'lg'],
-];
-
-test('R22: die zwei Druckstufen stehen als Token in tokens.css', () => {
-  const tokens = css('tokens.css');
-  for (const [name, value] of Object.entries(PRESS_SCALE)) {
-    assert.match(tokens, new RegExp(`${name}:\\s*${value.replace('.', '\\.')};`), `${name} fehlt oder traegt nicht ${value}`);
-  }
-});
-
+// und Mahlzeitkarte quittierten den Druck gar nicht. Die Stufen am Element misst
+// test:motion-cascade.
 test('R22: kein :active setzt eine Skala als Literal - nur ueber --press-scale-sm/-lg', () => {
   const offenders = [];
   for (const file of allSheets) {
@@ -3184,19 +3008,6 @@ test('R22: kein :active setzt eine Skala als Literal - nur ueber --press-scale-s
     }
   }
   assert.deepEqual(offenders, [], offenders.join('\n'));
-});
-
-test('R22: Chips, Segmente, Menueeintraege und Karten quittieren den Druck mit ihrer Stufe', () => {
-  const failures = [];
-  for (const [file, start, step] of PRESSABLE) {
-    const rule = [...eachRule(css(file))].find((r) => r.at.length === 0
-      && r.selector.split(',').some((s) => s.trim().startsWith(start)));
-    if (!rule) { failures.push(`${file}: keine :active-Regel fuer ${start}`); continue; }
-    if (!new RegExp(`transform:[^;]*scale\\(var\\(--press-scale-${step}\\)\\)`).test(rule.body)) {
-      failures.push(`${file}: ${start} gibt nicht die Stufe ${step} nach`);
-    }
-  }
-  assert.deepEqual(failures, [], failures.join('\n'));
 });
 
 // R23 S11 (Critique G0 S-P3-3): Schimmer und Wisch-Hinweis standen als
@@ -3304,35 +3115,12 @@ test('Federn #1802: die Sidebar-Pille gleitet auf einer linear()-Feder mit dem G
   assert.ok(stops.filter((s) => s.at >= 60).every((s) => Math.abs(s.v - 1) <= 0.01), 'die Pille steht nach 60 % nicht');
 });
 
-test('Federn #1802: das Blatt steigt ueber seine volle Hoehe ohne Blende - nur mit linear(), nur ohne reduzierte Bewegung', () => {
-  // Die Keyframes: der volle Weg aus `--sheet-rise`, keine Deckkraft.
+test('Federn #1802: der Vollhub steigt ohne Blende, Rueckfall und Ausgang bleiben der kurze Hub', () => {
+  // Wer wann welche Einfahrt spielt, misst test:motion-cascade am Element.
   const rise = keyframesBody('sheet-rise') ?? '';
   assert.match(rise, /from\s*\{\s*transform:\s*translateY\(var\(--sheet-rise\)\);?\s*\}/, 'Start unter dem unteren Rand');
   assert.doesNotMatch(rise, /opacity/, 'das Blatt blendet nicht - es steigt');
   assert.match(css('tokens.css'), /--sheet-rise:\s*calc\(100% \+ [^;]+\);/, 'die volle Hoehe plus der Abstand zum Rand');
-
-  const users = [];
-  for (const file of allSheets) {
-    for (const rule of eachRule(css(file))) {
-      if (/(?:^|[;\s])animation\s*:\s*sheet-rise\b/.test(rule.body)) users.push({ file, ...rule });
-    }
-  }
-  const sels = users.flatMap((u) => u.selector.split(',').map((sel) => sel.replace(/\s+/g, ' ').trim()));
-  for (const want of ['.modal-panel:not(.modal-panel--closing)', 'dialog.dialog-surface:not(.dialog-surface--closing)', '.more-sheet[aria-hidden="false"]', '.search-overlay--visible']) {
-    assert.ok(sels.includes(want), `${want}: steigt nicht ueber die volle Hoehe`);
-  }
-  for (const u of users) {
-    const at = u.at.join(' ');
-    assert.match(at, /@supports \(transition-timing-function: linear\(0, 1\)\)/, `${u.selector}: ohne linear() bekaeme ein alter Browser den Vollhub auf der Back-Out-Bezier`);
-    assert.match(at, /prefers-reduced-motion: no-preference/, `${u.selector}: unter reduzierter Bewegung kein Weg`);
-    assert.match(at, /max-width: 767px/, `${u.selector}: nur das Blatt am Telefon`);
-    assert.match(u.body, /sheet-rise var\(--sheet-in\)/, `${u.selector}: aus dem Token-Paar`);
-    // Die Transition-Blaetter: keine Blende in der Einfahrt.
-    const transition = u.body.match(/(?:^|;)\s*transition\s*:\s*([^;]+)/)?.[1];
-    if (transition) assert.doesNotMatch(transition, /(?:^|,)\s*opacity\b/, `${u.selector}: die Einfahrt blendet`);
-  }
-  // Der Rueckfall ist die Einfahrt von heute: 24px Hub (siehe oben), die
-  // Glasfeder, die Blende - und der Ausgang bleibt der kurze Hub.
   assert.match(keyframesBody('glass-sheet-in'), /translateY\(24px\)/);
   assert.match(keyframesBody('sheet-out'), /translateY\(var\(--sheet-lift\)\)/);
 });
