@@ -65,6 +65,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **Catalan as the 28th language.** The app, the web installer and the command-line installer
+  speak Catalan. A Catalan browser or `LANG=ca_ES.UTF-8` gets Catalan automatically. In Settings >
+  Appearance, the new region "Spain (CA)" sets euros, DD/MM/YYYY and the 24-hour clock in one
+  step. A household on that region without its own data language also gets Catalan for the entries
+  Yuvomi writes itself. The existing region for Spain is now called "Spain (ES)" to tell the two
+  apart.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).

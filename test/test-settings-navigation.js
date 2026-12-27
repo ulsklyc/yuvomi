@@ -3971,7 +3971,7 @@ test('R21 S9c: in jeder Sprache ist "Automatisch" ein Wort, das in die Zeile pas
 test('R21 S9c: Regionen heissen nach ihrem Land, mehrsprachige mit Sprache - und keine zwei gleich', async () => {
   const { REGION_CODES, regionLabel, regionKeepsLanguage } = await import('../public/utils/region-presets.ts');
   const keeps = REGION_CODES.filter(regionKeepsLanguage).sort();
-  assert.deepEqual(keeps, ['de-CH', 'en-CA', 'en-PH', 'fil-PH', 'fr-CA'],
+  assert.deepEqual(keeps, ['ca-ES', 'de-CH', 'en-CA', 'en-PH', 'es-ES', 'fil-PH', 'fr-CA'],
     'Laender mit mehreren Voreinstellungen und die Schweiz behalten ihre Sprache');
   const dir = new URL('../public/locales/', import.meta.url);
   const locales = (await readdir(dir)).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
