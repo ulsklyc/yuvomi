@@ -840,7 +840,7 @@ test('Vorrat bei `read`: kein "Menge entnehmen" (#1891) - weder im Dialog noch a
     await withAccess(VORRAT_VOLL, () => pantry.onListClick(listenKlick('edit', 7)));
     assert.match(mountedMarkup(dialoge[0]), /id="pantry-take"/);
     const gesendet = await withAccess(VORRAT_VOLL, () => aufrufe(() => vorrat.submitTake(panel(), vorrat.state.items[0]),
-      { 'POST /pantry/7/take': { data: { ...reichlich(), quantity: 0 }, taken: 3 } }));
+      { 'POST /pantry/7/take': { data: { data: { ...reichlich(), quantity: 0 }, taken: 3 }, replayed: false } }));
     assert.deepEqual(gesendet, ['POST /pantry/7/take']);
   } finally {
     g.__openModal = zuvor.open;

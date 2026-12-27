@@ -954,6 +954,11 @@
             </span>
           </label>
           <input :value class="form-input" id="modal-title" placeholder="z.B. Zahnarzt" required type="text">
+          <p class="form-hint" id="modal-quick-add-hint">
+            Tipp: z. B. „Zahnarzt Dienstag 16 Uhr“ füllt Datum und Uhrzeit vorab aus.
+          </p>
+          <div aria-live="polite" class="quick-add-proposal" hidden id="modal-quick-add-proposal" role="status">
+          </div>
         </div>
         <div class="form-group">
           <div class="form-switch">
@@ -1430,6 +1435,9 @@
                 <span>
                   Diesen Eintrag sieht nur, wer ihn angelegt hat - die anderen zugewiesenen Personen nicht. Wähle „Nur Zugewiesene“, wenn sie ihn sehen sollen.
                 </span>
+              </p>
+              <p class="form-hint" hidden id="modal-visibility-icloud-hint" role="status">
+                Bleibt in Yuvomi, wird nicht zu iCloud hochgeladen.
               </p>
             </div>
             <div class="form-group">

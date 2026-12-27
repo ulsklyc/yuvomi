@@ -724,6 +724,40 @@ test('4c: a page that keeps unsaved work holds the address and itself', async ()
 });
 
 /**
+ * What the service worker sends when a push message is tapped (sw.js), and the answer of the window.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {string} url
+ */
+const tapPush = (tab, url) => tab.page.evaluate((address) => new Promise((resolve) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = (event) => resolve(event.data.ok);
+  setTimeout(() => resolve('no answer'), 1000);
+  navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'OPEN_PAGE', url: address }, ports: [port2] }));
+}), url);
+
+// The reminders do not run for every window (#3834): the answer to the worker does not hang on them.
+test('4c: every window answers a tap on a push message, and one without a session leaves the load to the worker', async () => {
+  const tab = await app();
+  await tab.load('/tasks');
+  assert.equal(await tapPush(tab, '/notes'), true, 'an ordinary session');
+  await tab.arrived('/notes');
+
+  const me = await tab.page.evaluate(async () => (await fetch('/api/v1/auth/me')).json());
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  await tab.load('/tasks');
+  assert.equal(await tapPush(tab, '/notes'), true, 'started from the stored state');
+  await tab.arrived('/notes');
+
+  tab.stub('GET', '/api/v1/auth/me', { ...me, user: { ...me.user, access_scope: 'split_guest' } });
+  await tab.load('/budget');
+  assert.equal(await tapPush(tab, '/budget'), true, 'a guest of the shared expenses');
+
+  const out = await app({ signedIn: false });
+  await out.load('/login');
+  assert.equal(await tapPush(out, '/notes'), false, 'nobody is signed in');
+  assert.equal(await out.page.evaluate('location.pathname'), '/login');
+});
+
+/**
  * Scrolls the open page down, presses its own entry in the sidebar and tells whether the page stayed.
  * @param {Awaited<ReturnType<typeof openRouterApp>>} tab
  */
@@ -1277,3 +1311,63 @@ for (const { name, sends, go } of WAYS) {
     await tab.arrived('/');
   });
 }
+
+// #3737: rotating from landscape back to portrait on a later bottom-nav tab must not widen the
+// layout viewport or leave Blink zoomed out while the tab indicator still sits at its landscape x.
+test('4b: rotating back from landscape to portrait keeps the mobile viewport at scale 1 (#3737)', async () => {
+  const portrait = { width: 412, height: 915, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
+  const landscape = { width: 915, height: 412, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
+  const measure = () => ({
+    innerWidth: window.innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    scale: window.visualViewport?.scale ?? 1,
+    navOverflowX: (() => {
+      const nav = document.querySelector('.nav-bottom');
+      return nav ? getComputedStyle(nav).overflowX : null;
+    })(),
+    navOverflowY: (() => {
+      const nav = document.querySelector('.nav-bottom');
+      return nav ? getComputedStyle(nav).overflowY : null;
+    })(),
+  });
+
+  for (const route of ['/tasks', '/settings']) {
+    const tab = await app({ device: 'mobile' });
+    await tab.page.setViewport(portrait);
+    await tab.load(route);
+    // Ensure the indicator has been positioned at the portrait tab before rotating.
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.dataset.placed === "1" && i.getBoundingClientRect().right <= 412); })()',
+      `the portrait tab indicator on ${route}`,
+    );
+
+    await tab.page.setViewport(landscape);
+    // Wait until the indicator moves past the portrait width in landscape so the test actually
+    // exercises the transient overflow condition on rotation back to portrait.
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.getBoundingClientRect().right > 412); })()',
+      `the landscape tab indicator past 412px on ${route}`,
+    );
+
+    await tab.page.setViewport(portrait);
+    const immediate = await tab.page.evaluate(measure);
+    assert.deepEqual(
+      { innerWidth: immediate.innerWidth, scrollWidth: immediate.scrollWidth, scale: immediate.scale },
+      { innerWidth: 412, scrollWidth: 412, scale: 1 },
+      `${route}: rotating back to portrait must not expand scrollWidth or zoom out`,
+    );
+    assert.equal(immediate.navOverflowX, 'clip', `${route}: .nav-bottom clips horizontal overflow`);
+    assert.equal(immediate.navOverflowY, 'visible', `${route}: .nav-bottom keeps vertical shadows unclipped`);
+
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.getBoundingClientRect().right <= 412); })()',
+      `the portrait tab indicator to settle on ${route}`,
+    );
+    const settled = await tab.page.evaluate(measure);
+    assert.deepEqual(
+      { innerWidth: settled.innerWidth, scrollWidth: settled.scrollWidth, scale: settled.scale },
+      { innerWidth: 412, scrollWidth: 412, scale: 1 },
+      `${route}: settled portrait viewport stays at scale 1`,
+    );
+  }
+});

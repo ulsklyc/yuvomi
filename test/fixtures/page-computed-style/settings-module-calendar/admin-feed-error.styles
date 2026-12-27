@@ -2432,7 +2432,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -2852,7 +2851,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -4106,7 +4104,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -5745,7 +5742,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -5941,7 +5937,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -6265,7 +6260,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -7854,6 +7848,18 @@ main#component-root
                                   background-color: rgb(255, 255, 255)
                                   box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px -1px 0px 0px inset
                           p#holiday-school-unavailable-hint.form-hint
+                            display: none
+                            box-sizing: border-box
+                            max-width: 361.499px
+                            margin-top: -4px
+                            margin-bottom: 0px
+                            padding-bottom: 12px
+                            grid-column-start: 1
+                            grid-column-end: -1
+                            color: rgb(99, 97, 91)
+                            font-size: 13px
+                            line-height: 19.11px
+                          p#holiday-school-region-hint.form-hint
                             display: none
                             box-sizing: border-box
                             max-width: 361.499px

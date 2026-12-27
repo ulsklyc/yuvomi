@@ -345,6 +345,27 @@ test('Schnellfeld: der Vorschlag zeigt den Namen des Vorschlags, nicht das Objek
   });
 });
 
+test('Schnellfeld: Freitext mit Menge und Einheit fuellt zuerst die Felder vor, statt direkt zu speichern (#1410)', async () => {
+  await withShopping({
+    items: [BROT],
+    write: (m, path, body) => (m === 'POST' && path === '/shopping/1/items' ? { data: itemRow({ id: 31, .../** @type {any} */ (body) }) } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const input = /** @type {any} */ (c.querySelector('#item-name-input'));
+    const qty = /** @type {any} */ (c.querySelector('#item-qty-input'));
+    input.value = '2 kg Kartoffeln';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [], 'erster Submit speichert noch nicht direkt');
+    assert.equal(input.value, 'Kartoffeln');
+    assert.equal(qty.value, '2 kg');
+
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [{ name: 'Kartoffeln', quantity: '2 kg', category: 'Sonstiges' }]);
+  });
+});
+
 test('Schnellfeld: nach dem Anlegen fallen Name, Menge und Kategorie auf den Anfang zurueck (#548)', async () => {
   await withShopping({
     items: [BROT],
@@ -751,6 +772,34 @@ test('Abhaken quittiert der Tipp selbst, am Haken der Zeile; die Zeilen-Auffrisc
     await page.quiet();
     assert.equal(sent(page.bodies, 'PATCH', '/shopping/items/6').length, 1, 'Vorbedingung: gespeichert');
     assert.equal(acks.length, 1, 'die Auffrischung quittiert nichts');
+  });
+});
+
+test('Ladefehler der Liste: „Erneut versuchen" ist auf jedem Geraet zu sehen und laedt neu; die leere Liste bietet keinen Knopf', async () => {
+  // Der Leerzustand kommt aus layout/states-and-grid.css, die Abweichungen aus shopping.css.
+  const zustand = stylesheet('../public/styles/shopping.css', `${blatt('layout/states-and-grid.css')}\n${blatt('shopping.css')}`);
+  let kaputt = true;
+  const items = () => {
+    if (kaputt) throw Object.assign(new Error('HTTP 500'), { status: 500 });
+    return { data: [], list: listRow(), categories: [], version: 1 };
+  };
+  await withShopping({ answers: { '/shopping/1/items': items } }, async (page) => {
+    const liste = () => /** @type {FakeEl} */ (page.container.querySelector('#items-list'));
+    const fehler = liste().querySelector('.empty-state[role="alert"]');
+    assert.ok(fehler, 'Vorbedingung: der Ladefehler steht in der Liste');
+    const knoepfe = [...fehler.querySelectorAll('button')];
+    assert.equal(knoepfe.length, 1, 'der Fehler bietet genau einen Weg');
+    assert.ok(zustand.value(knoepfe[0], 'margin-top', { env: DESKTOP }), 'Vorbedingung: die Blaetter erreichen den Knopf');
+    for (const [name, env] of /** @type {const} */ ([['Touch', PHONE], ['Zeiger', DESKTOP], ['Zeiger, schmal', at(DESKTOP, { width: 800 })]])) {
+      for (const el of [knoepfe[0], fehler, liste()]) {
+        assert.notEqual(zustand.value(el, 'display', { env }), 'none', `${name}: „Erneut versuchen" ist zu sehen (.${el.className})`);
+      }
+    }
+
+    kaputt = false;
+    knoepfe[0].click();
+    await until(() => !liste().querySelector('[role="alert"]') && liste().querySelector('.empty-state'), 'die leere Liste steht nach dem Neuladen');
+    assert.equal(liste().querySelector('button'), null, 'die Schnelleingabe und der FAB genuegen (R23 D14)');
   });
 });
 

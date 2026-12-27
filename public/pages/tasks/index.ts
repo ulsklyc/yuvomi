@@ -11,6 +11,7 @@
  * through `taskHooks`, which this entry installs, so no runtime import runs upwards.
  */
 
+import { assetUrl } from '/utils/asset-url.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { wirePageSearch } from '/utils/page-search.ts';
@@ -20,7 +21,7 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { normalizeTagList } from '/utils/task-fields.ts';
 import { openTaskDetail } from '/components/task-detail/index.ts';
 import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
-import { readOnly, actingAsDisplay } from './access.ts';
+import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
 import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
 import { taskQuery, loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
@@ -66,7 +67,7 @@ export { __test } from './test-hooks.ts';
  * Schoenheitsfehler, kein Grund, die Aufgabe nicht zu zeigen.
  */
 function ensureTaskStyles() {
-  const href = '/styles/tasks.css';
+  const href = assetUrl('/styles/tasks.css');
   // Auch das Seiten-Blatt des Routers zaehlt: steht man auf /tasks, ist es da.
   if ([...document.styleSheets].some((sheet) => (sheet.href ?? '').endsWith(href))) return Promise.resolve();
   const vorhanden = document.querySelector<HTMLElement>(`link[data-task-styles][href="${href}"]`);
@@ -121,6 +122,25 @@ async function ensureAwayMeta(user: any) {
     state.currentUserId = user.id ?? null;
     state.isAdmin       = user.role === 'admin';
   }
+}
+
+/**
+ * WER AN DIESEM TABLETT ABHAKEN DARF (#1209) - und warum nicht die Liste aus
+ * `/tasks/meta/options`: die traegt jedes Haushaltsmitglied, auch eines ohne
+ * Schreibrecht auf Aufgaben. Der Picker bekaeme damit Namen, deren Wahl der
+ * Server mit 403 beantwortet, und an einer Kuechenwand sieht das aus wie ein
+ * kaputtes Geraet. `/displays/people` beantwortet dieselbe Frage MIT der
+ * Rechtelage, aus derselben Aufloesung wie die Absage.
+ *
+ * Der Fallback ist eine LEERE Liste und kein Rueckfall auf `meta.users`: ohne
+ * Antwort weiss diese Seite nicht, wer abhaken darf, und eine geratene Liste
+ * waere die zweite Wahrheit. Ohne Liste zeichnet sich kein Picker - das ist die
+ * richtige Richtung fuer einen Irrtum. Fuer jeden anderen Betrachter ist sie leer.
+ */
+async function loadDisplayPeople(user: any) {
+  if (user?.access_scope !== 'display') return [];
+  const { data } = await api.get('/displays/people').catch(() => ({ data: [] }));
+  return (data ?? []).filter((p: any) => p.can_tick_off);
 }
 
 /**
@@ -211,7 +231,7 @@ export async function openTaskById(taskId: number | string, { user = null, conta
     ensureTaskStyles(),
   ]);
   if (!task) throw new Error(t('tasks.loadError'));
-  await ensureAwayMeta(user);
+  const [displayPeople] = await Promise.all([loadDisplayPeople(user), ensureAwayMeta(user)]);
 
   // OHNE KATEGORIEN KEIN FORMULAR. Die Auswahl wird aus `state.categories`
   // gebaut; blieb der Aufruf oben ohne Antwort, stuende dort ein leeres
@@ -226,6 +246,7 @@ export async function openTaskById(taskId: number | string, { user = null, conta
     task,
     reminder,
     users: state.users,
+    displayPeople: user?.access_scope === 'display' ? displayPeople : null,
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,
@@ -284,7 +305,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // View-Mode: URL-Parameter > localStorage > Default 'list'
   const urlView = new URLSearchParams(window.location.search).get('view');
   const savedView = localStorage.getItem('yuvomi-tasks-view');
-  const KNOWN_VIEWS = ['list', 'kanban', 'history'];
+  const KNOWN_VIEWS = ['list', 'kanban', 'history', 'routines'];
   state.viewMode = KNOWN_VIEWS.includes(urlView!) ? urlView!
     : KNOWN_VIEWS.includes(savedView!) ? savedView!
     : 'list';
@@ -314,19 +335,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       // Reine Anzeigepräferenz: ein Fehler hier darf die Aufgabenliste nicht
       // mit in den Ladefehler ziehen, deshalb eigener Fallback.
       api.get('/preferences').catch(() => ({ data: {} })),
-      // WER AN DIESEM TABLETT ABHAKEN DARF (#1209) - und warum nicht die Liste
-      // aus `/tasks/meta/options`, die daneben schon geladen wird: die traegt
-      // jedes Haushaltsmitglied, auch eines ohne Schreibrecht auf Aufgaben.
-      // Der Picker bekaeme damit Namen, deren Wahl der Server mit 403
-      // beantwortet, und an einer Kuechenwand sieht das aus wie ein kaputtes
-      // Geraet. `/displays/people` beantwortet dieselbe Frage MIT der
-      // Rechtelage, aus derselben Aufloesung wie die Absage.
-      //
-      // Der Fallback ist eine LEERE Liste und kein Rueckfall auf `meta.users`:
-      // ohne Antwort weiss diese Seite nicht, wer abhaken darf, und eine
-      // geratene Liste waere die zweite Wahrheit. Ohne Liste zeichnet sich kein
-      // Picker - das ist die richtige Richtung fuer einen Irrtum.
-      actingAsDisplay() ? api.get('/displays/people').catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
+      loadDisplayPeople(state.user),
     ]);
     state.loadError = null;
     // `metaData` traegt jetzt `{ data, fromCache }` - der Rumpf steht in `.data`.
@@ -336,7 +345,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     state.metaStale = { users: alleStale, categories: alleStale, tags: alleStale };
     state.tasks = tasksData.data ?? [];
     state.users = meta.users ?? [];
-    state.displayPeople = (displayPeople.data ?? []).filter((p: any) => p.can_tick_off);
+    state.displayPeople = displayPeople;
     state.categories = meta.categories ?? [];
     state.allTags = meta.tags ?? [];
     state.defaultPoints = Number(meta.default_points) || 0;
