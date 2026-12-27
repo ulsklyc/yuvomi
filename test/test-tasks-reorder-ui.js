@@ -34,6 +34,9 @@ globalThis.document = globalThis.document ?? {
 };
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+const { loadTasks, fetchTasks } = await import('../public/pages/tasks/data.ts');
+const { reloadWithRowMotion } = await import('../public/pages/tasks/row-motion.ts');
+const { taskHooks } = await import('../public/pages/tasks/state.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 const task = (over = {}) => ({
@@ -359,4 +362,347 @@ test('der Knopf "Automatisch sortieren" steht nur in einer Gruppe mit Handordnun
   assert.ok(!render([task({ id: 1, sort_order: 1 })], 'due').includes('data-group-reset'), 'nach Faelligkeit nie');
   assert.ok(!render([task({ id: 1, sort_order: 1 })], 'category', { bulkSelectMode: true }).includes('data-group-reset'),
     'im Auswahlmodus nie');
+});
+
+function deferred() {
+  /** @type {(value?: any) => void} */
+  let resolve = () => {};
+  /** @type {(reason?: any) => void} */
+  let reject = () => {};
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+/** @param {any} stub */
+function setApiStub(stub) {
+  /** @type {any} */ (globalThis).__apiStub = stub;
+}
+
+function clearApiStub() {
+  delete /** @type {any} */ (globalThis).__apiStub;
+}
+
+/** @param {number} id */
+const rankOf = (id) => tasks.state.tasks.find((t) => t.id === id)?.sort_order;
+
+/** @param {number[]} order @param {number[]} ranks */
+const ranked = (order, ranks) => order.map((id, i) => ({ id, sort_order: ranks[i] }));
+
+test('loadTasks gestartet vor einem Zug ueberschreibt state.tasks und DOM nach dem Zug nicht (#3930)', async () => {
+  const getWait = deferred();
+  const prevTasks = tasks.state.tasks;
+  const prevRender = taskHooks.renderTaskList;
+  /** @type {any[]} */
+  const renders = [];
+  /** @type {Array<{ path: string, body: any }>} */
+  const patches = [];
+  tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })];
+  taskHooks.renderTaskList = () => { renders.push(tasks.state.tasks.map((t) => [t.id, t.sort_order])); };
+  setApiStub({
+    get: async () => getWait.promise,
+    patch: async (/** @type {string} */ path, /** @type {any} */ body) => {
+      patches.push({ path, body });
+      return { data: ranked(body.order, [1, 2]) };
+    },
+  });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container, listeners } = fakeContainer([group]);
+    mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(/** @type {any} */ (container)));
+
+    const pendingLoad = loadTasks(/** @type {any} */ (container));
+    /** @type {any} */ (listeners).keydown({
+      key: 'ArrowDown',
+      preventDefault() {},
+      target: { closest: (/** @type {string} */ sel) => (sel === '.list-row__drag' ? { closest: () => rowsEl.children[0] } : null) },
+    });
+    await tick();
+    assert.deepEqual(patches, [{ path: '/tasks/reorder', body: { order: [12, 11] } }]);
+
+    getWait.resolve({ data: [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })] });
+    await pendingLoad;
+
+    assert.deepEqual(renders, [], 'veraltetes loadTasks zeichnet nicht neu');
+    assert.equal(rankOf(12), 1, 'neuer Rang bleibt stehen');
+    assert.equal(rankOf(11), 2, 'neuer Rang bleibt stehen');
+
+    // Eine spaetere Abfrage NACH dem Zug darf ganz normal aktualisieren.
+    setApiStub({
+      get: async () => ({ data: [task({ id: 12, sort_order: 10 }), task({ id: 11, sort_order: 20 })] }),
+    });
+    const applied = await fetchTasks();
+    assert.equal(applied, true);
+    await loadTasks(/** @type {any} */ (container));
+    assert.equal(renders.length, 1, 'frisches loadTasks nach dem Zug zeichnet neu');
+    assert.equal(rankOf(12), 10);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    taskHooks.renderTaskList = prevRender;
+    clearApiStub();
+  }
+});
+
+test('reloadWithRowMotion: veraltetes fetchTasks vor einem Zug zeichnet nach dem Zug nicht (#3930)', async () => {
+  const getWait = deferred();
+  const prevTasks = tasks.state.tasks;
+  const prevRender = taskHooks.renderTaskList;
+  /** @type {string[]} */
+  const renders = [];
+  tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 }), task({ id: 99, sort_order: 3 })];
+  taskHooks.renderTaskList = () => { renders.push('render'); };
+  setApiStub({
+    get: async () => getWait.promise,
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: ranked(body.order, [1, 2]) }),
+  });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container } = fakeContainer([group]);
+    const pendingMotion = reloadWithRowMotion(/** @type {any} */ (container), 99);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+
+    getWait.resolve({ data: [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })] });
+    await pendingMotion;
+
+    assert.deepEqual(renders, [], 'veraltete Abfrage aus Abhaken zeichnet nicht ueber den Zug');
+    assert.equal(rankOf(12), 1);
+    assert.equal(rankOf(11), 2);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    taskHooks.renderTaskList = prevRender;
+    clearApiStub();
+  }
+});
+
+test('zweiter Zug nach Neuzeichnen waehrend laufendem PATCH liest die lebende Gruppe (#3930)', async () => {
+  const patch1 = deferred();
+  /** @type {Array<{ path: string, body: any }>} */
+  const patches = [];
+  const prevTasks = tasks.state.tasks;
+  tasks.state.tasks = [
+    task({ id: 11, sort_order: 3 }),
+    task({ id: 12, sort_order: 6 }),
+    task({ id: 13, sort_order: 9 }),
+    task({ id: 42, sort_order: 99, title: 'ausserhalb des Filters' }),
+  ];
+  setApiStub({
+    patch: async (/** @type {string} */ path, /** @type {any} */ body) => {
+      patches.push({ path, body });
+      if (patches.length === 1) return patch1.promise;
+      return { data: ranked(body.order, [3, 6, 9]) };
+    },
+    get: async () => ({ data: [] }),
+  });
+  try {
+    const g1 = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'household');
+    const g2 = fakeGroup([[12, 'B'], [11, 'A'], [13, 'C']], 'household');
+    let liveGroups = [g1.group];
+    const live = { textContent: '' };
+    const listEl = {
+      dataset: {},
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '.task-group' ? liveGroups : []),
+      addEventListener() {},
+    };
+    const container = {
+      querySelector: (/** @type {string} */ sel) => (sel === '#task-list' ? listEl : sel === '#tasks-reorder-announce' ? live : null),
+      querySelectorAll: () => [],
+    };
+
+    mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(/** @type {any} */ (container)));
+    // Zug 1 auf g1: [11, 12, 13] -> [12, 11, 13]
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g1.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+    assert.deepEqual(patches, [{ path: '/tasks/reorder', body: { order: [12, 11, 13] } }]);
+    assert.equal(g1.handles[0].focused, true, 'Fokus am Griff nach Zug 1');
+
+    // Liste wird neu gezeichnet: g1 ist abgehaengt, g2 steht auf der Seite.
+    liveGroups = [g2.group];
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g2.rowsEl.children[1]), 1, /** @type {any} */ (container)));
+    assert.deepEqual(idsOf(g2.rowsEl), [12, 13, 11]);
+    assert.equal(g2.handles[1].focused, true, 'Fokus am Griff nach Zug 2');
+
+    // Jetzt trifft Antwort 1 ein. Der zweite Lauf muss g2 lesen (nicht g1!).
+    patch1.resolve({ data: ranked([12, 11, 13], [3, 6, 9]) });
+    await tick();
+    await tick();
+
+    assert.equal(patches.length, 2, 'zweiter Zug wird wirklich gesendet');
+    assert.deepEqual(patches[1], { path: '/tasks/reorder', body: { order: [12, 13, 11] } });
+    assert.equal(g1.title.html, '', 'kein Reset-Knopf am abgehaengten Gruppenkopf');
+    assert.match(g2.title.html, /data-group-reset="household"/, 'Reset-Knopf landet am lebenden Gruppenkopf');
+    assert.equal(rankOf(12), 3);
+    assert.equal(rankOf(13), 6);
+    assert.equal(rankOf(11), 9);
+    assert.equal(rankOf(42), 99, 'andere Aufgaben bleiben unberuehrt');
+  } finally {
+    tasks.state.tasks = prevTasks;
+    clearApiStub();
+  }
+});
+
+test('fehlerhafter PATCH mit wartendem zweitem Zug laedt neu und raeumt taskOrderRuns auf (#3930)', async () => {
+  const patch1 = deferred();
+  /** @type {number[][]} */
+  const patches = [];
+  let gets = 0;
+  /** @type {Array<{ msg: string, type: string }>} */
+  const toasts = [];
+  const prevWindow = globalThis.window;
+  const prevRender = taskHooks.renderTaskList;
+  taskHooks.renderTaskList = () => {};
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast: (/** @type {string} */ msg, /** @type {string} */ type) => toasts.push({ msg, type }) } });
+  setApiStub({
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => {
+      patches.push(body.order);
+      if (patches.length === 1) return patch1.promise;
+      return { data: [] };
+    },
+    get: async () => { gets += 1; return { data: [] }; },
+  });
+  try {
+    const g = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'work');
+    const { container } = fakeContainer([g.group]);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[1]), 1, /** @type {any} */ (container)));
+    await tick();
+    assert.equal(patches.length, 1);
+
+    patch1.reject(new Error('offline'));
+    await tick();
+    await tick();
+
+    assert.equal(toasts.length, 1);
+    assert.equal(gets, 1, 'Fehler laedt die Serverreihenfolge nach');
+    assert.equal(patches.length, 1, 'nach Fehler wird kein zweiter Zug aus dem abgebrochenen Lauf gesendet');
+
+    // Ein weiterer Zug startet wieder sauber einen neuen Lauf.
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+    assert.equal(patches.length, 2, 'taskOrderRuns wurde aufgeraeumt');
+  } finally {
+    taskHooks.renderTaskList = prevRender;
+    if (prevWindow === undefined) delete /** @type {any} */ (globalThis).window; else globalThis.window = prevWindow;
+    clearApiStub();
+  }
+});
+
+test('reloadWithRowMotion: Zug waehrend der Haltezeit nach fetchTasks zeichnet nicht darueber (#3930)', async () => {
+  const prevTasks = tasks.state.tasks;
+  const prevRender = taskHooks.renderTaskList;
+  /** @type {string[]} */
+  const renders = [];
+  let animated = false;
+  tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 }), task({ id: 99, sort_order: 3 })];
+  taskHooks.renderTaskList = () => { renders.push('render'); };
+  setApiStub({
+    get: async () => ({ data: [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })] }),
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: ranked(body.order, [1, 2]) }),
+  });
+  try {
+    const g = fakeGroup([[11, 'A'], [12, 'B'], [99, 'Exit']], 'household');
+    /** @type {any} */
+    const exitRow = g.rowsEl.children[2];
+    exitRow.isConnected = true;
+    exitRow.closest = (/** @type {string} */ sel) => (sel === '.task-group' ? g.group : null);
+    exitRow.animate = () => { animated = true; return { finished: Promise.resolve(), playState: 'finished' }; };
+    const listEl = {
+      dataset: {},
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '#task-list .swipe-row' ? g.rowsEl.children : sel === '.task-group' ? [g.group] : []),
+      addEventListener() {},
+    };
+    const container = {
+      querySelector: (/** @type {string} */ sel) => (sel === '#task-list' ? listEl : null),
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '#task-list .swipe-row' ? g.rowsEl.children : []),
+    };
+    const pendingMotion = mitZustand({ groupMode: 'category', viewMode: 'list' }, () =>
+      reloadWithRowMotion(/** @type {any} */ (container), 99, { holdUntil: performance.now() + 40 }));
+    await tick();
+    // Waehrend der Haltezeit verschiebt die Person Zeile 11 unter 12.
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await pendingMotion;
+
+    assert.equal(animated, false, 'collapseOut startet nach einem Zug nicht mehr');
+    assert.deepEqual(renders, [], 'kein Neuzeichnen mit der Reihenfolge vor dem Zug');
+    assert.equal(rankOf(12), 1);
+    assert.equal(rankOf(11), 2);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    taskHooks.renderTaskList = prevRender;
+    clearApiStub();
+  }
+});
+
+test('mehrfaches Neuzeichnen, fehlende und eingeklappte Gruppe waehrend laufendem PATCH (#3930)', async () => {
+  // 1) Zweites Neuzeichnen (g3) nach Zug 2, vor Antwort 1 -> PATCH 2 liest g3.
+  const patch1 = deferred();
+  /** @type {number[][]} */
+  const patches = [];
+  setApiStub({
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => {
+      patches.push(body.order);
+      if (patches.length === 1) return patch1.promise;
+      return { data: [] };
+    },
+    get: async () => ({ data: [] }),
+  });
+  try {
+    const g1 = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'household');
+    const g2 = fakeGroup([[12, 'B'], [11, 'A'], [13, 'C']], 'household');
+    const g3 = fakeGroup([[12, 'B'], [13, 'C'], [11, 'A'], [14, 'D']], 'household');
+    /** @type {any[]} */
+    let liveGroups = [g1.group];
+    const listEl = { dataset: {}, querySelectorAll: (/** @type {string} */ sel) => (sel === '.task-group' ? liveGroups : []), addEventListener() {} };
+    const container = { querySelector: (/** @type {string} */ sel) => (sel === '#task-list' ? listEl : null), querySelectorAll: () => [] };
+
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g1.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+    liveGroups = [g2.group];
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g2.rowsEl.children[1]), 1, /** @type {any} */ (container)));
+    liveGroups = [g3.group];
+    patch1.resolve({ data: [] });
+    await tick();
+    await tick();
+    assert.deepEqual(patches, [[12, 11, 13], [12, 13, 11, 14]], 'zweiter PATCH liest die aktuellste Gruppe g3');
+    assert.equal(g1.title.html, '');
+    assert.equal(g2.title.html, '');
+    assert.match(g3.title.html, /data-group-reset="household"/);
+
+    // 2) Gruppe verschwindet ohne zweiten Zug -> kein Reset-Knopf am abgehaengten Kopf.
+    patches.length = 0;
+    const patch2 = deferred();
+    setApiStub({
+      patch: async (/** @type {string} */ _path, /** @type {any} */ body) => { patches.push(body.order); return patch2.promise; },
+      get: async () => ({ data: [] }),
+    });
+    const g4 = fakeGroup([[21, 'X'], [22, 'Y']], 'gone');
+    liveGroups = [g4.group];
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g4.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+    liveGroups = [];
+    patch2.resolve({ data: [] });
+    await tick();
+    await tick();
+    assert.equal(g4.title.html, '', 'kein Reset-Knopf auf abgehaengter Gruppe');
+
+    // 3) Gruppe eingeklappt (ohne .row-carrier) waehrend run.again = true -> kein Fehler, kein leerer PATCH.
+    patches.length = 0;
+    const patch3 = deferred();
+    setApiStub({
+      patch: async (/** @type {string} */ _path, /** @type {any} */ body) => { patches.push(body.order); return patch3.promise; },
+      get: async () => ({ data: [] }),
+    });
+    const g5 = fakeGroup([[31, 'P'], [32, 'Q']], 'folded');
+    const folded = { dataset: { groupId: 'folded' }, querySelector: () => null };
+    liveGroups = [g5.group];
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g5.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g5.rowsEl.children[1]), -1, /** @type {any} */ (container)));
+    await tick();
+    liveGroups = [folded];
+    patch3.resolve({ data: [] });
+    await tick();
+    await tick();
+    assert.deepEqual(patches, [[32, 31]], 'eingeklappte Gruppe loest keinen leeren zweiten PATCH aus');
+  } finally {
+    clearApiStub();
+  }
 });

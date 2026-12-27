@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { taskHooks, state } from './state.ts';
+import { taskHooks, taskState, state } from './state.ts';
 import { reminderAccess } from './access.ts';
 import { isDueByToday, activeCreatorFilter, persistAssignedToMe } from './filters-store.ts';
 import type { Task } from './types.ts';
@@ -84,15 +84,21 @@ export async function loadTasks(container: HTMLElement | null, renderOpts: { pan
   // Uebersicht oder aus dem Kalender geoeffnet (#918), und dort frischt der
   // Aufrufer seine eigene Ansicht auf.
   if (!container) return;
-  await fetchTasks();
+  if (!(await fetchTasks())) return;
   taskHooks.renderTaskList!(container, renderOpts);
 }
 
-/** Nur der Bestand, ohne Neuzeichnen - fuer Wege, die dazwischen noch eine Bewegung spielen. */
-export async function fetchTasks() {
+/**
+ * Nur der Bestand, ohne Neuzeichnen - fuer Wege, die dazwischen noch eine Bewegung spielen.
+ * Liefert `false`, wenn zwischen Start und Antwort eine Handordnung begann (veraltete Antwort).
+ */
+export async function fetchTasks(): Promise<boolean> {
   persistAssignedToMe();
-  const data  = await api.get(`/tasks${taskQuery()}`);
+  const orderEpoch = taskState.orderEpoch;
+  const data = await api.get(`/tasks${taskQuery()}`);
+  if (taskState.orderEpoch !== orderEpoch) return false;
   state.tasks = data.data ?? [];
+  return true;
 }
 
 /**

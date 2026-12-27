@@ -202,6 +202,7 @@ export interface TaskModuleState {
   kanbanPagerObserver: IntersectionObserver | null;
   kanbanSortables: any[];
   taskSortables: any[];
+  orderEpoch: number;
   viewSwitchSeq: number;
   composeSubtaskFor: number | null;
   taskMd: ReturnType<typeof mountMasterDetail> | null;

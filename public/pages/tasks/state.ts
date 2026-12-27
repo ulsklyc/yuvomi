@@ -220,6 +220,9 @@ export const taskState: TaskModuleState = {
 
   taskSortables: [],
 
+  /** Zaehler der Handordnungs-Zuege - aeltere fetchTasks()-Antworten zeichnen nicht darueber. */
+  orderEpoch: 0,
+
   /** Zaehler der Ansichtswechsel - nur der juengste zeichnet (setViewMode). */
   viewSwitchSeq: 0,
 

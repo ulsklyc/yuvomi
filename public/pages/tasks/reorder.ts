@@ -56,11 +56,26 @@ function announceTaskMove(container: HTMLElement, row: HTMLElement) {
   });
 }
 
-/** Gruppen mit laufender Sicherung: Gruppen-ID -> { again }. */
-const taskOrderRuns = new Map<string, { again: boolean; done: Promise<unknown> | null }>();
+type TaskOrderRun = {
+  again: boolean;
+  groupEl: HTMLElement;
+  container: HTMLElement;
+  done: Promise<unknown> | null;
+};
+
+/** Gruppen mit laufender Sicherung: Gruppen-ID -> { again, groupEl, container, done }. */
+const taskOrderRuns = new Map<string, TaskOrderRun>();
+
+/** Lebende Gruppe mit dieser ID im aktuellen #task-list des Containers. */
+function findTaskGroup(container: HTMLElement, key: string): HTMLElement | null {
+  const listEl = container.querySelector<HTMLElement>('#task-list');
+  if (!listEl) return null;
+  return [...listEl.querySelectorAll<HTMLElement>('.task-group')]
+    .find((group) => group.dataset.groupId === key) ?? null;
+}
 
 /** Liest die Reihenfolge JETZT aus dem DOM und schickt sie. @returns {Promise<boolean>} */
-async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Promise<boolean> {
+async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement, key: string): Promise<boolean> {
   const rowsEl = groupEl.querySelector<HTMLElement>('.row-carrier');
   if (!rowsEl) return true;
   const order = taskRows(rowsEl).map((row) => Number(row.dataset.swipeId));
@@ -84,11 +99,13 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Prom
     }
     // Der Knopf zum Zuruecksetzen erscheint mit dem ERSTEN Zug, nicht erst beim
     // naechsten Neuzeichnen: ohne ihn wuesste man nach einem versehentlichen
-    // Zug nicht, dass es einen Weg zurueck gibt.
-    const title = groupEl.querySelector('.list-group__title');
+    // Zug nicht, dass es einen Weg zurueck gibt. Auf der lebenden Gruppe suchen,
+    // falls die Liste waehrend der Anfrage neu gezeichnet wurde.
+    const liveGroup = findTaskGroup(container, key);
+    const title = liveGroup?.querySelector('.list-group__title');
     if (title && !title.querySelector('[data-group-reset]')) {
-      const label = groupEl.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
-      draw(title, taskResetButton(groupEl.dataset.groupId!, label), 'beforeend');
+      const label = liveGroup!.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
+      draw(title, taskResetButton(key, label), 'beforeend');
     }
     return true;
   } catch (err) {
@@ -103,26 +120,33 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Prom
  * Sichert die Reihenfolge einer Gruppe. Ein Lauf je Gruppe zur Zeit: zwei Zuege
  * kurz hintereinander duerfen sich nicht ueberholen, sonst gewaenne der aeltere
  * Request. Weitere Zuege waehrend eines Laufs werden zu EINER Nachfolge
- * zusammengefasst - die liest die dann aktuelle Reihenfolge.
+ * zusammengefasst - die liest die dann aktuelle Gruppe auf der Seite.
  */
 function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, movedRow: HTMLElement) {
   const key = groupEl?.dataset.groupId;
   if (!groupEl || key === undefined) return;
 
+  taskState.orderEpoch += 1;
   refreshTaskHandleLabels(groupEl.querySelector<HTMLElement>('.row-carrier'));
   announceTaskMove(container, movedRow);
 
   const running = taskOrderRuns.get(key);
-  if (running) { running.again = true; return; }
+  if (running) {
+    running.groupEl = groupEl;
+    running.container = container;
+    running.again = true;
+    return;
+  }
 
-  const run: { again: boolean; done: Promise<unknown> | null } = { again: false, done: null };
+  const run: TaskOrderRun = { again: false, groupEl, container, done: null };
   taskOrderRuns.set(key, run);
   run.done = (async () => {
     try {
       let ok = true;
       do {
         run.again = false;
-        ok = await sendTaskOrder(groupEl, container);
+        const liveGroup = findTaskGroup(run.container, key) ?? run.groupEl;
+        ok = await sendTaskOrder(liveGroup, run.container, key);
       } while (run.again && ok);
     } finally {
       taskOrderRuns.delete(key);

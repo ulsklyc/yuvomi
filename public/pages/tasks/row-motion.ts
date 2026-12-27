@@ -36,18 +36,26 @@ function taskRowEl(container: HTMLElement, taskId: number | string) {
 
 export async function reloadWithRowMotion(container: HTMLElement | null, taskId: number | string, { holdUntil = 0 }: { holdUntil?: number } = {}) {
   if (!container) return;
-  await fetchTasks();
+  const orderEpoch = taskState.orderEpoch;
+  if (!(await fetchTasks())) return;
   const row = state.viewMode === 'list' ? taskRowEl(container, taskId) : null;
   const staysInView = filteredTasks().some((task) => String(task.id) === String(taskId));
   if (row && row.isConnected && !staysInView) {
     const wait = holdUntil - performance.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    if (taskState.orderEpoch !== orderEpoch) return;
     const group = row.closest('.task-group');
     const lastInGroup = group && group.querySelectorAll('.swipe-row').length === 1;
+    const target = lastInGroup ? group : row;
     previewGroupCounts(container);
-    await collapseOut(lastInGroup ? group : row);
+    await collapseOut(target);
+    if (taskState.orderEpoch !== orderEpoch) {
+      target.remove();
+      return;
+    }
     if (patchRowRemoval(container, taskId)) return;
   }
+  if (taskState.orderEpoch !== orderEpoch) return;
   taskHooks.renderTaskList!(container);
   if (!row && staysInView && state.viewMode === 'list') expandIn(taskRowEl(container, taskId));
 }
