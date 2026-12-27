@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Yalnızca belgeleri düzenleyebilenler ek ekleyebilir.",
         "newEvent": "Yeni Etkinlik",
         "editEvent": "Etkinliği Düzenle",
+        "duplicateEvent": "Çoğalt",
         "addEvent": "Etkinlik ekle",
         "deleteEvent": "Etkinliği sil",
         "noEvents": "Seçilen dönemde etkinlik yok.",
@@ -2315,6 +2316,7 @@
         "resetMemberLayoutConfirmDetail": "{{name}} için kişisel genel bakış düzeni silinir ve sonraki değişiklikler dahil ev varsayılanı yeniden geçerli olur. Menü sırası, mobil kısayollar ve gizli modüller standarda döner. Erişim izinleri değişmez.",
         "resetMemberLayoutToast": "{{name}} düzeni sıfırlandı.",
         "memberDeactivatedToast": "{{name}} devre dışı bırakıldı. Kayıtlar korunuyor.",
+        "memberDeactivatedOpenTasks": "Hâlâ atanmış açık görevler: {{number}}.",
         "memberFormerBadge": "Eski üye",
         "memberOrderHint": "Bu sıra tüm hanede geçerlidir. Değiştirmek için tutamacı sürükle veya ok tuşlarını kullan.",
         "logout": "Çıkış yap",
@@ -4836,7 +4838,8 @@
             "resume": "Sürdür",
             "reason": {
                 "split_invalid": "Bu paylaşım kaydedilemiyor.",
-                "not_a_member": "Ödeyen veya bir katılımcı artık grupta değil."
+                "not_a_member": "Ödeyen veya bir katılımcı artık grupta değil.",
+                "former_member": "Ödeyen veya bir katılımcı eski bir üye."
             },
             "missedQuestion": "Duraklatma sırasında bazı tarihler geçti",
             "missedSkip": "{{date}} tarihinden devam et",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Sonraki ödeme",
         "nextPaymentCompletedHint": "Yalnızca aboneliği yeniden bütçeye dahil ettiğinizde geçerli olur.",
         "reminderDaysLabel": "Hatırlatma günleri",
+        "autoRenewLabel": "Otomatik yenilenir",
+        "autoRenewHint": "Her ödeme vade gününde kaydedilir.",
         "reminderEnabledLabel": "Ödeme hatırlatıcısı",
         "noReminder": "Hatırlatıcı yok",
         "categoryLabel": "Kategori",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Logolar yüklenemedi.",
         "errorSubscriptionGone": "Bu abonelik artık mevcut değil.",
         "errorSubscriptionCompleted": "Bu abonelik tamamlandı. Yeni bir ödeme ancak abonelik yeniden etkin olduğunda kaydedilebilir.",
+        "errorNoExchangeRate": "Hesabın para birimi için bilinen bir döviz kuru yok. Abonelik için başka bir hesap seçin ya da hiçbirini.",
         "errorCategoryGone": "Bu kategori artık mevcut değil.",
         "errorPaymentMethodGone": "Bu ödeme yöntemi artık mevcut değil.",
         "errorSelectedCategoryGone": "Seçilen kategori artık mevcut değil.",

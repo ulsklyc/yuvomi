@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Kun medlemmer som kan redigere dokumenter kan legge til et vedlegg.",
         "newEvent": "Nytt arrangement",
         "editEvent": "Rediger arrangement",
+        "duplicateEvent": "Dupliser",
         "addEvent": "Legg til hendelse",
         "deleteEvent": "Slett arrangement",
         "noEvents": "Ingen arrangementer i den valgte perioden.",
@@ -2432,6 +2433,7 @@
         "resetMemberLayoutConfirmDetail": "Den personlige oversiktsordningen for {{name}} slettes slik at husholdningens standard gjelder igjen, inkludert senere endringer. Menyrekkefølge, mobilsnarveier og skjulte moduler settes tilbake til standard. Tilgangsrettigheter endres ikke.",
         "resetMemberLayoutToast": "Oppsettet til {{name}} er tilbakestilt.",
         "memberDeactivatedToast": "{{name}} er deaktivert. Oppføringene beholdes.",
+        "memberDeactivatedOpenTasks": "Åpne oppgaver som fortsatt er tildelt: {{number}}.",
         "memberFormerBadge": "Tidligere medlem",
         "memberOrderHint": "Denne rekkefølgen gjelder i hele husstanden. Dra i et håndtak eller bruk piltastene for å endre den.",
         "logout": "Logg ut",
@@ -4836,7 +4838,8 @@
             "resume": "Gjenoppta",
             "reason": {
                 "split_invalid": "Fordelingen kan ikke bokføres.",
-                "not_a_member": "Betaleren eller en deltaker er ikke lenger med i gruppen."
+                "not_a_member": "Betaleren eller en deltaker er ikke lenger med i gruppen.",
+                "former_member": "Betaleren eller en deltaker er et tidligere medlem."
             },
             "missedQuestion": "Datoer gikk tapt under pausen",
             "missedSkip": "Fortsett fra {{date}}",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Neste betaling",
         "nextPaymentCompletedHint": "Gjelder først når du inkluderer abonnementet i budsjettet igjen.",
         "reminderDaysLabel": "Påminnelsesdager",
+        "autoRenewLabel": "Fornyes automatisk",
+        "autoRenewHint": "Hver betaling føres på forfallsdagen.",
         "reminderEnabledLabel": "Betalingspåminnelse",
         "noReminder": "Ingen påminnelse",
         "categoryLabel": "Kategori",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Logoer kunne ikke lastes.",
         "errorSubscriptionGone": "Dette abonnementet finnes ikke lenger.",
         "errorSubscriptionCompleted": "Dette abonnementet er fullført. En ny betaling kan først registreres når det er aktivt igjen.",
+        "errorNoExchangeRate": "Ingen valutakurs er kjent for kontoens valuta. Velg en annen konto for abonnementet, eller ingen.",
         "errorCategoryGone": "Denne kategorien finnes ikke lenger.",
         "errorPaymentMethodGone": "Denne betalingsmetoden finnes ikke lenger.",
         "errorSelectedCategoryGone": "Den valgte kategorien finnes ikke lenger.",

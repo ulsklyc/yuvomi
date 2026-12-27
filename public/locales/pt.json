@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Só quem pode editar documentos pode adicionar um anexo.",
         "newEvent": "Novo evento",
         "editEvent": "Editar evento",
+        "duplicateEvent": "Duplicar",
         "addEvent": "Adicionar evento",
         "deleteEvent": "Excluir evento",
         "noEvents": "Nenhum evento no período selecionado.",
@@ -2315,6 +2316,7 @@
         "resetMemberLayoutConfirmDetail": "A disposição pessoal da visão geral de {{name}} é eliminada para voltar a seguir a predefinição da casa, incluindo alterações futuras. A ordem do menu, os atalhos móveis e os módulos ocultos voltam ao padrão. As permissões de acesso não mudam.",
         "resetMemberLayoutToast": "O esquema de {{name}} foi reposto.",
         "memberDeactivatedToast": "Conta de {{name}} desativada. As entradas são mantidas.",
+        "memberDeactivatedOpenTasks": "Tarefas em aberto ainda atribuídas: {{number}}.",
         "memberFormerBadge": "Antigo membro",
         "memberOrderHint": "Esta ordem aplica-se a toda a casa. Arrasta uma pega ou usa as setas para a alterar.",
         "logout": "Sair",
@@ -4836,7 +4838,8 @@
             "resume": "Retomar",
             "reason": {
                 "split_invalid": "A divisão não pode ser registada.",
-                "not_a_member": "O pagador ou um participante já não está no grupo."
+                "not_a_member": "O pagador ou um participante já não está no grupo.",
+                "former_member": "O pagador ou um participante é um antigo membro."
             },
             "missedQuestion": "Algumas datas passaram durante a pausa",
             "missedSkip": "Continuar a partir de {{date}}",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Próximo pagamento",
         "nextPaymentCompletedHint": "Só se aplica quando voltar a incluir a subscrição no orçamento.",
         "reminderDaysLabel": "Dias de lembrete",
+        "autoRenewLabel": "Renova-se automaticamente",
+        "autoRenewHint": "Cada pagamento é registado no dia do vencimento.",
         "reminderEnabledLabel": "Lembrete de pagamento",
         "noReminder": "Sem lembrete",
         "categoryLabel": "Categoria",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Não foi possível carregar os logótipos.",
         "errorSubscriptionGone": "Esta assinatura já não existe.",
         "errorSubscriptionCompleted": "Esta subscrição está concluída. Outro pagamento só pode ser registado quando voltar a estar ativa.",
+        "errorNoExchangeRate": "Não é conhecida nenhuma taxa de câmbio para a moeda da conta. Escolha outra conta na subscrição, ou nenhuma.",
         "errorCategoryGone": "Esta categoria já não existe.",
         "errorPaymentMethodGone": "Este método de pagamento já não existe.",
         "errorSelectedCategoryGone": "A categoria escolhida já não existe.",

@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Solo quien puede editar documentos puede añadir un adjunto.",
         "newEvent": "Nuevo evento",
         "editEvent": "Editar evento",
+        "duplicateEvent": "Duplicar",
         "addEvent": "Añadir evento",
         "deleteEvent": "Eliminar evento",
         "noEvents": "Sin eventos en el período seleccionado.",
@@ -2315,6 +2316,7 @@
         "resetMemberLayoutConfirmDetail": "Se elimina la disposición personal del resumen de {{name}} para que vuelva a seguir el valor predeterminado del hogar, incluidos cambios posteriores. El orden del menú, los accesos rápidos móviles y los módulos ocultos vuelven al estándar. Los permisos de acceso no cambian.",
         "resetMemberLayoutToast": "Se ha restablecido el diseño de {{name}}.",
         "memberDeactivatedToast": "Cuenta de {{name}} desactivada. Las entradas se conservan.",
+        "memberDeactivatedOpenTasks": "Tareas abiertas aún asignadas: {{number}}.",
         "memberFormerBadge": "Antiguo miembro",
         "memberOrderHint": "Este orden se aplica en todo el hogar. Arrastra el asa o usa las flechas para cambiarlo.",
         "logout": "Cerrar sesión",
@@ -4836,7 +4838,8 @@
             "resume": "Reanudar",
             "reason": {
                 "split_invalid": "El reparto no se puede registrar.",
-                "not_a_member": "El pagador o algún participante ya no está en el grupo."
+                "not_a_member": "El pagador o algún participante ya no está en el grupo.",
+                "former_member": "El pagador o algún participante es un antiguo miembro."
             },
             "missedQuestion": "Durante la pausa se pasaron fechas",
             "missedSkip": "Continuar desde el {{date}}",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Próximo pago",
         "nextPaymentCompletedHint": "Solo se aplica cuando vuelvas a incluir la suscripción en el presupuesto.",
         "reminderDaysLabel": "Días de recordatorio",
+        "autoRenewLabel": "Se renueva automáticamente",
+        "autoRenewHint": "Cada pago se registra el día de su vencimiento.",
         "reminderEnabledLabel": "Recordatorio de pago",
         "noReminder": "Sin recordatorio",
         "categoryLabel": "Categoría",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "No se pudieron cargar los logotipos.",
         "errorSubscriptionGone": "Esta suscripción ya no existe.",
         "errorSubscriptionCompleted": "Esta suscripción está completada. Solo se puede registrar otro pago cuando vuelva a estar activa.",
+        "errorNoExchangeRate": "No se conoce ningún tipo de cambio para la moneda de la cuenta. Elige otra cuenta en la suscripción o ninguna.",
         "errorCategoryGone": "Esta categoría ya no existe.",
         "errorPaymentMethodGone": "Este método de pago ya no existe.",
         "errorSelectedCategoryGone": "La categoría seleccionada ya no existe.",

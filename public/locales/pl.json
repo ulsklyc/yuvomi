@@ -1195,6 +1195,7 @@
         "attachmentUploadRefused": "Załącznik może dodać tylko osoba, która może edytować dokumenty.",
         "newEvent": "Nowe wydarzenie",
         "editEvent": "Edytuj wydarzenie",
+        "duplicateEvent": "Duplikuj",
         "addEvent": "Dodaj wydarzenie",
         "deleteEvent": "Usuń wydarzenie",
         "noEvents": "Brak wydarzeń w wybranym okresie.",
@@ -2669,6 +2670,7 @@
         "resetMemberLayoutConfirmDetail": "Osobisty układ przeglądu dla {{name}} zostanie usunięty, dzięki czemu ponownie obowiązuje domyślny układ gospodarstwa, w tym późniejsze zmiany. Kolejność menu, skróty mobilne i ukryte moduły wrócą do standardu. Uprawnienia dostępu nie ulegają zmianie.",
         "resetMemberLayoutToast": "Układ dla {{name}} został zresetowany.",
         "memberDeactivatedToast": "Konto {{name}} zostało dezaktywowane. Wpisy pozostają.",
+        "memberDeactivatedOpenTasks": "Otwarte zadania nadal przypisane: {{number}}.",
         "memberFormerBadge": "Były członek",
         "memberOrderHint": "Ta kolejność obowiązuje w całym gospodarstwie. Przeciągnij uchwyt albo użyj strzałek, aby ją zmienić.",
         "logout": "Wyloguj",
@@ -5092,7 +5094,8 @@
             "resume": "Wznów",
             "reason": {
                 "split_invalid": "Podziału nie można zaksięgować.",
-                "not_a_member": "Płacący lub jeden z uczestników nie należy już do grupy."
+                "not_a_member": "Płacący lub jeden z uczestników nie należy już do grupy.",
+                "former_member": "Płacący lub jeden z uczestników jest byłym członkiem."
             },
             "missedQuestion": "Podczas wstrzymania minęły terminy",
             "missedSkip": "Kontynuuj od {{date}}",
@@ -5430,6 +5433,8 @@
         "nextPaymentLabel": "Następna płatność",
         "nextPaymentCompletedHint": "Obowiązuje dopiero po ponownym uwzględnieniu subskrypcji w budżecie.",
         "reminderDaysLabel": "Dni przypomnienia",
+        "autoRenewLabel": "Odnawia się automatycznie",
+        "autoRenewHint": "Każda płatność jest księgowana w dniu terminu.",
         "reminderEnabledLabel": "Przypomnienie o płatności",
         "noReminder": "Brak przypomnienia",
         "categoryLabel": "Kategoria",
@@ -5502,6 +5507,7 @@
         "logoSearchError": "Nie udało się załadować logo.",
         "errorSubscriptionGone": "Ta subskrypcja już nie istnieje.",
         "errorSubscriptionCompleted": "Ta subskrypcja jest zakończona. Kolejną płatność można zapisać dopiero, gdy znów będzie aktywna.",
+        "errorNoExchangeRate": "Kurs wymiany dla waluty konta jest nieznany. Wybierz inne konto dla subskrypcji albo żadne.",
         "errorCategoryGone": "Ta kategoria już nie istnieje.",
         "errorPaymentMethodGone": "Ta metoda płatności już nie istnieje.",
         "errorSelectedCategoryGone": "Wybrana kategoria już nie istnieje.",

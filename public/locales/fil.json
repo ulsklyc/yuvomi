@@ -1039,6 +1039,7 @@
         "attachmentUploadRefused": "Ang mga may pahintulot lang na mag-edit ng mga dokumento ang puwedeng magdagdag ng attachment.",
         "newEvent": "Bagong Kaganapan",
         "editEvent": "I-edit ang Kaganapan",
+        "duplicateEvent": "Kopyahin",
         "addEvent": "Magdagdag ng kaganapan",
         "deleteEvent": "Tanggalin ang kaganapan",
         "noEvents": "Walang kaganapan sa napiling panahon.",
@@ -2481,6 +2482,7 @@
         "resetMemberLayoutConfirmDetail": "Tatanggalin ang personal na ayos ng pangkalahatang-ideya ni {{name}} upang sundin ulit ang default ng sambahayan, kasama ang mga susunod na pagbabago. Ibabalik sa standard ang ayos ng menu, mobile shortcuts, at mga nakatagong module. Hindi nagbabago ang mga pahintulot sa pag-access.",
         "resetMemberLayoutToast": "Na-reset na ang layout ni {{name}}.",
         "memberDeactivatedToast": "Na-deactivate si {{name}}. Nananatili ang mga entry.",
+        "memberDeactivatedOpenTasks": "Mga bukas na gawaing nakatalaga pa rin: {{number}}.",
         "memberFormerBadge": "Dating miyembro",
         "memberOrderHint": "Ang ayos na ito ay para sa buong sambahayan. I-drag ang hawakan o gamitin ang arrow keys para baguhin ito.",
         "logout": "Mag-log out",
@@ -4836,7 +4838,8 @@
             "resume": "Ipagpatuloy",
             "reason": {
                 "split_invalid": "Hindi maitatala ang hatian.",
-                "not_a_member": "Wala na sa grupo ang nagbayad o ang isang kalahok."
+                "not_a_member": "Wala na sa grupo ang nagbayad o ang isang kalahok.",
+                "former_member": "Dating miyembro ang nagbayad o ang isang kalahok."
             },
             "missedQuestion": "May mga petsang nalampasan habang naka-pause",
             "missedSkip": "Ituloy mula {{date}}",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Susunod na bayad",
         "nextPaymentCompletedHint": "Magkakabisa lang kapag isinama mo ulit ang subscription sa badyet.",
         "reminderDaysLabel": "Mga araw ng paalala",
+        "autoRenewLabel": "Kusang nagre-renew",
+        "autoRenewHint": "Itinatala ang bawat bayad sa araw na dapat itong bayaran.",
         "reminderEnabledLabel": "Paalala sa pagbabayad",
         "noReminder": "Walang paalala",
         "categoryLabel": "Kategorya",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Hindi ma-load ang mga logo.",
         "errorSubscriptionGone": "Wala na ang subscription na ito.",
         "errorSubscriptionCompleted": "Natapos na ang subscription na ito. Makakapagtala lang ng isa pang bayad kapag aktibo na ulit ito.",
+        "errorNoExchangeRate": "Walang kilalang palitan para sa currency ng account. Pumili ng ibang account sa subscription, o wala.",
         "errorCategoryGone": "Wala na ang kategoryang ito.",
         "errorPaymentMethodGone": "Wala na ang paraan ng pagbabayad na ito.",
         "errorSelectedCategoryGone": "Wala na ang napiling kategorya.",

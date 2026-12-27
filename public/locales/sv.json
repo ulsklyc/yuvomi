@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Bara den som får redigera dokument kan lägga till en bilaga.",
         "newEvent": "Ny händelse",
         "editEvent": "Redigera händelse",
+        "duplicateEvent": "Duplicera",
         "addEvent": "Lägg till händelse",
         "deleteEvent": "Ta bort händelse",
         "noEvents": "Inga händelser under den valda perioden.",
@@ -2315,6 +2316,7 @@
         "resetMemberLayoutConfirmDetail": "Den personliga översiktsordningen för {{name}} tas bort så att hushållets standard gäller igen, även vid senare ändringar. Menyordning, mobilgenvägar och dolda moduler återgår till standard. Behörigheter ändras inte.",
         "resetMemberLayoutToast": "Layouten för {{name}} har återställts.",
         "memberDeactivatedToast": "{{name}} har inaktiverats. Posterna finns kvar.",
+        "memberDeactivatedOpenTasks": "Öppna uppgifter som fortfarande är tilldelade: {{number}}.",
         "memberFormerBadge": "Tidigare medlem",
         "memberOrderHint": "Den här ordningen gäller i hela hushållet. Dra i ett handtag eller använd piltangenterna för att ändra den.",
         "logout": "Logga ut",
@@ -4836,7 +4838,8 @@
             "resume": "Återuppta",
             "reason": {
                 "split_invalid": "Fördelningen kan inte bokföras.",
-                "not_a_member": "Betalaren eller en deltagare är inte längre med i gruppen."
+                "not_a_member": "Betalaren eller en deltagare är inte längre med i gruppen.",
+                "former_member": "Betalaren eller en deltagare är en tidigare medlem."
             },
             "missedQuestion": "Datum passerade under pausen",
             "missedSkip": "Fortsätt från {{date}}",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Nästa betalning",
         "nextPaymentCompletedHint": "Gäller först när du inkluderar prenumerationen i budgeten igen.",
         "reminderDaysLabel": "Påminnelsedagar",
+        "autoRenewLabel": "Förnyas automatiskt",
+        "autoRenewHint": "Varje betalning bokförs på förfallodagen.",
         "reminderEnabledLabel": "Betalningspåminnelse",
         "noReminder": "Ingen påminnelse",
         "categoryLabel": "Kategori",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Logotyper kunde inte läsas in.",
         "errorSubscriptionGone": "Den här prenumerationen finns inte längre.",
         "errorSubscriptionCompleted": "Den här prenumerationen är avslutad. En ny betalning kan registreras först när den är aktiv igen.",
+        "errorNoExchangeRate": "Ingen växelkurs är känd för kontots valuta. Välj ett annat konto för prenumerationen, eller inget.",
         "errorCategoryGone": "Den här kategorin finns inte längre.",
         "errorPaymentMethodGone": "Den här betalningsmetoden finns inte längre.",
         "errorSelectedCategoryGone": "Den valda kategorin finns inte längre.",

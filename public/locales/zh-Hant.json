@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "只有可以編輯文件的成員才能新增附件。",
         "newEvent": "新建日程",
         "editEvent": "編輯日程",
+        "duplicateEvent": "複製",
         "addEvent": "新增日程",
         "deleteEvent": "刪除日程",
         "noEvents": "所選時間段內暫無日程。",
@@ -2315,6 +2316,7 @@
         "resetMemberLayoutConfirmDetail": "系統會刪除 {{name}} 的個人總覽排列，讓其再次跟隨家庭預設值，包含後續變更。選單順序、行動裝置捷徑及隱藏的模組會恢復為標準。存取權限不會變更。",
         "resetMemberLayoutToast": "已重設 {{name}} 的版面配置。",
         "memberDeactivatedToast": "{{name}} 已停用。相關條目已保留。",
+        "memberDeactivatedOpenTasks": "仍指派給該成員的未完成任務：{{number}}。",
         "memberFormerBadge": "前成員",
         "memberOrderHint": "此順序適用於整個家庭。拖動把手或使用方向鍵即可變更。",
         "logout": "登出",
@@ -4836,7 +4838,8 @@
             "resume": "繼續",
             "reason": {
                 "split_invalid": "此分攤無法入帳。",
-                "not_a_member": "付款人或某位參與者已不在群組中。"
+                "not_a_member": "付款人或某位參與者已不在群組中。",
+                "former_member": "付款人或某位參與者是前成員。"
             },
             "missedQuestion": "暫停期間錯過了一些日期",
             "missedSkip": "從 {{date}} 起繼續",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "下次付款",
         "nextPaymentCompletedHint": "僅在你再次將訂閱計入預算時生效。",
         "reminderDaysLabel": "提醒天數",
+        "autoRenewLabel": "自動續訂",
+        "autoRenewHint": "每筆付款會在到期日入帳。",
         "reminderEnabledLabel": "付款提醒",
         "noReminder": "無提醒",
         "categoryLabel": "類別",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "無法載入標誌。",
         "errorSubscriptionGone": "此訂閱已不存在。",
         "errorSubscriptionCompleted": "此訂閱已完成。只有在重新啟用後才能記錄下一筆付款。",
+        "errorNoExchangeRate": "帳戶幣別沒有已知的匯率。請為訂閱選擇其他帳戶，或不選帳戶。",
         "errorCategoryGone": "此類別已不存在。",
         "errorPaymentMethodGone": "此付款方式已不存在。",
         "errorSelectedCategoryGone": "所選類別已不存在。",

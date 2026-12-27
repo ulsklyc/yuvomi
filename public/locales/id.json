@@ -1039,6 +1039,7 @@
         "attachmentUploadRefused": "Hanya yang boleh mengedit dokumen yang bisa menambahkan lampiran.",
         "newEvent": "Acara baru",
         "editEvent": "Ubah acara",
+        "duplicateEvent": "Duplikat",
         "addEvent": "Tambah acara",
         "deleteEvent": "Hapus acara",
         "noEvents": "Tidak ada acara pada periode yang dipilih.",
@@ -2481,6 +2482,7 @@
         "resetMemberLayoutConfirmDetail": "Susunan ringkasan pribadi milik {{name}} dihapus agar kembali mengikuti default rumah tangga, termasuk perubahan berikutnya. Urutan menu, pintasan seluler, dan modul tersembunyi kembali ke standar. Izin akses tidak berubah.",
         "resetMemberLayoutToast": "Tata letak {{name}} telah diatur ulang.",
         "memberDeactivatedToast": "{{name}} dinonaktifkan. Entri tetap disimpan.",
+        "memberDeactivatedOpenTasks": "Tugas terbuka yang masih ditugaskan: {{number}}.",
         "memberFormerBadge": "Mantan anggota",
         "memberOrderHint": "Urutan ini berlaku di seluruh rumah tangga. Seret pegangan atau gunakan tombol panah untuk mengubahnya.",
         "logout": "Keluar",
@@ -4836,7 +4838,8 @@
             "resume": "Lanjutkan",
             "reason": {
                 "split_invalid": "Pembagian tidak dapat dibukukan.",
-                "not_a_member": "Pembayar atau salah satu peserta sudah tidak ada di grup."
+                "not_a_member": "Pembayar atau salah satu peserta sudah tidak ada di grup.",
+                "former_member": "Pembayar atau salah satu peserta adalah mantan anggota."
             },
             "missedQuestion": "Ada tanggal yang terlewat selama jeda",
             "missedSkip": "Lanjutkan mulai {{date}}",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Pembayaran berikutnya",
         "nextPaymentCompletedHint": "Baru berlaku saat Anda memasukkan langganan ke anggaran lagi.",
         "reminderDaysLabel": "Hari pengingat",
+        "autoRenewLabel": "Diperpanjang otomatis",
+        "autoRenewHint": "Setiap pembayaran dicatat pada hari jatuh temponya.",
         "reminderEnabledLabel": "Pengingat pembayaran",
         "noReminder": "Tanpa pengingat",
         "categoryLabel": "Kategori",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Logo tidak dapat dimuat.",
         "errorSubscriptionGone": "Langganan ini sudah tidak ada.",
         "errorSubscriptionCompleted": "Langganan ini sudah selesai. Pembayaran berikutnya baru bisa dicatat setelah langganan aktif kembali.",
+        "errorNoExchangeRate": "Kurs untuk mata uang akun ini tidak diketahui. Pilih akun lain pada langganan, atau tanpa akun.",
         "errorCategoryGone": "Kategori ini sudah tidak ada.",
         "errorPaymentMethodGone": "Metode pembayaran ini sudah tidak ada.",
         "errorSelectedCategoryGone": "Kategori yang dipilih sudah tidak ada.",

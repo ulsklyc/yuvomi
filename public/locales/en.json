@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Only members who may edit documents can add an attachment.",
         "newEvent": "New Event",
         "editEvent": "Edit Event",
+        "duplicateEvent": "Duplicate",
         "addEvent": "Add event",
         "deleteEvent": "Delete event",
         "noEvents": "No events in the selected period.",
@@ -2432,6 +2433,7 @@
         "resetMemberLayoutConfirmDetail": "The personal overview arrangement for {{name}} is deleted so they follow the household default again, including later changes to it. Their menu order, mobile shortcuts, and hidden modules return to standard. Access permissions are not changed.",
         "resetMemberLayoutToast": "{{name}}'s layout has been reset.",
         "memberDeactivatedToast": "{{name}} deactivated. The entries are kept.",
+        "memberDeactivatedOpenTasks": "Open tasks still assigned: {{number}}.",
         "memberFormerBadge": "Former member",
         "memberOrderHint": "This order applies across the household. Drag a handle or use the arrow keys to change it.",
         "logout": "Log out",
@@ -4836,7 +4838,8 @@
             "resume": "Resume",
             "reason": {
                 "split_invalid": "The split cannot be booked.",
-                "not_a_member": "The payer or a participant is no longer in the group."
+                "not_a_member": "The payer or a participant is no longer in the group.",
+                "former_member": "The payer or a participant is a former member."
             },
             "missedQuestion": "Dates were missed during the pause",
             "missedSkip": "Continue from {{date}}",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Next payment",
         "nextPaymentCompletedHint": "Only applies once you include the subscription in the budget again.",
         "reminderDaysLabel": "Reminder days",
+        "autoRenewLabel": "Renews automatically",
+        "autoRenewHint": "Each payment is booked on its due day.",
         "reminderEnabledLabel": "Payment reminder",
         "noReminder": "No reminder",
         "categoryLabel": "Category",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Logos could not be loaded.",
         "errorSubscriptionGone": "This subscription no longer exists.",
         "errorSubscriptionCompleted": "This subscription is completed. Another payment can only be recorded once it is active again.",
+        "errorNoExchangeRate": "No exchange rate is known for the account's currency. Choose another account on the subscription, or none.",
         "errorCategoryGone": "This category no longer exists.",
         "errorPaymentMethodGone": "This payment method no longer exists.",
         "errorSelectedCategoryGone": "The selected category no longer exists.",

@@ -1020,6 +1020,7 @@
         "attachmentUploadRefused": "Alleen wie documenten mag bewerken, kan een bijlage toevoegen.",
         "newEvent": "Nieuw evenement",
         "editEvent": "Evenement bewerken",
+        "duplicateEvent": "Dupliceren",
         "addEvent": "Evenement toevoegen",
         "deleteEvent": "Evenement verwijderen",
         "noEvents": "Geen evenementen in de geselecteerde periode.",
@@ -2432,6 +2433,7 @@
         "resetMemberLayoutConfirmDetail": "De eigen overzichtsindeling van {{name}} wordt verwijderd zodat weer de standaard van het huishouden geldt, ook bij latere wijzigingen. Menuvolgorde, mobiele snelkoppelingen en verborgen modules keren terug naar standaard. Toegangsrechten veranderen niet.",
         "resetMemberLayoutToast": "De indeling van {{name}} is gereset.",
         "memberDeactivatedToast": "{{name}} gedeactiveerd. De items blijven bewaard.",
+        "memberDeactivatedOpenTasks": "Nog toegewezen open taken: {{number}}.",
         "memberFormerBadge": "Voormalig lid",
         "memberOrderHint": "Deze volgorde geldt in het hele huishouden. Sleep aan een greep of gebruik de pijltjestoetsen om haar te wijzigen.",
         "logout": "Uitloggen",
@@ -4836,7 +4838,8 @@
             "resume": "Hervatten",
             "reason": {
                 "split_invalid": "De verdeling kan niet worden geboekt.",
-                "not_a_member": "De betaler of een deelnemer zit niet meer in de groep."
+                "not_a_member": "De betaler of een deelnemer zit niet meer in de groep.",
+                "former_member": "De betaler of een deelnemer is een voormalig lid."
             },
             "missedQuestion": "Tijdens de pauze zijn datums gemist",
             "missedSkip": "Doorgaan vanaf {{date}}",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Volgende betaling",
         "nextPaymentCompletedHint": "Geldt pas als je het abonnement weer in het budget opneemt.",
         "reminderDaysLabel": "Herinneringsdagen",
+        "autoRenewLabel": "Wordt automatisch verlengd",
+        "autoRenewHint": "Elke betaling wordt op de vervaldag geboekt.",
         "reminderEnabledLabel": "Betalingsherinnering",
         "noReminder": "Geen herinnering",
         "categoryLabel": "Categorie",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Logo’s konden niet worden geladen.",
         "errorSubscriptionGone": "Dit abonnement bestaat niet meer.",
         "errorSubscriptionCompleted": "Dit abonnement is voltooid. Een volgende betaling kan pas worden geboekt als het weer actief is.",
+        "errorNoExchangeRate": "Er is geen wisselkoers bekend voor de valuta van de rekening. Kies een andere rekening bij het abonnement, of geen.",
         "errorCategoryGone": "Deze categorie bestaat niet meer.",
         "errorPaymentMethodGone": "Deze betaalmethode bestaat niet meer.",
         "errorSelectedCategoryGone": "De gekozen categorie bestaat niet meer.",

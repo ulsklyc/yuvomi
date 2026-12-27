@@ -1577,14 +1577,16 @@ test('Abo: saving sends the reminder switch for both new and existing subscripti
         const nodes = new Map();
         const panel = { querySelector(selector) {
           if (!nodes.has(selector)) nodes.set(selector, { value: values[selector] ?? '', files: [],
-            checked: selector === '#subscription-reminder-enabled' ? checked : true });
+            // Automatic renewal is off: with this past date it would ask first (#1233),
+            // and nobody answers here. test:subscriptions-errors holds that question.
+            checked: selector === '#subscription-reminder-enabled' ? checked : selector !== '#subscription-auto-renew' });
           return nodes.get(selector);
         } };
         await abos.saveSubscription(panel, existing);
         assert.ok(request, 'the dialog must send a save request');
         assert.equal(request.url, existing ? '/budget/subscriptions/42' : '/budget/subscriptions');
         assert.equal(request.body.reminder_enabled, checked);
-        assert.equal(request.body.reminder_days, 3);
+        assert.partialDeepStrictEqual(request.body, { reminder_days: 3, auto_renew: false });
       }
     }
   } finally {

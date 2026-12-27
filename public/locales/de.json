@@ -1039,6 +1039,7 @@
         "attachmentUploadRefused": "Einen Anhang hinzufügen darf nur, wer Dokumente bearbeiten darf.",
         "newEvent": "Neuer Termin",
         "editEvent": "Termin bearbeiten",
+        "duplicateEvent": "Duplizieren",
         "addEvent": "Termin hinzufügen",
         "deleteEvent": "Termin löschen",
         "noEvents": "Keine Termine im gewählten Zeitraum.",
@@ -2481,6 +2482,7 @@
         "resetMemberLayoutConfirmDetail": "Die eigene Übersichtsanordnung von {{name}} wird gelöscht, sodass wieder die Vorgabe des Haushalts gilt - auch bei späteren Änderungen. Menüreihenfolge, Schnellzugriffe auf dem Handy und ausgeblendete Module kehren zum Standard zurück. Zugriffsrechte ändern sich nicht.",
         "resetMemberLayoutToast": "Das Layout von {{name}} wurde zurückgesetzt.",
         "memberDeactivatedToast": "{{name}} deaktiviert. Die Einträge bleiben erhalten.",
+        "memberDeactivatedOpenTasks": "Noch zugewiesene offene Aufgaben: {{number}}.",
         "memberFormerBadge": "Ehemalig",
         "memberOrderHint": "Diese Reihenfolge gilt im ganzen Haushalt. Zum Ändern am Griff ziehen oder mit den Pfeiltasten verschieben.",
         "logout": "Abmelden",
@@ -4836,7 +4838,8 @@
             "resume": "Fortsetzen",
             "reason": {
                 "split_invalid": "Die Aufteilung lässt sich nicht buchen.",
-                "not_a_member": "Zahler oder Teilnehmende gehören nicht mehr zur Gruppe."
+                "not_a_member": "Zahler oder Teilnehmende gehören nicht mehr zur Gruppe.",
+                "former_member": "Der Zahler oder eine beteiligte Person ist ein ehemaliges Mitglied."
             },
             "missedQuestion": "Während der Pause wurden Termine versäumt",
             "missedSkip": "Ab {{date}} fortsetzen",
@@ -5160,6 +5163,8 @@
         "nextPaymentLabel": "Nächste Zahlung",
         "nextPaymentCompletedHint": "Gilt erst, wenn du das Abo wieder ins Budget aufnimmst.",
         "reminderDaysLabel": "Erinnerungstage",
+        "autoRenewLabel": "Verlängert sich automatisch",
+        "autoRenewHint": "Jede Zahlung wird an ihrem Fälligkeitstag gebucht.",
         "reminderEnabledLabel": "Zahlungserinnerung",
         "noReminder": "Keine Erinnerung",
         "categoryLabel": "Kategorie",
@@ -5232,6 +5237,7 @@
         "logoSearchError": "Logos konnten nicht geladen werden.",
         "errorSubscriptionGone": "Dieses Abonnement gibt es nicht mehr.",
         "errorSubscriptionCompleted": "Dieses Abonnement ist abgeschlossen. Eine weitere Zahlung lässt sich erst buchen, wenn es wieder aktiv ist.",
+        "errorNoExchangeRate": "Für die Währung des Kontos ist kein Wechselkurs bekannt. Wähle am Abonnement ein anderes Konto oder keins.",
         "errorCategoryGone": "Diese Kategorie gibt es nicht mehr.",
         "errorPaymentMethodGone": "Diese Zahlungsart gibt es nicht mehr.",
         "errorSelectedCategoryGone": "Die gewählte Kategorie gibt es nicht mehr.",
