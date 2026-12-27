@@ -6,7 +6,7 @@ import { state, budgetMod } from './state.ts';
 import { tabCaps, tabFromQuery, tabSearch, writeTabToUrl } from './tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS, WRITE_HOOKS, readOnlyLatch } from './read-only.ts';
 import { subcategoryChoice } from './categories.ts';
-import { viewCurrency } from './accounts.ts';
+import { viewCurrency, sumText } from './accounts.ts';
 import { transferSummary, summaryWith, currentMonth } from './format.ts';
 import { LOAN_REFUSALS, loanSaveError, BUDGET_REFUSALS, budgetError, showBudgetError } from './refusals.ts';
 import { responsiblePicker, responsibleFilterName, toggleResponsibleFilter, responsibleFilterLabel } from './responsible.ts';
@@ -46,7 +46,7 @@ const testDoor = {
   // #2302: der Betrag im Buchungsdialog folgt der Waehrung des Kontos.
   bindEntryAccountCurrency,
   // #2302: im Kontofilter steht die Uebersicht in der Waehrung des Kontos.
-  viewCurrency, transferSummary, entryRows, renderTrend,
+  viewCurrency, sumText, transferSummary, entryRows, renderTrend,
   monthNav,
   // #1775: das Datum eines neuen Eintrags folgt dem gezeigten Zeitraum.
   newEntryDefaultDate,
