@@ -948,6 +948,11 @@ test('the test message says what really arrived, and repairs the subscription on
 // ------------------------------------------------------------------ notifications: daily summary (#3798)
 
 const SUMMARY = 'GET /push/daily-summary';
+/** The sheet with the time field in it: in the app the router loads that element for every page. */
+async function openSummary() {
+  await sheet.page.evaluate("import('/components/datepicker/index.js').then(() => customElements.whenDefined('yuvomi-datepicker')).then(() => true)");
+  await open(NOTIFICATIONS);
+}
 const summaryWrites = () => sheet.takeWrites().filter(({ path }) => path === '/push/daily-summary').map(({ body }) => body);
 /** Switch and time: `[on, usable, time shown, time]`. */
 const summaryState = () => sheet.page.evaluate(() => {
@@ -958,7 +963,7 @@ const summaryState = () => sheet.page.evaluate(() => {
 
 test('the daily summary is switched on with its time, in the language of the app', async () => {
   sheet.answer(SUMMARY, { data: { enabled: false, time: '07:00', locale: null } });
-  await open(NOTIFICATIONS);
+  await openSummary();
   await sheet.until('the setting stands', () => !(/** @type {HTMLInputElement} */ (document.querySelector('#daily-summary-toggle')).disabled));
   assert.deepEqual(await summaryState(), [false, true, false, '07:00'], 'off by default, no time to choose yet');
   assert.ok((await sheet.described('#daily-summary-toggle')).includes(await sheet.t('settings.dailySummaryDescription')));
@@ -972,7 +977,7 @@ test('the daily summary is switched on with its time, in the language of the app
 
   sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '06:30', locale } });
   await sheet.page.evaluate(() => {
-    const field = /** @type {HTMLInputElement} */ (document.querySelector('#daily-summary-time input'));
+    const field = /** @type {HTMLInputElement} */ (document.querySelector('#daily-summary-time .ydp__input'));
     field.value = '06:30';
     field.dispatchEvent(new Event('change', { bubbles: true }));
     field.dispatchEvent(new FocusEvent('blur'));
@@ -990,12 +995,12 @@ test('the daily summary is switched on with its time, in the language of the app
 test('a summary in another language than this app follows it; a setting that does not load stays closed', async () => {
   sheet.answer(SUMMARY, { data: { enabled: true, time: '07:00', locale: 'fil' } });
   sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '07:00', locale: 'en' } });
-  await open(NOTIFICATIONS);
+  await openSummary();
   const locale = await sheet.page.evaluate(() => document.documentElement.lang);
   assert.deepEqual(summaryWrites(), [{ locale }]);
 
   sheet.answer(SUMMARY, refusal(undefined, 500), 500);
-  await open(NOTIFICATIONS);
+  await openSummary();
   await sheet.until('the failure is said', () => !(/** @type {HTMLElement} */ (document.querySelector('#daily-summary-error')).hidden));
   assert.equal((await summaryState())[1], false);
   sheet.answer(SUMMARY, { data: { enabled: false, time: '07:00', locale: null } });
