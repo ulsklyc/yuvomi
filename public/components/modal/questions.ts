@@ -3,7 +3,7 @@
  * Purpose: promptModal(), selectModal() and the questions above an open dialog, which park it and give it back.
  * Dependencies: ./dialog.ts, ./suspend.ts.
  */
-import { reportFieldError } from '/components/form-feedback.ts';
+import { reportFieldError } from '../form-feedback.ts';
 import { _askOverSuspended, _confirmOverSuspended, _resumeSuspendedModal, closeModal, confirmModal, openModal } from './dialog.ts';
 import { modal } from './state.ts';
 import { _suspendActiveModal, type SuspendedModal } from './suspend.ts';
