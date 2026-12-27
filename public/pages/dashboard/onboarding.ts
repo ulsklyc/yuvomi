@@ -1,6 +1,6 @@
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { lastInputWasKeyboard } from '/components/modal.js';
+import { lastInputWasKeyboard } from '/components/dialog-focus.ts';
 import { swapContent } from '/utils/content-swap.ts';
 import { brandMarkSvg } from '/utils/brand-mark.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';

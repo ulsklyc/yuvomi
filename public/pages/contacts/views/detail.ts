@@ -3,14 +3,14 @@
  */
 
 import type { Contact, ContactAddress, OnBirthdayLinked } from '../types.ts';
-import { refocusAfterRender } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { openDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { externalHref } from '/utils/html.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { catByKey, catLabel, contactAvatar, contactById, isMemberContact, readOnly } from '../common.ts';
+import { catByKey, catLabel, contactAvatar, contactById, isMemberContact, readOnly, shownName } from '../common.ts';
 import { enhanceDetailPhones } from '../phones.ts';
 import { birthdayRowAction, birthdaySuggestionRow } from '../birthday-link.ts';
 import { deleteContact } from '../delete.ts';
@@ -283,7 +283,7 @@ export function openContactDetail(contact: Contact, { inPane = null }: { inPane?
   }
 
   view = openDetailView({
-    title: contact.name,
+    title: shownName(contact),
     key: `contact:${contact.id}`,
     size: 'md',
     pane: inPane ?? undefined,

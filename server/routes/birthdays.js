@@ -2,6 +2,7 @@ import express from 'express';
 import birthdayFeedRouter from './birthday-feed.js';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
+import { CONTACT_NAME_COLUMNS, contactNamer } from '../services/contact-names.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { collectErrors, date as validateDate, oneOf, str, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
@@ -274,12 +275,13 @@ function isContactLinkConflict(err) {
 function withContactLinks(req, birthdays) {
   if (contactsHidden(req)) return birthdays;
   const rows = db.get().prepare(`
-    SELECT c.id, c.name,
+    SELECT c.id, ${CONTACT_NAME_COLUMNS},
            EXISTS (SELECT 1 FROM birthdays b WHERE ${contactBirthdayMatch('c')}) AS linked
       FROM contacts c
      WHERE NOT EXISTS (SELECT 1 FROM housekeeping_workers hw WHERE hw.user_id = c.family_user_id)
   `).all();
-  const names = new Map(rows.map((row) => [row.id, row.name]));
+  const namer = contactNamer(db.get());
+  const names = new Map(rows.map((row) => [row.id, namer.shown(row)]));
   const byName = new Map();
   for (const row of rows) {
     if (row.linked) continue;
