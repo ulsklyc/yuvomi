@@ -5619,8 +5619,7 @@ dialog#shared-modal-overlay.modal-overlay
                 white-space: nowrap
                 cursor: pointer
               button#recipe-image-remove.btn.btn--ghost.btn--sm
-                display: flex
-                min-width: auto
+                display: none
                 min-height: 40px
                 padding-top: 4px
                 padding-right: 12px
