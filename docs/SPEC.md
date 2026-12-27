@@ -1140,6 +1140,7 @@ case it says the general sentence, which points to the server log.
 | quantity | TEXT | |
 | category | TEXT | NOT NULL DEFAULT `Sonstiges` - the shopping aisle the ingredient lands in |
 | on_shopping_list | INTEGER | 0/1 |
+| position | INTEGER | NOT NULL DEFAULT 0 - the order within the meal, then by id (migration v307). Saving keeps the ids in any order |
 
 ### Pantry Locations (migration v108)
 Storage places for the pantry. Renameable and sortable like Shopping Categories; seeded in German
