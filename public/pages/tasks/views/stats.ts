@@ -8,7 +8,7 @@
 import { api } from '/api.js';
 import { t, formatDayMonth } from '/i18n.js';
 import { html, svg, nothing } from 'lit-html';
-import type { Markup } from '/utils/lit-draw.ts';
+import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { taskQuery } from '../data.ts';
 import { activeCreatorFilter } from '../filters-store.ts';
@@ -25,21 +25,33 @@ function statsQuery(): URLSearchParams {
   return params;
 }
 
-export async function loadStats(): Promise<void> {
-  const days = state.history.days ?? 30;
+/** The number of the latest request, and whether its answer is still out. */
+let latest = 0;
+let pending = false;
+
+/**
+ * Only the latest request writes, on success and on failure (#3841): a range
+ * or a filter chosen meanwhile wins over a slower answer. True for that one.
+ */
+export async function loadStats(): Promise<boolean> {
+  const seq = ++latest;
+  pending = true;
   const params = statsQuery();
-  params.set('days', String(days));
+  params.set('days', String(state.history.days ?? 30));
+  let stats: typeof state.history.stats = null;
+  let error: unknown = null;
   try {
     const res = await api.get(`/tasks/stats?${params}`);
-    // A later range choice wins over a slower answer.
-    if (days !== (state.history.days ?? 30)) return;
-    state.history.stats = res.data?.counts ? res.data : null;
-    state.history.statsError = null;
+    if (res.data?.counts) stats = res.data;
   } catch (err) {
     console.error('[Tasks] statistics failed to load:', err);
-    state.history.stats = null;
-    state.history.statsError = err;
+    error = err;
   }
+  if (seq !== latest) return false;
+  pending = false;
+  state.history.stats = stats;
+  state.history.statsError = error;
+  return true;
 }
 
 function renderChart(days: Array<{ date: string; count: number }>): Markup {
@@ -64,42 +76,78 @@ function renderChart(days: Array<{ date: string; count: number }>): Markup {
     </div>`;
 }
 
+/**
+ * The sentence about the filters, only where it is true (#3841): "due today"
+ * and the search work in the browser and do not reach the counts, and
+ * including future tasks takes nothing away.
+ */
+function filterNote(): Markup {
+  const filters = statsQuery();
+  filters.delete('include_future');
+  if (!filters.toString()) return nothing;
+  const text = state.dueToday || state.searchQuery.trim()
+    ? t('tasks.statsFilteredPart', { filter: t('tasks.filterDueToday') })
+    : t('tasks.statsFiltered');
+  return html`<p class="task-stats__note">${text}</p>`;
+}
+
+function renderCounts(counts: NonNullable<typeof state.history.stats>['counts']): Markup {
+  const entries = [
+    ['open', t('tasks.statusOpen'), counts.open],
+    ['in_progress', t('tasks.statusInProgress'), counts.in_progress],
+    ['done', t('tasks.statusDone'), counts.done],
+  ];
+  return html`
+      <dl class="task-stats__counts">
+        ${entries.map(([key, label, n]) => html`<div class="task-stats__count" data-stats-count="${key}"><dt>${label}</dt><dd>${n}</dd></div>`)}
+      </dl>
+      ${filterNote()}`;
+}
+
+/** Heading and range stay in every state, so a failure has a way out (#3841). */
 export function renderStats(): Markup {
   const { stats, statsError, days = 30 } = state.history;
-  if (statsError) return html`<p class="task-stats task-stats__note">${t('tasks.statsLoadError')}</p>`;
-  if (!stats) return nothing;
-  const counts = [
-    ['open', t('tasks.statusOpen'), stats.counts.open],
-    ['in_progress', t('tasks.statusInProgress'), stats.counts.in_progress],
-    ['done', t('tasks.statusDone'), stats.counts.done],
-  ];
-  const filters = statsQuery();
+  if (!stats && !statsError && !pending) return nothing;
+  const body = statsError
+    ? html`<p class="task-stats__note" role="alert">${t('tasks.statsLoadError')}</p>
+      <div><button type="button" class="btn btn--secondary" data-stats-retry>${t('common.retry')}</button></div>`
+    : stats ? renderChart(stats.days)
+      : html`<p class="task-stats__note" role="status">${t('common.loading')}</p>`;
   return html`
     <section class="task-stats">
-      <dl class="task-stats__counts">
-        ${counts.map(([key, label, n]) => html`<div class="task-stats__count" data-stats-count="${key}"><dt>${label}</dt><dd>${n}</dd></div>`)}
-      </dl>
-      ${filters.toString() ? html`<p class="task-stats__note">${t('tasks.statsFiltered')}</p>` : nothing}
+      ${stats && !statsError ? renderCounts(stats.counts) : nothing}
       <div class="task-stats__head">
         <h2 class="task-stats__title">${t('tasks.statsPerDay')}</h2>
         <div class="page-chip-row" role="group" aria-label="${t('tasks.statsRange')}">
           ${RANGES.map((n) => html`<button type="button" class="filter-chip ${n === days ? 'filter-chip--active' : ''}" aria-pressed="${n === days ? 'true' : 'false'}" data-stats-days="${n}">${t('tasks.statsDays', { count: n })}</button>`)}
         </div>
       </div>
-      ${renderChart(stats.days)}
+      ${body}
     </section>`;
 }
 
-/** Wire the range chips; `redraw` paints the view again with the new numbers. */
-export function wireStats(root: HTMLElement, redraw: () => void): void {
+/** Draws the section again in place; the feed below keeps its rows and its scroll position. */
+export function redrawStats(root: HTMLElement): void {
+  const old = root.querySelector<HTMLElement>('.task-stats');
+  const hadFocus = !!old?.contains(document.activeElement);
+  const drawn = elementsOf(renderStats(), root.ownerDocument);
+  if (old) old.replaceWith(...drawn);
+  else root.prepend(...drawn);
+  wireStats(root);
+  if (hadFocus) root.querySelector<HTMLElement>('[data-stats-days][aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+/** Wire the range chips and the retry. */
+export function wireStats(root: HTMLElement): void {
+  const reload = async () => {
+    // Another view may have taken the list element while the answer was on its way.
+    if (await loadStats() && state.viewMode === 'history') redrawStats(root);
+  };
   root.querySelectorAll<HTMLElement>('[data-stats-days]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       state.history.days = Number(btn.dataset.statsDays);
-      await loadStats();
-      // Another view may have taken the list element while the answer was on its way.
-      if (state.viewMode !== 'history') return;
-      redraw();
-      root.querySelector<HTMLElement>(`[data-stats-days="${state.history.days}"]`)?.focus();
+      void reload();
     });
   });
+  root.querySelector<HTMLElement>('[data-stats-retry]')?.addEventListener('click', () => { void reload(); });
 }

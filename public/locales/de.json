@@ -606,6 +606,7 @@
         "statsMax": "Höchstwert: {{count}}",
         "statsNone": "In diesen Tagen wurde nichts erledigt.",
         "statsFiltered": "Die drei Zahlen folgen den Filtern deiner Aufgabenliste, das Diagramm nicht.",
+        "statsFilteredPart": "Die drei Zahlen folgen den Filtern deiner Aufgabenliste, außer „{{filter}}“ und der Suche. Das Diagramm folgt keinem.",
         "statsLoadError": "Statistik konnte nicht geladen werden",
         "historySeriesTitle": "Zuletzt erledigt",
         "historySeriesEmpty": "Noch nie erledigt",

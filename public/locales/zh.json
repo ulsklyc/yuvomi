@@ -586,6 +586,7 @@
         "statsMax": "最多：{{count}}",
         "statsNone": "这些天没有完成任何任务。",
         "statsFiltered": "这三个数量按任务列表的筛选条件统计，图表则不受影响。",
+        "statsFilteredPart": "这三个数量按任务列表的筛选条件统计，但不包括“{{filter}}”和搜索。图表不受任何筛选影响。",
         "statsLoadError": "无法加载统计数据",
         "historySeriesTitle": "最近完成",
         "historySeriesEmpty": "尚未完成过",

@@ -586,6 +586,7 @@
         "statsMax": "Flest: {{count}}",
         "statsNone": "Inget slutfördes under dessa dagar.",
         "statsFiltered": "De tre antalen följer filtren i din uppgiftslista, men inte diagrammet.",
+        "statsFilteredPart": "De tre antalen följer filtren i din uppgiftslista, utom ”{{filter}}” och sökningen. Diagrammet följer inget av dem.",
         "statsLoadError": "Statistiken kunde inte läsas in",
         "historySeriesTitle": "Senast slutförd",
         "historySeriesEmpty": "Aldrig slutförd än",

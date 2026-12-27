@@ -702,6 +702,7 @@
         "statsMax": "Najwięcej: {{count}}",
         "statsNone": "W tych dniach nic nie ukończono.",
         "statsFiltered": "Te trzy liczby uwzględniają filtry listy zadań, a wykres nie.",
+        "statsFilteredPart": "Te trzy liczby uwzględniają filtry listy zadań, oprócz „{{filter}}” i wyszukiwania. Wykres nie uwzględnia żadnego.",
         "statsLoadError": "Nie udało się wczytać statystyk",
         "historySeriesTitle": "Ostatnio wykonano",
         "historySeriesEmpty": "Jeszcze nigdy niewykonane",

@@ -586,6 +586,7 @@
         "statsMax": "Massimo: {{count}}",
         "statsNone": "Nessuna attività completata in questi giorni.",
         "statsFiltered": "I tre conteggi seguono i filtri del tuo elenco attività, il grafico no.",
+        "statsFilteredPart": "I tre conteggi seguono i filtri del tuo elenco attività, tranne «{{filter}}» e la ricerca. Il grafico non ne segue nessuno.",
         "statsLoadError": "Impossibile caricare le statistiche",
         "historySeriesTitle": "Completata l’ultima volta",
         "historySeriesEmpty": "Mai completata finora",

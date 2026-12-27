@@ -586,6 +586,7 @@
         "statsMax": "Máximo: {{count}}",
         "statsNone": "No se completó nada en estos días.",
         "statsFiltered": "Los tres recuentos siguen los filtros de tu lista de tareas; el gráfico, no.",
+        "statsFilteredPart": "Los tres recuentos siguen los filtros de tu lista de tareas, salvo «{{filter}}» y la búsqueda. El gráfico no sigue ninguno.",
         "statsLoadError": "No se pudieron cargar las estadísticas",
         "historySeriesTitle": "Última vez completada",
         "historySeriesEmpty": "Nunca completada",

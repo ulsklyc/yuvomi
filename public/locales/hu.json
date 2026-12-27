@@ -611,6 +611,7 @@
         "statsMax": "Legtöbb: {{count}}",
         "statsNone": "Ezekben a napokban semmi sem készült el.",
         "statsFiltered": "A három szám a feladatlista szűrőit követi, a diagram nem.",
+        "statsFilteredPart": "A három szám a feladatlista szűrőit követi, kivéve a „{{filter}}” szűrőt és a keresést. A diagram egyiket sem követi.",
         "statsLoadError": "A statisztika nem tölthető be",
         "historySeriesTitle": "Utoljára elvégezve",
         "historySeriesEmpty": "Még soha nem volt elvégezve",
