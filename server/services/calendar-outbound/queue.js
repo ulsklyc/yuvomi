@@ -17,6 +17,7 @@ import { sharedObjectOf } from './shared-object.js';
 import {
   MAX_OUTBOUND_ATTEMPTS, OUTBOUND_SOURCES, mirroredFieldsChanged, outboundFailureAction, sameCalendarUrl,
 } from './policy.js';
+import { rowsLeavingIcloud } from './leaving.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -325,6 +326,9 @@ export function dropDeletionsWithoutAccount(conn) {
  * verschwundenen Kalender nie wieder (er schaltet ihn ab), und ein Auftrag
  * ohne gespeicherte Adresse hat keinen anderen Weg.
  *
+ * `keep`: Aufträge, über die der Aufrufer selbst entscheidet (Termine, die
+ * iCloud verlassen: ihre Zeile ist noch da, icloud-removal.js).
+ *
  * `listedUrls` ist die Auflistung DIESES Laufs und muss vom Aufrufer als
  * brauchbar befunden sein: eine leere gilt bei allen Anbietern als
  * unvollständige Antwort, nicht als leeres Konto, und darf hier nicht ankommen.
@@ -339,9 +343,10 @@ export function dropDeletionsWithoutAccount(conn) {
  * @param {object} p
  * @param {number} [p.accountId]  bei CalDAV das Konto, dessen Auflistung das ist
  * @param {Iterable<string>} p.listedUrls  jede Collection, die der Server nennt
+ * @param {(row: any) => boolean} [p.keep]
  * @returns {number} abgeräumte Aufträge
  */
-export function dropDeletionsOfMissingCalendars(conn, source, { accountId = null, listedUrls }) {
+export function dropDeletionsOfMissingCalendars(conn, source, { accountId = null, listedUrls, keep = () => false }) {
   const listed = [...(listedUrls || [])];
   if (listed.length === 0) return 0;
   let rows;
@@ -354,7 +359,7 @@ export function dropDeletionsOfMissingCalendars(conn, source, { accountId = null
   const gone = new Map();
   for (const row of rows) {
     const calendarUrl = row.calendar_external_id;
-    if (!calendarUrl || listed.some((url) => sameCalendarUrl(url, calendarUrl))) continue;
+    if (!calendarUrl || keep(row) || listed.some((url) => sameCalendarUrl(url, calendarUrl))) continue;
     dropDeletion(conn, row.id);
     gone.set(calendarUrl, (gone.get(calendarUrl) || 0) + 1);
   }
@@ -481,22 +486,30 @@ export function markOutbound(conn, eventId, { dirty = false, moveTo = null, canc
 }
 
 /**
+ * Ein Termin, den jemand aus iCloud nehmen will, fehlt hier, auch wenn iCloud
+ * es abgelehnt hat: seine Änderungen gehen nicht mehr hinauf. Vorgemerkt
+ * bleiben sie, das schützt sie vor dem Abruf, und öffnet jemand den Termin
+ * wieder für alle, gehen sie nach.
  * @param {Connection} conn
  * @param {{accountId?: number|null}} [scope] für 'caldav' Pflicht
  */
 export function pendingUpdates(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingUpdates');
   if (!filter) return [];
-  return conn.prepare(`
+  const rows = conn.prepare(`
     SELECT * FROM calendar_events
     WHERE (outbound_dirty = 1 OR outbound_move_to IS NOT NULL)
       AND external_source = ? AND external_calendar_id IS NOT NULL${filter.sql}
     ORDER BY id
   `).all(source, ...filter.args);
+  if (source !== 'apple' || !rows.length) return rows;
+  const leaving = rowsLeavingIcloud(conn, { refused: true });
+  return rows.filter((/** @type {any} */ row) => !leaving.has(row.id));
 }
 
 /** @param {Connection} conn */
 export function pendingUpdateCount(conn, source, { accountId = null } = {}) {
+  if (source === 'apple') return pendingUpdates(conn, source).length;
   const filter = accountCountFilter(source, accountId);
   return conn.prepare(`
     SELECT COUNT(*) AS c FROM calendar_events
@@ -827,6 +840,14 @@ export function queueEventDeletion(conn, event) {
       WHERE source = ? AND event_external_id = ? AND etag IS NOT NULL
         AND caldav_account_id IS ?
     `).run(event.external_source, event.external_calendar_id, accountId);
+  }
+  // Ein aufgegebenes Entfernen aus iCloud steht als Merker mit verbrauchten
+  // Versuchen da (leaving.js). Dieser Wunsch ist neu und beginnt von vorn.
+  if (queued && event.external_source === 'apple') {
+    conn.prepare(`
+      UPDATE calendar_pending_deletions SET attempts = 0, last_error = NULL
+      WHERE source = 'apple' AND event_external_id = ?
+    `).run(event.external_calendar_id);
   }
   return queued;
 }

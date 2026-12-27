@@ -298,6 +298,7 @@ const PLURAL_EXCEPTIONS = {
   'recipes.stockInStock': 'PARENTHETICAL',
   'recipes.stockOutOfStock': 'PARENTHETICAL',
   'recipes.stockUnknown': 'PARENTHETICAL',
+  'settings.appleRemovalRefused': 'PARENTHETICAL', // Neutral count after the label.
   'documents.paperless.tags.selection': 'PARENTHETICAL', // Neutral count after the label.
 
   // --- numerusneutrale Abkuerzung ----------------------------------------

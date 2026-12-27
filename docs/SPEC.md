@@ -1381,6 +1381,53 @@ there is no question on save. With a single local calendar there is no picker, a
 sits under the date and time block while the event stays local (no Google or CalDAV target). The upload goes into the first iCloud calendar that holds events and
 takes new ones (#1840), not blindly into the first one listed; without such a calendar local events
 stay local.
+Only events with `visibility = 'all'` go up; `private` and `assignees` stay local. The condition is
+part of `collectLocalOutboundEvents()`, so it also holds for the fresh read before each upload, for
+booking it afterwards and for adopting an earlier upload. The form shows "stays in Yuvomi" under the
+visibility instead of the upload line. An event that is already in iCloud keeps syncing when its
+visibility is narrowed. `PUT /calendar/{id}` with `remove_from_icloud: true` takes it out
+(`server/services/icloud-removal.js`): one entry in `calendar_pending_deletions` for the whole
+object, and the row stays `external_source = 'apple'` (`icloud_removal_pending` in the answer) until
+the deletion there has succeeded or the object is proven gone. Only then do the row and its changed
+occurrences become local, in the transaction that settles the entry. That the row still exists tells
+such an entry from an ordinary deletion. Until then the prune leaves the rows of the object alone,
+changes made in Yuvomi no longer go up, and a fetch still brings the state from iCloud but never the
+visibility. Only the known state is deleted (`If-Match`); after a 412 the new one is fetched and
+applied first. A 404 counts as gone only in a run that read every calendar, since the event may have
+moved. If the same UID, or that of a changed occurrence, lies under more than one address in the account,
+nothing is deleted and the event stays connected as if iCloud had refused: Yuvomi has one row for it, and
+the copy left there would come back as a new event for everyone. Which UIDs those are is known from the last
+run that read every calendar; until there was one, a removal waits. If iCloud keeps refusing (400 at once, anything else that counts after five attempts), the
+event stays connected with its visibility unchanged and carries `icloud_removal_refused`; the entry
+stays as a marker, and `refusedRemovals` in `GET /calendar/apple/status` counts it for the admin.
+While the marker stands, changes do not go up, and until a run has seen the object again its absence proves nothing: the row stays. `remove_from_icloud: true` asks again, `false` gives
+the removal up and the event syncs again (the form sends it when someone saves with the checkbox left
+empty); without the field, for example after dragging, the marker stays.
+Making the event visible to everyone withdraws the removal. The changed occurrences take the creator,
+the visibility and the assignees of the series, new ones as well, except where someone chose a
+narrower visibility for one in Yuvomi; one the owner of the series cannot see stays entirely as it is.
+An occurrence that also lies in another calendar, as an invitation to that one day, takes the visibility
+as well; only a row named `<uid>::<YYYY-MM-DD>` counts as one.
+A sync target stored earlier at an occurrence is cleared. An occurrence edited in Yuvomi stays private
+when the series is opened again: in doubt, private. While the series itself has changes from Yuvomi,
+a fetch leaves its fields alone but still stores the days iCloud has cancelled or replaced. A calendar
+that can never be read, or an object that keeps answering 5xx, leaves the entry waiting, as with an
+ordinary deletion. The entries belong to one account (server and name, `apple_removals_account` in
+`sync_config`) and outlast a disconnect: with the same account they go on, otherwise private changes
+would go up after reconnecting. While nothing is connected the event does not mention them. Each run and
+each immediate attempt compares the account once iCloud has accepted the credentials, so a mistyped name
+or password changes nothing and a change of the `APPLE_*` variables is seen too; another account gives
+the entries up without a request. If a different account was set while the pass signed in, the pass stops.
+An entry made under an account iCloud has not accepted yet belongs to the next one it accepts.
+An entry given up this way stays as the marker of a refused removal, because another name can be the same
+account: changes to the event stay in Yuvomi until someone asks for the removal again, withdraws it or
+opens the event for everyone. Clearing the mirrored events drops them as well; ordinary deletions stay.
+Rows belong to one object by `external_object_url`; the
+`<uid>::` prefix decides only where an address is missing. The form offers the removal as a checkbox
+for this one save, unchecked at first, and sends a sync target with it only when it was changed in
+the dialog. The removal is refused while the visibility is `all` (400), for one changed occurrence
+alone and without a connection (409). Google,
+CalDAV and Outlook targets are named per event and do not depend on the visibility.
 ICS imports deduplicate within the selected calendar: importing the same UID into two local
 calendars intentionally creates one copy in each.
 With exactly one local calendar, event names, the destination picker, and inherited calendar
@@ -1523,6 +1570,8 @@ country/subdivision code — no household data leaves the server.
 A run that fails any fetch **deletes** the marker rather than leaving the old one: a partial run leaves the cache *mixed*, and keeping the previous scope would make switching back to it look unchanged, freezing the already-converted parts for a month. With no marker every scope counts as new until one run completes. Against a runaway loop, a failed run writes `holiday_retry_after` (one hour out) with `holiday_retry_scope`, which throttles **only that exact attempt** - any other scope proceeds immediately, and the scheduler runs every `SYNC_INTERVAL_MINUTES` (15 by default), so an outage of the free upstream API must not trigger a fresh attempt each pass.
 
 Syncs are **serialized** inside the service: the scheduler and the manual "sync now" route both call in without coordination, and across the await points of the year loop an older run could overwrite years a newer one had already converted while the newer one recorded its scope as complete - a two-language cache treated as current for 30 days. A second caller waits and then runs itself rather than receiving the first one's result, so it reads its configuration when its turn comes and sees the current selection.
+
+**School holidays without a region: only what applies in the whole country (#3575).** Asked without a subdivision, the source returns the school holidays of every region, and entries of the same name overlap, so the merge below turned the staggered weeks of all regions into one long bar. Without a region the sync now keeps only entries marked `nationwide`, plus entries that hang on a group alone (Belgium has no subdivisions); those appear once their group is chosen. These rows carry `subdivision = ''`. School rows from before carry `NULL` and are never shown, even while the source cannot be reached; the scope marker differs, so the next automatic run replaces them without waiting for the 30 days. In countries whose school holidays differ everywhere (for example Germany, France, Spain, Italy) nothing appears until a region is chosen, and the settings page asks for it. Public holidays are unchanged.
 
 Some multilingual subdivisions (e.g. the Swiss canton `CH-BE`) run more than one school-holiday
 regime with differing dates, distinguished only by an OpenHolidays *group* (`CH-BE-VS` German-speaking
@@ -2273,6 +2322,18 @@ same transaction that removes the account: the row stays a mirror of its UID and
 account, its outbound markers and its upload target (#1885), so the next account that serves the same
 UID takes it over instead of adding a second row (#1906). Until then it behaves like an ordinary task
 or shopping item.
+
+**Mapping a list to the other module detaches its rows the same way (#3111).** The old module no
+longer reads the list, so its rows would stay mirrors whose edits and deletions still reach objects
+the other module now owns. `updateReminderSelection` calls `detachListRows` in the transaction that
+changes `target_module`: rows whose object lies in this list lose their account and outbound
+markers, and the waiting deletions of the list are dropped. A row without an object address is
+detached only if the account has no second list for that module. Nothing is deleted on either side;
+the answer carries `released`, the number of detached rows. A sync run that was already reading the
+list skips it, and an upload in flight ends like
+its neighbours: the object stays in the list for the other module, the row stays here without an account. Mapping the list back adopts the rows
+again by UID.
+
 Migration v123 cleans up rows left behind by earlier deletions, and the outbound path additionally
 skips any row whose account is gone - the same precondition `acceptsOutbound()` applies to events.
 The foreign key is deliberately not retrofitted: SQLite cannot add one to an existing column without
@@ -3633,17 +3694,23 @@ UNIQUE constraint: `(base_url, org_id)` — allows multiple Papra organizations 
 **DMS integration:** Admins connect a DMS instance (Paperless-ngx or Papra), then search it and **link** existing DMS documents into the Documents module as `external`/`dms` references (no duplication of the binary), or **push** a local or WebDAV-backed document into the DMS. Only `storage_backend = 'dms'` means a document is already stored in the DMS. All DMS operations (account management, search, link, push) are **admin-only**; searching the DMS is gated because it would otherwise bypass the per-document `restricted`/`private` visibility boundaries. Linked documents are previewed/downloaded by proxying the DMS live. The adapter layer (`server/services/dms/`) is provider-pluggable; Paperless-ngx and Papra are the two built-in adapters. For **Paperless-ngx**, a search term carrying an `asn:` prefix (e.g. `asn:123`, `asn 123`, `asn#123`) is resolved as an exact **Archive Serial Number (ASN)** lookup (`?archive_serial_number=`) instead of a full-text query, so a stamped ASN maps straight to the single matching document rather than a noisy title/content result set. A **bare number** is ambiguous (it may be a stamped ASN, but equally a street number, year or invoice number in the title), so it runs both queries in parallel and returns the ASN hit first, followed by the deduplicated full-text results, capped at the requested limit. A failing ASN lookup does not fail the search: the full-text results still come back.
 
 **Target validation (#809):** the account's `base_url` is checked before every outbound request, in
-`server/services/dms/guard.js`. Every adapter method routes through it — including Papra's
-`testConnection()`, which builds its own request and would otherwise be the one gap. `DMS_ALLOW_PRIVATE_NETWORK`
-governs it and defaults to `true`, like the switches for the WebDAV backup and Immich: a DMS is
-self-hosted by definition and normally sits on the same LAN or Docker network, so shipping this as an
-opt-in would have cut off virtually every existing connection. Only an explicit `false` or `0` turns
-the guard on; a typo leaves a working setup working. When on, the hostname is checked against the
-blocklist before DNS and **every** resolved address is validated, so one public address next to a
-private one does not pass. This is a pre-flight check of the configured URL, not the per-connection
-anti-rebinding lookup `server/utils/http.js` provides: the adapters need `FormData` and `res.json()`,
-which `safeRequest()` does not offer, and global `fetch()` has no per-connection `lookup`. That
-residual gap is documented in the module header.
+`server/services/dms/guard.js`, and `server/utils/remote-fetch.js` checks the address of every connection
+again when it is made, redirects included. The adapters have no other way out: `createDmsFetch()` is their
+`fetch()`. `DMS_ALLOW_PRIVATE_NETWORK` governs private targets and defaults to `true`, like the switches for
+the WebDAV backup and Immich: a DMS is self-hosted by definition and normally sits on the same LAN or Docker
+network, so shipping this as an opt-in would have cut off virtually every existing connection. Only an
+explicit `false` or `0` limits the connection to public targets; a typo leaves a working setup working. Then
+the hostname is checked against the blocklist before DNS and **every** resolved address is validated, so one
+public address next to a private one does not pass. Whatever the switch says, a link-local address is no
+target, a DMS on a public address cannot redirect into the private network, and one entered with `https` is
+never asked over `http`. CalDAV, CardDAV and the iCloud connection use the same `remote-fetch.js` without the
+switch. Without it (or with the switch at its default) the first DNS answer of a run decides whether the
+entered server stands at home or outside, and its name is then asked only at addresses of that kind: one
+with a public and a private address is asked at the private one. An address with an embedded IPv4 (DNS64,
+`64:ff9b::/96`) is judged by that IPv4, except with `DMS_ALLOW_PRIVATE_NETWORK=false`, which refuses
+such an address altogether. The limit: whoever lets the name of their server resolve to a
+private address from the start of a run counts as a server at home; only `DMS_ALLOW_PRIVATE_NETWORK=false`
+closes that, and CalDAV and CardDAV have no such switch.
 
 ### Paperless saved-view folders
 
@@ -6229,7 +6296,8 @@ It is **device-local and switched on by hand** (`localStorage` key `yuvomi-wall-
 
 The surface carries four things, in this order: **the time**, large (this is where the 48/72px display steps get the role Typography reserves for them, `clamp(--text-5xl, 9vw, --text-6xl)`); the **day program**; **who's up today**; and the **weather** with its forecast. Sidebar, tab bar, FAB and the install prompt all step aside — at two metres they are a row of unreadable targets and an invitation nobody accepts.
 
-- **Read state, not operate.** The program rows are text: no link, no button, no quick-action dialog. Touchable rows would need distance-sized hit targets and lead into views built for arm's length; anyone who actually wants to act is one tap from the dashboard. This also makes the single touch point of the surface unambiguous.
+- **On a paired display a task can be ticked off (#3475).** There - `access_scope === 'display'`, nowhere else - an open task is a button, in the day program and under the faces: a tap asks "Who did it?" with the people `GET /displays/people` lets tick off, and the choice sends `PATCH /tasks/{id}/status` with `done_by_user_id`, the write a display already had (#1209). Nothing is written before a person is chosen, the receipt has no way back (a display may not reopen a task), and the first tap on a resting wall counts, because it only opens the question. The rows under a face are 40px high there, so a full wall names fewer tasks. Appointments, meals and the shopping row stay text, and so does the whole wall in a member's own session. If nobody may tick off, or the list did not load, no task is a button. Code: `public/pages/dashboard/wall/tick-off.ts`.
+- **Otherwise read state, not operate.** The program rows are text: no link, no button, no quick-action dialog. Touchable rows would need distance-sized hit targets and lead into views built for arm's length; anyone who actually wants to act is one tap from the dashboard. This also makes the single touch point of the surface unambiguous.
 - **The way out is quietly present, never hidden.** A control in the bottom-right corner sits in the DOM at all times, is reachable by keyboard, and shows only its glyph in secondary ink at rest; any pointer or key activity raises it to a full labelled capsule for six seconds (`data-wall-awake`). `Escape` leaves as well. A visible button would contradict the calm surface; an invisible one would be a trap.
 - **Night dimming, 22:00 to 06:00 unless this device chooses other hours (#2234).** The tablet hangs in the hallway and glows at three in the morning, and the problem is luminance, not colour mode — a dark theme still glows. The dark ground is therefore *forced* (`data-theme="dark"` on the root, without touching the stored preference, which `wall-mode.ts` restores from at 06:00), and the only filled surface of the page — the program list — becomes a hairline while the ink steps back one notch. Since v2.21.0 the weather gives up its colour and its movement here as well: at two metres every one of the four forecast days normally carries its own condition tone (unlike the card, where a span bar takes that job and the forecast glyphs stay secondary), but an amber sun glyph at three in the morning would be the brightest point in the hallway. Nothing is hidden: whoever walks past at 06:05 reads the same surface as at 18:00, only quieter. All states stay ≥ 4.9:1.
 - **Night hours per device (#2234).** "Night hours" under This device sets "dim from" and "dim until" by whole hour; both ends are household time (the mirrored `yuvomi-timezone`, the device's clock without it), and the hour of one end cannot be picked for the other, so the window is never empty. Stored in `localStorage` as `yuvomi-night-hours` (`"23-5"`, the default 22-6 as no key), for the same reason as wall mode: a wall usually runs on a shared account. One function answers "is it night": `public/night-hours.js`, loaded as a classic script before `theme-init.js` for the first paint and imported by `utils/night-hours.ts` for `isWallNight()` and the screensaver, so the first paint and the router can no longer read different clocks. The dimming strength stays fixed.
@@ -6677,7 +6745,7 @@ Responsive grid with colored sticky notes. Phones use one readable column; wider
 - **Bulk selection (opt-in):** a toolbar toggle enters selection mode — rows become checkboxes with select-all and batch delete (5-second undo). Contacts of an active household member (`family_active`) are not selectable, since they can only be removed via their member profile; the contact of a deactivated account can be selected and deleted like any other
 - Rows are keyboard/screen-reader operable (each row is a focusable button); the mobile secondary-action menu uses the native Popover API (top-layer, no clipping)
 - vCard export: each contact downloadable as `.vcf` (`GET /api/v1/contacts/:id/vcard`), including `BDAY` when a birthday is set and a real structured `N` line when the contact carries name components (v1.38.0)
-- vCard import: upload a `.vcf` file → client-side parser (FN, **N**, TEL, EMAIL, ADR, NOTE, CATEGORIES, and `BDAY` → `birthday`). The name is taken from the structured `N` components, with `FN` as fallback, so `Family, Given` sources import the same way as `Given Family` ones (v1.38.0); the duplicate guard compares both orders and the comma form, so a re-import of an already-synced contact is still recognised. Files with **multiple contacts** are fully supported: the parser splits every `BEGIN:VCARD…END:VCARD` block. Nothing is created silently — a **selection dialog** lists the parsed contacts with checkboxes; entries whose name already exists are pre-unchecked and badged (duplicate guard), and cards without a name are reported as skipped. Only the confirmed selection is created via `POST /api/v1/contacts` (which now accepts and stores `birthday`). The result is a single composite toast; failed creations name the reason and offer a one-click **retry** of just the failures. When imported contacts carry a birthday, the toast offers a shortcut that jumps straight into the Birthdays import dialog (see Birthdays → *Import from contacts*)
+- vCard import: upload a `.vcf` file → client-side parser (FN, **N**, TEL, EMAIL, ADR, NOTE, CATEGORIES, and `BDAY` → `birthday`). A group before the property name (`item1.EMAIL`, RFC 6350 3.3) is read past, here and in the CardDAV sync. Every `TEL` and `EMAIL` goes into `phones` and `emails` (each value once, at most 20 per list, the `TYPE` as its label), the first one also into `phone` and `email`; a sync of the same card afterwards recognises that number and address by its value, whatever its label. The name is taken from the structured `N` components, with `FN` as fallback, then the company (`ORG`) and the first email address, so `Family, Given` sources import the same way as `Given Family` ones (v1.38.0); the duplicate guard compares both orders and the comma form, so a re-import of an already-synced contact is still recognised. Files with **multiple contacts** are fully supported: the parser splits every `BEGIN:VCARD…END:VCARD` block. Nothing is created silently — a **selection dialog** lists the parsed contacts with checkboxes; entries whose name already exists are pre-unchecked and badged (duplicate guard), and cards without a name are reported as skipped. Only the confirmed selection is created via `POST /api/v1/contacts` (which now accepts and stores `birthday`). The result is a single composite toast; failed creations name the reason and offer a one-click **retry** of just the failures. When imported contacts carry a birthday, the toast offers a shortcut that jumps straight into the Birthdays import dialog (see Birthdays → *Import from contacts*)
 - **CardDAV multi-account sync:** connect multiple CardDAV servers (Nextcloud, iCloud, Radicale, Baikal); per-addressbook enable/disable via checkboxes, plus "enable all / disable all" once an account has more than one addressbook; read-only inbound sync, automatic on the `SYNC_INTERVAL_MINUTES` schedule plus a manual trigger. Accounts are **editable** (`PUT /api/v1/contacts/cardav/accounts/:id`) — a rotated password no longer means deleting and re-adding the account and losing the addressbook selection; leaving the password field empty keeps the stored one as long as the server (scheme, host, port) and the username stay the same - a different server or username without a new password is refused with `400 password_required` and nothing is saved, so a stored password never travels to a server it was not entered for (v2.69.1); a different path on the same server needs no password. A URL+username that already belongs to another account is rejected with `409`. API routes under `/api/v1/contacts/cardav/*`: create/update/delete accounts, test connections, discover/refresh addressbooks, toggle addressbook selection, sync contacts. **All of them are admin-only (v2.69.1),** enforced by a router-wide `requireAdmin` like the CalDAV account routes; before that only the settings page was admin-only, while the server checked nothing beyond the `contacts` module permission. A token needs an admin subject and the `contacts` scope. Reading contacts (`/api/v1/contacts`) and the scheduled background sync are not affected. Error responses carry a stable `errorCode` (e.g. `account_duplicate`, `account_not_found`, `password_required`) that the client translates; the `error` string itself is an English developer note (v1.34.0)
 
 ### Documents (`/documents`)
