@@ -255,8 +255,8 @@ export const mobilePlaces = (order: string[] | undefined, rows: NavigationRow[])
 export function buildOrderPayload(visibleGlobalOrder: string[], unrenderedIds: string[] = []) {
   const visible = expandModuleOrder(visibleGlobalOrder);
   // Was das Blatt nie gezeigt hat, darf es auch nicht loeschen: ein Mitglied
-  // bekommt `/modules?admin=1` nicht, also stehen Drittanbieter-Module gar
-  // nicht in seiner Liste. Ohne diesen Anhang wuerfe schon das Ausblenden
+  // bekommt nur die eingeschalteten Drittanbieter-Module, ein ausgeschaltetes
+  // steht nicht in seiner Liste. Ohne diesen Anhang wuerfe schon das Ausblenden
   // EINES eingebauten Moduls die gespeicherte Reihenfolge seiner eigenen
   // Zusatzmodule weg - still, denn sichtbar war sie hier nie (Codex-Review zu
   // PR #790).

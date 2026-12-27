@@ -1825,8 +1825,8 @@ test('die Reihenfolge expandiert die Kuechen-Sammelzeile auf ihre vier Kinder', 
 });
 
 test('die Reihenfolge behaelt, was das Blatt nie gezeigt hat', () => {
-  // Ein Mitglied bekommt `/modules?admin=1` nicht, also stehen seine
-  // Drittanbieter-Module in keiner Zeile dieses Blatts. Sie deshalb aus seiner
+  // Ein Mitglied bekommt nur die eingeschalteten Drittanbieter-Module, ein
+  // ausgeschaltetes steht in keiner Zeile dieses Blatts. Es deshalb aus seiner
   // gespeicherten Reihenfolge zu streichen, waere ein stiller Verlust bei einer
   // Handlung, die damit nichts zu tun hat (Codex-Review zu PR #790).
   const payload = buildOrderPayload(['calendar', 'kitchen'], ['third-party-akahu', 'third-party-solar']);

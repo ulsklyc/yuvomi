@@ -214,7 +214,8 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
 export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   const [preferencesResult, modulesResult] = await Promise.allSettled([
     getPreferences(),
-    user?.role === 'admin' ? api.get('/modules?admin=1') : Promise.resolve({ data: [] }),
+    // Ein Mitglied bekommt die eingeschalteten Module, ein Admin auch die uebrigen samt Zustand.
+    api.get(user?.role === 'admin' ? '/modules?admin=1' : '/modules'),
   ]);
   navSortables.clear();
 
@@ -238,9 +239,10 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   const thirdPartyModules: ThirdPartyModule[] = modulesResult.status === 'fulfilled' ? (modulesResult.value?.data ?? []) : [];
   const rows = buildRows(preferences, thirdPartyModules);
   /* Was in der gespeicherten Reihenfolge steht, hier aber keine Zeile hat.
-   * Fuer ein Mitglied sind das seine Drittanbieter-Module: `/modules?admin=1`
-   * beantwortet ihm der Server nicht, also kennt dieses Blatt sie nicht - und
-   * duerfte sie deshalb erst recht nicht aus seiner Reihenfolge streichen. */
+   * Fuer ein Mitglied sind das Drittanbieter-Module, die gerade ausgeschaltet
+   * oder defekt sind: `/modules` nennt sie ihm nicht, also kennt dieses Blatt
+   * sie nicht - und darf sie deshalb nicht aus seiner Reihenfolge streichen.
+   * Dasselbe gilt fuer alle, wenn die Liste nicht zu laden war. */
   const known = new Set(expandModuleOrder(rows.map((row) => row.orderId)));
   const unrendered = (Array.isArray(preferences.module_order) ? preferences.module_order : []).filter((id) => !known.has(id));
   showNavigation(container, preferences, rows, unrendered);

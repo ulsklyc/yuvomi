@@ -434,9 +434,24 @@ test('my three places below: each module once, a change saves all three, a failu
   assert.deepEqual([await slots(), empty?.disabled, empty?.option], [['kitchen', '', ''], true, await sheet.t('settings.mobileNavigationEmptyOption')]);
 });
 
+test('a member finds the enabled third-party modules in the list and in the three places (#3781)', async () => {
+  const lamp = 'third-party-my-lamp';
+  await openNavigation({ module_order: ['tasks', 'calendar'] }, { role: 'member', extras: [EXTRA, { ...EXTRA, id: 'quiet', name: 'Leise', menu: { show: false } }] });
+  assert.ok(await sheet.see(rowOf(lamp)), 'the module has a row');
+  const offers = await sheet.page.$eval('#mobile-nav-slot-1', (el) => [...el.querySelectorAll('option')].map((option) => option.value));
+  assert.deepEqual([offers.includes(lamp), offers.includes('third-party-quiet')], [true, false]);
+
+  sheet.answer('PUT /preferences', { data: {} });
+  sheet.takeRequests();
+  await sheet.choose('#mobile-nav-slot-1', lamp);
+  assert.equal((await hands.saved()).mobile_nav_order[0], lamp);
+  await allFree();
+  assert.equal((await slots())[0], lamp);
+});
+
 test('a member sorts what they see, and what the sheet cannot show them stays in their order (#790)', async () => {
   await openNavigation({ module_order: ['third-party-my-lamp', 'tasks', 'calendar'] }, { role: 'member' });
-  assert.equal(sheet.takeRequests().some(({ path }) => path.startsWith('/modules')), false, 'the list for admins is not asked for');
+  assert.deepEqual(sheet.takeRequests().map(({ path }) => path).filter((path) => path.startsWith('/modules')), ['/modules'], 'the list for admins is not asked for');
   savesAll();
   await sheet.click(hides('health'));
   assert.ok((await hands.saved()).module_order.includes('third-party-my-lamp'));
