@@ -3078,6 +3078,22 @@ then the SMTP sender address (`email_from_address`), then `BASE_URL`, then a pla
 `403 BadJwtToken` for an unreachable subject — which disabled push on iOS/iPadOS only, while FCM
 accepted the same value (v1.66.2).
 
+### Daily Summary Settings
+
+One row per account that ever set up the personal daily summary (#3798, migration v305); no row
+means off.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| user_id | INTEGER | PRIMARY KEY, FK → Users (CASCADE delete) |
+| enabled | INTEGER | 0 or 1, default 0 |
+| send_time | TEXT | `HH:MM` on the household's clock, default `07:00` |
+| locale | TEXT | Nullable - language of the device that saved last; NULL reads the household's |
+| last_day | TEXT | Nullable - household day already dealt with, written before sending |
+| attempts | INTEGER | Failed attempts of the open day, default 0 |
+| retry_at | TEXT | Nullable - ISO 8601, earliest next attempt |
+| updated_at | TEXT | ISO 8601 datetime, default now |
+
 ### Notification Channels
 
 Admin-configured outbound channels for household reminder delivery. Web Push subscriptions stay
@@ -7361,6 +7377,7 @@ Time-based reminders attached to tasks, calendar events, subscriptions, or inven
 - **A module a member may not use sends them no reminders either (#1289):** the second permission axis, checked at the same place. `GET /reminders/pending` already filtered by `access_permissions` (`mayTouchOrigin()`); the push/channel delivery did not, so a member whose module access is `none` stopped seeing the toast but kept getting the push with its title, amount and date, and tapping it opened a page the route guard turns away. `processDueNotifications()` now resolves the recipient's permissions once per run (`server/services/reminder-origins.js#withoutModulesDeniedToRecipient`, same `ORIGIN_MODULE` map) and skips rows of a module denied to `reminders.created_by`. Only `none` counts, not `read`, and an admin is never filtered. The recipient is classified as on a request: a split-expense guest receives no origin at all (also on an admin row), a wall display only the origins of its scope modules (tasks, calendar, rewards), never more than its stored permissions; a failed lookup closes. No token scopes on this path: a scope belongs to a request, and a delivery run is not one. Skipped, not deleted, for the same reason as the household switch - a permission can be given back, and the row goes out on the next run after it is. Birthday reminders need no exception here: `birthdays` is a nav id under the `calendar` permission module, not a permission key of its own
 - API: `GET /api/v1/reminders/pending`, `GET /api/v1/reminders/upcoming?from=&to=&types=`, `GET /api/v1/reminders?entity_type=&entity_id=` (single), `GET /api/v1/reminders/all?entity_type=&entity_id=` (full list for multi-reminder entities), `POST /api/v1/reminders` (upsert one), `PUT /api/v1/reminders?entity_type=&entity_id=` with `{ remind_ats: [...] }` (replace-set, deduplicated, max 5), `PATCH /api/v1/reminders/:id/dismiss`, `DELETE /api/v1/reminders/:id`, `DELETE /api/v1/reminders?entity_type=&entity_id=` (all of one entity)
 - **Web Push (PWA):** when a device opts in via Settings → Account → Notifications, a service-worker push handler shows due reminders as system notifications even while the app is closed. The foreground in-app toast still runs; only the in-page `Notification(...)` is suppressed on devices with an active push subscription (push takes over). **Requires HTTPS** (service workers + Push API). When a device on which wall mode is switched on (Settings → Account → This device, stored on the device) navigates to `/` and so shows the wall, personal push delivery to that subscription is paused until the wall is left; on a device without wall mode, `/` is the normal overview and push keeps arriving; pauses expire after 12 hours and are renewed by the page while the wall stays active. API: `GET /api/v1/push/vapid-public-key`, `POST /api/v1/push/subscribe`, `POST /api/v1/push/unsubscribe`, `POST /api/v1/push/test`, `PUT /api/v1/push/wall-mode`
+- **Personal daily summary (#3798):** each member can switch on one message a day at a time of their choice (Settings → Account → Notifications), off by default. It names today's events that are not over yet and the open tasks due today, both only as far as they are the member's or nobody's, the member may see them, and the module is neither switched off nor denied to them; nothing comes from Health, overdue tasks are not in it, and a day with nothing in it stays silent. At most six events and six tasks are named, the rest is a number. The time follows the household's time zone and time format, the text the language of the device that saved the setting. It goes to Web Push and to channels of the person (`scope: 'user'`), never to a household channel. `server/services/daily-summary.ts` runs in the tick of the push scheduler and closes the day before it sends, so a restart never sends a second one; after an outage it is caught up for three hours, a failed delivery is tried three times in all. A time that has already passed on the day it is saved starts the next day. API: `GET /api/v1/push/daily-summary`, `PUT /api/v1/push/daily-summary` with any of `{ enabled, time, locale }`
 - **Household notification channels:** admins can add Gotify, ntfy, generic HTTP webhook and email channels under Settings → Account → Notifications. A 60-second server-side scheduler (`server/services/push-scheduler.js`, backed by `server/services/notifications.js`) fans out due, undismissed reminders to Web Push plus every enabled household channel. Delivery state is tracked in `notification_deliveries` for duplicate protection and bounded retries; `reminders.pushed_at` is still set once the active targets are complete or exhausted. API: `GET /api/v1/notifications/providers`, `GET/POST /api/v1/notifications/channels`, `PUT/DELETE /api/v1/notifications/channels/:id`, `POST /api/v1/notifications/channels/:id/test`
 
 ### Third-Party Modules (`/modules/<id>`)
