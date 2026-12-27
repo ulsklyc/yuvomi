@@ -539,14 +539,19 @@ const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean
   const linked = current.budget_entry_id
     ? database.prepare('SELECT id, amount, account_id FROM budget_entries WHERE id = ?').get(current.budget_entry_id)
     : null;
-  const known = amount ?? (linked ? Math.abs(Number(linked.amount)) : subscriptionBudgetAmount(current, budgetCur, {}));
   // Die bezahlte Buchung kann fuer diese eine Zahlung auf ein anderes Konto
   // gestellt sein (#1277); ihr Betrag steht in DESSEN Waehrung (Codex zu
   // #2302), nicht in der der Vorgabe.
   const paidCur = linked
     ? (linked.account_id != null ? budgetAccountCurrency(linked.account_id) : budgetCurrency())
     : budgetCur;
-  const paidAmount = linked ? bookingAmount(current, paidCur, null) : undefined;
+  const paidAmount = linked ? bookingAmount(current, paidCur, fetched) : undefined;
+  // The next entry without a rate: the amount of the paid one, if that is in the same
+  // currency; the budget has its fallback. On an account in another currency there is
+  // none, and the entry waits for its rate instead of standing there unconverted.
+  let nextAmount = amount;
+  if (nextAmount == null && linked && paidCur === budgetCur) nextAmount = Math.abs(Number(linked.amount));
+  if (nextAmount == null && budgetCur === budgetCurrency()) nextAmount = subscriptionBudgetAmount(current, budgetCur, {});
   if (linked && alreadyPaid) {
     // This due date has its paid entry (#1233): the linked one is a second entry
     // for the same payment, written when somebody set the date back.
@@ -573,7 +578,7 @@ const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean
       linked.id,
     );
   }
-  if (!completed) writeLinkedBooking({ ...current, next_payment_date: nextDate, budget_entry_id: null }, budgetCur, known);
+  if (!completed && nextAmount != null) writeLinkedBooking({ ...current, next_payment_date: nextDate, budget_entry_id: null }, budgetCur, nextAmount);
   return { paid: linked && !alreadyPaid && paidAmount === undefined ? { id: linked.id, budgetCurrency: paidCur } : null };
 });
 

@@ -485,6 +485,34 @@ test('a due date that is already paid: the next entry is never written in the wr
   }
 });
 
+test('the expected entry stands on another account: its amount does not become the next one in another currency', async () => {
+  const usd = usdAccount();
+  try {
+    for (const auto of [true, false]) {
+      useRates({ EUR: 2, USD: 2 });
+      const { id } = await create({ auto_renew: auto, account_id: usd });
+      // This one payment comes from the budget itself, in EUR.
+      db.prepare('UPDATE budget_entries SET account_id = NULL, amount = -10').run();
+      useRates({});
+      if (auto) assert.deepEqual(await bookDueSubscriptions(at('2030-02-15T12:00:00Z')), { booked: 1, failed: 0 });
+      else assert.equal((await call('POST', `/${id}/renew`, {})).status, 200);
+      assert.deepEqual([entries('Radio'), row(id).budget_entry_id], [['2030-01-15 -10'], null], 'the next one waits for a rate');
+      assert.equal(row(id).next_payment_date, '2030-02-15');
+      useRates({ EUR: 2, USD: 2 });
+      if (auto) await bookDueSubscriptions(at('2030-02-15T12:00:00Z'));
+      else assert.equal((await call('POST', `/${id}/renew`, {})).status, 200);
+      assert.deepEqual(entries('Radio'), ['2030-01-15 -10', '2030-02-15 -20', '2030-03-15 -20']);
+      db.prepare('DELETE FROM budget_entries').run();
+      db.prepare('DELETE FROM budget_subscriptions').run();
+    }
+  } finally {
+    _setRatesForTest(null);
+    db.prepare('DELETE FROM budget_entries').run();
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_accounts').run();
+  }
+});
+
 test('clicks that wait for the rate of a missing entry together book one payment, and ask everything again', async () => {
   /** Holds every rate until `count` clicks wait for one, does `meanwhile`, and lets go. */
   const together = async (/** @type {number} */ id, /** @type {object[]} */ bodies, meanwhile = () => {}) => {
