@@ -472,6 +472,20 @@ export function randomIdempotencyKey(): string {
 }
 
 /**
+ * The headers of a create request in one dialog (#2592): the same body keeps its
+ * Idempotency-Key, so sending it again after a lost answer replays instead of
+ * creating twice. A changed body gets a new key.
+ */
+export function idempotentHeaders(): (body: unknown) => Record<string, string> {
+  let last: { json: string, key: string } | null = null;
+  return (body) => {
+    const json = JSON.stringify(body);
+    if (last?.json !== json) last = { json, key: randomIdempotencyKey() };
+    return { 'Idempotency-Key': last.key };
+  };
+}
+
+/**
  * Weiss der Aufrufer nach diesem Fehler nicht, ob der Server gebucht hat?
  * Netzfehler (Status 0), Zeitueberschreitung, Bremse und Serverfehler: die
  * Anfrage kann angekommen sein, nur die Antwort fehlt. Jede andere Absage ist

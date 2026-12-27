@@ -1571,6 +1571,8 @@ A run that fails any fetch **deletes** the marker rather than leaving the old on
 
 Syncs are **serialized** inside the service: the scheduler and the manual "sync now" route both call in without coordination, and across the await points of the year loop an older run could overwrite years a newer one had already converted while the newer one recorded its scope as complete - a two-language cache treated as current for 30 days. A second caller waits and then runs itself rather than receiving the first one's result, so it reads its configuration when its turn comes and sees the current selection.
 
+**School holidays without a region: only what applies in the whole country (#3575).** Asked without a subdivision, the source returns the school holidays of every region, and entries of the same name overlap, so the merge below turned the staggered weeks of all regions into one long bar. Without a region the sync now keeps only entries marked `nationwide`, plus entries that hang on a group alone (Belgium has no subdivisions); those appear once their group is chosen. These rows carry `subdivision = ''`. School rows from before carry `NULL` and are never shown, even while the source cannot be reached; the scope marker differs, so the next automatic run replaces them without waiting for the 30 days. In countries whose school holidays differ everywhere (for example Germany, France, Spain, Italy) nothing appears until a region is chosen, and the settings page asks for it. Public holidays are unchanged.
+
 Some multilingual subdivisions (e.g. the Swiss canton `CH-BE`) run more than one school-holiday
 regime with differing dates, distinguished only by an OpenHolidays *group* (`CH-BE-VS` German-speaking
 vs. `CH-BE-EO` French-speaking Bernese Jura). When such a subdivision is configured, the settings page
@@ -2320,6 +2322,18 @@ same transaction that removes the account: the row stays a mirror of its UID and
 account, its outbound markers and its upload target (#1885), so the next account that serves the same
 UID takes it over instead of adding a second row (#1906). Until then it behaves like an ordinary task
 or shopping item.
+
+**Mapping a list to the other module detaches its rows the same way (#3111).** The old module no
+longer reads the list, so its rows would stay mirrors whose edits and deletions still reach objects
+the other module now owns. `updateReminderSelection` calls `detachListRows` in the transaction that
+changes `target_module`: rows whose object lies in this list lose their account and outbound
+markers, and the waiting deletions of the list are dropped. A row without an object address is
+detached only if the account has no second list for that module. Nothing is deleted on either side;
+the answer carries `released`, the number of detached rows. A sync run that was already reading the
+list skips it, and an upload in flight ends like
+its neighbours: the object stays in the list for the other module, the row stays here without an account. Mapping the list back adopts the rows
+again by UID.
+
 Migration v123 cleans up rows left behind by earlier deletions, and the outbound path additionally
 skips any row whose account is gone - the same precondition `acceptsOutbound()` applies to events.
 The foreign key is deliberately not retrofitted: SQLite cannot add one to an existing column without
@@ -2742,6 +2756,8 @@ feature. Responsibility is a second axis.
 **It moves no money.** Marking someone responsible creates nothing they owe; settling up between
 people stays in Split Expenses. A handover button under the picker opens a new split expense
 pre-filled from the entry, but the claim only comes into existence once that dialog is confirmed.
+
+**Split while creating (#2592).** The dialog of a new expense entry offers "Split this expense" once the household has an active split group: group (the one this account used last on this device), payer, split method and participants. `POST /api/v1/budget` takes these as `split` and creates entry and split expense in one transaction, and answers with `split_expense: { id, group_id }` beside the entry; title, amount, date, account currency, category and subcategory come from the entry. It is offered for a single booked expense only - not for income, a recurring entry, one waiting for confirmation, a transfer or a loan. The handover of a saved entry shows the group as a field with the same preselection and carries category and subcategory. The two records stay independent afterwards.
 
 On a recurring series the label belongs to the series (`budget_series_responsibles`, migration v228,
 #1035): newly materialised instances inherit it, and editing the series moves it on every entry from
@@ -4600,6 +4616,7 @@ Immutable expense records — amounts stored in integer minor currency units (e.
 | exchange_snapshot | TEXT | JSON, nullable — the rate source as it stood at booking time, so a later rate change never rewrites a recorded expense. At most 2000 characters; a larger one already stored may be sent back unchanged |
 | payer_id | INTEGER | FK → Users (RESTRICT on delete), NOT NULL |
 | category | TEXT | NOT NULL DEFAULT 'general' - the older split-expense list of twelve; kept for the `/api/v1` surface, the app no longer reads it |
+| budget_subcategory | TEXT | nullable - a key of `budget_subcategories` of `budget_category` (migration 301, #2592); falls when the category changes. A subcategory an expense carries cannot be deleted in the category management; deleting the subscription category it belongs to sets it to NULL. Series have none |
 | budget_category | TEXT | nullable - a key of `budget_categories` (type `expense`), NULL = no category (migration 271, R24 E12). A budget category an expense or series still carries counts as in use and cannot be deleted; an update that sends the key the row already carries passes even if the category is gone, a new choice must exist. The app shows and filters by it with the budget's dot and name; the migration carried existing rows over where a budget key fits (groceries → food, rent/utilities/home → housing, school → education, travel/subscriptions → leisure, shopping → shopping_clothing, health → personal_health) |
 | split_method | TEXT | 'equal', 'exact', 'percentage', 'shares' (default 'equal') |
 | status | TEXT | 'active' (default) or 'deleted' |
@@ -6282,7 +6299,8 @@ It is **device-local and switched on by hand** (`localStorage` key `yuvomi-wall-
 
 The surface carries four things, in this order: **the time**, large (this is where the 48/72px display steps get the role Typography reserves for them, `clamp(--text-5xl, 9vw, --text-6xl)`); the **day program**; **who's up today**; and the **weather** with its forecast. Sidebar, tab bar, FAB and the install prompt all step aside — at two metres they are a row of unreadable targets and an invitation nobody accepts.
 
-- **Read state, not operate.** The program rows are text: no link, no button, no quick-action dialog. Touchable rows would need distance-sized hit targets and lead into views built for arm's length; anyone who actually wants to act is one tap from the dashboard. This also makes the single touch point of the surface unambiguous.
+- **On a paired display a task can be ticked off (#3475).** There - `access_scope === 'display'`, nowhere else - an open task is a button, in the day program and under the faces: a tap asks "Who did it?" with the people `GET /displays/people` lets tick off, and the choice sends `PATCH /tasks/{id}/status` with `done_by_user_id`, the write a display already had (#1209). Nothing is written before a person is chosen, the receipt has no way back (a display may not reopen a task), and the first tap on a resting wall counts, because it only opens the question. The rows under a face are 40px high there, so a full wall names fewer tasks. Appointments, meals and the shopping row stay text, and so does the whole wall in a member's own session. If nobody may tick off, or the list did not load, no task is a button. Code: `public/pages/dashboard/wall/tick-off.ts`.
+- **Otherwise read state, not operate.** The program rows are text: no link, no button, no quick-action dialog. Touchable rows would need distance-sized hit targets and lead into views built for arm's length; anyone who actually wants to act is one tap from the dashboard. This also makes the single touch point of the surface unambiguous.
 - **The way out is quietly present, never hidden.** A control in the bottom-right corner sits in the DOM at all times, is reachable by keyboard, and shows only its glyph in secondary ink at rest; any pointer or key activity raises it to a full labelled capsule for six seconds (`data-wall-awake`). `Escape` leaves as well. A visible button would contradict the calm surface; an invisible one would be a trap.
 - **Night dimming, 22:00 to 06:00 unless this device chooses other hours (#2234).** The tablet hangs in the hallway and glows at three in the morning, and the problem is luminance, not colour mode — a dark theme still glows. The dark ground is therefore *forced* (`data-theme="dark"` on the root, without touching the stored preference, which `wall-mode.ts` restores from at 06:00), and the only filled surface of the page — the program list — becomes a hairline while the ink steps back one notch. Since v2.21.0 the weather gives up its colour and its movement here as well: at two metres every one of the four forecast days normally carries its own condition tone (unlike the card, where a span bar takes that job and the forecast glyphs stay secondary), but an amber sun glyph at three in the morning would be the brightest point in the hallway. Nothing is hidden: whoever walks past at 06:05 reads the same surface as at 18:00, only quieter. All states stay ≥ 4.9:1.
 - **Night hours per device (#2234).** "Night hours" under This device sets "dim from" and "dim until" by whole hour; both ends are household time (the mirrored `yuvomi-timezone`, the device's clock without it), and the hour of one end cannot be picked for the other, so the window is never empty. Stored in `localStorage` as `yuvomi-night-hours` (`"23-5"`, the default 22-6 as no key), for the same reason as wall mode: a wall usually runs on a shared account. One function answers "is it night": `public/night-hours.js`, loaded as a classic script before `theme-init.js` for the first paint and imported by `utils/night-hours.ts` for `isWallNight()` and the screensaver, so the first paint and the router can no longer read different clocks. The dimming strength stays fixed.
