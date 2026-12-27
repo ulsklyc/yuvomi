@@ -542,7 +542,7 @@ test('import-pantry: added_ids erlauben ein exaktes Zuruecknehmen', async () => 
 test('undo-transfer: unbekannte IDs werden uebergangen, leerer Body ist kein Fehler', async () => {
   const empty = await call('POST', '/shopping/items/undo-transfer', {});
   assert.equal(empty.status, 200);
-  assert.deepEqual(empty.body.data, { removed: 0 });
+  assert.deepEqual(empty.body.data, { removed: 0, restored: 0 });
 
   const list = await call('POST', '/shopping', { name: 'Teilweise' });
   const added = await call('POST', `/shopping/${list.body.data.id}/items`, { name: 'Butter' });
