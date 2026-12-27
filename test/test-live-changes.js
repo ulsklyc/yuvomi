@@ -396,6 +396,172 @@ test('the triggers and the row rule name the same readers, for every kind of row
   }
 });
 
+test('every watched table tells the readers of its reading query, before and after the write, and nobody else', async () => {
+  const { readerRowVisible, readerVisibleWhere, rowReader } = await import('../server/authorize/index.ts');
+  const { liveVersions } = await import('../server/services/live-versions.ts');
+  const { calendarSources } = await import('../server/services/calendar-selection.js');
+  const { moneyParams, moneyReader, moneyVisibleSql } = await import('../server/services/reward-money.js');
+  const [owner, helper, other, wall] = ['owner', 'helper', 'other', 'wall'].map((name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('w-${name}', '${name}', 'x')`));
+  run('INSERT INTO display_accounts (user_id, created_by) VALUES (?, 1)', wall);
+  const accounts = [1, owner, helper, other, wall];
+  const request = (/** @type {number} */ user) => /** @type {any} */ ({ authUserId: user, authRole: user === 1 ? 'admin' : 'member', authMethod: user === wall ? 'display' : 'session' });
+  const numbers = (/** @type {string} */ area) => accounts.map((user) => liveVersions(db, /** @type {any} */ ({ authUserId: user })).find((row) => row.area === area)?.version);
+  /** @type {string[]} */
+  const wrong = [];
+  /** @type {Set<string>} */
+  const tables = new Set();
+  const step = (/** @type {string} */ table, /** @type {string} */ area, /** @type {(user: number) => boolean} */ reads, /** @type {string} */ name, /** @type {() => unknown} */ write) => {
+    tables.add(table);
+    const [before, saw] = [numbers(area), accounts.map(reads)];
+    write();
+    const [after, see] = [numbers(area), accounts.map(reads)];
+    const told = accounts.filter((_, i) => after[i] !== before[i]);
+    const expected = accounts.filter((_, i) => saw[i] || see[i]);
+    if (told.join() !== expected.join()) wrong.push(`${table}, ${name}: told ${told}, expected ${expected}`);
+  };
+
+  const feedOf = (/** @type {number} */ shared) => insert(`INSERT INTO ics_subscriptions (name, url, created_by, shared) VALUES ('w', 'https://example.invalid/w${shared}.ics', ${other}, ${shared})`);
+  const feeds = [null, feedOf(0), feedOf(1)];
+  const reads = {
+    tasks: (/** @type {number} */ id) => (/** @type {number} */ user) => {
+      const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+      return !!row && readerRowVisible(db, rowReader(request(user)), 'tasks', row);
+    },
+    calendar: (/** @type {number} */ id) => (/** @type {number} */ user) => {
+      const reader = rowReader(request(user));
+      return !!db.prepare(`SELECT 1 FROM calendar_events e WHERE e.id = @id AND ${readerVisibleWhere(reader, 'events', 'e', '@me')}
+        AND ${readerVisibleWhere(reader, 'ics_subscriptions', 'e', '@me')}`).get({ id, me: user });
+    },
+  };
+  const rowsOf = {
+    tasks: [null, 'all', 'assignees', 'private'].map((parent) => ({ parent })),
+    calendar: feeds.map((feed) => ({ feed })),
+  };
+  for (const visibility of ['all', 'assignees', 'private']) for (const assigned of [[], [helper], [helper, wall]]) {
+    for (const area of /** @type {('tasks' | 'calendar')[]} */ (['tasks', 'calendar'])) for (const origin of /** @type {any[]} */ (rowsOf[area])) {
+      const tasks = area === 'tasks';
+      const [table, link, key] = tasks ? ['tasks', 'task_assignments', 'task_id'] : ['calendar_events', 'event_assignments', 'event_id'];
+      const parent = origin.parent ? insert(`INSERT INTO tasks (title, created_by, visibility) VALUES ('p', ${other}, '${origin.parent}')`) : null;
+      if (parent) run('INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)', parent, helper);
+      const id = tasks
+        ? insert(`INSERT INTO tasks (title, created_by, visibility, parent_task_id) VALUES ('t', ${owner}, '${visibility}', ${parent})`)
+        : insert(`INSERT INTO calendar_events (title, start_datetime, created_by, visibility, external_source, subscription_id) VALUES ('e', '2030-04-03T10:00', ${owner}, '${visibility}', '${origin.feed ? 'ics' : 'local'}', ${origin.feed})`);
+      for (const user of assigned) run(`INSERT INTO ${link} (${key}, user_id) VALUES (?, ?)`, id, user);
+      const name = `${visibility}, assigned ${assigned.length}, ${JSON.stringify(origin)}`;
+      const go = (/** @type {string} */ of, /** @type {string} */ what, /** @type {string} */ sql, /** @type {any[]} */ ...args) => step(of, area, reads[area](id), `${name}: ${what}`, () => run(sql, ...args));
+
+      if (tasks) {
+        go('task_tags', 'added', "INSERT INTO task_tags (task_id, tag, tag_key) VALUES (?, 'A', 'a')", id);
+        go('task_tags', 'changed', "UPDATE task_tags SET tag = 'B' WHERE task_id = ?", id);
+        go('task_tags', 'removed', 'DELETE FROM task_tags WHERE task_id = ?', id);
+        go('task_completions', 'added', "INSERT INTO task_completions (task_id, series_id, user_id, completed_at) VALUES (?, ?, 1, '2030-01-02T10:00:00Z')", id, id);
+        go('task_completions', 'changed', "UPDATE task_completions SET completed_at = '2030-01-03T10:00:00Z' WHERE task_id = ?", id);
+        go('task_completions', 'removed', 'DELETE FROM task_completions WHERE task_id = ?', id);
+      } else {
+        go('calendar_event_exceptions', 'added', "INSERT INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, '2030-05-01')", id);
+        go('calendar_event_exceptions', 'changed', "UPDATE calendar_event_exceptions SET exception_date = '2030-05-02' WHERE event_id = ?", id);
+        go('calendar_event_exceptions', 'removed', 'DELETE FROM calendar_event_exceptions WHERE event_id = ?', id);
+      }
+      go(link, 'added', `INSERT INTO ${link} (${key}, user_id) VALUES (?, ?)`, id, other);
+      go(link, 'handed on', `UPDATE ${link} SET user_id = 1 WHERE ${key} = ? AND user_id = ?`, id, other);
+      go(link, 'removed', `DELETE FROM ${link} WHERE ${key} = ? AND user_id = 1`, id);
+      for (const next of ['private', 'assignees', 'all', visibility]) {
+        if (db.prepare(`SELECT visibility FROM ${table} WHERE id = ?`).get(id).visibility !== next) go(table, `now ${next}`, `UPDATE ${table} SET visibility = ? WHERE id = ?`, next, id);
+      }
+      for (const creator of [other, wall, owner]) go(table, `creator ${creator}`, `UPDATE ${table} SET created_by = ? WHERE id = ?`, creator, id);
+      if (parent) go(table, 'on its own', 'UPDATE tasks SET parent_task_id = NULL WHERE id = ?', id);
+      go(table, 'deleted', `DELETE FROM ${table} WHERE id = ?`, id);
+    }
+  }
+
+  // The catalogue of the calendars names a feed to whoever may see it.
+  for (const shared of [0, 1]) {
+    const feed = /** @type {number} */ (feeds[shared + 1]);
+    const listed = (/** @type {number} */ user) => calendarSources(db, user, { reader: rowReader(request(user)) }).some((source) => source.key === `sub:${feed}`);
+    step('ics_subscriptions', 'calendar', listed, 'renamed', () => run("UPDATE ics_subscriptions SET name = 'x' WHERE id = ?", feed));
+    step('ics_subscriptions', 'calendar', listed, 'shared or taken back', () => run('UPDATE ics_subscriptions SET shared = 1 - shared WHERE id = ?', feed));
+    step('ics_subscriptions', 'calendar', listed, 'deleted', () => run('DELETE FROM ics_subscriptions WHERE id = ?', feed));
+  }
+  const own = insert(`INSERT INTO local_calendars (name, color, created_by) VALUES ('W', '#123456', ${owner})`);
+  const ownListed = (/** @type {number} */ user) => calendarSources(db, user, { reader: rowReader(request(user)) }).some((source) => source.key === `local:${own}`);
+  step('local_calendars', 'calendar', ownListed, 'renamed', () => run("UPDATE local_calendars SET name = 'X' WHERE id = ?", own));
+  step('local_calendars', 'calendar', ownListed, 'deleted', () => run('DELETE FROM local_calendars WHERE id = ?', own));
+
+  // Points are listed for everyone (GET /rewards/ledger); money as moneyVisibleSql() says.
+  for (const unit of ['points', 'money']) for (const user of [helper, wall, 1]) {
+    let entry = 0;
+    const listed = (/** @type {number} */ account) => {
+      const reader = moneyReader(request(account));
+      return !!db.prepare(`SELECT 1 FROM reward_ledger l WHERE l.id = @entry AND (l.unit = 'points' OR ${moneyVisibleSql(reader, 'l.user_id')})`).get({ entry, ...moneyParams(reader) });
+    };
+    step('reward_ledger', 'rewards', listed, `${unit} booked`, () => { entry = insert(`INSERT INTO reward_ledger (user_id, delta, type, unit, currency) VALUES (${user}, 5, 'bonus', '${unit}', ${unit === 'money' ? "'EUR'" : 'NULL'})`); });
+    step('reward_ledger', 'rewards', listed, `${unit} changed`, () => run('UPDATE reward_ledger SET delta = 6 WHERE id = ?', entry));
+    step('reward_ledger', 'rewards', listed, `${unit} handed on`, () => run('UPDATE reward_ledger SET user_id = ? WHERE id = ?', other, entry));
+    step('reward_ledger', 'rewards', listed, `${unit} removed`, () => run('DELETE FROM reward_ledger WHERE id = ?', entry));
+  }
+  assert.deepEqual(wrong.slice(0, 12), [], `${wrong.length} steps`);
+
+  // external_calendars has its own case below.
+  const watched = db.prepare("SELECT DISTINCT tbl_name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_live_%'").all().map((/** @type {any} */ row) => row.tbl_name);
+  assert.deepEqual([...tables, 'external_calendars'].sort(), watched.sort());
+});
+
+test('a synced calendar tells whoever sees an event under it, as the reading queries resolve it', async () => {
+  const { readerRowVisible, rowReader } = await import('../server/authorize/index.ts');
+  const { SOURCE_CALENDAR_JOIN } = await import('../server/services/calendar-events.js');
+  const { liveVersions } = await import('../server/services/live-versions.ts');
+  const [owner, helper, wall] = ['owner', 'helper', 'wall'].map((name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('c-${name}', '${name}', 'x')`));
+  run('INSERT INTO display_accounts (user_id, created_by) VALUES (?, 1)', wall);
+  const readers = [owner, helper, wall];
+  const readerOf = (/** @type {number} */ user) => rowReader({ authUserId: user, authMethod: user === wall ? 'display' : 'session' });
+  const number = (/** @type {number} */ user) => liveVersions(db, /** @type {any} */ ({ authUserId: user })).find((row) => row.area === 'calendar')?.version;
+
+  // The same id at two providers: only the provider tells the calendars apart.
+  const calendar = (/** @type {string} */ source, /** @type {string} */ external) => insert(`INSERT INTO external_calendars (source, external_id, name, color) VALUES ('${source}', '${external}', 'n', '#123456')`);
+  const calendars = [calendar('google', 'r-one'), calendar('google', 'r-two'), calendar('caldav', 'r-one'), calendar('caldav', 'r-two')];
+  const event = insert(`INSERT INTO calendar_events (title, start_datetime, created_by, visibility) VALUES ('e', '2030-04-02T10:00', ${owner}, 'assignees')`);
+  for (const user of [helper, wall]) run('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)', event, user);
+
+  // `src` gives an event its source, `ec` the name and colour it takes over (calendar_ref_id).
+  const shownUnder = db.prepare(`SELECT src.id AS source, e.calendar_ref_id AS taken FROM calendar_events e ${SOURCE_CALENDAR_JOIN} WHERE e.id = ?`);
+  const readersOf = (/** @type {number} */ id) => {
+    const { source, taken } = shownUnder.get(event);
+    if (source !== id && taken !== id) return [];
+    const row = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(event);
+    return readers.filter((user) => readerRowVisible(db, readerOf(user), 'events', row));
+  };
+  /** @type {string[]} */
+  const wrong = [];
+  let rows = 0;
+  const check = (/** @type {string} */ name, /** @type {number} */ id, /** @type {() => unknown} */ write) => {
+    const [before, saw] = [readers.map(number), readersOf(id)];
+    write();
+    const [after, see] = [readers.map(number), readersOf(id)];
+    const told = readers.filter((_, i) => after[i] !== before[i]);
+    const expected = readers.filter((user) => saw.includes(user) || see.includes(user));
+    if (told.join() !== expected.join()) wrong.push(`${name}: told ${told}, expected ${expected}`);
+    rows += 1;
+  };
+  for (const source of ['local', 'google', 'caldav']) for (const ref of [null, calendars[1], calendars[2]])
+    for (const move of [null, 'r-one', 'r-gone']) for (const google of [null, 'r-one', 'r-two']) for (const caldav of [null, 'r-one', 'r-two']) {
+      run(`UPDATE calendar_events SET external_source = ?, calendar_ref_id = ?, outbound_move_to = ?, target_google_calendar_id = ?, target_caldav_calendar_url = ? WHERE id = ?`,
+        source, ref, move, google, caldav, event);
+      const state = `${source} ref ${ref && calendars.indexOf(ref)} move ${move} google ${google} caldav ${caldav}`;
+      for (const [i, id] of calendars.entries()) {
+        check(`${state}, renamed ${i}`, id, () => run("UPDATE external_calendars SET name = name || '.' WHERE id = ?", id));
+      }
+      const [first] = calendars;
+      check(`${state}, other id`, first, () => run("UPDATE external_calendars SET external_id = 'r-other' WHERE id = ?", first));
+      check(`${state}, own id again`, first, () => run("UPDATE external_calendars SET external_id = 'r-one' WHERE id = ?", first));
+      if (ref !== null || move !== null || google !== 'r-one') continue;
+      // Gone and back: the same id, so that both readings ask about the same calendar.
+      check(`${state}, removed`, first, () => run('DELETE FROM external_calendars WHERE id = ?', first));
+      check(`${state}, connected`, first, () => run("INSERT INTO external_calendars (id, source, external_id, name) VALUES (?, 'google', 'r-one', 'n')", first));
+    }
+  assert.deepEqual(wrong.slice(0, 12), [], `${wrong.length} of ${rows}`);
+  assert.equal(rows, 3 * 81 * 6 + 3 * 3 * 2);
+});
+
 // --------------------------------------------------------------------------
 // The receipt of an own write
 // --------------------------------------------------------------------------
@@ -521,5 +687,13 @@ test('whatever the order of the writes in a transaction, only the readers before
       const [after, see] = [numbers(), seenBy(kind, table, [id, ...sub])];
       assert.deepEqual(after.map((n, i) => n !== before[i]), saw.map((was, i) => was || see[i]), `${kind}, ${from} to ${to}, ${first} first`);
     }
+    // Named first and taken off again: nobody outside may read it at either end.
+    const id = insert(`INSERT INTO ${table} (title, created_by, visibility${columns}) VALUES ('x', ${owner}, 'assignees'${values})`);
+    const before = numbers();
+    withTx(db, () => {
+      run(`INSERT INTO ${link} (${key}, user_id) VALUES (?, ?)`, id, carol);
+      run(`UPDATE ${table} SET visibility = 'private' WHERE id = ?`, id);
+    });
+    assert.deepEqual(numbers().map((n, i) => n !== before[i]), [true, false, false], `${kind}, named and closed in one step`);
   }
 });

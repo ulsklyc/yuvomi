@@ -59,11 +59,23 @@ export default {
     /** Points are listed for everyone; allowance money is between its owner and the admins, never on a display. */
     const ofLedger = (row: Row) => `(${row}.unit <> 'money' OR ((u.id = ${row}.user_id OR u.role = 'admin') AND ${person}))`;
     const ofFeed = (row: Row) => `(${row}.shared = 1 OR (u.id = ${row}.created_by AND ${person}))`;
-    /** Whoever sees an event shown under this synced calendar (SOURCE_CALENDAR_JOIN). A noted event is counted anyway. */
-    const ofSyncedCalendar = (row: Row) => `EXISTS (SELECT 1 FROM calendar_events e
-      WHERE (e.calendar_ref_id = ${row}.id
-        OR ${row}.external_id IN (e.outbound_move_to, e.target_google_calendar_id, e.target_caldav_calendar_url))
-        AND NOT ${touched('calendar', 'e.id')} AND ${event('e')})`;
+    /**
+     * Whoever sees an event that this synced calendar is the source of, or that takes its
+     * name and colour (calendar_ref_id). The source as in SOURCE_CALENDAR_JOIN
+     * (services/calendar-events.js): the first that exists of the pending move, the
+     * reference, the Google target, the CalDAV target. A noted event is counted anyway.
+     */
+    const exists = (source: string, id: string) => `EXISTS (SELECT 1 FROM external_calendars c WHERE c.source = ${source} AND c.external_id = ${id})`;
+    const ofSyncedCalendar = (row: Row) => {
+      const is = (source: string, id: string) => `(${row}.source = ${source} AND ${row}.external_id = ${id})`;
+      return `EXISTS (SELECT 1 FROM calendar_events e
+        WHERE (e.calendar_ref_id = ${row}.id
+          OR ${is('e.external_source', 'e.outbound_move_to')}
+          OR (e.calendar_ref_id IS NULL AND NOT ${exists('e.external_source', 'e.outbound_move_to')}
+            AND (${is("'google'", 'e.target_google_calendar_id')}
+              OR (${is("'caldav'", 'e.target_caldav_calendar_url')} AND NOT ${exists("'google'", 'e.target_google_calendar_id')}))))
+          AND NOT ${touched('calendar', 'e.id')} AND ${event('e')})`;
+    };
 
     type Watch = { columns: string } & (
       // A row whose readers stand in the row itself: counted at once.
