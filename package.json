@@ -438,7 +438,7 @@
     "test:auth-pages-ui": "node --loader ./test/test-browser-loader.mjs --test test/test-auth-pages-ui.js",
     "test:login-pair-link": "node --loader ./test/test-browser-loader.mjs --test test/test-login-pair-link.js",
     "test:hidden-cascade": "node --loader ./test/test-browser-loader.mjs --test test/test-hidden-cascade.js test/test-recipes-fab-dock.js",
-    "test:old-browser-fallbacks": "node --test test/test-old-browser-fallbacks.js",
+    "test:old-browser-fallbacks": "node --loader ./test/test-browser-loader.mjs --test test/test-old-browser-fallbacks.js",
     "test:browser-floor-page": "node --test test/test-browser-floor-page.js",
     "test:layer-boundary": "node --test test/test-layer-boundary.js",
     "test:region-presets": "node --test test/test-region-presets.js",
