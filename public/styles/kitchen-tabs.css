@@ -136,7 +136,7 @@
  *
  * Klebt mit `position: sticky; inset-inline-end: 0` am Ende der scrollbaren
  * Leiste: Tabs können links hinter ihr durchscrollen, die Zone bleibt immer
- * sichtbar. Hintergrund deckt die durchlaufenden Tabs ab; ein schmaler
+ * sichtbar. Liegen Tabs hinter ihr, deckt ihr Hintergrund sie ab; ein schmaler
  * Farbverlauf links davon gibt einen weichen Übergang.
  *
  * Auf dem Desktop (≥ 640 px) ist die Zone ausgeblendet - dort steht die Suche
@@ -210,6 +210,15 @@
     padding-inline-end: var(--page-inline-pad);
     margin-inline-end: calc(-1 * var(--page-inline-pad));
   }
+
+  /* OHNE TABS HINTER IHR DECKT SIE NICHTS AB (#3848). Verborgene Tabs meldet
+   * `has-fade-end` an der Leiste (wireScrollFade). Passt alles oder ist das Ende
+   * erreicht, laege der Grund sonst auf dem letzten Tab und seinem Zaehler. */
+  .kitchen-tabs-bar:not(.has-fade-end) .kitchen-tabs-bar__trailing:not(:empty) {
+    background-color: transparent;
+    box-shadow: none;
+  }
+
   .kitchen-tabs-bar__trailing .btn--icon {
     position: relative;
   }

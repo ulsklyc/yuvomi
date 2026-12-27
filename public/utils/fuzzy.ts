@@ -77,3 +77,47 @@ export function fuzzyScore(query: string, text: string | null | undefined): numb
 
   return best > -Infinity ? Math.max(1, best) : 0;
 }
+
+/**
+ * Is `text` a CLOSE match of `query`, or are the characters only scattered over
+ * it? `fuzzyScore()` answers for any distance: "reis" is in "Kartoffelpüree
+ * Instant" in that order.
+ *
+ * Close means: within one word ("mlch" in "Hafermilch"), or as an abbreviation
+ * that begins at the start of a word and enters each further word at its start
+ * ("bntm" for "Bunte Tomaten"); and within the words no more characters are
+ * left out than were typed.
+ *
+ * @param query - what the user typed
+ * @param text - candidate name
+ */
+export function isCloseMatch(query: string, text: string | null | undefined): boolean {
+  const q = normalize(query);
+  const t = normalize(text);
+  if (!q || q.length > t.length) return false;
+  const wordAt = [...t.matchAll(/[\p{L}\p{N}\p{M}]+/gu)];
+  const starts = new Set(wordAt.map((word) => word.index));
+  const inWord = new Set(wordAt.flatMap((word) => word[0].split('').map((_, i) => word.index + i)));
+
+  // The fewest characters left out for a match ending at j, once for a match
+  // that begins anywhere (one word only) and once for one from a word start.
+  const fewest = (anywhere: boolean): number => {
+    let row = t.split('').map((char, j) => (char === q[0] && (anywhere || starts.has(j)) ? 0 : Infinity));
+    for (let i = 1; i < q.length; i++) {
+      const next = new Array<number>(t.length).fill(Infinity);
+      let sameWord = Infinity; // best `row[k] - k - 1` with no gap between words after k
+      let earlier = Infinity; // best row[k] of any k before j
+      for (let j = 1; j < t.length; j++) {
+        // A character that is not in a word ends the run, unless it is the match itself.
+        if (j >= 2 && !inWord.has(j - 1)) sameWord = Infinity;
+        sameWord = Math.min(sameWord, row[j - 1] - j);
+        earlier = Math.min(earlier, row[j - 1]);
+        if (t[j] !== q[i]) continue;
+        next[j] = Math.min(sameWord + j, !anywhere && starts.has(j) ? earlier : Infinity);
+      }
+      row = next;
+    }
+    return Math.min(...row);
+  };
+  return Math.min(fewest(true), fewest(false)) <= q.length;
+}

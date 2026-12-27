@@ -811,33 +811,52 @@ test('the fuzzy fallback reads names only, and no filter switches it on', () => 
   assert.deepEqual(__test.visibleItems().map((i) => i.id), [7]);
 });
 
+test('#3842: characters scattered over a name are no match, a close one is', () => {
+  groupedPantry();
+  const listed = (/** @type {string} */ name, /** @type {string} */ query) => {
+    __test.state.items = [batch(6, 14, { name })];
+    __test.state.products = [];
+    __test.state.query = query;
+    return __test.visibleItems().length === 1;
+  };
+  for (const [name, query] of [
+    ['Kartoffelpüree Instant', 'reis'], // r, e in one word, i, s in the next
+    ['Bananentoast mit Marmelade', 'bntm'], // more left out than typed
+    ['Sonnenblumenkerne', 'ske'],
+  ]) assert.equal(listed(name, query), false, `${query} / ${name}`);
+  for (const [name, query] of [
+    ['Milch', 'mlch'], ['Hafermilch', 'mlch'], ['Zahnpasta', 'zhnpst'], ['Paprika-Essig sauer', 'papka'],
+    ['Spaghetti', 'spgtt'], ['Bunte Tomaten', 'bntm'], ['Olivenöl nativ', 'olvöl'], ['Crème fraîche', 'crm frch'],
+  ]) assert.equal(listed(name, query), true, `${query} / ${name}`);
+});
+
 test('fuzzy matches: the closest name leads its section, sections and urgency keep their order', () => {
   groupedPantry();
   __test.state.items.push(
     batch(6, 14, { name: 'Bunte Tomaten', expires_on: '2026-10-01' }),
     batch(7, 15, { name: 'Zuckerbntm', expires_on: '2026-10-05' }),
-    batch(8, 16, { name: 'Bananentoast mit Marmelade', category: 'Haushalt', expires_on: '2026-10-03' }),
+    batch(8, 16, { name: 'Bento Mix', category: 'Haushalt', expires_on: '2026-10-03' }),
   );
   __test.state.query = 'bntm';
   // "Zuckerbntm" holds it as typed: the others stay out.
   assert.deepEqual(__test.visibleItems().map((i) => i.id), [7]);
-  __test.state.items = __test.state.items.map((i) => (i.id === 7 ? { ...i, name: 'Zuckerbnt m' } : i));
+  __test.state.items = __test.state.items.map((i) => (i.id === 7 ? { ...i, name: 'Zuckerbntxm' } : i));
   const sections = __test.productSections(__test.visibleItems());
   assert.deepEqual(sections.map((s) => s.key), ['Haushalt', 'Sonstiges'], 'the order of the categories, not of the scores');
-  assert.deepEqual(sections[1].products.map((p) => p.name), ['Zuckerbnt m', 'Bunte Tomaten'], 'the longer run first, against the alphabet');
+  assert.deepEqual(sections[1].products.map((p) => p.name), ['Zuckerbntxm', 'Bunte Tomaten'], 'the longer run first, against the alphabet');
   __test.state.filter = 'expired';
   assert.deepEqual(__test.flatItems(__test.visibleItems()).map((i) => i.id), [6, 8, 7], 'expired: by date, whatever the score');
 
   __test.state.filter = 'low';
   __test.state.items = [
     batch(20, 20, { name: 'Bunte Tomaten', quantity: 1, min_quantity: 10 }),
-    batch(21, 21, { name: 'Zuckerbnt m', quantity: 9, min_quantity: 10 }),
+    batch(21, 21, { name: 'Zuckerbntxm', quantity: 9, min_quantity: 10 }),
   ];
   __test.state.products = [
     { id: 20, name: 'Bunte Tomaten', unit: 'pcs', category: 'Sonstiges', batch_count: 1, min_quantity: 10 },
-    { id: 21, name: 'Zuckerbnt m', unit: 'pcs', category: 'Sonstiges', batch_count: 1, min_quantity: 10 },
+    { id: 21, name: 'Zuckerbntxm', unit: 'pcs', category: 'Sonstiges', batch_count: 1, min_quantity: 10 },
   ];
-  assert.deepEqual(__test.lowProducts().map((p) => p.name), ['Bunte Tomaten', 'Zuckerbnt m'], 'low: the emptier one first');
+  assert.deepEqual(__test.lowProducts().map((p) => p.name), ['Bunte Tomaten', 'Zuckerbntxm'], 'low: the emptier one first');
 });
 
 test('#1448: ein Produkt mit EINER Charge ist die heutige Zeile, mit ihrem Ort in der Meta-Zeile', () => {

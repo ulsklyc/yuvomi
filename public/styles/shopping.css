@@ -323,17 +323,9 @@
   }
 }
 
-/* Kein Knopf im Leerzustand der Liste, solange das Eingabefeld selbst sichtbar
- * ist: auf Zeigergeräten steht das Feld offen, und ein Knopf, der nur dorthin
- * führt, ist eine dritte Tür in denselben Raum (Critique 2026-07-30). Der
- * Leerzustand bietet auch selbst keinen an (R23 D14, views/list.ts). */
 @media (hover: hover) {
-  #items-list > .empty-state > .empty-state__cta {
-    display: none;
-  }
-
-  /* Und aus demselben Grund der SCHWEBENDE FAB: am Zeigergeraet unter 1024px,
-   * wo er nicht in den Kopf andockt, waere er neben dem `+` der Eingabezeile der
+  /* Kein SCHWEBENDER FAB neben der offenen Eingabezeile: am Zeigergeraet unter 1024px,
+   * wo er nicht in den Kopf andockt, waere er neben ihrem „Hinzufügen" der
    * zweite Weg fuer dieselbe Handlung. Den angedockten Knopf trifft die Regel
    * nicht, er liegt nicht in `#fab-layer` (shell/router/fab-dock.ts).
    *

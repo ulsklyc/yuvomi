@@ -117,6 +117,11 @@
  * Der Vorrat war hier der Ausreißer -
  * 14px/text-transform:none gegen 12px/uppercase in den beiden Geschwistertabs. */
 
+/* Der Satz ueber den Treffern, wenn nichts genau passt (#3842). */
+.pantry-similar {
+  margin-block-end: var(--space-3);
+}
+
 /* Lange Listen rechnen nur, was in Sicht ist (Critique R21 S8; dieselbe Regel
  * wie die Agenda in calendar.css): ab dem zweiten Lagerort ueberspringt der
  * Browser Gruppen ausser Sicht, `auto` merkt sich ihre echte Hoehe, und
