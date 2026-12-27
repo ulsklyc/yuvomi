@@ -90,11 +90,49 @@ function stripInlineMarkdown(segment: string): string {
     .trim();
 }
 
+/** Deepest list level; an item indented further stays on it (#3794). */
+const MAX_LIST_LEVELS = 4;
+
+/** An open list. `col` is the indent of its items in columns. */
+type ListLevel = { kind: 'ul' | 'ol' | 'check'; col: number };
+
+const LIST_OPEN = {
+  ul:    '<ul class="note-md-ul">',
+  ol:    '<ol class="note-md-ol">',
+  check: '<ul class="note-md-ul note-md-checklist">',
+};
+
+/** Width of a line's indent in columns: a tab reaches the next multiple of four. */
+function indentColumns(line: string): number {
+  let col = 0;
+  for (const ch of line) {
+    if (ch === ' ') col += 1;
+    else if (ch === '\t') col += 4 - (col % 4);
+    else break;
+  }
+  return col;
+}
+
+/** Does this line close a fence of `length` backticks? */
+function closesFence(line: string, length: number): boolean {
+  const run = line.trim();
+  return run.length >= length && /^`+$/.test(run);
+}
+
+/** Takes up to `max` characters of indent off a line: what the fence itself was indented by. */
+function dropIndent(line: string, max: number): string {
+  let at = 0;
+  while (at < max && (line[at] === ' ' || line[at] === '\t')) at += 1;
+  return line.slice(at);
+}
+
 /**
  * Rendert die Markdown-Teilmenge des Notiz-Editors zu sicherem HTML — in
  * voller Parität mit der Editor-Toolbar: Überschriften (#–###), ungeordnete
  * und geordnete Listen, Checklisten (- [ ] / - [x]), Zitate (>), Trennlinien
  * (---), Inline-Code, Links sowie **fett** / *kursiv* / ~~strike~~ / <u>.
+ * Beyond the toolbar (#3794): lists nested up to four levels and code blocks
+ * between ``` lines.
  *
  * Alle Nutzertexte werden über esc()/inlineMarkdown() escaped; nur statische,
  * vertrauenswürdige Block-Tags werden eingeführt. Rückgabe ist für
@@ -133,18 +171,54 @@ export function renderMarkdownLight(text: string | null | undefined, options: Ma
 
   const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
   const html: string[] = [];
-  let list: { tag: 'ul' | 'ol'; checklist?: boolean } | null = null;
+  // The open lists, outermost first. The last <li> of each is still open, so
+  // that a deeper list lands inside the item it belongs to.
+  const levels: ListLevel[] = [];
   let para: string[] = [];
 
   const flushPara = () => {
     if (para.length) { html.push(`<p class="note-md-p">${para.join('<br>')}</p>`); para = []; }
   };
+  const closeLevel = () => {
+    html.push(levels.pop()!.kind === 'ol' ? '</li></ol>' : '</li></ul>');
+  };
   const closeList = () => {
-    if (list) { html.push(`</${list.tag}>`); list = null; }
+    while (levels.length) closeLevel();
+  };
+  /**
+   * Opens the <li> of a list line on the level its indent asks for. Two columns
+   * more than the item above are one level deeper; less is the same level, so a
+   * stray space does not nest.
+   */
+  const openItem = (line: string, kind: ListLevel['kind'], open: string) => {
+    flushPara();
+    let col = indentColumns(line);
+    while (levels.length > 1 && col < levels[levels.length - 2].col + 2) closeLevel();
+    const level = levels.at(-1);
+    if (level && (col < level.col + 2 || levels.length === MAX_LIST_LEVELS)) {
+      col = level.col = Math.min(level.col, col);
+      if (level.kind === kind) { html.push('</li>', open); return; }
+      closeLevel();
+    }
+    levels.push({ kind, col });
+    html.push(LIST_OPEN[kind], open);
   };
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
+    // Fenced code block: read first, nothing inside it is markdown. The language
+    // behind the opening fence is dropped; without a closing one the block runs
+    // to the end of the text.
+    const fence = line.match(/^([ \t]*)(`{3,})[^`]*$/);
+    if (fence) {
+      flushPara(); closeList();
+      const code: string[] = [];
+      while (++index < lines.length && !closesFence(lines[index], fence[2].length)) {
+        code.push(dropIndent(lines[index], fence[1].length));
+      }
+      html.push(`<pre class="note-md-pre"><code>${esc(code.join('\n'))}</code></pre>`);
+      continue;
+    }
     // Trennlinie
     if (/^ {0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
       flushPara(); closeList(); html.push('<hr class="note-md-hr">'); continue;
@@ -166,10 +240,6 @@ export function renderMarkdownLight(text: string | null | undefined, options: Ma
     // Checklisten-Eintrag — dieselbe Regel, nach der die Route zurückschreibt
     const item = matchChecklistLine(line);
     if (item) {
-      flushPara();
-      if (!list || list.tag !== 'ul' || !list.checklist) {
-        closeList(); html.push('<ul class="note-md-ul note-md-checklist">'); list = { tag: 'ul', checklist: true };
-      }
       // Das Kästchen trägt seinen Namen selbst statt den Eintragstext zu
       // umschließen: der darf einen Link enthalten, und ein <a> in einem
       // <button> ist kein gültiges HTML. Die Trefferfläche wächst deshalb per
@@ -184,29 +254,15 @@ export function renderMarkdownLight(text: string | null | undefined, options: Ma
         : stateLabels
           ? `<span class="note-md-box" role="img" aria-label="${esc(zustandsLabel)}"></span>`
           : '<span class="note-md-box" aria-hidden="true"></span>';
-      html.push(`<li class="note-md-check${item.checked ? ' is-checked' : ''}">${box}<span>${inlineMarkdown(item.text)}</span></li>`);
+      openItem(line, 'check', `<li class="note-md-check${item.checked ? ' is-checked' : ''}">${box}<span>${inlineMarkdown(item.text)}</span>`);
       continue;
     }
     // Ungeordnete Liste
-    m = line.match(/^ {0,3}[-*+]\s+(.*)$/);
-    if (m) {
-      flushPara();
-      if (!list || list.tag !== 'ul' || list.checklist) {
-        closeList(); html.push('<ul class="note-md-ul">'); list = { tag: 'ul', checklist: false };
-      }
-      html.push(`<li>${inlineMarkdown(m[1])}</li>`);
-      continue;
-    }
+    m = line.match(/^[ \t]*[-*+]\s+(.*)$/);
+    if (m) { openItem(line, 'ul', `<li>${inlineMarkdown(m[1])}`); continue; }
     // Geordnete Liste
-    m = line.match(/^ {0,3}\d+[.)]\s+(.*)$/);
-    if (m) {
-      flushPara();
-      if (!list || list.tag !== 'ol') {
-        closeList(); html.push('<ol class="note-md-ol">'); list = { tag: 'ol' };
-      }
-      html.push(`<li>${inlineMarkdown(m[1])}</li>`);
-      continue;
-    }
+    m = line.match(/^[ \t]*\d+[.)]\s+(.*)$/);
+    if (m) { openItem(line, 'ol', `<li>${inlineMarkdown(m[1])}`); continue; }
     // Leerzeile → Absatz-Grenze
     if (line.trim() === '') { flushPara(); closeList(); continue; }
     // Fließtext

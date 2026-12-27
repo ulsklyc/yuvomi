@@ -65,6 +65,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **Lists in notes can be nested, and code has a block of its own** (#3794). Indent a bulleted,
+  numbered or checklist item by two spaces, four spaces or a tab and it stands under the item above,
+  up to four levels; anything deeper stays on the fourth. A nested box ticks its own line and leaves
+  the items around it alone. Text between two lines of ``` is shown letter for letter. Task notes and
+  the overview show the same. Only the display changes, your notes stay as you typed them.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
