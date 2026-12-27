@@ -775,6 +775,34 @@ test('Abhaken quittiert der Tipp selbst, am Haken der Zeile; die Zeilen-Auffrisc
   });
 });
 
+test('Ladefehler der Liste: „Erneut versuchen" ist auf jedem Geraet zu sehen und laedt neu; die leere Liste bietet keinen Knopf', async () => {
+  // Der Leerzustand kommt aus layout/states-and-grid.css, die Abweichungen aus shopping.css.
+  const zustand = stylesheet('../public/styles/shopping.css', `${blatt('layout/states-and-grid.css')}\n${blatt('shopping.css')}`);
+  let kaputt = true;
+  const items = () => {
+    if (kaputt) throw Object.assign(new Error('HTTP 500'), { status: 500 });
+    return { data: [], list: listRow(), categories: [], version: 1 };
+  };
+  await withShopping({ answers: { '/shopping/1/items': items } }, async (page) => {
+    const liste = () => /** @type {FakeEl} */ (page.container.querySelector('#items-list'));
+    const fehler = liste().querySelector('.empty-state[role="alert"]');
+    assert.ok(fehler, 'Vorbedingung: der Ladefehler steht in der Liste');
+    const knoepfe = [...fehler.querySelectorAll('button')];
+    assert.equal(knoepfe.length, 1, 'der Fehler bietet genau einen Weg');
+    assert.ok(zustand.value(knoepfe[0], 'margin-top', { env: DESKTOP }), 'Vorbedingung: die Blaetter erreichen den Knopf');
+    for (const [name, env] of /** @type {const} */ ([['Touch', PHONE], ['Zeiger', DESKTOP], ['Zeiger, schmal', at(DESKTOP, { width: 800 })]])) {
+      for (const el of [knoepfe[0], fehler, liste()]) {
+        assert.notEqual(zustand.value(el, 'display', { env }), 'none', `${name}: „Erneut versuchen" ist zu sehen (.${el.className})`);
+      }
+    }
+
+    kaputt = false;
+    knoepfe[0].click();
+    await until(() => !liste().querySelector('[role="alert"]') && liste().querySelector('.empty-state'), 'die leere Liste steht nach dem Neuladen');
+    assert.equal(liste().querySelector('button'), null, 'die Schnelleingabe und der FAB genuegen (R23 D14)');
+  });
+});
+
 test('Schnellfeld: Name, Menge und Kategorie fallen nirgends unter 16px (sonst zoomt iOS beim Fokus)', async () => {
   await withShopping({ items: [BROT] }, (page) => {
     for (const sel of ['#item-name-input', '#item-qty-input', '#item-cat-select']) {

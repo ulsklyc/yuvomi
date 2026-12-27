@@ -4994,10 +4994,6 @@ test('der Einkaufs-Kopf trägt mobil keine unbeschrifteten Aktionen', () => {
     'auf Zeigergeräten klappt der FAB nichts auf und darf keinen Zustand behaupten');
   assert.match(page, /e\.key !== 'Escape'/, 'Esc muss das Quick-Add wieder schließen');
 
-  // Der dritte Add-Weg entfällt, wo das Eingabefeld selbst sichtbar ist.
-  assert.match(css, /@media \(hover: hover\)[\s\S]{0,400}\.empty-state__cta\s*\{\s*display:\s*none/,
-    'auf Zeigergeräten ist der Leerzustands-CTA eine dritte Tür in denselben Raum');
-
   // `common.moreActions` stand hier, solange der Einkauf ihn nutzte; sein
   // Trigger führt jetzt shopping.listActionsLabel (er muss die Liste nennen).
   // Den geteilten Key prüft weiterhin, wer ihn benutzt - aktuell recipes.js.
