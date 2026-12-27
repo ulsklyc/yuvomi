@@ -189,15 +189,16 @@ export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDang
 
 /**
  * "Diese Serie endet am ..." (#1742), aus der ersten Buchung wie aus jedem
- * Vorkommen. Vorbelegt mit dem gespeicherten Ende, sonst mit dem Tag der
- * Buchung; ein geleertes Feld hebt das Ende auf. Nur `end_date` geht raus, der
+ * Vorkommen. Vorbelegt mit dem gespeicherten Ende, sonst mit dem Tag, fuer den
+ * die Buchung steht (`due_date`: danach schneidet der Server); ein geleertes Feld hebt das Ende auf. Nur `end_date` geht raus, der
  * Server laesst dann die Werte jeder bleibenden Buchung, wie sie sind.
  */
 export function openSeriesEndModal(entry: BudgetEntry): void {
+  if (readOnly()) return;
   const body = html`
     <div class="form-group">
       <label class="form-label" for="bm-end-date">${t('budget.seriesEndDateLabel')}</label>
-      <yuvomi-datepicker type="date" id="bm-end-date" value="${entry.series_end_date || entry.date}"></yuvomi-datepicker>
+      <yuvomi-datepicker type="date" id="bm-end-date" value="${entry.series_end_date || entry.due_date || entry.date}"></yuvomi-datepicker>
       <p class="form-hint">${t('budget.recurringEndHint')}</p>
     </div>
     <div class="modal-panel__footer modal-panel__footer--plain">

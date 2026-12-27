@@ -62,6 +62,14 @@ test('#1742: aus einem Vorkommen heraus geht nur das Ende an die Serie, vorbeleg
   });
 });
 
+test('#1742: eine vorverlegte Buchung ist mit ihrem Faelligkeitstag vorbelegt, sonst loescht der Server sie beim Speichern', async () => {
+  // Der Server schneidet nach due_date (applySeriesEnd); mit dem 3. fiele die Buchung weg, die am 5. faellig ist.
+  await withBudget({ entries: [{ ...VORKOMMEN, date: '2026-10-03', due_date: '2026-10-05' }, ANKER], accounts: KONTEN, write: ENDED }, async (page) => {
+    const panel = await openSeriesEnd(page, 51);
+    assert.equal(field(panel).getAttribute('value'), '2026-10-05');
+  });
+});
+
 test('#1742: ein gespeichertes Ende ist vorbelegt, ein geleertes Feld hebt es auf', async () => {
   await withBudget({ entries: [{ ...VORKOMMEN, series_end_date: '2027-12-31' }, ANKER], accounts: KONTEN, write: ENDED }, async (page) => {
     const panel = await openSeriesEnd(page, 51);
