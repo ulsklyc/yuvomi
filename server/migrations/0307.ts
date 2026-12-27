@@ -1,5 +1,5 @@
 export default {
-  version: 306,
+  version: 307,
   description: 'shopping: household-wide usual ingredient names kept off lists by default (#3792)',
   up: `
     -- Household-wide mark on the normalised ingredient name (#3792, part 2).
