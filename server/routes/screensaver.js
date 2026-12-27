@@ -39,6 +39,39 @@ function immichUrl(baseUrl, path) {
   return `${baseUrl.replace(/\/api$/i, '')}/api${path}`;
 }
 
+// #2968: /search/random only ever returns assets OWNED by the API key's own
+// user, even with albumIds set (immich-app/immich#30585) - a shared family
+// album where everyone adds their own photos then only shows the owner's.
+// GET /albums/:id returns every participant's assets, the way Immich's own
+// UI renders the album, so the album path below randomizes from that answer
+// instead. The key needs the album.read scope for it, not just asset.read.
+/** @param {unknown[]} array @returns {unknown[]} */
+function shuffled(array) {
+  const copy = array.slice();
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * GET /albums/:id, the response as immichFetch() gives it - the caller decides what a bad status means.
+ * @param {ReturnType<typeof config>} cfg
+ */
+function fetchAlbum(cfg) {
+  return immichFetch(immichUrl(cfg.baseUrl, `/albums/${cfg.albumId}`), { headers: { 'x-api-key': cfg.apiKey } });
+}
+
+/**
+ * The IMAGE assets of an already-fetched, ok album response.
+ * @param {Awaited<ReturnType<typeof immichFetch>>} response
+ */
+function albumImages(response) {
+  const album = response.json();
+  return (Array.isArray(album?.assets) ? album.assets : []).filter((/** @type {any} */ asset) => asset?.type === 'IMAGE');
+}
+
 // Immich usually runs next to Yuvomi, so the home network is open by default.
 const ENV_ALLOW_PRIVATE_NETWORK = 'IMMICH_ALLOW_PRIVATE_NETWORK';
 
@@ -145,11 +178,15 @@ router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
     return res.status(400).json({ error: 'Immich is not configured.', code: 400, reason: 'immich_not_configured' });
   }
   try {
-    const response = await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
-      body: JSON.stringify({ size: 1, type: 'IMAGE', ...(cfg.albumId ? { albumIds: [cfg.albumId] } : {}) }),
-    });
+    // #2968: the album path is validated the way /photos reads it, not via
+    // /search/random, which answers for an album it cannot really read too.
+    const response = cfg.albumId
+      ? await fetchAlbum(cfg)
+      : await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
+        body: JSON.stringify({ size: 1, type: 'IMAGE' }),
+      });
     if (response.status === 401 || response.status === 403) {
       return res.status(502).json({ error: 'Immich refused the API key.', code: 502, reason: 'immich_api_key_rejected' });
     }
@@ -161,8 +198,14 @@ router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
         params: { status: response.status },
       });
     }
-    const assets = response.json();
-    res.json({ data: { ok: true, photoCount: Array.isArray(assets) ? assets.length : 0 } });
+    let photoCount;
+    if (cfg.albumId) {
+      photoCount = albumImages(response).length;
+    } else {
+      const assets = response.json();
+      photoCount = Array.isArray(assets) ? assets.length : 0;
+    }
+    res.json({ data: { ok: true, photoCount } });
   } catch (error) {
     log.warn('Immich connection test failed:', error.message);
     res.status(502).json({ error: 'Could not connect to Immich.', code: 502, reason: 'immich_unreachable' });
@@ -174,15 +217,20 @@ router.get('/photos', validateRequest(), async (_req, res) => {
   if (!cfg.enabled) return res.json({ data: { enabled: false, photos: [] } });
 
   try {
-    const body = { size: 30, type: 'IMAGE' };
-    if (cfg.albumId) body.albumIds = [cfg.albumId];
-    const response = await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`Immich returned ${response.status}`);
-    const assets = response.json();
+    let assets;
+    if (cfg.albumId) {
+      const response = await fetchAlbum(cfg);
+      if (!response.ok) throw new Error(`Immich returned ${response.status}`);
+      assets = shuffled(albumImages(response)).slice(0, 30);
+    } else {
+      const response = await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
+        body: JSON.stringify({ size: 30, type: 'IMAGE' }),
+      });
+      if (!response.ok) throw new Error(`Immich returned ${response.status}`);
+      assets = response.json();
+    }
     const photos = (Array.isArray(assets) ? assets : [])
       .filter((asset) => UUID_RE.test(asset?.id))
       .map((asset) => ({

@@ -13,7 +13,10 @@ later idle period.
 Create an Immich API key with these permissions:
 
 - `asset.read`, to select random image assets;
-- `asset.view`, to retrieve preview-sized thumbnails.
+- `asset.view`, to retrieve preview-sized thumbnails;
+- `album.read`, if you set an album below - the whole album's photos are read through this
+  permission, not `asset.read` (Immich's own random-asset search only ever returns assets owned by
+  the key's own user, even restricted to an album, so a shared album needs the album itself).
 
 The Immich server must be reachable from the Yuvomi server or container. A URL that works only in
 your browser is not sufficient. For two containers on the same Docker network, this may be an

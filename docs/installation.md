@@ -820,12 +820,15 @@ photos after five minutes without activity; each device can choose its own delay
 Account → This
 device**. The administration page can test the connection and
 open an immediate preview. An optional album UUID limits the selection; otherwise Yuvomi uses the
-whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions.
+whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions; add
+`album.read` as well if you set an album, which is read through the album itself (Immich's random
+search only returns assets owned by the key's own user, so a shared album needs the album, not a
+restricted search).
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
 | `IMMICH_URL` | Immich server root or URL ending in `/api` | — | No |
-| `IMMICH_API_KEY` | Immich API key with asset read/view permissions | — | No |
+| `IMMICH_API_KEY` | Immich API key with asset read/view permissions (also album read, if an album is set) | — | No |
 | `IMMICH_SCREENSAVER_ALBUM_ID` | Optional album UUID used as the photo source | Entire accessible library | No |
 | `IMMICH_ALLOW_PRIVATE_NETWORK` | Allow a private/local network address for the Immich server entered in Settings; `false` allows public addresses only (`true`/`false`). An address in `IMMICH_URL` is always allowed | `true` | No |
 

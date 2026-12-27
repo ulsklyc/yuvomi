@@ -291,3 +291,83 @@ test('der Wechsel von http auf https desselben Servers bleibt erlaubt', () => {
   assert.equal(may('http://photos.example:2283/api', 'https://photos.example/api'), false, 'ein anderer Port ist ein anderer Dienst');
   assert.equal(may('https://photos.example/api', 'http://photos.example/api'), false);
 });
+
+// ── Shared album: every participant's photos, not just the key owner's (#2968) ──
+
+const ALBUM_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const IMAGE_A = 'aaaaaaaa-1111-4111-8111-111111111111';
+const IMAGE_B = 'bbbbbbbb-2222-4222-8222-222222222222';
+const NOT_AN_IMAGE = 'cccccccc-3333-4333-8333-333333333333';
+
+test('mit einer Album-Id liest /photos das Album selbst, nicht die auf den Schluessel beschraenkte Zufallssuche', async () => {
+  const immich = await fakeImmich((res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      assets: [
+        { id: IMAGE_A, type: 'IMAGE', localDateTime: '2026-01-01T00:00:00' },
+        { id: NOT_AN_IMAGE, type: 'VIDEO' },
+        { id: IMAGE_B, type: 'IMAGE', exifInfo: { city: 'Berlin', country: 'Germany' } },
+      ],
+    }));
+  });
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret', albumId: ALBUM_ID })).status, 200);
+    const r = await call('GET', '/photos');
+    assert.equal(r.status, 200);
+    assert.equal(immich.seen.length, 1);
+    assert.match(immich.seen[0].url, new RegExp(`^/api/albums/${ALBUM_ID}$`));
+    assert.equal(immich.seen[0].key, 'secret');
+    const ids = r.body.data.photos.map((/** @type {any} */ p) => p.id).sort();
+    assert.deepEqual(ids, [IMAGE_A, IMAGE_B], 'the VIDEO asset is left out, not just the broken id check');
+    const berlin = r.body.data.photos.find((/** @type {any} */ p) => p.id === IMAGE_B);
+    assert.deepEqual([berlin.city, berlin.country], ['Berlin', 'Germany']);
+  } finally {
+    await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
+    await immich.close();
+  }
+});
+
+test('mit einer Album-Id prueft /test gegen das Album selbst', async () => {
+  const immich = await fakeImmich((res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ assets: [{ id: IMAGE_A, type: 'IMAGE' }, { id: NOT_AN_IMAGE, type: 'VIDEO' }] }));
+  });
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret', albumId: ALBUM_ID })).status, 200);
+    const r = await call('POST', '/test');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.data, { ok: true, photoCount: 1 });
+    assert.equal(immich.seen.length, 1);
+    assert.match(immich.seen[0].url, new RegExp(`^/api/albums/${ALBUM_ID}$`));
+  } finally {
+    await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
+    await immich.close();
+  }
+});
+
+test('eine Album-Id, die der Server ablehnt, meldet denselben Fehler wie die Zufallssuche (#1909)', async () => {
+  const immich = await fakeImmich((res) => { res.writeHead(401, { 'Content-Type': 'application/json' }); res.end('{}'); });
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret', albumId: ALBUM_ID })).status, 200);
+    const r = await call('POST', '/test');
+    assert.equal(r.status, 502);
+    assert.equal(r.body.reason, 'immich_api_key_rejected');
+    assert.equal((await call('GET', '/photos')).status, 502);
+  } finally {
+    await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
+    await immich.close();
+  }
+});
+
+test('ohne Album-Id bleibt /photos bei der Zufallssuche ueber die ganze Bibliothek', async () => {
+  const immich = await fakeImmich((res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('[]'); });
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret' })).status, 200);
+    assert.equal((await call('GET', '/photos')).status, 200);
+    assert.equal(immich.seen.length, 1);
+    assert.equal(immich.seen[0].url, '/api/search/random');
+  } finally {
+    await call('PUT', '/config', { url: '', clearApiKey: true });
+    await immich.close();
+  }
+});

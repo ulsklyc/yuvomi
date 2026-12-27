@@ -118,6 +118,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **A shared Immich album for the screensaver shows every member's photos, not just the API key
+  owner's** (#2968). Immich's random-asset search only ever returns assets owned by the key's own
+  user, even when it is restricted to an album everyone contributes to - a long-standing Immich
+  limitation (immich-app/immich#30585). The screensaver now reads an album by fetching the album
+  itself, which returns every participant's photos the way Immich's own UI does; the whole-library
+  selection (no album set) is unchanged. The Immich API key needs the `album.read` permission as
+  well when an album is configured.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
