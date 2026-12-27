@@ -315,7 +315,7 @@ test('mit einer Album-Id liest /photos das Album selbst, nicht die auf den Schlu
     const r = await call('GET', '/photos');
     assert.equal(r.status, 200);
     assert.equal(immich.seen.length, 1);
-    assert.match(immich.seen[0].url, new RegExp(`^/api/albums/${ALBUM_ID}$`));
+    assert.match(immich.seen[0].url ?? '', new RegExp(`^/api/albums/${ALBUM_ID}$`));
     assert.equal(immich.seen[0].key, 'secret');
     const ids = r.body.data.photos.map((/** @type {any} */ p) => p.id).sort();
     assert.deepEqual(ids, [IMAGE_A, IMAGE_B], 'the VIDEO asset is left out, not just the broken id check');
@@ -338,7 +338,7 @@ test('mit einer Album-Id prueft /test gegen das Album selbst', async () => {
     assert.equal(r.status, 200);
     assert.deepEqual(r.body.data, { ok: true, photoCount: 1 });
     assert.equal(immich.seen.length, 1);
-    assert.match(immich.seen[0].url, new RegExp(`^/api/albums/${ALBUM_ID}$`));
+    assert.match(immich.seen[0].url ?? '', new RegExp(`^/api/albums/${ALBUM_ID}$`));
   } finally {
     await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
     await immich.close();
