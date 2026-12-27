@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { beginModalOpen, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { beginModalOpen, closeModal, captureModalContext } from '/components/modal.js';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';

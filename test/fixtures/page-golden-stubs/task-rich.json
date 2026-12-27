@@ -155,7 +155,8 @@
     "golden-tag"
    ],
    "rotation_pool": null,
-   "rotation_next_user": null
+   "rotation_next_user": null,
+   "synced_list": null
   }
  },
  "comments": {

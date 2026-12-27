@@ -83,6 +83,7 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'sign_in_changes.user_id',
   'idempotency_keys.user_id',
   'notification_channels.user_id',
+  'daily_summary_settings.user_id',
   'family_document_access.user_id',
   'paperless_view_folder_access.user_id',
   'paperless_user_tokens.user_id',
@@ -383,6 +384,7 @@ function deactivate(database, userId) {
   // NICHTS WIRD MEHR ZUGESTELLT.
   database.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(userId);
   database.prepare('DELETE FROM notification_channels WHERE user_id = ?').run(userId);
+  database.prepare('DELETE FROM daily_summary_settings WHERE user_id = ?').run(userId);
   // Die eigenen, noch nicht ausgeloesten Erinnerungen. Schon zugestellte
   // bleiben als Verlauf; die Zustellung selbst fragt zusaetzlich den
   // Aktiv-Zustand, falls ein Abgleich eine Zeile neu anlegt.
