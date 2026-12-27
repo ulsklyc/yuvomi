@@ -142,17 +142,39 @@ function addedQuantity(present, incoming) {
  * @returns {{ added: number, updated: number, skipped: number }}
  */
 export function previewHandover(database, listId, rows) {
+  const items = previewItems(database, listId, rows);
+  const count = (/** @type {string} */ outcome) => items.filter((item) => item.outcome === outcome).length;
+  return { added: count('added'), updated: count('updated'), skipped: count('skipped') };
+}
+
+/**
+ * The same answer per name, for the choice in the import dialog (#3792).
+ * @returns {{ name: string, quantity: string|null, outcome: 'added'|'updated'|'skipped' }[]}
+ */
+export function previewItems(database, listId, rows) {
   const present = openItems(database, listId);
-  let added = 0;
-  let updated = 0;
-  let skipped = 0;
-  for (const row of mergeSameName(rows)) {
+  return mergeSameName(rows).map((row) => {
     const item = present.get(shoppingNameKey(row.name));
-    if (!item) added += 1;
-    else if (addedQuantity(item.quantity, row.quantity)) updated += 1;
-    else skipped += 1;
-  }
-  return { added, updated, skipped };
+    const raised = item && addedQuantity(item.quantity, row.quantity);
+    return { name: row.name, quantity: row.quantity, outcome: !item ? 'added' : raised ? 'updated' : 'skipped' };
+  });
+}
+
+/**
+ * A source without the ingredients somebody left out (#3792), compared like every
+ * kitchen name. They stay unmarked in the plan and are offered again next time.
+ * @param {ReturnType<typeof mealPlanSource>} source
+ * @param {string[]} names
+ */
+export function leaveOut(source, names) {
+  const out = new Set(names.map(shoppingNameKey));
+  if (!out.size) return source;
+  const ingredients = source.ingredients.filter((ingredient) => !out.has(shoppingNameKey(ingredient.name)));
+  return {
+    ingredients,
+    rows: source.rows.filter((row) => !out.has(shoppingNameKey(row.name))),
+    meals: new Set(ingredients.map((ingredient) => ingredient.meal_id)).size,
+  };
 }
 
 /**
@@ -242,7 +264,7 @@ export function materializeRecipeIngredients(database, mealIds) {
  * `materialize: false` is the preview: recipe meals are read from their recipe
  * instead of being copied, so a preview writes nothing and still counts them.
  *
- * @returns {{ ingredients: object[], rows: object[], meals: number }}
+ * @returns {{ ingredients: { name: string, meal_id: number }[], rows: { name: string }[], meals: number }}
  *   `ingredients` the open source rows, `rows` what goes onto the list,
  *   `meals` how many meals contribute.
  */
