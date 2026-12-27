@@ -219,6 +219,14 @@
     box-shadow: none;
   }
 
+  /* FREIER PLATZ LIEGT VOR DER LUPE, NICHT DAHINTER (#3861). Sie steht auf der
+   * Seitenkante, sonst beruehrte sie die Kapsel eines aktiven "Vorrat". Ohne
+   * Platz waechst die Zone nicht, und der Rand oben bleibt, wie er ist. */
+  .kitchen-tabs-bar__trailing:not(:empty) {
+    flex-grow: 1;
+    justify-content: flex-end;
+  }
+
   .kitchen-tabs-bar__trailing .btn--icon {
     position: relative;
   }
