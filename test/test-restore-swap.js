@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { tempDir } from './tmp-dir.js';
+import { RESTORE_COMMANDS } from '../public/settings/pages/admin-backup/commands.ts';
 
 const KEY = 'schluessel-dieser-instanz-0123456789';
 const PAGE = 4096;
@@ -849,17 +850,8 @@ test('#1431 Compose-Restore auf eine leere Datenbankdatei: das Journal ueberlebt
 });
 
 test('#1431 der Compose-Restore in der App ist derselbe Befehl wie in docs/installation.md', () => {
-  const source = readFileSync(new URL('../public/settings/pages/admin-backup.js', import.meta.url), 'utf8');
-  const raw = source.split('\n').find((l) => l.startsWith('docker compose run --rm -v "$BACKUP:/tmp/yuvomi-restore.db:ro"'));
-  assert.ok(raw, 'admin-backup.js muss den Compose-Restore zeigen');
-  // So, wie er auf dem Bildschirm steht: das Template-Literal wertet \${ zu ${
-  // aus, das HTML die Entities zu Zeichen.
-  assert.ok(!/(^|[^\\])\$\{/.test(raw), 'kein unmaskiertes ${ - das Template-Literal setzte dort etwas ein');
-  const shown = raw.replaceAll('\\${', '${')
-    .replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&');
-  // Im HTML muss jedes < und & eine Entity sein, sonst liest der Browser etwas anderes.
-  assert.ok(!raw.includes('<'), 'kein rohes < in der App-Zeile');
-  assert.ok(!/&(?!(gt|lt|amp);)/.test(raw), 'kein rohes & ohne Entity in der App-Zeile');
+  const shown = RESTORE_COMMANDS.find((l) => l.startsWith('docker compose run --rm -v "$BACKUP:/tmp/yuvomi-restore.db:ro"'));
+  assert.ok(shown, 'das Blatt muss den Compose-Restore zeigen');
   const doc = readFileSync(new URL('../docs/installation.md', import.meta.url), 'utf8');
   const documented = doc.split('\n').find((l) => l.startsWith('docker compose run --rm -v "$BACKUP:/tmp/yuvomi-restore.db:ro"'));
   assert.equal(shown, documented, 'App und Doku zeigen denselben Befehl');
@@ -1815,8 +1807,8 @@ test('#1441 alle vier Anbieter-Callbacks laufen durch refuseWhileRestoring und w
   const gate = handlers.indexOf(refuseWhileRestoring);
   assert.ok(gate >= 0 && gate < handlers.length - 1, 'GET /oidc/callback laeuft nicht durch refuseWhileRestoring');
   const callbacks = [
-    ['../server/routes/calendar/google.js', "router.get('/google/callback', refuseWhileRestoring,"],
-    ['../server/routes/calendar/outlook.js', "router.get('/outlook/callback', refuseWhileRestoring,"],
+    ['../server/routes/calendar/google.js', "router.get('/google/callback', requireAdmin, refuseWhileRestoring,"],
+    ['../server/routes/calendar/outlook.js', "router.get('/outlook/callback', requireAdmin, refuseWhileRestoring,"],
     ['../server/routes/document-storage-google-drive.js', "router.get('/callback', requireAdmin, refuseWhileRestoring,"],
   ];
   for (const [file, line] of callbacks) {

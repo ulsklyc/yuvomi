@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { relativeDateLabel } from '/utils/day-label.js';
-import { dateText } from '/utils/date-format.js';
+import { relativeDateLabel } from '/utils/day-label.ts';
+import { dateText } from '/utils/date-format.ts';
 import { TILE_PARTS, fillMore, fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 

@@ -3,7 +3,8 @@ import type { DashboardUser, WeatherPrefs, WidgetConfig } from '../widgets.ts';
 import type { DashboardData } from '../layout.ts';
 import type { WeatherData } from '../weather.ts';
 import type { WallFit } from '../wall/program.ts';
-import type { mountFirstSteps } from '/utils/first-steps.js';
+import type { WallPerson } from '../wall/tick-off.ts';
+import type { mountFirstSteps } from '/utils/first-steps.ts';
 import type { gridHoleSuggestion } from '../tile-grid.ts';
 import type { Markup } from '../markup.ts';
 
@@ -27,6 +28,14 @@ export type SessionData = DashboardData & {
   [block: string]: unknown;
   pendingReminders?: unknown[];
 };
+
+/** What `/preferences` says about the layout; without a field the default applies. */
+interface StoredArrangement {
+  dashboard_widgets?: WidgetConfig[] | null;
+  dashboard_widgets_phone?: WidgetConfig[] | null;
+  dashboard_today_glance?: boolean | null;
+  dashboard_follows_default?: boolean;
+}
 
 /** The tile a grid hint suggests (null when the grid has no hole to fill). */
 type GridHintPlan = { suggestion: NonNullable<ReturnType<typeof gridHoleSuggestion>> | null };
@@ -76,6 +85,8 @@ export interface OverviewSession {
   controller: AbortController;
   signal: AbortSignal;
   wallMode: boolean;
+  /** Who may tick a task off on this wall; empty unless it is a paired display (#3475). */
+  wallPeople: WallPerson[];
   memo: OverviewMemo | null;
   head: SessionHead | null;
   mountSteps: () => FirstStepsHandle;
@@ -117,6 +128,11 @@ export interface OverviewSession {
   savedPhoneWidgetConfig: WidgetConfig[] | null;
   desktopWidgetConfig: WidgetConfig[] | null;
   followsPhoneDefault: boolean;
+  /** The preferences could not be read: what stands is the default, not a choice (#3599). */
+  arrangementUnknown: boolean;
+  takeArrangement: (prefs: StoredArrangement | null | undefined) => void;
+  knowArrangement: () => Promise<boolean>;
+  showSavedArrangement: () => void;
   persistWidgetConfig: (nextConfig: WidgetConfig[]) => Promise<void>;
   saveDashboardConfig: () => Promise<void>;
   cancelDashboardConfig: () => void;

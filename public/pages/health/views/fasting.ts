@@ -4,20 +4,22 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.js';
-import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher.js';
-import { readHealthPerson, writeHealthPerson } from '/utils/health-person.js';
-import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.js';
-import { rowActionHtml } from '/utils/row-action.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.ts';
+import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher.ts';
+import { readHealthPerson, writeHealthPerson } from '/utils/health-person.ts';
+import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.ts';
+import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { openModal, refocusAfterRender } from '/components/modal.js';
-import { moduleAccess } from '/permissions.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
-import { fastingEducationMarkup } from '/components/fasting-dial.js';
-import { renderFastingStats } from '/components/health-fasting-insights.js';
-import { fastingPreferencesHtml, fastingGoalHtml, wireFastingPreferences, startFasting, finishFasting, openFastingCreator, openFastingEditor, startFastingClock, fastingClockSwitchHtml, fastingStamp, fastingError, requireFastingWrite } from '/components/fasting-controls.js';
+import { moduleAccess } from '/permissions.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
+import { fastingEducationMarkup } from '/components/fasting-dial.ts';
+import { renderFastingStats } from '/components/health-fasting-insights.ts';
+import type { FastingStats } from '/components/health-fasting-insights.ts';
+import { fastingPreferencesHtml, fastingGoalHtml, wireFastingPreferences, startFasting, finishFasting, openFastingCreator, openFastingEditor, startFastingClock, fastingClockSwitchHtml, fastingStamp, fastingError, requireFastingWrite } from '/components/fasting-controls.ts';
+import type { FastingDraft } from '/components/fasting-controls.ts';
 import type { HealthMember } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Was der FAB im Fasten kann (state.ts, healthState.fastingIntent). */
 type FastingIntent = { canStart: boolean; start: (() => void) | null };
@@ -56,7 +58,7 @@ interface FastingView {
   generation: number;
   stop: (() => void) | null;
   state: FastingState | null;
-  stats: object | null | undefined;
+  stats: FastingStats | null | undefined;
   statsError: boolean;
   displayTzid: string;
   onIntent: ((intent: FastingIntent) => void) | null;
@@ -101,7 +103,7 @@ export async function mountFasting(root: HTMLElement, { userId, onIntent = null 
 
 /**
  * Kopf des Fasten-Panels: die Personen-Pille wie auf jedem Gesundheits-Tab
- * (utils/health-person-switcher.js) statt des nativen Vollbreit-Selects mit
+ * (utils/health-person-switcher.ts) statt des nativen Vollbreit-Selects mit
  * eigenem Label (Re-Critique 2026-09-27, A6 P2-5; Kanon D6). Ein Haushalt mit
  * nur einer Person bekommt - wie ueberall - keinen Umschalter.
  *
@@ -194,7 +196,7 @@ function wireFilters(view: FastingView, container: HTMLElement) {
 function openFastingSettings(view: FastingView, reload: () => Promise<unknown>) {
   openModal({
     title: `${t('health.fasting.title')} - ${t('nav.settings')}`,
-    mount(modalBody) { draw(modalBody, html`<div data-fasting-preferences>${foreign(fastingPreferencesHtml(view.state?.settings || {}))}</div>`); },
+    mount(modalBody) { draw(modalBody, html`<div data-fasting-preferences>${fastingPreferencesHtml(view.state?.settings || {})}</div>`); },
     dirtyGuard: false,
     initialFocus: 'none',
     onSave: (panel) => {
@@ -290,7 +292,7 @@ function fastingMoreMenuHtml({ backfill = true } = {}) {
   });
 }
 
-function renderBody(view: FastingView, stats: object | null | undefined, statsError = false) {
+function renderBody(view: FastingView, stats: FastingStats | null | undefined, statsError = false) {
   // Drawn only once the status has loaded.
   const { root, state } = view as FastingView & { state: FastingState };
   const writable = view.subject === view.self && state.canWrite && moduleAccess('health') === 'write';
@@ -304,7 +306,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
   // Satz und Knoepfe (`fasting-hero--idle`, health.css).
   const idle = !active && !last;
   draw(body, html`<section class="metric-card fasting-hero${idle ? ' fasting-hero--idle' : ''}">
-    <h3 class="u-section-title" data-fasting-clock-label></h3>${foreign(fastingClockSwitchHtml())}
+    <h3 class="u-section-title" data-fasting-clock-label></h3>${fastingClockSwitchHtml()}
     <div class="fasting-dial fasting-dial--segmented" data-fasting-progress><div data-fasting-segments></div><div class="fasting-dial__content"><div class="fasting-hero__timer" data-fasting-timer>00:00:00</div><span class="fasting-dial__days" data-fasting-days></span></div></div>
     <p class="sr-only" role="status" aria-live="polite" data-fasting-announcement></p>
     ${active ? html`<p class="fasting-hero__remaining" data-fasting-remaining></p><p class="fasting-hero__meta">${t('health.fasting.startedAt', { date: fastingStamp(active.start_at, active.start_tzid) })}</p>${active.goal_minutes ? html`<p class="fasting-hero__meta" data-fasting-target>${t('health.fasting.targetAt', { date: fastingStamp(new Date(Date.parse(active.start_at) + active.goal_minutes * 60000).toISOString(), active.start_tzid) })}</p>` : nothing}` : nothing}
@@ -313,10 +315,10 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
          leerem Ring. Ohne laufendes Fasten traegt die Bereit-Karte die
          Ziel-Leiste; die Wahl gilt sofort fuer den naechsten Start (der FAB
          „Fasten starten" nimmt sie, R23 D14). */ nothing}
-    ${writable && !active ? html`<div class="fasting-hero__goal" data-fasting-goal-host>${foreign(fastingGoalHtml(state.settings || {}, { compact: true }))}<p class="form-hint" role="status" data-fasting-preferences-status></p></div>` : nothing}
+    ${writable && !active ? html`<div class="fasting-hero__goal" data-fasting-goal-host>${fastingGoalHtml(state.settings || {}, { compact: true })}<p class="form-hint" role="status" data-fasting-preferences-status></p></div>` : nothing}
     ${writable ? html`<div class="fasting-hero__actions">${active ? html`<button class="btn btn--primary" type="button" data-fasting-action>${t('health.fasting.finish')}</button>` : nothing}${active ? html`<button class="btn btn--secondary" type="button" data-fasting-edit-start>${t('health.fasting.editStart')}</button>` : html`<button class="btn btn--secondary" type="button" data-fasting-earlier>${t('health.fasting.earlier')}</button>`}${foreign(fastingMoreMenuHtml({ backfill: !sections.empty }))}</div>` : html`<p class="form-hint">${t('health.fasting.readOnly')}</p>`}
     <p class="form-hint" role="alert" data-fasting-error></p>
-    ${state.settings?.zone_mode === 'educational' ? foreign(fastingEducationMarkup()) : nothing}
+    ${state.settings?.zone_mode === 'educational' ? fastingEducationMarkup() : nothing}
   </section>
   ${sections.stats ? foreign(renderFastingStats(stats, { error: statsError })) : nothing}
   ${/* DER NACHTRAG STEHT AM VERLAUF (R22, D12; Critique a5 P2). Als FAB
@@ -338,7 +340,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
   const reloadStats = () => refresh(view, { refreshStats: true });
   if (writable) {
     root.querySelector('[data-fasting-settings]')?.addEventListener('click', () => openFastingSettings(view, reload));
-    const goalHost = root.querySelector('[data-fasting-goal-host]');
+    const goalHost = root.querySelector<HTMLElement>('[data-fasting-goal-host]');
     if (goalHost) {
       // Dieselbe Verdrahtung wie im Blatt: jede Wahl speichert sofort, danach
       // zeichnet die Karte neu und der Fokus kehrt an die Wahl zurueck.
@@ -364,7 +366,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
     // fuehrt der FAB den Start (nur ohne laufendes Fasten und nur bei mir), der
     // Ring traegt das Beenden, Nachtragen und Einstellungen stehen im „...".
     view.onIntent?.({ canStart: !active, start: () => toggleFasting(null) });
-    root.querySelector('[data-fasting-edit-start]')?.addEventListener('click', () => openFastingEditor(active, reload));
+    root.querySelector('[data-fasting-edit-start]')?.addEventListener('click', () => openFastingEditor(active as FastingDraft, reload));
     const creator = async (completed: boolean) => { try { await openFastingCreator(completed ? reloadStats : reload, completed); } catch (error) { showToast(fastingError(error), 'danger'); } };
     root.querySelector('[data-fasting-earlier]')?.addEventListener('click', () => void creator(false));
     root.querySelectorAll<HTMLElement>('[data-fasting-backfill]').forEach((button) => button.addEventListener('click', () => void creator(true)));
@@ -398,7 +400,7 @@ function renderHistory(view: FastingView, writable: boolean) {
   if (!list) return;
   const rows = view.rows!.filter((row) => !pendingDeletes.has(deleteKey(view.self, row.id)));
   draw(list, rows.length ? html`<ul class="fasting-history">${rows.map((row) => html`<li class="fasting-history__row"><div class="fasting-history__dates"><strong>${fastingStamp(row.start_at, row.start_tzid)}</strong><span>${fastingStamp(row.end_at, row.start_tzid)}</span>${row.note ? html`<p>${row.note}</p>` : nothing}</div><div class="fasting-history__summary"><strong>${formatFastingDuration((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000)}</strong>${row.rating ? html`<span aria-label="${t('health.fasting.ratingValue', { value: row.rating })}">${'★'.repeat(row.rating)}${'☆'.repeat(5 - row.rating)}</span>` : nothing}</div>${writable ? html`<div class="fasting-history__actions">${foreign(historyActionsHtml(row))}</div>` : nothing}</li>`)}</ul>` : html`<p class="empty-hint">${t('health.fasting.noHistory')}</p>`);
-  list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)), () => refresh(view, { refreshStats: true }))));
+  list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)) as FastingDraft, () => refresh(view, { refreshStats: true }))));
   list.querySelectorAll<HTMLElement>('[data-fast-delete]').forEach((button) => button.addEventListener('click', () => {
     try { requireFastingWrite(); } catch (error) { showToast(fastingError(error), 'danger'); return; }
     const row = view.rows!.find((entry) => entry.id === Number(button.dataset.fastDelete))!;
@@ -423,5 +425,9 @@ function renderHistory(view: FastingView, writable: boolean) {
 function historyActionsHtml(row: FastingRow) {
   const name = `${t('health.fasting.title')} ${fastingStamp(row.start_at, row.start_tzid)}`;
   return rowActionHtml({ icon: 'pencil', label: t('common.editNamed', { name }), attrs: { 'data-fast-edit': row.id } })
-    + rowActionHtml({ icon: 'trash-2', label: t('common.deleteNamed', { name }), tone: 'danger', attrs: { 'data-fast-delete': row.id } });
+    + rowMenuHtml({
+      id: `fasting-row-menu-${row.id}`,
+      label: t('common.moreActionsNamed', { name }),
+      items: [{ action: 'fast-delete', icon: 'trash-2', label: t('common.delete'), danger: true, attrs: { 'data-fast-delete': row.id } }],
+    });
 }

@@ -25,9 +25,9 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { budgetDoor: budget } = await import('./budget-door.js');
-const { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort, sortLedger } = await import('../public/utils/ledger-order.js');
+const { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort, sortLedger } = await import('../public/utils/ledger-order.ts');
 
 function withAccess(modules, fn) {
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });

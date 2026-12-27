@@ -77,7 +77,7 @@ const UNTELLING_ZONES = new Set(['UTC', 'Etc/UTC', 'Etc/GMT', 'GMT', 'Etc/Unknow
 /**
  * Die Zone, in der dieser Browser steht - oder `null`, wenn er keine brauchbare
  * nennt. Die eine Stelle für diese Frage: die Ersteinrichtung schickt die Zone
- * mit (pages/setup.js), der Zonen-Hinweis vergleicht sie mit der des Haushalts
+ * mit (pages/setup/index.ts), der Zonen-Hinweis vergleicht sie mit der des Haushalts
  * (household-zone-hint.js).
  * @returns IANA-Zone
  */

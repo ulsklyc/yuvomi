@@ -21,11 +21,11 @@ import * as twoFactor from '../../services/two-factor.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as passkeys from '../../services/passkeys.js';
 import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
-import { TWO_FACTOR_WINDOW_MS } from '../limits.ts';
+import type { AccountLimits } from '../limits.ts';
 import {
   canSignIn, hasSplitExpenseGuests, invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest,
 } from '../users-shared.ts';
-import { loginPayload, setupAuthSession } from '../require-auth.ts';
+import { beginPendingTwoFactor, loginPayload, setupAuthSession } from '../require-auth.ts';
 
 const log = createLogger('Auth');
 
@@ -104,8 +104,8 @@ function passkeyReauthUser(req: PasskeyRequest, res: PasskeyResponse) {
 }
 
 /** Registriert die neun `/passkeys*`-Routen (vor `POST /login`). */
-export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, loginLimiter, passkeyOptionsLimiter }: {
-  requireAuth: Middleware, loginLimiter: Middleware, passkeyOptionsLimiter: Middleware,
+export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, loginLimiter, passkeyOptionsLimiter, accountLimits }: {
+  requireAuth: Middleware, loginLimiter: Middleware, passkeyOptionsLimiter: Middleware, accountLimits: AccountLimits,
 }) {
   targetRouter.get('/passkeys/config', validateRequest(), (_req: PasskeyRequest, res: PasskeyResponse, next: (error: unknown) => void) => {
     try {
@@ -129,7 +129,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
     } catch (error) { passkeyAuthFailure(req, res, error, 'reauth'); }
   });
 
-  targetRouter.post('/passkeys/reauth/verify', requireAuth, csrfMiddleware, passkeyBrowserSession, loginLimiter, passkeyOrigin, validateRequest(), async (req: PasskeyRequest, res: PasskeyResponse) => {
+  targetRouter.post('/passkeys/reauth/verify', requireAuth, csrfMiddleware, passkeyBrowserSession, loginLimiter, passkeyOrigin, validateRequest(), accountLimits.ownPassword, accountLimits.code, async (req: PasskeyRequest, res: PasskeyResponse) => {
     try {
       const user = passkeyReauthUser(req, res);
       if (!user) return;
@@ -138,6 +138,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
       } else {
         const { valid } = await verifyPassword(req.body.password, user.password_hash);
         if (!valid) throw new passkeys.PasskeyVerificationError('proof_invalid');
+        accountLimits.clearOwnPassword(user.id);
       }
       assertGatesNow(db.get(), req);
       const current = passkeyReauthUser(req, res);
@@ -148,6 +149,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
       if (needsCode && (!req.body.code || !twoFactor.verifySecondFactor(db.get(), user.id, req.body.code).valid)) {
         throw new passkeys.PasskeyVerificationError('proof_invalid');
       }
+      if (needsCode) accountLimits.clearCode(user.id);
       req.session.authenticatedAt = Date.now();
       if (needsCode) req.session.mfaVerifiedAt = req.session.authenticatedAt;
       else delete req.session.mfaVerifiedAt;
@@ -209,7 +211,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
   targetRouter.post('/passkeys/login/verify', loginLimiter, passkeyOrigin, validateRequest(), async (req: PasskeyRequest, res: PasskeyResponse) => {
     try {
       if (req.session.passkeyFlow !== true) throw new passkeys.PasskeyVerificationError('challenge_invalid');
-      const { userId } = await passkeys.finishAuthentication(db.get(), req.sessionID, req.body?.credential);
+      const { userId, userVerified, createdAt } = await passkeys.finishAuthentication(db.get(), req.sessionID, req.body?.credential);
       const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(userId);
       if (!user || !canSignIn(db.get(), userId)) {
         log.warn('Passkey sign-in failed', { ip: req.ip, reason: 'account_cannot_sign_in', operation: 'login' });
@@ -219,12 +221,14 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
         log.warn('Passkey sign-in failed', { ip: req.ip, reason: 'passkey_policy', operation: 'login' });
         return res.status(403).json({ error: 'Native sign-in is disabled.', code: 403, reason: 'passkey_policy' });
       }
-      if (twoFactor.isEnabled(db.get(), user.id)) {
-        // The pending login must have no identity from a previous browser session.
-        await new Promise((resolve, reject) => req.session.regenerate(
-          (error: unknown) => error ? reject(error) : resolve(undefined),
-        ));
-        req.session.pendingTwoFactor = { userId: user.id, expiresAt: Date.now() + TWO_FACTOR_WINDOW_MS };
+      // A passkey whose user verification the server confirmed is possession plus
+      // PIN or biometrics, so it replaces the code at sign-in (#3568), if it was added
+      // while two-factor was on: adding it took a code then. Otherwise the code stays
+      // due. The session does not record a second-factor proof: changing passkeys
+      // still asks for the code (`recentPasskeyProof`).
+      if (twoFactor.isEnabled(db.get(), user.id)
+        && !(userVerified && twoFactor.wasEnabledBefore(db.get(), user.id, createdAt))) {
+        await beginPendingTwoFactor(req, user);
         return res.json({
           twoFactorRequired: true,
           recoveryAvailable: twoFactor.getStatus(db.get(), user.id).recovery_remaining > 0,

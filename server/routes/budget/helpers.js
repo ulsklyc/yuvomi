@@ -5,6 +5,7 @@
  * Wird von den Cluster-Routern unter server/routes/budget/ importiert.
  */
 
+import { heldPeriods } from './held-periods.js';
 import { readFileSync } from 'node:fs';
 import { linkTransfer } from '../../services/budget-transfers.js';
 import path from 'path';
@@ -21,12 +22,15 @@ import {
   visibleWhere,
 } from '../../authorize/index.ts';
 import { computeLoanSchedule, remainingPrincipalFromPayments, remainingInstallmentsForBalance, rateForInstallment } from '../../services/loan-amortization.js';
-import { todayKey } from '../../utils/timezone.js';
+import { monthsUntil, todayKey } from '../../utils/timezone.js';
 import { cachedRate, cachedRateInfo } from '../../services/subscription-rates.js';
+import { householdRate } from '../../services/budget-household-amount.ts';
 import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../../utils/i18n.js';
 import { newNonMembers } from '../../services/household-members.js';
 import { MAX_INTERVAL_COUNT } from '../../../public/shared/budget-recurrence.ts';
 import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.ts';
+import { budgetMonthOf, budgetPeriod } from '../../../public/shared/budget-period.ts';
+import { budgetMonthStart } from '../../services/budget-month-start.js';
 import { ACCOUNT_TYPE_KEYS, LOAN_DIRECTIONS, RECURRENCE_INTERVAL_KEYS, STATS_RANGES as STATS_RANGE_KEYS } from '../../services/budget-fields.js';
 
 // --------------------------------------------------------
@@ -376,10 +380,13 @@ const SERIES_SELECT = `
            a.recurrence_interval, a.recurrence_interval_count,
            a.recurrence_virtual, a.recurrence_confirm,
            s.title, s.amount, s.category, s.subcategory, s.account_id, s.visibility,
-           s.grid_from
+           s.grid_from, s.end_date
       FROM budget_series s
       JOIN budget_entries a ON a.id = s.anchor_id
      WHERE a.is_recurring = 1`;
+
+/** Eine Serie aus dieser Abfrage. @param {any} database @param {number} anchorId @returns {any} */
+export const seriesRow = (database, anchorId) => database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
 
 /**
  * Schreibt ein Vorkommen einer Serie an einem Tag - oder nichts, wenn es dort
@@ -394,8 +401,9 @@ function occurrenceWriter(database) {
     'SELECT 1 FROM budget_recurrence_skipped WHERE parent_id = ? AND date = ?'
   );
   const existsStmt = database.prepare(
-    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date = ?'
+    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) = ?'
   );
+  const held = heldPeriods(database);
   const insertStmt = database.prepare(`
     INSERT INTO budget_entries
       (title, amount, category, subcategory, date, is_recurring, recurrence_parent_id,
@@ -419,6 +427,7 @@ function occurrenceWriter(database) {
         const first = existsStmt.get(orig.id, date);
         const second = existsStmt.get(partner.id, date);
         if (first && second) return false;
+        if (held(orig.id, date) || held(partner.id, date)) return false;
         if (first || second) throw new Error('Unpaired transfer occurrence');
         write({ ...orig, transfer_entry_id: null }, date);
         write({ ...partner, transfer_entry_id: null }, date);
@@ -436,10 +445,13 @@ function occurrenceWriter(database) {
     // deshalb leer: welches Raster damals galt, weiss die Serie nicht mehr.
     if (orig.grid_from && date < orig.grid_from) return false;
     // Übersprungen (eine gelöschte Instanz) oder schon vorhanden? Beides wird am
-    // Fälligkeitstag geprüft, nicht am Monat: eine Wochenserie hat mehrere pro
+    // Fälligkeitstag geprüft (`due_date`, sobald das Datum verlegt ist, #3489),
+    // nicht am Monat: eine Wochenserie hat mehrere pro
     // Monat, und ein gelöschter Dienstag darf die übrigen nicht mitnehmen.
+    // Eine Zahlung aus einem früheren Rhythmus hält ihren ganzen Zeitraum
+    // (`covers_until`), solange es sie gibt: gelöscht gibt sie ihn wieder frei.
     if (skipStmt.get(orig.id, date)) return false;
-    if (existsStmt.get(orig.id, date)) return false;
+    if (existsStmt.get(orig.id, date) || held(orig.id, date)) return false;
 
     // Materialisierte Instanz erbt Eigentümer + Sichtbarkeit der Serie
     // (#476/#505). Ohne das würde jede Instanz owner_id=NULL + visibility='shared'
@@ -488,18 +500,23 @@ function occurrenceWriter(database) {
  * kommen in JEDEM Monat einmal vor, am Tag des Starts, unabhaengig vom
  * Rhythmus - auch Wochenserien, deren Anteil sonst ueber den Monat verstreut
  * laege, ohne dass eine der Buchungen die Zahlung waere.
- * @param {object} orig
+ * @param {{ recurrence_virtual?: number, start_date: string, recurrence_interval?: string,
+ *   recurrence_interval_count?: number, end_date?: string | null }} orig
  * @param {string} month  YYYY-MM
  * @returns {string[]}
  */
-function seriesDatesInMonth(orig, month) {
+export function seriesDatesInMonth(orig, month) {
+  let dates;
   if (!orig.recurrence_virtual) {
-    return occurrenceDatesInMonth(orig.start_date, orig.recurrence_interval || 'monthly',
-      orig.recurrence_interval_count, month);
+    dates = occurrenceDatesInMonth(orig.start_date, orig.recurrence_interval || 'monthly',
+      orig.recurrence_interval_count ?? 1, month);
+  } else {
+    const [y, m] = month.split('-').map(Number);
+    const day = Math.min(parseInt(orig.start_date.split('-')[2], 10), new Date(Date.UTC(y, m, 0)).getUTCDate());
+    dates = [`${month}-${String(day).padStart(2, '0')}`];
   }
-  const [y, m] = month.split('-').map(Number);
-  const day = Math.min(parseInt(orig.start_date.split('-')[2], 10), new Date(Date.UTC(y, m, 0)).getUTCDate());
-  return [`${month}-${String(day).padStart(2, '0')}`];
+  const endDate = orig.end_date;
+  return endDate ? dates.filter((d) => d <= endDate) : dates;
 }
 
 /**
@@ -528,11 +545,12 @@ function seriesDatesInMonth(orig, month) {
  * @param {string} month  YYYY-MM
  */
 export function generateRecurringInstances(database, month) {
-  // Alle laufenden Serien, die vor diesem Monat begonnen haben.
+  // Alle laufenden Serien, die vor diesem Monat begonnen haben und noch nicht enden.
   const originals = database.prepare(`
     ${SERIES_SELECT}
        AND strftime('%Y-%m', COALESCE(s.start_date, a.date)) < ?
-  `).all(month);
+       AND (s.end_date IS NULL OR strftime('%Y-%m', s.end_date) >= ?)
+  `).all(month, month);
 
   const writeOccurrence = occurrenceWriter(database);
 
@@ -577,19 +595,31 @@ export function materializeSeriesStart(database, anchorId) {
  * je Aenderung: woechentlich seit 2000 rund 1400 Zeilen in 24 ms, seit 1970
  * rund 3000 in 54 ms; das Aeusserste, was die Datumspruefung zulaesst
  * (woechentlich seit dem Jahr 1000), rund 54.000 in 0,9 s. Linear nur dank
- * idx_budget_parent_date (v229) - ohne ihn las jede Existenzfrage alle
+ * idx_budget_parent_due (v296) - ohne ihn las jede Existenzfrage alle
  * Buchungen der Serie. Eine Obergrenze gibt es deshalb nicht: sie risse
  * genau die Luecken wieder auf, die das Einfrieren schliesst.
  * @param {import('better-sqlite3-multiple-ciphers').Database} database
  * @param {number} anchorId
- * @param {string} cutoffDate  YYYY-MM-DD, heute in der Haushaltszone
+ * @param {string} cutoffDate  YYYY-MM-DD, aus gridStartAfterConfirmed(): heute in der
+ *   Haushaltszone oder das Ende des Zeitraums der letzten bestaetigten Buchung
  * @returns {number} neu angelegte Vorkommen
  */
 export function freezeSeriesPast(database, anchorId, cutoffDate) {
-  const orig = database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
+  const orig = seriesRow(database, anchorId);
   if (!orig) return 0;
   const writeOccurrence = occurrenceWriter(database);
-  const lastMonth = cutoffDate.slice(0, 7);
+  let created = 0;
+  for (const date of seriesDatesBefore(orig, cutoffDate)) if (writeOccurrence(orig, date)) created += 1;
+  return created;
+}
+
+/**
+ * Die Faelligkeitstage einer Serie auf ihrem jetzigen Raster vor `cutoffDate`.
+ * @param {any} orig  eine Zeile aus SERIES_SELECT
+ * @param {string} cutoffDate  YYYY-MM-DD
+ * @returns {Generator<string>}
+ */
+export function* seriesDatesBefore(orig, cutoffDate) {
   // Wie generateRecurringInstances(): ab dem Monat NACH dem Starttag (dessen
   // Monat gehoert der ersten Buchung), und vor einer frueheren
   // Rasteraenderung entsteht ohnehin nichts (grid_from) - dort beginnen.
@@ -599,80 +629,31 @@ export function freezeSeriesPast(database, anchorId, cutoffDate) {
     const [gy, gm] = orig.grid_from.slice(0, 7).split('-').map(Number);
     if (gy * 12 + gm > y * 12 + m) { y = gy; m = gm; }
   }
-  let created = 0;
-  for (;;) {
-    if (m > 12) { y += 1; m = 1; }
-    const month = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
-    if (month > lastMonth) break;
-    for (const date of seriesDatesInMonth(orig, month)) {
-      if (date < cutoffDate && writeOccurrence(orig, date)) created += 1;
-    }
-    m += 1;
+  for (const month of monthsUntil(y * 12 + m - 1, cutoffDate)) {
+    for (const date of seriesDatesInMonth(orig, month)) if (date < cutoffDate) yield date;
   }
-  return created;
 }
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const STATS_RANGES = new Set(STATS_RANGE_KEYS);
 
 function ymd(d) { return d.toISOString().slice(0, 10); }        // YYYY-MM-DD (UTC)
-function ym(d)  { return d.toISOString().slice(0, 7);  }        // YYYY-MM   (UTC)
 
 export function todayLocalDateKey() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function thisMonthLocalKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
 /**
- * Leitet Zeitraum, Vorperiode und lückenlose Bucket-Keys aus range+anchor ab.
- * @param {'week'|'month'|'year'} range
- * @param {string} anchor  YYYY-MM-DD
+ * The day that picks the running period where a request names none. Off the
+ * calendar month the period turns on payday, which is the household's day
+ * (#2063); with start day 1 these readers keep the server clock they had.
+ * @param {any} database
+ * @param {number} startDay
+ * @returns {string} YYYY-MM-DD
  */
-export function computeStatsRange(range, anchor) {
-  if (!STATS_RANGES.has(range)) throw new Error('invalid range');
-  if (!DATE_RE.test(anchor)) throw new Error('invalid anchor');
-  const a = new Date(`${anchor}T00:00:00Z`);
-  if (Number.isNaN(a.getTime())) throw new Error('invalid anchor');
-
-  if (range === 'week') {
-    const dow = (a.getUTCDay() + 6) % 7; // Mo=0 .. So=6
-    const start = new Date(a); start.setUTCDate(a.getUTCDate() - dow);
-    const end   = new Date(start); end.setUTCDate(start.getUTCDate() + 6);
-    const prevS = new Date(start); prevS.setUTCDate(start.getUTCDate() - 7);
-    const prevE = new Date(start); prevE.setUTCDate(start.getUTCDate() - 1);
-    const bucketKeys = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(start); d.setUTCDate(start.getUTCDate() + i);
-      bucketKeys.push(ymd(d));
-    }
-    return { range, from: ymd(start), to: ymd(end), prevFrom: ymd(prevS), prevTo: ymd(prevE), granularity: 'day', bucketKeys };
-  }
-
-  if (range === 'month') {
-    const y = a.getUTCFullYear(), m = a.getUTCMonth();
-    const start = new Date(Date.UTC(y, m, 1));
-    const end   = new Date(Date.UTC(y, m + 1, 0));
-    const prevS = new Date(Date.UTC(y, m - 1, 1));
-    const prevE = new Date(Date.UTC(y, m, 0));
-    const bucketKeys = [];
-    for (let d = 1; d <= end.getUTCDate(); d++) bucketKeys.push(ymd(new Date(Date.UTC(y, m, d))));
-    return { range, from: ymd(start), to: ymd(end), prevFrom: ymd(prevS), prevTo: ymd(prevE), granularity: 'day', bucketKeys };
-  }
-
-  // year
-  const y = a.getUTCFullYear();
-  const bucketKeys = [];
-  for (let mo = 0; mo < 12; mo++) bucketKeys.push(ym(new Date(Date.UTC(y, mo, 1))));
-  return {
-    range, from: `${y}-01-01`, to: `${y}-12-31`,
-    prevFrom: `${y - 1}-01-01`, prevTo: `${y - 1}-12-31`,
-    granularity: 'month', bucketKeys,
-  };
+export function budgetToday(database, startDay) {
+  return startDay === 1 ? todayLocalDateKey() : todayKey(database);
 }
 
 function slugify(value) {
@@ -690,7 +671,7 @@ export function uniqueKey(table, base) {
   let key = normalized;
   let i = 2;
   const exists = db.get().prepare(`SELECT 1 FROM ${table} WHERE key = ?`);
-  while (exists.get(key)) {
+  while (key in Object.prototype || exists.get(key)) { // `constructor` traegt jedes Objekt schon
     key = `${normalized}_${i}`;
     i += 1;
   }
@@ -702,17 +683,21 @@ export function uniqueKey(table, base) {
  * und Serien der Aufteilung (`budget_category`). Zaehlte bis Codex an #2364
  * nur Buchungen - eine Kategorie, die nur Aufteilungs-Ausgaben trugen, liess
  * sich loeschen, und danach scheiterte jedes Speichern dieser Ausgaben.
+ * Eine geloeschte Ausgabe bleibt als Zeile stehen, traegt aber nichts mehr.
  */
 export function categoryInUseCount(database, key) {
   return database.prepare(`
     SELECT (SELECT COUNT(*) FROM budget_entries WHERE category = @key)
-         + (SELECT COUNT(*) FROM expenses WHERE budget_category = @key)
+         + (SELECT COUNT(*) FROM expenses WHERE budget_category = @key AND status = 'active')
          + (SELECT COUNT(*) FROM recurring_expenses WHERE budget_category = @key) AS n
   `).get({ key }).n;
 }
 
 export function subcategoryInUseCount(database, key) {
-  return database.prepare('SELECT COUNT(*) AS n FROM budget_entries WHERE subcategory = ?').get(key).n;
+  return database.prepare(`
+    SELECT (SELECT COUNT(*) FROM budget_entries WHERE subcategory = @key)
+         + (SELECT COUNT(*) FROM expenses WHERE budget_subcategory = @key AND status = 'active') AS n
+  `).get({ key }).n;
 }
 
 export function categoryCountByType(database, type) {
@@ -740,7 +725,9 @@ export function loadBudgetMeta() {
   // Nach Kategorie gruppiert, über beide Typen: Subkategorien gehören seit
   // #691 auch an Einnahmen-Kategorien. Der Schlüssel ist die Kategorie, nicht
   // ihr Typ - eine Aufteilung nach expense/income hätte hier keinen Leser.
-  const subcategoriesByCategory = {};
+  // Ohne Prototyp: `constructor` ist ein erlaubter Name. Seine Liste gibt es immer, der Client liest sie an einem `{}`.
+  const subcategoriesByCategory = Object.create(null);
+  for (const { key } of categories) if (key in Object.prototype) subcategoriesByCategory[key] = [];
   for (const sub of subcategories) {
     if (!subcategoriesByCategory[sub.category_key]) subcategoriesByCategory[sub.category_key] = [];
     subcategoriesByCategory[sub.category_key].push(sub);
@@ -819,12 +806,28 @@ export function dueDateInMonth(ym, dueDay) {
 }
 
 /**
+ * The budget month an installment of contract month `ym` belongs to: with a due
+ * day the one that day falls in, without one the budget month of the same name
+ * (#2063). `nextInstallmentDate` books the installment inside it.
+ * @param {string | null} ym  YYYY-MM
+ * @param {unknown} dueDay
+ * @param {number} startDay
+ * @returns {string | null}
+ */
+function dueBudgetMonth(ym, dueDay, startDay) {
+  if (!ym) return null;
+  const onDueDay = dueDateInMonth(ym, dueDay);
+  return onDueDay ? budgetMonthOf(onDueDay, startDay) : ym;
+}
+
+/**
  * Das Datum, das ein Darlehen fuer seine naechste Rate nennt (`next_due_date`).
  *
  * Mit Faelligkeitstag ist es dieser Tag im Faelligkeitsmonat (#1631) - keine
  * Frage an die Uhr. Ohne Faelligkeitstag kennt das Darlehen nur den Monat, und
- * dann entscheidet der Monat des Haushalts (#1741):
- *   - liegt der Faelligkeitsmonat VOR dem laufenden, ist es dessen Erster. Wer
+ * dann entscheidet der Budgetmonat des Haushalts (#1741, #2063):
+ *   - liegt der Faelligkeitsmonat VOR dem laufenden, ist es dessen Erster - oder,
+ *     wenn der Budgetmonat dieses Namens erst spaeter beginnt, sein erster Tag. Wer
  *     ein Darlehen von 2022 nachtraegt, bucht die Raten sonst alle in den Monat
  *     des Tippens. Der Erste ist die Konvention, die "bereits gezahlte Raten"
  *     (`seedPaidInstallments`) ohne Faelligkeitstag schon benutzen - eine
@@ -835,14 +838,17 @@ export function dueDateInMonth(ym, dueDay) {
  * @param {string} ym       Faelligkeitsmonat "YYYY-MM"
  * @param {unknown} dueDay  1 bis 31 oder kein Faelligkeitstag
  * @param {string} today    Tagesschluessel des Haushalts (`todayKey(db)`), nie der UTC-Tag
+ * @param {number} startDay Starttag des Budgetmonats
  * @returns {string|null}   "YYYY-MM-DD" oder null
  */
-function nextInstallmentDate(ym, dueDay, today) {
+function nextInstallmentDate(ym, dueDay, today, startDay) {
   const onDueDay = dueDateInMonth(ym, dueDay);
   if (onDueDay) return onDueDay;
   if (dueDay != null) return null;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym ?? ''))) return null;
-  return ym < String(today ?? '').slice(0, 7) ? `${ym}-01` : null;
+  if (ym >= budgetMonthOf(String(today ?? ''), startDay)) return null;
+  const first = `${ym}-01`;
+  return budgetMonthOf(first, startDay) === ym ? first : budgetPeriod(ym, startDay).from;
 }
 
 export function cents(value) {
@@ -1030,7 +1036,11 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
   // Haushalts faellig ist, mindestens die naechste ungebuchte. Wer Raten nicht
   // nachgetragen hat, steht im Vertrag trotzdem dort, wo der Kalender ihn
   // hinstellt - die Zinsbindung endet nicht spaeter, weil Buchungen fehlen.
-  const currentMonth = String(today ?? '').slice(0, 7);
+  // `start_month` and `due_day` are calendar facts of the contract and stay so. A
+  // loan without a due day only knows months, and those are budget months (#2063).
+  const startDay = budgetMonthStart(db.get());
+  const { due_day: dueDay } = /** @type {{ due_day?: number | null }} */ (loan);
+  const currentMonth = dueDay == null ? budgetMonthOf(String(today ?? ''), startDay) : String(today ?? '').slice(0, 7);
   const lagMonths = Math.max(0, monthsBetween(addMonths(loan.start_month, paidInstallments), currentMonth));
   const interest = loanInterestSummary(loan, payments, paidInstallments + 1 + lagMonths);
   const installmentAmount = interest ? interest.monthly_payment : cents(loan.total_amount / loan.installment_count);
@@ -1089,15 +1099,15 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
     // Der Monat der letzten Rate (#1706), aus DERSELBEN Restlaufzeit gerechnet:
     // die naechste Faelligkeit plus die noch faelligen Raten. Null, wenn nichts
     // mehr offen ist oder die Restlaufzeit selbst keine Antwort hat.
-    projected_end_month: projectedEndMonth,
+    projected_end_month: dueBudgetMonth(projectedEndMonth, dueDay, startDay),
     is_settled: settled,
     next_installment_number: !settled ? paidInstallments + 1 : null,
-    next_due_month: nextDueMonth,
+    next_due_month: dueBudgetMonth(nextDueMonth, dueDay, startDay),
     // Der Tag dazu (#1631), wenn das Darlehen einen nennt. Ohne Faelligkeitstag
-    // der Erste des Monats, sobald dieser vorbei ist (#1741), sonst null, und
+    // ein Tag des Budgetmonats, sobald dieser vorbei ist (#1741, #2063), sonst null, und
     // "Als bezahlt markieren" bleibt bei heute. Die Oberflaeche reicht den Wert
     // als paid_date durch, statt selbst zu rechnen.
-    next_due_date: nextDueMonth ? nextInstallmentDate(nextDueMonth, loan.due_day, today) : null,
+    next_due_date: nextDueMonth ? nextInstallmentDate(nextDueMonth, loan.due_day, today, startDay) : null,
     interest,
     payments,
   };
@@ -1147,7 +1157,9 @@ function loanInterestSummary(loan, payments = [], currentInstallment = payments.
       followupRate: loan.followup_rate,
     }, currentInstallment),
     remaining_after_binding: calc.remainingAfterBinding,
-    binding_end_month: loan.fixed_period_months ? addMonths(loan.start_month, loan.fixed_period_months) : null,
+    binding_end_month: loan.fixed_period_months
+      ? dueBudgetMonth(addMonths(loan.start_month, loan.fixed_period_months), loan.due_day, budgetMonthStart(db.get()))
+      : null,
   };
 }
 
@@ -1328,11 +1340,13 @@ export function entryWithLoanMeta(id) {
            p.loan_id AS loan_id,
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
-           l.borrower AS loan_borrower
+           l.borrower AS loan_borrower,
+           s.end_date AS series_end_date
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
+    LEFT JOIN budget_series s ON s.anchor_id = b.id
     WHERE b.id = ?
   `).get(id));
 }
@@ -1400,25 +1414,31 @@ export function validateAccountRef(raw, filter) {
  */
 export function listAccounts(includeArchived = false, filter = { clause: '', params: [] }) {
   const today = todayKey(db.get()); // YYYY-MM-DD in der Haushaltszone (#829)
+  const currency = budgetCurrency();
   // Sichtbarkeits-Filter (#476/#505): im personal-Modus dürfen fremde private
   // Einträge weder Saldo noch entry_count beeinflussen, sonst verrät ein geteiltes
   // Konto Betrag/Existenz privater Fremd-Einträge. Im shared-Modus ist f leer.
   const f = filter && filter.clause ? filter : { clause: '', params: [] };
   const rows = db.get().prepare(`
     SELECT a.*,
-           a.starting_balance + COALESCE((
-             SELECT SUM(e.amount) FROM budget_entries e
-             WHERE e.account_id = a.id AND e.date <= ?${f.clause}${bookedOnly('e')}
-           ), 0) AS current_balance,
-           a.starting_balance + COALESCE((
-             SELECT SUM(e.amount) FROM budget_entries e
-             WHERE e.account_id = a.id${f.clause}${bookedOnly('e')}
-           ), 0) AS projected_balance,
-           (SELECT COUNT(*) FROM budget_entries e WHERE e.account_id = a.id${f.clause}) AS entry_count
+           a.starting_balance + COALESCE(s.booked, 0)    AS current_balance,
+           a.starting_balance + COALESCE(s.projected, 0) AS projected_balance,
+           COALESCE(s.entries, 0)                        AS entry_count
     FROM budget_accounts a
+    -- One pass over the entries for all three figures of every account asked for:
+    -- the history of archived ones is not read for nothing (#3831).
+    LEFT JOIN (
+      SELECT e.account_id,
+             SUM(e.amount) FILTER (WHERE e.date <= ?${bookedOnly('e')}) AS booked,
+             SUM(e.amount) FILTER (WHERE TRUE${bookedOnly('e')})     AS projected,
+             COUNT(*)                                                AS entries
+      FROM budget_entries e
+      WHERE ${includeArchived ? 'e.account_id IS NOT NULL' : 'e.account_id IN (SELECT id FROM budget_accounts WHERE archived = 0)'}${f.clause}
+      GROUP BY e.account_id
+    ) s ON s.account_id = a.id
     WHERE ? = 1 OR a.archived = 0
     ORDER BY a.sort_order ASC, a.name COLLATE NOCASE ASC
-  `).all(today, ...f.params, ...f.params, ...f.params, includeArchived ? 1 : 0);
+  `).all(today, ...f.params, includeArchived ? 1 : 0);
   // Eine Kontohuelle (archived = ACCOUNT_SHELL, siehe DELETE /accounts/:id)
   // sieht nur, wer noch Buchungen daran sieht - fuer alle anderen ist das
   // Konto geloescht, ununterscheidbar von einem echt geloeschten.
@@ -1441,6 +1461,8 @@ export function listAccounts(includeArchived = false, filter = { clause: '', par
       current_balance:   currentBalance,
       projected_balance: round(a.projected_balance),
       available_limit:   availableLimit,
+      // For the page's own sums over several accounts (#3785); null: no rate is known.
+      ...(a.currency && a.currency !== currency ? { household_rate: householdRate(db.get(), a.currency) } : {}),
     };
   });
 }

@@ -9,7 +9,7 @@
  * and reads no clock: "today", the household zone and "now" come in `ctx`, the
  * same single reading the route takes for every other block, so two blocks never
  * straddle a day boundary. The row rule comes from authorize (taskVisibleWhere for
- * the reader, householdVisibleWhere for the wall titles). The result is a flat
+ * the reader, householdTasksVisibleWhere for the wall titles). The result is a flat
  * object with exactly the keys the route used to write for these blocks.
  *
  * ONE FAILURE PER BLOCK, AS BEFORE. Each of the six reads used to have its own
@@ -31,7 +31,7 @@
  */
 
 import type { Database, RowReader } from '../authorize/index.ts';
-import { householdVisibleWhere, taskVisibleWhere, visibleWhere } from '../authorize/index.ts';
+import { householdTasksVisibleWhere, taskVisibleWhere, visibleWhere } from '../authorize/index.ts';
 import type { IndexSearchQuery, SearchActor, SearchRow } from './search-text.ts';
 import { SEARCH_LIMIT, withExcerpt } from './search-text.ts';
 import { categoryBindings, taskCategoryWhere, taskScopeWhere } from './task-scope.js';
@@ -178,7 +178,7 @@ export function tasksOverviewSlice(
         AND ${taskScopeWhere('t', { bind: '@today' })}
         AND ${taskVisibleSql}${taskCategoryAnd}
       ORDER BY
-        CASE WHEN __due_sort < @now THEN 0 ELSE 1 END ASC,
+        CASE WHEN t.is_routine = 0 AND __due_sort < @now THEN 0 ELSE 1 END ASC,
         __due_sort IS NULL ASC,
         __due_sort ASC,
         CASE t.priority
@@ -207,6 +207,8 @@ export function tasksOverviewSlice(
       SELECT COUNT(*) AS n FROM tasks t
       WHERE t.status != 'done' AND t.archived_at IS NULL
         AND t.due_date < @today
+        -- A routine is not overdue: it moves on or waits for its turn (#1713).
+        AND t.is_routine = 0
         AND ${taskScopeWhere('t', { bind: '@today' })}
         AND ${taskVisibleSql}${taskCategoryAnd}
     `).get({ today, me: userId, ...taskCategoryBinds }) as { n: number }).n, TASKS_BLOCK_FAILED.overdueTaskCount);
@@ -286,7 +288,7 @@ function wallTasksByMember(
     JOIN task_assignments ta ON ta.task_id = t.id
     LEFT JOIN task_completions tc ON tc.task_id = t.id
     WHERE t.archived_at IS NULL
-      AND ${householdVisibleWhere('t')}
+      AND ${householdTasksVisibleWhere('t')}
       AND t.due_date <= @today
       AND ${taskScopeWhere('t', { bind: '@today' })}${categoryAnd}
       AND (t.status != 'done' OR t.due_date = @today OR tc.completed_at >= @since)

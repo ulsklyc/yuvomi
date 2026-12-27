@@ -110,6 +110,7 @@ const HARD = new Set([
   'oxlint/no-restricted-syntax/NOTE-NAME-LIMIT',
   'oxlint/no-restricted-syntax/UPLOAD-CONTENT',
   'oxlint/no-restricted-syntax/SSRF-BOUND',
+  'oxlint/no-restricted-syntax/REMOTE-FETCH',
   'oxlint/no-restricted-syntax/HOUSEHOLD-ZONE',
   'oxlint/no-restricted-syntax/TASK-STATUS',
   'oxlint/no-restricted-syntax/CAL-UPLOAD-FLAG',
@@ -120,6 +121,13 @@ const HARD = new Set([
   'oxlint/no-restricted-syntax/LIT-BINDING',
   'oxlint/no-restricted-syntax/SHARED-DOM',
   'oxlint/no-restricted-syntax/DRAW-ICONS',
+  'oxlint/no-restricted-syntax/BROWSER-CLOCK',
+  'oxlint/no-restricted-syntax/ZONE-FORMATTER',
+  'oxlint/no-restricted-syntax/ENTER-IME',
+  'oxlint/no-restricted-syntax/STAGGER-HOST',
+  'oxlint/no-restricted-syntax/MONEY-NUMBER',
+  'oxlint/no-restricted-syntax/MONEY-FORMAT',
+  'oxlint/no-restricted-syntax/DECIMAL-SWAP',
   'oxlint/no-restricted-syntax/GERMAN-TEXT',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',
@@ -149,8 +157,8 @@ const HARD = new Set([
 // Rules whose baseline is not a debt list but a list of exceptions: every key says in
 // lint-baseline-reasons.json why it may stand. ERROR-TEXT took over the allow-list of
 // test-client-error-text-guard.js (phase 1b, section E): the text in the response is our own.
-// RIGHTS-SQL (phase 2, B5): a visibility literal in SQL outside server/authorize/ stands
-// only as a write, never a read. RIGHTS-ROW (phase 2, B8c): a visibility level compared in
+// RIGHTS-SQL (phase 2, B5; scope literals #2988): a visibility or scope literal in SQL outside
+// server/authorize/ stands only as a write, never a read. RIGHTS-ROW (phase 2, B8c): a visibility level compared in
 // JavaScript there stands only as a write filter or data upkeep, never a read rule.
 // SQL-IN-LIST (Refs #2810): a fixed column list built with one placeholder per column
 // stands only with its reason; a list of values goes through sqlInList().

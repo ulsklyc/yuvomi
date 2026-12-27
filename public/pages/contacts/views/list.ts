@@ -3,15 +3,15 @@
  */
 
 import type { Contact } from '../types.ts';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { t } from '/i18n.js';
-import { popoverMenuHtml } from '/utils/popover-menu.js';
-import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
-import { redrawList } from '/utils/list-motion.js';
+import { popoverMenuHtml } from '/utils/popover-menu.ts';
+import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
+import { redrawList } from '/utils/list-motion.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { catLabel, catSortIndex, catTintStyle, contactAvatar, readOnly } from '../common.ts';
+import { catLabel, catSortIndex, catTintStyle, contactAvatar, isMemberContact, readOnly, shownName } from '../common.ts';
 import { enhancePhones } from '../phones.ts';
 import { renderCategoryFilters } from './filters.ts';
 
@@ -26,6 +26,7 @@ export function filterContacts() {
     const q = state.searchQuery.toLowerCase();
     list = list.filter((c) =>
       c.name.toLowerCase().includes(q) ||
+      shownName(c).toLowerCase().includes(q) ||
       (c.phone  && c.phone.toLowerCase().includes(q)) ||
       (c.email  && c.email.toLowerCase().includes(q))
     );
@@ -81,7 +82,7 @@ export const CONTACT_ROW = '.contact-item[data-id]';
 /* `motion: true` setzt, wer die DATEN geaendert hat (Kontakt angelegt,
  * gespeichert, geloescht, per "Rueckgaengig" zurueckgeholt): die neue Zeile
  * zieht auf, und was dadurch die Stelle wechselt, gleitet
- * (utils/list-motion.js). Suche, Filter und Auswahlmodus zeichnen ohne
+ * (utils/list-motion.ts). Suche, Filter und Auswahlmodus zeichnen ohne
  * Bewegung neu - dort wechselt die Frage, nicht die Liste. */
 export function renderList({ animate = false, motion = false } = {}) {
   // Die Zeilen stehen in `#contacts-rows`, damit die Chipreihe davor im Port
@@ -178,12 +179,12 @@ export function renderContactItem(c: Contact) {
       <div class="list-row list-row--tight contact-item contact-item--select${selected ? ' contact-item--selected' : ''}" data-id=${c.id} data-md-id=${c.id}>
         <div class="contact-item__open list-row__main--interactive contact-item__select">
           <button type="button" class="select-circle${selected ? ' select-circle--on' : ''}" data-select=${c.id}
-                  aria-pressed="${selected}" aria-label="${t('contacts.selectNamed', { name: c.name })}" ?disabled=${!!c.family_user_id}>
+                  aria-pressed="${selected}" aria-label="${t('contacts.selectNamed', { name: shownName(c) })}" ?disabled=${isMemberContact(c)}>
             <i data-lucide="check" class="select-circle__check" aria-hidden="true"></i>
           </button>
           ${contactAvatar(c)}
           <span class="contact-item__body">
-            <span class="contact-item__name">${c.name}</span>
+            <span class="contact-item__name">${shownName(c)}</span>
             ${renderMeta(c)}
           </span>
         </div>
@@ -197,7 +198,7 @@ export function renderContactItem(c: Contact) {
   // Der Name nennt die Person: zwoelf Zeilen, die alle "Anrufen" heissen, sind
   // fuer einen Screenreader eine Zeile.
   const callBtn = c.phone
-    ? html`<a href="tel:${c.phone}" data-phone-raw=${c.phone} class="row-action" aria-label="${t('contacts.callNamed', { name: c.name })}">
+    ? html`<a href="tel:${c.phone}" data-phone-raw=${c.phone} class="row-action" aria-label="${t('contacts.callNamed', { name: shownName(c) })}">
          <i data-lucide="phone" aria-hidden="true"></i>
        </a>`
     : nothing;
@@ -222,7 +223,7 @@ export function renderContactItem(c: Contact) {
     // mailen, Karte, Export - sind reines Lesen und bleiben; das Menue ist
     // deshalb auch bei `contacts: read` nie leer, und ein Knopf ohne Inhalt
     // entsteht hier nicht (anders als an der Abholzeile in waste.js).
-    ...((!c.family_user_id && !readOnly())
+    ...((!isMemberContact(c) && !readOnly())
       ? [{ separator: true }, { action: 'delete', id: c.id, icon: 'trash-2', label: t('common.delete'), danger: true }]
       : []),
   ].filter((item): item is NonNullable<typeof item> => item !== null);
@@ -232,7 +233,7 @@ export function renderContactItem(c: Contact) {
       <button type="button" class="contact-item__open list-row__main--interactive" data-open=${c.id} data-md-focus>
         ${contactAvatar(c)}
         <span class="contact-item__body">
-          <span class="contact-item__name">${c.name}</span>
+          <span class="contact-item__name">${shownName(c)}</span>
           ${renderMeta(c)}
         </span>
       </button>
@@ -240,7 +241,7 @@ export function renderContactItem(c: Contact) {
         ${callBtn}
         ${foreign(popoverMenuHtml({
           id: menuId,
-          label: t('common.moreActionsNamed', { name: c.name }),
+          label: t('common.moreActionsNamed', { name: shownName(c) }),
           items: menuItems,
           triggerClass: 'row-action contact-more-menu__trigger',
         }))}
@@ -252,7 +253,7 @@ export function renderContactItem(c: Contact) {
 /**
  * Die lesenden Eintraege des Zeilenmenues (Mail, Karte, Export).
  *
- * Kanon-Eintraege sind Knoepfe, keine Links (utils/popover-menu.js); die Ziele
+ * Kanon-Eintraege sind Knoepfe, keine Links (utils/popover-menu.ts); die Ziele
  * sind dieselben wie in der Detailansicht. Liefert `false` fuer alles, was
  * nicht hierher gehoert - Loeschen bleibt im Schreib-Zweig der Liste, hinter
  * dem Riegel fuer `contacts: read`.

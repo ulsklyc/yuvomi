@@ -7,7 +7,7 @@
  *        375px Fensterbreite 16px links vom Diagramm und 1px vor der Kante
  *        seiner Karte, bei 1280px 11px links vom Diagramm; "Katamtaman" (fil)
  *        und "Умеренная" (ru) ebenso. Seitdem misst `watchChartGutters()`
- *        (public/utils/chart.js) jedes `svg.chart`, das ins Dokument kommt.
+ *        (public/utils/chart.ts) jedes `svg.chart`, das ins Dokument kommt.
  * Ausfuehren: npm run test:chart-gutter-browser (haengt an test:document-guards)
  *
  * WARUM IM BROWSER. Wie breit ein Wort in 12px steht, weiss nur der Browser,

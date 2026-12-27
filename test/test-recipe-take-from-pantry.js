@@ -128,7 +128,7 @@ test('reading an ingredient quantity: numbers, fractions and written units', () 
   assert.deepEqual(parseIngredientAmount('1 1/2 Dosen'), { amount: 1.5, unit: 'Dosen' });
   assert.deepEqual(parseIngredientAmount('½ Flasche'), { amount: 0.5, unit: 'Flasche' });
   // #3317: VULGAR_FRACTIONS hier muss dieselben 18 Zeichen wie
-  // utils/scale-quantity.js kennen, sonst liest "Aus Vorrat nehmen" bei
+  // utils/scale-quantity.ts kennen, sonst liest "Aus Vorrat nehmen" bei
   // Faktor 1 eine Menge als no_amount, die der Portionen-Skalierer schon
   // konnte.
   assert.deepEqual(parseIngredientAmount('⅜ l'), { amount: 0.375, unit: 'l' });

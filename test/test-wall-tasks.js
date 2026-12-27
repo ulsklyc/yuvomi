@@ -318,8 +318,8 @@ test('Server: der Tag einer Erledigung ist der des Haushalts, nicht der UTC-Tag'
 // --------------------------------------------------------------------------
 
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
 
 const task = (title) => ({ id: title, title });
 const entry = (open, done, extra = {}) => ({
@@ -477,6 +477,20 @@ test('Flaeche: die Zahl zaehlt offene Aufgaben und was das Programm sonst fuehrt
     assert.equal(String(shown + more || ''), count(block) ?? '', `${name}: was an Titeln steht plus "+N weitere" ist die Zahl`);
   }
   assert.match(by.Ben, /dashboard\.familyDayTally\{"open":3,"done":0\}/, 'die Bilanz fuer Screenreader bleibt eine Aufgabenbilanz');
+}));
+
+test('Flaeche: am gekoppelten Display ist eine offene Aufgabe ein Knopf, alles andere bleibt Text (#3475)', onWall(() => {
+  const data = /** @type {WallData} */ ({
+    users: [U(1, 'Anna'), U(2, 'Ben')],
+    wallTasks: [{ user_id: 1, open: [{ id: 71, title: 'Tisch <b>decken</b>' }], done: [{ id: 72, title: 'Bett machen' }], open_count: 1, done_count: 1 }],
+  });
+  const row = (/** @type {object} */ over) => ({ kind: 'task', objectId: 71, title: 'Tisch', sub: '', timeLabel: '', tone: 'task', icon: 'check-square', people: [], ...over });
+  const rows = [row({}), row({ kind: 'event', objectId: 5, title: 'Zahnarzt', tone: 'event', people: [U(2, 'Ben')] })];
+  const model = /** @type {WallModel} */ (/** @type {unknown} */ ({ rows, allRows: rows, overflow: 0, state: null, shopping: null, coda: null }));
+  const drawn = (/** @type {boolean} */ tickOff) => markupOf(dash.renderWallWho(data, model, undefined, { tickOff })) + markupOf(dash.renderWallProgram(model, { tickOff }));
+  const buttons = [...drawn(true).matchAll(/<button[^>]*data-task-id="(\d+)"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => [m[1], m[2].replace(/<\/?span[^>]*>/g, '')]);
+  assert.deepEqual(buttons, [['71', 'Tisch &lt;b&gt;decken&lt;/b&gt;'], ['71', 'Tisch']], 'done tasks and events are no buttons');
+  assert.ok(!drawn(false).includes('<button'), 'without a paired display the wall carries no button');
 }));
 
 test('Flaeche: ohne Titel bleibt die Reihe der Gesichter', onWall(() => {
@@ -739,7 +753,7 @@ test('Verdrahtung: nach dem Verlassen der Seite haengt kein Hoerer mehr am Fenst
 // --------------------------------------------------------------------------
 
 test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt sein Gruen ab', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
@@ -770,7 +784,7 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
 // 6. Die Wand ist eine geteilte Flaeche: `audience=household`
 // --------------------------------------------------------------------------
 
-const { dashboardRequest, dashboardQueryFiltersCounts } = await import('../public/utils/dashboard-widgets.js');
+const { dashboardRequest, dashboardQueryFiltersCounts } = await import('../public/utils/dashboard-widgets.ts');
 const { overviewFetches, bellAndOverview } = await import('./wall-tasks-fixtures.js');
 const tzClient = await import('/shared/timezone.ts');
 
@@ -1147,7 +1161,7 @@ test('Persoenliches: die Erinnerungen der Seite gehen durch dieselbe Stelle wie 
 // ging `/reminders/pending` zweimal hinaus: die Glocke fragte gleich nach der
 // Anmeldung, das Heute-Blatt der Uebersicht 0,7 s spaeter dieselbe Adresse.
 test('Erinnerungen: Glocke und Uebersicht teilen sich beim Start EINEN Abruf', async () => {
-  const { fetchPendingReminders, forgetPendingReminders, PENDING_SHARE_MS: SHARE_MS } = await import('../public/utils/dashboard-widgets.js');
+  const { fetchPendingReminders, forgetPendingReminders, PENDING_SHARE_MS: SHARE_MS } = await import('../public/utils/dashboard-widgets.ts');
   forgetPendingReminders();
   const asked = [];
   const get = async (path) => { asked.push(path); return { data: [{ id: asked.length }] }; };
@@ -1173,7 +1187,7 @@ test('Erinnerungen: Glocke und Uebersicht teilen sich beim Start EINEN Abruf', a
 
 });
 
-// Glocke (public/reminders.js) und Uebersicht teilen den Abruf; vergass die Glocke beim
+// Glocke (public/reminders.ts) und Uebersicht teilen den Abruf; vergass die Glocke beim
 // Wegklicken oder Abmelden nicht, naehme die Uebersicht die alte Antwort samt Erinnerung.
 test('Erinnerungen: Uebersicht und Glocke teilen den Abruf, frisch nach eigener Aenderung, vergessen beim Wegklicken und Abmelden', async () => {
   // Abrufe je Schritt: Start ein geteilter, Glocke nach eigener Aenderung frisch, nach dem
@@ -1226,10 +1240,13 @@ test('Persoenliches: die Glocke der Shell fragt ueber einer Wand die Haushaltsfa
   // die Mikrotasks der Glocke ablaufen lassen (sonst ein Wettlauf, z. B. unter Windows).
   const inflight = [];
   const settle = async () => {
+    // Die Glocke fragt erst einen Mikrotask nach refresh() (fetchPendingReminders):
+    // ohne diesen Schritt ist die Liste noch leer, und gewartet wird auf nichts.
+    await new Promise((resolve) => setImmediate(resolve));
     await Promise.allSettled(inflight.splice(0));
     for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
   };
-  const bell = await import('../public/reminders.js');
+  const bell = await import('../public/reminders.ts');
   try {
     await withClock(NOON_BERLIN, 'Europe/Berlin', async () => {
       seedPersonal();

@@ -22,11 +22,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { SHARED_DIR, SHARED_MODULES } from '../.dependency-cruiser.mjs';
 import { eachRule } from './css-rules.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -36,6 +37,8 @@ const SERVER_DIR = path.join(ROOT, 'server');
 // (decision E9, phase 4 B1), each named with the reason it is shared in SHARED_MODULES in
 // .dependency-cruiser.mjs. Names without extension: a rename to TypeScript is no new target.
 const SHARED_ISOMORPHIC = new Set(SHARED_MODULES.map((name) => `${SHARED_DIR}${name}`));
+// A name can be a folder (health-cycle/): the reason covers its parts, one level deep.
+const isShared = (/** @type {string} */ rel) => SHARED_ISOMORPHIC.has(rel.replace(/\.[jt]s$/, '')) || SHARED_ISOMORPHIC.has(path.posix.dirname(rel));
 
 const SOURCE_EXT = /\.(js|mjs|ts)$/;
 
@@ -117,7 +120,7 @@ test('server/ importiert aus public/ nur geteilte isomorphe Utils (Allowlist)', 
       const target = resolveRelative(file, spec);
       if (target && layerOf(target) === 'public') {
         const relTarget = path.relative(ROOT, target).split(path.sep).join('/');
-        if (!SHARED_ISOMORPHIC.has(relTarget.replace(/\.[jt]s$/, ''))) {
+        if (!isShared(relTarget)) {
           violations.push(
             `${path.relative(ROOT, file)}:${line} → importiert '${spec}' (${relTarget})`,
           );
@@ -140,7 +143,8 @@ test('public/shared/ holds exactly the modules SHARED_MODULES names with their r
   // The rule reads the folder (phase 4, B1); the list is where each module says why it is
   // shared. A file dropped into the folder without a reason, or a name left behind after a
   // module moved out, is red here.
-  const inFolder = readdirSync(path.join(ROOT, SHARED_DIR)).filter((f) => SOURCE_EXT.test(f)).map((f) => f.replace(SOURCE_EXT, '')).sort();
+  const inFolder = readdirSync(path.join(ROOT, SHARED_DIR), { withFileTypes: true })
+    .filter((e) => e.isDirectory() || SOURCE_EXT.test(e.name)).map((e) => e.name.replace(SOURCE_EXT, '')).sort();
   assert.deepEqual(inFolder, [...SHARED_MODULES].sort());
   assert.equal(new Set(SHARED_MODULES).size, SHARED_MODULES.length, 'a name stands twice in SHARED_MODULES');
 });
@@ -165,7 +169,7 @@ test('public/shared/ holds exactly the modules SHARED_MODULES names with their r
 test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
   const roots = ['server', 'public', 'tools', 'test'];
   const files = [];
-  const walk = (dir) => {
+  const walk = (/** @type {string} */ dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
       const full = path.join(dir, entry.name);
@@ -193,10 +197,11 @@ test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
 // index.html: the first `@layer a, b;` a browser meets fixes the order for the document.
 // Every app rule stands in a layer. A rule outside any layer beats every layered rule
 // whatever its specificity, so one unwrapped sheet - or one injected <style> - turns the
-// cascade round for all the others. D1 put every sheet in `legacy`; D2 moves rules out of
-// `legacy` into their layer page by page, until `legacy` is empty and goes.
+// cascade round for all the others. The sheets of a page stand in `pages`, the shared parts in
+// `components`. `legacy`, where phase 4 kept every sheet on its way there, is gone: a sheet that
+// names it again would create a layer after `extensions`, above the whole app.
 
-const LAYER_ORDER = ['popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components', 'legacy', 'pages', 'utilities', 'extensions'];
+const LAYER_ORDER = ['popover-polyfill', 'tokens', 'reset', 'base', 'components', 'pages', 'utilities', 'extensions'];
 const STYLES_DIR = path.join(PUBLIC_DIR, 'styles');
 const styleSheets = () => readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort();
 
@@ -217,7 +222,7 @@ test('the popover polyfill layer comes before every app layer', () => {
   const polyfill = readFileSync(path.join(PUBLIC_DIR, '..', 'node_modules/@oddbird/popover-polyfill/dist/popover-fn.js'), 'utf8');
   const layer = /DEFAULT_LAYER_NAME = "([^"]+)"/.exec(polyfill)?.[1];
   assert.ok(layer, 'the polyfill no longer names its layer in DEFAULT_LAYER_NAME - read where it puts its sheet');
-  const support = readFileSync(path.join(PUBLIC_DIR, 'utils/popover-support.js'), 'utf8');
+  const support = readFileSync(path.join(PUBLIC_DIR, 'utils/popover-support.ts'), 'utf8');
   assert.match(support, /\bapply\(\);/, 'popover-support.js calls apply() without a layerName - the default layer is the one in use');
   const order = layerStatements(readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8'))[0] ?? [];
   assert.equal(order[0], layer, `the order in tokens.css starts with ${layer}`);
@@ -253,7 +258,7 @@ test('every rule of every app stylesheet stands in a layer of the order', () => 
       else if (!LAYER_ORDER.includes(rule.layer.split('.')[0])) unknown.add(`${file}: @layer ${rule.layer}`);
     }
   }
-  assert.deepEqual(outside.slice(0, 10), [], `rules outside any layer beat every layered rule (${outside.length}); wrap the sheet in @layer legacy { ... } after its @import lines`);
+  assert.deepEqual(outside.slice(0, 10), [], `rules outside any layer beat every layered rule (${outside.length}); wrap the sheet in @layer components { ... } (shared) or @layer pages { ... } (one page) after its @import lines`);
   assert.deepEqual([...unknown], [], 'a layer outside the order is appended after extensions and beats all of them');
 });
 
@@ -267,7 +272,8 @@ test('a <style> the app injects puts its rules in a layer too', () => {
     if (!/createElement\(\s*['"]style['"]\s*\)/.test(code) || /attachShadow\(/.test(code)) continue;
     for (const m of code.matchAll(/\.textContent\s*=\s*`\s*([^`]{0,120})/g)) {
       seen += 1;
-      if (!/^@layer\s+[\w-]+\s*\{|^@import\s+url\([^)]*\)\s+layer\([\w-]+\)/.test(m[1])) {
+      const layer = /^(?:@layer\s+([\w-]+)\s*\{|@import\s+url\([^)]*\)\s+layer\(([\w-]+)\))/.exec(m[1]);
+      if (!layer || !LAYER_ORDER.includes(layer[1] ?? layer[2])) {
         offenders.push(`${path.relative(ROOT, file)}: ${m[1].slice(0, 40).replace(/\s+/g, ' ')}`);
       }
     }

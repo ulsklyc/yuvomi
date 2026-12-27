@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { scheduleMod, scheduleHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { scheduleErrorMessage } from '../errors.ts';
@@ -16,7 +16,7 @@ import { shiftFields } from '../form-fields.ts';
 import { shiftTypeFieldsEditor } from '../views/shift-types.ts';
 import { wireEditorActions, wireShiftTypeFieldSortables, collectShiftTypeFields } from './editor.ts';
 import type { ShiftType } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Bearbeiten einer Schichtart: DERSELBE Dialog wie das Anlegen (Entscheidung

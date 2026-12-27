@@ -4,18 +4,18 @@
  */
 
 import { api } from '/api.js';
-import { recurrenceRow } from '/rrule-ui.js';
+import { recurrenceRow } from '/rrule-ui.ts';
 import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
-import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view.js';
+import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view/index.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
-import { renderAvatarStack } from '/components/user-multi-select.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
-import { lendPageStyle } from '/utils/component-style.js';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
+import { lendPageStyle } from '/utils/component-style.ts';
 import { todayKey } from '/shared/timezone.ts';
-import { dayHeadingLabel } from '/utils/day-label.js';
-import { withTimeSuffix, timeSpanText, dateRangeText, dateText } from '/utils/date-format.js';
+import { dayHeadingLabel } from '/utils/day-label.ts';
+import { withTimeSuffix, timeSpanText, dateRangeText, dateText } from '/utils/date-format.ts';
 import { calState, state } from './state.ts';
 import { mayChangeEvent, readOnly } from './constants.ts';
 import { chipAssigneeLabel, eventSurfaceStyle, resolveEventBackground } from './colors.ts';
@@ -28,13 +28,14 @@ import { applyEventFormPreferences, loadLocalCalendars, loadUsers } from './data
 import { REMINDER_OFFSETS, loadReminderForEvent, reminderOffsetFromEvent, reminderOwnerId, reminderWhenText } from './reminders.ts';
 import { hostedHere, resetIcsEvent } from './series-scope.ts';
 import { requestDeleteEvent } from './event-delete.ts';
-import { buildEventModalContent, openEventModal, wireEventForm } from './event-form.ts';
+import { openDuplicateEvent } from './event-duplicate.ts';
+import { buildEventModalContent, icsSourceHint, openEventModal, wireEventForm } from './event-form.ts';
 import type { CalendarEventDetail } from './event-form.ts';
 import type { CalendarReminder } from './reminders.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { navigate } from '/shell/navigation.ts';
 
-/** One action of the detail sheet as openDetailView takes it (components/detail-view.js). */
+/** One action of the detail sheet as openDetailView takes it (components/detail-view/index.ts). */
 type DetailAction = {
   id: string;
   label: string;
@@ -268,7 +269,7 @@ export function unbreakable(text: string) {
 }
 
 /**
- * Der Kopf der Termin-Leseansicht (components/detail-view.js `detailHeadEl`):
+ * Der Kopf der Termin-Leseansicht (components/detail-view/index.ts `headMarkup`):
  * Farbpunkt des Kalenders, die Zeit in Worten, die Personen als Avatare. Ein
  * frei eingetragener Name ohne Konto (`assigned_name`) hat kein Bild und
  * bleibt deshalb eine Zeile (`renderEventDetail`).
@@ -525,7 +526,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
 
   // ICS-Abos: Ein lokal geänderter Termin lässt sich auf das Original
   // zurücksetzen. Die Aktion gehört zum Objekt, also in die Fußzeile - als
-  // seltene Handlung ins Fuß-Mehr (`more: true`, detail-view.js; R24, Übergabe
+  // seltene Handlung ins Fuß-Mehr (`more: true`, detail-view.ts; R24, Übergabe
   // aus S6): als Geisterknopf faltete sie mobil zum bloßen Zeichen neben
   // Löschen und Bearbeiten.
   if (ev.external_source === 'ics' && ev.user_modified === 1 && !locked) {
@@ -535,6 +536,40 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
       icon: 'rotate-ccw',
       more: true,
       onClick: ({ close }) => resetIcsEvent(ev, close),
+    });
+  }
+
+  // Beides steht unter den Angaben, auch nach dem Nachtragen der Erinnerungen
+  // (`view.update` ersetzt ALLE Zeilen).
+  const icsHint = icsSourceHint(ev);
+  const hints = [
+    ...(icsHint ? [{ icon: 'rss', label: '', value: icsHint, multiline: true }] : []),
+    // Fremd ohne Recht (R23): der Grund, warum Bearbeiten fehlt.
+    ...(locked && !readOnly() && ev.creator_name
+      ? [{ icon: 'eye', label: '', value: t('common.foreignReadOnlyHint', { name: ev.creator_name }), multiline: true }]
+      : []),
+  ];
+
+  // DUPLIZIEREN FOLGT DEM SCHREIBRECHT AM KALENDER, nicht dem Recht am
+  // Original (#1632): die Kopie ist ein neuer Termin, auch von einem fremden
+  // oder abonnierten. Wie bei Rezepten im Fuss-Mehr (R24).
+  if (!readOnly()) {
+    actions.push({
+      id: 'detail-duplicate',
+      label: t('calendar.duplicateEvent'),
+      icon: 'copy',
+      more: true,
+      onClick: async ({ close }) => {
+        await close({ force: true });
+        // Wie beim Bearbeiten: das Formular braucht Erinnerungen und Kontext,
+        // und wer inzwischen anderes geoeffnet hat, bekommt es nicht darueber.
+        const wish = beginModalOpen();
+        await formReady;
+        if (wish.aborted) return;
+        openDuplicateEvent(ev, reminders);
+        // Greift nur, wenn kein Dialog aufging: sonst haelt das Formular den Fokus.
+        refocusAfterRender();
+      },
     });
   }
 
@@ -549,18 +584,15 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     pane: pane ?? undefined,
     sections: [
       ...renderEventDetail(ev, reminders),
-      // Fremd ohne Recht (R23): der Grund, warum Bearbeiten fehlt.
-      ...(locked && !readOnly() && ev.creator_name
-        ? [{ icon: 'eye', label: '', value: t('common.foreignReadOnlyHint', { name: ev.creator_name }), multiline: true }]
-        : []),
+      ...hints,
     ],
     actions,
     // Ohne `edit` baut die geteilte Ansicht keinen Bearbeiten-Knopf
-    // (components/detail-view.js) - dasselbe Muster wie in der Aufgabenansicht.
+    // (components/detail-view/index.ts) - dasselbe Muster wie in der Aufgabenansicht.
     edit: locked ? undefined : {
       label: t('common.edit'),
       title: t('calendar.editEvent'),
-      // Bearbeiten ist die Hauptaktion unten (detail-view.js,
+      // Bearbeiten ist die Hauptaktion unten (detail-view.ts,
       // withPrimaryEdit); Löschen bleibt zurückgenommen am Anfang (Critique
       // 2026-09-24, Persona Casey).
       // Das Formular wartet auf die Erinnerungen, die Leseansicht nicht. Ohne
@@ -589,7 +621,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
   // selbst, wenn der Nutzer inzwischen etwas anderes geöffnet hat.
   await remindersReady;
   const shown = remindersShownInDetail(ev, reminders);
-  if (shown.length) view.update(renderEventDetail(ev, shown));
+  if (shown.length) view.update([...renderEventDetail(ev, shown), ...hints]);
 }
 
 /**

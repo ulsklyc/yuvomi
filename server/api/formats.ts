@@ -24,6 +24,9 @@ type Checked<T> = { value: T | null, error: string | null };
 // Globale Längengrenzen
 const MAX_TITLE    = 200;
 const MAX_TEXT     = 5000;
+// The preparation of a recipe (#1751): a whole method, and mirrored sources
+// run past MAX_TEXT - a duplicate of one has to fit too.
+const MAX_PREPARATION = 20000;
 const MAX_SHORT    = 100;
 const MAX_RRULE    = 300;
 const MAX_URL      = 2000;
@@ -385,6 +388,6 @@ function textShape(val: unknown, field: string, { nullable = false }: { nullable
 
 export {
   str, secret, oneOf, date, datetime, month, num, color, url, rrule, id, textShape, collectErrors,
-  MAX_TITLE, MAX_TEXT, MAX_SHORT, MAX_URL,
+  MAX_TITLE, MAX_TEXT, MAX_SHORT, MAX_URL, MAX_PREPARATION,
   DATE_RE, MONTH_RE, RRULE_RE,
 };

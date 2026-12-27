@@ -7,11 +7,11 @@ import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { collapseRow } from '/utils/list-motion.js';
-import { formatMoney } from '/utils/money.js';
-import { isNavModuleReadOnly } from '/permissions.js';
-import { categoryPaint } from '/utils/budget-category-colors.js';
-import { budgetCategoryLabel } from '/utils/category-labels.js';
+import { collapseRow } from '/utils/list-motion.ts';
+import { formatMoney } from '/utils/money.ts';
+import { isNavModuleReadOnly } from '/permissions.ts';
+import { categoryPaint } from '/utils/budget-category-colors.ts';
+import { budgetCategoryLabel, budgetSubcategoryLabel } from '/utils/category-labels.ts';
 import { state, splitState } from './state.ts';
 import type { Settlement, SplitDebt, SplitGroup } from './types.ts';
 
@@ -34,6 +34,11 @@ export function readOnly() {
   return isNavModuleReadOnly('budget');
 }
 
+// loadGroupData publishes the members and activity for the same group together.
+export function loadedGroupId() {
+  return state.activityGroupId === state.activeGroupId ? state.activeGroupId : null;
+}
+
 /**
  * Der Rumpf eines Dialogs fuer `openModal({ mount })`. Die Vorlage entsteht beim
  * Oeffnen, wie vorher der `content`-String; `mount` zeichnet sie nur noch
@@ -54,7 +59,7 @@ export function sectionTitle(tag: 'h3' | 'h4', text: string): Markup {
     : html`<h3 class="split-section-title u-section-title">${text}</h3>`;
 }
 
-// Format aus utils/money.js - EINE Quelle für das ganze Budget-Modul (Critique
+// Format aus utils/money.ts - EINE Quelle für das ganze Budget-Modul (Critique
 // P0). Geteilte Ausgaben tragen die Rolle `plain`: ein Rechnungsposten der
 // Gruppe ist keine Bewegung auf dem Konto des Betrachters, wer ihn ausgelegt
 // hat, hat eine Forderung und kein Minus. Die Rollentabelle steht in money.js.
@@ -130,6 +135,38 @@ export function categoryLabel(key: string | null | undefined) {
   if (!key || key === 'none') return t('splitExpenses.noCategory');
   const known = state.budgetCategories.find((c) => c.key === key);
   return budgetCategoryLabel(key, known?.name ?? key, t);
+}
+
+export function subcategoryLabel(category: string | null | undefined, key: string) {
+  const known = state.budgetSubcategories[category ?? '']?.find((s) => s.key === key);
+  return budgetSubcategoryLabel(key, known?.name ?? key, t);
+}
+
+/**
+ * Die Unterkategorie folgt der Kategorie (#2592): die Auswahl zeigt nur die der
+ * gewaehlten, ohne Kategorie ist das Feld weg. `selected` bleibt waehlbar, auch
+ * wenn es den Schluessel nicht mehr gibt - nur an SEINER Kategorie.
+ */
+export function wireSubcategory(panel: HTMLElement, category: string | null, selected: string | null) {
+  const source = panel.querySelector<HTMLSelectElement>('[name="budget_category"]');
+  const select = panel.querySelector<HTMLSelectElement>('[name="budget_subcategory"]');
+  if (!source || !select) return;
+  const fill = () => {
+    const value = source.value === (category ?? '') ? selected ?? '' : '';
+    const keys = (state.budgetSubcategories[source.value] ?? []).map((s) => s.key);
+    if (value && !keys.includes(value)) keys.push(value);
+    select.replaceChildren(...['', ...keys].map((key) => {
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = key ? subcategoryLabel(source.value, key) : t('splitExpenses.noSubcategory');
+      return option;
+    }));
+    select.value = value;
+    const field = select.closest<HTMLElement>('.form-field');
+    if (field) field.hidden = !source.value;
+  };
+  source.addEventListener('change', fill);
+  fill();
 }
 
 /** Der Punkt einer Kategorie: Farbe (und Zweitkanal) wie im Budget-Journal, ohne Kategorie neutral. */

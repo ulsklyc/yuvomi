@@ -169,7 +169,7 @@ function moduleForPath(path) {
  * `read`, ohne den Modul-Schluessel anzufassen (`none` bleibt verweigert - ein
  * `null`-Schluessel wuerde `moduleAccessVerdict()` bedingungslos erlauben
  * lassen). Gelesen wird die Tabelle von beiden Gates in server/index.js (ueber
- * die beiden Funktionen darunter), und `public/utils/module-access.js` fuehrt
+ * die beiden Funktionen darunter), und `public/utils/module-access.ts` fuehrt
  * eine Kopie, die `npm run test:module-write-access` Eintrag fuer Eintrag
  * dagegen haelt. Eine neue Ausnahme entsteht HIER und nur hier.
  *

@@ -9,7 +9,7 @@
  * die Sitzung in Ordnung war. Jetzt gibt es einen.
  *
  * Die Zuordnung lebte in router.js und war dort nicht importierbar; sie steht
- * seitdem in public/utils/friendly-error.js und laeuft hier als Programm.
+ * seitdem in public/utils/friendly-error.ts und laeuft hier als Programm.
  * friendlyError selbst ist nach #1909 ohne Aufrufer geblieben und entfernt.
  *
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-friendly-error.js
@@ -18,8 +18,9 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
+import { routerSource } from './page-files.js';
 
-const load = () => import('../public/utils/friendly-error.js');
+const load = () => import('../public/utils/friendly-error.ts');
 
 // Der Test-Loader liefert fuer t(key) den Schluessel selbst.
 function setOnline(onLine) {
@@ -90,10 +91,10 @@ test('offline geht vor: ohne Netz ist auch eine 403 keine Absage', async () => {
 });
 
 test('der Router nimmt die Zuordnung aus dem Modul und hat keine eigene', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /import \{ unhandledErrorSentence \} from '\/utils\/friendly-error\.(?:js|ts)';/);
-  assert.doesNotMatch(router, /function (?:friendlyError|unhandledErrorSentence)\(/, 'router.js hat wieder eine eigene Zuordnung');
-  assert.ok(isPrecachedSource('/utils/friendly-error.js'), 'das Modul fehlt in der Shell-Liste des Service Workers (dist/sw.js)');
+  assert.doesNotMatch(router, /function (?:friendlyError|unhandledErrorSentence)\(/, 'router.ts hat wieder eine eigene Zuordnung');
+  assert.ok(isPrecachedSource('/utils/friendly-error.ts'), 'das Modul fehlt in der Shell-Liste des Service Workers (dist/sw.js)');
 });
 
 // ---------------------------------------------------------------------------
@@ -285,6 +286,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // test:housekeeping-routes und test:rewards-routes.
     ...readdirSync(new URL('../server/routes/housekeeping/', import.meta.url)).map((name) => `../server/routes/housekeeping/${name}`),
     '../server/routes/rewards.js',
+    // Routines (#1713): the service holds the refusal; measured in
+    // test:task-routines.
+    '../server/services/routines.ts',
     // Schnellzugriffe (#1909); die echte Antwort misst test:quick-links.
     '../server/routes/quick-links.js',
     // Rezeptdienste in den Kuechen-Einstellungen (#1909); die echte Antwort
@@ -347,6 +351,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // follow-up 5b): the answer is built in the service; the real answers
     // measure test:shopping-routes, test:meals-routes and test:recipes-routes.
     '../server/services/kitchen-handover.js',
+    // A changed occurrence of a synced series (#3760): refused where the
+    // deletion is queued; the real answer measures test:synced-series-object.
+    '../server/services/calendar-outbound/queue.js',
   ].map(read).join('\n').replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'")
     // A reason the request schema names (`x-reason`, #2810): since group 2A
     // step (b) the address checks of the recipe providers stand only there.
@@ -413,6 +420,7 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     'quick_links_link_not_found',
     'recipe_providers_account_not_found',
     'calendar_calendar_not_found', 'calendar_event_not_found', 'calendar_selected_calendar_not_found',
+    'caldav_account_not_found', 'outlook_account_not_found',
     'displays_display_not_found', 'displays_device_not_found',
   ].sort());
   for (const reason of GONE_REASONS) {
@@ -678,6 +686,10 @@ test('errorSentenceWithDetail: die Klasse eines fremden Dienstes im Rahmen, nie 
     assert.ok(sentence.includes(detail), `${reason}: die Klasse steht drin`);
     assert.ok(!sentence.includes('CalDAV server'), `${reason}: nie der englische Satz`);
   }
+  // Ein Server, der auf http fuehrt, HAT geantwortet: nie das nackte Wort, nie "nicht erreichbar".
+  const refused = remote('remote_redirect_refused', 'redirect');
+  assert.equal(errorSentence(refused), 'settings.remoteErrorRedirect');
+  assert.match(errorSentenceWithDetail(refused, FRAME), /^settings\.connectionFailedDetail.*settings\.remoteErrorRedirect/);
   // Ohne Klasse: der Satz des Grundes, nie der englische Satz im Rahmen.
   assert.equal(errorSentenceWithDetail(remote('remote_failed'), FRAME), 'settings.remoteErrorFailed');
   assert.equal(errorSentenceWithDetail(remote('remote_auth_failed'), FRAME), 'settings.remoteErrorAuthFailed');
@@ -716,7 +728,7 @@ test('errorSentenceWithDetail: a known case without a class says its sentence, n
 });
 
 test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#1909)', async () => {
-  const { errorSentence, isAlreadyDeleted, isGone } = await load();
+  const { errorSentence, errorSentenceWithDetail, isAlreadyDeleted, isGone } = await load();
   for (const [reason, key] of [
     ['own_account', 'settings.memberRemoveOwnAccount'],
     ['last_admin', 'settings.memberRemoveLastAdmin'],
@@ -745,7 +757,9 @@ test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#
     // Kalender-Sync und Kalender-Abos (#1909); die echte Antwort misst
     // test:sync-form-errors.
     ['caldav_account_exists', 'settings.cardavErrorDuplicate'],
+    ['caldav_account_not_found', 'settings.caldavErrorAccountGone'],
     ['caldav_no_calendars', 'settings.caldavErrorNoCalendars'],
+    ['outlook_account_not_found', 'settings.outlookErrorAccountGone'],
     ['apple_no_calendars', 'settings.caldavErrorNoCalendars'],
     ['apple_url_invalid', 'settings.icsErrorUrlScheme'],
     ['calendar_subscription_name_invalid', 'settings.icsErrorNameInvalid'],
@@ -765,10 +779,15 @@ test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#
   assert.equal(isGone(answer(404, SERVER_TEXT, 'members_member_not_found')), true);
   assert.equal(isAlreadyDeleted(answer(404, SERVER_TEXT, 'displays_display_not_found'), 'displays_display_not_found'), true);
   assert.equal(isGone(answer(404, SERVER_TEXT, 'displays_device_not_found')), true);
+  assert.equal(isGone(answer(404, SERVER_TEXT, 'caldav_account_not_found')), true);
+  assert.equal(isGone(answer(404, SERVER_TEXT, 'outlook_account_not_found')), true);
+  assert.equal(errorSentenceWithDetail(answer(404, 'CalDAV account not found.', 'caldav_account_not_found'), 'settings.connectionFailedDetail'), 'settings.caldavErrorAccountGone');
+  assert.equal(errorSentenceWithDetail(answer(404, 'Outlook account not found.', 'outlook_account_not_found'), 'settings.connectionFailedDetail'), 'settings.outlookErrorAccountGone');
   // Status und Groesse eines Feeds kommen als Zahl in den Satz, nie als Text.
   const feed = (reason, params) => Object.assign(new Error(SERVER_TEXT), { status: 400, data: { error: SERVER_TEXT, reason, params } });
   assert.equal(errorSentence(feed('calendar_ics_http_status', { status: 404 })), 'settings.icsErrorHttpStatus{"status":404}');
   assert.equal(errorSentence(feed('calendar_ics_too_large', { limit_mb: 10 })), 'settings.icsErrorTooLarge{"limit_mb":10}');
+  assert.equal(errorSentence(feed('calendar_ics_too_many_events')), 'settings.icsErrorTooManyEvents');
   assert.equal(errorSentence(feed('calendar_ics_http_status', { status: 'x' }), 'settings.x'), 'settings.x');
 });
 
@@ -802,4 +821,22 @@ test('unhandledErrorSentence: die bekannten Faelle, nie der Text des Servers (#1
   setOnline(false);
   assert.equal(unhandledErrorSentence(server(409)), 'common.errorOffline');
   assert.equal(unhandledErrorSentence({ status: 0 }), 'common.errorOfflineMutation');
+});
+
+// #1448, Schritt 5: jede Absage beim Bearbeiten, Zusammenfuehren und Loeschen
+// eines Produkts sagt ihren eigenen Satz, nicht den allgemeinen.
+test('Vorrat: die Absagen an einem Produkt haben je ihren Satz (#1448, Schritt 5)', async () => {
+  const { errorSentence, CASE_MESSAGES } = await load();
+  /** @type {Array<[string, number, string]>} */
+  const cases = [
+    ['pantry_product_exists', 409, 'pantry.errorProductExists'],
+    ['pantry_product_unit_mismatch', 409, 'pantry.errorProductUnitMismatch'],
+    ['pantry_product_merge_same', 400, 'pantry.errorProductMergeSame'],
+    ['pantry_product_batches_changed', 409, 'pantry.errorProductBatchesChanged'],
+  ];
+  for (const [reason, status, key] of cases) {
+    assert.equal(CASE_MESSAGES.get(reason), key, `${reason} ist zugeordnet`);
+    const err = Object.assign(new Error('Server sentence.'), { status, data: { error: 'Server sentence.', reason } });
+    assert.equal(errorSentence(err), key, reason);
+  }
 });

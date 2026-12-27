@@ -22,7 +22,7 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 test.after(() => miniDomAbraeumen());
@@ -51,7 +51,7 @@ function gruppe(extra = {}) {
     groups: [{ id: 2, name: 'Reise', type: 'trip', description: '', default_currency: 'EUR' }, { id: 5, name: 'WG', type: 'household', description: '', default_currency: 'EUR' }],
     groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
     expenses: [], expensesCursor: null, expensesKey: null, expensesLoadingMore: false,
-    recurring: [], activity: [], activityCursor: null, activityGroupId: null,
+    recurring: [], activity: [], activityCursor: null, activityGroupId: 2,
     balances: { balances: [], simplified_debts: [], member_totals: MITGLIEDER, budget_category_totals: JE_KATEGORIE },
     meta: { currencies: ['EUR', 'CHF'], default_currency: 'EUR' },
     budgetCategories: BUDGET_KATEGORIEN,

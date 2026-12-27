@@ -4,16 +4,16 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { mayTransferRecipeToShopping, resolveShoppingTarget, announceTransfer, transferMessage } from '/utils/kitchen-transfer.js';
-import { scaledIngredients } from '/utils/scale-quantity.js';
+import { mayTransferRecipeToShopping, resolveShoppingTarget, announceTransfer, transferMessage } from '/utils/kitchen-transfer.ts';
+import { scaledIngredients } from '/utils/scale-quantity.ts';
 import { state, chosenFactor, recipesMod } from './state.ts';
 import { reportError, stillShown } from './errors.ts';
 import { renderRecipeList } from './views/list.ts';
-import type { Recipe, RecipeIngredient } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import type { Recipe } from './types.ts';
+import { showToast } from '/utils/toast-show.ts';
 
 export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
-  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).
+  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.ts).
   if (!mayTransferRecipeToShopping(recipe.id)) return;
   // Vorprüfung, Listenwahl und die Antwort auf „es gibt keine Liste" liegen im
   // geteilten Baustein. Vorher lieh sich diese Stelle `meals.noShoppingLists` -
@@ -33,7 +33,7 @@ export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | nu
     const factor = chosenFactor(recipe);
     const body: { listId: number; quantities?: Array<string | null>; ingredientIds?: Array<number | undefined> } = { listId: target.id };
     if (factor !== 1) {
-      body.quantities = scaledIngredients(recipe.ingredients, factor).map((ing: RecipeIngredient) => ing.quantity);
+      body.quantities = scaledIngredients(recipe.ingredients, factor).map((ing) => ing.quantity);
       body.ingredientIds = recipe.ingredients!.map((ing) => ing.id);
     }
     const res = await api.post(`/recipes/${recipe.id}/to-shopping-list`, body);

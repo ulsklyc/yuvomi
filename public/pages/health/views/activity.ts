@@ -6,15 +6,15 @@
 import { api } from '/api.js';
 import { html, nothing, svg } from 'lit-html';
 import { t, formatTime } from '/i18n.js';
-import { dateText, dateRangeText } from '/utils/date-format.js';
+import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
-import { CHART, chartScales, chartGridMarkup, calmDomain } from '/utils/chart.js';
+import { CHART, chartScales, chartGridMarkup, calmDomain } from '/utils/chart.ts';
 import { todayKey } from '/shared/date.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
-import { activityType, weekSummary, activityTotals, stepActivityAnchor } from '/utils/health-activity.js';
-import { emptyHintHTML, cardEmptyRowHtml } from '/utils/empty-state.js';
-import { periodStepperHtml } from '/utils/period-stepper.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
+import { activityType, weekSummary, activityTotals, stepActivityAnchor } from '/utils/health-activity.ts';
+import { emptyHintHTML, cardEmptyRowHtml } from '/utils/empty-state.ts';
+import { periodStepperHtml } from '/utils/period-stepper.ts';
 import { healthState } from '../state.ts';
 import type { ActivityRow } from '../types.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -292,7 +292,7 @@ export function activityRowMarkup(row: ActivityRow, own: boolean) {
   const typeLabel = preset ? t(preset.labelKey) : row.type;
   const raw = String(row.performed_at);
   const dateKey = raw.slice(0, 10);
-  // Jahr nur ausserhalb des laufenden (D11, utils/date-format.js).
+  // Jahr nur ausserhalb des laufenden (D11, utils/date-format.ts).
   const whenLabel = raw.includes('T')
     ? `${dateText(dateKey)} · ${formatTime(raw)}`
     : dateText(dateKey);

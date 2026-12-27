@@ -11,7 +11,8 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import changelogRouter, { buildRouter, __test } from '../server/routes/changelog.js';
-import { compareVersions, isNewerVersion, displayVersion, releasesNewForMe, changelogReleasesToShow } from '../public/utils/version.js';
+import { compareVersions, isNewerVersion, displayVersion, releasesNewForMe, changelogReleasesToShow } from '../public/utils/version.ts';
+import { routerSource } from './page-files.js';
 
 test('parseReleaseBody keeps release sections and removes GitHub noise', () => {
   const sections = __test.parseReleaseBody(`
@@ -993,7 +994,7 @@ test('der Rubrik-Guard erkennt eine doppelte Rubrik im selben Block', () => {
 // "Aenderungen" erschien fuer jedes Mitglied - handeln kann nur, wer den
 // Server betreibt.
 test('pendingUpdateFor: der Update-Hinweis gilt nur fuer Admins', async () => {
-  const { pendingUpdateFor } = await import('../public/utils/version.js');
+  const { pendingUpdateFor } = await import('../public/utils/version.ts');
   const base = { latest: '2.80.0', current: '2.77.2', seen: '' };
   assert.equal(pendingUpdateFor({ ...base, isAdmin: true }), '2.80.0');
   assert.equal(pendingUpdateFor({ ...base, isAdmin: false }), '', 'ein Mitglied ohne Adminrolle sieht den Punkt');
@@ -1002,7 +1003,7 @@ test('pendingUpdateFor: der Update-Hinweis gilt nur fuer Admins', async () => {
   assert.equal(pendingUpdateFor({ ...base, latest: '', isAdmin: true }), '');
   // Der Router fragt nur noch hier - alle drei Einstiege (Konto, Mehr,
   // Aenderungen) lesen pendingUpdateVersion().
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const fn = router.slice(router.indexOf('function pendingUpdateVersion()'), router.indexOf('function toggleUpdateDot'));
   assert.match(fn, /pendingUpdateFor\(\{[\s\S]*isAdmin: routerState\.currentUser\?\.role === 'admin'/);
 });
@@ -1016,9 +1017,62 @@ test('R23: der Aenderungsverlauf zeigt nur die laufende Version, das Update und 
   assert.deepEqual(v(changelogReleasesToShow(RELEASES, '2.60.0', '')), ['v2.61.0', 'v2.60.0'], 'mit anstehendem Update');
   assert.deepEqual(v(changelogReleasesToShow(RELEASES, '2.60.0', '2.58.0')), ['v2.61.0', 'v2.60.0', 'v2.59.0'], 'was seit dem letzten Blick kam');
   assert.deepEqual(v(changelogReleasesToShow(RELEASES, '9.9.9-dev', '')), ['v2.61.0'], 'unbekannte Version: die neueste');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /for \(const release of changelogReleasesToShow\(releases, currentVersion, seenInstalled\)\)/, 'der Verlauf nutzt die Auswahl');
   assert.match(router, /link\.textContent = t\('changelog\.allReleases'\);/, 'und verlinkt den ganzen Verlauf');
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert.match(de.changelog.allReleases, /auf Englisch/, 'der Link sagt, in welcher Sprache er fuehrt');
+});
+
+// --------------------------------------------------------
+// `?releases=0`: the update check at the start reads only the versions
+// --------------------------------------------------------
+
+test('releases=0 gives the same answer without the release notes, live, cached, stale and local', async () => {
+  let time = 1000;
+  let github = 'down';
+  const app = express();
+  app.use('/api/v1/changelog', buildRouter({
+    appVersion: '1.2.1',
+    now: () => time,
+    readChangelogFile: () => '## [1.2.1]\n\n### Added\n- Local note\n',
+    fetchFn: /** @type {any} */ (async () => {
+      if (github === 'down') throw new Error('offline');
+      return { ok: true, json: async () => [{ tag_name: 'v1.3.0', body: '## Added\n- Live note' }] };
+    }),
+  }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const get = async (/** @type {string} */ query) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/changelog${query}`);
+    assert.equal(res.status, 200);
+    return res.text();
+  };
+  const same = async (/** @type {string} */ state) => {
+    const full = JSON.parse(await get(''));
+    assert.ok(full.data.releases.length, `${state}: the full answer carries the notes`);
+    const { releases: _notes, ...data } = full.data;
+    assert.equal(await get('?releases=0'), JSON.stringify({ ...full, data }), state);
+    // Any other value is read as before: the full answer.
+    for (const query of ['?releases=1', '?releases=0&releases=0']) {
+      assert.equal(await get(query), JSON.stringify(full), `${state} ${query}`);
+    }
+  };
+  try {
+    await same('local');
+    github = 'up';
+    time += 10 * 60 * 1000;
+    await same('live and cached');
+    github = 'down';
+    time += 60 * 60 * 1000;
+    await same('stale');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('the check at the start asks without the notes, the dialog for all of it', () => {
+  const source = readFileSync(new URL('../public/shell/router/changelog.ts', import.meta.url), 'utf8');
+  assert.match(source, /api\.get\('\/changelog\?releases=0'\)/);
+  assert.match(source, /api\.get\('\/changelog'\)/);
 });

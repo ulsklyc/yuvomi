@@ -15,7 +15,7 @@
  *        ein vom Router abgebrochenes Signal (Seitenwechsel) URL-Bereinigung,
  *        Toast und Retry stilllegt.
  *
- *        Die Saetze kommen aus der echten Zuordnung (`utils/friendly-error.js`,
+ *        Die Saetze kommen aus der echten Zuordnung (`utils/friendly-error.ts`,
  *        `loadErrorSentence`, #1909); `t()` des Loaders gibt den Schluessel
  *        zurueck.
  *
@@ -529,7 +529,7 @@ test('R23: die Haushaltshilfe sagt "Besuch", nicht "Einsatz"', async () => {
 // dass nicht gespeichert wurde. Gefahren wird der echte Submit-Handler mit
 // einer Datei, die eine Bytes ueber der Grenze liegt.
 test('#2258 Beleg ueber der Upload-Grenze: der Toast nennt die Grenze, nichts geht raus, der Dialog bleibt offen', async () => {
-  const { maxUploadBytes, maxUploadMb } = await import('../public/utils/upload-limit.js');
+  const { maxUploadBytes, maxUploadMb } = await import('../public/utils/upload-limit.ts');
   const s = hk.state();
   const zuvor = { workers: s.workers };
   s.workers = [{ id: 7, display_name: 'Maria' }];

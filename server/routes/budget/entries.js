@@ -11,23 +11,29 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, oneOf, date as validateDate, num, rrule, MAX_TITLE, MONTH_RE } from '../../api/formats.ts';
 import { normalizeBudgetVisibility, BUDGET_MASKED_CATEGORY } from '../../authorize/index.ts';
+import { resolveExportRange } from './ranges.js';
+import { budgetPeriod, budgetPeriodDays, budgetMonthOf, budgetPeriodCalendarMonths } from '../../../public/shared/budget-period.ts';
+import { budgetMonthStart } from '../../services/budget-month-start.js';
+import { householdAmounts, mergeConversions, roundRow } from '../../services/budget-household-amount.ts';
 import { todayKey } from '../../utils/timezone.js';
 import { foldSearchText } from '../../services/search.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRefusal } from '../../services/document-links.js';
+import { fallbackTitle, refusedSplit, sendSplitFailure, splitNewEntry } from './entry-create.js';
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
 import {
   budgetFilter, expectedSubscriptionFilter, budgetCategoryExpr, budgetChartCategorySql, maskEntries, getBudgetMode, mayEdit, bookedOnly,
-  DATE_RE, thisMonthLocalKey, cents,
+  DATE_RE, budgetToday, budgetCurrency, cents,
   generateRecurringInstances, RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT,
   normalizeIntervalCount, effectiveMonthly, occurrencesPerYear,
   validCategoryKeys, defaultCategory, validateSubcategory, validateAccountRef, transferCurrenciesMatch, isArchivedBudgetAccount, transferAmountFitsCurrency,
   entryWithLoanMeta, refreshLoanStatus, loanEntryRate, bookingFor,
   RESPONSIBLE_USERS_SQL, replaceResponsibles, withResponsibles, responsibleNonMembers,
   replaceSeriesResponsibles, seedSeriesResponsibles, materializeSeriesStart, freezeSeriesPast,
-  requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
+import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
+import { applyRestartValues, applySeriesEnd, endedGrid, recordSeriesEnd, refreshDefinition, restartDay, resumeSeries, rhythmDiffers } from './series-restart.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -66,7 +72,7 @@ function intervalCountCheck(value) {
  * GET /api/v1/budget/summary
  * Monatsübersicht: Einnahmen, Ausgaben, Saldo, Aufschlüsselung nach Kategorie.
  * Query: ?month=YYYY-MM  (default: aktueller Monat), optional &account_id=
- * Response: { data: { month, income, expenses, balance, byCategory: [], transfers, transfers_in? } }
+ * Response: { data: { month, period: { from, to }, income, expenses, balance, byCategory: [], transfers, transfers_in? } }
  *
  * `account_id` grenzt alle Summen auf ein Konto ein, wie die Liste
  * (Re-Critique 2026-10-17): mit gefiltertem Hauptbuch blieben Saldo und
@@ -82,13 +88,13 @@ router.get('/summary', validateRequest(), (req, res) => {
   // Zeitraum, ohne dass jemand etwas anders gemacht haette
   // (dieselbe Familie wie die Tagesschluessel-Falle; die Datei importiert
   // `todayKey` fuer genau diese Frage schon, nur nicht hier).
-  const month = req.query.month || todayKey(db.get()).slice(0, 7);
+  const startDay = budgetMonthStart(db.get());
+  const month = req.query.month || budgetMonthOf(todayKey(db.get()), startDay);
 
   if (!MONTH_RE.test(month))
     return res.status(400).json({ error: 'month must be in YYYY-MM format.', code: 400 });
 
-  const from = `${month}-01`;
-  const to   = `${month}-31`;
+  const { from, to } = budgetPeriod(month, startDay);
 
   // Sichtbarkeit/Scope (#476/#505): dieselbe Filterung wie die Eintragsliste,
   // damit Summen private Fremd-Einträge nicht mit einrechnen.
@@ -101,13 +107,18 @@ router.get('/summary', validateRequest(), (req, res) => {
   }
   const accountFiltered = Number.isInteger(accountId) && accountId > 0;
 
+  // In the household currency over all accounts (#3785); one account keeps its own.
+  const household = accountFiltered ? null : householdAmounts(db.get());
+  const amount = household ? household.expr() : 'amount';
+  const inPeriod = `date BETWEEN ? AND ?${filter.clause}`;
+
   const totals = db.get().prepare(`
     SELECT
-      SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END) AS income,
-      SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END) AS expenses,
-      SUM(CASE WHEN transfer_entry_id IS NULL THEN amount ELSE 0 END) AS balance,
-      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND amount < 0 THEN -amount ELSE 0 END) AS transfers,
-      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND amount > 0 THEN amount ELSE 0 END) AS transfers_in
+      SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS income,
+      SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END) AS expenses,
+      SUM(CASE WHEN transfer_entry_id IS NULL THEN ${amount} ELSE 0 END) AS balance,
+      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND ${amount} < 0 THEN -${amount} ELSE 0 END) AS transfers,
+      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS transfers_in
     FROM budget_entries
     WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()}
   `).get(from, to, ...filter.params);
@@ -118,24 +129,24 @@ router.get('/summary', validateRequest(), (req, res) => {
   const catExpr = budgetCategoryExpr(req, 'budget_entries', budgetChartCategorySql('budget_entries'));
   const byCategory = db.get().prepare(`
     SELECT ${catExpr.expr} AS category,
-           SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END) AS income,
-           SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END) AS expenses,
-           SUM(amount) AS total
+           SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS income,
+           SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END) AS expenses,
+           SUM(${amount}) AS total
     FROM budget_entries
-    WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()} AND transfer_entry_id IS NULL
+    WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()} AND +transfer_entry_id IS NULL
     -- GROUP BY 1, nicht GROUP BY category: bei gleichnamigem Output-Alias
     -- gewinnt in SQLite die ECHTE Spalte, und dann gruppierte die Auswertung
     -- weiter nach der unmaskierten Kategorie - der Sammel-Bucket bliebe leer.
     GROUP BY 1
-    ORDER BY ABS(SUM(amount)) DESC
+    ORDER BY ABS(SUM(${amount})) DESC
   `).all(...catExpr.params, from, to, ...filter.params);
 
   const transferCategories = db.get().prepare(`
-    SELECT ${catExpr.expr} AS category, SUM(-amount) AS transfers
+    SELECT ${catExpr.expr} AS category, SUM(-${amount}) AS transfers
     FROM budget_entries
     WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()}
-      AND transfer_entry_id IS NOT NULL AND amount < 0
-    GROUP BY 1 ORDER BY SUM(-amount) DESC
+      AND transfer_entry_id IS NOT NULL AND ${amount} < 0
+    GROUP BY 1 ORDER BY SUM(-${amount}) DESC
   `).all(...catExpr.params, from, to, ...filter.params);
   byCategory.push(...transferCategories.map((row) => ({ ...row, income: 0, expenses: 0, total: 0 })));
 
@@ -144,10 +155,10 @@ router.get('/summary', validateRequest(), (req, res) => {
   // Bestaetigung liesse sich nur noch in der Liste finden.
   const pending = db.get().prepare(`
     SELECT COUNT(*) AS count,
-           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END), 0) AS income,
-           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END), 0) AS expenses
+           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END), 0) AS income,
+           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END), 0) AS expenses
     FROM budget_entries
-    WHERE date BETWEEN ? AND ?${filter.clause} AND is_pending = 1 AND transfer_entry_id IS NULL
+    WHERE date BETWEEN ? AND ?${filter.clause} AND is_pending = 1 AND +transfer_entry_id IS NULL
   `).get(from, to, ...filter.params);
 
   // ABO-ZAHLUNGEN DER FOLGEMONATE GEHOEREN IN DIESELBE ZAHL (#1844). Sie
@@ -159,16 +170,27 @@ router.get('/summary', validateRequest(), (req, res) => {
   // Folgezahlungen auf sein Konto, und die Liste zeigt sie aus demselben Grund.
   const expected = expectedSubscriptionTotals(db.get(), {
     from, to, filter: expectedSubscriptionFilter(req), accountId: accountFiltered ? accountId : null,
-  });
+  }, household);
+
+  const conversion = household?.conversion(`${inPeriod}${bookedOnly()}`, [from, to, ...filter.params]);
+  const pendingConversion = mergeConversions(
+    household?.conversion(`${inPeriod} AND is_pending = 1 AND transfer_entry_id IS NULL`, [from, to, ...filter.params]) ?? null,
+    expected.conversion ?? null,
+  );
+  // A sum of stored amounts stays as it was; a converted one is rounded to cents.
+  const figure = (/** @type {number | null | undefined} */ value) => (conversion ? cents(value || 0) : value || 0);
 
   res.json({
     data: {
       month,
-      income:     totals.income   || 0,
-      expenses:   totals.expenses || 0,
-      balance:    totals.balance  || 0,
-      byCategory,
-      transfers: totals.transfers || 0,
+      // The days summed (#2063): the page shows these, not its own reckoning.
+      period: budgetPeriodDays(month, startDay),
+      income:     figure(totals.income),
+      expenses:   figure(totals.expenses),
+      balance:    figure(totals.balance),
+      byCategory: conversion ? byCategory.map((/** @type {any} */ row) => roundRow(row, ['income', 'expenses', 'total', 'transfers'])) : byCategory,
+      transfers: figure(totals.transfers),
+      ...(conversion ? { conversion } : {}),
       // EINGEHENDE UMBUCHUNGEN NUR IM KONTOFILTER (#2207). Gefiltert auf das
       // Zielkonto stand eine Umbuchung in Liste und Kontostand, aber in
       // keiner Karte. Ohne Filter heben sich beide Haelften auf, die Zahl
@@ -183,21 +205,11 @@ router.get('/summary', validateRequest(), (req, res) => {
         // enthaelt dann KEINE Abo-Zahlung und ist als unvollstaendig
         // gekennzeichnet, statt eine Teilsumme zu sein.
         ...(expected.omitted ? { expected_omitted: true } : {}),
+        ...(pendingConversion ? { conversion: pendingConversion } : {}),
       },
     },
   });
 });
-
-/**
- * Leitet Zeitraum aus from/to oder month ab.
- * @param {object} query - { from?, to?, month? }
- * @returns {object} { from: YYYY-MM-DD, to: YYYY-MM-DD }
- */
-export function resolveExportRange({ from, to, month }) {
-  if (DATE_RE.test(from || '') && DATE_RE.test(to || '')) return { from, to };
-  const m = MONTH_RE.test(month || '') ? month : thisMonthLocalKey();
-  return { from: `${m}-01`, to: `${m}-31` };
-}
 
 /**
  * GET /api/v1/budget/export
@@ -206,10 +218,12 @@ export function resolveExportRange({ from, to, month }) {
  * Response: text/csv
  */
 router.get('/export', validateRequest(), (req, res) => {
-  const { from, to } = resolveExportRange(req.query);
+  const startDay = budgetMonthStart(db.get());
+  const today = budgetToday(db.get(), startDay);
+  const { from, to } = resolveExportRange(req.query, startDay, today);
   const filename = (DATE_RE.test(req.query.from || '') && DATE_RE.test(req.query.to || ''))
     ? `budget-${from}_${to}.csv`
-    : `budget-${req.query.month || thisMonthLocalKey()}.csv`;
+    : `budget-${req.query.month || budgetMonthOf(today, startDay)}.csv`;
   const filter = budgetFilter(req, 'b');
   // Der Export ist ein Lesepfad wie jeder andere: fremde 'shared_amount'-
   // Eintraege muessen auch hier ihren Betrag beitragen, ohne ihren Zweck zu
@@ -240,12 +254,14 @@ router.get('/export', validateRequest(), (req, res) => {
     entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
 
-  const header = 'Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by\n';
+  const header = 'Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by,Currency\n';
   const csvSafe = (val) => {
     let s = String(val || '').replace(/"/g, '""');
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return `"${s}"`;
   };
+  const currency = budgetCurrency();
+  const accountCurrencies = new Map(db.get().prepare('SELECT id, currency FROM budget_accounts').all().map((/** @type {any} */ a) => [a.id, a.currency]));
   const rows   = entries.map((e) =>
     [
       e.date,
@@ -262,6 +278,8 @@ router.get('/export', validateRequest(), (req, res) => {
       // eine erfolgte aussehen (#637). Sie bleibt drin, aber gekennzeichnet.
       e.is_pending ? 'Expected' : 'Booked',
       csvSafe(e.creator_name),
+      // Last, so a reader that counts columns finds the others where they were (#3785).
+      accountCurrencies.get(e.account_id) || currency,
     ].join(',')
   ).join('\n');
 
@@ -299,16 +317,19 @@ router.get('/', validateRequest(), (req, res) => {
   // darueber. Beide Vorgaben muessen denselben Monat nennen: die Liste und
   // die Zusammenfassung darueber stehen auf einer Seite, und zwei Stunden
   // im Monat zeigten sie verschiedene Zeitraeume.
-  const month = req.query.month || todayKey(db.get()).slice(0, 7);
+  const startDay = budgetMonthStart(db.get());
+  const month = req.query.month || budgetMonthOf(todayKey(db.get()), startDay);
   const loanId = req.query.loan_id ? parseInt(req.query.loan_id, 10) : null;
 
   if (!loanId && !MONTH_RE.test(month))
     return res.status(400).json({ error: 'month must be in YYYY-MM format.', code: 400 });
 
-  if (!loanId) generateRecurringInstances(db.get(), month);
+  // A drilldown into a loan has no period. Otherwise the series are laid out for
+  // every calendar month the budget month touches.
+  if (!loanId) {
+    for (const key of budgetPeriodCalendarMonths(month, startDay)) generateRecurringInstances(db.get(), key);
+  }
 
-  const from   = `${month}-01`;
-  const to     = `${month}-31`;
   let sql      = `
     SELECT b.*, u.display_name AS creator_name,
            (SELECT account_id FROM budget_entries WHERE id = b.transfer_entry_id) AS transfer_account_id,
@@ -317,11 +338,13 @@ router.get('/', validateRequest(), (req, res) => {
            p.loan_id AS loan_id,
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
-           l.borrower AS loan_borrower
+           l.borrower AS loan_borrower,
+           s.end_date AS series_end_date
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
+    LEFT JOIN budget_series s ON s.anchor_id = b.id
   `;
   const params = [];
 
@@ -330,7 +353,8 @@ router.get('/', validateRequest(), (req, res) => {
     params.push(loanId);
   } else {
     sql += ' WHERE b.date BETWEEN ? AND ?';
-    params.push(from, to);
+    const period = budgetPeriod(month, startDay);
+    params.push(period.from, period.to);
   }
 
   // GEFILTERT WIRD AUF DIE MASKIERTE KATEGORIE (#659), nicht auf die Spalte.
@@ -383,6 +407,7 @@ router.get('/', validateRequest(), (req, res) => {
     && parseInt(req.query.account_id, 10) > 0;
   let expectedOmitted = false;
   if (!loanId) {
+    const { from, to } = budgetPeriod(month, startDay);
     const expected = expectedSubscriptionEntries(db.get(), {
       from, to, filter: expectedSubscriptionFilter(req),
       accountId: accountFiltered ? parseInt(req.query.account_id, 10) : null,
@@ -421,11 +446,13 @@ function searchEntries(req, res) {
            p.loan_id AS loan_id,
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
-           l.borrower AS loan_borrower
+           l.borrower AS loan_borrower,
+           s.end_date AS series_end_date
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
+    LEFT JOIN budget_series s ON s.anchor_id = b.id
     WHERE 1 = 1
   `;
   const params = [];
@@ -469,6 +496,10 @@ router.post('/', validateRequest(), (req, res) => {
     const vCount = req.body.recurrence_interval_count !== undefined
       ? intervalCountCheck(req.body.recurrence_interval_count)
       : { value: 1, error: null };
+    const endDateRaw = req.body.end_date;
+    const vEndDate = (endDateRaw !== undefined && endDateRaw !== null && endDateRaw !== '')
+      ? validateDate(endDateRaw, 'end_date', true)
+      : { value: null, error: null };
     const errors  = [
       ...refusals('entry_title_invalid', [vTitle]),
       ...refusals('entry_amount_invalid', [vAmount]),
@@ -476,8 +507,12 @@ router.post('/', validateRequest(), (req, res) => {
       ...refusals('entry_date_invalid', [vDate]),
       ...refusals('entry_recurrence_invalid', [vRrule, vInterval]),
       ...refusals('entry_interval_count_invalid', [vCount]),
+      ...refusals('entry_end_date_invalid', [vEndDate]),
     ];
     if (errors.length) return refuse(res, errors);
+    if (req.body.is_recurring && vEndDate.value && vDate.value && vEndDate.value < vDate.value) {
+      return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
+    }
     const subcategory = validateSubcategory(vCat.value, req.body.subcategory);
     if (subcategory === null) {
       return refuse(res, [refusal('entry_subcategory_invalid', 'Invalid subcategory.')]);
@@ -489,22 +524,7 @@ router.post('/', validateRequest(), (req, res) => {
     const strangers = responsibleNonMembers(db.get(), null, req.body.responsible_user_ids);
     if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
 
-    // Blank title falls back to the localized subcategory or category name (#2403).
-    // API callers without a title get the household-language label, matching what
-    // the dialog sends when the field is left blank.
-    let effectiveTitle = vTitle.value;
-    if (!effectiveTitle) {
-      const lang = requestLang(req.query.lang);
-      const catKey = vCat.value || fallbackCategory;
-      if (subcategory) {
-        const subRow = db.get().prepare('SELECT key, name FROM budget_subcategories WHERE key = ?').get(subcategory);
-        effectiveTitle = subRow ? localizedSubcategory(subRow, lang).label : subcategory;
-      }
-      if (!effectiveTitle) {
-        const catRow = db.get().prepare('SELECT key, name FROM budget_categories WHERE key = ?').get(catKey);
-        effectiveTitle = catRow ? localizedCategory(catRow, lang).label : catKey;
-      }
-    }
+    const effectiveTitle = vTitle.value || fallbackTitle(req.query.lang, vCat.value || fallbackCategory, subcategory);
 
     // Intervall + virtuelles Budget nur für wiederkehrende Einträge.
     const isRecurring = req.body.is_recurring ? 1 : 0;
@@ -528,37 +548,102 @@ router.post('/', validateRequest(), (req, res) => {
     );
     assertDocumentLinkTargetsAvailable(db.get(), req.body.attachment_document_ids, documentViewer(req));
 
-    const result = db.get().prepare(`
-      INSERT INTO budget_entries
-        (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
-         recurrence_interval, recurrence_interval_count, recurrence_virtual,
-         recurrence_confirm, is_pending, recurrence_full_amount, account_id, created_by, owner_id, visibility)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      effectiveTitle, storeAmount, vCat.value || fallbackCategory, subcategory, vDate.value,
-      isRecurring, vRrule.value,
-      interval, intervalCount, isVirtual, confirmFirst, isPending, fullAmount, accountRef.value,
-      me, me, visibility
-    );
+    // Aufteilen beim Anlegen (#2592): Buchung und Ausgabe in EINER Transaktion.
+    const split = /** @type {any} */ (req.body.split ?? null);
+    if (refusedSplit(res, split, { amount: storeAmount, isRecurring, isPending })) return;
+    let splitExpense = /** @type {{ id: number, group_id: number } | null} */ (null);
 
-    // Belege (#583): optional, deshalb erst nach dem Insert - der Eintrag steht
-    // auch ohne sie, ein unbekanntes Dokument darf ihn nicht scheitern lassen.
-    replaceAttachments(result.lastInsertRowid, req.body.attachment_document_ids, documentViewer(req));
-    // Zustaendige (#1057) - ein Etikett neben der Buchung, keine Forderung.
-    replaceResponsibles(result.lastInsertRowid, req.body.responsible_user_ids);
-    // Eine neue Serie ist ihre eigene Vorlage (#1035): die Werte legt der
-    // Trigger aus v228 an, die Zustaendigen kommen erst hier dazu.
-    if (isRecurring) seedSeriesResponsibles(result.lastInsertRowid);
+    const createdId = withTx(db.get(), () => {
+      const result = db.get().prepare(`
+        INSERT INTO budget_entries
+          (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
+           recurrence_interval, recurrence_interval_count, recurrence_virtual,
+           recurrence_confirm, is_pending, recurrence_full_amount, account_id, created_by, owner_id, visibility)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        effectiveTitle, storeAmount, vCat.value || fallbackCategory, subcategory, vDate.value,
+        isRecurring, vRrule.value,
+        interval, intervalCount, isVirtual, confirmFirst, isPending, fullAmount, accountRef.value,
+        me, me, visibility
+      );
 
-    const entry = entryWithLoanMeta(result.lastInsertRowid);
+      // Belege (#583): optional, deshalb erst nach dem Insert - der Eintrag steht
+      // auch ohne sie, ein unbekanntes Dokument darf ihn nicht scheitern lassen.
+      replaceAttachments(result.lastInsertRowid, req.body.attachment_document_ids, documentViewer(req));
+      // Zustaendige (#1057) - ein Etikett neben der Buchung, keine Forderung.
+      replaceResponsibles(result.lastInsertRowid, req.body.responsible_user_ids);
+      // Eine neue Serie ist ihre eigene Vorlage (#1035): die Werte legt der
+      // Trigger aus v228 an, die Zustaendigen kommen erst hier dazu.
+      if (isRecurring) {
+        seedSeriesResponsibles(result.lastInsertRowid);
+        if (vEndDate.value) {
+          db.get().prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?')
+            .run(vEndDate.value, result.lastInsertRowid);
+        }
+      }
 
-    res.status(201).json({ data: { ...entry, attachments: attachmentsFor(entry.id, documentViewer(req)) } });
+      splitExpense = splitNewEntry(req, split, {
+        title: effectiveTitle, amount: Number(storeAmount), date: /** @type {any} */ (vDate).value,
+        accountId: /** @type {any} */ (accountRef).value, category: vCat.value || fallbackCategory, subcategory,
+      });
+      return result.lastInsertRowid;
+    });
+
+    const entry = entryWithLoanMeta(createdId);
+
+    res.status(201).json({ data: { ...entry, attachments: attachmentsFor(entry.id, documentViewer(req)), ...(splitExpense ? { split_expense: splitExpense } : {}) } });
   } catch (err) {
     if (sendDocumentDeletionConflict(res, err)) return;
     if (sendDocumentLinkRefusal(res, err)) return;
+    if (sendSplitFailure(res, err)) return;
     throw err;
   }
 });
+
+/**
+ * Die Unterkategorie nach einer Serien-Aenderung; null: sie passt nicht zur
+ * Kategorie. Dieselbe Pruefung wie an PUT /:id, beim Neustart (#3493) wie an
+ * der laufenden Serie (#3558): eine Kategorie- oder Unterkategorie-Angabe
+ * prueft das Paar neu, statt eine unpassende still an der gespeicherten
+ * Angabe vorbeizulassen.
+ * @param {{ category: string, subcategory: string }} base
+ * @param {{ category?: string|null, subcategory?: string|null }} body
+ * @returns {string|null}
+ */
+function seriesSubcategory(base, { category, subcategory }) {
+  if (subcategory === undefined && category === undefined) return base.subcategory;
+  const next = category ?? base.category;
+  return validateSubcategory(next, subcategory ?? base.subcategory);
+}
+
+/**
+ * Die Zustaendigen jeder offenen Buchung einer Serie ab `from` ersetzen (#1057).
+ * @param {number} anchorId
+ * @param {number[]} userIds
+ * @param {string} from  YYYY-MM-DD
+ */
+function replaceOpenResponsibles(anchorId, userIds, from) {
+  const open = db.get().prepare(
+    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL'
+  ).pluck().all(anchorId, from);
+  for (const id of open) replaceResponsibles(id, userIds);
+}
+
+/**
+ * Wird die Bestaetigung einer Serie umgeschaltet, ziehen die Vorkommen ab heute
+ * mit; bestaetigte bleiben gebucht (#1742, #3489).
+ * @param {any} database
+ * @param {any} anchor  der Anker VOR der Aenderung
+ * @param {number} confirm  der neue Schalter
+ * @param {boolean} [resumed]  Neustart: den alten Schalter hat das Beenden geloescht (#3493)
+ */
+function applySeriesConfirm(database, anchor, confirm, resumed = false) {
+  if (confirm === anchor.recurrence_confirm && !resumed) return;
+  database.prepare(`
+    UPDATE budget_entries SET is_pending = ?
+     WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL
+  `).run(confirm, anchor.id, todayKey(database));
+}
 
 /**
  * PUT /api/v1/budget/:id/series
@@ -605,6 +690,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   if (req.body.recurrence_interval !== undefined) checks.push(['entry_recurrence_invalid', oneOf(req.body.recurrence_interval, RECURRENCE_INTERVAL_KEYS, 'Interval')]);
   if (req.body.recurrence_interval_count !== undefined) checks.push(['entry_interval_count_invalid', intervalCountCheck(req.body.recurrence_interval_count)]);
   if (req.body.start_date !== undefined) checks.push(['entry_start_date_invalid', validateDate(req.body.start_date, 'start_date', true)]);
+  if (req.body.end_date !== undefined && req.body.end_date !== null && req.body.end_date !== '') checks.push(['entry_end_date_invalid', validateDate(req.body.end_date, 'end_date', true)]);
   const errors = checks.flatMap(([reason, result]) => refusals(reason, [result]));
   if (errors.length) return refuse(res, errors);
   // EINE SERIEN-AENDERUNG BEENDET DIE SERIE NICHT (#1546).
@@ -631,17 +717,19 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   }
   // Neu nur Haushaltsmitglieder (#1207), gegen den Stand der Serie - ihrer
   // Definition, nicht ihrer ersten Buchung (#1035).
-  const strangers = responsibleNonMembers(db.get(), parentId, req.body.responsible_user_ids, { series: true });
+  // Eine beendete hat keine mehr: dort gilt, wie an PUT /:id, die erste Buchung.
+  const strangers = responsibleNonMembers(db.get(), parentId, req.body.responsible_user_ids, { series: Boolean(series) });
   if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
 
-  const { title, amount, category, subcategory: requestedSubcategory, is_recurring, recurrence_rule } = req.body;
+  const { title, amount, category, is_recurring, recurrence_rule } = req.body;
   const finalTitle    = title?.trim() || base.title;
   const finalAmount   = amount    !== undefined ? Number(amount)                     : base.amount;
-  const finalCategory = category  !== undefined ? category                           : base.category;
-  const finalSubcat   = requestedSubcategory !== undefined
-    ? (validateSubcategory(finalCategory, requestedSubcategory) ?? base.subcategory)
-    : base.subcategory;
   const finalRecurring = is_recurring !== undefined ? (is_recurring ? 1 : 0) : parent.is_recurring;
+  // Eine beendete Serie, die hier wieder laufen soll, hat ihr Raster noch (#3493).
+  const resumed = finalRecurring && !series ? endedGrid(db.get(), parent) : null;
+  const finalCategory = category ?? base.category;
+  const finalSubcat   = seriesSubcategory(base, req.body);
+  if (finalSubcat === null) return refuse(res, [refusal('entry_subcategory_invalid', 'Invalid subcategory.')]);
   const finalInterval  = req.body.recurrence_interval !== undefined
     ? req.body.recurrence_interval
     : (parent.recurrence_interval || 'monthly');
@@ -662,7 +750,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   // deshalb aus ihm zurueckgerechnet, und die Vorkommen tragen genau den
   // eingegebenen Anteil.
   const shareFromOccurrence = amount !== undefined && entry.id !== parentId
-    && finalVirtual && parent.recurrence_virtual;
+    && finalVirtual && (resumed ?? parent).recurrence_virtual;
   const finalFull      = finalVirtual
     ? (amount !== undefined
       ? cents(shareFromOccurrence
@@ -672,7 +760,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     : null;
   const storeAmount    = shareFromOccurrence
     ? cents(finalAmount)
-    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : finalAmount);
+    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : resumed ? cents(finalAmount) : finalAmount);
   const finalRrule     = recurrence_rule !== undefined ? (recurrence_rule || null) : parent.recurrence_rule;
 
   // SICHTBARKEIT GILT BEWUSST RUECKWIRKEND, fuer die ganze Serie (#476/#505,
@@ -735,9 +823,28 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   // Ein neuer Starttag verschiebt das Raster und wird deshalb wie ein
   // geaenderter Rhythmus behandelt (Schritt 4). Die erste Buchung zieht mit,
   // solange sie selbst noch vor uns liegt - wie ihre Werte in Schritt 2.
-  const currentStart = series?.start_date ?? parent.date;
-  const finalStart   = req.body.start_date !== undefined ? req.body.start_date : currentStart;
+  const before  = { ...parent, ...resumed };
+  const grid    = series ?? resumed;
+  const currentStart = grid?.start_date ?? parent.date;
+  const finalStart   = req.body.start_date ?? (resumed ? restartDay(resumed, parent.date) : currentStart);
   const startChanged = finalStart !== currentStart;
+  // end_date: undefined → keep existing; null/'' → clear; date string → set.
+  const endDateProvided = req.body.end_date !== undefined;
+  const finalEndDate = endDateProvided
+    ? (req.body.end_date || null)
+    : (series?.end_date ?? null);
+  // Geprueft gegen `finalEndDate`, nicht nur bei `endDateProvided`: ein
+  // Anfrage, die bloss `start_date` nach hinten schiebt, laesst das
+  // gespeicherte Enddatum unberuehrt - trifft der neue Starttag es aber,
+  // muss das genauso ablehnen wie ein zu frueh gesetztes Enddatum selbst
+  // (Review-Befund zu #1742). Eigener Grund `series_end_before_start`
+  // statt `series_start_too_early`: der Dialog zeigte sonst "the start day
+  // cannot lie in a month before the first entry" am Startfeld, wenn der
+  // eigentliche Fehler das Enddatum ist - der eigene Grund zeigt am
+  // Endfeld (#bm-end-date) die richtige Meldung.
+  if (finalEndDate && finalEndDate < finalStart) {
+    return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
+  }
   // NICHT VOR DEN MONAT DER GEBUCHTEN ERSTEN BUCHUNG. Der Monatsaufruf laesst
   // nur den Monat des Starttags aus - er gehoert der ersten Buchung. Laege
   // der Starttag einen Monat frueher, entstuende in ihrem Monat ein zweites
@@ -754,21 +861,26 @@ router.put('/:id/series', validateRequest(), (req, res) => {
 
   // Verschieben sich die Termine (Rhythmus oder Starttag)? Dann gilt ab heute
   // ein neues Raster - Schritt 0 und 4.
-  const rhythmChanged = finalInterval !== parent.recurrence_interval
-    || finalCount !== parent.recurrence_interval_count
-    || finalVirtual !== parent.recurrence_virtual
-    || finalRrule !== parent.recurrence_rule
-    || finalRecurring !== parent.is_recurring
-    || startChanged;
+  const gridMoved = rhythmDiffers(before, { interval: finalInterval, count: finalCount, virtual: finalVirtual, rule: finalRrule });
+  const rhythmChanged = gridMoved || startChanged;
+
+  const unitChanged = finalVirtual !== before.recurrence_virtual;
+
+  // Ab hier gilt ein neues Raster: heute, oder nach der letzten bestaetigten
+  // Buchung (#3489).
+  const gridStart = rhythmChanged ? gridStartAfterConfirmed(db.get(), before, grid, cutoffDate, !gridMoved) : cutoffDate;
 
   withTx(db.get(), () => {
     // 0. DIE VERGANGENHEIT EINFRIEREN, solange das alte Raster noch gilt
     //    (Entscheidung in #1585). Ab Schritt 4 entsteht vor heute nichts mehr
     //    (grid_from); ein Monat, der nie aufgeschlagen wurde, bekommt seine
     //    Vorkommen deshalb jetzt - auf dem alten Raster, mit den Werten der
-    //    Definition vor dieser Aenderung. Ohne Definition (beendete Serie,
-    //    die hier neu beginnt) gibt es kein altes Raster.
-    if (rhythmChanged && series) freezeSeriesPast(db.get(), parentId, cutoffDate);
+    //    Definition vor dieser Aenderung. Eine beendete Serie, die hier neu
+    //    beginnt, nimmt es zuerst wieder auf (#3493). Ein neues Enddatum
+    //    gilt schon dafuer (siehe applySeriesEnd).
+    if (resumed) resumeSeries(db.get(), parent, resumed, finalConfirm, cutoffDate);
+    if (endDateProvided && grid) applySeriesEnd(db.get(), parentId, finalEndDate);
+    if (rhythmChanged && grid) freezeSeriesPast(db.get(), parentId, gridStart);
 
     // 1. Der Anker: Rhythmus und Serienschalter immer - sie haben nur eine
     //    Bedeutung. Beendet `is_recurring = 0` die Serie, raeumt der Trigger
@@ -786,6 +898,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       WHERE id = ?
     `).run(finalRecurring, finalRrule, finalInterval, finalCount, finalVirtual,
            finalConfirm, nextVisibility, parentId);
+    if (endDateProvided && !grid) applySeriesEnd(db.get(), parentId, finalEndDate);
 
     // 2. Seine WERTE nur, wenn er noch nicht gebucht ist - und mit ihnen
     //    sein Datum, wenn der Starttag sich aendert (#1545).
@@ -819,7 +932,8 @@ router.put('/:id/series', validateRequest(), (req, res) => {
         updated_at  = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
       WHERE anchor_id = ?
     `).run(finalTitle, storeAmount, finalFull, finalCategory, finalSubcat, nextVisibility,
-           accountProvided ? 1 : 0, accountValue, finalStart, parentId);
+           accountProvided ? 1 : 0, accountValue, finalStart,
+           parentId);
 
     // 4. Die vorhandenen Instanzen ab heute.
     //
@@ -837,43 +951,48 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     // aktualisiert statt ersetzt. Der Schnitt bleibt derselbe: was vor
     // heute liegt, ist gebucht und wird nicht mehr angefasst.
     if (rhythmChanged) {
-      db.get().prepare(`
-        DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?
-      `).run(parentId, cutoffDate);
-      // Das neue Raster gilt ab heute, auch fuer den Monatsaufruf: davor
-      // steht der Bestand auf dem alten (Schritt 0), und ein Vorkommen auf
-      // dem neuen daneben waere eine zweite Buchung fuer denselben Zeitraum
-      // (Review-Befund in #1585). Siehe occurrenceWriter().
-      db.get().prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?')
-        .run(cutoffDate, parentId);
+      moveSeriesGrid(db.get(), before, grid, { gridStart, today: cutoffDate, sameRhythm: !gridMoved });
       // Ein verlegter Starttag bei schon gebuchter erster Buchung: das
       // Vorkommen am neuen Starttag legt kein Monatsaufruf an (siehe
       // materializeSeriesStart), also hier - wenn es ab heute liegt.
       if (startChanged && !anchorAhead && finalStart >= cutoffDate) {
         materializeSeriesStart(db.get(), parentId);
       }
-    } else {
-      // `account_id` folgt derselben CASE-Form wie an der Definition: ein
-      // nicht mitgesendetes Feld lässt die Zuordnung in Ruhe. Eine virtuelle
-      // Serie gibt ihr Konto nicht weiter - ihre Instanzen sind Planwerte,
-      // und `generateRecurringInstances` hält es genauso.
-      db.get().prepare(`
-        UPDATE budget_entries SET
-          title       = ?,
-          amount      = ?,
-          category    = ?,
-          subcategory = ?,
-          is_pending  = ?,
-          account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END
-        WHERE recurrence_parent_id = ? AND date >= ?
-      `).run(finalTitle, storeAmount, finalCategory, finalSubcat,
-             finalConfirm ? 1 : 0,
-             accountProvided ? 1 : 0, finalVirtual ? null : accountValue,
-             parentId, cutoffDate);
     }
+    // Was danach noch steht, bekommt die neuen Werte - auch bei neuem Raster die
+    // offenen Vorkommen vor `gridStart`. Ein bestaetigtes ist gebucht wie eins
+    // vor heute und bleibt, wie es ist (#1742, #3489). Ein offenes aus einem
+    // frueheren Rhythmus (`covers_until`, moveSeriesGrid()) behaelt seinen Betrag:
+    // der neue gilt fuer einen anderen Zeitraum. Wechselt die Glaettung, behaelt es
+    // auch sein Konto.
+    // `account_id` folgt derselben CASE-Form wie an der Definition: ein nicht
+    // mitgesendetes Feld lässt die Zuordnung in Ruhe. Eine virtuelle Serie gibt
+    // ihr Konto nicht weiter - ihre Instanzen sind Planwerte, und
+    // `generateRecurringInstances` hält es genauso.
+    // Ein Neustart aendert nur, was die Anfrage aendert (applyRestartValues()).
+    if (resumed) {
+      applySeriesConfirm(db.get(), parent, finalConfirm, true);
+      applyRestartValues(db.get(), parent, resumed, {
+        title: finalTitle, amount: storeAmount, virtual: finalVirtual, category: finalCategory, subcategory: finalSubcat,
+        account: accountProvided ? accountValue : undefined, visibility: nextVisibility,
+        responsibles: req.body.responsible_user_ids,
+      }, cutoffDate);
+    } else db.get().prepare(`
+      UPDATE budget_entries SET
+        title       = ?,
+        amount      = CASE WHEN covers_until IS NOT NULL THEN amount ELSE ? END,
+        category    = ?,
+        subcategory = ?,
+        is_pending  = ?,
+        account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END
+      WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL
+    `).run(finalTitle, storeAmount, finalCategory, finalSubcat,
+           finalConfirm ? 1 : 0,
+           accountProvided && !unitChanged ? 1 : 0, finalVirtual ? null : accountValue,
+           parentId, cutoffDate);
 
     // 5. Sichtbarkeit: jede Instanz, ohne Schnitt (siehe nextVisibility).
-    if (nextVisibility) {
+    if (nextVisibility && !resumed) {
       db.get().prepare(`
         UPDATE budget_entries SET visibility = ? WHERE recurrence_parent_id = ?
       `).run(nextVisibility, parentId);
@@ -903,16 +1022,13 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     withTx(db.get(), () => {
       replaceSeriesResponsibles(parentId, req.body.responsible_user_ids);
       if (anchorAhead) replaceResponsibles(parentId, req.body.responsible_user_ids);
-      const future = db.get().prepare(
-        'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?'
-      ).all(parentId, cutoffDate);
-      for (const row of future) replaceResponsibles(row.id, req.body.responsible_user_ids);
+      if (!resumed) replaceOpenResponsibles(parentId, req.body.responsible_user_ids, cutoffDate);
     });
   }
 
   const updated = entryWithLoanMeta(parentId);
   const definition = db.get().prepare(`
-    SELECT title, amount, full_amount, category, subcategory, account_id, visibility, start_date
+    SELECT title, amount, full_amount, category, subcategory, account_id, visibility, start_date, end_date
       FROM budget_series WHERE anchor_id = ?
   `).get(parentId) ?? null;
   res.json({ data: {
@@ -951,6 +1067,47 @@ router.delete('/:id/series', validateRequest(), (req, res) => {
 });
 
 /**
+ * Validates an edit to one half of a transfer pair: recurrence, amount,
+ * category and account changes must keep the transfer's own invariants
+ * (opposite legs, matching currency, active accounts). Returns a refusal
+ * array, or null when the edit is fine.
+ * @param {any} req
+ * @param {any} entry
+ * @param {any} database
+ */
+function validateTransferPairEdit(req, entry, database) {
+  const partner = transferPair(database, entry);
+  const recurrenceFields = ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'recurrence_rule'];
+  if (recurrenceFields.some((key) => req.body[key] !== undefined && req.body[key] !== entry[key])) return [refusal('transfer_series_required', 'Change transfer recurrence through the paired series.')];
+  if (req.body.amount !== undefined && !(Number(req.body.amount) * entry.amount > 0)) return [refusal('entry_amount_invalid', 'A transfer must retain its direction and a nonzero amount.')];
+  if (req.body.category !== undefined && !database.prepare('SELECT 1 FROM budget_categories WHERE key = ? AND type = ?').get(req.body.category, entry.amount > 0 ? 'income' : 'expense')) return [refusal('entry_category_invalid', 'Invalid transfer category.')];
+  if (req.body.account_id !== undefined && (!req.body.account_id || Number(req.body.account_id) === partner.account_id)) return [refusal('entry_account_invalid', 'Choose two different accounts.')];
+  const accountRef = validateAccountRef(req.body.account_id ?? entry.account_id, budgetFilter(req, 'e', { scoped: false }));
+  if (accountRef.error) return [refusal('entry_account_invalid', accountRef.error)];
+  if (accountRef.value !== entry.account_id && isArchivedBudgetAccount(accountRef.value)) return [refusal('transfer_account_archived', 'Choose active accounts for a transfer.')];
+  if (accountRef.value !== entry.account_id && !transferCurrenciesMatch(accountRef.value, partner.account_id)) return [refusal('transfer_currency_mismatch', 'Transfer accounts must use the same currency.')];
+  if (req.body.amount !== undefined && Number(req.body.amount) !== entry.amount && !transferAmountFitsCurrency(req.body.amount, accountRef.value)) return [refusal('entry_amount_invalid', 'Amount must match the account currency precision.')];
+  return null;
+}
+
+/**
+ * Zieht die gekoppelte Darlehensrate einer Buchung nach.
+ * @param {any} database
+ * @param {any} payment
+ * @param {number|null} amount  in Darlehenswaehrung; null laesst ihn stehen
+ * @param {string|undefined} date
+ */
+function correctLoanPayment(database, payment, amount, date) {
+  database.prepare(`
+    UPDATE budget_loan_payments
+    SET amount = COALESCE(?, amount),
+        paid_date = COALESCE(?, paid_date)
+    WHERE id = ?
+  `).run(amount, date ?? null, payment.id);
+  refreshLoanStatus(payment.loan_id);
+}
+
+/**
  * PUT /api/v1/budget/:id
  * Eintrag bearbeiten.
  * Body: alle Felder optional
@@ -966,17 +1123,8 @@ router.put('/:id', validateRequest(), (req, res) => {
 
     if (req.body.transfer_entry_id !== undefined) return refuse(res, [refusal('transfer_invalid', 'transfer_entry_id is read-only.')]);
     if (entry.transfer_entry_id) {
-      const partner = transferPair(database, entry);
-      const recurrenceFields = ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'recurrence_rule'];
-      if (recurrenceFields.some((key) => req.body[key] !== undefined && req.body[key] !== entry[key])) return refuse(res, [refusal('transfer_series_required', 'Change transfer recurrence through the paired series.')]);
-      if (req.body.amount !== undefined && !(Number(req.body.amount) * entry.amount > 0)) return refuse(res, [refusal('entry_amount_invalid', 'A transfer must retain its direction and a nonzero amount.')]);
-      if (req.body.category !== undefined && !database.prepare('SELECT 1 FROM budget_categories WHERE key = ? AND type = ?').get(req.body.category, entry.amount > 0 ? 'income' : 'expense')) return refuse(res, [refusal('entry_category_invalid', 'Invalid transfer category.')]);
-      if (req.body.account_id !== undefined && (!req.body.account_id || Number(req.body.account_id) === partner.account_id)) return refuse(res, [refusal('entry_account_invalid', 'Choose two different accounts.')]);
-      const accountRef = validateAccountRef(req.body.account_id ?? entry.account_id, budgetFilter(req, 'e', { scoped: false }));
-      if (accountRef.error) return refuse(res, [refusal('entry_account_invalid', accountRef.error)]);
-      if (accountRef.value !== entry.account_id && isArchivedBudgetAccount(accountRef.value)) return refuse(res, [refusal('transfer_account_archived', 'Choose active accounts for a transfer.')]);
-      if (accountRef.value !== entry.account_id && !transferCurrenciesMatch(accountRef.value, partner.account_id)) return refuse(res, [refusal('transfer_currency_mismatch', 'Transfer accounts must use the same currency.')]);
-      if (req.body.amount !== undefined && Number(req.body.amount) !== entry.amount && !transferAmountFitsCurrency(req.body.amount, accountRef.value)) return refuse(res, [refusal('entry_amount_invalid', 'Amount must match the account currency precision.')]);
+      const transferErrors = validateTransferPairEdit(req, entry, database);
+      if (transferErrors) return refuse(res, transferErrors);
     }
     const checks = [];
     if (req.body.title    !== undefined) checks.push(['entry_title_invalid', str(req.body.title,    'Title',  { max: MAX_TITLE, required: false })]);
@@ -986,6 +1134,13 @@ router.put('/:id', validateRequest(), (req, res) => {
     if (req.body.recurrence_rule !== undefined) checks.push(['entry_recurrence_invalid', rrule(req.body.recurrence_rule, 'recurrence_rule')]);
     if (req.body.recurrence_interval !== undefined) checks.push(['entry_recurrence_invalid', oneOf(req.body.recurrence_interval, RECURRENCE_INTERVAL_KEYS, 'Interval')]);
     if (req.body.recurrence_interval_count !== undefined) checks.push(['entry_interval_count_invalid', intervalCountCheck(req.body.recurrence_interval_count)]);
+    // end_date: nur Format hier, die Reihenfolge gegen den Starttag folgt
+    // weiter unten, sobald der endgueltige Starttag der Serie feststeht.
+    const endDateRaw = req.body.end_date;
+    const vEndDate = (endDateRaw !== undefined && endDateRaw !== null && endDateRaw !== '')
+      ? validateDate(endDateRaw, 'end_date', true)
+      : { value: null, error: null };
+    if (endDateRaw !== undefined) checks.push(['entry_end_date_invalid', vEndDate]);
     const errors = checks.flatMap(([reason, result]) => refusals(reason, [result]));
     if (errors.length) return refuse(res, errors);
     // Neu nur Haushaltsmitglieder (#1207); wer schon zustaendig ist, bleibt es.
@@ -1108,16 +1263,40 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Raster stehen, und der Monatsaufruf legte die des neuen daneben.
     const finalRrule = recurrence_rule !== undefined ? (recurrence_rule || null) : entry.recurrence_rule;
     const runningSeries = entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null
-      && database.prepare('SELECT 1 FROM budget_series WHERE anchor_id = ?').get(id);
-    const gridChanged = Boolean(runningSeries) && (
-      finalInterval !== entry.recurrence_interval
-      || finalCount !== entry.recurrence_interval_count
-      || finalVirtual !== entry.recurrence_virtual
-      || finalRrule !== entry.recurrence_rule);
-    const cutoffDate = gridChanged ? todayKey(database) : null;
+      && database.prepare('SELECT start_date, grid_from FROM budget_series WHERE anchor_id = ?').get(id);
+
+    // WIRD EINE EINZELBUCHUNG HIER ZUR SERIE (#1035), legt der Trigger aus
+    // v228 die Definition an, aber ohne `end_date` - die Spalte existiert nur
+    // an budget_series, nicht an budget_entries, und der Trigger kennt nur
+    // Spalten der Zeile, die ihn ausloest. Ein `end_date` im selben Request
+    // ginge damit stillschweigend verloren (Review-Befund zu #1742). Der
+    // Starttag der frischen Serie ist der Anker-Tag selbst (#1545,
+    // `seriesDatesInMonth()` liest bei NULL `start_date` genauso).
+    const becomingSeries = !entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null;
+    // War sie schon einmal eine, laeuft sie auf ihrem letzten Raster weiter
+    // (#3493): die Anfrage aendert es wie an einer laufenden Serie.
+    const resumed = becomingSeries ? endedGrid(database, entry) : null;
+    const series = runningSeries || resumed;
+    const before = { ...entry, ...resumed };
+    const startDate = resumed ? restartDay(resumed, date ?? entry.date) : series?.start_date;
+    const rhythmChanged = rhythmDiffers(before, { interval: finalInterval, count: finalCount, virtual: finalVirtual, rule: finalRrule });
+    const gridChanged = Boolean(series) && (rhythmChanged || startDate !== series.start_date);
+
+    // An einer laufenden Serie gilt das Enddatum wie der Rhythmus fuer die ganze
+    // Serie, und ihr Starttag steht in der Definition (#1545). Eine
+    // Ueberweisungsserie kennt kein Ende: hier traefe es nur eine Haelfte.
+    const today = todayKey(database);
+    const gridStart = gridChanged ? gridStartAfterConfirmed(database, before, series, today, !rhythmChanged) : today;
+    const endDateProvided = endDateRaw !== undefined && !entry.transfer_entry_id && Boolean(becomingSeries || runningSeries);
+    const seriesStart = startDate || (date ?? entry.date);
+    if (endDateProvided && vEndDate.value && vEndDate.value < seriesStart) {
+      return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
+    }
 
     withTx(database, () => {
-      if (gridChanged) freezeSeriesPast(database, id, cutoffDate);
+      if (resumed) resumeSeries(database, entry, resumed, finalConfirm, today);
+      if (endDateProvided && series) applySeriesEnd(database, id, vEndDate.value);
+      if (gridChanged) freezeSeriesPast(database, id, gridStart);
 
       database.prepare(`
         UPDATE budget_entries
@@ -1133,6 +1312,7 @@ router.put('/:id', validateRequest(), (req, res) => {
             recurrence_virtual     = ?,
             recurrence_confirm     = ?,
             is_pending             = ?,
+            confirmed_at           = CASE WHEN ? = is_pending THEN confirmed_at WHEN is_pending = 1 THEN ? END,
             recurrence_full_amount = ?,
             visibility             = COALESCE(?, visibility),
             account_id             = CASE WHEN ? = 1 THEN ? ELSE account_id END
@@ -1150,6 +1330,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         finalVirtual,
         finalConfirm,
         finalPending,
+        finalPending, confirmationTime(),
         nextFull,
         nextVisibility,
         accountProvided ? 1 : 0,
@@ -1157,27 +1338,29 @@ router.put('/:id', validateRequest(), (req, res) => {
         id
       );
 
+      keepDueDay(database, entry, date);
+      recordCoverage(database, entry);
       if (entry.transfer_entry_id) mirrorTransfer(database, id);
 
-      if (linkedPayment) {
-        database.prepare(`
-          UPDATE budget_loan_payments
-          SET amount = COALESCE(?, amount),
-              paid_date = COALESCE(?, paid_date)
-          WHERE id = ?
-        `).run(
-          linkedPaymentAmount,
-          date ?? null,
-          linkedPayment.id
-        );
-        refreshLoanStatus(linkedPayment.loan_id);
+      if (linkedPayment) correctLoanPayment(database, linkedPayment, linkedPaymentAmount, date);
+
+      if (runningSeries || becomingSeries) applySeriesConfirm(database, entry, finalConfirm, Boolean(resumed));
+      if (resumed) refreshDefinition(database, id, startDate);
+      else if (entry.is_recurring && !finalRecurring) recordSeriesEnd(database, id, today);
+      if (gridChanged) moveSeriesGrid(database, before, series, { gridStart, today, sameRhythm: !rhythmChanged });
+      if (resumed) {
+        applyRestartValues(database, entry, resumed, {
+          title: title?.trim() || entry.title, amount: nextAmount, virtual: finalVirtual,
+          category: nextCategory, subcategory: subcategory ?? entry.subcategory,
+          account: accountProvided ? accountValue : undefined, visibility: nextVisibility,
+          responsibles: req.body.responsible_user_ids,
+        }, today);
       }
 
-      if (gridChanged) {
-        database.prepare('DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?')
-          .run(id, cutoffDate);
-        database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(cutoffDate, id);
-      }
+      // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
+      // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht
+      // vorher, sonst gaebe es die Zeile noch nicht.
+      if (endDateProvided && becomingSeries && !resumed) applySeriesEnd(database, id, vEndDate.value);
     });
 
     // Belege (#583): nur anfassen, wenn das Feld mitkommt. Ein PUT, das nur den
@@ -1247,10 +1430,13 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
   db.get().prepare(`
     UPDATE budget_entries
        SET is_pending = 0,
+           confirmed_at = ?,
            amount     = ?,
            date       = COALESCE(?, date)
      WHERE id = ?
-  `).run(nextAmount, req.body.date ?? null, id);
+  `).run(confirmationTime(), nextAmount, req.body.date ?? null, id);
+  keepDueDay(db.get(), entry, req.body.date);
+  recordCoverage(db.get(), entry);
   if (entry.transfer_entry_id) {
     if (!nextAmount) throw new Error('A transfer cannot have a zero amount');
     mirrorTransfer(db.get(), id);
@@ -1292,10 +1478,12 @@ router.delete('/:id', validateRequest(), (req, res) => {
   // Wenn eine Instanz gelöscht wird: genau diesen Fälligkeitstag als
   // übersprungen vermerken. Am Monat festgemacht (bis #636) hätte das Löschen
   // eines Dienstags einer Wochenserie die übrigen Wochen mit unterdrückt.
-  if (entry.recurrence_parent_id) {
+  // Eine offene aus einem früheren Rhythmus (`covers_until`) nicht: ihr Tag gehört
+  // jetzt dem neuen, und gelöscht wird sie gerade, damit dessen Zahlung kommt (#3489).
+  if (entry.recurrence_parent_id && (entry.confirmed_at || !entry.covers_until)) {
     db.get().prepare(
       'INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date) VALUES (?, ?)'
-    ).run(entry.recurrence_parent_id, entry.date);
+    ).run(entry.recurrence_parent_id, entry.due_date ?? entry.date);
   }
 
   res.status(204).end();

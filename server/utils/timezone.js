@@ -186,6 +186,16 @@ export function hasExplicitZone(value) {
 }
 
 /**
+ * Nennt der Text einen Zeitpunkt oder Tag, den es gibt? `2026-99-99` aus einer
+ * eingelesenen Datei hat die Form eines Datums und ist keins.
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isReadableStamp(value) {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+}
+
+/**
  * Ein gespeicherter Termin-Zeitpunkt als Millisekunden seit Epoch.
  *
  * Zonenlose Werte werden in der Haushaltszone gelesen - das ist die Uhr, die
@@ -326,6 +336,19 @@ export function shiftDateKey(dateKey, days) {
   if (!m) return dateKey;
   const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + days * 86400000;
   return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Die Monate ab `first` (Jahr * 12 + Monat - 1) bis zu dem von `day`, gezaehlt und
+ * nicht als Text verglichen: nach 9999-12 kaeme "10000-01", und das ist kleiner.
+ * @param {number} first
+ * @param {string} day  YYYY-MM-DD
+ */
+export function* monthsUntil(first, day) {
+  const [year, month] = day.split('-').map(Number);
+  for (let i = first; i < year * 12 + month; i += 1) {
+    yield `${String(Math.floor(i / 12)).padStart(4, '0')}-${String((i % 12) + 1).padStart(2, '0')}`;
+  }
 }
 
 /**

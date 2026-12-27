@@ -1,6 +1,6 @@
 import { op, jsonBody, idParam, withCaseReasons } from '../helpers.js';
 import { DATE_PATTERN } from '../../utils/datetime-pattern.js';
-import { HANDOVER_LIMIT_NOTE, MAX_ORDER_ROWS, MAX_SHOPPING_ITEMS } from '../array-limits.js';
+import { HANDOVER_LIMIT_NOTE, MAX_JOINED_QUANTITY, MAX_ORDER_ROWS, MAX_SHOPPING_ITEMS } from '../array-limits.js';
 
 const schema = (name) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
 const apiError = (description) => ({ description, content: schema('ApiError') });
@@ -30,6 +30,8 @@ const body = (properties, required = []) => ({
 
 const NAME = { type: 'string', description: 'Trimmed before it is stored; empty after trimming or too long is the route\'s 400.' };
 const NAME_BODY = body({ name: NAME }, ['name']);
+/** A category name goes into every read of a list; the NUL character is no text. */
+const CATEGORY_BODY = body({ name: { ...NAME, pattern: '^[^\\u0000]*$', description: `${NAME.description} The NUL character is refused.` } }, ['name']);
 /** A row id in a request body: a positive integer. */
 const ROW_ID = { type: 'integer', minimum: 1 };
 /** A day key `YYYY-MM-DD`; whether the day exists is the route's check. */
@@ -73,7 +75,7 @@ function shoppingSetupPaths() {
     '/api/v1/shopping/categories': {
       get: op({ summary: 'List shopping categories', operationId: 'listShoppingCategories', tag: 'Shopping', description: 'In shop order, the order of `sort_order`.', responses: typed(200, 'ShoppingCategoriesResponse') }),
       post: op({
-        summary: 'Create shopping category', tag: 'Shopping', stateChanging: true, requestBody: NAME_BODY,
+        summary: 'Create shopping category', tag: 'Shopping', stateChanging: true, requestBody: CATEGORY_BODY,
         description: 'Body: { name }. A name that is already taken is refused with 409 and `reason: "category_exists"`.',
         responses: answers({ 201: { description: 'Created' }, 409: apiError('A category with this name exists.') }),
       }),
@@ -100,7 +102,7 @@ function shoppingSetupPaths() {
     },
     '/api/v1/shopping/categories/{catId}': {
       put: op({
-        summary: 'Update shopping category', tag: 'Shopping', params: [catId()], stateChanging: true, requestBody: NAME_BODY,
+        summary: 'Update shopping category', tag: 'Shopping', params: [catId()], stateChanging: true, requestBody: CATEGORY_BODY,
         description: 'Body: { name }. 409 with `reason: "category_exists"` when another category carries that name, 404 with `reason: "shopping_category_not_found"` when the category is gone.',
         responses: answers({ 200: { description: 'Successful response' }, 404: CATEGORY_NOT_FOUND, 409: apiError('Another category carries this name.') }),
       }),
@@ -199,12 +201,26 @@ function shoppingHistoryAndItemPaths() {
     '/api/v1/shopping/items/undo-transfer': {
       post: op({
         summary: 'Undo a kitchen transfer to a shopping list',
-        description: 'Removes the items created by one transfer (the `added_ids` of the response) and clears the `on_shopping_list` flag on the meal ingredients they came from - exactly the `ingredient_ids` of the response when they are sent, including ingredients the transfer skipped because an open item of the same name was already on the list. Unknown ids are skipped; `removed` reports what actually went back. Clearing that flag writes meal-plan data, so as soon as one of the named items came from a meal, write access to the `meals` module is required as well and a credential without it is refused with 403. A transfer from the pantry or from a recipe carries no meal, and taking it back needs `shopping` alone.',
+        description: 'Removes the items created by one transfer (the `added_ids` of the response) and clears the `on_shopping_list` flag on the meal ingredients they came from - exactly the `ingredient_ids` of the response when they are sent, including ingredients the transfer skipped because an open item of the same name was already on the list. Amounts the transfer raised (`updated_items`) are set back where the item still shows the amount the transfer wrote; where someone changed it since, the item keeps its amount and the ingredient its flag. Unknown ids are skipped; `removed` and `restored` report what actually went back. Clearing that flag writes meal-plan data, so as soon as one of the named items came from a meal, write access to the `meals` module is required as well and a credential without it is refused with 403. A transfer from the pantry or from a recipe carries no meal, and taking it back needs `shopping` alone.',
         tag: 'Shopping',
         stateChanging: true,
         requestBody: body({
           ids: { type: 'array', maxItems: MAX_SHOPPING_ITEMS, items: ROW_ID, description: 'The `added_ids` of the transfer. Without it, or empty, nothing is removed.' },
           ingredient_ids: { type: 'array', maxItems: MAX_SHOPPING_ITEMS, items: ROW_ID, description: 'The `ingredient_ids` of the transfer.' },
+          updated_items: {
+            type: 'array',
+            maxItems: MAX_SHOPPING_ITEMS,
+            description: 'The `updated_items` of the transfer.',
+            items: {
+              type: 'object',
+              required: ['id', 'after'],
+              properties: {
+                id: ROW_ID,
+                before: { type: ['string', 'null'], maxLength: MAX_JOINED_QUANTITY, description: 'The amount before the transfer.' },
+                after: { type: 'string', maxLength: 100, description: 'The amount the transfer wrote.' },
+              },
+            },
+          },
         }),
         responses: answers({ 200: { description: 'Successful response' }, 403: { $ref: '#/components/responses/Forbidden' } }),
       }),
@@ -375,8 +391,9 @@ function shoppingListPaths() {
           from: DAY,
           to: DAY,
           preview: { type: 'boolean', description: 'With `true` nothing is written. Up to v2.93 the text `"true"` ran the real import; it is a 400 now.' },
+          exclude: { type: 'array', maxItems: MAX_SHOPPING_ITEMS, items: { type: 'string', maxLength: 200 }, description: 'Names of ingredients to leave out (#3792), compared like the names on the list. They stay open in the meal plan.' },
         }, ['from', 'to']),
-        description: 'An open (unchecked) item of the same name on the list - compared trimmed, with whitespace collapsed and case-insensitive - means the ingredient is skipped and counted in `skipped` instead of being added twice; rows of one name in one transfer become one item. This is the one rule of every kitchen path to the shopping list (recipe, meal, meal-plan import, pantry). Meals planned from a recipe are included. ' + 'Body: { from, to, preview? }. With `preview: true` nothing is written - it only counts (`added` new items, `skipped` already on the list), for the "X ingredients from Y meals" line in the import dialog; meals planned from a recipe are read from it there instead of being copied. The import answers `added_ids` and `ingredient_ids` for POST /api/v1/shopping/items/undo-transfer. Marks the imported ingredients as transferred, which is meal-plan data, so it requires write access to the `meals` module in addition to `shopping` - a credential scoped to the shopping list alone is refused with 403, for the preview as well.' + HANDOVER_LIMIT_NOTE,
+        description: 'An open (unchecked) item of the same name on the list - compared trimmed, with whitespace collapsed and case-insensitive - gets the amount of the ingredient added: the same unit is summed, anything else is joined (`2 + 1 pieces`). It is counted in `updated` and named in `updated_items` (`id`, `before`, `after`). An ingredient without an amount, or whose joined amount would exceed 100 characters, leaves the item as it is and is counted in `skipped`. Rows of one name in one transfer become one item. Transfers from a recipe or the pantry do not add amounts, they skip. Meals planned from a recipe are included. ' + 'Body: { from, to, preview?, exclude? }. With `preview: true` nothing is written - `items` names every merged ingredient, the excluded ones too, as `{ name, quantity, outcome }` with `outcome` one of `added`, `updated`, `skipped`; the rest only counts (`added` new items, `updated` raised amounts, `skipped` already on the list), for the "X ingredients from Y meals" line in the import dialog; meals planned from a recipe are read from it there instead of being copied. The import answers `added_ids`, `updated_items` and `ingredient_ids` for POST /api/v1/shopping/items/undo-transfer. Marks the imported ingredients as transferred, which is meal-plan data, so it requires write access to the `meals` module in addition to `shopping` - a credential scoped to the shopping list alone is refused with 403, for the preview as well.' + HANDOVER_LIMIT_NOTE,
         responses: answers({ 200: { description: 'Successful response' }, 403: { $ref: '#/components/responses/Forbidden' }, 404: LIST_NOT_FOUND }),
       }),
     },

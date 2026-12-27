@@ -1,0 +1,1129 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/contacts 200
+# GET /api/v1/contacts/categories 200
+# GET /api/v1/contacts/meta 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--list-detail app-page--reading contacts-page page-measure--narrow" data-composition="reading">
+    <div class="contacts-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Kontakte
+      </h1>
+      <label class="contacts-toolbar__search page-search page-toolbar__center" for="contacts-search">
+        <span class="page-search__label sr-only">
+          Name, Telefon oder E-Mail suchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="contacts-search" placeholder="Name, Telefon oder E-Mail suchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button class="btn btn--secondary" hidden id="contacts-select-cancel" type="button">
+          Abbrechen
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="contacts-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="contacts-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="select-mode" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list-checks">
+            </i>
+            <span>
+              Auswählen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="import-vcard" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="upload">
+            </i>
+            <span>
+              vCard importieren
+            </span>
+          </button>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien verwalten
+            </span>
+          </button>
+        </div>
+        <input accept=".vcf,text/vcard" hidden id="contacts-import-input" type="file">
+      </div>
+    </div>
+    <div aria-live="polite" class="sr-only" id="contacts-status" role="status">
+      15 Kontakte
+    </div>
+    <div class="contacts-split split-view">
+      <div class="contacts-list page-scrollport split-view__list" data-scroll-port="contacts" id="contacts-list">
+        <div aria-label="Kategorie" class="contacts-filters page-chip-row u-scroll-fade" data-chips id="contacts-filters" role="group">
+        </div>
+        <div class="contacts-rows" id="contacts-rows">
+          <div class="contact-group" style="--cat: var(--color-text-secondary); --cat-ink: var(--color-ink-on-vivid);">
+            <h2 class="contact-group__header list-group__title">
+              Sonstiges
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item list-row list-row--tight" data-id="1" data-md-id="1">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="1" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                    A
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      Admin
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Admin" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-1" title="Weitere Aktionen für Admin" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-1" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="4" data-md-id="4">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="4" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                    CA
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      caregiver
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für caregiver" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-4" title="Weitere Aktionen für caregiver" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-4" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="4" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="3" data-md-id="3">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="3" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    CH
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      child
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für child" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-3" title="Weitere Aktionen für child" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-3" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="3" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="2" data-md-id="2">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="2" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                    ME
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      member
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für member" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-2" title="Weitere Aktionen für member" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-2" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="5" data-md-id="5">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="5" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                    MM
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      member_none
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für member_none" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-5" title="Weitere Aktionen für member_none" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-5" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="5" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="6" data-md-id="6">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="6" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                    MB
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      member_read
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für member_read" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-6" title="Weitere Aktionen für member_read" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-6" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="6" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="7" data-md-id="7">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="7" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(75, 85, 99); color: var(--color-text-on-accent);">
+                    S
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      split_guest
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für split_guest" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-7" title="Weitere Aktionen für split_guest" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-7" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="7" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="contact-group">
+            <h2 class="contact-group__header list-group__title">
+              Sonstiges
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item list-row list-row--tight" data-id="16" data-md-id="16">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="16" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    G0
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact 0
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi contact 0" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-16" title="Weitere Aktionen für goldkiwi contact 0" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-16" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="16" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="16" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="9" data-md-id="9">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="9" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GA
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact a
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi contact a" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-9" title="Weitere Aktionen für goldkiwi contact a" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-9" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="9" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="9" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="10" data-md-id="10">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="10" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GB
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact b
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi contact b" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-10" title="Weitere Aktionen für goldkiwi contact b" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-10" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="10" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="10" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="11" data-md-id="11">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="11" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GC
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact c
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi contact c" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-11" title="Weitere Aktionen für goldkiwi contact c" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-11" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="11" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="11" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="12" data-md-id="12">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="12" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GD
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact d
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi contact d" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-12" title="Weitere Aktionen für goldkiwi contact d" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-12" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="12" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="12" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="13" data-md-id="13">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="13" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GE
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact e
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi contact e" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-13" title="Weitere Aktionen für goldkiwi contact e" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-13" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="13" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="13" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="14" data-md-id="14">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="14" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GF
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact f
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi contact f" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-14" title="Weitere Aktionen für goldkiwi contact f" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-14" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="14" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="14" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="contact-item list-row list-row--tight" data-id="15" data-md-id="15">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="15" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GG
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact g
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi contact g" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-15" title="Weitere Aktionen für goldkiwi contact g" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-15" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="15" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="15" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section aria-label="Kontaktdetails" class="split-view__detail" id="contacts-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="contact-round">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Kontakt
+            </h2>
+            <p class="empty-state__description">
+              Nummern, Adressen und Notizen erscheinen dann hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body hidden>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Neuer Kontakt" class="page-fab" data-dock-label="Kontakt" id="fab-new-contact">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--lg">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Kategorien verwalten
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <yuvomi-category-manager>
+        <div class="cat-manager" data-popover-menus="true">
+          <p class="cat-manager__hint">
+            Hinzufügen, umbenennen, sortieren oder löschen.
+          </p>
+          <div aria-live="polite" class="sr-only" id="cat-manager-announce" role="status">
+          </div>
+          <div class="cat-manager__groups" id="cat-manager-groups">
+            <section class="cat-group" data-group>
+              <ul class="cat-list">
+                <li class="cat-row" data-key="doctor">
+                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-success);" title="Farbe" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="stethoscope">
+                    </i>
+                  </button>
+                  <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
+                    Arzt
+                  </button>
+                  <div class="cat-row__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Arzt" class="popover-menu__trigger row-action row-action--more" popovertarget="cat-row-menu-1" title="Weitere Aktionen für Arzt" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="cat-row-menu-1" popover role="menu">
+                      <button class="popover-menu__item" data-action="rename" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Arzt umbenennen
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="up" disabled role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                        </i>
+                        <span>
+                          Arzt nach oben
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="down" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                        </i>
+                        <span>
+                          Arzt nach unten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Kategorie Arzt löschen
+                        </span>
+                      </button>
+                    </div>
+                    <button aria-label="Reihenfolge ändern: Arzt, Position 1 von 7" class="cat-row__handle list-row__drag row-action" data-reorder-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                      </i>
+                    </button>
+                  </div>
+                  <div class="cat-row__colors" hidden>
+                    <div class="color-picker" data-color-picker>
+                      <div aria-label="Farbe" class="color-picker__swatches" role="radiogroup">
+                        <button aria-checked="false" aria-label="Keine" class="color-swatch" data-color role="radio" style="--swatch: var(--color-fill-well);" tabindex="-1" title="Keine" type="button">
+                        </button>
+                        <button aria-checked="true" aria-label="Grün" class="color-swatch color-swatch--active" data-color="var(--color-success)" role="radio" style="--swatch: var(--color-success);" tabindex="0" title="Grün" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="var(--color-warning)" role="radio" style="--swatch: var(--color-warning);" tabindex="-1" title="Ocker" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Violett" class="color-swatch" data-color="var(--color-accent)" role="radio" style="--swatch: var(--color-accent);" tabindex="-1" title="Violett" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Türkis" class="color-swatch" data-color="var(--module-budget)" role="radio" style="--swatch: var(--module-budget);" tabindex="-1" title="Türkis" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="var(--module-meals)" role="radio" style="--swatch: var(--module-meals);" tabindex="-1" title="Orange" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="var(--color-danger)" role="radio" style="--swatch: var(--color-danger);" tabindex="-1" title="Rot" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="var(--color-text-secondary)" role="radio" style="--swatch: var(--color-text-secondary);" tabindex="-1" title="Grau" type="button">
+                        </button>
+                      </div>
+                      <input class="cat-row__color-value" type="hidden" value="var(--color-success)">
+                    </div>
+                  </div>
+                </li>
+                <li class="cat-row" data-key="school">
+                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-warning);" title="Farbe" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="graduation-cap">
+                    </i>
+                  </button>
+                  <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
+                    Schule/Kita
+                  </button>
+                  <div class="cat-row__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Schule/Kita" class="popover-menu__trigger row-action row-action--more" popovertarget="cat-row-menu-2" title="Weitere Aktionen für Schule/Kita" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="cat-row-menu-2" popover role="menu">
+                      <button class="popover-menu__item" data-action="rename" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Schule/Kita umbenennen
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="up" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                        </i>
+                        <span>
+                          Schule/Kita nach oben
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="down" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                        </i>
+                        <span>
+                          Schule/Kita nach unten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Kategorie Schule/Kita löschen
+                        </span>
+                      </button>
+                    </div>
+                    <button aria-label="Reihenfolge ändern: Schule/Kita, Position 2 von 7" class="cat-row__handle list-row__drag row-action" data-reorder-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                      </i>
+                    </button>
+                  </div>
+                  <div class="cat-row__colors" hidden>
+                    <div class="color-picker" data-color-picker>
+                      <div aria-label="Farbe" class="color-picker__swatches" role="radiogroup">
+                        <button aria-checked="false" aria-label="Keine" class="color-swatch" data-color role="radio" style="--swatch: var(--color-fill-well);" tabindex="-1" title="Keine" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="var(--color-success)" role="radio" style="--swatch: var(--color-success);" tabindex="-1" title="Grün" type="button">
+                        </button>
+                        <button aria-checked="true" aria-label="Ocker" class="color-swatch color-swatch--active" data-color="var(--color-warning)" role="radio" style="--swatch: var(--color-warning);" tabindex="0" title="Ocker" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Violett" class="color-swatch" data-color="var(--color-accent)" role="radio" style="--swatch: var(--color-accent);" tabindex="-1" title="Violett" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Türkis" class="color-swatch" data-color="var(--module-budget)" role="radio" style="--swatch: var(--module-budget);" tabindex="-1" title="Türkis" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="var(--module-meals)" role="radio" style="--swatch: var(--module-meals);" tabindex="-1" title="Orange" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="var(--color-danger)" role="radio" style="--swatch: var(--color-danger);" tabindex="-1" title="Rot" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="var(--color-text-secondary)" role="radio" style="--swatch: var(--color-text-secondary);" tabindex="-1" title="Grau" type="button">
+                        </button>
+                      </div>
+                      <input class="cat-row__color-value" type="hidden" value="var(--color-warning)">
+                    </div>
+                  </div>
+                </li>
+                <li class="cat-row" data-key="authority">
+                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-accent);" title="Farbe" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="landmark">
+                    </i>
+                  </button>
+                  <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
+                    Behörde
+                  </button>
+                  <div class="cat-row__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Behörde" class="popover-menu__trigger row-action row-action--more" popovertarget="cat-row-menu-3" title="Weitere Aktionen für Behörde" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="cat-row-menu-3" popover role="menu">
+                      <button class="popover-menu__item" data-action="rename" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Behörde umbenennen
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="up" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                        </i>
+                        <span>
+                          Behörde nach oben
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="down" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                        </i>
+                        <span>
+                          Behörde nach unten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Kategorie Behörde löschen
+                        </span>
+                      </button>
+                    </div>
+                    <button aria-label="Reihenfolge ändern: Behörde, Position 3 von 7" class="cat-row__handle list-row__drag row-action" data-reorder-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                      </i>
+                    </button>
+                  </div>
+                  <div class="cat-row__colors" hidden>
+                    <div class="color-picker" data-color-picker>
+                      <div aria-label="Farbe" class="color-picker__swatches" role="radiogroup">
+                        <button aria-checked="false" aria-label="Keine" class="color-swatch" data-color role="radio" style="--swatch: var(--color-fill-well);" tabindex="-1" title="Keine" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="var(--color-success)" role="radio" style="--swatch: var(--color-success);" tabindex="-1" title="Grün" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="var(--color-warning)" role="radio" style="--swatch: var(--color-warning);" tabindex="-1" title="Ocker" type="button">
+                        </button>
+                        <button aria-checked="true" aria-label="Violett" class="color-swatch color-swatch--active" data-color="var(--color-accent)" role="radio" style="--swatch: var(--color-accent);" tabindex="0" title="Violett" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Türkis" class="color-swatch" data-color="var(--module-budget)" role="radio" style="--swatch: var(--module-budget);" tabindex="-1" title="Türkis" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="var(--module-meals)" role="radio" style="--swatch: var(--module-meals);" tabindex="-1" title="Orange" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="var(--color-danger)" role="radio" style="--swatch: var(--color-danger);" tabindex="-1" title="Rot" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="var(--color-text-secondary)" role="radio" style="--swatch: var(--color-text-secondary);" tabindex="-1" title="Grau" type="button">
+                        </button>
+                      </div>
+                      <input class="cat-row__color-value" type="hidden" value="var(--color-accent)">
+                    </div>
+                  </div>
+                </li>
+                <li class="cat-row" data-key="insurance">
+                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--module-budget);" title="Farbe" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="shield">
+                    </i>
+                  </button>
+                  <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
+                    Versicherung
+                  </button>
+                  <div class="cat-row__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Versicherung" class="popover-menu__trigger row-action row-action--more" popovertarget="cat-row-menu-4" title="Weitere Aktionen für Versicherung" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="cat-row-menu-4" popover role="menu">
+                      <button class="popover-menu__item" data-action="rename" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Versicherung umbenennen
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="up" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                        </i>
+                        <span>
+                          Versicherung nach oben
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="down" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                        </i>
+                        <span>
+                          Versicherung nach unten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Kategorie Versicherung löschen
+                        </span>
+                      </button>
+                    </div>
+                    <button aria-label="Reihenfolge ändern: Versicherung, Position 4 von 7" class="cat-row__handle list-row__drag row-action" data-reorder-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                      </i>
+                    </button>
+                  </div>
+                  <div class="cat-row__colors" hidden>
+                    <div class="color-picker" data-color-picker>
+                      <div aria-label="Farbe" class="color-picker__swatches" role="radiogroup">
+                        <button aria-checked="false" aria-label="Keine" class="color-swatch" data-color role="radio" style="--swatch: var(--color-fill-well);" tabindex="-1" title="Keine" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="var(--color-success)" role="radio" style="--swatch: var(--color-success);" tabindex="-1" title="Grün" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="var(--color-warning)" role="radio" style="--swatch: var(--color-warning);" tabindex="-1" title="Ocker" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Violett" class="color-swatch" data-color="var(--color-accent)" role="radio" style="--swatch: var(--color-accent);" tabindex="-1" title="Violett" type="button">
+                        </button>
+                        <button aria-checked="true" aria-label="Türkis" class="color-swatch color-swatch--active" data-color="var(--module-budget)" role="radio" style="--swatch: var(--module-budget);" tabindex="0" title="Türkis" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="var(--module-meals)" role="radio" style="--swatch: var(--module-meals);" tabindex="-1" title="Orange" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="var(--color-danger)" role="radio" style="--swatch: var(--color-danger);" tabindex="-1" title="Rot" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="var(--color-text-secondary)" role="radio" style="--swatch: var(--color-text-secondary);" tabindex="-1" title="Grau" type="button">
+                        </button>
+                      </div>
+                      <input class="cat-row__color-value" type="hidden" value="var(--module-budget)">
+                    </div>
+                  </div>
+                </li>
+                <li class="cat-row" data-key="craftsman">
+                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--module-meals);" title="Farbe" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="wrench">
+                    </i>
+                  </button>
+                  <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
+                    Handwerker
+                  </button>
+                  <div class="cat-row__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Handwerker" class="popover-menu__trigger row-action row-action--more" popovertarget="cat-row-menu-5" title="Weitere Aktionen für Handwerker" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="cat-row-menu-5" popover role="menu">
+                      <button class="popover-menu__item" data-action="rename" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Handwerker umbenennen
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="up" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                        </i>
+                        <span>
+                          Handwerker nach oben
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="down" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                        </i>
+                        <span>
+                          Handwerker nach unten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Kategorie Handwerker löschen
+                        </span>
+                      </button>
+                    </div>
+                    <button aria-label="Reihenfolge ändern: Handwerker, Position 5 von 7" class="cat-row__handle list-row__drag row-action" data-reorder-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                      </i>
+                    </button>
+                  </div>
+                  <div class="cat-row__colors" hidden>
+                    <div class="color-picker" data-color-picker>
+                      <div aria-label="Farbe" class="color-picker__swatches" role="radiogroup">
+                        <button aria-checked="false" aria-label="Keine" class="color-swatch" data-color role="radio" style="--swatch: var(--color-fill-well);" tabindex="-1" title="Keine" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="var(--color-success)" role="radio" style="--swatch: var(--color-success);" tabindex="-1" title="Grün" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="var(--color-warning)" role="radio" style="--swatch: var(--color-warning);" tabindex="-1" title="Ocker" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Violett" class="color-swatch" data-color="var(--color-accent)" role="radio" style="--swatch: var(--color-accent);" tabindex="-1" title="Violett" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Türkis" class="color-swatch" data-color="var(--module-budget)" role="radio" style="--swatch: var(--module-budget);" tabindex="-1" title="Türkis" type="button">
+                        </button>
+                        <button aria-checked="true" aria-label="Orange" class="color-swatch color-swatch--active" data-color="var(--module-meals)" role="radio" style="--swatch: var(--module-meals);" tabindex="0" title="Orange" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="var(--color-danger)" role="radio" style="--swatch: var(--color-danger);" tabindex="-1" title="Rot" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="var(--color-text-secondary)" role="radio" style="--swatch: var(--color-text-secondary);" tabindex="-1" title="Grau" type="button">
+                        </button>
+                      </div>
+                      <input class="cat-row__color-value" type="hidden" value="var(--module-meals)">
+                    </div>
+                  </div>
+                </li>
+                <li class="cat-row" data-key="emergency">
+                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-danger);" title="Farbe" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="siren">
+                    </i>
+                  </button>
+                  <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
+                    Notfall
+                  </button>
+                  <div class="cat-row__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Notfall" class="popover-menu__trigger row-action row-action--more" popovertarget="cat-row-menu-6" title="Weitere Aktionen für Notfall" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="cat-row-menu-6" popover role="menu">
+                      <button class="popover-menu__item" data-action="rename" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Notfall umbenennen
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="up" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                        </i>
+                        <span>
+                          Notfall nach oben
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="down" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                        </i>
+                        <span>
+                          Notfall nach unten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Kategorie Notfall löschen
+                        </span>
+                      </button>
+                    </div>
+                    <button aria-label="Reihenfolge ändern: Notfall, Position 6 von 7" class="cat-row__handle list-row__drag row-action" data-reorder-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                      </i>
+                    </button>
+                  </div>
+                  <div class="cat-row__colors" hidden>
+                    <div class="color-picker" data-color-picker>
+                      <div aria-label="Farbe" class="color-picker__swatches" role="radiogroup">
+                        <button aria-checked="false" aria-label="Keine" class="color-swatch" data-color role="radio" style="--swatch: var(--color-fill-well);" tabindex="-1" title="Keine" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="var(--color-success)" role="radio" style="--swatch: var(--color-success);" tabindex="-1" title="Grün" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="var(--color-warning)" role="radio" style="--swatch: var(--color-warning);" tabindex="-1" title="Ocker" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Violett" class="color-swatch" data-color="var(--color-accent)" role="radio" style="--swatch: var(--color-accent);" tabindex="-1" title="Violett" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Türkis" class="color-swatch" data-color="var(--module-budget)" role="radio" style="--swatch: var(--module-budget);" tabindex="-1" title="Türkis" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="var(--module-meals)" role="radio" style="--swatch: var(--module-meals);" tabindex="-1" title="Orange" type="button">
+                        </button>
+                        <button aria-checked="true" aria-label="Rot" class="color-swatch color-swatch--active" data-color="var(--color-danger)" role="radio" style="--swatch: var(--color-danger);" tabindex="0" title="Rot" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="var(--color-text-secondary)" role="radio" style="--swatch: var(--color-text-secondary);" tabindex="-1" title="Grau" type="button">
+                        </button>
+                      </div>
+                      <input class="cat-row__color-value" type="hidden" value="var(--color-danger)">
+                    </div>
+                  </div>
+                </li>
+                <li class="cat-row" data-key="misc">
+                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-text-secondary);" title="Farbe" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="tag">
+                    </i>
+                  </button>
+                  <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
+                    Sonstiges
+                  </button>
+                  <div class="cat-row__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Sonstiges" class="popover-menu__trigger row-action row-action--more" popovertarget="cat-row-menu-7" title="Weitere Aktionen für Sonstiges" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="cat-row-menu-7" popover role="menu">
+                      <button class="popover-menu__item" data-action="rename" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Sonstiges umbenennen
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="up" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                        </i>
+                        <span>
+                          Sonstiges nach oben
+                        </span>
+                      </button>
+                      <button class="popover-menu__item" data-action="down" disabled role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                        </i>
+                        <span>
+                          Sonstiges nach unten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Kategorie Sonstiges löschen
+                        </span>
+                      </button>
+                    </div>
+                    <button aria-label="Reihenfolge ändern: Sonstiges, Position 7 von 7" class="cat-row__handle list-row__drag row-action" data-reorder-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                      </i>
+                    </button>
+                  </div>
+                  <div class="cat-row__colors" hidden>
+                    <div class="color-picker" data-color-picker>
+                      <div aria-label="Farbe" class="color-picker__swatches" role="radiogroup">
+                        <button aria-checked="false" aria-label="Keine" class="color-swatch" data-color role="radio" style="--swatch: var(--color-fill-well);" tabindex="-1" title="Keine" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="var(--color-success)" role="radio" style="--swatch: var(--color-success);" tabindex="-1" title="Grün" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="var(--color-warning)" role="radio" style="--swatch: var(--color-warning);" tabindex="-1" title="Ocker" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Violett" class="color-swatch" data-color="var(--color-accent)" role="radio" style="--swatch: var(--color-accent);" tabindex="-1" title="Violett" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Türkis" class="color-swatch" data-color="var(--module-budget)" role="radio" style="--swatch: var(--module-budget);" tabindex="-1" title="Türkis" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="var(--module-meals)" role="radio" style="--swatch: var(--module-meals);" tabindex="-1" title="Orange" type="button">
+                        </button>
+                        <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="var(--color-danger)" role="radio" style="--swatch: var(--color-danger);" tabindex="-1" title="Rot" type="button">
+                        </button>
+                        <button aria-checked="true" aria-label="Grau" class="color-swatch color-swatch--active" data-color="var(--color-text-secondary)" role="radio" style="--swatch: var(--color-text-secondary);" tabindex="0" title="Grau" type="button">
+                        </button>
+                      </div>
+                      <input class="cat-row__color-value" type="hidden" value="var(--color-text-secondary)">
+                    </div>
+                  </div>
+                </li>
+              </ul>
+              <form autocomplete="off" class="cat-add-form" data-group novalidate>
+                <input :value aria-label="Neue Kategorie" class="form-input" maxlength="60" placeholder="Neue Kategorie" type="text">
+                <button class="btn btn--primary" type="submit">
+                  + Kategorie
+                </button>
+              </form>
+            </section>
+          </div>
+        </div>
+      </yuvomi-category-manager>
+    </div>
+  </div>
+</dialog>

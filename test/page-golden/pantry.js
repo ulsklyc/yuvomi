@@ -57,7 +57,7 @@ const CATEGORIES = [
 const batch = (fields) => {
   const row = {
     id: 0, name: '', quantity: 1, unit: 'pcs', location_id: null, category: 'Sonstiges', expires_on: null,
-    min_quantity: null, notes: null, created_by: 1, created_at: STAMP, updated_at: STAMP, product_id: null,
+    min_quantity: null, notes: null, created_by: 1, created_at: STAMP, updated_at: STAMP, product_id: null, version: 1,
     ...fields,
   };
   const place = LOCATIONS.find((loc) => loc.id === row.location_id);

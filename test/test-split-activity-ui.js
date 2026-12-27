@@ -29,7 +29,7 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { setDisplayTimeZone, _resetDisplayTimeZoneCache } = await import('../public/shared/timezone.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
@@ -203,6 +203,39 @@ test('Mehr laden: eine Antwort nach dem Gruppenwechsel haengt nichts an die neue
     assert.deepEqual(split.state.activity.map((a) => a.id), [500], 'die alte Seite ist verworfen');
     assert.equal(split.state.activityCursor, null, 'und ihr Cursor auch');
     assert.equal(split.state.activityGroupId, 5);
+  } finally { b.abbauen(); }
+});
+
+test('#3803: a load of the group before, still running when the page goes to another one, writes nothing there', async () => {
+  const { showGroup } = await import('../public/pages/split-expenses/data.ts');
+  /** @type {PromiseWithResolvers<void>} */
+  const late = Promise.withResolvers();
+  const b = buehne({
+    activity: ersteSeite(), cursor: null,
+    antwort: async (/** @type {string} */ path) => {
+      await late.promise;
+      if (path.includes('/activity')) return { data: [eintrag(500)], pagination: { limit: 12, offset: 0, has_more: false, next_cursor: null } };
+      if (path.includes('/members')) return { data: [{ id: 1, display_name: 'Old group' }] };
+      if (path.includes('/balances')) return { data: { balances: [{ user_id: 1, amount: 9 }], simplified_debts: [] } };
+      return { data: [] };
+    },
+  });
+  try {
+    const loading = split.loadGroupData();
+    const members = /** @type {any} */ ([{ id: 7, display_name: 'New group' }]);
+    assert.equal(showGroup(5, members), true);
+    late.resolve(undefined);
+    await loading;
+    assert.equal(split.state.activeGroupId, 5);
+    assert.deepEqual(split.state.groupMembers, members, 'the members of the new group stay');
+    assert.deepEqual(split.state.balances.balances, [], 'no balance of the old group');
+    assert.notEqual(split.state.activity[0].id, 500);
+
+    // The group it is on already: a load that runs for it still counts.
+    const again = split.loadGroupData();
+    showGroup(5, members);
+    await again;
+    assert.equal(split.state.activity[0].id, 500);
   } finally { b.abbauen(); }
 });
 

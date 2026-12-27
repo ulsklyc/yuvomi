@@ -30,7 +30,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Schichtplan-Suiten; sie laufen
  * mit test/test-browser-loader.mjs.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { registerNavigation } from '../public/shell/navigation.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
@@ -102,7 +102,12 @@ export function scopedLucide() {
     }
   };
   createIcons.scoped = true;
-  return { createIcons, calls };
+  // Der zweite Weg des Bundles (utils/lucide-icons.ts, iconElement): das Plus
+  // des FAB kommt fertig gezeichnet, ohne Platzhalter (#3415).
+  // Nicht aufzaehlbar: die Symbolwahl (iconNames()) findet weiter keine Liste.
+  const icons = Object.defineProperty({}, 'Plus', { value: 'plus' });
+  const createElement = () => document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  return { createIcons, createElement, icons, calls };
 }
 
 /**

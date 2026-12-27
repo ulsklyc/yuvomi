@@ -2,6 +2,8 @@ import { op, jsonBody, idParam, withCaseReasons } from '../helpers.js';
 import { PASSWORD_MAX } from '../../services/auth-fields.js';
 
 const TOO_MANY = { description: 'Too many attempts' };
+/** Counted per address and, across addresses, per account (server/auth/limits.ts). */
+const TOO_MANY_ACCOUNT = { description: 'Too many attempts from this address, or for this account from any address. The limit of an account ends after 15 minutes at the latest.' };
 const SCHEMA_REFUSAL = 'or the request does not match the documented schema (`reason: "validation"` with the fields)';
 
 /**
@@ -36,7 +38,7 @@ function authPasskeyPaths() {
       post: passkeyOp({ summary: "Confirm identity without leaving account settings", tag: 'Auth', auth: true, stateChanging: true,
         description: "Refreshes authenticatedAt and, after MFA, mfaVerifiedAt while preserving identity, session ID and CSRF. Accepts a password or passkey proof. Enter a TOTP or recovery code as well when two-factor authentication is enabled. Origin or credential restriction; browser_session_required, passkey_reauth_required or passkey_policy (403), passkey_unavailable (409), passkey_failed (400 or 403).",
         requestBody: jsonBody('#/components/schemas/PasskeyReauthenticationRequest'),
-        responses: { 200: { description: "Confirmation accepted" }, 400: { description: "Invalid proof or second factor" }, 401: { description: "Not signed in" }, 403: { description: "Origin, browser, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: { description: "Too many attempts" }, 500: { description: "Unexpected authentication failure" } },
+        responses: { 200: { description: "Confirmation accepted" }, 400: { description: "Invalid proof or second factor" }, 401: { description: "Not signed in" }, 403: { description: "Origin, browser, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: TOO_MANY_ACCOUNT, 500: { description: "Unexpected authentication failure" } },
       }),
     },
     '/api/v1/auth/passkeys/register/options': {
@@ -69,7 +71,7 @@ function authPasskeyPaths() {
     },
     '/api/v1/auth/passkeys/login/verify': {
       post: passkeyOp({ summary: "Verify passkey sign-in", tag: 'Auth', auth: false, stateChanging: false,
-        description: "Requires the configured BASE_URL Origin and single-use session-bound credential proof. Returns TwoFactorChallengeResponse when two-factor authentication is enabled. Otherwise returns LoginResponse. passkey_failed (400 or 403), passkey_unavailable (409), passkey_policy and account_cannot_sign_in (403).",
+        description: "Requires the configured BASE_URL Origin and single-use session-bound credential proof. Returns LoginResponse, also when two-factor authentication is enabled, if the passkey was added while it was enabled and the verified result confirms user verification: it then replaces the code. A passkey added before two-factor authentication was enabled returns TwoFactorChallengeResponse. passkey_failed (400 or 403), passkey_unavailable (409), passkey_policy and account_cannot_sign_in (403).",
         requestBody: jsonBody('#/components/schemas/PasskeyLoginRequest'),
         responses: { 200: { description: "Sign-in accepted or second factor required", content: {
           'application/json': { schema: { oneOf: [
@@ -110,7 +112,7 @@ function authSignInPaths() {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
-          429: { description: 'Too many attempts' },
+          429: TOO_MANY_ACCOUNT,
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -133,7 +135,7 @@ function authSignInPaths() {
           400: { description: 'The body does not match the documented schema, for example a code that is not text or longer than 64 characters (`reason: "validation"`)' },
           401: { description: 'Invalid code, or no pending sign-in' },
           403: { description: 'The account may no longer sign in, for example because it was deactivated in the meantime (`reason: "account_cannot_sign_in"`). No recovery code is spent.' },
-          429: { description: 'Too many attempts' },
+          429: TOO_MANY_ACCOUNT,
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -187,7 +189,7 @@ function authSignInPaths() {
         responses: {
           200: { description: 'New two-factor state' },
           400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
-          429: TOO_MANY,
+          429: TOO_MANY_ACCOUNT,
           403: { description: 'The household requires two-factor authentication' },
           409: { description: 'Two-factor authentication is not enabled' },
         },
@@ -204,7 +206,7 @@ function authSignInPaths() {
         responses: {
           200: { description: 'New recovery codes' },
           400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
-          429: TOO_MANY,
+          429: TOO_MANY_ACCOUNT,
           409: { description: 'Two-factor authentication is not enabled' },
         },
       }),
@@ -328,6 +330,7 @@ function authOidcPaths() {
       }),
       delete: op({
         summary: 'Remove the OIDC link of the current account',
+        description: 'Also ends the other browser sessions and the signed-in devices of the account. The current session stays.',
         tag: 'Auth',
         stateChanging: true,
         responses: {
@@ -344,7 +347,7 @@ function authOidcPaths() {
         summary: 'Start linking an OIDC account to the current account',
         tag: 'Auth',
         stateChanging: true,
-        description: 'Returns the provider authorization URL for the browser to follow. Deliberately a POST with CSRF protection: as a plain link, a forged request could attach an attacker-owned identity to the signed-in session.',
+        description: 'Returns the provider authorization URL for the browser to follow. Deliberately a POST with CSRF protection: as a plain link, a forged request could attach an attacker-owned identity to the signed-in session. Only a browser session can start it, not an API token.',
         responses: {
           200: { description: 'Authorization URL to follow' },
           404: { description: 'OIDC is not configured' },
@@ -647,6 +650,7 @@ function authOwnAccountPaths() {
           200: { description: 'Password changed; the other sessions and signed-in devices of the account are ended, the calling one stays.' },
           400: { description: `A wrong \`current_password\` (\`reason: "wrong_password"\`), a new password shorter than 8 characters, ${SCHEMA_REFUSAL}` },
           401: { $ref: '#/components/responses/Unauthorized' },
+          429: { description: 'Too many attempts with a wrong `current_password` for this account; free again after 15 minutes at the latest' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -737,6 +741,7 @@ function authUserPaths() {
         tag: 'Auth',
         description: 'Lists every account except wall displays: user administration, and the way clients name a person a record already stores. '
           + 'It is not a picker source: pickers read `GET /api/v1/family/members`. '
+          + '`phone`, `email` and `birth_date` follow the read rights to contacts and calendar, as there. '
           + 'A deactivated account (see `DELETE /api/v1/auth/users/{id}`) stays in this list, sorted after the active ones, '
           + 'with `deactivated_at` set to the moment it was deactivated; the field is `null` for an active account. '
           + 'Within the active and within the deactivated accounts the list follows the household member order (see `GET /api/v1/family/members`): '
@@ -808,6 +813,7 @@ function authUserPaths() {
                   properties: {
                     ok: { type: 'boolean', enum: [true] },
                     outcome: { type: 'string', enum: ['deactivated', 'deleted'] },
+                    open_tasks: { type: 'integer', minimum: 0, description: 'Only after deactivating: the open tasks still assigned to the account that the caller can see.' },
                     traces: {
                       type: 'array',
                       description: 'Columns that reference the account from shared data. Empty when the account was deleted.',
@@ -955,7 +961,7 @@ function authDevicePaths() {
     '/api/v1/auth/users/{id}/devices/sign-out': {
       post: op({
         summary: 'Sign a member out of all devices',
-        description: 'Ends the member\'s signed-in devices and browser sessions, for example after a lost phone in a household without passwords. The answer says nothing about what ended: how many devices somebody has stays their own. Integration tokens stay. An administrator signing out themselves keeps the current session.',
+        description: 'Ends the member\'s signed-in devices and browser sessions, for example after a lost phone in a household without passwords. The answer says nothing about what ended: how many devices somebody has stays their own. Integration tokens stay. Calendar feeds that are on get a new address, so subscriptions have to be set up again. An administrator signing out themselves keeps the current session.',
         tag: 'Auth',
         admin: true,
         params: [idParam('id', 'User ID')],
@@ -980,7 +986,7 @@ function authApiTokenPaths() {
       get: op({ summary: 'List API tokens', tag: 'Auth', admin: true }),
       post: op({
         summary: 'Create API token',
-        description: 'Creates a credential whose creator remains the audit owner. An administrator may select a non-guest family member as its subject; token requests then use that member identity and permissions.',
+        description: 'Needs a signed-in browser session, not a token. Creates a credential whose creator remains the audit owner. An administrator may select a non-guest family member as its subject; token requests then use that member identity and permissions.',
         tag: 'Auth',
         admin: true,
         stateChanging: true,
@@ -1062,14 +1068,14 @@ const SSO_ONLY_REASONS = '`members_sso_email_required` (400, an account without 
 const CASE_REASONS = {
   '/api/v1/auth/me/sign-in-changes': { get: '`browser_session_required` (403, only a signed-in browser session can read sign-in changes)' },
   '/api/v1/auth/login': {
-    post: '`account_cannot_sign_in` (403, the account is deactivated or may not sign in), `password_login_disabled` (403, password login is turned off for this instance)',
+    post: '`account_cannot_sign_in` (403, the account is deactivated or may not sign in), `password_login_disabled` (403, password login is turned off for this instance), `json_required` (403, a browser sent a form; it signs in with JSON)',
   },
   '/api/v1/auth/2fa/enable': { post: `${INVALID_CODE}, `
     + '`no_pending_setup` (409, no setup was started), `already_enabled` (409, two-factor authentication is already turned on)' },
   // #1909: was die Anmeldeseite und das Konto-Blatt unterscheiden.
   '/api/v1/auth/2fa/verify': { post: '`two_factor_no_pending_sign_in` (401, no sign-in is waiting for a code, or it has expired), `account_cannot_sign_in` (403, the account is deactivated or may not sign in)' },
   '/api/v1/auth/2fa/setup': { post: '`already_enabled` (409, two-factor authentication is already turned on)' },
-  '/api/v1/auth/oidc/link/start': { post: '`oidc_not_configured` (404, SSO is not set up on this instance), `oidc_already_linked` (409, the account is already linked)' },
+  '/api/v1/auth/oidc/link/start': { post: '`browser_session_required` (403, only a signed-in browser session can link), `oidc_not_configured` (404, SSO is not set up on this instance), `oidc_already_linked` (409, the account is already linked)' },
   '/api/v1/auth/oidc/link': { delete: '`oidc_not_linked` (409, the account is not linked), `oidc_password_required` (409, the account has no password, so the link is its only way in), `last_sso_admin` (409, the last administrator linked to SSO cannot unlink while password login is off)' },
   '/api/v1/auth/2fa/disable': { post: `${INVALID_CODE}, ${NOT_ENABLED}` },
   '/api/v1/auth/2fa/recovery-codes': { post: `${INVALID_CODE}, ${NOT_ENABLED}` },

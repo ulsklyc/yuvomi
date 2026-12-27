@@ -5,8 +5,8 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { makeSortable } from '/utils/sortable.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { makeSortable } from '/utils/sortable.ts';
 
 /** The options of `makeSortable`: the JSDoc there hangs on the parameter `opts`, not on the pattern. */
 export type SortableOptions = Parameters<typeof makeSortable>[1] & {
@@ -67,6 +67,9 @@ export interface Task {
   points?: number | null;
   visibility?: string | null;
   countdown?: number | boolean | null;
+  is_routine?: number | boolean | null;
+  /** Routines only: the newest completion of the series, or null. */
+  last_completion?: { completed_at: string; person_name: string | null; source: string | null } | null;
   locked?: number | boolean | null;
   sort_order?: number | null;
   archived_at?: string | null;
@@ -133,6 +136,16 @@ interface TaskHistoryState {
   userId: number | string | null;
   loading: Promise<unknown> | null;
   error: unknown;
+  /** Length of the statistics range in days (#1753). */
+  days?: number;
+  stats?: TaskStats | null;
+  statsError?: unknown;
+}
+
+/** GET /tasks/stats. */
+interface TaskStats {
+  counts: { open: number; in_progress: number; done: number };
+  days: Array<{ date: string; count: number }>;
 }
 
 /** The data state of the tasks page (`state`, the name the tests reach). */

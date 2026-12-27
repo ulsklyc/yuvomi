@@ -1337,7 +1337,7 @@ test('every waste_* reason the server source carries is answered by a real route
 });
 
 test('every waste_* reason a route answers has a sentence in the client, and the client knows no other', async () => {
-  // The client side: CASE_MESSAGES of public/utils/friendly-error.js, imported
+  // The client side: CASE_MESSAGES of public/utils/friendly-error.ts, imported
   // as a program. It imports `/i18n.js`, which only the browser loader
   // resolves, and this suite runs without it - so a child process with the
   // loader reads the map. test:friendly-error checks the keys in every locale.
@@ -1345,7 +1345,7 @@ test('every waste_* reason a route answers has a sentence in the client, and the
   const { fileURLToPath } = await import('node:url');
   const run = spawnSync(process.execPath, [
     '--no-warnings', '--loader', './test/test-browser-loader.mjs', '--input-type=module', '-e',
-    "const { CASE_MESSAGES } = await import('./public/utils/friendly-error.js');"
+    "const { CASE_MESSAGES } = await import('./public/utils/friendly-error.ts');"
       + 'process.stdout.write(JSON.stringify([...CASE_MESSAGES]));',
   ], { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);

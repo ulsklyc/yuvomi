@@ -1,14 +1,16 @@
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 import { t } from '/i18n.js';
-import { relativeDateLabel } from '/utils/day-label.js';
-import { PHASE, predictCycle } from '/shared/health-cycle.js';
-import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
-import { fastingClockSwitchHtml, finishFasting, startFasting, fastingError, startFastingClock } from '/components/fasting-controls.js';
+import { relativeDateLabel } from '/utils/day-label.ts';
+import { PHASE } from '/shared/health-cycle/vocabulary.ts';
+import { predictCycle } from '/shared/health-cycle/prediction.ts';
+import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.ts';
+import { fastingClockSwitchHtml, finishFasting, startFasting, fastingError, startFastingClock } from '/components/fasting-controls.ts';
+import type { FastingAnchor, FastingSettings } from '/components/fasting-controls.ts';
 import { refocusAfterRender } from '/components/modal.js';
-import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
-import { cardEmptyRowHtml } from '/utils/empty-state.js';
+import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { TILE_PARTS, emptySpan, tileColumns, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';
 import { foreign } from '../markup.ts';
@@ -39,9 +41,9 @@ interface CyclePrediction {
 }
 
 export interface FastingData {
-  active?: object;
-  lastCompleted?: object;
-  settings?: object;
+  active?: FastingAnchor & { id: number, revision?: number };
+  lastCompleted?: FastingAnchor;
+  settings?: FastingSettings;
 }
 
 export interface NutritionData {
@@ -230,7 +232,7 @@ export function renderFastingWidget(fasting: FastingData | null | undefined, siz
           <strong class="fasting-widget__timer" data-fasting-timer>00:00:00</strong>
           <span class="fasting-widget__meta" data-fasting-days></span>
         </div>
-        ${foreign(fastingClockSwitchHtml())}
+        ${fastingClockSwitchHtml()}
         ${active ? html`<span class="fasting-widget__remaining" data-fasting-remaining></span>` : nothing}
         <p class="sr-only" role="status" aria-live="polite" data-fasting-announcement></p>
         <div class="fasting-widget__actions">${writable ? html`<button type="button" class="btn btn--secondary btn--sm" data-fasting-widget-action>${t(active ? 'health.fasting.finish' : 'health.fasting.start')}</button>` : html`<p class="form-hint">${t('health.fasting.readOnly')}</p>`}<a href="/health/fasting#history" class="btn btn--ghost btn--sm">${t('health.fasting.history')}</a></div>
@@ -264,7 +266,7 @@ export function wireFastingWidget(container: HTMLElement, refresh: () => unknown
       if (root.isConnected) root.querySelector('[data-fasting-widget-error]')!.textContent = fastingError(error);
     } finally { button.disabled = false; }
   }, { signal });
-  return startFastingClock(root, fasting.active, fasting.lastCompleted, fasting.settings, { refresh });
+  return startFastingClock(root as HTMLElement, fasting.active, fasting.lastCompleted, fasting.settings, { refresh });
 }
 
 // --------------------------------------------------------

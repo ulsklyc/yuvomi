@@ -8,10 +8,10 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { confirmModal, beginModalOpen, refocusAfterRender } from '/components/modal.js';
-import { showToast } from '/utils/toast-show.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { formatDueDate, repeatsElsewhere, seriesDoneText } from '/utils/task-fields.js';
-import { whenHistorySettled } from '/utils/overlay-history.js';
+import { showToast } from '/utils/toast-show.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { formatDueDate, routineDueText, repeatsElsewhere, seriesDoneText } from '/utils/task-fields.ts';
+import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { tapIdOf } from '/utils/tap-link.ts';
 import { state } from './state.ts';
 import { readOnly, actingAsDisplay } from './access.ts';
@@ -65,8 +65,10 @@ export async function openTapLink(container: HTMLElement, signal?: AbortSignal |
       // A wall display ticks off through the task itself (person button), so it gets no "view only".
       : !mayTick ? (actingAsDisplay() ? '' : t('tasks.tapViewOnly'))
         : member ? t('tasks.tapAsYou') : '';
+  // A routine is never overdue, it waits for its turn (#1713).
+  const due = task.is_routine && open ? routineDueText(task.due_date) : formatDueDate(task.due_date, task.due_time, !open);
   const detail = [
-    formatDueDate(task.due_date, task.due_time, !open)?.label,
+    due?.label,
     link.done_today ? t('tasks.tapDoneToday') : '',
     note,
   ].filter(Boolean).join(' · ');

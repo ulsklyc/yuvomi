@@ -10,7 +10,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPageController } from '../public/utils/page-lifecycle.js';
+import { createPageController } from '../public/utils/page-lifecycle.ts';
 
 test('ohne Router-Signal entsteht ein gewoehnlicher, lebender Controller', () => {
   const controller = createPageController();

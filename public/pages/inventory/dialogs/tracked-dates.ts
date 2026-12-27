@@ -4,11 +4,11 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { warrantyStatus, dateStatus } from '/utils/inventory-warranty.js';
+import { warrantyStatus, dateStatus } from '/utils/inventory-warranty.ts';
 import { MAX_TRACKED_DATES_PER_ITEM } from '../common.ts';
 
 /** The fields a tracked date row starts from; a new row starts from the defaults. */

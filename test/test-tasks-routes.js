@@ -1302,13 +1302,14 @@ test('Kommentare: eine beim Bearbeiten dazugekommene Erwähnung wird gemeldet', 
  * auf), die Aufrufe sind also gezählt, wenn die Antwort da ist.
  *
  * @param {() => Promise<void>} fn
+ * @param {Record<string, unknown>[]} [payloads] nimmt auf, was gesendet wurde
  * @returns {Promise<number[]>}
  */
-async function mentionPushes(fn) {
+async function mentionPushes(fn, payloads = []) {
   /** @type {number[]} */
   const pushed = [];
   const original = pushService.sendPushToUser;
-  pushService.sendPushToUser = async (_db, userId) => { pushed.push(Number(userId)); return 1; };
+  pushService.sendPushToUser = async (_db, userId, payload) => { pushed.push(Number(userId)); payloads.push(payload); return 1; };
   try { await fn(); } finally { pushService.sendPushToUser = original; }
   return pushed;
 }
@@ -1345,13 +1346,19 @@ test('Kommentare: wem das Modul entzogen ist, bekommt keine Erwähnungs-Meldung'
   assert.notEqual(wieder.modules.tasks, 'none', 'Aufräumen: Bobs Zugriff ist wiederhergestellt');
   // Gegenprobe in derselben Aufgabe: mit Zugriff kommt die Meldung an, die
   // Stille oben lag also an der Modulprüfung und nicht am Aufbau des Tests.
+  /** @type {Record<string, unknown>[]} */
+  const payloads = [];
   const offen = await mentionPushes(async () => {
     const posted = await call('POST', `/${task.body.data.id}/comments`, {
       as: { id: ALICE, role: 'admin' }, body: { comment: '@bob jetzt schon' },
     });
     assert.equal(posted.status, 201);
-  });
+  }, payloads);
   assert.deepEqual(offen, [BOB]);
+  // Ein Etikett je Aufgabe, und eine weitere Erwähnung ersetzt still: neu melden
+  // darf sich nur eine Erinnerung (#3734).
+  assert.equal(payloads[0].tag, `task-comment-${task.body.data.id}`);
+  assert.ok(!('renotify' in payloads[0]));
 });
 
 test('Kommentare: eine Erwähnung erreicht niemanden, der die Aufgabe nicht sieht', async () => {
@@ -2183,4 +2190,72 @@ test('#2705 Review: ein VTODO, dem die andere App DUE genommen hat, nimmt die Er
   upsertTask(db, vtodoOf('clear-due-1', null), CALDAV_ACCOUNT, ALICE, OBJECT_URL);
   assert.deepEqual(taskReminderOwners(id), [Number(BOB)]);
   db.prepare("DELETE FROM reminders WHERE entity_type = 'task' AND entity_id = ?").run(id);
+});
+
+// Eine Teilaufgabe steht mit eigener `visibility` in der Tabelle (Vorgabe 'all').
+// Sie ist trotzdem nie sichtbarer als ihre Elternaufgabe - auf keinem Weg, der
+// eine Aufgabe ueber ihre Kennung nimmt, und auch fuer Zeilen von vor der Regel.
+test('eine Teilaufgabe unter einer verborgenen Elternaufgabe ist fuer andere nicht da', async () => {
+  const alice = { id: ALICE, role: 'admin' };
+  const bob = { id: BOB, role: 'member' };
+  for (const visibility of ['private', 'assignees']) {
+    const parent = (await call('POST', '/', { as: alice, body: { title: `Verborgen ${visibility}`, visibility } })).body.data.id;
+    const made = await call('POST', '/', { as: alice, body: { title: `Verborgener Schritt ${visibility}`, parent_task_id: parent } });
+    assert.equal(made.status, 201);
+    const sub = made.body.data.id;
+    // Eine Bestandszeile, wie sie frueher entstand: 'all' und Bob zugewiesen.
+    db.prepare("UPDATE tasks SET visibility = 'all' WHERE id = ?").run(sub);
+    db.prepare('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, ?)').run(sub, BOB);
+    const comment = await call('POST', `/${sub}/comments`, { as: alice, body: { comment: 'Notiz' } });
+    assert.equal(comment.status, 201);
+    const before = JSON.stringify(db.prepare('SELECT * FROM tasks WHERE id IN (?, ?)').all(parent, sub));
+
+    for (const [method, path, body] of [
+      ['PUT', `/${sub}`, {}],
+      ['PUT', `/${sub}`, { title: 'geaendert' }],
+      ['PATCH', `/${sub}/status`, { status: 'done' }],
+      ['PATCH', `/${sub}/status`, { status: 'archived' }],
+      ['PATCH', `/${sub}/archive`, { archived: true }],
+      ['DELETE', `/${sub}`, undefined],
+      ['GET', `/${sub}/comments`, undefined],
+      ['POST', `/${sub}/comments`, { comment: 'von Bob' }],
+      ['PATCH', `/${sub}/comments/${comment.body.data.id}`, { comment: 'von Bob' }],
+      ['DELETE', `/${sub}/comments/${comment.body.data.id}`, undefined],
+      ['GET', `/${sub}/documents`, undefined],
+      ['PUT', `/${sub}/documents`, { document_ids: [] }],
+      ['PATCH', `/${sub}/check`, { line: 0, checked: true }],
+      ['GET', `/${sub}/completions`, undefined],
+      ['POST', '/', { title: 'Enkel', parent_task_id: sub }],
+    ]) {
+      const res = await call(method, path, { as: bob, body });
+      assert.equal(res.status, 404, `${visibility}: ${method} ${path} -> ${JSON.stringify(res.body)}`);
+      assert.doesNotMatch(JSON.stringify(res.body), /Verborgen/);
+    }
+    assert.equal(JSON.stringify(db.prepare('SELECT * FROM tasks WHERE id IN (?, ?)').all(parent, sub)), before, 'nichts geaendert');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM task_comments WHERE task_id = ?').get(sub).n, 1);
+    const reminder = await fetch(remindersBase, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entity_type: 'task', entity_id: sub, remind_at: '2099-01-01T08:00:00Z' }),
+    });
+    assert.equal(reminder.status, 404, 'keine Erinnerung auf die verborgene Teilaufgabe');
+
+    // Gegenprobe: fuer die Eigentuemerin gilt sie wie bisher, und sobald die
+    // Elternaufgabe offen ist, auch fuer Bob.
+    assert.equal((await call('PUT', `/${sub}`, { as: alice, body: { title: 'Schritt' } })).status, 200);
+    assert.equal((await call('PUT', `/${parent}`, { as: alice, body: { visibility: 'all' } })).status, 200);
+    assert.equal((await call('PATCH', `/${sub}/status`, { as: bob, body: { status: 'done' } })).status, 200);
+  }
+});
+
+// The list's ties must not depend on which index SQLite picks for the filters.
+test('GET /: tasks equal in every sort key stand in creation order, with and without a status filter', async () => {
+  const add = db.prepare(`
+    INSERT INTO tasks (title, status, priority, category, created_by, created_at)
+    VALUES (?, ?, 'low', 'misc', ?, '2020-01-01T00:00:00Z')
+  `);
+  const ids = ['open', 'in_progress', 'open', 'in_progress'].map((/** @type {string} */ status, /** @type {number} */ i) => Number(add.run(`Tie ${i}`, status, ALICE).lastInsertRowid));
+  for (const query of ['/', '/?status=open&status=in_progress', '/?include_future=1']) {
+    const res = await call('GET', query, { as: { id: ALICE, role: 'admin' } });
+    assert.deepEqual(res.body.data.map((/** @type {{id: number}} */ t) => t.id).filter((/** @type {number} */ id) => ids.includes(id)), ids, query);
+  }
 });

@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { setNavBadge, BIRTHDAY_BADGE_DAYS } from '/utils/nav-badges.js';
+import { setNavBadge, BIRTHDAY_BADGE_DAYS } from '/utils/nav-badges.ts';
 import { state } from './state.ts';
 import type { Birthday, BirthdayCountdownFields } from './types.ts';
 

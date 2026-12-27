@@ -5,14 +5,14 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing, svg, type TemplateResult } from 'lit-html';
 import { draw, foreign, foreignSvg, type Markup } from '/utils/lit-draw.ts';
-import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
-import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, LAB_FLAGS } from '/utils/health-labs.js';
-import { emptyHintHTML } from '/utils/empty-state.js';
+import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
+import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, referencePosition, LAB_FLAGS } from '/utils/health-labs.ts';
+import { emptyHintHTML } from '/utils/empty-state.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { healthState } from '../state.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -20,6 +20,7 @@ import { fmtNum } from '../format.ts';
 import { chartGridFor, chartXLabels } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { LAB_FLAG_LABEL_KEYS, flagIndicatorMarkup, labs } from './labs-model.ts';
+import { beginLoad, withoutPendingDeletes } from '../undo-delete.ts';
 import { chartTableMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { openLabModal } from '../dialogs/lab.ts';
 import { refreshHealthFab } from '../fab.ts';
@@ -52,9 +53,18 @@ async function mountLabs() {
 }
 
 async function loadLabs() {
+  const load = beginLoad('labResults');
   const query = labs.personId ? `?user_id=${encodeURIComponent(labs.personId)}` : '';
   const res = await api.get(`/health/labs${query}`);
-  labs.reports = res.data || [];
+  const reports: LabReportRow[] = res.data || [];
+  // Ein Wert in der Ruecknahmefrist steht am Server noch. Ein Nachladen in
+  // dieser Zeit darf ihn nicht zurueckbringen (#3698).
+  const rows = reports.flatMap((r) => r.results || []).filter((row): row is LabResultRow & { id: number } => row.id != null);
+  const kept = new Set(withoutPendingDeletes('labResults', rows, load).map((r) => r.id));
+  for (const report of reports) {
+    report.results = (report.results || []).filter((row) => row.id == null || kept.has(row.id));
+  }
+  labs.reports = reports;
   // Auswahl/Trend-Analyt an die neue Liste angleichen.
   if (!labs.reports.some((r) => r.id === labs.selectedReportId)) {
     labs.selectedReportId = labs.reports[0]?.id ?? null;
@@ -215,6 +225,22 @@ function labTrendButtonMarkup(r: { analyte: string }) {
     aria-controls="health-lab-trend" aria-label="${t('health.labs.trend.showFor', { name: r.analyte })}">${r.analyte}</button>`;
 }
 
+/* THE VALUE ON ITS REFERENCE RANGE (#1798): a short bar per row, the range as a band
+ * and the value as a point. Hidden from screen readers: the reference, the value and
+ * its flag stand next to it as text. Drawn in percent, so the circle stays round at
+ * every width. */
+function referenceBarMarkup(r: LabResultRow) {
+  const pos = referencePosition(r.value_num, r.ref_low, r.ref_high);
+  if (!pos) return nothing;
+  const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
+  const out = r.flag === 'low' || r.flag === 'high';
+  return html`<svg class="health-lab-range${out ? ' health-lab-range--out' : ''}" aria-hidden="true" focusable="false">
+      <rect class="health-lab-range__track" x="0" y="5" width="100%" height="2" rx="1" />
+      <rect class="health-lab-range__band" x="${percent(pos.from)}" y="4" width="${percent(pos.to - pos.from)}" height="4" rx="2" />
+      <circle class="health-lab-range__point" cx="${percent(pos.point)}" cy="6" r="4" />
+    </svg>`;
+}
+
 function resultRowMarkup(r: LabResultRow) {
   const unit = r.unit ? ` ${r.unit}` : '';
   const refText = referenceLabel(r.ref_low, r.ref_high);
@@ -223,7 +249,7 @@ function resultRowMarkup(r: LabResultRow) {
     <tr>
       <th scope="row" class="health-lab-table__analyte">${labTrendButtonMarkup(r)}</th>
       <td class="health-lab-table__value">${fmtNum(r.value_num)}${unit}${flag !== nothing ? html` ${flag}` : nothing}</td>
-      <td class="health-lab-table__ref">${refText}</td>
+      <td class="health-lab-table__ref">${refText}${referenceBarMarkup(r)}</td>
     </tr>`;
 }
 
@@ -250,6 +276,7 @@ function resultListMarkup(results: LabResultRow[]) {
         <span class="health-lab-rows__analyte">${labTrendButtonMarkup(r)}</span>
         <span class="health-lab-rows__value">${fmtNum(r.value_num)}${unit}</span>
         ${ref !== nothing || flag !== nothing ? html`<span class="health-lab-rows__meta">${ref}${flag}</span>` : nothing}
+        ${referenceBarMarkup(r)}
       </li>`;
   })}
     </ul>`;

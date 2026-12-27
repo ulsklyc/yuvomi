@@ -18,6 +18,7 @@ import { documentViewer } from '../../../services/document-links.js';
 import { sendNotOwner } from '../../../authorize/index.ts';
 import { localCalendarProjection, validateCalendarId } from '../../../services/local-calendars.js';
 import {
+  assertSlotChildVisible,
   assertSuccessorHasOccurrence,
   baseOccurrenceFor,
   CalendarOccurrenceError,
@@ -40,8 +41,8 @@ import {
   ATTACHMENT_CHANGE_REFUSAL,
   caldavTarget,
   caldavTargetOffered,
-  googleTarget,
-  outlookTarget,
+  googleTargetOffered,
+  outlookTargetOffered,
   serializeEvent,
   sendStorageError,
 } from '../helpers.js';
@@ -62,6 +63,7 @@ import {
   loadVisibleEvent,
   refuseForeignEvent,
   mayEditEventNow,
+  runDeletion,
   attachmentLockedNow,
   sendCalendarOccurrenceError,
 } from './core.ts';
@@ -78,6 +80,15 @@ function storedOccurrenceAssignees(database: any, master: any, recurrenceId: any
   const existing = linkedOccurrenceChild(database, master, recurrenceId, householdTimeZone(database));
   const ownsAssignments = existing && parseOverrideFields(existing.overridden_fields).includes('assignments');
   return storedEventAssignees(database, ownsAssignments ? existing.id : master.id);
+}
+
+/**
+ * Sieht die Person dieses Vorkommen? Sonst 404. Der Service fragt beim Schreiben
+ * selbst; hier steht die Frage davor, weil die Pruefungen der Route (Anhang,
+ * Zuweisungen) schon den gespeicherten Stand des Vorkommens lesen.
+ */
+function assertOccurrenceVisible(database: any, master: any, recurrenceId: any, actorId: any) {
+  assertSlotChildVisible(database, linkedOccurrenceChild(database, master, recurrenceId, householdTimeZone(database)), actorId);
 }
 
 /**
@@ -385,15 +396,15 @@ function stageOccurrenceAttachment(database: any, parsedAttachment: any, body: a
 }
 
 /** Die Ziele einer Folgeserie, nur wenn mitgeschickt. */
-function followingTargets(body: any) {
+function followingTargets(body: any, master: any) {
   const caldavProvided = body.target_caldav_account_id !== undefined
     || body.target_caldav_calendar_url !== undefined;
   const googleProvided = body.target_google_calendar_id !== undefined;
   const outlookProvided = body.target_outlook_account_id !== undefined
     || body.target_outlook_calendar_id !== undefined;
   const vCaldav: any = caldavProvided ? caldavTarget(body) : null;
-  const vGoogle: any = googleProvided ? googleTarget(body) : null;
-  const vOutlook: any = outlookProvided ? outlookTarget(body) : null;
+  const vGoogle: any = googleProvided ? googleTargetOffered(db.get(), body, master) : null;
+  const vOutlook: any = outlookProvided ? outlookTargetOffered(db.get(), body, master) : null;
   return { caldavProvided, googleProvided, outlookProvided, vCaldav, vGoogle, vOutlook };
 }
 
@@ -441,7 +452,7 @@ function registerOccurrenceUpdateRoute(router: any) {
       const master = loadEligibleSeries(req, res, db.get(), seriesId, actorId);
       if (!master) return;
       // Beide Schluesselformen (#2034); trifft die alte zwei Vorkommen, 409.
-      baseOccurrenceFor(master, req.params.recurrenceId, householdTimeZone(db.get()) as any, { ambiguous: 'reject' });
+      assertOccurrenceVisible(db.get(), master, req.params.recurrenceId, actorId);
 
       const mutation = validateOccurrenceMutationBody(db.get(), req.body, { master });
       const { values: validated } = mutation;
@@ -480,6 +491,7 @@ function registerOccurrenceUpdateRoute(router: any) {
       // Synchron nach dem letzten await: die Serie, Bestandsliste und Anhang,
       // wie sie JETZT stehen (#1358, #2956) - nicht die Zeile von vor dem Upload.
       const current = seriesAfterUpload(seriesId, req);
+      assertOccurrenceVisible(db.get(), current, req.params.recurrenceId, actorId);
       assertNoNewNonMembers(db.get(), mutation.assignments, storedOccurrenceAssignees(db.get(), current, req.params.recurrenceId));
       assertAttachmentStillChangeable(req, db.get(),
         storedOccurrenceAttachmentDocument(db.get(), current, req.params.recurrenceId),
@@ -574,10 +586,11 @@ function registerFollowingUpdateRoute(router: any) {
       if (!master) return;
       const seriesZone = householdTimeZone(database);
       const selectedBase: any = baseOccurrenceFor(master, req.params.recurrenceId, seriesZone as any, { ambiguous: 'reject' });
+      assertOccurrenceVisible(database, master, req.params.recurrenceId, actorId);
 
       const mutation = validateOccurrenceMutationBody(database, req.body, { following: true, master });
       const { values: validated } = mutation;
-      const targets = followingTargets(req.body);
+      const targets = followingTargets(req.body, master);
       const { caldavProvided, googleProvided, vCaldav, vGoogle, vOutlook } = targets;
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Hochladen und Schreiben (#2810); bis dahin warf parseAttachment (500).
@@ -659,6 +672,7 @@ function registerFollowingUpdateRoute(router: any) {
         (cloneOptions: any) => {
           // Je Lauf, synchron nach dem letzten await: alles, wie es JETZT steht (#1358, #2956).
           const run = followingSeriesNow({ seriesId, req, actorId, baseChanges: changes, syncTargetOf }); seriesNow = run.now;
+          assertOccurrenceVisible(database, seriesNow, req.params.recurrenceId, actorId);
           assertNoNewNonMembers(database, mutation.assignments, storedOccurrenceAssignees(database, seriesNow, req.params.recurrenceId));
           assertAttachmentStillChangeable(req, database,
             storedOccurrenceAttachmentDocument(database, seriesNow, req.params.recurrenceId),
@@ -735,26 +749,23 @@ function registerOccurrenceDeleteRoutes(router: any) {
   });
 
   router.delete('/:seriesId/occurrences/:recurrenceId/following', validateRequest(), (req: any, res: any) => {
-    try {
-      const seriesId = pathId(req, 'seriesId');
+    const seriesId = pathId(req, 'seriesId');
+    return runDeletion(res, (cloneOptions) => {
       const master = loadVisibleEvent(seriesId, req);
       if (!master) {
-        return sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
+        throw new CalendarOccurrenceError(
           'Calendar series not found.',
           { status: 404, code: 'calendar_series_not_found' },
-        ));
+        );
       }
-      if (refuseForeignEvent(req, res, master)) return;
+      if (!mayEditEventNow(req, master)) throw new RefusedAfterUploadError(sendNotOwner);
       truncateSeries(db.get(), {
         seriesId,
         recurrenceId: req.params.recurrenceId,
         actorId: getUserId(req),
         isAdmin: isAdminRequest(req),
+        ...cloneOptions,
       });
-      res.status(204).end();
-    } catch (err) {
-      if (err instanceof CalendarOccurrenceError) return sendCalendarOccurrenceError(res, err);
-      throw err;
-    }
+    }, () => res.status(204).end());
   });
 }

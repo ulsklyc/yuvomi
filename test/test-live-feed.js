@@ -1,5 +1,5 @@
 /**
- * Test: Live-Feed (Client), public/utils/live-feed.js
+ * Test: Live-Feed (Client), public/utils/live-feed.ts
  * Zweck: Die Regeln, nach denen ein Zettel aus den abgefragten Laufnummern
  *        eine Nachlade-Meldung macht - reine Logik gegen eine gestellte
  *        Antwort: die erste Antwort setzt nur Marken; danach meldet eine
@@ -12,7 +12,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startLiveFeed } from '../public/utils/live-feed.js';
+import { startLiveFeed } from '../public/utils/live-feed.ts';
 
 const rows = (...pairs) => pairs.map(([list_id, version]) => ({ list_id, version }));
 

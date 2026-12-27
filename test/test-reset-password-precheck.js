@@ -9,13 +9,16 @@
  *
  * GEMESSEN WIRD DER AUFRUFER: die Seite laeuft als Programm gegen die ECHTE
  * public/api.js (wie test-setup-timezone.js); zugesichert werden die Anfragen,
- * die bei `fetch` ankommen, und der Zustand der Knoten danach. Kein jsdom
- * (siehe test/mini-dom.js): die Attrappe kennt genau die Knoten, die
- * reset-password.js anfasst.
+ * die bei `fetch` ankommen, und der Zustand der Knoten danach. Kein jsdom:
+ * die Seite zeichnet mit lit-html in das Baum-DOM aus test/fake-dom.js, auf
+ * der Buehne aus test/overview-harness/stage.js (seit Phase 4 R4 ist sie eine
+ * lit-Seite; die fruehere Knoten-Attrappe kannte nur die Ids, die die Seite
+ * per querySelector holte, und keinen gezeichneten Baum).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { stage } from './overview-harness/stage.js';
 
 // Spaeter registrierte Hooks laufen zuerst: `/api.js` geht an die echte Datei,
 // alles andere weiter an test-browser-loader.mjs.
@@ -27,42 +30,24 @@ register(`data:text/javascript,${encodeURIComponent(`
   }
 `)}`);
 
-/* ── Browser-Attrappe ─────────────────────────────────────────────────────── */
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 
-class FakeNode {
-  constructor(found = {}) {
-    this.found = found;
-    this.listeners = {};
-    this.hidden = false;
-    this.value = '';
-    this.textContent = '';
-    this.focused = false;
-  }
-  querySelector(selector) { return this.found[selector] ?? null; }
-  querySelectorAll() { return []; }
-  addEventListener(type, fn) { this.listeners[type] = fn; }
-  setAttribute() {}
-  getAttribute() { return null; }
-  focus() { this.focused = true; }
-  replaceChildren() {}
-  insertAdjacentHTML() {}
+/**
+ * Der gezeichnete Knoten zu `selector`; fehlt er, ist das ein Befund, keine Attrappe.
+ * @param {FakeElement} root
+ * @param {string} selector
+ */
+function found(root, selector) {
+  const el = root.querySelector(selector);
+  assert.ok(el, `${selector} ist gezeichnet`);
+  return el;
 }
-
-global.CustomEvent = class CustomEvent {
-  constructor(type, init) { this.type = type; this.detail = init?.detail; }
-};
-global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-global.document = { cookie: '', title: '', querySelector: () => null, createElement: () => new FakeNode() };
-global.window = {
-  location: { search: '' },
-  dispatchEvent() {},
-  addEventListener() {},
-  yuvomi: { navigate() {} },
-};
 
 let requests = [];
 let respond = () => ({ status: 200, body: {} });
-global.fetch = async (url, opts = {}) => {
+
+/** Die Netzschicht des Falls: jede Anfrage an die echte public/api.js landet hier. */
+const fakeFetch = async (/** @type {unknown} */ url, /** @type {{ method?: string, body?: string }} */ opts = {}) => {
   const path = String(url);
   const body = opts.body ? JSON.parse(opts.body) : null;
   requests.push({ method: opts.method || 'GET', path, body });
@@ -75,35 +60,40 @@ global.fetch = async (url, opts = {}) => {
   };
 };
 
-const { render } = await import('../public/pages/reset-password.js');
+const { render } = await import('../public/pages/reset-password/index.ts');
 
 /** Rendert /reset-password mit `search` und liefert die Knoten danach. */
 async function renderWith(search, check) {
   requests = [];
-  window.location.search = search;
   respond = (path) => {
     if (path.endsWith('/auth/oidc/config')) return { status: 200, body: { password_login_enabled: true } };
     if (path.endsWith('/auth/reset-password/check')) return check();
     return { status: 404, body: { error: 'not found', code: 404 } };
   };
-  const form = new FakeNode({ '#password': new FakeNode(), '#confirm': new FakeNode() });
-  const nodes = {
-    '#reset-form': form,
-    '#reset-error': Object.assign(new FakeNode(), { hidden: true }),
-    '#reset-success': Object.assign(new FakeNode(), { hidden: true }),
-    '#reset-btn': new FakeNode(),
-    '#reset-title': Object.assign(new FakeNode(), { textContent: 'resetPassword.title' }),
-    '#reset-request-new': Object.assign(new FakeNode(), { hidden: true }),
-  };
-  await render(new FakeNode(nodes));
-  return {
-    form,
-    title: nodes['#reset-title'],
-    error: nodes['#reset-error'],
-    again: nodes['#reset-request-new'],
-    checks: requests.filter((r) => r.path.endsWith('/auth/reset-password/check')),
-    resets: requests.filter((r) => r.path.endsWith('/auth/reset-password')),
-  };
+  // public/api.js liest den CSRF-Token aus `document.cookie` und meldet
+  // Schreibvorgaenge als CustomEvent; beides kennt die Buehne nicht von sich aus.
+  const s = stage({ globals: { fetch: fakeFetch, CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } } } });
+  try {
+    s.doc.cookie = '';
+    s.window.location.search = search;
+    const container = s.doc.createElement('div');
+    s.doc.body.append(container);
+    await render(container);
+    const form = found(container, '#reset-form');
+    const again = found(container, '#reset-request-new');
+    return {
+      form,
+      submitWired: (form.listeners.get('submit') ?? []).length > 0,
+      title: found(container, '#reset-title'),
+      error: found(container, '#reset-error'),
+      again,
+      againFocused: s.doc.activeElement === again,
+      checks: requests.filter((r) => r.path.endsWith('/auth/reset-password/check')),
+      resets: requests.filter((r) => r.path.endsWith('/auth/reset-password')),
+    };
+  } finally {
+    s.restore();
+  }
 }
 
 test('/reset-password: ein toter Link steht sofort als "Link ungueltig" da, ohne Absenden', async () => {
@@ -118,8 +108,8 @@ test('/reset-password: ein toter Link steht sofort als "Link ungueltig" da, ohne
   assert.equal(page.error.textContent, 'resetPassword.invalidToken');
   assert.equal(page.form.hidden, true, 'kein Formular fuer einen toten Link');
   assert.equal(page.again.hidden, false, '"Neuen Link anfordern" ist der Weg');
-  assert.equal(page.again.focused, true);
-  assert.equal(typeof page.form.listeners.submit, 'undefined', 'kein Absenden mehr verdrahtet');
+  assert.equal(page.againFocused, true);
+  assert.equal(page.submitWired, false, 'kein Absenden mehr verdrahtet');
 });
 
 test('/reset-password: ein gueltiger Link zeigt das Formular wie bisher', async () => {
@@ -128,7 +118,7 @@ test('/reset-password: ein gueltiger Link zeigt das Formular wie bisher', async 
   assert.equal(page.title.textContent, 'resetPassword.title');
   assert.equal(page.form.hidden, false);
   assert.equal(page.again.hidden, true);
-  assert.equal(typeof page.form.listeners.submit, 'function');
+  assert.equal(page.submitWired, true);
 });
 
 test('/reset-password: ein voller Limiter oder ein Serverfehler erklaert den Link nicht fuer tot', async () => {

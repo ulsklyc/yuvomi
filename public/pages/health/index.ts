@@ -13,18 +13,18 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { createPageFab } from '/utils/fab.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.js';
-import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.js';
-import { HEALTH_PERSON_EVENT } from '/utils/health-person.js';
+import { createPageFab } from '/utils/fab.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.ts';
+import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
+import { HEALTH_PERSON_EVENT } from '/utils/health-person.ts';
 import { healthState, healthHooks } from './state.ts';
 import type { HealthUser } from './types.ts';
 import { PANELS, normalizeHealthPath, panelMarkup } from './panels.ts';
 import { isPhone } from './charts.ts';
 import { cycle } from './views/cycle-model.ts';
 import { loadCareGrants, loadHealthPrefs, loadVisibilityDefaults, readOnlyLatch } from './access.ts';
-import { meds } from './views/meds-model.ts';
+import { emptyHistory, meds } from './views/meds-model.ts';
 import { overview } from './views/overview-model.ts';
 import { activity } from './views/activity-model.ts';
 import { labs } from './views/labs-model.ts';
@@ -35,7 +35,7 @@ import { PRIORITY_WAIT_MS, isAvailableArea, isSplitNow, prioritySkeletonMarkup, 
 import { refreshAllAreaStatuses } from './area-status.ts';
 import { fitHealthFabSlot } from './fab.ts';
 import { watchPhoneQuery } from './views/vitals-cards.ts';
-import { deleteVitalWithUndo, reloadVitals, reloadVitalsAfterSave, renderVitalsShell } from './views/vitals.ts';
+import { deleteVitalWithUndo, mountVitals, reloadVitals, reloadVitalsAfterSave, renderVitalsShell } from './views/vitals.ts';
 import { reloadMedViews, reloadMeds, renderMedsShell } from './views/meds.ts';
 import { reloadLabs, renderLabsShell } from './views/labs.ts';
 import { reloadActivity, renderActivityShell } from './views/activity.ts';
@@ -52,6 +52,7 @@ healthHooks.reloadVitals = reloadVitals;
 healthHooks.reloadVitalsAfterSave = reloadVitalsAfterSave;
 healthHooks.deleteVitalWithUndo = deleteVitalWithUndo;
 healthHooks.renderVitalsShell = renderVitalsShell;
+healthHooks.retryVitals = mountVitals;
 healthHooks.reloadMedViews = reloadMedViews;
 healthHooks.reloadMeds = reloadMeds;
 healthHooks.renderMedsShell = renderMedsShell;
@@ -75,6 +76,7 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   healthState.md = null;
   healthState._panelsHost = null;
   healthState._activeArea = null;
+  healthState._wantedArea = null;
   healthState._overviewScroll = 0;
   healthState._pushedFromOverview = false;
   healthState._statusesRequested = false;
@@ -88,6 +90,7 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   meds.meId = ctx.user?.id ?? meds.meId;
   meds.root = null;
   meds.loaded = false;
+  meds.history = emptyHistory(meds.personId);
   labs.meId = ctx.user?.id ?? labs.meId;
   labs.root = null;
   labs.loaded = false;
@@ -107,6 +110,8 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   nutrition.root = null;
   nutrition.loaded = false;
   await Promise.all([loadHealthPrefs(), loadCareGrants(), loadVisibilityDefaults()]);
+  // Left while it waited: `location` and the history entry already belong to the next page.
+  if (ctx.signal?.aborted) return;
 
   // ALTE ADRESSEN LEBEN WEITER. `/health?tab=<bereich>` (Lesezeichen aus der
   // Tab-Zeit) und ein Bereich, den es für dieses Konto nicht gibt (Zyklus aus,
@@ -147,6 +152,9 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
       </header>
       <div class="split-view health-split">
         <div class="split-view__list page-scrollport health-browse" data-scroll-port="health">
+          <!-- Schmal: die Buehne eines Bereichs, ueber der Liste; die der
+               Uebersicht steht darunter (areas-nav.ts, placePanels). -->
+          <div class="health-stage" data-health-area-stage></div>
           <!-- Telefon-Uebersicht: Person, Heute faellig und Schnell erfassen
                VOR der Bereichsliste (health-hoist.js, R14 P3). Die h2 steht
                vor dem Umzugsziel, nicht darin: die Karten bringen ihre h3 mit,
@@ -206,8 +214,6 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
     slotWatch.observe(actionsSlot, { childList: true });
     ctx.signal?.addEventListener('abort', () => slotWatch.disconnect(), { once: true });
   }
-
-  if (window.lucide) window.lucide.createIcons({ el: container });
 
   const signal = ctx.signal;
   if (healthState._priorityPending) {

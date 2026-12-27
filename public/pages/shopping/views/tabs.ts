@@ -3,13 +3,13 @@
  */
 
 import { api } from '/api.js';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { promptModal, refocusAfterRender } from '/components/modal.js';
-import { mayImportMealPlan } from '/utils/kitchen-transfer.js';
-import { pageToolsMenuHtml } from '/utils/popover-menu.js';
+import { mayImportMealPlan } from '/utils/kitchen-transfer.ts';
+import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { readOnly, readOnlyBlocks, pantryTransferOffered } from '../access.ts';

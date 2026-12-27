@@ -2,7 +2,7 @@
  * Modul: Kontakte als Programm (Phase 4, Kontakte PR 3).
  * Zweck: Die echte `render()` aus public/pages/contacts/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js (test/contacts-harness.js), mit dem ECHTEN
- *        Baustein utils/master-detail.js. Gemessen wird, was die Seite tut:
+ *        Baustein utils/master-detail.ts. Gemessen wird, was die Seite tut:
  *        welche Zeile die Spalte fuellt und was ein Neuaufbau der Liste mit
  *        ihr macht, was ein Deep-Link mit einem gemerkten Filter macht, wann die
  *        Chipreihe zum Filterknopf wird, was ein Speichern an den Server schickt
@@ -74,6 +74,24 @@ test('Liste + Detail: die Zeile waehlt ueber den Baustein, die Spalte zeigt den 
     assert.equal(shown?.key, 'contact:7', 'die Leseansicht nennt ihren Eintrag');
     assert.ok(shown?.pane, 'in der Spalte, nicht im Blatt');
     assert.equal(stage.window.location.search, '?open=7', 'die Auswahl steht in der Adresse');
+  });
+});
+
+test('Name order: list, search and detail show the name the server hands over (#3791)', async () => {
+  const contacts = [
+    contactRow({ id: 5, name: 'Taro Yamada', display_name: 'Yamada Taro', first_name: 'Taro', last_name: 'Yamada', category: 'family' }),
+    contactRow({ id: 6, name: 'Ben Brandt', first_name: 'Ben', last_name: 'Brandt', category: 'family' }),
+  ];
+  await withContacts({ contacts }, async ({ container, sheets, tap }) => {
+    const names = () => [...container.querySelectorAll('#contacts-rows .contact-item__name')].map((el) => el.textContent.trim());
+    assert.deepEqual(names(), ['Ben Brandt', 'Yamada Taro'], 'an answer without the field shows the stored name');
+    sheets.length = 0;
+    await tap('.contact-item[data-id="5"] [data-open]');
+    assert.equal(sheets.at(-1)?.title, 'Yamada Taro', 'the detail view carries the same title');
+    await typeSearch(container, 'yamada ta');
+    assert.deepEqual(names(), ['Yamada Taro'], 'the search finds the name as it reads');
+    await typeSearch(container, 'taro ya');
+    assert.deepEqual(names(), ['Yamada Taro'], 'and the stored one');
   });
 });
 
@@ -230,6 +248,38 @@ test('Auswahlmodus: das Menue tritt ab und bekommt beim Verlassen den Fokus - er
   });
 });
 
+test('Loeschen: der Kontakt eines Ehemaligen bietet es ueberall an, der eines aktiven Mitglieds nirgends (#3402)', async () => {
+  const contacts = [
+    contactRow({ id: 1, name: 'Aktiv', category: 'family', family_user_id: 11, family_active: 1 }),
+    contactRow({ id: 2, name: 'Ehemalig', category: 'family', family_user_id: 12, family_active: 0 }),
+    contactRow({ id: 3, name: 'Ohne Angabe', category: 'family', family_user_id: 13, family_active: undefined }),
+    contactRow({ id: 4, name: 'Ohne Konto', category: 'family' }),
+  ];
+  const deletable = ['2', '4'];
+  await withContacts({ contacts }, async ({ container, sheets, tap }) => {
+    const { buildContactForm } = await import('../public/pages/contacts/dialogs/contact-form.ts');
+    for (const c of contacts) {
+      const may = deletable.includes(String(c.id));
+      const row = at(container, `.contact-item[data-id="${c.id}"]`);
+      assert.equal(Boolean(row.querySelector('[data-action="delete"]')), may, `Zeilenmenue: ${c.name}`);
+      // Die erste Zeile kann schon ausgewaehlt sein, darum ueber den Schluessel.
+      await tap(`.contact-item[data-id="${c.id}"] [data-open]`);
+      const shown = sheets.findLast((s) => s.key === `contact:${c.id}`);
+      const actions = /** @type {{ id: string }[]} */ (shown?.actions ?? []);
+      assert.ok(actions.length > 0, 'die Leseansicht hat Aktionen');
+      assert.equal(actions.some((a) => a.id === 'contact-detail-delete'), may, `Leseansicht: ${c.name}`);
+      const form = markupOf(buildContactForm({ mode: 'edit', contact: /** @type {any} */ (c) }).content);
+      assert.equal(form.includes('id="cm-delete"'), may, `Formular: ${c.name}`);
+    }
+    await tap('#contacts-tools-menu [data-action="select-mode"]');
+    const free = [...container.querySelectorAll('[data-select]')].filter((b) => !b.hasAttribute('disabled'));
+    assert.deepEqual(free.map((b) => b.getAttribute('data-select')).sort(), deletable, 'waehlbar');
+    await tap('.selection-pane__action');
+    const on = [...container.querySelectorAll('.select-circle--on')].map((b) => b.getAttribute('data-select')).sort();
+    assert.deepEqual(on, deletable, 'Alle auswaehlen');
+  });
+});
+
 // ── Kontakt-Dialog ─────────────────────────────────────────────────────────
 
 test('Kontakt anlegen ohne Namen: die Meldung steht am Vornamen, nichts geht an den Server', async () => {
@@ -335,6 +385,28 @@ test('Kontakt-Dialog: Namensteile gehen nur mit, wenn es sie gab oder jemand sie
     await settle(20);
     assert.equal(bodies.at(-1)?.firstName, 'Anna', 'gespeicherte Struktur geht immer mit');
   });
+});
+
+test('Kontakt-Dialog: das Einzelfeld nimmt die erste E-Mail, die es fasst (#3804)', async () => {
+  const long = `${'a'.repeat(210)}@example.com`;
+  const mail = (/** @type {string} */ value) => ({ label: 'home', value });
+  for (const { emails, email, primary } of [
+    { emails: [long, 'anna@example.com'], email: 'anna@example.com', primary: [false, true] },
+    { emails: [long, `b${long}`], email: null, primary: [true, false] },
+    { emails: ['anna@example.com', 'weber@example.com'], email: 'anna@example.com', primary: [true, false] },
+  ]) {
+    const contact = contactRow({ emails: emails.map(mail) });
+    await withContacts({ answers: { [`/contacts/${contact.id}`]: { data: contact } } }, async ({ contacts, openDialog, bodies }) => {
+      await contacts.openContactModal({ mode: 'edit', contact });
+      const { panel } = await openDialog();
+      at(panel, '#cm-save').click();
+      await settle(20);
+      const body = /** @type {any} */ (bodies.at(-1));
+      assert.equal(body.email, email);
+      assert.deepEqual(body.emails.map((/** @type {any} */ e) => e.value), emails, 'die Liste geht ganz mit');
+      assert.deepEqual(body.emails.map((/** @type {any} */ e) => e.isPrimary), primary);
+    });
+  }
 });
 
 // ── Laden, Sortierung, Import ──────────────────────────────────────────────

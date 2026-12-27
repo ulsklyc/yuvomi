@@ -14,6 +14,7 @@ import {
   MAX_VEVENTS, MAX_ICS_BYTES, MAX_DISTINCT_LABELS, MAX_CANDIDATE_INSTANCES, IMPORT_WINDOW_PAST_DAYS,
 } from '../server/services/waste-import.js';
 import { shiftDateKey } from '../server/utils/timezone.js';
+import { countOccurrences } from './occurrence-count.js';
 
 const TODAY = '2026-06-15';
 
@@ -427,4 +428,17 @@ test('review digest: every change a reviewer would see still changes it - a day,
     assert.ok(!seen.has(digest), `"${name}" has the same digest as "${seen.get(digest)}"`);
     seen.set(digest, name);
   }
+});
+
+test('the caps hold while the file is expanded, not after it', () => {
+  const anchor = shiftDateKey(TODAY, -IMPORT_WINDOW_PAST_DAYS).replaceAll('-', '');
+  const daily = (/** @type {number} */ n, /** @type {(i: number) => string} */ uid) => vcalendar(Array.from({ length: n }, (_, i) => `BEGIN:VEVENT\r\n${uid(i)}SUMMARY:R\r\nDTSTART;VALUE=DATE:${anchor}\r\nRRULE:FREQ=DAILY;UNTIL=20991231\r\nEND:VEVENT`));
+  const own = countOccurrences(() => buildImportPreview(daily(100, (i) => `UID:p-${i}@x\r\n`), { today: TODAY }));
+  assert.equal(own.error?.code, 'instance_cap_exceeded');
+  assert.deepEqual(own.error?.params, { limit: MAX_CANDIDATE_INSTANCES });
+  assert.ok(own.built < MAX_CANDIDATE_INSTANCES + 1100, `${own.built} dates built for a cap of ${MAX_CANDIDATE_INSTANCES}`);
+  // Entries without a UID that fall on the same days collapse into few pickups; the dates still cost.
+  const same = countOccurrences(() => buildImportPreview(daily(100, () => ''), { today: TODAY }));
+  assert.equal(same.error?.code, 'instance_cap_exceeded');
+  assert.ok(same.built <= 50_000, `${same.built} dates built`);
 });

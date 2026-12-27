@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fastingNotificationAvailability } from '../public/utils/health-fasting.js';
+import { fastingNotificationAvailability } from '../public/utils/health-fasting.ts';
 
 test('notification availability respects no goal and the 24-hour boundary', () => {
   assert.deepEqual(fastingNotificationAvailability(null), { goal: false, next: false });

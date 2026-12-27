@@ -7,16 +7,17 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { redrawList, collapseRow } from '/utils/list-motion.js';
+import { redrawList, collapseRow } from '/utils/list-motion.ts';
 import { todayKey } from '/shared/date.ts';
-import { sortLedger } from '/utils/ledger-order.js';
-import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
-import { renderAvatarStack } from '/components/user-multi-select.js';
-import { compareMembers, memberRanks, memberRankOf } from '/utils/member-order.js';
+import { dayHeading } from '/utils/day-label.ts';
+import { sortLedger } from '/utils/ledger-order.ts';
+import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
+import { compareMembers, memberRanks, memberRankOf } from '/utils/member-order.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { categoryLabel, subcategoryLabel } from '../categories.ts';
-import { viewCurrency, accountName } from '../accounts.ts';
+import { accountName, sumText } from '../accounts.ts';
 import { formatAmount, isForecastMonth } from '../format.ts';
 import { responsibleFilterLabel } from '../responsible.ts';
 import { loadLedgerSearch } from '../data.ts';
@@ -63,10 +64,8 @@ export function ledgerStatusText() {
   if (!hasFilter) return '';
 
   const entries = visibleEntries();
-  const sum = entries.reduce((total, entry) => (
-    total + (entry.is_pending ? 0 : Number(entry.amount) || 0)
-  ), 0);
-  return t('budget.ledgerFilterSummary', { count: entries.length, sum: formatAmount(sum, viewCurrency()) });
+  const sum = sumText(entries.filter((entry) => !entry.is_pending), 'balance');
+  return t('budget.ledgerFilterSummary', { count: entries.length, sum });
 }
 
 const BUDGET_ENTRY = '#budget-list .budget-entry[data-id]';
@@ -74,7 +73,7 @@ const BUDGET_ENTRY = '#budget-list .budget-entry[data-id]';
 /* DIE BUCHUNGSLISTE BEWEGT SICH WIE JEDE LISTE (R17, Bewegung): wer eine
  * Buchung angelegt, geloescht oder per "Rueckgaengig" zurueckgeholt hat,
  * zeichnet hierueber neu - die neue Zeile zieht auf, was die Stelle wechselt,
- * gleitet (utils/list-motion.js). Traeger ist `#budget-body`: `#budget-list`
+ * gleitet (utils/list-motion.ts). Traeger ist `#budget-body`: `#budget-list`
  * baut jeder renderBody() neu, wiedererkannt wird die Zeile an `data-id`.
  * Filter, Suche, Reiter und Monat zeichnen weiter ueber renderBody() bzw.
  * swapContent/swapPeriod - dort wechselt die Frage, nicht die Liste. */
@@ -84,11 +83,15 @@ export function redrawEntries(): void {
   redrawList(body, budgetHooks.renderBody!, { selector: BUDGET_ENTRY, keyAttr: 'data-id' });
 }
 
-/** Die Zeile einer Buchung klappt aus, bevor die Liste ohne sie neu steht. */
+/**
+ * Die Zeile einer Buchung klappt aus, bevor die Liste ohne sie neu steht; mit
+ * der letzten ihres Tages oder ihrer Person geht deren Kopf mit.
+ */
 export function collapseEntryThenRedraw(id: number | string): void {
   const owner = budgetMod._container;
   const row = owner?.querySelector(`#budget-list .budget-entry[data-id="${id}"]`) ?? null;
-  collapseRow(row).then(() => { if (budgetMod._container === owner) redrawEntries(); });
+  const group = row?.closest('.budget-day-group, .budget-responsible-group');
+  collapseRow(row, { group, selector: '.budget-entry' }).then(() => { if (budgetMod._container === owner) redrawEntries(); });
 }
 
 // Der leere Schluessel ist die Zeile "Ohne Unterkategorie" und hat kein eigenes Label.
@@ -178,7 +181,8 @@ export function renderEntries(): Markup {
     // unter dem Satz ohnehin als Knopf steht.
     const ro = readOnly();
     return html`${foreign(emptyStateHTML({
-      icon: 'dollar-sign',
+      // Das Zeichen des Moduls, keine Waehrung: der Haushalt rechnet nicht immer in Dollar (#1689).
+      icon: 'wallet',
       title: t('budget.emptyTitle'),
       action: ro ? null : { tone: 'secondary', label: t('budget.emptyAction'), icon: 'plus', attrs: { id: 'empty-cta-budget' } },
     }))}`;
@@ -227,6 +231,41 @@ export function renderEntries(): Markup {
   }
 
   return ledgerSections(rows);
+}
+
+/* DIE GEBUCHTEN ZEILEN NACH TAGEN (#1889).
+ *
+ * Gerechnet aus den Zeilen, die darunter stehen - ein Filter aendert also auch
+ * die Summen. Eine Umbuchung steht in ihrem Tag, zaehlt aber weder als Einnahme
+ * noch als Ausgabe, wie in den Karten des Monats (GET /budget/summary).
+ * Geplantes und Erwartetes kommt hier nicht an (splitLedger). Die Zeilen
+ * behalten innerhalb des Tags die gewaehlte Sortierung, die Tage laufen immer
+ * vom neuesten zum aeltesten. */
+function dayGroups(rows: BudgetEntry[], level: 3 | 4): Markup[] {
+  const days = new Map<string, BudgetEntry[]>();
+  for (const entry of rows) {
+    if (!days.has(entry.date)) days.set(entry.date, []);
+    days.get(entry.date)!.push(entry);
+  }
+  return [...days].sort(([a], [b]) => (a < b ? 1 : -1)).map(([day, entries]) => {
+    const counted = entries.filter((entry) => !entry.transfer_entry_id);
+    const income = counted.filter((entry) => entry.amount > 0);
+    const expenses = counted.filter((entry) => !(entry.amount > 0));
+    const { relative, full } = dayHeading(day);
+    const title = relative || full;
+    const sum = (key: string, items: BudgetEntry[]) => html`<div class="budget-day-group__sum"><dt>${t(key)}</dt><dd>${sumText(items, 'total')}</dd></div>`;
+    return html`
+      <div class="budget-day-group" data-day="${day}">
+        <div class="budget-day-group__head">
+          ${level === 3 ? html`<h3 class="budget-day-group__title">${title}</h3>` : html`<h4 class="budget-day-group__title">${title}</h4>`}
+          <dl class="budget-day-group__sums">
+            ${state.expensesOnly ? nothing : sum('budget.income', income)}
+            ${sum('budget.expenses', expenses)}
+          </dl>
+        </div>
+        ${entryRows(entries)}
+      </div>`;
+  });
 }
 
 /* Wie viele geplante Zeilen eingeklappt stehen. */
@@ -294,7 +333,7 @@ export function ledgerSections(rows: BudgetEntry[]): Markup {
   const split = splitLedger(rows);
   const booked = split.booked;
   const planned = ledgerSort() === 'amount' ? sortLedger(split.planned, 'amount') as BudgetEntry[] : split.planned;
-  if (!planned.length) return html`${entryRows(rows)}`;
+  if (!planned.length) return html`${state.groupByDay ? dayGroups(rows, 3) : entryRows(rows)}`;
   const expanded = state.plannedExpandedMonth === state.month;
   const more = planned.length - PLANNED_PREVIEW_ROWS;
   const toggle = more > 0 ? html`
@@ -315,7 +354,7 @@ export function ledgerSections(rows: BudgetEntry[]): Markup {
       <section class="budget-ledger-section budget-ledger-section--booked" aria-labelledby="budget-booked-title">
         <h3 class="u-section-title u-compact budget-ledger-section__title" id="budget-booked-title">${t('budget.bookedTitle')}</h3>
         <div class="budget-ledger-section__rows">
-          ${entryRows(booked)}
+          ${state.groupByDay ? dayGroups(booked, 4) : entryRows(booked)}
         </div>
       </section>` : nothing}`;
 }

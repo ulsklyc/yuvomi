@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 import { calState, state } from './state.ts';
 import { UNASSIGNED } from './constants.ts';
 import { addDays, localDate, localTime, timeToMinutes } from './dates.ts';
@@ -110,6 +110,12 @@ function matchesPeopleFilter(item: PersonFilterItem) {
   const zugewiesen = item.assigned_users ?? [];
   if (zugewiesen.length === 0) return state.people.has(UNASSIGNED);
   return zugewiesen.some((u) => state.people.has(u.id));
+}
+
+/** Do the two person axes keep this person's entries (or the unassigned ones)? The People view's columns (#1062). */
+export function showsPerson(id: number | typeof UNASSIGNED): boolean {
+  if (state.people.size > 0 && !state.people.has(id)) return false;
+  return !state.assignedToMe || state.currentUserId == null || id === state.currentUserId;
 }
 
 /**
@@ -298,7 +304,7 @@ export function isMultiDayEvent(ev: CalendarEvent | null | undefined): boolean {
  * Über `Date.UTC` gerechnet und NICHT über zwei lokale Date-Objekte: die
  * Differenz zweier lokaler Mitternachten ist an einer Zeitumstellung 23 oder
  * 25 Stunden lang, und die Division durch einen Tag macht daraus 0,96 bzw.
- * 1,04. Dieselbe Rechnung wie `daysBetweenDateKeys()` in utils/countdown.js,
+ * 1,04. Dieselbe Rechnung wie `daysBetweenDateKeys()` in utils/countdown.ts,
  * das dort seinen Anlass hatte; ein gemeinsamer Ort in utils/date.js beträfe
  * fünf Aufrufer und gehört in eine eigene Runde - einer davon steht in DIESER
  * Datei: wireDurationMemory() hält ein eigenes, lokales daysBetween(), das

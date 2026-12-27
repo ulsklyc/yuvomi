@@ -6,7 +6,7 @@ import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
@@ -100,7 +100,7 @@ export async function openSendListDialog(container: HTMLElement) {
           closeModal({ force: true, context: modalContext });
           // BEWUSST KEIN success-Toast. Die Erfolgsmeldungen der App zeigen
           // nach 50 Bestaetigungen keine Flaeche mehr (`TOAST_SUCCESS_MAX` in
-          // utils/toast-show.js; angesagt werden sie weiter) - richtig fuer
+          // utils/toast-show.ts; angesagt werden sie weiter) - richtig fuer
           // Handlungen, deren Ergebnis auf dem Bildschirm steht und die man
           // taeglich wiederholt. Ein Mailversand
           // ist das Gegenteil: er passiert selten, laesst sich nicht

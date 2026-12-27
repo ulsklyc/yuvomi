@@ -25,8 +25,8 @@ globalThis.window = globalThis.window ?? /** @type {any} */ ({});
 globalThis.window.matchMedia = /** @type {any} */ (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} };
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { primeMealTypeNames } = await import('../public/utils/meal-types.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+const { primeMealTypeNames } = await import('../public/utils/meal-types.ts');
 /** @type {any} */
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 

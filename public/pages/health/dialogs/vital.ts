@@ -12,7 +12,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
 import { openModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
-import { VITAL_METRICS, vitalMetric, MOOD_SCALE, moodStep, splitDuration, durationToHours, vitalPlausibility, vitalMeasureChanged } from '/utils/health-vitals.js';
+import { VITAL_METRICS, vitalMetric, MOOD_SCALE, moodStep, splitDuration, durationToHours, vitalPlausibility, vitalMeasureChanged } from '/utils/health-vitals.ts';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly, vitalScopeKey } from '../access.ts';
 import { disclaimerMarkup, wireChoiceGroup } from '../ui-parts.ts';
@@ -20,7 +20,7 @@ import { vitals } from '../vitals-state.ts';
 import { reportError } from '../reload.ts';
 import type { VitalRow } from '../types.ts';
 import type { VitalMetric } from '../format.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Was der Dialog von aussen bekommt: der Bestand und die Rueckwege. */
 export interface OpenVitalOptions {
@@ -41,7 +41,7 @@ export interface VitalBody {
   unit: string | null | undefined;
 }
 
-/** Die Zahlen, die `vitalPlausibility` (utils/health-vitals.js) liest. */
+/** Die Zahlen, die `vitalPlausibility` (utils/health-vitals.ts) liest. */
 type VitalPlausibilityValues = {
   type: string;
   unit: string | null | undefined;
@@ -213,7 +213,7 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
     mount(body) {
       draw(body, html`
       <form id="vital-form" class="form-stack" novalidate>
-        ${/* GRUPPIERTE ZEILEN (R18, 2026-10-07, utils/form-row.js): Etikett
+        ${/* GRUPPIERTE ZEILEN (R18, 2026-10-07, utils/form-row.ts): Etikett
              links, Wert rechts. Reihenfolge, ids und Verhalten der Felder
              sind die alten - Art, Wert, Zeitpunkt, Sichtbarkeit, Notiz. Die
              Notiz bleibt ein freies Feld ohne Zeilenraster. */ nothing}

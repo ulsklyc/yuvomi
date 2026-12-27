@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit-html';
 import { getNumberFormat, t } from '/i18n.js';
-import { EXPIRY_SOON_DAYS, pantryExpiryTone, pantryExpiryPhrase } from '/utils/pantry-status.js';
-import { locationLabel } from '/utils/pantry-locations.js';
+import { EXPIRY_SOON_DAYS, pantryExpiryTone, pantryExpiryPhrase } from '/utils/pantry-status.ts';
+import { locationLabel } from '/utils/pantry-locations.ts';
 import { pantryQuantityLabel } from '/shared/pantry-units.ts';
-import { hasIcon } from '/utils/lucide-icons.js';
+import { hasIcon } from '/utils/lucide-icons.ts';
 import { fillMore, fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
 import { widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 

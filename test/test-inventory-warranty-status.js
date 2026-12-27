@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 const {
   WARRANTY_ALERT_DAYS, warrantyEndDateKey, warrantyStatus, hasWarrantyAlert,
   dateStatus, hasUpcomingDeadline, countUpcomingDeadlines,
-} = await import('../public/utils/inventory-warranty.js');
+} = await import('../public/utils/inventory-warranty.ts');
 
 const TODAY = '2026-07-29';
 const item = (over = {}) => ({ purchase_date: null, warranty_months: null, ...over });
@@ -141,7 +141,7 @@ test('countUpcomingDeadlines: alle Items brauchen Aufmerksamkeit', () => {
 // ("Familienauto", seit 17 Monaten abgelaufen). Sie zaehlt nur noch fuer einen
 // benannten Nachlauf; handelbare Fristen (TUeV, Service) bleiben, bis sie
 // erledigt sind.
-const { WARRANTY_EXPIRED_ATTENTION_DAYS, deadlineChipSpec } = await import('../public/utils/inventory-warranty.js');
+const { WARRANTY_EXPIRED_ATTENTION_DAYS, deadlineChipSpec } = await import('../public/utils/inventory-warranty.ts');
 
 test('WARRANTY_EXPIRED_ATTENTION_DAYS ist 30', () => {
   assert.equal(WARRANTY_EXPIRED_ATTENTION_DAYS, 30);

@@ -12,12 +12,13 @@
  * through `inventoryHooks` (state.ts), which this entry installs.
  */
 
+import { normalizeBudgetMonthStart } from '/shared/budget-period.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { loadErrorSentence } from '/utils/friendly-error.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { mountMasterDetail } from '/utils/master-detail.js';
-import { showToast } from '/utils/toast-show.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { mountMasterDetail } from '/utils/master-detail.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { inventoryState, inventoryHooks, state } from './state.ts';
 import { mayChangeItem, categoryLabel, itemCategoryLabel, categoryOptions, readOnly } from './common.ts';
 import { loadLocations, loadCategories, loadItems } from './data.ts';
@@ -56,7 +57,10 @@ export async function render(container: HTMLElement, { signal, user }: { signal?
       loadLocations(),
       loadCategories(),
       loadItems(),
-      api.get('/preferences').then((res: { data?: { currency?: string } }) => { inventoryState._householdCurrency = res.data?.currency ?? 'EUR'; }).catch(() => {}),
+      api.get('/preferences').then((res: { data?: { currency?: string; budget_month_start?: number } }) => {
+        inventoryState._householdCurrency = res.data?.currency ?? 'EUR';
+        inventoryState._budgetMonthStart = normalizeBudgetMonthStart(res.data?.budget_month_start);
+      }).catch(() => {}),
     ]);
     if (signal?.aborted) return;
     // Der Chip steht in der Adresse, nicht im Modulzustand vom letzten Besuch.

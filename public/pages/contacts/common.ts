@@ -5,10 +5,10 @@
 import type { Contact } from './types.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { initials } from '/utils/initials.js';
-import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { initials } from '/utils/initials.ts';
+import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { contactSortKey } from '/shared/contact-name.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { html, nothing } from 'lit-html';
 import { draw, lazyImage } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
@@ -35,6 +35,11 @@ export function catLabel(key: string) {
 export function catSortIndex(key: string) {
   const i = state.categories.findIndex((c) => c.key === key);
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+}
+
+/** The name to show (#3791). An answer from before the setting, e.g. out of the offline cache, has only `name`. */
+export function shownName(contact: Pick<Contact, 'name' | 'display_name'>): string {
+  return contact.display_name || contact.name;
 }
 
 // Namens-Sortierung wie der Server: Nachname zuerst, sonst der Anzeigename (#535).
@@ -94,7 +99,7 @@ export function contactAvatar(c: Contact) {
   // Prioritaet: 1. Haushaltsmitglied-Avatar, 2. Eigenes Foto, 3. Initialen.
   if (c.family_user_id) {
     const color = c.family_avatar_color || AVATAR_FALLBACK_COLOR;
-    const name  = c.family_display_name || c.name;
+    const name  = c.family_display_name || shownName(c);
     // Die Avatarfarbe nimmt der Server nur als #RRGGBB an (COLOR_PATTERN), kein
     // Freitext im `style`.
     const inner = c.family_avatar_data
@@ -120,11 +125,11 @@ export function contactAvatar(c: Contact) {
   // bewusst stehen. Das Foto liegt ueber den Initialen; scheitert es, tritt es
   // zurueck, statt eine leere Scheibe zu hinterlassen.
   if (c.has_photo) {
-    return html`<span class="contact-item__icon contact-item__icon--initials contact-item__icon--photo" aria-hidden="true">${initials(c.name, '?')}<img
+    return html`<span class="contact-item__icon contact-item__icon--initials contact-item__icon--photo" aria-hidden="true">${initials(shownName(c), '?')}<img
       src="/api/v1/contacts/${c.id}/photo" alt="" loading="lazy"
       @error=${(e: Event) => { (e.currentTarget as HTMLImageElement).hidden = true; }}></span>`;
   }
-  return html`<span class="contact-item__icon contact-item__icon--initials" aria-hidden="true">${initials(c.name, '?')}</span>`;
+  return html`<span class="contact-item__icon contact-item__icon--initials" aria-hidden="true">${initials(shownName(c), '?')}</span>`;
 }
 
 /**
@@ -157,6 +162,17 @@ export function emailsLockedFor(contact: Contact | null | undefined) {
   if (!contact?.family_user_id) return false;
   if (state.user?.role === 'admin') return false;
   return Number(state.user?.id) !== Number(contact.family_user_id);
+}
+
+/**
+ * Gehoert dieser Kontakt einem AKTIVEN Haushaltsmitglied? Dann laesst er sich
+ * hier nicht loeschen, der Server weist es mit 403 ab. Der Kontakt eines
+ * deaktivierten Kontos ist loeschbar wie jeder andere (#3402). Fehlt das Feld,
+ * gilt der Kontakt als geschuetzt.
+ */
+export function isMemberContact(contact: Contact) {
+  if (!contact.family_user_id) return false;
+  return contact.family_active == null || Boolean(contact.family_active);
 }
 
 /** Kontakt zu einer ID aus Adresse oder Markup (dort ist sie ein String). */

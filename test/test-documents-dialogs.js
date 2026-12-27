@@ -9,7 +9,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withDocuments, documentRow, settle } from './documents-harness.js';
+import { withDocuments, documentRow, settle, typeInto } from './documents-harness.js';
 import { sheet, px, at, hasState, PHONE, DESKTOP } from './css-cascade.js';
 import { FakeElement } from './fake-dom.js';
 import { markupOf, mountedMarkup } from './lit-markup.js';
@@ -218,10 +218,7 @@ test('DMS: Suchen, keine Treffer und Fehler sind drei Zustaende, und der Fehler 
     assert.equal(results.getAttribute('aria-busy'), 'false');
     fail = true;
     const input = /** @type {any} */ (panel.querySelector('#dms-search'));
-    input.value = 'x';
-    input.dispatchEvent({ type: 'input', bubbles: true });
-    await new Promise((resolve) => { globalThis.setTimeout(resolve, 320); });
-    await settle(20);
+    await typeInto(input, 'x');
     const error = /** @type {FakeEl} */ (results.querySelector('.dms-results__error'));
     assert.ok(error, 'ein Fehler ist kein leeres Ergebnis');
     assert.equal(error.getAttribute('role'), 'alert');
@@ -831,7 +828,17 @@ test('Betrachter: geht Teilen nicht, nennt der Hinweis die Ursache, die zutrifft
     await withDocuments({ globals, ...(docs ? { documents: docs } : {}) }, async (page) => {
       const { panel } = await openViewer(page);
       assert.equal(panel.querySelector('[data-action="share"]'), null, `${name}: kein Knopf`);
-      assert.equal(panel.querySelector('.document-viewer__note')?.textContent, key, name);
+      // Ungefragt steht der Hinweis nicht da (#1511): breit im Titel, schmal hinter dem Aufklapper.
+      const note = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__note'));
+      assert.equal(note.textContent, key, name);
+      assert.equal(/** @type {FakeEl} */ (panel.querySelector('[data-viewer-download]')).getAttribute('title'), key, `${name}: Titel am Herunterladen`);
+      const css = sheet('documents.css');
+      const narrow = at(PHONE, { width: 390 });
+      const state = hasState();
+      assert.equal(css.value(note, 'display', { env: DESKTOP, state }), 'none', `${name}: breit keine Zeile`);
+      assert.equal(css.value(note, 'display', { env: narrow, state }), 'none', `${name}: schmal eingeklappt`);
+      /** @type {FakeEl} */ (panel.querySelector('.document-viewer__info-toggle')).click();
+      assert.equal(css.value(note, 'display', { env: narrow, state }), 'block', `${name}: schmal nach dem Tipp`);
     });
   }
   assert.deepEqual(insecure.fetched, [], 'ohne Teilen wird nichts vorab geholt');
@@ -906,17 +913,19 @@ test('Betrachter: das Mehr-Menue loest den Knopf der Leiste aus', async () => {
   });
 });
 
+/**
+ * Legt der gezeichneten Seite einen eigenen Vorschauspeicher unter (setDocumentThumbs,
+ * state.ts) und gibt den Rueckweg. Erst nach dem Zeichnen rufen: state.ts liest beim
+ * Laden den Speicher der Buehne.
+ * @param {{ peek: (doc: { id: number }) => string | undefined, load?: (doc: { id: number }) => Promise<string | null> }} store
+ */
+async function useThumbs(store) {
+  const { setDocumentThumbs } = await import('../public/pages/documents/state.ts');
+  return setDocumentThumbs(/** @type {any} */ ({ load: async () => null, ...store }));
+}
+
 test('Betrachter: das Poster der Kachel steht sofort da - beim Bild und auf der ersten PDF-Seite', async () => {
-  /** @type {any} */
-  let docState = null;
-  /** @param {string} url */
-  const thumbs = async (url) => {
-    // Erst nach dem Zeichnen laden: state.ts liest beim Laden den Speicher der Buehne.
-    docState ??= (await import('../public/pages/documents/state.ts')).docState;
-    const real = docState._thumbs;
-    docState._thumbs = { peek: () => url, get: async () => url, cancel() {} };
-    return () => { docState._thumbs = real; };
-  };
+  const thumbs = (/** @type {string} */ url) => useThumbs({ peek: () => url });
   const image = documentRow({ id: 1, mime_type: 'image/jpeg', original_name: 'a.jpg' });
   await withDocuments({ documents: [image] }, async (page) => {
     // Der Stub sitzt im Modulzustand: auch eine gescheiterte Pruefung gibt ihn zurueck.
@@ -1049,7 +1058,7 @@ test('Dokument-Dialog: gespeichert wird die eine Person und eine Erinnerung nur 
 });
 
 test('Dokument-Dialog: die Auswahl kommt aus den Mitgliedern, eine gespeicherte Person bleibt, im Solo-Haushalt verborgen', async () => {
-  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
+  const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
   const picker = peoplePicker();
   const stored = documentRow({ subject_user_id: 9, subject_name: 'Cem' });
   await withDocuments({ documents: [stored], hooks: picker.hooks }, async (page) => {
@@ -1184,9 +1193,7 @@ test('Betrachter: der Hinweis hat ein Lesemass, und ein hohes PDF laeuft nur nac
 test('Betrachter: die Buehne legt Poster, Bild und Ladezeichen uebereinander und raeumt nach dem Laden ab', async () => {
   const image = documentRow({ mime_type: 'image/jpeg', original_name: 'a.jpg' });
   await withDocuments({ documents: [image] }, async (page) => {
-    const { docState } = await import('../public/pages/documents/state.ts');
-    const real = /** @type {any} */ (docState)._thumbs;
-    /** @type {any} */ (docState)._thumbs = { peek: () => 'data:image/png;base64,AA', get: async () => null, cancel() {} };
+    const undo = await useThumbs({ peek: () => 'data:image/png;base64,AA' });
     try {
       const { panel } = await openViewer(page);
       const css = sheet('documents.css');
@@ -1206,7 +1213,7 @@ test('Betrachter: die Buehne legt Poster, Bild und Ladezeichen uebereinander und
       assert.notEqual(css.value(img, 'opacity', LIVE), '0');
       assert.equal(css.value(status, 'display', LIVE), 'none');
     } finally {
-      /** @type {any} */ (docState)._thumbs = real;
+      undo();
     }
   });
 });
@@ -1227,15 +1234,12 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
   const image = documentRow({ mime_type: 'image/jpeg', original_name: 'a.jpg' });
   const url = 'data:image/png;base64,ZZ';
   await withDocuments({ documents: [image], globals: { IntersectionObserver: SeenAtOnce, indexedDB: trap('indexedDB'), caches: trap('caches') } }, async (page) => {
-    const { docState } = await import('../public/pages/documents/state.ts');
     /** @type {Map<number, string>} */
     const memory = new Map();
-    const real = /** @type {any} */ (docState)._thumbs;
-    /** @type {any} */ (docState)._thumbs = {
-      peek: (/** @type {{ id: number }} */ d) => memory.get(d.id),
-      load: async (/** @type {{ id: number }} */ d) => { memory.set(d.id, url); return url; },
-      cancel() {},
-    };
+    const undo = await useThumbs({
+      peek: (d) => memory.get(d.id),
+      load: async (d) => { memory.set(d.id, url); return url; },
+    });
     try {
       await page.tap('.documents-view-toggle__btn[data-view="grid"]');
       await settle(20);
@@ -1245,7 +1249,7 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
       assert.equal(stored.some((v) => String(v).includes('data:image')), false, 'kein Bild im local- oder sessionStorage');
       assert.deepEqual(touched, [], 'weder IndexedDB noch Cache Storage');
     } finally {
-      /** @type {any} */ (docState)._thumbs = real;
+      undo();
     }
   });
 });
@@ -1258,8 +1262,8 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
 // lit-html. Diese Probe haelt jedes Paar gleich - gegen das echte Original,
 // nicht gegen den Stub des Testladers.
 test('die Faltungen: fold-markup zeichnet dasselbe wie advancedSection und hintFoldHtml', async () => {
-  const { advancedSection } = await import('../public/components/modal.js');
-  const { hintFoldHtml } = await import('../public/utils/hint-fold.js');
+  const { advancedSection } = await import('../public/components/modal/advanced-section.ts');
+  const { hintFoldHtml } = await import('../public/utils/hint-fold.ts');
   const { advancedSectionMarkup, hintFoldMarkup } = await import('../public/utils/fold-markup.ts');
   const { html } = await import('lit-html');
   const { parseHtml } = await import('./fake-dom.js');

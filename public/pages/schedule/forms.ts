@@ -7,7 +7,7 @@ import { scheduleMod, scheduleHooks } from './state.ts';
 import { scheduleErrorMessage } from './errors.ts';
 import { formData, formValue } from './form-values.ts';
 import { refreshStatistics } from './data.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export async function submitForm(event: Event) {
   event.preventDefault();

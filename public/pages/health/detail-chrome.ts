@@ -4,8 +4,8 @@
  */
 
 import { html } from 'lit-html';
-import { HEALTH_AREAS, HEALTH_OVERVIEW_ID, healthAreaRoute } from '/utils/health-tabs.js';
-import { hoistPlan, applyHoistPlan } from '/utils/health-hoist.js';
+import { HEALTH_AREAS, HEALTH_OVERVIEW_ID, healthAreaRoute } from '/utils/health-tabs.ts';
+import { hoistPlan, applyHoistPlan } from '/utils/health-hoist.ts';
 import { healthState } from './state.ts';
 import { isPhone } from './charts.ts';
 

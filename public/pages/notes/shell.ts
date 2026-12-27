@@ -7,11 +7,11 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { wireScrollFade } from '/utils/ux.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
-import { findPageFab } from '/utils/fab.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.ts';
+import { findPageFab } from '/utils/fab.ts';
 import { state } from './state.ts';
 import { readOnly, mayChange, noteById } from './common.ts';
 import { toggleCheck } from './checklist.ts';

@@ -1,6 +1,6 @@
 /**
  * Modul: Dialog-a11y im Browser (Familie, Foto-Dialoge)
- * Zweck: Was die a11y-Runden an "Familie" (admin-family.js) und an den
+ * Zweck: Was die a11y-Runden an "Familie" (admin-family.ts) und an den
  *        Foto-Dialogen gemessen haben, im gerenderten Dokument festhalten:
  *        gueltige Listen, benannte Datei-Inputs ausserhalb der Tab-Folge und
  *        ein Erstfokus auf dem ersten Feld, das man sieht.
@@ -163,7 +163,7 @@ const PHOTO_DIALOGS = [
   { name: 'Rezept anlegen', route: '/recipes', open: ['#fab-new-recipe'], file: '#recipe-image' },
   { name: 'Inventar anlegen', route: '/inventory', open: ['.page-fab'], file: '#inv-photo' },
   { name: 'Haushaltshilfe bearbeiten', route: '/housekeeping', open: ['[data-tab-id="staff"]', '[data-edit-worker]'], file: '#housekeeping-avatar-file' },
-  // Das Beleg-Feld (components/document-attach.js): "Hochladen" oeffnet den Input.
+  // Das Beleg-Feld (components/document-attach.ts): "Hochladen" oeffnet den Input.
   { name: 'Budget-Eintrag anlegen', route: '/budget', open: ['#fab-new-budget'], file: '[data-doc-attach-input]' },
 ];
 

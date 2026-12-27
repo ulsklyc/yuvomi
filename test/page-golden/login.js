@@ -1,6 +1,6 @@
 /**
  * Golden master page: the sign-in page (test/test-page-golden.js runs it)
- * Purpose: the states public/pages/login.js draws before the session, signed out
+ * Purpose: the states public/pages/login/index.ts draws before the session, signed out
  *          (role `anonymous`, R4 of the Phase 4 rest: the page moves to TypeScript and
  *          lit-html, every state here stays byte for byte).
  */
@@ -20,7 +20,7 @@ const oidc = (/** @type {Record<string, unknown>} */ body) => ['GET', '/api/v1/a
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/login.js',
+  module: '/pages/login/index.js',
   // The router loads the one sheet of the routes before the sign-in (AUTH_STYLE).
   style: '/styles/auth.css',
   // No module of its own: the router marks nothing read-only on /login.

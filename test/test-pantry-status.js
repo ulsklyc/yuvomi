@@ -14,7 +14,7 @@ const {
   EXPIRY_SOON_DAYS, PANTRY_FILTERS,
   pantryItemStatus, daysUntil, matchesPantryFilter, pantryFilterCounts,
   pantryStockStatus, pantryProductStock, hasPantryMinimum,
-} = await import('../public/utils/pantry-status.js');
+} = await import('../public/utils/pantry-status.ts');
 
 const {
   PANTRY_UNITS, DEFAULT_PANTRY_UNIT, MAX_PANTRY_QUANTITY,

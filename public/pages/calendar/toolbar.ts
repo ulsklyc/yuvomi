@@ -3,23 +3,23 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
-import { wireScrollFade } from '/utils/ux.js';
+import { openDetailView, leaveDetailTo } from '/components/detail-view/index.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { periodStepperHtml } from '/utils/period-stepper.js';
-import { swapRegion } from '/utils/content-swap.js';
-import { wireTablist } from '/utils/tablist.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { filterButtonHtml } from '/utils/filter-sheet.js';
-import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { dateText } from '/utils/date-format.js';
-import { moduleAccess } from '/permissions.js';
+import { periodStepperHtml } from '/utils/period-stepper.ts';
+import { swapRegion } from '/utils/content-swap.ts';
+import { wireTablist } from '/utils/tablist.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { filterButtonHtml } from '/utils/filter-sheet.ts';
+import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.ts';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { dateText } from '/utils/date-format.ts';
+import { moduleAccess } from '/permissions.ts';
 import { calState, state } from './state.ts';
 import type { CalendarScheduleWarning, CalendarView } from './state.ts';
-import { VIEWS, VIEW_LABELS } from './constants.ts';
-import { currentPeriodStep, periodArrowLabels, setSavedCalendarView } from './dates.ts';
+import { VIEW_LABELS } from './constants.ts';
+import { currentPeriodStep, offeredViews, periodArrowLabels, setSavedCalendarView } from './dates.ts';
 import { activeFilterCount, scheduleEnabled } from './filters-model.ts';
 import { scheduleOwnerName } from './overlays.ts';
 import { reloadForView } from './data.ts';
@@ -45,10 +45,10 @@ import { renderView, viewSwapDirection } from './views/dispatch.ts';
 export function periodNavHtml() {
   const keys = periodArrowKeys();
   const labels = periodArrowLabels(currentPeriodStep());
-  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
+  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.ts).
   return periodStepperHtml({
     // `data-collapse-fold`: eingeklappt (mobil) weichen die Pfeile ins
-    // Ansichtsmenue (R20 6c, calendar.css; die Stellvertreter baut utils/ux.js).
+    // Ansichtsmenue (R20 6c, calendar.css; die Stellvertreter baut utils/dock-fold.ts).
     prev: { id: 'cal-prev', label: labels.prev, title: true, keys: `${CAL_SHORTCUT_KEYS.prev} ${keys.prev}`, attrs: { 'data-collapse-fold': true } },
     // `page-toolbar__period-title`: die Titelrolle der Shell-Variante (#1797).
     value: { id: 'cal-label', className: 'cal-toolbar__label page-toolbar__period-title' },
@@ -68,14 +68,14 @@ export function periodNavHtml() {
  * Die Tasten folgen Google Kalender, der verbreitetsten Tastaturschule fuer
  * genau diese Handgriffe: t heute, k zurueck, j vor, m/w/d/a die Ansicht. Sie
  * stehen hier, weil die Knoepfe sie per `aria-keyshortcuts` ansagen; AUSGELOEST
- * werden sie im EINEN Tastatur-Dispatcher der Shell (router.js, SHORTCUTS mit
+ * werden sie im EINEN Tastatur-Dispatcher der Shell (shell/router/shortcuts.ts, SHORTCUTS mit
  * `route: '/calendar'`). Ein zweiter keydown-Listener hier saehe den Akkord
  * „g d" nicht und schaltete beim „d" auf den Tag, waehrend die Shell zum
  * Dashboard geht.
  */
 export const CAL_SHORTCUT_KEYS = {
   today: 't', prev: 'k', next: 'j',
-  views: { month: 'm', week: 'w', day: 'd', agenda: 'a' },
+  views: { month: 'm', week: 'w', blocks: 'b', people: 'p', day: 'd', agenda: 'a' },
 };
 
 /**
@@ -127,7 +127,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
     ${statusHtml}
     ${/* Der Aktions-Slot traegt "Kalender verwalten"
           und - am Zeigergeraet - den angedockten FAB (#fab-new-event,
-          dockFabIntoToolbar in router.js). renderToolbar() haengt den
+          dockFabIntoToolbar in shell/router/fab-dock.ts). renderToolbar() haengt den
           angedockten FAB beim Neubau des Kopfs wieder ein. */ ''}
     <div class="page-toolbar__actions">
       ${/* Verwalten ist ein Werkzeug, kein Datum: eigenes Zeichen (Kalender mit
@@ -144,7 +144,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
            Die Optik ist das Kanon-Segment (.segmented, panel.css) mit der
            gleitenden Kapsel (attachSegmentIndicator) - kein eigenes Well mehr. -->
       <div class="segmented cal-toolbar__views" role="tablist" aria-label="${t('calendar.viewSwitcher')}">
-        ${VIEWS.map((v) => `
+        ${offeredViews().map((v) => `
           <button class="segmented__item cal-toolbar__view-btn${v === state.view ? ' is-active' : ''}"
                   role="tab" id="cal-view-tab-${v}" data-tab-id="${v}"
                   aria-keyshortcuts="${CAL_SHORTCUT_KEYS.views[v]}"
@@ -170,7 +170,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
           className: 'cal-toolbar__search',
         } as Parameters<typeof renderPageSearch>[0])}
         ${/* DER GETEILTE FILTERKNOPF (R17 Z1, A1 P2-3): Zahl als Badge wie in
-              jedem Modul (utils/filter-sheet.js), der Name nennt sie. */ ''}
+              jedem Modul (utils/filter-sheet.ts), der Name nennt sie. */ ''}
         ${filterButtonHtml({
           id: 'cal-filters',
           count: filterCount,
@@ -199,10 +199,10 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
  *
  * `menuitemradio`, weil genau eine Ansicht gilt - die geteilte
  * Popover-Mechanik setzt den Fokus beim Oeffnen auf den gewaehlten Eintrag
- * (utils/popover-menu.js: Einfachauswahl). Der Haken hinten ist dieselbe
+ * (utils/popover-menu.ts: Einfachauswahl). Der Haken hinten ist dieselbe
  * Marke wie in jedem Werkzeugmenue.
  */
-const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', day: 'calendar-1', agenda: 'list' };
+const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', blocks: 'layout-grid', people: 'users', day: 'calendar-1', agenda: 'list' };
 
 /* DER KNOPF IST SO BREIT WIE SEIN LAENGSTES WORT (Critique R21, a3: der
  * Weiter-Pfeil sprang mobil 26px zwischen den Ansichten). Das Label davor
@@ -220,12 +220,12 @@ export function viewMenuHtml(current = state.view) {
                 data-view="${esc(current)}" aria-label="${esc(label)}" title="${esc(label)}">
           <span class="cal-toolbar__view-menu-words" aria-hidden="true">
             <span class="cal-toolbar__view-menu-label">${esc(VIEW_LABELS()[current] ?? '')}</span>
-            ${VIEWS.map((v) => `<span class="cal-toolbar__view-menu-sizer">${esc(VIEW_LABELS()[v] ?? '')}</span>`).join('')}
+            ${offeredViews().map((v) => `<span class="cal-toolbar__view-menu-sizer">${esc(VIEW_LABELS()[v] ?? '')}</span>`).join('')}
           </span>
           <i data-lucide="chevrons-up-down" class="icon-sm" aria-hidden="true"></i>
         </button>
         <div class="popover-menu" id="cal-views-menu-panel" popover role="menu">
-          ${VIEWS.map((v) => `
+          ${offeredViews().map((v) => `
           <button type="button" role="menuitemradio" aria-checked="${v === current}"
                   class="popover-menu__item" data-cal-view="${v}"
                   aria-keyshortcuts="${CAL_SHORTCUT_KEYS.views[v]}">
@@ -356,7 +356,7 @@ export function renderToolbar() {
   //
   // Es stand hier oben UND unten am Tablist-Block - beide Male auf
   // `.cal-toolbar__views`, beide Rueckgabewerte verworfen. Der Helfer ist
-  // nicht idempotent (utils/ux.js): jeder Aufruf haengt einen Scroll-Listener,
+  // nicht idempotent (utils/scroll-fade.ts): jeder Aufruf haengt einen Scroll-Listener,
   // einen ResizeObserver und einen MutationObserver mit `subtree: true` an.
   // `renderToolbar()` laeuft bei jedem Filterwechsel erneut, also wuchs die
   // Zahl der Beobachter mit der Benutzung. Der Aufruf gehoert an den Ort, an

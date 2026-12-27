@@ -3,13 +3,13 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
-import { mayWritePath } from '/utils/module-access.js';
+import { mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
+import { mayWritePath } from '/utils/module-access.ts';
 import type { Meal } from './types.ts';
 
 /**
  * Darf dieses Konto in den Essensplan schreiben? Regel 1 in
- * utils/module-access.js. Als Funktion, damit jedes Neuzeichnen neu fragt.
+ * utils/module-access.ts. Als Funktion, damit jedes Neuzeichnen neu fragt.
  *
  * WAS BEI `read` BLEIBT: die Woche mit Stepper und „Heute", jede Mahlzeit als
  * Karte mit Typ, Namen, Zutatenzahl, Serien-Zeichen und dem Sprung zum Rezept -

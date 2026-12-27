@@ -4,7 +4,7 @@ import { markupOf } from './lit-markup.js';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { WIDGET_IDS, DEFAULT_HIDDEN_WIDGETS, defaultWidgetSize } from '../public/utils/dashboard-widgets.js';
+import { WIDGET_IDS, DEFAULT_HIDDEN_WIDGETS, defaultWidgetSize } from '../public/utils/dashboard-widgets.ts';
 import { PERMISSION_WIDGETS } from '../server/authorize/index.ts';
 import { register } from 'node:module';
 import { elementOf, parseHtml, select, sheet as cssSheet, stylesheet } from './css-cascade.js';

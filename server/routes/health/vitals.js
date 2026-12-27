@@ -7,7 +7,9 @@ import express from 'express';
 import * as db from '../../db.js';
 import * as v from '../../api/formats.ts';
 import { defaultVisibilityFor, vitalScopeKey } from './visibility-defaults.js';
-import { vitalLimitError, refuseImpossibleVital, vitalUnitError, refuseVitalUnit } from './vital-limits.js';
+import {
+  vitalLimitError, refuseImpossibleVital, vitalUnitError, refuseVitalUnit, isVitalType, VITAL_TYPE_ERROR,
+} from './vital-limits.js';
 import {
   MAX_UNIT,
   viewerId, pathId, applyUpdate, badRequest,
@@ -19,48 +21,84 @@ import { MAX_TYPE } from '../../services/health-fields.js';
 
 const router = express.Router();
 
-// GET /vitals?user_id=&type=&from=&to=
+/**
+ * The vitals a viewer may read, newest first - the one read of this table's list.
+ *
+ * With `latest` the answer no longer grows with the history: it holds the
+ * `latest` newest readings of every type, plus the readings between `from` and
+ * `to` when one of them is given, and `unit_counts` over ALL readings of the
+ * filter (the page shows the unit used most). Every query carries the same
+ * visibility clause, so neither a row nor a count tells more than the list.
+ *
+ * @param {number} viewer
+ * @param {{ user_id?: any, type?: unknown, from?: unknown, to?: unknown, latest?: unknown }} query  as GET /vitals takes it
+ * @returns {{ data: any[], unit_counts?: any[] }}
+ */
+function listVitals(viewer, { user_id, type, from, to, latest }) {
+  const personId = user_id ? parseInt(user_id, 10) : null;
+  const clause = careAwareClause('v', viewer, personId);
+  let where = clause.sql;
+  const params = [...clause.params];
+  if (type) { where += ' AND v.type = ?'; params.push(String(type)); }
+
+  const rows = (/** @type {string} */ extra, /** @type {unknown[]} */ extraParams, tail = '') => db.get()
+    .prepare(`SELECT v.* FROM health_vitals v WHERE ${where}${extra} ORDER BY v.measured_at DESC, v.id DESC${tail}`)
+    .all(...params, ...extraParams);
+  let between = '';
+  const bounds = [];
+  if (from) { between += ' AND v.measured_at >= ?'; bounds.push(String(from)); }
+  if (to)   { between += ' AND v.measured_at <= ?'; bounds.push(String(to)); }
+  if (!latest) return { data: rows(between, bounds) };
+  const newest = Number(latest);
+
+  /** @type {any[]} */
+  const unitCounts = db.get()
+    .prepare(`SELECT v.type, v.unit, COUNT(*) AS count FROM health_vitals v WHERE ${where} GROUP BY v.type, v.unit`)
+    .all(...params);
+  /** @type {any[]} */
+  const found = between ? rows(between, bounds) : [];
+  for (const t of new Set(unitCounts.map((u) => u.type))) {
+    found.push(...rows(' AND v.type = ?', [t, newest], ' LIMIT ?'));
+  }
+  // One row can be both new and in the period; the order stays the list's.
+  const data = [...new Map(found.map((row) => [row.id, row])).values()].sort((a, b) => (
+    a.measured_at === b.measured_at ? b.id - a.id : (a.measured_at < b.measured_at ? 1 : -1)
+  ));
+  return { data, unit_counts: unitCounts };
+}
+
+// GET /vitals?user_id=&type=&from=&to=&latest=
 router.get('/vitals', validateRequest(), (req, res) => {
-  const viewer   = viewerId(req);
-  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
-  const clause   = careAwareClause('v', viewer, personId);
-  const params   = [...clause.params];
-  let sql = `SELECT v.* FROM health_vitals v WHERE ${clause.sql}`;
-
-  if (req.query.type) { sql += ' AND v.type = ?'; params.push(String(req.query.type)); }
-  if (req.query.from) { sql += ' AND v.measured_at >= ?'; params.push(String(req.query.from)); }
-  if (req.query.to)   { sql += ' AND v.measured_at <= ?'; params.push(String(req.query.to)); }
-
-  sql += ' ORDER BY v.measured_at DESC, v.id DESC';
-  res.json({ data: db.get().prepare(sql).all(...params) });
+  res.json(listVitals(viewerId(req), req.query));
 });
 
 // POST /vitals
 router.post('/vitals', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
   const b = req.body || {};
-  const type       = v.str(b.type, 'type', { max: MAX_TYPE });
   const unit       = v.str(b.unit, 'unit', { max: MAX_UNIT, required: false });
   const measuredAt = v.datetime(b.measured_at, 'measured_at', true, wallClockInput());
   const note       = v.str(b.note, 'note', { max: v.MAX_TEXT, required: false });
-  // Zahlen und Sichtbarkeit prueft das Schema vor der Route (#2810): eine
-  // Zahl oder null, `private`/`family` oder null.
+  // Messart, Zahlen und Sichtbarkeit prueft das Schema vor der Route (#2810,
+  // #2429): ein Typ der Liste, eine Zahl oder null, `private`/`family` oder null.
+  const type       = b.type;
   const valueNum   = b.value_num ?? null;
   const valueNum2  = b.value_num2 ?? null;
   const valueNum3  = b.value_num3 ?? null;
 
-  const errors = v.collectErrors([type, unit, measuredAt, note]);
+  const errors = v.collectErrors([unit, measuredAt, note]);
   if (errors.length) return badRequest(res, errors);
 
-  const accepted = vitalUnitError({ type: type.value, unit: unit.value });
+  const accepted = vitalUnitError({ type, unit: unit.value });
   if (accepted) return refuseVitalUnit(res, accepted);
 
   // Unmoegliches gar nicht erst speichern (Critique R19, vital-limits.js).
-  const impossible = vitalLimitError({
-    type: type.value, unit: unit.value,
+  const measurement = {
+    type, unit: unit.value,
     value_num: valueNum, value_num2: valueNum2, value_num3: valueNum3,
-  });
-  if (impossible) return refuseImpossibleVital(res, impossible);
+  };
+  const impossible = vitalLimitError(measurement);
+  if (impossible) return refuseImpossibleVital(res, impossible, measurement);
 
   // Optionales user_id: eine betreuende Person trägt für die betreute ein (#584).
   const owner = resolveOwner(req, viewer);
@@ -69,11 +107,11 @@ router.post('/vitals', validateRequest(), (req, res) => {
   const result = db.get().prepare(`
     INSERT INTO health_vitals (user_id, type, value_num, value_num2, value_num3, unit, measured_at, note, visibility)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(owner.ownerId, type.value, valueNum, valueNum2, valueNum3,
+  `).run(owner.ownerId, type, valueNum, valueNum2, valueNum3,
          unit.value, measuredAt.value, note.value,
          // Fehlt das Feld, gilt die Wahl des EIGENTUEMERS fuer diese Metrik
          // (#958) - nicht die der erfassenden Person: die Zeile gehoert ihm.
-         b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, vitalScopeKey(type.value)));
+         b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, vitalScopeKey(type)));
 
   const row = db.get().prepare('SELECT * FROM health_vitals WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json({ data: row });
@@ -106,12 +144,13 @@ router.patch('/vitals/:id', validateRequest(), (req, res) => {
   const errors = v.collectErrors(checks);
   if (errors.length) return badRequest(res, errors);
 
-  // Bestand bleibt bearbeitbar (#2375): die Einheit zaehlt nur, wenn dieser
-  // Aufruf sie oder den Typ aendert, die Grenzen nur, wenn er die Messung
+  // Bestand bleibt bearbeitbar (#2375): Typ (#2429) und Einheit zaehlen nur,
+  // wenn dieser Aufruf sie aendert, die Grenzen nur, wenn er die Messung
   // aendert. Eine Altzeile in "furlong" oder mit 9.000.000 g nimmt so weiter
   // eine Notiz an, auch wenn der Dialog alle Werte unveraendert mitschickt.
   const next = { ...existing, ...fields };
   const changed = (key) => next[key] !== existing[key];
+  if (changed('type') && !isVitalType(next.type)) return badRequest(res, [VITAL_TYPE_ERROR]);
   if (changed('unit') || changed('type')) {
     const accepted = vitalUnitError(next);
     if (accepted) return refuseVitalUnit(res, accepted);
@@ -121,7 +160,7 @@ router.patch('/vitals/:id', validateRequest(), (req, res) => {
   // Diastole, die einzeln ueber die Systole gehoben wird, ist derselbe Fehler.
   if (['type', 'unit', 'value_num', 'value_num2', 'value_num3'].some(changed)) {
     const impossible = vitalLimitError(next);
-    if (impossible) return refuseImpossibleVital(res, impossible);
+    if (impossible) return refuseImpossibleVital(res, impossible, next);
   }
 
   applyUpdate('health_vitals', id, fields);

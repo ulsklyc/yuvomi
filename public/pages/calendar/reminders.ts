@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t, parseTimeInput } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { parseRemindAtAsUtc, naiveUtc } from '/utils/reminder-offset.js';
+import { parseRemindAtAsUtc, naiveUtc } from '/utils/reminder-offset.ts';
 // EINE Schalterform, auch hier. Das Primitiv liegt unter `/settings/`, weil
 // dort sein Anlass lag (vier Schalterformen nebeneinander, Critique
 // 2026-07-27) - die Funktion selbst ist geteiltes UI-Vokabular und kein
@@ -15,7 +15,7 @@ import { parseRemindAtAsUtc, naiveUtc } from '/utils/reminder-offset.js';
 // in eine eigene Runde. Der Import benennt die Schuld, statt sie zu umgehen.
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { wallTimeToInstantMs } from '/shared/timezone.ts';
-import { dateTimeText } from '/utils/date-format.js';
+import { dateTimeText } from '/utils/date-format.ts';
 import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { readDateInput } from './dates.ts';
@@ -250,6 +250,20 @@ function reminderTimesFromOffsets(offsets: number[], anchorStart: string): strin
   const startMs = reminderStartMs(anchorStart);
   return offsets.map((offset) =>
     new Date(startMs - offset * 60000).toISOString().slice(0, 19));
+}
+
+/**
+ * Die Erinnerungen eines Termins, an den Beginn seiner Kopie gehaengt (#1632):
+ * derselbe Abstand zum Beginn, damit sie mit dem neuen Tag wandern. Eine
+ * Erinnerung NACH dem Beginn faellt weg - das Formular kann nur Vorlaeufe
+ * ausdruecken, und ihr Zeitpunkt gehoert dem Original.
+ */
+export function remindersForCopy(event: ReminderEvent, reminders: CalendarReminder[], copyStart: string): CalendarReminder[] {
+  const anchor = reminderAnchorStart(event);
+  if (!anchor) return [];
+  const anchorMs = reminderStartMs(anchor);
+  const leads = reminders.map((r) => reminderLeadMinutes(anchorMs, r.remind_at)).filter((lead) => lead >= 0);
+  return reminderTimesFromOffsets(leads, copyStart).map((remind_at) => ({ remind_at }));
 }
 
 /**

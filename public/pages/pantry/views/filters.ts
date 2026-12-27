@@ -5,11 +5,11 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { wireScrollFade } from '/utils/ux.js';
-import { locationLabel } from '/utils/pantry-locations.js';
-import { PANTRY_FILTERS, pantryFilterCounts } from '/utils/pantry-status.js';
-import { pantryMod, state, pendingDeletes } from '../state.ts';
-import { withIntent } from '../format.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
+import { locationLabel } from '/utils/pantry-locations.ts';
+import { PANTRY_FILTERS, pantryFilterCounts } from '/utils/pantry-status.ts';
+import { pantryMod, state, pendingProductDeletes } from '../state.ts';
+import { presentItems } from '../products.ts';
 import type { PantryItem } from '../types.ts';
 
 /**
@@ -40,7 +40,7 @@ export function renderFilters(): { wasReset: boolean } {
     wireScrollFade(bar);
   }
 
-  const shown = state.items.map(withIntent);
+  const shown = presentItems();
   const counts = filterCounts();
   const active = PANTRY_FILTERS.filter((key: string) => counts[key] > 0);
   const places = placeChips(shown);
@@ -56,7 +56,7 @@ export function renderFilters(): { wasReset: boolean } {
   const hadFocus = bar.contains(document.activeElement);
 
   bar.replaceChildren();
-  if (!ids.length || (!state.items.length && !state.products.length)) {
+  if (!ids.length || (!shown.length && !state.products.length)) {
     bar.hidden = true;
     return { wasReset };
   }
@@ -121,8 +121,13 @@ export function placeChips(items: PantryItem[]): Array<{ id: string; label: stri
 /**
  * The counts of the chips, as the rows show them: expired and soon per batch,
  * "Running low" per product, a product without batches included when it has a
- * minimum (#1448, step 3; #2118).
+ * minimum (#1448, step 3; #2118). A product in its undo window is left out like
+ * its row: its batches no longer count, so it would pass for empty (#3815).
  */
 export function filterCounts(): Record<string, number> {
-  return pantryFilterCounts(state.items.filter((i) => !pendingDeletes.has(i.id)).map(withIntent), state.todayKey, state.products);
+  return pantryFilterCounts(
+    presentItems(),
+    state.todayKey,
+    state.products.filter((p) => !pendingProductDeletes.has(p.id)),
+  );
 }

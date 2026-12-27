@@ -8,8 +8,8 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { renderMarkdownLight } from '/utils/html.ts';
 import { foreign, lazyImage } from '/utils/lit-draw.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { CHECKLIST_OPTS, mayChange, noteName } from '../common.ts';
 import { renderCategoryBadge } from './read.ts';
 import type { Note } from '../types.ts';
@@ -36,7 +36,7 @@ import type { Note } from '../types.ts';
 export function pinMarkup(note: Note) {
   if (mayChange(note)) {
     return html`<button class="note-card__pin" data-action="pin" data-id="${note.id}"
-              aria-label="${note.pinned ? t('notes.unpinAction') : t('notes.pinAction')}">
+              aria-label="${t(note.pinned ? 'notes.unpinNamed' : 'notes.pinNamed', { name: noteName(note) })}">
         <i data-lucide="pin" aria-hidden="true"></i>
       </button>`;
   }

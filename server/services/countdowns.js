@@ -81,7 +81,7 @@ const LAST_DAY = '9999-12-29';
  * Über Date.UTC, nicht über lokale Date-Objekte: die Differenz zweier lokaler
  * Mitternachten ist an einer Zeitumstellung 23 bzw. 25 Stunden lang und ergibt
  * geteilt durch 86400000 nicht 1. Dieselbe Rechnung wie in
- * services/birthdays.js und public/utils/countdown.js.
+ * services/birthdays.js und public/utils/countdown.ts.
  */
 export function daysBetween(fromKey, toKey) {
   const from = parseKey(fromKey);
@@ -440,6 +440,8 @@ function taskCountdowns(d, { todayKey, graceDays, reader }) {
     SELECT t.id, t.title, t.due_date, t.is_recurring, t.recurrence_from_completion
     FROM tasks t
     WHERE t.countdown = 1
+      -- A routine does not count down (#1713); its switch stays stored.
+      AND t.is_routine = 0
       AND t.status != 'done'
       AND t.archived_at IS NULL
       AND t.due_date IS NOT NULL

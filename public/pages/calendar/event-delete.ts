@@ -5,22 +5,22 @@
 
 import { api } from '/api.js';
 import { confirmModal, refocusAfterRender, renderKeepingFocus } from '/components/modal.js';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
-import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.js';
-import { refresh as refreshReminders } from '/reminders.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { scheduleCalendarDeleteWithUndo } from '/utils/calendar-delete.js';
+import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.ts';
+import { refresh as refreshReminders } from '/reminders.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { scheduleCalendarDeleteWithUndo } from '/utils/calendar-delete.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { mayChangeEvent } from './constants.ts';
 import { reloadCalendarRangeAfterDelete } from './data.ts';
 import { confirmLocalWholeSeriesDelete, deleteUnlessGone, hostedHere, notifyAwayChanged, occurrenceErrorMessage, recurringScopeChoice } from './series-scope.ts';
 import type { ApiErrorLike } from './series-scope.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** An event as the delete paths read it: a series occurrence carries its recurrence id, a birthday its kind. */
-type DeletableEvent = CalendarEvent & { recurrence_id?: string | null; birthday_event_kind?: string };
+type DeletableEvent = CalendarEvent & { recurrence_id?: string | null; birthday_event_kind?: string; external_calendar_id?: string | null };
 
 /** What a delete removes: the event, its series, and which occurrences (`scope`). */
 interface CalendarDeleteScope {
@@ -70,12 +70,13 @@ function deleteViewHooks(deleteScope: CalendarDeleteScope) {
   };
 }
 
-export async function deleteEvent(event: DeletableEvent) {
+/** `tapped`: the row the deletion started from, where it is not a row of `event` itself. */
+export async function deleteEvent(event: DeletableEvent, tapped: DeletableEvent = event) {
   const target = event?.series_id
     ? calendarOccurrenceDeleteTarget(event, 'series')
     : { method: 'delete', path: `/calendar/${event.id}` };
   const deleteScope: CalendarDeleteScope = {
-    eventId: event.id,
+    eventId: tapped.id,
     seriesId: event?.series_id ?? event.id,
     scope: 'all',
   };
@@ -177,6 +178,38 @@ function confirmExternalSeriesDelete(event: DeletableEvent) {
   } as Parameters<typeof confirmModal>[1]);
 }
 
+/**
+ * Ein geaendertes Vorkommen einer synchronisierten Serie ist hier ein eigener
+ * Termin ohne Regel (`<uid>::<Schluessel>`), beim Anbieter aber ein Teil des
+ * Serienobjekts: einzeln loeschen kann der Server es nicht. Ob das zutrifft und
+ * ob diese Person die Serie loeschen darf, weiss nur der Server; angeboten wird
+ * dann die ganze Serie, mit der Rueckfrage aus #880. Scheitert die Auskunft,
+ * geht die Loeschung hinaus, und der Server lehnt sie notfalls ab.
+ * @returns true, wenn der Fall hier erledigt ist
+ */
+async function deleteForeignOccurrence(event: DeletableEvent) {
+  if (!String(event.external_calendar_id ?? '').includes('::')) return false;
+  const host = calState._container;
+  const away = calState._away;
+  const stillHere = () => calState._container === host && calState._away === away
+    && (away !== null || Boolean(host?.isConnected));
+  let series: DeletableEvent | null = null;
+  try {
+    const { data } = await api.get(`/calendar/${event.id}`);
+    if (!data?.foreign_series_occurrence) return !stillHere();
+    if (data.foreign_series_id) series = (await api.get(`/calendar/${data.foreign_series_id}`)).data;
+  } catch {
+    return !stillHere();
+  }
+  if (!stillHere()) return true;
+  if (!series) {
+    showToast(t('calendar.errorForeignOccurrence'), 'danger');
+  } else if (await confirmExternalSeriesDelete(series)) {
+    await deleteEvent(series, event);
+  }
+  return true;
+}
+
 export async function requestDeleteEvent(event: DeletableEvent | null) {
   // Der Riegel vor jedem Loeschweg: die Fusszeile der Detailansicht ist der
   // sichtbare, die drei Serien-Varianten darunter (ganze Reihe, dieser und
@@ -187,6 +220,7 @@ export async function requestDeleteEvent(event: DeletableEvent | null) {
     return;
   }
   if (!isLocalRecurringSeries(event)) {
+    if (await deleteForeignOccurrence(event!)) return;
     await deleteEvent(event!);
     return;
   }

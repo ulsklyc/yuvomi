@@ -2,20 +2,20 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { renderRRuleFields } from '/rrule-ui.js';
+import { renderRRuleFields } from '/rrule-ui.ts';
 import { html, nothing } from 'lit-html';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { t, getLocale, formatDateInput, formatTimeInput } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { renderMarkdownToolbar } from '/utils/markdown-toolbar.js';
-import { renderUserMultiSelect } from '/components/user-multi-select.js';
-import { withChosenPeople } from '/utils/people-picker.js';
-import { renderDocumentAttachField } from '/components/document-attach.js';
-import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.js';
+import { renderMarkdownToolbar } from '/utils/markdown-toolbar.ts';
+import { renderUserMultiSelect } from '/components/user-multi-select.ts';
+import { withChosenPeople } from '/utils/people-picker.ts';
+import { renderDocumentAttachField } from '/components/document-attach.ts';
+import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.js';
+import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.ts';
 import { state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';
 import { catLabel } from '../common.ts';
@@ -23,6 +23,7 @@ import { syncTargetField } from './sync-target.ts';
 import { renderReminderSection } from './reminder.ts';
 import { renderDueClear } from './due-clear.ts';
 import { renderRotationSection } from './rotation.ts';
+import { quickAddHintText } from '/utils/quick-add/ui.ts';
 
 /**
  * Was hinter „Weitere Einstellungen" des Aufgabendialogs liegt, als Hinweis
@@ -48,7 +49,7 @@ export function taskAdvancedTopics({ privacy = true, recurrence = false, rotatio
     reminder ? t('reminders.sectionTitle') : null,
   ].filter(Boolean);
   try {
-    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics);
+    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics as string[]);
   } catch {
     return topics.join(', ');
   }
@@ -141,7 +142,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
    * nichts Gesetztes versteckt sein, und eine Serie in eine Zusammenfassung zu
    * kuerzen hiesse, ihre Regel zu verschweigen. Der Abschnitt selbst entfaellt
    * ohne Recht (`renderReminderSection` liefert dann nichts). */
-  const recurrenceHtml = renderRRuleFields('task', task?.recurrence_rule, {
+  // Creating from the routines tab starts as a daily routine (#1713).
+  const newRoutine = !task && state.viewMode === 'routines' && window.location.pathname === '/tasks';
+  const rule = newRoutine ? 'FREQ=DAILY' : task?.recurrence_rule;
+  const recurrenceHtml = renderRRuleFields('task', rule, {
     allowFromCompletion: true,
     fromCompletion: !!task?.recurrence_from_completion,
     // AUSDRUECKLICH FALSE, nicht weggelassen (#960). Eine Aufgabe ist eine
@@ -155,7 +159,15 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   // Rotation und Wiederholung sind ein Paar: derselbe Platz, dasselbe Ein- und
   // Ausklappen (renderRotationSection erklaert die Regel).
   const rotationSection = renderRotationSection(users, task);
-  const recurrenceTucked = !task?.recurrence_rule;
+  const recurrenceTucked = !rule;
+  // A subtask and a task kept in a CalDAV list cannot be routines.
+  const routineField = task?.parent_task_id || task?.external_source === 'caldav' ? nothing : html`
+      <div class="form-group" id="task-routine-row" ?hidden=${!rule}>
+        ${foreign(formSwitchRowHtml({
+          label: t('tasks.routineToggle'), checked: newRoutine || Boolean(task?.is_routine),
+          hint: t('tasks.routineHint'), hintId: 'task-routine-hint', attrs: { id: 'task-routine', name: 'routine' },
+        }))}
+      </div>`;
   const reminderTucked = !reminder && reminderSection !== nothing;
   const advancedHint = taskAdvancedTopics({
     countdown: !task?.countdown,
@@ -198,7 +210,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
 
   const advancedFields = advancedFieldsSection({
     task, pointsValue, prefillPoints, statusValue, visibility, locked,
-    countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, rotationSection, reminderTucked, reminderSection,
+    countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, routineField, rotationSection, reminderTucked, reminderSection,
   });
 
   return html`
@@ -218,6 +230,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
             ${t('common.required')}
           </div>
         </div>
+        ${isEdit ? nothing : html`
+          <p class="form-hint" id="task-quick-add-hint">${quickAddHintText('task')}</p>
+          <div class="quick-add-proposal" id="task-quick-add-proposal" role="status" aria-live="polite" hidden></div>
+        `}
       </div>
 
       ${/* FAELLIGKEIT UND UHRZEIT IN EINER ZEILE, AUCH AM TELEFON (R22 D17).
@@ -289,7 +305,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
 
       ${advancedSectionMarkup(advancedFields, { label: advancedLabel, hint: advancedHint })}
 
-      ${recurrenceTucked ? nothing : html`${foreign(recurrenceHtml)}${rotationSection}`}
+      ${recurrenceTucked ? nothing : html`${foreign(recurrenceHtml)}${routineField}${rotationSection}`}
 
       ${reminderTucked ? nothing : reminderSection}
 
@@ -312,10 +328,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
 /** Die Felder hinter dem Aufklapper "Mehr Details" (advancedSection in renderModalContent). */
 function advancedFieldsSection({
   task, pointsValue, prefillPoints, statusValue, visibility, locked,
-  countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, rotationSection, reminderTucked, reminderSection,
+  countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, routineField, rotationSection, reminderTucked, reminderSection,
 }: {
   task: Task | null; pointsValue: number | string; prefillPoints: number; statusValue: string; visibility: string; locked: boolean;
-  countdownTucked: boolean; countdownField: unknown; recurrenceTucked: boolean; recurrenceHtml: string; rotationSection: unknown;
+  countdownTucked: boolean; countdownField: unknown; recurrenceTucked: boolean; recurrenceHtml: string; routineField: unknown; rotationSection: unknown;
   reminderTucked: boolean; reminderSection: unknown;
 }) {
   return html`
@@ -403,11 +419,11 @@ ${syncTargetField(task)}
         }))}
       </div>
 
-      ${foreign(renderDocumentAttachField({
+      ${renderDocumentAttachField({
         attachments: (task?.documents ?? []).map((doc: any) => ({ document_id: doc.id, name: doc.name, mime_type: doc.mime_type })),
         label: t('tasks.documentsLabel'),
-      }))}
+      })}
 ${countdownTucked ? html`<div class="task-form__tucked">${countdownField}</div>` : nothing}
-${recurrenceTucked ? html`<div class="task-form__tucked">${foreign(recurrenceHtml)}${rotationSection}</div>` : nothing}
+${recurrenceTucked ? html`<div class="task-form__tucked">${foreign(recurrenceHtml)}${routineField}${rotationSection}</div>` : nothing}
 ${reminderTucked ? html`<div class="task-form__tucked">${reminderSection}</div>` : nothing}`;
 }

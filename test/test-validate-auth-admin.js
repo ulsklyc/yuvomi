@@ -10,8 +10,8 @@
  *          real router at its real prefix (test/auth-app.js) with the real
  *          session:
  *            - THE OWN CALLERS PASS: the bodies the settings pages send
- *              (public/settings/pages/admin-family.js: invitation, new member,
- *              member edit, the two-factor switch; admin-api.js: new API
+ *              (public/settings/pages/admin-family.ts: invitation, new member,
+ *              member edit, the two-factor switch; admin-api.ts: new API
  *              token). The old document refused the invitation of the page
  *              (`permission_preset` was missing);
  *            - REFUSED: garbage per field is a 400 with `reason: 'validation'`
@@ -217,7 +217,7 @@ test('POST /users/{id}/devices/sign-out: a browser session signs a member out; a
 
 test('POST /invites: the body of the invitation dialog passes, with both presets and empty optional fields', async () => {
   const admin = sessions.aadmin;
-  // admin-family.js: every field, empty text where the form field is empty, booleans from the checkboxes.
+  // admin-family.ts: every field, empty text where the form field is empty, booleans from the checkboxes.
   for (const preset of ['restricted', 'role']) {
     const res = await call('POST', '/invites', {
       session: admin,
@@ -304,7 +304,7 @@ test('PUT /2fa/require: the switch of the page turns it on and off; "1", "true",
 
 test('PUT /2fa/require: a body without `required` is a 400 and changes nothing (it used to switch the requirement off)', async () => {
   const admin = sessions.aadmin;
-  // admin-family.js sends { required: next } with next a boolean; both pass.
+  // admin-family.ts sends { required: next } with next a boolean; both pass.
   for (const required of [true, false, true]) {
     const res = await call('PUT', '/2fa/require', { session: admin, json: { required } });
     assert.deepEqual([res.status, res.body], [200, { data: { required } }]);
@@ -352,7 +352,7 @@ test('PUT /2fa/require: the document requires the body and its field `required`'
 
 test('POST /api-tokens: the bodies of the API page pass (expiry as ISO time or null, scopes only when limited)', async () => {
   const admin = sessions.aadmin;
-  // admin-api.js: { name, expires_at, subject_user_id: Number(select), scopes? }; expires_at from toISOString().
+  // admin-api.ts: { name, expires_at, subject_user_id: Number(select), scopes? }; expires_at from toISOString().
   const expiresAt = new Date(Date.now() + 90 * 86_400_000).toISOString();
   const full = await call('POST', '/api-tokens', { session: admin, json: { name: 'Home Assistant', expires_at: expiresAt, subject_user_id: ids.member } });
   assert.equal(full.status, 201, JSON.stringify(full.body));
@@ -424,7 +424,7 @@ test('DELETE /api-tokens/{id} and POST /api-tokens/{id}/remove: `1.0` no longer 
 
 test('POST /users: the body of the new-member dialog passes, empty contact fields as null', async () => {
   const admin = sessions.aadmin;
-  // admin-family.js openAddMemberModal: password (no SSO switch without OIDC), color of the picker, contact fields `|| null`.
+  // admin-family.ts openAddMemberModal: password (no SSO switch without OIDC), color of the picker, contact fields `|| null`.
   const res = await call('POST', '/users', {
     session: admin,
     json: {
@@ -505,7 +505,7 @@ test('POST /users: garbage per field is a 400 and creates nothing; `avatar_color
 test('PATCH /users/{id}: the bodies of the edit dialog pass (with and without password, yearless birthday, picture removed)', async () => {
   const admin = sessions.aadmin;
   const id = Number(db.prepare("SELECT id FROM users WHERE username = 'newmember'").get().id);
-  // admin-family.js openEditMemberModal: every field on every save; password only when typed; no SSO switch without OIDC.
+  // admin-family.ts openEditMemberModal: every field on every save; password only when typed; no SSO switch without OIDC.
   const edit = {
     username: 'newmember', display_name: 'New Member', avatar_color: '#0891b2', avatar_data: null, family_role: 'child',
     system_admin: false, phone: null, email: null, birth_date: null, birth_year_unknown: false,

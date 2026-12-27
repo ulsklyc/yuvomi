@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit-html';
 import { getNumberFormat, t } from '/i18n.js';
-import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
-import { initials } from '/utils/initials.js';
-import { shiftTypeLabel } from '/utils/shift-label.js';
+import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
+import { initials } from '/utils/initials.ts';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 import { lazyImage } from '../markup.ts';
@@ -112,7 +112,7 @@ export function renderScheduleWidget(schedule: ScheduleData | null | undefined, 
       ? shiftTypeLabel(type)
       : t('schedule.freeDay');
     const swatchColor = type ? type.color : 'var(--color-border)';
-    // Eigene Punkt-Klasse statt `.schedule-swatch` (schedule.css): router.js
+    // Eigene Punkt-Klasse statt `.schedule-swatch` (schedule.css): shell/router/page-style.ts
     // laedt pro Route nur das CSS des eigenen Moduls nach - auf `/` liegt
     // dashboard.css, schedule.css nie. Ein geteilter Klassenname waere eine
     // unsichtbare Abhaengigkeit zwischen zwei Stylesheets, die nie gemeinsam

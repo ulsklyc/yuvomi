@@ -55,7 +55,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 const dbmod = await import('../server/db.js');
 const { ownReminderIds, ownEventReminderMarks } = await import('../server/services/reminder-flags.js');
 const { __test: tasksPage } = await import('../public/pages/tasks/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const db = dbmod.get();
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -235,6 +235,16 @@ test('Aufgabenkarte und Kanban: keine Glocke an erledigten und abgelegten Aufgab
     assert.doesNotMatch(markupOf(tasksPage.renderKanbanCard(card)), ANY_BELL);
   }
   assert.match(markupOf(tasksPage.renderTaskCard(CARD({ has_reminder: true, status: 'in_progress' }))), BELL, 'in Arbeit ist nicht erledigt');
+});
+
+test('Aufgabenkarte und Kanban: eine wartende Routine steht nicht als ueberfaellig da (#1713)', () => {
+  clearPermissions();
+  const waiting = CARD({ is_routine: 1, is_recurring: 1, recurrence_rule: 'FREQ=MONTHLY', due_date: '2020-01-01' });
+  for (const render of [tasksPage.renderTaskCard, tasksPage.renderKanbanCard]) {
+    assert.doesNotMatch(markupOf(render(waiting)), /due-date--overdue/);
+    assert.match(markupOf(render(waiting)), /data-lucide="calendar-clock"/);
+    assert.match(markupOf(render({ ...waiting, is_routine: 0 })), /due-date--overdue/, 'eine gewoehnliche Aufgabe schon');
+  }
 });
 
 test('Aufgabenkarte und Kanban: keine Glocke ohne Zugang zu den Erinnerungen', () => {

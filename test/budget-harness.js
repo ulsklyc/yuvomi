@@ -26,7 +26,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Budget-Suiten; sie registrieren
  * test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 import { budgetMeta } from './budget-meta.js';
 
@@ -301,7 +301,7 @@ export async function renderBudget({
     },
     /**
      * Haengt die aufgeschobenen Eintraege eines Popover-Menues ein, wie es das Oeffnen tut
-     * (expandPopoverMenu in utils/popover-menu.js), und gibt das Panel zurueck.
+     * (expandPopoverMenu in utils/popover-menu.ts), und gibt das Panel zurueck.
      * @param {string} id die id des Panels
      */
     menu(id) {

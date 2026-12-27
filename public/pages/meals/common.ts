@@ -6,14 +6,14 @@
 import { t, formatDayMonth } from '/i18n.js';
 import { addLocalDays, startOfLocalWeekKey, todayKey } from '/shared/date.ts';
 import { zonedWeekday } from '/shared/timezone.ts';
-import { mealTypeList } from '/utils/meal-types.js';
+import { mealTypeList } from '/utils/meal-types.ts';
 import { state } from './state.ts';
 
 // --------------------------------------------------------
 // Konstanten
 // --------------------------------------------------------
 
-// Slots, Symbole und Namen kommen aus utils/meal-types.js - der Haushalt darf
+// Slots, Symbole und Namen kommen aus utils/meal-types.ts - der Haushalt darf
 // sie umbenennen (#1058), und ein zweiter Ort haette dabei den alten Namen
 // behalten.
 export const MEAL_TYPES = () => mealTypeList();

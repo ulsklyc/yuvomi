@@ -1,7 +1,7 @@
 /**
  * Tests: die Fehler der Dokumente (#1909)
  * Module: server/routes/documents/, server/routes/dms.js (link, push),
- *         public/pages/documents.js, public/utils/document-folder-delete.js
+ *         public/pages/documents.js, public/utils/document-folder-delete.ts
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
  * den des Servers. Sagt der Grund, dass es das Ziel der Handlung nicht mehr
@@ -59,7 +59,7 @@ const { createErrorHandler } = await import('../server/middleware/error-handler.
 const { stageDocumentUpload } = await import('../server/services/document-storage.js');
 const { default: dmsRouter, _setAdapterFactory } = await import('../server/routes/dms.js');
 const { __test: page } = await import('../public/pages/documents/index.ts');
-const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
 // Server
@@ -838,7 +838,7 @@ test('Seite: Ordner hochladen bis zur Ergebniszeile - Ordner und Datei, die am S
   // Gefahren wird der echte Ablauf (executeFolderUploadPlan) bis in die
   // Fehlerliste, die renderFolderUploadResult zeigt: nur wenn der gefangene
   // Fehler dort ankommt, kann die Zeile seinen Fall nennen (Review zu #1994).
-  const { executeFolderUploadPlan } = await import('../public/utils/folder-upload.js');
+  const { executeFolderUploadPlan } = await import('../public/utils/folder-upload.ts');
   const plan = {
     folders: [{ action: 'create', targetRef: 'new:House', parentRef: 'root', name: 'House', key: 'House' }],
     files: [{ action: 'upload', targetRef: 'root', relativePath: 'scan.exe', uploadName: 'scan', uploadOriginalName: 'scan.exe' }],
@@ -940,7 +940,7 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
 test('Seite: "gibt es nicht mehr", waehrend der Dialog unter "Aenderungen verwerfen?" geparkt liegt - er geht beim Zurueckholen zu', async () => {
   // Die Rueckfrage laeuft selbst durch openModal(): der Kontext von vor der
   // Anfrage ist dann nicht mehr "aktuell", obwohl der Dialog nicht ersetzt,
-  // sondern nur geparkt ist. Eine Pruefung per isModalContextCurrent() schloss
+  // sondern nur geparkt ist. Eine Pruefung am Signal des Kontexts schloss
   // deshalb nichts, und nach "Abbrechen" stand der Dialog mit einem Ziel offen,
   // das es nicht mehr gibt. closeModal({ context }) merkt ihn sich und schliesst
   // ihn, sobald er zurueck ist (am echten Modul gemessen in test-modal-dead-time.js);

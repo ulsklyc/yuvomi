@@ -6,19 +6,20 @@ import type { Contact } from '../types.ts';
 import type { MvKind, MvRow } from './form-parts.ts';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext, reportFieldErrors, beginModalOpen } from '/components/modal.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { closeDetailView } from '/components/detail-view.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { closeDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { wireBirthDateField } from '/utils/birth-date.js';
+import { wireBirthDateField } from '/utils/birth-date.ts';
+import { CONTACT_FIELD_MAX_LENGTH } from '/shared/contact-limits.ts';
 import { composeDisplayName, splitDisplayName } from '/shared/contact-name.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { html } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { state } from '../state.ts';
-import { FALLBACK_CATEGORY, byName, catByKey, catSortIndex, categoryIcon, dialogBody, emailsLockedFor, readOnly } from '../common.ts';
+import { FALLBACK_CATEGORY, byName, catByKey, catSortIndex, categoryIcon, dialogBody, emailsLockedFor, isMemberContact, readOnly } from '../common.ts';
 import { wirePhoneHints } from '../phones.ts';
 import { birthdayHref } from '../birthday-link.ts';
 import { renderCategoryFilters } from '../views/filters.ts';
@@ -164,7 +165,7 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
     })}
 
     <div class="modal-panel__footer contact-modal__footer">
-      ${isEdit && !contact!.family_user_id ? html`<button type="button" class="btn btn--danger-outline" id="cm-delete">
+      ${isEdit && !isMemberContact(contact!) ? html`<button type="button" class="btn btn--danger-outline" id="cm-delete">
         <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
       </button>` : html`<div></div>`}
       <div class="contact-modal__footer-actions">
@@ -178,7 +179,7 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
     content,
     wire(panel: HTMLElement) {
       // EIN RUECKWEG IM BEARBEITEN (R23 S11b, Critique G5 P3; Kanon R19 in
-      // detail-view.js): mit `data-action="close-modal"` erkennt die
+      // detail-view.ts): mit `data-action="close-modal"` erkennt die
       // Detailansicht das Abbrechen als den Weg zurueck in die Leseansicht und
       // nimmt ihr Kopf-"Zurueck" weg. Vorher standen mobil drei Ausgaenge da
       // (Zurueck, x, Abbrechen), und Abbrechen schloss das ganze Blatt. Der
@@ -312,7 +313,10 @@ async function saveContact(panel: HTMLElement, ctx: FormContext) {
   const phoneEntries = collectMv(panel, 'phone');
   const emailEntries = collectMv(panel, 'email');
   const phone    = phoneEntries[0]?.value || null;
-  const email    = emailEntries[0]?.value || null;
+  // Das Einzelfeld ist enger als die Liste: es nimmt die erste Adresse, die es
+  // fasst, und die ist auch der Haupteintrag - wie beim vCard-Import (#3804).
+  const mainEmail = emailEntries.find((r) => r.value.length <= CONTACT_FIELD_MAX_LENGTH);
+  const email    = mainEmail?.value ?? null;
   const address  = panel.querySelector<HTMLInputElement>('#cm-address')!.value.trim() || null;
   // Ohne Jahr kommen Monat und Tag mit dem Platzhalterjahr (#2095).
   const birth    = birthdayField ? birthdayField.read() : { date: null, yearUnknown: false, complete: true };
@@ -340,7 +344,7 @@ async function saveContact(panel: HTMLElement, ctx: FormContext) {
     // Replace-Set: das Formular hält alle Werte, Label-Pflicht des Servers
     // deckt 'other' als neutrales Default ab.
     body.phones = phoneEntries.map((r, i) => ({ label: r.label || 'other', value: r.value, isPrimary: i === 0 }));
-    body.emails = emailEntries.map((r, i) => ({ label: r.label || 'other', value: r.value, isPrimary: i === 0 }));
+    body.emails = emailEntries.map((r) => ({ label: r.label || 'other', value: r.value, isPrimary: r === (mainEmail ?? emailEntries[0]) }));
     // Gesperrte Adressen gehen gar nicht erst mit: der Server behaelt sie.
     if (emailsLocked) { delete body.email; delete body.emails; }
     if (structured) Object.assign(body, { firstName, lastName, ...keptParts });

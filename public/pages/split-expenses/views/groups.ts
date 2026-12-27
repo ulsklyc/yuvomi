@@ -7,12 +7,12 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { popoverMenuHtml } from '/utils/popover-menu.js';
-import { renderPageSearch } from '/utils/page-search.js';
-import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
+import { popoverMenuHtml } from '/utils/popover-menu.ts';
+import { renderPageSearch } from '/utils/page-search.ts';
+import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state, splitState, splitHooks } from '../state.ts';
 import { groupIcon, groupTypeLabel, isArchivedView, isSplitGuest, readOnly } from '../common.ts';
-import { loadGroupData, loadGroups } from '../data.ts';
+import { reloadGroups } from '../data.ts';
 import { isGroupSearchMiss } from './summary.ts';
 
 /**
@@ -79,9 +79,7 @@ export function renderGroups() {
     el.querySelector('[data-split-reset-search]')?.addEventListener('click', async () => {
       splitState._groupSearch?.clear();
       state.query = '';
-      await loadGroups();
-      await loadGroupData();
-      splitHooks.renderAll!();
+      await reloadGroups().finally(() => splitHooks.renderAll!());
       splitState._groupSearch?.input?.focus();
     });
     return;

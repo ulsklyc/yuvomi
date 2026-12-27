@@ -5,8 +5,9 @@
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
-import type { wirePageSearch } from '/utils/page-search.js';
-import type { wireTablist } from '/utils/tablist.js';
+import type { LinkedAttachment } from '/components/document-attach.ts';
+import type { wirePageSearch } from '/utils/page-search.ts';
+import type { wireTablist } from '/utils/tablist.ts';
 
 type SplitMethod = 'equal' | 'percentage' | 'exact' | 'shares';
 export type GroupStatus = 'active' | 'archived';
@@ -81,14 +82,14 @@ export interface ExpenseSplit {
 }
 
 /** A document attached to an expense. */
-interface ExpenseAttachment {
+interface ExpenseAttachment extends LinkedAttachment {
   id: number;
-  [key: string]: unknown;
 }
 
 /** An expense of a group (/groups/:id/expenses). */
 export interface SplitExpense {
   id: number;
+  group_id?: number;
   title: string;
   description?: string | null;
   amount: string;
@@ -100,6 +101,7 @@ export interface SplitExpense {
   split_method?: SplitMethod;
   splits?: ExpenseSplit[];
   budget_category?: string | null;
+  budget_subcategory?: string | null;
   attachments?: ExpenseAttachment[];
   converted_amount?: string | null;
   converted_currency?: string | null;
@@ -117,6 +119,8 @@ export interface SplitPrefill {
   currency?: string;
   date?: string | null;
   participantIds?: (number | string)[];
+  category?: string | null;
+  subcategory?: string | null;
 }
 
 /** The stored input of one person in a series. */
@@ -292,6 +296,8 @@ export interface SplitPageState {
   query: string;
   category: string;
   budgetCategories: BudgetCategory[];
+  /** Subcategories of the budget, per category key (#2592). */
+  budgetSubcategories: Record<string, Array<{ key: string, name: string }>>;
   groupStatus: GroupStatus;
   user: SplitUser | null;
 }

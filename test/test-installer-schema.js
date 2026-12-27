@@ -146,12 +146,18 @@ const INTENTIONALLY_NOT_IN_INSTALLER = {
     + 'interpoliert nicht und haelt den Host-Ordner in der Unit.',
   OIKOS_HTTP_BIND: 'Bindungsadresse für rootless Podman hinter Proxy. Ein falscher Wert macht die App unerreichbar, und der Default ist für jede vom Wizard erzeugte Installation richtig.',
   DMS_ALLOW_PRIVATE_NETWORK:
-    'Der einzige *_ALLOW_PRIVATE_NETWORK-Schalter mit Default true (#809): ein DMS ist per '
+    'Default true, anders als die SSRF-Opt-ins (#809): ein DMS ist per '
     + 'Definition selbst gehostet und steht meist im selben LAN oder Docker-Netz, ein Opt-in '
     + 'haette jede Bestandsanbindung beim Update gekappt. Damit ist der Default bereits der '
     + 'Wert, den der Wizard setzen wuerde. Wer ihn umdreht, HAERTET bewusst und fasst die .env '
     + 'ohnehin von Hand an. Eine Checkbox waere hier ausserdem invertiert beschriftet ("private '
     + 'Ziele SPERREN") und damit die einzige im Wizard, die man rueckwaerts liest.',
+  WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK:
+    'Default true wie DMS_ALLOW_PRIVATE_NETWORK, aus denselben Gruenden. Eine im Wizard '
+    + 'eingetragene WEBDAV_BACKUP_URL steht ausserdem in der .env und faellt nie unter die Sperre.',
+  IMMICH_ALLOW_PRIVATE_NETWORK:
+    'Default true wie DMS_ALLOW_PRIVATE_NETWORK, aus denselben Gruenden; Immich selbst wird in '
+    + 'der App verbunden.',
 
   // Der Wizard erzeugt die Schluessel selbst und schreibt sie in die .env. Die
   // _FILE-Varianten sind fuer Betreiber, die Secrets ausserhalb der .env halten.
@@ -218,6 +224,10 @@ const INTENTIONALLY_NOT_IN_INSTALLER = {
     + 'mit invalid_client beantwortet (#2144). Leer ist fuer jede neue Installation richtig, und '
     + 'der Wizard kennt den Anbieter nicht: ein Feld waere eine Frage, die niemand vor der ersten '
     + 'Anmeldung beantworten kann. Ein Schema-Eintrag ohne Feld verbietet der Guard weiter unten.',
+  OIDC_PREVIOUS_ISSUER:
+    'Nur fuer den Umzug eines schon eingerichteten Anbieters auf eine neue Adresse: nennt die alte, '
+    + 'bis alle Konten umgebunden sind, und kommt dann wieder weg. Eine neue Installation hat keine '
+    + 'alte Adresse. Ein Schema-Eintrag ohne Feld verbietet der Guard weiter unten.',
   DB_ENCRYPTION_AUTO_KEY:
     'Schaltet nur das Erzeugen eines Schluessels beim ersten Start ab (server/utils/auto-secrets.js). '
     + 'Der Wizard schreibt DB_ENCRYPTION_KEY immer selbst in die .env, dort erzeugt die App also nie '

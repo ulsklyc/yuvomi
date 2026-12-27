@@ -6,7 +6,7 @@
  *            (375) and the desktop (1280) lie the width steps of the page sheets, and a
  *            page without the state leaves them unseen;
  *          - every `navModule` names a page (test/page-golden-pages.js checkNavModules):
- *            public/permissions.js answers an unknown module with `write`, so a typo
+ *            public/permissions.ts answers an unknown module with `write`, so a typo
  *            draws the read-only states without `html[data-module-readonly]` (#3284);
  *          - the CI parts (`page-golden` in .github/workflows/ci.yml, its matrix
  *            `shard`) draw every page in exactly one part: a part missing from the
@@ -26,7 +26,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The registry itself, not SETTINGS_ROUTES of the harness: that module starts a browser
@@ -34,6 +34,8 @@ import { fileURLToPath } from 'node:url';
 import { SETTINGS_LEAVES } from '../public/settings/registry.ts';
 import { SETTINGS_MODULE } from './settings-golden.js';
 import { PAGES, PAGE_FILES, checkNavModules, parseShard, assignShards, pagesOfShard, drawsOf, MAX_DRAWS_PER_SHARD } from './page-golden-pages.js';
+import { readFileSync } from './read-source.js';
+import { SETTLE_QUIET_MS, waitSettled } from './page-golden.js';
 
 // The loader imports the page files by a computed path; test:db-isolation cannot
 // follow it and asks for DB_PATH, though no page file reaches server/db.js.
@@ -65,7 +67,7 @@ test('checkNavModules refuses a navModule that names no page', () => {
     name, spec: { module: `/pages/${name}.js`, style: `/styles/${name}.css`, navModule, states: {} },
   });
   assert.doesNotThrow(() => checkNavModules([page('budget', 'budget'), page('split-expenses', 'budget')]));
-  assert.doesNotThrow(() => checkNavModules([{ name: 'login', spec: { module: '/pages/login.js', style: '/styles/auth.css', navModule: null, states: {} } }]));
+  assert.doesNotThrow(() => checkNavModules([{ name: 'login', spec: { module: '/pages/login/index.js', style: '/styles/auth.css', navModule: null, states: {} } }]));
   assert.throws(() => checkNavModules([page('budget', 'budget'), page('split-expenses', 'buget')]),
     /split-expenses\.js: `navModule` 'buget' is no page/);
 });
@@ -210,4 +212,19 @@ test('no master names the address of the test server', () => {
     }
   }
   assert.deepEqual(found, [], 'a port of one run in a master: normalise it (test/page-golden.js) or stub the answer');
+});
+
+test('settled: the quiet window starts when the last request ended, not at the last DOM change before it (#3213)', async () => {
+  // A loading state stands for longer than the quiet window, two chained requests answer,
+  // and the page draws a little after the second answer.
+  const start = performance.now();
+  const at = () => performance.now() - start;
+  const first = 2 * SETTLE_QUIET_MS;
+  const second = first + SETTLE_QUIET_MS / 3;
+  const drawn = second + 2 * SETTLE_QUIET_MS / 3;
+  const page = /** @type {import('puppeteer').Page} */ (/** @type {unknown} */ ({
+    evaluate: async () => ({ quietFor: at() >= drawn ? at() - drawn : at(), transitions: 0, animations: [] }),
+  }));
+  await waitSettled(page, () => (at() < first || (at() > first + 50 && at() < second) ? ['GET /api/v1/health/activities'] : []));
+  assert.ok(at() >= drawn, `settled after ${Math.round(at())} ms, the page drew at ${drawn} ms`);
 });

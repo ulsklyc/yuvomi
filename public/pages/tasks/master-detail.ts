@@ -3,15 +3,15 @@
  */
 
 import { html } from 'lit-html';
-import { flushRowFill } from '/utils/row-fill.js';
+import { flushRowFill } from '/utils/row-fill.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.js';
-import { normalizeTagList } from '/utils/task-fields.js';
-import { showToast } from '/utils/toast-show.js';
-import { openTaskDetail } from '/components/task-detail.js';
+import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.ts';
+import { normalizeTagList } from '/utils/task-fields.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { openTaskDetail } from '/components/task-detail/index.ts';
 import { taskState, state } from './state.ts';
-import { readOnly } from './access.ts';
+import { actingAsDisplay, readOnly } from './access.ts';
 import { loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
 import { TASK_DETAIL_PARAM, mdRowIds, visibleMdIds, taskSig, moveSelectionOn, syncSplitHeight } from './pane-sync.ts';
 import { renderModalContent } from './dialogs/task-form.ts';
@@ -35,6 +35,7 @@ export function openTaskView(task: Task, reminder: object | object[] | null, con
     composeSubtask,
     reminder,
     users: state.users as any,
+    displayPeople: actingAsDisplay() ? state.displayPeople as any : null,
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,
@@ -63,14 +64,14 @@ export function openTaskView(task: Task, reminder: object | object[] | null, con
         wireTaskForm(panel, { task, container });
       },
       // Aus der Detailspalte: das regulaere Formular-Modal, mit Fusszeile,
-      // Verwerfen-Frage und Fokusfuehrung (detail-view.js, openInPane).
+      // Verwerfen-Frage und Fokusfuehrung (detail-view/column.ts, openInPane).
       standalone: pane ? () => openTaskModal({ task, users: state.users as any, reminder }, container) : undefined,
     },
   });
 }
 
 /**
- * Eine Aktion im Detail hat die Ansicht abgemeldet (detail-view.js ruft
+ * Eine Aktion im Detail hat die Ansicht abgemeldet (detail-view/column.ts ruft
  * `onClose` aus `close()`). Status und Ablage laden danach die Liste nach -
  * dort entscheidet syncPaneAfterRender. Das Loeschen blendet die Zeile sofort
  * aus und laedt erst nach dem Rueckgaengig-Fenster; die Auswahl rueckt deshalb
@@ -109,6 +110,18 @@ export async function openTaskSheet(id: number | string, container: HTMLElement,
   }
 }
 
+/** "Edit" in the row menu opens the form itself, not the read view before it (#3736). */
+export async function openTaskForm(id: number | string, container: HTMLElement) {
+  const signal = taskState.pageSignal;
+  try {
+    const [task, reminder] = await Promise.all([loadTaskForEdit(id), loadReminderForTask(id)]);
+    if (signal?.aborted) return;
+    openTaskModal({ task, users: state.users as any, reminder }, container);
+  } catch {
+    if (!signal?.aborted) showToast(t('tasks.loadError'), 'danger');
+  }
+}
+
 /**
  * Das Detail einer Aufgabe in die Spalte zeichnen.
  *
@@ -136,7 +149,7 @@ export async function renderTaskPane(id: number | string, body: HTMLElement, sig
     // Weg oder nicht (mehr) sichtbar: `false`, der Baustein faellt still in
     // den Leerzustand und nimmt `?open=` weg. Alles andere (Netz, 500) ist
     // voruebergehend: werfen - die Auswahl bleibt, und die Spalte zeigt den
-    // Fehler mit „Erneut versuchen" (Vertrag in utils/master-detail.js).
+    // Fehler mit „Erneut versuchen" (Vertrag in utils/master-detail.ts).
     if (err?.status === 404 || err?.status === 403) return false;
     throw err;
   }
@@ -161,7 +174,7 @@ export function mountTaskSplit(container: HTMLElement, signal?: AbortSignal | nu
   // Anfangsauswahl liegen, statt sie ohne Zeile zu beanspruchen.
   const initial = new URLSearchParams(location.search).get(TASK_DETAIL_PARAM);
   // Die verlinkte Zeile muss stehen, auch wenn sie im ersten Aufbau erst
-  // spaeter gekommen waere (utils/row-fill.js).
+  // spaeter gekommen waere (utils/row-fill.ts).
   if (initial) flushRowFill(container.querySelector('#task-list'));
   const sheetFor = initial && !root.querySelector(`[data-md-id="${CSS.escape(initial)}"]`) ? initial : null;
 
@@ -204,7 +217,7 @@ export function mountTaskSplit(container: HTMLElement, signal?: AbortSignal | nu
   // Ein Deep-Link weiter unten in der Liste: die gewaehlte Zeile ins Bild,
   // sonst steht rechts ein Detail, dessen Zeile niemand sieht.
   const chosen = taskState.taskMd.isSplit() && taskState.taskMd.selectedId() != null
-    ? root.querySelector(`[data-md-id="${CSS.escape(taskState.taskMd.selectedId())}"]`)
+    ? root.querySelector(`[data-md-id="${CSS.escape(taskState.taskMd.selectedId() as string)}"]`)
     : null;
   chosen?.scrollIntoView?.({ block: 'nearest' });
   // Mit dem Signal der Seite: verlaesst der Nutzer sie waehrend der Anfragen,

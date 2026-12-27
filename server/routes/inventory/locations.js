@@ -3,7 +3,7 @@
  * Zweck: Zwei-Ebenen-Hierarchie (Ort, Unterort), wiederverwendet ueber dieselbe
  *        yuvomi-category-manager-Komponente wie Budget-Kategorien/-Unterkategorien.
  *        Der Pfad-Abschnitt "/subcategories" ist in der Komponente fest verdrahtet
- *        (public/components/category-manager.js) - hier bewusst NICHT auf
+ *        (public/components/category-manager/index.ts) - hier bewusst NICHT auf
  *        "/sublocations" umbenannt, auch wenn das besser passen wuerde.
  *
  * Loeschsemantik wie Vorrats-Lagerorte, NICHT wie Budget-Kategorien: Loeschen ist
@@ -19,6 +19,7 @@ import express from 'express';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, MAX_SHORT } from '../../api/formats.ts';
+import { refuseTakingFromOthers } from './helpers.js';
 import { validateRequest } from '../../api/validate-request.ts';
 
 const router = express.Router();
@@ -103,11 +104,13 @@ router.put('/:id', validateRequest(), (req, res) => {
 
 // --------------------------------------------------------
 // DELETE /api/v1/inventory/locations/:id
-// Nie blockiert. Response: { ok: true, orphanedItems, orphanedChildren }
+// Gegenstaende anderer darin brauchen das Recht an ihnen (refuseTakingFromOthers).
+// Response: { ok: true, orphanedItems, orphanedChildren }
 // --------------------------------------------------------
 router.delete('/:id', validateRequest(), (req, res) => {
   const loc = db.get().prepare('SELECT * FROM inventory_locations WHERE id = ?').get(req.params.id);
   if (!loc) return res.status(404).json({ error: 'Location not found.', code: 404, reason: 'inventory_location_not_found' });
+  if (refuseTakingFromOthers(req, res, 'location_id', loc.id)) return;
 
   const orphanedItems = db.get().prepare('SELECT COUNT(*) AS c FROM inventory_items WHERE location_id = ?').get(loc.id).c;
   const orphanedChildren = db.get().prepare('SELECT COUNT(*) AS c FROM inventory_locations WHERE parent_id = ?').get(loc.id).c;
@@ -191,6 +194,7 @@ router.delete('/:parentId/subcategories/:id', validateRequest(), (req, res) => {
   const loc = db.get().prepare('SELECT * FROM inventory_locations WHERE id = ? AND parent_id = ?')
     .get(req.params.id, req.params.parentId);
   if (!loc) return res.status(404).json({ error: 'Location not found.', code: 404, reason: 'inventory_location_not_found' });
+  if (refuseTakingFromOthers(req, res, 'location_id', loc.id)) return;
 
   const orphanedItems = db.get().prepare('SELECT COUNT(*) AS c FROM inventory_items WHERE location_id = ?').get(loc.id).c;
   db.get().prepare('DELETE FROM inventory_locations WHERE id = ?').run(loc.id);

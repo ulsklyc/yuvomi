@@ -27,7 +27,7 @@ export const state: ContactsState = {
   _container: null,
   /** Das Suchfeld (wirePageSearch) - "Zuruecksetzen" im Leerzustand leert es. */
   _search: null,
-  // Liste + Detail (utils/master-detail.js). Ab der Schwelle steht der Kontakt
+  // Liste + Detail (utils/master-detail.ts). Ab der Schwelle steht der Kontakt
   // der ausgewaehlten Zeile rechts neben der Liste, wie in Apples Kontakten;
   // darunter oeffnet die Zeile ihre Leseansicht wie bisher. `null`, solange die
   // Seite nicht steht - jede Stelle fragt deshalb mit `state._md?.`.

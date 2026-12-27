@@ -34,7 +34,7 @@ const { resolvePermissions, buildSessionModuleAccess } = await import('../server
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
 const { __test: page } = await import('../public/pages/health/index.ts');
-const { currentSchedules, medicationCountsToday } = await import('../public/utils/health-meds.js');
+const { currentSchedules, medicationCountsToday } = await import('../public/utils/health-meds.ts');
 const tzClient = await import('/shared/timezone.ts');
 
 const ZONE = 'Europe/Berlin';

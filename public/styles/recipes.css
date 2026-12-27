@@ -23,7 +23,7 @@
 }
 
 /* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
- * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * kitchen-tabs.css und gewann dort per Spezifitaet; in `pages`
  * gewaenne `.recipes-page { height: 100% }` jede Spezifitaet, also steht die
  * Regel jetzt bei ihrer Seite (Phase 4, Rezepte PR 2c, wie Mahlzeiten PR 2). */
 .has-kitchen-tabs .recipes-page {
@@ -40,6 +40,11 @@
  * und bei 320px ein stiller 32px-Überlauf. Als Zeilenliste in der geteilten
  * 720er-Lesespalte teilt der Tab jetzt Fläche und Rhythmus mit Einkauf und
  * Vorrat, statt ein viertes Layout zu sein (Critique 2026-07-30). */
+.recipes-cookable-filters {
+  padding-inline: var(--page-inline-pad);
+  padding-block-start: var(--space-2);
+}
+
 .recipes-list {
   padding-inline: var(--page-inline-pad);
   padding-block-start: var(--space-4);
@@ -222,7 +227,7 @@
  * Zwei Züge, beide mit derselben Container-Query wie der Vorrats-Stepper - die
  * maßgebliche Breite ist die der Zeile, nicht die des Fensters:
  *   1. Die drei Sekundäraktionen wandern in das geteilte Überlaufmenü
- *      (utils/popover-menu.js), MIT Labels. 152px → 48px.
+ *      (utils/popover-menu.ts), MIT Labels. 152px → 48px.
  *   2. Die Zutatenzahl rückt unter den Namen, damit er die Zeile allein hat.
  *
  * Danach: Textspalte 202px statt 98px, Namensbreite 186px statt 8px.
@@ -319,10 +324,32 @@
   white-space: nowrap;
 }
 
-.list-row__meta + .recipe-row__planned::before {
+.list-row__meta + .recipe-row__planned::before,
+.list-row__meta + .recipe-row__stock::before,
+.recipe-row__stock + .recipe-row__planned::before {
   content: '·';
   margin-inline: var(--space-1) var(--space-1);
   color: var(--color-text-tertiary);
+}
+
+.recipe-row__stock {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recipe-row__stock--in_stock,
+.recipe-detail__cookability-part--in_stock,
+.recipe-detail__ingredient-stock--in_stock {
+  color: var(--color-success);
+}
+
+.recipe-row__stock--out_of_stock,
+.recipe-detail__cookability-part--out_of_stock,
+.recipe-detail__ingredient-stock--out_of_stock {
+  color: var(--color-danger);
 }
 
 /* AUCH AM TELEFON (Sammel-Ticket R22-F, F4.7). Unter 26rem Zeilenbreite fiel
@@ -354,7 +381,7 @@
  * traegt das Verhaeltnis, das Bild fuellt ihn per `object-fit: cover` - es wird
  * beschnitten, nie gestaucht (ein Hochformat-Foto verliert oben und unten,
  * statt breitgezogen zu werden). Ohne Bild gibt es den Rahmen nicht
- * (utils/recipe-thumb.js), also auch keinen grauen Block. Auf breiter Flaeche
+ * (utils/recipe-thumb.ts), also auch keinen grauen Block. Auf breiter Flaeche
  * begrenzt, damit das Bild die Zutaten nicht aus dem ersten Bildschirm schiebt. */
 .recipe-detail__hero {
   aspect-ratio: 3 / 2;
@@ -484,12 +511,45 @@ button.recipe-detail__ingredient-match:hover {
   color: var(--color-text-secondary);
 }
 
-/* (Hier stand `.recipe-detail__ingredient-match--unset` fuer das kursive „Nicht
- * zugeordnet" an jeder offenen Zutat. Das Wort steht nicht mehr an der Zeile -
- * recipes.js `pantryMatchEl` -, der Weg zu den offenen Zuordnungen ist EIN
- * Knopf unter der Liste.) */
+.recipe-detail__cookability {
+  margin: 0;
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-detail__ingredient-pantry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.recipe-detail__ingredient-stock {
+  font-size: var(--type-caption);
+  white-space: nowrap;
+}
+
 .recipe-detail__match-open {
   justify-self: start;
+}
+
+/* Die Zubereitung (#1751) ist Inhalt wie die Zutaten, deshalb Primaertext.
+ * Ein Schritt je Zeile: die Zeilen des Textes bleiben, und die Zeile bleibt
+ * auch in der breiten Spalte lesbar kurz. */
+.recipe-detail__preparation {
+  margin: 0;
+  max-width: 65ch;
+  font-size: var(--type-body);
+  line-height: var(--line-height-relaxed);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
 }
 
 .recipe-detail__notes {
@@ -509,9 +569,8 @@ button.recipe-detail__ingredient-match:hover {
   gap: var(--space-2);
 }
 
-/* Die Suchzeile (Audit A1-21) ist jetzt der kanonische Kopf in der Variante
- * .page-toolbar--in-group (layout.css); die frühere eigene .recipes-toolbar
- * entfällt samt Padding-Regeln, die der Kopf schon mitbringt. */
+/* Die Suchzeile ist der kanonische Kopf in der Variante .page-toolbar--in-group
+ * (Audit A1-21); das Polster bringt er mit. */
 
 /* .recipes-search traegt keine eigene Breite mehr (Re-Critique 2026-09-27,
  * D4): sie ist der Center-Slot, Breite und Stelle kommen aus page-search.css
@@ -519,7 +578,7 @@ button.recipe-detail__ingredient-match:hover {
 
 /* Herkunfts-Filter (Alle/Nativ/Mealie): Trigger im __actions-Slot des Kopfs
  * (nur sichtbar, wenn Mirror-Rezepte existieren, siehe renderSourceFilter()),
- * Panel über das geteilte .popover-menu (utils/popover-menu.js) - dieselbe
+ * Panel über das geteilte .popover-menu (utils/popover-menu.ts) - dieselbe
  * Behandlung wie „Lagerorte verwalten" im Vorrat, statt einer eigenen
  * Chip-Reihe, die auf schmalen Bildschirmen für drei Optionen eine ganze
  * Kopf-Zeile kostete (fast immer nur "Alle" aktiv). */
@@ -655,7 +714,7 @@ button.recipe-detail__ingredient-match:hover {
  * Liste + Detail (Breitenregel, Regime 2 - DESIGN.md)
  *
  * Ab der Schwelle steht das ausgewaehlte Rezept rechts in der Detailspalte
- * (utils/master-detail.js, Geometrie in layout.css `.split-view`). Die Zeile
+ * (utils/master-detail.ts, Geometrie in layout.css `.split-view`). Die Zeile
  * waehlt dort aus, statt aufzuklappen - also fallen Aufklapper und Chevron in
  * der Liste weg.
  *

@@ -3,16 +3,16 @@
  * Purpose: the single list of what the settings show and where. The sidebar and the root read the
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
- *          router.js, shell/, pages/settings/index.ts and the settings sheets.
- * Dependencies: ../shell/module-order.ts, ../permissions.js, ../utils/extension-i18n.js.
+ *          ../shell/router/, shell/, pages/settings/index.ts and the settings sheets.
+ * Dependencies: ../shell/module-order.ts, ../permissions.ts, ../utils/extension-i18n.ts.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';
 // Relative and not '/permissions.js': this file is also loaded by Node suites without the browser
 // loader (test:frontend-audit, test:settings-copy, test:typography), and there an absolute path
 // pointed at the file system root. In the browser both resolve to the same address, so there is
 // ONE permission store.
-import { canAccessNavModule } from '../permissions.js';
-import { moduleDisplayLabel, resolveExtensionLabel } from '../utils/extension-i18n.js';
+import { canAccessNavModule } from '../permissions.ts';
+import { moduleDisplayLabel, resolveExtensionLabel } from '../utils/extension-i18n.ts';
 
 export const SETTINGS_STORAGE_KEY = 'yuvomi:settings:path';
 export const LEGACY_SETTINGS_STORAGE_KEY = 'yuvomi:settings:tab';
@@ -36,7 +36,7 @@ type SettingsOption = string | {
 };
 
 /** What a sheet's module exports: `render()`, which shell.js calls with the host and the context. */
-interface SettingsRenderParams {
+export interface SettingsRenderParams {
   user?: SettingsUser | null;
   query?: URLSearchParams;
   section?: string;
@@ -74,6 +74,9 @@ export interface ExtensionModule {
   capabilities?: { permissionModule?: { labelKey?: string } | null } | null;
 }
 
+/** An enabled extension module with a settings entry (the filter in setExtensionSettingsModules). */
+type EnabledExtensionModule = ExtensionModule & { settings: NonNullable<ExtensionModule['settings']> };
+
 /** A sheet: a sidebar entry and a route. Extension sheets carry `extensionModule` and no i18n keys. */
 export interface SettingsLeaf {
   id: string;
@@ -83,6 +86,8 @@ export interface SettingsLeaf {
   labelKey?: string;
   descriptionKey?: string;
   ssoOnlyDescriptionKey?: string;
+  /** A key with another word people type for the sheet, as with the options. */
+  synonyms?: string;
   module?: string;
   moduleStatus?: boolean;
   placement?: 'end';
@@ -91,7 +96,17 @@ export interface SettingsLeaf {
 
 /** The signed-in user as the settings read it (GET /auth/me); other fields pass through. */
 export interface SettingsUser {
+  id?: number;
+  username?: string;
+  display_name?: string;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
   role?: string;
+  access_scope?: string;
+  email?: string | null;
+  phone?: string | null;
+  birth_date?: string | null;
+  birth_year_unknown?: boolean | number;
   sso_only?: boolean;
   [key: string]: unknown;
 }
@@ -165,7 +180,7 @@ let extensionSettingsSections: SettingsSection[] = [];
 /** Refresh settings sheets from the same enabled module list used by navigation. */
 export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModule | null> | null | undefined): void {
   const enabled = (Array.isArray(modules) ? modules : [])
-    .filter((module) => module?.enabled && module.status === 'enabled' && module.settings?.entry) as ExtensionModule[];
+    .filter((module) => module?.enabled && module.status === 'enabled' && module.settings?.entry) as EnabledExtensionModule[];
   extensionSettingsLeaves = enabled.map((module) => Object.freeze({
     id: `extension-${module.id}`,
     domainId: 'modules',
@@ -175,13 +190,13 @@ export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModu
     module: `third-party-${module.id}`,
     extensionModule: module,
   }));
-  extensionSettingsSections = enabled.flatMap((module) => module.settings!.sections.map((scope) => Object.freeze({
+  extensionSettingsSections = enabled.flatMap((module) => module.settings.sections.map((scope) => Object.freeze({
     id: `extension-${module.id}-${scope}`,
     sheetId: `extension-${module.id}`,
     scope,
     adminOnly: scope === 'household',
     // A third-party module under /api/v1/modules/assets/: resolved at runtime, not at build time.
-    loader: () => import(/* @vite-ignore */ module.settings!.entry),
+    loader: () => import(/* @vite-ignore */ module.settings.entry),
   })));
 }
 
@@ -256,7 +271,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.oidcLinkTitle', terms: ['SSO', 'OIDC'] },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-account.js'),
+    loader: () => import('/settings/pages/personal-account.ts'),
   },
   {
     id: 'personal-appearance',
@@ -276,7 +291,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.sectionModuleColors',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-appearance.js'),
+    loader: () => import('/settings/pages/personal-appearance.ts'),
   },
   {
     id: 'personal-device',
@@ -288,11 +303,11 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.pwaInstallTitle', terms: ['PWA'], synonyms: 'settingsSynonyms.install' },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-device.js'),
+    loader: () => import('/settings/pages/personal-device.ts'),
   },
   {
     // Device-local like the installation (R19): wall mode and screensaver stand in the sheet
-    // "Dieses Geraet" (this device), rendered by personal-appearance.js.
+    // "Dieses Geraet" (this device), rendered by personal-appearance.ts.
     id: 'device-display',
     sheetId: 'personal-device',
     scope: 'mine',
@@ -302,11 +317,12 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.wallModeLabel', synonyms: 'settingsSynonyms.wallMode' },
       'settings.nightHoursLabel',
       'settings.screensaverIdleLabel',
+      'settings.screensaverNightOnlyLabel',
       'settings.screensaverClockLabel',
       'settings.screensaverCoverLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-appearance.js'),
+    loader: () => import('/settings/pages/personal-appearance.ts'),
     props: { part: 'device' },
   },
   {
@@ -320,7 +336,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.notificationChannelsTitle', terms: ['ntfy', 'Gotify', 'Webhook'] },
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/notifications.js'),
+    loader: () => import('/settings/pages/notifications.ts'),
   },
   {
     id: 'personal-weather',
@@ -333,7 +349,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.weatherAutoLocateLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-weather.js'),
+    loader: () => import('/settings/pages/personal-weather.ts'),
   },
 
   // ── Household ──────────────────────────────────────────────────────────────
@@ -349,7 +365,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.twoFactorTitle', also: ['settings.twoFactorRequireLabel'], terms: ['2FA'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-family.js'),
+    loader: () => import('/settings/pages/admin-family.ts'),
   },
   {
     id: 'admin-permissions',
@@ -361,7 +377,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.permCapabilitiesHeading',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-permissions.js'),
+    loader: () => import('/settings/pages/admin-permissions.ts'),
   },
   {
     // Adding a wall tablet means permanently giving a device access to the household; every route of
@@ -376,7 +392,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.displayScreensaverLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-displays.js'),
+    loader: () => import('/settings/pages/admin-displays.ts'),
   },
   {
     id: 'admin-email',
@@ -388,7 +404,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'email.host', terms: ['SMTP'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-email.js'),
+    loader: () => import('/settings/pages/admin-email.ts'),
   },
   {
     id: 'admin-backup',
@@ -403,7 +419,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.backupWebdavEnabled',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-backup.js'),
+    loader: () => import('/settings/pages/admin-backup.ts'),
   },
   {
     id: 'admin-system',
@@ -417,7 +433,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.diagnosticsTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-system.js'),
+    loader: () => import('/settings/pages/admin-system.ts'),
   },
   {
     id: 'admin-api',
@@ -429,7 +445,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.apiTokensTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-api.js'),
+    loader: () => import('/settings/pages/admin-api.ts'),
   },
   {
     // Server-wide service connection whose credentials the browser never sees (#693).
@@ -442,7 +458,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.immichServerUrl',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-immich.js'),
+    loader: () => import('/settings/pages/admin-immich.ts'),
   },
   {
     // The household's default location for the weather - a household-wide source; its per-member
@@ -456,7 +472,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.weatherTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-weather.js'),
+    loader: () => import('/settings/pages/admin-weather.ts'),
   },
 
   // ── Modules: cross-cutting ─────────────────────────────────────────────────
@@ -472,7 +488,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.activeModulesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-active.js'),
+    loader: () => import('/settings/pages/modules-active.ts'),
   },
   {
     // Order and mobile slots are per user (cfgUserSet, no admin check in server/routes/preferences.js) -
@@ -487,7 +503,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.mobileNavigationTitle',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/modules-navigation.js'),
+    loader: () => import('/settings/pages/modules-navigation.ts'),
   },
   {
     // A module is code from the same origin that runs with the session of every member who opens it.
@@ -503,7 +519,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.installModuleZipTitle', terms: ['ZIP'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-install.js'),
+    loader: () => import('/settings/pages/modules-install.ts'),
   },
 
   // ── Modules: one sheet per module ──────────────────────────────────────────
@@ -518,7 +534,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.countdownGraceDaysTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-countdowns.js'),
+    loader: () => import('/settings/pages/modules-countdowns.ts'),
   },
   {
     // `calendar_default_reminders` and `calendar_default_assign_me` write per user via `cfgUserSet`
@@ -534,7 +550,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.calendarDefaultRemindersLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-calendar.js'),
+    loader: () => import('/settings/pages/personal-calendar.ts'),
   },
   {
     // The server is owner-based here: `GET /calendar/subscriptions` returns `shared = 1 OR
@@ -550,7 +566,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.calendarImport.title',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-calendar-subscriptions.js'),
+    loader: () => import('/settings/pages/personal-calendar-subscriptions.ts'),
   },
   {
     // Both feed tokens hang on the member's own users row; both routes deliberately carry no admin
@@ -568,7 +584,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.feedExportIncludeBirthdays',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'calendar' },
   },
   {
@@ -579,7 +595,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.birthdayFeedDescription',
     options: [{ key: 'settings.birthdayFeedTitle', terms: ['ICS', 'iCal', 'Home Assistant'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'birthdays' },
   },
   {
@@ -595,7 +611,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.holidaySchoolLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-calendar.js'),
+    loader: () => import('/settings/pages/modules-calendar.ts'),
   },
   {
     // CalDAV and Google/Apple hang on the household's credentials; their routes carry `requireAdmin`.
@@ -612,7 +628,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.sync.backfillTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-calendar.js'),
+    loader: () => import('/settings/pages/sync-calendar.ts'),
   },
   {
     // Lead time, overtime and weekly hours hang on the member's own users row
@@ -629,7 +645,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'schedule.weeklyHoursLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-schedule.js'),
+    loader: () => import('/settings/pages/personal-schedule.ts'),
   },
   {
     id: 'options-schedule',
@@ -641,7 +657,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.scheduleTemplatesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'schedule' },
   },
   {
@@ -658,7 +674,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.tasksDefaultTargetLabel',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-tasks.js'),
+    loader: () => import('/settings/pages/personal-tasks.ts'),
   },
   {
     id: 'options-tasks',
@@ -671,7 +687,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.tasksShowCreatorLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'tasks' },
   },
   {
@@ -685,7 +701,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.caldavSyncReminders',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-reminders.js'),
+    loader: () => import('/settings/pages/sync-reminders.ts'),
   },
   {
     id: 'modules-kitchen',
@@ -699,7 +715,21 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.recipeProvidersTitle', terms: ['Mealie', 'Tandoor'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-kitchen.js'),
+    loader: () => import('/settings/pages/modules-kitchen.ts'),
+  },
+  {
+    // Any member may change it, like the date format (server/settings/registry.ts, #3791).
+    id: 'options-contacts',
+    sheetId: 'module-contacts',
+    scope: 'household',
+    labelKey: 'settings.contactsFamilyNameFirstLabel',
+    descriptionKey: 'settings.contactsFamilyNameFirstHint',
+    options: [
+      'settings.contactsFamilyNameFirstLabel',
+    ],
+    adminOnly: false,
+    loader: () => import('/settings/pages/modules-options.ts'),
+    props: { part: 'contacts' },
   },
   {
     id: 'sync-contacts',
@@ -711,7 +741,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.cardavTitle', terms: ['CardDAV', 'Nextcloud'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-contacts.js'),
+    loader: () => import('/settings/pages/sync-contacts.ts'),
   },
   {
     id: 'options-budget',
@@ -721,9 +751,10 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.budgetModeHint',
     options: [
       'settings.budgetModePersonalLabel',
+      'settings.budgetMonthStartLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'budget' },
   },
   {
@@ -739,7 +770,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.documentStorageGoogleDriveTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/documents-storage.js'),
+    loader: () => import('/settings/pages/documents-storage.ts'),
   },
   {
     id: 'documents-dms',
@@ -751,7 +782,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.dmsTitle', terms: ['Paperless'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/documents-dms.js'),
+    loader: () => import('/settings/pages/documents-dms.ts'),
   },
   {
     id: 'documents-live-folders',
@@ -761,7 +792,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.liveFolders.description',
     options: ['settings.liveFolders.tags', 'settings.liveFolders.tokenMode', 'settings.liveFolders.displayFields'],
     adminOnly: false,
-    loader: () => import('/settings/pages/documents-live-folders.js'),
+    loader: () => import('/settings/pages/documents-live-folders.ts'),
   },
   {
     id: 'options-housekeeping',
@@ -773,7 +804,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.housekeepingPaymentTasksLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'housekeeping' },
   },
   {
@@ -790,7 +821,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.rewardsDefaultPointsLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-rewards.js'),
+    loader: () => import('/settings/pages/modules-rewards.ts'),
   },
   {
     // Whether I want to see the cycle is my decision (#760) - whether the household keeps it is in
@@ -810,7 +841,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthVisibilityTitle',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-health.js'),
+    loader: () => import('/settings/pages/personal-health.ts'),
   },
   {
     id: 'options-health',
@@ -822,7 +853,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthCycleEnableLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'health' },
   },
   {
@@ -836,7 +867,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthPreventionTypesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-health.js'),
+    loader: () => import('/settings/pages/modules-health.ts'),
   },
   // THE EXPORTS STAND IN THE SHEET OF THEIR MODULE (R14, A7 P2-3). Grandma Ingrid searches for the
   // shift-plan export in the sheet Schichtplan (shift plan), not under calendar. Each token hangs on
@@ -850,7 +881,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.scheduleFeedDescription',
     options: [{ key: 'settings.scheduleFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'schedule' },
   },
   {
@@ -861,7 +892,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.cycleFeedDescription',
     options: [{ key: 'settings.cycleFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'cycle' },
   },
   {
@@ -872,7 +903,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.inventoryFeedDescription',
     options: [{ key: 'settings.inventoryFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'inventory' },
   },
   {
@@ -883,14 +914,14 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.wasteFeedDescription',
     options: [{ key: 'settings.wasteFeedTitle', terms: ['ICS', 'iCal'] }],
     adminOnly: false,
-    loader: () => import('/settings/pages/personal-feeds.js'),
+    loader: () => import('/settings/pages/personal-feeds.ts'),
     props: { part: 'waste' },
   },
 ]);
 
 /**
  * THE SHEETS - what the sidebar and the root show and what the router knows as a route
- * (`SETTINGS_LEAVES.map(({ path }) => ...)`, router.js). A sheet has no rights of its own: it is
+ * (`SETTINGS_LEAVES.map(({ path }) => ...)`, shell/router/routes.ts). A sheet has no rights of its own: it is
  * visible as soon as one of its sections is. The sections stand in SETTINGS_SECTIONS (their order
  * there = their order in the sheet, "Fuer mich" before "Fuer den Haushalt").
  *
@@ -924,13 +955,13 @@ export const SETTINGS_LEAVES = freezeEntries<SettingsLeaf>([
   { id: 'module-calendar-sync', domainId: 'modules', path: '/settings/modules/calendar-sync', labelKey: 'settings.pageSyncCalendar', descriptionKey: 'settings.pageSyncCalendarDescription', icon: 'refresh-cw', module: 'calendar', moduleStatus: false },
   { id: 'module-tasks', domainId: 'modules', path: '/settings/modules/tasks', labelKey: 'nav.tasks', descriptionKey: 'settings.sheetTasksDescription', icon: 'check-square', module: 'tasks' },
   { id: 'module-rewards', domainId: 'modules', path: '/settings/modules/rewards', labelKey: 'nav.rewards', descriptionKey: 'settings.sheetRewardsDescription', icon: 'award', module: 'rewards' },
-  { id: 'module-schedule', domainId: 'modules', path: '/settings/modules/schedule', labelKey: 'nav.schedule', descriptionKey: 'settings.sheetScheduleDescription', icon: 'briefcase-business', module: 'schedule' },
+  { id: 'module-schedule', domainId: 'modules', path: '/settings/modules/schedule', labelKey: 'nav.schedule', descriptionKey: 'settings.sheetScheduleDescription', synonyms: 'search.scheduleTimetable', icon: 'briefcase-business', module: 'schedule' },
   { id: 'module-kitchen', domainId: 'modules', path: '/settings/modules/kitchen', labelKey: 'nav.kitchen', descriptionKey: 'settings.pageKitchenDescription', icon: 'utensils', module: 'kitchen' },
   { id: 'module-housekeeping', domainId: 'modules', path: '/settings/modules/housekeeping', labelKey: 'nav.housekeeping', descriptionKey: 'settings.sheetHousekeepingDescription', icon: 'paintbrush', module: 'housekeeping' },
   { id: 'module-waste', domainId: 'modules', path: '/settings/modules/waste', labelKey: 'nav.waste', descriptionKey: 'settings.sheetWasteDescription', icon: 'trash-2', module: 'waste' },
   { id: 'module-documents', domainId: 'modules', path: '/settings/modules/documents', labelKey: 'nav.documents', descriptionKey: 'settings.sheetDocumentsDescription', icon: 'folder-lock', module: 'documents' },
   { id: 'module-inventory', domainId: 'modules', path: '/settings/modules/inventory', labelKey: 'nav.inventory', descriptionKey: 'settings.sheetInventoryDescription', icon: 'package', module: 'inventory' },
-  { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.pageSyncContactsDescription', icon: 'book-user', module: 'contacts' },
+  { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.sheetContactsDescription', icon: 'book-user', module: 'contacts' },
   { id: 'module-health', domainId: 'modules', path: '/settings/modules/health', labelKey: 'nav.health', descriptionKey: 'settings.sheetHealthDescription', icon: 'heart-pulse', module: 'health' },
   { id: 'module-budget', domainId: 'modules', path: '/settings/modules/budget', labelKey: 'nav.budget', descriptionKey: 'settings.sheetBudgetDescription', icon: 'wallet', module: 'budget' },
   // `placement: 'end'` keeps the sheet behind the sorted module sheets (settingsSheetsForDomain):
@@ -1082,11 +1113,6 @@ export function currentSettingsPath(path: string): string {
   return MOVED_SETTINGS_PATHS[path]?.path ?? path;
 }
 
-/** The section that an old path points to (or null). */
-export function movedSettingsSection(path: string): string | null {
-  return MOVED_SETTINGS_PATHS[path]?.section ?? null;
-}
-
 /**
  * The full new address of an old path: sheet + `?section=`; the remaining parameters (OAuth result,
  * `?option=`) stay. A resolved sheet (`modules-options`) follows a passed option into the section
@@ -1136,7 +1162,7 @@ export function settingsSectionUrl(sheet: SettingsLeaf, sectionId: string): stri
 }
 
 /** From how many sections a sheet shows jump marks: MORE than three. */
-export const SHEET_JUMP_MIN_SECTIONS = 4;
+const SHEET_JUMP_MIN_SECTIONS = 4;
 
 /**
  * The jump marks of a sheet: per visible section its id, name and address.
@@ -1208,7 +1234,7 @@ export function readStoredSettingsDestination(user: SettingsUser | null | undefi
  * mobile, a5 P1). The mark sits in the history state, not in storage: it applies exactly to this entry
  * and survives a reload. The rest of the state (`path`, `scrollKey`) stays.
  */
-export const SETTINGS_OVERVIEW_MARK = 'settingsOverview';
+const SETTINGS_OVERVIEW_MARK = 'settingsOverview';
 
 export function settingsOverviewShown(state: Record<string, unknown> | null | undefined): boolean {
   return Boolean(state && typeof state === 'object' && state[SETTINGS_OVERVIEW_MARK] === true);
@@ -1238,7 +1264,7 @@ export function markSettingsOverviewEntry(
  * Comparison form of the search: lower case, diacritics removed, so that "wetter" also finds "Wetter"
  * and "prazdniny" also "prázdniny".
  */
-export function normalizeSettingsSearch(value: string | null | undefined): string {
+function normalizeSettingsSearch(value: string | null | undefined): string {
   return String(value ?? '')
     .toLowerCase()
     .normalize('NFD')
@@ -1273,7 +1299,7 @@ export function searchSettings(query: string | null | undefined, { user, transla
   const hit = (text: string) => normalizeSettingsSearch(text).includes(needle);
 
   const leaves = visible.filter((leaf) => hit(
-    `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)}`,
+    `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)} ${leaf.synonyms ? translate(leaf.synonyms) : ''}`,
   ));
   const leafIds = new Set(leaves.map((leaf) => leaf.id));
 

@@ -10,8 +10,8 @@
  *            „N Tage zu spaet" in der Pluralform der Sprache - ohne decay_days
  *            bleibt die Zeile, wie sie war.
  *
- * WIE GEMESSEN WIRD. Der Schalter wird an der Quelle gemessen (Payload-Feld,
- * Schalter-ID, Label-Schluessel), die Zeile wird GEZEICHNET: die Seitenspalte
+ * WIE GEMESSEN WIRD. Der Schalter steht in test:settings-module-sheets-browser,
+ * hier nur seine Auffindbarkeit; die Zeile wird GEZEICHNET: die Seitenspalte
  * der Praemien-Seite (`renderRecentLedger`, views/ledger.ts) baut sie aus
  * `state.recentLedger`, mit dem t() des Test-Loaders (`schluessel{werte}`);
  * jeden Satz darin setzt danach das echte t() aus den echten Locales ein -
@@ -32,19 +32,9 @@ const localeFile = (locale) => JSON.parse(readFileSync(new URL(`${locale}.json`,
 
 /* ------------------------------------------------------------------ Schalter */
 
-test('das Belohnungen-Blatt zeigt den Spaetabzug-Schalter und schreibt das richtige Feld', () => {
-  const page = read('public/settings/pages/modules-rewards.js');
-  // Der Schalter folgt dem Muster des Nachbarn: settingSwitchRowHtml mit ID und
-  // aria-describedby auf den Beschreibungstext.
-  assert.match(page, /settingSwitchRowHtml\(\{[^}]*label: t\('settings\.rewardsLateDecayLabel'\)/s,
-    'der Schalter nutzt Label und t() wie der Freigabe-Schalter daneben');
-  assert.match(page, /id: 'tasks-late-decay'/, 'der Schalter traegt seine ID');
-  // Opt-in: fehlende Einstellung haelt den Schalter aus (der Nachbar ist Standard an).
-  assert.match(page, /checked: preferences\.tasks_late_decay_enabled === true/,
-    'Standard aus: nur ein gespeichertes true schaltet ein');
-  // Speichern heisst: genau das eine Payload-Feld.
-  assert.match(page, /savePreferences\(\{ tasks_late_decay_enabled: lateDecayToggle\.checked \}\)/,
-    'der Schalter schreibt tasks_late_decay_enabled');
+// Der Schalter selbst (Standard aus, schreibt genau `tasks_late_decay_enabled`, faellt zurueck):
+// test:settings-module-sheets-browser, "the rewards switch tasks-late-decay ...".
+test('der Spaetabzug ist als Option seines Blatts auffindbar', () => {
   // Der Abschnitt fuehrt die Option als Sprungziel (tiefe Links, Suche).
   const registry = read('public/settings/registry.ts');
   assert.match(registry, /'settings\.rewardsLateDecayLabel'/,

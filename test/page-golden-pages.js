@@ -37,7 +37,8 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * @typedef {{ role: string, device?: 'desktop' | 'mobile' | 'tablet' | 'short', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[], rejects?: RegExp, params?: Record<string, unknown>, path?: string, offline?: boolean }} State
+ * @typedef {string | { select: string, value: string } | { fill: string, value: string }} Step a click on a selector, the choice of an option of a select, or text typed into a field
+ * @typedef {{ role: string, device?: 'desktop' | 'mobile' | 'tablet' | 'short', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: Step[], lucide?: boolean, rejects?: RegExp, params?: Record<string, unknown>, path?: string, offline?: boolean, shows?: string }} State
  * @typedef {{ module: string, style: string, navModule?: string | null, app?: boolean, params?: Record<string, unknown>, states: Record<string, State> }} PageSpec
  * `role`: a role of the visibility matrix seed, or `anonymous` (test/test-page-golden.js
  * ANONYMOUS) for the routes before the sign-in.
@@ -49,7 +50,9 @@ import { fileURLToPath } from 'node:url';
  * instead of rendering `module` into the harness document - the states the router draws
  * around a page (the `shell` page). `module` and `style` then name the router and the
  * sheet it loads for the route, for the reader; the app links its sheets itself.
+ * `lucide`: the harness document loads the icons (a part that opens only with them).
  * `offline`: the connection drops once the state stood, before its `actions`.
+ * `shows`: what the state is named after; without it on the page after the last step the state fails.
  * The statements a seed uses; `get` only on an INSERT ... RETURNING id.
  * @typedef {{ prepare: (sql: string) => { run: (...params: unknown[]) => unknown, get: (...params: unknown[]) => { id: number } } }} Database
  * @typedef {{ db: Database, ids: Record<string, number>, shift: (key: string, days: number) => string, dates: { today: string } }} SeedOptions
@@ -84,7 +87,7 @@ async function loadPages() {
 
 /**
  * Every `navModule` names a page with a file here. A typo would not fail on its own:
- * public/permissions.js answers an unknown module with `write` (fail-open, as the
+ * public/permissions.ts answers an unknown module with `write` (fail-open, as the
  * router), and the read-only states of that page would draw without
  * `html[data-module-readonly]`.
  * @param {Array<{ name: string, spec: PageSpec }>} pages

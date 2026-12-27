@@ -21,7 +21,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Vorrats-Suiten; sie registrieren
  * test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -115,7 +115,7 @@ export async function renderPantry({
   const undos = [];
   /** @type {FakeElement[]} */
   const collapsed = [];
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __apiStub: { get, post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE') },
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
@@ -178,12 +178,17 @@ export async function renderPantry({
       const row = at(selector);
       const target = at(from);
       const touch = (/** @type {string} */ type, /** @type {number} */ x) => row.dispatchEvent(/** @type {any} */ ({
-        type, target, bubbles: false, touches: [{ clientX: x, clientY: 300 }], preventDefault() {},
+        // Wie der Browser: beim Loslassen liegt der Finger nicht mehr in `touches`.
+        type, target, bubbles: false, touches: type === 'touchend' ? [] : [{ clientX: x, clientY: 300 }], preventDefault() {},
       }));
       touch('touchstart', 200);
       touch('touchmove', 200 + dx / 2);
       touch('touchmove', 200 + dx);
-      if (lift) touch('touchend', 200 + dx);
+      if (lift) {
+        touch('touchend', 200 + dx);
+        // Die Loeschseite laeuft erst aus (--duration-md, ohne Tokens 200ms) und ruft dann die Aktion.
+        await new Promise((resolve) => setTimeout(resolve, 260));
+      }
       await settle(20);
     },
     /** Zeichnet den letzten Dialog in ein Panel am Dokument und ruft `onSave(panel)` wie das Modal. */

@@ -54,12 +54,12 @@ const { default: contactsRouter } = await import('../server/routes/contacts.js')
 const { default: birthdaysRouter } = await import('../server/routes/birthdays.js');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
-const { setPermissions } = await import('../public/permissions.js');
+const { setPermissions } = await import('../public/permissions.ts');
 const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 const { __test: notes } = await import('../public/pages/notes/index.ts');
 const { __test: contacts } = await import('../public/pages/contacts/index.ts');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
 // Server

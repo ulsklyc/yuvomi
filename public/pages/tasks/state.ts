@@ -67,11 +67,11 @@ export const state: TaskPageState = {
   // Achse wirken sie ODER, zwischen den Achsen UND. Tags bleiben UND-verknüpft.
   filters:         defaultFilters(),
   groupMode:       'category',   // 'category' | 'due'
-  viewMode:        'list',       // 'list' | 'kanban' | 'history' (resolved at render time)
+  viewMode:        'list',       // 'list' | 'kanban' | 'history' | 'routines' (resolved at render time)
   // Der Verlauf (#791) hat einen eigenen Bestand, weil er etwas anderes zeigt
   // als `tasks`: nicht Aufgaben, sondern Vorgänge. Er wird geblättert statt
   // gefiltert - deshalb ein Cursor und kein Seitenindex.
-  history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null },
+  history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null, days: 30, stats: null, statsError: null },
   showFuture:      false,
   subtasksExpandedByDefault: false,
   showCreator:     false,
@@ -142,7 +142,7 @@ export const taskState: TaskModuleState = {
   // --------------------------------------------------------
   // Verknüpfte Dokumente (#503, #733)
   //
-  // Das Feld ist seit #733 die geteilte Komponente aus components/document-attach.js
+  // Das Feld ist seit #733 die geteilte Komponente aus components/document-attach.ts
   // - dieselbe, die Budget, Gemeinsame Ausgaben und Inventar benutzen. Vorher
   // führten die Aufgaben als einziges Modul eine eigene Auswahlliste, und die
   // konnte nur verknüpfen, was schon abgelegt war: eine Datei AN der Aufgabe
@@ -232,7 +232,7 @@ export const taskState: TaskModuleState = {
   composeSubtaskFor: null,
 
   // --------------------------------------------------------
-  // Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.js)
+  // Liste + Detail (Breitenregel, DESIGN.md; utils/master-detail.ts)
   //
   // Ab der Schwelle steht rechts neben der Liste das Detail der AUSGEWAEHLTEN
   // Aufgabe - wie in Erinnerungen auf dem Mac. In der Liste und im Verlauf
@@ -243,7 +243,7 @@ export const taskState: TaskModuleState = {
   // EINE Instanz des Bausteins (es gibt je Seite hoechstens eine).
   //
   // Die Adresse ist `?open=<id>` und nicht `?id=`: diesen Deep-Link gibt es seit
-  // der globalen Suche (router.js), und EIN Parameter fuer beide Regime heisst,
+  // der globalen Suche (shell/router/search-results.ts), und EIN Parameter fuer beide Regime heisst,
   // dass derselbe Link am Handy das Sheet oeffnet und am Desktop die Zeile waehlt.
   // --------------------------------------------------------
 

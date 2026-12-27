@@ -1,7 +1,7 @@
-import { durationToken, easingToken } from '/utils/ux.js';
-import { SWAP_FROM_OPACITY } from '/utils/content-swap.js';
-import { nearestPreset } from '/utils/dashboard-widgets.js';
-import { isExtensionWidget } from '/utils/extension-widgets.js';
+import { durationToken, easingToken } from '/utils/motion-tokens.ts';
+import { SWAP_FROM_OPACITY } from '/utils/content-swap.ts';
+import { nearestPreset } from '/utils/dashboard-widgets.ts';
+import { isExtensionWidget } from '/utils/extension-widgets.ts';
 import { renderWidgetSizeMenu } from './customize/controls.ts';
 import { renderSizeMiniGridCells } from './customize/options-data.ts';
 import { FOCUS_IDENTITY_ATTRS } from './customize/overview.ts';
@@ -225,7 +225,7 @@ export function restoreFocusAfterRebuild(container: Element, candidates: Array<s
  * aendert - eine, die mit dem Neuaufbau selbst entsteht, schweigt in der Regel.
  * Die Seite baut aber bei jeder Anpassen-Geste und bei jedem Timer-Wechsel neu.
  * Gesprochen wird deshalb ueber den Ansager der Shell (`#route-announcer`,
- * router.js): hoeflich, atomar, sr-only und fuer die ganze Sitzung da. Er meldet
+ * shell/router/app-shell.ts): hoeflich, atomar, sr-only und fuer die ganze Sitzung da. Er meldet
  * sonst Seitenwechsel - eine Zustandsaenderung dieser Seite ist dieselbe Sorte
  * Nachricht. Leeren und verzoegert setzen ist sein eigenes Muster: derselbe Text
  * zweimal hintereinander waere sonst keine Aenderung. */

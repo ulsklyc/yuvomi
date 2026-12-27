@@ -1,9 +1,7 @@
 /**
  * Modul: Inventar – Ruckrichtung Buchung -> Gegenstaende
  * Zweck: GET /inventory/entries/:entryId/items, fuer eine kuenftige
- *        Budget-Seiten-Integration (noch nicht verdrahtet - siehe
- *        docs/superpowers/specs/2026-08-09-inventory-stage3-entries-design.md
- *        §3). Eigenes Router-File, weil der Pfad unter einem anderen
+ *        Budget-Seiten-Integration (noch nicht verdrahtet). Eigenes Router-File, weil der Pfad unter einem anderen
  *        Top-Level-Segment liegt (/inventory/entries, nicht /inventory/items).
  */
 

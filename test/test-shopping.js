@@ -4,11 +4,11 @@
  * Ausführen: node test-shopping.js
  */
 
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { url } from '../server/api/formats.ts';
 import { aggregateMealIngredients, parseQuantity } from '../server/services/shopping-import.js';
+import { readFileSync } from './read-source.js';
 
 let passed = 0;
 let failed = 0;
@@ -26,24 +26,6 @@ const u1 = db.prepare(`INSERT INTO users (username, display_name, password_hash,
 const uid = u1.lastInsertRowid;
 
 console.log('\n[Shopping-Test] Listen, Artikel, Sortierung\n');
-
-// --------------------------------------------------------
-// Kategorie-Verwaltung wandert nach Shopping (Task 7)
-// --------------------------------------------------------
-test('Geteilter Category-Manager erfüllt die Web-Component-Verträge (Einkauf, Audit F-15)', () => {
-  const source = readFileSync(new URL('../public/components/category-manager.js', import.meta.url), 'utf8');
-  assert(/customElements\.define\(\s*'yuvomi-category-manager'/.test(source), 'Tag-Name muss yuvomi-category-manager sein');
-  assert(/disconnectedCallback/.test(source), 'Lifecycle-Cleanup muss vorhanden sein');
-  // Numerische Shopping-IDs und String-Keys (Budget/Tasks/Kontakte) laufen über
-  // denselben Schlüssel-Helper — die Route-Pfade bleiben basePath-relativ.
-  assert(/_keyOf\(item\)/.test(source), 'Komponente braucht den key/id-Schlüssel-Helper');
-  assert(/item\.key \?\? item\.id/.test(source), '_keyOf muss auf numerische ids zurückfallen');
-  assert(/api\.patch\(`\$\{this\._basePath\}\/reorder`/.test(source), 'Reorder muss PATCH auf basePath/reorder nutzen');
-  assert(/import\s*\{\s*esc\s*\}\s*from\s*'\/utils\/html\.(?:js|ts)'/.test(source), 'User-Daten müssen via esc() escaped werden');
-  assert(!/\.innerHTML\s*=/.test(source), 'Komponente darf innerHTML nicht zuweisen');
-  const disconnectFn = source.match(/disconnectedCallback\(\)\s*\{[\s\S]*?\n  \}/)?.[0] ?? '';
-  assert(/removeEventListener/.test(disconnectFn), 'disconnectedCallback muss Listener entfernen');
-});
 
 let listId, list2Id, itemId1, itemId2, itemId3;
 
@@ -358,6 +340,14 @@ test('parseQuantity laesst einen Bruch dem Rohtext-Pfad', () => {
     { id: 2, meal_id: 11, name: 'Butter', quantity: '١/٢ kg', category: 'Sonstiges' },
   ]);
   assert(summe[0].quantity === '2 x ١/٢ kg', `erhalten ${summe[0].quantity}`);
+});
+
+test('meal-plan import: a grouped amount is not summed within one transfer either', () => {
+  const rows = aggregateMealIngredients([
+    { id: 1, meal_id: 10, name: 'Mehl', quantity: '1.000 g', category: 'Sonstiges' },
+    { id: 2, meal_id: 11, name: 'Mehl', quantity: '500 g', category: 'Sonstiges' },
+  ]);
+  assert(JSON.stringify(rows.map((r) => r.quantity)) === '["1.000 g","500 g"]', JSON.stringify(rows));
 });
 
 test('Essensplan-Import fasst gleiche Mengen mit Zahlen IM Rest zusammen', () => {

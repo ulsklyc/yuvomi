@@ -9,8 +9,9 @@
  * `/calendar/upcoming` reichen die grosse Grenze herein und zeigten sie - nur
  * langsam, weil jeder Aufruf alle Vorkommen seit DTSTART durchlief.
  *
- * Jetzt springt die Expansion bei einer Regel ohne COUNT bis kurz vor das
- * Fenster (`resumeAtWindow`, derselbe Sprung wie fuer die Countdowns, #1998).
+ * Jetzt springt die Expansion bis kurz vor das Fenster (`resumeAtWindow`,
+ * derselbe Sprung wie fuer die Countdowns, #1998), mit COUNT samt dem Stand
+ * des Zaehlers (`resumeCountedSeries`).
  * Festgenagelt wird die AEQUIVALENZ: fuer jede Regelart liefert der Leser
  * dieselben Vorkommen wie eine Expansion ohne Sprung mit der grossen Grenze -
  * auch an den Raendern (mehrtaegige Termine, die vor dem Fenster beginnen,
@@ -115,4 +116,88 @@ test('ein beliebig weites Fenster bleibt je Serie bei der Standardgrenze', () =>
   });
   const rows = reader([daily], '1900-01-01', '2200-12-31');
   assert.ok(rows.length > 0 && rows.length <= 1000, `${rows.length} Vorkommen aus einem 300-Jahre-Fenster`);
+});
+
+// --------------------------------------------------------------------------
+// COUNT: the loop starts near the window here too, with the number of
+// occurrences before it computed (`resumeCountedSeries`).
+// --------------------------------------------------------------------------
+const { expandRecurringEvents, occurrenceSlotOf } = await import('../server/services/calendar-events.js');
+const { shiftDateKey } = await import('../server/utils/timezone.js');
+
+/** @param {any} row @param {string} from @param {string} to @param {any} options */
+const expandOne = (row, from, to, options) => expandRecurringEvents([row], from, to, null, options)
+  .map((/** @type {any} */ e) => [e.start_datetime, e.end_datetime, e.is_series_start, e.is_recurring_instance, occurrenceSlotOf(e)?.day]);
+
+test('a COUNT series gives the same occurrences with and without the jump', () => {
+  const rules = [];
+  for (const interval of [1, 2, 3, 5]) {
+    rules.push(`FREQ=DAILY;INTERVAL=${interval}`, `FREQ=WEEKLY;INTERVAL=${interval}`, `FREQ=MONTHLY;INTERVAL=${interval}`, `FREQ=YEARLY;INTERVAL=${interval}`);
+    for (const days of ['MO', 'MO,TU,WE,TH,FR', 'SU,WE', 'SA,SA,TU']) {
+      rules.push(`FREQ=WEEKLY;BYDAY=${days};INTERVAL=${interval}`, `FREQ=DAILY;BYDAY=${days};INTERVAL=${interval}`, `FREQ=MONTHLY;BYDAY=${days};INTERVAL=${interval}`);
+    }
+    for (const days of ['1MO', '2TU', '4FR', '-1SU']) rules.push(`FREQ=MONTHLY;BYDAY=${days};INTERVAL=${interval}`);
+    rules.push(`FREQ=MONTHLY;BYMONTHDAY=-1;INTERVAL=${interval}`, `FREQ=MONTHLY;BYMONTHDAY=-1;BYDAY=FR;INTERVAL=${interval}`);
+  }
+  const clocks = [
+    { all_day: 0, time: 'T23:30:00Z', tzid: null },
+    { all_day: 0, time: 'T03:30:00Z', tzid: 'America/New_York' },
+    { all_day: 0, time: 'T23:30:00Z', tzid: 'Asia/Tokyo' },
+    { all_day: 0, time: 'T10:00:00Z', tzid: 'No/Such_Zone' },
+    { all_day: 1, time: '', tzid: null, days: 9 },
+  ];
+  const firstDays = ['2019-01-31', '2020-02-29', '2022-08-01'];
+  const ends = [';COUNT=1', ';COUNT=7', ';COUNT=60', ';COUNT=400', ';COUNT=1500', ';COUNT=100000', ';COUNT=100000;UNTIL=20240310', ';COUNT=100000;UNTIL=20260304T120000Z', ';UNTIL=20240310'];
+  let compared = 0;
+  let filled = 0;
+  for (const [r, rule] of rules.entries()) {
+    for (const [s, start] of firstDays.entries()) {
+      // Every rule meets three of the ends per start day, all nine over the three days.
+      for (const e of [0, 3, 6].map((step) => (r + s + step) % ends.length)) {
+        const end = ends[e];
+        const clock = clocks[(r + s + e) % clocks.length];
+        const row = {
+          id: 1, tzid: clock.tzid, all_day: clock.all_day, recurrence_rule: rule + end,
+          start_datetime: start + clock.time,
+          end_datetime: clock.days ? shiftDateKey(start, clock.days) : null,
+        };
+        for (const [from, to] of [['2024-02-20', '2024-03-31'], ['2026-03-01', '2026-04-05']]) {
+          const options = { windowZone: e % 2 ? 'Europe/Berlin' : null, maxIterations: MAX_EXPANSION_ITERATIONS };
+          const want = expandOne(row, from, to, options);
+          const got = expandOne(row, from, to, { ...options, resumeAtWindow: true });
+          assert.deepEqual(got, want, `${JSON.stringify(row)} ${from} ${options.windowZone}`);
+          compared++;
+          if (want.length) filled++;
+          // The countdown reader names its day instead of a window and drops what began earlier.
+          const near = (/** @type {any} */ options) => expandOne(row, from, to, { maxIterations: MAX_EXPANSION_ITERATIONS, ...options })
+            .filter((/** @type {any} */ e) => e[4] >= from);
+          assert.deepEqual(
+            near({ resumeNear: from }),
+            near({}),
+            `near ${JSON.stringify(row)} ${from}`,
+          );
+        }
+      }
+    }
+  }
+  assert.ok(filled > compared / 4 && filled < compared, `${filled} of ${compared} windows had occurrences`);
+});
+
+test('the cost of reading a series does not depend on how long ago it began', () => {
+  const row = (/** @type {string} */ rule, start = '1760-01-01T10:00:00Z') => ({ id: 1, all_day: 0, tzid: null, start_datetime: start, end_datetime: null, recurrence_rule: rule });
+  const options = { resumeAtWindow: true, maxIterations: MAX_EXPANSION_ITERATIONS };
+  // Counted, not timed: every step of the loop asks the row for its rule.
+  const steps = (/** @type {any} */ series) => {
+    let asked = 0;
+    const spy = new Proxy(series, { get: (target, key) => { if (key === 'recurrence_rule') asked++; return target[key]; } });
+    expandRecurringEvents([spy], '2026-03-01', '2026-03-31', null, /** @type {any} */ (options));
+    return asked;
+  };
+  for (const rule of [
+    'FREQ=DAILY;COUNT=100000', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=100000', 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=100000',
+    'FREQ=MONTHLY;COUNT=100000', 'FREQ=MONTHLY;BYDAY=MO;COUNT=100000', 'FREQ=MONTHLY;BYDAY=2MO;COUNT=100000',
+    'FREQ=DAILY;COUNT=100000;UNTIL=20200101', 'FREQ=DAILY;UNTIL=20200101',
+  ]) {
+    assert.ok(steps(row(rule)) < 200, `${rule}: ${steps(row(rule))} questions to the rule`);
+  }
 });

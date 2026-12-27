@@ -10,7 +10,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, deleteUnlessGone, toast, readOnly, dialogBody } from '../common.ts';
 import type { RewardInput, RewardItem } from '../types.ts';

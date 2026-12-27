@@ -196,7 +196,7 @@ deletions cannot be learned at all. Tracked as #1002.
   is a fact about a *product*, and manufacturers change recipes and package sizes. Yuvomi
   would be asking a family to hand-maintain a product catalogue, and a half-filled table
   that looks like an answer is worse than no table. The price on a shopping item is the
-  part that fits, and that part is wanted.
+  part that fits, and that part has shipped (#1003).
 
   **What this does not decline, since #1293:** nutrition itself. A figure a household types
   about its own recipe - this pot serves four, one portion is roughly this much - is a
@@ -215,7 +215,7 @@ deletions cannot be learned at all. Tracked as #1002.
   Several targets do exist for Outlook (`outlook_event_links`, one row per event and account), and
   only because nothing ever comes back from Outlook. CalDAV reads back, and the return path
   recognises an event by its UID alone, without the calendar it came from
-  (`server/services/caldav-sync.js`, the lookup on `external_calendar_id`, the column that holds
+  (`server/services/caldav-sync/run.js`, the lookup on `external_calendar_id`, the column that holds
   the UID): three copies would fall onto one row, and whichever calendar was read last would win.
   Several targets would be a rebuild at the core of the sync, and every one of its conflict cases -
   moving an event, deleting it, editing it in two calendars at once - multiplies with the number of
@@ -270,6 +270,25 @@ deletions cannot be learned at all. Tracked as #1002.
   also updates differently, so one button would mean something different on each. Settings says
   when a newer version is out; the update itself stays outside the app, with the tools of the
   install route.
+- **A permanent link to Homebox** ([D#3694](https://github.com/ulsklyc/yuvomi/discussions/3694)) is *not here*, for the reason this section
+  opens with: every connection to another service has to be kept working for as long as it
+  exists. What works is a one-time transfer: a script with an API token limited to the inventory
+  reads the Homebox items and creates them in Yuvomi.
+- **A built-in connection to Bring!** ([D#2463](https://github.com/ulsklyc/yuvomi/discussions/2463), [D#3692](https://github.com/ulsklyc/yuvomi/discussions/3692)) is *not here*, for the
+  same reason, and it would rest on an unofficial API with stored credentials. The way that is open
+  is a small bridge with an API token limited to shopping, which reads the open items and passes
+  them on. Pushing them to a chosen address is open as #2502 and would make such a bridge simpler.
+- **Ready-drawn images for e-ink panels** ([#2888](https://github.com/ulsklyc/yuvomi/issues/2888)) are *not here*. Rendering them would
+  bring an image library, font shaping for every language and a layout per panel size and card into
+  the server, all of it to be maintained for hardware nobody here can test. A small service next
+  to Yuvomi can read `/api/v1` with a token limited to the areas it needs and serve the PNG with an
+  ETag, so the panel still makes one plain GET.
+- **A legacy build or a lite wall page for old tablets** ([D#3186](https://github.com/ulsklyc/yuvomi/discussions/3186)), such as an iPad that
+  stops at iOS 12, is *not here*. Either one would bring back a second set of code for old
+  browsers, which was removed on purpose, and every change to the wall would have to be made and
+  checked twice. A small service that reads the overview through the API and serves plain HTML
+  works today, on an account without private entries, because a token sees what its account sees; a
+  guide with an example is open as #3796.
 
 ---
 
@@ -281,11 +300,10 @@ that way has cost more than one request a proper answer. What is true splits in 
 - **In the browser: nothing arrives at runtime, and this half is absolute.** Not because
   third-party code is bad, but because a household's browser should load only what its own
   server ships. Since November 2026 the app is built (Vite), and a frontend dependency enters
-  as an npm package with an exact version that the build bundles, listed in the generated
+  as an npm package with an exact version that the build bundles or copies, listed in the generated
   third-party notices; a load from a CDN or any other host at runtime stays excluded
   permanently. Every new browser dependency needs an issue first, because it ends up in every
-  household's browser (the five guarantees in CONTRIBUTING.md, "Hard Constraints"). The hand
-  copies under `public/vendor/` remain until the roadmap moves them.
+  household's browser (the five guarantees in CONTRIBUTING.md, "Hard Constraints").
 - **On the server: small, deliberate, and emphatically not zero.** See `package.json` for
   the current list - it is all infrastructure, and it is chosen rather than accumulated.
 
@@ -294,7 +312,7 @@ well-audited dependencies with a clear purpose"*. That is accurate, and it is al
 the backend does. Writing every specialist domain in-house would make Yuvomi the maintainer
 of leap-month rules, per-country phone formats and PDF rendering, which is worse than
 depending on the people who do that for a living. `libphonenumber` is exactly that trade,
-already made, and vendored on both sides.
+already made: one pinned npm package for the browser and the server.
 
 So a proposal does not have to argue that a dependency is permitted. It has to answer four
 questions:
@@ -302,8 +320,8 @@ questions:
 1. **Would writing it ourselves make Yuvomi the maintainer of a specialist domain?** If
    yes, a vendored library is usually the cheaper long-term answer, not the more expensive
    one.
-2. **Does it run in the browser?** Then it is hand-copied into `public/vendor/` with its
-   license and update steps, or it does not happen.
+2. **Does it run in the browser?** Then it is an npm package with an exact version, bundled by
+   the build and announced in an issue first, or it does not happen.
 3. **Does it need the network at runtime?** Then it is the CDN rule wearing a different
    coat, whoever is hosting the endpoint. "Just fetch today's value once a day" is the
    usual shape this takes, and it is a no for the same reason as the rest.
@@ -378,10 +396,45 @@ argument.
   releases a week a date written down is wrong the next morning, and a plan with dates would
   claim that somebody is planning. *Opens with:* a second maintainer, which is the same
   condition as the first two points, because a date is a promise about somebody's time.
-- **No fuzzing.** Input reaches the server as JSON through Express validators, and the two
+- **No fuzzing.** Input reaches the server as JSON through a schema check on every route
+  (`validateRequest()`), and the two
   parsers for formats written by other machines - ICS and vCard - have their own test suites
   with the malformed cases that were reported. A fuzzing harness earns its place when a parser
   is fed files from arbitrary sources; today those two are fed by calendar and contact servers
   the household chose. *Opens with:* a third parser for a foreign format. The CSV bank import
   tracked as #1000 is the likely first candidate, and that is where a fuzzing setup would be
   added.
+
+---
+
+## 5. Inside the app
+
+These requests need no outside service. They are about Yuvomi's own pages and data, and the answer
+to each is *not this way*: the thread gave the reason or the route named here.
+
+- **A separate kiosk mode** with rotating panels ([#2887](https://github.com/ulsklyc/yuvomi/issues/2887)). A wall is open to everyone in
+  the room, so budget figures, health curves and lab values do not belong there, and a second
+  surface next to wall mode would have to be kept in step with it for the same screen. What exists
+  is a paired wall tablet with wall mode; an arrangement of its own per paired display is open as
+  #1833.
+- **A second main navigation** with five sections, as the default or as an option
+  ([D#3695](https://github.com/ulsklyc/yuvomi/discussions/3695)). Every page, guide and test would have to serve both. "Mobile navigation"
+  under Settings → Modules → Navigation takes three destinations of each person's choice between
+  Overview and More.
+- **Overview tiles dragged to any size** ([D#966](https://github.com/ulsklyc/yuvomi/discussions/966)). The sizes stay a fixed set: Small, Wide,
+  Tall and Square. Since v2.82.0 a tile is as tall as what it shows, with the chosen size as the
+  upper limit, and a height dragged by hand would work against that. Tiles can be moved by dragging
+  the grip in "Customize". The rule is entry 24 in [DECISIONS.md](DECISIONS.md).
+- **A free-text unit in the pantry** ([#3276](https://github.com/ulsklyc/yuvomi/issues/3276)). It cannot be converted, it splits one
+  product into several because a product is its name plus its unit, and it has no singular and
+  plural in the other languages. The fixed list can still grow: tube, roll, box and portion came in
+  that way (#2607), and a counting unit that is missing in practice is worth an issue that names it.
+- **HTML, SVG, audio and video files in Documents** ([D#3080](https://github.com/ulsklyc/yuvomi/discussions/3080)). HTML and SVG can carry
+  scripts; an upload is held in memory as a whole, and media files would fill every backup. ODT, ODS
+  and ODP can go in and are open as #3797. ZIP archives are not decided.
+- **An endpoint that sends a notification with free text** ([D#3461](https://github.com/ulsklyc/yuvomi/discussions/3461)). It would let whoever
+  holds the token write to everybody's phone, while a summary only repeats what the person can see
+  anyway. That summary, personal and at a time each member chooses, is open as #3798.
+- **Renaming "Kitchen"** ([D#1077](https://github.com/ulsklyc/yuvomi/discussions/1077)). The need behind it is the short way to the shopping
+  list, and Shopping as its own destination in the phone's bottom bar is open as #2919. Hiding
+  Meals, Recipes and Pantry in your own navigation gives a direct entry today.

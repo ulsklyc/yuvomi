@@ -13,6 +13,7 @@
 
 import express from 'express';
 import * as db from '../../db.js';
+import { refuseScopedCredential } from '../../middleware/require-admin.js';
 import { viewerId } from './helpers.js';
 import * as cycleIcs from '../../services/cycle-ics.js';
 import { validateRequest } from '../../api/validate-request.ts';
@@ -26,20 +27,20 @@ function feedUrl(req, token) {
 }
 
 // GET /api/v1/health/cycle/feed → eigener Feed-Status
-router.get('/cycle/feed', validateRequest(), (req, res) => {
+router.get('/cycle/feed', refuseScopedCredential, validateRequest(), (req, res) => {
   const token = cycleIcs.getFeedToken(db.get(), viewerId(req));
   if (!token) return res.json({ data: null });
   res.json({ data: { token, url: feedUrl(req, token) } });
 });
 
 // POST /api/v1/health/cycle/feed/regenerate → eigenen Token neu erzeugen
-router.post('/cycle/feed/regenerate', validateRequest(), (req, res) => {
+router.post('/cycle/feed/regenerate', refuseScopedCredential, validateRequest(), (req, res) => {
   const token = cycleIcs.regenerateFeedToken(db.get(), viewerId(req));
   res.json({ data: { token, url: feedUrl(req, token) } });
 });
 
 // DELETE /api/v1/health/cycle/feed → eigenen Feed deaktivieren
-router.delete('/cycle/feed', validateRequest(), (req, res) => {
+router.delete('/cycle/feed', refuseScopedCredential, validateRequest(), (req, res) => {
   cycleIcs.clearFeedToken(db.get(), viewerId(req));
   res.json({ data: { token: null } });
 });

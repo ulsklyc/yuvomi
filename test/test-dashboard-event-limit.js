@@ -46,7 +46,7 @@ const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { dashboardPaths } = await import('../server/openapi/paths/dashboard.js');
-const widgets = await import('../public/utils/dashboard-widgets.js');
+const widgets = await import('../public/utils/dashboard-widgets.ts');
 const limits = await import('../public/shared/dashboard-event-limit.ts');
 
 function buildMigratedDatabase(migrations) {
@@ -339,7 +339,7 @@ test('dashboardQuery: die Stufe reist nur, wenn sie von der Vorgabe abweicht', (
 
 const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 function inBrowser(iso, zone, fn, { phone = false } = {}) {
   return async () => {
@@ -577,7 +577,7 @@ test('Raster: die hohe Kalenderkachel ist so hoch wie ihre Termine, die Groesse 
  * Groesse, stand die Kalenderkachel mit zwoelf Terminen im Skelett zu kurz und
  * wuchs beim Laden - die Nachbarn sprangen. Jetzt merkt er sich die Spuren,
  * die jede Kachel zuletzt belegt hat. */
-const hintLayouts = await import('../public/utils/dashboard-layout-hint.js');
+const hintLayouts = await import('../public/utils/dashboard-layout-hint.ts');
 function withStorage(fn) {
   const store = new Map();
   const prev = globalThis.localStorage;
@@ -711,7 +711,7 @@ test('Wand: vier Zeilen, mit und ohne Telefon-Buehne dieselbe Flaeche (#2087)', 
 // 4. Die Stufe ist kein Filter, und Veroeffentlichen holt die Antwort neu
 // --------------------------------------------------------------------------
 
-const badges = await import('../public/utils/nav-badges.js');
+const badges = await import('../public/utils/nav-badges.ts');
 
 test('dashboardQueryFiltersCounts: events_limit allein ist kein Filter, alles andere schon', () => {
   const f = widgets.dashboardQueryFiltersCounts;
@@ -762,7 +762,7 @@ test('die Zahlen der Navigation sind mit und ohne Stufe dieselben - und mit eine
 // Navigation reicht, was sie sich fuer das naechste Skelett merkt und in welcher
 // Reihenfolge sie nach dem Speichern holt und zeichnet.
 const { installGlobals, overviewSession, renderOverview, stage } = await import('./overview-harness/index.js');
-const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.js');
+const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.ts');
 const ADMIN_USER = { id: 1, role: 'admin', display_name: 'Anna' };
 
 /**
@@ -793,14 +793,15 @@ async function drawOverview({ hintQuery = null, wall = false, options, events = 
  * Schreiben, Abruf und Neuzeichnen.
  * @param {(count: number) => unknown[]} tileEvents die Termine, wie die Route sie liefert
  * @param {(ses: any) => Promise<unknown>} action
+ * @param {unknown} [putAnswer] die Antwort auf das Speichern
  */
-async function saveWithNewLimit(tileEvents, action) {
+async function saveWithNewLimit(tileEvents, action, putAnswer = { data: {} }) {
   /** @type {string[]} */
   const log = [];
   const s = stage();
   const restore = installGlobals({
     __apiStub: {
-      put: async (/** @type {string} */ path) => { log.push(`PUT ${path}`); return { data: null }; },
+      put: async (/** @type {string} */ path) => { log.push(`PUT ${path}`); return putAnswer; },
       get: async (/** @type {string} */ path) => { log.push(`GET ${path}`); return { upcomingEvents: tileEvents(12), weekEvents: [] }; },
     },
     __confirmModal: async () => true,
@@ -860,3 +861,12 @@ test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geae
   assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses.persistWidgetConfig(ses.widgetConfig)),
     ['PUT /preferences', 'GET /dashboard?events_limit=12', 'DRAW 12']);
 });
+
+// #3591: eine 200 ohne `data` (Login-Seite eines Proxys) hat nichts gespeichert.
+for (const broken of [null, {}]) {
+  test(`eine unbestaetigte Speicherung (${JSON.stringify(broken)}) zeichnet die Uebersicht nicht als gespeichert`, async () => {
+    for (const save of ['saveDashboardConfig', 'publishHouseholdDefault', 'resetDashboardConfig']) {
+      assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses[save](), broken), ['PUT /preferences'], save);
+    }
+  });
+}

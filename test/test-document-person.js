@@ -558,7 +558,7 @@ test('Kachel: alle drei Quellen stehen in EINER nach Naehe sortierten Liste', as
 test('der Standard-Vorlauf ist die Schwelle des Ablauf-Chips, keine zweite Zahl', () => {
   // date-status.js importiert ueber den Browser-Pfad /shared/date.ts und laesst
   // sich hier nicht laden, deshalb liest der Test die Konstante aus der Quelle.
-  const source = readFileSync(new URL('../public/utils/date-status.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../public/utils/date-status.ts', import.meta.url), 'utf8');
   assert.equal(Number(/DATE_STATUS_ALERT_DAYS = (\d+)/.exec(source)[1]), DEFAULT_EXPIRY_LEAD_DAYS);
 });
 

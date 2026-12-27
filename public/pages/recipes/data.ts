@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { mealTypeList } from '/utils/meal-types.js';
+import { mealTypeList } from '/utils/meal-types.ts';
 import { state, _pendingDeleteIds } from './state.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
@@ -12,15 +12,17 @@ export function listedRecipes() {
   return state.recipes.filter((r) => !_pendingDeleteIds.has(r.id));
 }
 
-// Client-seitige Suche über Titel, Notizen und Zutaten (Audit A1-21):
+// Client-seitige Suche über Titel, Notizen, Zubereitung und Zutaten (Audit A1-21):
 // die Rezeptliste ist vollständig geladen, ein Server-Roundtrip wäre Umweg.
 export function filteredRecipes() {
   const q = state.query.toLowerCase();
   return listedRecipes().filter((r) => {
     if (state.sourceFilter !== 'all' && r.source !== state.sourceFilter) return false;
+    if (state.cookableOnly && r.cookability?.status !== 'ready') return false;
     if (!q) return true;
     return r.title?.toLowerCase().includes(q)
       || r.notes?.toLowerCase().includes(q)
+      || r.preparation?.toLowerCase().includes(q)
       || (r.ingredients ?? []).some((i) => i.name?.toLowerCase().includes(q));
   });
 }

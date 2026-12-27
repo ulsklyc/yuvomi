@@ -14,8 +14,9 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createNavigateHarness } from './router-navigate-harness.js';
+import { routerSource } from './page-files.js';
 
-const idle = await import('../public/utils/screensaver-idle.js');
+const idle = await import('../public/utils/screensaver-idle.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function makeStorage(entries = {}) {
@@ -54,12 +55,12 @@ function withBrowser(storage, fn) {
   }
 }
 
-test('the steps are the ones agreed in #885, with five minutes as the default', () => {
-  assert.deepEqual(idle.SCREENSAVER_IDLE_STEPS, [60, 120, 300, 600, 900]);
+test('the steps are the ones agreed in #885 plus never (#2590), with five minutes as the default', () => {
+  assert.deepEqual(idle.SCREENSAVER_IDLE_STEPS, [60, 120, 300, 600, 900, 0]);
   assert.equal(idle.SCREENSAVER_IDLE_DEFAULT, 300);
   assert.ok(idle.SCREENSAVER_IDLE_STEPS.includes(idle.SCREENSAVER_IDLE_DEFAULT));
-  // The component keeps a 30 s floor; no step may sit below it.
-  assert.ok(Math.min(...idle.SCREENSAVER_IDLE_STEPS) >= 30);
+  // The component keeps a 30 s floor; no waiting time may sit below it.
+  assert.ok(Math.min(...idle.SCREENSAVER_IDLE_STEPS.filter((step) => step !== 0)) >= 30);
 });
 
 test('only a step is applied - anything else falls back to the default', () => {
@@ -67,7 +68,7 @@ test('only a step is applied - anything else falls back to the default', () => {
     assert.equal(idle.normalizeScreensaverIdle(step), step);
     assert.equal(idle.normalizeScreensaverIdle(String(step)), step, 'stored values are strings');
   }
-  for (const junk of [null, undefined, '', 'abc', '45', 0, -60, 30, 59, 61, 3600, '60s', NaN]) {
+  for (const junk of [null, undefined, '', ' ', false, [], 'abc', '45', '0x0', -60, 30, 59, 61, 3600, '60s', NaN]) {
     assert.equal(idle.normalizeScreensaverIdle(junk), 300, `${String(junk)} -> default`);
   }
 });
@@ -122,7 +123,7 @@ test('theme-init.js sets the delay before any module loads - and only a valid st
     const root = runThemeInit(makeStorage({ [idle.SCREENSAVER_IDLE_KEY]: String(step) }));
     assert.equal(root.getAttribute('data-screensaver-idle'), String(step));
   }
-  for (const junk of [null, '', 'abc', '45', '0', '3600']) {
+  for (const junk of [null, '', ' ', 'abc', '45', '0x0', '3600']) {
     const root = runThemeInit(makeStorage(junk === null ? {} : { [idle.SCREENSAVER_IDLE_KEY]: junk }));
     assert.equal(root.hasAttribute('data-screensaver-idle'), false,
       `${String(junk)} leaves the attribute off, the component keeps its default`);
@@ -141,6 +142,7 @@ test('theme-init.js sets the delay before any module loads - and only a valid st
 const listeners = {};
 const documentListeners = {};
 const toasts = [];
+/** @type {any[]} */
 const requests = [];
 const observers = [];
 const pageStorage = makeStorage();
@@ -214,16 +216,16 @@ async function page() {
   globalThis.__apiStub = {
     get: (path) => new Promise((resolve, reject) => { requests.push({ path, resolve, reject }); }),
   };
-  component = await import('../public/components/photo-screensaver.js');
+  component = await import('../public/components/photo-screensaver.ts');
   return component;
 }
 
 // THE SESSION, THROUGH THE ROUTER'S OWN navigate() (#1919). Nobody arms the
 // component by hand here: signing in is `navigate('/', user)` from the sign-in
 // page, a page load with a running session is the auth guard answering
-// `/auth/me` - the real utils/router-navigate.js both times, with the real
+// `/auth/me` - the real utils/router-navigate.ts both times, with the real
 // component as its `armScreensaver`. Only the two ways out are played by hand,
-// because router.js cannot be imported: `auth:expired` as api.js fires it, and
+// because router.ts cannot be imported: `auth:expired` as api.js fires it, and
 // `disarmScreensaver()` as forgetSessionState() calls it.
 const MEMBER = { id: 1, username: 'anna', role: 'member' };
 const DISPLAY = { id: 9, username: 'kitchen', role: 'member', access_scope: 'display' };
@@ -278,7 +280,7 @@ test('on a signed-out page no request leaves the component, however long it idle
 test('signing in arms the timer without a reload', async () => {
   await page();
   assert.equal(requests.length, 0);
-  // What pages/login.js does with the answer of /auth/login. No gesture after
+  // What pages/login/index.ts does with the answer of /auth/login. No gesture after
   // it: the click that sent the form came before the session existed.
   await signIn();
   mock.timers.tick(299_999);
@@ -411,37 +413,44 @@ test('a change while the admin preview is open leaves the preview alone', async 
   gesture();
 });
 
-test('the select stores the delay, confirms it and re-arms the component', async () => {
+test('never: no idle period starts it, a start by hand still does, and a new delay arms it again (#2590)', async () => {
+  const { preview } = await page();
   await freshCase();
-  pageRoot.setAttribute('data-screensaver-idle', '900');
-  const { bindScreensaverIdleSelect } = await import('../public/settings/pages/personal-appearance.js');
-  const select = { value: '60', handlers: {}, addEventListener(name, handler) { this.handlers[name] = handler; } };
-  bindScreensaverIdleSelect(select);
-  select.handlers.change();
-
-  assert.equal(pageStorage.getItem(idle.SCREENSAVER_IDLE_KEY), '60');
-  assert.equal(pageRoot.getAttribute('data-screensaver-idle'), '60');
-  assert.equal(toasts.length, 1, 'the change is confirmed like the wall-mode toggle');
-  assert.equal(toasts[0].type, 'success');
-  assert.match(toasts[0].message, /^settings\.screensaverIdleSaved/);
-  mock.timers.tick(60_000);
-  assert.equal(requests.length, 1, 'the component follows the select without a reload');
+  pageRoot.setAttribute('data-screensaver-idle', '0');
+  mock.timers.tick(24 * 3_600_000);
   gesture();
+  mock.timers.tick(24 * 3_600_000);
+  assert.equal(requests.length, 0, 'neither from the change nor from a touch');
 
-  // bindEvents wires exactly this handler to the rendered select.
-  assert.match(read('../public/settings/pages/personal-appearance.js'),
-    /bindScreensaverIdleSelect\(container\.querySelector\('#screensaver-idle-select'\)\)/);
+  const opened = preview();
+  assert.equal(requests.length, 1);
+  requests[0].resolve(PHOTOS);
+  assert.equal(await opened, true);
+  mock.timers.tick(60_000);
+  assert.equal(overlays(), 1, 'asked for by hand, it stays');
+  gesture();
+  assert.equal(overlays(), 0);
+  mock.timers.tick(24 * 3_600_000);
+  assert.equal(requests.length, 1, 'and nothing follows it');
+
+  pageRoot.setAttribute('data-screensaver-idle', '60');
+  mock.timers.tick(60_000);
+  assert.equal(requests.length, 2);
+  gesture();
 });
 
-test('the select opens on the delay stored on this device', async () => {
-  await page();
-  const { screensaverIdleOptions } = await import('../public/settings/pages/personal-appearance.js');
-  pageStorage.setItem(idle.SCREENSAVER_IDLE_KEY, '60');
-  const options = screensaverIdleOptions();
-  assert.match(options, /<option value="60" selected>/);
-  assert.equal(options.match(/ selected/g).length, 1, 'exactly one option is selected');
-  pageStorage.removeItem(idle.SCREENSAVER_IDLE_KEY);
-  assert.match(screensaverIdleOptions(), /<option value="300" selected>/, 'nothing stored: five minutes');
+test('never, chosen from afar while it shows, ends it at the next photo (#2590)', async () => {
+  await freshCase();
+  pageRoot.setAttribute('data-screensaver-idle', '60');
+  mock.timers.tick(60_000);
+  requests[0].resolve(PHOTOS);
+  await flush();
+  assert.equal(overlays(), 1);
+  pageRoot.setAttribute('data-screensaver-idle', '0');
+  mock.timers.tick(20_000);
+  assert.equal(overlays(), 0, 'nobody has to touch the tablet');
+  mock.timers.tick(3_600_000);
+  assert.equal(requests.length, 1);
 });
 
 test('a running kitchen timer postpones by the chosen delay, not by five minutes', async () => {
@@ -635,24 +644,14 @@ test('signing out takes a showing screensaver down and disarms', async () => {
   gesture();
 });
 
-// router.js cannot be imported (it hangs on the browser), so its half is read:
+// router.ts cannot be imported (it hangs on the browser), so its half is read:
 // forgetSessionState() is the one function both ways out run through, and the
 // router hands the component's own arming to navigate().
 test('the router disarms where every session ends and hands navigate() the arming', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const forget = router.slice(router.indexOf('function forgetSessionState()'));
   const body = forget.slice(0, forget.indexOf('\n}\n'));
   assert.match(body, /^\s*disarmScreensaver\(\);$/m, 'forgetSessionState() disarms the screensaver');
-  assert.match(router, /import \{[^}]*\barmScreensaver\b[^}]*\bdisarmScreensaver\b[^}]*\} from '\/components\/photo-screensaver\.js';/);
+  assert.match(router, /import \{[^}]*\barmScreensaver\b[^}]*\bdisarmScreensaver\b[^}]*\} from '\/components\/photo-screensaver\.ts';/);
   assert.match(router, /createNavigate\(routerState, \{[^}]*\barmScreensaver\b[^}]*\}\)/);
-});
-
-test('the setting sits next to wall mode in Appearance, not under the Immich connection', () => {
-  const appearance = read('../public/settings/pages/personal-appearance.js');
-  assert.match(appearance, /from '\/utils\/screensaver-idle\.(?:js|ts)'/);
-  assert.match(appearance, /id="screensaver-idle-select"/);
-  assert.ok(appearance.indexOf('wall-mode-toggle') < appearance.indexOf('screensaver-idle-select'),
-    'rendered right after the wall mode card');
-  // The household part (server, key, album) is untouched by this setting.
-  assert.ok(!/screensaver-idle/.test(read('../public/settings/pages/admin-immich.js')));
 });

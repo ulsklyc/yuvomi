@@ -19,8 +19,9 @@
  * Ausfuehren: keine eigene Suite - Helfer der Dokumente-Suiten; sie
  * registrieren test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
-import { apiStub, installGlobals, settle, stage } from './overview-harness/stage.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
+import { mountFooter } from '../public/components/modal/footer.ts';
+import { apiStub, installGlobals, settle, stage, orCleanUp } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -116,12 +117,20 @@ export async function renderDocuments({
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
     ...hooks,
   });
-  setPermissions({ admin: false, modules: { documents: access }, widgets: {}, capabilities: {} });
-  const { render } = await import('../public/pages/documents/index.ts');
-  pageState = (await import('../public/pages/documents/state.ts')).state;
-  pageStart ??= { ...pageState, selected: null, expanded: null };
-  await render(/** @type {any} */ (container), { user: /** @type {any} */ (user) });
-  await settle(40);
+  const restore = () => {
+    resetPageState(pageState);
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  await orCleanUp(restore, async () => {
+    setPermissions({ admin: false, modules: { documents: access }, widgets: {}, capabilities: {} });
+    const { render } = await import('../public/pages/documents/index.ts');
+    pageState = (await import('../public/pages/documents/state.ts')).state;
+    pageStart ??= { ...pageState, selected: null, expanded: null };
+    await render(/** @type {any} */ (container), { user: /** @type {any} */ (user) });
+    await settle(40);
+  });
   return {
     container, doc: s.doc, asked: api.asked, bodies, opened, stage: s, state: pageState,
     /**
@@ -130,10 +139,7 @@ export async function renderDocuments({
      */
     async search(text) {
       const input = /** @type {FakeElement} */ (container.querySelector('#documents-search'));
-      input.value = text;
-      input.dispatchEvent({ type: 'input', bubbles: true });
-      await new Promise((resolve) => { globalThis.setTimeout(resolve, 260); });
-      await settle(20);
+      await typeInto(input, text);
     },
     /**
      * Tippt auf das erste Element, das `selector` in der Seite trifft (Pflicht), und laesst die Seite nachziehen.
@@ -157,21 +163,17 @@ export async function renderDocuments({
       if (!config) throw new Error('kein Dialog geoeffnet');
       // Ein Dialog mit `mount` zeichnet seinen Rumpf selbst (lit), einer mit `content` bringt ihn als String.
       const content = typeof config.mount === 'function' ? '' : config.content;
+      // Es gibt nur ein Overlay: das naechste Fenster ersetzt das vorige, sonst traegt die ID doppelt.
+      s.doc.querySelector('#shared-modal-overlay')?.remove();
       s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${content}</div></div></div>`);
-      const panel = /** @type {FakeElement} */ ([...s.doc.querySelectorAll('.modal-panel')].at(-1));
+      const panel = /** @type {FakeElement} */ (s.doc.querySelector('#shared-modal-overlay .modal-panel'));
       if (typeof config.mount === 'function') config.mount(panel.querySelector('.modal-panel__body'), { signal: new AbortController().signal });
-      // Wie modal.js: die Fusszeile aus dem Inhalt steht am Panel, nicht im Formular (#543).
-      const footer = [...panel.querySelectorAll('.modal-panel__body .modal-panel__footer')].at(-1);
-      if (footer) panel.appendChild(footer);
+      // Die Funktion des echten Modals: die Fusszeile steht am Panel, nicht im Formular (#543).
+      mountFooter(/** @type {any} */ (panel));
       config.onSave?.(panel);
       return { panel, config };
     },
-    restore() {
-      resetPageState(pageState);
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore,
   };
 }
 
@@ -203,6 +205,8 @@ function frozenDate(now) {
  */
 function resetPageState(st) {
   if (!st || !pageStart) return;
+  // Was die Seite erst spaeter angelegt hat, kennt der Anfang nicht (#3192).
+  for (const key of Object.keys(st)) if (!(key in pageStart)) delete st[key];
   for (const [key, value] of Object.entries(pageStart)) {
     if (key === 'selected' || key === 'expanded') st[key].clear();
     else st[key] = Array.isArray(value) ? [] : value;
@@ -223,6 +227,50 @@ export async function withDocuments(options, fn) {
   } finally {
     page.restore();
   }
+}
+
+/**
+ * Tippt `text` in ein Suchfeld und laesst die Entprellung sofort ablaufen. Die
+ * Frist steht in der Seite: gefangen wird der Timer, den die Eingabe stellt,
+ * statt neben ihm eine eigene Zeit abzuwarten.
+ * @param {FakeElement} input
+ * @param {string} text
+ */
+export async function typeInto(input, text) {
+  /** @type {(() => unknown)[]} */
+  const due = [];
+  const restore = installGlobals({ setTimeout: (/** @type {() => unknown} */ fn) => { due.push(fn); return 0; } });
+  try {
+    input.value = text;
+    input.dispatchEvent({ type: 'input', bubbles: true });
+  } finally {
+    restore();
+  }
+  if (!due.length) throw new Error('die Eingabe hat keine Suche angestossen');
+  for (const fn of due) fn();
+  await settle(20);
+}
+
+/**
+ * Die unbehandelten Ablehnungen, die `fn` hinterlaesst. Die Zuhoerer des Laeufers ruhen nur so lange.
+ * @param {() => Promise<unknown>} fn
+ * @returns {Promise<unknown[]>}
+ */
+export async function looseRejections(fn) {
+  /** @type {unknown[]} */
+  const loose = [];
+  const keep = (/** @type {unknown} */ reason) => { loose.push(reason); };
+  const listeners = process.listeners('unhandledRejection');
+  process.removeAllListeners('unhandledRejection');
+  process.on('unhandledRejection', keep);
+  try {
+    await fn();
+    await settle(1);
+  } finally {
+    process.off('unhandledRejection', keep);
+    for (const listener of listeners) process.on('unhandledRejection', /** @type {any} */ (listener));
+  }
+  return loose;
 }
 
 export { settle };

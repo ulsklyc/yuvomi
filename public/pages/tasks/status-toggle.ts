@@ -3,11 +3,11 @@
  */
 
 import { api } from '/api.js';
-import { offerUndo } from '/utils/ux.js';
+import { offerUndo } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
-import { seriesDoneText, repeatsElsewhere } from '/utils/task-fields.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { feedbackScope, showToast } from '/utils/toast-show.js';
+import { seriesDoneText, repeatsElsewhere } from '/utils/task-fields.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { feedbackScope, showToast } from '/utils/toast-show.ts';
 import { state } from './state.ts';
 import { actingAsDisplay } from './access.ts';
 import { reloadIfTaskGone } from './common.ts';

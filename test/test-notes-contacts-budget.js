@@ -6,7 +6,7 @@
 
 import nodeAssert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
-import { budgetCategoryLabelKey } from '../public/utils/category-labels.js';
+import { budgetCategoryLabelKey } from '../public/utils/category-labels.ts';
 import {
   categoryInUseCount,
   subcategoryInUseCount,

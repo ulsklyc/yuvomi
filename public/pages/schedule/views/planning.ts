@@ -6,7 +6,7 @@ import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { scheduleMod } from '../state.ts';
 import { patternsInMemberOrder, patternRow, emptyPatternState } from './patterns.ts';
 import { overrideRows, extraRows } from './occurrences.ts';

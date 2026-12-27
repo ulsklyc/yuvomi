@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { shiftTypeLabel } from '/utils/shift-label.js';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { openModal } from '/components/modal.js';
 import { scheduleMod } from './state.ts';
 import { scheduleEntryMatchKey, clockLabel } from './model.ts';

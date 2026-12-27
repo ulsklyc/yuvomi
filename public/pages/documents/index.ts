@@ -12,13 +12,13 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { renderPageSearch } from '/utils/page-search.js';
-import { findPageFab } from '/utils/fab.js';
-import { createPageController } from '/utils/page-lifecycle.js';
-import { browserThumbRenderers, createDocumentThumbs } from '/utils/document-thumbs.js';
-import { mountPaperlessFolders } from '/components/paperless-folders.js';
-import { docState, docHooks, state } from './state.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { renderPageSearch } from '/utils/page-search.ts';
+import { findPageFab } from '/utils/fab.ts';
+import { createPageController } from '/utils/page-lifecycle.ts';
+import { browserThumbRenderers, createDocumentThumbs } from '/utils/document-thumbs.ts';
+import { mountPaperlessFolders } from '/components/paperless-folders.ts';
+import { docState, docHooks, setDocumentThumbs, state } from './state.ts';
 import { readOnly } from './access.ts';
 import { stillShown } from './common.ts';
 import { closeContextMenu } from './context-menu.ts';
@@ -61,7 +61,7 @@ export async function render(container: HTMLElement, context: DocumentsRouteCont
   state.currentUserId = context.user?.id ?? null;
   docState._pageController?.abort();
   docState._pageController = createPageController(context.signal);
-  docState._thumbs = createDocumentThumbs({ signal: docState._pageController.signal, renderers: browserThumbRenderers() });
+  setDocumentThumbs(createDocumentThumbs({ signal: docState._pageController.signal, renderers: browserThumbRenderers() }));
   docState._pageController.signal.addEventListener('abort', () => {
     docState._thumbObserver?.disconnect();
     docState._thumbObserver = null;
@@ -77,7 +77,7 @@ export async function render(container: HTMLElement, context: DocumentsRouteCont
     <div class="documents-page app-page app-page--full app-page--fold-head" data-composition="full">
       ${/* SPRUNGMARKE (Re-Critique 2026-09-25, Sam): 33 Tab-Stopps bis zum
            ersten Dokument, 16 davon in der Ordnerliste. Dasselbe Muster wie
-           "Zum Inhalt springen" der Shell (router.js): `.sr-only`, sichtbar
+           "Zum Inhalt springen" der Shell (shell/router/app-shell.ts): `.sr-only`, sichtbar
            nur bei Tastaturfokus (layout.css, .sr-only:focus-visible). */ nothing}
       <a class="sr-only documents-skip" href="#documents-list" data-documents-skip>${t('documents.skipToDocuments')}</a>
       <div class="page-toolbar page-toolbar--wrap page-toolbar--title-tools page-toolbar--fold-search documents-toolbar">

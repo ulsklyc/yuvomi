@@ -7,8 +7,9 @@
  */
 
 import type { onSplitClick } from './actions.ts';
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { wirePageSearch } from '/utils/page-search.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { wirePageSearch } from '/utils/page-search.ts';
+import type { IngredientStockStatus, RecipeCookability } from '/shared/recipe-cookability.ts';
 
 /** An ingredient of a recipe (GET /recipes, `ingredients`), with its household pantry match. */
 export interface RecipeIngredient {
@@ -20,6 +21,7 @@ export interface RecipeIngredient {
   pantry_product_name?: string | null;
   pantry_item_id?: number | null;
   pantry_item_name?: string | null;
+  pantry_stock_status?: IngredientStockStatus | null;
   [key: string]: any;
 }
 
@@ -28,6 +30,8 @@ export interface Recipe {
   id: number;
   title: string;
   notes?: string | null;
+  /** How the dish is made: plain text, one step per line. */
+  preparation?: string | null;
   recipe_url?: string | null;
   servings?: number | null;
   meal_types?: unknown;
@@ -38,6 +42,7 @@ export interface Recipe {
   provider_updated_at?: string | null;
   has_own_image?: number | boolean | null;
   ingredients?: RecipeIngredient[];
+  cookability?: RecipeCookability | null;
   [key: string]: any;
 }
 
@@ -56,14 +61,15 @@ export interface RecipesPageState {
   query: string;
   loadError: unknown;
   sourceFilter: string;
+  cookableOnly: boolean;
   plannedRecipeIds: Set<number>;
   servingsChoice: Map<number, number>;
 }
 
-/** The handle of list + detail (utils/master-detail.js). */
+/** The handle of list + detail (utils/master-detail.ts). */
 type RecipesMasterDetail = ReturnType<typeof mountMasterDetail>;
 
-/** The handle of the shared search field (utils/page-search.js). */
+/** The handle of the shared search field (utils/page-search.ts). */
 type RecipesSearch = ReturnType<typeof wirePageSearch>;
 
 /** The module lets of recipes.js, now fields of `recipesMod`. */
@@ -97,6 +103,7 @@ export interface IngredientMatchAnswer {
   pantry_product_name: string | null;
   pantry_item_id?: number | null;
   pantry_item_name?: string | null;
+  pantry_stock_status?: IngredientStockStatus | null;
 }
 
 /** A line of the take receipt (POST /recipes/:id/take-from-pantry, `taken`). */

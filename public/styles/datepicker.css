@@ -12,7 +12,7 @@
  *         ausgewaehlten Tag in jedem Modul anders (Eine-Stimme-Regel).
  */
 
-@layer legacy {
+@layer components {
 
 yuvomi-datepicker {
   display: block;
@@ -102,18 +102,15 @@ yuvomi-datepicker {
 }
 
 /* Das gesperrte FELD traegt die allgemeine Regel (`.form-input:disabled`,
- * layout.css): `_syncDisabled()` sperrt das innere Feld selbst. Hier stand
- * --color-text-disabled auf --color-surface-2 - der gesetzte Tag war gesperrt
- * nicht mehr zu lesen (1,58:1 hell, 2,24:1 dunkel). Der Knopf bleibt: ein
- * Icon traegt keinen Wert.
+ * layout.css): `_syncDisabled()` sperrt das innere Feld selbst. Der Knopf
+ * braucht eine eigene: ein Icon traegt keinen Wert.
  *
  * Am KNOPF, nicht am Host-Attribut: in einem `fieldset[disabled]`
- * (Schichtplan-Muster ohne Schreibrecht) traegt der Host kein `disabled`,
- * das innere Feld und der Knopf sind es trotzdem - das Feld stand gesperrt
- * da, der Kalenderknopf daneben in voller Farbe samt Hover. `:disabled`
- * deckt beide Wege: am Host setzt `_syncDisabled()` `trigger.disabled`, im
- * gesperrten Fieldset sperrt der Browser den Knopf selbst (im Browser
- * gemessen: `matches(':disabled')` ohne Host-Attribut). */
+ * (Schichtplan-Muster ohne Schreibrecht) traegt der Host kein `disabled`, das
+ * innere Feld und der Knopf sind es trotzdem. `:disabled` deckt beide Wege: am
+ * Host setzt `_syncDisabled()` `trigger.disabled`, im gesperrten Fieldset
+ * sperrt der Browser den Knopf selbst (im Browser gemessen:
+ * `matches(':disabled')` ohne Host-Attribut). */
 .ydp__trigger:disabled {
   color: var(--color-text-disabled);
   pointer-events: none;
@@ -413,4 +410,4 @@ yuvomi-datepicker {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--color-accent);
 }
-} /* @layer legacy */
+} /* @layer components */

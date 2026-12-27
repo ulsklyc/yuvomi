@@ -5,11 +5,11 @@
 
 import { html, nothing, svg, type TemplateResult } from 'lit-html';
 import { t, formatTime } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { foreign, foreignSvg, type Markup } from '/utils/lit-draw.ts';
-import { CHART, chartScales, chartXLabelsMarkup, niceDomain } from '/utils/chart.js';
-import { widenToSpan } from '/utils/health-vitals.js';
-import { emptyHintHTML } from '/utils/empty-state.js';
+import { CHART, chartScales, chartXLabelsMarkup, niceDomain } from '/utils/chart.ts';
+import { widenToSpan } from '/utils/health-vitals.ts';
+import { emptyHintHTML } from '/utils/empty-state.ts';
 import { fmtChannelValue, vitalValueText, type VitalAxis, type VitalMetric } from '../format.ts';
 import { CHANNEL_COLORS, chartGridFor, chartRatioStyle, vitalPointLabel, type ChannelKey, type ChartGeo, type VitalSeries, type VitalSeriesMark } from '../charts.ts';
 import { chartTableMarkup } from '../ui-parts.ts';
@@ -77,10 +77,10 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
   if (!channels.length) {
     return primary ? html`${foreign(emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' }))}` : nothing;
   }
-  const hasValue = (r: VitalSeriesMark) => channels.some(({ key }) => r[key] !== null && r[key] !== undefined);
+  const hasValue = (r: Record<ChannelKey, number | null>) => channels.some(({ key }) => r[key] !== null && r[key] !== undefined);
 
   // Was gezeichnet wird: Messungen (Tag, Blutdruck-Balken) oder Buckets.
-  const marks = hourly || (bars && series.gran !== 'month')
+  const marks: VitalSeriesMark[] = hourly || (bars && series.gran !== 'month')
     ? readingsAll.filter(hasValue)
     : pts.map((p, i) => ({ ...p, index: i, bucket: true })).filter(hasValue);
 

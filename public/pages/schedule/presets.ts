@@ -6,8 +6,8 @@ import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { USER_COLOR_DEFAULT } from '/utils/color.js';
-import { setColorPickerValue } from '/utils/color-picker.js';
+import { USER_COLOR_DEFAULT } from '/utils/color.ts';
+import { setColorPickerValue } from '/utils/color-picker.ts';
 import { scheduleMod } from './state.ts';
 import { option } from './form-values.ts';
 import type { ShiftType } from './types.ts';
@@ -27,7 +27,7 @@ type Preset = {
 // Critique 2026-08-27 + Detektor design-system-color). Jetzt Magenta fuer die
 // Abendschicht, und neue Typen starten auf dem Fruehschicht-Cyan.
 // SEIT R14 (Re-Critique 2026-09-28, P9) stammt JEDER Preset-Ton aus der EINEN
-// Startpalette `USER_COLORS` (utils/color.js), die in Light UND Dark >= 3:1 auf
+// Startpalette `USER_COLORS` (utils/color.ts), die in Light UND Dark >= 3:1 auf
 // der Kartenflaeche haelt - die alten 700-900er Toene waren nur gegen Weiss
 // gewaehlt und fielen im Dark unter 2:1 (Nacht, Pruefung, Urlaub und Labor
 // sahen gleich aus). Nur Startwerte: angelegte Schichtarten behalten ihre Farbe.
@@ -214,7 +214,7 @@ export async function pickShiftIcon(button: Element): Promise<void> {
   const form = button.closest('form') as (HTMLFormElement & { elements: Record<string, HTMLInputElement> }) | null;
   const hidden = form?.elements?.icon;
   if (!hidden) return;
-  const { openIconPicker } = await import('/components/icon-picker.js');
+  const { openIconPicker } = await import('/components/icon-picker.ts');
   const chosen = await openIconPicker(hidden.value || null, { owner: button });
   if (chosen === undefined) return;
   hidden.value = chosen ?? '';

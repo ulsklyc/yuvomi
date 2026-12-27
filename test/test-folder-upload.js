@@ -16,7 +16,8 @@ import {
   folderUploadOutcome,
   runRateLimitedOperation,
   supportsDirectoryUpload,
-} from '../public/utils/folder-upload.js';
+} from '../public/utils/folder-upload.ts';
+import { setDisplayTimeZone } from '../public/shared/timezone.ts';
 
 function file(path, {
   size = 128,
@@ -42,6 +43,15 @@ test('formats the duplicate suffix without locale-dependent punctuation', () => 
     formatFolderUploadTimestamp(new Date(2026, 7, 31, 22, 30, 45)),
     '2026-08-31 22-30',
   );
+});
+
+test('formats the duplicate suffix in the household timezone instead of the device timezone (#3748)', (t) => {
+  t.after(() => setDisplayTimeZone(null));
+  // Two zones, so that the device running the test cannot stand in either way.
+  for (const [zone, suffix] of [['Europe/Berlin', '2026-08-31 22-30'], ['Asia/Tokyo', '2026-09-01 05-30']]) {
+    setDisplayTimeZone(zone);
+    assert.equal(formatFolderUploadTimestamp(new Date('2026-08-31T20:30:45Z')), suffix, zone);
+  }
 });
 
 test('creates the selected root and nests its files and child folders below it', () => {
@@ -564,7 +574,7 @@ test('does not retry errors other than rate limiting', async () => {
   // #1909: der Code des Falls, nie der Text des Fehlers; der Fehler selbst
   // reist mit, damit die Seite den Satz der App sagt.
   assert.deepEqual(result.failed.map((failure) => failure.reason), ['request-failed']);
-  assert.equal(result.failed[0].error.status, 503);
+  assert.equal(/** @type {{ status: number }} */ (result.failed[0].error).status, 503);
 });
 
 test('retries a rate-limited refresh after the final upload write succeeded', async () => {

@@ -7,9 +7,9 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t, getLocale } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadTasks } from '../data.ts';
@@ -133,7 +133,7 @@ export function openTaskCategoryManager(container: HTMLElement) {
   if (readOnly()) return;
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
-  // (siehe `_notifyChanged` in components/category-manager.js).
+  // (siehe `_notifyChanged` in components/category-manager/index.ts).
   const onChanged = async () => {
     try {
       const { data, fromCache } = await api.getWithSource('/tasks/categories');

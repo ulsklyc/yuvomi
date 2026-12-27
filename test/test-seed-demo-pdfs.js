@@ -7,7 +7,7 @@
  *        (`readDocumentContent`) und prüft die Datei strukturell: Kopf,
  *        `startxref` zeigt auf `xref`, jeder xref-Offset zeigt auf sein
  *        `n 0 obj`, `/Length` trifft `endstream`, genau eine Seite. Dazu lädt
- *        sie jede Datei mit dem mitgelieferten PDF.js (`public/vendor/pdfjs`),
+ *        sie jede Datei mit dem mitgelieferten PDF.js (`pdfjs-dist`),
  *        demselben Parser, den die Vorschau der App benutzt, und liest den Text
  *        der Seite zurück - Umlaute, Klammern und Backslash eingeschlossen.
  *        Dazu der Seed gegen eine VERSCHLÜSSELTE Datenbank (#2114): der
@@ -32,7 +32,7 @@ import { CHILD_START_PERMISSIONS, CHILD_START_PREFERENCES } from '../server/auth
 import { tempDir } from './tmp-dir.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const VENDOR = resolve(ROOT, 'public/vendor/pdfjs');
+const VENDOR = resolve(ROOT, 'node_modules/pdfjs-dist/legacy/build');
 
 // ── Migrierte Wegwerf-DB: der Seed verlangt das aktuelle Schema ───────────────
 // In einem EIGENEN Ordner, nicht direkt im Temp-Ordner wie `freshTestDbPath`:
@@ -293,6 +293,18 @@ test('Seed (de): Darreichungsformen stehen auf Deutsch', () => {
   assert.deepEqual(english, [], `englische Formen in der deutschen Demo: ${english.join(', ')}`);
 });
 
+test('Seed: die Abfuhr hat Abfallarten, jede mit einem laufenden Plan (#1511)', () => {
+  for (const [locale, first] of [['de', 'Restmüll'], ['en', 'Residual waste']]) {
+    /** @type {{ name: string, plans: number }[]} */
+    const rows = readSeeded(locale, (/** @type {any} */ db) => db.prepare(`SELECT t.name, COUNT(s.id) AS plans FROM waste_types t
+      LEFT JOIN waste_schedules s ON s.type_id = t.id AND s.active = 1 GROUP BY t.id ORDER BY t.sort_order`).all());
+    // `seed` laeuft mehrfach auf derselben Datei: ohne Leeren verdoppelten sich die Arten.
+    assert.equal(rows.length, 4, `${locale}: vier Arten, gefunden ${rows.map((r) => r.name).join(', ')}`);
+    assert.equal(rows[0].name, first);
+    assert.deepEqual(rows.filter((r) => r.plans !== 1), [], `${locale}: jede Art hat genau einen Plan`);
+  }
+});
+
 test('Seed: Kinder starten mit den Kinder-Startrechten der App', () => {
   const { children, rows, prefs } = readSeeded('en', (db) => ({
     children: db.prepare("SELECT id, username FROM users WHERE family_role = 'child'").all(),
@@ -336,7 +348,7 @@ test('Seed: "Fast leer" ist ein Signal - hoechstens ein Viertel des Vorrats', ()
 // (resolveEntries), nicht die Zeilen der Tabellen.
 test('Seed (de): der Schichtplan steht in der laufenden Woche - zwei Personen, ein Tag mit vier Eintraegen', async () => {
   const { resolveEntries } = await import('../server/services/schedule.js');
-  const { shortCodeAddsToName } = await import('../public/utils/shift-label.js');
+  const { shortCodeAddsToName } = await import('../public/utils/shift-label.ts');
   const data = readSeeded('de', (db) => ({
     types: db.prepare('SELECT * FROM schedule_shift_types').all(),
     patterns: db.prepare('SELECT * FROM schedule_patterns').all(),
@@ -593,7 +605,7 @@ test('Seed (de): das Inventar zeigt Beleg, Frist, Kilometerstand und Wartung - u
   const soon = new Date(now);
   soon.setDate(soon.getDate() + 30);
   const until = `${soon.getFullYear()}-${pad(soon.getMonth() + 1)}-${pad(soon.getDate())}`;
-  // Die Regel der Kennzahl (utils/inventory-warranty.js) zaehlt eine Frist in
+  // Die Regel der Kennzahl (utils/inventory-warranty.ts) zaehlt eine Frist in
   // den naechsten 30 Tagen; genau ein Gegenstand traegt eine.
   const due = new Set(data.dates.filter((d) => d.date >= today && d.date <= until).map((d) => d.item_id));
   assert.deepEqual([...due], [car.id], '"Braucht Aufmerksamkeit" steht auf 1 - das Auto');

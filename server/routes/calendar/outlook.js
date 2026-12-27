@@ -17,6 +17,7 @@ import * as outlookCalendar from '../../services/outlook-calendar.js';
 import * as db from '../../db.js';
 import { requireAdmin } from '../../auth.js';
 import { remoteFailure } from '../../utils/http.js';
+import { HttpError } from '../../utils/http-error.js';
 
 const log = createLogger('Calendar');
 const router = express.Router();
@@ -45,6 +46,7 @@ function refuseUnknownAccount(conn, res, accountId) {
  * group 10b).
  */
 function sendOutlookFailure(res, err) {
+  if (err instanceof HttpError) throw err;
   if (err?.code === 'outlook_not_configured') {
     log.error('', err);
     return res.status(503).json({ error: 'Outlook is not configured on this server.', code: 503, reason: 'outlook_not_configured' });
@@ -92,7 +94,7 @@ router.get('/outlook/auth', requireAdmin, refuseWhileRestoring, validateRequest(
  * und stößt einen initialen Push an.
  * Query: ?code=...&state=...
  */
-router.get('/outlook/callback', refuseWhileRestoring, validateRequest(), async (req, res) => {
+router.get('/outlook/callback', requireAdmin, refuseWhileRestoring, validateRequest(), async (req, res) => {
   try {
     const { code, error, state } = req.query;
     if (error) return res.redirect('/settings?sync_error=outlook');

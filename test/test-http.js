@@ -11,6 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import zlib from 'node:zlib';
 
 import { safeRequest, resolveRedirect, headersForRedirect, remoteFailure } from '../server/utils/http.js';
@@ -271,6 +272,11 @@ test('resolveRedirect: https → http wird abgelehnt (kein stilles TLS-Downgrade
   const from = new URL('https://cal.example/dav/');
   assert.throws(() => resolveRedirect(from, 'http://cal.example/dav/'), /downgrade/i);
   assert.throws(() => resolveRedirect(from, 'http://anderswo.example/'), /downgrade/i);
+  // WebDAV-Backup, Backup-Plan und Benachrichtigungen speichern `detail` als Text: ohne Klasse
+  // nehmen sie ihren eigenen Satz.
+  let refused = null;
+  try { resolveRedirect(from, 'http://anderswo.example/'); } catch (err) { refused = err; }
+  assert.deepEqual(remoteFailure(refused), { reason: 'remote_failed' });
 });
 
 test('resolveRedirect: erlaubte Wechsel bleiben erlaubt', () => {
@@ -396,6 +402,65 @@ test('lookup, der ablehnt, bricht die Anfrage ab (SSRF-Block)', async () => {
     );
   } finally {
     await close();
+  }
+});
+
+// Beides wirft node:http schon beim Bauen der Anfrage. Als Ausnahme ausserhalb des
+// Promise beendete das den Prozess, statt beim Aufrufer anzukommen.
+test('eine Anfrage, die sich nicht bauen laesst, lehnt ab statt den Prozess zu beenden', async () => {
+  await assert.rejects(() => safeRequest('ftp://nas.local/backup'), { code: 'ERR_INVALID_PROTOCOL' });
+  await assert.rejects(
+    () => safeRequest('http://127.0.0.1:2/', { headers: { 'x-api-key': 'schluessel\u{1F600}' } }),
+    { code: 'ERR_INVALID_CHAR' },
+  );
+});
+
+test('idleTimeout: ein Server, der schweigt, endet als Timeout', async () => {
+  const { base, close } = await startServer(() => { /* antwortet nie */ });
+  try {
+    await assert.rejects(
+      () => safeRequest(`${base}/hang`, { idleTimeout: 100 }),
+      (/** @type {unknown} */ err) => { assert.deepEqual(remoteFailure(err), { reason: 'remote_unreachable', detail: 'timeout' }); return true; },
+    );
+  } finally {
+    await close();
+  }
+});
+
+test('idleTimeout: gilt schon waehrend des Verbindungsaufbaus', async () => {
+  await assert.rejects(
+    () => safeRequest('http://stumm.example/', { idleTimeout: 100, lookup: () => { /* DNS antwortet nie */ } }),
+    { name: 'TimeoutError' },
+  );
+});
+
+test('idleTimeout: ein Rumpf, der mittendrin abreisst, haengt nicht', async () => {
+  const { base, close } = await startServer((/** @type {http.IncomingMessage} */ _req, /** @type {http.ServerResponse} */ res) => { res.writeHead(200); res.write('halb'); });
+  try {
+    const res = await safeRequest(base, { idleTimeout: 100 });
+    await assert.rejects(async () => { for await (const chunk of res.body) void chunk; }, { name: 'TimeoutError' });
+  } finally {
+    await close();
+  }
+});
+
+test('mayFollow: eine abgelehnte Weiterleitung kommt als Antwort zurueck, nichts geht weiter', async () => {
+  let reached = 0;
+  const target = await startServer((/** @type {http.IncomingMessage} */ _req, /** @type {http.ServerResponse} */ res) => { reached += 1; res.end('fremd'); });
+  const { base, close } = await startServer((/** @type {http.IncomingMessage} */ req, /** @type {http.ServerResponse} */ res) => {
+    if (req.url === '/fremd') { res.writeHead(307, { Location: `${target.base}/ziel` }); res.end(); return; }
+    if (req.url === '/hier') { res.writeHead(307, { Location: '/da' }); res.end(); return; }
+    res.end('da');
+  });
+  const mayFollow = (/** @type {URL} */ from, /** @type {URL} */ to) => from.origin === to.origin;
+  try {
+    const refused = await safeRequest(`${base}/fremd`, { method: 'PUT', body: 'geheim', mayFollow });
+    assert.equal(refused.status, 307);
+    assert.equal(reached, 0, 'der fremde Server darf die Anfrage nie sehen');
+    assert.equal((await safeRequest(`${base}/hier`, { method: 'PUT', body: 'x', mayFollow })).status, 200);
+  } finally {
+    await close();
+    await target.close();
   }
 });
 
@@ -542,4 +607,26 @@ test('remoteFailure: judged by status, network code and type, never by the messa
   // A database error in the same catch is not a remote failure: the route answers 500.
   assert.equal(remoteFailure(Object.assign(new Error('no such table: x'), { code: 'SQLITE_ERROR' })), null);
   assert.equal(remoteFailure(new Error('w', { cause: Object.assign(new Error('d'), { code: 'ERR_SQLITE_ERROR' }) })), null);
+});
+
+// ── Zeitlimit für den Aufbau und eigene Verbindungen ──────────────────────────
+test('safeRequest: connectTimeout bricht eine Verbindung ab, deren TLS nie zustande kommt, sonst nichts', async () => {
+  // Nimmt an und schweigt: der TLS-Handschlag bleibt hängen.
+  const mute = net.createServer(() => {});
+  await new Promise((r) => mute.listen(0, '127.0.0.1', () => r(undefined)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (mute.address());
+  const slow = http.createServer((_req, res) => { setTimeout(() => res.end('spät'), 120); });
+  await new Promise((r) => slow.listen(0, '127.0.0.1', () => r(undefined)));
+  try {
+    const err = await safeRequest(`https://127.0.0.1:${port}/`, { connectTimeout: 40 }).then(() => null, (e) => e);
+    assert.deepEqual(remoteFailure(err), { reason: 'remote_unreachable', detail: 'UND_ERR_CONNECT_TIMEOUT' });
+    const res = await safeRequest(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (slow.address()).port}/`, { connectTimeout: 40 });
+    let text = '';
+    for await (const chunk of res.body) text += chunk;
+    assert.equal(text, 'spät', 'eine stehende Verbindung hat das Limit nicht mehr');
+  } finally {
+    slow.closeAllConnections();
+    slow.close();
+    mute.close();
+  }
 });

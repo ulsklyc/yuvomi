@@ -156,6 +156,9 @@ function decodeBody(res) {
 function fetchLike(res) {
   return {
     status: res.statusCode,
+    statusText: res.statusMessage ?? '',
+    // Name and value in turn, as they arrived: for a caller that builds a real Headers.
+    rawHeaders: res.rawHeaders,
     get ok() { return res.statusCode >= 200 && res.statusCode < 300; },
     headers: {
       get(name) {
@@ -165,6 +168,22 @@ function fetchLike(res) {
     },
     body: decodeBody(res),
   };
+}
+
+/**
+ * Bricht ab, wenn die Verbindung nicht rechtzeitig steht; der Code ist der von fetch().
+ * @param {import('node:http').ClientRequest} req
+ * @param {any} socket
+ * @param {number} ms
+ */
+function limitConnect(req, socket, ms) {
+  if (!socket.connecting) return;
+  const timer = setTimeout(() => {
+    req.destroy(Object.assign(new Error(`No connection within ${ms} ms`), { code: 'UND_ERR_CONNECT_TIMEOUT' }));
+  }, ms);
+  const clear = () => clearTimeout(timer);
+  socket.once(socket.encrypted ? 'secureConnect' : 'connect', clear);
+  socket.once('close', clear);
 }
 
 /**
@@ -182,7 +201,21 @@ function fetchLike(res) {
  * @param {AbortSignal} [options.signal]
  * @param {'follow'|'manual'} [options.redirect='follow']
  * @param {number}   [options.maxRedirects=5]
- * @returns {Promise<{status:number, ok:boolean, headers:{get:Function}, body:import('node:http').IncomingMessage}>}
+ * @param {(from: URL, to: URL) => boolean} [options.mayFollow]  Ob eine
+ *        Weiterleitung verfolgt wird. Lehnt sie ab, kommt die 3xx-Antwort selbst
+ *        zurueck. Noetig, wo Rumpf oder ein eigener Schluessel-Header niemand
+ *        anderem gehoert: headersForRedirect() kennt nur die Standard-Header, und
+ *        der Rumpf reist bei jeder Weiterleitung mit.
+ * @param {number}   [options.idleTimeout]  Millisekunden ohne Bewegung auf der
+ *        Verbindung, den Aufbau eingeschlossen. Anders als ein `signal` mit fester
+ *        Frist bricht er einen langen, aber laufenden Upload nicht ab.
+ * @param {number}   [options.connectTimeout]  Millisekunden, bis die Verbindung samt TLS
+ *        steht. Eine wiederverwendete Verbindung steht schon.
+ * @param {{ http: import('node:http').Agent, https: import('node:https').Agent }} [options.agents]
+ *        Eigene Verbindungen statt der gemeinsamen. Der `lookup` prueft nur den AUFBAU:
+ *        eine offene Verbindung zum selben Namen, die ein Aufrufer mit anderer Regel
+ *        aufgebaut hat, ginge sonst ungeprueft mit.
+ * @returns {Promise<{status:number, statusText:string, ok:boolean, headers:{get:Function}, rawHeaders:string[], body:import('node:http').IncomingMessage}>}
  */
 export function safeRequest(rawUrl, {
   method = 'GET',
@@ -192,6 +225,10 @@ export function safeRequest(rawUrl, {
   signal,
   redirect = 'follow',
   maxRedirects = DEFAULT_MAX_REDIRECTS,
+  mayFollow,
+  idleTimeout,
+  connectTimeout,
+  agents,
 } = {}) {
   return new Promise((resolve, reject) => {
     let url;
@@ -220,11 +257,15 @@ export function safeRequest(rawUrl, {
       outHeaders['Content-Length'] = Buffer.byteLength(body);
     }
 
-    const start = () => transport.request(url, { method, headers: outHeaders, lookup, signal }, (res) => {
+    /** @type {import('node:http').IncomingMessage|null} */
+    let answer = null;
+    const agent = agents && (transport === https ? agents.https : agents.http);
+    const start = () => transport.request(url, { method, headers: outHeaders, lookup, signal, timeout: idleTimeout, agent }, (res) => {
+      answer = res;
       const status = res.statusCode;
       if (redirect === 'follow' && status >= 300 && status < 400 && res.headers.location) {
-        res.resume(); // Redirect-Body verwerfen, Socket freigeben
         if (maxRedirects <= 0) {
+          res.resume();
           reject(new Error('Too many redirects'));
           return;
         }
@@ -232,9 +273,15 @@ export function safeRequest(rawUrl, {
         try {
           next = resolveRedirect(url, res.headers.location);
         } catch (err) {
+          res.resume();
           reject(err);
           return;
         }
+        if (mayFollow && !mayFollow(url, next)) {
+          resolve(fetchLike(res));
+          return;
+        }
+        res.resume(); // Redirect-Body verwerfen, Socket freigeben
         resolve(safeRequest(next.href, {
           method,
           headers: headersForRedirect(headers, url, next),
@@ -243,18 +290,31 @@ export function safeRequest(rawUrl, {
           signal,
           redirect,
           maxRedirects: maxRedirects - 1,
+          mayFollow,
+          idleTimeout,
+          connectTimeout,
+          agents,
         }));
         return;
       }
       resolve(fetchLike(res));
     });
 
+    // `catch` statt eines zweiten Arguments: node:http wirft synchron bei einem fremden
+    // Schema oder einem unzulaessigen Zeichen im Header, und das muss ablehnen.
     assertLookupAcceptsLiteral(lookup, url).then(() => {
       const req = start();
       req.on('error', reject);
+      // `timeout` meldet nur; abbrechen muss, wer fragt. Nach der Antwort traegt
+      // der Rumpf den Fehler, sonst laese ihn der Aufrufer als "aborted".
+      req.on('timeout', () => {
+        const err = Object.assign(new Error(`No data for ${idleTimeout} ms`), { name: 'TimeoutError' });
+        (answer ?? req).destroy(err);
+      });
+      if (connectTimeout) req.once('socket', (socket) => limitConnect(req, socket, connectTimeout));
       if (hasBody) req.write(body);
       req.end();
-    }, reject);
+    }).catch(reject);
   });
 }
 
@@ -313,6 +373,7 @@ function isTimeout(err) {
  *   any other HTTP status            -> remote_http_status, detail `HTTP 503`, params.status
  *   timeout                          -> remote_unreachable, detail `timeout`
  *   private address refused (SSRF)   -> remote_unreachable, detail `blocked`
+ *   step down to http refused        -> remote_redirect_refused, detail `redirect` (only ./remote-fetch.js)
  *   network or TLS code              -> remote_unreachable, detail the code (`ECONNREFUSED`)
  *   anything else                    -> remote_failed, no detail
  *
@@ -331,6 +392,7 @@ export function remoteFailure(err) {
   if (isTimeout(err)) return { reason: 'remote_unreachable', detail: 'timeout' };
   for (const e of errorChain(err)) {
     if (e.name === 'BlockedAddressError') return { reason: 'remote_unreachable', detail: 'blocked' };
+    if (e.name === 'RedirectRefusedError') return { reason: 'remote_redirect_refused', detail: 'redirect' };
     if (typeof e.code === 'string' && REMOTE_NETWORK_CODES.has(e.code)) return { reason: 'remote_unreachable', detail: e.code };
     // nodemailer replaces `code` with its own type (ESOCKET, EDNS) and keeps
     // the socket's code in `originalCode`.

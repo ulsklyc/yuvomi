@@ -6,12 +6,12 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { elementsOf, foreign } from '/utils/lit-draw.ts';
-import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen-tabs.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { ensureMealTypeNames } from '/utils/meal-types.js';
-import { releaseAddressOnClose, splitViewDetailHtml } from '/utils/master-detail.js';
+import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen-tabs.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { ensureMealTypeNames } from '/utils/meal-types.ts';
+import { releaseAddressOnClose, splitViewDetailHtml } from '/utils/master-detail.ts';
 import { state, recipesMod, recipesHooks } from './state.ts';
 import { openRecipeSheet, mountRecipeDetail } from './views/master-detail.ts';
 import { loadRecipes, loadCategories, loadShoppingLists, loadPlannedRecipes } from './data.ts';
@@ -69,11 +69,12 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   if (new URLSearchParams(window.location.search).has('open')) {
     state.query = '';
     state.sourceFilter = 'all';
+    state.cookableOnly = false;
   }
 
   // `app-page--list-detail`: Regime „Liste + Detail" der Breitenregel
   // (DESIGN.md). Unter der Schwelle bleibt es Lesemass, ab 65rem Modulflaeche
-  // steht rechts das ausgewaehlte Rezept (utils/master-detail.js).
+  // steht rechts das ausgewaehlte Rezept (utils/master-detail.ts).
   //
   // sr-only Titel: die geteilte Kitchen-Tabs-Leiste labelt das Modul bereits
   // sichtbar — konsistent mit Mahlzeiten/Einkauf. Der FAB ist die einzige
@@ -90,9 +91,9 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   // Kein --narrow (Re-Critique 2026-09-27, D3): der Kuechenkopf gehoert der
   // Kuechen-Leiste und endet an ihrer Kante wie in den drei Geschwister-Tabs -
   // sonst sprang die angedockte Primaeraktion beim Tabwechsel zwischen
-  // Lesemass (x 865) und Leistenkante (x 1288). Test: test-meals.js (D3).
+  // Lesemass (x 865) und Leistenkante (x 1288). Test: test-kitchen-cascade.js (D3).
   //
-  // Geteilter Baustein (utils/page-search.js) statt eines eigenen Inputs. Er
+  // Geteilter Baustein (utils/page-search.ts) statt eines eigenen Inputs. Er
   // bringt Lupe, Leeren-Knopf, `<label for>` und die mobilen Eingabe-Attribute
   // mit; der Nachbau hatte keines davon und ließ den Placeholder die
   // Beschriftung tragen, die beim ersten Zeichen verschwindet.
@@ -119,7 +120,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   // dem Laden).
   //
   // SLOT UND FILTER SIND ZWEI KNOTEN. In `.page-toolbar__actions` dockt der
-  // Router auf dem Desktop den FAB an (dockFabIntoToolbar in router.js). Solange
+  // Router auf dem Desktop den FAB an (dockFabIntoToolbar in shell/router/fab-dock.ts). Solange
   // der Slot selbst der Filter war, stand der „Neues Rezept"-Knopf ohne
   // gespiegelte Rezepte in einem `hidden`-Container, und mit ihnen warf
   // renderSourceFilter() ihn per replaceChildren() aus dem DOM. Der Slot wird
@@ -144,6 +145,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   const [page] = elementsOf(html`<div class="recipes-page app-page app-page--reading app-page--list-detail page-measure--narrow" data-composition="reading">
     <h1 class="sr-only">${t('nav.recipes')}</h1>
     <div class="page-toolbar page-toolbar--in-group">${foreign(search)}<div class="page-toolbar__actions"><div class="recipes-source-filter" id="recipes-source-filter" hidden></div></div></div>
+    <div class="recipes-cookable-filters filter-chips" id="recipes-cookable-filters" hidden></div>
     <div class="split-view"><div class="list-scroller page-scrollport recipes-list split-view__list" data-scroll-port="recipes" id="recipes-list" aria-busy="true">${foreign(renderSkeletonList({ rows: 5, lines: 2 }))}</div>${foreign(splitViewDetailHtml({
       id: 'recipes',
       label: t('recipes.detailPaneLabel'),
@@ -205,6 +207,12 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
       state.query = value.trim();
       renderRecipeList();
     },
+  });
+
+  page.querySelector<HTMLElement>('#recipes-cookable-filters')?.addEventListener('click', (e) => {
+    if (!(e.target as HTMLElement | null)?.closest('[data-cookable-filter]')) return;
+    state.cookableOnly = !state.cookableOnly;
+    renderRecipeList();
   });
 
   // An der Huelle, nicht an der Liste: die Kreislauf-Ausgaenge und die

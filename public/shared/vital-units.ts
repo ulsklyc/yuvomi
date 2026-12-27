@@ -84,7 +84,7 @@ export function convertVitalValue<T>(type: string, value: T, fromUnit: unknown, 
 /**
  * Was der Server fuer diese Messart annimmt: die gelisteten Einheiten plus alles,
  * was die Umrechnung kennt. null heisst: Typ ohne Metrik, also keine Liste
- * (`type` ist freier Text). Verglichen wird wie bei der Umrechnung, ohne Ruecksicht
+ * (Altzeilen; beim Schreiben ist `type` seit #2429 eine der Messarten). Verglichen wird wie bei der Umrechnung, ohne Ruecksicht
  * auf Gross-/Kleinschreibung - sonst haette "KG" im Diagramm einen Platz und an
  * der API keinen.
  */
@@ -107,10 +107,13 @@ export function isAcceptedVitalUnit(type: string, unit: unknown): boolean {
  * "LB" und "lbs" sind `lb`, ohne Rechnung; "g" und "stone" haben keine eigenen
  * Grenzen und werden in die erste Einheit der Messart umgerechnet. Eine Einheit,
  * die niemand kennt (Altzeile), kommt unveraendert zurueck und findet keine Grenze.
+ * Ohne Einheit gilt die erste der Messart (#2429), sonst faende 6500 kg ohne
+ * "kg" keine Grenze. Das gilt nur fuer die Pruefung, gespeichert wird keine.
  */
 export function vitalLimitReading(type: string, unit: string | null | undefined, value?: number | null): { unit: string | null | undefined; value: number | null | undefined } {
   const listed = ownEntry(VITAL_UNITS, type);
-  if (!listed || unit === null || unit === undefined) return { unit, value };
+  if (!listed) return { unit, value };
+  if (!unit) return { unit: listed[0], value };
   const same = listed.find((u) => fold(u) === fold(unit));
   if (same) return { unit: same, value };
   const conversion = unitConversion(type, unit);

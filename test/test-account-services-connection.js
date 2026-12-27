@@ -153,10 +153,13 @@ test('display acting takes the connection first and never reads db.get()', () =>
 
 test('the invite service is built once and writes to the connection of each call', () => {
   const other = openSchemaDb();
+  const otherAdmin = Number(other.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('there-admin', 'There', 'x', 'admin')
+  `).run().lastInsertRowid);
   const service = createInviteService({ now: () => Date.parse('2026-12-01T12:00:00Z') });
 
   const here = measured(() => service.createInvite(db, { username: 'here', createdBy: admin }));
-  const there = measured(() => service.createInvite(other, { username: 'there' }));
+  const there = measured(() => service.createInvite(other, { username: 'there', createdBy: otherAdmin }));
   assert.equal(here.reads + there.reads, 0);
 
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM invites WHERE username = 'here'").get().n, 1);

@@ -5,7 +5,7 @@
  */
 
 import { t } from '/i18n.js';
-import { canChangeRecord, isNavModuleReadOnly } from '/permissions.js';
+import { canChangeRecord, isNavModuleReadOnly } from '/permissions.ts';
 import { state } from './state.ts';
 import type { CalendarEvent, CalendarView } from './state.ts';
 
@@ -13,7 +13,7 @@ import type { CalendarEvent, CalendarView } from './state.ts';
 // Konstanten
 // --------------------------------------------------------
 
-export const VIEWS: CalendarView[] = ['month', 'week', 'day', 'agenda'];
+export const VIEWS: CalendarView[] = ['month', 'week', 'blocks', 'people', 'day', 'agenda'];
 
 /** So viele Folgetage zeigt die Seitenspalte der Tagesansicht (und laedt sie mit). */
 export const DAY_RAIL_DAYS = 7;
@@ -21,6 +21,8 @@ export const DAY_RAIL_DAYS = 7;
 export const VIEW_LABELS = () => ({
   month: t('calendar.viewMonth'),
   week:  t('calendar.viewWeek'),
+  blocks: t('calendar.viewBlocks'),
+  people: t('calendar.viewPeople'),
   day:   t('calendar.viewDay'),
   agenda: t('calendar.viewAgenda'),
 });
@@ -177,7 +179,7 @@ export const PEOPLE_FILTER_KEY   = 'yuvomi:calendar:people';
 // einzuschalten sein, wenn im geladenen Zeitraum kein Termin von ihr liegt. Genau
 // deshalb nicht geraeteweit wie die Ebenen: ein privates Abo sieht nur, wer es
 // angelegt hat, und ein geteilter Browser zeigte seinen Namen sonst dem naechsten
-// Konto (Codex-Review zu #1124). Schluessel siehe hiddenSourcesKey().
+// Konto (Codex-Review zu #1124). Schluessel siehe accountKey().
 export const HIDDEN_SOURCES_KEY  = 'yuvomi:calendar:sources-hidden';
 
 // Der Eintrag „Nicht zugewiesen" auf der Personenachse (#1064). Ein String,
@@ -222,7 +224,7 @@ export const UNASSIGNED = 'none';
 export const MOBILE_MEDIA_QUERY = '(max-width: 639px)';
 
 // Ansichten, zwischen deren Zeitraeumen gewischt wird (wirePeriodSwipe).
-export const PERIOD_SWIPE_VIEWS = new Set(['month', 'week', 'day']);
+export const PERIOD_SWIPE_VIEWS = new Set(['month', 'week', 'blocks', 'day']);
 
 export const HOLIDAY_PUBLIC_FALLBACK = '#FF3B30';
 
@@ -232,7 +234,7 @@ export const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /* DIE STUNDENHOEHE STEHT IN tokens.css UND NUR DORT - `hourOffset()` und die
  * Scroll-Regel zur laufenden Stunde kommen aus dem geteilten Zeitraster
- * (utils/time-grid.js), das auch der Schichtplan nutzt. Die Tagesansicht ist
+ * (utils/time-grid.ts), das auch der Schichtplan nutzt. Die Tagesansicht ist
  * dichter (40px statt 56px), aber sie sagt das in ihrem eigenen CSS -
  * `.day-view` ueberschreibt --cal-hour-height mit --cal-hour-height-day, und
  * alles darin folgt automatisch. JS kennt die Dichte gar nicht. */

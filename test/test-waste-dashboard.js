@@ -24,7 +24,7 @@ register('./test-browser-loader.mjs', import.meta.url);
 
 const { __test } = await import('../public/pages/dashboard/index.ts');
 const { renderWasteWidget, listRowCap } = __test;
-const widgetsUtil = await import('../public/utils/dashboard-widgets.js');
+const widgetsUtil = await import('../public/utils/dashboard-widgets.ts');
 const permissions = await import('../server/authorize/index.ts');
 
 // -------------------------------------------------------------------------

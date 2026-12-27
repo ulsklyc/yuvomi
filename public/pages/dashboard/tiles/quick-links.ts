@@ -2,8 +2,8 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { safeUrl } from '/utils/safe-url.ts';
 import { quickLinkHost } from '/shared/quick-link-url.ts';
-import { hasIcon } from '/utils/lucide-icons.js';
-import { prefersInkText } from '/utils/contrast.js';
+import { hasIcon } from '/utils/lucide-icons.ts';
+import { prefersInkText } from '/utils/contrast.ts';
 import { TILE_PARTS, tileColumns, tileSpan } from '../tile-grid.ts';
 import { widgetEmpty, widgetHeader } from '../tile-parts.ts';
 import { lazyImage } from '../markup.ts';
@@ -62,7 +62,7 @@ function renderQuickLinkTile(s: QuickLink) {
     face = html`<span class="quick-link-tile__monogram" aria-hidden="true">${quickLinkMonogram(name)}</span>`;
   }
   // WEISS AUF EINER FREI GEWAEHLTEN FARBE IST NICHT IMMER LESBAR - dieselbe
-  // Messung, die die Avatar-Initialen einmal gekostet hat (utils/contrast.js).
+  // Messung, die die Avatar-Initialen einmal gekostet hat (utils/contrast.ts).
   // CSS kann das nicht entscheiden: die Farbe kommt aus der Datenbank.
   const ink = prefersInkText(s.color) ? ' quick-link-tile__face--ink' : '';
   // Die Farbe steht nur da, wenn es eine gibt - eine leere CSS-Variable ist

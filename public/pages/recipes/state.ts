@@ -2,7 +2,7 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
-import { servingsFactor } from '/utils/scale-quantity.js';
+import { servingsFactor } from '/utils/scale-quantity.ts';
 import type { Recipe, RecipesHooks, RecipesModuleState, RecipesPageState } from './types.ts';
 
 /** The module lets of recipes.js, as fields: the parts read and write them here. */
@@ -12,7 +12,7 @@ export const recipesMod: RecipesModuleState = {
   _stepperSeq: 0,
   /** Handle des geteilten Suchfelds (setValue/clear), gesetzt in render(). */
   _search: null,
-  /** Handle von Liste + Detail (utils/master-detail.js), gesetzt in render(). */
+  /** Handle von Liste + Detail (utils/master-detail.ts), gesetzt in render(). */
   _md: null,
   /** Das Rezept, das die Detailspalte zuletzt gezeichnet hat (renderRecipePane). */
   _paneId: null,
@@ -44,6 +44,8 @@ export const state: RecipesPageState = {
   // sichtbar, sobald mindestens ein gespiegeltes Rezept existiert (siehe
   // renderSourceFilter).
   sourceFilter: 'all',
+  // "Kochbar": nur Rezepte, deren Zutaten alle bestaetigt vorraetig sind (#1688).
+  cookableOnly: false,
   // Rezept-IDs, die im Wochenplan der AKTUELLEN Woche stehen (loadPlannedRecipes).
   plannedRecipeIds: new Set(),
   // Gewaehlte Portionen je Rezept (R24, E12): der Stepper ueber den Zutaten.

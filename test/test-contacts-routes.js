@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import { createContactsMealsApp } from './contacts-meals-app.js';
 import { buildOpenApiSpec } from '../server/openapi.js';
 import { responseValidator } from './openapi-response-validator.js';
+import { parseVCards } from '../public/utils/vcard.ts';
 
 let passed = 0, failed = 0;
 async function asyncTest(name, fn) {
@@ -37,6 +38,12 @@ const database = db.get();
 const famUserId = database.prepare(
   "INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('contacts-fam', 'Fam Mitglied', 'x', '#007AFF', 'member')"
 ).run().lastInsertRowid;
+
+// Ein Ehemaliger (#1381, #3402): deaktiviert statt geloescht, kein Mitglied mehr -
+// sein Adressbuch-Eintrag ist loeschbar wie jeder ohne family_user_id.
+const deactivatedUserId = database.prepare(
+  "INSERT INTO users (username, display_name, password_hash, avatar_color, role, deactivated_at) VALUES ('contacts-ex', 'Ehemaliges Mitglied', 'x', '#FF9500', 'member', ?)"
+).run(new Date().toISOString()).lastInsertRowid;
 
 // Am echten Praefix samt Fehlerhandler (#2810): validateRequest() findet die
 // Operation ueber `req.baseUrl`.
@@ -258,6 +265,25 @@ try {
     assert(text.includes('BDAY:1990-07-18'), 'vCard enthält BDAY');
   });
 
+  // Der Weg des vCard-Imports von der Karte bis zur Antwort: der Server weist
+  // einen Kontakt ganz ab, wenn EIN Listeneintrag nicht passt - der Parser darf
+  // ihm also keinen solchen geben.
+  await asyncTest('POST /import speichert alle Werte einer geparsten vCard', async () => {
+    const tels = Array.from({ length: 25 }, (_, i) => `TEL:${1000 + i}`);
+    const contacts = parseVCards([
+      'BEGIN:VCARD', 'FN:Ada Import', 'TEL;TYPE=CELL:111', 'item1.TEL;TYPE=WORK:222',
+      'item2.EMAIL;TYPE=INTERNET:ada@example.com', 'item2.X-ABLabel:', 'EMAIL:kein-at', 'END:VCARD',
+      'BEGIN:VCARD', 'ORG:Import GmbH', `TEL;TYPE=${'x'.repeat(80)}:1`, ...tels, `TEL:${'9'.repeat(101)}`, 'END:VCARD',
+    ].join('\r\n')).map(({ birthdayYearUnknown: _unused, ...fields }) => fields);
+    const { status, body } = await jsend(`${base}/import`, 'POST', { contacts });
+    assert(status === 201, `Status ${status}: ${JSON.stringify(body)}`);
+    assert(body.data.failed.length === 0, `abgewiesen: ${JSON.stringify(body.data.failed)}`);
+    const [ada, firma] = body.data.created;
+    assert(ada.phones.map((/** @type {any} */ p) => `${p.label}:${p.value}`).join() === 'cell:111,work:222', JSON.stringify(ada.phones));
+    assert(ada.emails.map((/** @type {any} */ e) => e.value).join() === 'ada@example.com', JSON.stringify(ada.emails));
+    assert(firma.name === 'Import GmbH' && firma.phones.length === 20, `${firma.name}, ${firma.phones.length} Nummern`);
+  });
+
   await asyncTest('POST / mit ungültigem birthday-Format → 400', async () => {
     const { status, body } = await jsend(`${base}`, 'POST', { name: 'Bad BDay', birthday: '18.07.1990' });
     assert(status === 400, `Status ${status}`);
@@ -418,6 +444,25 @@ try {
     assert(/household member/.test(body.error), 'Fehlermeldung nennt das Haushaltsmitglied');
     // Kontakt bleibt bestehen.
     assert(database.prepare('SELECT 1 FROM contacts WHERE id = ?').get(famContactId), 'Familien-Kontakt nicht gelöscht');
+  });
+
+  await asyncTest('DELETE /:id eines Kontakts eines Ehemaligen → 204, die users-Zeile bleibt (#1381, #3402)', async () => {
+    const exContactId = database.prepare(
+      "INSERT INTO contacts (name, category, family_user_id) VALUES ('Ex Kontakt', 'misc', ?)"
+    ).run(deactivatedUserId).lastInsertRowid;
+    // Die Seite liest daran ab, ob sie Loeschen anbietet - in der Liste wie im Einzelabruf.
+    const memberId = Number(database.prepare("INSERT INTO contacts (name, category, family_user_id) VALUES ('Aktiv Kontakt', 'misc', ?)").run(
+      database.prepare("INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('contacts-aktiv', 'Aktiv', 'x', '#007AFF', 'member')").run().lastInsertRowid,
+    ).lastInsertRowid);
+    const list = /** @type {{ id: number, family_active: number }[]} */ ((await jget(base)).body.data);
+    for (const [cid, active] of [[Number(exContactId), 0], [memberId, 1]]) {
+      assert(list.find((c) => c.id === cid)?.family_active === active, `Liste: family_active von ${cid}`);
+      assert((await jget(`${base}/${cid}`)).body.data.family_active === active, `Detail: family_active von ${cid}`);
+    }
+    const { status } = await jsend(`${base}/${exContactId}`, 'DELETE');
+    assert(status === 204, `Status ${status}`);
+    assert(!database.prepare('SELECT 1 FROM contacts WHERE id = ?').get(exContactId), 'Kontakt des Ehemaligen nicht gelöscht');
+    assert(database.prepare('SELECT 1 FROM users WHERE id = ?').get(deactivatedUserId), 'die users-Zeile des Ehemaligen ist weg');
   });
 
   await asyncTest('DELETE /:id eines normalen Kontakts → 204', async () => {
@@ -649,14 +694,18 @@ try {
       "INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('contacts-bulk-fam', 'Sammel Familie', 'x', '#007AFF', 'member')"
     ).run().lastInsertRowid;
     const famId = Number(database.prepare("INSERT INTO contacts (name, category, family_user_id) VALUES ('Sammel Familie', 'misc', ?)").run(bulkFamUser).lastInsertRowid);
+    // Ein Ehemaliger ist kein Mitglied mehr (#1381, #3402): sein Kontakt
+    // loescht sich mit, bleibt nicht in `kept` stehen.
+    const exId = Number(database.prepare("INSERT INTO contacts (name, category, family_user_id) VALUES ('Sammel Ehemalig', 'misc', ?)").run(deactivatedUserId).lastInsertRowid);
     const keepId = (await jsend(base, 'POST', { name: 'Sammel bleibt' })).body.data.id;
     const gone = 999999;
-    const res = await jsend(base, 'DELETE', { ids: [...ids, famId, gone] });
+    const res = await jsend(base, 'DELETE', { ids: [...ids, famId, exId, gone] });
     assert(res.status === 200, `Status ${res.status} ${JSON.stringify(res.body)}`);
-    assert(res.body.data.deleted === 3, `deleted ${JSON.stringify(res.body.data)}`);
+    assert(res.body.data.deleted === 4, `deleted ${JSON.stringify(res.body.data)}`);
     assert(JSON.stringify(res.body.data.kept) === JSON.stringify([famId]), `kept ${JSON.stringify(res.body.data.kept)}`);
-    const left = database.prepare('SELECT id FROM contacts WHERE id IN (?, ?, ?, ?, ?)').all(...ids, famId, keepId).map((/** @type {any} */ r) => r.id);
+    const left = database.prepare('SELECT id FROM contacts WHERE id IN (?, ?, ?, ?, ?, ?)').all(...ids, famId, exId, keepId).map((/** @type {any} */ r) => r.id);
     assert(JSON.stringify(left.sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)) === JSON.stringify([famId, keepId].sort((a, b) => a - b)), `uebrig ${JSON.stringify(left)}`);
+    assert(database.prepare('SELECT 1 FROM users WHERE id = ?').get(deactivatedUserId), 'die users-Zeile des Ehemaligen ist weg');
   });
 
   await asyncTest('DELETE / ohne ids oder mit mehr als 500 ids -> 400', async () => {

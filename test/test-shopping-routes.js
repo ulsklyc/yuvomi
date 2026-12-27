@@ -705,7 +705,7 @@ test('POST /:listId/import-meal-plan: leerer Bereich → transferred/added 0', a
   const list = await newList();
   const r = await call('POST', `/${list}/import-meal-plan`, { from: '2030-01-01', to: '2030-01-07' });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.data, { transferred: 0, added: 0, skipped: 0, meals: 0, added_ids: [], ingredient_ids: [] });
+  assert.deepEqual(r.body.data, { transferred: 0, added: 0, updated: 0, updated_items: [], skipped: 0, meals: 0, added_ids: [], ingredient_ids: [] });
 });
 
 test('POST /:listId/import-meal-plan: aggregiert + markiert on_shopping_list', async () => {
@@ -726,7 +726,7 @@ test('POST /:listId/import-meal-plan: aggregiert + markiert on_shopping_list', a
   assert.equal(open, 0, 'Zutaten als übertragen markiert');
   // zweiter Import überträgt nichts mehr
   const r2 = await call('POST', `/${list}/import-meal-plan`, { from: '2026-06-08', to: '2026-06-14' });
-  assert.deepEqual(r2.body.data, { transferred: 0, added: 0, skipped: 0, meals: 0, added_ids: [], ingredient_ids: [] });
+  assert.deepEqual(r2.body.data, { transferred: 0, added: 0, updated: 0, updated_items: [], skipped: 0, meals: 0, added_ids: [], ingredient_ids: [] });
 });
 
 test('POST /:listId/import-meal-plan: preview rechnet, ohne zu schreiben (Audit A1-22)', async () => {
@@ -735,11 +735,57 @@ test('POST /:listId/import-meal-plan: preview rechnet, ohne zu schreiben (Audit 
   db.prepare(`INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?,?,?,?)`).run(meal, 'Reis', '500 g', 'Sonstiges');
   const r = await call('POST', `/${list}/import-meal-plan`, { from: '2026-07-01', to: '2026-07-01', preview: true });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.data, { transferred: 1, added: 1, skipped: 0, meals: 1, preview: true });
+  assert.deepEqual(r.body.data, {
+    transferred: 1, added: 1, updated: 0, skipped: 0, meals: 1, preview: true,
+    items: [{ name: 'Reis', quantity: '500 g', outcome: 'added' }],
+  });
   const items = db.prepare('SELECT COUNT(*) c FROM shopping_items WHERE list_id = ?').get(list).c;
   assert.equal(items, 0, 'Vorschau legt keine Artikel an');
   const open = db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').get(meal).c;
   assert.equal(open, 1, 'Zutat bleibt unmarkiert');
+});
+
+test('#3792: the preview names the merged ingredients, and an excluded one stays open in the plan', async () => {
+  const list = await newList('Leave out');
+  const meals = ['2026-07-06', '2026-07-07'].map((day) => db.prepare(`INSERT INTO meals (date, meal_type, title, created_by) VALUES (?,'dinner','L',?)`).run(day, U).lastInsertRowid);
+  const ing = db.prepare('INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?,?,?,?)');
+  ing.run(meals[0], 'Kartoffeln', '500 g', 'Obst & Gemüse');
+  ing.run(meals[0], 'Quark', '250 g', 'Milchprodukte');
+  ing.run(meals[1], 'kartoffeln ', '300 g', 'Obst & Gemüse');
+  db.prepare("INSERT INTO shopping_items (list_id, name, quantity, category) VALUES (?,'quark','100 g','Milchprodukte')").run(list);
+  const range = { from: '2026-07-06', to: '2026-07-07' };
+  const open = () => db.prepare('SELECT name FROM meal_ingredients WHERE meal_id IN (?,?) AND on_shopping_list = 0 ORDER BY id').pluck().all(...meals);
+
+  const all = await call('POST', `/${list}/import-meal-plan`, { ...range, preview: true });
+  assert.deepEqual(all.body.data.items, [
+    { name: 'Kartoffeln', quantity: '800 g', outcome: 'added' },
+    { name: 'Quark', quantity: '250 g', outcome: 'updated' },
+  ]);
+
+  // The counts follow the choice, the names stay: an ingredient can be put back.
+  const fewer = await call('POST', `/${list}/import-meal-plan`, { ...range, preview: true, exclude: ['KARTOFFELN'] });
+  assert.deepEqual(fewer.body.data, { transferred: 1, added: 0, updated: 1, skipped: 0, meals: 1, preview: true, items: all.body.data.items });
+
+  const done = await call('POST', `/${list}/import-meal-plan`, { ...range, exclude: ['Kartoffeln'] });
+  assert.equal(done.body.data.transferred, 1);
+  assert.deepEqual(db.prepare('SELECT name, quantity FROM shopping_items WHERE list_id = ?').all(list), [{ name: 'quark', quantity: '350 g' }]);
+  assert.deepEqual(open(), ['Kartoffeln', 'kartoffeln '], 'left out this time, offered again next time');
+
+  const nothing = await call('POST', `/${list}/import-meal-plan`, { ...range, exclude: ['Kartoffeln'] });
+  assert.equal(nothing.body.data.transferred, 0);
+  assert.equal((await call('POST', `/${list}/import-meal-plan`, { ...range, exclude: 'Kartoffeln' })).status, 400);
+  assert.equal((await call('POST', `/${list}/import-meal-plan`, range)).body.data.added, 1);
+  assert.deepEqual(open(), []);
+});
+
+test('#3792: an import that leaves everything out does not touch a meal planned from a recipe', async () => {
+  const list = await newList('All left out');
+  const recipe = db.prepare("INSERT INTO recipes (title, created_by) VALUES ('Suppe', ?)").run(U).lastInsertRowid;
+  db.prepare("INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, 'Salz', NULL, 'Sonstiges')").run(recipe);
+  const meal = db.prepare("INSERT INTO meals (date, meal_type, title, recipe_id, created_by) VALUES ('2026-07-09','dinner','Suppe',?,?)").run(recipe, U).lastInsertRowid;
+  const r = await call('POST', `/${list}/import-meal-plan`, { from: '2026-07-09', to: '2026-07-09', exclude: ['salz'] });
+  assert.equal(r.body.data.transferred, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(meal).c, 0);
 });
 
 test('POST /:listId/import-meal-plan: was der Import antwortet, passt in EIN Rueckgaengig; mehr ist 400 vor dem Schreiben (#2810)', async () => {
@@ -1248,4 +1294,26 @@ test('Kaufhistorie: estimated_price_cents liefert den zuletzt gezahlten Preis (#
   // 5. Bei PATCH auf den Artikel bleibt/aktualisiert sich estimated_price_cents
   const gepatcht = (await call('PATCH', `/items/${zweiter.id}`, { quantity: '500g' })).body.data;
   assert.equal(gepatcht.estimated_price_cents, 349);
+});
+
+test('a category name with a NUL character does not break the lists', async () => {
+  const list = await newList('Odd names');
+  assert.equal((await call('POST', `/${list}/items`, { name: 'Milk' })).status, 201);
+  // Stored before the schema refused it, first in the order of the shop.
+  const name = 'Odd\u0000name';
+  const id = db.prepare("INSERT INTO shopping_categories (name, icon, sort_order) VALUES (?, 'tag', -1)").run(name).lastInsertRowid;
+  db.prepare("INSERT INTO shopping_items (list_id, name, category) VALUES (?, 'Nut', ?)").run(list, name);
+  const items = await call('GET', `/${list}/items`);
+  assert.equal(items.status, 200, JSON.stringify(items.body));
+  assert.deepEqual(items.body.data.map((/** @type {any} */ i) => i.name), ['Nut', 'Milk']);
+
+  for (const [method, path] of [['POST', '/categories'], ['PUT', `/categories/${id}`]]) {
+    const refused = await call(method, path, { name: 'x\u0000' });
+    assert.equal(refused.status, 400, `${method} ${path}`);
+    assert.deepEqual(refused.body.fields, [{ path: 'body/name', rule: 'pattern' }], JSON.stringify(refused.body));
+  }
+  // The stored one can still be renamed.
+  assert.equal((await call('PUT', `/categories/${id}`, { name: "Baker's" })).status, 200);
+  assert.deepEqual((await call('GET', `/${list}/items`)).body.data.map((/** @type {any} */ i) => i.name), ['Nut', 'Milk']);
+  assert.equal((await call('DELETE', `/categories/${id}`)).status, 200);
 });

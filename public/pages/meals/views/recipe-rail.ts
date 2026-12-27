@@ -3,14 +3,14 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { todayKey } from '/shared/date.ts';
 import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
-import { emptyStateEl } from '/utils/empty-state.js';
-import { syncPopoverMenuItem } from '/utils/popover-menu.js';
+import { emptyStateEl } from '/utils/empty-state.ts';
+import { syncPopoverMenuItem } from '/utils/popover-menu.ts';
 import { nowFields } from '/shared/timezone.ts';
-import { recipeThumbHtml, wireRecipeThumbs } from '/utils/recipe-thumb.js';
+import { recipeThumbHtml, wireRecipeThumbs } from '/utils/recipe-thumb.ts';
 import { navigate } from '/shell/navigation.ts';
 import { state, mealsState } from '../state.ts';
 import { recipeMealTypeOptions } from '../common.ts';

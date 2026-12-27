@@ -4,9 +4,10 @@
  * Purpose: whether a reminder target exists and is visible to a person, as a single
  *          question for the write paths and as an SQL fragment for the read paths and
  *          the household channels. It passes on the rules of rows/assignees.ts,
- *          rows/ics-subscriptions.ts, rows/budget.ts and rows/documents.ts.
+ *          rows/tasks.ts, rows/ics-subscriptions.ts, rows/budget.ts and
+ *          rows/documents.ts.
  *
- * Dependencies: those four files. Erasable TS syntax only (runs through type
+ * Dependencies: those five files. Erasable TS syntax only (runs through type
  * stripping, no build).
  */
 
@@ -28,7 +29,7 @@
  *
  * HIER STEHT KEINE ZWEITE REGEL. Jede Herkunft reicht die Klausel durch, die
  * ihr eigenes Modul beim Lesen zieht:
- *   task          `visibilityWhere()` wie GET /tasks und `rowVisible('tasks')`
+ *   task          `taskRowsVisibleWhere()` wie GET /tasks und `rowVisible('tasks')`
  *   event         `visibilityWhere()` UND der Abo-Filter, wie die Kalenderliste
  *                 (routes/calendar/read.js), die Suche und `getUpcomingEvents()`:
  *                 ein ICS-Termin nur aus einem geteilten oder eigenen Abo
@@ -50,6 +51,7 @@ import { visibilityWhere } from './assignees.ts';
 import { icsSubscriptionVisibleWhere } from './ics-subscriptions.ts';
 import { budgetVisibilityWhere, resolveBudgetMode } from './budget.ts';
 import { documentVisibleSql } from './documents.ts';
+import { taskRowsVisibleWhere } from './tasks.ts';
 
 /** One origin a person can set: its table and the clause under which a viewer sees its row `x`. */
 type ReminderTarget = {
@@ -71,7 +73,7 @@ const TARGETS: Readonly<Record<string, ReminderTarget>> = Object.freeze({
   task: {
     table: 'tasks',
     rowRule: true,
-    visible: (viewer) => visibilityWhere('x', 'task_assignments', 'task_id', viewer),
+    visible: (viewer) => taskRowsVisibleWhere('x', viewer),
   },
   event: {
     table: 'calendar_events',

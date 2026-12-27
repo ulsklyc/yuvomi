@@ -9,20 +9,20 @@ import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
-import { NUTRIENTS, MEAL_TYPES } from '/utils/health-nutrition.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { NUTRIENTS, MEAL_TYPES } from '/utils/health-nutrition.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { ownerField, readOnly } from '../access.ts';
 import { defaultNutritionVisibility, nutrition } from '../views/nutrition-model.ts';
 import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import type { NutritionEntryRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Eine Eintragszeile, wie der Dialog ihre Naehrwert-Spalten liest (NUTRIENTS keyed). */
 type NutritionEntry = NutritionEntryRow & Record<string, unknown>;

@@ -4,10 +4,10 @@
  */
 
 import { formatMonthYear } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { nothing } from 'lit-html';
-import { CHART, chartGridMarkup, chartXLabelsMarkup } from '/utils/chart.js';
-import { splitDuration } from '/utils/health-vitals.js';
+import { CHART, chartGridMarkup, chartXLabelsMarkup } from '/utils/chart.ts';
+import { splitDuration, type VitalChannelKey, type VitalSeries as SeriesOf, type VitalSeriesPoint } from '/utils/health-vitals.ts';
 import { fmtNum, type VitalMetric } from './format.ts';
 import type { VitalRow } from './types.ts';
 
@@ -34,37 +34,22 @@ export interface ChartGeo {
 /** Ein Zeitraum der Vitalwerte; `RANGE_LABELS` fuehrt sie. */
 export type VitalRange = keyof typeof RANGE_LABELS;
 
-/** Die drei Zahlenkanaele einer Messung (health_vitals.value_num...). */
-export type ChannelKey = 'value_num' | 'value_num2' | 'value_num3';
-type ChannelValues = Record<ChannelKey, number | null>;
+export type ChannelKey = VitalChannelKey;
 
-/** Ein Punkt (Bucket) oder eine Messung der Serie: was das Diagramm zeichnet. */
-export interface VitalSeriesMark extends ChannelValues {
+/** Was das Diagramm zeichnet: eine Messung der Serie, oder ein Bucket, dem es
+ *  selbst `index` und `bucket` mitgibt. */
+export interface VitalSeriesMark extends Record<ChannelKey, number | null> {
   date: string;
   index: number;
   minutes?: number;
   measured_at?: string | null;
   bucket?: boolean;
-  min?: ChannelValues;
-  max?: ChannelValues;
+  min?: VitalSeriesPoint['min'];
+  max?: VitalSeriesPoint['max'];
 }
 
-/** Die Serie einer Messart, wie `computeVitalSeries` (utils/health-vitals.js) sie liefert. */
-export interface VitalSeries {
-  type: string;
-  range: string;
-  from: string;
-  to: string;
-  gran: string;
-  channels: string[];
-  unit: string | null;
-  points: VitalSeriesMark[];
-  readings: VitalSeriesMark[];
-  hasData: boolean;
-  latest: VitalRow | null;
-  previous: VitalRow | null;
-  deltas: ChannelValues;
-}
+/** Die Serie einer Messart ueber den Zeilen der Seite (utils/health-vitals.ts). */
+export type VitalSeries = SeriesOf<VitalRow>;
 
 /* Das Diagramm im Blatt steht in voller Breite und MINDESTENS 200px hoch -
  * mit dem 3:1 der geteilten Geometrie waeren es bei 390px Breite ~110px (auf
@@ -95,7 +80,7 @@ export const VITAL_RANGES = Object.keys(RANGE_LABELS) as VitalRange[];
 // Kanal-Farben (Trend-Chart). Nur Tokens — keine Wertung, rein zur Unterscheidung.
 export const CHANNEL_COLORS = ['var(--module-health)', 'var(--color-info)', 'var(--color-warning)'];
 
-// Die Chart-Geometrie STAND HIER und ist nach `utils/chart.js` gezogen: sie
+// Die Chart-Geometrie STAND HIER und ist nach `utils/chart.ts` gezogen: sie
 // loeste den Fall fuer die drei Charts dieses Moduls, und dieselbe Aufgabe
 // stellte sich dem Budget-Trend und dem Abo-Flaechenchart - beide haben sie je
 // eigen und je falscher beantwortet (Achse ausserhalb des SVG, verzerrende
@@ -119,7 +104,7 @@ function axisTickText(metric: VitalMetric | undefined, value: number, wholeTicks
   return fmtNum(wholeTicks ? Math.round(value) : value);
 }
 
-// Die Auswahl der drei Marken und ihre Ausrichtung stehen in `utils/chart.js`;
+// Die Auswahl der drei Marken und ihre Ausrichtung stehen in `utils/chart.ts`;
 // hier steht nur, dass die Beschriftung dieses Moduls ein DATUM ist.
 export const chartXLabels = (dates: string[], geo?: ChartGeo) => chartXLabelsMarkup(dates.map((d) => dateText(d)), geo);
 /**
@@ -128,7 +113,7 @@ export const chartXLabels = (dates: string[], geo?: ChartGeo) => chartXLabelsMar
  * Monatserste ist - als Achsenmarke und im Tooltip stand deshalb "01.06.2026"
  * unter einem Mittelwert ueber den ganzen Juni (Critique 2026-10-05, R16).
  */
-export function vitalPointLabel(series: VitalSeries, point: VitalSeriesMark) {
+export function vitalPointLabel(series: VitalSeries, point: { date: string }) {
   if (series.gran !== 'month') return dateText(point.date);
   const [year, month] = String(point.date).split('-');
   return formatMonthYear(Number(year), Number(month), { month: 'short' }) || dateText(point.date);

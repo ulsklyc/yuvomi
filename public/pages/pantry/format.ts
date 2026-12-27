@@ -4,7 +4,7 @@
 
 import { t, getNumberFormat } from '/i18n.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.ts';
-import { daysUntil, pantryExpiryPhrase, pantryItemStatus } from '/utils/pantry-status.js';
+import { daysUntil, pantryExpiryPhrase, pantryItemStatus } from '/utils/pantry-status.ts';
 import { state, intents } from './state.ts';
 import type { PantryItem, PantryBadge, PantryQuantity, PantryStock } from './types.ts';
 

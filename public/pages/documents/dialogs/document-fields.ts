@@ -2,15 +2,15 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { initials } from '/utils/initials.js';
-import { safeHexColor, getReadableTextColor } from '/utils/color.js';
+import { initials } from '/utils/initials.ts';
+import { safeHexColor, getReadableTextColor } from '/utils/color.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign, lazyImage, fieldDefault } from '/utils/lit-draw.ts';
-import { hidesPrivacyControls, isSoloHousehold } from '/utils/household.js';
-import { withChosenPeople } from '/utils/people-picker.js';
-import { renderUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.js';
-import { DOCUMENT_DEFAULT_VISIBILITY } from '/utils/document-facets.js';
+import { hidesPrivacyControls, isSoloHousehold } from '/utils/household.ts';
+import { withChosenPeople } from '/utils/people-picker.ts';
+import { renderUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
+import { DOCUMENT_DEFAULT_VISIBILITY } from '/utils/document-facets.ts';
 import { SUBJECT_INPUT } from '../common.ts';
 import { state } from '../state.ts';
 import { documentSubject } from '../views/card.ts';

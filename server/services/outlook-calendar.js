@@ -25,6 +25,7 @@ import { outboundEvent } from './outbound-dtstart.js';
 import { visibleWhere } from '../authorize/index.ts';
 import { householdTimeZone } from '../utils/timezone.js';
 import { newNonMembers, nonMemberMessage } from './household-members.js';
+import { HttpError } from '../utils/http-error.js';
 
 // /consumers statt /common: die Entra-App ist für "Personal Microsoft accounts
 // only" registriert; so kann sich kein Organisations-Konto versehentlich anmelden.
@@ -170,7 +171,7 @@ function assertSyncTargetsSafe(conn, account, candidates = collectCandidates(con
  */
 function updateAccount(conn, accountId, { name, autoSyncCalendarId, ownerUserId } = {}) {
   const account = getAccountById(conn, accountId);
-  if (!account) throw new Error(`Account ${accountId} not found.`);
+  if (!account) throw new HttpError(404, 'Outlook account not found.', { reason: 'outlook_account_not_found' });
 
   const updates = [];
   const values = [];
@@ -180,7 +181,7 @@ function updateAccount(conn, accountId, { name, autoSyncCalendarId, ownerUserId 
 
   if (name !== undefined) {
     const trimmed = typeof name === 'string' ? name.trim() : '';
-    if (!trimmed) throw new Error('name is required.');
+    if (!trimmed) throw new HttpError(400, 'name is required.', { reason: 'outlook_account_name_invalid' });
     updates.push('name = ?');
     values.push(trimmed);
   }
@@ -191,14 +192,14 @@ function updateAccount(conn, accountId, { name, autoSyncCalendarId, ownerUserId 
       proposedAutoSyncCalendarId = null;
     } else {
       if (typeof autoSyncCalendarId !== 'string') {
-        throw new Error('autoSyncCalendarId must be a string or null.');
+        throw new HttpError(400, 'autoSyncCalendarId must be a string or null.');
       }
       const cal = conn.prepare(`
         SELECT can_edit FROM outlook_calendar_selection
         WHERE account_id = ? AND calendar_id = ?
       `).get(accountId, autoSyncCalendarId);
-      if (!cal) throw new Error('Calendar not found for this account.');
-      if (cal.can_edit !== 1) throw new Error('Calendar is read-only.');
+      if (!cal) throw new HttpError(404, 'Calendar not found for this account.', { reason: 'outlook_calendar_not_found' });
+      if (cal.can_edit !== 1) throw new HttpError(400, 'Calendar is read-only.', { reason: 'outlook_calendar_read_only' });
       calendarToEnable = autoSyncCalendarId;
       proposedAutoSyncCalendarId = autoSyncCalendarId;
       updates.push('auto_sync_calendar_id = ?');
@@ -213,7 +214,7 @@ function updateAccount(conn, accountId, { name, autoSyncCalendarId, ownerUserId 
     } else {
       const userId = Number(ownerUserId);
       if (!Number.isInteger(userId) || !conn.prepare('SELECT 1 FROM users WHERE id = ?').get(userId)) {
-        throw new Error('Unknown owner user id.');
+        throw new HttpError(400, 'Unknown owner user id.', { reason: 'calendar_assignee_unknown' });
       }
       // Neu nur Haushaltsmitglieder (#1207); der gespeicherte Owner bleibt gueltig.
       const strangers = newNonMembers(conn, [userId], {
@@ -230,7 +231,7 @@ function updateAccount(conn, accountId, { name, autoSyncCalendarId, ownerUserId 
     }
   }
 
-  if (updates.length === 0) throw new Error('No fields to update.');
+  if (updates.length === 0) throw new HttpError(400, 'No fields to update.', { reason: 'outlook_no_fields_to_update' });
   values.push(accountId);
   withTx(conn, () => {
     if (calendarToEnable) {
@@ -251,7 +252,7 @@ function updateAccount(conn, accountId, { name, autoSyncCalendarId, ownerUserId 
 /** @param {Connection} conn */
 function deleteAccount(conn, accountId) {
   const account = getAccountById(conn, accountId);
-  if (!account) throw new Error(`Account ${accountId} not found.`);
+  if (!account) throw new HttpError(404, 'Outlook account not found.', { reason: 'outlook_account_not_found' });
 
   // Bereits gepushte Events bleiben in Outlook stehen (kein Token-Zugriff mehr
   // garantiert); Events mit diesem Ziel werden wieder rein lokal.
@@ -510,7 +511,7 @@ function listCalendarSelection(conn, accountId) {
 /** @param {Connection} conn */
 async function listCalendars(conn, accountId, { refresh = false } = {}, fetchImpl = fetch) {
   const account = getAccountById(conn, accountId);
-  if (!account) throw new Error(`Account ${accountId} not found.`);
+  if (!account) throw new HttpError(404, 'Outlook account not found.', { reason: 'outlook_account_not_found' });
   if (!refresh) return listCalendarSelection(conn, accountId);
   const accessToken = await ensureAccessToken(conn, account, fetchImpl);
   return refreshCalendarSelection(conn, accountId, accessToken, fetchImpl);
@@ -524,7 +525,7 @@ function setCalendarEnabled(conn, accountId, calendarId, enabled) {
       WHERE account_id = ? AND calendar_id = ?
     `).run(enabled ? 1 : 0, accountId, calendarId);
     if (result.changes === 0) {
-      throw new Error(`Calendar not found for account ${accountId}.`);
+      throw new HttpError(404, 'Calendar not found for this account.', { reason: 'outlook_calendar_not_found' });
     }
     if (enabled) assertSyncTargetsSafe(conn, getAccountById(conn, accountId));
   });

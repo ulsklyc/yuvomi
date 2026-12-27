@@ -199,6 +199,19 @@ function nowIso() {
 }
 
 /**
+ * Beendet alle offenen Kopplungscodes, die dieses Konto ausgestellt hat (nur ein
+ * Administrator darf das): beim Entfernen des Kontos und bei der Herabstufung.
+ *
+ * @param {any} db
+ * @param {number} createdBy
+ */
+export function endPairingCodesIssuedBy(db, createdBy) {
+  db.prepare(`
+    UPDATE display_pairing_codes SET used_at = ? WHERE created_by = ? AND used_at IS NULL
+  `).run(nowIso(), createdBy);
+}
+
+/**
  * Ein Kopplungscode in Klartext.
  *
  * `randomInt` statt `randomBytes() % alphabet.length`: der Modulo-Weg bevorzugt
@@ -293,6 +306,19 @@ export function issuePairingCode(db, userId, createdBy) {
     `).run(userId, hash(code), expiresAt, createdBy || null);
   });
   return { code, expiresAt };
+}
+
+/**
+ * Does this code pair a display right now? Asks without using it up; whether it
+ * still counts is decided by `redeemPairingCode`.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {string} rawCode
+ */
+export function pairingCodeIsOpen(db, rawCode) {
+  const code = normalizePairingCode(rawCode);
+  return code.length === CODE_LENGTH && !!db.prepare(`
+    SELECT 1 FROM display_pairing_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?
+  `).get(hash(code), nowIso());
 }
 
 /**

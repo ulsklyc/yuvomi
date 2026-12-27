@@ -2,9 +2,9 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { findPageFab } from '/utils/fab.js';
-import { pageToolsActionEl, syncPopoverMenuItem } from '/utils/popover-menu.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { findPageFab } from '/utils/fab.ts';
+import { pageToolsActionEl, syncPopoverMenuItem } from '/utils/popover-menu.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { taskState, taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { canReorderTasks, isKanbanMode } from '../common.ts';
@@ -110,6 +110,7 @@ export function syncViewChrome(container: HTMLElement) {
   // Sperre der beiden Eintraege, die an der Ansicht haengen, zieht es nach.
   const menu = container.querySelector('#tasks-tools-menu');
   syncPopoverMenuItem(menu, 'view-history', isHistory);
+  syncPopoverMenuItem(menu, 'view-routines', mode === 'routines');
   syncPopoverMenuItem(menu, 'view-list', mode === 'list');
   syncPopoverMenuItem(menu, 'view-kanban', mode === 'kanban');
   syncPopoverMenuItem(menu, 'bulk-select', state.bulkSelectMode);
@@ -156,7 +157,7 @@ export function wireViewToggle(container: HTMLElement) {
     btn.addEventListener('click', () => setViewMode(container, btn.dataset.view!));
   });
   // Die Kapsel gleitet zwischen Liste, Kanban und Verlauf
-  // (utils/segment-indicator.js, D8) und folgt `aria-pressed` aus
+  // (utils/segment-indicator.ts, D8) und folgt `aria-pressed` aus
   // syncViewChrome selbst.
   attachSegmentIndicator(toggle);
 }
@@ -238,6 +239,9 @@ export function wireToolbar(container: HTMLElement) {
     switch (item.dataset.action) {
       case 'view-history':
         setViewMode(container, 'history');
+        break;
+      case 'view-routines':
+        setViewMode(container, 'routines');
         break;
       case 'view-list':
         setViewMode(container, 'list');

@@ -13,10 +13,13 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
-import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.js';
-import { sheet, DESKTOP } from './css-cascade.js';
+import { installGlobals } from './overview-harness/stage.js';
+import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.ts';
+import { sheet, stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 
@@ -130,6 +133,22 @@ test('Griff: ein Halten am Griff der Handordnung oeffnet keine Personenauswahl, 
       'an der Zeile oeffnet das Halten die Personenauswahl - sonst maesse der Griff nichts');
     assert.equal(await holdAndRelease(card, grip), false, 'am Griff beginnt das Umsortieren, kein Long-Press');
   });
+});
+
+// Der Ring laedt unter dem Zeiger ein, in jedem Zustand. `.check-ring` steht in
+// list-row.css (`@layer components`), die Zustandsfarbe im Seitenblatt (`@layer pages`):
+// sie schlug die Einladung, und erledigt und begonnen blieben stumm (#3700).
+test('#3700: der Statusring laedt am Zeiger in jedem Zustand ein, am Finger behaelt er die Zustandsfarbe', async () => {
+  const css = stylesheet('../public/styles/tasks.css', "@import url('/styles/list-row.css');\n@import url('/styles/tasks.css');");
+  for (const [status, ruhend] of [['done', token('--color-success')], ['in_progress', token('--color-warning')]]) {
+    await withTasks({ tasks: [taskRow({ id: 7, status })] }, async (page) => {
+      const knopf = one(page.container, '.task-card button.task-status-btn');
+      const farbe = (/** @type {typeof PHONE} */ env, /** @type {string[]} */ zustand) => css.value(knopf, 'border-color', { env, pseudo: 'after', state: new Map([[knopf, new Set(zustand)]]) });
+      assert.equal(farbe(DESKTOP, []), ruhend, `${status}: in Ruhe die Zustandsfarbe`);
+      assert.equal(farbe(DESKTOP, ['hover']), css.resolve('var(--module-accent, var(--color-accent))', knopf, { env: DESKTOP }), `${status}: unter dem Zeiger der Modulton`);
+      assert.equal(farbe(PHONE, ['hover']), ruhend, `${status}: am Finger bleibt :hover nach dem Tipp haengen, der Ring nicht`);
+    });
+  }
 });
 
 test('Sammelaktionen: nur im Auswahlmodus und mit Schreibrecht, ueber den Baustein Liste + Detail (D5, R19)', async () => {
@@ -434,6 +453,28 @@ for (const [way, act] of Object.entries(WAYS)) {
 
 // ── Liste + Detail am Seiten-Signal ─────────────────────────────────────────
 
+test('verlaesst jemand die Seite, gehen die Zieh-Instanzen von Liste und Kanban mit (R20)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  for (const search of ['', '?view=kanban']) {
+    const page = new AbortController();
+    /** @type {{ el: unknown }[]} */
+    const made = [];
+    /** @type {unknown[]} */
+    const gone = [];
+    Object.assign(g, { __sortableCalls: made, __sortableDestroyed: gone });
+    try {
+      await withTasks({ signal: page.signal, search, local: [['yuvomi-tasks-group', 'category']] }, async (p) => {
+        await p.quiet();
+        assert.ok(made.length > 0, `Reichweite: ${search || 'die Liste'} haengt das Ziehen ein`);
+        const standing = made.length - gone.length;
+        assert.ok(standing > 0, 'solange die Seite steht, stehen ihre Instanzen');
+        page.abort();
+        assert.equal(made.length - gone.length, 0, `${search || 'Liste'}: eine Instanz ueberlebt das Verlassen und haelt die alte Liste`);
+      });
+    } finally { delete g.__sortableCalls; delete g.__sortableDestroyed; }
+  }
+});
+
 test('Ladefehler: Wiederholen baut mit dem Seiten-Signal neu auf - nach dem Verlassen nichts mehr', async (t) => {
   // Die Seite meldet den Ladefehler in der Konsole - hier gewollt, also leise.
   t.mock.method(console, 'error', () => {});
@@ -673,6 +714,24 @@ test('Riegel: mit Leserecht erreicht keine schreibende Aktion den Handler - mit 
   }
 });
 
+test('"Edit" in the row menu opens the form, the title keeps opening the read view (#3736)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7 })] }, async (page) => {
+      const edit = await antippen(page, 'edit-task');
+      assert.deepEqual([page.opened.map((/** @type {any} */ o) => o.title), views.length], [['tasks.editTask'], 0]);
+      assert.equal(edit.opened, 1);
+      const read = await antippen(page, 'open-task');
+      assert.deepEqual([read.opened, views.length], [0, 1]);
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
 test('Riegel: Lesen bleibt mit Leserecht offen - die Aufgabe oeffnen, die Teilaufgaben aufklappen', async () => {
   const g = /** @type {any} */ (globalThis);
   const views = [];
@@ -719,6 +778,27 @@ test('Harness selbst: ein eigenes yuvomi ersetzt den Toast-Sammler nicht, ein sc
   assert.equal(g.__apiStub, vorher, 'nach dem gescheiterten Aufbau steht der Stub nicht mehr');
 });
 
+test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff', async () => {
+  // test/fake-dom.js liefert jeder Zeile ein 0x0-Rechteck (kein Layout): keine
+  // Zeile gilt beim ersten Aufbau als "im Bild", row-fill.js zeichnet die
+  // ganze Gruppe erst ueber seine Happen nach dem ersten Bild - genau der Fall
+  // aus der Problembeschreibung, nur fuer jede statt nur spaete Zeilen.
+  // `rowsDrawn()` (in withTasks()/renderTasks()) wartet, bis kein Platzhalter
+  // mehr steht; danach muessen ALLE Griffe die Position tragen.
+  const tasks = Array.from({ length: 24 }, (_, i) => taskRow({ id: i + 1, title: `Aufgabe ${i + 1}`, sort_order: i + 1 }));
+  await withTasks({ tasks }, async (page) => {
+    const griffe = page.container.querySelectorAll('.list-row__drag');
+    assert.equal(griffe.length, 24, 'row-fill hat jede Zeile nachgezeichnet');
+    griffe.forEach((griff, i) => {
+      assert.match(
+        String(griff.getAttribute('aria-label')),
+        new RegExp(`reorderPosition\\{"index":${i + 1},"total":24\\}$`),
+        `Griff ${i + 1}: traegt die Position, nicht nur den Grundtext "reorderHandle"`,
+      );
+    });
+  });
+});
+
 test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs Abhaken gross, aufs Zuruecknehmen klein', async () => {
   // Das Stylesheet traegt keine Animation an der Zustandsklasse mehr (test:display-task-entry-points,
   // test:motion); der bedienbare Knopf behaelt seine Quittung, weil der Handler sie startet.
@@ -737,8 +817,268 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
           delete g.__acknowledgeCheckStub;
         }
         assert.equal(quittungen.length, 1, `${sel} (${status}): genau eine Quittung je Tipp, am getippten Knopf`);
-        assert.equal(quittungen[0].checked, gross, `${sel} (${status}): checked folgt der Richtung (utils/ux.js waehlt danach gross oder klein)`);
+        assert.equal(quittungen[0].checked, gross, `${sel} (${status}): checked folgt der Richtung (utils/tactile.ts waehlt danach gross oder klein)`);
       }
     });
   }
+});
+
+test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, kein natives Feld (#442)', async () => {
+  // Freies Tippen samt Trennzeichen lebt im Bauteil, nicht im Formular.
+  const { markupOf } = /** @type {typeof import('./lit-markup.js')} */ (litMarkup);
+  await withTasks({}, async (page) => {
+    for (const task of [null, taskRow({ id: 7, start_date: '2026-09-01', due_date: '2026-09-02', due_time: '08:30' })]) {
+      const form = page.doc.createElement('div');
+      form.insertAdjacentHTML('beforeend', markupOf(page.tasks.renderModalContent(/** @type {any} */ ({ task, users: [], reminder: null }))));
+      const pickers = Object.fromEntries(form.querySelectorAll('yuvomi-datepicker').map((el) => [el.getAttribute('name'), el.getAttribute('type')]));
+      assert.deepEqual([pickers.start_date, pickers.due_date, pickers.due_time], ['date', 'date', 'time'], task ? 'bearbeiten' : 'neu');
+      assert.deepEqual(form.querySelectorAll('input[type="date"], input[type="time"]').length, 0);
+    }
+  });
+});
+
+test('#1503: die Sammelaktion heisst in jeder Sprache anders als der Zustand "Erledigt" und als das Beenden', () => {
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length >= 27, `Reichweite: ${files.length} Sprachen`);
+  for (const file of files) {
+    const { tasks } = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
+    assert.notEqual(tasks.bulkMarkDone, tasks.statusDone, `${file}: die Aktion nennt sich wie ihr Ergebnis`);
+    assert.notEqual(tasks.bulkMarkDone, tasks.bulkFinish, file);
+  }
+});
+
+// ── Die Zahlen ueber dem Verlauf (#3841) ──────────────────────────────────
+
+/** Eine Antwort von GET /tasks/stats. @param {number} open */
+const statsAnswer = (open, days = 30) => ({
+  data: { counts: { open, in_progress: 0, done: 0 }, days: Array.from({ length: days }, (_, i) => ({ date: `2026-09-${String((i % 28) + 1).padStart(2, '0')}`, count: 1 })) },
+});
+const ENTRY = { id: 1, task_id: 7, title: 'Tisch decken', completed_at: '2026-09-30T08:00:00Z', user_id: 1, person_name: 'Linda', is_recurring: 0 };
+const FEED = { data: [ENTRY], has_more: false, next_cursor: null };
+
+/**
+ * Der Verlauf, dessen Statistik-Abrufe der Fall der Reihe nach selbst beantwortet.
+ * @param {(page: any, asks: Array<ReturnType<typeof deferred> & { path: string }>, shown: () => { open?: string, error: boolean, days: string[] }) => Promise<void>} fn
+ * @param {Record<string, unknown>} [state]
+ */
+async function withHistory(fn, state = {}) {
+  /** @type {Array<ReturnType<typeof deferred> & { path: string }>} */
+  const asks = [];
+  await withTasks({
+    answers: {
+      '/tasks/stats': (/** @type {string} */ path) => { const ask = { ...deferred(), path }; asks.push(ask); return ask.promise; },
+      '/tasks/completions': FEED,
+    },
+  }, async (page) => {
+    Object.assign(page.state, state);
+    page.tasks.setViewMode(/** @type {any} */ (page.container), 'history');
+    await until(() => asks.length === 1);
+    await fn(page, asks, () => ({
+      open: page.container.querySelector('[data-stats-count="open"] dd')?.textContent,
+      error: page.container.textContent.includes('tasks.statsLoadError'),
+      days: page.container.querySelectorAll('[data-stats-days]').map((/** @type {any} */ el) => String(el.dataset.statsDays)),
+    }));
+    for (const ask of asks) ask.resolve(statsAnswer(0));
+  });
+}
+
+test('#3841: nur der juengste Abruf der Statistik schreibt, auch wenn der aeltere spaeter antwortet oder scheitert', async () => {
+  for (const late of ['resolve', 'reject']) {
+    await withHistory(async (page, asks, shown) => {
+      asks[0].resolve(statsAnswer(3));
+      await until(() => shown().open === '3');
+      one(page.container, '[data-stats-days="7"]').click();
+      one(page.container, '[data-stats-days="90"]').click();
+      await until(() => asks.length === 3);
+      asks[2].resolve(statsAnswer(9, 90));
+      await until(() => shown().open === '9');
+      if (late === 'reject') asks[1].reject(failure(500));
+      else asks[1].resolve(statsAnswer(7, 7));
+      await settle(20);
+      assert.deepEqual([shown().open, shown().error], ['9', false], late);
+      assert.equal(one(page.container, '[data-stats-days="90"]').getAttribute('aria-pressed'), 'true');
+    });
+  }
+});
+
+test('#3841: gleicher Zeitraum, andere Filter: die aeltere Antwort gewinnt nicht', async () => {
+  await withHistory(async (page, asks, shown) => {
+    asks[0].resolve(statsAnswer(3));
+    await until(() => shown().open === '3');
+    const again = one(page.container, '[data-stats-days="30"]');
+    again.click();
+    page.state.filters.priority = ['high'];
+    again.click();
+    await until(() => asks.length === 3);
+    assert.notEqual(asks[1].path, asks[2].path, 'zwei Abrufe mit verschiedenen Filtern');
+    asks[2].resolve(statsAnswer(2));
+    await until(() => shown().open === '2');
+    asks[1].resolve(statsAnswer(5));
+    await settle(20);
+    assert.equal(shown().open, '2');
+    page.state.filters.priority = [];
+  });
+});
+
+test('#3841: der Verlauf wartet nicht auf die Statistik; kommt sie, bleibt er stehen', async () => {
+  await withHistory(async (page, asks, shown) => {
+    await until(() => !!page.container.querySelector('[data-history-task="7"]'));
+    const row = one(page.container, '[data-history-task="7"]');
+    assert.deepEqual(shown().days, ['7', '30', '90'], 'der Zeitraum steht schon da');
+    asks[0].resolve(statsAnswer(4));
+    await until(() => shown().open === '4');
+    assert.equal(one(page.container, '[data-history-task="7"]'), row, 'dieselbe Zeile, nicht neu gezeichnet');
+    assert.equal(page.container.querySelectorAll('.task-stats').length, 1);
+  });
+});
+
+test('#3841: scheitert die Statistik, bleiben Ueberschrift und Zeitraum, und "Erneut versuchen" laedt sie', async () => {
+  await withHistory(async (page, asks, shown) => {
+    asks[0].reject(failure(500));
+    await until(() => shown().error);
+    assert.deepEqual(shown().days, ['7', '30', '90']);
+    assert.equal(one(page.container, '.task-stats__title').textContent, 'tasks.statsPerDay');
+    const retry = one(page.container, '[data-stats-retry]');
+    assert.equal(retry.textContent.trim(), 'common.retry');
+    retry.focus();
+    retry.click();
+    await until(() => asks.length === 2);
+    asks[1].resolve(statsAnswer(6));
+    await until(() => shown().open === '6');
+    assert.equal(shown().error, false);
+    assert.equal(page.doc.activeElement, one(page.container, '[data-stats-days="30"]'), 'der Fokus faellt nicht aus dem Abschnitt');
+  });
+});
+
+test('#3841: der Satz ueber die Filter steht nur da, wenn er stimmt', async () => {
+  const cases = /** @type {Array<[string, Record<string, unknown>, string | null]>} */ ([
+    ['ohne Filter', {}, null],
+    ['nur kuenftige einschliessen', { showFuture: true }, null],
+    ['nur "Bis heute faellig"', { dueToday: true }, null],
+    ['nur die Suche', { searchQuery: 'tisch' }, null],
+    ['Prioritaet', { priority: ['high'] }, 'tasks.statsFiltered'],
+    ['Prioritaet und Suche', { priority: ['high'], searchQuery: 'tisch' }, 'tasks.statsFilteredPart{"filter":"tasks.filterDueToday"}'],
+    ['Prioritaet und "Bis heute faellig"', { priority: ['high'], dueToday: true }, 'tasks.statsFilteredPart{"filter":"tasks.filterDueToday"}'],
+  ]);
+  for (const [name, { priority = [], ...state }, expected] of cases) {
+    await withHistory(async (page, asks, shown) => {
+      page.state.filters.priority = priority;
+      asks[0].resolve(statsAnswer(1));
+      await until(() => shown().open === '1');
+      const note = page.container.querySelectorAll('.task-stats__note').map((/** @type {any} */ el) => String(el.textContent)).find((/** @type {string} */ text) => text.startsWith('tasks.statsFiltered'));
+      assert.equal(note ?? null, expected, name);
+      page.state.filters.priority = [];
+    }, state);
+  }
+});
+
+test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {
+  const { tasks } = JSON.parse(readFileSync(new URL('../public/locales/ar.json', import.meta.url), 'utf8'));
+  assert.equal(new Intl.PluralRules('ar').select(7), 'few');
+  assert.equal(tasks.statsDays_few, '{{count}} أيام');
+  assert.notEqual(tasks.statsDays_few, tasks.statsDays);
+});
+
+// --------------------------------------------------------------------------
+// The tap link of a task or series (#1712): `/tasks?tap=<id>` asks before it writes.
+// --------------------------------------------------------------------------
+
+/**
+ * Opens the page on a tap link; `confirm` answers the question (true runs its onConfirm).
+ * @param {Record<string, unknown>} options @param {boolean} confirm
+ * @param {(page: any, question: any) => void | Promise<void>} fn
+ */
+async function onTapLink({ link = {}, row = {}, ...options }, confirm, fn) {
+  const task = taskRow(/** @type {Record<string, unknown>} */ (row));
+  /** @type {{ title?: string, opts?: any }} */
+  const question = {};
+  const restore = installGlobals({
+    __confirmModal: async (/** @type {string} */ title, /** @type {any} */ opts) => {
+      Object.assign(question, { title, opts });
+      if (confirm) await opts.onConfirm?.();
+      return confirm;
+    },
+  });
+  try {
+    await withTasks({
+      search: '?tap=3', tasks: [task], users: [{ id: 1, display_name: 'Ada' }],
+      ...options,
+      answers: { '/tasks/tap/3': { data: { task_id: 7, state: 'open', done_today: false, .../** @type {object} */ (link) } }, '/tasks/7': { data: task }, .../** @type {object} */ (options.answers ?? {}) },
+    }, async (page) => {
+      await page.quiet();
+      await fn(page, question);
+    });
+  } finally {
+    restore();
+  }
+}
+const TICK = 'PATCH /tasks/7/status';
+
+test('tap link: it asks first, and declining writes nothing', async () => {
+  await onTapLink({}, false, (page, question) => {
+    assert.equal(question.title, 'Muell rausbringen');
+    assert.match(question.opts.detail, /tasks\.tapAsYou/);
+    assert.ok(!page.asked.includes(TICK));
+  });
+});
+
+test('tap link: confirming ticks the open occurrence off as the signed-in person, once', async () => {
+  /** @type {unknown[]} */
+  const bodies = [];
+  const write = (/** @type {string} */ _m, /** @type {string} */ _p, /** @type {unknown} */ body) => { bodies.push(body); return { data: {} }; };
+  await onTapLink({ write }, true, (page) => {
+    assert.equal(page.asked.filter((/** @type {string} */ x) => x === TICK).length, 1);
+    assert.deepEqual(bodies, [{ status: 'done', done_by_user_id: 1 }]);
+  });
+});
+
+test('tap link: nothing open and view only offer to open the task, never to tick it off', async () => {
+  for (const options of [{ link: { state: 'done' } }, { link: { state: 'archived' } }, { access: 'read' }]) {
+    await onTapLink(options, false, (page, question) => {
+      assert.equal(question.opts.confirmLabel, 'tasks.tapOpenTask', JSON.stringify(options));
+      assert.equal(question.opts.onConfirm, undefined);
+      assert.ok(!page.asked.includes(TICK));
+    });
+  }
+});
+
+test('tap link: a routine is waiting, never overdue', async () => {
+  const due_date = '2020-01-01';
+  await onTapLink({ row: { is_recurring: 1, is_routine: 1, due_date } }, false, (_page, question) => {
+    assert.match(question.opts.detail, /tasks\.routineWaiting/);
+  });
+  await onTapLink({ row: { due_date } }, false, (_page, question) => {
+    assert.doesNotMatch(question.opts.detail, /tasks\.routineWaiting/);
+  });
+});
+
+test('tap link: an unknown task says so, and asks nothing', async () => {
+  await onTapLink({ answers: { '/tasks/tap/3': () => { throw failure(404, 'tasks_task_not_found'); } } }, true, (page, question) => {
+    assert.equal(question.title, undefined);
+    assert.deepEqual(page.toasts.map((/** @type {any[]} */ x) => x[0]), ['tasks.tapNotFound']);
+  });
+});
+
+test('tap link in the read view: fetched on demand, a refusal leaves the button', async () => {
+  const { tapLinkNode } = await import('../public/components/task-detail/tap-link.ts');
+  let refuse = true;
+  const url = 'http://localhost/tasks?tap=3';
+  await withTasks({ answers: { '/tasks/7/tap-link': () => { if (refuse) throw failure(500); return { data: { url, qr: 'data:image/svg+xml;base64,AA' } }; } } }, async (page) => {
+    const node = tapLinkNode({ id: 7 });
+    page.container.appendChild(/** @type {any} */ (node));
+    const asked = () => page.asked.filter((x) => x.startsWith('/tasks/7/tap-link')).length;
+    assert.equal(asked(), 0, 'nothing is fetched before somebody asks');
+    const show = one(/** @type {any} */ (node), '.detail-tap-link__show');
+    show.click();
+    await settle(20);
+    assert.equal(show.disabled, false);
+    assert.equal(page.toasts.length, 1);
+    refuse = false;
+    show.click();
+    await settle(20);
+    assert.equal(asked(), 2);
+    assert.equal(one(/** @type {any} */ (node), '.detail-tap-link__url').value, url);
+    assert.equal(one(/** @type {any} */ (node), '.detail-tap-link__qr').getAttribute('src'), 'data:image/svg+xml;base64,AA');
+  });
 });

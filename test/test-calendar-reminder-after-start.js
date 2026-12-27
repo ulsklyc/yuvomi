@@ -44,7 +44,7 @@ globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: (message, type) => toasts.push({ message, type }) }));
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const recurrenceScope = await import('../public/utils/recurrence-scope.js');
+const recurrenceScope = await import('../public/utils/recurrence-scope.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
@@ -162,6 +162,7 @@ class FakeEl {
     }
   }
 
+  dispatchEvent(/** @type {any} */ event) { this.dispatch(event.type); return true; }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return this.attrs[name] ?? null; }
 
@@ -559,8 +560,8 @@ test('auch die Uhrzeit und der Ganztags-Schalter bewerten neu', () => {
   // Ganztags gilt 09:00 als Anker - die Erinnerung um 09:30 bleibt danach.
   const allday = panel.querySelector('#modal-allday');
   allday.checked = true;
-  panel.querySelector('#modal-allday-start').value = '2026-09-19';
   allday.dispatch('change');
+  userSets(panel.querySelector('#modal-allday-start'), '2026-09-19');
   assert.equal(offsetOf(row).value, 'custom', 'am 19. um 09:00 liegt sie wieder davor');
 });
 

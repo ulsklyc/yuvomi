@@ -9,8 +9,8 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openModal as openSharedModal, wireBlurValidation, reportFieldError } from '/components/modal.js';
-import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
-import { ingredientRowHTML } from '/utils/ingredient-row.js';
+import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
+import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.ts';
 import { readOnly } from '../access.ts';
 import { mealTypeOptions, mealCategories } from '../data.ts';
@@ -21,7 +21,7 @@ import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
 import type { DialogHandle } from '/components/modal.js';
 import type { Recipe, RecipeIngredient } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /* ENTFERNT: openRecipeReadModal (Nur-Lese-Modal fürs Kochen, Audit A1-21).
  *
@@ -99,13 +99,17 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         <div class="recipe-ingredient-list" id="recipe-ingredient-list"></div>
         <button class="btn btn--secondary recipe-add-ingredient" type="button" id="recipe-add-ingredient"><i data-lucide="plus" class="icon-md" aria-hidden="true"></i>${t('meals.addIngredient')}</button>
       </div>
+      <div class="form-group">
+        <label class="form-label" for="recipe-preparation">${t('recipes.preparationLabel')}</label>
+        <textarea id="recipe-preparation" class="form-input" rows="6" maxlength="20000" placeholder="${t('recipes.preparationPlaceholder')}"></textarea>
+      </div>
       ${advancedSectionMarkup(html`
         <div class="form-group">
           <label class="form-label" for="recipe-notes">${t('recipes.notesLabel')}</label>
           <textarea id="recipe-notes" class="form-input" rows="3" placeholder="${t('recipes.notesPlaceholder')}"></textarea>
         </div>
         <div class="form-group" id="recipe-image-group" ?hidden=${isEdit && recipe?.source !== 'native'}>
-          <label class="form-label">${t('recipes.imageLabel')}</label>
+          <label class="form-label" for="recipe-image">${t('recipes.imageLabel')}</label>
           <div class="recipe-image-editor">
             <button type="button" class="recipe-image-preview" id="recipe-image-preview"
                     aria-label="${t('recipes.imageLabel')}"></button>
@@ -125,6 +129,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     `),
     onSave(panel) {
       panel.querySelector('#recipe-title').value = isEdit ? recipe!.title : '';
+      panel.querySelector('#recipe-preparation').value = isEdit && recipe!.preparation ? recipe!.preparation : '';
       panel.querySelector('#recipe-notes').value = isEdit && recipe!.notes ? recipe!.notes : '';
       panel.querySelector('#recipe-url').value = isEdit && recipe!.recipe_url ? recipe!.recipe_url : '';
       panel.querySelector('#recipe-servings').value = isEdit && recipe!.servings ? String(recipe!.servings) : '';
@@ -149,6 +154,9 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         const quelle = bildStand !== undefined
           ? bildStand
           : (isEdit && recipe?.has_own_image ? `/api/v1/recipes/${recipe.id}/image` : null);
+        // Ohne Bild gibt es nichts zu entfernen (#1507).
+        const entfernen = panel.querySelector('#recipe-image-remove');
+        if (entfernen) entfernen.hidden = !quelle;
         if (quelle) {
           const img = document.createElement('img');
           img.className = 'recipe-image-preview__img';
@@ -170,7 +178,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         (e.target as HTMLInputElement).value = '';
         let ImageProblemType = null;
         try {
-          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
+          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.ts');
           ImageProblemType = ImageProblem;
           const zugeschnitten = await pickCroppedImage(datei, {
             messageKeys: { dataTooLarge: 'recipes.imageTooLarge' },
@@ -191,6 +199,8 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
       panel.querySelector('#recipe-image-remove')?.addEventListener('click', () => {
         bildStand = null;
         zeigeBild();
+        // Der gedrueckte Knopf ist jetzt weg, der Fokus geht an seinen Nachbarn.
+        panel.querySelector('#recipe-image-pick')?.focus();
       });
       panel.dataset.bildGesetzt = '';
       panel._bildStand = () => bildStand;
@@ -226,8 +236,10 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         })).join(''));
       }
 
+      numberIngredientRows(ingList);
       panel.querySelector('#recipe-add-ingredient')?.addEventListener('click', () => {
         ingList.insertAdjacentHTML('beforeend', ingredientRowHTML({ categories: mealCategories() }));
+        numberIngredientRows(ingList);
         if (window.lucide) window.lucide.createIcons({ el: ingList });
       });
 
@@ -235,6 +247,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         const btn = (e.target as Element).closest('[data-action="remove-ingredient"]');
         if (!btn) return;
         btn.closest('.ingredient-row')?.remove();
+        numberIngredientRows(ingList);
       });
 
       panel.querySelector('#recipe-cancel')?.addEventListener('click', () => dialog.close());
@@ -258,6 +271,7 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
   const saveBtn = panel.querySelector<HTMLButtonElement>('#recipe-save')!;
   const title = panel.querySelector<HTMLInputElement>('#recipe-title')?.value.trim() || '';
   const notes = panel.querySelector<HTMLTextAreaElement>('#recipe-notes')?.value.trim() || null;
+  const preparation = panel.querySelector<HTMLTextAreaElement>('#recipe-preparation')?.value.trim() || null;
   const recipe_url = panel.querySelector<HTMLInputElement>('#recipe-url')?.value.trim() || null;
   const meal_types = [...panel.querySelectorAll<HTMLElement>('#recipe-meal-types [aria-pressed="true"]')].map((chip) => chip.dataset.mealType);
 
@@ -295,11 +309,11 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
   try {
     let createdId: number | null = null;
     if (mode === 'create') {
-      const res = await api.post('/recipes', { title, notes, recipe_url, meal_types, servings, ingredients, ...bildFeld });
+      const res = await api.post('/recipes', { title, notes, preparation, recipe_url, meal_types, servings, ingredients, ...bildFeld });
       state.recipes.push(res.data);
       createdId = res.data?.id ?? null;
     } else {
-      const res = await api.put(`/recipes/${recipe!.id}`, { title, notes, recipe_url, meal_types, servings, ingredients, ...bildFeld });
+      const res = await api.put(`/recipes/${recipe!.id}`, { title, notes, preparation, recipe_url, meal_types, servings, ingredients, ...bildFeld });
       // Neue Portionen: die Wahl des Steppers beginnt wieder bei der gespeicherten Zahl.
       state.servingsChoice.delete(recipe!.id);
       const idx = state.recipes.findIndex((r) => r.id === recipe!.id);

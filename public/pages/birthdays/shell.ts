@@ -3,11 +3,12 @@
  */
 
 import { t } from '/i18n.js';
-import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { moduleAccess } from '/permissions.js';
-import { findPageFab } from '/utils/fab.js';
-import { splitViewDetailHtml } from '/utils/master-detail.js';
+import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.ts';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { moduleAccess } from '/permissions.ts';
+import { findPageFab } from '/utils/fab.ts';
+import { BIRTHDAY_IMPORT_MARK } from '/utils/account-storage.ts';
+import { splitViewDetailHtml } from '/utils/master-detail.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { appPageFrame, listSectionFrame, pageActionsFrame, pageBodyFrame, pageHeaderFrame, pageTitleFrame } from '/utils/page-frame.ts';
@@ -133,8 +134,8 @@ export function bindEvents() {
   // Deep-Link aus dem Kontakt-Import („Zu Geburtstagen"): Kandidaten-Modal direkt
   // öffnen, statt den Nutzer den Import-Button selbst suchen zu lassen.
   try {
-    if (sessionStorage.getItem('yuvomi:birthdays:autoImport')) {
-      sessionStorage.removeItem('yuvomi:birthdays:autoImport');
+    if (sessionStorage.getItem(BIRTHDAY_IMPORT_MARK)) {
+      sessionStorage.removeItem(BIRTHDAY_IMPORT_MARK);
       // Dieselbe Bedingung wie am Knopf: ein stehen gebliebenes Flag oeffnete
       // sonst ein Modal, das nur noch einen 403-Toast zeigen kann.
       if (!readOnly() && moduleAccess('contacts') !== 'none') openImportModal();

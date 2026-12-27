@@ -16,6 +16,7 @@ import { remoteFailure } from '../utils/http.js';
 import {
   BACKUP_FAILURE_SENTENCES, BACKUP_STATUS_KEYS, backupFailureReason, knownBackupFailureReason,
 } from '../utils/backup-status.js';
+import { notifyAdminsOfBackupFailure, notifyAdminsOfUploadFailure } from './admin-notices.js';
 
 const log = createLogger('BackupScheduler');
 
@@ -237,8 +238,15 @@ export async function createLocalBackup() {
 /**
  * Perform automated backup
  * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
+ * @param {Object} [opts]
+ * @param {Pick<typeof import('./push.js').pushService, 'sendPushToUser'>} [opts.pushService]
+ *   - passed straight through to notifyAdminsOfBackupFailure(); this file is
+ *   not itself a push sender (.dependency-cruiser.mjs: push-service-importers).
+ * @param {boolean} [opts.notify] - only the cron path sets this; a manual
+ *   "create backup now" click lands straight on the page that shows the
+ *   failure, so it would just be a second copy of the same message.
  */
-async function performBackup(db) {
+async function performBackup(db, { pushService, notify = false } = {}) {
   try {
     log.info('Starting scheduled backup...');
 
@@ -267,6 +275,8 @@ async function performBackup(db) {
         // Shown on the backup page: the class of the WebDAV failure, never the
         // server's or fetch's text with its URL (Phase 0 section H).
         lastBackup.webdav = { success: false, error: remoteFailure(webdavErr)?.detail ?? 'WebDAV upload failed.' };
+        // Like a failed backup: only the automatic run, and after the page can name the reason (#2519).
+        if (notify) await notifyAdminsOfUploadFailure(db, { pushService });
       }
     }
   } catch (err) {
@@ -283,6 +293,10 @@ async function performBackup(db) {
     lastBackup = { timestamp, success: false, error: message, reason };
     statusLoaded = true;
     storeStatus(db, timestamp, reason);
+    // Nach dem Setzen von lastError: die Meldung verweist auf die Seite, die
+    // ihn zeigt, also muss er dort schon stehen. Nur automatische Laeufe
+    // benachrichtigen - ein manueller Klick landet sofort auf der Seite.
+    if (notify) await notifyAdminsOfBackupFailure(db, { pushService });
   }
 }
 
@@ -312,7 +326,7 @@ export function startScheduler() {
 
   // Laedt nach WebDAV hoch: waehrend eines Restores beginnt kein Lauf, ein
   // laufender wird abgewartet (Codex-Befund in #1431).
-  scheduledTask = cron.schedule(BACKUP_SCHEDULE, () => runExternalJob(() => performBackup(db.get())), {
+  scheduledTask = cron.schedule(BACKUP_SCHEDULE, () => runExternalJob(() => performBackup(db.get(), { notify: true })), {
     timezone: scheduleTimeZone(),
   });
 
@@ -329,6 +343,9 @@ export function stopScheduler() {
     log.info('Backup scheduler stopped');
   }
 }
+
+/** Nur fuer die Tests: der Melder allein, ohne einen Sicherungslauf. */
+export const _notifyAdminsOfBackupFailure = notifyAdminsOfBackupFailure;
 
 /**
  * Get scheduler status
@@ -356,8 +373,11 @@ export function getStatus(db) {
 /**
  * Trigger an immediate backup (for manual/testing purposes)
  * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
+ * @param {{ pushService?: Pick<typeof import('./push.js').pushService, 'sendPushToUser'>, notify?: boolean }} [opts]
+ *   - pushService is passed through to the admin-notification path on a
+ *   failure. The route calls with no opts, so the real push service applies.
  */
-export async function triggerBackup(db) {
-  await performBackup(db);
+export async function triggerBackup(db, opts = {}) {
+  await performBackup(db, opts);
   return lastBackup;
 }

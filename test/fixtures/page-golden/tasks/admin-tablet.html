@@ -47,6 +47,13 @@
               Verlauf
             </span>
           </button>
+          <button aria-label="Routinen" aria-pressed="false" class="segmented__item" data-view="routines" title="Routinen" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="rotate-cw">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Routinen
+            </span>
+          </button>
         </div>
         <button aria-haspopup="dialog" aria-label="Filter öffnen" class="btn btn--icon btn--secondary page-filter-btn tasks-toolbar__filter" id="tasks-filter-btn" title="Filter" type="button">
           <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
@@ -88,6 +95,15 @@
               </i>
               <span>
                 Verlauf
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-action="view-routines" data-view-choice="routines" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="rotate-cw">
+              </i>
+              <span>
+                Routinen
               </span>
               <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
               </i>
@@ -319,7 +335,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: goldkiwi task assigned three, Position 1 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: goldkiwi task assigned three, Position 1 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -494,7 +510,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: golden.task.overdue, Position 2 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: golden.task.overdue, Position 2 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -629,7 +645,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: golden.task.at-nine, Position 3 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: golden.task.at-nine, Position 3 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -764,7 +780,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: golden.task.at-eleven, Position 4 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: golden.task.at-eleven, Position 4 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -899,7 +915,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: golden.task.urgent-today, Position 5 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: golden.task.urgent-today, Position 5 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -1037,7 +1053,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: task.admin.private.legacy-assigned-member mxtaskadmin, Position 6 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: task.admin.private.legacy-assigned-member mxtaskadmin, Position 6 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -1180,7 +1196,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: task.admin.assignees mxtaskadmin, Position 7 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: task.admin.assignees mxtaskadmin, Position 7 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -1318,7 +1334,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: task.admin.private mxtaskadmin, Position 8 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: task.admin.private mxtaskadmin, Position 8 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -1457,7 +1473,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: task.admin.all mxtaskadmin, Position 9 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: task.admin.all mxtaskadmin, Position 9 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -1592,7 +1608,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: goldkiwi task g, Position 10 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: goldkiwi task g, Position 10 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -1727,7 +1743,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: goldkiwi task f, Position 11 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: goldkiwi task f, Position 11 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -1862,7 +1878,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: goldkiwi task e, Position 12 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: goldkiwi task e, Position 12 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -1997,7 +2013,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: goldkiwi task d, Position 13 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: goldkiwi task d, Position 13 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -2132,7 +2148,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: goldkiwi task c, Position 14 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: goldkiwi task c, Position 14 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -2267,7 +2283,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: goldkiwi task b, Position 15 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: goldkiwi task b, Position 15 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -2402,7 +2418,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: goldkiwi task a, Position 16 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: goldkiwi task a, Position 16 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -2537,7 +2553,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: golden.task.tomorrow, Position 17 von 17" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: golden.task.tomorrow, Position 17 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -2660,7 +2676,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: golden.task.undated" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: golden.task.undated, Position 18 von 18" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -2815,7 +2831,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: task.member.all mxtaskmember" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: task.member.all mxtaskmember, Position 1 von 1" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>
@@ -2970,7 +2986,7 @@
                         </button>
                       </template>
                     </div>
-                    <button aria-label="Reihenfolge ändern: task.child.all mxtaskchild" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <button aria-label="Reihenfolge ändern: task.child.all mxtaskchild, Position 1 von 1" class="list-row__drag row-action" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
                       </i>
                     </button>

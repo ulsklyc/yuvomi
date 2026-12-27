@@ -10,7 +10,7 @@ import { syncTaskRewards } from '../../services/rewards.js';
 import { syncTaskCompletion } from '../../services/task-completions.js';
 import { markTodoOutbound } from '../../services/caldav-todo-outbound.js';
 import { toggleChecklistLine } from '../../../public/shared/markdown-checklist.ts';
-import { householdVisible, rowVisible } from '../../authorize/index.ts';
+import { householdTaskVisible, rowVisible } from '../../authorize/index.ts';
 import { isAdminRequest, refuseAdmin } from '../../middleware/require-admin.js';
 import { isHouseholdMember, nonMemberMessage } from '../../services/household-members.js';
 import { displayActingPerson, isDisplayRequest } from '../../services/display-acting.js';
@@ -33,6 +33,7 @@ import {
 import {
   nextDueDateAfter,
   discardRecurrenceFollowup,
+  followupSource,
   spawnRecurrenceFollowup,
 } from './recurrence.ts';
 
@@ -157,7 +158,7 @@ export function registerStatusRoute(router: any) {
     // derselben 404 wie fuer eine, die es nie gab.
     let displayDoneBy = null;
     if (isDisplayRequest(req)) {
-      if (!householdVisible(prev)) {
+      if (!householdTaskVisible(db.get(), prev)) {
         return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
       }
       if (status !== 'done') {
@@ -177,7 +178,9 @@ export function registerStatusRoute(router: any) {
     // Ablegen ist kein Statuswechsel: kein Punkte-Storno, keine Serien-Bewegung,
     // kein CalDAV-Push. Genau daran hing #688 - die Ablage überschrieb das 'done'
     // und syncTaskRewards nahm die Gutschrift dafür wieder zurück.
+    // Das Recht ist das der Ablage (PATCH /:id/archive).
     if (status === ARCHIVE_STATUS) {
+      if (!mayEditTaskDefinition(prev, req)) return res.status(403).json(LOCKED_ERROR);
       const archivedAt = setArchived(pathId(req), true);
       return res.json({ data: { id: pathId(req), status: prev.status, archived_at: archivedAt } });
     }
@@ -244,7 +247,7 @@ export function registerStatusRoute(router: any) {
       // Sonst stünde die beim Erledigen erzeugte nächste Instanz neben der wieder
       // geöffneten Aufgabe - die Serie sähe doppelt aus.
       if (prev.status === 'done' && status !== 'done') {
-        undone = discardRecurrenceFollowup(pathId(req));
+        undone = discardRecurrenceFollowup(pathId(req), followupSource(prev));
       }
 
       // Wiederkehrende Aufgabe: nächste Instanz erstellen wenn erledigt

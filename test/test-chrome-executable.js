@@ -115,9 +115,10 @@ test('jede Stelle, die Puppeteer startet, geht ueber launchBrowser() - keine eig
   const direct = [];
   // `scripts/lib/` mit: dort wohnt der Helfer seit #2180, damit Bild-Skripte
   // nicht aus `test/` importieren - und dort darf auch kein zweiter Start entstehen.
-  for (const dir of ['test', 'scripts', 'scripts/lib']) {
-    for (const name of readdirSync(join(REPO, dir))) {
-      if (!/\.(m?js)$/.test(name) || `${dir}/${name}` === 'scripts/lib/chrome-executable.js') continue;
+  // Rekursiv und mit .ts: flach und nur .js fehlten scripts/build/, test/page-golden/ und acht .ts-Dateien.
+  for (const dir of ['test', 'scripts']) {
+    for (const name of readdirSync(join(REPO, dir), { recursive: true, encoding: 'utf8' })) {
+      if (!/\.(m?js|ts)$/.test(name) || name.startsWith('fixtures') || join(dir, name) === join('scripts', 'lib', 'chrome-executable.js')) continue;
       const src = readFileSync(join(REPO, dir, name), 'utf8');
       if (/\bpuppeteer\.launch\(/.test(src.replace(/^\s*(\/\/|\*).*$/gm, ''))) direct.push(`${dir}/${name}`);
     }

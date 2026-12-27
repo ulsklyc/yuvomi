@@ -11,6 +11,9 @@
  *        Cache-Treffer; die Netzantwort fuellt den Cache trotzdem nach.
  *   Gehashte Build-Dateien unter /assets/: Cache-First aus dem Precache, ohne
  *        Netzumlauf (#2633) - der Name wechselt mit dem Inhalt.
+ *   Blaetter, klassische Skripte und Sprachdateien unter `?v=<Hash>`: Cache-First,
+ *        aber NUR fuer eine Antwort, die der Server `immutable` genannt hat (er
+ *        hat den Hash geprueft). Jede andere laeuft Network-First wie bisher.
  *   pdf.js (/vendor/pdfjs/): gar nicht, der Browser holt es selbst (#2634).
  *   ASSETS (Bilder, Icons) und der Rest-Fallback: Cache-First, lazily gecacht,
  *        bei SW-Update geleert
@@ -104,7 +107,7 @@ function sessionExpiryOf(body) {
 // startete ein Tablett, das ohne Netz neu hochfaehrt, bei "Server nicht
 // erreichbar", obwohl seine Listen im Cache lagen. Die Allowlist ist am Code
 // gemessen, nicht geraten: die Shell liest Name, Farbe und Bild fuer die
-// Kontozeile (router.js `syncSidebarAccount`), der Router `id`, `role` und
+// Kontozeile (shell/router/sidebar-account.ts `syncSidebarAccount`), der Router `id`, `role` und
 // `access_scope`, `permissions` steuern Leiste und Kacheln, `householdSize`
 // die Avatar-Marken. Das Bild bleibt weg (die Kontozeile faellt auf die
 // Initialen zurueck), ebenso der Anmeldename, `initialsRoster` (die Namen des
@@ -286,7 +289,8 @@ const APP_SHELL = PRECACHE.filter((path) => !path.startsWith('/locales/'));
 // cacht auf Zuruf (CACHE_LOCALE) nur, was in ihr steht.
 /** @type {string[]} */
 const APP_LOCALES = Array.isArray(self.__LOCALES__) ? self.__LOCALES__ : [];
-const APP_LOCALE_SET = new Set(APP_LOCALES);
+// Die Liste nennt die Adressen mit Version; die Seite nennt nur die Sprache.
+const APP_LOCALE_BY_PATH = new Map(APP_LOCALES.map((url) => [url.split('?')[0], url]));
 
 // VORAB NUR DIE RUECKFALLSPRACHE (Entscheidung 2026-10-07, Critique R18). Bis
 // dahin holte jedes Release alle 26 Sprachdateien, von denen ein Geraet eine
@@ -450,11 +454,22 @@ function dispatchFetch(request, url, event) {
     return cacheFirstHashed(request, event);
   }
 
+  // Versionierte Adressen ebenfalls vor dem Bypass-Fenster, aus demselben Grund:
+  // eine vom Server bestaetigte Kopie ist genau die Datei unter dieser Adresse.
+  if (isVersionedFile(url)) {
+    return versionedFirst(request, url, event);
+  }
+
+  return dispatchUnhashed(request, url, event);
+}
+
+/** @param {Request} request @param {URL} url @param {{ waitUntil?: (p: Promise<unknown>) => void }} [event] */
+function dispatchUnhashed(request, url, event) {
   // Nach SW-Update: direkt vom Netz, kein SW-Cache, kein HTTP-Cache.
   // Gilt für ALLE Requests (JS, CSS, Images, HTML) im Bypass-Fenster.
   if (Date.now() < bypassCacheUntil) {
     return fetch(new Request(request, { cache: 'no-cache' })).catch(async () => {
-      const cached = await caches.match(request)
+      const cached = await matchAnyVersion(caches, request)
         || await caches.match('/index.html')
         || await caches.match('/offline.html');
       return cached || new Response('Offline', {
@@ -532,7 +547,7 @@ function dispatchFetch(request, url, event) {
 // Mischzustand aus #616 bleibt, was er war: zwischen einem Server-Update und
 // der Uebernahme durch den neuen Worker kann eine Seite alte und neue Dateien
 // sehen - vorher, wenn einzelne Abrufe ausfielen, jetzt auch, wenn einzelne die
-// Frist reissen. Dafuer gibt es den Reload in importPage() (router.js) und, fuer
+// Frist reissen. Dafuer gibt es den Reload in importPage() (shell/router/page-loader.ts) und, fuer
 // eine Shell, die gar nicht erst startet, den in sw-register.js.
 // --------------------------------------------------------
 const NETWORK_FIRST_DEADLINE_MS = 1500;
@@ -574,8 +589,11 @@ async function networkFirst(request, cacheName, event) {
     return cached;
   };
 
+  // Eine Adresse OHNE Version (offline.html, Fassaden-Nutzer) findet die Kopie,
+  // die der Precache mit Version abgelegt hat. Eine MIT Version wartet nach der
+  // Frist auf genau ihre Fassung.
   const cachedCopy = async () => (
-    await cache.match(request)
+    (new URL(request.url).search ? await cache.match(request) : await matchAnyVersion(cache, request))
       || (isAppRouteNavigation(request) ? cache.match('/index.html') : undefined)
   );
 
@@ -598,7 +616,9 @@ async function networkFirst(request, cacheName, event) {
     slowNetworkUntil = Date.now() + SLOW_NETWORK_WINDOW_MS;
     return serveCached(cached);
   } catch {
-    const cached = await cache.match(request);
+    // Ohne Netz ist jede Fassung dieser Datei besser als keine - wie vor den
+    // Versionen, als eine Datei nur eine Adresse hatte.
+    const cached = await matchAnyVersion(cache, request);
     if (cached) return cached;
 
     const shell = await cache.match('/index.html');
@@ -614,6 +634,43 @@ async function networkFirst(request, cacheName, event) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Eine Adresse, der der Build die Version des Inhalts mitgegeben hat
+ * (scripts/build/file-versions.ts).
+ * @param {URL} url
+ */
+function isVersionedFile(url) {
+  return url.origin === self.location.origin && /^\?v=[A-Za-z0-9_-]{12}$/.test(url.search);
+}
+
+/**
+ * CACHE-FIRST NUR MIT ZUSAGE DES SERVERS. `immutable` steht an der Antwort nur,
+ * wenn der Hash in der Adresse der der Datei war (server/index.js). Alles andere
+ * - ein Proxy, der die Abfrage abschneidet, ein Server mitten im Deploy - ist
+ * `no-cache` und geht den Weg wie bisher, sonst stuende neuer Inhalt fuer die
+ * Dauer des Caches unter alter Adresse (oder umgekehrt).
+ * @param {Request} request @param {URL} url
+ * @param {{ waitUntil?: (p: Promise<unknown>) => void }} [event]
+ */
+async function versionedFirst(request, url, event) {
+  const cache = await caches.open(url.pathname.startsWith('/locales/') ? LOCALES_CACHE : SHELL_CACHE);
+  const cached = await cache.match(request);
+  if (cached && /\bimmutable\b/.test(cached.headers.get('cache-control') || '')) return cached;
+  return dispatchUnhashed(request, url, event);
+}
+
+/**
+ * Der Treffer fuer genau diese Adresse, sonst fuer dieselbe Datei in einer
+ * anderen Fassung. Nie fuer eine Navigation.
+ * @param {{ match: (request: Request, options?: { ignoreSearch: boolean }) => Promise<Response | undefined> }} cache
+ * @param {Request} request
+ */
+async function matchAnyVersion(cache, request) {
+  const exact = await cache.match(request);
+  if (exact || request.mode === 'navigate') return exact;
+  return cache.match(request, { ignoreSearch: true });
 }
 
 // --------------------------------------------------------
@@ -933,8 +990,8 @@ self.addEventListener('message', (event) => {
   // Controller) und im Bypass-Fenster nach einem Update (dort wird nichts
   // abgelegt). Nur zugelassene Dateien, und nur, wenn sie noch fehlt.
   if (event.data && event.data.type === 'CACHE_LOCALE') {
-    const path = `/locales/${event.data.locale}.json`;
-    if (!APP_LOCALE_SET.has(path)) return;
+    const path = APP_LOCALE_BY_PATH.get(`/locales/${event.data.locale}.json`);
+    if (!path) return;
     event.waitUntil(
       caches.open(LOCALES_CACHE)
         .then(async (cache) => {
@@ -963,7 +1020,20 @@ self.addEventListener('message', (event) => {
 // --------------------------------------------------------
 // Web Push
 // --------------------------------------------------------
+/**
+ * Closes the message a new one takes the place of. Firefox and Safari do not know
+ * `renotify` and replace a standing message without a sound (#3734); once it is gone,
+ * the next one is new to them and alerts. A failure here never keeps the push from showing.
+ * @param {string} tag
+ */
+async function closeStandingNotification(tag) {
+  try {
+    for (const standing of await self.registration.getNotifications({ tag })) standing.close();
+  } catch { /* the new message matters more than the old one */ }
+}
+
 self.addEventListener('push', (event) => {
+  /** @type {{ title?: string, body?: string, url?: string, tag?: string, renotify?: boolean }} */
   let payload = {};
   try {
     payload = event.data ? event.data.json() : {};
@@ -978,6 +1048,9 @@ self.addEventListener('push', (event) => {
     // (bunte Kachel) wird dort zum weissen Quadrat, darum das Zeichen allein.
     badge: '/icons/badge-96.png',
     tag: payload.tag || 'yuvomi-push',
+    // Only where the sender asks for it (reminders, #3734): a backup that failed
+    // again replaces its message quietly.
+    renotify: payload.renotify === true,
     // `/` UND NICHT `/reminders`: diese Route hat es nie gegeben (Critique
     // 2026-08-10). Der Router kannte sie nicht und fiel still auf die
     // Uebersicht zurueck - ein Fallback, der wie ein Ziel aussah. Die Uebersicht
@@ -985,8 +1058,35 @@ self.addEventListener('push', (event) => {
     // `payload.url`, das der Server je Herkunft setzt (services/notifications.js).
     data: { url: payload.url || '/' },
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    if (options.renotify) await closeStandingNotification(options.tag);
+    await self.registration.showNotification(title, options);
+  })());
 });
+
+/** How long an open window may take to say that it opens the page itself. */
+const OPEN_PAGE_ANSWER_MS = 3000;
+
+/**
+ * Hands the address to an open window, which asks before it leaves unsaved input
+ * (public/reminders.ts); a load from here would throw the input away. A window with
+ * nobody signed in answers that it does not take it. One that does not answer is
+ * frozen, or still runs a version that does not know the message.
+ * @param {WindowClient} client
+ * @param {string} url
+ * @returns {Promise<boolean>} whether the window took it over
+ */
+function windowOpensPage(client, url) {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), OPEN_PAGE_ANSWER_MS);
+    port1.onmessage = (event) => {
+      clearTimeout(timer);
+      resolve(event.data?.ok === true);
+    };
+    client.postMessage({ type: 'OPEN_PAGE', url }, [port2]);
+  });
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
@@ -996,10 +1096,15 @@ self.addEventListener('notificationclick', (event) => {
     for (const client of all) {
       if ('focus' in client) {
         client.focus();
-        if ('navigate' in client) {
-          try { await client.navigate(targetUrl); } catch { /* cross-origin/navigation guard */ }
+        if (await windowOpensPage(client, targetUrl)) return;
+        if (!('navigate' in client)) return;
+        try {
+          await client.navigate(targetUrl);
+          return;
+        } catch {
+          // Closed in the meantime, or not controlled by this worker: a new window instead.
+          break;
         }
-        return;
       }
     }
     if (clients.openWindow) await clients.openWindow(targetUrl);

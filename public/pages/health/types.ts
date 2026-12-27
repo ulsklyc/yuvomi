@@ -5,8 +5,10 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { createPageFab } from '/utils/fab.js';
+import type { VitalUnitCount } from '/utils/health-vitals.ts';
+import type { VitalSpan } from '/utils/health-vitals-window.ts';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { createPageFab } from '/utils/fab.ts';
 
 type Visibility = 'private' | 'family';
 
@@ -50,6 +52,8 @@ export interface MedicationRow {
   dosage_text: string | null;
   form: string | null;
   active: 0 | 1;
+  /** Last day of intake (#1942), YYYY-MM-DD; null: no end. */
+  end_date: string | null;
   prn: 0 | 1;
   stock_qty: number | null;
   stock_unit: string | null;
@@ -85,6 +89,26 @@ export interface MedicationLogRow {
   dose_qty: number | null;
   note: string | null;
   created_at?: string;
+}
+
+/** An entry of GET /health/logs (#2879): the row plus the server's verdict. */
+export interface MedicationHistoryRow extends MedicationLogRow {
+  missed: boolean;
+}
+
+/** The intake log as far back as it has been paged (#2879). */
+export interface MedLogHistory {
+  personId: number | null;
+  rows: MedicationHistoryRow[];
+  /** Cursor of the next older page; null: nothing older. */
+  next: string | null;
+  loaded: boolean;
+  loading: boolean;
+  error: boolean;
+  /** The disclosure is open: every draw makes fresh nodes. */
+  open: boolean;
+  /** Set while a re-read is running: how many entries it has to bring back. */
+  depth?: number;
 }
 
 /** A value of a lab report (health_lab_results). */
@@ -223,7 +247,19 @@ export interface AreaState {
 }
 
 export interface VitalsState extends AreaState {
+  /** The loaded periods plus the newest readings per type, not the whole history. */
   rows: VitalRow[];
+  /** Readings per type and unit over the whole history (server). */
+  unitCounts: VitalUnitCount[] | null;
+  /** The days `rows` holds completely, and whose; null: nothing to load. */
+  spans: VitalSpan[] | null;
+  loadedPerson: number | null;
+  /** The period whose load failed (`vitalPeriodKey`) and why; what was held before stays. */
+  periodError: { key: string; error: unknown } | null;
+  /** Counts full loads: an answer to an older one is dropped. */
+  gen: number;
+  /** Deletes sent since the last read of the newest readings. */
+  deletedSince: number;
   range: string;
   anchor: string;
   selectedType: string;
@@ -236,6 +272,7 @@ export interface MedsState extends AreaState {
   schedulesByMed: Record<number, MedicationScheduleRow[]>;
   logsByMed: Record<number, MedicationLogRow[]>;
   adherenceDays: number;
+  history: MedLogHistory;
 }
 
 export interface LabsState extends AreaState {
@@ -270,6 +307,7 @@ export interface CycleState extends AreaState {
 
 export interface OverviewState extends AreaState {
   vitals: VitalRow[];
+  vitalUnits: VitalUnitCount[] | null;
   meds: MedicationRow[];
   schedulesByMed: Record<number, MedicationScheduleRow[]>;
   logsByMed: Record<number, MedicationLogRow[]>;
@@ -299,6 +337,8 @@ export interface HealthPageState {
   md: ReturnType<typeof mountMasterDetail> | null;
   _panelsHost: HTMLElement | null;
   _activeArea: string | null;
+  /** The area asked for last; the narrow level change applies it a frame later. */
+  _wantedArea: string | null;
   _overviewScroll: number;
   _pushedFromOverview: boolean;
   _detailHead: HTMLElement | null;
@@ -323,6 +363,7 @@ export interface HealthHooks {
   reloadVitalsAfterSave: ((savedType: string) => Promise<void>) | null;
   deleteVitalWithUndo: ((id: number) => void) | null;
   renderVitalsShell: (() => void) | null;
+  retryVitals: (() => Promise<void>) | null;
   reloadMedViews: (() => Promise<void>) | null;
   reloadMeds: (() => Promise<void>) | null;
   renderMedsShell: (() => void) | null;

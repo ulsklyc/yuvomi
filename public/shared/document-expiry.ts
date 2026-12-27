@@ -4,7 +4,7 @@
  *        Funktion ueber dem Ergebnis von dateStatus() - ohne Importe, damit
  *        test:documents-ux sie als Programm prueft. Die Seite setzt Text,
  *        Datum und Escaping ein (documents.js, expiryChipHtml/expiryViewerHtml).
- * Abhängigkeiten: keine (der Status kommt aus public/utils/date-status.js)
+ * Abhängigkeiten: keine (der Status kommt aus public/utils/date-status.ts)
  *
  * EIN TAG FUER ALLE DREI (#1036, #1705). Ab wann eine Frist "bald" ist, stand an
  * zwei Stellen: die Erinnerung folgte dem Vorlauf am Dokument, Chip und Filter

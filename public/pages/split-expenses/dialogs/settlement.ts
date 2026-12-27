@@ -5,20 +5,22 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
-import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
+import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { amountPlaceholder, amountToInput } from '/utils/money.js';
+import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { state, splitHooks } from '../state.ts';
-import { dialogBody, readOnly } from '../common.ts';
+import { dialogBody, loadedGroupId, readOnly } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
 import { decimalString, memberOptions, rejectSplitAmount } from './split-form.ts';
 
 export function openSettlementModal() {
   if (readOnly()) return;
-  const group = state.groups.find((g) => g.id === state.activeGroupId)!;
+  const groupId = loadedGroupId();
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group) return;
   // Vorbefüllung aus der offenen Schuld: bevorzugt die, in der ich selbst der
   // Schuldner bin - statt Zahler=Empfänger=erstes Mitglied und leerem Betrag.
   const debts = state.balances.simplified_debts || [];
@@ -37,12 +39,12 @@ export function openSettlementModal() {
           <label class="form-field"><span class="form-label">${t('splitExpenses.currency')}</span><select class="form-input" name="currency">${state.meta!.currencies.map((c) => html`<option value="${c}" ?selected=${c === (debt?.currency || group.default_currency)}>${c}</option>`)}</select></label>
         </div>
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="notes" rows="3" maxlength="5000"></textarea></label>
-        ${foreign(renderDocumentAttachField({
+        ${renderDocumentAttachField({
           label: t('splitExpenses.proofLabel'),
           hint: t('splitExpenses.proofHint'),
           icon: 'receipt',
           maxItems: 1,
-        }))}
+        })}
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" type="button" id="split-cancel-settlement">${t('common.cancel')}</button>
           <button class="btn btn--primary" type="submit" id="split-save-settlement">${t('splitExpenses.registerPayment')}</button>
@@ -71,7 +73,7 @@ export function openSettlementModal() {
       // Zahlerwechsel: passende Schuld dieses Zahlers übernehmen, solange der
       // Betrag noch unberührt ist; mindestens den Empfänger-Konflikt auflösen.
       payerSel.addEventListener('change', () => {
-        const match = (state.balances.simplified_debts || []).find((d) => String(d.from_user_id) === payerSel.value);
+        const match = debts.find((d) => String(d.from_user_id) === payerSel.value);
         if (match) {
           payeeSel.value = String(match.to_user_id);
           const amountInput = form.querySelector<HTMLInputElement>('[name="amount"]')!;
@@ -106,7 +108,7 @@ export function openSettlementModal() {
         const proofIds = proof ? await proof.commit() : [];
         if (proofIds.length) data.proof_document_id = proofIds[0];
         // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
-        await api.post(`/split-expenses/groups/${state.activeGroupId}/settlements`,
+        await api.post(`/split-expenses/groups/${group.id}/settlements`,
           { ...data, payer_id: Number(data.payer_id), payee_id: Number(data.payee_id) });
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).

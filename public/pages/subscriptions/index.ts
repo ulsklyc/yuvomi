@@ -12,10 +12,10 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { mountLoadError } from '/utils/empty-state.js';
-import { renderPageSearch } from '/utils/page-search.js';
-import { metricGlanceSkeletonHtml } from '/utils/metric-glance.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { mountLoadError } from '/utils/empty-state.ts';
+import { renderPageSearch } from '/utils/page-search.ts';
+import { metricGlanceSkeletonHtml } from '/utils/metric-glance.ts';
 import { state, subsState, subsHooks, pageOwner, isCurrentOwner } from './state.ts';
 import { setHtml } from './common.ts';
 import { load } from './data.ts';
@@ -37,11 +37,12 @@ export { __test } from './test-hooks.ts';
 export { openSubscriptionModal } from './dialogs/subscription.ts';
 export { clearSubscriptionFilters } from './filter-actions.ts';
 
-export async function render(target: HTMLElement, { user }: { user?: SubscriptionsPageState['user'] } = {}) {
+export async function render(target: HTMLElement, { user, budgetMonthStart = state.budgetMonthStart }: { user?: SubscriptionsPageState['user']; budgetMonthStart?: number } = {}) {
   subsState.container = target;
   subsState.pageGeneration += 1;
   const owner = pageOwner();
   state.user = user || null;
+  state.budgetMonthStart = budgetMonthStart;
   // `full`, nicht `reading`: die Seite ist nicht auf das Mass migriert. Ihr
   // Analytik-Raster (drei Spalten, zusammen mindestens 724px) und die Liste
   // kennen kein Lesemass; als `reading` haette nur das Kennzahlenband die

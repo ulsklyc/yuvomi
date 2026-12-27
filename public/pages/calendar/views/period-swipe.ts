@@ -4,9 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { parkPeriodGhost } from '/utils/period-swipe.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
-import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.js';
+import { parkPeriodGhost } from '/utils/period-swipe.ts';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
+import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.ts';
 import { calState, state } from '../state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarPageState, CalendarScheduleEntry, CalendarScheduleWarning, CalendarWasteOccurrence } from '../state.ts';
 import { PERIOD_SWIPE_VIEWS } from '../constants.ts';
@@ -17,6 +17,7 @@ import { navigate } from '../navigation.ts';
 import { fitMonthDayCells } from './month-fit.ts';
 import { renderMonthView } from './month.ts';
 import { renderWeekView } from './week.ts';
+import { fitDayBlocks, renderBlocksView } from './blocks.ts';
 import { renderDayView } from './day.ts';
 
 // --------------------------------------------------------
@@ -122,7 +123,7 @@ function prebuildGhosts() {
       if (!el) return;
       // GEPARKT, NICHT NUR GEBAUT (R21 S8): Stil, Layout und das Vermessen der
       // Zellen fallen hier in den Leerlauf statt in den ersten Zugframe
-      // (parkPeriodGhost, utils/period-swipe.js).
+      // (parkPeriodGhost, utils/period-swipe.ts).
       const surface = calState._container?.querySelector<HTMLElement>('#cal-body');
       const parked = surface ? parkPeriodGhost(surface, el, alignPeriodGhost) : false;
       _ghostCache.set(dir, { key, el, parked });
@@ -213,6 +214,7 @@ export function buildPeriodGhost(dir: number, host: HTMLElement = document.creat
     buildDayIndex();
     if (state.view === 'month') renderMonthView(host);
     else if (state.view === 'week') renderWeekView(host);
+    else if (state.view === 'blocks') renderBlocksView(host);
     else renderDayView(host);
   } finally {
     _dayIndex.active = false;
@@ -274,6 +276,7 @@ export function alignPeriodGhost(ghost: HTMLElement & { _fittedWidth?: number },
     const inset = col ? Math.round(col.getBoundingClientRect().left - live.getBoundingClientRect().left) : 0;
     ghost.style.clipPath = inset > 0 ? `inset(0 0 0 ${inset}px)` : '';
   }
+  if (state.view === 'blocks') fitDayBlocks(ghost);
   // Im Leerlauf geparkt, sind die Zellen schon vermessen - fuer genau diese
   // Breite. Ein zweites Vermessen beim Aufdecken schriebe Klassen und Texte neu
   // und kostete den ersten Zugframe wieder ein Layout.

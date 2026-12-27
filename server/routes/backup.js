@@ -256,7 +256,7 @@ router.post('/trigger', requireAdmin, validateRequest(), async (req, res) => {
 
 /**
  * Neuer Server oder Benutzer ohne neues Passwort - eine fehlende Eingabe, keine
- * Stoerung. `errorCode` uebersetzt der Client (admin-backup.js). The WebDAV
+ * Stoerung. `errorCode` uebersetzt der Client (admin-backup.ts). The WebDAV
  * routes name their own cases in this one field (`password_required`,
  * `url_invalid`, `config_incomplete`, #2622).
  */
