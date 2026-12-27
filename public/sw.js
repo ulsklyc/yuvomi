@@ -1007,6 +1007,30 @@ self.addEventListener('push', (event) => {
   })());
 });
 
+/** How long an open window may take to say that it opens the page itself. */
+const OPEN_PAGE_ANSWER_MS = 3000;
+
+/**
+ * Hands the address to an open window, which asks before it leaves unsaved input
+ * (public/reminders.ts); a load from here would throw the input away. A window that
+ * does not answer has nobody signed in, or still runs a version that does not know
+ * the message.
+ * @param {WindowClient} client
+ * @param {string} url
+ * @returns {Promise<boolean>} whether the window took it over
+ */
+function windowOpensPage(client, url) {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), OPEN_PAGE_ANSWER_MS);
+    port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    client.postMessage({ type: 'OPEN_PAGE', url }, [port2]);
+  });
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = (event.notification.data && event.notification.data.url) || '/';
@@ -1015,6 +1039,7 @@ self.addEventListener('notificationclick', (event) => {
     for (const client of all) {
       if ('focus' in client) {
         client.focus();
+        if (await windowOpensPage(client, targetUrl)) return;
         if ('navigate' in client) {
           try { await client.navigate(targetUrl); } catch { /* cross-origin/navigation guard */ }
         }

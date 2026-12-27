@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A tap on a push notification no longer throws away a form you are filling in** (#3817). The open
+  app now asks first when there is unsaved input, as it does for a tap on a reminder inside the app.
+
 ## [2.103.0] - 2026-12-27
 
 ### Changed
