@@ -2737,6 +2737,7 @@
         "reminderListEnabled": "Danh sách nhắc nhở đã bật",
         "reminderListDisabled": "Danh sách nhắc nhở đã tắt",
         "reminderMapUpdated": "Ánh xạ đã cập nhật",
+        "reminderMapReleased": "Ánh xạ đã cập nhật. Các mục hiện có vẫn ở đây nhưng không còn đồng bộ.",
         "reminderListsRefreshed": "Đã làm mới danh sách nhắc nhở",
         "reminderSyncSuccess": "Đã đồng bộ nhắc nhở",
         "reminderSyncFailed": "Đồng bộ nhắc nhở thất bại",
@@ -2916,6 +2917,7 @@
         "holidayPublicLabel": "Hiển thị ngày lễ",
         "holidaySchoolLabel": "Hiển thị kỳ nghỉ học",
         "holidaySchoolUnavailable": "Không có dữ liệu nghỉ học cho quốc gia này.",
+        "holidaySchoolRegionHint": "Nếu không chọn khu vực, chỉ những kỳ nghỉ học áp dụng trên toàn quốc mới hiển thị. Hãy chọn khu vực của bạn ở trên để xem kỳ nghỉ của khu vực đó.",
         "holidayAustraliaObservanceHint": "Đối với Úc, các ngày lễ được hiển thị theo ngày thực tế - ngày nghỉ bù cho các ngày lễ rơi vào cuối tuần khác nhau tùy bang và không được hiển thị.",
         "holidayPublicColor": "Màu ngày lễ",
         "holidaySchoolColor": "Màu kỳ nghỉ học",
@@ -5524,6 +5526,7 @@
                 "daily": "Hằng ngày",
                 "none": "Chưa có giờ.",
                 "delete": "Xóa giờ",
+                "deleted": "Đã xóa giờ uống thuốc",
                 "timeRequired": "Giờ là bắt buộc."
             },
             "weekday": {
@@ -5674,6 +5677,7 @@
                 "add": "Thêm chỉ số",
                 "update": "Lưu chỉ số",
                 "delete": "Xóa chỉ số",
+                "deleted": "Đã xóa chỉ số",
                 "flagPreview": "Đánh giá:",
                 "analyteRequired": "Tên chỉ số là bắt buộc.",
                 "valueRequired": "Vui lòng nhập một giá trị hợp lệ."

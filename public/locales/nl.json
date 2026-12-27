@@ -2766,6 +2766,7 @@
         "reminderListEnabled": "Herinneringslijst ingeschakeld",
         "reminderListDisabled": "Herinneringslijst uitgeschakeld",
         "reminderMapUpdated": "Koppeling bijgewerkt",
+        "reminderMapReleased": "Koppeling bijgewerkt. De bestaande items blijven hier, maar worden niet meer gesynchroniseerd.",
         "reminderListsRefreshed": "Herinneringslijsten vernieuwd",
         "reminderSyncSuccess": "Herinneringen gesynchroniseerd",
         "reminderSyncFailed": "Synchronisatie van herinneringen mislukt",
@@ -2916,6 +2917,7 @@
         "holidayPublicLabel": "Feestdagen weergeven",
         "holidaySchoolLabel": "Schoolvakanties weergeven",
         "holidaySchoolUnavailable": "Voor dit land zijn geen schoolvakantiegegevens beschikbaar.",
+        "holidaySchoolRegionHint": "Zonder regio verschijnen alleen schoolvakanties die in het hele land gelden. Kies hierboven je regio om de vakanties daarvan te zien.",
         "holidayAustraliaObservanceHint": "Voor Australië worden feestdagen op hun werkelijke datum getoond - vervangende dagen voor feestdagen in het weekend verschillen per staat en worden niet weergegeven.",
         "holidayPublicColor": "Kleur feestdagen",
         "holidaySchoolColor": "Kleur schoolvakanties",
@@ -5524,6 +5526,7 @@
                 "daily": "Dagelijks",
                 "none": "Nog geen tijdstippen.",
                 "delete": "Tijdstip verwijderen",
+                "deleted": "Innametijd verwijderd",
                 "timeRequired": "Tijd is verplicht."
             },
             "weekday": {
@@ -5674,6 +5677,7 @@
                 "add": "Analyt toevoegen",
                 "update": "Analyt opslaan",
                 "delete": "Analyt verwijderen",
+                "deleted": "Analyt verwijderd",
                 "flagPreview": "Beoordeling:",
                 "analyteRequired": "Analytnaam is verplicht.",
                 "valueRequired": "Voer een geldige waarde in."

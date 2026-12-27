@@ -2850,6 +2850,7 @@
         "reminderListEnabled": "Erinnerungsliste aktiviert",
         "reminderListDisabled": "Erinnerungsliste deaktiviert",
         "reminderMapUpdated": "Zuordnung aktualisiert",
+        "reminderMapReleased": "Zuordnung aktualisiert. Die bisherigen Einträge bleiben hier, werden aber nicht mehr abgeglichen.",
         "reminderListsRefreshed": "Erinnerungslisten aktualisiert",
         "reminderSyncSuccess": "Erinnerungen synchronisiert",
         "reminderSyncFailed": "Erinnerungssynchronisation fehlgeschlagen",
@@ -2971,6 +2972,7 @@
         "holidayPublicLabel": "Feiertage anzeigen",
         "holidaySchoolLabel": "Schulferien anzeigen",
         "holidaySchoolUnavailable": "Für dieses Land liegen keine Schulferien-Daten vor.",
+        "holidaySchoolRegionHint": "Ohne Region erscheinen nur Schulferien, die im ganzen Land gelten. Wähle oben deine Region, um ihre Ferien zu sehen.",
         "holidayAustraliaObservanceHint": "Für Australien erscheinen Feiertage an ihrem tatsächlichen Datum - Ersatztage für Feiertage am Wochenende regelt jeder Bundesstaat anders, sie werden nicht angezeigt.",
         "holidayPublicColor": "Farbe Feiertage",
         "holidaySchoolColor": "Farbe Schulferien",
@@ -5524,6 +5526,7 @@
                 "daily": "Täglich",
                 "none": "Noch keine Zeitfenster.",
                 "delete": "Zeitfenster löschen",
+                "deleted": "Zeitfenster gelöscht",
                 "timeRequired": "Uhrzeit ist erforderlich."
             },
             "weekday": {
@@ -5674,6 +5677,7 @@
                 "add": "Analyt hinzufügen",
                 "update": "Analyt speichern",
                 "delete": "Analyt löschen",
+                "deleted": "Analyt gelöscht",
                 "flagPreview": "Bewertung:",
                 "analyteRequired": "Analyt-Name ist erforderlich.",
                 "valueRequired": "Bitte einen gültigen Wert eingeben."
