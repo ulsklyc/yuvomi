@@ -518,7 +518,6 @@
  "test/test-tasks.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 3,
  "test/test-tasks.js\toxlint/no-unused-vars": 1,
  "test/test-toast-placement.js\toxlint/no-unused-vars": 1,
- "test/test-typography.js\toxlint/no-unused-vars": 2,
  "test/test-ux-utils.js\toxlint/max-lines": 1,
  "test/test-wall-tasks.js\toxlint/max-lines": 1,
  "test/test-waste-routes.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 2,

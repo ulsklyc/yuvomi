@@ -183,7 +183,10 @@ function parseVCard(vCardText) {
     const fullKey = line.substring(0, colonIndex);
     // Parse property and parameters
     const [prop, ...params] = fullKey.split(';');
-    const property = prop.toUpperCase();
+    // Eine Gruppe vor dem Namen (RFC 6350 3.3, `item1.EMAIL`) gehoert nicht zum
+    // Namen: Apple und Google haengen so ihr X-ABLabel an einen Wert.
+    // Verhaltensgleich zu public/utils/vcard.ts#PROPERTY_GROUP.
+    const property = prop.replace(/^[a-z0-9-]+\./i, '').toUpperCase();
 
     let value = line.substring(colonIndex + 1).trim();
 
@@ -1559,12 +1562,33 @@ function updateContactMultiValues(contactId, vcard) {
   const primaryKeys = (rows, key) => new Set(rows.filter((r) => r.is_primary).map(key));
   const without     = (list, taken, key) => (list ?? []).filter((e) => !taken.has(key(e)));
 
+  // Der vCard-Import und das Formular benennen Hauptnummer und Hauptadresse
+  // anders als die Karte (`home` gegen `home,voice`). Steht der Wert dort unter
+  // keiner gleichen Bezeichnung, ist EIN Eintrag mit ihm derselbe: der
+  // wortgleiche, sonst der erste in anderer Schreibweise. Nur einer - eine Nummer
+  // unter zwei Bezeichnungen behaelt die zweite. Was hier als derselbe gilt, wird
+  // nicht gespeichert, deshalb enger als beim Finden des Kontakts: E.164 nur fuer
+  // Ziffern und Trennzeichen, denn toE164 laesst eine Durchwahl und Buchstaben fallen.
+  const defaultCountry = defaultCountryFromConfig(conn) ?? undefined;
+  const samePhone = (/** @type {string} */ value) =>
+    (/^[+\d\s\-/.()[\]]+$/.test(value) ? toE164(value, defaultCountry) : null) ?? value;
+  const sameEmail = (/** @type {string} */ value) => value.toLowerCase();
+  /** @typedef {{ label?: string | null, value: string, is_primary?: number }} LabelledValue */
+  const withoutPrimary = (/** @type {LabelledValue[]} */ rows, /** @type {LabelledValue[]} */ list, /** @type {(value: string) => string} */ spelling) =>
+    rows.filter((r) => r.is_primary).reduce((rest, primary) => {
+      const other = rest.filter((e) => keyOf(e) !== keyOf(primary));
+      if (other.length < rest.length) return other;
+      const exact = rest.findIndex((e) => e.value === primary.value);
+      const same = exact !== -1 ? exact : rest.findIndex((e) => spelling(e.value) === spelling(primary.value));
+      return rest.filter((_, i) => i !== same);
+    }, list ?? []);
+
   const incoming = {
     ...vcard,
-    phones:    without(vcard.phones,    primaryKeys(phones, keyOf),           keyOf),
+    phones:    withoutPrimary(phones, vcard.phones, samePhone),
     emails:    emailsLocked
       ? emails.filter((r) => !r.is_primary)
-      : without(vcard.emails,    primaryKeys(emails, keyOf),           keyOf),
+      : withoutPrimary(emails, vcard.emails, sameEmail),
     addresses: without(vcard.addresses, primaryKeys(addresses, addressKeyOf), addressKeyOf),
   };
 
