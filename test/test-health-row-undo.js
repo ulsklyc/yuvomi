@@ -375,6 +375,57 @@ test('#3864: a late add response does not restore a deleted lab value', async ()
   }
 });
 
+/**
+ * Two saves of value 10 from two forms, the first answered last.
+ * @param {boolean} secondFails
+ */
+const twoSavesOfOneLabValue = async (secondFails) => {
+  const keep = { api: g.__apiStub, undo: g.__undoStub };
+  /** @type {{ resolve: (v: any) => void, reject: (e: any) => void }[]} */
+  const out = [];
+  g.__apiStub = { get: async () => ({ data: [] }), patch: () => new Promise((resolve, reject) => { out.push({ resolve, reject }); }) };
+  page.setViewStateForTest('labs', { reports: [{ id: 3, report_date: '2026-01-01', results: [{ id: 10, analyte: 'Iron', value_num: 20 }] }], selectedReportId: 3 });
+  const press = () => {
+    /** @type {any} */
+    let save = null;
+    const field = (/** @type {string} */ value) => ({ value, validity: {}, addEventListener() {}, dispatchEvent() {}, setAttribute() {}, focus() {} });
+    /** @type {Record<string, any>} */
+    const fields = { '#res-analyte': field('Iron'), '#res-value': field('1'), '#res-unit': field(''), '#res-ref-low': field(''), '#res-ref-high': field(''), '#res-flag-preview': { replaceChildren() {} } };
+    const host = {
+      ownerDocument: litDocument, dataset: {}, addEventListener() {},
+      replaceChildren() { save = { disabled: false, addEventListener(/** @type {string} */ _t, /** @type {any} */ fn) { save.click = () => fn({ currentTarget: save }); } }; },
+      querySelector: (/** @type {string} */ sel) => (sel === '[data-action="res-add"], [data-action="res-save"]' ? save : fields[sel] ?? null),
+      querySelectorAll: () => [],
+    };
+    const panel = { isConnected: true, querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null), querySelectorAll: () => [] };
+    renderResultEditor(/** @type {any} */ (panel), labs.reports[0], { editId: 10 });
+    const done = save.click();
+    panel.isConnected = false;
+    return done;
+  };
+  try {
+    const first = press();
+    const second = press();
+    if (secondFails) out[1].reject(Object.assign(new Error('offline'), { status: 0 }));
+    else out[1].resolve({ data: { id: 10, analyte: 'Iron', value_num: 40 } });
+    await second;
+    out[0].resolve({ data: { id: 10, analyte: 'Iron', value_num: 30 } });
+    await first;
+    return labs.reports[0].results?.[0].value_num;
+  } finally {
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo;
+  }
+};
+
+test('#3864: the answer of an earlier save does not cover a later one', async () => {
+  assert.equal(await twoSavesOfOneLabValue(false), 40);
+});
+
+test('#3864: the later save failed: the earlier one is what the server holds, and it shows', async () => {
+  assert.equal(await twoSavesOfOneLabValue(true), 30);
+});
+
 test('#3698: a row that is gone for another reason still says so', async () => {
   // Other ids than above: containers 2 and 7 were deleted here.
   const { commitRowOfContainer, markPendingDelete, pendingDeletes } = await import('../public/pages/health/undo-delete.ts');

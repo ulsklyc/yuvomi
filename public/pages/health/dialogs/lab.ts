@@ -327,12 +327,14 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
       if (editing) {
         const editId = editing.id;
         const saveSeq = ++labResultSaveSeq;
-        if (editId != null) latestLabResultSave.set(editId, saveSeq);
         // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
         const res = await api.patch(`/health/results/${editId}`, {
           unit: null, ref_low: null, ref_high: null, ...body,
         });
-        if (editId != null && latestLabResultSave.get(editId) !== saveSeq) return;
+        // A later save of this value is shown already (#3864). One that is still out or that
+        // failed says nothing: this answer is then what the server holds.
+        if (editId != null && (shownLabResultSave.get(editId) ?? 0) > saveSeq) return;
+        if (editId != null) shownLabResultSave.set(editId, saveSeq);
         putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
@@ -355,7 +357,8 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     }));
 }
 
-const latestLabResultSave = new Map<number, number>();
+/** The latest save of a lab value whose answer the page shows: id -> its number. */
+const shownLabResultSave = new Map<number, number>();
 let labResultSaveSeq = 0;
 
 /** Der Befund, den die Seite gerade haelt - nach einem Nachladen ein anderes Objekt. */
