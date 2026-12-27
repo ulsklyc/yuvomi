@@ -254,6 +254,26 @@ test('POST /apply-plan mit replace_existing: ersetzt Meals im selben Slot', asyn
   assert.equal(rows[0].title, 'Neu');
 });
 
+test('POST /apply-plan mit replace_existing ist atomar: scheitert eine Zuweisung, steht der alte Plan unveraendert', async () => {
+  await createMeal({ date: '2026-04-14', meal_type: 'dinner', title: 'Alt 1' });
+  await createMeal({ date: '2026-04-15', meal_type: 'dinner', title: 'Alt 2' });
+  const plan = () => db.prepare(`SELECT id, title FROM meals WHERE date IN ('2026-04-14', '2026-04-15') ORDER BY id`).all();
+  const before = plan();
+  assert.equal(before.length, 2);
+  // Die zweite Zuweisung scheitert erst beim Schreiben, nach dem Leeren der Slots und nach der ersten.
+  db.exec(`CREATE TEMP TRIGGER plan_breaks BEFORE INSERT ON meals WHEN NEW.title = 'Kaputt' BEGIN SELECT RAISE(ABORT, 'kaputt'); END`);
+  try {
+    const r = await call('POST', '/apply-plan', {
+      replace_existing: true,
+      assignments: [{ date: '2026-04-14', meal_type: 'dinner', title: 'Neu' }, { date: '2026-04-15', meal_type: 'dinner', title: 'Kaputt' }],
+    });
+    assert.equal(r.status, 500);
+  } finally {
+    db.exec('DROP TRIGGER plan_breaks');
+  }
+  assert.deepEqual(plan(), before);
+});
+
 // Die OpenAPI-Beschreibung versprach seit v2.52.0 ein Überspringen belegter
 // Slots ohne replace_existing. Die Route hat nie übersprungen, sie legt
 // dazu; die Beschreibung folgt jetzt dem Code, und diese Tests halten den

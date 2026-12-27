@@ -249,6 +249,20 @@ test('die Auswertung zaehlt Nacht- und 24-Stunden-Schichten voll, freie Tage nur
   });
 });
 
+// S-24 / R14: Wochenstunden und Schalter sind eigene Einstellungen der Person (GET /schedule/preferences).
+// Ausgeschaltet rechnet die Auswertung keine Ueberstunden, die Zahlen darunter bleiben.
+test('die Ueberstunden-Karte folgt den eigenen Wochenstunden und verschwindet mit dem Schalter', async () => {
+  for (const [preferences, card] of /** @type {Array<[object, boolean]>} */ ([
+    [{ weeklyHours: 10, overtimeEnabled: true }, true], [{ weeklyHours: 10, overtimeEnabled: false }, false], [{ weeklyHours: 48, overtimeEnabled: true }, false],
+  ])) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics', answers: { '/schedule/preferences': { data: { reminderOffsetMinutes: null, ...preferences } }, '/schedule/entries': { data: { entries: [NIGHT, FULL_DAY], warnings: [] } } } }, async (page) => {
+      assert.ok(page.asked.includes('/schedule/preferences'));
+      assert.equal(statText(page).includes('schedule.overtimeNote'), card, JSON.stringify(preferences));
+      assert.match(statText(page), /schedule\.hoursValue\{"value":"32"\}/, 'die Summe steht immer');
+    });
+  }
+});
+
 // S-13: die Personwahl der Auswertung zeigt einem Mitglied nur sich selbst,
 // einem Admin alle; ein Wechsel der Person rechnet sofort neu (R19, kein
 // Anwenden-Knopf).
@@ -419,7 +433,7 @@ test('ein Neuaufbau desselben Reiters haelt seinen Scrollstand, ein anderer Reit
 
 // Die Sektion der Schichtarten ist auf dem Desktop ein Raster aus zwei
 // Spalten; alles ausser den Karten spannt ueber beide (schedule.css). Welche
-// Kinder die Seite direkt in die Sektion stellt, steht hier - test-schedule.js
+// Kinder die Seite direkt in die Sektion stellt, steht hier - test-schedule-cascade.js
 // prueft, dass genau diese Klassen die Spannregel tragen.
 test('die Sektion der Schichtarten stellt nur Kopf, Leerzustand, Liste und weitere Vorlagen direkt hinein', async () => {
   for (const [types, want] of /** @type {const} */ ([[[], ['schedule-library__head', 'empty-state']], [[shiftTypeRow()], ['schedule-library__head', 'row-carrier', 'schedule-quickstart-actions--more']]])) {

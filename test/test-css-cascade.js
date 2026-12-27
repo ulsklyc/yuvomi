@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DESKTOP, elementOf, stylesheet } from './css-cascade.js';
+import { DESKTOP, elementOf, px, stylesheet } from './css-cascade.js';
 
 const el = () => elementOf('<div id="i" class="t u"></div>', '.t');
 /** @param {string} css @param {string} [prop] */
@@ -79,4 +79,20 @@ test('eine supports-Funktion beantwortet jede Bedingung einzeln, not/and/or rech
   assert.deepEqual(ask(), ['1px', '3px', null]);
   assert.deepEqual(ask('dvh'), ['2px', '3px', 'blue']);
   assert.deepEqual(ask('dvh', 'translate'), ['2px', null, 'blue']);
+});
+
+test('print: im Druck gilt @media print und @media screen nicht, am Schirm umgekehrt', () => {
+  const css = stylesheet('probe.css', '@media print { .t { width: 1px } } @media screen { .t { height: 2px } } @media all { .t { color: red } }');
+  const ask = (/** @type {object} */ more) => ['width', 'height', 'color'].map((prop) => css.value(el(), prop, { env: { ...DESKTOP, ...more } }));
+  assert.deepEqual(ask({}), [null, '2px', 'red']);
+  assert.deepEqual(ask({ print: true }), ['1px', null, 'red']);
+});
+
+test('px() rechnet round(down), cqi und vw, und wirft ohne ihre Basis', () => {
+  assert.equal(px('round(down, (100cqi - 64px) / 112px, 1)', { cqi: 804 }), 6);
+  assert.equal(px('round(down, 100px, 30px)'), 90);
+  assert.equal(px('calc(100vw - 2 * 16px)', { vw: 390 }), 358);
+  assert.throws(() => px('round(down, 5)'), /genau zwei/);
+  assert.throws(() => px('100cqi'), /cqi ohne Basis/);
+  assert.throws(() => px('10vw', { cqi: 100 }), /vw ohne Basis/);
 });
