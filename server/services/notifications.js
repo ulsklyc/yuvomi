@@ -8,7 +8,7 @@ import { activeAccountSql } from './account-state.js';
 import { pushService as defaultPushService } from './push.js';
 import { createNotificationChannelStore } from './notification-channels.js';
 import { defaultProviders, sendToChannel } from './channel-delivery.js';
-import { syncAllBirthdayReminders } from './birthdays.js';
+import { syncAllBirthdayReminders, withYearlyDayCounts } from './birthdays.js';
 import { resolveHouseholdFormats, formatDateKey, translate } from '../utils/i18n.js';
 import { moveNoticeFields } from './shopping-move-notices.js';
 import { warrantyEndDate } from './inventory-deadlines.js';
@@ -617,10 +617,10 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
   // diese Zeile noch einmal - synchron, ohne `await` bis zum Festhalten der
   // Zustellung. Eine Funktion fuer beide Fragen, damit sie nie auseinanderlaufen.
   /** @param {number | null} [onlyId] */
-  const dueNow = (onlyId = null) => withoutGoneEvents(activeDb, withoutModulesDeniedToRecipient(
+  const dueNow = (onlyId = null) => withYearlyDayCounts(activeDb, withoutGoneEvents(activeDb, withoutModulesDeniedToRecipient(
     activeDb,
     withoutSwitchedOffModules(activeDb, dueStatement.all(remindAtCompareKey(nowIso), onlyId, onlyId)),
-  )).filter((row) => !fastingSyncFailed
+  ))).filter((row) => !fastingSyncFailed
     || (row.entity_type !== 'fasting_goal' && row.entity_type !== 'fasting_next_start'));
   return dueNow;
 }

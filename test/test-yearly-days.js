@@ -187,11 +187,10 @@ test('POST /birthdays creates anniversary, memorial, and other yearly days with 
   const dupB = await api('POST', '/birthdays', { name: 'Sam 2', kind: 'birthday', birth_date: '1988-04-20', contact_id: contactId });
   assert.equal(dupB.status, 409);
 
-  // Calendar event titles carry year count when year is known and no congratulations.
+  // The stored event repeats every year and goes to other calendars: no year count, no congratulations.
   const aEv = db.prepare('SELECT title, description, icon FROM calendar_events WHERE id = ?').get(aRes.body.data.calendar_event_id);
   assert.ok(aEv, 'anniversary event must exist');
-  assert.match(aEv.title, /Wedding with Sam/);
-  assert.match(aEv.title, new RegExp(`\\(${aRes.body.data.next_age} years?\\)`));
+  assert.equal(aEv.title, 'Anniversary: Wedding with Sam');
   assert.doesNotMatch(aEv.title, CONGRATS_RE);
   assert.doesNotMatch(aEv.description, CONGRATS_RE);
   assert.notEqual(aEv.icon, 'cake');
@@ -362,7 +361,7 @@ test('PUT /birthdays/:id enforces permissions, member birthday guard, contact un
   assert.equal(memSwitch.status, 400);
 });
 
-test('retitleBirthdayEvents updates non-birthday event titles with year count in the household language', () => {
+test('retitleBirthdayEvents puts non-birthday titles into the household language, without a count', () => {
   const rowId = Number(db.prepare(
     "INSERT INTO birthdays (name, birth_date, created_by, kind, reminder_offset) VALUES ('First Home', '2016-11-11', ?, 'other', '1440')",
   ).run(aliceId).lastInsertRowid);
@@ -372,13 +371,77 @@ test('retitleBirthdayEvents updates non-birthday event titles with year count in
   db.prepare("INSERT INTO sync_config (key, value) VALUES ('language', 'de') ON CONFLICT(key) DO UPDATE SET value = 'de'").run();
   try {
     birthdaysService.retitleBirthdayEvents(db);
-    const expectedYears = birthdaysService.nextBirthdayAge('2016-11-11');
     const ev = db.prepare('SELECT title, description FROM calendar_events WHERE id = ?').get(synced.calendar_event_id);
     assert.match(ev.title, /First Home/);
-    assert.match(ev.title, new RegExp(`${expectedYears} Jahre`));
+    assert.doesNotMatch(ev.title, /Jahre/);
     assert.doesNotMatch(ev.title, CONGRATS_RE);
     assert.doesNotMatch(ev.description, CONGRATS_RE);
   } finally {
     db.prepare("DELETE FROM sync_config WHERE key = 'language'").run();
   }
+});
+
+test('a reminder counts the years of the day it is for, also across New Year and in the household zone', () => {
+  const add = db.prepare(
+    "INSERT INTO birthdays (name, birth_date, year_unknown, created_by, kind, reminder_offset) VALUES (?, ?, ?, ?, ?, '1440')",
+  );
+  /** @param {string} name @param {string} date @param {string} kind @param {number} [unknown] */
+  const eventOf = (name, date, kind, unknown = 0) => {
+    const id = Number(add.run(name, date, unknown, aliceId, kind).lastInsertRowid);
+    return birthdaysService.syncBirthdayArtifacts(
+      db, db.prepare('SELECT * FROM birthdays WHERE id = ?').get(id), new Date('2026-01-10T12:00:00Z'),
+    ).calendar_event_id;
+  };
+  const newYear = eventOf('Moved in', '2016-01-01', 'anniversary');
+  const noYear = eventOf('Met', '2000-01-01', 'anniversary', 1);
+  const birthday = eventOf('Zoe', '2016-01-01', 'birthday');
+  /** @param {number} id @param {string} at @param {string} [type] */
+  const title = (id, at, type = 'event') => birthdaysService.withYearlyDayCounts(
+    db, [{ entity_type: type, entity_id: id, remind_at: at, entity_title: 'stored' }],
+  )[0].entity_title;
+
+  assert.equal(title(newYear, '2026-12-31T12:00:00.000Z'), 'Anniversary: Moved in (11 years)');
+  assert.equal(title(newYear, '2027-01-01T12:00:00.000Z'), 'Anniversary: Moved in (11 years)');
+  assert.equal(title(newYear, '2027-01-02T12:00:00.000Z'), 'Anniversary: Moved in (12 years)');
+  assert.equal(title(newYear, '2015-12-31T12:00:00.000Z'), 'Anniversary: Moved in');
+  assert.equal(title(noYear, '2026-12-31T12:00:00.000Z'), 'stored');
+  assert.equal(title(birthday, '2026-12-31T12:00:00.000Z'), 'stored');
+  // Another kind of reminder that happens to carry the same number is left alone.
+  assert.equal(title(newYear, '2026-12-31T12:00:00.000Z', 'task'), 'stored');
+
+  // 11:00 UTC on 1 January is already the 2nd in Kiritimati: the day is over there.
+  db.prepare("INSERT INTO sync_config (key, value) VALUES ('household_timezone', 'Pacific/Kiritimati') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  try {
+    assert.equal(title(newYear, '2027-01-01T11:00:00.000Z'), 'Anniversary: Moved in (12 years)');
+  } finally {
+    db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+  }
+});
+
+test('the push message of a yearly day names its years', async () => {
+  const { processDueNotifications } = await import('../server/services/notifications.js');
+  const id = Number(db.prepare(
+    "INSERT INTO birthdays (name, birth_date, created_by, kind, reminder_offset) VALUES ('Grandpa', '2016-03-05', ?, 'memorial', '0')",
+  ).run(aliceId).lastInsertRowid);
+  const synced = birthdaysService.syncBirthdayArtifacts(
+    db, db.prepare('SELECT * FROM birthdays WHERE id = ?').get(id), new Date('2026-03-01T12:00:00Z'),
+  );
+  db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
+    SELECT 'event', ?, '2026-03-05T12:00:00.000Z', ?
+     WHERE NOT EXISTS (SELECT 1 FROM reminders WHERE entity_type = 'event' AND entity_id = ?)
+  `).run(synced.calendar_event_id, aliceId, synced.calendar_event_id);
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.invalid/1', 'k', 'a')").run(aliceId);
+  /** @type {string[]} */
+  const bodies = [];
+  await processDueNotifications(db, {
+    now: new Date('2026-03-05T12:01:00Z'),
+    pushService: /** @type {any} */ ({
+      sendPushToUser: async (/** @type {any} */ _db, /** @type {number} */ _userId, /** @type {any} */ payload) => {
+        bodies.push(payload.body);
+        return 1;
+      },
+    }),
+  });
+  assert.ok(bodies.includes('Memorial day: Grandpa (10 years)'), JSON.stringify(bodies));
 });

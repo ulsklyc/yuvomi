@@ -1,7 +1,8 @@
 import { date as validateDate } from '../api/formats.ts';
 import { withTx } from '../db/tx.ts';
+import { createLogger } from '../logger.js';
 import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n.js';
-import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
+import { householdTimeZone, localToUTC, todayKey, utcToWall } from '../utils/timezone.js';
 import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
 import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queue.js';
 import { CONTACT_NAME_COLUMNS, contactNamer } from './contact-names.ts';
@@ -14,6 +15,8 @@ import {
   normalizeYearlyDayKind,
   yearlyDayIcon,
 } from '../../public/shared/yearly-day-kinds.ts';
+
+const log = createLogger('Birthdays');
 
 const BIRTHDAY_COLOR = '#E11D48';
 const BIRTHDAY_RRULE = 'FREQ=YEARLY;INTERVAL=1';
@@ -209,6 +212,8 @@ function validateKind(val) {
 }
 
 /**
+ * `years` is for a text about ONE day, such as a reminder. The stored event repeats every year and
+ * is what other calendars and the feeds get, so its title never carries a count (#3789).
  * @param {any} name
  * @param {any} locale
  * @param {string} [kind]
@@ -452,11 +457,8 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
   }
 
   const { locale, dateFormat } = run.formats();
-  const years = isNameDay || isBirthdayKind(entryKind)
-    ? null
-    : nextBirthdayAge(birthday.birth_date, run.today(), birthday.year_unknown === 1);
   const payload = {
-    title: isNameDay ? nameDayEventTitle(birthday.name, locale) : eventTitle(birthday.name, locale, entryKind, years),
+    title: isNameDay ? nameDayEventTitle(birthday.name, locale) : eventTitle(birthday.name, locale, entryKind),
     description: isNameDay
       ? nameDayEventDescription(birthday.name, locale)
       : eventDescription(birthday.name, birthday.birth_date, locale, dateFormat, birthday.year_unknown === 1, entryKind),
@@ -674,7 +676,6 @@ function deleteBirthdayArtifacts(database, birthday) {
  */
 function retitleBirthdayEvents(database) {
   const { locale, dateFormat } = resolveHouseholdFormats(database);
-  const today = todayKey(database);
   const rows = database.prepare(`
     SELECT b.name, b.birth_date, b.year_unknown, b.kind AS entry_kind, 'birthday' AS event_kind,
            e.id, e.title, e.description, e.external_source, e.external_calendar_id, e.caldav_account_id
@@ -694,12 +695,9 @@ function retitleBirthdayEvents(database) {
   let changed = 0;
   for (const row of rows) {
     const entryKind = normalizeYearlyDayKind(row.entry_kind);
-    const years = row.event_kind === 'name_day' || isBirthdayKind(entryKind)
-      ? null
-      : nextBirthdayAge(row.birth_date, today, row.year_unknown === 1);
     const title = row.event_kind === 'name_day'
       ? nameDayEventTitle(row.name, locale)
-      : eventTitle(row.name, locale, entryKind, years);
+      : eventTitle(row.name, locale, entryKind);
     const description = row.event_kind === 'name_day'
       ? nameDayEventDescription(row.name, locale)
       : eventDescription(row.name, row.birth_date, locale, dateFormat, row.year_unknown === 1, entryKind);
@@ -1002,6 +1000,42 @@ function birthDayParts(date, yearUnknown) {
 }
 
 /**
+ * Puts the count of years into the titles of reminders of anniversaries, memorial days and other
+ * yearly days: the count of the day each reminder is for (#3789). Changes the rows in place.
+ * A failure is logged and leaves the titles as stored: it must not hold back a reminder.
+ * @param {any} database
+ * @param {any[]} rows
+ * @returns {any[]}
+ */
+function withYearlyDayCounts(database, rows) {
+  try {
+    addYearlyDayCounts(database, rows);
+  } catch (err) {
+    log.error('Counting the years of yearly days failed:', err instanceof Error ? err.message : err);
+  }
+  return rows;
+}
+
+/** @param {any} database @param {any[]} rows */
+function addYearlyDayCounts(database, rows) {
+  const ids = rows.filter((row) => row.entity_type === 'event').map((row) => row.entity_id);
+  if (ids.length === 0) return;
+  const list = sqlInList(ids);
+  const days = new Map(database.prepare(`
+    SELECT calendar_event_id, name, birth_date, kind FROM birthdays
+     WHERE kind != 'birthday' AND year_unknown = 0 AND calendar_event_id IN (${list.sql})
+  `).all(list.param).map((/** @type {any} */ day) => [day.calendar_event_id, day]));
+  if (days.size === 0) return;
+  const { locale } = resolveHouseholdFormats(database);
+  const zone = householdTimeZone(database);
+  for (const row of rows) {
+    const day = row.entity_type === 'event' ? days.get(row.entity_id) : null;
+    const from = day && utcToWall(row.remind_at, zone)?.date;
+    if (from) row.entity_title = eventTitle(day.name, locale, day.kind, nextBirthdayAge(day.birth_date, from));
+  }
+}
+
+/**
  * Der eine Verknuepfungs-Vorschlag fuer einen Kontakt: zuerst der Name (R22),
  * sonst der Tag (R23). `by` sagt der Seite, welcher Satz passt.
  * @returns {{id: number, name: string|null, by: 'name'|'date'}|null}
@@ -1046,4 +1080,5 @@ export {
   syncBirthdayArtifacts,
   validateKind,
   validateYearUnknown,
+  withYearlyDayCounts,
 };
