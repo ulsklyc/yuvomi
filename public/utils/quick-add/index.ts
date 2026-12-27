@@ -489,11 +489,15 @@ export function parseQuickShopping(
     return Boolean(key && unitWords.has(key));
   };
 
+  // The patterns below only let digits and one separator through, so any digit
+  // but 0 means more than nothing. The separator itself is never read here.
+  const isPositive = (amount: string): boolean => /[1-9]/.test(amount);
+
   // 1. Leading "<number>[ ]<known-unit> <item>"
   const leadUnit = input.match(/^(\d+(?:[.,]\d+)?)\s*([\p{L}]+\.?)\s+(.+)$/u);
   if (leadUnit && isUnit(leadUnit[2])) {
     const name = leadUnit[3].trim();
-    if (name && Number(leadUnit[1].replace(',', '.')) > 0) {
+    if (name && isPositive(leadUnit[1])) {
       return { name, quantity: `${leadUnit[1]} ${leadUnit[2]}`, changed: true };
     }
   }
@@ -502,7 +506,7 @@ export function parseQuickShopping(
   const leadTimes = input.match(/^(\d+(?:[.,]\d+)?)\s*[x×]\s+(.+)$/iu);
   if (leadTimes) {
     const name = leadTimes[2].trim();
-    if (name && Number(leadTimes[1].replace(',', '.')) > 0) {
+    if (name && isPositive(leadTimes[1])) {
       return { name, quantity: leadTimes[1], changed: true };
     }
   }
@@ -512,7 +516,7 @@ export function parseQuickShopping(
   if (leadCount) {
     const name = leadCount[2].trim();
     // Do not treat a lone unit ("2 kg") as an item named "kg".
-    if (name && !isUnit(name) && Number(leadCount[1].replace(',', '.')) > 0) {
+    if (name && !isUnit(name) && isPositive(leadCount[1])) {
       return { name, quantity: leadCount[1], changed: true };
     }
   }
@@ -521,7 +525,7 @@ export function parseQuickShopping(
   const trailUnit = input.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*([\p{L}]+\.?)$/u);
   if (trailUnit && isUnit(trailUnit[3])) {
     const name = trailUnit[1].trim();
-    if (name && Number(trailUnit[2].replace(',', '.')) > 0) {
+    if (name && isPositive(trailUnit[2])) {
       return { name, quantity: `${trailUnit[2]} ${trailUnit[3]}`, changed: true };
     }
   }
