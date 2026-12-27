@@ -2432,6 +2432,7 @@
         "resetMemberLayoutConfirmDetail": "The personal overview arrangement for {{name}} is deleted so they follow the household default again, including later changes to it. Their menu order, mobile shortcuts, and hidden modules return to standard. Access permissions are not changed.",
         "resetMemberLayoutToast": "{{name}}'s layout has been reset.",
         "memberDeactivatedToast": "{{name}} deactivated. The entries are kept.",
+        "memberDeactivatedOpenTasks": "Open tasks still assigned: {{number}}.",
         "memberFormerBadge": "Former member",
         "memberOrderHint": "This order applies across the household. Drag a handle or use the arrow keys to change it.",
         "logout": "Log out",
@@ -4832,7 +4833,8 @@
             "resume": "Resume",
             "reason": {
                 "split_invalid": "The split cannot be booked.",
-                "not_a_member": "The payer or a participant is no longer in the group."
+                "not_a_member": "The payer or a participant is no longer in the group.",
+                "former_member": "The payer or a participant is a former member."
             },
             "missedQuestion": "Dates were missed during the pause",
             "missedSkip": "Continue from {{date}}",

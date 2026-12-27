@@ -2432,6 +2432,7 @@
         "resetMemberLayoutConfirmDetail": "Den personlige oversiktsordningen for {{name}} slettes slik at husholdningens standard gjelder igjen, inkludert senere endringer. Menyrekkefølge, mobilsnarveier og skjulte moduler settes tilbake til standard. Tilgangsrettigheter endres ikke.",
         "resetMemberLayoutToast": "Oppsettet til {{name}} er tilbakestilt.",
         "memberDeactivatedToast": "{{name}} er deaktivert. Oppføringene beholdes.",
+        "memberDeactivatedOpenTasks": "Åpne oppgaver som fortsatt er tildelt: {{number}}.",
         "memberFormerBadge": "Tidligere medlem",
         "memberOrderHint": "Denne rekkefølgen gjelder i hele husstanden. Dra i et håndtak eller bruk piltastene for å endre den.",
         "logout": "Logg ut",
@@ -4832,7 +4833,8 @@
             "resume": "Gjenoppta",
             "reason": {
                 "split_invalid": "Fordelingen kan ikke bokføres.",
-                "not_a_member": "Betaleren eller en deltaker er ikke lenger med i gruppen."
+                "not_a_member": "Betaleren eller en deltaker er ikke lenger med i gruppen.",
+                "former_member": "Betaleren eller en deltaker er et tidligere medlem."
             },
             "missedQuestion": "Datoer gikk tapt under pausen",
             "missedSkip": "Fortsett fra {{date}}",

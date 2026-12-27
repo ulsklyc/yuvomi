@@ -2432,6 +2432,7 @@
         "resetMemberLayoutConfirmDetail": "De eigen overzichtsindeling van {{name}} wordt verwijderd zodat weer de standaard van het huishouden geldt, ook bij latere wijzigingen. Menuvolgorde, mobiele snelkoppelingen en verborgen modules keren terug naar standaard. Toegangsrechten veranderen niet.",
         "resetMemberLayoutToast": "De indeling van {{name}} is gereset.",
         "memberDeactivatedToast": "{{name}} gedeactiveerd. De items blijven bewaard.",
+        "memberDeactivatedOpenTasks": "Nog toegewezen open taken: {{number}}.",
         "memberFormerBadge": "Voormalig lid",
         "memberOrderHint": "Deze volgorde geldt in het hele huishouden. Sleep aan een greep of gebruik de pijltjestoetsen om haar te wijzigen.",
         "logout": "Uitloggen",
@@ -4832,7 +4833,8 @@
             "resume": "Hervatten",
             "reason": {
                 "split_invalid": "De verdeling kan niet worden geboekt.",
-                "not_a_member": "De betaler of een deelnemer zit niet meer in de groep."
+                "not_a_member": "De betaler of een deelnemer zit niet meer in de groep.",
+                "former_member": "De betaler of een deelnemer is een voormalig lid."
             },
             "missedQuestion": "Tijdens de pauze zijn datums gemist",
             "missedSkip": "Doorgaan vanaf {{date}}",

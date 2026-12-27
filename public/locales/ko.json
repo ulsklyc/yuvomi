@@ -2481,6 +2481,7 @@
         "resetMemberLayoutConfirmDetail": "{{name}}의 개인 개요 배치가 삭제되어 이후 변경 사항을 포함해 가구 기본값을 다시 따릅니다. 메뉴 순서, 모바일 바로가기, 숨긴 모듈이 표준으로 돌아갑니다. 접근 권한은 변경되지 않습니다.",
         "resetMemberLayoutToast": "{{name}}의 레이아웃이 초기화되었습니다.",
         "memberDeactivatedToast": "{{name}} 계정이 비활성화되었습니다. 항목은 유지됩니다.",
+        "memberDeactivatedOpenTasks": "아직 할당된 미완료 할 일: {{number}}개.",
         "memberFormerBadge": "이전 구성원",
         "memberOrderHint": "이 순서는 가구 전체에 적용됩니다. 핸들을 끌거나 화살표 키로 바꿀 수 있습니다.",
         "logout": "로그아웃",
@@ -4832,7 +4833,8 @@
             "resume": "재개",
             "reason": {
                 "split_invalid": "이 분할은 기록할 수 없습니다.",
-                "not_a_member": "지불자 또는 참여자가 더 이상 그룹에 없습니다."
+                "not_a_member": "지불자 또는 참여자가 더 이상 그룹에 없습니다.",
+                "former_member": "지불자 또는 참여자가 이전 구성원입니다."
             },
             "missedQuestion": "일시 중지 중에 지나간 날짜가 있습니다",
             "missedSkip": "{{date}}부터 계속",

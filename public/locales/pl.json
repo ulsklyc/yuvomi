@@ -2669,6 +2669,7 @@
         "resetMemberLayoutConfirmDetail": "Osobisty układ przeglądu dla {{name}} zostanie usunięty, dzięki czemu ponownie obowiązuje domyślny układ gospodarstwa, w tym późniejsze zmiany. Kolejność menu, skróty mobilne i ukryte moduły wrócą do standardu. Uprawnienia dostępu nie ulegają zmianie.",
         "resetMemberLayoutToast": "Układ dla {{name}} został zresetowany.",
         "memberDeactivatedToast": "Konto {{name}} zostało dezaktywowane. Wpisy pozostają.",
+        "memberDeactivatedOpenTasks": "Otwarte zadania nadal przypisane: {{number}}.",
         "memberFormerBadge": "Były członek",
         "memberOrderHint": "Ta kolejność obowiązuje w całym gospodarstwie. Przeciągnij uchwyt albo użyj strzałek, aby ją zmienić.",
         "logout": "Wyloguj",
@@ -5088,7 +5089,8 @@
             "resume": "Wznów",
             "reason": {
                 "split_invalid": "Podziału nie można zaksięgować.",
-                "not_a_member": "Płacący lub jeden z uczestników nie należy już do grupy."
+                "not_a_member": "Płacący lub jeden z uczestników nie należy już do grupy.",
+                "former_member": "Płacący lub jeden z uczestników jest byłym członkiem."
             },
             "missedQuestion": "Podczas wstrzymania minęły terminy",
             "missedSkip": "Kontynuuj od {{date}}",

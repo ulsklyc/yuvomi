@@ -2315,6 +2315,7 @@
         "resetMemberLayoutConfirmDetail": "{{name}}の個人の概要配置を削除し、今後の変更を含めて世帯のデフォルトに従うように戻します。メニュー順序、モバイルのショートカット、非表示のモジュールも標準に戻ります。アクセス権限は変更されません。",
         "resetMemberLayoutToast": "{{name}}のレイアウトをリセットしました。",
         "memberDeactivatedToast": "{{name}} を無効化しました。項目は残ります。",
+        "memberDeactivatedOpenTasks": "割り当てられたままの未完了タスク：{{number}}件。",
         "memberFormerBadge": "元メンバー",
         "memberOrderHint": "この順番は世帯全体に適用されます。ハンドルをドラッグするか矢印キーで変更できます。",
         "logout": "ログアウト",
@@ -4832,7 +4833,8 @@
             "resume": "再開",
             "reason": {
                 "split_invalid": "この分割は記帳できません。",
-                "not_a_member": "支払者または参加者がグループにいません。"
+                "not_a_member": "支払者または参加者がグループにいません。",
+                "former_member": "支払者または参加者が元メンバーです。"
             },
             "missedQuestion": "停止中に過ぎた日付があります",
             "missedSkip": "{{date}}から再開",

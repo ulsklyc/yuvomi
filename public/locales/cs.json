@@ -2559,6 +2559,7 @@
         "resetMemberLayoutConfirmDetail": "Osobní uspořádání přehledu pro {{name}} se smaže, takže se znovu použije výchozí rozložení domácnosti včetně pozdějších změn. Pořadí nabídky, zkratky v mobilu a skryté moduly se vrátí na standard. Oprávnění přístupu se nemění.",
         "resetMemberLayoutToast": "Rozložení pro {{name}} bylo obnoveno.",
         "memberDeactivatedToast": "Účet {{name}} byl deaktivován. Záznamy zůstávají.",
+        "memberDeactivatedOpenTasks": "Stále přiřazené otevřené úkoly: {{number}}.",
         "memberFormerBadge": "Bývalý člen",
         "memberOrderHint": "Toto pořadí platí v celé domácnosti. Změníš ho tažením za úchyt nebo šipkami.",
         "logout": "Odhlásit se",
@@ -4365,7 +4366,8 @@
             "resume": "Pokračovat",
             "reason": {
                 "split_invalid": "Rozdělení nelze zaúčtovat.",
-                "not_a_member": "Plátce nebo některý účastník už není ve skupině."
+                "not_a_member": "Plátce nebo některý účastník už není ve skupině.",
+                "former_member": "Plátce nebo některý účastník je bývalý člen."
             },
             "missedQuestion": "Během pozastavení uplynuly některé termíny",
             "missedSkip": "Pokračovat od {{date}}",
