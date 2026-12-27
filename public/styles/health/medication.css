@@ -134,6 +134,18 @@
   flex: 0 0 auto;
 }
 
+/* Vorbei und nicht gebucht (#1503): das Wort steht unter der Uhrzeit, damit der
+ * Name seine Breite behaelt. */
+.health-dose__time--overdue {
+  display: grid;
+  color: var(--color-warning-ink);
+}
+
+.health-dose__overdue {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+}
+
 /* Der Name darf nicht unter ~8rem schrumpfen. So bricht bei Enge (Mobil) die
  * Aktions-Gruppe in die zweite Zeile um, statt den Namen auf 0px zu verschlucken —
  * bei einem Medikamenten-Tracker muss immer sichtbar sein, WELCHES Präparat gemeint ist.

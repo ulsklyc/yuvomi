@@ -567,3 +567,36 @@ test('#1840: ein gespeichertes CalDAV-Ziel, das die Liste nicht mehr nennt, blei
   assert.equal(target(panel), `caldav:4|${sharedUrl}`, 'das gespeicherte Ziel bleibt gewaehlt');
   assert.equal(panel.querySelectorAll('option').filter((o) => o.value === `caldav:4|${sharedUrl}`).length, 1);
 });
+
+// --------------------------------------------------------------------------
+// #2424: ein Termin aus einem Kalender-Abo sagt es, in Dialog und Leseansicht
+// --------------------------------------------------------------------------
+
+test('#2424: ein abonnierter Termin nennt seine Nur-lesen-Quelle, ein hier geaenderter auch das', async () => {
+  const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
+  const hooks = /** @type {Record<string, any>} */ (/** @type {unknown} */ (globalThis));
+  const before = hooks.__openDetailView;
+  /** @param {Record<string, unknown>} over */
+  const event = (over) => /** @type {any} */ ({
+    id: 9, title: 'Muellabfuhr', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', ...over,
+  });
+  try {
+    for (const [name, over, expected] of /** @type {[string, Record<string, unknown>, string | null][]} */ ([
+      ['unveraendert', { external_source: 'ics', user_modified: 0 }, 'calendar.ics.readOnlySource'],
+      ['hier geaendert', { external_source: 'ics', user_modified: 1 }, 'calendar.ics.readOnlySource calendar.ics.editedHere'],
+      ['eigener Termin', { external_source: 'local', user_modified: 0 }, null],
+      ['Google, hier geaendert', { external_source: 'google', user_modified: 1 }, null],
+    ])) {
+      const html = calendar.buildEventModalContent({ mode: 'edit', event: event(over) });
+      assert.equal(html.match(/id="modal-ics-source">([^<]*)</)?.[1] ?? null, expected, `${name}: Dialog`);
+      /** @type {any} */
+      let shown = null;
+      hooks.__openDetailView = (/** @type {any} */ options) => { shown = options; };
+      await openEventDetail(event(over));
+      const rows = shown.sections.filter((/** @type {any} */ s) => String(s.value).startsWith('calendar.ics.'));
+      assert.deepEqual(rows.map((/** @type {any} */ s) => s.value), expected ? [expected] : [], `${name}: Leseansicht`);
+    }
+  } finally {
+    hooks.__openDetailView = before;
+  }
+});
