@@ -24,6 +24,7 @@
  *   series-scope.ts
  *   event-save.ts
  *   event-delete.ts
+ *   event-duplicate.ts
  *   event-form.ts
  *   detail.ts
  *   period-title.ts

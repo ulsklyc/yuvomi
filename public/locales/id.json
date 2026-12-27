@@ -1039,6 +1039,7 @@
         "attachmentUploadRefused": "Hanya yang boleh mengedit dokumen yang bisa menambahkan lampiran.",
         "newEvent": "Acara baru",
         "editEvent": "Ubah acara",
+        "duplicateEvent": "Duplikat",
         "addEvent": "Tambah acara",
         "deleteEvent": "Hapus acara",
         "noEvents": "Tidak ada acara pada periode yang dipilih.",
