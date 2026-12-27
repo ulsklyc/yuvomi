@@ -215,6 +215,35 @@ test('shiftSeriesStart: ganztägig, um zwei Tage verschoben', () => {
   );
 });
 
+// --- shiftSeriesStart: ueber einen Uhrenwechsel hinweg (#3889) ---
+// Eine Woche hat ueber die EU-Umstellung am 25.10.2026 167, nicht 168
+// Stunden. Diese Tests zeigen die Luecke nur in einer Zone MIT Umstellung -
+// deshalb laeuft diese Datei unter TZ=Europe/Berlin (package.json), nicht nur
+// unter UTC, wo die Rechnung zufaellig aufgeht.
+
+test('shiftSeriesStart: Vorkommen ueber die Umstellung verschoben, Uhrzeit unveraendert → Master-Zeit bleibt gleich (#3889)', () => {
+  // Woechentliche Serie ab 06.09., das Vorkommen vom 18.10. (vor der
+  // Umstellung) auf den 25.10. (danach) verschoben, beide Male 09:00 gewaehlt.
+  assert.equal(
+    shiftSeriesStart('2026-09-06T09:00', '2026-10-18T09:00', '2026-10-25T09:00', false),
+    '2026-09-13T09:00'
+  );
+});
+
+test('shiftSeriesStart: derselbe Fall, Master selbst ueber die Umstellung verschoben (#3889)', () => {
+  assert.equal(
+    shiftSeriesStart('2026-10-18T09:00', '2026-10-18T09:00', '2026-10-25T09:00', false),
+    '2026-10-25T09:00'
+  );
+});
+
+test('shiftSeriesStart: ueber die Umstellung UND die Uhrzeit geaendert → nur die gewaehlte Verschiebung zaehlt (#3889)', () => {
+  assert.equal(
+    shiftSeriesStart('2026-09-06T09:00', '2026-10-18T09:00', '2026-10-25T10:30', false),
+    '2026-09-13T10:30'
+  );
+});
+
 // --- shiftEndForStart: Dauer erhalten ---
 
 test('shiftEndForStart: Dauer bleibt am neuen Start erhalten', () => {

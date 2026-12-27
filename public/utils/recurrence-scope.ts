@@ -447,8 +447,24 @@ export function shiftSeriesStart(masterStart: string, instanceStart: string, edi
     const delta = dayDelta(instanceStart.slice(0, 10), editedStart.slice(0, 10));
     return addLocalDays(masterStart.slice(0, 10), delta);
   }
-  const deltaMs = new Date(editedStart).getTime() - new Date(instanceStart).getTime();
-  const shifted = new Date(new Date(masterStart).getTime() + deltaMs);
+  // Day and time of day shift separately (#3889): added as one elapsed-ms
+  // delta, a clock change between instanceStart and editedStart smuggled its
+  // hour into the new master start, although nobody touched the time - a
+  // week is 167 or 169 hours there, never 168. The days move as calendar
+  // days (dayDelta, already DST-safe) and the time of day by the plain
+  // minute-of-day difference shown in the form, so an unchanged time stays
+  // unchanged.
+  const dayShift = dayDelta(instanceStart.slice(0, 10), editedStart.slice(0, 10));
+  const minuteOfDay = (iso: string) => {
+    const d = new Date(iso);
+    return d.getHours() * 60 + d.getMinutes();
+  };
+  const minuteDelta = minuteOfDay(editedStart) - minuteOfDay(instanceStart);
+  const totalMinutes = minuteOfDay(masterStart) + minuteDelta;
+  const overflowDays = Math.floor(totalMinutes / 1440);
+  const minutesOfDay = ((totalMinutes % 1440) + 1440) % 1440;
+  const shifted = parseLocalDateKey(addLocalDays(masterStart.slice(0, 10), dayShift + overflowDays));
+  shifted.setHours(Math.floor(minutesOfDay / 60), minutesOfDay % 60);
   return formatLocalDateTime(shifted);
 }
 

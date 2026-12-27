@@ -649,7 +649,7 @@
     "test:search": "node test/test-search.js",
     "test:calendar-search": "node test/test-calendar-search.js && node test/test-calendar-search-cut.js",
     "test:calendar-exceptions": "node scripts/with-env.mjs TZ=UTC node --test test/test-calendar-exceptions.js && node scripts/with-env.mjs TZ=America/Chicago node --test test/test-calendar-exceptions.js",
-    "test:recurring-scope": "node test/test-recurring-scope.js",
+    "test:recurring-scope": "node scripts/with-env.mjs TZ=UTC node test/test-recurring-scope.js && node scripts/with-env.mjs TZ=Europe/Berlin node test/test-recurring-scope.js",
     "test:rrule-ui": "node --loader ./test/test-browser-loader.mjs --test test/test-rrule-ui.js",
     "test:calendar-defaults": "node --test test/test-calendar-defaults.js",
     "test:calendar-routes": "node --test test/test-calendar-routes.js",

@@ -118,6 +118,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Editing the whole series of a repeating event no longer shifts its time by an hour when the move
+  crosses a clock change** (#3889). Moving an occurrence to a day on the other side of a daylight
+  saving change and saving for the whole series added the move as elapsed milliseconds, which is 167
+  or 169 hours across the change, not 168 - the series start then landed an hour early or late although
+  nobody touched the time. The day and the time of day now shift separately, so an unchanged time
+  stays unchanged.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
