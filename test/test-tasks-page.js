@@ -1066,7 +1066,7 @@ async function whileHistoryLoads(/** @type {(page: any, answer: (value: any) => 
     assert.match(page.container.textContent, /Erledigt 1/, 'Reichweite: der Verlauf steht');
     before(page);
     hold = true;
-    const refreshed = page.tasks.refreshTaskList(/** @type {any} */ (page.container), () => page.interrupted === true);
+    const refreshed = page.tasks.refreshTaskList(/** @type {any} */ (page.container), () => /** @type {any} */ (page).interrupted === true);
     while (!answer) await new Promise((resolve) => { setTimeout(resolve, 5); });
     hold = false;
     await fn(Object.assign(page, { entry }), answer, refreshed);
@@ -1177,7 +1177,7 @@ test('#3936: laedt der Verlauf nach einem Personenwechsel noch, zeichnet er nich
     await rowsDrawn(page.container);
     slow.resolve(FEED);
     await loaded;
-    assert.match(page.container.querySelector('#task-list').textContent, /Offene Aufgabe/);
-    assert.doesNotMatch(page.container.querySelector('#task-list').textContent, /Tisch decken/);
+    assert.match(one(page.container, '#task-list').textContent, /Offene Aufgabe/);
+    assert.doesNotMatch(one(page.container, '#task-list').textContent, /Tisch decken/);
   });
 });
