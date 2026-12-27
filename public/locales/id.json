@@ -1067,6 +1067,7 @@
         "dayEmptyHintTouch": "Belum ada acara. Tekan lama pada waktu untuk menambahkan.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "Minggu {{week}} · {{month}} {{year}}",
+        "weekOfYear": "Minggu {{week}}",
         "titleLabel": "Judul",
         "titlePlaceholder": "mis. Dokter gigi",
         "allDayToggle": "Sepanjang hari",
