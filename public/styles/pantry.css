@@ -24,7 +24,7 @@
 }
 
 /* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
- * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * kitchen-tabs.css und gewann dort per Spezifitaet; in `pages`
  * gewaenne `.pantry-page { height: 100% }` jede Spezifitaet, also steht die
  * Regel jetzt bei ihrer Seite (Phase 4, Vorrat PR 2c, wie Mahlzeiten PR 2). */
 .has-kitchen-tabs .pantry-page {
@@ -264,7 +264,7 @@
   color: var(--module-accent);
 }
 
-/* `.row-action:hover` (layout.css, `legacy`) verliert gegen den Akzent oben,
+/* `.row-action:hover` (layout.css, `components`) verliert gegen den Akzent oben,
  * seit dieses Blatt in `@layer pages` liegt. */
 .pantry-row__cart:hover {
   color: var(--color-text-primary);

@@ -18,7 +18,7 @@
  * Siehe Typo-Konsistenz-Plan Phase 2.
  * ========================================================================== */
 
-@layer legacy {
+@layer components {
 
 /* --------------------------------------------------------------------------
  * Hero / Begrüßung — eine Instanz pro Screen, feste Produkt-Skala
@@ -822,4 +822,4 @@ button.note-md-box:focus-visible {
 .note-item__content > :first-child { margin-top: 0; }
 .note-card__content > :last-child,
 .note-item__content > :last-child { margin-bottom: 0; }
-} /* @layer legacy */
+} /* @layer components */
