@@ -8,7 +8,7 @@ import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reportFieldErrors } from '/components/form-feedback.ts';
 import { vibrate } from '/utils/tactile.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
-import { t } from '/i18n.js';
+import { formatDate, t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { state, budgetHooks } from '../state.ts';
@@ -190,15 +190,20 @@ export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDang
 /**
  * "Diese Serie endet am ..." (#1742), aus der ersten Buchung wie aus jedem
  * Vorkommen. Vorbelegt mit dem gespeicherten Ende, sonst mit dem Tag, fuer den
- * die Buchung steht (`due_date`: danach schneidet der Server); ein geleertes Feld hebt das Ende auf. Nur `end_date` geht raus, der
+ * die Buchung steht (`due_date`: danach schneidet der Server), nie vor dem
+ * Beginn der Serie (#3924); ein geleertes Feld hebt das Ende auf. Nur `end_date` geht raus, der
  * Server laesst dann die Werte jeder bleibenden Buchung, wie sie sind.
  */
 export function openSeriesEndModal(entry: BudgetEntry): void {
   if (readOnly()) return;
+  // Fehlt der Starttag (aelterer Server, verborgene erste Buchung), bleibt der
+  // Vorschlag wie er ist und der Server weist einen zu fruehen Tag ab.
+  const start = entry.series_start_date;
+  const day = entry.series_end_date || entry.due_date || entry.date;
   const body = html`
     <div class="form-group">
       <label class="form-label" for="bm-end-date">${t('budget.seriesEndDateLabel')}</label>
-      <yuvomi-datepicker type="date" id="bm-end-date" value="${entry.series_end_date || entry.due_date || entry.date}"></yuvomi-datepicker>
+      <yuvomi-datepicker type="date" id="bm-end-date" value="${start && day < start ? start : day}"></yuvomi-datepicker>
       <p class="form-hint">${t('budget.recurringEndHint')}</p>
     </div>
     <div class="modal-panel__footer modal-panel__footer--plain">
@@ -219,7 +224,11 @@ export function openSeriesEndModal(entry: BudgetEntry): void {
         // Ein unlesbares Datum hat keinen Wert, nur Text - als leer gelesen
         // hoebe es das Ende auf (wie im Buchungsdialog, entryFormErrors()).
         const unread = !endDate && Boolean(field.querySelector('.ydp__input')?.value.trim());
-        if (reportFieldErrors([unread && [field, t('calendar.invalidDate')]])) return;
+        const early = Boolean(start && endDate && endDate < start);
+        if (reportFieldErrors([
+          unread && [field, t('calendar.invalidDate')],
+          early && [field, t('budget.seriesEndBeforeStartDay', { date: formatDate(start) })],
+        ])) return;
         const modalContext = captureModalContext();
         try {
           const res = await api.put(`/budget/${entry.id}/series`, { end_date: endDate });

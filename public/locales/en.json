@@ -1652,6 +1652,7 @@
         "intervalWeekly": "Weekly",
         "intervalYearly": "Yearly",
         "seriesEndDateLabel": "End on (optional)",
+        "seriesEndBeforeStartDay": "This series starts on {{date}}. Choose that day or a later one.",
         "confirmFirstLabel": "Book only after confirmation",
         "confirmFirstHint": "Every generated booking waits for your confirmation. Until then it shows in the list but counts towards no total - you can adjust amount and date when confirming.",
         "confirmFirstHintSingle": "This booking waits for your confirmation. Until then it shows in the list but counts towards no total - you can adjust amount and date when confirming.",

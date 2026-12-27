@@ -118,6 +118,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **"End this series on..." no longer suggests a day before the series starts** (#3924). If the
+  first entry had been moved to an earlier day, saving the suggested day was refused. The dialog now
+  suggests the start of the series at the earliest, and choosing an earlier day names that date.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.

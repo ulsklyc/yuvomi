@@ -21,7 +21,7 @@ import { sendDocumentDeletionConflict } from '../../services/document-deletion-l
 import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRefusal } from '../../services/document-links.js';
 import { fallbackTitle, refusedSplit, sendSplitFailure, splitNewEntry } from './entry-create.js';
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
-import { answerSeries } from './series-answer.js';
+import { answerSeries, seriesStartColumn } from './series-answer.js';
 import {
   budgetFilter, expectedSubscriptionFilter, budgetCategoryExpr, budgetChartCategorySql, maskEntries, getBudgetMode, mayEdit, bookedOnly,
   DATE_RE, budgetToday, budgetCurrency, cents,
@@ -331,6 +331,7 @@ router.get('/', validateRequest(), (req, res) => {
     for (const key of budgetPeriodCalendarMonths(month, startDay)) generateRecurringInstances(db.get(), key);
   }
 
+  const seriesStart = seriesStartColumn(req);
   let sql      = `
     SELECT b.*, u.display_name AS creator_name,
            (SELECT account_id FROM budget_entries WHERE id = b.transfer_entry_id) AS transfer_account_id,
@@ -340,14 +341,14 @@ router.get('/', validateRequest(), (req, res) => {
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
            l.borrower AS loan_borrower,
-           s.end_date AS series_end_date
+           s.end_date AS series_end_date, ${seriesStart.sql}
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
     LEFT JOIN budget_series s ON s.anchor_id = COALESCE(b.recurrence_parent_id, b.id)
   `;
-  const params = [];
+  const params = [...seriesStart.params];
 
   if (loanId) {
     sql += ' WHERE p.loan_id = ?';
@@ -440,6 +441,7 @@ function searchEntries(req, res) {
     return res.status(400).json({ error: `q must be 1-${LEDGER_SEARCH_MAX_LENGTH} characters long.`, code: 400 });
   }
   const needle = foldSearchText(raw);
+  const seriesStart = seriesStartColumn(req);
   let sql = `
     SELECT b.*, u.display_name AS creator_name,
            ${RESPONSIBLE_USERS_SQL},
@@ -448,7 +450,7 @@ function searchEntries(req, res) {
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
            l.borrower AS loan_borrower,
-           s.end_date AS series_end_date
+           s.end_date AS series_end_date, ${seriesStart.sql}
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
@@ -456,7 +458,7 @@ function searchEntries(req, res) {
     LEFT JOIN budget_series s ON s.anchor_id = COALESCE(b.recurrence_parent_id, b.id)
     WHERE 1 = 1
   `;
-  const params = [];
+  const params = [...seriesStart.params];
   if (req.query.account_id) {
     const accountId = parseInt(req.query.account_id, 10);
     if (Number.isInteger(accountId) && accountId > 0) {

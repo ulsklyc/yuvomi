@@ -1672,6 +1672,7 @@
         "intervalWeekly": "Wöchentlich",
         "intervalYearly": "Jährlich",
         "seriesEndDateLabel": "Endet am (optional)",
+        "seriesEndBeforeStartDay": "Diese Serie beginnt am {{date}}. Wähle diesen Tag oder einen späteren.",
         "confirmFirstLabel": "Erst nach Bestätigung buchen",
         "confirmFirstHint": "Jede erzeugte Buchung wartet auf deine Bestätigung. Bis dahin steht sie in der Liste, zählt aber in keiner Summe mit - Betrag und Datum lassen sich beim Bestätigen anpassen.",
         "confirmFirstHintSingle": "Diese Buchung wartet auf deine Bestätigung. Bis dahin steht sie in der Liste, zählt aber in keiner Summe mit - Betrag und Datum lassen sich beim Bestätigen anpassen.",
