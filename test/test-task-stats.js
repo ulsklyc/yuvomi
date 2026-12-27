@@ -6,7 +6,7 @@
  *          changes, empty days 0); a private task is in nobody else's numbers;
  *          a member without access to tasks gets 403; the range is bounded.
  *          Real server, real sign-in, so the module gate is the app's own.
- * Run: npm run test:task-stats
+ * Run: npm run test:task-completion-writers
  */
 
 import test from 'node:test';
