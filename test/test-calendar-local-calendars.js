@@ -8,6 +8,7 @@ const dbmod = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
 const { buildCalendarFeed } = await import('../server/services/ics-export.js');
 const { findCalendarByFeedToken, ensureDefaultCalendar, resolveLocalCalendarId } = await import('../server/services/local-calendars.js');
+const { removeUser } = await import('../server/services/user-removal.js');
 
 const db = dbmod.get();
 const ADMIN = { id: 1, role: 'admin' };
@@ -1255,8 +1256,6 @@ test('following: leaving local_calendar_id out keeps the calendar, null moves th
 
 // Default people and visibility of an own calendar (#3793). The form applies
 // them; the routes only store and answer them.
-const { removeUser } = await import('../server/services/user-removal.js');
-
 /** @param {string} name */
 function addMember(name) {
   return Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', 'member')")
