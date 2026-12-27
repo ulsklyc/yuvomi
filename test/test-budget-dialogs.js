@@ -863,6 +863,18 @@ test('#1668: jedes Feld, das eine Absage der Budget-Routen nennt, steht in einem
   assert.deepEqual(missing, [], 'eine Absage nennt ein Feld, das kein Dialog hat - sie landete still im Toast');
 });
 
+test('#3855: a refused split says why: the group is archived, somebody is not in it, or anything else', async () => {
+  const { budgetError } = await import('../public/pages/budget/refusals.ts');
+  const said = (/** @type {number} */ status, /** @type {string} */ reason) => budgetError(Object.assign(new Error('server'), { status, data: { reason } }));
+  assert.deepEqual([
+    said(409, 'entry_split_archived'), said(400, 'entry_split_not_member'), said(400, 'entry_split_invalid'),
+  ], [
+    { fields: '#bm-split-group', message: 'budget.splitGroupArchived' },
+    { fields: '#bm-split-group', message: 'budget.splitNotMember' },
+    { fields: '#bm-split-group', message: 'budget.splitFailed' },
+  ]);
+});
+
 test('neue Eintraege landen im angezeigten Monat der Liste, nicht im heutigen; der laufende Monat behaelt heute', async () => {
   // Ersatz fuer zwei Leser auf der Schreibweise (test-budget-ui "Datum neuer
   // Eintraege", test-date-utils "importieren es auch"): gemessen wird das Feld,

@@ -1659,6 +1659,8 @@
         "splitToggle": "Dela den här utgiften",
         "splitToggleHint": "Skapar även en delad utgift. Inget sparas om inte båda kan sparas. Alla i gruppen ser titel, belopp, datum och kategori.",
         "splitFailed": "Delningen kunde inte sparas, så inget lades till.",
+        "splitGroupArchived": "Den här gruppen är arkiverad, så inget lades till. Välj en annan grupp.",
+        "splitNotMember": "Du, betalaren eller någon i delningen är inte medlem i den här gruppen, så inget lades till. Välj en annan grupp eller kontrollera medlemmarna.",
         "addedSplitToast": "Posten har lagts till och delats",
         "savedToast": "Posten sparad",
         "deletedToast": "Posten raderad",

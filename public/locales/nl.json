@@ -1659,6 +1659,8 @@
         "splitToggle": "Deze uitgave verdelen",
         "splitToggleHint": "Maakt ook een gedeelde uitgave aan. Er wordt niets opgeslagen tenzij beide kunnen worden opgeslagen. Iedereen in de groep ziet titel, bedrag, datum en categorie.",
         "splitFailed": "De verdeling kon niet worden opgeslagen, dus er is niets toegevoegd.",
+        "splitGroupArchived": "Deze groep is gearchiveerd, dus er is niets toegevoegd. Kies een andere groep.",
+        "splitNotMember": "Jij, de betaler of iemand in de verdeling is geen lid van deze groep, dus er is niets toegevoegd. Kies een andere groep of controleer de leden.",
         "addedSplitToast": "Boeking toegevoegd en verdeeld",
         "savedToast": "Boeking opgeslagen",
         "deletedToast": "Boeking verwijderd",
