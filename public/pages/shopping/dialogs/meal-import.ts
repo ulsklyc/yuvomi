@@ -79,7 +79,7 @@ export function openMealPlanImport(container: HTMLElement) {
         draw(panel.querySelector('#shopping-import-items')!, choices.length ? html`
           <p class="form-hint" id="shopping-import-items-hint">${t('shopping.importMealsChoose')}</p>
           <ul class="shopping-import-items" aria-labelledby="shopping-import-items-hint">${choices.map((item) => html`
-            <li><label class="form-check">
+            <li><label class="shopping-import-row">
               <input type="checkbox" .checked=${live(!leftOut.has(ingredientMatchKey(item.name)))} @change=${(event: Event) => {
                 if ((event.currentTarget as HTMLInputElement).checked) leftOut.delete(ingredientMatchKey(item.name));
                 else leftOut.set(ingredientMatchKey(item.name), item.name);
