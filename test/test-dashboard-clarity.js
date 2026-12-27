@@ -1932,7 +1932,7 @@ test('R21 Rueckweg: die stille Nachfrage holt jeden eigenen Slice neu, bevor sie
   const shown = await refreshSlices([{ id: 'waste', visible: true, order: 0 }, { id: 'cycle', visible: true, order: 1 }], old);
   assert.ok(shown.stamps.length >= 1, 'Reichweite: die Nachfrage hat den Stand neu gestempelt');
   assert.ok(shown.asked.includes('/waste/occurrences/next'), 'die Abfuhr wird neu gefragt, nicht weitergereicht');
-  assert.ok(shown.asked.includes('/health/cycle/periods'), 'der Zyklus wird neu gefragt, nicht weitergereicht');
+  assert.ok(shown.asked.includes('/health/cycle/periods?user_id=7'), 'der eigene Zyklus wird neu gefragt (#3703), nicht weitergereicht');
   for (const stamp of shown.stamps) {
     assert.equal(stamp.waste?.items[0]?.next.date_key, '2026-11-05', 'gestempelt wird nur der neue Abholtermin');
     assert.equal(stamp.cycle?.periods[0]?.start_date, '2026-10-29', 'gestempelt wird nur der neue Zyklus');
@@ -2041,6 +2041,22 @@ test('DW-P1-1: jedes "+ Neu"-Ziel nennt eine Id, die seine Zielseite traegt', as
     const src = page.endsWith('/index.ts') ? pageSource(route.slice(1)) : readFileSync(new URL(`../public${page}`, import.meta.url), 'utf8');
     assert.ok(src.includes(`id="${id}"`), `${route}: ${page} traegt keinen Knopf mit id="${id}" - "+ Neu" oeffnet dort nichts`);
   }
+});
+
+test('"+ Neu" bietet kein Modul an, das der Haushalt abgeschaltet hat', async () => {
+  await withNewTargets(async () => {
+    /** @type {string[]} */
+    let off = ['tasks', 'notes'];
+    globalThis.window.yuvomi.isModuleDisabled = (name) => off.includes(name);
+    const routes = (/** @type {unknown} */ tpl, /** @type {string} */ attr) => [...markupOf(tpl).matchAll(new RegExp(`${attr}="([^"]+)"`, 'g'))].map((m) => m[1]);
+    assert.deepEqual(routes(__test.renderFab(), 'data-route'), ['/calendar', '/shopping'], 'Speed-Dial');
+    assert.deepEqual(routes(__test.renderNewPill(), 'data-new-route'), ['/calendar', '/shopping'], 'Pille');
+    // Alle vier aus: kein Knopf, der sich auf eine leere Liste oeffnet - und
+    // damit auch kein `.page-fab`, den der Kurzbefehl `n` faende.
+    off = ['tasks', 'calendar', 'shopping', 'notes'];
+    assert.doesNotMatch(markupOf(__test.renderFab()), /page-fab/);
+    assert.doesNotMatch(markupOf(__test.renderNewPill()), /page-fab/);
+  });
 });
 
 test('Router (falls mit router.js): jedes "+ Neu"-Ziel oeffnet die Seite pages/<modul>.js (DW-P1-1)', async () => {

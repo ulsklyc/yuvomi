@@ -262,7 +262,7 @@ test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderr
     await vitalSeite(t, {}, ({ container }) => {
       const leiste = () => container.querySelector('.health-vitals__toolbar');
       leiste().querySelector(`[data-range="${range}"]`).click();
-      const erwartet = (/** @type {string} */ anchor) => vitalPeriodText(/** @type {any} */ (computeVitalSeries(MESSUNGEN, { type: 'bp', range, anchor })));
+      const erwartet = (/** @type {string} */ anchor) => vitalPeriodText(computeVitalSeries(MESSUNGEN, { type: 'bp', range, anchor }));
       let anker = heute;
       for (const dir of [-1, -1, 1]) {
         leiste().querySelector(`[data-step="${dir}"]`).click();

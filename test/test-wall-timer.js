@@ -34,7 +34,7 @@ global.localStorage = {
 
 const {
   readWallTimer, startWallTimer, clearWallTimer, formatWallTimer,
-  renderWallTimer, WALL_TIMER_PRESETS, wireWallTimer,
+  renderWallTimer, WALL_TIMER_PRESETS, wireWallTimer, extendWallTimer,
 } = await import('../public/components/wall-timer.ts');
 
 test.beforeEach(() => store.clear());
@@ -199,7 +199,7 @@ async function withWall(options, fn) {
 
 const RUNNING = /** @type {[string, string][]} */ ([['yuvomi-onboarded', '1'], ['yuvomi-wall-timer', String(Date.now() + 5 * 60_000)]]);
 
-test('gestartet, gezaehlt, gelaeutet: der Ton vom Startknopf ueberlebt den Neuaufbau, und es laeutet einmal', async () => {
+test('gestartet, gezaehlt, gelaeutet: der Ton vom Startknopf ueberlebt den Neuaufbau, und der Schlag kommt einmal', async () => {
   await withWall({}, async (page) => {
     assert.equal(page.running(), false);
     page.tap('[data-wall-timer-start="5"]');
@@ -215,7 +215,78 @@ test('gestartet, gezaehlt, gelaeutet: der Ton vom Startknopf ueberlebt den Neuau
     assert.equal(page.running(), false, 'mit dem Laeuten faellt das Attribut, nicht erst beim Quittieren');
     assert.match(page.shows(), /wallTimerDone/);
     page.second();
-    assert.equal(page.rung.length, 3, 'der Takt ist zu Ende');
+    assert.equal(page.rung.length, 3, 'nicht jede Sekunde');
+  });
+});
+
+test('das Laeuten wiederholt sich in ruhigem Abstand, bis jemand ausschaltet (#2571)', async () => {
+  await withWall({}, async (page) => {
+    const seconds = (/** @type {number} */ n) => { for (let i = 0; i < n; i++) page.second(); };
+    page.tap('[data-wall-timer-start="5"]');
+    page.expire();
+    page.second();
+    assert.equal(page.rung.length, 3);
+    seconds(9);
+    assert.equal(page.rung.length, 3, 'dazwischen ist Ruhe');
+    seconds(1);
+    assert.equal(page.rung.length, 6, 'nach zehn Sekunden noch einmal');
+    seconds(20);
+    assert.equal(page.rung.length, 12, 'und weiter');
+    assert.equal(page.running(), false, 'der Screensaver bleibt dabei frei');
+    page.tap('#wall-timer-stop');
+    assert.equal(page.ticks.size, 0, 'ausgeschaltet laeuft kein Takt mehr');
+    seconds(20);
+    assert.equal(page.rung.length, 12);
+  });
+});
+
+test('ein Neuaufbau der Flaeche faengt den Abstand nicht von vorn an, und anderswo quittiert ist quittiert', () => {
+  withWallGlobals((/** @type {AbortSignal} */ signal) => {
+    startWallTimer(0, Date.now() - 1);
+    let renders = 0;
+    /** @type {(() => void)[]} */
+    const ticks = [];
+    const every = globalThis.setInterval;
+    globalThis.setInterval = /** @type {any} */ ((/** @type {() => void} */ run) => { ticks.push(run); return ticks.length; });
+    const wall = /** @type {any} */ (fakeWall({ awake: true }).wall);
+    const value = { textContent: '' };
+    wall.querySelector = (/** @type {string} */ sel) => (sel === '.wall__timer-value' ? value : null);
+    try {
+      wireWallTimer(wall, () => { renders += 1; }, signal);
+      const before = rung.length;
+      for (let i = 0; i < 6; i++) ticks[0]();
+      wireWallTimer(wall, () => { renders += 1; }, signal);
+      for (let i = 0; i < 4; i++) ticks[1]();
+      assert.equal(rung.length, before + 3, 'sechs Sekunden vor und vier nach dem Neuaufbau');
+      assert.equal(renders, 0, 'das Laeuten zeichnet nichts neu');
+      clearWallTimer();
+      ticks[1]();
+      assert.equal(renders, 1, 'die Flaeche folgt dem Geraet');
+    } finally { globalThis.setInterval = every; }
+  });
+});
+
+test('ein laufender Timer nimmt eine Minute mehr: 6 sind 5 plus ein Tipp (#2571)', async () => {
+  const now = 1_700_000_000_000;
+  startWallTimer(5, now);
+  extendWallTimer(now);
+  assert.equal(readWallTimer(now).remainingMs, 6 * 60_000);
+  extendWallTimer(now + 7 * 60_000);
+  assert.equal(readWallTimer(now + 7 * 60_000).remainingMs, 60_000, 'gerade abgelaufen: eine Minute ab jetzt');
+  clearWallTimer();
+  extendWallTimer(now);
+  assert.equal(readWallTimer(now).state, 'idle', 'ohne Timer entsteht keiner');
+  assert.ok(!renderWallTimer({ state: 'done', remainingMs: 0 }).controls.includes('wall-timer-extend'), 'nur der laufende hat den Schritt');
+
+  await withWall({}, async (page) => {
+    page.tap('[data-wall-timer-start="5"]');
+    page.tap('#wall-timer-extend');
+    assert.match(page.shows(), /^0(6:00|5:59)$/, 'die Anzeige folgt sofort');
+    page.tap('#wall-timer-extend');
+    assert.match(page.shows(), /^0(7:00|6:59)$/, 'derselbe Knopf nimmt den naechsten Tipp');
+    assert.equal(page.running(), true);
+    page.second();
+    assert.deepEqual(page.rung, []);
   });
 });
 

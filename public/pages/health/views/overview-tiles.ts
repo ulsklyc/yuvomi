@@ -281,7 +281,7 @@ export function overviewVitalsMarkup() {
   const today = todayKey();
   const entries = VITAL_METRICS.map((metric) => ({
     metric,
-    series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) as unknown as VitalSeries,
+    series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }),
   })).filter((entry) => entry.series.latest);
   if (!entries.length) return overviewVitalsEmptyMarkup();
   const core = new Set(entries
@@ -316,7 +316,7 @@ export function overviewBriefMarkup() {
   const today = todayKey();
   const measured = VITAL_METRICS
     .filter((metric) => metric.format !== 'scale')
-    .map((metric) => ({ metric, series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) as unknown as VitalSeries }))
+    .map((metric) => ({ metric, series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) }))
     .filter(({ series }) => series.latest)
     .sort((a, b) => (String((a.series.latest as { measured_at: string }).measured_at) < String((b.series.latest as { measured_at: string }).measured_at) ? 1 : -1));
   if (!measured.length) return nothing;

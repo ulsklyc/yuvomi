@@ -110,6 +110,7 @@ const HARD = new Set([
   'oxlint/no-restricted-syntax/NOTE-NAME-LIMIT',
   'oxlint/no-restricted-syntax/UPLOAD-CONTENT',
   'oxlint/no-restricted-syntax/SSRF-BOUND',
+  'oxlint/no-restricted-syntax/REMOTE-FETCH',
   'oxlint/no-restricted-syntax/HOUSEHOLD-ZONE',
   'oxlint/no-restricted-syntax/TASK-STATUS',
   'oxlint/no-restricted-syntax/CAL-UPLOAD-FLAG',

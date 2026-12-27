@@ -16,7 +16,7 @@ import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
-import { formSwitchRowHtml } from '/components/toggle-row.ts';
+import { formSwitchRowHtml, toggleRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget } from '/shared/sync-target.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.ts';
@@ -29,7 +29,7 @@ import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, loca
 import { addDurationToDateTime } from './time-text.ts';
 import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
 import type { CalendarReminder } from './reminders.ts';
-import { applyDefaultSyncTarget, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
+import { applyDefaultSyncTarget, canLeaveIcloud, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
 import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
 import { requestDeleteEvent } from './event-delete.ts';
@@ -320,8 +320,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
         localSelect.disabled = /^(google|caldav):/.test(syncTargetSelect.value);
         localSelect.closest<HTMLElement>('.form-group')!.hidden = localSelect.disabled;
       }
-      // Ohne Kalenderwahl haengt die iCloud-Zeile am Ziel (#1927).
-      if (!localSelect) syncLocalCalendarUploadHint(panel);
+      // Die iCloud-Zeilen haengen am Ziel (#1927).
+      syncLocalCalendarUploadHint(panel);
     };
 
     // DAS ZIEL FOLGT DER ZUWEISUNG (#1060) - nur beim Anlegen, und nur bis jemand
@@ -670,7 +670,18 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       <p class="form-hint">${t('common.visibility.hint')}</p>
       <p class="form-hint field-hint--warn" id="modal-visibility-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.assigneesNobodyHint')}</span></p>
       <p class="form-hint field-hint--warn" id="modal-visibility-private-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.privateAssignedHint')}</span></p>
+      ${!isEdit || (event.external_source ?? 'local') === 'local'
+        ? `<p class="form-hint" id="modal-visibility-icloud-hint" role="status" hidden>${t('calendar.visibilityStaysLocalHint')}</p>` : ''}
     </div>
+    ${isEdit && canLeaveIcloud(event) ? `<div class="form-group" id="event-icloud-remove" hidden>
+      <!-- Ein Haken, kein Schalter: eine Wahl fuer dieses eine Speichern, kein Zustand des Termins.
+           Wartet das Entfernen schon, gibt es nichts mehr zu waehlen. -->
+      ${event.icloud_removal_pending ? `<p class="form-hint" id="modal-icloud-remove-pending" role="status">${t('calendar.icloudRemovePendingHint')}</p>` : `${toggleRowHtml({
+        label: t('calendar.icloudRemoveToggle'),
+        attrs: { id: 'modal-icloud-remove', 'aria-describedby': 'modal-icloud-remove-hint' },
+      })}
+      <p class="form-hint" id="modal-icloud-remove-hint">${t(event.icloud_removal_refused ? 'calendar.icloudRemoveRefusedHint' : 'calendar.icloudRemoveHint')}</p>`}
+    </div>` : ''}
 
     <!-- #647: der Schalter, den @Kyrodan beschrieben hat - „einen Termin als
          Countdown markieren" statt eines zweiten Systems daneben. Er steht

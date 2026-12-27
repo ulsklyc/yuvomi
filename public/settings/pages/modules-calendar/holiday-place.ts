@@ -104,6 +104,24 @@ export function countrySchoolHolidaysAvailable(countries: HolidayEntry[] | null 
   return entry?.schoolHolidays !== false;
 }
 
+/**
+ * Fehlt fuer die Schulferien noch die Region (#3575)? Ohne sie zeigt der Server
+ * nur, was im ganzen Land gilt. Wo es keine Regionen gibt, sondern nur Gruppen
+ * (Belgien), ist die Gruppe die Region. Solange der Ort noch laedt oder seine
+ * Quelle nicht antwortet, wird nichts behauptet.
+ */
+export function schoolHolidaysNeedRegion({ showSchool, placeReady, region, regionCount, group, groupCount }: {
+  showSchool: boolean;
+  placeReady: boolean;
+  region: string;
+  regionCount: number;
+  group: string;
+  groupCount: number;
+}) {
+  if (!showSchool || !placeReady || region) return false;
+  return regionCount > 0 || (groupCount > 0 && !group);
+}
+
 export function isHolidayValueResolved(entries: HolidayCodeEntry[] | null | undefined, persistedValue: string | null | undefined) {
   return !persistedValue ||
     (Array.isArray(entries) && entries.some((entry) => entry?.isoCode === persistedValue));

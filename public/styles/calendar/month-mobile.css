@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Monat auf Mobile: ZWEI FASSUNGEN, und der Schalter dazwischen wohnt im
  * Filter-Blatt (Darstellung -> "Termintitel", calendar.js).
@@ -469,7 +469,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  /* An der Kante von Datum und Karte, wie die Aufgaben (.agenda-tasks). */
+  /* An der Kante von Datum und Karte. */
   padding: var(--space-1) 0;
 }
 

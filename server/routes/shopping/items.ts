@@ -314,9 +314,9 @@ export function registerItemRoutes(router: any) {
   // --------------------------------------------------------
   // POST /api/v1/shopping/items/undo-transfer
   // Nimmt einen Übertrag aus einem Nachbar-Tab der Küche zurück.
-  // Body: { ids: number[], ingredient_ids?: number[] } - `added_ids` und
-  // `ingredient_ids` aus der Transfer-Antwort.
-  // Response: { data: { removed: number } }
+  // Body: { ids: number[], ingredient_ids?: number[], updated_items?: {id, before, after}[] }
+  // - `added_ids`, `ingredient_ids` und `updated_items` aus der Transfer-Antwort.
+  // Response: { data: { removed: number, restored: number } }
   //
   // Die drei erzeugenden Pfade der Küche (Vorrat, Rezept, Mahlzeit → Einkauf)
   // nehmen über DIESE Route zurück, nicht über N einzelne DELETEs. Zwei Gründe:
@@ -349,7 +349,10 @@ export function registerItemRoutes(router: any) {
     const ingredientIds = Array.isArray(req.body?.ingredient_ids)
       ? req.body.ingredient_ids.map(Number).filter(Number.isInteger)
       : null;
-    if (!ids.length && !ingredientIds?.length) return res.json({ data: { removed: 0 } });
+    // Raised amounts (#2877) go back only where the item still shows the amount
+    // the transfer wrote: what someone changed since stays theirs.
+    const updatedItems: { id: number; before?: string | null; after: string }[] = Array.isArray(req.body?.updated_items) ? req.body.updated_items : [];
+    if (!ids.length && !ingredientIds?.length && !updatedItems.length) return res.json({ data: { removed: 0, restored: 0 } });
 
     // DIESELBE GEGENRICHTUNG (#1290), aber nur fuer den Mahlzeit-Pfad. Die
     // Ruecknahme loescht Einkaufsartikel UND setzt aus Grund 2. oben
@@ -367,7 +370,7 @@ export function registerItemRoutes(router: any) {
       return res.status(403).json({ error: 'Write access to the meal plan is required.', code: 403, reason: 'cross_module_access' });
     }
 
-    const removed = withTx(db.get(), () => {
+    const result = withTx(db.get(), () => {
       const findItem = db.get()
         .prepare('SELECT id, name, added_from_meal FROM shopping_items WHERE id = ?');
       const deleteItem = db.get().prepare('DELETE FROM shopping_items WHERE id = ?');
@@ -389,10 +392,13 @@ export function registerItemRoutes(router: any) {
         count += 1;
       }
       for (const id of ingredientIds ?? []) unmarkById.run(id);
-      return count;
+      const restore = db.get().prepare('UPDATE shopping_items SET quantity = ? WHERE id = ? AND quantity = ?');
+      let restored = 0;
+      for (const item of updatedItems) restored += Number(restore.run(item.before ?? null, item.id, item.after).changes);
+      return { removed: count, restored };
     });
 
-    res.json({ data: { removed } });
+    res.json({ data: result });
   });
 
   // --------------------------------------------------------

@@ -64,6 +64,9 @@ export async function startFakeDavServer() {
   let announceEtags = true;
   // Wie nennt ein Multiget einen fehlenden Namen? `false`: gar nicht.
   let missingAs404 = false;
+  // Was antwortet ein DELETE mit If-Match, dessen Objekt fehlt? 404, oder 412:
+  // eine Vorbedingung an etwas, das es nicht gibt, ist nicht erfüllt (RFC 9110 13.1.1).
+  let missingMatchAs412 = false;
   const etagProp = (obj) => (announceEtags ? `<d:getetag>${xmlEscape(obj.etag)}</d:getetag>` : '');
   const nextEtag = () => `"e${++etagCounter}"`;
 
@@ -184,7 +187,7 @@ export async function startFakeDavServer() {
     if (req.method === 'DELETE') {
       const { collection, filename } = locate(pathname);
       const existing = collection?.objects.get(filename);
-      if (!existing) return plain(404);
+      if (!existing) return plain(missingMatchAs412 && req.headers['if-match'] ? 412 : 404);
       if (req.headers['if-match'] && existing.etag !== req.headers['if-match']) return plain(412);
       collection.objects.delete(filename);
       return plain(204);
@@ -281,6 +284,8 @@ export async function startFakeDavServer() {
     announceEtags(on) { announceEtags = !!on; },
     /** Nennt ein Multiget fehlende Namen als 404-Eintrag? `false` (Vorgabe): er lässt sie aus. */
     missingAs404(on) { missingAs404 = !!on; },
+    /** Antwortet ein DELETE mit If-Match auf ein fehlendes Objekt mit 412? `false` (Vorgabe): 404. */
+    missingMatchAs412(/** @type {boolean} */ on) { missingMatchAs412 = !!on; },
     refuse(rule) { rules.push(rule); },
     /** Ein Multistatus, der nur die Home-Collection nennt - gültig, aber leer. */
     homeOnlyListing: () => multistatus([propResponse(homePath, '<d:resourcetype><d:collection/></d:resourcetype>')]),
@@ -293,7 +298,7 @@ export async function startFakeDavServer() {
       + `<s:exception>Sabre\\DAV\\Exception</s:exception><s:message>${xmlEscape(message)}</s:message></d:error>`,
     allowAll() { rules = []; },
     /** Alles zurück auf leer: Collections, Regeln, Protokoll. */
-    reset() { collections.clear(); rules = []; requests.length = 0; announceEtags = true; missingAs404 = false; },
+    reset() { collections.clear(); rules = []; requests.length = 0; announceEtags = true; missingAs404 = false; missingMatchAs412 = false; },
     /** Anfragen einer Methode seit dem letzten `reset()`. */
     seen(method) { return requests.filter((r) => r.method === method); },
     close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); }),

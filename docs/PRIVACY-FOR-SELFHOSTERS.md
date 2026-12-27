@@ -166,6 +166,10 @@ Betreiber daraus resultieren.
 - **Wer ist Empfänger?** Der **vom Nutzer konfigurierte** CalDAV-/CardDAV-
   Server (z. B. Nextcloud, Apple iCloud, Mailbox.org, Google, eigener Radicale).
   Yuvomi selbst leitet nichts weiter.
+- **Was die ältere Apple-Kalender-Verbindung hochlädt:** nur Termine, die alle
+  im Haushalt sehen. Private Termine und solche nur für Zugewiesene bleiben in
+  Yuvomi. Ein Termin, der schon in iCloud liegt, bleibt dort, auch wenn du ihn
+  später einschränkst; das Terminformular bietet an, ihn dort zu entfernen.
 - **Drittland-Bewertung — abhängig vom Anbieter:**
   | Anbieter | Standort | Bewertung |
   |---|---|---|

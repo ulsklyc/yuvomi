@@ -9,7 +9,7 @@
    geoeffnet wird.
    -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 .cat-list {
   list-style: none;
@@ -312,4 +312,4 @@
   .cat-add-form__scope .form-input,
   .cat-add-form--unified > .btn { width: 100%; }
 }
-} /* @layer legacy */
+} /* @layer components */

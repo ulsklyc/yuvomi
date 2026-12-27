@@ -37,6 +37,8 @@ export function visibleItems(): PantryItem[] {
   // „Fast leer", waehrend die Zeile ihn noch dort zeigt.
   const stock = state.filter === 'low' ? productStock() : null;
   return state.items.map(withIntent).filter((item) => {
+    // A product deleted with its batches is gone in its undo window (#1448, step 5).
+    if (item.product_id != null && pendingProductDeletes.has(item.product_id)) return false;
     // A place chip (#1448) asks "what is in the freezer?": the batches there.
     if (place != null ? item.location_id !== place : !matchesPantryFilter(item, state.filter, state.todayKey, stock as any)) return false;
     if (!q) return true;
@@ -204,6 +206,8 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
     if (pendingProductDeletes.has(p.id)) continue;
     if (!byProduct.has(`p${p.id}`) && (!q || p.name?.toLowerCase().includes(q))) keys.add(`p${p.id}`);
   }
+  // Nor one deleted with its batches, while its undo window runs (step 5).
+  for (const id of pendingProductDeletes) keys.delete(`p${id}`);
 
   const placeOrder = new Map<number, number>(state.locations.map((loc, idx): [number, number] => [loc.id, idx]));
   const last = state.locations.length;
@@ -236,4 +240,15 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
 /** The place of a batch as the row names it. */
 export function placeText(item: PantryItem): string {
   return item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated');
+}
+
+/**
+ * The products `product` can be merged into (#1448, step 5): the others in the
+ * same unit, by name. The server adds up only one unit, so the menu offers
+ * "Merge" only when this list has one.
+ */
+export function mergeTargets(product: PantryProduct): PantryProduct[] {
+  return state.products
+    .filter((p) => p.id !== product.id && p.unit === product.unit && !pendingProductDeletes.has(p.id))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id - b.id);
 }

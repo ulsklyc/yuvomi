@@ -15,7 +15,7 @@ import { runSerializedDb } from '../../utils/sync-lock.js';
 import { hasCompleted } from './ics.js';
 import { createTodoClient, MODULES, moduleDef } from './core.js';
 import {
-  pendingDeletions, dropDeletion, inUnselectedList, failDeletion, pendingUpdates, clearOutbound, failOutbound, reloadRow, settleOutbound, pendingCreations, pendingShoppingCreations, accountsWithPendingShoppingCreations, accountsWithPendingCreations, shoppingSelectionsOf,
+  pendingDeletions, dropDeletion, inUnselectedList, failDeletion, pendingUpdates, clearOutbound, failOutbound, reloadRow, settleOutbound, pendingCreations, pendingShoppingCreations, accountsWithPendingShoppingCreations, accountsWithPendingCreations, shoppingSelectionsOf, deletionStillQueued,
 } from './queue.js';
 import {
   releaseLeftoverTodoUploads, processPendingCreations, processPendingShoppingCreations,
@@ -67,6 +67,8 @@ export async function processPendingDeletions(conn, client, accountId, module, o
 
   let done = 0;
   for (const row of rows) {
+    // Während der Anfrage davor gefallen (#3111).
+    if (!deletionStillQueued(conn, row.id)) continue;
     const known = objectIndex.get(row.uid);
     let url     = row.object_url || known?.url || null;
 
