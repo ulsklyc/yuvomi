@@ -99,6 +99,18 @@ async function openReminderPage(url: string, opened: () => void): Promise<void> 
 
 const isPath = (url: string, path: string): boolean => url.split('?')[0] === path;
 
+const isAppUrl = (url: unknown): url is string => typeof url === 'string' && url.startsWith('/') && !url.startsWith('//');
+
+/**
+ * A tap on a push message: the service worker hands over the address (sw.js,
+ * notificationclick) and loads it itself when no answer comes back.
+ */
+function onWorkerMessage(event: MessageEvent): void {
+  if (event.data?.type !== 'OPEN_PAGE' || !isAppUrl(event.data.url)) return;
+  event.ports[0]?.postMessage({ ok: true });
+  void openReminderPage(event.data.url, () => {});
+}
+
 /**
  * Zeigt eine native Browser-Benachrichtigung an.
  *
@@ -114,7 +126,7 @@ function showBrowserNotification(title: string, body: string, targetUrl: string 
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const n = new Notification(title, { body, icon: '/icons/icon-192.png' });
-    if (typeof targetUrl === 'string' && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
+    if (isAppUrl(targetUrl)) {
       n.onclick = () => {
         window.focus?.();
         void openReminderPage(targetUrl, () => n.close());
@@ -509,6 +521,7 @@ async function poll({ fresh = false } = {}) {
 function init() {
   if (_isInitialized) return;
   _isInitialized = true;
+  navigator.serviceWorker?.addEventListener('message', onWorkerMessage);
   poll();
   _pollTimer = setInterval(poll, POLL_INTERVAL_MS);
 }
@@ -522,6 +535,7 @@ function stop() {
     _pollTimer = null;
   }
   _isInitialized = false;
+  navigator.serviceWorker?.removeEventListener('message', onWorkerMessage);
   forgetPendingReminders();
   _shown.clear();
   _deferredRetries = 0;

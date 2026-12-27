@@ -35,7 +35,7 @@ import { PRIORITY_WAIT_MS, isAvailableArea, isSplitNow, prioritySkeletonMarkup, 
 import { refreshAllAreaStatuses } from './area-status.ts';
 import { fitHealthFabSlot } from './fab.ts';
 import { watchPhoneQuery } from './views/vitals-cards.ts';
-import { deleteVitalWithUndo, reloadVitals, reloadVitalsAfterSave, renderVitalsShell } from './views/vitals.ts';
+import { deleteVitalWithUndo, mountVitals, reloadVitals, reloadVitalsAfterSave, renderVitalsShell } from './views/vitals.ts';
 import { reloadMedViews, reloadMeds, renderMedsShell } from './views/meds.ts';
 import { reloadLabs, renderLabsShell } from './views/labs.ts';
 import { reloadActivity, renderActivityShell } from './views/activity.ts';
@@ -52,6 +52,7 @@ healthHooks.reloadVitals = reloadVitals;
 healthHooks.reloadVitalsAfterSave = reloadVitalsAfterSave;
 healthHooks.deleteVitalWithUndo = deleteVitalWithUndo;
 healthHooks.renderVitalsShell = renderVitalsShell;
+healthHooks.retryVitals = mountVitals;
 healthHooks.reloadMedViews = reloadMedViews;
 healthHooks.reloadMeds = reloadMeds;
 healthHooks.renderMedsShell = renderMedsShell;
