@@ -11,7 +11,7 @@ import { glanceLeadClass } from '/utils/metric-glance.ts';
 import { expandIn } from '/utils/collapse.ts';
 import { state, budgetMod } from '../state.ts';
 import { categoryLabel, categoryColors, subcategoryLabel, getSubcategories, expenseCategories } from '../categories.ts';
-import { viewCurrency } from '../accounts.ts';
+import { viewCurrency, summableAmount, sumText } from '../accounts.ts';
 import { amountByRole, trendTemplate } from '../format.ts';
 import { visibleEntries } from './ledger.ts';
 import { optionalAttr } from '../attrs.ts';
@@ -316,7 +316,7 @@ function subcategoryRows(category: string, entries: BudgetEntry[]): Markup[] | n
 
   const rows = [...groups.entries()].map(([key, items]) => {
     const amount = items.reduce(
-      (sum: number, entry: BudgetEntry) => sum + (entry.is_pending ? 0 : Number(entry.amount) || 0),
+      (sum: number, entry: BudgetEntry) => sum + (entry.is_pending ? 0 : summableAmount(entry) ?? 0),
       0
     );
     const label = key
@@ -359,7 +359,7 @@ function subcategoryRows(category: string, entries: BudgetEntry[]): Markup[] | n
                 style="--bar-scale:${scale}" ${optionalAttr('data-texture', parentTexture || '')}></span>
         </span>
         <span class="budget-bar-row__amount">
-          ${amountByRole(row.amount, 'flow', { currency: viewCurrency() }).text}${kind === 'expenses' && row.amount !== 0 ? categoryShare(row.amount, categoryTotal) : nothing}
+          ${sumText(row.items.filter((entry) => !entry.is_pending), 'flow')}${kind === 'expenses' && row.amount !== 0 ? categoryShare(row.amount, categoryTotal) : nothing}
         </span>
       </button>`;
   });
@@ -372,9 +372,7 @@ export function renderSubcategoryBreakdowns(): Markup {
 
   const category = state.categoryFilter;
   const rows = subcategoryRows(category, entries);
-  const total = entries
-    .filter((entry) => entry.category === category)
-    .reduce((sum: number, entry: BudgetEntry) => sum + (entry.is_pending ? 0 : Number(entry.amount) || 0), 0);
+  const total = sumText(entries.filter((entry) => entry.category === category && !entry.is_pending), 'total');
   const titleId = `budget-subcategory-${category}`;
 
   return rows
@@ -382,7 +380,7 @@ export function renderSubcategoryBreakdowns(): Markup {
                 aria-labelledby="${titleId}">
           <h3 class="budget-chart-block__title" id="${titleId}">
             <span>${categoryLabel(category)}</span>
-            <span class="budget-chart-block__total">${amountByRole(total, 'total', { currency: viewCurrency() }).text}</span>
+            <span class="budget-chart-block__total">${total}</span>
           </h3>
           <div class="budget-chart-block__rows">
             ${rows}

@@ -453,6 +453,29 @@ test('lists that do not load take only their own row: the rest stands, and a ret
   assert.equal(await sheet.see(`${HOST} .settings-retry-state__button`), null);
 });
 
+test('who only reads tasks is asked for no list: no field, no empty state, no error, saved target or not (#3434)', async () => {
+  sheet.answer('GET /tasks/sync-targets', { data: { caldav: [LIST] } });
+  await open(TASKS);
+  const asked = () => sheet.takeRequests().filter(({ path }) => path === '/tasks/sync-targets').length;
+  assert.ok(await sheet.see('#tasks-default-target'), 'with write access the field stands');
+  assert.equal(asked(), 1);
+  await sheet.page.evaluate(`import('/permissions.js').then(({ setPermissions }) => {
+    setPermissions({ admin: false, modules: { tasks: 'read' }, widgets: {}, capabilities: {} });
+  })`);
+  try {
+    for (const preferences of [{}, { tasks_default_target: 'caldav:3|https://dav/l' }]) {
+      await open(TASKS, preferences);
+      const { text } = await sheet.see('#settings-section-personal-tasks');
+      assert.ok(text.includes(await sheet.t('settings.tasksDefaultsTitle')));
+      assert.equal(await sheet.see('#tasks-default-target'), null);
+      for (const key of ['settings.tasksDefaultTargetEmpty', 'settings.tasksDefaultTargetLoadError']) assert.ok(!text.includes(await sheet.t(key)), key);
+      assert.equal(asked(), 0, 'the server would refuse it');
+    }
+  } finally {
+    await sheet.page.evaluate(`import('/api.js').then(({ auth }) => auth.me()).then(() => true)`);
+  }
+});
+
 // ------------------------------------------------------------------ health
 
 const HEALTH = '/settings/modules/health';
