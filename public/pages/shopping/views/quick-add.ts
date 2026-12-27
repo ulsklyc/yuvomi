@@ -112,6 +112,8 @@ export function applyAutocompleteSuggestion(container: HTMLElement, el: HTMLElem
   // Merker ist dafuer nicht noetig - das Absenden gleicht den Namen selbst ab,
   // gewaehlt oder getippt.
   const ticked = tickedItemNamed(el.dataset.name);
+  // A chosen name is settled: only an edited one is split into amount and name (#3829).
+  shopState.quickAddSettledName = ticked?.name ?? el.dataset.name ?? null;
   if (ticked) {
     nameInput.value = ticked.name;
     if (catSelect && [...catSelect.options].some((o) => o.value === ticked.category)) {
@@ -380,14 +382,13 @@ export function wireQuickAdd(container: HTMLElement) {
 
   container.querySelector<HTMLElement>('#item-cat-select')?.addEventListener?.('change', () => { shopState.quickAddCategoryChosen = true; });
 
-  // A name already split once: typing it back means "keep it as typed" ("7 Up").
-  let splitName: string | null = null;
+  shopState.quickAddSettledName = null;
   const tryPrefillShopping = (nameInput: HTMLInputElement | null, qtyInput: HTMLInputElement | null): boolean => {
     if (!nameInput || !qtyInput) return false;
-    if (qtyInput.value.trim() || nameInput.value === splitName) return false;
+    if (qtyInput.value.trim() || nameInput.value === shopState.quickAddSettledName) return false;
     const parsed = parseQuickShopping(nameInput.value, { unitWords: pantryUnitWords(PANTRY_UNITS) });
     if (!parsed.changed || !parsed.quantity) return false;
-    splitName = nameInput.value;
+    shopState.quickAddSettledName = nameInput.value;
     nameInput.value = parsed.name;
     qtyInput.value = parsed.quantity;
     return true;
@@ -458,7 +459,7 @@ export function wireQuickAdd(container: HTMLElement) {
       }
       nameInput!.value = '';
       qtyInput!.value  = '';
-      splitName = null;
+      shopState.quickAddSettledName = null;
       resetQuickAddCategory(catSelect!);
       // Erfolgs-Feedback auf dem +-Button (DOM-API, kein innerHTML)
       _flashAddBtn(form.querySelector<HTMLButtonElement>('.quick-add__btn'));

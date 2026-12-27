@@ -51,7 +51,9 @@ export function wireQuickAddProposal({
   // A text already applied once: typing it back means "keep it as typed".
   const applied = new Set<string>();
   let fieldsSetByPerson = false;
-  for (const field of fields) field?.addEventListener('change', () => { fieldsSetByPerson = true; });
+  // applyResult fires change events of its own; those are not the person's.
+  let applying = false;
+  for (const field of fields) field?.addEventListener('change', () => { if (!applying) fieldsSetByPerson = true; });
 
   // Parsed afresh on every use: "tomorrow" means another day after midnight.
   const parse = (raw: string) => parseQuickDateTime(raw, {
@@ -60,10 +62,9 @@ export function wireQuickAddProposal({
 
   const commit = (raw: string) => {
     const result = parse(raw);
-    applyResult(result);
+    applying = true;
+    try { applyResult(result); } finally { applying = false; }
     applied.add(raw);
-    // applyResult fires change events of its own; those are not the person's.
-    fieldsSetByPerson = false;
     lastAppliedTitle = result.title;
     pending = null;
     const msg = document.createElement('span');

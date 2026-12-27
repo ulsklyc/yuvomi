@@ -349,19 +349,22 @@ async function wiredProposal(/** @type {any[]} */ fields = []) {
   globalThis.document = /** @type {any} */ ({ createElement: () => fakeElement() });
   const { wireQuickAddProposal } = await import('../public/utils/quick-add/ui.ts');
   const title = fakeElement();
+  const proposal = fakeElement();
   /** @type {unknown[]} */
   const written = [];
   const handle = wireQuickAddProposal({
     titleInput: title,
-    proposalEl: fakeElement(),
+    proposalEl: proposal,
     fields,
     applyResult(result) {
       written.push(result);
       title.value = result.title;
+      // Like the forms: writing a field fires its change event.
+      if (result.time) fields.at(-1)?.fire('change');
     },
   });
   const type = async (/** @type {string} */ text) => { title.value = text; await title.fire('input'); };
-  return { handle, type, written };
+  return { handle, type, written, proposal };
 }
 
 test('a text typed back after applying is kept as typed', async () => {
@@ -404,4 +407,58 @@ test('shopping: a split name typed back is added as typed, and "+" does not blur
   qty.value = '';
   await name.fire('blur');
   assert.deepEqual([name.value, qty.value], ['7 Up', '']);
+});
+
+test('a field the person set stays protected after "Apply" wrote another one (#3829)', async () => {
+  const due = fakeElement();
+  const time = fakeElement();
+  const { handle, type, written, proposal } = await wiredProposal([due, time]);
+  await due.fire('change');
+  await type('Call at 4');
+  await proposal.children[1].fire('click');
+  assert.equal(written.length, 1, 'reach: Apply was pressed');
+  await type('Call tomorrow');
+  assert.equal(handle.tryApplyOnSubmit(), false, 'the chosen date is not replaced');
+  assert.equal(written.length, 1);
+});
+
+test('the change events of "Apply" itself are not the person\'s', async () => {
+  const time = fakeElement();
+  const { handle, type, written, proposal } = await wiredProposal([time]);
+  await type('Call at 4');
+  await proposal.children[1].fire('click');
+  await type('Call tomorrow');
+  assert.equal(handle.tryApplyOnSubmit(), true);
+  assert.equal(written.length, 2);
+});
+
+test('a weekday after a word that ends like a preposition is read (#3829)', () => {
+  const read = (/** @type {string} */ text, /** @type {string} */ locale) => {
+    const { title, date, time } = parseQuickDateTime(text, { locale, today: TODAY });
+    return [title, date, time];
+  };
+  assert.deepEqual(read('Team Montag 16 Uhr', 'de'), ['Team', '2026-03-16', '16:00']);
+  assert.deepEqual(read('Rugby Monday at 4', 'en'), ['Rugby', '2026-03-16', '16:00']);
+  assert.deepEqual(read('Sport am Montag 16 Uhr', 'de'), ['Sport', '2026-03-16', '16:00']);
+  assert.deepEqual(read('Montag Team 16 Uhr', 'de'), ['Team', '2026-03-16', '16:00']);
+  assert.deepEqual(read('Museum 16 Uhr', 'de'), ['Museum', null, '16:00'], 'the hour likewise');
+  assert.equal(read('Rosenmontag 16 Uhr', 'de')[1], null, 'a weekday inside a word is none');
+});
+
+test('shopping: a chosen suggestion is not split, until the person edits it (#3829)', async () => {
+  const { wireQuickAdd, applyAutocompleteSuggestion } = await import('../public/pages/shopping/views/quick-add.ts');
+  const name = fakeElement();
+  const qty = fakeElement();
+  const form = fakeElement();
+  form.querySelector = () => null;
+  /** @type {Record<string, any>} */
+  const elements = { '#quick-add-form': form, '#item-name-input': name, '#item-qty-input': qty };
+  const container = /** @type {any} */ ({ querySelector: (/** @type {string} */ sel) => elements[sel] ?? null });
+  wireQuickAdd(container);
+  applyAutocompleteSuggestion(container, /** @type {any} */ ({ dataset: { name: '7 Up', category: '', quantity: '' } }));
+  await name.fire('blur');
+  assert.deepEqual([name.value, qty.value], ['7 Up', '']);
+  name.value = '6 Eggs';
+  await name.fire('blur');
+  assert.deepEqual([name.value, qty.value], ['Eggs', '6']);
 });
