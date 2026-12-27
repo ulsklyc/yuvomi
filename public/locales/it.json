@@ -1623,6 +1623,10 @@
         "deleteConfirm": "Eliminare davvero questa voce?",
         "deletePersonConfirm": "Eliminare davvero «{{title}}»?",
         "addedToast": "Voce aggiunta",
+        "splitToggle": "Dividi questa spesa",
+        "splitToggleHint": "Crea anche una spesa condivisa. Non viene salvato nulla se non si possono salvare entrambe. Tutti nel gruppo vedono titolo, importo, data e categoria.",
+        "splitFailed": "Non è stato possibile salvare la divisione, quindi non è stato aggiunto nulla.",
+        "addedSplitToast": "Voce aggiunta e divisa",
         "savedToast": "Voce salvata",
         "deletedToast": "Voce eliminata",
         "loadError": "Impossibile caricare il budget.",
@@ -4739,6 +4743,8 @@
         "date": "Data",
         "paidBy": "Pagato da",
         "categoryLabel": "Categoria",
+        "groupLabel": "Gruppo",
+        "noSubcategory": "Nessuna sottocategoria",
         "splitMethod": "Metodo di divisione",
         "defaultSplit": "Divisione predefinita",
         "defaultSplitHint": "Le nuove spese di questo gruppo iniziano con questa divisione e questi valori.",
@@ -5526,6 +5532,7 @@
                 "daily": "Ogni giorno",
                 "none": "Ancora nessuna fascia oraria.",
                 "delete": "Elimina fascia oraria",
+                "deleted": "Orario della dose eliminato",
                 "timeRequired": "L'ora è obbligatoria."
             },
             "weekday": {
@@ -5676,6 +5683,7 @@
                 "add": "Aggiungi analita",
                 "update": "Salva analita",
                 "delete": "Elimina analita",
+                "deleted": "Analita eliminato",
                 "flagPreview": "Valutazione:",
                 "analyteRequired": "Il nome dell'analita è obbligatorio.",
                 "valueRequired": "Inserisci un valore valido."

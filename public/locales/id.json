@@ -1642,6 +1642,10 @@
         "deleteConfirm": "Benar-benar hapus entri?",
         "deletePersonConfirm": "Benar-benar hapus \"{{title}}\"?",
         "addedToast": "Entri ditambahkan",
+        "splitToggle": "Bagi pengeluaran ini",
+        "splitToggleHint": "Juga membuat pengeluaran bersama. Tidak ada yang disimpan kecuali keduanya bisa disimpan. Semua orang di grup melihat judul, jumlah, tanggal, dan kategori.",
+        "splitFailed": "Pembagian tidak dapat disimpan, jadi tidak ada yang ditambahkan.",
+        "addedSplitToast": "Entri ditambahkan dan dibagi",
         "savedToast": "Entri disimpan",
         "deletedToast": "Entri dihapus",
         "loadError": "Anggaran tidak dapat dimuat.",
@@ -4739,6 +4743,8 @@
         "date": "Tanggal",
         "paidBy": "Dibayar oleh",
         "categoryLabel": "Kategori",
+        "groupLabel": "Grup",
+        "noSubcategory": "Tanpa subkategori",
         "splitMethod": "Pembagian",
         "defaultSplit": "Pembagian bawaan",
         "defaultSplitHint": "Pengeluaran baru di grup ini dimulai dengan pembagian dan nilai ini.",
@@ -5526,6 +5532,7 @@
                 "daily": "Harian",
                 "none": "Belum ada slot waktu.",
                 "delete": "Hapus slot waktu",
+                "deleted": "Waktu dosis dihapus",
                 "timeRequired": "Waktu wajib diisi."
             },
             "weekday": {
@@ -5676,6 +5683,7 @@
                 "add": "Tambah analit",
                 "update": "Simpan analit",
                 "delete": "Hapus analit",
+                "deleted": "Analit dihapus",
                 "flagPreview": "Penilaian:",
                 "analyteRequired": "Nama analit wajib diisi.",
                 "valueRequired": "Harap masukkan nilai yang valid."
