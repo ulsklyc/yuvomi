@@ -87,9 +87,11 @@ function tasksOf(members, users) {
   const rows = [];
   for (const member of members) {
     const user = users.find((u) => u.id === member.user_id);
-    for (const task of member.open) {
-      rows.push('<li><b>' + esc(user ? user.display_name : '') + '</b> ' + esc(task.title) + '</li>');
-    }
+    const row = (text) => rows.push('<li><b>' + esc(user ? user.display_name : '') + '</b> ' + esc(text) + '</li>');
+    for (const task of member.open) row(task.title);
+    // Yuvomi sends only the first tasks of each person, and how many there are.
+    const more = member.open_count - member.open.length;
+    if (more > 0) row(more + ' more');
   }
   return rows;
 }
@@ -121,14 +123,22 @@ ${degrees}<h1>${esc(now.day)}</h1>
 <h2>Tasks</h2>${list(tasksOf(data.wallTasks, data.users), 'Nothing to do')}
 <p class="updated">Updated ${esc(now.time)}</p>
 <script>
-// Loads the page again every five minutes, but only when the program answers.
+// Asks for the page again every five minutes and shows the answer it got.
 // With no answer the last page stays, and "Updated" says how old it is.
-setInterval(function () {
+function later() { setTimeout(refresh, 300000); }
+function refresh() {
   var request = new XMLHttpRequest();
   request.open('GET', location.href);
-  request.onload = function () { if (request.status === 200) { location.reload(); } };
+  request.onerror = later;
+  request.onload = function () {
+    if (request.status !== 200) { later(); return; }
+    document.open();
+    document.write(request.responseText);
+    document.close();
+  };
   request.send();
-}, 300000);
+}
+later();
 </script>
 </body></html>`;
 }
@@ -141,7 +151,7 @@ createServer(async (req, res) => {
     res.writeHead(200, headers).end(html);
   } catch (err) {
     console.error(err.message);
-    res.writeHead(502, headers).end('<p>Yuvomi does not answer.</p>');
+    res.writeHead(502, headers).end('<meta http-equiv="refresh" content="60"><p>Yuvomi does not answer.</p>');
   }
 }).listen(PORT, () => console.log('Wall page on port ' + PORT));
 ```
@@ -165,7 +175,7 @@ are shifted.
 | Field of `GET /api/v1/dashboard` | What it holds |
 |---|---|
 | `upcomingEvents` | The next events, at most 12 here, and the ones that ended today. A day with more than 12 events still ahead is cut |
-| `wallTasks` | One entry per person: `open` holds the open tasks that are due today or overdue |
+| `wallTasks` | One entry per person: `open` holds the first open tasks that are due today or overdue, `open_count` how many there are |
 | `users` | The members, for the name that belongs to `user_id` |
 
 `GET /api/v1/weather` answers `{ "data": null }` as long as no weather is set up, and the page

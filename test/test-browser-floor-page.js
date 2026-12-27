@@ -892,7 +892,7 @@ test('#3796: das Beispiel zeigt heute, liest nur, und die Seite versteht ein Bro
         event('Tomorrow', `${berlinDay(1)}T09:00`, null),
       ],
       users: [{ id: 4, display_name: 'Mia & Ben' }],
-      wallTasks: [{ user_id: 4, open: [{ id: 1, title: 'Bins', due_date: berlinDay() }], done: [{ id: 2, title: 'Done already' }] }],
+      wallTasks: [{ user_id: 4, open_count: 3, open: [{ id: 1, title: 'Bins', due_date: berlinDay() }], done: [{ id: 2, title: 'Done already' }] }],
     }), async (page, seen) => {
     const res = await fetch(page);
     const html = await res.text();
@@ -904,6 +904,7 @@ test('#3796: das Beispiel zeigt heute, liest nur, und die Seite versteht ein Bro
     assert.match(html, /until 06:15<\/b> Night train/);
     assert.doesNotMatch(html, /Ended at midnight|Tomorrow|Done already/);
     assert.match(html, /Mia &#38; Ben<\/b> Bins/);
+    assert.match(html, /Mia &#38; Ben<\/b> 2 more<\/li>/, 'der Server kuerzt die Liste, die Seite sagt es');
     assert.match(html, /7&deg; Berlin/);
 
     assert.deepEqual(seen.map((req) => req.method), ['GET', 'GET']);
@@ -932,5 +933,49 @@ test('#3796: ohne Wetter bleibt die Seite stehen, ohne Yuvomi antwortet sie mit 
     const res = await fetch(page);
     assert.equal(res.status, 502);
     assert.doesNotMatch(await res.text(), /Nothing today/);
+  });
+});
+
+test('#3796: die Seite laedt sich aus der gelesenen Antwort neu und versucht es nach einem Fehler weiter', async () => {
+  const day = { upcomingEvents: [], users: [], wallTasks: [] };
+  let answer = /** @type {unknown} */ (day);
+  await withWallPage((url) => (url.startsWith('/api/v1/weather') ? { data: null } : answer), async (page) => {
+    const script = String(/<script>([\s\S]*?)<\/script>/.exec(await (await fetch(page)).text())?.[1]);
+    /** @type {(() => void)[]} */
+    const timers = [];
+    /** @type {any[]} */
+    const requests = [];
+    /** @type {string[]} */
+    const written = [];
+    class Request {
+      constructor() { requests.push(this); }
+      open() {}
+      send() {}
+    }
+    const later = (/** @type {() => void} */ run) => { timers.push(run); };
+    runInContext(script, createContext({
+      setTimeout: later, setInterval: later, XMLHttpRequest: Request,
+      location: { href: page, reload() { written.push('second request'); } },
+      document: { open() {}, write: (/** @type {string} */ html) => { written.push(html); }, close() {} },
+    }));
+    const round = (/** @type {object} */ result) => {
+      const run = timers.pop();
+      assert.ok(run, 'der naechste Versuch ist eingeplant');
+      run();
+      const request = requests.at(-1);
+      Object.assign(request, result);
+      if (request.status) request.onload?.();
+      else request.onerror?.();
+      request.onloadend?.();
+    };
+    round({ status: 502, responseText: 'error' });
+    round({ status: 0, responseText: '' });
+    assert.deepEqual(written, [], 'ohne Antwort bleibt die letzte Seite');
+    round({ status: 200, responseText: '<p>new</p>' });
+    assert.deepEqual(written, ['<p>new</p>']);
+  });
+  answer = 503;
+  await withWallPage(() => answer, async (page) => {
+    assert.match(await (await fetch(page)).text(), /<meta http-equiv="refresh" content="60">/, 'auch die Fehlerseite versucht es weiter');
   });
 });
