@@ -118,6 +118,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **The question about missed subscription payments names what would really be booked** (#3858,
+  #3876). Days that are already paid no longer count, and with nothing left to book there is no
+  question. A subscription created paused now asks when it is switched on for the first time. A late
+  answer closes only its own dialog, not one opened in the meantime.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.

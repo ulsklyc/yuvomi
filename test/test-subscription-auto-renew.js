@@ -23,7 +23,7 @@ const { bookDueSubscriptions, _setRatesForTest } = await import('../server/route
 const { runDueRenewals } = await import('../server/services/subscription-renewal-scheduler.js');
 const { todayKey } = await import('../server/utils/timezone.js');
 const { addBillingCycle } = await import('../server/services/subscriptions.js');
-const { nextPaymentNotBefore } = await import('../server/utils/interval-date.js');
+const { nextPaymentNotBefore, missedPaymentsToBook } = await import('../server/utils/interval-date.js');
 const db = dbmod.get();
 
 const ADA = Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('ada', 'Ada', 'x', 'member')").run().lastInsertRowid);
@@ -165,6 +165,52 @@ test('the number in the question is the number the server books, on the same gri
   }
   assert.deepEqual(nextPaymentNotBefore('2026-12-01', 'daily', 7, '2026-12-27', '2026-12-15'), { date: '2026-12-29', skipped: 3 }, 'the end day itself counts');
   assert.deepEqual(nextPaymentNotBefore('2026-01-31', 'monthly', 1, '2026-12-27', '2026-03-28'), { date: '2026-12-28', skipped: 3 });
+});
+
+test('the number of missed payments is what "book" books: paid days do not count', async () => {
+  const today = todayKey(db);
+  const day = (/** @type {number} */ offset) => /** @type {any} */ (db.prepare('SELECT date(?, ?) AS day').get(today, `${offset} days`)).day;
+  const month = (/** @type {number} */ year, /** @type {number} */ m, /** @type {number} */ d) => new Date(Date.UTC(year, m, d)).toISOString().slice(0, 10);
+  const [y, m] = today.split('-').map(Number);
+  for (const [fields, paid] of /** @type {[any, string[]][]} */ ([
+    [{ billing_cycle: 'daily', cycle_interval: 7, next_payment_date: day(-24) }, [day(-17), day(-3), day(-16)]],
+    [{ billing_cycle: 'daily', cycle_interval: 7, next_payment_date: day(-24), end_type: 'on_date', end_date: day(-8) }, [day(-24)]],
+    [{ billing_cycle: 'daily', cycle_interval: 7, next_payment_date: day(-24), end_type: 'after_count', occurrence_count: 2 }, [day(-24)]],
+    // The 31st clamps and stays clamped: the grid of the run.
+    [{ billing_cycle: 'monthly', cycle_interval: 1, next_payment_date: month(y - 1, 0, 31) }, [month(y - 1, 2, 28), month(y - 1, 3, 28)]],
+  ])) {
+    const { id } = await create({ ...fields, missed: 'book' });
+    const entry = Number(db.prepare("INSERT INTO budget_entries (title, amount, category, date, created_by) VALUES ('paid', -10, 'subscriptions', ?, ?)").run(today, ADA).lastInsertRowid);
+    for (const due of paid) db.prepare('INSERT INTO subscription_payments (subscription_id, due_date, budget_entry_id) VALUES (?, ?, ?)').run(id, due, entry);
+    const listed = (await call('GET', '', undefined)).body.data.subscriptions.find((/** @type {any} */ s) => s.id === id);
+    assert.deepEqual([...listed.paid_days].sort(), [...paid].sort(), 'the list names the paid days');
+    const asked = missedPaymentsToBook(fields.next_payment_date, fields.billing_cycle, fields.cycle_interval, today, {
+      lastDay: fields.end_date, left: fields.occurrence_count, paid: listed.paid_days,
+    });
+    await bookDueSubscriptions();
+    const booked = /** @type {any} */ (db.prepare('SELECT COUNT(*) AS n FROM subscription_payments WHERE subscription_id = ? AND due_date < ?').get(id, today)).n
+      - paid.filter((due) => due < today).length;
+    assert.equal(asked, booked, JSON.stringify(fields));
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_entries').run();
+  }
+  // A paid day off the grid or outside the range takes nothing away.
+  assert.equal(missedPaymentsToBook('2026-12-01', 'daily', 7, '2026-12-27', { paid: ['2026-12-02', '2026-11-24', '2026-12-29'] }), 4);
+  assert.equal(missedPaymentsToBook('2026-12-01', 'daily', 7, '2026-12-27', { paid: ['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22'] }), 0);
+});
+
+test('one that was created paused counts as never started until it is switched on', async () => {
+  const paused = await create({ enabled: false });
+  assert.equal(row(paused.id).never_started, 1);
+  assert.equal((await call('PUT', `/${paused.id}`, { notes: 'x' })).status, 200);
+  assert.equal(row(paused.id).never_started, 1, 'an edit while paused changes nothing');
+  assert.equal((await call('PUT', `/${paused.id}`, { enabled: true })).status, 200);
+  assert.equal(row(paused.id).never_started, 0);
+  await call('PUT', `/${paused.id}`, { enabled: false });
+  assert.equal(row(paused.id).never_started, 0, 'paused again, it has run');
+  const running = await create({});
+  await call('PUT', `/${running.id}`, { enabled: false });
+  assert.equal(row(running.id).never_started, 0);
 });
 
 test('today is the day of the household, on both sides of UTC', async () => {

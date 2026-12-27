@@ -126,6 +126,10 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
 
   const submit = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
   submit.disabled = true;
+  // Der Dialog und die Seite dieser Handlung, vor jedem await gemerkt: auch die Frage
+  // unten ist eines, und eine spaete Antwort trifft nur ihre eigenen (#3876).
+  const dialog = captureModalContext();
+  const owner = pageOwner();
   // Automatic renewal with a date before today asks first (#1233); cancelled, the form stays open.
   let missed: MissedAnswer | undefined;
   try {
@@ -137,15 +141,15 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
       cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
       end_date: endDate,
       occurrence_count: occurrenceCount,
-    }, existing);
+    }, existing, dialog);
+  } catch (err) {
+    reportError(err, { owner, dialog });
+    return;
   } finally {
     submit.disabled = false;
   }
   if (missed === null || readOnly()) return;
   submit.disabled = true;
-  // Der Dialog und die Seite dieser Handlung, vor jeder Anfrage gemerkt (reportError).
-  const dialog = captureModalContext();
-  const owner = pageOwner();
   try {
     const file = panel.querySelector<HTMLInputElement>('#subscription-logo')!.files![0];
     const logoData = searchedLogoData || (file ? await fileToDataUrl(file) : existing?.logo_data || null);
