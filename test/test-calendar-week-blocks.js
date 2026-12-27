@@ -148,6 +148,38 @@ test('tasks, holidays and waste collections share the block', () => {
   assert.match(on(blocks, '2026-12-26'), /waste-occurrence-chip[\s\S]*role="button"[\s\S]*Paper/);
 });
 
+test('a shift stands in the block of its day and opens as a button', () => {
+  const blocks = draw({ scheduleEntries: [{ user_id: 1, date_key: '2026-12-24', source: 'pattern', shift_type_id: 1, shift_type: { id: 1, name: 'Early', short_code: 'F', start_time: '06:00', end_time: '14:00', color: '#047857', icon: null, fields: [] }, crosses_midnight: false, is_free: false, note: null, field_values: {} }] });
+  assert.match(on(blocks, '2026-12-24'), /schedule-entry[^>]*role="button"/);
+  assert.equal(blocks.filter((b) => b.markup.includes('schedule-entry')).length, 1);
+});
+
+/** A block of 60px whose five entries take 24px each, as the layout would answer. */
+function fullBlock() {
+  /** @type {{ scrollTop: number, clientHeight: number, readonly scrollHeight: number, children: any[], getBoundingClientRect: () => { top: number } }} */
+  const list = { scrollTop: 48, clientHeight: 60, get scrollHeight() { return this.children.filter((e) => !e.hidden).length * 24; }, children: [], getBoundingClientRect: () => ({ top: 0 }) };
+  list.children = Array.from({ length: 5 }, (_, i) => ({ hidden: false, getBoundingClientRect: () => ({ bottom: (i + 1) * 24 - list.scrollTop }) }));
+  const more = { hidden: true, textContent: '', setAttribute() {} };
+  return { list, more, dataset: { date: '2026-12-22' }, querySelector: (/** @type {string} */ sel) => (sel === '.cal-block__more' ? more : list) };
+}
+
+test('the drawn view has folded what does not fit before anything else asks, whatever was scrolled', () => {
+  const block = fullBlock();
+  const container = /** @type {HTMLElement} */ (/** @type {unknown} */ ({
+    isConnected: true, replaceChildren() {}, insertAdjacentHTML() {},
+    querySelector: () => ({ addEventListener() {}, querySelectorAll: () => [block] }),
+  }));
+  const saved = { ...cal.state };
+  try {
+    Object.assign(cal.state, WEEK);
+    cal.renderBlocksView(container);
+  } finally {
+    Object.assign(cal.state, saved);
+  }
+  assert.deepEqual(block.list.children.map((e) => e.hidden), [false, false, true, true, true]);
+  assert.match(block.more.textContent, /3/);
+});
+
 test('the person filter and the layer filters of the calendar apply', () => {
   // As everywhere in the calendar, an entry assigned to nobody passes the person filter.
   const events = [
@@ -166,6 +198,16 @@ test('each entry is a button that names its day, and each block opens and adds i
   assert.match(tuesday, /<button[^>]*data-block-open="2026-12-22"/);
   assert.match(tuesday, /<button[^>]*data-block-add="2026-12-22"[^>]*aria-label="calendar\.newEvent, calendar\.dayLongTuesday/);
   assert.match(tuesday, /<button[^>]*data-block-more="2026-12-22"[^>]*hidden/);
+});
+
+test('without the right to write no block offers "+"', async () => {
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
+  setPermissions({ modules: { calendar: 'read' } });
+  try {
+    assert.ok(draw().every((b) => !b.markup.includes('data-block-add')));
+  } finally {
+    clearPermissions();
+  }
 });
 
 test('titles are escaped', () => {
@@ -198,6 +240,19 @@ function title(/** @type {string} */ cursor) {
 test('the period title names the seven days, with both years across the year end', () => {
   assert.match(title('2026-12-23'), /calendar\.dayRangeLabel.*2026-12-21.*2026-12-27/);
   assert.match(title('2027-01-01'), /"from":"[^"]*2026[^"]*".*"to":"[^"]*2027/);
+});
+
+test('over the year end the phone has a form without years to fall back on', () => {
+  const saved = { ...cal.state };
+  try {
+    Object.assign(cal.state, WEEK, { cursor: '2026-12-30' });
+    assert.equal(cal.periodLabelFallbacks().length, 1);
+    // A week wholly in another year keeps its year.
+    Object.assign(cal.state, { cursor: '2027-02-10' });
+    assert.equal(cal.periodLabelFallbacks().length, 0);
+  } finally {
+    Object.assign(cal.state, saved);
+  }
 });
 
 test('the view is the third entry of the view switcher and has a key', () => {

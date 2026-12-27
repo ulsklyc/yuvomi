@@ -1641,7 +1641,7 @@ das Verhaeltnis haelt.
   Seitenwechsel. Reduzierte Bewegung: nur Blende (`--duration-sm`). Ohne
   `:active-view-transition-type()` faellt es auf `swapContent` zurueck. Nutzer: Einstellungen
   (Uebersicht <-> Blatt) und der Kalender-Ansichtswechsel (Richtung nach der Leiste Monat ->
-  Woche -> Personen -> Tag -> Agenda; vorher eine richtungslose Blende). **Seit R21 wie der Seitenwechsel
+  Woche -> Bloecke -> Personen -> Tag -> Agenda; vorher eine richtungslose Blende). **Seit R21 wie der Seitenwechsel
   (D1):** gibt `update` ein Promise zurueck, wartet das neue Bild darauf (hoechstens 150 ms);
   die Gruppe schneidet nur waagerecht (`overflow: clip visible`), und ein Kopf ohne gleitende
   Kapsel blendet per `fade` als `page-toolbar` an Ort und Stelle. Der Einstellungs-Drill zeigte
@@ -1898,7 +1898,7 @@ Kernseite fuehrt es. Die Zuordnung aller Seiten (die `.js`-Namen sind der Schlue
 | `tasks.js` Aufgaben | Liste + Detail | `full` + `list-detail` in Liste und Verlauf (#1550: neben dem Eintrag seine Aufgabe); Kanban ist Flaeche, bleibt aber ab der Schwelle in der Hoehenkette (`#task-list` scrollt, R24 S13) |
 | `recipes.js` Rezepte | Liste + Detail | `reading` + `list-detail` |
 | `inventory.js` Inventar | Liste + Detail | `reading` + `list-detail` (vorher `data`); seit R17 EINE Liste aller Gegenstaende nach Kategorie gruppiert, die Kategorien als Filter-Chips darueber (`?category=` waehlt den Chip vor und wird ersetzt, nicht gestapelt), kein Kategorie-Zwischenschritt; kurze Angaben im Detail zweispaltig ab 35rem Spaltenbreite (`@container detail-pane`) |
-| `calendar.js` Kalender | Liste + Detail | `full` + `list-detail` in der Agenda; Monat, Woche, Tag sind Flaeche; der Tag fuehrt ab der Schwelle eine Seitenspalte mit den Folgetagen (`.day-rail`); ab 86.25rem Kalenderflaeche (ca. 1600er Fenster) steht in Monat, Woche und Tag links die Seitenleiste (Mini-Monat, Kalender und Personen aus derselben Quelle wie das Filterblatt, „Als Naechstes“), auf der Inhaltsspalte wie jedes Modul (R23 D13; R19 rueckte die Seite dafuer noch auf den Seitenrand). Steht die Leiste, gehoeren Kalender und Personen IHR: das Filterblatt traegt dann nur Ebenen und Anzeige, sein Zaehler zaehlt nur diese, und Zuruecksetzen laesst die Leiste stehen (`railCarriesFilters`, R23 - vorher dieselben Schalter an zwei Orten). Heute ist im Mini-Monat wie im Raster die gefuellte Akzent-Scheibe (`--color-accent`), der gewaehlte Tag ein Ring derselben Farbe; Personen-Chips lassen einen gemeinsamen Nachnamen weg (`sharedSurname`, Re-Kritik 2026-10-17) |
+| `calendar.js` Kalender | Liste + Detail | `full` + `list-detail` in der Agenda; Monat, Woche, Bloecke, Personen, Tag sind Flaeche; der Tag fuehrt ab der Schwelle eine Seitenspalte mit den Folgetagen (`.day-rail`); ab 86.25rem Kalenderflaeche (ca. 1600er Fenster) steht in Monat, Woche und Tag links die Seitenleiste (Mini-Monat, Kalender und Personen aus derselben Quelle wie das Filterblatt, „Als Naechstes“), auf der Inhaltsspalte wie jedes Modul (R23 D13; R19 rueckte die Seite dafuer noch auf den Seitenrand). Steht die Leiste, gehoeren Kalender und Personen IHR: das Filterblatt traegt dann nur Ebenen und Anzeige, sein Zaehler zaehlt nur diese, und Zuruecksetzen laesst die Leiste stehen (`railCarriesFilters`, R23 - vorher dieselben Schalter an zwei Orten). Heute ist im Mini-Monat wie im Raster die gefuellte Akzent-Scheibe (`--color-accent`), der gewaehlte Tag ein Ring derselben Farbe; Personen-Chips lassen einen gemeinsamen Nachnamen weg (`sharedSurname`, Re-Kritik 2026-10-17) |
 | `health.js` Gesundheit | Liste + Detail | `dashboard` + `list-detail` (Uebersicht + Bereiche links, Pfad-Adresse); der Bereich Fasten (`health/views/fasting.ts`) ist Flaeche |
 | `settings.js` Einstellungen | Liste + Detail | eigene Shell: Liste + Blatt ab der Split-Schwelle (`settings-surface`, Kompositions-Ausnahme) |
 | `split-expenses.js` Aufteilung | Liste + Detail | `split`, eigene Geometrie |
@@ -4201,7 +4201,7 @@ auch das nicht passt (uk bei 1280), bricht die Bar-Zeile um. Im Monat zeigt die 
 keinen Mini-Monat - die Ansicht ist der Monat (`miniMonthWanted`).
 **Das Menue zeigt die aktive Ansicht (R17, E11).** Der Ausloeser traegt statt „..." die Glyphe
 der offenen Ansicht (dieselbe wie ihr Menue-Eintrag: Monat `calendar-days`, Woche
-`calendar-range`, Bloecke `layout-grid`, Tag `calendar-1`, Agenda `list`) und nennt sie im Namen („Ansicht: Woche");
+`calendar-range`, Bloecke `layout-grid`, Personen `users`, Tag `calendar-1`, Agenda `list`) und nennt sie im Namen („Ansicht: Woche");
 `syncViewMenu()` zieht beides beim Wechsel nach. Vorher sagte der mobile Kopf nirgends, welche
 Ansicht offen ist - das Segment, das es am Desktop sagt, ist unter 640px ausgeblendet.
 **Eingeklappt ist der Zeitraum-Kopf EINE Zeile (R17 Schritt 5, Critique 2026-10-07 A1 P1).**
@@ -5442,7 +5442,8 @@ den Rest der letzten Zeile. Jeder Tag behaelt seinen Block, auch ein leerer. Ein
 Bausteine der anderen Ansichten (Ereignisgrammatik, Glyphen, Uhrzeit nur als Beginn). Passt nicht
 alles hinein, stehen nur GANZE Eintraege da und „+N weitere" oeffnet den Tag (`fitDayBlock`) - nie
 ein angeschnittener. Anlegen ueber „+" im Blockkopf (auch per Tastatur) oder Doppelklick auf freie
-Flaeche. Der Zeitraum heisst nach seinen sieben Daten, nicht nach einer ISO-Wochennummer.
+Flaeche. Tagesname und „+" messen ab vier Spalten `--target-base`, am Telefon 32px: ein Block ist dort
+rund 145px hoch, volle Ziele kosteten den zweiten Eintrag. Der Zeitraum heisst nach seinen sieben Daten, nicht nach einer ISO-Wochennummer.
 
 ### Der Kalender per Tastatur und Screenreader (Critique 2026-09-24, P1)
 **Wer den Kalender nicht sieht oder nicht anfasst, erreicht jeden Termin, den der Finger

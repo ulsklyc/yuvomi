@@ -103,6 +103,8 @@ export function fitDayBlock(block: Element, moreLabel: (count: number) => { text
   const list = block.querySelector<HTMLElement>('.cal-block__entries');
   const more = block.querySelector<HTMLElement>('.cal-block__more');
   if (!list || !more) return;
+  // Scrolled by script (a deep link, focus), the clipped list would measure askew.
+  list.scrollTop = 0;
   const entries = [...list.children] as HTMLElement[];
   for (const entry of entries) entry.hidden = false;
   more.hidden = true;
@@ -187,7 +189,10 @@ export function renderBlocksView(container: HTMLElement) {
   // Icons take room, so they come before the measuring.
   if (window.lucide) lucide.createIcons({ el: container });
   // A swipe draws the neighbour week into a detached panel: the live observer stays.
-  if (!container.isConnected || typeof ResizeObserver !== 'function') return;
+  if (!container.isConnected) return;
+  // At once, not in the observer: a deep link asks right after drawing which entries stand here.
+  fitDayBlocks(root);
+  if (typeof ResizeObserver !== 'function') return;
   calState._blocksResizeObserver?.disconnect();
   calState._blocksResizeObserver = new ResizeObserver(() => fitDayBlocks(root));
   // The blocks get their size from the grid, so fitting them cannot resize them again.
