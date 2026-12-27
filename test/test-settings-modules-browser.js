@@ -964,6 +964,9 @@ test('the channels of the household are up to the admins; without one the sheet 
   await openChannels();
   assert.ok((await sheet.see('#notification-channel-list')).text.includes(await sheet.t('settings.notificationChannelEmpty')));
   assert.equal(await sheet.see(CHANNEL), null);
+  // Hint, button and the empty list stand on a card like every list of the settings (#1772).
+  assert.ok(await sheet.see('.settings-card #notification-channel-add'));
+  assert.ok(await sheet.see('#notification-channel-list > .settings-card'));
 });
 
 test('a channel shows and requires only the fields of its provider, and says so if mail is not set up (#944)', async () => {
