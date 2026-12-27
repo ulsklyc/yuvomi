@@ -3100,6 +3100,46 @@ test('#1781: ein spaet gescheiterter aelterer Abruf macht aus dem geladenen Mona
   });
 });
 
+test('#3819: loadMonth aktualisiert Konten und household_rate gemeinsam mit dem Monat', async () => {
+  const apiBefore = globalThis.__apiStub;
+  const saved = { ...budgetUi.state };
+  const accountsBefore = budgetUi.state.accounts;
+  let rate = 1.25;
+  try {
+    budgetUi.state.accounts = [{ id: 7, name: 'USD', currency: 'USD', household_rate: 1.0 }];
+    budgetUi.state.budgetMode = 'household';
+    budgetUi.state.accountFilterId = null;
+    budgetUi.state.ledgerQuery = '';
+    globalThis.__apiStub = {
+      get: (url) => {
+        if (url.startsWith('/budget/accounts')) {
+          return Promise.resolve({
+            data: {
+              accounts: [{ id: 7, name: 'USD', currency: 'USD', household_rate: rate }],
+              net_worth: 100,
+              net_worth_approx: false,
+              net_worth_rates_at: '2026-12-27T00:00:00Z',
+              net_worth_by_currency: [],
+            },
+          });
+        }
+        if (url.startsWith('/budget/summary')) {
+          return Promise.resolve({ data: { income: 0, expenses: 125, balance: -125, byCategory: [] } });
+        }
+        if (url === '/budget/loans') return Promise.resolve({ data: { loans: [], summary: {} } });
+        return Promise.resolve({ data: [] });
+      },
+    };
+    const loaded = await budgetUi.loadMonth('2026-12');
+    assert.equal(loaded, true);
+    assert.equal(budgetUi.state.accounts[0]?.household_rate, 1.25);
+  } finally {
+    budgetUi.state.accounts = accountsBefore;
+    Object.assign(budgetUi.state, saved);
+    globalThis.__apiStub = apiBefore;
+  }
+});
+
 test('#1781: zwei schnelle Schritte fuehren zwei Monate weiter, mit EINEM Bildwechsel', async () => {
   for (const swap of [true, false]) {
     await mitMonatsToren('2026-03', async ({ gefragt, oeffne, stand, blenden }) => {
