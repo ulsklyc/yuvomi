@@ -565,7 +565,7 @@
 ["schemas CalendarDateOrDateTimeInput","a73611f64d5f3362edfe41e3961ecb1c36a52c05bd225e5a648b2cd32648db3b"],
 ["schemas CalendarEventCreateInput","1452a0c9256b228cc91874afaa496e16605a32c4caba152cb6e0927ecb26e6d6"],
 ["schemas CalendarEventUpdateInput","39e08e054f781b5113859cc19d311c5ce63dc93cce13e113262391ecadfdb33e"],
-["schemas LocalCalendarListItem","abe85333c64e3ac303ef15a4a956cf289c90493146537edfcb0c8f3b6976382d"],
+["schemas LocalCalendarListItem","38848799876214dfef4be432c6952a797d1a13ad44152b556cf83a3f8f08cf8d"],
 ["schemas CalendarEventResponse","06974e3a0bf52876b656edd41a5ec0b129d87828cec1581abf5b02293849003a"],
 ["schemas CalendarOccurrence","a3614c81fa7b62908ef0210b6fe3f07c291788762d10319dfbf6fc91520e2ad5"],
 ["schemas CalendarOccurrenceResponse","ef9a64c6a3bc588cce07d282a0fa52020dbc9ca71c1f4994c6e5c2183d617efb"],
