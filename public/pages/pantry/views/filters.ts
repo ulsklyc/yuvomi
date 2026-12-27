@@ -8,8 +8,8 @@ import { draw } from '/utils/lit-draw.ts';
 import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { PANTRY_FILTERS, pantryFilterCounts } from '/utils/pantry-status.ts';
-import { pantryMod, state, pendingDeletes, pendingProductDeletes } from '../state.ts';
-import { withIntent } from '../format.ts';
+import { pantryMod, state, pendingProductDeletes } from '../state.ts';
+import { presentItems } from '../products.ts';
 import type { PantryItem } from '../types.ts';
 
 /**
@@ -40,7 +40,7 @@ export function renderFilters(): { wasReset: boolean } {
     wireScrollFade(bar);
   }
 
-  const shown = state.items.map(withIntent);
+  const shown = presentItems();
   const counts = filterCounts();
   const active = PANTRY_FILTERS.filter((key: string) => counts[key] > 0);
   const places = placeChips(shown);
@@ -56,7 +56,7 @@ export function renderFilters(): { wasReset: boolean } {
   const hadFocus = bar.contains(document.activeElement);
 
   bar.replaceChildren();
-  if (!ids.length || (!state.items.length && !state.products.length)) {
+  if (!ids.length || (!shown.length && !state.products.length)) {
     bar.hidden = true;
     return { wasReset };
   }
@@ -126,7 +126,7 @@ export function placeChips(items: PantryItem[]): Array<{ id: string; label: stri
  */
 export function filterCounts(): Record<string, number> {
   return pantryFilterCounts(
-    state.items.filter((i) => !pendingDeletes.has(i.id)).map(withIntent),
+    presentItems(),
     state.todayKey,
     state.products.filter((p) => !pendingProductDeletes.has(p.id)),
   );

@@ -9,7 +9,7 @@ import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { toggleRegion } from '/utils/collapse.ts';
 import { hasPantryMinimum } from '/utils/pantry-status.ts';
-import { pantryMod, state, expandedProducts, pendingDeletes } from '../state.ts';
+import { pantryMod, state, expandedProducts } from '../state.ts';
 import { quantityText } from '../format.ts';
 import { productStock, productKeyOf, batchesByProduct, productTotal, productTotalText, productWhereText, productBadges, mergeTargets } from '../products.ts';
 import { readOnly, announce } from '../common.ts';
@@ -179,7 +179,7 @@ export function toggleProduct(btn: HTMLElement) {
 /** A product as productMarkup draws it, found by its key (after a step). */
 export function productEntryOf(key: string): PantryProductItem | null {
   const byProduct = batchesByProduct();
-  const batches: PantryItem[] = (byProduct.get(key) ?? []).filter((b: PantryItem) => !pendingDeletes.has(b.id));
+  const batches: PantryItem[] = byProduct.get(key) ?? [];
   const product = state.products.find((p) => `p${p.id}` === key);
   const stock = productStock().get(key) as PantryStock | undefined;
   if (!stock) return null;
@@ -202,7 +202,7 @@ export function productEntryOf(key: string): PantryProductItem | null {
 export function refreshProductTotals(item: PantryItem, { speak = true }: { speak?: boolean } = {}) {
   const key = productKeyOf(item);
   // What the user sees: a batch in its undo window is gone from the list.
-  const batches: PantryItem[] = (batchesByProduct().get(key) ?? []).filter((b: PantryItem) => !pendingDeletes.has(b.id));
+  const batches: PantryItem[] = batchesByProduct().get(key) ?? [];
   if (!batches.length || !pantryMod._container) return;
   const text = productTotalText(productTotal(batches), item.unit);
   const head = `.pantry-product[data-product-key="${key}"] > .pantry-product__row`;

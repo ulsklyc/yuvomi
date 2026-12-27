@@ -4069,3 +4069,15 @@ test('#2063: a loan month is named together with its days', () => {
     state.budgetMonthStart = before;
   }
 });
+
+test('#3855: a refused split says why: the group is archived, somebody is not in it, or anything else', async () => {
+  const { budgetError } = await import('../public/pages/budget/refusals.ts');
+  const said = (/** @type {number} */ status, /** @type {string} */ reason) => budgetError(Object.assign(new Error('server'), { status, data: { reason } }));
+  assert.deepEqual([
+    said(409, 'entry_split_archived'), said(400, 'entry_split_not_member'), said(400, 'entry_split_invalid'),
+  ], [
+    { fields: '#bm-split-group', message: 'budget.splitGroupArchived' },
+    { fields: '#bm-split-group', message: 'budget.splitNotMember' },
+    { fields: '#bm-split-group', message: 'budget.splitFailed' },
+  ]);
+});

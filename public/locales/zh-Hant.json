@@ -1659,6 +1659,8 @@
         "splitToggle": "分攤這筆支出",
         "splitToggleHint": "同時建立一筆分攤支出。兩者無法同時儲存時，什麼都不會儲存。群組中的所有人都能看到標題、金額、日期和類別。",
         "splitFailed": "無法儲存分攤，因此未新增任何內容。",
+        "splitGroupArchived": "此群組已歸檔，因此未新增任何內容。請選擇其他群組。",
+        "splitNotMember": "您、付款人或分攤中的某人不是此群組的成員，因此未新增任何內容。請選擇其他群組或檢查其成員。",
         "addedSplitToast": "已新增項目並分攤",
         "savedToast": "條目已儲存",
         "deletedToast": "條目已刪除",

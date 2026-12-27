@@ -1679,6 +1679,8 @@
         "splitToggle": "Bagi pengeluaran ini",
         "splitToggleHint": "Juga membuat pengeluaran bersama. Tidak ada yang disimpan kecuali keduanya bisa disimpan. Semua orang di grup melihat judul, jumlah, tanggal, dan kategori.",
         "splitFailed": "Pembagian tidak dapat disimpan, jadi tidak ada yang ditambahkan.",
+        "splitGroupArchived": "Grup ini diarsipkan, jadi tidak ada yang ditambahkan. Pilih grup lain.",
+        "splitNotMember": "Anda, pembayar, atau seseorang dalam pembagian bukan anggota grup ini, jadi tidak ada yang ditambahkan. Pilih grup lain atau periksa anggotanya.",
         "addedSplitToast": "Entri ditambahkan dan dibagi",
         "savedToast": "Entri disimpan",
         "deletedToast": "Entri dihapus",
