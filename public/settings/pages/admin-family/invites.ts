@@ -9,11 +9,10 @@ import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
 import {
   confirmModal,
-  constraintErrors,
   openModal,
-  reportFieldErrors,
   type DialogHandle,
 } from '/components/modal.js';
+import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { refreshDirtySnapshot } from '/components/modal/dirty.ts';
 import { createRetryState, formRowTemplate } from '/settings/components.ts';

@@ -7,7 +7,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal.js';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { vibrate, isImeComposing } from '/utils/tactile.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';

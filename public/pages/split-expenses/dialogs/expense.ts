@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal.js';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.ts';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';

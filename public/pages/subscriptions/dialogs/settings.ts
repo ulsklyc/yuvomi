@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, openModal, reportFieldError, reportFieldErrors, constraintErrors, captureModalContext } from '/components/modal.js';
+import { closeModal, openModal, captureModalContext } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { html } from 'lit-html';
 import { directive } from 'lit-html/directive.js';

@@ -7,10 +7,8 @@ import { showToast } from '/utils/toast-show.ts';
 import {
   closeModal,
   captureModalContext,
-  reportFieldError,
-  reportFieldErrors,
-  constraintErrors,
 } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { getSelectedUserIds } from '/components/user-multi-select.ts';
