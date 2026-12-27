@@ -56,9 +56,6 @@ function announceTaskMove(container: HTMLElement, row: HTMLElement) {
   });
 }
 
-/** Gruppen mit laufender Sicherung: Gruppen-ID -> { again }. */
-const taskOrderRuns = new Map<string, { again: boolean; done: Promise<unknown> | null }>();
-
 /** Liest die Reihenfolge JETZT aus dem DOM und schickt sie. @returns {Promise<boolean>} */
 async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Promise<boolean> {
   const rowsEl = groupEl.querySelector<HTMLElement>('.row-carrier');
@@ -112,11 +109,11 @@ function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, m
   refreshTaskHandleLabels(groupEl.querySelector<HTMLElement>('.row-carrier'));
   announceTaskMove(container, movedRow);
 
-  const running = taskOrderRuns.get(key);
+  const running = taskState.orderRuns.get(key);
   if (running) { running.again = true; return; }
 
   const run: { again: boolean; done: Promise<unknown> | null } = { again: false, done: null };
-  taskOrderRuns.set(key, run);
+  taskState.orderRuns.set(key, run);
   run.done = (async () => {
     try {
       let ok = true;
@@ -125,7 +122,7 @@ function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, m
         ok = await sendTaskOrder(groupEl, container);
       } while (run.again && ok);
     } finally {
-      taskOrderRuns.delete(key);
+      taskState.orderRuns.delete(key);
     }
   })();
 }
@@ -162,7 +159,7 @@ export async function resetTaskOrder(groupEl: HTMLElement | null, container: HTM
   try {
     // Ein Zug derselben Gruppe, der noch gesichert wird, wuerde das Zuruecksetzen
     // ueberholen, und die Raenge waeren wieder da. Erst abwarten.
-    await taskOrderRuns.get(key)?.done;
+    await taskState.orderRuns.get(key)?.done;
     await api.post('/tasks/reorder/reset', { ids });
     await reloadAfterSave(() => loadTasks(container));
     const el = container.querySelector('#tasks-reorder-announce');

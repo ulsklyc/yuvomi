@@ -8,7 +8,7 @@ import { readOnly, reminderAccess } from './access.ts';
 import { taskSortNow, sortTasks, sortTasksManual, canReorderTasks } from './common.ts';
 import { groupKey, toggleGroup, toggleKanbanCol, groupBy } from './groups.ts';
 import { dueTodayFromSearch, setDueToday, applyDueTodayFromAddress, isDueByToday, restoreGroupMode, setGroupMode, restoreAssignedToMe, persistAssignedToMe, normalizeFilterSet, storedRecentFilters, getRecentFilters, saveRecentFilter } from './filters-store.ts';
-import { filteredTasks, taskQuery, refreshTags, loadReminderForTask } from './data.ts';
+import { filteredTasks, taskQuery, refreshTaskList, refreshTags, loadReminderForTask } from './data.ts';
 import { renderTaskCard, renderDoerPicker } from './views/card.ts';
 import { neighborMdId, syncPaneAfterRender, syncHistoryPane } from './pane-sync.ts';
 import { patchRowRemoval, revealCreatedTask } from './row-motion.ts';
@@ -48,6 +48,7 @@ export const __test = {
   // Die Quittung nach dem Abhaken (#1603), je Weg am laufenden Aufruf: Haken
   // und Wisch teilen sich eine, die Personenwahl und das Brett haben je ihre.
   acknowledgeStatusToggle, completeTaskFor, runColumnMove,
+  refreshTaskList,
   // Die Reihenfolge innerhalb einer Gruppe (ihr Aufrufer `renderTaskGroups`
   // steht weiter unten): Wanduhr des Haushalts, nicht die des Geraets.
   sortTasks, taskSortNow,
