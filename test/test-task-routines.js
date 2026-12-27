@@ -67,6 +67,10 @@ const app = await createCalendarApp({
   before: [['/api/v1', gate], ['/api/v1/reminders', remindersRouter], ['/api/v1/tasks', tasksRouter]],
 });
 const server = http.createServer(app);
+// No idle timeout on the keep-alive sockets: a case that computes for more than
+// five seconds blocks server and fetch alike, and the next request would go to
+// a socket the server is just closing (ECONNRESET, #3813).
+server.keepAliveTimeout = 0;
 await new Promise((r) => server.listen(0, '127.0.0.1', () => r(undefined)));
 const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/api/v1`;
 test.after(() => { server.close(); db.close(); });
