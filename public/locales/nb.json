@@ -1895,6 +1895,7 @@
         "netWorth": "Nettoformue",
         "netWorthApproxNote": "Omregnet med kurser fra {{date}}",
         "netWorthPerCurrencyNote": "Uten valutakurs - sum per valuta",
+        "missingRateNote": "Ikke medregnet fordi en valutakurs mangler: {{amounts}}",
         "addAccount": "Legg til konto",
         "accountsEmptyTitle": "Ingen kontoer ennå",
         "accountsEmptyDescription": "Legg til kontoer som brukskonto eller sparekonto for å spore saldoen din.",
