@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* Die Valenz der Zahl (nav-badges.js, paint): Danger ist die gerissene Frist,
  * Warning die ablaufende, Accent die Nachricht. Ein Geburtstag in drei Tagen
  * stand vorher im selben Alarm-Rot wie eine ueberfaellige Aufgabe - und das

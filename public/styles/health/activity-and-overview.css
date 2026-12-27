@@ -85,7 +85,6 @@
   align-items: flex-start;
   padding: var(--space-3) 0;
   border: none;
-  background: transparent;
 }
 
 .health-activity-row + .health-activity-row {
@@ -159,7 +158,6 @@
   align-items: flex-start;
   padding: var(--space-3) 0;
   border: none;
-  background: transparent;
 }
 
 .health-prevention-row + .health-prevention-row {

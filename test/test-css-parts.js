@@ -18,7 +18,7 @@ import { tempDir } from './tmp-dir.js';
 const STYLES = fileURLToPath(new URL('../public/styles/', import.meta.url));
 
 /** @param {string} body @param {string} [layer] */
-const part = (body, layer = 'legacy') => `/* a part */\n@layer ${layer} {\n${body}\n}\n`;
+const part = (body, layer = 'components') => `/* a part */\n@layer ${layer} {\n${body}\n}\n`;
 const LIST = "/* the list */\n@import url('/styles/big/a.css');\n@import url('/styles/big/b.css');\n";
 
 /**
@@ -37,7 +37,7 @@ const TWO = { 'big/a.css': part('.a { color: red; }'), 'big/b.css': part('.b { c
 
 test('the parts stand in the order of the list, and neighbours of one layer become one block', () => {
   assert.equal(join1({ 'big.css': LIST, ...TWO }),
-    '/* the list */\n@layer legacy {\n.a { color: red; }\n.b { color: blue; }\n}\n');
+    '/* the list */\n@layer components {\n.a { color: red; }\n.b { color: blue; }\n}\n');
 });
 
 test('only neighbours merge: a layer in between keeps the blocks apart', () => {
@@ -45,12 +45,12 @@ test('only neighbours merge: a layer in between keeps the blocks apart', () => {
     'big.css': "@import url('/styles/big/a.css');\n@import url('/styles/big/b.css');\n@import url('/styles/big/c.css');\n",
     'big/a.css': part('.a { top: 0; }'), 'big/b.css': part('.b { top: 0; }', 'pages'), 'big/c.css': part('.c { top: 0; }'),
   });
-  assert.equal(css, '@layer legacy {\n.a { top: 0; }\n}\n@layer pages {\n.b { top: 0; }\n}\n@layer legacy {\n.c { top: 0; }\n}\n');
+  assert.equal(css, '@layer components {\n.a { top: 0; }\n}\n@layer pages {\n.b { top: 0; }\n}\n@layer components {\n.c { top: 0; }\n}\n');
 });
 
 test('the order statement and the imports of shared sheets stay in front', () => {
-  const head = "@layer tokens, legacy;\n@import url('/styles/shared.css');\n";
-  assert.ok(join1({ 'big.css': head + LIST, ...TWO }).startsWith(`${head}/* the list */\n@layer legacy {`));
+  const head = "@layer tokens, components;\n@import url('/styles/shared.css');\n";
+  assert.ok(join1({ 'big.css': head + LIST, ...TWO }).startsWith(`${head}/* the list */\n@layer components {`));
 });
 
 test('braces, semicolons and comment marks inside strings, urls and comments are text', () => {
@@ -87,7 +87,7 @@ const REFUSED = [
   ['a part with a layer inside its layer', { 'big/a.css': part('@layer pages { .a { top: 0; } }') }, /not allowed inside the layer/],
   ['a rule outside the layer of a part', { 'big/a.css': `${TWO['big/a.css']}.c { top: 0; }\n` }, /a part holds only/],
   ['an empty part', { 'big/a.css': '/* later */\n' }, /an empty part/],
-  ['a part with one brace too few', { 'big/a.css': '@layer legacy {\n.a { top: 0;\n}\n' }, /the last rule does not end/],
+  ['a part with one brace too few', { 'big/a.css': '@layer components {\n.a { top: 0;\n}\n' }, /the last rule does not end/],
   ['a part with one brace too many', { 'big/a.css': `${TWO['big/a.css']}}\n` }, /without its "\{"/],
   ['a comment that does not end', { 'big/a.css': `${TWO['big/a.css']}/* open` }, /a comment does not end/],
   ['a string that does not end', { 'big/a.css': part('.a { content: "x; }') }, /a string does not end/],
@@ -148,12 +148,10 @@ const SOURCES = readdirSync(STYLES, { recursive: true }).map(String).filter((f) 
 
 test('no CSS file reaches 1500 lines', () => {
   const LIMIT = 1500;
-  /** @type {Record<string, string>} cut later, with the reason; an entry that is short enough goes */
-  const LATER = { 'settings.css': 'the open settings pull requests of R1 and R2 change it; cut with the layers in the next step of R6' };
   assert.ok(SOURCES.length >= 100, `only ${SOURCES.length} files read`);
   const lines = (/** @type {string} */ css) => css.split('\n').length - 1;
   const long = SOURCES.filter(({ css }) => lines(css) >= LIMIT).map(({ file }) => file);
-  assert.deepEqual(long, Object.keys(LATER), 'cut a long sheet into parts (CONTRIBUTING.md), and strike an exemption that is no longer needed');
+  assert.deepEqual(long, [], 'cut a long sheet into parts (CONTRIBUTING.md)');
 });
 
 test('the number of !important only sinks', () => {

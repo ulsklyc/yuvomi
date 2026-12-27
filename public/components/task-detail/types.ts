@@ -48,6 +48,7 @@ export interface DetailTask {
   is_recurring?: number | boolean | null;
   recurrence_rule?: string | null;
   recurrence_from_completion?: number | boolean | null;
+  is_routine?: number | boolean | null;
   points?: number | null;
   visibility?: string | null;
   countdown?: number | boolean | null;
@@ -103,6 +104,8 @@ export interface TaskDetailContext {
   inPane?: boolean;
   composeSubtask?: boolean;
   showCreator?: boolean;
+  /** Set only on a paired wall tablet: who may tick off there (`GET /displays/people`). */
+  displayPeople?: TaskPerson[] | null;
 }
 
 // Was ein Baustein aus der Umgebung liest: nur das steht in seiner Signatur.
@@ -153,6 +156,7 @@ export interface TaskDetailOptions {
   pane?: HTMLElement | null;
   onClose?: (() => void) | null;
   onStale?: OnChanged | null;
+  displayPeople?: TaskPerson[] | null;
   composeSubtask?: boolean;
   showCreator?: boolean;
 }

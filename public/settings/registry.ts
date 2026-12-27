@@ -315,6 +315,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.wallModeLabel', synonyms: 'settingsSynonyms.wallMode' },
       'settings.nightHoursLabel',
       'settings.screensaverIdleLabel',
+      'settings.screensaverNightOnlyLabel',
       'settings.screensaverClockLabel',
       'settings.screensaverCoverLabel',
     ],

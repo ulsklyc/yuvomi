@@ -467,6 +467,16 @@ const SSRF_SELECTORS = [
   { selector: "Program:not(:has(CallExpression:matches([callee.name=/^(isBlockedAddress|createGuardedLookup)$/], [callee.property.name=/^(isBlockedAddress|createGuardedLookup)$/])))", message: SSRF },
 ];
 const SSRF_FILES = ['server/services/document-storage.js', 'server/services/ics-subscription.js', 'server/services/subscription-logo.js', 'server/services/recipe-providers/mealie.js', 'server/services/recipe-providers/tandoor.js', 'server/services/waste-url-source.js', 'server/services/gravatar.js'];
+// REMOTE-FETCH: the DAV client and the document adapters speak to an entered address and follow its
+// server; they fetch only through createRemoteFetch() of server/utils/remote-fetch.js. Reported at
+// every call of the global fetch() and every read of globalThis.fetch. A local name `fetch` that is
+// only passed on stays silent. Blind: a module of that kind outside these files (add it).
+const REMOTE_FETCH = 'REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch().';
+const REMOTE_FETCH_SELECTORS = [
+  { selector: "CallExpression[callee.type='Identifier'][callee.name='fetch']", message: REMOTE_FETCH },
+  { selector: "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])", message: REMOTE_FETCH },
+];
+const REMOTE_FETCH_FILES = ['server/utils/caldav-client.js', 'server/services/dms/**', 'server/services/apple-calendar.js', 'server/services/cardav-sync.js', 'server/services/caldav-sync/**', 'server/services/caldav-todo-outbound/**', 'server/services/caldav-reminders-sync.js'];
 // The schema and its migrations write SQL that is frozen once applied.
 const SCHEMA_HOME = ['server/db.js', 'server/migrations/**'];
 
@@ -620,6 +630,7 @@ export const RULES = [
   { rule: 'note-name-limit', tag: 'NOTE-NAME-LIMIT', on: ['server/services/note-categories.js'], selectors: NOTE_NAME_SELECTORS },
   { rule: 'upload-content', tag: 'UPLOAD-CONTENT', on: ['server/routes/**'], selectors: UPLOAD_CONTENT_SELECTORS },
   { rule: 'ssrf-bound', tag: 'SSRF-BOUND', on: SSRF_FILES, selectors: SSRF_SELECTORS },
+  { rule: 'remote-fetch', tag: 'REMOTE-FETCH', on: REMOTE_FETCH_FILES, selectors: REMOTE_FETCH_SELECTORS },
   { rule: 'account-active', tag: 'ACCOUNT-ACTIVE', on: SERVER, selectors: ACCOUNT_ACTIVE_SELECTORS },
   { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
   { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
@@ -628,9 +639,8 @@ export const RULES = [
   // scripts/oxlint-rules/ (each file's head says what it keeps and what it does not see).
   // FLOATING-JOB, GET-LATE-WRITE and GET-AWAIT read the call graph of the whole server/ tree
   // (#1532, #1551); PEOPLE-LIST and PEOPLE-LIST-ACTIVE every list of people from users (#1207,
-  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836) and
-  // CAL-UPLOAD-FLAG (#899) are hard; GERMAN-TEXT (#1695) is a debt that only sinks (two German
-  // sentences the line reader before it did not see).
+  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836),
+  // CAL-UPLOAD-FLAG (#899) and GERMAN-TEXT (#1695) are hard.
   { rule: 'floating-job', tag: 'FLOATING-JOB', on: SERVER, selectors: [], code: true },
   { rule: 'get-late-write', tag: 'GET-LATE-WRITE', on: SERVER, selectors: [], code: true },
   { rule: 'get-await', tag: 'GET-AWAIT', on: SERVER, selectors: [], code: true },
@@ -640,7 +650,7 @@ export const RULES = [
   { rule: 'german-text', tag: 'GERMAN-TEXT', on: ['server/routes/**', 'server/settings/**'], selectors: [], code: true },
   { rule: 'cal-upload-flag', tag: 'CAL-UPLOAD-FLAG', on: SERVER, selectors: [], code: true },
   // Phase 3, P3: the template conventions of docs/frontend-templates.md (lit-html), hard from the
-  // start - the probe is their only user (scripts/oxlint-rules/lit-template.mjs).
+  // start (scripts/oxlint-rules/lit-template.mjs).
   { rule: 'lit-unsafe', tag: 'LIT-UNSAFE', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-url', tag: 'LIT-URL', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-esc', tag: 'LIT-ESC', on: ['public/**'], selectors: [], code: true },

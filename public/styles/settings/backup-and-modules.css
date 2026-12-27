@@ -1,0 +1,478 @@
+/* Part of settings.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+   Backup Management
+   -------------------------------------------------------- */
+
+.settings-backup-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.settings-backup-card__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-accent-light);
+  color: var(--color-accent);
+}
+
+.settings-backup-card--danger .settings-backup-card__icon {
+  background: var(--color-warning-light, var(--color-surface-2));
+  color: var(--color-warning-ink, var(--color-text-primary));
+}
+
+.settings-backup-card__icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.settings-backup-card__body {
+  min-width: 0;
+}
+
+/* Datenbankschluessel: der Wert ist Daten, keine Prosa - Monospace und
+ * gleiche Zeichenbreite, damit sich 64 Hex-Zeichen beim Abgleich lesen lassen. */
+.settings-db-key {
+  margin-top: var(--space-3);
+}
+
+.settings-db-key__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+}
+
+.settings-db-key__path {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-backup-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 148px;
+  padding: var(--space-5);
+  border: 1.5px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.settings-backup-dropzone:hover,
+.settings-backup-dropzone--active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-light);
+  color: var(--color-accent);
+}
+
+.settings-backup-dropzone svg {
+  width: 28px;
+  height: 28px;
+}
+
+.settings-backup-dropzone span {
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.settings-backup-dropzone small {
+  font-size: var(--text-sm);
+}
+
+.settings-backup-file {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+/* In einer Formularzeile (fileDropzoneHtml, R23 D8) gibt es keinen Formular-
+ * Abstand zwischen Zone und gewaehlter Datei - der Abstand gehoert dem Paar. */
+.form-row__control > .settings-backup-file {
+  margin-top: var(--space-2);
+}
+
+.settings-code-block {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-well);
+  /* Inset-Well statt Kasten in der Karte (tokens.css). */
+  border: none;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+@media (max-width: 639px) {
+  .settings-backup-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------
+   Eigenes Modul hinzufuegen (settings/pages/modules-install.ts)
+   Die Karten sind die des Backups (Icon, Dropzone, Dateizeile); neu sind nur
+   das Ergebnis, die Wahl zwischen mehreren Modulen eines Archivs und die
+   Liste der uebersprungenen Dateien.
+   -------------------------------------------------------- */
+
+.settings-module-install__result:not(:empty) {
+  margin-top: var(--space-4);
+}
+
+.settings-module-candidates {
+  min-width: 0;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: none;
+}
+
+.settings-module-candidates__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.settings-module-candidate {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--target-lg);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .settings-module-candidate:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.settings-module-candidate:has(input:checked) {
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+}
+
+.settings-module-candidate input[type="radio"] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.settings-module-candidate__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.settings-module-install__skipped {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-5);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+/* Der Breadcrumb-Block ist zu den übrigen Breadcrumb-Regeln gewandert.
+   `.settings-breadcrumb__current` ist ersatzlos weg: `shell.js:375` erzeugt
+   `settings-breadcrumb__item--current`, die Klasse gab es nie im Markup. */
+
+/* Hier standen drei nie verdrahtete Systeme: Inline-Help-Tooltips,
+   Status-Badges und ein Empty-State, zusammen 143 Zeilen. Keine ihrer
+   Klassen kam je im Markup vor - gebaut, nie angeschlossen
+   (Critique 2026-07-27). `settings-info-value--*` und
+   `settings-status-summary--*` sehen aehnlich verwaist aus, werden aber
+   in components.js dynamisch zusammengesetzt und bleiben. */
+
+/* --------------------------------------------------------
+   Segment in einer Einstellungskarte (Theme, Wochenstart)
+
+   Das Segment der Shell (.segmented, panel.css) - Well, erhabene Pille, Ton
+   nur in der Tinte. Bis 2026-09-26 stand hier ein eigenes `.theme-toggle`:
+   drei getrennte Rahmenknoepfe mit 8px Abstand und transparentem Grund, also
+   keine Leiste, sondern drei Knoepfe (Critique A7, Komponenten-Kanon). Hier
+   steht nur noch die Geometrie: die Leiste nimmt die Kartenbreite bis zu
+   einer lesbaren Grenze, die Segmente teilen sie gleich, wie in Apples
+   Einstellungen.
+   -------------------------------------------------------- */
+
+.settings-segmented {
+  display: flex;
+  width: 100%;
+  max-width: 32rem;
+}
+
+.settings-segmented .segmented__item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* --------------------------------------------------------
+   Wochenstart-Vorschau (Kalender-Einstellungen)
+   -------------------------------------------------------- */
+
+.week-start-preview {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  max-width: 340px;
+}
+
+/* EINE KOPFZEILE, KEINE KNOEPFE (R23 S10, Critique G6 P3). Sieben umrandete
+ * Kaestchen mit einem violett gefuellten sahen aus wie eine Auswahl, die man
+ * antippen kann - gewaehlt wird im Segment darueber. Jetzt steht die Vorschau
+ * wie der Wochenkopf des Kalenders da: Kuerzel ohne Rahmen, der erste Tag in
+ * Label-Farbe und halbfett mit einer Linie darunter. */
+.week-start-preview__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1) 0;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  transition: color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.week-start-preview__cell--start {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: inset 0 calc(-1 * var(--space-0h)) 0 var(--color-accent);
+}
+
+/* --------------------------------------------------------
+   Meal-Type-Toggles
+   -------------------------------------------------------- */
+
+/* Schalter und Namen der vier Slots (#1058) stehen seit R19 als gruppierte
+   Zeilen (`.settings-group`, oben) - die eigenen Abstaende der frueheren
+   Karte sind entfallen. */
+
+/* Die Schalterzeile `.toggle-row` stand hier und ist 2026-08-28 nach
+   layout.css gezogen. GRUND, gemessen: `settings.css` wird nur auf der
+   Einstellungsroute geladen (eine Page-CSS je Seite). Das Primitiv gilt aber
+   app-weit - „ein Schalter, eine Form" -, und als der Kalender es fuer sein
+   Filter-Blatt benutzte, kam das Markup ohne sein CSS an: neun Zeilen liefen
+   inline ineinander, die Farbscheiben waren unsichtbar. Eine geteilte Form,
+   deren Regeln in einem Modul-Stylesheet wohnen, ist nur dort eine Form. */
+
+/* --------------------------------------------------------
+   Chip-Gruppe einer Zeile (Mehrfachauswahl, z. B. Standard-Erinnerungen)
+
+   Die Chips sind die geteilten `.filter-chip` mit `aria-pressed`
+   (filter-chip.css). Bis R17 stand hier eine eigene Pille mit einer
+   16px-Checkbox darin (`.reminder-preset`) - neben `role="switch"`-Schaltern
+   eine zweite Form fuer "an/aus" (Critique 2026-10-07, E9).
+   -------------------------------------------------------- */
+.settings-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* --------------------------------------------------------
+   Abmelden
+   -------------------------------------------------------- */
+
+.settings-logout-btn {
+  width: 100%;
+}
+
+/* --------------------------------------------------------
+   Generischer Category-Manager (.cat-*): siehe
+   public/styles/category-manager.css — global verlinkt, damit die
+   Component auch ausserhalb der Settings-Seite (Budget, Contacts,
+   Tasks, Einkauf seit Audit F-15) korrekt gestylt ist.
+   -------------------------------------------------------- */
+
+/* --------------------------------------------------------
+   Backup Scheduler Info Grid
+   -------------------------------------------------------- */
+
+.settings-info-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-info-grid--divided {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--space-px) solid var(--color-border);
+}
+
+.settings-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: var(--space-px) solid var(--color-border);
+}
+
+.settings-info-row:last-of-type {
+  border-bottom: none;
+}
+
+.settings-info-label {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.settings-info-value {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  text-align: right;
+}
+
+.settings-info-value--success {
+  color: var(--color-success);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-info-value--danger {
+  color: var(--color-danger);
+}
+
+/* `-ink` wie `.form-hint--warning` (layout.css): der Ton steht hier als
+   Schrift in 14px, und das Ink-Token beantwortet "was ist hier lesbar"
+   (tokens.css §Ink). */
+.settings-info-value--warning {
+  color: var(--color-warning-ink);
+}
+
+/* Fehler und Warnung tragen einen Satz, kein Wort: neben dem Etikett bleibt
+   ihm mobil die halbe Breite, ein langes Wort trennt dann an der Silbe
+   (test:typography W1). EINE Regel für beide Töne - getrennt gepflegt, hatte
+   nur die Warnung die Trennung. */
+.settings-info-value--danger,
+.settings-info-value--warning {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.settings-info-value code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+}
+
+/* Klartext zuerst, technischer Beleg darunter (Backup-Zeitplan). */
+.settings-info-value__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+/* --------------------------------------------------------
+   Diagnose (Blatt "System"): vier Gruppen von Info-Zeilen in EINER Karte,
+   darunter der Knopf und - nur wo der Browser nicht kopieren kann - der
+   Bericht als Feld.
+   -------------------------------------------------------- */
+
+/* Mehr Luft UEBER dem Gruppentitel als darunter: er gehoert zu seinen Zeilen.
+ * Auch die erste Gruppe - ihr Abstand faellt mit dem der Beschreibung zusammen. */
+.settings-diagnostics__group {
+  margin-top: var(--space-6);
+}
+
+.settings-diagnostics__actions {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--space-px) solid var(--color-border);
+}
+
+/* Feldnamen und rohe Werte sind Daten, keine Prosa - wie der Datenbankschluessel.
+ * Das Feld zeigt den ganzen Bericht: `rows` traegt die Zeilenzahl, und wo eine
+ * Zeile am Telefon umbricht, waechst es mit dem Inhalt (wo der Browser
+ * `field-sizing` kennt; sonst rollt es). */
+.settings-diagnostics__text {
+  margin-top: var(--space-3);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  resize: vertical;
+  field-sizing: content;
+}
+
+.settings-diagnostics__text + .form-hint {
+  margin: var(--space-2) 0 0;
+}
+
+.document-storage-status {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--space-px) solid var(--color-border);
+}
+
+/* Die Warnung steht nur bei aktivem WebDAV (per `hidden`); ihr display:flex
+ * schlug das UA-[hidden] - seit D13 haelt das die globale Regel in reset.css. */
+
+.settings-document-storage-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-light);
+  color: var(--color-warning-ink);
+  font-size: var(--text-sm);
+}
+
+.settings-document-storage-warning svg {
+  flex: 0 0 auto;
+}
+
+.settings-document-storage-success {
+  color: var(--color-success);
+}
+
+.settings-document-storage-error {
+  color: var(--color-danger);
+  overflow-wrap: anywhere;
+}
+
+}
