@@ -131,7 +131,7 @@ export const dashboardSchemas = {
       updated_at: { type: 'string' },
     },
     required: ['id', 'date', 'meal_type', 'title', 'recipe_id', 'cook_user_id', 'cook_name', 'cook_color',
-      'start_time', 'duration_minutes', 'recipe_has_image', 'recipe_has_own_image'],
+      'recipe_has_image', 'recipe_has_own_image'],
   },
   DashboardNote: {
     type: 'object',
