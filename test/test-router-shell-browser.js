@@ -1062,7 +1062,7 @@ const LATE_PAGES = [
   {
     path: '/contacts', asks: '/contacts', texts: ['Adawert', 'Beawert'],
     /** @param {any} real @param {number} which */
-    body: (real, which) => ({ ...real, data: [{ ...real.data[0], id: 9000 + which, has_photo: false, family_avatar_data: null, name: ['Adawert', 'Beawert'][which], first_name: '', last_name: ['Adawert', 'Beawert'][which] }] }),
+    body: (real, which) => ({ ...real, data: [{ ...real.data[0], id: 9000 + which, has_photo: false, family_avatar_data: null, name: ['Adawert', 'Beawert'][which], display_name: ['Adawert', 'Beawert'][which], first_name: '', last_name: ['Adawert', 'Beawert'][which] }] }),
   },
 ];
 
