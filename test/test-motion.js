@@ -1671,7 +1671,7 @@ test('Listenbewegung: Module, die ihre Zeilen neu bauen, nutzen list-motion bzw.
     ['waste', /redrawList\(host, \(\) => drawUpcoming\(host\)/, 'Abholungen'],
     ['waste', /redrawList\(host, \(\) => drawTypes\(host\)/, 'Abfallarten'],
     ['waste', /redrawList\(host, \(\) => drawSources\(host\)/, 'Quellen'],
-    ['pantry', /redrawList\(list, \(\) => drawList\(list\)/, 'Vorrat nach Datenaenderung'],
+    ['pantry', /redrawList\(list, \(\) => drawList\(list, hold\)/, 'Vorrat nach Datenaenderung'],
     ['pantry', /collapseOut\(rowEl_\)/, 'geloeschter Artikel klappt aus'],
     ['shopping', /flipPlay\(listEl,/, 'Einkauf (Bestand)'],
     ['tasks', /await collapseOut\(lastInGroup \? group : row\)/, 'Aufgaben (Bestand)'],
