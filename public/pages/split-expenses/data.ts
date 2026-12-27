@@ -6,9 +6,43 @@
 import { api } from '/api.js';
 import { state, splitState } from './state.ts';
 import { isSplitGuest } from './common.ts';
-import type { ActivityCursor, ActivityItem, ExpenseCursor, PagedAnswer, SplitExpense, SplitGroup } from './types.ts';
+import type { ActivityCursor, ActivityItem, ExpenseCursor, GroupStatus, PagedAnswer, SplitExpense, SplitGroup, SplitMember, SplitPageState } from './types.ts';
 
-export async function loadInitial() {
+/** Counts the questions for the group list: only the answer to the latest one counts. */
+let groupsRequest = 0;
+
+// The budget draws this tab twice on a tab switch: only the latest first load counts.
+let initialRequest = 0;
+
+/** The group whose data the page shows, with the list and the filter it came from. */
+type Shown = Pick<SplitPageState, 'activeGroupId' | 'groups' | 'groupMembers' | 'groupStatus' | 'category'>;
+let shown: Shown | null = null;
+/** The filter `state.groups` was asked with. */
+let listedStatus: GroupStatus = state.groupStatus;
+
+function rememberShown() {
+  const { activeGroupId, groups, groupMembers, category } = state;
+  shown = { activeGroupId, groups, groupMembers, groupStatus: listedStatus, category };
+}
+
+/**
+ * A load failed: the page goes back to the group whose data it still shows. Otherwise it would stand on a
+ * group without members, and no dialog would open (`loadedGroupId`). A list that has that group stays.
+ */
+function backToShown() {
+  if (!shown) return;
+  const { activeGroupId, groups, groupMembers, groupStatus, category } = shown;
+  if (listedStatus !== groupStatus || !state.groups.some((g) => g.id === activeGroupId)) {
+    state.groups = groups;
+    listedStatus = groupStatus;
+  }
+  if (state.activeGroupId !== activeGroupId) state.category = category;
+  Object.assign(state, { activeGroupId, groupMembers, groupStatus });
+}
+
+export async function loadInitial(preferredGroupId: number | null = null) {
+  const own = ++initialRequest;
+  groupsRequest += 1;
   const calls = [
     api.get('/split-expenses/meta'),
     api.get('/split-expenses/dashboard'),
@@ -20,14 +54,21 @@ export async function loadInitial() {
   // wird trotzdem, und das Laden der Seite scheitert nicht daran.
   const budgetMeta = api.get('/budget/meta').catch(() => null);
   const [meta, dashboard, groups, members] = await Promise.all(calls);
-  state.budgetCategories = (await budgetMeta)?.data?.expenseCategories ?? [];
+  const budget = (await budgetMeta)?.data;
+  if (own !== initialRequest) return;
+  state.budgetCategories = budget?.expenseCategories ?? [];
+  state.budgetSubcategories = budget?.subcategories ?? {};
   state.meta = meta.data;
   state.dashboard = dashboard.data;
   state.groups = groups.data || [];
+  listedStatus = state.groupStatus;
+  // From here on a failure is the error of the whole page, with its own retry.
+  shown = null;
   state.members = members?.data || [];
   // Sprungziel von aussen (Dashboard-Kachel „Ausgleich offen"): ?group= oeffnet
   // die Gruppe, in der die genannte Position steht - sonst die erste wie bisher.
-  state.activeGroupId = groupFromQuery(window.location.search, state.groups) ?? state.groups[0]?.id ?? null;
+  const preferred = state.groups.find((g) => g.id === preferredGroupId)?.id;
+  state.activeGroupId = preferred ?? groupFromQuery(window.location.search, state.groups) ?? state.groups[0]?.id ?? null;
   // IMMER, auch ohne Gruppe: der Zustand lebt auf Modulebene und ueberlebt den
   // Seitenwechsel. Ohne aktive Gruppe leert loadGroupData() Ausgaben und
   // Salden - sonst stuende der Saldo der zuletzt gesehenen Gruppe ueber dem
@@ -43,11 +84,29 @@ export function groupFromQuery(search: string | null | undefined, groups: SplitG
 }
 
 export async function loadGroups() {
-  const res = await api.get(`/split-expenses/groups?status=${state.groupStatus}&q=${encodeURIComponent(state.query)}`);
+  const own = ++groupsRequest;
+  const status = state.groupStatus;
+  let res;
+  try {
+    res = await api.get(`/split-expenses/groups?status=${state.groupStatus}&q=${encodeURIComponent(state.query)}`);
+  } catch (err) {
+    if (own === groupsRequest) backToShown();
+    throw err;
+  }
+  if (own !== groupsRequest) return;
   state.groups = res.data || [];
+  listedStatus = status;
   if (!state.activeGroupId || !state.groups.some((g) => g.id === state.activeGroupId)) {
     state.activeGroupId = state.groups[0]?.id || null;
   }
+}
+
+/** Puts the page on a group of its list, with that group's members; false if the list does not have it. */
+export function showGroup(groupId: number, members: SplitMember[]): boolean {
+  if (!state.groups.some((g) => g.id === groupId)) return false;
+  state.activeGroupId = groupId;
+  state.groupMembers = members;
+  return true;
 }
 
 // Seitengroesse des Verlaufs. Die Obergrenze des Servers ist 100; beim
@@ -158,6 +217,7 @@ export async function loadGroupData() {
     state.activity = [];
     state.activityCursor = null;
     state.activityGroupId = null;
+    rememberShown();
     return;
   }
   const groupId = state.activeGroupId;
@@ -184,7 +244,11 @@ export async function loadGroupData() {
     fetchActivity(groupId, activityRequest),
     api.get(`/split-expenses/groups/${groupId}/members`),
     api.get(`/split-expenses/groups/${groupId}/recurring`),
-  ]);
+  ]).catch((err) => {
+    // A later load decides where the page stands.
+    if (generation === splitState._activityGeneration) backToShown();
+    throw err;
+  });
   // Ein spaeteres Laden hat inzwischen begonnen: dessen Stand gilt, nicht dieser.
   if (generation !== splitState._activityGeneration) return;
   state.expenses = expenses.items.filter((entry) => !pendingExpenseDeletes.has(entry.id));
@@ -196,6 +260,13 @@ export async function loadGroupData() {
   state.activityGroupId = groupId;
   state.groupMembers = groupMembers.data || [];
   state.recurring = recurring?.data || [];
+  rememberShown();
+}
+
+/** The list again, then the group it leaves active. A failure puts the page back and is still thrown. */
+export async function reloadGroups() {
+  await loadGroups();
+  await loadGroupData();
 }
 
 /** Ausgaben in der Ruecknahmefrist: lokal weg, am Server noch da (R23, D6). */
