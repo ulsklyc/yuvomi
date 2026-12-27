@@ -70,9 +70,9 @@ function typeRow(type: HealthPreventionType): Markup {
   return html`
         <div class="list-row" data-type-id="${type.id}">
           <div class="list-row__main">
-            <div class="list-row__name settings-prevention-type__name">
+            <div class="settings-prevention-type__name">
               <i data-lucide="${type.icon || 'syringe'}" class="icon-sm" aria-hidden="true"></i>
-              ${type.name}
+              <span class="list-row__name">${type.name}</span>
             </div>
             <div class="list-row__meta">${t(`settings.healthPreventionKind.${type.kind}`)} · ${typeIntervalLabel(type)}</div>
           </div>

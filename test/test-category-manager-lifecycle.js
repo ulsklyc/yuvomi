@@ -487,6 +487,18 @@ test('die eigenen Gruende des Verwalters sagen seinen Satz, mit der Zahl der Ein
   ]) assert.equal(manager._errMsg({ status: 409, data: { reason, count: 3 } }), sentence, reason);
 });
 
+// Der Server zaehlt nur, was die Person sieht (test:household-visibility): bei 0
+// steht der Satz ohne Zahl da, und nichts deutet auf verborgene Eintraege.
+test('eine Kategorie in Benutzung ohne sichtbaren Eintrag sagt den Satz ohne Zahl', () => {
+  const manager = managerWithCategory();
+  assert.equal(manager._errMsg({ status: 409, data: { reason: 'category_in_use', count: 0 } }), 'category.errorStillInUse');
+});
+
+test('ein Inventar-Ort mit Gegenstaenden anderer sagt seinen eigenen Satz', () => {
+  const manager = managerWithCategory({ errorFallbackKey: 'common.errorGeneric' });
+  assert.equal(manager._errMsg(Object.assign(new Error('x'), { status: 403, data: { reason: 'inventory_holds_items_of_others' } })), 'inventory.errorHoldsItemsOfOthers');
+});
+
 // Der Einkauf verlangt den allgemeinen Satz an beiden Verwaltern: test:shopping-page
 // misst errorFallbackKey an dem, was die Seite den beiden Verwaltern uebergibt.
 

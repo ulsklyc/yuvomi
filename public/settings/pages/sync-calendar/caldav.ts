@@ -233,9 +233,21 @@ function unreachableCard(account: Account, err: unknown): HTMLElement {
   return card;
 }
 
+/**
+ * The number of the latest load per list (#3625). Saving, syncing and reading the
+ * remote server all reload the list, and two of them can overlap: the load that
+ * started last draws, an earlier one stops at its next answer and draws nothing,
+ * neither cards nor a failure. Counted per list element, so that a late reload of
+ * a sheet already left takes nothing from the one that is open.
+ */
+const latestLoad = new WeakMap<HTMLElement, number>();
+
 export async function loadCalDAVAccounts(container: HTMLElement, user: User) {
   const listEl = container.querySelector<HTMLElement>('#caldav-accounts');
   if (!listEl) return;
+  const load = (latestLoad.get(listEl) ?? 0) + 1;
+  latestLoad.set(listEl, load);
+  const overtaken = () => latestLoad.get(listEl) !== load;
   listEl.replaceChildren();
 
   const reload = () => loadCalDAVAccounts(container, user);
@@ -245,12 +257,15 @@ export async function loadCalDAVAccounts(container: HTMLElement, user: User) {
     const res = await api.get('/calendar/caldav/accounts');
     accounts = res.data || [];
   } catch (err) {
+    if (overtaken()) return;
     listEl.appendChild(createRetryState({
       message: loadErrorSentence(err) ?? t('settings.caldavConnectionFailed'),
       onRetry: reload,
     }));
     return;
   }
+
+  if (overtaken()) return;
 
   if (accounts.length === 0) {
     draw(listEl, hintLine(t('settings.caldavEmptyState')), 'beforeend');
@@ -263,9 +278,11 @@ export async function loadCalDAVAccounts(container: HTMLElement, user: User) {
       const res = await api.get(`/calendar/caldav/accounts/${account.id}/calendars`);
       calendars = res.data || [];
     } catch (err) {
+      if (overtaken()) return;
       listEl.appendChild(unreachableCard(account, err));
       continue;
     }
+    if (overtaken()) return;
     // Outside the try: a card that cannot be drawn is no account that does not answer.
     listEl.appendChild(renderAccountCard(account, calendars, reload, user));
   }

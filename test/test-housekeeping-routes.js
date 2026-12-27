@@ -882,6 +882,8 @@ test('ein verschobener Besuch wird zum Provider nachgezogen', async () => {
   // Event ohne Kalenderzuordnung hoch und stellt die Zeile danach auf 'apple'.
   // Ab da erreicht ihn nur noch outbound_dirty (#632).
   setConfig('apple_caldav_url', 'https://caldav.icloud.com/');
+  setConfig('apple_username', 'someone');
+  setConfig('apple_app_password', 'placeholder');
   const row = db.prepare('SELECT calendar_event_id FROM housekeeping_work_sessions WHERE id = ?').get(LOCALIZED_SESSION);
   db.prepare(`
     UPDATE calendar_events

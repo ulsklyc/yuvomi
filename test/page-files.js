@@ -320,7 +320,7 @@ export function formerPageName(file) {
 export const PANTRY_PART_ORDER = [
   'state.ts', 'types.ts', 'write-queue.ts', 'outbox.ts', 'stock.ts', 'format.ts', 'products.ts', 'data.ts', 'index.ts', 'views/filters.ts',
   'views/bulk-bar.ts', 'common.ts', 'views/list.ts', 'views/row.ts', 'views/product.ts', 'events.ts', 'quantity.ts',
-  'to-shopping.ts', 'dialogs/item.ts', 'dialogs/take.ts', 'delete.ts', 'dialogs/locations.ts', 'test-hooks.ts',
+  'to-shopping.ts', 'dialogs/item.ts', 'dialogs/take.ts', 'delete.ts', 'dialogs/locations.ts', 'dialogs/product.ts', 'test-hooks.ts',
 ];
 
 /**
@@ -406,8 +406,8 @@ export function scheduleSource() {
  */
 export const RECIPES_PART_ORDER = [
   'state.ts', 'types.ts', 'access.ts', 'errors.ts', 'data.ts', 'views/list.ts', 'index.ts', 'actions.ts',
-  'views/source-filter.ts', 'views/master-detail.ts', 'views/detail.ts', 'views/pantry-match.ts', 'pantry-choices.ts',
-  'dialogs/pantry-match.ts', 'dialogs/recipe-form.ts', 'dialogs/plan.ts', 'transfer.ts', 'take.ts',
+  'views/source-filter.ts', 'views/cookable-filter.ts', 'views/master-detail.ts', 'views/detail.ts', 'views/pantry-match.ts', 'pantry-choices.ts',
+  'stock-refresh.ts', 'dialogs/pantry-match.ts', 'dialogs/recipe-form.ts', 'dialogs/plan.ts', 'transfer.ts', 'take.ts',
   'recipe-actions.ts', 'views/select.ts', 'test-hooks.ts',
 ];
 
@@ -552,7 +552,7 @@ export function joinRouterParts(parts) {
 
 /**
  * The sheets of the settings as one text: the frame (settings-shell.css, `@layer pages`) and
- * what stands in a section (settings.css, `@layer legacy`, which imports the first). One sheet
+ * what stands in a section (settings.css, also `pages`, which imports the first). One sheet
  * until phase 4 R1; a suite that asks for a rule of the settings, or that none is there, asks
  * both, so that a rule that moves between them is not lost from its view.
  * @returns {string}

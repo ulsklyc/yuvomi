@@ -16,10 +16,11 @@
  *
  * GESCHUETZT ist ein Schliessen, das den vor der Anfrage gemerkten Kontext
  * mitgibt (`closeModal({ force: true, context })`, die Regel steht in
- * components/modal.js), und jeder Aufruf, vor dem seit der Antwort ein
- * `isModalContextCurrent(...)` steht (fuer das Oeffnen der einzige Schutz:
- * es nimmt keinen Kontext; den Kontext dafuer haelt `captureOpenContext()`
- * fest, damit von zwei schnell gewaehlten Dialogen der zuletzt gewaehlte gilt).
+ * components/modal.js), und jeder Aufruf, vor dem seit der Antwort der
+ * Oeffnungswunsch gefragt wird: `const wish = beginModalOpen()` vor der Anfrage,
+ * `if (wish.aborted) return;` danach (fuer das Oeffnen der einzige Schutz: es
+ * nimmt keinen Kontext). Sein Signal faellt mit jedem Dialog, der inzwischen
+ * aufgeht, und von zwei schnell gewaehlten Dialogen gilt der zuletzt gewaehlte.
  *
  * SPAET ist ein Aufruf in zwei Formen:
  * - hinter einem `await` derselben Funktion (ohne die in verschachtelten
@@ -47,11 +48,8 @@
  * schliesst oder oeffnet (recipes.js `reportError`, `openEventModal`), faellt
  * nicht auf, wenn ER nach einem `await` gerufen wird - das bleibt beim
  * Review. Ein Page-Owner-Check (`stillShown(owner)`, `signal.aborted`) zaehlt
- * nicht als Schutz: er sieht die Seite, nicht den Dialog. Der Oeffnungswunsch
- * des Dialog-Handles zaehlt (`const wish = beginModalOpen()`, dann nach der
- * Antwort `if (wish.aborted) return;`): sein Signal faellt mit jedem Dialog,
- * der inzwischen aufgeht (components/modal.js, Phase 3 E4). Gezaehlt wird,
- * nicht verboten: der Bestand ist eine Liste, die nur sinken darf.
+ * nicht als Schutz: er sieht die Seite, nicht den Dialog. Gezaehlt wird, nicht
+ * verboten: der Bestand ist eine Liste, die nur sinken darf.
  */
 import { withoutCommentsKeepingLines } from './source-text.js';
 
@@ -264,8 +262,8 @@ export function lateModalCalls(src) {
       }
       const args = s.slice(at + m[0].length, end - 1);
       const withContext = kind === 'close' && /\bcontext\b/.test(args);
-      const checked = (from) => /\bisModalContextCurrent\s*\(/.test(s.slice(from, at))
-        || (wishes.length > 0 && new RegExp(`(?<![\\w$.])(?:${wishes.join('|')})\\.aborted\\b`).test(s.slice(from, at)));
+      const checked = (from) => wishes.length > 0
+        && new RegExp(`(?<![\\w$.])(?:${wishes.join('|')})\\.aborted\\b`).test(s.slice(from, at));
 
       // `() => closeModal()`: ein eigener Koerper ohne await - spaet nur als
       // Rueckruf eines Versprechens.

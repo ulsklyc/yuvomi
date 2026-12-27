@@ -1,4 +1,5 @@
 import { createOfflineSession } from '/utils/offline-session.ts';
+import { assetUrl } from '/utils/asset-url.ts';
 import { auth } from '/api.js';
 import { routerState } from './state.ts';
 import { accountDocument } from './account-document.ts';
@@ -42,10 +43,11 @@ export const offlineSession = createOfflineSession({
 });
 
 export function loadReminderStyles() {
-  if (document.querySelector('link[href="/styles/reminders.css"]')) return;
+  const href = assetUrl('/styles/reminders.css');
+  if (document.querySelector(`link[href="${href}"]`)) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = '/styles/reminders.css';
+  link.href = href;
   document.head.appendChild(link);
 }
 

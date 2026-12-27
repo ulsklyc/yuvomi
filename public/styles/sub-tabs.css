@@ -3,7 +3,7 @@
  * Height: --sub-tabs-height (default from tokens.css); override per context.
  */
 
-@layer legacy {
+@layer components {
 
 .sub-tabs-bar {
   display: flex;
@@ -38,25 +38,22 @@
   display: none;
 }
 
-/* TRÄGERREGEL: eine Sub-Tab-Leiste IM Modulkopf ist keine eigene Rail mehr,
- * sondern dessen Bar-Zeile.
+/* TRÄGERREGEL: eine Sub-Tab-Leiste IM Modulkopf ist keine eigene Rail, sondern
+ * dessen Bar-Zeile.
  *
- * Derselbe Satz wie beim Well (Session 5): der Träger entscheidet, nicht das
- * Bauteil. Sticky-Position, Seitengrund, Trennlinie, Höhe und die Fluchtlinie
- * gehören dem Kopf; trüge die Leiste sie ein zweites Mal, stünden zwei
- * Trennlinien untereinander, das Padding läge doppelt und die Leiste klebte
- * gegen den Kopf, in dem sie liegt.
+ * Derselbe Satz wie beim Well: der Träger entscheidet, nicht das Bauteil.
+ * Sticky-Position, Seitengrund, Trennlinie, Höhe und die Fluchtlinie gehören
+ * dem Kopf; trüge die Leiste sie ein zweites Mal, stünden zwei Trennlinien
+ * untereinander, das Padding läge doppelt und die Leiste klebte gegen den Kopf,
+ * in dem sie liegt.
  *
- * Was BLEIBT, ist die Bauart der Leiste: `overflow-x: auto` samt
- * Scroll-Affordanz. Genau darauf setzt die Shell-Regel „Tab-Leiste im
- * Modulkopf" (layout.css) auf, die jeder `[role="tablist"]` im Kopf eine eigene
- * Zeile gibt.
+ * Zur Bauart der Leiste gehört `overflow-x: auto` samt Scroll-Affordanz. Genau
+ * darauf setzt die Shell-Regel „Tab-Leiste im Modulkopf" (layout.css) auf, die
+ * jeder `[role="tablist"]` im Kopf eine eigene Zeile gibt.
  *
- * Nutzer: der Schichtplan (schedule.js, seit 2026-08-27; seit R19 als
- * Titelzeile `page-toolbar--tabs-title`). Die Gesundheit hat ihre Leiste in R10
- * (2026-09-27) gegen die Übersicht als Navigation getauscht; hier stand danach
- * „keiner", obwohl der Schichtplan blieb. Die Küchen-Leiste bleibt eine eigene Rail - sie
- * wechselt das MODUL und steht deshalb über dem Kopf, nicht in ihm. */
+ * Nutzer: der Schichtplan (Titelzeile `page-toolbar--tabs-title`). Die
+ * Küchen-Leiste ist eine eigene Rail - sie wechselt das MODUL und steht deshalb
+ * über dem Kopf, nicht in ihm. */
 .page-toolbar > .sub-tabs-bar {
   /* relative statt static: klebt nicht (das tut der Kopf), bleibt aber der
    * Bezugsrahmen der Auswahl-Kapsel - static machte den Kopf zum offsetParent,
@@ -142,33 +139,23 @@
   transition-duration: var(--duration-2xs);
 }
 
-/* Aktiv = getönte Kapsel im Modulton, NICHT die Surface-Pille des Segments
- * (seit R24 E3, Begründung unten; die Pille behalten .segmented__item.is-active
- * in panel.css und .group-toggle__btn--active in tasks.css, Rezept tokens.css
- * Abschnitt 6c).
- *
- * Hier stand bis 2026-08-12 die GEFÜLLTE Fassung samt ihrer Begründung
- * („Modul-Akzent als TEXT erreicht auf Hell nur ~3.5:1"). Die Messung ist mit
- * den Familientönen (v2.1.0) abgelaufen: der rohe Ton hält 5.04:1 hell /
- * 4.82:1 dunkel, die --tint-ink-Mischung 7.37:1 / 6.61:1 über alle neun
- * Familien. Die vier Schwester-Fundstellen haben den Wechsel damals im
- * Kommentar nachgezogen, diese nicht.
+/* Aktiv = getönte Kapsel im Modulton, NICHT die Surface-Pille des Segments (R24
+ * E3; die Pille tragen .segmented__item.is-active in panel.css und
+ * .group-toggle__btn--active in tasks.css, Rezept tokens.css Abschnitt 6c). Die
+ * Schrift trägt die --tint-ink-Mischung.
  *
  * Diese Leiste liest `--active-module-accent` statt `--module-accent`: sie
- * sitzt in der Shell, nicht auf dem Page-Root, und kennt den Modulton nur
- * über das, was der Router aufs Dokument setzt.
+ * sitzt in der Shell, nicht auf dem Page-Root, und kennt den Modulton nur über
+ * das, was der Router aufs Dokument setzt.
  *
- * EIN REITER IST KEIN SEGMENT (R24, E3, Ulas 2026-10-28). Die Fläche des
- * aktiven Reiters war die Surface-Pille des Segments: hell eine weiße Kapsel
- * mit grauem 1px-Ring auf dem Seitengrund - sie las sich als Umrandungs-Knopf
- * -, dunkel eine graue Platte. Ein Reiter steht aber auf keiner Bahn (kein
- * Well), der Ring hatte keinen Träger, dessen Kante er zeichnen müsste. Jetzt
- * ist er in beiden Themes EINE getönte Kapsel im Modulton (`--tint-state`,
- * Zustand auf ungetönter Fläche), ohne Ring und Schatten; die Tinte bleibt.
- * Das Segment (Ansichtswahl) behält den Daumen mit Kante - so bleiben Reiter
- * (welcher Bereich) und Segment (welche Ansicht) unterscheidbar. Die Grenze
- * des Zustands trägt hier nicht die Fläche allein: Tinte im Modulton und
- * Semibold sagen ihn mit (WCAG 1.4.1). */
+ * EIN REITER IST KEIN SEGMENT (R24, E3, Ulas 2026-10-28). Ein Reiter steht auf
+ * keiner Bahn (kein Well), ein Ring hätte also keinen Träger, dessen Kante er
+ * zeichnet, und eine weiße Kapsel mit Ring liest sich als Umrandungs-Knopf. Er
+ * ist in beiden Themes EINE getönte Kapsel im Modulton (`--tint-state`, Zustand
+ * auf ungetönter Fläche), ohne Ring und Schatten. Das Segment (Ansichtswahl)
+ * trägt den Daumen mit Kante - so sind Reiter (welcher Bereich) und Segment
+ * (welche Ansicht) unterscheidbar. Die Grenze des Zustands trägt hier nicht die
+ * Fläche allein: Tinte im Modulton und Semibold sagen ihn mit (WCAG 1.4.1). */
 .sub-tab--active {
   background-color: color-mix(in srgb, var(--active-module-accent, var(--color-accent)) var(--tint-state), transparent);
   box-shadow: none;
@@ -364,4 +351,4 @@
     outline-offset: var(--focus-ring-offset);
   }
 }
-} /* @layer legacy */
+} /* @layer components */

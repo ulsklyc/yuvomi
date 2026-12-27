@@ -15,7 +15,7 @@ import { moduleSectionOf } from './branding.ts';
 import { endModuleFeedback } from '/utils/toast-show.ts';
 import { accountDocument } from './account-document.ts';
 import { PAGE_LEFT, navigationIdle, settleClosingOverlays } from './scroll-ports.ts';
-import { bindModalsToPage } from '/components/modal.js';
+import { bindModalsToPage } from '/components/modal/lifecycle.ts';
 import { swapPage } from '/utils/view-transition.ts';
 import { rememberVisitedPlace } from './search-results.ts';
 import { navCatalog, disableFailedThirdPartyModule } from './nav-items.ts';
@@ -140,8 +140,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
     // Beim Kaltstart gibt es nichts zu ueberblenden.
     const shouldAnimate = Boolean(previousPath);
 
-    // Performance: backdrop-filter während Übergang deaktivieren (Android-Optimierung).
-    // glass.css setzt alle backdrop-filter im app-content auf none solange diese Klasse aktiv ist.
+    // Marke "Wechsel laeuft" auf <html>; sie faellt mit dem Ende der Transition.
     if (shouldAnimate) document.documentElement.classList.add('navigating');
 
     let pageWrapper: HTMLElement | null = null;

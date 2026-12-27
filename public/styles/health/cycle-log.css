@@ -149,12 +149,11 @@
 }
 .cycle-legend__flow-dot[data-flow="heavy"] { width: 8.5px; height: 8.5px; }
 
-/* v2 Nutzer-Feedback: die Symptom-Muster-Chips (Phase 4e) sitzen jetzt direkt
- * unter der Kalender-Legende statt ganz unten im Trends-Bereich - dort war die
- * einzige sichtbare Wirkung (die Kalender-Marker) weit entfernt und ein Tap
- * wirkte wie ein No-op. Kein eigenes Kachel-Gehaeuse (kein .health-chart-
- * section) mehr - es reiht sich flach in den Kalenderabschnitt ein, genau wie
- * die Legende selbst. */
+/* Die Symptom-Muster-Chips (Phase 4e) sitzen direkt unter der Kalender-Legende:
+ * ihre einzige sichtbare Wirkung sind die Kalender-Marker, und weiter weg
+ * wirkte ein Tap wie ein No-op. Kein eigenes Kachel-Gehaeuse (kein
+ * .health-chart-section) - die Reihe steht flach im Kalenderabschnitt, genau
+ * wie die Legende selbst. */
 .cycle-likelihood { margin-top: var(--space-4); }
 .cycle-likelihood__caption {
   margin: 0 0 var(--space-2);

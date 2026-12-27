@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Zutaten-Zeile (geteilt: Mahlzeiten- + Rezept-Modal)
  * Global statt modul-scoped, weil Modals im geteilten Overlay rendern und der

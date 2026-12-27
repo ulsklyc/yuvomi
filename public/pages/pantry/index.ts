@@ -93,7 +93,7 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
   // Kein --narrow (Re-Critique 2026-09-27, D3): der Kuechenkopf gehoert der
   // Kuechen-Leiste und endet an ihrer Kante wie in den drei Geschwister-Tabs -
   // sonst sprang die angedockte Primaeraktion beim Tabwechsel zwischen
-  // Lesemass (x 865) und Leistenkante (x 1288). Test: test-meals.js (D3).
+  // Lesemass (x 865) und Leistenkante (x 1288). Test: test-kitchen-cascade.js (D3).
   //
   // DIE CHIPREIHE STEHT IM SCROLLPORT (Kopfregel mobil, Regel 3): als erstes
   // Kind von #pantry-list scrollt sie mit der Liste weg, statt dauerhaft 60px

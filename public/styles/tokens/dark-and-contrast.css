@@ -1,5 +1,5 @@
 /* Part of tokens.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer tokens {
 /* ================================================================
  * Dark Mode — private Tokens überschreiben, öffentliche API bleibt stabil.
  *
@@ -80,15 +80,11 @@
 
     /* Kanten: im Dark eigenständig gesetzt statt aus der Neutral-Rampe
      * abgeleitet — die Rampe liegt zu dicht an --color-surface, eine
-     * Kartenkante in der Farbe ihrer eigenen Fläche wäre unsichtbar
-     * (Critique 2026-07-29). Mit der Flaechen-Kur eine knappe Stufe
-     * mitgerueckt, damit die Sichtbarkeit auf der helleren Surface haelt
-     * (subtle 1.28:1, border 1.47:1 gegen #2B2825 - vorher 1.23 / 1.51).
-     * Die Standardkante bleibt dabei unter #48423C: eine Bestandsstelle
-     * fuellt mit --color-border eine Flaeche UNTER Sekundaertext
-     * (.md-toolbar__sep:hover; der zweite Fall, der Avatar von „Niemand",
-     * ist 2026-09-24 entfallen), und der Guard verlangt dort zu Recht 4.5 -
-     * #47423B traegt 4.52. */
+     * Kartenkante in der Farbe ihrer eigenen Fläche wäre unsichtbar (Critique
+     * 2026-07-29). Gegen #2B2825: subtle 1.28:1, border 1.47:1. Die
+     * Standardkante bleibt unter #48423C: eine Stelle fuellt mit --color-border
+     * eine Flaeche UNTER Sekundaertext (.md-toolbar__sep:hover), und der Guard
+     * verlangt dort zu Recht 4.5 - #47423B traegt 4.52. */
     --color-border-subtle: #3E3933;  /* Trenner, ruhige Kartenkante */
     --color-border:        #47423B;  /* Standardkante (Karten, Gruppen); Feldkanten: --color-border-control */
     --color-border-strong: #6F6A61;  /* Hover, betonte Rahmen (~2.7:1) */
@@ -626,14 +622,8 @@
     --blur-md:  blur(0px);
     --blur-lg:  blur(0px);
 
-    /* Hier stand `--module-notes: #A16207` mit der Notiz "voll AA-tauglich
-     * (6.3:1)". Nachgemessen traegt der Wert 6,3 auf keiner Flaeche der App und
-     * ist ueberall SCHLECHTER als der Normalwert, den er anheben sollte:
-     *   auf #FFFFFF  4,92 statt 5,11      auf #F2F2F7  4,41 statt 4,58
-     *   auf #1C1C1E  3,46 statt 11,80  (Dark: das oeffentliche Token
-     *                                   ueberschrieb den hellen Dark-Wert)
-     * Ein Hochkontrast-Block, der den Kontrast senkt, ist schlimmer als keiner.
-     * Ohne Eintrag gilt der regulaere Modul-Tint, und der haelt seine Zusage. */
+    /* Kein Eintrag fuer --module-notes: der regulaere Modul-Tint haelt den
+     * Kontrast, und ein Hochkontrast-Block darf ihn nie senken. */
 
     --weather-glow-opacity: 0; /* Wetter-Lichthauch aus (5b) */
     --brand-field-opacity: 0;  /* Marken-Lichtfeld aus - gleiche Gattung */

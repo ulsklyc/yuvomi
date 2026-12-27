@@ -1,6 +1,6 @@
 /**
  * Module: behaviour tests of the settings sheets that connect another service (Phase 4, R2)
- * Purpose: what sync-reminders, sync-contacts, documents-storage, documents-dms and
+ * Purpose: what sync-reminders, sync-calendar (its CalDAV accounts), sync-contacts, documents-storage, documents-dms and
  *          documents-live-folders (public/settings/pages/) show and send. Written against the
  *          sheets before their redraw with lit-html, so that the redraw changes no expectation.
  *
@@ -124,11 +124,20 @@ test('reminders: a list is switched on, sent to a module and given to people, ea
   await sheet.choose(`${row(2)} select`, 'tasks');
   await savedToast('settings.reminderMapUpdated');
   assert.equal((await sheet.see(`${row(2)} .caldav-reminder-assignees`)).shown, true);
+  // Entries were left behind in the old module (#3111): the answer says so, and so does the toast.
+  sheet.answer(path, { data: { success: true, released: 2 } });
+  await sheet.choose(`${row(2)} select`, 'shopping');
+  await savedToast('settings.reminderMapReleased');
+  await sheet.choose(`${row(2)} select`, 'tasks');
+  await savedToast('settings.reminderMapReleased');
+  sheet.answer(path, { data: {} });
   await sheet.click(`${row(1)} [data-user-id="2"]`);
   await savedToast('settings.reminderMapUpdated');
   assert.deepEqual(sheet.takeWrites().map(({ body }) => body), [
     { listUrl: SHOP.listUrl, enabled: true, targetModule: 'shopping' },
     { listUrl: TODO.listUrl, enabled: false, targetModule: 'tasks' },
+    { listUrl: SHOP.listUrl, targetModule: 'tasks' },
+    { listUrl: SHOP.listUrl, targetModule: 'shopping' },
     { listUrl: SHOP.listUrl, targetModule: 'tasks' },
     { listUrl: TODO.listUrl, defaultAssigneeUserIds: [2] },
   ]);
@@ -185,6 +194,138 @@ test('reminders: an account that does not answer says so on its own card; withou
   await sheet.click('#reminders-accounts button');
   await sheet.says('#reminders-accounts', await sheet.t('settings.caldavEmptyState'));
 });
+
+// ------------------------------------------------------------------------- overlapping reloads
+
+/*
+ * Two ways lead to a reload of the CalDAV accounts while another one still waits
+ * (#3625). `older` and `newer` are the two presses; each case decides which of
+ * the two reads is answered first.
+ */
+const ACCOUNTS_PATH = '/api/v1/calendar/caldav/accounts';
+const HOME = { ...ACCOUNT, id: 3, name: 'Home' };
+const WORK = { ...ACCOUNT, id: 4, name: 'Work' };
+
+/** Time for an answer that must change nothing to change something. */
+const pause = () => sheet.page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 300); }));
+
+/** @param {{ asked: () => number }} held */
+async function waiting(held) {
+  const deadline = Date.now() + 8000;
+  while (!held.asked()) {
+    if (Date.now() > deadline) throw new Error('the request was never sent');
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+  }
+}
+
+const OVERLAPPING = [
+  {
+    what: 'reminders',
+    list: '#reminders-accounts',
+    part: 'reminder-lists',
+    async open() {
+      for (const id of [3, 4]) sheet.answer(`GET /calendar/caldav/accounts/${id}/reminder-lists`, { data: [] });
+      await openReminders([HOME, WORK]);
+    },
+    /** The sync button, and the refresh button of a card. */
+    async presses() {
+      const synced = sheet.components.hold('POST', '/api/v1/calendar/caldav/reminders/sync');
+      const refreshed = sheet.components.hold('GET', `${ACCOUNTS_PATH}/3/reminder-lists`);
+      await sheet.click('#reminders-accounts .caldav-account-actions button');
+      await sheet.click('#reminders-sync-btn');
+      await waiting(synced);
+      await waiting(refreshed);
+      sheet.answer('GET /calendar/caldav/accounts/3/reminder-lists', { data: [] });
+      return [() => synced.answer({ data: {} }), () => refreshed.answer({ data: [] })];
+    },
+  },
+  {
+    what: 'calendars',
+    list: '#caldav-accounts',
+    part: 'calendars',
+    async open() {
+      for (const id of [3, 4]) sheet.answer(`GET /calendar/caldav/accounts/${id}/calendars`, { data: [] });
+      sheet.answer('GET /preferences', { data: PREFERENCES });
+      sheet.answer('GET /calendar/caldav/accounts', { data: [HOME, WORK] });
+      await sheet.open('/settings/modules/calendar-sync?section=sync-calendar', { role: 'admin' });
+    },
+    /** The sync button of each of the two cards. */
+    async presses() {
+      const button = '#caldav-accounts .settings-status-summary button';
+      const first = sheet.components.hold('POST', '/api/v1/calendar/caldav/sync');
+      await sheet.click(button, 0);
+      await waiting(first);
+      const second = sheet.components.hold('POST', '/api/v1/calendar/caldav/sync');
+      await sheet.click(button, 1);
+      await waiting(second);
+      return [() => first.answer({ data: {} }), () => second.answer({ data: {} })];
+    },
+  },
+];
+
+for (const { what, list, part, open, presses } of OVERLAPPING) {
+  const names = () => texts(`${list} .caldav-account-item .settings-status-summary__title`);
+
+  /** Both reloads under way, the read of each one held. */
+  async function overlap() {
+    await open();
+    assert.deepEqual(await names(), ['Home', 'Work']);
+    const [startOlder, startNewer] = await presses();
+    const older = sheet.components.hold('GET', ACCOUNTS_PATH);
+    await startOlder();
+    await waiting(older);
+    const newer = sheet.components.hold('GET', ACCOUNTS_PATH);
+    await startNewer();
+    await waiting(newer);
+    return { older, newer };
+  }
+
+  test(`${what}: two reloads that overlap list each account once, and the later one decides`, async () => {
+    const { older, newer } = await overlap();
+    await older.answer({ data: [HOME, WORK] });
+    await pause();
+    assert.deepEqual(await names(), [], 'the older read drew although a later one is under way');
+    await newer.answer({ data: [{ ...HOME, name: 'Home, renamed' }, WORK] });
+    await sheet.until('the accounts stand', (sel) => document.querySelectorAll(sel).length >= 2, `${list} .caldav-account-item`);
+    await pause();
+    assert.deepEqual(await names(), ['Home, renamed', 'Work']);
+  });
+
+  test(`${what}: an older reload that finishes last or fails changes nothing`, async () => {
+    /** @type {Array<[object, number]>} */
+    const late = [[{ data: [HOME, WORK] }, 200], [refusal(undefined, 500), 500]];
+    for (const [body, status] of late) {
+      const { older, newer } = await overlap();
+      await newer.answer({ data: [{ ...HOME, name: 'Home, renamed' }, WORK] });
+      await sheet.until('the accounts stand', (sel) => document.querySelectorAll(sel).length === 2, `${list} .caldav-account-item`);
+      if (status >= 400) sheet.answer('GET /calendar/caldav/accounts', body, status);
+      await older.answer(body, status);
+      await pause();
+      assert.deepEqual(await names(), ['Home, renamed', 'Work']);
+      assert.equal(await sheet.see(`${list} .settings-retry-state`), null);
+      assert.equal((await texts(`${list} > *`)).length, 2, 'something else stands next to the two cards');
+    }
+  });
+
+  test(`${what}: an older reload that was already reading an account adds no card for it`, async () => {
+    /** @type {Array<[object, number]>} */
+    const late = [[{ data: [] }, 200], [remote('ECONNREFUSED'), 502]];
+    for (const [body, status] of late) {
+      await open();
+      const [startOlder, startNewer] = await presses();
+      const ofHome = sheet.components.hold('GET', `${ACCOUNTS_PATH}/3/${part}`);
+      await startOlder();
+      await waiting(ofHome);
+      sheet.answer(`GET /calendar/caldav/accounts/3/${part}`, { data: [] });
+      await startNewer();
+      await sheet.until('the accounts stand', (sel) => document.querySelectorAll(sel).length === 2, `${list} .caldav-account-item`);
+      if (status >= 400) sheet.answer(`GET /calendar/caldav/accounts/3/${part}`, body, status);
+      await ofHome.answer(body, status);
+      await pause();
+      assert.deepEqual(await names(), ['Home', 'Work']);
+    }
+  });
+}
 
 // ------------------------------------------------------------------------- contacts
 
@@ -298,6 +439,7 @@ test('contacts: an account is added and changed in a dialog; a change keeps the 
   await sheet.until('the dialog opens', () => document.querySelector('dialog[open] #cardav-account-form'));
   assert.equal(await sheet.see('#cardav-password-keep'), null);
   assert.deepEqual((await sheet.see('#cardav-password')).attrs.autocomplete, 'new-password');
+  await sheet.says('#cardav-account-form > .settings-form-note', await sheet.t('settings.cardavCredentialsTrustHint'));
   await sheet.submit('#cardav-account-form');
   assert.ok(await sheet.fieldError('#cardav-name'));
   assert.ok(await sheet.fieldError('#cardav-password'), 'a new account needs one');
