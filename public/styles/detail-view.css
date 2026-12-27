@@ -543,7 +543,7 @@
  * wäre die einzige echte Alternative, und er lässt den Moduswechsel wie einen
  * Seitenwechsel aussehen statt wie zwei Seiten derselben Karte.
  *
- * Wer diesen Übergang trotzdem entfernen will, entfernt auch die Regel unten im
+ * Wer diesen Übergang trotzdem streichen will, streicht auch die Regel unten im
  * prefers-reduced-motion-Block und `withHeightTransition` in detail-view/form-switch.ts -
  * die Funktion misst sonst zweimal die Panelhöhe für nichts. */
 .modal-panel--resizing {

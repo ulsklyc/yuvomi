@@ -118,7 +118,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
-- **Monthly "nth weekday" suggestions match the server for synced series without a time zone** (#3920). When a UTC series falls on another calendar day in the browser's time zone, the form now counts the weekday on the server's clock, including while editing the start.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
@@ -184,6 +183,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asks you to check the stock.
 - **Passing through a date field without changing it no longer counts as a change** (#3453). Leaving
   the field, or going from it into its calendar, was reported as a new date although it was the same.
+- **Monthly "nth weekday" suggestions match the server for synced series without a time zone** (#3920). When a UTC series falls on another calendar day in the browser's time zone, the form now counts the weekday on the server's clock, including while editing the start.
 - **A date picked in the calendar of a settings form is no longer lost without a question** (#3454).
   If you chose your birth date in the profile with the calendar only and left the page before saving,
   the date was gone. Yuvomi now asks first, as it does for a typed date.
