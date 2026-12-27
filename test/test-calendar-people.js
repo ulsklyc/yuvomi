@@ -91,6 +91,14 @@ test('several assignees: the event stands in each of their columns, unassigned i
   assert.match(cell(html, '2026-12-22', 1), /class="cal-people__time">[^<]*17:00/);
 });
 
+test('every copy of a shared event is told apart, so focus finds the one it came from (#3875)', () => {
+  const html = draw({ events: [ev(1, 'Trip', '2026-12-22', '2026-12-23', [ANNA, BEN])] });
+  const copies = [...html.matchAll(/<div class="cal-people__event" data-id="1"([^>]*?) style=/g)].map((m) => m[1].trim());
+  assert.equal(copies.length, 4);
+  assert.equal(new Set(copies).size, 4);
+  assert.equal(copies[0], 'data-column-id="1" data-on-date="2026-12-22"');
+});
+
 test('the person filter picks the columns; a shared event does not bring a hidden one back', () => {
   const events = [ev(1, 'Swim', '2026-12-22', '2026-12-22', [ANNA, BEN]), ev(2, 'Bins', '2026-12-22', '2026-12-22')];
   const onlyBen = draw({ events, people: new Set([2]) });

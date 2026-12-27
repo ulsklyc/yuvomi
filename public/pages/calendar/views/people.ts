@@ -74,7 +74,8 @@ function columnsFor(days: DayGroup[]): Column[] {
   return showsPerson(UNASSIGNED) || !members.length ? [family, ...members] : members;
 }
 
-function eventLine(ev: CalendarEvent, date: string): Line {
+// A shared event is drawn once per person: column and day name the copy, so focus can return to it (#3875).
+function eventLine(ev: CalendarEvent, date: string, column: number | string | null = null): Line {
   const kind = agendaSegmentKind(ev, date);
   // The last day of a timed span says "until", every other timed day its start.
   let time = '';
@@ -84,7 +85,7 @@ function eventLine(ev: CalendarEvent, date: string): Line {
   return {
     ...(untimed ? { start: -1, end: -1 } : timeRangeForEvent(ev, date)),
     html: () => `
-      <div class="cal-people__event" data-id="${ev.id}" style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, untimed ? t('calendar.allDay') : eventTimeText(ev, date), date)}${occurrenceAttr(ev)} title="${esc([time, ev.title].filter(Boolean).join(' '))}">
+      <div class="cal-people__event" data-id="${ev.id}"${column === null ? '' : ` data-column-id="${column}" data-on-date="${date}"`} style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, untimed ? t('calendar.allDay') : eventTimeText(ev, date), date)}${occurrenceAttr(ev)} title="${esc([time, ev.title].filter(Boolean).join(' '))}">
         ${eventGlyphsHtml(ev)}<span class="cal-people__text">${time ? `<span class="cal-people__time">${esc(time)}</span> ` : ''}<span class="cal-people__title">${esc(ev.title)}</span></span>
       </div>`,
   };
@@ -101,7 +102,7 @@ function linesFor(column: Column, { date, events, tasks, schedule }: DayGroup): 
       html: () => renderScheduleChip(entry, 'allday-holiday', { clickable: true }),
     })),
     // Birthdays go across the row, see acrossHtml().
-    ...events.filter((ev) => !ev.birthday_name && mine(ev)).map((ev) => eventLine(ev, date)),
+    ...events.filter((ev) => !ev.birthday_name && mine(ev)).map((ev) => eventLine(ev, date, column.id)),
     ...tasks.filter(mine).map((task) => {
       const at = task.due_time ? timeToMinutes(task.due_time) : -1;
       return { start: at, end: at, html: () => renderTaskChip(task) };
