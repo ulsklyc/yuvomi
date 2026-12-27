@@ -41,11 +41,14 @@ function rowMarkup({ icon, label, value, node, multiline = false, action = null 
   // `--text`: der Wert ist reiner Text (kein Knoten mit Chips, Liste, Bild) -
   // nur solche Zeilen duerfen in der Info-Listen-Form nebeneinander stehen.
   const cls = ['detail-row', multiline && 'detail-row--multiline', !element && 'detail-row--text'].filter(Boolean).join(' ');
+  const actions = [action ?? []].flat().filter((entry) => typeof entry?.onClick === 'function');
+  const actionPart = actions.length > 1
+    ? html`<div class="detail-row__actions">${actions.map(rowAction)}</div>`
+    : actions.length === 1 ? rowAction(actions[0]) : nothing;
   return html`<div class="${cls}">${
     icon ? html`<i class="detail-row__icon" data-lucide="${icon}" aria-hidden="true"></i>` : nothing}<div class="detail-row__text">${
     label ? html`<span class="detail-row__label">${label}</span>` : nothing}${
-    element ?? html`<span class="detail-row__value">${value}</span>`}</div>${
-    [action ?? []].flat().filter((entry) => typeof entry.onClick === 'function').map(rowAction)}</div>`;
+    element ?? html`<span class="detail-row__value">${value}</span>`}</div>${actionPart}</div>`;
 }
 
 /**

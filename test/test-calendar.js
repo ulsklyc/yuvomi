@@ -7029,11 +7029,16 @@ test('R19 Popover und Tageskopf: Spanne bricht nicht, Ort nicht im Wort, ein Kop
   const rules = [...eachRule(detailCss)].filter((r) => !r.at.length);
   const pop = rules.find((r) => r.selector.trim() === '.detail-popover');
   assert(/font-variant-numeric:\s*tabular-nums/.test(pop?.body ?? ''), 'das Popover am <body> hat gleich breite Ziffern');
-  const wrap = rules.find((r) => r.selector.trim() === '.detail-row:has(> .detail-row__action)');
+  const bySelector = (/** @type {string} */ target) => rules.find((r) => r.selector.split(',').some((s) => s.trim() === target));
+  const wrap = bySelector('.detail-row:has(> .detail-row__action)');
   assert(/flex-wrap:\s*wrap/.test(wrap?.body ?? ''), 'die Aktion einer Zeile rueckt bei Platzmangel darunter');
-  const text = rules.find((r) => r.selector.trim() === '.detail-row:has(> .detail-row__action) > .detail-row__text');
+  const wrapGroup = bySelector('.detail-row:has(> .detail-row__actions)');
+  assert(/flex-wrap:\s*wrap/.test(wrapGroup?.body ?? ''), 'auch eine Aktionsgruppe rueckt bei Platzmangel darunter');
+  const text = bySelector('.detail-row:has(> .detail-row__action) > .detail-row__text');
   // R23: 8rem statt 10rem - mit 10rem passte die Aktion am Telefon nie daneben.
   assert(/flex:\s*1 1 8rem/.test(text?.body ?? ''), 'der Wert beansprucht seine Mindestbreite');
+  const textGroup = bySelector('.detail-row:has(> .detail-row__actions) > .detail-row__text');
+  assert(/flex:\s*1 1 8rem/.test(textGroup?.body ?? ''), 'auch neben einer Aktionsgruppe beansprucht der Wert seine Mindestbreite');
 });
 
 // R20 (E1-Befund, Kalender 1920 CLS 0,136): die Spalte der Seitenleiste steht
@@ -7609,8 +7614,10 @@ test('R23: steht die Seitenleiste, traegt das Filterblatt nur Ebenen und Anzeige
 // oeffnen" auf dem Telefon nie neben dem Ort.
 test('R23: die Folgeaktion einer Detailzeile passt am Telefon neben ihren Wert', () => {
   const css = readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.trim() === '.detail-row:has(> .detail-row__action) > .detail-row__text');
+  const rule = [...eachRule(css)].find((r) => r.selector.split(',').some((s) => s.trim() === '.detail-row:has(> .detail-row__action) > .detail-row__text'));
   assert(/flex:\s*1 1 8rem/.test(rule?.body ?? ''), `Basis 8rem, nicht 10rem (${rule?.body})`);
+  const groupRule = [...eachRule(css)].find((r) => r.selector.split(',').some((s) => s.trim() === '.detail-row:has(> .detail-row__actions) > .detail-row__text'));
+  assert(/flex:\s*1 1 8rem/.test(groupRule?.body ?? ''), `Basis 8rem auch mit Aktionsgruppe (${groupRule?.body})`);
 });
 
 // R23 S11 (optimize): der Wechsel in die Agenda hielt das alte Bild 205 ms
