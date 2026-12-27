@@ -598,14 +598,6 @@ test('Glocke: in Agenda und Tagesansicht vor dem Titel, nicht in Monat, Woche un
   for (const view of ['Monat', 'Woche', 'Ganztag']) {
     assert(!glyphsBeforeTitle(views[view], 'Zahnarzt').bell, `${view}: die Glocke gehoert nicht ins Raster`);
   }
-  // Der Ganztags-Balken ist EIN Baustein fuer Woche und Tag; die Tagesansicht
-  // bittet um die Glocke, die Woche nicht.
-  const dayAllDay = calendarHelpers.renderAllDayEvent(glyphEvent({ has_reminder: true }), '2026-09-24', { reminder: true });
-  assert(glyphsBeforeTitle(dayAllDay, 'Zahnarzt').bell, 'Ganztag in der Tagesansicht: die Glocke fehlt');
-  const src = calendarSource();
-  assert(/allday\.map\(\(ev\) => renderAllDayEvent\(ev, state\.cursor!?, \{ reminder: true \}\)\)/.test(src),
-    'die Tagesansicht muss ihre Ganztags-Balken mit Glocke zeichnen');
-  assert(!/renderAllDayEvent\(ev, d, \{ reminder/.test(src), 'die Woche zeichnet ihre Ganztags-Balken ohne Glocke');
 });
 
 test('Glocke: ohne has_reminder in keiner Ansicht', () => {
@@ -2908,6 +2900,28 @@ test('renderDayView: zwei ueberlappende Schichten am selben Tag bekommen untersc
       `renderDayView() muss das berechnete Layout an renderScheduleTimeBlock() weiterreichen, sonst liegen `
       + `beide Bloecke deckungsgleich uebereinander (#1043): ${lefts}`);
   });
+});
+
+// Der Ganztags-Balken ist EIN Baustein fuer Woche und Tag; nur die
+// Tagesansicht bittet um die Glocke. Gemessen an beiden echten Aufrufern.
+test('Glocke: am Ganztags-Balken in der Tagesansicht, nicht in der Wochenansicht (#3131)', () => {
+  const ganztags = {
+    id: 5102, title: 'Zahnarzt', all_day: 1, assigned_users: [], has_reminder: true,
+    start_datetime: '2026-09-07', end_datetime: '2026-09-07',
+  };
+  for (const { view, render, bell } of [
+    { view: 'Tag', render: calendarHelpers.renderDayView, bell: true },
+    { view: 'Woche', render: calendarHelpers.renderWeekView, bell: false },
+  ]) {
+    withOverlappingScheduleState({ scheduleEntries: [], events: [ganztags] }, () => {
+      const container = fakeContainer();
+      render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+      // Ohne die Seitenspalte: deren Agenda-Zeilen haben ihre eigene Regel.
+      const grid = container.html.split('<aside class="day-rail"')[0];
+      assert(glyphsBeforeTitle(grid, 'Zahnarzt').bell === bell,
+        `${view}: ${bell ? 'die Glocke fehlt am Ganztags-Balken' : 'der Ganztags-Balken darf keine Glocke tragen'}`);
+    });
+  }
 });
 
 // --------------------------------------------------------
