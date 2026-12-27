@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Termin-Dialog: EIN Takt fuer alle Felder (Critique 2026-09-24, P2).
  *
@@ -294,9 +294,13 @@
    feststeht - im offenen Dialog kann sie sich noch aendern. */
 .color-swatch--inherit {
   background: var(--color-surface-2);
-  border-color: var(--color-border);
   display: grid;
   place-items: center;
+}
+
+/* The ring of the chosen swatch is the shared one (`.color-swatch--active`, layout/modal.css). */
+.color-swatch--inherit:not(.color-swatch--active) {
+  border-color: var(--color-border);
 }
 
 .color-swatch--inherit::after {

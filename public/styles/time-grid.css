@@ -12,7 +12,7 @@
  * ueberschreibt hier, weil es spaeter in der Kaskade steht.
  * -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 /* WOCHENTAG UND ZIFFER STEHEN NEBENEINANDER, auf jeder Breite (Critique
  * 2026-09-24). Gestapelt baute der Kopf mobil 71px - bei 3-Tage-Spalten von
@@ -77,6 +77,15 @@
   padding-top: var(--space-1);
 }
 
+/* In der 44px-Spalte (mobil) 4px statt 8px zum Raster: „08:00" braucht 34px, und
+ * mit 8px klebte die Ziffer 2px an der Bildschirmkante. Fuer Kalender und
+ * Schichtplan; die Ganztags-Beschriftung des Kalenders geht mit (all-day.css). */
+@media (max-width: 639px) {
+  .week-view__time-slot {
+    padding-inline-end: var(--space-1);
+  }
+}
+
 .week-view__time-label {
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
@@ -120,4 +129,4 @@
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset-inset);
 }
-} /* @layer legacy */
+} /* @layer components */

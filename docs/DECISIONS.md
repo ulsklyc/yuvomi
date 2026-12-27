@@ -1507,3 +1507,40 @@ Discussions #1481 and #2039 asked for a month that runs from payday to payday (#
 
 Households that need closed months frozen as they were after moving the day, or a start day per
 member or per account.
+
+---
+
+## 24. A tile on the overview has one of four sizes
+
+**The size of a tile is picked from a fixed set - Small, Wide, Tall and Square - and there is no
+corner to drag it to any size. The size is the upper limit; the height below it comes from the
+tile's data (entry 16).**
+
+The question came up twice, from two directions:
+
+- **[PR #456](https://github.com/ulsklyc/yuvomi/pull/456), closed on 15 August 2026.** It added more sizes to the picker. The picker had gone the
+  opposite way in the meantime: many size choices times many widgets turn Customize into a series of
+  small decisions, for something a family is meant to set once.
+- **[D#966](https://github.com/ulsklyc/yuvomi/discussions/966), closed on 26 December 2026.** It asked for a corner to drag, so that the tasks
+  tile ends level with the bottom row. Entry 16 had changed the ground since: a tile is as tall as
+  what it shows, tiles pack below one another, and a neighbour closes a gap that would still open
+  up. A height dragged by hand would work against that. An earlier answer in the thread leaned
+  towards more shapes in the picker; the closing one settled on the fixed set.
+
+PR #456 argued that self-hosting is about control, so the ceiling should sit higher than in a hosted
+product, and D#966 weighed that argument again. What stays free is which tiles are shown, their order
+(dragged by the grip in Customize) and the size of each from the set.
+
+### Where the rule lives
+
+- `WIDGET_SIZE_PRESETS` in `public/utils/dashboard-widgets.ts` holds the four sizes, and Customize
+  offers exactly these. `nearestPreset()` maps every other stored size onto one of them.
+- The server still accepts sixteen sizes, `1x1` to `4x4` (`VALID_WIDGET_SIZES` in
+  `server/settings/values.ts`), so that a layout stored by an older version stays valid. That list
+  is not an offer.
+- `npm run test:dashboard-clarity` holds the four values and their names.
+
+### What would reopen it
+
+An arrangement on a current version that the four sizes cannot reach, shown with a screenshot and
+the sizes picked. The wish for more control alone has been weighed in both threads.

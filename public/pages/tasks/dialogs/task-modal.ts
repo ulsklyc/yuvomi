@@ -2,9 +2,9 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { bindRRuleEvents } from '/rrule-ui.ts';
+import { bindRRuleEvents, getRRuleValues } from '/rrule-ui.ts';
 import { openModal as openSharedModal, wireBlurValidation, dialogInitialFocus } from '/components/modal.js';
-import { t } from '/i18n.js';
+import { t, formatDateInput, formatTimeInput } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
@@ -17,11 +17,12 @@ import { readOnly } from '../access.ts';
 import { loadTasks } from '../data.ts';
 import { wireSyncTarget } from './sync-target.ts';
 import { renderTagChips, wireTagEditor } from './tag-editor.ts';
-import { wireVisibilityWarning, wireCountdownGate, syncReminderAfterDue, wireReminderAfterDue } from './reminder.ts';
+import { wireVisibilityWarning, wireCountdownGate, syncReminderAfterDue, wireReminderAfterDue, limitReminderLeads } from './reminder.ts';
 import { wireDueClear, wireReminderArrival } from './due-clear.ts';
 import { wireRotationGate, wireRotationOrder } from './rotation.ts';
 import { renderModalContent } from './task-form.ts';
 import { handleFormSubmit } from './task-save.ts';
+import { wireQuickAddProposal } from '/utils/quick-add/ui.ts';
 
 export function openTaskModal({ task = null, users = [], reminder = null, onChanged }: { task?: Task | null; users?: TaskUser[]; reminder?: any; onChanged?: () => unknown } = {}, container: HTMLElement | null) {
   // Der letzte Riegel vor dem Formular - hinter FAB, Kopfknopf und
@@ -70,6 +71,28 @@ function taskDocumentVisibility(panel: HTMLElement) {
 }
 
 /**
+ * The routine switch (#1713) belongs to a repetition: it shows only with one,
+ * and while it is on, "count from completion" is the server's call.
+ */
+function wireRoutineSwitch(panel: HTMLElement) {
+  const row = panel.querySelector<HTMLElement>('#task-routine-row');
+  const toggle = panel.querySelector<HTMLInputElement>('#task-routine');
+  const freq = panel.querySelector<HTMLSelectElement>('#task-rrule-freq');
+  if (!row || !toggle || !freq) return;
+  const sync = () => {
+    row.hidden = !freq.value;
+    const anchor = panel.querySelector<HTMLElement>('#task-rrule-fields .rrule-anchor');
+    if (anchor) anchor.hidden = !row.hidden && toggle.checked;
+    limitReminderLeads(panel, !row.hidden && toggle.checked ? getRRuleValues(document as any, 'task').recurrence_rule : null);
+  };
+  freq.addEventListener('change', sync);
+  // Interval and weekdays decide which leads can still ring.
+  for (const event of ['input', 'click']) panel.querySelector('#task-rrule-details')?.addEventListener(event, sync);
+  toggle.addEventListener('change', sync);
+  sync();
+}
+
+/**
  * @param {HTMLElement} panel
  * @param {{task?: object|null, container?: HTMLElement|null,
  *          onChanged?: () => (void|Promise<void>)}} opts
@@ -93,6 +116,7 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
   wireRotationOrder(panel);
   wireCountdownGate(panel);
   wireDueClear(panel);
+  wireRoutineSwitch(panel);
 
   // Tag-Editor (#586)
   renderTagChips(panel);
@@ -162,9 +186,42 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
   });
   wireReminderAfterDue(panel);
   wireReminderArrival(panel);
+  const quickAdd = !task
+    ? wireQuickAddProposal({
+        titleInput: panel.querySelector<HTMLInputElement>('#task-title'),
+        proposalEl: panel.querySelector<HTMLElement>('#task-quick-add-proposal'),
+        focusAfterApply: panel.querySelector<HTMLElement>('#task-submit-btn'),
+        fields: ['#task-due-date', '#task-due-time'].map((sel) => panel.querySelector<HTMLElement>(sel)),
+        applyResult(result) {
+          const titleInput = panel.querySelector<HTMLInputElement>('#task-title');
+          if (titleInput) titleInput.value = result.title;
+          if (result.date) {
+            const dueDate = panel.querySelector<HTMLElement & { value: string }>('#task-due-date');
+            if (dueDate) {
+              dueDate.value = formatDateInput(result.date);
+              dueDate.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+          if (result.time) {
+            const dueTime = panel.querySelector<HTMLElement & { value: string }>('#task-due-time');
+            if (dueTime) {
+              dueTime.value = formatTimeInput(result.time);
+              dueTime.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+        },
+      })
+    : null;
+
   // Form-Events
   panel.querySelector('#task-form')
-    ?.addEventListener('submit', (e: Event) => handleFormSubmit(e, { container, onChanged }));
+    ?.addEventListener('submit', (e: Event) => {
+      if (quickAdd?.tryApplyOnSubmit()) {
+        e.preventDefault();
+        return;
+      }
+      return handleFormSubmit(e, { container, onChanged });
+    });
 
   panel.querySelector('[data-action="delete-task"]')
     ?.addEventListener('click', (e: Event) => deleteTaskWithUndo((e.currentTarget as HTMLElement).dataset.id!, {

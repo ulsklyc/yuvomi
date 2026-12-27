@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Bottom Navigation (Mobil + Tablet)
  *
@@ -13,15 +13,13 @@
    * ist 100dvh hoch und `position: relative`, ihre Unterkante IST der
    * Viewport-Bottom - dieselbe Garantie wie als Flex-Kind.
    *
-   * UEBER DEM INHALT, NICHT DARUNTER (Kopfregel mobil, 2026-09-26). Bis dahin
-   * stand hier ein Flex-Kind (`position: relative; flex-shrink: 0`): es nahm
-   * dem Scrollport seine Zone ab, unter dem Glas lief nie Inhalt, und die
-   * Kapsel war Glas ueber leerem Grund (A1 P1-3, A8). Aus dem Fluss genommen
-   * reicht `.app-content` bis zur Unterkante, die Kapsel schwebt ueber dem,
-   * was darunter scrollt, und `--nav-tail` (oben bei den Summanden) haelt das
-   * Seitenende ueber ihr. FAB, Toasts und Mehr-Blatt rechnen weiter mit
-   * `--nav-bottom-height` ab dem Viewport-Bottom und stehen unveraendert.
-   * Guard: test:mobile-chrome.
+   * UEBER DEM INHALT, NICHT DARUNTER (Kopfregel mobil). Als Flex-Kind
+   * naehme die Leiste dem Scrollport ihre Zone ab, und die Kapsel waere Glas
+   * ueber leerem Grund (A1 P1-3, A8). Aus dem Fluss genommen reicht
+   * `.app-content` bis zur Unterkante, die Kapsel schwebt ueber dem, was
+   * darunter scrollt, und `--nav-tail` (oben bei den Summanden) haelt das
+   * Seitenende ueber ihr. FAB, Toasts und Mehr-Blatt rechnen mit
+   * `--nav-bottom-height` ab dem Viewport-Bottom. Guard: test:mobile-chrome.
    *
    * Liquid Glass: die Bar selbst ist eine transparente Zone; das
    * Glas-Material trägt die schwebende Kapsel .nav-bottom__items. Der
@@ -31,6 +29,10 @@
   inset-inline: 0;
   bottom: 0;
   width: 100%;
+  /* Clips .nav-bottom__indicator horizontally during portrait relayout so its
+   * transient landscape offset cannot widen scrollWidth or zoom out mobile
+   * Chrome (#3737). Vertical overflow stays visible for the capsule shadow. */
+  overflow-x: clip;
   background: transparent;
   display: flex;
   flex-direction: column;
@@ -63,19 +65,18 @@
   border-radius: var(--radius-full);
   border: 1px solid var(--glass-border);
   /* Das hintere Ende gehoert dem FAB. Er liegt als fixiertes Kind der
-   * Shell-Layer darueber (die #634-Begruendung fuer seinen Wohnort gilt
-   * unveraendert), also kann die Kapsel ihm keinen Flex-Platz geben - sie
-   * macht ihn ueber Innenabstand frei. Beide rechnen mit --fab-size, damit
-   * die Reserve nicht von der Knopfgroesse wegdriften kann.
+   * Shell-Layer darueber (#634), also kann die Kapsel ihm keinen Flex-Platz
+   * geben - sie macht ihn ueber Innenabstand frei. Beide rechnen mit
+   * --fab-size, damit die Reserve nicht von der Knopfgroesse wegdriften kann.
    *
    * VORNE STEHT DIE RUNDUNG IM WEG, und das ist Geometrie, kein Geschmack.
    * Die Kapsel ist eine Pille (Radius = halbe Hoehe = 32px bei 64px). Ein
    * Label sitzt mit seiner Mitte rund 11px ueber ihrer Unterkante, und dort
    * liegt ihre linke Begrenzung nicht bei 0, sondern bei
-   * 32 - sqrt(32^2 - 21^2) = 7,9px (bei 60px Hoehe waren es 7,6). „Übersicht"
-   * begann frueher bei 5px und ragte damit sichtbar aus der Rundung heraus.
-   * --space-2 (8px) raeumt genau diese Sehne frei. Hinten braucht es nichts:
-   * dort deckt die FAB-Reserve die Kurve laengst ab. */
+   * 32 - sqrt(32^2 - 21^2) = 7,9px. Ein Label, das weiter
+   * vorne beginnt, ragt sichtbar aus der Rundung heraus. --space-2 (8px)
+   * raeumt genau diese Sehne frei. Hinten braucht es nichts: dort deckt die
+   * FAB-Reserve die Kurve laengst ab. */
   padding-inline-start: var(--space-2);
   pointer-events: auto;
 }
@@ -116,14 +117,13 @@
 
 /* ── More-Backdrop ── */
 .more-backdrop {
-  /* BLENDET AUS, STATT ZU SPRINGEN (Nav-Polish 2026-10-15). Hier stand
-   * `display: none` und am offenen Zustand eine Einblend-Animation: beim
-   * Schliessen verschwand die Abdunklung im ersten Frame, waehrend das Blatt
-   * noch `--sheet-out` lang ausfuhr. Jetzt geht sie im selben Paar wie das
-   * Blatt (`--sheet-out`). `visibility` laeuft in derselben Transition mit
-   * und kippt erst an ihrem Ende - geschlossen ist der Backdrop unsichtbar,
-   * nimmt keinen Zeiger (`pointer-events: none`) und malt nichts. Fokus kann
-   * er nie tragen: ein leeres `div` mit `aria-hidden`. */
+  /* BLENDET AUS, STATT ZU SPRINGEN (Nav-Polish 2026-10-15): die Abdunklung geht
+   * im selben Paar wie das Blatt (`--sheet-out`). Mit `display: none`
+   * verschwaende sie im ersten Frame, waehrend das Blatt noch ausfaehrt.
+   * `visibility` laeuft in derselben Transition mit und kippt erst an ihrem
+   * Ende - geschlossen ist der Backdrop unsichtbar, nimmt keinen Zeiger
+   * (`pointer-events: none`) und malt nichts. Fokus kann er nie tragen: ein
+   * leeres `div` mit `aria-hidden`. */
   visibility: hidden;
   pointer-events: none;
   transition:
@@ -146,8 +146,7 @@
   opacity: calc(1 - var(--sheet-pull, 0));
   visibility: visible;
   pointer-events: auto;
-  /* Die Einfahrt behaelt ihre Blende (vorher die Animation `fade-in`, dieselben
-   * Werte; die Keyframes sind mit ihr entfallen). */
+  /* Die Einfahrt blendet, sichtbar ist der Backdrop ab dem ersten Frame. */
   transition:
     opacity var(--duration-sm) var(--ease-out),
     visibility 0s;
@@ -197,21 +196,6 @@ html:has(.fab-actions--visible) yuvomi-install-prompt,
 html:has(.list-bulkbar) yuvomi-install-prompt {
   display: none;
 }
-
-/* HIER STAND EINE SONDERREGEL, DIE DEN BANNER UM DEN FAB HERUMSCHOB.
- *
- * Beide waren unten rechts fixiert und ihre Kästen überlappten: der Banner
- * liegt auf der Toast-Ebene, der FAB unter der Navigation, also gewann der
- * Banner jeden Treffer - „etwas anlegen" war mobil tot, solange er stand, und
- * das ausgerechnet beim ersten Öffnen. Die Regel hob den Banner deshalb um
- * `--fab-offset-bottom + --fab-size` an.
- *
- * Sie ist mit dem Umzug des FAB entfallen: er sitzt in der Nav-Kapsel und damit
- * unter dem Banner, sobald dieser die Nav-Zone freilässt. Genau das tut er
- * jetzt aus EINEM Wert (`--nav-bottom-height + --space-2`, in
- * yuvomi-install-prompt.ts). Die alte Formel würde hier sogar schaden: mit dem
- * in die Leiste gerückten Offset landete der Banner bei 70px und damit auf der
- * Tab-Bar. */
 
 /* ── More-Sheet ── */
 .more-sheet {

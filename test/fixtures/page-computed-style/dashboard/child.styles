@@ -5669,6 +5669,7 @@ main#component-root
                     flex-shrink: 0
                     color: rgb(168, 93, 0)
                     font-size: 13px
+                    font-weight: 600
                     font-variant-numeric: tabular-nums
                     line-height: 19.11px
                     white-space: nowrap
@@ -5746,6 +5747,7 @@ main#component-root
                     min-height: auto
                     flex-shrink: 0
                     font-size: 13px
+                    font-weight: 600
                     font-variant-numeric: tabular-nums
                     line-height: 19.11px
                     white-space: nowrap
@@ -5823,6 +5825,7 @@ main#component-root
                     min-height: auto
                     flex-shrink: 0
                     font-size: 13px
+                    font-weight: 600
                     font-variant-numeric: tabular-nums
                     line-height: 19.11px
                     white-space: nowrap
@@ -5900,6 +5903,7 @@ main#component-root
                     min-height: auto
                     flex-shrink: 0
                     font-size: 13px
+                    font-weight: 600
                     font-variant-numeric: tabular-nums
                     line-height: 19.11px
                     white-space: nowrap

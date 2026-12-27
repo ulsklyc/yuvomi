@@ -22,7 +22,7 @@ import { taskSortNow, sortTasks } from '../common.ts';
 import { isKanbanColCollapsed, toggleKanbanCol } from '../groups.ts';
 import { filteredTasks, loadTasks, loadTaskForEdit, loadReminderForTask } from '../data.ts';
 import type { KanbanCol, SortableOptions, Task } from '../types.ts';
-import { renderPriorityBadge, renderLockedBadge, renderReminderBadge, wireTaskSearchReset, TAG_BADGES_VISIBLE, renderTagBadges } from './card.ts';
+import { renderPriorityBadge, renderRoutineDue, renderLockedBadge, renderReminderBadge, wireTaskSearchReset, TAG_BADGES_VISIBLE, renderTagBadges } from './card.ts';
 
 // --------------------------------------------------------
 // Kanban-Ansicht
@@ -162,7 +162,8 @@ export function renderKanbanCard(task: Task): Markup {
       <button type="button" class="kanban-card__title u-row-title">${task.title}</button>
       <div class="kanban-card__meta">
         ${renderPriorityBadge(task.priority)}
-        ${due ? html`<span class="due-date ${due.cls}"><i data-lucide="clock" class="icon-sm" aria-hidden="true"></i> ${due.label}</span>` : nothing}
+        ${/* Eine Routine wartet, sie ist nie ueberfaellig (#1713), auch hier unter "Bis heute faellig". */ nothing}
+        ${task.is_routine && task.status !== 'done' && !archived ? renderRoutineDue(task) : due ? html`<span class="due-date ${due.cls}"><i data-lucide="clock" class="icon-sm" aria-hidden="true"></i> ${due.label}</span>` : nothing}
         ${renderReminderBadge(task)}
         ${renderLockedBadge(task)}
         ${renderTagBadges(task.tags, TAG_BADGES_VISIBLE, task.priority)}

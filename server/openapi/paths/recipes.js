@@ -28,9 +28,11 @@ const RECIPE_ID = 'Recipe ID, plain decimal digits.';
 
 // The match fields on every ingredient (#1314, #1448 part 4), described on
 // GET /recipes (the answers of POST and PUT carry the same fields).
-const PANTRY_MATCH_FIELDS = 'Every ingredient carries `pantry_product_id` and `pantry_product_name`, the household\'s own confirmed match to one product of its pantry, both `null` when there is none. '
+const PANTRY_MATCH_FIELDS = 'Every ingredient carries `pantry_product_id` and `pantry_product_name`, the household\'s own confirmed match to one product of its pantry, both `null` when there is none, and `pantry_stock_status` (`in_stock`, `out_of_stock` or `unknown`). '
   + 'A match belongs to the household and is keyed by the ingredient wording (trimmed, case-insensitive, collapsed spaces): every recipe with the same wording shows the same product. '
-  + 'It names the product, not a batch, so it stays when a batch is used up or deleted; a product without batches is still matched. '
+  + 'It names the product, not a batch, so it stays when a batch is used up or deleted; a product without batches is still matched and reads `out_of_stock` (stock is the sum of its batches rounded to two decimals). '
+  + 'An unmatched ingredient is `unknown`, never `out_of_stock`: nothing is guessed by name. In stock means more than zero; the recipe amount is not compared and expired batches count. '
+  + 'Each recipe also carries `cookability`: `{ status, in_stock_count, out_of_stock_count, unknown_count }`, where `status` is `ready` (every ingredient confirmed in stock), `missing` (at least one confirmed out of stock), `unknown` (none confirmed out, at least one unmatched) or `no_ingredients`. '
   + '`pantry_item_id` and `pantry_item_name` are deprecated and will be removed in the first minor release on or after 2027-04-01: until then they name one batch of the matched product (the one with the lowest id), and are `null` when there is no match or the product has no batch left.';
 
 // Die Grenze von validateRecipeImage() in server/routes/recipes.js (~5 MB Rohbild in base64).
@@ -174,7 +176,7 @@ function takeFromPantryPath() {
 export function recipesPaths() {
   return withCaseReasons('recipes', CASE_REASONS, {
     '/api/v1/recipes': {
-      get: op({ summary: 'List recipes', tag: 'Recipes', description: `${PANTRY_MATCH_FIELDS} They name a product of the \`pantry\` module although this path belongs to \`meals\`, so all four are also \`null\` for a member whose pantry access is \`none\` and for a token that carries no pantry scope - the ingredient itself stays, simply unmatched.` }),
+      get: op({ summary: 'List recipes', tag: 'Recipes', description: `${PANTRY_MATCH_FIELDS} They name a product and stock of the \`pantry\` module although this path belongs to \`meals\`, so all five ingredient fields and \`cookability\` are \`null\` for a member whose pantry access is \`none\` and for a token that carries no pantry scope - the ingredient itself stays, simply unmatched and without stock info.` }),
       post: op({
         summary: 'Create recipe',
         tag: 'Recipes',
@@ -255,7 +257,7 @@ export function recipesPaths() {
           + 'Then the body is checked against the schema (`name` text of at most 200 characters, `pantryProductId` and `pantryItemId` each a whole number or null), before the recipe is looked up. '
           + 'With neither `pantryProductId` nor `pantryItemId` (left out or `null`) the match is cleared; with a number in both the answer is 400 `Send pantryProductId or pantryItemId, not both.`. '
           + '`pantryItemId` is deprecated and will be removed in the first minor release on or after 2027-04-01: it names a batch and confirms the product that batch belongs to. '
-          + 'The answer carries `name` (the ingredient as written in this recipe), `ingredient_key` and the four match fields of `GET /recipes`. '
+          + 'The answer carries `name` (the ingredient as written in this recipe), `ingredient_key` and the five match fields of `GET /recipes`. '
           + '404 when the recipe, the ingredient, the product or the batch does not exist.',
         params: [idParam('id', RECIPE_ID)],
         stateChanging: true,
