@@ -133,7 +133,12 @@ export async function reloadRangeQuietly(from: string, to: string, interrupted: 
     async () => {
       const [events, taskRes] = await Promise.all([
         api.getWithSource(`/calendar?from=${win.from}&to=${win.to}`),
-        api.getWithSource('/tasks?include_future=1'),
+        // Without access to the tasks there are none to show; every other failure keeps
+        // the ones on screen.
+        api.getWithSource('/tasks?include_future=1').catch((err: { status?: number }) => {
+          if (err?.status === 403) return { data: { data: [] }, fromCache: false };
+          throw err;
+        }),
       ]);
       if (events.fromCache || taskRes.fromCache) throw new Error('offline copy');
       return { events: events.data, tasks: taskRes.data };

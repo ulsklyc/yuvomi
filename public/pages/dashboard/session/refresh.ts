@@ -32,7 +32,9 @@ export function installRefresh(ses: OverviewSession): void {
     let settled!: (ok?: boolean) => void;
     ses.refreshInFlight = new Promise((resolve) => { settled = resolve; });
     const before = onlyIfChanged ? overviewSignature(ses.data) : null;
-    try {
+    // Its own function: an early way out must not fix the answer before the second try
+    // in `finally` has run (#2994).
+    const load = async (): Promise<boolean | void> => {
       const requestDay = householdToday();
       const query = storedQuery(ses);
       // Die Erinnerungen haengen an nichts davon: sie laufen neben der
@@ -84,7 +86,7 @@ export function installRefresh(ses: OverviewSession): void {
       if (storedQuery(ses) !== query) { ses.refreshAgain = true; return; }
       // The person took hold of the page while this loaded (#2994): keep the old
       // state, so the next try still sees a difference.
-      if (interrupted()) { ok = false; return ok; }
+      if (interrupted()) return false;
       const unchanged = before !== null && overviewSignature(fresh) === before;
       ses.data = fresh;
       // Wie der Aufbau: ob die Countdown-Kachel steht, sagt der neue Stand -
@@ -102,7 +104,8 @@ export function installRefresh(ses: OverviewSession): void {
       const known = shownRowKeys(ses.container.querySelector('#dashboard-shell'));
       ses.rebuildDashboard(ses.widgetConfig);
       rowsArriving(ses.container.querySelector('#dashboard-shell'), known).forEach((row) => expandIn(row));
-    } catch { ok = false; /* Hintergrund-Refresh: bewusst still */ }
+    };
+    try { ok = await load() !== false; } catch { ok = false; /* Hintergrund-Refresh: bewusst still */ }
     finally {
       ses.refreshInFlight = null;
       // Wer waehrenddessen fragte, wartet auf den Nachlauf mit.
