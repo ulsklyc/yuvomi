@@ -112,6 +112,9 @@ export const SHARED_MODULES = [
   // looking for the split would try.
   'quick-link-url',
   'recipe-meal-types',
+  // #3790: the recipe mirror matches a provider label against the name the page shows for a
+  // built-in shopping category.
+  'shopping-category-keys',
   // #1713: the server moves a routine on and the tasks tab ranks it by the same interval.
   'routine',
   // #620: the format of the sync target id. The server validates exactly what the event modal

@@ -65,6 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **A Mealie label with the name of a shopping category is used** (#3790). Upper and lower case
+  do not matter, and a built-in category also matches under its name in the household language. No
+  category is created. The next sync reads your mirrored recipes again, and so does the first one
+  after you change your categories; ingredients already on a shopping list stay as they are.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
