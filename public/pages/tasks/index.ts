@@ -11,6 +11,7 @@
  * through `taskHooks`, which this entry installs, so no runtime import runs upwards.
  */
 
+import { assetUrl } from '/utils/asset-url.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { wirePageSearch } from '/utils/page-search.ts';
@@ -66,7 +67,7 @@ export { __test } from './test-hooks.ts';
  * Schoenheitsfehler, kein Grund, die Aufgabe nicht zu zeigen.
  */
 function ensureTaskStyles() {
-  const href = '/styles/tasks.css';
+  const href = assetUrl('/styles/tasks.css');
   // Auch das Seiten-Blatt des Routers zaehlt: steht man auf /tasks, ist es da.
   if ([...document.styleSheets].some((sheet) => (sheet.href ?? '').endsWith(href))) return Promise.resolve();
   const vorhanden = document.querySelector<HTMLElement>(`link[data-task-styles][href="${href}"]`);
