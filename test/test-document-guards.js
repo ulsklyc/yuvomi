@@ -36,6 +36,7 @@ import {
   contrastRatio,
   toHex,
   clickPastDeadTime,
+  closingDialogDone,
 } from './document-guards-harness.js';
 import { eachRule } from './css-rules.js';
 import { evaluateSample } from './text-contrast.js';
@@ -2835,6 +2836,19 @@ async function documentStructure(page) {
   });
 }
 
+/**
+ * Wartet, bis die Huelle steht und die Seite ihre Ueberschrift zeigt. `settle()` gibt nach
+ * seiner Frist still auf, und Sonde 10 urteilte unter Last ueber ein leeres Dokument
+ * (0 h1, 0 main; #3177). Bleibt die Ueberschrift aus, urteilt die Sonde und nennt die Seite.
+ * @param {import('puppeteer').Page} page
+ */
+async function headedPage(page) {
+  try {
+    await page.waitForFunction(() => document.querySelector('main, [role="main"]')
+      && [...document.querySelectorAll('h1')].some((h) => h.checkVisibility({ opacityProperty: true })), { timeout: 30000 });
+  } catch { /* der Befund steht im Urteil */ }
+}
+
 test('Sonde 10 - jedes Dokument traegt dieselbe Struktur, angemeldet wie davor', async () => {
   const anonNames = Object.keys(ANON_ROUTES);
   const authNames = sweep('Sonde 10');
@@ -2885,6 +2899,7 @@ test('Sonde 10 - jedes Dokument traegt dieselbe Struktur, angemeldet wie davor',
     for (const name of authNames) {
       await gotoRoute(auth, ALL_ROUTES[name]);
       await settleAnimations(auth);
+      await headedPage(auth);
       judge(`${device}/${name}`, await documentStructure(auth), { targets: false });
     }
     await auth.close();
@@ -4894,12 +4909,18 @@ function holdNextNoteSave(page, { method = 'POST', noteId = null } = {}) {
 }
 
 async function openReadyNoteModal(page) {
+  // closeModal() answers while the old dialog still fades out: its #note-content was
+  // found and read here in place of the new one (#3177).
+  await closingDialogDone(page);
   await page.click('#fab-new-note');
-  await page.waitForSelector('#note-content');
-  // Shared-modal initialization applies its first focus after 50 ms and takes
-  // the dirty baseline after 150 ms. The 300 ms barrier includes both timers
-  // before Puppeteer's real keyboard events start moving through the fields.
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  // The dialog gives its first field the focus from a timer. Typing before that loses
+  // the keys to the field the timer picks; a fixed wait in Node does not hold under load.
+  await page.waitForFunction(() => {
+    const active = document.activeElement;
+    return active?.matches('input, textarea') && active.closest('.modal-overlay')?.querySelector('#note-content');
+  });
+  // The dirty baseline is a 150 ms timer of the page set before this one, so it has run.
+  await page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 150); }));
 }
 
 async function typeExactly(page, selector, value) {
