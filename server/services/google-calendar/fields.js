@@ -235,57 +235,62 @@ function compactUtcStamp(iso) {
  *
  * `calendar_events` speichert Googles `recurringEventId`/`originalStartTime`
  * nicht gesondert; wie `retireLegacyInstances()` in `sync.js` werden aktive
- * Overrides deshalb ueber `<masterId>_<stamp>` im selben Kalender erkannt.
+ * Overrides deshalb ueber `<masterId>_<stamp>` erkannt. Ohne Blick auf den
+ * Kalender: ein Umzug setzt `calendar_ref_id` nur an der Serie.
+ *
+ * Verglichen wird der Tag der Serienzone, nicht der Zeitpunkt: eine neue
+ * Uhrzeit in Yuvomi schluesselt die Ausnahme um, die ID behaelt den alten
+ * Originalstart. Die Engine kennt hoechstens ein Vorkommen je Tag.
  *
  * @param {Connection} conn
  * @param {any} rawEvent
  * @param {string} timeZone
- * @returns {{ dates: Set<string>, instants: Set<string>, wallSlots: Set<string> }}
+ * @returns {{ days: Set<string>, dates: Set<string> }} `days` fuer Schluessel
+ *   mit Uhrzeit, `dates` (dazu der UTC-Tag) fuer reine Datums-Schluessel
  */
 function googleOverrideKeys(conn, rawEvent, timeZone) {
+  const days = new Set();
   const dates = new Set();
-  const instants = new Set();
-  const wallSlots = new Set();
   if (rawEvent?.external_source !== 'google' || !rawEvent.external_calendar_id) {
-    return { dates, instants, wallSlots };
+    return { days, dates };
   }
   const masterId = String(rawEvent.external_calendar_id);
-  const prefix = `${masterId}_`;
-  const likePattern = `${masterId.replace(/([%_\\])/g, '\\$1')}\\_%`;
-  const calRefId = rawEvent.calendar_ref_id ?? null;
-  const rows = conn.prepare(`
+  // Eine in Google geteilte Serie heisst `<basis>_R<stamp>`. Ihre Vorkommen
+  // tragen nach fremden Beobachtungen nur `<basis>_<stamp>`; dokumentiert ist
+  // das nicht, deshalb gelten beide Formen. Die kurze erst ab der Teilung,
+  // davor gehoert sie zur Ursprungsserie.
+  const split = /^(.+)_R(\d{8})(?:T\d{6}Z?)?$/.exec(masterId);
+  const prefixes = [{ prefix: `${masterId}_`, from: '' }];
+  if (split) prefixes.push({ prefix: `${split[1]}_`, from: split[2] });
+  const find = conn.prepare(`
     SELECT external_calendar_id FROM calendar_events
     WHERE external_source = 'google'
       AND recurrence_rule IS NULL
       AND external_calendar_id LIKE ? ESCAPE '\\'
       AND id <> ?
-      AND (? IS NULL OR calendar_ref_id IS NULL OR calendar_ref_id = ?)
-  `).all(likePattern, Number(rawEvent.id), calRefId, calRefId);
+  `);
 
+  // Serienzone zuerst. `dates` nimmt auch den Tag der Kalenderzone: in ihr kann
+  // Google `originalStartTime` liefern, aus dem der Datums-Schluessel stammt.
   const zones = [rawEvent.tzid, timeZone].filter((z) => isValidTimeZone(z));
-  for (const row of rows) {
-    const extId = String(row.external_calendar_id ?? '');
-    if (!extId.startsWith(prefix)) continue;
-    const m = GOOGLE_OVERRIDE_SUFFIX_RE.exec(extId.slice(prefix.length));
-    if (!m) continue;
-    const [, y, mo, d, hh, mi, ss, z] = m;
-    const rawDate = `${y}-${mo}-${d}`;
-    dates.add(rawDate);
-    if (hh !== undefined && z) {
-      const instant = `${rawDate}T${hh}:${mi}:${ss}Z`;
-      instants.add(instant);
-      for (const zone of zones) {
-        const wall = utcToWall(instant, zone);
-        if (wall) {
-          dates.add(wall.date);
-          wallSlots.add(`${wall.date}T${wall.time}`);
-        }
-      }
-    } else if (hh !== undefined) {
-      wallSlots.add(`${rawDate}T${hh}:${mi}:${ss}`);
+  for (const { prefix, from } of prefixes) {
+    const rows = find.all(`${prefix.replace(/([%_\\])/g, '\\$1')}%`, Number(rawEvent.id));
+    for (const row of rows) {
+      const extId = String(row.external_calendar_id ?? '');
+      if (!extId.startsWith(prefix)) continue;
+      const m = GOOGLE_OVERRIDE_SUFFIX_RE.exec(extId.slice(prefix.length));
+      if (!m) continue;
+      const [, y, mo, d, hh, mi, ss, z] = m;
+      if (`${y}${mo}${d}` < from) continue;
+      const rawDate = `${y}-${mo}-${d}`;
+      const walls = hh !== undefined && z
+        ? zones.map((zone) => utcToWall(`${rawDate}T${hh}:${mi}:${ss}Z`, zone)?.date ?? rawDate)
+        : [];
+      days.add(walls[0] ?? rawDate);
+      for (const date of [rawDate, ...walls]) dates.add(date);
     }
   }
-  return { dates, instants, wallSlots };
+  return { days, dates };
 }
 
 /**
@@ -331,12 +336,16 @@ function linkedOverrideMatch(conn, rawEvent, householdZone) {
 /**
  * @param {string} key
  * @param {(key: string) => boolean} isLinked
- * @param {{ dates: Set<string>, instants: Set<string>, wallSlots: Set<string> }} googleOverrides
+ * @param {{ days: Set<string>, dates: Set<string> }} googleOverrides
+ * @param {string|null} zone  Zone der Serie fuer Schluessel mit Zeitpunkt
  */
-function isOverriddenException(key, isLinked, googleOverrides) {
+function isOverriddenException(key, isLinked, googleOverrides, zone) {
   if (isLinked(key)) return true;
-  if (EXACT_UTC_KEY_RE.test(key)) return googleOverrides.instants.has(key);
-  if (FLOATING_KEY_RE.test(key)) return googleOverrides.wallSlots.has(key);
+  if (EXACT_UTC_KEY_RE.test(key)) {
+    const day = (zone && utcToWall(key, zone)?.date) || key.slice(0, 10);
+    return googleOverrides.days.has(day);
+  }
+  if (FLOATING_KEY_RE.test(key)) return googleOverrides.days.has(key.slice(0, 10));
   if (DATE_KEY_RE.test(key)) return googleOverrides.dates.has(key);
   return false;
 }
@@ -435,9 +444,10 @@ function buildGoogleExdateLine(conn, event, rawEvent, allDay, timeZone, househol
   const googleOverrides = googleOverrideKeys(conn, rawEvent, timeZone);
   const exdateZone = allDay ? null : anchorZone(timeZone);
   const values = new Set();
+  const seriesZone = [rawEvent.tzid, timeZone].find((z) => isValidTimeZone(z)) ?? null;
   for (const row of exRows) {
     const key = String(row.exception_date ?? '');
-    if (isOverriddenException(key, isLinked, googleOverrides)) continue;
+    if (isOverriddenException(key, isLinked, googleOverrides, seriesZone)) continue;
     const formatted = formatGoogleExdateValue(key, event, rawEvent, allDay, exdateZone, householdZone);
     if (formatted) values.add(formatted);
   }

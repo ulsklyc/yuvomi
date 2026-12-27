@@ -118,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **A day deleted before the series is uploaded stays deleted in Google Calendar** (#3762).
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
@@ -286,11 +287,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to skip the code. Signing in with a password and changing your passkeys ask for it as before.
 
 ### Fixed
-- **Deleted occurrences of a series no longer reappear in Google Calendar** (#3762). Sending a
-  series to Google Calendar now includes its excluded dates as `EXDATE` lines on both the first
-  upload and every later update, matching the event's format (all-day date, event time zone, or
-  UTC) and sorting and deduplicating entries. Active moved or edited override instances from Google
-  or linked local replacements are skipped so they are not cancelled.
 - **iCloud sync works without its address being entered** (#3743). With only name and app-specific
   password in `.env`, the account counted as not set up. Apple's usual address is now the default;
   an address you set comes first. **Installations with name and password but no address start

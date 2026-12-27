@@ -3984,3 +3984,161 @@ test('#3762: ganztaegiges Google-Override wird NICHT als EXDATE gesendet, abgesa
     setHouseholdTz(null);
   }
 });
+
+// ── #3762: in Google verschobene Vorkommen nach Zeit- und Kalenderwechsel ──────
+
+/** Eine aus Google eingelesene Serie mit ihren abweichenden Vorkommen. */
+function importSeries(id, /** @type {{zone?: string, start: string, end: string, rule?: string}} */ { zone = 'Europe/Berlin', start, end, rule = 'FREQ=WEEKLY;COUNT=5' }, /** @type {any[]} */ exceptions = []) {
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
+  __test.upsertGoogleEvents(db, [
+    seriesMaster(id, {
+      recurrence: [`RRULE:${rule}`],
+      start: { dateTime: start, timeZone: zone },
+      end: { dateTime: end, timeZone: zone },
+    }),
+    ...exceptions,
+  ], calRefId, '#4285F4', {}, { calTimeZone: zone });
+  const master = /** @type {any} */ (googleRows().find((/** @type {any} */ r) => r.external_calendar_id === id));
+  db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'primary' WHERE id = ?").run(master.id);
+  return { master, calRefId };
+}
+
+/** `yoga`: woechentlich 18:00Z, 10.03. in Google verschoben, 17.03. dort abgesagt. */
+function importYoga(id = 'yoga', moved = `${id}_20350310T180000Z`) {
+  return importSeries(id, { start: '2035-03-03T18:00:00Z', end: '2035-03-03T19:00:00Z' }, [
+    occurrence(id, '20350310T180000Z', {
+      id: moved,
+      start: { dateTime: '2035-03-11T18:00:00Z' },
+      end: { dateTime: '2035-03-11T19:00:00Z' },
+    }),
+    occurrence(id, '20350317T180000Z', { status: 'cancelled' }),
+  ]);
+}
+
+const recurrenceOf = (/** @type {number} */ id, zone = 'Europe/Berlin') =>
+  /** @type {any} */ (__test.localEventToGoogle(db, reload(id), {}, zone)).recurrence;
+
+async function putEvent(/** @type {number} */ id, /** @type {any} */ body) {
+  const res = await callRoute('PUT', `/${id}`, body);
+  assert.equal(res.status, 200, await res.clone().text());
+}
+
+/** Laeuft `fn` mit gesetzter Haushaltszone auf leerer Datenbank. */
+async function inHousehold(/** @type {() => any} */ fn) {
+  reset();
+  setHouseholdTz('Europe/Berlin');
+  try { await fn(); } finally { setHouseholdTz(null); }
+}
+
+test('#3762: nach neuer Uhrzeit in Yuvomi bleibt das verschobene Vorkommen ohne EXDATE', () => inHousehold(async () => {
+  const { master } = importYoga();
+  await putEvent(master.id, { start_datetime: '2035-03-03T19:00:00Z', end_datetime: '2035-03-03T20:00:00Z' });
+
+  assert.deepEqual(exceptionDates(master.id), ['2035-03-10T19:00:00Z', '2035-03-17T19:00:00Z']);
+  assert.deepEqual(recurrenceOf(master.id), ['RRULE:FREQ=WEEKLY;COUNT=5', 'EXDATE;TZID=Europe/Berlin:20350317T200000']);
+}));
+
+test('#3762: neuer Wochentag und neue Uhrzeit: das verschobene Vorkommen bleibt ohne EXDATE', () => inHousehold(async () => {
+  const { master } = importYoga();
+  await putEvent(master.id, {
+    start_datetime: '2035-03-04T19:00:00Z', end_datetime: '2035-03-04T20:00:00Z',
+    recurrence_rule: 'FREQ=WEEKLY;BYDAY=SU;COUNT=5',
+  });
+
+  const line = recurrenceOf(master.id)[1];
+  assert.doesNotMatch(line, /20350310/);
+  assert.match(line, /20350317T200000/);
+}));
+
+test('#3762: nach Kalenderwechsel bleibt das verschobene Vorkommen ohne EXDATE', () => inHousehold(async () => {
+  const { master } = importYoga();
+  offer('primary', 'fam@g');
+  __test.upsertExternalCalendar(db, 'google', 'fam@g', 'Familie', '#34A853');
+  await putEvent(master.id, { title: 'Yoga neu', target_google_calendar_id: 'fam@g' });
+
+  const calendar = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) });
+  await __test.processPendingUpdates(db, calendar, {});
+
+  assert.equal(calendar.moves.length, 1);
+  assert.equal(__test.currentGoogleCalendarId(db, reload(master.id)), 'fam@g');
+  assert.deepEqual(calendar.patches[0].requestBody.recurrence,
+    ['RRULE:FREQ=WEEKLY;COUNT=5', 'EXDATE;TZID=Europe/Berlin:20350317T190000']);
+}));
+
+test('#3762: spaete Serie, Tag der Serienzone statt UTC-Tag, auch ueber die Zeitumstellung', () => inHousehold(async () => {
+  // 23:00 New York: der UTC-Tag ist immer der Folgetag. Umstellung am 11.03.2035.
+  const { master } = importSeries('late', {
+    zone: 'America/New_York', rule: 'FREQ=DAILY;COUNT=6',
+    start: '2035-03-09T23:00:00-05:00', end: '2035-03-09T23:30:00-05:00',
+  }, [
+    occurrence('late', '20350311T040000Z', {
+      originalStartTime: { dateTime: '2035-03-10T23:00:00-05:00' },
+      start: { dateTime: '2035-03-10T20:00:00-05:00' },
+      end: { dateTime: '2035-03-10T20:30:00-05:00' },
+    }),
+  ]);
+  // In Yuvomi geloescht: das Vorkommen am Ortstag 11.03. - sein Vorgaenger ist
+  // verschoben und hat den UTC-Tag 11.03.
+  insertException(master.id, '2035-03-12T03:00:00Z');
+
+  assert.deepEqual(recurrenceOf(master.id, 'America/New_York'),
+    ['RRULE:FREQ=DAILY;COUNT=6', 'EXDATE;TZID=America/New_York:20350311T230000']);
+
+  await putEvent(master.id, { start_datetime: '2035-03-09T23:30:00-05:00', end_datetime: '2035-03-09T23:59:00-05:00' });
+  assert.deepEqual(recurrenceOf(master.id, 'America/New_York'),
+    ['RRULE:FREQ=DAILY;COUNT=6', 'EXDATE;TZID=America/New_York:20350311T233000']);
+}));
+
+test('#3762: verschobenes und danach geloeschtes Vorkommen bekommt nach neuer Uhrzeit sein EXDATE', () => inHousehold(async () => {
+  for (const how of ['google', 'yuvomi']) {
+    reset();
+    const { master, calRefId } = importYoga();
+    await putEvent(master.id, { start_datetime: '2035-03-03T19:00:00Z', end_datetime: '2035-03-03T20:00:00Z' });
+    db.prepare('UPDATE calendar_events SET outbound_dirty = 0 WHERE id = ?').run(master.id);
+    if (how === 'google') {
+      __test.upsertGoogleEvents(db, [occurrence('yoga', '20350310T180000Z', { status: 'cancelled' })],
+        calRefId, '#4285F4', {}, { calTimeZone: 'Europe/Berlin' });
+    } else {
+      const row = /** @type {any} */ (googleRows().find((/** @type {any} */ r) => r.external_calendar_id === 'yoga_20350310T180000Z'));
+      assert.equal((await callRoute('DELETE', `/${row.id}`)).status, 204);
+    }
+
+    assert.match(recurrenceOf(master.id)[1], /20350310T200000/, how);
+  }
+}));
+
+test('#3762: Datums-Schluessel aus der Kalenderzone trifft weiter das verschobene Vorkommen', () => inHousehold(() => {
+  // 18:00Z ist in Berlin der 10.03., in der Kalenderzone Tokio schon der 11.03.
+  const { master } = importYoga();
+  db.prepare('DELETE FROM calendar_event_exceptions WHERE event_id = ?').run(master.id);
+  insertException(master.id, '2035-03-11');
+
+  assert.deepEqual(recurrenceOf(master.id, 'Asia/Tokyo'), ['RRULE:FREQ=WEEKLY;COUNT=5']);
+}));
+
+test('#3762: eine andere Serie mit gleichem ID-Anfang unterdrueckt kein EXDATE', () => inHousehold(() => {
+  const { master } = importSeries('yo_a%', { start: '2035-03-03T18:00:00Z', end: '2035-03-03T19:00:00Z' });
+  insertException(master.id, '2035-03-10T18:00:00Z');
+  const other = __test.upsertExternalCalendar(db, 'google', 'other@g', 'Andere', '#34A853');
+  for (const id of ['yo_a%class_20350310T180000Z', 'yo_a%_x_20350310T180000Z', 'yoXaY_20350310T180000Z']) {
+    insertGoogleEvent({ calRefId: other, googleId: id });
+  }
+
+  assert.match(recurrenceOf(master.id)[1], /20350310T190000/);
+}));
+
+test('#3762: Serie mit _R-ID findet Vorkommen mit langer und kurzer ID', () => inHousehold(() => {
+  const series = 'abc_R20350303T180000';
+  for (const movedId of [`${series}_20350310T180000Z`, 'abc_20350310T180000Z']) {
+    reset();
+    const { master } = importYoga(series, movedId);
+    assert.deepEqual(recurrenceOf(master.id),
+      ['RRULE:FREQ=WEEKLY;COUNT=5', 'EXDATE;TZID=Europe/Berlin:20350317T190000'], movedId);
+  }
+  // Ein Vorkommen der Ursprungsserie von VOR der Teilung gehoert nicht dazu.
+  reset();
+  const { master } = importSeries(series, { start: '2035-03-03T18:00:00Z', end: '2035-03-03T19:00:00Z' });
+  insertException(master.id, '2035-02-24T18:00:00Z');
+  insertGoogleEvent({ googleId: 'abc_20350224T180000Z' });
+  assert.match(recurrenceOf(master.id)[1], /20350224T190000/);
+}));
