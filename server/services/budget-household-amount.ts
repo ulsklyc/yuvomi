@@ -48,7 +48,7 @@ export type HouseholdAmounts = {
   convertRows: (rows: readonly { account_id: number | null; amount: number }[]) => { expenses: number; conversion: HouseholdConversion | null };
 };
 
-function householdCurrency(db: Database): string {
+export function householdCurrency(db: Database): string {
   const row = db.prepare("SELECT value FROM sync_config WHERE key = 'currency'").get() as { value: string } | undefined;
   return row?.value || 'EUR';
 }

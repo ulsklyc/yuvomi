@@ -9,6 +9,7 @@ import { html, svg, nothing } from 'lit-html';
 import { draw, foreignSvg } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { formatMoney } from '/utils/money.ts';
+import { conversionText } from '/utils/budget-conversion.ts';
 import { CHART, chartScales, chartY, chartGridMarkup, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.ts';
 import { inventoryState } from '../state.ts';
 import type { HistoryEntry, InventoryItem, ItemHistory } from '../types.ts';
@@ -47,7 +48,7 @@ function historyEntryLine(entry: HistoryEntry, odometerUnit: string) {
   if (entry.type === 'budget_entry') {
     const amount = document.createElement('span');
     amount.className = 'inventory-history-entry__amount';
-    amount.textContent = formatMoney(entry.amount!, inventoryState._householdCurrency);
+    amount.textContent = formatMoney(entry.amount!, entry.currency || inventoryState._householdCurrency);
     line.appendChild(amount);
   }
   return line;
@@ -155,7 +156,8 @@ export function historyDetailNode(history: ItemHistory | null, item: InventoryIt
     list.className = 'inventory-history-list';
     history!.timeline.forEach((entry) => list.appendChild(historyEntryLine(entry, odometerUnit)));
     wrap.appendChild(list);
-    if (history!.total) {
+    const conversion = conversionText(history!.conversion);
+    if (history!.total || conversion) {
       const total = document.createElement('div');
       total.className = 'inventory-history-total';
       const label = document.createElement('span');
@@ -164,6 +166,12 @@ export function historyDetailNode(history: ItemHistory | null, item: InventoryIt
       value.textContent = formatMoney(history!.total, inventoryState._householdCurrency);
       total.append(label, value);
       wrap.appendChild(total);
+      if (conversion) {
+        const note = document.createElement('p');
+        note.className = 'inventory-conversion-note';
+        note.textContent = conversion;
+        wrap.appendChild(note);
+      }
     }
   }
   return wrap;

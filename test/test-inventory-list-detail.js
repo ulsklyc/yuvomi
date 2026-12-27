@@ -457,3 +457,12 @@ test('Betragsfeld-Zwilling: amountAttrs setzt die Attribute, die amountInputAttr
   }
   assert.equal(Object.keys(attrs(markupOf(html`<input ${amountAttrs('EUR', 1)}>`))).length, 6, 'der Vergleich sieht wirklich sechs Attribute');
 });
+
+test('#3785: a linked booking is written in the currency of its account', async () => {
+  const link = { entry_id: 7, title: 'Repair', amount: -20000, date: '2026-10-06', role: 'maintenance', currency: 'JPY' };
+  const { installMiniDom } = await import('./mini-dom.js');
+  const restore = installMiniDom();
+  let sections;
+  try { sections = inventory.renderItemDetail({ ...ITEM, linked_entries: [link] }, { timeline: [] }, () => {}, false); } finally { restore(); }
+  assert.match(JSON.stringify(sections.map((section) => section.rows ?? [])), /Repair · -20\.000[^"]*¥/);
+});

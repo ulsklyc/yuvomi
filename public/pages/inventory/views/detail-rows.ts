@@ -206,7 +206,7 @@ export function attachmentDetailEntries(attachments: ItemAttachment[] | null | u
  */
 export function renderItemDetail(item: InventoryItem, history: ItemHistory | null, onDoneTrackedDate: ((trackedDate: TrackedDate) => unknown) | null, historyLoadFailed: boolean) {
   const bookingEntries = (item.linked_entries || []).map((link) => ({
-    text: `${link.title} · ${formatMoney(link.amount, inventoryState._householdCurrency)}`,
+    text: `${link.title} · ${formatMoney(link.amount, link.currency || inventoryState._householdCurrency)}`,
     sub: `${roleLabel(link.role)} · ${dateText(link.date)}`,
   }));
   const attachmentEntries = attachmentDetailEntries(item.attachments);

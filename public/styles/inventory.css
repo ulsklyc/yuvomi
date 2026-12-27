@@ -311,6 +311,13 @@
   text-align: right;
 }
 
+/* Under a total over accounts in other currencies: at which rates, and what is missing. */
+.inventory-conversion-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
 .inventory-linked-entry-total {
   display: flex;
   justify-content: space-between;

@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
+import { conversionText } from '/utils/budget-conversion.ts';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
@@ -181,12 +182,13 @@ export function renderLinkedEntries(panel: ParentNode, item: InventoryItem) {
     return;
   }
 
+  const conversion = conversionText(item.linked_entries_conversion);
   draw(container, html`${repeat(links, (link) => link.entry_id, (link) => html`
     <div class="inventory-linked-entry-row" data-entry-id=${link.entry_id}>
       <span class="inventory-linked-entry-row__title">${link.title}</span>
       <span class="inventory-linked-entry-row__role">${roleLabel(link.role)}</span>
       <span class="inventory-linked-entry-row__date">${dateText(link.date)}</span>
-      <span class="inventory-linked-entry-row__amount">${formatMoney(link.amount, inventoryState._householdCurrency)}</span>
+      <span class="inventory-linked-entry-row__amount">${formatMoney(link.amount, link.currency || inventoryState._householdCurrency)}</span>
       <button class="btn btn--icon btn--sm" type="button" data-remove-entry=${link.entry_id}
               aria-label=${t('inventory.removeBookingAction', { title: link.title })}>
         <i data-lucide="x" aria-hidden="true"></i>
@@ -195,6 +197,7 @@ export function renderLinkedEntries(panel: ParentNode, item: InventoryItem) {
     <div class="inventory-linked-entry-total">
       <span>${t('inventory.totalLinkedLabel')}</span>
       <span>${formatMoney(item.linked_entries_total, inventoryState._householdCurrency)}</span>
-    </div>`);
+    </div>
+    ${conversion ? html`<p class="inventory-conversion-note">${conversion}</p>` : nothing}`);
 
 }
