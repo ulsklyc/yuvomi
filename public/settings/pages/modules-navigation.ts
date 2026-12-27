@@ -180,7 +180,13 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
 
   function place(index: number, orderId: string) {
     const previousId = state.mobile[index];
-    state.mobile = state.mobile.map((id, slot) => (slot === index ? orderId : id));
+    const optimisticMobile = state.mobile.map((id, slot) => (slot === index ? orderId : id));
+    // #790: a hide() in flight right now owns the next reconciliation of state.mobile (its own
+    // catch, or its success leaving the bar as shown) - this choice must defer to whatever that
+    // leaves behind, not race it with a second, independently-computed answer (#3860's own fix,
+    // below, assumes nothing else touches storedPlaces/state.mobile between capture and save).
+    const racing = saving !== null;
+    state.mobile = optimisticMobile;
     state.savingPlaces = true;
     chosen = { index, orderId };
     paint();
@@ -192,14 +198,21 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
        * What the chosen slot showed before is this change's true target: still one of my raw
        * favourites, overwrite it by its id, wherever it sits; stood in for one that fell out
        * (fewer of `storedPlaces` are available than the bar has slots for), overwrite that one
-       * instead - it is the one this slot is actually standing in for. Only with nothing to stand
-       * in for (my favourites are fewer than three) is this a new, fourth choice, appended.
+       * instead - it is the one this slot is actually standing in for.
        */
-      const available = new Set(mobileCandidates(state.rows).map((row) => row.orderId));
-      const orphan = storedPlaces.includes(previousId) ? -1 : storedPlaces.findIndex((id) => !available.has(id));
-      const rawPlaces = storedPlaces.includes(previousId)
-        ? storedPlaces.map((id) => (id === previousId ? orderId : id))
-        : orphan === -1 ? [...storedPlaces, orderId] : storedPlaces.map((id, slot) => (slot === orphan ? orderId : id));
+      let rawPlaces: string[];
+      if (racing) {
+        rawPlaces = state.mobile;
+      } else {
+        const available = new Set(mobileCandidates(state.rows).map((row) => row.orderId));
+        const orphan = storedPlaces.includes(previousId) ? -1 : storedPlaces.findIndex((id) => !available.has(id));
+        rawPlaces = storedPlaces.includes(previousId)
+          ? storedPlaces.map((id) => (id === previousId ? orderId : id))
+          // No raw entry stands in for this slot at all (fewer than three favourites are stored
+          // yet, not because one is unavailable): nothing to overwrite, so keep the bar's other
+          // two slots exactly as shown instead of just appending a fourth id onto storedPlaces.
+          : orphan === -1 ? optimisticMobile : storedPlaces.map((id, slot) => (slot === orphan ? orderId : id));
+      }
       const payload = buildMobileNavigationPayload(rawPlaces);
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;
@@ -207,6 +220,10 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
         state.mobile = mobilePlaces(saved, state.rows);
         showToast(t('settings.mobileNavigationSaved'), 'success');
       } catch (error) {
+        // A failed choice must not linger as the optimistic display (as hide()'s own failure
+        // already doesn't, above): the next previousId this function captures reads state.mobile,
+        // and a stale leftover there would hand that capture the WRONG place to replace.
+        state.mobile = mobilePlaces(storedPlaces, state.rows);
         saveFailed(error);
       }
       state.savingPlaces = false;

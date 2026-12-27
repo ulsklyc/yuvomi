@@ -276,7 +276,7 @@ test('a place filled in for an unavailable custom favourite is not overwritten b
   assert.deepEqual(await slots(), ['tasks', 'kitchen', 'calendar'], 'the custom favourite is unavailable, a default fills in for it');
   savesAll();
   await sheet.choose('#mobile-nav-slot-2', 'birthdays');
-  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['third-party-lamp', 'birthdays', 'kitchen'] },
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['third-party-lamp', 'tasks', 'birthdays'] },
     'the untouched custom favourite is still there, not the default that stood in for it');
   await hands.told('settings.mobileNavigationSaved');
 });
