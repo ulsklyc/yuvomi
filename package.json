@@ -782,7 +782,7 @@
     "test:path-id-bound": "node scripts/with-env.mjs DB_PATH=:memory: node --test test/test-path-id-bound.js",
     "test:image-picker": "node --test test/test-image-picker.js",
     "test:task-completions": "node scripts/with-env.mjs DB_PATH=:memory: node --test test/test-task-completions.js",
-    "test:task-completion-writers": "node --test test/test-task-completion-writers.js",
+    "test:task-completion-writers": "node --test test/test-task-completion-writers.js test/test-task-stats.js",
     "test:mentions": "node --test test/test-mentions.js",
     "test:dms-adapter": "node --test test/test-dms-adapter.js",
     "test:remote-connections": "node --test test/test-remote-connections.js",
