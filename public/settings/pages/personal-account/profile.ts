@@ -8,7 +8,7 @@
 import { html, nothing } from 'lit-html';
 import { api, auth } from '/api.js';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
-import { reportFieldError, reportFieldErrors } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { settingRowTemplate } from '/settings/components.ts';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';

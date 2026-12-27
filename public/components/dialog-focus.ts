@@ -1,7 +1,7 @@
 // Dialog focus: where focus goes when a dialog opens, closes or its page
-// re-renders (phase 4, B3, decision E2). Moved out of components/modal.js,
-// which re-exports the public names until the last page imports from here.
-// modal.js owns the open dialog; it tells this module through
+// re-renders (phase 4, B3, decision E2). Callers import from
+// here, the door of the dialog (components/modal/index.ts) hands none of it on.
+// The door owns the open dialog; it tells this module through
 // registerDialogOpenProbe() instead of being imported (no cycle).
 
 /** Der gemerkte Ausloeser eines Dialogs, wie `rememberFocus()` ihn baut. */

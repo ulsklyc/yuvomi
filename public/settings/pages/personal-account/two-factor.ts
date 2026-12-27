@@ -7,7 +7,7 @@
 import { html, nothing } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { reportFieldError } from '/components/modal.js';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { draw, imageSource, type Markup } from '/utils/lit-draw.ts';
 import { clearError, showError, type ApiFailure } from './common.ts';

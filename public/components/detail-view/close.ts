@@ -4,7 +4,8 @@
  *          another module.
  * Dependencies: /components/modal.js, /utils/overlay-history.ts, /shell/navigation.ts, ./state.ts
  */
-import { closeModal, forgetRestore, restoreFocusAfterClose } from '/components/modal.js';
+import { closeModal } from '/components/modal.js';
+import { forgetRestore, restoreFocusAfterClose } from '/components/dialog-focus.ts';
 import { navigate } from '/shell/navigation.ts';
 import { durationToken } from '/utils/motion-tokens.ts';
 import { dropOverlay } from '/utils/overlay-history.ts';

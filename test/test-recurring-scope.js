@@ -21,6 +21,7 @@ const { truncateRuleBefore, shiftSeriesStart, shiftEndForStart,
         isLocalRecurringSeries, isExternalRecurringSeries, canOverrideCalendarOccurrence,
         followingMeansWholeSeries, requiresWholeSeriesConfirmation } = recurrenceScope;
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 
 test('outbound-local occurrence editing uses legacy detach and carries provider targets', async () => {
   const calls = [];
@@ -699,4 +700,133 @@ test('Ein Schnitt am ersten Vorkommen wuerde die Serie leeren - deshalb die Rege
     [{ ...base, recurrence_rule: gekuerzt }], '2026-01-01', '2027-12-31'
   );
   assert.equal(uebrig.length, 0, `der Schnitt liesse nichts stehen: ${gekuerzt}`);
+});
+
+// --- #2876: am n-ten Wochentag behaelt die Serie ihre Monate ------------------
+
+test('shiftSeriesStart: monatlich am n-ten Wochentag bleibt der Master in seinem Monat (#2876)', () => {
+  // Alle 2 Monate ab Januar. Die Maerz-Instanz (3. Sonntag) wird auf den letzten
+  // Dienstag im Maerz gezogen: +16 Tage schoeben den Master in den Februar, und
+  // die Serie liefe Feb, Apr, Jun - ohne den eben bearbeiteten Termin.
+  const rule = 'FREQ=MONTHLY;INTERVAL=2;BYDAY=-1TU';
+  // Nur der Tag: die Uhrzeit folgt dem Versatz wie bei jeder Serie.
+  assert.equal(shiftSeriesStart('2026-01-18T09:00', '2026-03-15T09:00', '2026-03-31T09:00', false, rule).slice(0, 10), '2026-01-27');
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-03-15', '2026-03-31', true, rule), '2026-01-27');
+});
+
+test('shiftSeriesStart: eine in den Nachbarmonat gezogene Instanz nimmt die Serie mit (#2876)', () => {
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-03-15', '2026-04-05', true, 'FREQ=MONTHLY;BYDAY=1SU'), '2026-02-01');
+});
+
+test('shiftSeriesStart: ohne Datumswechsel oder ohne Wochentagsregel bleibt es beim Versatz (#2876)', () => {
+  assert.equal(shiftSeriesStart('2026-01-05', '2026-03-15', '2026-03-15', true, 'FREQ=MONTHLY;BYDAY=3SU'), '2026-01-05');
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-03-15', '2026-03-31', true, 'FREQ=MONTHLY'), '2026-02-03');
+});
+
+test('shiftSeriesStart: a start beside the rule adds no earlier occurrence when the series moves (#2876)', () => {
+  // Start 20 January, "third Sunday": the first occurrence is 15 February. Dragging that one to the
+  // 22nd must start the series there, not on 25 January, a day the series never had.
+  const old = 'FREQ=MONTHLY;BYDAY=3SU';
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-02-15', '2026-02-22', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-02-22');
+  // Every 2 months: January has none left, so the months are March, May.
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-05-17', '2026-05-24', true, 'FREQ=MONTHLY;INTERVAL=2;BYDAY=4SU', `${old};INTERVAL=2`), '2026-03-22');
+  // The start is itself an occurrence: nothing changes.
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-02-15', '2026-02-22', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-01-25');
+});
+
+test('shiftSeriesStart: another weekday without another date adds no earlier occurrence (#2876)', () => {
+  const old = 'FREQ=MONTHLY;BYDAY=3SU';
+  // Start 20 January beside the rule, first occurrence 15 February: "fourth" goes on from there, not on 25 January.
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-02-15', '2026-02-15', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-02-15');
+  assert.equal(shiftSeriesStart('2026-01-20T09:00', '2026-02-15T09:00', '2026-02-15T10:30', false, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-02-15T10:30');
+  // Every 2 months counts from the first occurrence too, not from a month that had none.
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-02-15', '2026-02-15', true, `${old};INTERVAL=2`, old), '2026-02-15');
+  // The same choice (title or time changed), or a start on the rule: the series stays where it is.
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-02-15', '2026-02-15', true, `${old};COUNT=5`, old), '2026-01-20');
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-02-15', '2026-02-15', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-01-18');
+});
+
+test('shiftSeriesStart: a weekly or daily series that becomes monthly does not start weeks earlier (#2876)', () => {
+  // Weekly from 28 January, 4 February dragged to the 3rd: one day earlier, not 6 January.
+  for (const old of ['FREQ=WEEKLY', 'FREQ=DAILY', 'FREQ=WEEKLY;BYDAY=WE']) {
+    assert.equal(shiftSeriesStart('2026-01-28', '2026-02-04', '2026-02-03', true, 'FREQ=MONTHLY;BYDAY=1TU', old), '2026-01-27', old);
+  }
+  // From another monthly rule the month counts as before.
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-03-18', '2026-03-31', true, 'FREQ=MONTHLY;BYDAY=-1TU', 'FREQ=MONTHLY'), '2026-01-27');
+});
+
+/** Browser zone and household zone apart, both set back afterwards. */
+function inZones(/** @type {string} */ browser, /** @type {string | null} */ household, /** @type {() => void} */ fn) {
+  const before = process.env.TZ;
+  process.env.TZ = browser;
+  setDisplayTimeZone(household);
+  try { fn(); } finally {
+    setDisplayTimeZone(null);
+    if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+  }
+}
+
+test('shiftSeriesStart: an instant and the wall time of the form are read in one zone (#2876)', () => {
+  const rule = 'FREQ=MONTHLY;BYDAY=1SU';
+  // First Sunday 00:30 in Berlin, stored as instants. Only the title changes; the browser stands elsewhere.
+  for (const browser of ['UTC', 'America/New_York', 'Europe/Berlin']) {
+    inZones(browser, 'Europe/Berlin', () => {
+      assert.equal(shiftSeriesStart('2026-01-31T23:30:00Z', '2026-02-28T23:30:00Z', '2026-03-01T00:30', false, rule, rule, 'Europe/Berlin'), '2026-02-01T00:30', browser);
+      // Across the change to summer time the clock of the series stays.
+      assert.equal(shiftSeriesStart('2026-01-31T23:30:00Z', '2026-05-02T22:30:00Z', '2026-05-03T00:30', false, rule, rule, 'Europe/Berlin'), '2026-02-01T00:30', browser);
+    });
+  }
+});
+
+test('shiftSeriesStart: the weekday of the rule counts in the zone of the series (#2876)', () => {
+  const [third, fourth] = ['FREQ=MONTHLY;BYDAY=3SU', 'FREQ=MONTHLY;BYDAY=4SU'];
+  for (const browser of ['UTC', 'Europe/Berlin']) {
+    inZones(browser, 'Europe/Berlin', () => {
+      // Sunday 23:30 in New York is Monday 05:30 in Berlin. The March one moves a week on: the series
+      // starts on the fourth Sunday of January in New York, which Berlin shows as Monday the 26th.
+      assert.equal(shiftSeriesStart('2026-01-19T04:30:00Z', '2026-03-16T03:30:00Z', '2026-03-23T04:30', false, fourth, third, 'America/New_York').slice(0, 10), '2026-01-26', browser);
+      // Another weekday without another date: the start is an occurrence in New York, nothing moves.
+      assert.equal(shiftSeriesStart('2026-01-19T04:30:00Z', '2026-02-16T04:30:00Z', '2026-02-16T05:30', false, fourth, third, 'America/New_York'), '2026-01-19T05:30', browser);
+    });
+  }
+});
+
+test('shiftSeriesStart: INTERVAL counts also right behind the RRULE: prefix (#2876)', () => {
+  const old = 'RRULE:INTERVAL=2;FREQ=MONTHLY;BYDAY=3SU';
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-05-17', '2026-05-24', true, 'FREQ=MONTHLY;INTERVAL=2;BYDAY=4SU', old), '2026-03-22');
+});
+
+test('shiftSeriesStart: a series in another zone is moved on its own clock (#2876)', () => {
+  // Third Sunday 18:30 in New York, 23:30 in Berlin while New York alone is on summer time. The March
+  // one goes to 29 March 23:30, the first day of summer time in Berlin: 17:30 in New York from then on.
+  const [third, last] = ['FREQ=MONTHLY;BYDAY=3SU', 'FREQ=MONTHLY;BYDAY=-1SU'];
+  for (const browser of ['UTC', 'Europe/Berlin']) {
+    inZones(browser, 'Europe/Berlin', () => {
+      assert.equal(shiftSeriesStart('2026-01-18T23:30:00Z', '2026-03-15T22:30:00Z', '2026-03-29T23:30', false, last, third, 'America/New_York'), '2026-01-25T23:30', browser);
+      // Only the title changes, on the day the two clocks are five hours apart.
+      assert.equal(shiftSeriesStart('2026-01-18T23:30:00Z', '2026-03-15T22:30:00Z', '2026-03-15T23:30', false, third, third, 'America/New_York'), '2026-01-19T00:30', browser);
+    });
+  }
+});
+
+test('shiftSeriesStart: moved across the clock change, the time of day stays (#3889)', () => {
+  inZones('Europe/Berlin', null, () => {
+    assert.equal(shiftSeriesStart('2026-09-06T09:00', '2026-10-18T09:00', '2026-10-25T09:00', false, 'FREQ=WEEKLY', 'FREQ=WEEKLY'), '2026-09-13T09:00');
+    // The start of the series itself moves across the change.
+    assert.equal(shiftSeriesStart('2026-10-18T09:00', '2026-11-01T09:00', '2026-11-08T09:00', false, 'FREQ=WEEKLY', 'FREQ=WEEKLY'), '2026-10-25T09:00');
+    assert.equal(shiftSeriesStart('2026-03-22T09:00', '2026-04-05T09:00', '2026-04-12T10:15', false, 'FREQ=WEEKLY', 'FREQ=WEEKLY'), '2026-03-29T10:15');
+  });
+});
+
+test('truncateRuleBefore: a weekday written with BYSETPOS keeps its week (#2876)', () => {
+  for (const [rule, byday] of [['FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3', '3SU'], ['RRULE:BYSETPOS=-1;FREQ=MONTHLY;INTERVAL=2;BYDAY=FR', '-1FR']]) {
+    assert.match(truncateRuleBefore(rule, '2026-07-19') ?? '', new RegExp(`BYDAY=${byday};UNTIL=20260718$`), rule);
+  }
+  const series = { id: 1, start_datetime: '2026-01-18', end_datetime: null, all_day: 1 };
+  const days = (/** @type {string} */ rule) => expandRecurringEvents([{ ...series, recurrence_rule: rule }], '2026-01-01', '2026-12-31')
+    .map((/** @type {any} */ e) => e.start_datetime.slice(0, 10));
+  const whole = 'FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3';
+  const before = days(whole).filter((/** @type {string} */ day) => day < '2026-07-19');
+  assert.equal(before.length, 6);
+  assert.deepEqual(days(truncateRuleBefore(whole, '2026-07-19') ?? ''), before);
 });
