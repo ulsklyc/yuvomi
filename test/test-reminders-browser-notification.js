@@ -28,6 +28,83 @@ class Element {
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
+/**
+ * What the service worker sends when a push message is tapped (sw.js).
+ * @param {EventTarget} worker
+ * @returns {(url: unknown, type?: string) => boolean | null} whether the window takes it over, null without an answer
+ */
+function pushTapper(worker) {
+  return (url, type = 'OPEN_PAGE') => {
+    /** @type {boolean | null} */
+    let takesOver = null;
+    worker.dispatchEvent(Object.assign(new Event('message'), {
+      data: { type, url },
+      ports: [{ postMessage: (/** @type {{ ok: boolean }} */ answer) => { takesOver = answer.ok; } }],
+    }));
+    return takesOver;
+  };
+}
+
+/** @param {{ tapPush: (url: unknown, type?: string) => unknown, navigated: string[] }} app */
+async function otherMessagesDoNothing({ tapPush, navigated }) {
+  const before = navigated.length;
+  assert.equal(tapPush('//elsewhere.test/'), null);
+  assert.equal(tapPush(undefined), null);
+  assert.equal(tapPush('/tasks', 'SOMETHING_ELSE'), null);
+  await settle();
+  assert.equal(navigated.length, before);
+}
+
+/**
+ * The last tap wins while the page of the one before still loads (#3834), as navigate() has it.
+ * @param {{ tapPush: (url: unknown) => unknown, tapToast: () => void, navigated: string[] }} app
+ */
+async function lastTapWins({ tapPush, tapToast, navigated }) {
+  const { navigate } = window.yuvomi;
+  /** @type {Array<() => void>} */
+  const loads = [];
+  window.yuvomi.navigate = (/** @type {string} */ path) => {
+    navigated.push(path);
+    globalThis.location.pathname = path;
+    return new Promise((resolve) => { loads.push(() => resolve(undefined)); });
+  };
+  const before = navigated.length;
+  tapToast();
+  await settle();
+  tapPush('/budget');
+  await settle();
+  assert.deepEqual(navigated.splice(before), ['/calendar', '/budget']);
+  for (const loaded of loads) loaded();
+  await settle();
+  window.yuvomi.navigate = navigate;
+}
+
+/**
+ * A page that asks before it is left (utils/leave-guard.ts) gets its answer from the user only.
+ * @param {{ tapPush: (url: unknown) => unknown, navigated: string[] }} app
+ */
+async function onlyTheUserLeavesThePage({ tapPush, navigated }) {
+  const { mayLeave, setLeaveGuard } = await import('../public/utils/leave-guard.ts');
+  const { navigate } = window.yuvomi;
+  let leave = (/** @type {boolean} */ _yes) => {};
+  let questions = 0;
+  let closed = 0;
+  const release = setLeaveGuard(() => { questions += 1; return new Promise((resolve) => { leave = resolve; }); });
+  window.yuvomi.navigate = async (/** @type {string} */ path) => { if (await mayLeave(path)) navigated.push(path); };
+  Object.assign(globalThis, { __closeModal: async () => { closed += 1; return true; } });
+  const before = navigated.length;
+  tapPush('/budget');
+  await settle();
+  tapPush('/tasks');
+  await settle();
+  assert.deepEqual([questions, closed], [1, 1], 'the second tap neither asks again nor closes the question');
+  leave(false);
+  await settle();
+  assert.equal(navigated.length, before, 'the page stays');
+  release();
+  window.yuvomi.navigate = navigate;
+}
+
 test('reminder toast text follows the document direction in RTL locales', () => {
   const css = readFileSync(new URL('../public/styles/reminders.css', import.meta.url), 'utf8');
   const rule = css.match(/\.toast__reminder-text\s*\{[^}]+\}/)?.[0] || '';
@@ -76,15 +153,7 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
   const hadServiceWorker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
   const worker = new EventTarget();
   Object.defineProperty(navigator, 'serviceWorker', { value: worker, configurable: true });
-  /** What the service worker sends when a push message is tapped (sw.js). */
-  const tapPush = (/** @type {unknown} */ url, type = 'OPEN_PAGE') => {
-    let answered = false;
-    worker.dispatchEvent(Object.assign(new Event('message'), {
-      data: { type, url },
-      ports: [{ postMessage: () => { answered = true; } }],
-    }));
-    return answered;
-  };
+  const tapPush = pushTapper(worker);
   // Die Glocke fragt, ob sie ueber einer Wand laeuft (wallShowsOn, #1817): eine
   // Seite hat immer einen Pfad. Ohne ihn scheiterte die Frage im stillen catch
   // des Polls, und kein Toast erschien.
@@ -103,8 +172,14 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
   globalThis.setInterval = () => 2;
   globalThis.clearInterval = () => {};
 
-  const { init, refresh, stop } = await import('../public/reminders.ts');
+  const { answerPushTaps, init, refresh, stop } = await import('../public/reminders.ts');
+  let signedIn = true;
   try {
+    // Before the reminders start, and for accounts where they never do (#3834).
+    answerPushTaps(() => signedIn);
+    assert.equal(tapPush('/tasks'), true);
+    await settle();
+    assert.deepEqual(navigated.splice(0), ['/tasks']);
     init();
     await settle();
 
@@ -209,11 +284,11 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     assert.equal(tapPush('/budget?tab=subscriptions'), true);
     await settle();
     assert.deepEqual(navigated.splice(3), ['/budget?tab=subscriptions']);
-    assert.equal(tapPush('//elsewhere.test/'), false);
-    assert.equal(tapPush(undefined), false);
-    assert.equal(tapPush('/tasks', 'SOMETHING_ELSE'), false);
-    await settle();
-    assert.equal(navigated.length, 3);
+    await otherMessagesDoNothing({ tapPush, navigated });
+    await lastTapWins({ tapPush, tapToast: eventAction.listeners.click, navigated });
+    assert.equal(dismissed.length, 2, 'the overtaken page counts as not seen, its reminder stays');
+    await onlyTheUserLeavesThePage({ tapPush, navigated });
+    Object.assign(globalThis, { __closeModal: async () => !keepsForm });
 
     // An origin this client does not know has no page: a tap keeps the reminder.
     pending = [{ id: 104, entity_type: 'from_a_newer_server', entity_id: 7, entity_title: null }];
@@ -245,9 +320,13 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
       assert.equal(told(), times, why);
     }
 
-    // Nobody is signed in: no answer, so the worker loads the address itself.
+    // Nobody is signed in: the answer says so, and the worker loads the address at once (#3834).
     stop();
+    signedIn = false;
+    navigated.length = 0;
     assert.equal(tapPush('/tasks'), false);
+    await settle();
+    assert.deepEqual(navigated, []);
   } finally {
     stop();
     globalThis.setTimeout = realSetTimeout;
