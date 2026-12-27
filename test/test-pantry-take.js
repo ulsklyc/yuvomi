@@ -858,9 +858,14 @@ test('#3339/2: a step given up while it reads the unknown stock does not settle 
   }
 });
 
-test('#3339/1: a keepalive resend that never answers gives up after the timeout: the batch is unknown, the list reads, and a take is not held behind it', async () => {
+for (const versioned of [true, false]) test(`#3339/1: a keepalive resend that never answers gives up after the timeout, and a take is not held behind it: ${
+  versioned ? 'the PATCH has its receipt, so nothing is unknown (#3812)' : 'without a version it may still land, the batch is unknown and the list reads'}`, async () => {
   const page = stage(250);
   const server = stubServer(250);
+  if (!versioned) {
+    server.unversioned = true;
+    delete butter().version;
+  }
   WQ.setWriteTimeoutMsForTest(20);
   try {
     const first = gate();
@@ -873,10 +878,11 @@ test('#3339/1: a keepalive resend that never answers gives up after the timeout:
     await until(() => server.open === 2, 'the keepalive resend to be sent');
     first.release();
     await until(() => server.log.length === 1, 'the first PATCH to land');
-    await until(() => server.reads.length === 1, 'the list to be read after the resend gave up');
+    if (!versioned) await until(() => server.reads.length === 1, 'the list to be read after the resend gave up');
     await take(page, '30');
     await until(() => server.log.length === 2, 'the take to be booked');
     assert.deepEqual(server.log, ['patch 150', 'take -30 -> 120'], 'the take is not held behind the hanging resend');
+    assert.equal(server.reads.length, versioned ? 0 : 1);
   } finally {
     WQ.setWriteTimeoutMsForTest(null);
     cleanup();

@@ -3963,7 +3963,13 @@
         "servingsHint": "Para quantas porções valem as quantidades. Deixe vazio se não souber.",
         "servingsInvalid": "Um número inteiro de 1 a 99.",
         "moreDetailsHint": "Notas, imagem, ligação",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Dá para cozinhar",
+        "stockInStock": "Em stock: {{count}}",
+        "stockOutOfStock": "Esgotado: {{count}}",
+        "stockUnknown": "Stock desconhecido: {{count}}",
+        "stockBadgeInStock": "Em stock",
+        "stockBadgeOutOfStock": "Esgotado"
     },
     "search": {
         "emptyHint": "Digita para ir a uma área ou criar algo. A partir de 2 caracteres também encontras os teus registos, até por partes de palavras.",
@@ -7291,5 +7297,13 @@
         "oidc_linked": "Início de sessão com SSO associado.",
         "oidc_unlinked": "Associação SSO removida.",
         "byAdmin": "Por um administrador"
+    },
+    "quickAdd": {
+        "eventHint": "Dica: ex. «Dentist Tuesday at four» preenche a data e a hora.",
+        "taskHint": "Dica: ex. «Pay taxes tomorrow at 9» preenche o prazo e a hora.",
+        "unsupportedHint": "Campo de título simples - o reconhecimento automático de data e hora está disponível apenas em alemão e inglês por enquanto.",
+        "apply": "Aplicar",
+        "applied": "Campos preenchidos - reveja antes de guardar.",
+        "shoppingPrefilled": "Preenchido: {{qty}} · {{name}} - prima Adicionar para guardar."
     }
 }

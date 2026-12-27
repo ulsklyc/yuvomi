@@ -40,7 +40,7 @@
 
 .settings-section__title {
   color: var(--color-text-primary);
-  margin: 0 0 var(--space-3) var(--space-1);
+  margin: 0 0 var(--space-3); /* on the line of page title and text (#1772) */
 }
 
 /* A title that is only spoken shows up with the focus, in the look of the shared rule

@@ -4335,7 +4335,13 @@
         "servingsHint": "Na ile porcji są podane ilości. Zostaw puste, jeśli nie wiesz.",
         "servingsInvalid": "Liczba całkowita od 1 do 99.",
         "moreDetailsHint": "Notatki, obraz, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Można ugotować",
+        "stockInStock": "W zapasie: {{count}}",
+        "stockOutOfStock": "Brak: {{count}}",
+        "stockUnknown": "Stan nieznany: {{count}}",
+        "stockBadgeInStock": "W zapasie",
+        "stockBadgeOutOfStock": "Brak"
     },
     "onboarding": {
         "step1Title": "Witaj w {{name}}",
@@ -7651,5 +7657,13 @@
         "oidc_linked": "Powiązano logowanie przez SSO.",
         "oidc_unlinked": "Usunięto powiązanie SSO.",
         "byAdmin": "Przez administratora"
+    },
+    "quickAdd": {
+        "eventHint": "Wskazówka: np. „Dentist Tuesday at four” wstępnie wypełnia datę i godzinę.",
+        "taskHint": "Wskazówka: np. „Pay taxes tomorrow at 9” wstępnie wypełnia termin i godzinę.",
+        "unsupportedHint": "Zwykłe pole tytułu - automatyczne rozpoznawanie daty i godziny jest obecnie dostępne tylko po niemiecku i angielsku.",
+        "apply": "Zastosuj",
+        "applied": "Pola wypełnione - sprawdź przed zapisaniem.",
+        "shoppingPrefilled": "Wypełniono: {{qty}} · {{name}} - naciśnij Dodaj ponownie, aby zapisać."
     }
 }
