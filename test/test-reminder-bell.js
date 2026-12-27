@@ -237,6 +237,16 @@ test('Aufgabenkarte und Kanban: keine Glocke an erledigten und abgelegten Aufgab
   assert.match(markupOf(tasksPage.renderTaskCard(CARD({ has_reminder: true, status: 'in_progress' }))), BELL, 'in Arbeit ist nicht erledigt');
 });
 
+test('Aufgabenkarte und Kanban: eine wartende Routine steht nicht als ueberfaellig da (#1713)', () => {
+  clearPermissions();
+  const waiting = CARD({ is_routine: 1, is_recurring: 1, recurrence_rule: 'FREQ=MONTHLY', due_date: '2020-01-01' });
+  for (const render of [tasksPage.renderTaskCard, tasksPage.renderKanbanCard]) {
+    assert.doesNotMatch(markupOf(render(waiting)), /due-date--overdue/);
+    assert.match(markupOf(render(waiting)), /data-lucide="calendar-clock"/);
+    assert.match(markupOf(render({ ...waiting, is_routine: 0 })), /due-date--overdue/, 'eine gewoehnliche Aufgabe schon');
+  }
+});
+
 test('Aufgabenkarte und Kanban: keine Glocke ohne Zugang zu den Erinnerungen', () => {
   setPermissions({ admin: false, modules: { calendar: 'none' }, widgets: {}, capabilities: {} });
   try {

@@ -54,6 +54,9 @@ const importsFor = (own) => {
   return [...SHELL_SHEETS.slice(0, slot), ...COMPONENT_SHEETS, ...SHELL_SHEETS.slice(slot), ...(own ? [own] : [])].map((f) => `@import url('/styles/${f}');`).join('\n');
 };
 
+/** Dieselbe Kaskade wie `appCss`, frisch gelesen: der Aufrufer darf ihre Regeln aendern. @param {string} [own] */
+export const freshCss = (own = '') => stylesheet(`../public/styles/${own || 'layout.css'}`, importsFor(own));
+
 /** @type {Map<string, ReturnType<typeof stylesheet>>} */
 const cascades = new Map();
 /**
@@ -63,7 +66,7 @@ const cascades = new Map();
 export function appCss(own = '') {
   let css = cascades.get(own);
   if (!css) {
-    css = stylesheet(`../public/styles/${own || 'layout.css'}`, importsFor(own));
+    css = freshCss(own);
     cascades.set(own, css);
   }
   return css;
@@ -293,7 +296,7 @@ const typeCascades = new Map();
 export function typeCss(own = '') {
   let css = typeCascades.get(own);
   if (!css) {
-    css = stylesheet(`../public/styles/${own || 'layout.css'}`, importsFor(own));
+    css = freshCss(own);
     for (const rule of css.rules) {
       rule.decls = rule.decls.filter((/** @type {any} */ d) => TYPE_PROPS.test(d.prop))
         .flatMap((/** @type {any} */ d) => (d.prop === 'font' && d.value === 'inherit' ? ['font-size', 'font-weight', 'font-variant-numeric'].map((prop) => ({ ...d, prop })) : [d]));
