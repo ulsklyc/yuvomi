@@ -42,6 +42,7 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
   const navigated = [];
   const dismissed = [];
   let focused = 0;
+  let pageStays = false;
   /** @type {any[]} */
   let pending = [{ id: 101, entity_type: 'fasting_goal', entity_id: 7, entity_title: null }];
 
@@ -64,7 +65,12 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
   globalThis.window = {
     Notification: FakeNotification,
     focus: () => { focused += 1; },
-    yuvomi: { navigate: (path) => navigated.push(path) },
+    yuvomi: {
+      navigate: async (/** @type {string} */ path) => {
+        navigated.push(path);
+        if (!pageStays) globalThis.location.pathname = path;
+      },
+    },
   };
   globalThis.Notification = FakeNotification;
   // Die Glocke fragt, ob sie ueber einer Wand laeuft (wallShowsOn, #1817): eine
@@ -164,6 +170,22 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     assert.equal(navigated.length, 3);
     assert.equal(dismissed.length, 2, 'the form and the reminder stay');
     Object.assign(globalThis, { __closeModal: async () => !keepsForm });
+
+    // A question asked by something else (the X of the form) already lies over a parked form.
+    Object.assign(globalThis, { __modalParked: true });
+    eventAction.listeners.click();
+    eventNotification.onclick();
+    await settle();
+    assert.equal(navigated.length, 3, 'nobody but the user answers that question');
+    Object.assign(globalThis, { __modalParked: false });
+
+    // The page itself may refuse to be left (utils/leave-guard.ts): the reminder stays then.
+    pageStays = true;
+    eventAction.listeners.click();
+    await settle();
+    assert.deepEqual(navigated.splice(3), ['/calendar']);
+    assert.equal(dismissed.length, 2, 'the page stayed, so did the reminder');
+    pageStays = false;
 
     // An origin this client does not know has no page: a tap keeps the reminder.
     pending = [{ id: 104, entity_type: 'from_a_newer_server', entity_id: 7, entity_title: null }];

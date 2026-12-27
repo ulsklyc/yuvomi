@@ -14,7 +14,7 @@ import { toastSurface, capPersistentToasts } from '/utils/toast-surface.ts';
 import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from '/utils/dashboard-widgets.ts';
 import { wallShowsOn } from '/utils/wall-mode.ts';
 import { navigate } from '/shell/navigation.ts';
-import { closeModal } from '/components/modal.js';
+import { closeModal, isModalParked } from '/components/modal.js';
 
 // --------------------------------------------------------
 // Konfiguration
@@ -74,20 +74,26 @@ let _leaving = false;
 /**
  * Leads to the page of a reminder, from the toast and from the system
  * notification alike. navigate() closes an open form without asking, so the
- * question about unsaved input comes first. One at a time: a second activation
- * would answer that question itself and lose the form.
+ * question about unsaved input comes first. While such a question is up, from
+ * here or from the form itself, only the user answers it. `opened` runs once
+ * the page has changed: whoever stays keeps the reminder.
  */
-async function openReminderPage(url: string, before: () => void = () => {}): Promise<void> {
-  if (_leaving) return;
+async function openReminderPage(url: string, opened: () => void): Promise<void> {
+  if (_leaving || isModalParked()) return;
   _leaving = true;
   try {
     if (!(await closeModal())) return;
+    const before = location.pathname;
+    await navigate(url);
+    // The page may refuse to be left (utils/leave-guard.ts), and navigate() does not say so.
+    if (location.pathname === before && !isPath(url, before)) return;
+    opened();
   } finally {
     _leaving = false;
   }
-  before();
-  navigate(url);
 }
+
+const isPath = (url: string, path: string): boolean => url.split('?')[0] === path;
 
 /**
  * Zeigt eine native Browser-Benachrichtigung an.
@@ -107,8 +113,7 @@ function showBrowserNotification(title: string, body: string, targetUrl: string 
     if (typeof targetUrl === 'string' && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
       n.onclick = () => {
         window.focus?.();
-        void openReminderPage(targetUrl);
-        n.close();
+        void openReminderPage(targetUrl, () => n.close());
       };
     }
     setTimeout(() => n.close(), 8000);
