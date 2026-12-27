@@ -2073,6 +2073,7 @@
         "netWorth": "Чистые активы",
         "netWorthApproxNote": "Пересчитано по курсам на {{date}}",
         "netWorthPerCurrencyNote": "Без курса - сумма по каждой валюте",
+        "missingRateNote": "Не учтено, так как нет курса: {{amounts}}",
         "addAccount": "Добавить счёт",
         "accountsEmptyTitle": "Счетов пока нет",
         "accountsEmptyDescription": "Добавьте счета, например текущий или сберегательный, чтобы отслеживать балансы.",

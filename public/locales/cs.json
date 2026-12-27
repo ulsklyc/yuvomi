@@ -1987,6 +1987,7 @@
         "netWorth": "Čisté jmění",
         "netWorthApproxNote": "Přepočteno kurzy ze dne {{date}}",
         "netWorthPerCurrencyNote": "Bez směnného kurzu - součet za každou měnu",
+        "missingRateNote": "Nezahrnuto, protože chybí směnný kurz: {{amounts}}",
         "addAccount": "Přidat účet",
         "accountsEmptyTitle": "Zatím žádné účty",
         "accountsEmptyDescription": "Přidejte účty jako běžný nebo spořicí a sledujte zůstatky.",

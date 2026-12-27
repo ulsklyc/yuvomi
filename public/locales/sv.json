@@ -1895,6 +1895,7 @@
         "netWorth": "Nettoförmögenhet",
         "netWorthApproxNote": "Omräknat till kurser från {{date}}",
         "netWorthPerCurrencyNote": "Utan växelkurs - summa per valuta",
+        "missingRateNote": "Ingår inte eftersom en växelkurs saknas: {{amounts}}",
         "addAccount": "Lägg till konto",
         "accountsEmptyTitle": "Inga konton ännu",
         "accountsEmptyDescription": "Lägg till konton som lönekonto eller sparkonto för att följa dina saldon.",
