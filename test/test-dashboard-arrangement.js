@@ -274,6 +274,35 @@ test('the remembered overview keeps the results fetched for the filter that was 
   });
 });
 
+test('a reload that ends after leaving the overview does not replace what was remembered since', async () => {
+  const prefs = {
+    dashboard_widgets: [{ id: 'calendar', visible: true, size: '2x1', order: 0 }],
+    dashboard_today_glance: true, dashboard_follows_default: false,
+  };
+  /** @type {(value?: unknown) => void} */
+  let answer = () => {};
+  const late = new Promise((resolve) => { answer = resolve; });
+  const dashboard = async (/** @type {string} */ path) => {
+    if (path.includes('events_scope=mine')) await late;
+    return { upcomingEvents: [], marker: path.includes('events_scope=mine') ? 'late' : 'all' };
+  };
+  await withOverview({ user: ADMIN, prefs, dashboard, answers: { '/calendar/calendars': { sources: [] } } }, async (page) => {
+    await page.click('dashboard-customize-btn');
+    await saveCalendarScope(page, 'mine');
+    const save = /** @type {any} */ (page.byId('dashboard-customize-save'));
+    save.dispatchEvent({ type: 'click', detail: 1, button: 0 });
+    await page.settle();
+    assert.ok(page.asked.some((path) => path.includes('events_scope=mine')), 'Reichweite: the reload is under way');
+    page.leave();
+    const newer = /** @type {any} */ ({ ...__test.getOverviewMemo(), data: { marker: 'newer' } });
+    __test.setOverviewMemo(newer);
+    answer();
+    await Promise.all(save.lastDispatch ?? []);
+    await page.settle();
+    assert.equal(/** @type {any} */ (__test.getOverviewMemo()?.data)?.marker, 'newer', 'the page that was left writes nothing any more');
+  });
+});
+
 test('on the phone, saving while following the household default stops following it', async () => {
   await withOverview({
     user: ADMIN, width: 390,

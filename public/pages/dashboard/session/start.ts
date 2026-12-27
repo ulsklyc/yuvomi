@@ -345,7 +345,8 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
   // Den vollen Stand fuer den Rueckweg merken (`_overviewMemo`, oben): mit den
   // Slices, damit ein Aufbau daraus nichts mehr fragen muss.
   ses.rememberOverview = () => {
-    if (ses.wallMode || ses.loadFailed || ses.arrangementUnknown || !ses.freshAt) return;
+    // A page that was left writes nothing: a late answer would replace what was remembered since (#3701).
+    if (ses.signal.aborted || ses.wallMode || ses.loadFailed || ses.arrangementUnknown || !ses.freshAt) return;
     overviewState.overviewMemo = {
       key: overviewMemoKey(ses.user),
       at: ses.freshAt,
