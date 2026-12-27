@@ -2,13 +2,14 @@
  * Module: dashboard - the arrangement a page could not read (#3599)
  * Purpose: with `/preferences` unread the page shows the default arrangement. That default is never written over the
  *          stored one, not kept for the way back, and an undo that fails returns to what the server has.
+ *          Rows of an older filter or waste choice never stay after the arrangement changed (#3717).
  *          After a save, the way back and the phone's saved head band follow what was last stored (#3701).
  * Run: npm run test:dashboard-arrangement
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { answerConfirms, hideTile, pressControl, withOverview } from './overview-harness/index.js';
+import { answerConfirms, hideTile, overviewSession, pressControl, settle, withOverview, withStage } from './overview-harness/index.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -340,4 +341,100 @@ test('an undo that fails goes back to what is saved, after saving and after rese
       assert.deepEqual(toasts.at(-1)?.slice(0, 2), ['common.errorGeneric', 'danger']);
     });
   }
+});
+
+// --- #3717: rows of an older filter or waste choice ---
+
+const calendarTile = (/** @type {Record<string, unknown>} */ options = {}) => ({ id: 'calendar', visible: true, size: '2x1', order: 0, options });
+const wasteTile = (/** @type {number[]} */ types, visible = true) => ({ id: 'waste', visible, size: '1x1', order: 1, options: { types } });
+const PICKUPS = [1, 2].map((id) => ({ type: { id }, next: { date: '2026-10-09' } }));
+const wasteTypes = (/** @type {any} */ ses) => ses.data.waste?.items.map((/** @type {{ type: { id: number } }} */ item) => item.type.id);
+
+/** The session steps with `stored` as the saved arrangement. Every /dashboard answer waits in `held` and names its request. */
+async function withHeldAnswers(/** @type {any[]} */ stored, /** @type {Record<string, unknown>} */ fields, /** @type {(ses: any, held: Array<{ path: string, answer: () => void }>) => Promise<void>} */ fn) {
+  /** @type {Array<{ path: string, answer: () => void }>} */
+  const held = [];
+  const get = async (/** @type {string} */ path) => {
+    if (path.startsWith('/dashboard')) return new Promise((resolve) => { held.push({ path, answer: () => resolve({ path }) }); });
+    if (path === '/waste/occurrences/next') return { data: PICKUPS };
+    return { data: path === '/waste/sources' ? [] : null };
+  };
+  await withStage({ globals: { __apiStub: { get, put: async () => ({ data: {} }) } } }, async () => {
+    const { ses } = await overviewSession({
+      steps: ['slices', 'refresh', 'config'], widgetConfig: stored, savedWidgetConfig: stored, glanceVisible: true, savedGlanceVisible: true,
+      overviewRequest: (/** @type {string} */ query) => query, rebuildDashboard() {}, ...fields,
+    });
+    ses.closeLeavingRows = async () => {};
+    await fn(ses, held);
+  });
+}
+
+test('a refresh that was out when the filter changed is not drawn, and asks again (#3717)', async () => {
+  await withHeldAnswers([calendarTile()], {}, async (ses, held) => {
+    const refresh = ses.refreshDashboardData();
+    await settle();
+    const save = ses.persistWidgetConfig([calendarTile({ scope: 'mine' })]);
+    await settle();
+    assert.deepEqual(held.map(({ path }) => path), ['/dashboard', '/dashboard?events_scope=mine'], 'Reichweite: both are out');
+    held[1].answer();
+    await save;
+    held[0].answer();
+    await settle();
+    assert.equal(ses.data.path, '/dashboard?events_scope=mine', 'the older answer does not replace the newer one');
+    assert.equal(held[2]?.path, '/dashboard?events_scope=mine', 'what the refresh wanted to know is asked with the new filter');
+    held[2].answer();
+    await refresh;
+    assert.equal(ses.data.path, '/dashboard?events_scope=mine');
+  });
+});
+
+test('of two filter changes the later one stays, whichever answer comes last (#3717)', async () => {
+  await withHeldAnswers([calendarTile()], {}, async (ses, held) => {
+    const first = ses.persistWidgetConfig([calendarTile({ scope: 'mine' })]);
+    await settle();
+    const second = ses.persistWidgetConfig([calendarTile({ birthdays: 'hide' })]);
+    await settle();
+    held[1].answer();
+    await second;
+    held[0].answer();
+    await first;
+    assert.equal(ses.data.path, '/dashboard?events_birthdays=hide');
+  });
+});
+
+test('an arrangement read later loads the waste rows of its own choice (#3717)', async () => {
+  await withHeldAnswers([wasteTile([1])], { arrangementUnknown: true, data: { waste: { items: [PICKUPS[0]] } } }, async (ses) => {
+    ses.takeArrangement = () => { ses.widgetConfig = [wasteTile([2])]; ses.savedWidgetConfig = ses.widgetConfig; };
+    const { get } = /** @type {any} */ (globalThis).__apiStub;
+    /** @type {any} */ (globalThis).__apiStub.get = async (/** @type {string} */ path) => (path === '/preferences' ? { data: {} } : get(path));
+    assert.equal(await ses.knowArrangement(), true, 'Reichweite: it was read');
+    assert.deepEqual(wasteTypes(ses), [2]);
+  });
+});
+
+test('publishing the household default loads the waste rows of the published choice, also for a tile just shown (#3717)', async () => {
+  answerConfirms(true);
+  for (const before of [wasteTile([1]), wasteTile([2], false)]) {
+    const data = before.visible ? { waste: { items: [PICKUPS[0]] } } : {};
+    await withHeldAnswers([before], { widgetConfig: [wasteTile([2])], isCustomizing: true, data }, async (ses) => {
+      await ses.publishHouseholdDefault();
+      assert.deepEqual(wasteTypes(ses), [2], `shown before: ${before.visible}`);
+    });
+  }
+});
+
+test('customizing on the phone does not change what a running refresh loads (#3717)', async () => {
+  await withHeldAnswers([calendarTile({ scope: 'mine' }), wasteTile([1])], {}, async (ses, held) => {
+    const refresh = ses.refreshDashboardData();
+    await settle();
+    // What draw.ts does when customizing starts on the phone: its arrangement carries no options.
+    ses.desktopWidgetConfig = ses.widgetConfig;
+    ses.widgetConfig = [{ id: 'waste', visible: true, order: 0 }];
+    ses.savedWidgetConfig = ses.widgetConfig;
+    ses.isCustomizing = true;
+    held[0].answer();
+    await refresh;
+    assert.equal(ses.data.path, '/dashboard?events_scope=mine', 'the answer still fits');
+    assert.deepEqual(wasteTypes(ses), [1], 'the waste rows keep the choice of the desktop tile');
+  });
 });

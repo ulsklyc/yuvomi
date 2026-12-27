@@ -67,11 +67,11 @@ export const state: TaskPageState = {
   // Achse wirken sie ODER, zwischen den Achsen UND. Tags bleiben UND-verknüpft.
   filters:         defaultFilters(),
   groupMode:       'category',   // 'category' | 'due'
-  viewMode:        'list',       // 'list' | 'kanban' | 'history' (resolved at render time)
+  viewMode:        'list',       // 'list' | 'kanban' | 'history' | 'routines' (resolved at render time)
   // Der Verlauf (#791) hat einen eigenen Bestand, weil er etwas anderes zeigt
   // als `tasks`: nicht Aufgaben, sondern Vorgänge. Er wird geblättert statt
   // gefiltert - deshalb ein Cursor und kein Seitenindex.
-  history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null },
+  history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null, days: 30, stats: null, statsError: null },
   showFuture:      false,
   subtasksExpandedByDefault: false,
   showCreator:     false,

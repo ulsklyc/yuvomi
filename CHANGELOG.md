@@ -7,10 +7,264 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
+  lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
+  its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
+  last time it was done. Routines have their own view in Tasks with what needs attention now, and
+  are left out of the list, the board, the calendar, the overdue count and CalDAV to-do lists. A
+  task already kept in a CalDAV list cannot become one.
+- **A new expense can be split while you add it** (#2592). The dialog of a new budget expense has a
+  "Split this expense" switch with group, payer and shares; the entry and the split expense are saved
+  together, or neither is. The group used last is preselected, also when you move a saved entry to
+  Split Expenses, which now asks for the group. Split expenses can carry a budget subcategory, and
+  category and subcategory travel with the handover.
+- **Tasks can be ticked off on the wall** (#3475). On a paired wall tablet, tap a task in wall mode
+  and choose who did it; the points go to that person. Wall mode in a member's own account still
+  only shows the day.
+- **The kitchen timer on the wall rings until you turn it off** (#2571). The tones sounded once and
+  were easy to miss; they now repeat every ten seconds. A running timer also has "+1 min", so
+  6 minutes are 5 plus one tap.
+- **The photo screensaver can stay off on one device, or start only at night** (#2590). Its delay now
+  also offers "Never", and a new switch starts it only during the night hours. Both are set per
+  device, and per wall tablet in Settings. The start button in wall mode works at any hour.
+- **Cayman Islands dollar (KYD) as a currency** (#3784). It can be chosen for the household, budget,
+  accounts, subscriptions and split expenses.
+- **Pantry: edit, merge and delete a product as a whole** (part 5 of #1448). The "More" menu of a
+  product row now has "Edit product": its name, unit, category and minimum change once for all
+  its batches. A unit change renames the unit and does not convert amounts. Giving a product the
+  name and unit of another one offers to merge the two instead. "Merge into another product" moves
+  the batches and the recipe links into a product with the same unit; that product keeps its
+  minimum and takes the other one's only if it has none. **A merge cannot be undone**, and the dialog
+  says so before you confirm. "Delete" on a product with batches asks first, says how many batches
+  go, and deletes them with their expiry reminders; this one you can undo for a moment, as before.
+  Integrations can call `PATCH /api/v1/pantry/products/{id}`,
+  `POST /api/v1/pantry/products/{id}/merge`, and `DELETE /api/v1/pantry/products/{id}?batches=N`
+  (it deletes only while the product still has exactly N batches).
+- **The installed app names its dark colours too** (#3291). Browsers that read them can colour the
+  frame around the app to match the dark theme. Android does not use them for its system bars so far
+  as known, so the light strip there stays for now.
+- **What can I cook?** (#1688) Recipes now read your pantry through the matches you have
+  confirmed. As soon as one ingredient of a recipe is matched, its row says "Can cook" when every
+  ingredient is in stock, or how many are out of stock or unknown. The "Can cook" chip shows only the
+  recipes you can cook. An ingredient without a match is unknown, never missing, and nothing is
+  guessed by name. "In stock" means there is some left; the amount in the recipe is not compared.
+  Without pantry access you see none of this.
+  In the API, ingredients gain `pantry_stock_status` and recipes gain `cookability`.
+- **New events, tasks and shopping items understand what you type** (#1410). Type "Dentist Tuesday at
+  four" as the title of a new event or task, and Yuvomi suggests title, date and time below it. "Apply"
+  fills them in; if you save without it, the form fills in the suggestion and waits once so that you
+  can check it. This works in German and English for now, and nothing you type leaves the
+  app for it. On the shopping list, an amount typed with the name moves into the amount field, in every
+  language.
+- **A lab value shows where it stands to its reference range**: a short bar in each row, with the range as a
+  band and the value as a point (#1798).
+- **Task statistics** (#1753). The history view in Tasks shows how many tasks are open, in
+  progress and done, and how many were completed on each of the last 7, 30 or 90 days, counted in
+  the household time zone. Everyone sees only the numbers of tasks they may see. Routines are not in
+  the three counts; their finished turns are in the days.
+- **The search finds the schedule under "timetable"**, in every language, and its settings say that
+  school timetables belong there (#3795).
+
+### Changed
+- **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
+- **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
+  day list under the phone month and in the list beside the day view, a task with a due time stands
+  at its time among the events, and tasks without one follow them. A task row has an open ring where
+  an appointment has its colour edge, so the two differ by shape and not only by colour. A tap on the
+  row opens the task, as before; the ring is not a checkbox.
+- **Adding a second meal to the shopping list raises the amounts already on it** (#2877). Bacon for
+  two meals is one item with both amounts: the same unit is summed, anything else is joined
+  ("2 + 1 pieces"). Amounts that could be read two ways, such as "1.000 g", and fractions or ranges
+  are no longer added up, which could give a wrong sum; they stay as written and are counted
+  ("2 x 1/2 tsp"). The message says how many amounts went up, and Undo sets them back unless somebody
+  changed them in the meantime. Items already ticked off are left alone, and recipes and the pantry
+  still skip what is on the list.
+- **Overdue doses, rewards out of reach and the bulk action say what they are** (#1503). A planned
+  dose whose time has passed is marked as overdue, in the medication list and in the overview. When
+  redeeming, a reward that costs too much cannot be picked and says how many points are missing. The
+  bulk action for tasks is named after what it does, no longer like the state "Done".
+- **The document viewer no longer explains unasked why sharing is not possible** (#1511). The reason
+  is the tooltip of "Download", and on a phone it stands behind the category button.
+- **An event from a subscribed calendar says so** (#2424): its source is read-only, changes made here
+  stay in Yuvomi, and whether it was changed here. Both stand in the event view and in its dialog.
+- **The pantry search forgives missing letters.** When nothing in the pantry matches what you typed,
+  it lists products whose name has those letters in order: "mlch" finds "Milch".
+- **A start no longer asks the server for files that did not change.** Stylesheets, start scripts
+  and language files now have an address that changes with their content, so the browser keeps them
+  until a release changes them. A page you open for the first time also waits less: what it needs
+  is fetched ahead while the app is idle.
+- **The app downloads less when it starts.** In every language but German it no longer loads the
+  German texts beside its own, and the check for a new version no longer fetches all release
+  notes. Integrations can ask `GET /api/v1/changelog?releases=0` for the same.
+- **The server answers faster.** It now compiles each recurring database query once instead of on
+  every request. What it answers is unchanged.
+- **The server starts faster.** The Google library is now loaded the first time Google Calendar or
+  Google Drive is used, not at every start.
+- **Health opens without loading the whole history of readings.** The vitals page, the health
+  overview and the area list load the readings of the period they show plus the newest ones of each
+  type, and earlier periods when you step back to them. What you see is the same.
+  `GET /api/v1/health/vitals` takes a new `latest` parameter for this; without it the answer is
+  unchanged.
+- **The birthdays and inventory lists load faster.** Settings and storage places are read once per
+  request instead of once per row. What the lists show is unchanged.
+- **Tasks, budget and birthdays stay quick as the history grows.** Budget months and totals look only
+  at the bookings they cover, the task list skips the archive, and birthdays are checked in two
+  reads instead of two per person.
+- **Long document lists open and search faster on wide screens.** Rows out of view are drawn when you
+  scroll to them. Nothing looks or behaves differently.
+- **Changing pages takes less work**, most of all when leaving a long list such as documents or
+  inventory. A style rule that changed nothing on screen made the browser restyle the whole page
+  twice on every change.
+
 ### Fixed
-- **A lab value saved after its form was closed shows up in the report opened again** (#3808). If the
-  reports were loaded again while the save was still running, the value was missing from the form and
-  the list until the next load.
+- **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
+  open before the members were loaded and then tick the whole household. A double tap or a retry in
+  it now creates one split expense, and a failed save says so.
+- **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
+  with the group whose dialog you opened, even if a delayed search selects another group.
+- **A budget category can be deleted once its split expenses are deleted.** They still counted as in
+  use, although nothing was left to see, so the category could never be removed.
+- **School holidays no longer mix all regions of a country** (#3575). Without a chosen region, the
+  breaks of every region ran together into one long bar. Now only holidays that apply nationwide
+  appear, and Settings asks for the region. **Households without a region lose the bars they
+  had until they choose one**: in Germany, France, the Netherlands, Poland, Switzerland, Spain, Italy
+  and Slovakia no school holiday applies nationwide, in Belgium a community has to be chosen.
+- **A CalDAV list switched between tasks and shopping keeps its old entries** (#3111). They stay in
+  Yuvomi as local entries instead of standing there without a list, and Settings says so.
+  Nothing is deleted on the server.
+- **Budget totals no longer add up different currencies as if they were one** (#3785). With accounts in
+  more than one currency, the overview, statistics, plan and dashboard tile now show totals in the
+  household currency, converted at the last known exchange rate, and name the date of that rate.
+  An amount without a known rate is left out and named in its own currency.
+- **A dose taken now is stored in the household's time, not the device's** (#3705). On a device
+  outside the household's time zone, taking an as-needed dose could record it hours off, possibly on
+  the wrong day, and the "take again in" countdown read the gap in the wrong zone too.
+- **The overview's cycle tile no longer counts from a period another member shared** (#3703). When
+  another member shared a newer period with the household, the tile showed their cycle day instead
+  of your own. It now asks for your own periods only, as the Health area list already does.
+- **Arrow keys keep your choice in a task comment's @mention list** (#3713). Pressing Arrow Down or
+  Arrow Up moved the highlighted name, but releasing the key snapped it back to the first match, so
+  Enter always inserted that one instead of the one you had chosen.
+- **The overview keeps the arrangement and head band that were just saved** (#3701). After saving,
+  resetting, undoing or publishing the household default, leaving the overview and coming back within
+  a minute drew the arrangement from before that save, and the next save wrote it over the new one.
+  On the phone, Cancel after saving or resetting the head band brought back the earlier setting, and
+  the following save stored that. The remembered overview and the saved head band now follow what was
+  last stored. After a change of a tile's filter, coming back shows the results of the new filter.
+- **Deleting a lab value or a dose time can be undone** (#3698). A saved analyte in a lab report,
+  and a saved time slot on a medication, used to disappear on one click, with no question and no
+  way back, while the server removed the row. They now leave the form at once and offer Undo, like
+  the other single health entries. The server deletes the row only after that window, including
+  when the form has already been closed. A time slot that exists only in the form of a medication
+  not yet saved still goes immediately, because nothing is stored yet.
+- **A vCard import takes every phone number and email address of a contact.** It kept only the
+  first of each, although a contact has long been able to hold several. Lines that carry a group in
+  front (`item1.EMAIL`, the way Google and Apple attach a label to a value) were not read at all, so
+  many contacts arrived without their address; the CardDAV sync skipped the same lines and reads them
+  now too. A card without a name, as Google writes it for a company or a remembered address, is named
+  after the company or its email address instead of being skipped. Contacts imported before keep what
+  they have.
+- **Taking from the pantry again after a failed try keeps a quantity change made meanwhile** (#3339).
+  When the first try had taken nothing, "Take" worked the second time, but a change made with plus or
+  minus in between was dropped with a notice. A change that is on its way while you close the page is
+  now also sent again when the page had just re-read the stock.
+- **Ingredient fields say which ingredient they belong to** (#1507). Screen readers heard "Quantity"
+  for every row of a recipe or meal; now each field names its row. "Remove image" in the recipe form
+  is only there when there is an image.
+- **The empty budget month no longer shows a dollar sign** (#1689), whatever the currency.
+- **The overview no longer keeps rows of an older filter** (#3717). When a tile's filter was changed
+  while the overview was refreshing, the older rows could come back until the next refresh. After
+  publishing the household default, the waste tile kept the pickups of the types chosen before.
+- **Pantry changes that were not confirmed are settled more reliably** (#3729). They are forgotten
+  whenever a session ends. If two tabs send the same change, the second one no longer reports it as
+  not sent. A confirmed look at the stock settles an open change before a recipe, a transfer to
+  shopping or an edit can hide it. The notice now only says that the change was not confirmed and
+  asks you to check the stock.
+- **Passing through a date field without changing it no longer counts as a change** (#3453). Leaving
+  the field, or going from it into its calendar, was reported as a new date although it was the same.
+- **A date picked in the calendar of a settings form is no longer lost without a question** (#3454).
+  If you chose your birth date in the profile with the calendar only and left the page before saving,
+  the date was gone. Yuvomi now asks first, as it does for a typed date.
+- **Whoever may only read tasks no longer sees a failed list in the task settings** (#3434). The sheet
+  offered a reminder list for new tasks, could not load it and offered a retry that could not help.
+  The field is now left out for them.
+- **The "..." button of a split expenses group opens its menu on a phone held upright.** On a
+  narrow screen a tap on it showed nothing, so adding a member and editing, archiving or deleting the
+  group could not be reached there. The menu now opens at the button, as on a wide screen.
+- **Tapping a reminder in the app opens the page it is about.** For most reminders, among them events,
+  tasks and subscriptions, a tap on the text opened nothing and dismissed the reminder for good. It now
+  leads to the same page as the push notification. A subscription reminder opens the subscriptions,
+  from the push notification too, instead of the budget tab used last.
+  If a form with unsaved input is open, Yuvomi asks first; keeping the form keeps the reminder.
+- **In Italian, groceries, shared expenses and home help now have names of their own.** "Spesa"
+  means both the groceries and an expense, so the plus menu of the overview now offers "Articolo da
+  comprare", and a shared expense is called "Spesa condivisa". The module for the home help was called
+  "Pulizie" (cleaning) and is now "Aiuto domestico". The ticked items of a shopping list are no longer
+  called "selected", and the line above what each person paid makes sense again.
+- **The plus menu of the overview only offers modules that are switched on.** It also offered Task,
+  Event, Shopping and Note when the household had switched the module off: a new task or note was
+  saved and then nowhere to be seen. If all four are off, there is no plus button.
+- **An open balance in shared expenses shows on the overview even when no other figure stands beside
+  it.** The row of figures only appeared with two or more tiles, so a household that uses few modules
+  never saw there who owes whom. Once everything is settled, the tile goes away as before.
+- **Folders uploaded again carry the household's time in their name** (#3748). If the name was already
+  taken, Yuvomi adds date and time to the folder or file, and took both from the clock of the device.
+- **Turning a phone back upright no longer leaves the app zoomed out** (#3737). In Chrome, the whole
+  app could shrink into the top left corner after a turn to landscape and back, because the marker in
+  the bottom bar stood outside the screen for a moment.
+- **Switching between Health areas on a phone no longer jumps** (#2361). Opening an area and going
+  back now use the same sideways transition as Settings, and the title and the person picker stay
+  where they are. On the phone overview the export button now sits to the left of the person
+  picker. Going back also returns the overview to where you had scrolled it. On systems with
+  reduced motion the two views only fade.
+- **The pin of a note names its note for screen readers** (#1506).
+- **More refusals show a translated sentence instead of the server's English one** (#1669): changing
+  someone else's event series, deleting a household member's contact, taking back someone else's
+  reward decision, and fasting without the right to it.
+- **The goal marker on a budget category is visible in full** and sits on the correct side in
+  right-to-left languages (#1689).
+- **The suggestions in the meal dialog are opaque**, so the fields behind them no longer show through (#1507).
+- **Section titles in the settings line up with their content**, and the household notification channels
+  stand on cards like the rest of the page (#1772).
+- **Opening the folded budget overview on a phone fades in** instead of jumping (#1508).
+- **Undoing a transfer to the shopping list matches what is still on it** (#3814). An ingredient whose
+  amount somebody changed since stays marked, so the next transfer does not add it twice. Saving a meal
+  series no longer cuts off an open undo, and long joined amounts can go back as well.
+- **Reminders on checklist items move on with a routine** (#3813), an open tab announces each new turn,
+  and the reminder choice follows the longest gap between the chosen weekdays.
+- **Pantry steps are no longer reported as lost when they were saved** (#3812), and a newer tap is kept
+  when only the repeated request of an earlier one fails.
+- **A pantry product being deleted no longer counts as running low** while it can still be undone (#3815).
+- **Switching groups in split expenses no longer shows members or balances of the group before** for a
+  moment when the network is slow (#3803).
+- **Selecting text in a picker no longer closes it** (#3707). A press inside the calendar icon picker,
+  the subscription logo search, the document picker or the budget name dialog that was released over
+  the dimmed area around it counted as a click on that area, and the dialog closed. The other way
+  round, a press on that area released inside closed the document picker and the budget name dialog
+  at once. A mouse press now closes these dialogs only when it starts and ends there, and a click
+  without a pointer still closes them.
+- **An error message in a form no longer squeezes the fields beside it.** When an event ended before
+  it began, the message pushed the date and time fields together until they could not be read or
+  corrected. When the shares of a split expense did not add up, one person's share moved under the
+  message of another. The message now has a line of its own, and the fields stay where they are.
+- **A tap on a push notification no longer throws away a form you are filling in** (#3817). The open
+  app now asks first when there is unsaved input, as it does for a tap on a reminder inside the app.
+- **Switching an event to or from all-day keeps the date you see** (#3829).
+- **Quick-add keeps what you chose**: a picked shopping suggestion such as "7 Up" is not split, a
+  date set by hand is not replaced, and "Team Monday at 4" is read with its day (#3829).
+- **Budget sums and month totals use the same exchange rates** after the rates were refreshed
+  (#3819).
+- **The stock in a recipe follows "Take from pantry" and its undo**, also in the open recipe on a
+  phone and after a visit to another kitchen tab (#3816).
+- **Smaller display fixes**: messages no longer hide behind the icon picker, long names of
+  prevention types end after two lines, and the countdown on the overview is semibold again (#3821).
+- **Stepping through vital readings shows the new period at once**, a period that fails to load
+  leaves the way back open, and a deleted reading no longer returns with a slow answer (#3838).
+- **Undoing a deleted reading after switching to another person no longer shows it under them.** The
+  reading was back in the list and the chart of the person now shown, until the page was opened anew.
+- **The pantry list is fully up to date after a step that had to check the stock first** (#3339).
+- **The account list loads faster in households with a long history on archived accounts** (#3831).
 
 ## [2.103.0] - 2026-12-27
 

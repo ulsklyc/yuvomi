@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { elementOf, stylesheet } from './css-cascade.js';
+import { DESKTOP, elementOf, px, stylesheet } from './css-cascade.js';
 
 const el = () => elementOf('<div id="i" class="t u"></div>', '.t');
 /** @param {string} css @param {string} [prop] */
@@ -64,4 +64,35 @@ test('eine Custom Property mit offenem var() ist ungueltig: dann gilt der Rueckf
   const css = '.t { --a: var(--nirgends) 2px; width: var(--a, 1px) }';
   assert.equal(value(css), '1px');
   assert.equal(value('.t { --leer: ; --a: var(--leer) 2px; width: var(--a, 1px) }')?.trim(), '2px', 'leer ist gueltig, das ist nicht dasselbe wie nicht gesetzt');
+});
+
+test('eine supports-Funktion beantwortet jede Bedingung einzeln, not/and/or rechnen damit', () => {
+  const css = stylesheet('probe.css', `@layer pages { .t { width: 1px }
+    @supports (height: 1dvh) { .t { width: 2px } }
+    @supports not (translate: 0) { .t { height: 3px } }
+    @supports (height: 1dvh) and (translate: 0) { .t { color: red } }
+    @supports (height: 1dvh) or (translate: 0) { .t { color: blue } } }`);
+  const ask = (/** @type {string[]} */ ...known) => {
+    const env = { ...DESKTOP, supports: (/** @type {string} */ c) => known.some((k) => c.includes(k)) };
+    return ['width', 'height', 'color'].map((prop) => css.value(el(), prop, { env }));
+  };
+  assert.deepEqual(ask(), ['1px', '3px', null]);
+  assert.deepEqual(ask('dvh'), ['2px', '3px', 'blue']);
+  assert.deepEqual(ask('dvh', 'translate'), ['2px', null, 'blue']);
+});
+
+test('print: im Druck gilt @media print und @media screen nicht, am Schirm umgekehrt', () => {
+  const css = stylesheet('probe.css', '@media print { .t { width: 1px } } @media screen { .t { height: 2px } } @media all { .t { color: red } }');
+  const ask = (/** @type {object} */ more) => ['width', 'height', 'color'].map((prop) => css.value(el(), prop, { env: { ...DESKTOP, ...more } }));
+  assert.deepEqual(ask({}), [null, '2px', 'red']);
+  assert.deepEqual(ask({ print: true }), ['1px', null, 'red']);
+});
+
+test('px() rechnet round(down), cqi und vw, und wirft ohne ihre Basis', () => {
+  assert.equal(px('round(down, (100cqi - 64px) / 112px, 1)', { cqi: 804 }), 6);
+  assert.equal(px('round(down, 100px, 30px)'), 90);
+  assert.equal(px('calc(100vw - 2 * 16px)', { vw: 390 }), 358);
+  assert.throws(() => px('round(down, 5)'), /genau zwei/);
+  assert.throws(() => px('100cqi'), /cqi ohne Basis/);
+  assert.throws(() => px('10vw', { cqi: 100 }), /vw ohne Basis/);
 });

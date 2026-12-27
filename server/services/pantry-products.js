@@ -1,10 +1,12 @@
 /**
- * Module: Household products above the stock batches (#1448, parts 1, 3 and 4)
+ * Module: Household products above the stock batches (#1448, parts 1, 3, 4 and 5)
  * Purpose: Which product a pantry batch belongs to, for every path that writes a
  *          batch, and the live grouping that puts batches without a product into
  *          products at the start of the server (migration 253 has a frozen copy),
- *          the minimum a batch write hands to its product (step 3), and the
- *          recipe matches a move hands along with the batch (step 4).
+ *          the minimum a batch write hands to its product (step 3), the
+ *          recipe matches a move hands along with the batch (step 4), and the
+ *          product edited as a whole: renamed, merged, deleted with its
+ *          batches (step 5).
  * Dependencies: public/shared/ingredient-match-key.ts (isomorphic)
  *
  * IDENTITY IS THE HOUSEHOLD'S OWN WORDING (docs/DECISIONS.md, 7). A batch joins
@@ -20,7 +22,7 @@
  * rows from before that validation can be like this.
  *
  * A PRODUCT OUTLIVES ITS LAST BATCH. Moving or deleting a batch never deletes a
- * product; deleting a product is its own action (a later step of #1448). The
+ * product; deleting a product is its own action (step 5). The
  * household's recipe matches (`pantry_product_matches`, step 4) name products,
  * so using up a batch leaves them standing.
  *
@@ -67,11 +69,12 @@ export function productKey(name) {
  * - The product's NAME is set when it is created and does not follow a batch:
  *   renaming one batch moves it to another product (#1448, point 5), a case or
  *   whitespace change keeps it where it is, and renaming the product with all
- *   its batches is an action of its own (a later step).
+ *   its batches is an action of its own (editPantryProduct, step 5).
  * - The product's CATEGORY follows the batch written last. The category belongs
- *   to the product, and until the product can be edited on its own the batch
- *   dialog is the only place to change it; the same rule migration 253 applies
- *   to existing stock (the most recently updated batch of a group).
+ *   to the product; the batch dialog changes it as before, and since step 5
+ *   the product can be edited on its own as well (editPantryProduct, which
+ *   writes it to all batches). The same rule migration 253 applies to
+ *   existing stock (the most recently updated batch of a group).
  *
  * @param {import('better-sqlite3-multiple-ciphers').Database} database
  * @param {number|bigint} itemId
@@ -279,4 +282,182 @@ export function writeMinimumThrough(database, itemId, minQuantity) {
   if (!row || row.min_quantity === next) return false;
   database.prepare('UPDATE pantry_products SET min_quantity = ? WHERE id = ?').run(next, row.id);
   return true;
+}
+
+// --------------------------------------------------------
+// Editing a product as a whole (#1448, step 5)
+// --------------------------------------------------------
+
+/**
+ * The connection the functions below run on: better-sqlite3 in production,
+ * node:sqlite in tests; rows come back untyped.
+ * @typedef {{ prepare(sql: string): any, exec(sql: string): unknown }} SqlDatabase
+ */
+
+/**
+ * Delete one batch the way DELETE /pantry/:itemId does: the row and its
+ * expiry reminder. `reminders` has no foreign key on its entity (entity_id is
+ * polymorphic over several tables), so whoever deletes a batch clears its
+ * reminder; this is the one place that does both: for the batch route, for
+ * the undo of an import from Shopping, and for a product deleted with its
+ * batches (#1448, the review note on #2023: the ON DELETE CASCADE of
+ * `pantry_items.product_id` would skip it).
+ *
+ * @param {SqlDatabase} database
+ * @param {number|bigint} itemId
+ * @returns {boolean} whether there was such a batch
+ */
+export function deletePantryBatch(database, itemId) {
+  const result = database.prepare('DELETE FROM pantry_items WHERE id = ?').run(itemId);
+  if (result.changes === 0) return false;
+  database.prepare("DELETE FROM reminders WHERE entity_type = 'pantry_item' AND entity_id = ?").run(itemId);
+  return true;
+}
+
+/**
+ * A product with its numbers, as `products` of GET /pantry lists it.
+ * @param {SqlDatabase} database
+ * @param {number} productId
+ */
+export function loadPantryProduct(database, productId) {
+  return database.prepare(`
+    SELECT p.id, p.name, p.unit, p.category, p.min_quantity,
+           COUNT(pi.id) AS batch_count, ROUND(COALESCE(SUM(pi.quantity), 0), 2) AS total_quantity,
+           (SELECT COUNT(*) FROM pantry_product_matches m WHERE m.product_id = p.id) AS match_count
+    FROM pantry_products p
+    LEFT JOIN pantry_items pi ON pi.product_id = p.id
+    WHERE p.id = ?
+    GROUP BY p.id
+  `).get(productId);
+}
+
+/**
+ * Change a product's name, unit, category or minimum once for all its batches
+ * (#1448, step 5). Runs in the caller's transaction.
+ *
+ * - THE BATCHES FOLLOW WHAT CHANGED. A field the request sends and that
+ *   differs from the product's is written to every batch (the batch name is
+ *   the product's mirror, read by reminders, search and the handovers); a
+ *   field it does not change is left on the batches as they hold it, so a
+ *   minimum or a rename never moves a batch filed in a category of its own.
+ *   A category change does put every batch into the new category. Each batch
+ *   whose fields change gets `version + 1` like every write to a batch
+ *   (#3388). The quantities stay as they are: a unit change relabels, it does
+ *   not convert, as a unit change in the batch dialog always did.
+ * - A NAME AND UNIT THAT BELONG TO ANOTHER PRODUCT are refused (`exists`,
+ *   with that product): that would be a merge, and a merge is asked for on
+ *   its own (mergePantryProducts), never done in passing.
+ * - The minimum, when `min_quantity` is given; null clears it.
+ *
+ * @param {SqlDatabase} database
+ * @param {number} productId
+ * @param {{ name?: string, unit?: string, category?: string, min_quantity?: number|null }} changes
+ *   validated values; a key left out keeps the product's
+ * @returns {{ status: 'not_found' } | { status: 'exists', other: { id: number, name: string, unit: string } }
+ *   | { status: 'ok', batches: number }} `batches`: how many batches changed
+ */
+export function editPantryProduct(database, productId, changes) {
+  const product = database.prepare('SELECT id, name, name_key, unit, category, min_quantity FROM pantry_products WHERE id = ?').get(productId);
+  if (!product) return { status: 'not_found' };
+
+  const name = changes.name ?? product.name;
+  const unit = changes.unit ?? product.unit;
+  const category = changes.category ?? product.category;
+  const minimum = 'min_quantity' in changes ? (changes.min_quantity ?? null) : product.min_quantity;
+  const renamed = name !== product.name;
+  const unitChanged = unit !== product.unit;
+  const recategorised = category !== product.category;
+  // A product without a key (a name with nothing left, from before the routes
+  // refused one) keeps it until it gets a real name.
+  const key = renamed ? productKey(name) : product.name_key;
+
+  if (key !== null && (renamed || unitChanged)) {
+    const other = database.prepare(
+      'SELECT id, name, unit FROM pantry_products WHERE name_key = ? AND unit = ? AND id != ?'
+    ).get(key, unit, product.id);
+    if (other) return { status: 'exists', other };
+  }
+
+  database.prepare(`
+    UPDATE pantry_products SET name = ?, name_key = ?, unit = ?, category = ?, min_quantity = ? WHERE id = ?
+  `).run(name, key, unit, category, minimum, product.id);
+
+  // Only a field that changed reaches the batches, and only a batch that
+  // differs in it is written: a batch spelled "milch" under "Milch" keeps its
+  // spelling while only the unit changes, and one in a category of its own
+  // keeps it while only the name or the minimum changes.
+  const on = (/** @type {boolean} */ flag) => (flag ? 1 : 0);
+  const { changes: batches } = database.prepare(`
+    UPDATE pantry_items
+    SET name = CASE WHEN ? THEN ? ELSE name END,
+        unit = CASE WHEN ? THEN ? ELSE unit END,
+        category = CASE WHEN ? THEN ? ELSE category END,
+        version = version + 1
+    WHERE product_id = ?
+      AND ((? AND name IS NOT ?) OR (? AND unit IS NOT ?) OR (? AND category IS NOT ?))
+  `).run(on(renamed), name, on(unitChanged), unit, on(recategorised), category, product.id,
+    on(renamed), name, on(unitChanged), unit, on(recategorised), category);
+  return { status: 'ok', batches };
+}
+
+/**
+ * Merge one product into another (#1448, step 5): "Milch" and "Vollmilch"
+ * are the same thing in this household. Runs in the caller's transaction.
+ *
+ * - THE BATCHES MOVE to the target and take its name and category (the batch
+ *   name mirrors its product, and the start-up grouping would move a batch
+ *   whose name no longer matches its product back out). Their quantities,
+ *   places and dates stay; two batches are never added into one. Each one
+ *   gets `version + 1` (#3388).
+ * - THE RECIPE MATCHES MOVE with one statement (#1448, part 4): a wording that
+ *   named the source now names the target.
+ * - THE MINIMUM: the target keeps its own and takes the source's only when it
+ *   has none, the rule of a move that empties a product (#2118).
+ * - THE UNITS MUST BE THE SAME (`unit_mismatch`): adding 500 g to a product
+ *   kept in pcs makes no total, and converting g into kg would round amounts
+ *   below 0.01 away. The unit of one product can be changed first.
+ * - The source is deleted; it has no batches and no matches left.
+ *
+ * @param {SqlDatabase} database
+ * @param {number} sourceId the product that goes
+ * @param {number} targetId the product that stays
+ * @returns {{ status: 'not_found' } | { status: 'same' } | { status: 'unit_mismatch' }
+ *   | { status: 'ok', batches: number, matches: number }}
+ */
+export function mergePantryProducts(database, sourceId, targetId) {
+  if (sourceId === targetId) return { status: 'same' };
+  const find = database.prepare('SELECT id, name, unit, category, min_quantity FROM pantry_products WHERE id = ?');
+  const source = find.get(sourceId);
+  const target = find.get(targetId);
+  if (!source || !target) return { status: 'not_found' };
+  if (source.unit !== target.unit) return { status: 'unit_mismatch' };
+
+  const { changes: batches } = database.prepare(`
+    UPDATE pantry_items SET product_id = ?, name = ?, unit = ?, category = ?, version = version + 1
+    WHERE product_id = ?
+  `).run(target.id, target.name, target.unit, target.category, source.id);
+  const { changes: matches } = database.prepare('UPDATE pantry_product_matches SET product_id = ? WHERE product_id = ?')
+    .run(target.id, source.id);
+  if (target.min_quantity == null && source.min_quantity != null) {
+    database.prepare('UPDATE pantry_products SET min_quantity = ? WHERE id = ?').run(source.min_quantity, target.id);
+  }
+  database.prepare('DELETE FROM pantry_products WHERE id = ?').run(source.id);
+  return { status: 'ok', batches, matches };
+}
+
+/**
+ * Delete a product with all its batches (#1448, step 5). Every batch goes
+ * through deletePantryBatch(), so its reminder goes with it; then the product,
+ * whose recipe matches follow by ON DELETE CASCADE. Runs in the caller's
+ * transaction.
+ *
+ * @param {SqlDatabase} database
+ * @param {number} productId
+ * @returns {number} how many batches were deleted
+ */
+export function deletePantryProductWithBatches(database, productId) {
+  const ids = database.prepare('SELECT id FROM pantry_items WHERE product_id = ? ORDER BY id').all(productId);
+  for (const { id } of ids) deletePantryBatch(database, id);
+  database.prepare('DELETE FROM pantry_products WHERE id = ?').run(productId);
+  return ids.length;
 }

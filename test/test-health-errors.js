@@ -453,6 +453,8 @@ test('Seite: ein Nachladen, das vor dem gelungenen Loeschen losging, bringt die 
   }
   let release;
   const held = new Promise((r) => { release = r; });
+  let begun = () => {};
+  const started = /** @type {Promise<void>} */ (new Promise((r) => { begun = r; }));
   await mit({ delete: async (path) => {
     if (path === '/health/vitals/31') throw fehler(404, 'health_vital_not_found');
     return {};
@@ -462,10 +464,13 @@ test('Seite: ein Nachladen, das vor dem gelungenen Loeschen losging, bringt die 
     // gelungen ist - sie traegt die Zeile 32 noch (Codex an #1971).
     globalThis.__apiStub.get = async (path) => {
       if (!path.startsWith('/health/vitals')) return get(path);
+      begun();
       await held;
       return { data: [b] };
     };
     try { await undo[0].commit({ keepalive: false }); } catch (e) { undo[0].restore(e); }
+    // Erst wenn die Anfrage draussen ist: restore() holt vorher die Betreuungen.
+    await started;
     await undo[1].commit({ keepalive: false });
     release();
   });

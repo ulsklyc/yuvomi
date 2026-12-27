@@ -39,7 +39,7 @@ export function stamp(value: Date = new Date(), other?: Date) {
   return [value.getHours(), other?.getHours()]; // clock-14
 }
 export const arrow = (at = new Date()) => at.getDate(); // clock-15
-// A known name in another file is not the known place.
+// A name that was known in another file is no exception here.
 export function formatFolderUploadTimestamp(value: Date = new Date()) {
   return value.getMinutes(); // clock-16
 }

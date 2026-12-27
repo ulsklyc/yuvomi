@@ -39,6 +39,7 @@ export { swapFieldsKeepingDirtyBase } from './dirty.ts';
 export { dialogInitialFocus } from './focus-trap.ts';
 export { beginModalOpen, captureModalContext, isOwnModalOpen } from './lifecycle.ts';
 export { askOverModal, confirmOverModal, promptModal, selectModal } from './questions.ts';
+export { isModalParked } from './suspend.ts';
 export type { DialogHandle, DialogLifecycle, ModalOptions } from './types.ts';
 export { whenModalClosed } from './waiters.ts';
 

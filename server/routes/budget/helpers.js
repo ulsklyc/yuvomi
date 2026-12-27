@@ -24,6 +24,7 @@ import {
 import { computeLoanSchedule, remainingPrincipalFromPayments, remainingInstallmentsForBalance, rateForInstallment } from '../../services/loan-amortization.js';
 import { monthsUntil, todayKey } from '../../utils/timezone.js';
 import { cachedRate, cachedRateInfo } from '../../services/subscription-rates.js';
+import { householdRate } from '../../services/budget-household-amount.ts';
 import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../../utils/i18n.js';
 import { newNonMembers } from '../../services/household-members.js';
 import { MAX_INTERVAL_COUNT } from '../../../public/shared/budget-recurrence.ts';
@@ -1413,25 +1414,31 @@ export function validateAccountRef(raw, filter) {
  */
 export function listAccounts(includeArchived = false, filter = { clause: '', params: [] }) {
   const today = todayKey(db.get()); // YYYY-MM-DD in der Haushaltszone (#829)
+  const currency = budgetCurrency();
   // Sichtbarkeits-Filter (#476/#505): im personal-Modus dürfen fremde private
   // Einträge weder Saldo noch entry_count beeinflussen, sonst verrät ein geteiltes
   // Konto Betrag/Existenz privater Fremd-Einträge. Im shared-Modus ist f leer.
   const f = filter && filter.clause ? filter : { clause: '', params: [] };
   const rows = db.get().prepare(`
     SELECT a.*,
-           a.starting_balance + COALESCE((
-             SELECT SUM(e.amount) FROM budget_entries e
-             WHERE e.account_id = a.id AND e.date <= ?${f.clause}${bookedOnly('e')}
-           ), 0) AS current_balance,
-           a.starting_balance + COALESCE((
-             SELECT SUM(e.amount) FROM budget_entries e
-             WHERE e.account_id = a.id${f.clause}${bookedOnly('e')}
-           ), 0) AS projected_balance,
-           (SELECT COUNT(*) FROM budget_entries e WHERE e.account_id = a.id${f.clause}) AS entry_count
+           a.starting_balance + COALESCE(s.booked, 0)    AS current_balance,
+           a.starting_balance + COALESCE(s.projected, 0) AS projected_balance,
+           COALESCE(s.entries, 0)                        AS entry_count
     FROM budget_accounts a
+    -- One pass over the entries for all three figures of every account asked for:
+    -- the history of archived ones is not read for nothing (#3831).
+    LEFT JOIN (
+      SELECT e.account_id,
+             SUM(e.amount) FILTER (WHERE e.date <= ?${bookedOnly('e')}) AS booked,
+             SUM(e.amount) FILTER (WHERE TRUE${bookedOnly('e')})     AS projected,
+             COUNT(*)                                                AS entries
+      FROM budget_entries e
+      WHERE ${includeArchived ? 'e.account_id IS NOT NULL' : 'e.account_id IN (SELECT id FROM budget_accounts WHERE archived = 0)'}${f.clause}
+      GROUP BY e.account_id
+    ) s ON s.account_id = a.id
     WHERE ? = 1 OR a.archived = 0
     ORDER BY a.sort_order ASC, a.name COLLATE NOCASE ASC
-  `).all(today, ...f.params, ...f.params, ...f.params, includeArchived ? 1 : 0);
+  `).all(today, ...f.params, includeArchived ? 1 : 0);
   // Eine Kontohuelle (archived = ACCOUNT_SHELL, siehe DELETE /accounts/:id)
   // sieht nur, wer noch Buchungen daran sieht - fuer alle anderen ist das
   // Konto geloescht, ununterscheidbar von einem echt geloeschten.
@@ -1454,6 +1461,8 @@ export function listAccounts(includeArchived = false, filter = { clause: '', par
       current_balance:   currentBalance,
       projected_balance: round(a.projected_balance),
       available_limit:   availableLimit,
+      // For the page's own sums over several accounts (#3785); null: no rate is known.
+      ...(a.currency && a.currency !== currency ? { household_rate: householdRate(db.get(), a.currency) } : {}),
     };
   });
 }
