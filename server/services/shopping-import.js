@@ -1,4 +1,4 @@
-import { toAsciiDigits } from '../../public/shared/digits.ts';
+import { asciiDigit, toAsciiDigits } from '../../public/shared/digits.ts';
 
 /**
  * Zerlegt eine Mengenangabe in Zahl und Einheit. Liefert null, wenn vorne keine
@@ -115,6 +115,63 @@ function parseQuantity(value) {
   return { amount, unit };
 }
 
+/**
+ * GROUPED IS AMBIGUOUS: "1,000 g" is a kilogram in English and a gram in German,
+ * "1.000 g" the other way round, and the text does not say where it was written.
+ * parseQuantity() reads both as 1. "0,250 kg" is no grouping. Measured with
+ * rewritten digits but the ORIGINAL separators: the Arabic ones are unambiguous
+ * and parseQuantity() reads them correctly.
+ * @param {string} raw
+ */
+export function isAmbiguouslyGrouped(raw) {
+  const digitsOnly = [...raw].map((char) => asciiDigit(char) ?? char).join('');
+  return /^[+-]?[1-9]\d{0,2}(?:[.,]\d{3})+(?!\d)/.test(digitsOnly);
+}
+
+// A digit or a fraction sign: the start of a second number.
+const NUMBER = '[\\d\\u00BC-\\u00BE\\u2150-\\u215E]';
+const WORD = '(?:[\\p{L}\\p{M}]+\\.?|&)';
+// What makes the leading number only a part of the amount, right behind it: more
+// digits, a fraction, an apostrophe as separator, a range, or up to two words
+// before a second number. "x" is the count of a pack and no such word.
+const AMOUNT_GOES_ON = new RegExp(
+  `^(?:${NUMBER}|[/\\u2044'\\u2019]|(?:[-\\u2010-\\u2015\\u2212~\\u2026]|\\.{2,})\\s*${NUMBER}`
+  + `|(?![x\\u00D7\\u0445]\\s*${NUMBER})${WORD}(?:\\s+${WORD})?\\s*${NUMBER})`, 'iu',
+);
+
+/**
+ * Is the leading number the whole amount, so that it may be added up? Not for a
+ * grouped number, nor where the amount goes on behind it: "1 1/2 cup", "1½ l",
+ * "2-3", "2 bis 3", "1 kg 500 g". Such amounts are kept as they are written and
+ * counted - a wrong sum would replace what somebody typed. "2 x 500 g" counts.
+ * @param {string} raw
+ */
+function isSummable(raw) {
+  if (isAmbiguouslyGrouped(raw)) return false;
+  const ascii = toAsciiDigits(raw);
+  if (/^[+-]?[\d.,]*[.,]{2}/.test(ascii)) return false;
+  return !AMOUNT_GOES_ON.test(ascii.replace(/^[+-]?[\d.,]*\d\s*/, ''));
+}
+
+/** @param {string} quantity */
+const summableAmount = (quantity) => (isSummable(quantity) ? parseQuantity(quantity) : null);
+
+/**
+ * An amount that is not summed, as a count of its text: "1/2 tsp" is one of it,
+ * and "3 x 1/2 tsp" - what this file writes for three - is three. "2x can" and
+ * "0.5 x bunch" are read the same way: whatever this file writes has to be read
+ * back as the same thing, or the next meal does not find what is counted.
+ * @param {string} quantity
+ * @returns {{ times: number, text: string }}
+ */
+function countedText(quantity) {
+  const [, head, text] = quantity.match(/^([^\sx]+)\s*x\s+(.+)$/i) ?? [];
+  if (!text || summableAmount(text)) return { times: 1, text: quantity };
+  // "1.000 x" is as ambiguous as "1.000 g" and stays a text.
+  const times = summableAmount(head)?.unit === '' ? summableAmount(head)?.amount ?? 0 : 0;
+  return times > 0 ? { times, text } : { times: 1, text: quantity };
+}
+
 function formatQuantity(amount, unit) {
   const rounded = Math.round(amount * 100) / 100;
   const number = Number.isInteger(rounded) ? String(rounded) : String(rounded).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
@@ -128,14 +185,15 @@ function aggregateMealIngredients(ingredients = []) {
     const name = String(ingredient?.name || '').trim();
     if (!name) continue;
     const category = String(ingredient?.category || 'Sonstiges').trim() || 'Sonstiges';
-    const parsed = parseQuantity(ingredient?.quantity);
     const quantity = String(ingredient?.quantity || '').trim();
+    const { times, text } = countedText(quantity);
+    const parsed = text === quantity ? summableAmount(quantity) : null;
     // Der Schluessel nutzt die UMGESCHRIEBENE Einheit, die Anzeige weiter die
     // originale: „۲ x ۵۰۰ g" und „2 x 500 g" sind dieselbe Menge und gehoeren in
     // eine Zeile, aber die Zeile soll so dastehen, wie jemand sie geschrieben hat.
     const key = parsed
       ? `${name.toLowerCase()}\u0000${category}\u0000parsed\u0000${toAsciiDigits(parsed.unit)}`
-      : `${name.toLowerCase()}\u0000${category}\u0000raw\u0000${quantity.toLowerCase()}`;
+      : `${name.toLowerCase()}\u0000${category}\u0000raw\u0000${text.toLowerCase()}`;
 
     if (!groups.has(key)) {
       groups.set(key, {
@@ -147,11 +205,13 @@ function aggregateMealIngredients(ingredients = []) {
         mealIds: new Set(),
         ingredientIds: [],
         count: 0,
+        times: 0,
       });
     }
 
     const group = groups.get(key);
     group.count += 1;
+    group.times += times;
     if (parsed) {
       group.amount = (group.amount ?? 0) + parsed.amount;
       // Eine EINZELNE Menge bleibt, wie sie geschrieben wurde ("1 Stück");
@@ -161,7 +221,7 @@ function aggregateMealIngredients(ingredients = []) {
     } else if (!quantity) {
       group.quantity = null;
     } else if (group.count > 1) {
-      group.quantity = `${group.count} x ${quantity}`;
+      group.quantity = `${formatQuantity(group.times, '')} x ${text}`;
     }
 
     if (ingredient.meal_id != null) group.mealIds.add(ingredient.meal_id);
