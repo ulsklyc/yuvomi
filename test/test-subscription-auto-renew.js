@@ -23,7 +23,7 @@ const { bookDueSubscriptions, _setRatesForTest } = await import('../server/route
 const { runDueRenewals } = await import('../server/services/subscription-renewal-scheduler.js');
 const { todayKey } = await import('../server/utils/timezone.js');
 const { addBillingCycle } = await import('../server/services/subscriptions.js');
-const { nextPaymentNotBefore, missedPaymentsToBook } = await import('../server/utils/interval-date.js');
+const { nextPaymentNotBefore, missedPaymentsToBook, dateKey } = await import('../server/utils/interval-date.js');
 const db = dbmod.get();
 
 const ADA = Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('ada', 'Ada', 'x', 'member')").run().lastInsertRowid);
@@ -170,8 +170,8 @@ test('the number in the question is the number the server books, on the same gri
 test('the number of missed payments is what "book" books: paid days do not count', async () => {
   const today = todayKey(db);
   const day = (/** @type {number} */ offset) => /** @type {any} */ (db.prepare('SELECT date(?, ?) AS day').get(today, `${offset} days`)).day;
-  const month = (/** @type {number} */ year, /** @type {number} */ m, /** @type {number} */ d) => new Date(Date.UTC(year, m, d)).toISOString().slice(0, 10);
-  const [y, m] = today.split('-').map(Number);
+  const month = (/** @type {number} */ year, /** @type {number} */ m, /** @type {number} */ d) => dateKey(new Date(Date.UTC(year, m, d)));
+  const [y] = today.split('-').map(Number);
   for (const [fields, paid] of /** @type {[any, string[]][]} */ ([
     [{ billing_cycle: 'daily', cycle_interval: 7, next_payment_date: day(-24) }, [day(-17), day(-3), day(-16)]],
     [{ billing_cycle: 'daily', cycle_interval: 7, next_payment_date: day(-24), end_type: 'on_date', end_date: day(-8) }, [day(-24)]],

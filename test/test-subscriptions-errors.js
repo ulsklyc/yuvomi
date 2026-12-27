@@ -45,7 +45,6 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
-/** @type {any[][]} */
 const toasts = [];
 // Der juengste Toast mit Aktion: Rueckgaengig und das Ende seiner Frist
 // (`onExpire`, dort laeuft das Loeschen hinter scheduleUndoableDelete).
@@ -63,7 +62,6 @@ const routes = await import('../server/routes/subscriptions.js');
 const { setPermissions } = await import('../public/permissions.ts');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: page, render: renderPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-const { todayKey } = await import('../public/shared/date.ts');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 const { markupOf, mountedMarkup, nodesMarkup, litDocument } = await import('./lit-markup.js');
 
@@ -1491,97 +1489,4 @@ test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; A
   // Das Ende begrenzt die Zahl.
   const zwei = await speichern({ werte: { '#subscription-end-type': 'after_count', '#subscription-end-count': '2' } }, null, 'book');
   assert.match(zwei.fragen[0], /pastDetail[^<]*2/);
-});
-
-// --- Die Frage nach verpassten Zahlungen (#3858, #3876) ----------------------
-
-const g = /** @type {any} */ (globalThis);
-const tag = (/** @type {number} */ offset) => new Date(Date.parse(`${todayKey()}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
-/** Ein automatisches Abo im Takt von 7 Tagen, seit 24 Tagen faellig: 4 Tage sind vergangen. */
-const WOCHE = () => ({ ...ABO_FORM, '#subscription-next-date': tag(-24), '#subscription-cycle': 'daily', '#subscription-interval': '7' });
-const automatisch = (/** @type {Record<string, any>} */ extra = {}) => abo({ auto_renew: 1, never_started: 0, billing_cycle: 'daily', cycle_interval: 7, next_payment_date: tag(-24), occurrences_done: 0, paid_days: [], ...extra });
-
-/**
- * Speichert das Formular und antwortet auf die Frage mit `antwort`.
- * `fragen` sind die gezeigten Saetze, `gesendet` die Koerper der Schreibanfragen.
- */
-async function speichern(/** @type {any} */ existing, /** @type {{ antwort?: string | null, werte?: Record<string, string>, an?: boolean, frisch?: any, beimLaden?: (wechsle: (neu: string) => void) => void, beimAntworten?: (wechsle: (neu: string) => void) => void }} */ { antwort = 'book', werte = WOCHE(), an = true, frisch = existing, beimLaden, beimAntworten } = {}) {
-  const panel = formular(werte);
-  panel.querySelector('#subscription-auto-renew').checked = true;
-  panel.querySelector('#subscription-enabled').checked = an;
-  /** @type {string[]} */
-  const fragen = [];
-  /** @type {any[]} */
-  const gesendet = [];
-  let kontext = 'abo';
-  const wechsle = (/** @type {string} */ neu) => { kontext = neu; };
-  g.__modalContextId = () => kontext;
-  g.__askOverModal = async (/** @type {() => Promise<unknown>} */ ask) => {
-    g.__openModal = (/** @type {unknown} */ opts) => { fragen.push(String(mountedMarkup(/** @type {any} */ (opts)))); };
-    try { void ask(); } finally { delete g.__openModal; }
-    beimAntworten?.(wechsle);
-    return antwort;
-  };
-  const write = async (/** @type {string} */ _path, /** @type {any} */ body) => { gesendet.push(body); return { data: {} }; };
-  /** @type {any[]} */
-  let closed = [];
-  try {
-    await mitSeite(async () => {
-      ({ closed } = await mit({
-        get: (/** @type {string} */ path) => {
-          if (path !== '/budget/subscriptions') return undefined;
-          beimLaden?.(wechsle);
-          return { data: { subscriptions: frisch ? [frisch] : [] } };
-        },
-        put: write, post: write,
-      }, () => page.saveSubscription(panel, existing)));
-    });
-  } finally {
-    delete g.__modalContextId;
-    delete g.__askOverModal;
-  }
-  const zahl = fragen.map((html) => Number(/pastDetail\{(?:"|&quot;)count(?:"|&quot;):(\d+)/.exec(html)?.[1]));
-  return { zahl, gesendet, closed };
-}
-
-test('Frage: bezahlte Tage zaehlen nicht, auch wenn sie erst nach dem Oeffnen bezahlt wurden', async () => {
-  assert.deepEqual((await speichern(null)).zahl, [4], 'neu: alle vergangenen Tage');
-  const offen = automatisch({ auto_renew: 0, paid_days: [tag(-24)] });
-  assert.deepEqual((await speichern(offen)).zahl, [3]);
-  const danach = automatisch({ auto_renew: 0, paid_days: [tag(-24), tag(-17)] });
-  assert.deepEqual((await speichern(offen, { frisch: danach })).zahl, [2], 'der Stand beim Fragen, nicht beim Oeffnen');
-});
-
-test('Frage: ist nichts zu buchen, gibt es keine - und ein Ende in der Vergangenheit wird trotzdem gespeichert', async () => {
-  const paid = [tag(-24), tag(-17), tag(-10), tag(-3)];
-  const alles = await speichern(automatisch({ auto_renew: 0, paid_days: paid }));
-  assert.deepEqual([alles.zahl, alles.gesendet.length, alles.gesendet[0]?.missed], [[], 1, undefined]);
-  const werte = { ...WOCHE(), '#subscription-end-type': 'on_date', '#subscription-end-date': tag(-2) };
-  const vorbei = await speichern(automatisch({ auto_renew: 0, paid_days: paid }), { werte });
-  assert.deepEqual([vorbei.zahl, vorbei.gesendet[0]?.missed], [[], 'book'], 'weiterzaehlen laege hinter dem Ende');
-});
-
-test('Frage: angelegt und nie gelaufen fragt beim Einschalten, eine echte Pause nicht; Abbrechen speichert nichts', async () => {
-  const nie = automatisch({ enabled: false, status: 'paused', never_started: 1 });
-  const gefragt = await speichern(nie, { antwort: 'skip' });
-  assert.deepEqual([gefragt.zahl, gefragt.gesendet[0]?.missed], [[4], 'skip']);
-  const pause = await speichern(automatisch({ enabled: false, status: 'paused' }));
-  assert.deepEqual([pause.zahl, pause.gesendet.length, pause.gesendet[0]?.missed], [[], 1, undefined]);
-  assert.deepEqual((await speichern(nie, { an: false })).zahl, [], 'bleibt es pausiert, fragt niemand');
-  assert.deepEqual((await speichern(nie, { antwort: null })).gesendet, []);
-});
-
-test('Frage: oeffnet ein anderer Dialog, waehrend sie zugeht, behaelt er seine Eingaben (#3876)', async () => {
-  const { gesendet, closed } = await speichern(null, { beimAntworten: (wechsle) => wechsle('ein-anderer-dialog') });
-  assert.equal(gesendet.length, 1, 'die beantwortete Frage wird gespeichert');
-  assert.deepEqual(closed.map((/** @type {any} */ opts) => opts.context), ['abo'], 'geschlossen wird nur der eigene Dialog');
-});
-
-test('Frage: ein Dialog, der waehrend des Nachladens kam, bekommt keine Frage; scheitert das Nachladen, wird nichts gespeichert', async () => {
-  const offen = automatisch({ auto_renew: 0 });
-  const gewechselt = await speichern(offen, { beimLaden: (wechsle) => wechsle('ein-anderer-dialog') });
-  assert.deepEqual([gewechselt.zahl, gewechselt.gesendet], [[], []]);
-  const gescheitert = await speichern(offen, { beimLaden: () => { throw fehler(500); } });
-  assert.deepEqual([gescheitert.zahl, gescheitert.gesendet], [[], []]);
-  assert.deepEqual(toasts, [['common.unknownError', 'danger']]);
 });
