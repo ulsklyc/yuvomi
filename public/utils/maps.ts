@@ -13,6 +13,11 @@ export interface MapsLink {
   external: boolean;
 }
 
+const LINK = /:\/\/|(^|\s)www\./i;
+
+/** Does the text carry a link, as stored or as shown (`,www.` gets its space only there)? */
+const carriesLink = (address: string) => LINK.test(address) || LINK.test(fmtLocation(address));
+
 type Device = { userAgent?: string; platform?: string; maxTouchPoints?: number };
 
 /**
@@ -28,7 +33,7 @@ type Device = { userAgent?: string; platform?: string; maxTouchPoints?: number }
 export function mapsLink(address: string | null | undefined, device: Device = navigator): MapsLink | null {
   // One line, also for an ICS-escaped or multi-line value.
   const query = encodeURIComponent(fmtLocation(address ?? '').trim());
-  if (!query || /:\/\/|(^|\s)www\./i.test(address ?? '')) return null;
+  if (!query || carriesLink(address ?? '')) return null;
   const userAgent = device.userAgent ?? '';
   if (/iPhone|iPad|iPod/.test(userAgent) || (device.platform === 'MacIntel' && (device.maxTouchPoints ?? 0) > 1)) {
     return { href: `https://maps.apple.com/?q=${query}`, external: true };
@@ -43,6 +48,16 @@ export function openInMaps(address: string | null | undefined): void {
   if (link.external) window.open(link.href, '_blank', 'noopener');
   // Same window: a new one would stay behind, empty, after the app took over.
   else window.location.href = link.href;
+}
+
+/**
+ * What "Copy address" hands out for a location: the line as shown. A text with a
+ * link only loses its iCalendar escapes: tidying `;` and `,` would change the link.
+ */
+export function locationToCopy(location: string | null | undefined): string {
+  const raw = location ?? '';
+  if (!carriesLink(raw)) return fmtLocation(raw).trim();
+  return raw.replace(/\\([Nn,;\\])/g, (_, char: string) => (/n/i.test(char) ? '\n' : char)).trim();
 }
 
 export function copyAddress(address: string): Promise<void> {

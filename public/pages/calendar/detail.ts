@@ -10,7 +10,7 @@ import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view/index.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.ts';
-import { copyAddress, mapsLink, openInMaps } from '/utils/maps.ts';
+import { copyAddress, locationToCopy, mapsLink, openInMaps } from '/utils/maps.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
@@ -307,12 +307,12 @@ export function eventMapUrl(location: string | null | undefined) {
 function mapRowAction(ev: CalendarEventDetail) {
   const location = fmtLocation(ev.location).trim();
   if (!location) return null;
-  // Ein Besprechungslink bekommt keine Karte (utils/maps.ts), aber bleibt kopierbar.
+  // Ein Besprechungslink bekommt keine Karte (utils/maps.ts), aber bleibt unveraendert kopierbar.
   return [
     ...(eventMapUrl(ev.location)
       ? [{ id: 'detail-open-map', label: t('calendar.openInMap'), icon: 'map-pin', onClick: () => openInMaps(location) }]
       : []),
-    { id: 'detail-copy-address', label: t('common.copyAddress'), icon: 'copy', onClick: () => copyAddress(location) },
+    { id: 'detail-copy-address', label: t('common.copyAddress'), icon: 'copy', onClick: () => copyAddress(locationToCopy(ev.location)) },
   ];
 }
 

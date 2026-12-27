@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument } from './lit-markup.js';
 
-const { mapsLink, openInMaps, copyAddress } = await import('../public/utils/maps.ts');
+const { mapsLink, openInMaps, copyAddress, locationToCopy } = await import('../public/utils/maps.ts');
 const { safeUrl, SAFE_URL_FALLBACK } = await import('../public/utils/safe-url.ts');
 
 const ANDROID = { userAgent: 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36', platform: 'Linux armv8l', maxTouchPoints: 5 };
@@ -16,7 +16,7 @@ const MAC = { ...IPADOS, maxTouchPoints: 0 };
 const WINDOWS_TOUCH = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0', platform: 'Win32', maxTouchPoints: 10 };
 
 // The browser loader stubs fmtLocation as identity; folding line breaks is
-// measured against the real one in test:detail-view.
+// measured against the real one in test:detail-view, or with `withRealFormat()`.
 const ADDRESS = 'Hauptstraße 5 & 6, Hof #2?, Москва 東京';
 const QUERY = encodeURIComponent(ADDRESS);
 
@@ -51,6 +51,36 @@ test('a meeting link is not an address: no maps link, so its token reaches no ma
     assert.equal(mapsLink(link, ANDROID), null, link);
     assert.equal(mapsLink(link, {}), null, link);
   }
+});
+
+/** @param {() => unknown} run */
+async function withRealFormat(run) {
+  const g = /** @type {any} */ (globalThis);
+  const { fmtLocation } = await import('../public/utils/html.ts');
+  assert.equal(fmtLocation('a;b'), 'a, b', 'the real one, not the stub of the loader');
+  g.__fmtLocation = fmtLocation;
+  try { await run(); } finally { delete g.__fmtLocation; }
+}
+
+test('a link that only stands free once the text is tidied up is one too', async () => {
+  await withRealFormat(() => {
+    for (const link of ['Room 3,www.meet.example/x', 'Room 3\\nwww.meet.example/x?t=1', 'Room 3;www.meet.example/x']) {
+      assert.equal(mapsLink(link, {}), null, link);
+    }
+    assert.ok(mapsLink('Rathaus\\nMarktplatz 1', {}), 'an escaped address still is an address');
+  });
+});
+
+test('copying a location keeps a meeting link as it is, and tidies an address', async () => {
+  await withRealFormat(() => {
+    for (const [stored, copied] of [
+      ['https://video.example/join?room=alpha;token=a,b', 'https://video.example/join?room=alpha;token=a,b'],
+      ['https://video.example/join?room=alpha\\;token=a\\,b', 'https://video.example/join?room=alpha;token=a,b'],
+      ['Room 3,www.meet.example/x;y=1', 'Room 3,www.meet.example/x;y=1'],
+      ['Room 3\\nhttps://video.example/j/1', 'Room 3\nhttps://video.example/j/1'],
+      ['Rathaus\\nMarktplatz 1\\, 12345 Musterstadt', 'Rathaus, Marktplatz 1, 12345 Musterstadt'],
+    ]) assert.equal(locationToCopy(stored), copied);
+  });
 });
 
 test('a scheme inside a location stays inside the query of the fixed provider', () => {

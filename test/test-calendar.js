@@ -4034,6 +4034,21 @@ test('Terminansicht: die Ort-Zeile traegt Karte und Kopieren, ohne Ort keines (#
   assert(ortZeile(null).action === null, 'ohne Ort keine Aktion');
   const link = ortZeile('https://meet.example/x').action.map((/** @type {{ id: string }} */ a) => a.id);
   assert(link.join() === 'detail-copy-address', `ein Besprechungslink wird nur kopiert, nicht gesucht: ${link.join()}`);
+  // Und zwar so, wie er ist: das Aufraeumen der Anzeige machte aus `;` ein `, `.
+  const g = /** @type {any} */ (globalThis);
+  const eigener = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  /** @type {string[]} */
+  const kopiert = [];
+  g.__fmtLocation = (/** @type {string} */ text) => text.replace(/;/g, ', ');
+  Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: (/** @type {string} */ text) => { kopiert.push(text); return new Promise(() => {}); } } }, configurable: true, writable: true });
+  try {
+    ortZeile('https://meet.example/x?r=1;t=2').action[0].onClick();
+    assert(kopiert.join() === 'https://meet.example/x?r=1;t=2', `der Link wurde veraendert kopiert: ${kopiert.join()}`);
+  } finally {
+    delete g.__fmtLocation;
+    if (eigener) Object.defineProperty(globalThis, 'navigator', eigener);
+    else delete g.navigator;
+  }
 });
 
 // --------------------------------------------------------

@@ -239,7 +239,7 @@ test('der Ort öffnet sich als ausdrückliche Aktion in einer Karte, nicht als L
   assert.match(fn, /label: t\('calendar\.openInMap'\)/);
   assert.match(fn, /onClick: \(\) => openInMaps\(location\)/,
     'geoeffnet wird ueber utils/maps.ts - test:maps-address misst Ziel und Fenster (#2535)');
-  assert.match(fn, /id: 'detail-copy-address'.*onClick: \(\) => copyAddress\(location\)/);
+  assert.match(fn, /id: 'detail-copy-address'.*onClick: \(\) => copyAddress\(locationToCopy\(ev\.location\)\)/);
 
   // R10 L6 (A2 P3): die Aktion ist Folgeaktion der Ort-Zeile, nicht dritte
   // Fusszeilen-Aktion - der Fuss blieb sonst dreireihig. Der Wert bleibt
