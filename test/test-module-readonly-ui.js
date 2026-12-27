@@ -1114,6 +1114,7 @@ test('calendar.readOnly() folgt dem Rechte-Store', () => {
 const TERMIN = { id: 7, title: 'Training', location: 'Halle 1', start_datetime: '2026-10-09T18:00', end_datetime: '2026-10-09T19:30', all_day: 0, created_by: 1, external_source: 'local', assigned_users: [] };
 /** Was `fn` am Kalender oeffnet, fragt und sendet. @param {string} recht @param {() => unknown} fn */
 async function amKalender(recht, fn) {
+  const stand = { ...calendar.state };
   /** @type {{ dialoge: any[], ansichten: any[], gesendet: string[] }} */
   const spur = { dialoge: [], ansichten: [], gesendet: [] };
   const schreibt = (/** @type {string} */ art) => async (/** @type {string} */ pfad) => { spur.gesendet.push(`${art} ${pfad}`); return { data: {} }; };
@@ -1127,6 +1128,8 @@ async function amKalender(recht, fn) {
     await withAccess({ calendar: recht }, async () => { await fn(); await settle(20); });
   } finally {
     zurueck();
+    Object.assign(calendar.state, stand);
+    calendar.setContainerForTest(/** @type {any} */ (null));
   }
   return spur;
 }
@@ -1181,8 +1184,10 @@ test('Kalender: FAB und der Leerzustands-CTA der Agenda hängen an readOnly()', 
       const kopf = { seite: da('.calendar-page'), fab: da('#fab-new-event'), kopfknopf: da('#toolbar-new-btn') };
       const liste = s.doc.createElement('div');
       s.doc.body.append(liste);
-      calendar.state.cursor = '2031-03-01';
-      withAccess({ calendar: recht }, () => calendar.renderAgendaView(/** @type {any} */ (liste)));
+      await amKalender(recht, () => {
+        Object.assign(calendar.state, { today: '2026-10-09', cursor: '2031-03-01', events: [] });
+        calendar.renderAgendaView(/** @type {any} */ (liste));
+      });
       return { ...kopf, leer: liste.querySelectorAll('#agenda-view .empty-state').length, cta: liste.querySelectorAll('#agenda-empty-cta').length };
     } finally {
       abbruch.abort();
@@ -1843,10 +1848,14 @@ test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, oh
   const reihe = [1, 2, 3].map((id) => ({ id, title: `Notiz ${id}`, content: 'x', color: '#EFE3BE', pinned: 0, categories: [], can_edit: true }));
   await withNotes({ notes: reihe }, ({ container }) => {
     const titel = [...container.querySelectorAll('.note-card__title')];
-    // Reichte `map()` den Index als Optionen durch, waeren die Ebenen verschieden oder leer.
-    assert.deepEqual(titel.map((el) => el.tag), ['h2', 'h2', 'h2'], 'die Seite zeichnet jede Karte auf derselben Ebene');
+    assert.deepEqual(titel.map((el) => el.tag), ['h2', 'h2', 'h2'], 'ohne Gruppen steht jede Karte direkt unter dem Seitentitel');
     const css = appCss('notes.css');
     assert.equal(css.value(titel[0], 'font-size', { env: within(css, DESKTOP) }), token('--type-card-title'), 'der Titel traegt die Kartentitel-Rolle, nicht die UA-Groesse eines h2');
+  });
+  // Eine angeheftete und eine weitere: beide Gruppen haben einen Kopf (h2), die Karten stehen darunter.
+  await withNotes({ notes: reihe.slice(0, 2).map((n, i) => ({ ...n, pinned: i })) }, ({ container }) => {
+    assert.equal(container.querySelectorAll('h2.notes-group__title').length, 2, 'Reichweite: zwei Gruppen');
+    assert.deepEqual([...container.querySelectorAll('.note-card__title')].map((el) => el.tag), ['h3', 'h3'], 'unter einem Gruppenkopf eine Ebene tiefer');
   });
 });
 
@@ -5569,7 +5578,7 @@ test('Termin-Lesepopup: ein fremder privater Anhang zeigt denselben Hinweis wie 
   const node = calendar.attachmentNode(gesperrt);
   assert.ok(node, 'die Zeile steht da');
   assert.equal(node.textContent, 'documentAttach.lockedPrivate', 'derselbe Text wie im Dialog');
-  assert.ok(!node.href, 'kein Link');
+  assert.equal(node.href, undefined, 'kein Link');
   assert.equal(node.tagName?.toLowerCase(), 'span', 'ein Zustand, keine Handlung');
   // Ohne Sperre und ohne Anhang bleibt die Zeile weg wie bisher.
   assert.equal(calendar.attachmentNode(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 9, attachment_locked: false }))), null);

@@ -3130,9 +3130,6 @@ test('DW-P2-2: dashboard.js liest keine Glasfeder - ausser dem Blatt-Eintritt', 
   assert.match(flip, /durationToken\('--duration-sm'/, 'unter reduzierter Bewegung blendet es in --duration-sm');
 });
 
-// DW-P3-12: Ablage und Kachelleisten standen beim Betreten des Anpassen-Modus
-// im ersten Frame, waehrend das Raster glitt. Sie blenden per @starting-style
-// ein - nur Deckkraft, Dauer und Kurve aus Tokens.
 // R24 S12 (Critique G0-Shell-P3-7): die Seitenleiste klappte per 400 ms
 // `width` + `margin-left` - der ganze Inhalt wurde in jedem Frame neu ausgelegt
 // (gemessen 17 Breiten je Umschalten). Jetzt EIN Layout und eine View

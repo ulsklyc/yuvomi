@@ -14,10 +14,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appCss, freshCss, live, masters, one, within, withShell } from './drawn-app.js';
-import { DESKTOP, PHONE, declarations, parseHtml, px, splitTop } from './css-cascade.js';
+import { appCss, candidates, freshCss, live, masters, one, within, withShell } from './drawn-app.js';
+import { DESKTOP, PHONE, at as windowAt, declarations, parseHtml, px, splitTop } from './css-cascade.js';
 import { eachRule } from './css-rules.js';
 import { matchesComplex } from './fake-dom.js';
+import { withOverview } from './overview-harness/index.js';
 
 /** @typedef {Awaited<ReturnType<typeof masters>>[number]} Master */
 /** @typedef {typeof PHONE} Env */
@@ -238,6 +239,7 @@ test('R18: das Detail-Popover geht schneller, als es kommt, und nimmt dabei kein
   wearing(el, 'detail-popover--closing', () => {
     const [exitName, exitMs] = at('animation').split(/\s+/);
     assert.notEqual(exitName, enterName, 'die Einfahrt schlaegt den Ausgang');
+    assert.equal(run(at('animation')).split(/\s+/).slice(1).join(' '), token('--ease-out'), 'der Ausgang federt');
     assert.match(at('animation'), /\bforwards\b/, 'ohne Fuellung steht es im letzten Frame wieder da');
     assert.ok(inMs(exitMs) > 0 && inMs(exitMs) < inMs(enterMs), `Ausgang ${exitMs}, Einfahrt ${enterMs}`);
     assert.equal(at('pointer-events'), 'none');
@@ -287,8 +289,9 @@ test('#1802: ein Blatt steigt nur mit linear() ueber die volle Hoehe und blendet
     const still = at('animation', reduced(PHONE)) ?? '';
     assert.doesNotMatch(still, /sheet-rise/, `${name}: Vollhub unter reduzierter Bewegung`);
     if (/glass-sheet-in/.test(still)) assert.equal(at('animation-duration', reduced(PHONE)), '0s', `${name}: Weg unter reduzierter Bewegung`);
-    // Nur das Blatt am Telefon.
-    assert.doesNotMatch(at('animation', DESKTOP) ?? '', /sheet-rise/, `${name}: Vollhub am Desktop`);
+    // Nur das Blatt am Telefon: die Grenze liegt zwischen 767 und 768.
+    assert.match(at('animation', windowAt(PHONE, { width: 767 })) ?? '', /^sheet-rise /, `${name}: bei 767 kein Vollhub`);
+    for (const env of [windowAt(PHONE, { width: 768 }), DESKTOP]) assert.doesNotMatch(at('animation', env) ?? '', /sheet-rise/, `${name}: Vollhub bei ${env.viewport}`);
   }
   for (const [name, el] of /** @type {[string, any][]} */ ([['Mehr-Blatt', more], ['Suche', search]])) {
     const map = timings(appCss().value(el, 'transition', { env: reduced(PHONE), state: live() }));
@@ -301,6 +304,21 @@ test('#1802: ein Blatt steigt nur mit linear() ueber die volle Hoehe und blendet
     assert.equal(run(css.value(panel, 'animation', { env: within(css, PHONE), state: live() }) ?? ''), token('--sheet-out'), 'Dialog: der Ausgang laeuft nicht im Paar');
   });
 }); });
+
+test('#1802: kein gezeichnetes Element steigt ueber die volle Hoehe ohne linear(), ab 768 oder unter reduzierter Bewegung', () => {
+  let seen = 0;
+  for (const m of MASTERS) {
+    const css = appCss(m.sheet);
+    for (const el of candidates(css, m.root, 'animation', /sheet-rise/)) {
+      seen += 1;
+      for (const [why, env] of /** @type {[string, Env][]} */ ([
+        ['ohne linear()', { ...PHONE, supports: false }], ['bei 768', windowAt(PHONE, { width: 768 })], ['am Desktop', DESKTOP], ['unter reduzierter Bewegung', reduced(PHONE)]])) {
+        assert.doesNotMatch(css.value(el, 'animation', { env: within(css, env), state: live() }) ?? '', /sheet-rise/, `${m.page}/${m.state} .${el.className}: Vollhub ${why}`);
+      }
+    }
+  }
+  assert.ok(seen > 0, 'Reichweite: ein Abzug mit steigendem Blatt');
+});
 
 // ------------------------------------------------------------------
 // Druck, Skelett, Zeiger
@@ -329,7 +347,7 @@ test('R22: Chips, Segmente, Menueeintraege, Knoepfe und Karten geben beim Druck 
   assert.deepEqual(missing, [], 'Reichweite: kein Abzug zeigt den Baustein');
 });
 
-test('R19: das Skelett wartet --duration-sm, bevor es einblendet, und schimmert ohne neu zu malen', () => {
+test('R19: das Skelett wartet --duration-sm, bevor es einblendet, und schimmert ohne neu zu malen', async () => {
   const hits = MASTERS.flatMap((m) => m.root.querySelectorAll('.skeleton').slice(0, 1).map((/** @type {any} */ el) => ({ m, el })));
   const doc = hits[0] ?? null;
   const el = doc?.el ?? null;
@@ -341,10 +359,22 @@ test('R19: das Skelett wartet --duration-sm, bevor es einblendet, und schimmert 
   assert.ok(times[0] > 0, 'es steht ab dem ersten Frame');
   assert.equal(times[1], inMs(token('--duration-sm')), 'ein Aufblitzen fuer 80ms ist Flackern, kein Status');
   assert.ok(parts.includes('backwards') || parts.includes('both'), 'waehrend der Wartezeit bleibt es unsichtbar');
-  for (const prop of ['background-size', 'background-position']) assert.equal(css.value(el, prop, { env, state: live() }), null, `${prop}: der alte Schimmer malt in jedem Frame`);
   const sheen = css.value(el, 'animation', { env, state: live(), pseudo: 'after' }) ?? '';
   assert.match(sheen, /\binfinite\b/, 'das Band schimmert');
   assert.equal(css.value(el, 'animation', { env: reduced(env), state: live(), pseudo: 'after' }), 'none', 'unter reduzierter Bewegung schimmert es weiter');
+  // Kein Blatt bringt den alten Verlauf zurueck: jedes Skelett der Abzuege und das der ladenden
+  // Uebersicht. GRENZE: ein Skelett, das weder dort noch hier gezeichnet wird, sieht der Fall nicht.
+  /** @param {any} root @param {string} sheet @param {string} where */
+  const calm = (root, sheet, where) => {
+    const own = appCss(sheet);
+    const old = ['background-size', 'background-position'].flatMap((prop) => candidates(own, root, prop, /./)).filter((e) => e.classList.contains('skeleton'));
+    assert.deepEqual(old.map((e) => e.className), [], `${where}: der alte Schimmer malt in jedem Frame`);
+  };
+  for (const m of MASTERS) calm(m.root, m.sheet, `${m.page}/${m.state}`);
+  await withOverview({ user: { id: 1, role: 'admin', display_name: 'Ada' }, hold: true }, ({ container }) => {
+    assert.ok(container.querySelector('.widget-skeleton .skeleton'), 'Reichweite: die Uebersicht laedt noch');
+    calm(container, 'dashboard.css', 'Uebersicht beim Laden');
+  });
 });
 
 // Gemessen am 1280er Journal beim Mausrad-Scrollen mit dem Zeiger ueber der Liste: mit der
@@ -362,22 +392,32 @@ test('R22: die Buchungszeile traegt am Zeiger keine Hover-Blende - unter jeder b
 // Leerzustand und Uebersicht
 // ------------------------------------------------------------------
 
-test('R18: der Leerzustand steht nach hoechstens 300 ms, samt Verzoegerung, auch sein Knopf', () => {
-  const hits = MASTERS.filter((m) => m.root.querySelector('.empty-state'));
-  assert.ok(hits.length > 0, 'Reichweite: ein Abzug mit Leerzustand');
+test('R18: der Leerzustand steht nach hoechstens 300 ms, samt Verzoegerung, auch sein Knopf und seine Suchbegriffe', async () => {
   let moving = 0;
-  for (const m of hits) {
-    const css = appCss(m.sheet);
-    const box = one(m.root, '.empty-state');
-    for (const el of [box, ...box.querySelectorAll('*')]) {
-      const value = css.value(el, 'animation', { env: within(css, m.env), state: live() });
+  /** @type {Set<string>} */
+  const parts = new Set();
+  /** @param {any} root @param {string} sheet @param {Env} env @param {string} where */
+  const measure = (root, sheet, env, where) => {
+    const css = appCss(sheet);
+    for (const box of root.querySelectorAll('.empty-state')) for (const el of [box, ...box.querySelectorAll('*')]) {
+      for (const name of el.classList) parts.add(name);
+      const value = css.value(el, 'animation', { env: within(css, env), state: live() });
       if (!value || value === 'none') continue;
       const times = value.split(/\s+(?![^(]*\))/).filter((part) => /^[\d.]+m?s$/.test(part)).map(inMs);
-      assert.ok(times.length > 0 && times.reduce((a, b) => a + b, 0) <= 300, `${m.page}/${m.state} ${el.className}: ${value}`);
+      assert.ok(times.length > 0 && times.reduce((x, y) => x + y, 0) <= 300, `${where} ${el.className}: ${value}`);
       moving += 1;
     }
-  }
+  };
+  for (const m of MASTERS) measure(m.root, m.sheet, m.env, `${m.page}/${m.state}`);
+  // Die leere Suche mit ihren Begriffen zeigt kein Abzug: der Baustein zeichnet sie.
+  await withShell({}, async ({ doc }) => {
+    const { emptyStateHTML } = await import('../public/utils/empty-state.ts');
+    const host = doc.createElement('div');
+    host.insertAdjacentHTML('beforeend', emptyStateHTML({ title: 'x', description: 'y', hint: 'z', terms: [{ text: 'Milch', icon: 'search' }], action: { label: 'Neu', attrs: { id: 'cta' } } }));
+    measure(host, '', PHONE, 'Baustein');
+  });
   assert.ok(moving > 0, 'Gegenprobe: der Leerzustand blendet ein');
+  for (const name of ['empty-state__cta', 'empty-state__terms', 'empty-state__hint']) assert.ok(parts.has(name), `Reichweite: ${name} wurde gemessen`);
 });
 
 test('DW-P3-12: Ablage, Chips und Kachelleisten blenden aus dem Nichts in --duration-md ein', () => {
