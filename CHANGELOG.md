@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Choose the currency of a budget account in the app** (#3785). The account dialog has a currency
+  field; an account without one follows the household currency. Changing it on an existing account
+  converts nothing, so the app asks first. Totals name the amounts they have no rate for, and confirming an expected booking
+  checks the amount in the currency of its account.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

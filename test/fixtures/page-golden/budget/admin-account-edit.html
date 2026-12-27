@@ -331,6 +331,208 @@
         </select>
       </div>
       <div class="form-group">
+        <label class="form-label" for="am-currency">
+          Währung
+        </label>
+        <select aria-describedby="am-currency-hint" class="form-input" id="am-currency">
+          <option :selected value>
+            Haushaltswährung (EUR)
+          </option>
+          <option value="AED">
+            AED - VAE-Dirham
+          </option>
+          <option value="ARS">
+            ARS - Argentinischer Peso
+          </option>
+          <option value="AUD">
+            AUD - Australischer Dollar
+          </option>
+          <option value="BBD">
+            BBD - Barbados-Dollar
+          </option>
+          <option value="BOB">
+            BOB - Bolivianischer Boliviano
+          </option>
+          <option value="BRL">
+            BRL - Brasilianischer Real
+          </option>
+          <option value="BSD">
+            BSD - Bahamas-Dollar
+          </option>
+          <option value="BYN">
+            BYN - Weißrussischer Rubel
+          </option>
+          <option value="BZD">
+            BZD - Belize-Dollar
+          </option>
+          <option value="CAD">
+            CAD - Kanadischer Dollar
+          </option>
+          <option value="CHF">
+            CHF - Schweizer Franken
+          </option>
+          <option value="CLP">
+            CLP - Chilenischer Peso
+          </option>
+          <option value="CNY">
+            CNY - Renminbi Yuan
+          </option>
+          <option value="COP">
+            COP - Kolumbianischer Peso
+          </option>
+          <option value="CRC">
+            CRC - Costa-Rica-Colón
+          </option>
+          <option value="CUP">
+            CUP - Kubanischer Peso
+          </option>
+          <option value="CZK">
+            CZK - Tschechische Krone
+          </option>
+          <option value="DKK">
+            DKK - Dänische Krone
+          </option>
+          <option value="DOP">
+            DOP - Dominikanischer Peso
+          </option>
+          <option value="EUR">
+            EUR - Euro
+          </option>
+          <option value="GBP">
+            GBP - Britisches Pfund
+          </option>
+          <option value="GTQ">
+            GTQ - Guatemaltekischer Quetzal
+          </option>
+          <option value="GYD">
+            GYD - Guyana-Dollar
+          </option>
+          <option value="HKD">
+            HKD - Hongkong-Dollar
+          </option>
+          <option value="HNL">
+            HNL - Honduras-Lempira
+          </option>
+          <option value="HTG">
+            HTG - Haitianische Gourde
+          </option>
+          <option value="HUF">
+            HUF - Ungarischer Forint
+          </option>
+          <option value="IDR">
+            IDR - Indonesische Rupiah
+          </option>
+          <option value="ILS">
+            ILS - Israelischer Neuer Schekel
+          </option>
+          <option value="INR">
+            INR - Indische Rupie
+          </option>
+          <option value="IRR">
+            IRR - Iranischer Rial
+          </option>
+          <option value="JMD">
+            JMD - Jamaika-Dollar
+          </option>
+          <option value="JPY">
+            JPY - Japanischer Yen
+          </option>
+          <option value="KRW">
+            KRW - Südkoreanischer Won
+          </option>
+          <option value="KYD">
+            KYD - Kaiman-Dollar
+          </option>
+          <option value="KZT">
+            KZT - Kasachischer Tenge
+          </option>
+          <option value="MOP">
+            MOP - Macao-Pataca
+          </option>
+          <option value="MXN">
+            MXN - Mexikanischer Peso
+          </option>
+          <option value="MYR">
+            MYR - Malaysischer Ringgit
+          </option>
+          <option value="NIO">
+            NIO - Nicaragua-Córdoba
+          </option>
+          <option value="NOK">
+            NOK - Norwegische Krone
+          </option>
+          <option value="NZD">
+            NZD - Neuseeland-Dollar
+          </option>
+          <option value="PAB">
+            PAB - Panamaischer Balboa
+          </option>
+          <option value="PEN">
+            PEN - Peruanischer Sol
+          </option>
+          <option value="PHP">
+            PHP - Philippinischer Peso
+          </option>
+          <option value="PLN">
+            PLN - Polnischer Złoty
+          </option>
+          <option value="PYG">
+            PYG - Paraguayischer Guaraní
+          </option>
+          <option value="RSD">
+            RSD - Serbischer Dinar
+          </option>
+          <option value="RUB">
+            RUB - Russischer Rubel
+          </option>
+          <option value="SAR">
+            SAR - Saudi-Rial
+          </option>
+          <option value="SEK">
+            SEK - Schwedische Krone
+          </option>
+          <option value="SGD">
+            SGD - Singapur-Dollar
+          </option>
+          <option value="SRD">
+            SRD - Suriname-Dollar
+          </option>
+          <option value="TRY">
+            TRY - Türkische Lira
+          </option>
+          <option value="TTD">
+            TTD - Trinidad-und-Tobago-Dollar
+          </option>
+          <option value="TWD">
+            TWD - Neuer Taiwan-Dollar
+          </option>
+          <option value="UAH">
+            UAH - Ukrainische Hrywnja
+          </option>
+          <option value="USD">
+            USD - US-Dollar
+          </option>
+          <option value="UYU">
+            UYU - Uruguayischer Peso
+          </option>
+          <option value="VES">
+            VES - Venezolanischer Bolívar
+          </option>
+          <option value="VND">
+            VND - Vietnamesischer Dong
+          </option>
+          <option value="XCD">
+            XCD - Ostkaribischer Dollar
+          </option>
+          <option value="ZAR">
+            ZAR - Südafrikanischer Rand
+          </option>
+        </select>
+        <p class="form-hint" id="am-currency-hint">
+          Beträge auf diesem Konto werden in dieser Währung eingegeben. Summen über Konten werden in die Haushaltswährung umgerechnet.
+        </p>
+      </div>
+      <div class="form-group">
         <label class="form-label" for="am-balance">
           Startsaldo
         </label>

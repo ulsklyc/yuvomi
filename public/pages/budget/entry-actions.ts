@@ -17,6 +17,7 @@ import { state, budgetHooks } from './state.ts';
 import { readOnly } from './read-only.ts';
 import { summaryWith, monthOfDay } from './format.ts';
 import { rejectAmount, showBudgetError, BUDGET_SAVE_FAILED } from './refusals.ts';
+import { accountCurrency } from './accounts.ts';
 import { reloadMonth, findEntry } from './data.ts';
 import { collapseEntryThenRedraw, redrawEntries } from './views/ledger.ts';
 import { recurringChoiceModal, deleteEntrySeries } from './dialogs/series.ts';
@@ -40,7 +41,7 @@ export async function openConfirmBookingModal(id: number | string) {
   if (!entry) return;
 
   const absAmount = Math.abs(entry.amount);
-  const currency = entry.transfer_entry_id ? (state.accounts.find(account => account.id === entry.account_id)?.currency || state.currency) : state.currency;
+  const currency = accountCurrency(entry.account_id);
   const body = html`
     <div class="form-group">
       <p class="form-hint">${t('budget.confirmHint')}</p>

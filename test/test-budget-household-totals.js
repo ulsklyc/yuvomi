@@ -196,3 +196,18 @@ test('an account in another currency names its rate, and the export names the cu
   assert.ok(column > 0, header);
   assert.deepEqual(rows.map((row) => row.split(',')[column]).sort(), ['EUR', 'JPY']);
 });
+
+test('an account without a currency follows the household, also when that changes later', async () => {
+  const setHousehold = db.prepare("UPDATE sync_config SET value = ? WHERE key = 'currency'");
+  test.after(() => setHousehold.run('EUR'));
+  const cash = await account('Cash', '');
+  await book(-500, cash);
+  await book(-20000, tokyo);
+  setHousehold.run('USD');
+  db.prepare("INSERT INTO subscription_exchange_rates (base_currency, quote_currency, rate, fetched_at) VALUES ('USD', 'JPY', 0.007, '2026-10-01T06:00:00Z')").run();
+  const summary = await get('/summary?month=2026-10');
+  assert.equal(summary.expenses, -640);
+  setHousehold.run('JPY');
+  assert.equal((await get('/summary?month=2026-10')).expenses, -20500, 'the yen account is now the household currency, and needs no rate');
+  setHousehold.run('EUR');
+});

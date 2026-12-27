@@ -11,7 +11,8 @@ import { html } from 'lit-html';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { parseAmountInput } from '/utils/money.ts';
-import { amountFieldError, amountFieldHtml } from '/utils/amount-field.ts';
+import { amountFieldError, amountFieldHtml, setAmountUnit } from '/utils/amount-field.ts';
+import { appendCurrencyOptions } from '/components/currency-select.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { writeTabToUrl } from '../tabs.ts';
@@ -19,6 +20,7 @@ import { readOnly } from '../read-only.ts';
 import { ACCOUNT_TYPE_ICONS, accountTypeLabel, accountAccent, ACCOUNT_TYPES, ACCOUNT_COLORS } from '../accounts.ts';
 import { formatAmount } from '../format.ts';
 import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
+import { CURRENCY_CODES } from '/shared/currency-codes.ts';
 import { reloadMonth, loadAccounts, deleteEmptyAccountWithUndo } from '../data.ts';
 import type { BudgetAccount } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -95,6 +97,8 @@ export function openAccountReadView(account: BudgetAccount) {
 export function openAccountModal(account: BudgetAccount | null = null) {
   if (readOnly()) return;
   const isEdit = !!account;
+  // No currency of its own ('' in the select) follows the household's, also when that changes.
+  const ownCurrency = account?.currency || '';
   // Ein Konto kann eine eigene Währung tragen (budget_accounts.currency). Der
   // Saldo rastert dann nach dieser, nicht nach der des Haushalts: sonst wies ein
   // EUR-Konto im JPY-Haushalt einen gültigen Saldo von 12,75 zurück, und ein
@@ -126,6 +130,13 @@ export function openAccountModal(account: BudgetAccount | null = null) {
     <div class="form-group">
       <label class="form-label" for="am-type">${t('budget.accountTypeLabel')}</label>
       <select class="form-input" id="am-type">${typeOpts}</select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="am-currency">${t('budget.loanCurrencyLabel')}</label>
+      <select class="form-input" id="am-currency" aria-describedby="am-currency-hint">
+        <option value="">${t('budget.accountCurrencyHousehold', { currency: state.currency })}</option>
+      </select>
+      <p class="form-hint" id="am-currency-hint">${t('budget.accountCurrencyHint')}</p>
     </div>
     <div class="form-group">
       <label class="form-label" for="am-balance">${t('budget.startingBalanceLabel')}</label>
@@ -177,6 +188,22 @@ export function openAccountModal(account: BudgetAccount | null = null) {
     size: 'sm',
     onSave(panel) {
       wireColorPicker(panel);
+
+      const currencySelect = panel.querySelector('#am-currency') as HTMLSelectElement;
+      appendCurrencyOptions(currencySelect, ownCurrency);
+      // A stored code the list does not carry (older API writes) stays, under its own name.
+      if (ownCurrency && !CURRENCY_CODES.includes(ownCurrency)) {
+        const option = document.createElement('option');
+        option.value = ownCurrency;
+        option.textContent = ownCurrency;
+        currencySelect.appendChild(option);
+      }
+      currencySelect.value = ownCurrency;
+      const chosenCurrency = () => currencySelect.value || state.currency;
+      currencySelect.addEventListener('change', () => {
+        setAmountUnit(panel.querySelector('#am-balance'), chosenCurrency());
+        setAmountUnit(panel.querySelector('#am-credit-limit'), chosenCurrency());
+      });
 
       panel.querySelector('#am-cancel').addEventListener('click', closeModal);
 
@@ -245,34 +272,52 @@ export function openAccountModal(account: BudgetAccount | null = null) {
         const startingBalance = parseAmountInput(panel.querySelector('#am-balance').value) ?? 0;
         const creditLimit = parseAmountInput(panel.querySelector('#am-credit-limit').value);
 
+        const currency = chosenCurrency();
         // Alle Felder auf einmal, Fokus aufs erste im Bild (Critique R19).
         const balanceEl = panel.querySelector('#am-balance');
         if (reportFieldErrors([
           !name && [panel.querySelector('#am-name'), t('common.titleRequired')],
-          amountFieldError(balanceEl, accountCurrency, {
-            sign: 'any', original: isEdit ? account!.starting_balance : null,
+          amountFieldError(balanceEl, currency, {
+            sign: 'any', original: isEdit ? account!.starting_balance : null, originalCurrency: accountCurrency,
           }),
-          type === 'credit' && amountFieldError(panel.querySelector('#am-credit-limit'), accountCurrency, {
-            sign: 'nonNegative', original: isEdit ? (account!.credit_limit ?? null) : null,
+          type === 'credit' && amountFieldError(panel.querySelector('#am-credit-limit'), currency, {
+            sign: 'nonNegative', original: isEdit ? (account!.credit_limit ?? null) : null, originalCurrency: accountCurrency,
           }),
         ])) return;
+
+        // Nothing is converted: what the account holds keeps its numbers. Asked for every
+        // existing account, as the count of entries leaves out what others hide.
+        // The form stays under the question, so a refused save keeps what was typed.
+        if (isEdit && currency !== accountCurrency) {
+          const ok = await confirmOverModal(
+            t('budget.accountCurrencyChangeConfirm', { currency }),
+            { confirmLabel: t('common.confirm'), detail: t('budget.accountCurrencyChangeDetail', { currency }), closeOnConfirm: false },
+          );
+          if (!ok || readOnly()) return;
+        }
 
         const modalContext = captureModalContext();
         saveBtn.disabled = true;
         saveBtn.textContent = '…';
         try {
-          const body: { name: string; type: string; starting_balance: number; color: string | null; credit_bank?: string | null; credit_limit?: number | null } = { name, type, starting_balance: startingBalance, color: panel.querySelector('#am-color').value || null };
+          const body: { name: string; type: string; starting_balance: number; color: string | null; currency?: string | null; credit_bank?: string | null; credit_limit?: number | null } = { name, type, starting_balance: startingBalance, color: panel.querySelector('#am-color').value || null };
           // Ein Typwechsel weg von der Kreditkarte räumt die Felder mit ab, sonst
           // blieben Bank und Limit unsichtbar am Konto hängen.
           body.credit_bank  = type === 'credit' ? (panel.querySelector('#am-credit-bank').value.trim() || null) : null;
           body.credit_limit = type === 'credit' ? creditLimit : null;
+          // Sent only when changed, so a save from an older dialog does not undo a newer one.
+          const currencyChanged = currencySelect.value !== ownCurrency;
+          if (!isEdit || currencyChanged) body.currency = currencySelect.value || null;
           if (isEdit) {
             await api.put(`/budget/accounts/${account!.id}`, body);
           } else {
             await api.post('/budget/accounts', body);
           }
           closeModal({ force: true, context: modalContext });
-          await reloadAfterSave(() => loadAccounts());
+          // Another currency changes the month's totals, not only the account.
+          await reloadAfterSave(async () => {
+            if (!(await loadAccounts()) && isEdit && currencyChanged) await reloadMonth();
+          });
           budgetHooks.renderBody!();
           refocusAfterRender();
           showToast(isEdit ? t('budget.accountSavedToast') : t('budget.accountAddedToast'), 'success');
