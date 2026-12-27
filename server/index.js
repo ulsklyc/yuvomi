@@ -49,6 +49,7 @@ import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js
 import { ssoProviderNotice } from './auth/sso-provider.ts';
 import dashboardRouter from './routes/dashboard.js';
 import tasksRouter from './routes/tasks/index.ts';
+import { routineGate } from './services/routines.ts';
 import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
 import recipesRouter from './routes/recipes.js';
@@ -532,6 +533,17 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // (#F5F3ED = --neutral-100, warmes Papier).
     theme_color: '#F5F3ED',
     background_color: '#F5F3ED',
+    // Fuer Browser, die das lesen (Refs #3291): der W3C-Entwurf definiert
+    // color_scheme_dark auf oberster Ebene des Manifests, nicht unter
+    // user_preferences (das ist ein frueherer Entwurf, kein geltender). Android
+    // selbst folgt dem heute, so weit bekannt, noch nicht - der Streifen aus
+    // #3291 bleibt also vorerst. Derselbe #191816-Wert wie die dunkle
+    // theme-color-Meta in index.html und --_neutral-100 im Dark-Block von
+    // tokens.css.
+    color_scheme_dark: {
+      theme_color: '#191816',
+      background_color: '#191816',
+    },
     lang: 'de-DE',
     categories: ['productivity', 'lifestyle'],
     icons: [
@@ -579,6 +591,9 @@ app.use('/api/v1/displays', pairingRouter);
 app.use('/api/v1', requireAuth);
 // Ab hier steht die Identitaet fest: schreibende Anfragen wartet ein Restore ab (#1431).
 app.use('/api/v1', trackAdmittedWrite);
+// Routines whose turn has passed move on before anything reads or writes a task
+// (#1713). One indexed query when there is nothing to do.
+app.use('/api/v1', routineGate(() => db.get(), db.isRestoreRunning));
 // System-Metadaten: authentifiziert, aber bewusst vor Guest-/Token-Scope-Gates
 // wie /version behandelt. Keine Haushaltsdaten, nur upstream Release Notes.
 app.use('/api/v1/changelog', changelogRouter);

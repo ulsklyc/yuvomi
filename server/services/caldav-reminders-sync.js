@@ -304,22 +304,30 @@ function updateReminderSelection(conn, accountId, listUrl, { enabled, targetModu
     throw new ReminderListAssigneeError('Default assignees can only be set for a list mapped to Tasks.');
   }
 
-  let targetListId = sel.target_list_id;
-  if (newModule === 'shopping' && newEnabled === 1) {
-    targetListId = ensureShoppingList(conn, sel);
-  }
+  const oldModule = sel.target_module === 'shopping' ? 'shopping' : 'tasks';
+  const released = withTx(conn, () => {
+    // Das alte Modul gibt die Liste ab: seine Einträge bleiben, ohne Abgleich (#3111).
+    const detached = newModule === oldModule ? 0
+      : todoOutbound.detachListRows(conn, accountId, listUrl, oldModule);
 
-  conn.prepare(`
-    UPDATE caldav_reminder_selection
-    SET enabled = ?, target_module = ?, target_list_id = ?
-    WHERE account_id = ? AND list_url = ?
-  `).run(newEnabled, newModule, targetListId, accountId, listUrl);
-  if (defaultAssigneeUserIds !== undefined) {
-    writeDefaultAssignees(conn, 'reminderList', sel.id, defaultAssigneeUserIds);
-  }
+    let targetListId = sel.target_list_id;
+    if (newModule === 'shopping' && newEnabled === 1) {
+      targetListId = ensureShoppingList(conn, sel);
+    }
 
-  log.info(`Reminder selection updated: account ${accountId}, list ${listUrl}, module=${newModule}, enabled=${newEnabled}`);
-  return { success: true };
+    conn.prepare(`
+      UPDATE caldav_reminder_selection
+      SET enabled = ?, target_module = ?, target_list_id = ?
+      WHERE account_id = ? AND list_url = ?
+    `).run(newEnabled, newModule, targetListId, accountId, listUrl);
+    if (defaultAssigneeUserIds !== undefined) {
+      writeDefaultAssignees(conn, 'reminderList', sel.id, defaultAssigneeUserIds);
+    }
+    return detached;
+  });
+
+  log.info(`Reminder selection updated: account ${accountId}, list ${listUrl}, module=${newModule}, enabled=${newEnabled}, released=${released}`);
+  return { success: true, released };
 }
 
 // --------------------------------------------------------
@@ -1036,6 +1044,14 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
       objects = await client.fetchCalendarObjects({ calendar: serverCal, filters: VTODO_FILTERS });
     } catch (err) {
       log.error(`Failed to fetch VTODOs from "${sel.list_name}":`, err.message);
+      acc.incompleteModules.add(module);
+      continue;
+    }
+
+    // Während des Abrufs dem anderen Modul zugeordnet (#3111): dieser Lauf las
+    // die Liste noch für das alte und hängte dessen gelöste Einträge wieder an.
+    // Das neue Modul liest sie im nächsten Lauf.
+    if (!todoOutbound.listStillServes(conn, module, account.id, sel.list_url)) {
       acc.incompleteModules.add(module);
       continue;
     }

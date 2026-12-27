@@ -131,7 +131,7 @@ export function refreshVitalSheet() {
 export function vitalSheetMarkup(metric: VitalMetric) {
   const series = computeVitalSeries(vitals.rows, {
     type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor, unitCounts: vitals.unitCounts,
-  }) as unknown as VitalSeries;
+  });
   // Eine Metrik ohne jeden Wert (aus „Weitere Messwerte") hat keinen
   // Zeitraum, durch den man blaettern koennte - das Blatt sagt nur das, und
   // „Erfassen" im Kopf ist der Weg zum ersten Wert.

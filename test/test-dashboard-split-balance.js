@@ -382,6 +382,22 @@ test('Kachel: ausgeglichen, gesperrt oder abgeschaltet -> keine Kachel', async (
   }
 });
 
+// Ein Haushalt mit wenigen Modulen hat keine zweite Kachel. Die uebrigen Module
+// haben ein Widget, das ihre Zahl traegt; die geteilten Ausgaben haben keines.
+test('Kachel: eine offene Forderung steht auch allein, eine andere Kachel nicht', async () => {
+  const __test = await dashboardTest();
+  const open = {
+    splitBalance: {
+      net: [{ currency: 'EUR', netMinor: -1300, amount: '-13.00' }],
+      positions: [{ direction: 'owe', name: 'Alex', groupId: 4, currency: 'EUR' }],
+    },
+  };
+  const ids = (/** @type {Parameters<typeof __test.selectMetricTiles>[0]} */ data) => __test.selectMetricTiles(data, 'EUR', new Set()).map((tile) => tile.id);
+  assert.deepEqual(ids(open), ['split-expenses']);
+  assert.deepEqual(ids({ splitBalance: { net: [], positions: [] } }), [], 'ausgeglichen bleibt die Reihe weg');
+  assert.deepEqual(ids(BASE_DATA), [], 'eine andere einzelne Kachel ist weiter keine Reihe');
+});
+
 test('Formatierung: Nachkommastellen nach ISO 4217 (0, 2, 3), nicht nach CLDR', async () => {
   const __test = await dashboardTest();
   const valueFor = (currency, amount, netMinor) => nbsp(splitTile(__test.selectMetricTiles({

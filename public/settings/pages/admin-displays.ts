@@ -133,7 +133,11 @@ function renderDeviceSettings(display: Display) {
       ${settingRowTemplate({
         label: t('settings.screensaverIdleLabel'), labelFor: `${prefix}-idle`,
         control: html`<select class="form-input" id="${prefix}-idle" name="idle_seconds">${DISPLAY_IDLE_STEPS
-          .map((seconds) => html`<option value="${seconds}" ?selected=${seconds === settings.idle_seconds}>${formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' })}</option>`)}</select>`,
+          .map((seconds) => html`<option value="${seconds}" ?selected=${seconds === settings.idle_seconds}>${seconds ? formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' }) : t('settings.screensaverIdleNever')}</option>`)}</select>`,
+      })}
+      ${settingSwitchRowTemplate({
+        label: t('settings.screensaverNightOnlyLabel'), checked: settings.night_only,
+        attrs: { id: `${prefix}-night-only`, name: 'night_only' },
       })}
       ${settingSwitchRowTemplate({
         label: t('settings.screensaverClockLabel'), checked: settings.show_clock,
@@ -174,6 +178,7 @@ export function bindDisplayDeviceSettings(list: EventList, { onGone }: { onGone?
     const settings = normalizeDisplayDeviceSettings({
       night_from:Number(field('night_from').value), night_until:Number(field('night_until').value),
       idle_seconds:Number(field('idle_seconds').value), show_clock:field('show_clock').checked, cover_photo:field('cover_photo').checked,
+      night_only:field('night_only').checked,
     });
     const status = form.querySelector<HTMLElement>('[data-display-settings-status]')!;
     if (!settings) { status.textContent = t('common.invalidInput'); return; }

@@ -31,6 +31,9 @@ export interface SuspendedModal {
   trigger: Element | null;
 }
 
+/** Every dialog parked so far that may still wait under a question. */
+const _parked = new Set<Element>();
+
 export function _suspendActiveModal(): SuspendedModal {
   const overlay = modal.overlay as ModalOverlay;
   // previouslyFocused wandert mit: der Dialog darüber setzt es auf sein eigenes
@@ -73,6 +76,7 @@ export function _suspendActiveModal(): SuspendedModal {
   // bedienbar. Der Focus-Trap des Dialogs allein deckt das nicht ab - er hält
   // den Tab-Fokus, aber nicht den Lesecursor.
   overlay.inert = true;
+  _parked.add(overlay);
   modal.overlay = null;
   modal.phase = 'confirming';
   return token;
@@ -88,6 +92,16 @@ export const _closeOnResume = new WeakSet<Element>();
 /** Geparkt heisst: noch im Dokument und `inert` - das setzt nur _suspendActiveModal. */
 export function _isParked(overlay: Element | null | undefined): overlay is HTMLElement {
   return Boolean(overlay?.isConnected) && (overlay as HTMLElement).inert === true && overlay !== modal.overlay;
+}
+
+/**
+ * Whether a dialog waits under a question ("Discard changes?"). Then the open
+ * dialog is only the question: closeModal() would answer it, say `true`, and a
+ * navigation would take the form along that nobody agreed to give up.
+ */
+export function isModalParked(): boolean {
+  for (const overlay of _parked) if (!_isParked(overlay)) _parked.delete(overlay);
+  return _parked.size > 0;
 }
 
 // Nutzer bestätigt das Verwerfen → dirty Modal wieder zum aktiven Overlay
