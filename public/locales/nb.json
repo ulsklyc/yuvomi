@@ -1659,6 +1659,8 @@
         "splitToggle": "Del denne utgiften",
         "splitToggleHint": "Oppretter også en delt utgift. Ingenting lagres med mindre begge kan lagres. Alle i gruppen ser tittel, beløp, dato og kategori.",
         "splitFailed": "Delingen kunne ikke lagres, så ingenting ble lagt til.",
+        "splitGroupArchived": "Denne gruppen er arkivert, så ingenting ble lagt til. Velg en annen gruppe.",
+        "splitNotMember": "Du, betaleren eller noen i delingen er ikke medlem av denne gruppen, så ingenting ble lagt til. Velg en annen gruppe eller sjekk medlemmene.",
         "addedSplitToast": "Posten er lagt til og delt",
         "savedToast": "Oppføring lagret",
         "deletedToast": "Oppføring slettet",
