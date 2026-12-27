@@ -115,6 +115,9 @@ export interface CalendarLocalCalendar {
   feed_url: string | null;
   event_count: number;
   uploads_to_icloud: boolean;
+  /** What a new event in this calendar starts with (#3793). */
+  default_assignee_user_ids?: number[];
+  default_visibility?: 'all' | 'assignees' | 'private';
 }
 
 /** A public or school holiday from the holiday cache (`GET /calendar/holidays`). */
