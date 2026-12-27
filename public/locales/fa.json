@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "فقط زمانی اعمال می‌شود که اشتراک را دوباره به بودجه اضافه کنید.",
         "reminderDaysLabel": "روزهای یادآوری",
         "autoRenewLabel": "خودکار تمدید می‌شود",
-        "autoRenewHint": "هر پرداخت در روز سررسید ثبت می‌شود و موارد جامانده تا امروز افزوده می‌شوند.",
+        "autoRenewHint": "هر پرداخت در روز سررسید ثبت می‌شود.",
         "reminderEnabledLabel": "یادآوری پرداخت",
         "noReminder": "بدون یادآور",
         "categoryLabel": "دسته",

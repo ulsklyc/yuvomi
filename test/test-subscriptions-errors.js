@@ -1427,3 +1427,55 @@ test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote,
       `<input class="form-input"${amountInputAttrs(currency, value)}>`.replace(/ value=""/, ' value'), `${currency} ${value}`);
   }
 });
+
+// --------------------------------------------------------
+// Automatic renewal from a date in the past asks first (#1233)
+// --------------------------------------------------------
+test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; Abbrechen sendet nichts', async () => {
+  const { todayKey } = await import('../public/shared/date.ts');
+  const tag = (/** @type {number} */ offset) => new Date(Date.parse(`${todayKey()}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+  /** @returns {Promise<{ fragen: string[], gesendet: any[] }>} */
+  const speichern = async (/** @type {any} */ form, /** @type {any} */ existing, /** @type {string} */ antwort) => {
+    const panel = formular({ ...ABO_FORM, '#subscription-cycle': 'weekly', '#subscription-next-date': tag(-15), ...form.werte });
+    panel.querySelector('#subscription-auto-renew').checked = form.auto ?? true;
+    panel.querySelector('#subscription-enabled').checked = form.enabled ?? true;
+    /** @type {string[]} */
+    const fragen = [];
+    /** @type {any[]} */
+    const gesendet = [];
+    const merken = async (/** @type {string} */ _pfad, /** @type {any} */ body) => { gesendet.push(body); return { data: {} }; };
+    globalThis.__openModal = (/** @type {any} */ opts) => {
+      fragen.push(mountedMarkup(opts));
+      const knopf = (/** @type {string} */ name) => ({ dataset: { resume: name }, addEventListener: (/** @type {string} */ _e, /** @type {() => void} */ fn) => { if (name === antwort) queueMicrotask(fn); } });
+      opts.onSave({ querySelectorAll: () => [knopf('skip'), knopf('book')], querySelector: () => knopf('cancel') });
+    };
+    try {
+      await mitSeite(() => mit({ get: serverDanach(), put: merken, post: merken }, () => page.saveSubscription(panel, existing)));
+    } finally {
+      delete globalThis.__openModal;
+    }
+    assert.equal(panel.querySelector('[type="submit"]').disabled, false, 'der Knopf ist wieder frei');
+    return { fragen, gesendet };
+  };
+  for (const antwort of ['skip', 'book']) {
+    const { fragen, gesendet } = await speichern({}, null, antwort);
+    assert.equal(fragen.length, 1);
+    assert.match(fragen[0], /pastDetail[^<]*3/, 'drei Zahlungen: vor 15, 8 und 1 Tag');
+    assert.deepEqual(gesendet.map((body) => [body.missed, body.next_payment_date]), [[antwort, tag(-15)]]);
+  }
+  assert.deepEqual((await speichern({}, null, 'cancel')).gesendet, [], 'abgebrochen');
+  // Der Schalter kommt bei einem bestehenden Abo dazu, oder sein Datum wandert zurueck.
+  assert.equal((await speichern({}, { ...abo(), next_payment_date: tag(-15) }, 'skip')).fragen.length, 1);
+  assert.equal((await speichern({}, { ...abo(), auto_renew: true, next_payment_date: tag(5) }, 'skip')).fragen.length, 1);
+  // Keine Frage: aus, pausiert, ab heute, schon automatisch mit demselben Datum.
+  for (const [form, existing] of /** @type {any[]} */ ([
+    [{ auto: false }, null], [{ enabled: false }, null], [{ werte: { '#subscription-next-date': tag(0) } }, null],
+    [{}, { ...abo(), auto_renew: true, next_payment_date: tag(-15) }],
+  ])) {
+    const { fragen, gesendet } = await speichern(form, existing, 'skip');
+    assert.deepEqual([fragen.length, gesendet.length, gesendet[0]?.missed], [0, 1, undefined], JSON.stringify(form));
+  }
+  // Das Ende begrenzt die Zahl.
+  const zwei = await speichern({ werte: { '#subscription-end-type': 'after_count', '#subscription-end-count': '2' } }, null, 'book');
+  assert.match(zwei.fragen[0], /pastDetail[^<]*2/);
+});

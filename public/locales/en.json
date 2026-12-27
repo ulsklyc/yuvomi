@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Only applies once you include the subscription in the budget again.",
         "reminderDaysLabel": "Reminder days",
         "autoRenewLabel": "Renews automatically",
-        "autoRenewHint": "Each payment is booked on its due day, and missed ones up to today are added.",
+        "autoRenewHint": "Each payment is booked on its due day.",
         "reminderEnabledLabel": "Payment reminder",
         "noReminder": "No reminder",
         "categoryLabel": "Category",

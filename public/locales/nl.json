@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Geldt pas als je het abonnement weer in het budget opneemt.",
         "reminderDaysLabel": "Herinneringsdagen",
         "autoRenewLabel": "Wordt automatisch verlengd",
-        "autoRenewHint": "Elke betaling wordt op de vervaldag geboekt en gemiste betalingen tot vandaag worden toegevoegd.",
+        "autoRenewHint": "Elke betaling wordt op de vervaldag geboekt.",
         "reminderEnabledLabel": "Betalingsherinnering",
         "noReminder": "Geen herinnering",
         "categoryLabel": "Categorie",

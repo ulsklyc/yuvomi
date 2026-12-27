@@ -5286,7 +5286,7 @@
         "nextPaymentCompletedHint": "Platí až po opětovném zahrnutí předplatného do rozpočtu.",
         "reminderDaysLabel": "Dny připomenutí",
         "autoRenewLabel": "Obnovuje se automaticky",
-        "autoRenewHint": "Každá platba se zaúčtuje v den splatnosti a zmeškané platby do dneška se doplní.",
+        "autoRenewHint": "Každá platba se zaúčtuje v den splatnosti.",
         "reminderEnabledLabel": "Připomenutí platby",
         "noReminder": "Bez připomínky",
         "categoryLabel": "Kategorie",

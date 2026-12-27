@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Ne s'applique que lorsque vous réintégrez l'abonnement au budget.",
         "reminderDaysLabel": "Jours de rappel",
         "autoRenewLabel": "Renouvellement automatique",
-        "autoRenewHint": "Chaque paiement est enregistré le jour de son échéance, et ceux manqués jusqu’à aujourd’hui sont ajoutés.",
+        "autoRenewHint": "Chaque paiement est enregistré le jour de son échéance.",
         "reminderEnabledLabel": "Rappel de paiement",
         "noReminder": "Aucun rappel",
         "categoryLabel": "Catégorie",

@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Magkakabisa lang kapag isinama mo ulit ang subscription sa badyet.",
         "reminderDaysLabel": "Mga araw ng paalala",
         "autoRenewLabel": "Kusang nagre-renew",
-        "autoRenewHint": "Itinatala ang bawat bayad sa araw na dapat itong bayaran, at idinaragdag ang mga nalampasan hanggang ngayon.",
+        "autoRenewHint": "Itinatala ang bawat bayad sa araw na dapat itong bayaran.",
         "reminderEnabledLabel": "Paalala sa pagbabayad",
         "noReminder": "Walang paalala",
         "categoryLabel": "Kategorya",

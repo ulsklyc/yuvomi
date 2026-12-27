@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Solo se aplica cuando vuelvas a incluir la suscripción en el presupuesto.",
         "reminderDaysLabel": "Días de recordatorio",
         "autoRenewLabel": "Se renueva automáticamente",
-        "autoRenewHint": "Cada pago se registra el día de su vencimiento y se añaden los pendientes hasta hoy.",
+        "autoRenewHint": "Cada pago se registra el día de su vencimiento.",
         "reminderEnabledLabel": "Recordatorio de pago",
         "noReminder": "Sin recordatorio",
         "categoryLabel": "Categoría",

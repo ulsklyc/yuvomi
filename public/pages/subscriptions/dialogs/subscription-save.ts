@@ -10,12 +10,14 @@ import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
+import type { MissedAnswer } from '/components/missed-dates-choice.ts';
 import { pageOwner, state } from '../state.ts';
 import { readOnly } from '../common.ts';
 import { isCompleted } from '../dates.ts';
 import { reload } from '../data.ts';
 import { PageProblem, errorText, reportError, selectedMetaGone } from '../errors.ts';
 import { offerCurrentAccounts, offerCurrentMeta } from './fields.ts';
+import { missedPaymentsChoice } from './missed-payments.ts';
 import type { ApiErrorLike, Subscription } from '../types.ts';
 
 /** Ein Datumsfeld (yuvomi-datepicker): sein `value` ist der ISO-Tag. */
@@ -124,6 +126,23 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
 
   const submit = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
   submit.disabled = true;
+  // Automatic renewal with a date before today asks first (#1233); cancelled, the form stays open.
+  let missed: MissedAnswer | undefined;
+  try {
+    missed = await missedPaymentsChoice({
+      auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
+      enabled: panel.querySelector<HTMLInputElement>('#subscription-enabled')!.checked,
+      next_payment_date: parseDateInput(dateInput.value),
+      billing_cycle: panel.querySelector<HTMLSelectElement>('#subscription-cycle')!.value,
+      cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
+      end_date: endDate,
+      occurrence_count: occurrenceCount,
+    }, existing);
+  } finally {
+    submit.disabled = false;
+  }
+  if (missed === null || readOnly()) return;
+  submit.disabled = true;
   // Der Dialog und die Seite dieser Handlung, vor jeder Anfrage gemerkt (reportError).
   const dialog = captureModalContext();
   const owner = pageOwner();
@@ -155,6 +174,7 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
       end_date: endDate,
       occurrence_count: occurrenceCount,
     };
+    if (missed) payload.missed = missed;
     // Konto und Sichtbarkeit nur, wenn der Dialog sie zeigt (#1277, #1701):
     // ohne Kontofeld bleibt das Konto des Abos stehen, im geteilten Modus
     // entscheidet der Server die Sichtbarkeit.

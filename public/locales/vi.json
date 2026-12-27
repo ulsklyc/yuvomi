@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Chỉ áp dụng khi bạn tính lại gói đăng ký vào ngân sách.",
         "reminderDaysLabel": "Số ngày nhắc",
         "autoRenewLabel": "Tự động gia hạn",
-        "autoRenewHint": "Mỗi khoản thanh toán được ghi vào ngày đến hạn, các khoản bị lỡ đến hôm nay được thêm vào.",
+        "autoRenewHint": "Mỗi khoản thanh toán được ghi vào ngày đến hạn.",
         "reminderEnabledLabel": "Nhắc thanh toán",
         "noReminder": "Không có lời nhắc",
         "categoryLabel": "Danh mục",

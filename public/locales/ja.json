@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "サブスクリプションを再び予算に含めたときにのみ適用されます。",
         "reminderDaysLabel": "リマインダー日数",
         "autoRenewLabel": "自動更新",
-        "autoRenewHint": "支払いは期日に記録され、今日までに記録されなかった分も追加されます。",
+        "autoRenewHint": "支払いは期日に記録されます。",
         "reminderEnabledLabel": "支払いのリマインダー",
         "noReminder": "リマインダーなし",
         "categoryLabel": "カテゴリ",

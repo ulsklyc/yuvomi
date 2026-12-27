@@ -7,7 +7,7 @@ import {
 } from '../../services/budget-fields.js';
 import { MAX_ATTACHMENTS, MAX_MEMBER_IDS, MAX_ORDER_ROWS } from '../array-limits.js';
 import { SPLIT_ENTRY } from './splitexpenses.js';
-import { SPLIT_METHODS } from '../../services/split-expense-fields.js';
+import { MISSED_MODES, SPLIT_METHODS } from '../../services/split-expense-fields.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 9). Das Schema traegt Typ und
@@ -223,7 +223,8 @@ const SUBSCRIPTION_FIELDS = {
   next_payment_date: DAY,
   reminder_days: NUMBER,
   reminder_enabled: { type: 'boolean' },
-  auto_renew: { type: 'boolean', description: 'The server books every due date up to today (household time zone) as POST /renew does and moves the date on; missed days are caught up. Default false. A paused subscription is left alone, and switched on again it continues with the first due date from today.' },
+  auto_renew: { type: 'boolean', description: 'The server books every due date up to today (household time zone) as POST /renew does and moves the date on; days missed while it runs are caught up. Default false. A paused subscription is left alone. See `missed` for a date before today.' },
+  missed: { type: ['string', 'null'], enum: [...MISSED_MODES, null], description: 'With `auto_renew`: what happens to payments due before today when the subscription starts to renew automatically (created, switched on, resumed) or gets another date. `skip` (also `null` or left out): nothing is booked for them, `next_payment_date` moves to the first due date from today. `book`: the date stays and the server books each of them at the current amount. Not stored.' },
   enabled: { type: 'boolean' },
   category_id: ROW_ID_OR_NULL,
   payment_method_id: ROW_ID_OR_NULL,

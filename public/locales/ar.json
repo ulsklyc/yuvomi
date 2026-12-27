@@ -5549,7 +5549,7 @@
         "nextPaymentCompletedHint": "لا يسري إلا عند تضمين الاشتراك في الميزانية مرة أخرى.",
         "reminderDaysLabel": "أيام التذكير",
         "autoRenewLabel": "يتجدد تلقائيًا",
-        "autoRenewHint": "تُسجَّل كل دفعة في يوم استحقاقها، وتُضاف الدفعات الفائتة حتى اليوم.",
+        "autoRenewHint": "تُسجَّل كل دفعة في يوم استحقاقها.",
         "reminderEnabledLabel": "تذكير بالدفع",
         "noReminder": "بدون تذكير",
         "categoryLabel": "الفئة",

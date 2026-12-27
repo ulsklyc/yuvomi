@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Gäller först när du inkluderar prenumerationen i budgeten igen.",
         "reminderDaysLabel": "Påminnelsedagar",
         "autoRenewLabel": "Förnyas automatiskt",
-        "autoRenewHint": "Varje betalning bokförs på förfallodagen, och missade fram till i dag läggs till.",
+        "autoRenewHint": "Varje betalning bokförs på förfallodagen.",
         "reminderEnabledLabel": "Betalningspåminnelse",
         "noReminder": "Ingen påminnelse",
         "categoryLabel": "Kategori",

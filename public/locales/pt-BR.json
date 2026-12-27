@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Só vale quando você incluir a assinatura no orçamento novamente.",
         "reminderDaysLabel": "Dias de lembrete",
         "autoRenewLabel": "Renova automaticamente",
-        "autoRenewHint": "Cada pagamento é lançado no dia do vencimento, e os que faltaram até hoje são adicionados.",
+        "autoRenewHint": "Cada pagamento é lançado no dia do vencimento.",
         "reminderEnabledLabel": "Lembrete de pagamento",
         "noReminder": "Sem lembrete",
         "categoryLabel": "Categoria",

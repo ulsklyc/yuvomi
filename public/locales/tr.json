@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Yalnızca aboneliği yeniden bütçeye dahil ettiğinizde geçerli olur.",
         "reminderDaysLabel": "Hatırlatma günleri",
         "autoRenewLabel": "Otomatik yenilenir",
-        "autoRenewHint": "Her ödeme vade gününde kaydedilir, bugüne kadar kaçırılanlar da eklenir.",
+        "autoRenewHint": "Her ödeme vade gününde kaydedilir.",
         "reminderEnabledLabel": "Ödeme hatırlatıcısı",
         "noReminder": "Hatırlatıcı yok",
         "categoryLabel": "Kategori",

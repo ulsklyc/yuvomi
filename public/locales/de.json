@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Gilt erst, wenn du das Abo wieder ins Budget aufnimmst.",
         "reminderDaysLabel": "Erinnerungstage",
         "autoRenewLabel": "Verlängert sich automatisch",
-        "autoRenewHint": "Jede Zahlung wird an ihrem Fälligkeitstag gebucht, versäumte bis heute werden nachgetragen.",
+        "autoRenewHint": "Jede Zahlung wird an ihrem Fälligkeitstag gebucht.",
         "reminderEnabledLabel": "Zahlungserinnerung",
         "noReminder": "Keine Erinnerung",
         "categoryLabel": "Kategorie",

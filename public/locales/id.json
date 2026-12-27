@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Baru berlaku saat Anda memasukkan langganan ke anggaran lagi.",
         "reminderDaysLabel": "Hari pengingat",
         "autoRenewLabel": "Diperpanjang otomatis",
-        "autoRenewHint": "Setiap pembayaran dicatat pada hari jatuh temponya, dan yang terlewat hingga hari ini ditambahkan.",
+        "autoRenewHint": "Setiap pembayaran dicatat pada hari jatuh temponya.",
         "reminderEnabledLabel": "Pengingat pembayaran",
         "noReminder": "Tanpa pengingat",
         "categoryLabel": "Kategori",

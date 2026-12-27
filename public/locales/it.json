@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Vale solo quando includi di nuovo l'abbonamento nel budget.",
         "reminderDaysLabel": "Giorni di promemoria",
         "autoRenewLabel": "Si rinnova automaticamente",
-        "autoRenewHint": "Ogni pagamento viene registrato il giorno della scadenza e quelli mancati fino a oggi vengono aggiunti.",
+        "autoRenewHint": "Ogni pagamento viene registrato il giorno della scadenza.",
         "reminderEnabledLabel": "Promemoria di pagamento",
         "noReminder": "Nessun promemoria",
         "categoryLabel": "Categoria",

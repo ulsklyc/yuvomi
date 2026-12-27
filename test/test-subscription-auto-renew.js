@@ -1,7 +1,7 @@
 /**
  * Test: automatic renewal of subscriptions (#1233)
  * Module: server/routes/subscriptions.js (bookDueSubscriptions, POST /:id/renew,
- *         PUT /:id), migration 301
+ *         PUT /:id), migration 303
  *
  * Money is booked without anybody looking, so what counts is that each due date
  * is booked exactly once: by the run, by hand, and by both at the same time. The
@@ -22,6 +22,8 @@ const dbmod = await import('../server/db.js');
 const { bookDueSubscriptions } = await import('../server/routes/subscriptions.js');
 const { runDueRenewals } = await import('../server/services/subscription-renewal-scheduler.js');
 const { todayKey } = await import('../server/utils/timezone.js');
+const { addBillingCycle } = await import('../server/services/subscriptions.js');
+const { nextPaymentNotBefore } = await import('../server/utils/interval-date.js');
 const db = dbmod.get();
 
 const ADA = Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('ada', 'Ada', 'x', 'member')").run().lastInsertRowid);
@@ -113,11 +115,56 @@ test('switched on again after a pause it continues from today, without the pause
   const auto = await create({ ...fields, enabled: false });
   assert.equal((await call('PUT', `/${auto.id}`, { enabled: true, next_payment_date: day(-24) })).body.data.next_payment_date, day(4));
   assert.equal((await bookDueSubscriptions()).booked, 0);
-  // A date somebody chose is kept, and a manual subscription keeps waiting.
+  // Asked to book them, the chosen date is kept, and a manual subscription keeps waiting.
   const chosen = await create({ ...fields, enabled: false });
-  assert.equal((await call('PUT', `/${chosen.id}`, { enabled: true, next_payment_date: day(-3) })).body.data.next_payment_date, day(-3));
+  assert.equal((await call('PUT', `/${chosen.id}`, { enabled: true, next_payment_date: day(-3), missed: 'book' })).body.data.next_payment_date, day(-3));
   const manual = await create({ ...fields, enabled: false, auto_renew: false });
   assert.equal((await call('PUT', `/${manual.id}`, { enabled: true })).body.data.next_payment_date, day(-24));
+});
+
+test('switched on with an old date it books nothing for the past unless asked to', async () => {
+  const today = todayKey(db);
+  const day = (/** @type {number} */ offset) => /** @type {any} */ (db.prepare('SELECT date(?, ?) AS day').get(today, `${offset} days`)).day;
+  const fields = { billing_cycle: 'daily', cycle_interval: 7, next_payment_date: day(-24) };
+  const next = (/** @type {any} */ res) => { assert.ok(res.status < 300, JSON.stringify(res.body)); return res.body.data.next_payment_date; };
+  assert.equal((await create(fields)).next_payment_date, day(4), 'created');
+  assert.equal((await create({ ...fields, missed: null })).next_payment_date, day(4), 'null is no choice');
+  assert.equal((await create({ ...fields, next_payment_date: day(-21) })).next_payment_date, today, 'due today stays due today');
+  assert.equal((await create({ ...fields, auto_renew: false })).next_payment_date, day(-24), 'a manual one is not moved');
+  assert.equal((await create({ ...fields, enabled: false })).next_payment_date, day(-24), 'a paused one is not moved');
+  const manual = await create({ ...fields, auto_renew: false });
+  assert.equal(next(await call('PUT', `/${manual.id}`, { auto_renew: true })), day(4), 'switched on');
+  assert.equal(next(await call('PUT', `/${manual.id}`, { next_payment_date: day(-10) })), day(4), 'and set back');
+  db.prepare('DELETE FROM budget_subscriptions').run();
+  db.prepare('DELETE FROM budget_entries').run();
+  const booked = await create({ ...fields, missed: 'book' });
+  assert.equal(booked.next_payment_date, day(-24));
+  // The backlog of a running one is the server's: an edit does not drop it.
+  assert.equal(next(await call('PUT', `/${booked.id}`, { notes: 'x', next_payment_date: day(-24) })), day(-24));
+  assert.equal((await bookDueSubscriptions()).booked, 4);
+  assert.equal(row(booked.id).next_payment_date, day(4));
+  assert.equal((await call('POST', '', { ...fields, name: 'x', amount: 1, currency: 'EUR', missed: 'later' })).status, 400);
+  // Past its end date nothing is left to renew: refused, not stored and completed.
+  const over = await call('POST', '', { ...fields, name: 'x', amount: 1, currency: 'EUR', auto_renew: true, end_type: 'on_date', end_date: day(-5) });
+  assert.equal(over.body.reason, 'subscriptions_end_before_next_payment');
+});
+
+test('the number in the question is the number the server books, on the same grid', () => {
+  // By hand, one step at a time, as the run does it.
+  const walk = (/** @type {string} */ from, /** @type {string} */ cycle, /** @type {number} */ interval, /** @type {string} */ today) => {
+    let date = from; let skipped = 0;
+    while (date < today) { date = addBillingCycle(date, cycle, interval); skipped += 1; }
+    return { date, skipped };
+  };
+  for (const cycle of ['daily', 'weekly', 'monthly', 'yearly']) {
+    for (const interval of [1, 2, 7]) {
+      for (const from of ['2024-02-29', '2025-01-31', '2026-10-24', '2026-12-27', '2027-01-01']) {
+        assert.deepEqual(nextPaymentNotBefore(from, cycle, interval, '2026-12-27'), walk(from, cycle, interval, '2026-12-27'), `${cycle} ${interval} ${from}`);
+      }
+    }
+  }
+  assert.deepEqual(nextPaymentNotBefore('2026-12-01', 'daily', 7, '2026-12-27', '2026-12-15'), { date: '2026-12-29', skipped: 3 }, 'the end day itself counts');
+  assert.deepEqual(nextPaymentNotBefore('2026-01-31', 'monthly', 1, '2026-12-27', '2026-03-28'), { date: '2026-12-28', skipped: 3 });
 });
 
 test('today is the day of the household, on both sides of UTC', async () => {

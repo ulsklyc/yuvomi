@@ -5146,7 +5146,7 @@
         "nextPaymentCompletedHint": "Gjelder først når du inkluderer abonnementet i budsjettet igjen.",
         "reminderDaysLabel": "Påminnelsesdager",
         "autoRenewLabel": "Fornyes automatisk",
-        "autoRenewHint": "Hver betaling føres på forfallsdagen, og de som mangler fram til i dag, legges til.",
+        "autoRenewHint": "Hver betaling føres på forfallsdagen.",
         "reminderEnabledLabel": "Betalingspåminnelse",
         "noReminder": "Ingen påminnelse",
         "categoryLabel": "Kategori",

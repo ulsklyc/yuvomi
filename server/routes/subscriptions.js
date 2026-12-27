@@ -33,6 +33,7 @@ import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { budgetFilter, budgetAccountCurrency, listAccounts, validateAccountRef } from './budget/helpers.js';
 import { remoteFailure } from '../utils/http.js';
 import { todayKey } from '../utils/timezone.js';
+import { nextPaymentNotBefore } from '../utils/interval-date.js';
 import { householdDisabledModules } from '../services/household-modules.js';
 import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 
@@ -698,18 +699,22 @@ const MAX_BOOKINGS_PER_RUN = 400;
 const DUE_DAY_REMINDER_GRACE_MS = 5 * 60_000;
 
 /**
- * The next payment of a subscription that is switched on again (#1233). While it
- * was paused nothing was paid, so an automatic one does not catch those days up.
- * A date chosen in the same request is kept.
- * @param {any} current
- * @param {any} next
+ * The next payment a subscription is stored with (#1233). Payments before today
+ * are booked by the run only when somebody said so (`missed: 'book'`): whoever
+ * switches it on with an old date may have entered them by hand. Otherwise it
+ * starts with the first due date from today; one that is due today is booked.
+ *
+ * Asked when it starts to renew by itself (created, switched on, resumed) or
+ * gets another date. The backlog of a running one stays: the server was off,
+ * and the run catches it up.
+ * @param {any} current  the stored row, null for a new subscription
+ * @param {{ enabled: number, autoRenew: number, date: string, cycle: string, interval: number }} next
+ * @param {'skip'|'book'|null|undefined} missed
  */
-function dateAfterPause(current, next) {
-  if (current.enabled || !next.enabled || !next.autoRenew || next.date !== current.next_payment_date) return next.date;
-  const today = todayKey(db.get());
-  let { date: day } = next;
-  while (day < today) day = addBillingCycle(day, next.cycle, next.interval);
-  return day;
+function firstPayment(current, next, missed) {
+  if (!next.enabled || !next.autoRenew || missed === 'book') return next.date;
+  const running = current && current.enabled && current.auto_renew && next.date === current.next_payment_date;
+  return running ? next.date : nextPaymentNotBefore(next.date, next.cycle, next.interval, todayKey(db.get())).date;
 }
 
 function validatePayload(body, { partial = false } = {}) {
@@ -1128,9 +1133,13 @@ router.post('/', validateRequest(), async (req, res) => {
     const endType = req.body.end_type || 'never';
     const endDate = endType === 'on_date' ? req.body.end_date : null;
     const occurrenceCount = endType === 'after_count' ? Number(req.body.occurrence_count) : null;
+    const nextPaymentDate = firstPayment(null, {
+      enabled: req.body.enabled === false ? 0 : 1, autoRenew: req.body.auto_renew ? 1 : 0, date: req.body.next_payment_date,
+      cycle: req.body.billing_cycle, interval: validated.cycleInterval,
+    }, req.body.missed);
     const endErrors = endConfigErrors({
       end_type: endType, end_date: endDate, occurrence_count: occurrenceCount,
-      next_payment_date: req.body.next_payment_date, occurrences_done: 0,
+      next_payment_date: nextPaymentDate, occurrences_done: 0,
     });
     if (endErrors.length) return res.status(400).json(problemBody(endErrors));
     const metaGone = selectedMetaGone(req.body.category_id, req.body.payment_method_id);
@@ -1151,7 +1160,7 @@ router.post('/', validateRequest(), async (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       req.body.name.trim(), req.body.description?.trim() || null, Number(req.body.amount), validated.currency,
-      req.body.billing_cycle, validated.cycleInterval, req.body.next_payment_date,
+      req.body.billing_cycle, validated.cycleInterval, nextPaymentDate,
       req.body.category_id || null, req.body.payment_method_id || null, validated.reminderDays,
       req.body.reminder_enabled === false ? 0 : 1,
       req.body.enabled === false ? 0 : 1, req.body.website_url?.trim() || null, req.body.logo_data || null,
@@ -1185,10 +1194,10 @@ router.put('/:id', validateRequest(), async (req, res) => {
     // konsequent auf null gesetzt, damit ein Moduswechsel keine Altwerte mitschleppt.
     const nextEnabled = value('enabled', Boolean(current.enabled)) ? 1 : 0;
     const autoRenew = value('auto_renew', Boolean(current.auto_renew)) ? 1 : 0;
-    const nextPaymentDate = dateAfterPause(current, {
+    const nextPaymentDate = firstPayment(current, {
       enabled: nextEnabled, autoRenew, date: value('next_payment_date', current.next_payment_date),
       cycle: value('billing_cycle', current.billing_cycle), interval: validated.cycleInterval || current.cycle_interval,
-    });
+    }, req.body.missed);
     const endType = req.body.end_type !== undefined ? req.body.end_type : current.end_type;
     const endDate = endType === 'on_date'
       ? (req.body.end_date !== undefined ? req.body.end_date : current.end_date)
