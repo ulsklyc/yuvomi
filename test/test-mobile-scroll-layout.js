@@ -140,9 +140,8 @@ async function swapInShell({ render, previousPath = null, scrollTarget = 0, port
   await withShell({}, async (shell) => {
     const { renderPage } = await import('../public/shell/router/render-page.ts');
     const { shellState, routerState } = await import('../public/shell/router/state.ts');
-    const key = `__page${Math.random()}`;
     const shared = /** @type {any} */ (globalThis);
-    shared[key] = render;
+    shared.__swapPage = render;
     const saved = { ...shellState };
     // Das Seitenblatt ist sofort da: `renderPage` wartet auf sein `load`.
     const append = shell.doc.head.appendChild.bind(shell.doc.head);
@@ -157,11 +156,11 @@ async function swapInShell({ render, previousPath = null, scrollTarget = 0, port
     try {
       Object.assign(shellState, { _navBuiltForUserId: routerState.currentUser?.id, _pendingPortTargets: ports });
       before(shell);
-      const page = `data:text/javascript,export const render = (el) => globalThis[${JSON.stringify(key)}](el);`;
+      const page = 'data:text/javascript,export const render = (el) => globalThis.__swapPage(el);';
       await renderPage(/** @type {any} */ ({ path: '/tasks', page, requiresAuth: true, module: 'tasks' }), previousPath, scrollTarget);
       await check(shell, () => transitions);
     } finally {
-      delete shared[key];
+      delete shared.__swapPage;
       Object.assign(shellState, saved);
     }
   });
