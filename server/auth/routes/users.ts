@@ -15,13 +15,14 @@ import { withTx } from '../../db/tx.ts';
 import { csrfMiddleware } from '../../middleware/csrf.js';
 import { createLogger } from '../../logger.js';
 import { activeAccountSql, isActiveAccount, memberOrderSql } from '../../services/household-members.js';
-import { RemovalRefused, removeUser } from '../../services/user-removal.js';
+import { memberDetailsFor } from '../../services/member-details.js';
+import { RemovalRefused, removeUser, renewFeedAddresses } from '../../services/user-removal.js';
 import { isDisplayAccount } from '../../services/display-accounts.js';
 import { syncFastingRemindersForUser } from '../../services/fasting-reminders.js';
 import { revokePaymentTasksForUsers } from '../../services/payment-task-audience.js';
 import { isSsoOnlyAccount, OIDC_PASSWORD_SENTINEL, ssoProvider } from '../../services/oidc.js';
 import { hashPassword, normalizePassword } from '../../utils/password.js';
-import { applyChildStartPermissions } from '../../authorize/index.ts';
+import { applyChildStartPermissions, taskReader, taskVisibleWhere } from '../../authorize/index.ts';
 import { isAdminRequest, requireAdmin } from '../../middleware/require-admin.js';
 import { gateRefusalNow } from '../../middleware/gate-now.js';
 import { validateRequest } from '../../api/validate-request.ts';
@@ -152,7 +153,7 @@ export function buildUserListRoute(targetRouter: TargetRouter, { requireAuth }: 
         WHERE NOT EXISTS (SELECT 1 FROM display_accounts da WHERE da.user_id = users.id)
         ORDER BY ${activeAccountSql('users')} DESC, ${memberOrderSql('users')}
       `).all();
-    res.json({ data: users.map(publicUser) });
+    res.json({ data: users.map(publicUser).map(memberDetailsFor(req)) });
   });
 }
 
@@ -484,6 +485,8 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
           const hadPasskeys = passkeys.count(database, userId) > 0;
           database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
           invalidateUserSessions(userId, req.sessionID, database, true);
+          // Not for the own account: that is a password change like any other.
+          if (userId !== req.authUserId) renewFeedAddresses(database, userId);
           if (hadPasskeys) recordSignInChange(database, userId, 'passkeys_removed', userAgent, actor);
           // Ein Passwort fuer ein Konto, das keins hatte, ist ein neuer Anmeldeweg.
           const kind = !passwordChanged ? 'password_removed' : alreadySsoOnly ? 'password_set' : 'password_changed';
@@ -554,6 +557,20 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
   });
 }
 
+/**
+ * How many open tasks are still assigned to `userId`, as far as the caller sees
+ * them: nobody else hands them over after a deactivation (#3783).
+ */
+function openTasksOf(req: any, userId: number): number {
+  const reader = taskReader(req);
+  const row = db.get().prepare(`
+    SELECT COUNT(*) AS n FROM tasks t
+    JOIN task_assignments ta ON ta.task_id = t.id AND ta.user_id = @userId
+    WHERE t.status != 'done' AND t.archived_at IS NULL AND ${taskVisibleWhere(reader, 't')}
+  `).get({ userId, me: reader.userId }) as { n: number };
+  return row.n;
+}
+
 export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
   /**
    * DELETE /api/v1/auth/users/:id
@@ -565,7 +582,8 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
    *   - Sonst wird es geloescht wie bisher.
    *
    * Die Antwort bleibt 200 `{ ok: true }` und sagt zusaetzlich, was geschah.
-   * Response: { ok: true, outcome: 'deactivated'|'deleted', traces: [{ table, column, rows }] }
+   * Response: { ok: true, outcome: 'deactivated'|'deleted', traces: [{ table, column, rows }], open_tasks?: number }
+   * `open_tasks` only after deactivating (#3783).
    */
   targetRouter.delete('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), (req: any, res: any) => {
     try {
@@ -604,6 +622,7 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
         log.info('User deactivated instead of deleted', {
           userId, traces: result.traces.map((trace) => `${trace.table}.${trace.column}:${trace.rows}`),
         });
+        return res.json({ ok: true, outcome: result.outcome, traces: result.traces, open_tasks: openTasksOf(req, userId) });
       }
 
       res.json({ ok: true, outcome: result.outcome, traces: result.traces });

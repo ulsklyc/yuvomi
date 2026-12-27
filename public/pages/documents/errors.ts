@@ -2,7 +2,8 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { closeModal, captureModalContext } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, type Markup } from '/utils/lit-draw.ts';

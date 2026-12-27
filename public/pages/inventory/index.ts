@@ -12,6 +12,7 @@
  * through `inventoryHooks` (state.ts), which this entry installs.
  */
 
+import { normalizeBudgetMonthStart } from '/shared/budget-period.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
@@ -56,7 +57,10 @@ export async function render(container: HTMLElement, { signal, user }: { signal?
       loadLocations(),
       loadCategories(),
       loadItems(),
-      api.get('/preferences').then((res: { data?: { currency?: string } }) => { inventoryState._householdCurrency = res.data?.currency ?? 'EUR'; }).catch(() => {}),
+      api.get('/preferences').then((res: { data?: { currency?: string; budget_month_start?: number } }) => {
+        inventoryState._householdCurrency = res.data?.currency ?? 'EUR';
+        inventoryState._budgetMonthStart = normalizeBudgetMonthStart(res.data?.budget_month_start);
+      }).catch(() => {}),
     ]);
     if (signal?.aborted) return;
     // Der Chip steht in der Adresse, nicht im Modulzustand vom letzten Besuch.

@@ -99,6 +99,7 @@ export function renderCard(subscription: Subscription) {
                  steht im Leseblatt; die Erinnerung nur, wo sie vom Standard
                  (3 Tage) abweicht oder aus ist. */ nothing}
             ${completed || !reminderDiffers(subscription) ? nothing : html`<span class="subscription-card__meta-extra"><i data-lucide="${subscription.reminder_enabled === false ? 'bell-off' : 'bell'}" aria-hidden="true"></i>${subscription.reminder_enabled === false ? t('subscriptions.noReminder') : t('subscriptions.reminderMeta', { count: subscription.reminder_days })}</span>`}
+            ${subscription.auto_renew && !completed ? html`<span><i data-lucide="refresh-cw" aria-hidden="true"></i>${t('subscriptions.autoRenewLabel')}</span>` : nothing}
             ${endInfo ? html`<span><i data-lucide="${endInfo.icon}" aria-hidden="true"></i>${endInfo.text}</span>` : nothing}
             ${/* RUHIG, ABER AUCH AM TELEFON (Entscheidung zu #1277): das Konto
                  ist archiviert, das Abo bucht ohne Konto. Eine Metaangabe wie

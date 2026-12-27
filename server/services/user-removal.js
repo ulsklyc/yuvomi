@@ -47,6 +47,7 @@
  * mit `created_by`, die offenen Einladungen und die offenen Kopplungscodes des
  * Kontos.
  */
+import { randomBytes } from 'node:crypto';
 import { dropDefaultAssignee } from './default-assignees.js';
 import { deleteBirthdayArtifacts } from './birthdays.js';
 import { closeFormerMoney } from './reward-money.js';
@@ -82,6 +83,7 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'sign_in_changes.user_id',
   'idempotency_keys.user_id',
   'notification_channels.user_id',
+  'daily_summary_settings.user_id',
   'family_document_access.user_id',
   'paperless_view_folder_access.user_id',
   'paperless_user_tokens.user_id',
@@ -130,6 +132,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'schedule_reminder_entries.user_id',
   'waste_reminder_settings.user_id',
   'waste_reminder_entries.user_id',
+  // The status somebody sets for themselves; one row, always with an end (#1591).
+  'user_availability.user_id',
   // Teilnahme und Einordnung, die nur das Konto selbst betreffen.
   'reward_participants.user_id',
   // Der Taschengeld-PLAN (#1734) ist eine Einstellung am Konto wie die Teilnahme
@@ -143,6 +147,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'external_calendar_assignees.user_id',
   'ics_subscription_assignees.user_id',
   'caldav_reminder_assignees.user_id',
+  // The same for the people a Yuvomi calendar presets (#3793).
+  'local_calendar_assignees.user_id',
   // Dasselbe gilt fuer die Kontozeile: ein eroeffnetes, nie benutztes Konto.
   'reward_money_accounts.user_id',
   'note_categories.owner_user_id',
@@ -158,6 +164,20 @@ export const FEED_TOKEN_COLUMNS = [
   'schedule_feed_token',
   'waste_feed_token',
 ];
+
+/**
+ * Gives every feed that is on a new address. An address is an access without a
+ * sign-in, so it does not outlast a reset or a sign-out by an administrator; a
+ * feed that is off stays off. Whoever subscribed copies the address again.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number} userId
+ */
+export function renewFeedAddresses(db, userId) {
+  for (const column of FEED_TOKEN_COLUMNS) {
+    db.prepare(`UPDATE users SET ${column} = ? WHERE id = ? AND ${column} IS NOT NULL`)
+      .run(randomBytes(32).toString('base64url'), userId);
+  }
+}
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const columnCache = new WeakMap();
@@ -364,6 +384,7 @@ function deactivate(database, userId) {
   // NICHTS WIRD MEHR ZUGESTELLT.
   database.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(userId);
   database.prepare('DELETE FROM notification_channels WHERE user_id = ?').run(userId);
+  database.prepare('DELETE FROM daily_summary_settings WHERE user_id = ?').run(userId);
   // Die eigenen, noch nicht ausgeloesten Erinnerungen. Schon zugestellte
   // bleiben als Verlauf; die Zustellung selbst fragt zusaetzlich den
   // Aktiv-Zustand, falls ein Abgleich eine Zeile neu anlegt.

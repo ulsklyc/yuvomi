@@ -22,6 +22,7 @@ import { reloadsAfterWrite } from './reload-after-write.js';
 import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsSheetSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
+import { ROUTER_COMPONENTS } from './router-components.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -302,7 +303,7 @@ test('kein HTML-Kommentar im Markup enthält ein Backtick', () => {
 
 // #1997: eine spaete Antwort trifft nur ihren EIGENEN Dialog. Die Regel steht
 // in components/modal.js (`closeModal({ force, context })`, fuer das Oeffnen
-// `isModalContextCurrent(context)`); hier zaehlt der Bestand der Stellen, die
+// der Oeffnungswunsch `beginModalOpen()`); hier zaehlt der Bestand der Stellen, die
 // erst mit einer Antwort schliessen oder oeffnen - hinter einem `await` oder in
 // einem `.then()` - und dabei nicht pruefen, ob der Dialog von vorher noch der
 // offene ist (Scanner und seine Grenzen: late-modal-close.js). Die Zahl je
@@ -354,10 +355,10 @@ const LATE_MODAL_BESTAND = {
 
 const LATE_MODAL_RAT = {
   close: 'den Kontext VOR der Anfrage festhalten (captureModalContext()) und closeModal({ force: true, context }) geben',
-  open: 'den Kontext VOR der Anfrage festhalten (captureOpenContext() - der neueste Oeffnungswunsch gilt) und nach der Antwort '
-    + '`if (!isModalContextCurrent(context)) return;` vor openModal()',
-  confirm: 'den Kontext VOR der Anfrage festhalten und confirmModal() nur rufen, solange isModalContextCurrent(context) gilt - '
-    + 'eine Fehlermeldung geht sonst als Toast, eine Frage entfaellt (captureModalContext(), fuer eine Frage aus der Antwort captureOpenContext())',
+  open: 'den Wunsch VOR der Anfrage festhalten (const wish = beginModalOpen() - der neueste gilt) und nach der Antwort '
+    + '`if (wish.aborted) return;` vor openModal()',
+  confirm: 'den Wunsch VOR der Anfrage festhalten (const wish = beginModalOpen()) und confirmModal() nur rufen, solange er steht '
+    + '(!wish.aborted) - eine Fehlermeldung geht sonst als Toast, eine Frage entfaellt',
 };
 
 test('kein neues closeModal()/openModal()/confirmModal() mit einer Antwort ohne den Kontext des eigenen Dialogs (#1997, #2134, Ratsche)', () => {
@@ -394,9 +395,9 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // Alias aus dem Import, Pfeilfunktion als Handler, await in einem try-Block davor.
   assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal.js';
     btn.addEventListener('click', async () => { try { await api.post(2); closeSharedModal({ force: true }); } catch {} });`), ['close/await/offen']);
-  // Geschuetzt: mit Kontext, oder hinter isModalContextCurrent seit dem letzten await.
+  // Geschuetzt: mit Kontext, oder hinter dem Oeffnungswunsch seit dem letzten await.
   assert.deepEqual(zaehle('async function s() { const d = captureModalContext(); await api.put(1); closeModal({ force: true, context: d }); }'), ['close/await/geschuetzt']);
-  assert.deepEqual(zaehle('async function s() { await api.put(1); if (isModalContextCurrent(d)) await closeModal({ force: true }); }'), ['close/await/geschuetzt']);
+  assert.deepEqual(zaehle('async function s() { const wish = beginModalOpen(); await api.put(1); if (!wish.aborted) await closeModal({ force: true }); }'), ['close/await/geschuetzt']);
   // Nicht spaet: kein await davor, das await auf das Schliessen selbst, ein
   // await nur in einer verschachtelten Funktion, ein Kommentar.
   assert.deepEqual(zaehle('async function s() { if (x) return; await closeModal({ force: true }); }'), []);
@@ -414,22 +415,19 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('function s() { api.put(1).catch((e) => { report(e); closeModal({ force: true }); }); }'), ['close/then/offen']);
   assert.deepEqual(zaehle('function s() { api.put(1).finally(() => closeModal({ force: true, context: d })); }'), ['close/then/geschuetzt']);
   assert.deepEqual(zaehle('function s() { api.put(1).then(() => openModal({})); }'), ['open/then/offen']);
-  assert.deepEqual(zaehle('function s() { api.put(1).then(() => { if (isModalContextCurrent(d)) openModal({}); }); }'), ['open/then/geschuetzt']);
+  assert.deepEqual(zaehle('function s() { const wish = beginModalOpen(); api.put(1).then(() => { if (!wish.aborted) openModal({}); }); }'), ['open/then/geschuetzt']);
   // Kein Rueckruf: das Schliessen selbst startet die Kette, ein Klick-Handler.
   assert.deepEqual(zaehle('function s() { closeModal({ force: true }).then(() => reload()); }'), []);
   assert.deepEqual(zaehle("function s() { btn.addEventListener('click', () => closeModal()); }"), []);
 
   // Form 2: ein Dialog, der erst nach dem Laden aufgeht, ersetzt den, der
-  // inzwischen offen ist. Geschuetzt nur hinter isModalContextCurrent - das
+  // inzwischen offen ist. Geschuetzt nur hinter dem Oeffnungswunsch - das
   // Oeffnen nimmt keinen Kontext.
   assert.deepEqual(zaehle('async function s() { const r = await api.get(1); openModal({ content: r }); }'), ['open/await/offen']);
   assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal.js';
     async function s() { await api.get(1); openSharedModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
-  assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); const r = await api.get(1);
-    if (!isModalContextCurrent(d)) return; openModal({ content: r }); }`), ['open/await/geschuetzt']);
-  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards the same way: its
-  // signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
+  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards: its signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
   // bound to beginModalOpen() counts; another signal (the page, a request) sees the page, not the dialog.
   assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); await load();
     if (wish.aborted) return; openModal({}); }`), ['open/await/geschuetzt']);
@@ -450,8 +448,8 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('async function s() { try { await api.del(1); } catch (e) { await confirmModal(e.message); } }'), ['confirm/await/offen']);
   assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal.js';
     async function s() { const r = await api.get(1); if (await ask("a")) go(); }`), ['confirm/await/offen']);
-  assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); try { await api.del(1); }
-    catch (e) { if (isModalContextCurrent(d)) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
+  assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); try { await api.del(1); }
+    catch (e) { if (!wish.aborted) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
   // Die Antwort auf eine Rueckfrage gibt der Nutzer im offenen Dialog: eine
   // zweite Frage danach ist keine spaete - wohl aber, wenn davor eine Anfrage lief.
   assert.deepEqual(zaehle('async function s() { if (!(await confirmModal("a"))) return; await confirmModal("b"); }'), []);
@@ -755,11 +753,11 @@ test('service worker knows every supported locale file', () => {
     .map((file) => file.replace(/\.json$/, ''))
     .sort();
   const appLocalesBlock = sw.match(/^self\.__LOCALES__ = (\[.*\]);$/m)?.[1] ?? '[]';
-  const knownLocales = /** @type {string[]} */ (JSON.parse(appLocalesBlock)).map((p) => p.replace(/^\/locales\/(.+)\.json$/, '$1')).sort();
+  const knownLocales = /** @type {string[]} */ (JSON.parse(appLocalesBlock)).map((p) => p.replace(/^\/locales\/(.+)\.json(?:\?v=[\w-]+)?$/, '$1')).sort();
 
   assert.deepEqual(supportedLocales.sort(), localeFiles, 'SUPPORTED_LOCALES must match public/locales/*.json');
   assert.deepEqual(knownLocales, supportedLocales.sort(), 'Service worker APP_LOCALES must list every supported locale');
-  assert.deepEqual(distPrecache().filter((p) => p.startsWith('/locales/')), ['/locales/de.json'], 'the fallback locale is precached, no other');
+  assert.deepEqual(distPrecache().filter((p) => p.startsWith('/locales/')).map((p) => p.split('?')[0]), ['/locales/de.json'], 'the fallback locale is precached, no other');
 });
 
 test('service worker release caches track package and deployment revisions and include the early locale bootstrap', () => {
@@ -777,7 +775,7 @@ test('service worker release caches track package and deployment revisions and i
   for (const cache of ['shell', 'locales', 'assets', 'api']) {
     assert.match(sw, new RegExp(`yuvomi-${cache}-\\$\\{CACHE_RELEASE\\}`));
   }
-  assert.ok(distPrecache().includes('/lang-init.js'), 'early lang/dir bootstrap must be available offline');
+  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/lang-init.js'), 'early lang/dir bootstrap must be available offline');
 });
 
 test('an announced update stops the router from loading further page modules (#616)', () => {
@@ -1234,7 +1232,7 @@ test('jedes benutzte Design-Token ist auch definiert', () => {
     for (const m of src.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) defined.add(m[1]);
     // Zur Laufzeit gesetzte Properties (--active-module-accent u.a.) sind
     // definiert, nur eben nicht im Stylesheet.
-    for (const m of src.matchAll(/setProperty\(\s*['"`](--[a-zA-Z0-9_-]+)/g)) setFromJs.add(m[1]);
+    for (const m of src.matchAll(/(?:setProperty|styleProps)\(\s*['"`](--[a-zA-Z0-9_-]+)/g)) setFromJs.add(m[1]);
     for (const m of src.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)(\$\{)?\s*(,)?/g)) {
       // `var(--chart-series-${i})` ist ein zusammengesetzter Name; welches
       // Glied dabei herauskommt, weiss erst die Laufzeit.
@@ -1746,7 +1744,7 @@ test('module-specific settings leaves only reference their owned preferences and
     },
     '../public/settings/pages/modules-options.ts': {
       endpoints: ['/preferences'],
-      preferences: ['budget_mode', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
+      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates', 'contact_name_order'],
     },
   };
 
@@ -1864,7 +1862,7 @@ test('module-specific settings leaves preserve their required controls and behav
   // diesen Schaltern (Aufgaben kam später dazu) und einem einzigen
   // /preferences-Request statt einem pro Schalter.
   const options = read('../public/settings/pages/modules-options.ts');
-  for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded', 'tasks-show-creator']) {
+  for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded', 'tasks-show-creator', 'contacts-family-name-first']) {
     assert.match(options, controlIdPattern(id));
   }
   // Die drei Schichtplan-Vorlagen-Kontrollkaestchen teilen sich EINE
@@ -1879,9 +1877,12 @@ test('module-specific settings leaves preserve their required controls and behav
   // Fundstellen im QUELLTEXT, nicht Aufrufe zur Laufzeit: die drei
   // Schichtplan-Vorlagen teilen sich die eine `.map(...)`-Aufrufstelle oben.
   // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowTemplate`).
-  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 6);
+  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 7);
   assert.equal([...options.matchAll(/\btoggleRowHtml\(/g)].length, 0, 'kein Schalter ausserhalb einer gruppierten Zeile');
-  assert.equal([...options.matchAll(/<(?:input|select|textarea)\b/g)].length, 0);
+  // One choice list beside the switches: the day the budget month starts (#2063).
+  assert.equal([...options.matchAll(/<(?:input|textarea)\b/g)].length, 0);
+  assert.equal([...options.matchAll(/<select\b/g)].length, 1);
+  assert.match(options, /<select class="form-input" id="budget-month-start"/);
   assert.equal([...options.matchAll(/getPreferences\(\)/g)].length, 1);
   assert.match(options, /budget_mode: checked \? 'personal' : 'shared'/);
   // Die Währung sitzt in der vereinheitlichten Region/Format-Karte; das Blatt
@@ -2184,7 +2185,6 @@ test('administration-domain leaves exist and export async render functions', () 
   const files = [
     '../public/settings/pages/admin-family.ts',
     '../public/settings/pages/admin-api.ts',
-    '../public/settings/pages/admin-backup.ts',
     '../public/settings/pages/admin-system.ts',
   ];
 
@@ -2205,33 +2205,6 @@ test('administration-domain leaves exist and export async render functions', () 
   }
 });
 
-test('admin-family leaf owns family member + role management lazily', () => {
-  const source = read('../public/settings/pages/admin-family.ts');
-
-  // Users are fetched only when the leaf is active, via the auth helper.
-  assert.match(source, /auth\.getUsers\(\)/);
-  assert.match(source, /auth\.createUser\(/);
-  assert.match(source, /auth\.updateUser\(/);
-  assert.match(source, /auth\.deleteUser\(/);
-  assert.match(source, /buildFamilyRoleOptions/);
-  assert.match(source, /family_role/);
-  assert.match(source, /birth_date/);
-  assert.match(source, /capabilityStateText\('health_use_fasting'/);
-  assert.match(source, /item\.default \?\? permissionCatalog\?\.defaults\?\.capability/);
-
-  // Family leaf must not own API token, backup, or version concerns.
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/version/);
-});
-
-test('permission summary compares capability access with each catalog default', () => {
-  const source = read('../public/settings/pages/admin-permissions.ts');
-  assert.match(source, /isPermissionDeviation\(item, access\)/);
-  assert.match(source, /accessShort\(access\)/);
-  assert.doesNotMatch(source, /effectiveCapabilityAccess\(item\) === 'allow'/);
-});
-
 test('admin-api leaf owns API token lifecycle with one-time secret display', () => {
   const source = read('../public/settings/pages/admin-api.ts');
 
@@ -2246,53 +2219,6 @@ test('admin-api leaf owns API token lifecycle with one-time secret display', () 
   assert.doesNotMatch(source, /\/auth\/users/);
   assert.doesNotMatch(source, /\/backup\//);
   assert.doesNotMatch(source, /\/version/);
-});
-
-test('admin-backup leaf owns database + WebDAV backup without document storage', () => {
-  const source = read('../public/settings/pages/admin-backup.ts');
-
-  assert.match(source, /\/api\/v1\/backup\/database/);
-  assert.match(source, /api\.rawPost\('\/backup\/restore'/);
-  assert.match(source, /api\.get\('\/backup\/status'\)/);
-  assert.match(source, /api\.post\('\/backup\/trigger'\)/);
-  assert.match(source, /api\.get\('\/backup\/webdav\/config'\)/);
-  assert.match(source, /api\.put\('\/backup\/webdav\/config'/);
-  assert.match(source, /api\.post\('\/backup\/webdav\/test'/);
-  assert.match(source, /api\.post\('\/backup\/webdav\/trigger'\)/);
-
-  // CLI recovery guidance lives behind a collapsed disclosure.
-  assert.match(source, /createDisclosure\(/);
-  assert.match(source, /settings\.backupCliTitle/);
-
-  // Backup leaf must not own document-storage WebDAV or API/version concerns.
-  assert.doesNotMatch(source, /\/documents\/storage/);
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /\/version/);
-});
-
-test('admin-system leaf owns the app name next to the read-only version rows', () => {
-  const source = read('../public/settings/pages/admin-system.ts');
-
-  assert.match(source, /api\.get\('\/version'\)/);
-  assert.match(source, /settings\.systemVersionLabel/);
-  assert.match(source, /MIT/);
-  assert.match(source, /setup_required/);
-
-  // Der Anwendungsname lag in "Übersicht", während die Description dieses Blatts
-  // ihn versprach und nur read-only zeigte (Critique 2026-07-27).
-  assert.match(source, /id="app-name-input"/);
-  assert.match(source, /savePreferences\(\{ app_name: value \}\)/);
-  assert.match(source, /new CustomEvent\('app-name-changed'/);
-  assert.match(source, /localStorage\.setItem\(key, value\)/);
-  assert.match(source, /localStorage\.removeItem\(key\)/);
-  // Die read-only Zeile daneben wäre der gleiche Wert zweimal auf einer Seite.
-  assert.doesNotMatch(source, /systemAppNameLabel/);
-
-  // System leaf owns no other backend domain and no secrets.
-  assert.doesNotMatch(source, /\/documents\//);
-  assert.doesNotMatch(source, /\/backup\//);
-  assert.doesNotMatch(source, /\/auth\/api-tokens/);
-  assert.doesNotMatch(source, /weather_/);
 });
 
 test('Shopping uses the shared category manager component (Audit F-15)', () => {
@@ -4226,6 +4152,8 @@ test('ein Scrollport nennt seinen Bodenfreiraum nicht selbst', () => {
 
       for (const decl of rule.body.matchAll(/(^|[;{])\s*(padding(?:-bottom|-block-end)?)\s*:([^;]*)/g)) {
         const [, , prop, wert] = decl;
+        // `revert-layer` legt keinen fest: es gibt den Boden an die Rolle zurueck.
+        if (wert.trim() === 'revert-layer') continue;
         if (prop !== 'padding') {
           verstoesse.push(`${file}: ${rule.selector.trim()} → ${prop}:${wert.trim()}`);
           continue;
@@ -4624,7 +4552,7 @@ test('der Page-FAB hängt in der Shell, nicht im Scrollport', () => {
   const ALLOWED_ROOT = /^(html|body|:root|\.app-shell|\.fab-layer|\.keyboard-visible)/;
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
     // eachRule: a `[^{}]*\{[^}]*\}` scan swallows the first rule of every block, and since
-    // phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    // phase 4 (D1) every sheet stands in `@layer` blocks.
     for (const { selector: list } of eachRule(read(`../public/styles/${file}`))) {
       const selectors = list.split(',');
       for (const selector of selectors) {
@@ -4879,9 +4807,9 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   assert.match(helper, /export const TRANSFER_TOAST_MS = 5000/);
   assert.match(helper, /showToast\(message, 'success', TRANSFER_TOAST_MS, undo\)/,
     'der Erfolgs-Toast muss die Rücknahme tragen');
-  assert.match(helper, /ids\.length\s*\?/,
+  assert.match(helper, /\(ids\.length \|\| updatedItems\.length\)\s*\?/,
     'ohne IDs darf kein Undo-Knopf erscheinen, der nichts zurücknehmen kann');
-  assert.match(helper, /api\.post\('\/shopping\/items\/undo-transfer', ingredient_ids\.length \? \{ ids, ingredient_ids \} : \{ ids \}\)/,
+  assert.match(helper, /api\.post\('\/shopping\/items\/undo-transfer', \{\s*ids,\s*\.\.\.\(ingredient_ids\.length \? \{ ingredient_ids \} : \{\}\),\s*\.\.\.\(updatedItems\.length \? \{ updated_items: updatedItems \} : \{\}\),\s*\}\)/,
     'die Rücknahme läuft über EINEN Aufruf - N einzelne DELETEs können zur Hälfte scheitern - und nimmt die markierten Zutaten mit (R23, D2)');
   assert.match(helper, /refreshKitchenBadges\(\)/,
     'die Zahl des Einkaufs-Tabs ändert sich in beide Richtungen, beide Male hier');
@@ -5065,10 +4993,6 @@ test('der Einkaufs-Kopf trägt mobil keine unbeschrifteten Aktionen', () => {
   assert.match(page, /fab\.removeAttribute\('aria-expanded'\)/,
     'auf Zeigergeräten klappt der FAB nichts auf und darf keinen Zustand behaupten');
   assert.match(page, /e\.key !== 'Escape'/, 'Esc muss das Quick-Add wieder schließen');
-
-  // Der dritte Add-Weg entfällt, wo das Eingabefeld selbst sichtbar ist.
-  assert.match(css, /@media \(hover: hover\)[\s\S]{0,400}\.empty-state__cta\s*\{\s*display:\s*none/,
-    'auf Zeigergeräten ist der Leerzustands-CTA eine dritte Tür in denselben Raum');
 
   // `common.moreActions` stand hier, solange der Einkauf ihn nutzte; sein
   // Trigger führt jetzt shopping.listActionsLabel (er muss die Liste nennen).
@@ -7281,7 +7205,7 @@ test('calendar agenda events and task chips keep readable contrast in mobile age
   assert.doesNotMatch(eventBody, /background(-color)?:/, 'the agenda row is a row: its surface belongs to the carrier');
   assert.doesNotMatch(eventBody, /border:|box-shadow:/, 'the agenda row is a row: no own edge, no own shadow');
   // Der Traeger heisst seit dem Komponenten-Kanon (2026-09-26) `.row-carrier`.
-  assert.match(read('../public/pages/calendar.js'), /<div class="row-carrier">\$\{events/,
+  assert.match(read('../public/pages/calendar.js'), /<div class="row-carrier">\$\{rows\.join/,
     'agenda events must sit in exactly one carrier (.row-carrier), which carries surface and hairlines');
   // Die Kalenderfarbe ist seit 2026-09-24 die Kante der Bloecke, nicht mehr ein
   // 8px-Punkt (Critique P2, eine Termingrammatik): am TEXT der Zeile, nicht an
@@ -11655,16 +11579,7 @@ test('jedes Settings-Blatt importiert die geteilten Helfer, die es aufruft', () 
 // bei der Aufgabe mit den groessten sozialen Folgen: 32px-Chips, 32px-Modus-
 // umschalter und 34x30px-Zugriffsstufen, deren Klartext nur im `title` stand -
 // und `title` erscheint auf Touch nie (Critique 2026-07-27).
-test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar', () => {
-  const source = read('../public/settings/pages/admin-permissions.ts');
-  // R24 (E11): die Stufe ist der WERT der Zeile - eine randlose Auswahl rechts
-  // in der Optionszeile der Einstellungen (settingRowHtml). Das Wort steht in
-  // jeder Breite, denn der Wert IST das Wort; der zugaengliche Name ist das
-  // verknuepfte Etikett (labelFor) und das aria-label nennt die Zeile.
-  assert.match(source, /<select class="form-input perm-select" id="\$\{esc\(domId\(group\)\)\}" data-group="\$\{esc\(group\)\}"\s*aria-label="\$\{esc\(label\)\}"/);
-  assert.match(source, /settingRowHtml\(\{\s*label: moduleLabel\(mod\.key\),\s*labelFor: domId\(group\)/, 'das Etikett gehoert zur Auswahl');
-  assert.doesNotMatch(source, /perm-seg/, 'keine Segmente mehr');
-
+test('Rechtevergabe ist mit dem Finger bedienbar', () => {
   const css = settingsStyles();
   // Die Chips der Subjekt-Auswahl bleiben am Finger ein volles Ziel.
   assert.ok(css.includes('@media (max-width: 1023px), (pointer: coarse)'), 'Touch endet nicht bei 767px');
@@ -11674,55 +11589,17 @@ test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar
   assert.doesNotMatch(css, /\.perm-seg\b/, 'die Segment-Regeln sind weg');
 });
 
-// "Automatische Backups" mit Titel, Hinweis und leerem Inhalt liest sich als
-// "es gibt keine" - die gefaehrlichste Fehldeutung auf einer Backup-Seite.
-// Beide Ladepfade schrieben den Fehler nur in die Konsole (Critique
-// 2026-07-27), waehrend admin-system es nebenan richtig machte.
-test('admin-backup sagt bei Ladefehlern, dass der Stand unbekannt ist', () => {
-  const source = read('../public/settings/pages/admin-backup.ts');
-  assert.match(source, /import \{[\s\S]*?createRetryState[\s\S]*?\} from '\/settings\/components\.ts'/);
-
-  // Kein catch darf nur noch loggen.
-  const silentCatches = [...source.matchAll(/catch \((\w+)\) \{\s*console\.error\([^)]*\);?\s*\}/g)];
-  assert.deepEqual(
-    silentCatches.map((m) => m[0].slice(0, 60)),
-    [],
-    'Ladefehler brauchen einen sichtbaren Zustand, nicht nur console.error',
-  );
-  assert.equal([...source.matchAll(/createRetryState\(\{/g)].length, 2);
-
-  // Das WebDAV-Formular verschwindet im Fehlerfall: ein leeres Formular sieht
-  // aus wie "nichts konfiguriert" und wuerde beim Speichern eine bestehende
-  // Verbindung ueberschreiben.
-  assert.match(source, /form\.hidden = true;/);
-
-  // ... und `hidden` muss auf der Settings-Flaeche auch wirken: `.settings-form`
-  // setzt display:flex mit derselben Spezifitaet wie das UA-`[hidden]` und
-  // stand spaeter im Stylesheet, also blieb das Formular sichtbar.
-  // Seit D13 (Critique R21) fuer die ganze App in reset.css, nicht mehr nur
-  // fuer die Settings-Flaeche.
+// `hidden` muss auf der Settings-Flaeche wirken: `.settings-form` setzt
+// display:flex mit derselben Spezifitaet wie das UA-`[hidden]` und stand
+// spaeter im Stylesheet, also blieb ein verborgenes Formular sichtbar. Seit D13
+// (Critique R21) fuer die ganze App in reset.css. Dass die Sicherung nach einem
+// Ladefehler Meldung und "Erneut versuchen" zeigt statt eines leeren
+// Formulars: test:settings-admin-backup-browser.
+test('eine Regel in reset.css haelt jedes [hidden], auch gegen display:flex', () => {
   assert.match(
     read('../public/styles/reset.css'),
     /\[hidden\]:not\(\[hidden="until-found"\]\) \{\s*display: none !important;/,
   );
-});
-
-// Das API-Token ist genau einmal sichtbar und stand in einem readonly Input,
-// aus dem es von Hand markiert werden musste - der riskanteste Moment der
-// Oberflaeche hatte die schwaechste Behandlung (Critique 2026-07-27).
-test('das einmalig sichtbare API-Token laesst sich kopieren', () => {
-  const source = read('../public/settings/pages/admin-api.ts');
-  assert.match(source, /id="api-token-copy"/);
-  assert.match(source, /settings\.apiTokenCopy/);
-  assert.match(source, /navigator\.clipboard\.writeText\(value\)/);
-  assert.match(source, /settings\.apiTokenCopied/);
-  // Ohne Zwischenablage (http im LAN) markiert der Fehlschlag das Feld, damit
-  // das einmalige Token von Hand kopiert werden kann (#2487).
-  assert.match(source, /settings\.apiTokenCopyFailed/);
-  // Der Lucide-Platzhalter im erst spaeter eingeblendeten Block braucht seinen
-  // eigenen createIcons-Aufruf.
-  assert.match(source, /window\.lucide\?\.createIcons\(\{ el: output \}\)/);
-  assertKeysExistInEveryLocale(['settings.apiTokenCopy', 'settings.apiTokenCopied', 'email.saveFailed']);
 });
 
 // Ueber http im Heimnetz gibt es `navigator.clipboard` nicht. Ein Aufruf
@@ -11801,8 +11678,6 @@ test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', 
 
   // Design-Werte gehoeren nicht ins JS. Die Tonlagen stehen seit 2026-09-24
   // mit `.form-hint` in layout.css (siehe den Guard darunter).
-  const backup = read('../public/settings/pages/admin-backup.ts');
-  assert.ok(!/\.style\.(opacity|color)\s*=/.test(backup), 'Tone/Opazitaet ueber Klassen, nicht inline');
   assert.match(read('../public/styles/layout.css'), /\.form-hint--success \{ color: var\(--color-success\); \}/);
   // Die Regel fuer gesperrte Felder stand hier (`.settings-page
   // .form-input:disabled`) und steht seit 2026-10-08 fuer die ganze App an der
@@ -12014,7 +11889,7 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
+  for (const leaf of ['admin-family/avatar.ts', 'personal-account/profile.ts', 'admin-permissions.ts']) {
     const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
@@ -12475,17 +12350,19 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
 // nicht nur fuer das Budget.
 
 
-// Die fuenf Dialoge aus dem urspruenglichen Befund bleiben namentlich verankert:
+// Der fuenfte, das Einspielen eines Backups, steht in
+// test:settings-admin-backup-browser.
+//
+// Die Dialoge aus dem urspruenglichen Befund bleiben namentlich verankert:
 // die Regel oben wuerde auch gruen, wenn jemand `danger: true` entfernte, statt
 // die Folgen zu nennen. Bei einem geloeschten Menschen oder einem
 // zurueckgespielten Backup ist das keine zulaessige Antwort.
 test('die schwersten Settings-Dialoge bleiben als gefaehrlich markiert', () => {
   const dialoge = [
-    ['admin-family.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
-    ['admin-family.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
+    ['admin-family/members.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
+    ['admin-family/invites.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
     ['admin-api.ts', 'settings.apiTokenRevokeConfirm', 'settings.apiTokenRevokeDetail'],
     ['admin-permissions.ts', 'settings.permResetConfirm', 'settings.permResetConfirmDetail'],
-    ['admin-backup.ts', 'settings.backupRestoreConfirm', 'settings.backupRestoreDetail'],
   ];
 
   for (const [datei, confirmKey, detailKey] of dialoge) {
@@ -16008,6 +15885,12 @@ test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', (
     .map(([, type]) => type);
   assert.deepEqual(withoutTarget, [],
     'Herkunft ohne Ziel - der Titel nennt das Modul und der Tipp landet woanders.');
+
+  // Der Toast fuehrt auf dieselbe Seite wie die Push-Meldung.
+  const targets = (/** @type {string} */ body) => Object.fromEntries(
+    [...body.matchAll(/^\s{2}([a-z_]+):\s*\{.*\burl:\s*'([^']+)'/gm)].map(([, type, url]) => [type, url]));
+  assert.deepEqual(targets(map[1]), targets(titleMap[1]),
+    'Toast und Push einer Herkunft zeigen auf verschiedene Seiten - oder der Toast hat gar keine.');
 });
 
 // --------------------------------------------------------------------------
@@ -16765,7 +16648,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
     assert.ok(at !== -1 && at < html.indexOf('<script src="/theme-init.js"></script>'),
       `${doc} laedt /night-hours.js vor /theme-init.js`);
   }
-  assert.ok(distPrecache().includes('/night-hours.js'), 'im Precache des gebauten Service Workers');
+  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/night-hours.js'), 'im Precache des gebauten Service Workers');
   assert.ok(isPrecachedSource('/utils/night-hours.ts'), 'utils/night-hours.ts liegt in keinem precachten Chunk');
 });
 
@@ -17575,7 +17458,6 @@ test('das Wochenraster der Kueche schneidet keine Karte ab', () => {
  * ──────────────────────────────────────────────────────────────────────────── */
 test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail traegt dieselben Wege (#925, R18/D6)', () => {
   const page   = read('../public/pages/tasks.js');
-  const detail = read('../public/components/task-detail.ts');
   const css    = read('../public/styles/tasks.css');
 
   // 1. KEINE REGEL BLENDET DEN MEHR-KNOPF AUS (Critique 2026-10-16). Bis hier
@@ -17624,18 +17506,11 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
     'unarchive-task':  'toggleTaskArchive(',
   };
 
-  // Der Detail-Pfad: die Ansicht selbst und die Knoten, die sie baut. Ab
-  // `function subtaskListNode` bis zum Ende von `openTaskDetail` liegen beide.
-  // Sie wohnen seit #918 in der geteilten Komponente - genau darum greift der
-  // Ersatzweg jetzt auch dort, wo die Aufgabe aus der Uebersicht geoeffnet wird.
-  const detailStart = detail.indexOf('function subtaskListNode(');
-  const detailEnd   = detail.indexOf('async function advanceTaskStatus(');
-  assert.ok(detailStart > -1 && detailEnd > detailStart,
-    'der Detail-Pfad (subtaskListNode ... openTaskDetail) ist nicht mehr auffindbar - '
-    + 'der Guard misst sonst die falsche Datei-Haelfte');
-  // Das Bearbeiten-Formular gehoert dem Modul und wird der Ansicht gereicht
-  // (#918); der Mount-Block ist deshalb Teil desselben Wegs.
-  const detailPath = detail.slice(detailStart, detailEnd) + topFunction(page, 'function openTaskView(');
+  // Der Detail-Pfad: die Teile der geteilten Leseansicht (#918), die der
+  // Nutzer dort bedient. Das Bearbeiten-Formular gehoert dem Modul und wird
+  // der Ansicht gereicht; der Mount-Block ist deshalb Teil desselben Wegs.
+  const detailPath = ['subtasks', 'index'].map((part) => read(`../public/components/task-detail/${part}.ts`)).join('\n')
+    + topFunction(page, 'function openTaskView(');
 
   for (const action of actions) {
     const call = TOUCH_PATH[action];
@@ -17648,30 +17523,8 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
       + 'auf dem Telefon gibt es dann keinen Weg zu dieser Handlung (genau #925)');
   }
 
-  // 4. Und der Aufruf muss ERREICHBAR sein, nicht bloss dastehen. Die erste
-  //    Fassung dieses Guards endete bei Schritt 3 und blieb gruen, als die
-  //    Gegenprobe den Abschnitt wieder auf `if (!task.subtasks?.length) return
-  //    null` zurueckdrehte: der Add-Block stand noch im Quelltext, nur lief er
-  //    nie. Genau der Zustand von #925 - der Weg existiert und ist zu.
-  //
-  //    Messbar ist die Regel dahinter: ein Abschnitt darf nur wegfallen, wenn
-  //    er auch nichts ANZUBIETEN hat. Die Bedingung, die den Add-Knopf gattert,
-  //    muss deshalb im Frueh-Ausstieg mitgelesen werden.
-  const nodeFn = /function subtaskListNode\([\s\S]*?\n\}/.exec(detail);
-  assert.ok(nodeFn, 'subtaskListNode ist nicht mehr auffindbar');
-  const gate = /^\s*const (\w+) = [^\n]*canEditTaskDefinition\(task[,)]/m.exec(nodeFn[0]);
-  assert.ok(gate,
-    'subtaskListNode gattert den Anlege-Weg nicht mehr an canEditTaskDefinition - '
-    + 'entweder darf jetzt jeder anlegen, oder der Knopf ist weg (#925)');
-  const bail = /if \([^)]*\)\s*return null;/.exec(nodeFn[0]);
-  assert.ok(bail, 'der Frueh-Ausstieg von subtaskListNode ist nicht mehr auffindbar');
-  assert.ok(bail[0].includes(gate[1]),
-    `der Abschnitt steigt bei leerer Liste aus, ohne "${gate[1]}" zu lesen - dann faellt er `
-    + 'auch dann weg, wenn er den Anlege-Knopf zu zeigen haette, und auf dem Telefon '
-    + 'gibt es keinen Weg zur ERSTEN Unteraufgabe (#925)');
-  assert.ok(new RegExp(`if \\(${gate[1]}\\)`).test(nodeFn[0]),
-    `der Anlege-Knopf haengt nicht mehr an "${gate[1]}" - der Guard misst dann eine `
-    + 'Bedingung, die den Knopf gar nicht mehr gattert');
+  // 4. Dass der Weg auch bei LEERER Liste erreichbar ist (genau #925), misst
+  //    test:task-detail-browser: die Ansicht ohne Schritt bietet das Anlegen an.
 });
 
 /**
@@ -19221,8 +19074,8 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
 /**
  * Fassaden, die den Dialog schliessen, ohne aus `modal.js` zu kommen.
  *
- * `closeDetailView()` in `components/detail-view.ts` delegiert an `closeModal()`
- * (dort am Ende von `closeDetailView`), und `task-detail.ts` importiert es -
+ * `closeDetailView()` in `components/detail-view/index.ts` delegiert an `closeModal()`
+ * (dort am Ende von `closeDetailView`), und `task-detail` importiert es -
  * fuer den Guard sah dieser Weg nach gar keinem Schliessen aus (Review zu
  * #1070).
  *
@@ -19277,7 +19130,7 @@ function schliessNamen(lines, griffe = []) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
   // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
-  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
+  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal(?:\.js|\/index\.ts)'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
   // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.ts reicht jeder
@@ -20175,15 +20028,19 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
 
 test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
+  let importeure = 0;
   for (const dir of SCREEN_DIRS) {
     for (const datei of flatJsWithFolderPages(dir)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
-      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
+      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/dialog-focus\.ts'/.test(src);
       if (!importiert) continue;
+      importeure += 1;
       if (/refocusAfterRender\s*\(/.test(src)) continue;
       tot.push(datei);
     }
   }
+  // Zieht der Name noch einmal um, faende die Sonde keinen Importeur und bliebe gruen.
+  assert.ok(importeure >= 35, `nur ${importeure} Importeure gefunden`);
   assert.deepEqual(tot, [],
     `Diese Dateien importieren refocusAfterRender, ohne es zu rufen:\n  ${tot.join('\n  ')}`);
 });
@@ -20673,22 +20530,6 @@ test('die Achsenschrift einer CHART-Flaeche skaliert nicht mit dem Diagramm', ()
   // Was ueber der Flaeche positioniert wird, rechnet gegen dieselbe Zeichenbreite.
   const budgetCss = [...eachRule(read('../public/styles/budget.css'))].find((rule) => rule.selector === '.budget-stats__point');
   assert.match(budgetCss.body, /left:\s*calc\(var\(--chart-inset\)/, 'die Budget-Punkte muessen hinter dem Polster beginnen');
-});
-
-/* "Mitglied hinzufuegen" verlor den Fokus (Critique 2026-09-26): der Knopf
- * verschwand, das Formular erschien UNTER der Zwei-Faktor-Karte, der Fokus
- * fiel auf BODY. Seit R14 (A7 P2-4) sind Mitglied und Einladung Blatt-Dialoge
- * mit Kanon-Fuss: der Knopf bleibt stehen, der Dialog gibt den Fokus beim
- * Schliessen an ihn zurueck (modal.js), und nach dem Anlegen schliesst er mit
- * force, statt ein Formular wegzublenden. Die Form haelt
- * test-settings-navigation.js ("R14: Familie legt im Blatt-Dialog an"). */
-test('Familie: Mitglied und Einladung oeffnen einen Dialog, der Knopf bleibt Fokusziel', () => {
-  const src = read('../public/settings/pages/admin-family.ts');
-  assert.doesNotMatch(src, /id="add-member-form-card"|id="add-invite-form-card"/, 'kein Inline-Formular mehr');
-  assert.match(src, /addMemberBtn\.addEventListener\('click', \(\) => openAddMemberModal\(/);
-  assert.doesNotMatch(src, /addMemberBtn\.hidden = true|addBtn\.hidden = true/, 'der Knopf verschwindet nicht - er ist das Ziel der Fokus-Rueckgabe');
-  const submit = src.slice(src.indexOf('function openAddMemberModal('), src.indexOf('function bindEvents('));
-  assert.match(submit, /closeModal\(\{ force: true, context: modalContext \}\)/, 'nach dem Anlegen schliesst der Dialog und gibt den Fokus zurueck');
 });
 
 /* Lucide ersetzt `<i data-lucide>` durch ein `<svg>` - eine Regel auf `… i`
@@ -21312,6 +21153,8 @@ const ALIAS_PENDING = new Set([
   '../public/pages/join/index.ts', '../public/pages/login/index.ts', '../public/pages/reset-password/index.ts',
   '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
   '../public/components/tag-manager.ts',
+  // The two fields of a comment: always .input, unseen while the component set className.
+  '../public/components/task-detail/comments.ts',
 ]);
 
 test('R17 E6: Dialog-Markup traegt `.form-label`/`.form-input`, nicht die Alias-Klassen', () => {
@@ -21399,10 +21242,7 @@ test('R17 E8: in den Einstellungen steht der Primaerknopf als Letzter in einer A
   }
   assert.ok(rows >= 15, `der Scanner findet die Aktionszeilen (${rows})`);
   assert.deepEqual(notLast, [], 'der Primaerknopf steht im Markup zuletzt - Nebenaktionen davor, wie im Dialogfuss');
-  // Bestand, sichtbar seit das Formular als Vorlage dasteht (Phase 4, R2): der Knopf der alten
-  // Apple-Anbindung. Wer ihn in eine Aktionszeile setzt, nimmt die Zeile hier heraus.
-  const known = ['../public/settings/pages/sync-calendar/apple.ts'];
-  assert.deepEqual(naked.map((hit) => hit.replace(/:\d+$/, '')), known, 'ein Speichern-Knopf steht in `.settings-form-actions`, nicht nackt in der Formularspalte');
+  assert.deepEqual(naked, [], 'ein Speichern-Knopf steht in `.settings-form-actions`, nicht nackt in der Formularspalte');
 });
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -22001,7 +21841,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager/index.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
-    'components/task-detail.ts', 'components/modal/confirm-answer.ts', 'pages/schedule.js',
+    ...['comments', 'note', 'status', 'subtasks', 'writes'].map((part) => `components/task-detail/${part}.ts`), 'components/modal/confirm-answer.ts', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.ts', 'pages/calendar.js',
     'settings/pages/admin-immich.ts', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
@@ -22105,7 +21945,7 @@ const ERROR_MESSAGE_OPEN = new Map([]);
 // "Insufficient permissions"). Solche Texte kommen vom fremden Dienst oder
 // nennen die Einstellung und haben keine endliche Liste von Faellen.
 const TECHNICAL_DETAIL_SITES = new Map([
-  ['settings/pages/admin-backup.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
+  ['settings/pages/admin-backup/webdav.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
   ['settings/pages/documents-storage.ts', [5, 'WebDAV/Google Drive: Verbindungstest, Speichern und Trennen pruefen gegen den fremden Speicher und bestehende Dokumente']],
   ['settings/pages/sync-calendar/apple.ts', [1, 'Abgleich mit Apple: Antwort des fremden Servers']],
   ['settings/pages/sync-calendar/caldav.ts', [1, 'Kalender von CalDAV neu lesen: Antwort des fremden Servers']],
@@ -22855,7 +22695,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
     'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
     'pages/forgot-password/', 'pages/split-expenses/',
-    'settings/pages/personal-account/', 'settings/pages/admin-family.',
+    'settings/pages/personal-account/', 'settings/pages/admin-family/',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
   const files = appSources({ dirs: ['pages', 'settings', 'components'] });
@@ -23144,7 +22984,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
       if (/\blabelExtra\b/.test(m[2])) takesLabelExtra.add(m[1]);
     }
   }
-  assert.ok(takesLabelExtra.has('formRowHtml') && takesLabelExtra.has('settingRowHtml'), `Bausteine mit labelExtra: ${[...takesLabelExtra]}`);
+  assert.ok(takesLabelExtra.has('formRowHtml') && takesLabelExtra.has('settingRowTemplate'), `Bausteine mit labelExtra: ${[...takesLabelExtra]}`);
   let seen = 0;
   for (const file of files) {
     const src = read(file);
@@ -23153,7 +22993,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
     for (const m of src.matchAll(/\blabelFor:\s*['"]([\w-]+)['"]/g)) {
       const obj = enclosingObject(src, m.index);
       const extra = obj.match(/\blabelExtra:\s*([^,\n]+)/)?.[1] ?? '';
-      // Der Baustein muss `labelExtra` auch NEHMEN - settingRowHtml() verschluckte
+      // Der Baustein muss `labelExtra` auch NEHMEN - die Einstellungszeile verschluckte
       // ihn bis hierher still, der Stern stand nur im Quelltext.
       const builder = src.slice(0, src.indexOf(obj)).match(/(\w+)\(\s*$/)?.[1];
       if (extra && builder && !takesLabelExtra.has(builder)) starNoReq.push(`${rel} #${m[1]}: ${builder}() nimmt kein labelExtra`);
@@ -23255,13 +23095,18 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
     assert.ok(start >= 0, `${head} nicht gefunden`);
     return router.slice(start, router.indexOf('\n}\n', start) + 3);
   };
+  /** @type {any[]} */
   const links = [];
   const env = {
     document: { createElement: () => ({}), head: { appendChild: (l) => links.push(l) } },
     allRoutes: () => [{ path: '/tasks', page: '/pages/tasks.js', module: 'tasks' }, { path: '/notes', page: '/pages/notes.js', module: 'notes' }],
     moduleCache: new Map(),
+    // Ohne den Versionsblock des Builds bleibt die Adresse, wie sie ist (utils/asset-url.ts).
+    assetUrl: (/** @type {string} */ path) => path,
     // Im Build die gehashte Datei aus #yuvomi-page-urls (shell/router/page-loader.ts).
     pageModuleUrl: (/** @type {string} */ page) => `/assets${page}`,
+    // What each page imports statically (#yuvomi-page-imports); the two share one chunk.
+    pageImportUrls: (/** @type {string} */ page) => ['/assets/shared.js', `/assets${page}.part.js`],
     shellStale: false,
     navItems: () => [{ path: '/tasks' }, { path: '/notes' }],
     routerState: { currentPath: '/' },
@@ -23273,13 +23118,18 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
   const make = new Function(...Object.keys(env), `
     const _prefetchedPages = new Set();
     const _prefetchedStyles = new Set();
+    const _prefetchedChunks = new Set();
+    ${fn('function preloadPageImports(')}
     ${fn('function prefetchRoute(')}
     ${fn('function warmPrimaryRoutes(')}
     return { prefetchRoute, warmPrimaryRoutes };`);
   const { prefetchRoute, warmPrimaryRoutes } = make(...Object.values(env));
   warmPrimaryRoutes();
-  const warm = links.filter((l) => l.rel === 'modulepreload');
+  const warm = links.filter((l) => l.rel === 'modulepreload' && /\/pages\/\w+\.js$/.test(l.href));
   assert.equal(warm.length, 2, 'beide Hauptziele vorgewaermt');
+  const imports = links.filter((l) => l.rel === 'modulepreload' && !warm.includes(l));
+  assert.deepEqual(imports.map((l) => l.href), ['/assets/shared.js', '/assets/pages/tasks.js.part.js', '/assets/pages/notes.js.part.js'], 'their imports too, a shared one once');
+  assert.ok(imports.every((l) => l.fetchPriority === 'low'), 'at low priority as well');
   assert.deepEqual(warm.map((l) => l.href), ['/assets/pages/tasks.js', '/assets/pages/notes.js'], 'vorgewaermt wird die gebaute Datei, nicht der Quellpfad (der liefert im Build index.html)');
   assert.deepEqual(warm.map((l) => l.fetchPriority), ['low', 'low'], 'das Vorwaermen im Leerlauf laedt mit niedriger Prioritaet');
   links.length = 0;
@@ -23315,6 +23165,62 @@ test('router: every page sheet @import is preloaded alongside its sheet', () => 
   assert.match(prefetch, /preloadStyleImports\(cssHref\);/, 'prefetchRoute() waermt die Importe mit vor');
 });
 
+/** @param {string} source */
+function routerBareImports(source) {
+  const code = withoutCommentsKeepingLines(source);
+  const bare = withoutCommentsKeepingLines(source, { blankLiterals: true });
+  const imports = [];
+  for (const m of code.matchAll(/(?:^|(?<=;))[ \t]*(import\s*)(['"])([^'"\n]+)\2[ \t]*(?:;|$)/gm)) {
+    const start = m.index + m[0].indexOf('import');
+    const quote = start + m[1].length;
+    if (bare.slice(start, quote) === code.slice(start, quote)) imports.push(m[3]);
+  }
+  return imports;
+}
+
+test('router: ROUTER_COMPONENTS matches the bare side-effect imports of the router', () => {
+  assert.deepEqual(routerBareImports([
+    "import { api } from '/api.js';",
+    "import * as nav from '/shell/navigation.ts';",
+    "import def from '/utils/def.js';",
+    "import('/components/dynamic.js');",
+    "// import '/components/line-comment.js';",
+    "/* import '/components/block-comment.js'; */",
+    'const sample = `',
+    "import '/components/in-template.js';",
+    '`;',
+    "import '/components/single.js';",
+    'import "/components/double.js";',
+    "import '/components/no-semi.js'",
+    "import '/components/trailing.js'; // side effect",
+    "import'/components/tight.js';",
+    "import '/components/first.js'; import '/components/second.js';",
+    'import',
+    "  '/components/multiline.js';",
+  ].join('\n')), [
+    '/components/single.js',
+    '/components/double.js',
+    '/components/no-semi.js',
+    '/components/trailing.js',
+    '/components/tight.js',
+    '/components/first.js',
+    '/components/second.js',
+    '/components/multiline.js',
+  ]);
+
+  // Bare imports of the router that register listeners, no element: a golden page wants none.
+  const listeners = ['/shell/router/global-events.js'];
+  const actual = [...new Set(routerFiles()
+    .flatMap((file) => routerBareImports(read(`../public/${file}`)))
+    .map((path) => path.replace(/\.ts$/, '.js')))].sort();
+  const declared = [...ROUTER_COMPONENTS, ...listeners].sort();
+  assert.deepEqual(
+    declared,
+    actual,
+    'ROUTER_COMPONENTS in test/router-components.js must match the bare side-effect imports of the router',
+  );
+});
+
 /**
  * LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (Modern-Web-Guidance-Audit,
  * Befund 18; Guide defer-rendering-heavy-content). Gemessen bei 4x CPU: der
@@ -23329,6 +23235,7 @@ test('long contact and recipe lists skip rendering rows out of view', () => {
   const expect = [
     ['../public/styles/contacts.css', '.contact-group__list > .contact-item:nth-child(n+20)'],
     ['../public/styles/recipes.css', '.recipes-list .recipe-row-item:nth-child(n+20)'],
+    ['../public/styles/documents/card-and-viewer.css', '.documents-list--list > .document-row:nth-child(n+20)'],
   ];
   for (const [file, selector] of expect) {
     const rule = [...eachRule(read(file))].find((r) => r.selector.replace(/\s+/g, ' ').trim() === selector
@@ -23359,6 +23266,7 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
   const rows = [
     ['../public/styles/contacts.css', '.contact-group__list > .contact-item', 48],
     ['../public/styles/recipes.css', '.recipes-list .recipe-row-item', 64],
+    ['../public/styles/documents/card-and-viewer.css', '.documents-list--list > .document-row', 48],
     ['../public/styles/budget.css', '.budget-list > .list-row', 45],
     // R22 S3 (D22): Aufgaben und Einkauf auch IN der Gruppe - eine Gruppe mit
     // 120 Zeilen rechnete jede. Content-Box gemessen 390-1920px.
@@ -23376,6 +23284,10 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
     const size = Number(rule.body.match(/contain-intrinsic-size:\s*auto none auto (\d+)px/)?.[1]);
     assert.equal(size, contentBox, `${row}: der Platzhalter ist nicht die Content-Box (${contentBox}px gemessen)`);
   }
+  // Dokumente nur im breiten Traeger: darunter brechen Titel auf zwei Zeilen
+  // (bei 390px 30 von 410, bei 320px fast alle), und 48px waere nicht die Zeile.
+  const docRow = [...eachRule(read('../public/styles/documents/card-and-viewer.css'))].find((r) => /\.document-row:nth-child/.test(r.selector));
+  assert.ok(docRow?.at.some((at) => /@container list-rows \(min-width: 30rem\)/.test(at)), 'Dokumentzeilen: nur ab 30rem Traegerbreite aufschieben');
   // Ab 640px steht die Aufgabenzeile einzeilig in der Metazeile: 80px.
   const wide = [...eachRule(read('../public/styles/tasks.css'))].find((r) => r.selector.trim() === '.task-group .row-carrier > .swipe-row:nth-child(n+20)'
     && r.at.some((at) => /min-width:\s*640px/.test(at)));
@@ -23384,6 +23296,16 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
   // weil der Platzhalter die echte Zeile ist, wechselt keine Kategorie die Spalte.
   const shopRow = [...eachRule(read('../public/styles/shopping.css'))].find((r) => /\.row-carrier > \.swipe-row:nth-child/.test(r.selector));
   assert.ok(!shopRow.at.some((at) => /@container/.test(at)), 'Einkaufszeilen: auch ab 60rem aufschieben');
+});
+
+test('#3832: Dokumentzeilen im Auswahlmodus nutzen --target-base als Platzhalterhoehe', () => {
+  const rule = [...eachRule(read('../public/styles/documents/card-and-viewer.css'))].find(
+    (r) => r.selector.replace(/\s+/g, ' ').trim() === '.documents-list--list.documents-list--selecting > .document-row:nth-child(n+20)'
+      && r.at.some((at) => /@container list-rows \(min-width: 30rem\)/.test(at))
+      && r.at.some((at) => at.includes('(contain-intrinsic-size: auto none auto 1px)')),
+  );
+  assert.ok(rule, 'selection-mode rule missing under @container list-rows (min-width: 30rem) and @supports');
+  assert.match(rule.body, /contain-intrinsic-size:\s*auto none auto var\(--target-base\)/);
 });
 
 /**

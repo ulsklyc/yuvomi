@@ -9,13 +9,13 @@ import { t } from '/i18n.js';
 import { elementsOf, foreign, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { navigate } from '/shell/navigation.ts';
-import { confirmModal, constraintErrors, reportFieldErrors } from '/components/modal.js';
-import { settingRowTemplate } from '/settings/components.ts';
+import { confirmModal } from '/components/modal.js';
+import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
+import { createInlineError, settingRowTemplate } from '/settings/components.ts';
 import { errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
 import {
   askDeleteMirrored, connectErrorSentence, hintLine, isAdmin, mirroredCleanup, providerCard, providerConnectionStatus,
-  statusLine, syncButton, SYNC_CALENDAR_HREF, type User,
+  redrawSheet, statusLine, syncButton, type User,
 } from './common.ts';
 
 type AppleStatus = {
@@ -24,6 +24,8 @@ type AppleStatus = {
   lastSync?: string | null;
   lastError?: string | null;
   mirroredEvents?: number;
+  /** Events iCloud did not delete although someone took them out; they stay connected. */
+  refusedRemovals?: number;
 };
 
 export const APPLE_PROVIDER_ID = 'sync-provider-apple';
@@ -47,7 +49,7 @@ export function appleProvider(status: AppleStatus | null | undefined, user: User
     try {
       await api.delete(`/calendar/apple/disconnect?deleteEvents=${deleteEvents ? 'true' : 'false'}`);
       showToast(t('settings.disconnectedToast', { provider: 'Apple Calendar' }), 'default');
-      navigate(SYNC_CALENDAR_HREF);
+      void redrawSheet();
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     }
@@ -70,8 +72,9 @@ export function appleProvider(status: AppleStatus | null | undefined, user: User
     id: APPLE_PROVIDER_ID,
     name: t('settings.appleCalendar'),
     legacy: true,
-  }, html`${statusLine(providerConnectionStatus(status), status?.lastError)
-    }<p class="form-hint settings-legacy-hint">${t('settings.appleLegacyHint')}</p
+  }, html`${statusLine(providerConnectionStatus(status), status?.lastError)}${admin && status?.refusedRemovals
+    ? createInlineError(t('settings.appleRemovalRefused', { count: status.refusedRemovals }))
+    : nothing}<p class="form-hint settings-legacy-hint">${t('settings.appleLegacyHint')}</p
     >${connection()}${cleanup}`);
 }
 
@@ -92,7 +95,7 @@ function appleConnectForm(): HTMLElement {
     try {
       await api.post('/calendar/apple/connect', { url, username, password });
       showToast(t('settings.appleConnectedToast'), 'success');
-      navigate(SYNC_CALENDAR_HREF);
+      void redrawSheet();
     } catch (err) {
       errorEl.textContent = connectErrorSentence(err);
       errorEl.hidden = false;
@@ -123,7 +126,9 @@ function appleConnectForm(): HTMLElement {
       })}
     </div>
     <div id="apple-connect-error" class="form-error" role="alert" hidden></div>
-    <button type="submit" class="btn btn--primary" id="apple-connect-btn">${t('settings.appleConnectBtn')}</button>
+    <div class="settings-form-actions">
+      <button type="submit" class="btn btn--primary" id="apple-connect-btn">${t('settings.appleConnectBtn')}</button>
+    </div>
   </form>`) as HTMLFormElement[];
   return form;
 }

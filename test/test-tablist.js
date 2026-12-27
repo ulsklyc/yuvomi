@@ -259,3 +259,19 @@ for (const rtl of [false, true]) {
     assert.equal(Math.abs(container.scrollLeft), 0, 'going back to the first tab returns to the start');
   });
 }
+
+// R21: der erste Reiter des Schichtplans steht ohne Schichtart versteckt in der Leiste.
+test('a hidden tab is no target of the arrow keys, Home or End', () => {
+  const { container, buttons } = makeTablist();
+  buttons[1].hidden = true;
+  buttons[3].hidden = true;
+  global.document = /** @type {any} */ ({ activeElement: buttons[0] });
+  wireTablist(container, { activeId: 'shifts', manualActivation: true });
+
+  container.dispatch('keydown', keydown('ArrowRight'));
+  assert.equal(document.activeElement, buttons[2], 'ArrowRight skips the hidden tab');
+  container.dispatch('keydown', keydown('ArrowRight'));
+  assert.equal(document.activeElement, buttons[0], 'and wraps past the hidden last one');
+  container.dispatch('keydown', keydown('End'));
+  assert.equal(document.activeElement, buttons[2]);
+});

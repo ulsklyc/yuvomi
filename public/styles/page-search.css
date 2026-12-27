@@ -9,7 +9,7 @@
  * Modul dasselbe (Eine-Stimme-Regel, DESIGN.md).
  * -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 .page-search {
   display: grid;
@@ -247,4 +247,4 @@
     max-width: var(--page-search-width);
   }
 }
-} /* @layer legacy */
+} /* @layer components */

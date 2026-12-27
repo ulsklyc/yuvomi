@@ -268,14 +268,15 @@ test('GET /export: CSV mit BOM, Header und Zeilen (month-Range)', async () => {
   assert.match(r.contentType, /text\/csv/);
   assert.match(r.disposition, /budget-2031-02\.csv/);
   assert.equal(r.text.charCodeAt(0), 0xFEFF, 'BOM (U+FEFF) vorangestellt');
-  assert.match(r.text, /Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by/);
+  assert.match(r.text, /Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by,Currency\n/);
   assert.match(r.text, /"Kaffee"/);
   // Punkt-Dezimal ohne Tausendertrennung (#521): in einem komma-getrennten CSV
   // wäre ein Komma-Dezimaltrenner ein zweites Feldtrennzeichen und würde die
-  // Betragsspalte zerreißen. Die Datenzeile muss exakt 8 Felder behalten.
+  // Betragsspalte zerreißen. Die Datenzeile muss exakt 9 Felder behalten.
   assert.match(r.text, /-4\.50/, 'Betrag mit Dezimalpunkt');
   const dataLine = r.text.replace(/^﻿/, '').trim().split('\n')[1];
-  assert.equal(dataLine.split(',').length, 8, 'Betrag erzeugt kein zusätzliches CSV-Feld');
+  assert.equal(dataLine.split(',').length, 9, 'Betrag erzeugt kein zusätzliches CSV-Feld');
+  assert.match(dataLine, /,EUR$/, 'die Waehrung des Betrags steht am Ende der Zeile (#3785)');
   assert.match(dataLine, /,Booked,/, 'eine erfolgte Buchung ist als solche ausgewiesen (#637)');
 });
 
@@ -364,6 +365,53 @@ test('PUT /:id: ungültige Subkategorie → 400', async () => {
   const r = await call('PUT', `/${id}`, { body: { category: 'food', subcategory: 'bogus' } });
   assert.equal(r.status, 400);
   assert.match(r.body.error, /subcategory/i);
+});
+
+// #3558: an der laufenden Serie liess eine neue Kategorie oder Unterkategorie
+// allein die gespeicherte, nicht mehr passende Gegenseite stehen - PUT /:id
+// weist dasselbe Paar ab.
+test('#3558: PUT /:id/series: eine neue Kategorie prueft die gespeicherte Unterkategorie neu', async () => {
+  const anchor = insertEntry({
+    title: 'mismatch', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { category: 'food' } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.error, /subcategory/i);
+});
+
+test('#3558: PUT /:id/series: eine neue Unterkategorie allein prueft sie gegen die gespeicherte Kategorie', async () => {
+  const anchor = insertEntry({
+    title: 'mismatch', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { subcategory: 'groceries' } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.error, /subcategory/i);
+});
+
+test('#3558: PUT /:id/series: category: null behaelt die gespeicherte Kategorie, kein 500', async () => {
+  const anchor = insertEntry({
+    title: 'nullcat', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { category: null } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.series.category, 'subscriptions');
+  assert.equal(r.body.data.series.subcategory, 'subscription_entertainment');
+});
+
+test('#3558: PUT /:id/series: subcategory: null behaelt die gespeicherte, mit fremder Kategorie weist sie ab', async () => {
+  const other = db.prepare("SELECT key FROM budget_subcategories WHERE category_key = 'subscriptions' ORDER BY sort_order DESC, key DESC").pluck().get();
+  const anchor = insertEntry({
+    title: 'nullsub', amount: -10, category: 'subscriptions', subcategory: other,
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const kept = await call('PUT', `/${anchor}/series`, { body: { subcategory: null } });
+  assert.equal(kept.status, 200, JSON.stringify(kept.body));
+  assert.equal(kept.body.data.series.subcategory, other);
+  const refused = await call('PUT', `/${anchor}/series`, { body: { category: 'food', subcategory: null } });
+  assert.deepEqual([refused.status, refused.body.reason], [400, 'entry_subcategory_invalid']);
 });
 
 test('PUT /:id: Konto setzen und wieder entfernen', async () => {
