@@ -3988,7 +3988,7 @@ test('#3762: ganztaegiges Google-Override wird NICHT als EXDATE gesendet, abgesa
 // ── #3762: in Google verschobene Vorkommen nach Zeit- und Kalenderwechsel ──────
 
 /** Eine aus Google eingelesene Serie mit ihren abweichenden Vorkommen. */
-function importSeries(id, /** @type {{zone?: string, start: string, end: string, rule?: string}} */ { zone = 'Europe/Berlin', start, end, rule = 'FREQ=WEEKLY;COUNT=5' }, /** @type {any[]} */ exceptions = []) {
+function importSeries(/** @type {string} */ id, /** @type {{zone?: string, start: string, end: string, rule?: string}} */ { zone = 'Europe/Berlin', start, end, rule = 'FREQ=WEEKLY;COUNT=5' }, /** @type {any[]} */ exceptions = []) {
   const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   __test.upsertGoogleEvents(db, [
     seriesMaster(id, {
@@ -4057,7 +4057,7 @@ test('#3762: nach Kalenderwechsel bleibt das verschobene Vorkommen ohne EXDATE',
   await putEvent(master.id, { title: 'Yoga neu', target_google_calendar_id: 'fam@g' });
 
   const calendar = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) });
-  await __test.processPendingUpdates(db, calendar, {});
+  await __test.processPendingUpdates(db, /** @type {any} */ (calendar), {});
 
   assert.equal(calendar.moves.length, 1);
   assert.equal(__test.currentGoogleCalendarId(db, reload(master.id)), 'fam@g');
