@@ -431,8 +431,9 @@ const surface = (cls) => {
   const doc = parseHtml(`<html><body><div class="shell-bottom-stack"><div class="${cls}"><i class="toast__icon"></i><span>x</span></div></div></body></html>`);
   return { html: elementOf(doc, 'html'), el: elementOf(doc, `.${cls.split(' ').join('.')}`), icon: elementOf(doc, '.toast__icon') };
 };
-/** Mit Glas und ohne: ein Browser ohne `backdrop-filter` nimmt den opaken Rueckfall. */
-const BROWSERS = { 'mit backdrop-filter': MODERN, 'ohne backdrop-filter': { ...MODERN, supports: (/** @type {string} */ c) => !/backdrop-filter/.test(c) } };
+/** Mit Glas und ohne: ein Browser ohne `backdrop-filter` nimmt den opaken Rueckfall, reduzierte Transparenz ihren eigenen. */
+const BROWSERS = { 'mit backdrop-filter': MODERN, 'ohne backdrop-filter': { ...MODERN, supports: (/** @type {string} */ c) => !/backdrop-filter/.test(c) },
+  'reduzierte Transparenz': { ...MODERN, media: { ...MODERN.media, 'prefers-reduced-transparency': 'reduce' } } };
 
 test('ein Erfolgs-Toast steht auf dem Shell-Material, das Gruen traegt das Icon', () => {
   for (const [browser, base] of Object.entries(BROWSERS)) {
@@ -442,6 +443,8 @@ test('ein Erfolgs-Toast steht auf dem Shell-Material, das Gruen traegt das Icon'
       const bg = (/** @type {any} */ s) => shellCss.value(s.el, 'background-color', { env });
       const where = `${name}, ${browser}`;
       assert.equal(bg(success), bg(plain), `${where}: dieselbe Flaeche wie jede Meldung`);
+      const material = color(shellCss.resolve('var(--toast-bg)', plain.el, { env })).slice(0, 3);
+      assert.ok(color(bg(plain)).slice(0, 3).every((c, i) => Math.abs(c - material[i]) <= 30), `${where}: die Flaeche ist das Shell-Material (${bg(plain)})`);
       assert.notDeepEqual(color(bg(danger)).slice(0, 3), color(bg(plain)).slice(0, 3), `${where}: ein Fehler bleibt eine deutliche Flaeche`);
       const [r, g, b] = color(shellCss.value(success.icon, 'color', { env }));
       assert.ok(g > r && g > b, `${where}: das Haekchen traegt die Erfolgsfarbe (${r}, ${g}, ${b})`);

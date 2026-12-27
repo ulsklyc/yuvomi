@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DESKTOP, PHONE, at, elementOf, parseHtml, px, splitTop } from './css-cascade.js';
 import { MODERN, color, cores, eachTheme as themed, groundOf } from './css-color.js';
-import { appCss, live, masters, nameOf, one, snapshot, withShell } from './drawn-app.js';
+import { appCss, candidates, dependsOn, live, masters, nameOf, one, snapshot, withShell } from './drawn-app.js';
 import { readFileSync } from './read-source.js';
 import { composite, contrastRatio } from './text-contrast.js';
 
@@ -53,9 +53,10 @@ async function authPages() {
   const drawn = (await masters(() => true)).filter((m) => AUTH_PAGES.includes(m.page));
   return drawn.flatMap(({ page, state, root }) => {
     const panel = /** @type {any} */ (root).querySelector('.auth-page');
-    if (!panel) return [];
+    assert.ok(panel, `${page}/${state}: ohne .auth-page`);
     const doc = /** @type {any} */ (parseHtml('<html><body><div class="app-shell"><div class="page-transition"></div></div></body></html>'));
-    doc.querySelector('.page-transition').append(panel);
+    // Alles, was die Seite zeichnet, nicht nur ihre Tafel: Text daneben faellt sonst nicht auf.
+    doc.querySelector('.page-transition').append(...one(/** @type {any} */ (root), '#component-root').children);
     return [{ name: `${page}/${state}`, html: doc.querySelector('html'), shell: doc.querySelector('.app-shell'), panel }];
   });
 }
@@ -244,9 +245,12 @@ test('R18: jeder Text der Seitenleiste und der Kapsel haelt AA auf dem Glas, ueb
 test('R18: die Icon-Mulde der Seitenleiste ist in jedem Theme eine Mulde, und jedes Modulzeichen haelt 3:1', async () => {
   // Gemessen: hell stand rgb(251,250,247) auf Glas rgb(250,249,246) - 1,007:1, also keine Mulde.
   await withShell({ width: 1280 }, ({ doc, $ }) => {
+    // Den Modulton setzt die Shell per `style.setProperty`; die Kaskade liest das Attribut.
+    for (const item of $('.nav-sidebar').querySelectorAll('.nav-item')) item.setAttribute('style', [.../** @type {any} */ (item).style.props].map(([k, v]) => `${k}: ${v}`).join('; '));
     const wells = $('.nav-sidebar').querySelectorAll('.nav-item:not([aria-current="page"]) .nav-item__icon-well');
     assert.ok(wells.length >= 9, `Reichweite: ${wells.length} Zeilen`);
     eachTheme(doc.documentElement, MODERN, (env, theme) => {
+      const tones = new Set();
       for (const well of wells) {
         const glass = groundOf(shellCss, well.parentElement, env, has);
         const inWell = groundOf(shellCss, well, env, has);
@@ -254,8 +258,10 @@ test('R18: die Icon-Mulde der Seitenleiste ist in jedem Theme eine Mulde, und je
         assert.ok(step >= 1.12, `${theme}: Mulde gegen Glas ${step.toFixed(3)}:1 - unter 1,12 ist sie keine Stufe`);
         const icon = one(well, '.nav-item__icon, svg, i');
         const ratio = contrastRatio(composite(ink(shellCss, icon, env), inWell), inWell);
+        tones.add(ink(shellCss, icon, env).join());
         assert.ok(ratio >= 3, `${theme}: ${nameOf(well.parentElement)} auf der Mulde ${ratio.toFixed(2)}:1`);
       }
+      assert.ok(tones.size >= 9, `Reichweite: ${theme} nur ${tones.size} Toene - die Zeichen tragen ihren Modulton nicht`);
     });
   });
 });
@@ -335,7 +341,8 @@ test('R18: das Lichtfeld steht still, ohne Filter, faellt unter den a11y-Praefer
       for (const pref of [{ 'prefers-reduced-transparency': 'reduce' }, { 'prefers-contrast': 'more' }]) {
         const off = String(val(authCss, el, 'background-image', { ...env, media: { ...env.media, ...pref } }));
         // JEDER farbige Stopp haengt an der Staerke, nicht nur der Kern.
-        const left = [...off.matchAll(/color-mix\(in srgb, #[0-9a-f]{6} (calc\([^()]*\)|[\d.]+%), transparent\)/gi)].map((m) => color(m[0])[3]);
+        const left = off === 'none' ? [] : splitTop(off).flatMap((g) => splitTop(/^radial-gradient\((.*)\)$/s.exec(g.trim())?.[1] ?? '').slice(1))
+          .map((stop) => { const words = splitTop(stop, ' '); return color((words.length > 1 ? words.slice(0, -1) : words).join(' '))[3]; });
         assert.ok(left.length >= 9 || off === 'none', `${name}: ${left.length} Stopps gelesen`);
         assert.ok(left.every((alpha) => alpha === 0), `${name}, ${JSON.stringify(pref)}: das Feld faellt nicht ganz weg`);
       }
@@ -351,7 +358,7 @@ test('R18: das Lichtfeld steht still, ohne Filter, faellt unter den a11y-Praefer
   for (const m of (await masters((state) => state === 'admin')).filter((d) => !AUTH_PAGES.includes(d.page))) {
     const css = appCss(m.sheet);
     const field = css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => /--brand-field\)/.test(d.value))).flatMap((r) => r.selectors);
-    const lit = [...m.root.descendants()].filter((el) => ['app-shell', 'app-loading'].some((c) => el.classList.contains(c)) && /radial-gradient/.test(String(val(css, el, 'background-image'))));
+    const lit = candidates(css, /** @type {any} */ (m.root), 'background-image', dependsOn(css, '--brand-field')).filter((el) => /radial-gradient/.test(String(val(css, el, 'background-image'))));
     assert.deepEqual(lit.map(nameOf), [], `${m.page}: das Feld steht hinter der App`);
     assert.ok(field.length >= 2, 'Reichweite: die Kaskade kennt das Feld');
   }

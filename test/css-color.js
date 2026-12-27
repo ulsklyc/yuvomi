@@ -6,6 +6,7 @@
  *
  * GRENZE: kein Layout und kein Blur. Der Grund ist die Kette der Vorfahren; ein Lichtfeld zaehlt mit
  * dem Kern jedes Kreises uebereinander, also mit dem schlechtesten Punkt, den es haben kann.
+ * `opacity` zaehlt nicht mit: so ausgeblendete Schrift misst sich wie volle.
  *
  * Ausfuehren: keine eigene Suite - Helfer von test-material.js, test-toast-placement.js und
  * test-old-browser-fallbacks.js.

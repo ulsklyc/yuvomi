@@ -5,10 +5,11 @@
  */
 
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { PHONE, at, px } from './css-cascade.js';
-import { PAGES, appCss, flat, live, masters, nameOf, withShell } from './drawn-app.js';
+import { appCss, flat, live, masters, nameOf, withShell } from './drawn-app.js';
 import { FakeElement } from './fake-dom.js';
 import { createNavigateHarness } from './router-navigate-harness.js';
 import {
@@ -30,23 +31,35 @@ test('mobile scrolling keeps navigation and fixed layers stable', async () => {
     const [html, main, nav] = [doc.documentElement, $('#main-content'), $('.nav-bottom')];
     doc.body.insertAdjacentHTML('beforeend', '<div id="page-fab-layer" class="page-fab-layer"><button class="page-fab"></button></div>');
     const fab = /** @type {any} */ (doc.body.querySelector('.page-fab'));
-    const tagOf = () => html.outerHTML.slice(0, html.outerHTML.indexOf('>'));
     // `live()` je Blick: ohne Zustand merkt sich die Kaskade ihr Ergebnis und saehe den Klassenwechsel nicht.
     const look = (query = { ...phone, state: live() }) => [
       ...['position', 'display', 'visibility', 'bottom', 'translate', 'transform'].map((prop) => css.value(nav, prop, query)),
       ...['position', 'display', 'visibility', 'bottom', 'transform'].map((prop) => css.value(fab, prop, query)),
     ];
-    const [root, before] = [tagOf(), look()];
+    const before = look();
     assert.notEqual(before[1], 'none', 'Reichweite: die Leiste steht');
-    for (const top of [40, 400, 900, 300, 0]) {
-      main.scrollTop = top;
-      main.dispatchEvent({ type: 'scroll', bubbles: false });
-      assert.equal(tagOf(), root, `bei ${top}: ein Scroll-Handler mutiert <html>`);
-      assert.deepEqual(look(), before, `bei ${top}: Leiste und FAB stehen, wo sie standen`);
+    // Die Handler der Shell laufen echt: sie fragen `instanceof Element` und nach der Hoehe des Ports.
+    const saved = globalThis.Element;
+    globalThis.Element = /** @type {any} */ (FakeElement);
+    for (const [prop, value] of [['scrollHeight', 4000], ['clientHeight', 800]]) Object.defineProperty(main, prop, { configurable: true, value });
+    Object.assign(nav, { getClientRects: () => [{}] });
+    try {
+      const minimized = [];
+      for (const top of [40, 400, 900, 1300, 300, 0]) {
+        doc.dispatchEvent({ type: 'touchmove', target: main });
+        main.scrollTop = top;
+        doc.dispatchEvent({ type: 'scroll', target: main });
+        // Die Kapsel darf sich beim Lesen minimieren (R19) - Zone und FAB bewegen sich dabei nicht.
+        assert.deepEqual(look(), before, `bei ${top}: Leiste und FAB stehen, wo sie standen`);
+        assert.match(html.className, /^(?:nav-minimized)?$/, `bei ${top}: ein Scroll-Handler mutiert <html>`);
+        assert.equal(html.getAttribute('style') ?? '', '', `bei ${top}: ein Scroll-Handler setzt Stil an <html>`);
+        assert.equal(/** @type {any} */ (html).style.props.size, 0, `bei ${top}: ein Scroll-Handler setzt Stil an <html>`);
+        minimized.push(nav.classList.contains('nav-bottom--minimized'));
+      }
+      assert.deepEqual([minimized.includes(true), minimized.at(-1)], [true, false], 'Reichweite: der Scroll-Handler minimiert beim Lesen und faehrt oben aus');
+    } finally {
+      globalThis.Element = saved;
     }
-    // Die Kapsel darf sich beim Lesen minimieren (R19) - Zone und FAB bewegen sich dabei nicht.
-    nav.classList.add('nav-bottom--minimized');
-    assert.deepEqual(look(), before, 'minimiert');
     assert.doesNotMatch(String(css.value(fab, 'transition', phone)), /\b(?:bottom|all)\b/, 'der FAB animiert `bottom` nicht: fixierte Schichten bleiben beim Scrollen stabil');
   });
 });
@@ -73,7 +86,7 @@ test('mobile bottom navigation keeps five equal slots with inset indicator geome
     assert.equal(slots.length, 5);
     assert.equal(css.value(items, 'display', phone), 'flex');
     for (const slot of slots) {
-      assert.deepEqual([css.value(slot, 'flex-grow', phone), css.value(slot, 'flex-basis', phone), px(css.value(slot, 'min-width', phone))], ['1', css.value(slots[0], 'flex-basis', phone), 0], nameOf(slot));
+      assert.deepEqual([css.value(slot, 'flex-grow', phone), px(css.value(slot, 'flex-basis', phone), { percent: 390 }), px(css.value(slot, 'min-width', phone))], ['1', 0, 0], nameOf(slot));
     }
     const indicator = $('.nav-bottom__indicator');
     // Kapsel hinter dem Icon statt über die ganze Bar-Höhe: bar-hoch schnitt sie
@@ -304,6 +317,24 @@ test('every page scroll port names itself for the restore (R22, D2)', async () =
     for (const list of root.querySelectorAll('#task-list')) assert.equal(list.getAttribute('data-scroll-port'), 'tasks', `${page}/${state}`);
   }
   assert.ok(named.size >= 12, `Reichweite: ${[...named].join(', ')}`);
+  // Zwei Ports des Kalenders zeigt kein Abzug: die Tagesliste unter dem Monat und die Suchtreffer.
+  const { monthListHtml } = await import('../public/pages/calendar/views/month-list.ts');
+  const { onCalendarSearchInput } = await import('../public/pages/calendar/search.ts');
+  const { calState } = await import('../public/pages/calendar/state.ts');
+  const shared = /** @type {any} */ (globalThis);
+  const [saved, api] = [{ ...calState }, shared.__apiStub];
+  await withShell({ page: `<div id="cal-page">${monthListHtml()}<div id="cal-body"></div></div>` }, async ({ $ }) => {
+    shared.__apiStub = { get: async () => ({ data: [{ id: 1, title: 'Termin', start_datetime: '2026-12-01T10:00', end_datetime: '2026-12-01T11:00' }], total: 1 }) };
+    try {
+      calState._container = /** @type {any} */ ($('#cal-page'));
+      onCalendarSearchInput('Termin');
+      await new Promise((resolve) => { setTimeout(resolve, 5); });
+      assert.deepEqual($('#cal-page').querySelectorAll('.page-scrollport').map((el) => el.getAttribute('data-scroll-port')), ['calendar-month-list', 'calendar-search']);
+    } finally {
+      Object.assign(calState, saved);
+      shared.__apiStub = api;
+    }
+  });
 });
 
 test('the router remembers and restores the inner ports on the way back (R22, D2)', async () => {
@@ -470,7 +501,7 @@ test('a touch-action that restricts panning keeps pinch-zoom', async () => {
   const offenders = new Set();
   let panned = 0;
   // Jede Regel jedes Blatts, nicht nur die gezeichneten Zustaende: ein Pan-Verbot steht oft erst waehrend der Geste.
-  for (const own of ['', ...new Set(PAGES.map((p) => p.sheet).concat('calendar.css', 'settings.css', 'detail-view.css', 'list-row.css'))]) {
+  for (const own of readdirSync(new URL('../public/styles/', import.meta.url)).filter((f) => f.endsWith('.css'))) {
     for (const { selector, decls } of appCss(own).rules) {
       for (const { value } of decls.filter((d) => d.prop === 'touch-action')) {
         const tokens = value.toLowerCase().split(/\s+/);
