@@ -697,3 +697,93 @@ test('a suggested time without a date keeps the day of the all-day event (#3829)
     delete /** @type {any} */ (globalThis).__locale;
   }
 });
+
+/* ── The first load follows the household's week start (#3870) ─────────── */
+
+const { stage, frozenDate, installGlobals } = await import('./overview-harness/stage.js');
+const { scopedLucide } = await import('./schedule-harness.js');
+
+/**
+ * The real render() of the page in the week view, on the household's Wednesday.
+ * @param {string | undefined} weekStart
+ * @param {(asked: number) => unknown} [events]  the answer to the n-th request for events
+ */
+async function firstVisit(weekStart, events = () => ({ data: [] })) {
+  const page = await import('../public/pages/calendar/index.ts');
+  const lucide = scopedLucide();
+  /** @type {string[]} */
+  const toasts = [];
+  const s = stage({
+    width: 1280,
+    globals: { Date: frozenDate('2026-12-23T12:00:00'), lucide },
+    yuvomi: { showToast: (/** @type {string} */ text) => { toasts.push(text); } },
+  });
+  /** @type {any} */ (s.window).lucide = lucide;
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {boolean[]} */
+  const inert = [];
+  const undo = installGlobals({
+    __apiStub: {
+      get: async (/** @type {string} */ path) => {
+        if (path.startsWith('/calendar?')) {
+          asked.push(path);
+          inert.push(Boolean(/** @type {any} */ (s.doc.querySelector('#cal-toolbar'))?.inert));
+          return events(asked.length);
+        }
+        if (path === '/preferences') return { data: weekStart ? { week_start: weekStart } : {} };
+        if (path.startsWith('/schedule')) return { data: { entries: [], warnings: [] } };
+        return { data: [] };
+      },
+    },
+  });
+  const before = { ...calendar.state };
+  try {
+    s.window.localStorage.setItem('yuvomi-calendar-view', 'week');
+    s.doc.body.insertAdjacentHTML('beforeend', '<main id="main-content"><div></div></main>');
+    const container = /** @type {any} */ (s.doc.querySelector('#main-content > div'));
+    calendar.state.weekStart = 1;
+    await page.render(container, { user: /** @type {any} */ ({ id: 1, role: 'admin' }) });
+    return {
+      asked, toasts, inert: [...inert, Boolean(/** @type {any} */ (s.doc.querySelector('#cal-toolbar'))?.inert)],
+      loaded: [calendar.state.rangeFrom, calendar.state.rangeTo],
+      days: [...container.querySelectorAll('.week-view__col')].map((/** @type {any} */ el) => el.dataset.date),
+      titles: [...container.querySelectorAll('.week-view__col .week-event')].map((/** @type {any} */ el) => [el.closest('.week-view__col').dataset.date, el.textContent.includes('Brunch')]),
+      errors: container.querySelectorAll('#cal-body .empty-state--error, #cal-body [role="alert"]').length,
+      failed: Boolean(calendar.state.loadError),
+    };
+  } finally {
+    Object.assign(calendar.state, before);
+    undo();
+    s.restore();
+  }
+}
+
+/** An event on the first day of the week that starts on Saturday or Sunday. @param {string} day */
+const brunch = (day) => ({ data: [{ id: 1, title: 'Brunch', start_datetime: `${day}T10:00`, end_datetime: `${day}T11:00`, all_day: 0, assigned_users: [] }] });
+
+for (const [weekStart, from, to] of [['sunday', '2026-12-20', '2026-12-26'], ['saturday', '2026-12-19', '2026-12-25']]) {
+  test(`the first load holds every day of a week that starts on ${weekStart} (#3870)`, async () => {
+    const seen = await firstVisit(weekStart, (n) => (n === 1 ? { data: [] } : brunch(from)));
+    assert.deepEqual([seen.days[0], seen.days.at(-1), seen.days.length], [from, to, 7]);
+    assert.deepEqual(seen.loaded, [from, to], 'what is loaded is what is shown');
+    assert.deepEqual(seen.titles, [[from, true]]);
+    assert.deepEqual([seen.asked.length, seen.failed, seen.errors], [2, false, 0]);
+    assert.deepEqual(seen.inert, [true, true, false], 'the header waits for the second answer too');
+  });
+}
+
+test('a week that starts on Monday asks once, also when the preferences say nothing (#3870)', async () => {
+  for (const weekStart of [undefined, 'monday']) {
+    const seen = await firstVisit(weekStart);
+    assert.deepEqual([seen.asked.length, seen.loaded, seen.days[0]], [1, ['2026-12-21', '2026-12-27'], '2026-12-21']);
+  }
+});
+
+test('one failed request of the first load: the second decides, and an error is said once (#3870)', async () => {
+  const fail = () => { throw new Error('down'); };
+  const second = await firstVisit('sunday', (n) => (n === 1 ? brunch('2026-12-22') : fail()));
+  assert.deepEqual([second.failed, second.errors, second.days, second.toasts], [true, 1, [], []], 'the error card instead of an empty week');
+  const first = await firstVisit('sunday', (n) => (n === 1 ? fail() : brunch('2026-12-20')));
+  assert.deepEqual([first.failed, first.errors, first.titles, first.toasts], [false, 0, [['2026-12-20', true]], []]);
+});
