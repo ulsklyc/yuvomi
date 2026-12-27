@@ -868,3 +868,48 @@ test('the calendar sheet leaves presets alone that it cannot show (#3793)', asyn
   assert.deepEqual(alone.puts, [['/calendar/calendars/2', { name: 'School 2' }]]);
   assert.doesNotMatch(alone.html, /user-ms|localCalendarNewEventsHint/, 'a household of one has nobody to choose');
 });
+
+/** Runs `fn` with `document` and the state of the page put back afterwards. */
+async function withCalendarPage(/** @type {Record<string, unknown>} */ state, /** @type {unknown} */ apiStub, /** @type {(doc: any) => Promise<void>} */ fn) {
+  const { FakeDocument } = await import('./fake-dom.js');
+  const g = /** @type {any} */ (globalThis);
+  const before = { document: g.document, CSS: g.CSS, __apiStub: g.__apiStub, window: g.window };
+  const saved = { ...calendar.localCalendarState };
+  const doc = new FakeDocument();
+  g.document = doc;
+  g.CSS = { escape: (/** @type {string} */ v) => v };
+  g.window ??= {};
+  g.__apiStub = apiStub;
+  Object.assign(calendar.localCalendarState, state);
+  try { await fn(doc); } finally {
+    Object.assign(calendar.localCalendarState, saved);
+    for (const [name, value] of Object.entries(before)) if (value === undefined) delete g[name]; else g[name] = value;
+  }
+}
+
+test('the live refresh brings the list of own calendars too, and a failure keeps the one on screen (#3941)', async () => {
+  const { reloadRangeQuietly } = await import('../public/pages/calendar/data.ts');
+  const event = { id: 1, title: 'Math', start_datetime: '2035-05-02T09:00', local_calendar_id: 2, local_calendar_name: 'Sports' };
+  const old = [{ id: 1, name: 'Yuvomi', is_default: true }, { id: 2, name: 'School' }];
+  const fresh = [{ id: 1, name: 'Yuvomi', is_default: true }, { id: 2, name: 'Sports' }, { id: 3, name: 'Work' }];
+  /** @type {() => any} */
+  let answer = () => ({ data: { data: fresh }, fromCache: false });
+  const getWithSource = async (/** @type {string} */ path) => {
+    if (path === '/calendar/calendars') return answer();
+    return { data: { data: path.startsWith('/calendar?') ? [event] : [] }, fromCache: false };
+  };
+  const reload = () => reloadRangeQuietly('2035-05-01', '2035-05-31', () => false);
+  const names = () => calendar.localCalendarState.localCalendars.map((row) => row.name);
+  await withCalendarPage({ view: 'month', cursor: '2035-05-02', localCalendars: old, events: [] }, { getWithSource, get: async () => ({ data: [] }) }, async () => {
+    answer = () => { throw Object.assign(new Error('500'), { status: 500 }); };
+    await assert.rejects(reload(), 'asked again later');
+    assert.deepEqual(names(), ['Yuvomi', 'School']);
+    answer = () => { throw Object.assign(new Error('403'), { status: 403 }); };
+    assert.equal(await reload(), true, 'without access to the list the events still come');
+    assert.deepEqual(names(), ['Yuvomi', 'School']);
+    answer = () => ({ data: { data: fresh }, fromCache: false });
+    assert.equal(await reload(), true);
+    assert.deepEqual(names(), ['Yuvomi', 'Sports', 'Work']);
+    assert.equal(calendar.eventLocalCalendarDisplayName(/** @type {any} */ (event)), 'Sports');
+  });
+});
