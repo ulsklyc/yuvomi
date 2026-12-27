@@ -5,7 +5,7 @@
 ["paths /api/v1/system/diagnostics","ba871ed7e270d7e045d54b5b41a34906d3f50e25f6041edc149d796d96264798"],
 ["paths /api/v1/version","1029dcf795151ff9b01a262be8a23c36b82f6038189386ebec14ea48a25e6182"],
 ["paths /api/v1/openapi.json","33b292961250ddb0853d8683582083a0576c31dbfd91dfbd7159eec9743d8c92"],
-["paths /api/v1/changelog","7dbb242c619c1790d2a57c4934781c5d0eb976286695ac886844b6df46030d11"],
+["paths /api/v1/changelog","41a5076bd716cd93069e420315d43901025d709b140848addf63f92cd76f1af0"],
 ["paths /openapi.json","81b940c02bb92e7f7db8f8d886591f9406374df7272769d142fe2636b1e2420b"],
 ["paths /docs","9d738ed1bbf8c5ada1491b683a0e788acd8637c9e6407474cbb3c39da18e11e9"],
 ["paths /feed/calendar/{token}.ics","489f9c758b097d1371178ceb18da4ac9afbf7bbd677361d378d0e18480426491"],

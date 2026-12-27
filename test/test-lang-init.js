@@ -79,7 +79,7 @@ test('the preload names the address i18n.js fetches: the version from the block 
 
 test('die Sprachdatei wird vorab angefordert - ausser die Seite schaltet es ab (#2651)', () => {
   assert.deepEqual(preloadsOf({ stored: 'fr' }), { lang: 'fr', hrefs: ['/locales/fr.json'] }, 'die App: Hinweis fuer fr');
-  assert.deepEqual(preloadsOf({ stored: 'de' }).hrefs, [], 'Deutsch meldet index.html selbst an');
+  assert.deepEqual(preloadsOf({ stored: 'de' }).hrefs, ['/locales/de.json'], 'Deutsch wie jede Sprache: index.html meldet keine mehr an');
   // browser-too-old.html und offline.html laden die Sprachdatei nie: ein
   // Hinweis waere eine verlorene Anfrage samt Konsolenwarnung, offline eine
   // scheiternde.
