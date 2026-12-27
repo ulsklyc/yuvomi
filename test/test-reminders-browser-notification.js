@@ -104,6 +104,24 @@ async function overtakenByOrdinaryNavigation({ tapToast, dismissed }) {
 }
 
 /**
+ * A page that sends on inside its own area is reached, its reminder goes (#3863): without
+ * fasting `/health/fasting` lands on `/health`, and the toast would come back with every poll.
+ * @param {{ tapToast: () => void, dismissed: number[], url: string }} app
+ */
+async function sentOnInsideItsArea({ tapToast, dismissed, url }) {
+  const { navigate } = window.yuvomi;
+  const beforePath = globalThis.location.pathname;
+  const dismissedBefore = dismissed.length;
+  window.yuvomi.navigate = async () => { globalThis.location.pathname = `/${url.split(/[/?]/)[1]}/elsewhere`; };
+  globalThis.location.pathname = '/tasks';
+  tapToast();
+  await settle();
+  assert.equal(dismissed.length, dismissedBefore + 1, 'the page was reached');
+  globalThis.location.pathname = beforePath;
+  window.yuvomi.navigate = navigate;
+}
+
+/**
  * A page that asks before it is left (utils/leave-guard.ts) gets its answer from the user only.
  * @param {{ tapPush: (url: unknown) => unknown, navigated: string[] }} app
  */
@@ -332,6 +350,7 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     assert.equal(dismissed.length, 2, 'the overtaken page counts as not seen, its reminder stays');
     await overtakenByOrdinaryNavigation({ tapToast: eventAction.listeners.click, dismissed });
     await onlyTheUserLeavesThePage({ tapPush, navigated });
+    await sentOnInsideItsArea({ tapToast: eventAction.listeners.click, dismissed, url: '/calendar' });
     Object.assign(globalThis, { __closeModal: async () => !keepsForm });
 
     // An origin this client does not know has no page: a tap keeps the reminder.
@@ -343,7 +362,7 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     unknownToast.children[1].listeners.click();
     await settle();
     assert.notEqual(unknownToast.removed, true);
-    assert.equal(dismissed.length, 2);
+    assert.equal(dismissed.length, 3);
     assert.deepEqual(navigated, ['/health/fasting', '/health/fasting', '/tasks']);
     unknownToast.children[2].listeners.click();
     await settle();
