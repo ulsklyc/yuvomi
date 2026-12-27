@@ -118,6 +118,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **An imported monthly rule can always be shortened** (#3921). A rule that names both a weekday with a
+  position and the last day of the month now keeps the weekday only, and a repeat count above 9999
+  is stored as 9999.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.

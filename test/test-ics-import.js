@@ -129,6 +129,28 @@ test('toLocalRRule result is compatible with the rrule() validator regex', async
   }
 });
 
+test('toLocalRRule: every rule it returns passes the rrule() check (#3921)', async () => {
+  const { RRULE_RE } = await import('../server/api/formats.ts');
+  const parts = [
+    ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=MONTHLY', 'FREQ=YEARLY'],
+    ['', 'INTERVAL=2', 'INTERVAL=99', 'INTERVAL=100', 'INTERVAL=0'],
+    ['', 'BYDAY=FR', 'BYDAY=MO,TU', 'BYDAY=-1FR', 'BYDAY=+2MO', 'BYDAY=5MO', 'BYDAY=2MO,3TU', 'BYDAY=FR;BYSETPOS=-1'],
+    ['', 'BYMONTHDAY=-1', 'BYMONTHDAY=13', 'BYMONTHDAY=1,-1'],
+    ['', 'COUNT=3', 'COUNT=10000', 'COUNT=99999999999999999999999', 'UNTIL=20261231', 'UNTIL=20261231T235959Z', 'UNTIL=20261231T235959'],
+  ];
+  const sources = parts.reduce((rules, values) => rules.flatMap((rule) => values.map((v) => (v ? `${rule};${v}` : rule))), ['']);
+  for (const source of sources) {
+    const out = toLocalRRule(source.slice(1));
+    assert.ok(RRULE_RE.test(String(out)), `${source.slice(1)} -> ${out}`);
+  }
+});
+
+test('toLocalRRule: beside a weekday with a position the day of the month goes (#3921)', () => {
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=-1FR');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=2MO;BYMONTHDAY=-1;COUNT=4'), 'FREQ=MONTHLY;BYDAY=2MO;COUNT=4');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=MO;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=MO;BYMONTHDAY=-1');
+});
+
 test('toLocalRRule: keeps BYMONTHDAY=-1, drops every other value (#960)', () => {
   // Ohne das Durchreichen kaeme eine importierte Monatsletzten-Serie als blosses
   // FREQ=MONTHLY an und liefe danach auf dem Tag ihres Startdatums.
