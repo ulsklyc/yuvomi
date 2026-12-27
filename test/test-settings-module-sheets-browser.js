@@ -963,6 +963,47 @@ test('a country without a source for school holidays locks that switch and gives
   assert.deepEqual(await state(), [true, false, true, false, false]);
 });
 
+test('school holidays without a region: the row asks for it, until one is chosen (#3575)', async () => {
+  const asks = async () => (await sheet.see('#holiday-school-region-hint'))?.shown;
+  const settles = (/** @type {boolean} */ shows) => sheet.until(`the row ${shows ? 'asks' : 'is quiet'}`, (want) => Boolean(document.querySelector('#holiday-school-region-hint')?.checkVisibility()) === want, shows);
+  await openCalendar({ holiday_country: 'DE', holiday_show_school: true });
+  await settles(true);
+  await sheet.choose(REGION, 'DE-BY');
+  await settles(false);
+  await sheet.choose(REGION, '');
+  await settles(true);
+
+  // Another country: asked again there, and never where there are no school holidays or no regions.
+  await sheet.choose(COUNTRY, 'US');
+  await hands.quiet();
+  assert.equal(await asks(), false);
+  await sheet.choose(COUNTRY, 'CH');
+  await settles(true);
+
+  // Belgium has no regions, its groups take their place.
+  await sheet.choose(COUNTRY, 'BE');
+  await groupShows(true);
+  await settles(true);
+  await sheet.choose(GROUP, 'BE-FR');
+  await settles(false);
+
+  // The switch decides whether it matters, also when saving it fails.
+  await openCalendar({ holiday_country: 'DE' });
+  await regionsCame(2);
+  await hands.quiet();
+  assert.equal(await asks(), false);
+  hands.savesAs();
+  await sheet.click('#holiday-show-school');
+  await settles(true);
+  await hands.saved();
+  await hands.told('settings.holidaySaved');
+  await hands.usable('#holiday-show-school');
+  hands.refuses();
+  await sheet.click('#holiday-show-school');
+  await hands.failedToast();
+  await settles(true);
+});
+
 test('each layer switches at once with its own value, its colour follows, and a failure puts both back (R15)', async () => {
   for (const [box, group, key, on] of /** @type {Array<[string, string, string, boolean]>} */ ([
     ['#holiday-show-public', '#holiday-public-color-group', 'holiday_show_public', true],
