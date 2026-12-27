@@ -27,6 +27,7 @@ import { writeTabToUrl, tabCaps, TAB_CAPS } from '../tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS } from '../read-only.ts';
 import { categoryLabel, expenseCategories, categoryColors, getMonthName } from '../categories.ts';
 import { viewCurrency, accountName } from '../accounts.ts';
+import { conversionText, previousConversionText } from '/utils/budget-conversion.ts';
 import { setHtml, formatAmount, isForecastMonth, amountByRole, transferSummary } from '../format.ts';
 import { responsibleFilterLabel, toggleResponsibleFilter } from '../responsible.ts';
 import { watchAsideFit } from '../shell/fit.ts';
@@ -129,6 +130,18 @@ export function renderBody() {
        </p>`
     : nothing;
 
+  // Summed over accounts in other currencies: at which rates, and what is missing (#3785).
+  const conversion = conversionText(s.conversion);
+  const conversionNote = conversion
+    ? html`<p class="budget-conversion-note">${conversion}</p>` : nothing;
+  const previousConversion = p ? previousConversionText(p.conversion, prevLabel, s.conversion) : '';
+  const previousConversionNote = previousConversion
+    ? html`<p class="budget-conversion-note">${previousConversion}</p>` : nothing;
+  // The expected payments have a total and a gap of their own; the same sentence stands once.
+  const pendingConversion = s.pending?.count ? conversionText(s.pending.conversion) : '';
+  const pendingConversionNote = pendingConversion && pendingConversion !== conversion
+    ? html`<p class="budget-conversion-note">${pendingConversion}</p>` : nothing;
+
   // „Nur Ausgaben" (#504): Einnahmen- und Saldo-Karte entfallen ganz, die Ausgaben-
   // Karte trägt die Zeile allein. Wer ausschließlich Ausgaben erfasst, sieht so keinen
   // (neutralen) Saldo und keine Dauer-Null bei den Einnahmen. Liste, Diagramm und
@@ -202,7 +215,10 @@ export function renderBody() {
     </div>
     ${transferSummary(s)}
     </div>
+    ${conversionNote}
+    ${previousConversionNote}
     ${pendingNote}
+    ${pendingConversionNote}
 
     <!-- Kategorie-Balken -->
     ${s.byCategory.length ? html`

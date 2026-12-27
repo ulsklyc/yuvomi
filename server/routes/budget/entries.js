@@ -14,6 +14,7 @@ import { normalizeBudgetVisibility, BUDGET_MASKED_CATEGORY } from '../../authori
 import { resolveExportRange } from './ranges.js';
 import { budgetPeriod, budgetPeriodDays, budgetMonthOf, budgetPeriodCalendarMonths } from '../../../public/shared/budget-period.ts';
 import { budgetMonthStart } from '../../services/budget-month-start.js';
+import { householdAmounts, mergeConversions, roundRow } from '../../services/budget-household-amount.ts';
 import { todayKey } from '../../utils/timezone.js';
 import { foldSearchText } from '../../services/search.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
@@ -22,7 +23,7 @@ import { fallbackTitle, refusedSplit, sendSplitFailure, splitNewEntry } from './
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
 import {
   budgetFilter, expectedSubscriptionFilter, budgetCategoryExpr, budgetChartCategorySql, maskEntries, getBudgetMode, mayEdit, bookedOnly,
-  DATE_RE, budgetToday, cents,
+  DATE_RE, budgetToday, budgetCurrency, cents,
   generateRecurringInstances, RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT,
   normalizeIntervalCount, effectiveMonthly, occurrencesPerYear,
   validCategoryKeys, defaultCategory, validateSubcategory, validateAccountRef, transferCurrenciesMatch, isArchivedBudgetAccount, transferAmountFitsCurrency,
@@ -106,13 +107,18 @@ router.get('/summary', validateRequest(), (req, res) => {
   }
   const accountFiltered = Number.isInteger(accountId) && accountId > 0;
 
+  // In the household currency over all accounts (#3785); one account keeps its own.
+  const household = accountFiltered ? null : householdAmounts(db.get());
+  const amount = household ? household.expr() : 'amount';
+  const inPeriod = `date BETWEEN ? AND ?${filter.clause}`;
+
   const totals = db.get().prepare(`
     SELECT
-      SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END) AS income,
-      SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END) AS expenses,
-      SUM(CASE WHEN transfer_entry_id IS NULL THEN amount ELSE 0 END) AS balance,
-      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND amount < 0 THEN -amount ELSE 0 END) AS transfers,
-      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND amount > 0 THEN amount ELSE 0 END) AS transfers_in
+      SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS income,
+      SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END) AS expenses,
+      SUM(CASE WHEN transfer_entry_id IS NULL THEN ${amount} ELSE 0 END) AS balance,
+      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND ${amount} < 0 THEN -${amount} ELSE 0 END) AS transfers,
+      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS transfers_in
     FROM budget_entries
     WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()}
   `).get(from, to, ...filter.params);
@@ -123,24 +129,24 @@ router.get('/summary', validateRequest(), (req, res) => {
   const catExpr = budgetCategoryExpr(req, 'budget_entries', budgetChartCategorySql('budget_entries'));
   const byCategory = db.get().prepare(`
     SELECT ${catExpr.expr} AS category,
-           SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END) AS income,
-           SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END) AS expenses,
-           SUM(amount) AS total
+           SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS income,
+           SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END) AS expenses,
+           SUM(${amount}) AS total
     FROM budget_entries
     WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()} AND transfer_entry_id IS NULL
     -- GROUP BY 1, nicht GROUP BY category: bei gleichnamigem Output-Alias
     -- gewinnt in SQLite die ECHTE Spalte, und dann gruppierte die Auswertung
     -- weiter nach der unmaskierten Kategorie - der Sammel-Bucket bliebe leer.
     GROUP BY 1
-    ORDER BY ABS(SUM(amount)) DESC
+    ORDER BY ABS(SUM(${amount})) DESC
   `).all(...catExpr.params, from, to, ...filter.params);
 
   const transferCategories = db.get().prepare(`
-    SELECT ${catExpr.expr} AS category, SUM(-amount) AS transfers
+    SELECT ${catExpr.expr} AS category, SUM(-${amount}) AS transfers
     FROM budget_entries
     WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()}
-      AND transfer_entry_id IS NOT NULL AND amount < 0
-    GROUP BY 1 ORDER BY SUM(-amount) DESC
+      AND transfer_entry_id IS NOT NULL AND ${amount} < 0
+    GROUP BY 1 ORDER BY SUM(-${amount}) DESC
   `).all(...catExpr.params, from, to, ...filter.params);
   byCategory.push(...transferCategories.map((row) => ({ ...row, income: 0, expenses: 0, total: 0 })));
 
@@ -149,8 +155,8 @@ router.get('/summary', validateRequest(), (req, res) => {
   // Bestaetigung liesse sich nur noch in der Liste finden.
   const pending = db.get().prepare(`
     SELECT COUNT(*) AS count,
-           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END), 0) AS income,
-           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END), 0) AS expenses
+           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END), 0) AS income,
+           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END), 0) AS expenses
     FROM budget_entries
     WHERE date BETWEEN ? AND ?${filter.clause} AND is_pending = 1 AND transfer_entry_id IS NULL
   `).get(from, to, ...filter.params);
@@ -164,18 +170,27 @@ router.get('/summary', validateRequest(), (req, res) => {
   // Folgezahlungen auf sein Konto, und die Liste zeigt sie aus demselben Grund.
   const expected = expectedSubscriptionTotals(db.get(), {
     from, to, filter: expectedSubscriptionFilter(req), accountId: accountFiltered ? accountId : null,
-  });
+  }, household);
+
+  const conversion = household?.conversion(`${inPeriod}${bookedOnly()}`, [from, to, ...filter.params]);
+  const pendingConversion = mergeConversions(
+    household?.conversion(`${inPeriod} AND is_pending = 1 AND transfer_entry_id IS NULL`, [from, to, ...filter.params]) ?? null,
+    expected.conversion ?? null,
+  );
+  // A sum of stored amounts stays as it was; a converted one is rounded to cents.
+  const figure = (/** @type {number | null | undefined} */ value) => (conversion ? cents(value || 0) : value || 0);
 
   res.json({
     data: {
       month,
       // The days summed (#2063): the page shows these, not its own reckoning.
       period: budgetPeriodDays(month, startDay),
-      income:     totals.income   || 0,
-      expenses:   totals.expenses || 0,
-      balance:    totals.balance  || 0,
-      byCategory,
-      transfers: totals.transfers || 0,
+      income:     figure(totals.income),
+      expenses:   figure(totals.expenses),
+      balance:    figure(totals.balance),
+      byCategory: conversion ? byCategory.map((/** @type {any} */ row) => roundRow(row, ['income', 'expenses', 'total', 'transfers'])) : byCategory,
+      transfers: figure(totals.transfers),
+      ...(conversion ? { conversion } : {}),
       // EINGEHENDE UMBUCHUNGEN NUR IM KONTOFILTER (#2207). Gefiltert auf das
       // Zielkonto stand eine Umbuchung in Liste und Kontostand, aber in
       // keiner Karte. Ohne Filter heben sich beide Haelften auf, die Zahl
@@ -190,6 +205,7 @@ router.get('/summary', validateRequest(), (req, res) => {
         // enthaelt dann KEINE Abo-Zahlung und ist als unvollstaendig
         // gekennzeichnet, statt eine Teilsumme zu sein.
         ...(expected.omitted ? { expected_omitted: true } : {}),
+        ...(pendingConversion ? { conversion: pendingConversion } : {}),
       },
     },
   });
@@ -238,12 +254,14 @@ router.get('/export', validateRequest(), (req, res) => {
     entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
 
-  const header = 'Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by\n';
+  const header = 'Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by,Currency\n';
   const csvSafe = (val) => {
     let s = String(val || '').replace(/"/g, '""');
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return `"${s}"`;
   };
+  const currency = budgetCurrency();
+  const accountCurrencies = new Map(db.get().prepare('SELECT id, currency FROM budget_accounts').all().map((/** @type {any} */ a) => [a.id, a.currency]));
   const rows   = entries.map((e) =>
     [
       e.date,
@@ -260,6 +278,8 @@ router.get('/export', validateRequest(), (req, res) => {
       // eine erfolgte aussehen (#637). Sie bleibt drin, aber gekennzeichnet.
       e.is_pending ? 'Expected' : 'Booked',
       csvSafe(e.creator_name),
+      // Last, so a reader that counts columns finds the others where they were (#3785).
+      accountCurrencies.get(e.account_id) || currency,
     ].join(',')
   ).join('\n');
 
