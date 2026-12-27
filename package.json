@@ -334,7 +334,7 @@
     "test:kitchen-readonly-ui": "node --loader ./test/test-browser-loader.mjs --test test/test-kitchen-readonly-ui.js",
     "test:meals-recipe-entry": "node --loader ./test/test-browser-loader.mjs --test test/test-meals-recipe-entry.js",
     "test:meals-page": "node --loader ./test/test-browser-loader.mjs --test test/test-meals-page.js",
-    "test:shopping-page": "node --loader ./test/test-browser-loader.mjs --test test/test-shopping-page.js",
+    "test:shopping-page": "node --loader ./test/test-browser-loader.mjs --test test/test-shopping-page.js test/test-quick-add-parser.js",
     "test:recipe-transfer-gate": "node --test test/test-recipe-transfer-gate.js",
     "test:kitchen-tabs": "node --loader ./test/test-browser-loader.mjs test/test-kitchen-tabs.js",
     "test:health-nav": "node --loader ./test/test-browser-loader.mjs test/test-health-nav.js",
