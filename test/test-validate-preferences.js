@@ -29,7 +29,7 @@
  *              answers a member first whatever is sent;
  *            - ONE SOURCE: the path patterns of the holiday routes are the
  *              ones the routes held by hand (COUNTRY_ISO_RE, SUBDIVISION_RE);
- *            - THE DOCUMENT: 12 operations, each with input answering the 400;
+ *            - THE DOCUMENT: 15 operations, each with input answering the 400;
  *            - ONLY GUARD (step b): the push shapes the handlers no longer
  *              check are pinned as values (endpoint maxLength 2048, keys,
  *              active, the test push texts).
@@ -371,14 +371,14 @@ test('push: an empty endpoint is refused by the schema at subscribe, unsubscribe
 
 // ── The document ────────────────────────────────────────────────────────────
 
-test('the document: 13 operations, each one with input answers the 400', () => {
+test('the document: 15 operations, each one with input answers the 400', () => {
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const operations = Object.entries(spec.paths)
     .filter(([path]) => path.startsWith('/api/v1/preferences') || path.startsWith('/api/v1/push'))
     .flatMap(([path, item]) => Object.entries(/** @type {Record<string, any>} */ (item))
       .filter(([method]) => ['get', 'put', 'post', 'patch', 'delete'].includes(method))
       .map(([method, operation]) => ({ path, method, operation })));
-  assert.equal(operations.length, 13);
+  assert.equal(operations.length, 15);
   for (const { path, method, operation } of operations) {
     const input = operation.requestBody
       || (operation.parameters ?? []).some((/** @type {any} */ p) => p.in === 'path' || p.in === 'query');
