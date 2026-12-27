@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
 import { MOBILE_MEDIA_QUERY, MONTH_NAMES, VIEW_LABELS } from './constants.ts';
-import { addDays, dayHeadingText, getAgendaRange, getRangeForView, isMonthSplit, mobileWeekDays, syncPeriodArrows, visibleDayRange } from './dates.ts';
+import { addDays, dayHeadingText, getAgendaRange, getRangeForView, isMonthSplit, mobileWeekDays, startOfWeekOf, syncPeriodArrows, visibleDayRange } from './dates.ts';
 import { reloadForView } from './data.ts';
 
 /**
@@ -85,13 +85,9 @@ export function periodLabelFallbacks() {
     ? getAgendaRange(state.cursor!)
     : state.view === 'week' && window.matchMedia(MOBILE_MEDIA_QUERY).matches
       ? { from: mobileWeekDays(state.cursor!)[0], to: mobileWeekDays(state.cursor!)[2] }
-      : null;
-  if (state.view === 'blocks') {
-    const { from, to } = getRangeForView('blocks', state.cursor!);
-    return from.slice(0, 4) === year && to.slice(0, 4) === year
-      ? [t('calendar.dayRangeLabel', { from: formatDayMonth(from), to: formatDayMonth(to) })]
-      : [];
-  }
+      : state.view === 'blocks' || state.view === 'people'
+        ? getRangeForView(state.view, state.cursor!)
+        : null;
   if (!span || span.from.slice(0, 4) !== year || span.to.slice(0, 4) !== year) return [];
   return [t('calendar.dayRangeLabel', { from: formatDayMonth(span.from), to: formatDayMonth(span.to) })];
 }
@@ -176,11 +172,11 @@ function syncPeriodTitleWidth(lbl: HTMLElement): void {
 }
 
 /**
- * The day blocks name their seven days: an ISO week number would not fit a week
- * that starts on Sunday or Saturday. Across the year end both years show.
+ * Blocks and People name their seven days: an ISO week number would not fit a
+ * week that starts on Sunday or Saturday. Across the year end both years show.
  */
-function blocksTitle(): string {
-  const { from, to } = getRangeForView('blocks', state.cursor!);
+function sevenDaysTitle(): string {
+  const { from, to } = getRangeForView(state.view, state.cursor!);
   return t('calendar.dayRangeLabel', {
     from: from.slice(0, 4) === to.slice(0, 4) ? formatDayMonth(from) : dateText(from, { year: true }),
     to: dateText(to, { year: true }),
@@ -203,14 +199,14 @@ export function updateLabel(): void {
     // ist (Audit A1-19). Das Label nennt stattdessen den sichtbaren Bereich.
     setPeriodTitle(lbl, window.matchMedia(MOBILE_MEDIA_QUERY).matches
       ? t('calendar.dayRangeLabel', { from: formatDayMonth(mobileWeekDays(state.cursor!)[0]), to: dateText(mobileWeekDays(state.cursor!)[2], { year: true }) })
-      : t('calendar.weekNumberLabel', { week: getWeekNumber(state.cursor!), month: mon, year }));
+      : t('calendar.weekNumberLabel', { week: getRowWeekNumber(state.cursor!), month: mon, year }));
   }
   // Mobil der kurze Wochentag: „Donnerstag, 24.09.2026" brauchte 186px und
   // lief damit ueber die feste Breite des Labels hinaus - der Weiter-Pfeil
   // stand in der Tagesansicht 30px weiter rechts als in den drei anderen
   // (Critique 2026-09-24). „Do, 24.09.2026" traegt dieselbe Auskunft.
   if (state.view === 'day')    lbl.textContent = dayHeadingText(state.cursor!, { long: !window.matchMedia(MOBILE_MEDIA_QUERY).matches, year: true });
-  if (state.view === 'blocks') lbl.textContent = blocksTitle();
+  if (state.view === 'blocks' || state.view === 'people') lbl.textContent = sevenDaysTitle();
   // DIE AGENDA NENNT IHRE SPANNE, nicht nur ihren Anfang. „Ab 24.09.2026"
   // sagte nicht, wie weit die Liste reicht, und „Weiter" sprang dann still
   // auf „Ab 24.10.2026" (Critique 2026-09-24). Die Spanne ist die, die
@@ -325,6 +321,17 @@ function getWeekNumber(dateStr: string): number {
   const firstDayNr = (firstThursday.getUTCDay() + 6) % 7;
   firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDayNr + 3);
   return 1 + Math.round((target - firstThursday) / (7 * 86400000));
+}
+
+/**
+ * Die Kalenderwoche der WOCHE, in der `dateStr` nach dem Wochenstart des
+ * Haushalts liegt - eine Regel fuer den Titel der Wochenansicht und die Zeilen
+ * des Monats (#2878). Beginnt die Woche sonntags oder samstags, reicht sie in
+ * zwei ISO-Wochen; es zaehlt die ihres Donnerstags, also die der Mehrzahl ihrer
+ * Tage. Mit Montag als Wochenstart ist es schlicht die ISO-Woche des Tags.
+ */
+export function getRowWeekNumber(dateStr: string, weekStart = state.weekStart): number {
+  return getWeekNumber(addDays(startOfWeekOf(dateStr, weekStart), (4 - weekStart + 7) % 7));
 }
 
 /**

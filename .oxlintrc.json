@@ -501,6 +501,17 @@
             "selector": "FunctionDeclaration[id.name='createCalDAVClient']:not(:has(CallExpression[callee.name='withCalendarObjectUrlFilter']))",
             "message": "CALDAV-WRAP: createCalDAVClient() hands its client through withCalendarObjectUrlFilter(); without it tsdav keeps only `.ics` object URLs."
           }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
         ]
       }
     },
@@ -869,9 +880,7 @@
     },
     {
       "files": [
-        "server/services/caldav-sync.js",
-        "server/services/caldav-sync/**",
-        "server/services/apple-calendar.js"
+        "server/services/caldav-sync.js"
       ],
       "rules": {
         "yv/cal-name-trim": [
@@ -892,9 +901,66 @@
     },
     {
       "files": [
+        "server/services/caldav-sync/**",
+        "server/services/apple-calendar.js"
+      ],
+      "rules": {
+        "yv/cal-name-trim": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])",
+            "message": "CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks."
+          }
+        ],
+        "yv/cal-color-own": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||'][left.property.name='color']:matches([right.name=/([Cc]olor|COLOR)$/], [right.property.name=/([Cc]olor|COLOR)$/]):not([right.name='fallbackColor'])",
+            "message": "CAL-COLOR-OWN: the inherited calendar colour does not go into calendar_events.color (#891); leave it null and let cal_color carry it."
+          }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/services/caldav-reminders-sync.js",
-        "server/services/caldav-outbound.js",
         "server/services/cardav-sync.js"
+      ],
+      "rules": {
+        "yv/cal-name-trim": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])",
+            "message": "CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks."
+          }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/caldav-outbound.js"
       ],
       "rules": {
         "yv/cal-name-trim": [
@@ -1092,6 +1158,25 @@
           {
             "selector": "Program:not(:has(CallExpression:matches([callee.name=/^(isBlockedAddress|createGuardedLookup)$/], [callee.property.name=/^(isBlockedAddress|createGuardedLookup)$/])))",
             "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/dms/**",
+        "server/services/caldav-todo-outbound/**"
+      ],
+      "rules": {
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
           }
         ]
       }

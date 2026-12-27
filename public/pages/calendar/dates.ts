@@ -35,12 +35,18 @@ export function defaultCalendarViewFromState({ savedView = null, isMobile = fals
   return normalizeCalendarView(savedView, isMobile ? 'agenda' : 'month');
 }
 
+/** The views the switcher offers: People needs more width than a phone has (#1062). */
+export function offeredViews(): CalendarView[] {
+  return isMonthSplit() ? VIEWS.filter((view) => view !== 'people') : VIEWS;
+}
+
 export function defaultCalendarView() {
   try {
     const saved = localStorage.getItem(CALENDAR_VIEW_STORAGE_KEY)
       ?? localStorage.getItem(LEGACY_CALENDAR_VIEW_STORAGE_KEY);
     const isMobile = window.matchMedia?.('(max-width: 767px)').matches ?? false;
-    return defaultCalendarViewFromState({ savedView: saved, isMobile });
+    // Phones are not offered the People view (#1062): they open the agenda, the stored choice stays.
+    return defaultCalendarViewFromState({ savedView: saved === 'people' && isMonthSplit() ? 'agenda' : saved, isMobile });
   } catch {
     return defaultCalendarViewFromState();
   }
@@ -61,6 +67,8 @@ export function getRangeForView(view: CalendarView, cursor: string): { from: str
   }
   // The day blocks show the whole week at every width (#1757).
   if (view === 'blocks') return getWeekRange(cursor);
+  // People always shows the whole week (#1062).
+  if (view === 'people') return getWeekRange(cursor);
   // Der Tag laedt die Folgetage mit: am Desktop stehen sie als Seitenspalte
   // neben dem Stundenraster (renderDayRail).
   if (view === 'day') return { from: cursor, to: addDays(cursor, DAY_RAIL_DAYS) };
@@ -401,6 +409,7 @@ export function periodStepOf(view: CalendarView, { mobile = false, monthCollapse
   if (view === 'month')  return monthCollapsed && mobile ? { unit: 'week', days: 7 } : { unit: 'month', days: 0 };
   if (view === 'week')   return mobile ? { unit: 'days', days: 3 } : { unit: 'week', days: 7 };
   if (view === 'blocks') return { unit: 'week', days: 7 };
+  if (view === 'people') return { unit: 'week', days: 7 };
   if (view === 'agenda') return { unit: 'days', days: 30 };
   return { unit: 'day', days: 1 };
 }
@@ -497,7 +506,7 @@ export function visibleDayRange(view: CalendarView, cursor: string, weekStart = 
     const days = mobileWeekDays(cursor);
     return { from: days[0], to: days[days.length - 1] };
   }
-  if (view === 'week' || view === 'blocks') {
+  if (view === 'week' || view === 'blocks' || view === 'people') {
     const from = startOfLocalWeekKey(cursor, weekStart);
     return { from, to: addLocalDays(from, 6) };
   }

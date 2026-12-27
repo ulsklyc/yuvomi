@@ -17,6 +17,7 @@ import { renderMonthView } from './month.ts';
 import { renderWeekView } from './week.ts';
 import { renderBlocksView } from './blocks.ts';
 import { renderDayView } from './day.ts';
+import { renderPeopleView } from './people.ts';
 import { scheduleNeighborPrefetch } from './period-swipe.ts';
 import { renderSidebar } from '../sidebar.ts';
 
@@ -131,6 +132,7 @@ export function renderView() {
     if (state.view === 'month')  renderMonthView(body);
     if (state.view === 'week')   renderWeekView(body);
     if (state.view === 'blocks') renderBlocksView(body);
+    if (state.view === 'people') renderPeopleView(body);
     if (state.view === 'day')    renderDayView(body);
     if (state.view === 'agenda') renderAgendaView(body);
   } finally {

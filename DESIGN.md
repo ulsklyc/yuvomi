@@ -1262,7 +1262,11 @@ das Verhaeltnis haelt.
   nach Hoehe verteilen (Notizen; Einkauf ab 60rem): Platzhalterhoehen liessen Gruppen beim
   Scrollen die Spalte wechseln. Guard `test:frontend-audit`. Seit R22 (D22) auch IN der Gruppe:
   Aufgaben und Einkauf schieben Zeilen ab `:nth-child(n+20)` auf (Content-Box 85/80px bzw.
-  48px; der Einkauf in jeder Breite, weil der Platzhalter die echte Zeile ist). Neu gemessen in
+  48px; der Einkauf in jeder Breite, weil der Platzhalter die echte Zeile ist). Die
+  Dokumentzeilen ebenso ab `:nth-child(n+20)` (Content-Box 48px), aber nur ab 30rem Traegerbreite:
+  darunter brechen Titel auf zwei Zeilen. Wer in solchen Zeilen nach der Sichtbarkeit fragt
+  (`getClientRects()`), legt ihr Layout nach - `repairRovingStops` fragt deshalb einmal je Satz von
+  Eintraegen. Neu gemessen in
   S9 nach dem 12px-Einzug und der Metazeile unter dem Avatar: 84,6 / 80 / 100,6 (Detailspalte),
   unveraendert. **Seit R22-F (F2.2) auch der Einkauf ab 60rem je Kategorie**, aber erst nach dem
   ersten gezeichneten Bild (`.items-lanes.is-sized`): bis dahin legt jede Kategorie einmal ganz
@@ -1637,7 +1641,7 @@ das Verhaeltnis haelt.
   Seitenwechsel. Reduzierte Bewegung: nur Blende (`--duration-sm`). Ohne
   `:active-view-transition-type()` faellt es auf `swapContent` zurueck. Nutzer: Einstellungen
   (Uebersicht <-> Blatt) und der Kalender-Ansichtswechsel (Richtung nach der Leiste Monat ->
-  Woche -> Tag -> Agenda; vorher eine richtungslose Blende). **Seit R21 wie der Seitenwechsel
+  Woche -> Personen -> Tag -> Agenda; vorher eine richtungslose Blende). **Seit R21 wie der Seitenwechsel
   (D1):** gibt `update` ein Promise zurueck, wartet das neue Bild darauf (hoechstens 150 ms);
   die Gruppe schneidet nur waagerecht (`overflow: clip visible`), und ein Kopf ohne gleitende
   Kapsel blendet per `fade` als `page-toolbar` an Ort und Stelle. Der Einstellungs-Drill zeigte
@@ -2658,15 +2662,10 @@ Sonde 6 hatte, als sie nach `.metric-grid` fragte und die Reihe nicht sah.
 eine Box-Messung meldet ihn als Verstoss, obwohl der Zeiger 44px findet. Das ist zugleich das Rezept fuer „kompakt
 aussehen, voll treffen".
 
-**Wo gedehnt wird, gehoert die sichtbare Flaeche immer dem eigenen Ziel** (2026-09-24). Die
-Aufgabe in Agenda und Tagesliste (`.agenda-tasks .cal-task-chip`) bleibt die 24px-Bar und dehnt
-ihre Flaeche per `::before` senkrecht auf `--target-base`; die Polsterung der Liste ist genau
-diese Dehnung (`--task-hit-grow`), sonst griffe die Flaeche in den Termin darueber. Zwischen zwei
-Aufgaben duerfen sich die Dehnungen ueberlappen (8px Zeilenabstand statt 20-24px, sonst stand
-die Liste im 48px-Takt luftiger als die Terminzeilen) - aber UNTER den Chips: `z-index: -1` im
-eigenen Stapelkontext (`isolation: isolate`), damit ein Tipp auf eine sichtbare Bar nie die
-Nachbarin trifft. Eine Ueberlappung auf der sichtbaren Flaeche ist ein Treffer fuer das
-falsche Ziel, eine in der Luft dazwischen nicht. Traegt das Ziel selbst
+**Wo gedehnt wird, gehoert die sichtbare Flaeche immer dem eigenen Ziel** (2026-09-24). Eine
+Ueberlappung zweier Dehnungen auf der sichtbaren Flaeche ist ein Treffer fuer das falsche
+Ziel, eine in der Luft dazwischen nicht (`z-index: -1` im eigenen Stapelkontext). (Die Aufgabe
+in Agenda und Tagesliste, fuer die das galt, ist seit #1466 eine Zeile in voller Hoehe.) Traegt das Ziel selbst
 `overflow: hidden`, schneidet es sein Pseudo ab: dann `overflow: visible` und die Ellipse ans
 Kind. Im Ganztags-Stapel der Woche bleibt die Aufgabe ein Reihen-Bauteil (24px, Spacing-
 Ausnahme) - dort kann keiner wachsen, ohne den Nachbarn zu verdecken.
@@ -5312,6 +5311,10 @@ Liste weisse Zeile mit 8px-Farbpunkt. Die Monatsbalken sind die Referenz, alle a
   traegt dieselbe Kante, am TEXT (`.agenda-event__body`), so hoch wie Titel und Metazeile.
   Das Craft-Verbot „farbige Seitenkante an Listenzeilen" ist hier bewusst gebrochen: die Kante
   ist die Kalenderfarbe selbst, dieselbe wie am Block, keine Dekoration.
+- **Die Aufgabe ist eine Zeile derselben Liste** (#1466): derselbe Traeger, Titel und Metazeile
+  wie beim Termin, an der Stelle der Kante der offene Ring (`.check-ring--static`, ein Zeichen,
+  kein Haekchen - der Tipp oeffnet die Aufgabe). Nach Uhrzeit einsortiert, ohne Uhrzeit zuletzt.
+  Monat, Woche und Tagesraster behalten den Chip.
 - **Die Icon-Regel.** Ein Terminicon erscheint nur, wenn jemand eines gewaehlt hat
   (`hasEventIcon()`: 'calendar' ist Spalten-Default und Rueckfall, ein Kalenderglyph im
   Kalender sagt nichts); die Serienmarke bei jeder Serie. Beides in JEDER Ansicht gleich, ueber
@@ -5456,6 +5459,9 @@ erreicht.** Vorher trugen die Bloecke in Woche und Tag nur `cursor: pointer`, un
   `aria-pressed` - das ist die Semantik eines Umschalters), am Desktop den Tag oeffnen, und der
   Fokus geht mit auf dessen ersten Eintrag. Der Name der Zelle sagt, was dort steht:
   „Donnerstag, 24.09.2026, Heute, 3 Einträge: Zahnarzt, Fußball, Training".
+- **Die Kalenderwoche ist Zeilenkopf, kein Ziel.** Ab 640px beginnt jede Zeile mit ihrer
+  ISO-Woche (`.month-weeknum`, `role=rowheader`, #2878) - ohne Tab-Stopp und ohne Klick. Am
+  Telefon fehlt die Spalte: die Tage behalten ihre Breite.
 - **Termine in der Zelle sind keine eigenen Tab-Stopps.** Das APG-Grid kennt Widgets in Zellen
   nur ueber einen zweiten Modus (Enter hinein, Escape heraus), den niemand findet; ausserdem
   zeigt die Zelle nur, was hineinpasst („+N"). Der Weg fuehrt ueber die Zelle in den Tag, wo
@@ -5474,7 +5480,7 @@ erreicht.** Vorher trugen die Bloecke in Woche und Tag nur `cursor: pointer`, un
   nichts - meldet „Freitag, 25.09.2026, 2 Einträge" nur bei einer Auswahl, nie bei einem
   Neuaufbau.
 - **Kuerzel nach Google Kalender, nur auf /calendar:** `t` heute, `k`/`j` zurueck/vor (dazu die
-  Pfeile, wenn kein Bedienelement den Fokus hat; RTL gespiegelt), `m`/`w`/`d`/`a` die Ansicht.
+  Pfeile, wenn kein Bedienelement den Fokus hat; RTL gespiegelt), `m`/`w`/`p`/`d`/`a` die Ansicht (`p` = Personen, nicht am Telefon).
   Sie stehen in `SHORTCUTS` der Shell mit `route` - EIN Dispatcher, damit „g d" nie zugleich
   „d" ist -, die Hilfe (`?`) zeigt sie nur dort, und die Knoepfe tragen `aria-keyshortcuts`.
   Die Tablist heisst „Ansicht", nicht wie die H1.

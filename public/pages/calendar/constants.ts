@@ -13,7 +13,7 @@ import type { CalendarEvent, CalendarView } from './state.ts';
 // Konstanten
 // --------------------------------------------------------
 
-export const VIEWS: CalendarView[] = ['month', 'week', 'blocks', 'day', 'agenda'];
+export const VIEWS: CalendarView[] = ['month', 'week', 'blocks', 'people', 'day', 'agenda'];
 
 /** So viele Folgetage zeigt die Seitenspalte der Tagesansicht (und laedt sie mit). */
 export const DAY_RAIL_DAYS = 7;
@@ -22,6 +22,7 @@ export const VIEW_LABELS = () => ({
   month: t('calendar.viewMonth'),
   week:  t('calendar.viewWeek'),
   blocks: t('calendar.viewBlocks'),
+  people: t('calendar.viewPeople'),
   day:   t('calendar.viewDay'),
   agenda: t('calendar.viewAgenda'),
 });

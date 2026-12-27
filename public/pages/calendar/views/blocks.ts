@@ -96,7 +96,7 @@ function blockHtml(date: string): string {
 /**
  * Show as many entries of a block as fit whole, and say how many are left.
  *
- * Self-contained on purpose: test:calendar-week-blocks-browser runs exactly this
+ * Self-contained on purpose: test:calendar-people-browser runs exactly this
  * function against the real style sheets.
  */
 export function fitDayBlock(block: Element, moreLabel: (count: number) => { text: string; label: string }): void {

@@ -285,16 +285,22 @@ export function buildRouter({
     return cachedLocal || null;
   }
 
-  router.get('/', validateRequest(), async (_req, res) => {
+  router.get('/', validateRequest(), async (req, res) => {
+    // `?releases=0`: the same answer without the release notes, for the update
+    // check at the start of the app, which reads only the versions.
+    const send = (/** @type {{ data: object | null, stale?: boolean }} */ body) => res.json(req.query.releases === '0'
+      ? { ...body, data: { ...body.data, releases: undefined } }
+      : body);
+
     const age = now() - cachedAt;
     if (cachedPayload && age >= 0 && age < CACHE_TTL_MS) {
-      return res.json({ data: cachedPayload });
+      return send({ data: cachedPayload });
     }
 
     const sinceFailure = now() - failedAt;
     if (failedAt && sinceFailure >= 0 && sinceFailure < FAILURE_BACKOFF_MS) {
       const recent = cachedPayload ? { data: cachedPayload, stale: true } : { data: localPayload() };
-      if (recent.data) return res.json(recent);
+      if (recent.data) return send(recent);
     }
 
     try {
@@ -311,16 +317,16 @@ export function buildRouter({
       cachedPayload = buildChangelogPayload(releases, appVersion);
       cachedAt = now();
       failedAt = 0;
-      return res.json({ data: cachedPayload });
+      return send({ data: cachedPayload });
     } catch (err) {
       log.warn('Unable to load GitHub releases:', err.message);
       failedAt = now();
-      if (cachedPayload) return res.json({ data: cachedPayload, stale: true });
+      if (cachedPayload) return send({ data: cachedPayload, stale: true });
 
       // Kein 502 mehr, solange die mitgelieferte Datei da ist: der Verlauf bis
       // zur laufenden Version ist im Image und braucht GitHub nicht (#838).
       const local = localPayload();
-      if (local) return res.json({ data: local });
+      if (local) return send({ data: local });
 
       return res.status(502).json({ error: 'Release notes could not be loaded.', code: 502 });
     }

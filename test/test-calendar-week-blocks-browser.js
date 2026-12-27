@@ -3,7 +3,7 @@
  * Purpose: all seven days stand on one screen on a phone and on a wide screen,
  *          titles keep room to be read, and a full day shows the entries that
  *          fit whole and counts the rest behind "+N".
- * Run: npm run test:calendar-week-blocks-browser
+ * Run: npm run test:calendar-people-browser
  *
  * Why in a browser: only layout knows what fits. The probe needs no server: a
  * static page with the real stylesheets, the markup renderBlocksView() writes

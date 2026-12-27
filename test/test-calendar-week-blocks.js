@@ -1,9 +1,9 @@
 /**
  * Module: the week as day blocks (#1757)
- * Purpose: what the fifth calendar view shows and which period it stands for:
+ * Purpose: what the calendar's Blocks view shows and which period it stands for:
  *          the seven days in the household's order, every kind of entry on its
  *          day, the calendar's filters, and the create entry of a block.
- * Run: npm run test:calendar-week-blocks
+ * Run: npm run test:calendar-people
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -202,5 +202,5 @@ test('the period title names the seven days, with both years across the year end
 
 test('the view is the third entry of the view switcher and has a key', () => {
   const items = [...cal.viewMenuHtml('blocks').matchAll(/data-cal-view="(\w+)"\s+aria-keyshortcuts="(\w)"/g)].map((m) => `${m[1]}:${m[2]}`);
-  assert.deepEqual(items, ['month:m', 'week:w', 'blocks:b', 'day:d', 'agenda:a']);
+  assert.deepEqual(items, ['month:m', 'week:w', 'blocks:b', 'people:p', 'day:d', 'agenda:a']);
 });

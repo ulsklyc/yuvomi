@@ -6,7 +6,7 @@ import { SAVINGS_CHART_CATEGORY } from '/shared/budget-chart-category.ts';
 import { t, getLocale } from '/i18n.js';
 import { html } from 'lit-html';
 import type { Markup } from '/utils/lit-draw.ts';
-import { budgetCategoryLabel } from '/utils/category-labels.ts';
+import { budgetCategoryLabel, budgetSubcategoryLabel } from '/utils/category-labels.ts';
 import { categoryColorIndex } from '/utils/budget-category-colors.ts';
 import { state } from './state.ts';
 
@@ -15,50 +15,6 @@ interface CategoryItem {
   name?: string;
   [key: string]: any;
 }
-
-const SUBCATEGORY_I18N = (): Record<string, string> => ({
-  saving:                   t('budget.catSaving'),
-  rent_mortgage:            t('budget.subcatRentMortgage'),
-  condominium:              t('budget.subcatCondominium'),
-  utilities:                t('budget.subcatUtilities'),
-  internet_tv_phone:        t('budget.subcatInternetTvPhone'),
-  renovation_maintenance:   t('budget.subcatRenovationMaintenance'),
-  cleaning:                 t('budget.subcatCleaning'),
-  groceries:                t('budget.subcatGroceries'),
-  restaurants_bars:         t('budget.subcatRestaurantsBars'),
-  snacks_fast_food:         t('budget.subcatSnacksFastFood'),
-  bakery:                   t('budget.subcatBakery'),
-  fuel:                     t('budget.subcatFuel'),
-  parking_tolls:            t('budget.subcatParkingTolls'),
-  public_transport:         t('budget.subcatPublicTransport'),
-  apps_taxi:                t('budget.subcatAppsTaxi'),
-  maintenance_insurance:    t('budget.subcatMaintenanceInsurance'),
-  pharmacy:                 t('budget.subcatPharmacy'),
-  health_insurance:         t('budget.subcatHealthInsurance'),
-  gym_sports:               t('budget.subcatGymSports'),
-  beauty_cosmetics:         t('budget.subcatBeautyCosmetics'),
-  travel:                   t('budget.subcatTravel'),
-  streaming:                t('budget.subcatStreaming'),
-  events:                   t('budget.subcatEvents'),
-  hobbies:                  t('budget.subcatHobbies'),
-  clothes_shoes:            t('budget.subcatClothesShoes'),
-  electronics:              t('budget.subcatElectronics'),
-  gifts:                    t('budget.subcatGifts'),
-  courses_college:          t('budget.subcatCoursesCollege'),
-  school_supplies:          t('budget.subcatSchoolSupplies'),
-  languages:                t('budget.subcatLanguages'),
-  loans_interest:           t('budget.subcatLoansInterest'),
-  bank_fees:                t('budget.subcatBankFees'),
-  insurance_other:          t('budget.subcatInsuranceOther'),
-  investments:              t('budget.subcatInvestments'),
-  taxes:                    t('budget.subcatTaxes'),
-  subscription_entertainment: t('budget.subcatSubscriptionEntertainment'),
-  subscription_productivity:  t('budget.subcatSubscriptionProductivity'),
-  subscription_utilities:     t('budget.subcatSubscriptionUtilities'),
-  subscription_health:        t('budget.subcatSubscriptionHealth'),
-  subscription_education:     t('budget.subcatSubscriptionEducation'),
-  subscription_other:         t('budget.subcatSubscriptionOther'),
-});
 
 /** Muss mit BUDGET_MASKED_CATEGORY in server/services/budget-visibility.js uebereinstimmen. */
 const MASKED_CATEGORY = '__private__';
@@ -88,7 +44,7 @@ export function subcategoryLabel(subcategory: string | CategoryItem | null | und
     : (Object.values(state.meta.subcategories ?? {}).flat() as CategoryItem[]).find((s) => s.key === subcategory);
   const key = item?.key ?? subcategory;
   const name = item?.name ?? subcategory;
-  return SUBCATEGORY_I18N()[key as string] ?? (name as string);
+  return budgetSubcategoryLabel(key as string, name as string, t);
 }
 
 export function expenseCategories(): CategoryItem[] {

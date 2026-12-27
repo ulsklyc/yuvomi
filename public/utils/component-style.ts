@@ -2,7 +2,7 @@
  * Modul: Stylesheet einer geteilten Komponente nachladen (Critique R19, optimize)
  * Zweck: Eine Komponente, die nicht beim Start gebraucht wird, laedt ihr Blatt
  *        selbst - und zeigt sich erst, wenn es da ist.
- * Abhaengigkeiten: keine
+ * Abhaengigkeiten: /utils/asset-url.ts
  *
  * WARUM: index.html verlinkte das Blatt jeder geteilten Komponente, weil der
  * Router genau EIN Seitenblatt je Route laedt (CONTRIBUTING "Page layout").
@@ -38,6 +38,9 @@
  * Neuladen, auch wenn das Netz laengst wieder da war.
  */
 
+// Relative, as in i18n.ts: suites load this module without the browser loader.
+import { assetUrl } from './asset-url.ts';
+
 type StyleEntry = { link: HTMLLinkElement; ready: Promise<void> | null; settled: boolean };
 type LentStyleEntry = { link: HTMLLinkElement; ready: Promise<void> | null };
 
@@ -61,9 +64,9 @@ function loadedLink(href: string): HTMLLinkElement | null {
  * Ist das Blatt geladen und angewandt? Synchron, fuer den Halt beim Rendern.
  * @param href - z. B. '/styles/datepicker.css'
  */
-export function isStyleReady(href: string): boolean {
+export function isStyleReady(path: string): boolean {
   if (noDom()) return true;
-  return Boolean(loadedLink(href));
+  return Boolean(loadedLink(assetUrl(path)));
 }
 
 /**
@@ -71,7 +74,8 @@ export function isStyleReady(href: string): boolean {
  * Versprechen. Loest auf, sobald das Blatt geladen ist oder scheiterte.
  * @param href
  */
-export function ensureStyle(href: string): Promise<void> {
+export function ensureStyle(path: string): Promise<void> {
+  const href = assetUrl(path);
   if (noDom() || loadedLink(href)) return Promise.resolve();
   const known = own.get(href);
   // Erledigt, aber ohne Blatt (gescheitert, oder der Link kam abhanden):
@@ -158,7 +162,8 @@ const lent: Map<string, LentStyleEntry> = new Map();
  * @param href  z. B. '/styles/calendar.css'
  * @param signal
  */
-export function lendPageStyle(href: string, signal: AbortSignal | null = null): Promise<void> {
+export function lendPageStyle(path: string, signal: AbortSignal | null = null): Promise<void> {
+  const href = assetUrl(path);
   if (noDom() || loadedLink(href) || signal?.aborted) return Promise.resolve();
   const known = lent.get(href);
   if (known?.link.isConnected) return known.ready!;
