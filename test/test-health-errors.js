@@ -453,8 +453,8 @@ test('Seite: ein Nachladen, das vor dem gelungenen Loeschen losging, bringt die 
   }
   let release;
   const held = new Promise((r) => { release = r; });
-  let begun;
-  const started = new Promise((r) => { begun = r; });
+  let begun = () => {};
+  const started = /** @type {Promise<void>} */ (new Promise((r) => { begun = r; }));
   await mit({ delete: async (path) => {
     if (path === '/health/vitals/31') throw fehler(404, 'health_vital_not_found');
     return {};
