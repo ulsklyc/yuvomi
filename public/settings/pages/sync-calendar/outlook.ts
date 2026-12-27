@@ -9,14 +9,13 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { navigate } from '/shell/navigation.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { createDisclosure, createInlineError, createSettingRow, createStatusSummary } from '/settings/components.ts';
 import { loadFamilyUsers } from '/settings/family-users.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
-  calendarListId, calendarSwitched, colorDot, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, providerCard, savesAtOnce, SYNC_CALENDAR_HREF, type User,
+  calendarListId, calendarSwitched, colorDot, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, providerCard, redrawSheet, savesAtOnce, type User,
 } from './common.ts';
 
 type Account = {
@@ -113,7 +112,7 @@ function autoSyncControls(account: Account, calendars: Calendar[]): Markup {
   ></div>`;
 }
 
-function accountCard(account: Account, refresh: () => unknown, user: User): HTMLElement {
+function accountCard(account: Account, refresh: () => Promise<boolean>, user: User): HTMLElement {
   const admin = isAdmin(user);
 
   const sync = async (event: Event) => {
@@ -155,8 +154,7 @@ function accountCard(account: Account, refresh: () => unknown, user: User): HTML
     try {
       await api.delete(`/calendar/outlook/accounts/${account.id}`);
       showToast(t('settings.disconnectedToast', { provider: 'Outlook' }), 'default');
-      await refresh();
-      refocusAfterRender();
+      if (await refresh()) refocusAfterRender();
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     }
@@ -203,7 +201,6 @@ function accountCard(account: Account, refresh: () => unknown, user: User): HTML
 
 export function outlookProvider(status: OutlookStatus | null | undefined, user: User): HTMLElement {
   const accounts = status?.accounts || [];
-  const refresh = () => navigate(SYNC_CALENDAR_HREF);
 
   const connect = (): Markup => {
     if (isAdmin(user)) {
@@ -216,7 +213,7 @@ export function outlookProvider(status: OutlookStatus | null | undefined, user: 
   const body = status?.configured
     ? html`${accounts.length === 0
       ? html`<p class="settings-sync-info__status">${t('settings.notConnected')}</p>`
-      : html`<div class="settings-sync-accounts">${accounts.map((account) => accountCard(account, refresh, user))}</div>`
+      : html`<div class="settings-sync-accounts">${accounts.map((account) => accountCard(account, redrawSheet, user))}</div>`
     }${connect()}`
     : hintLine(t('settings.notConfigured'));
 

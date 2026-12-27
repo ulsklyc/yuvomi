@@ -49,6 +49,8 @@ export interface BudgetAccount {
   type: string;
   color?: string | null;
   currency?: string | null;
+  /** One unit in the household currency; null without a rate, absent in the household currency (#3785). */
+  household_rate?: number | null;
   starting_balance?: number;
   current_balance?: number;
   credit_limit?: number | null;
@@ -117,7 +119,7 @@ export interface BudgetPageState {
   prevSummary: BudgetSummary | null;
   loans: BudgetLoans;
   accounts: BudgetAccount[];
-  netWorth: number;
+  netWorth: number | null;
   netWorthInfo: { approx: boolean; ratesAt: string | null; byCurrency: any[] };
   accountFilterId: number | null;
   accountFilterFrom: string | null;
@@ -131,6 +133,7 @@ export interface BudgetPageState {
   ledgerSort: string | null;
   currency: string;
   budgetMode: string;
+  budgetMonthStart: number;
   members: BudgetMember[];
   responsibleFilterId: number | string | null;
   groupByResponsible: boolean;

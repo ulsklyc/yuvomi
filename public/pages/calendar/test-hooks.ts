@@ -17,7 +17,7 @@ import { passesWasteTypeFilter, renderScheduleChip, renderScheduleTimeBlock, ren
 import { AGENDA_SELECTED_ROW, agendaMdId, eventForChip, filterTasksForCalendar, occurrenceAttr, renderTaskChip, taskChipAriaLabel, tasksOnDay } from './day-items.ts';
 import { fetchWindow } from './data.ts';
 import { afterStartResolution, canonicalReminderOffsets, reminderOffsetFromEvent, reminderOwnerId, renderCalendarReminderSection } from './reminders.ts';
-import { localCalendarUploadsToIcloud, syncLocalCalendarUploadHint } from './sync-targets.ts';
+import { localCalendarUploadsToIcloud, syncLocalCalendarUploadHint, wantsIcloudRemoval } from './sync-targets.ts';
 import { copyText, moveLocalCalendar, openLocalCalendarsModal, renderLocalCalendarRow } from './local-calendars.ts';
 import { availableLayers, buildLayerRowsHtml, calendarFilterParts, openCalendarFilters, persistHiddenSources, personFilterChipsHtml, restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeopleFilter } from './filters-sheet.ts';
 import { calendarSaveErrorMessage, deleteUnlessGone, eventGone, occurrenceErrorMessage, resetIcsEvent, seriesEndConflict } from './series-scope.ts';
@@ -25,7 +25,7 @@ import { saveEvent } from './event-save.ts';
 import { deleteEvent, deleteSingleOccurrence, deleteThisAndFollowing, requestDeleteEvent } from './event-delete.ts';
 import { buildEventModalContent, eventAdvancedTopics, hasCurrentAttachment, openEventModal, wireEventForm, wireVisibilityWarning } from './event-form.ts';
 import { agendaEventAriaLabel, attachmentNode, eventBlockAttrs, eventDetailHead, eventMapUrl, eventWhenRelative, eventWhenText, reminderSummary, remindersShownInDetail, renderAgendaEvent, renderEventDetail, unbreakable } from './detail.ts';
-import { fitPeriodLabel, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
+import { fitPeriodLabel, getRowWeekNumber, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
 import { addMonthsClamped, monthGridKeyTarget, monthRovingDate } from './views/month-keys.ts';
 import { agendaDayHeadHtml, eventForAgendaMdId, renderAgendaView } from './views/agenda.ts';
 import { closeCalendarSearch } from './search.ts';
@@ -110,7 +110,7 @@ export const __test = {
   restorePeopleFilter,
   restoreAssignedToMe,
   restoreHiddenSources,
-  localCalendarDisplayName, eventLocalCalendarDisplayName, renderLocalCalendarRow, moveLocalCalendar, localCalendarUploadsToIcloud, syncLocalCalendarUploadHint, copyText, openLocalCalendarsModal, localCalendarState: state,
+  localCalendarDisplayName, eventLocalCalendarDisplayName, renderLocalCalendarRow, moveLocalCalendar, localCalendarUploadsToIcloud, syncLocalCalendarUploadHint, wantsIcloudRemoval, copyText, openLocalCalendarsModal, localCalendarState: state,
   persistHiddenSources,
   activeFilterCount,
   UNASSIGNED,
@@ -226,4 +226,6 @@ export const __test = {
   renderAgendaEvent,
   scheduleTimeLabel,
   restoreLayers,
+  // #2878: die Kalenderwoche einer Zeile - Monat und Wochentitel.
+  getRowWeekNumber,
 };

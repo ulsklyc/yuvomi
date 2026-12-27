@@ -82,6 +82,8 @@
         </div>
       </div>
     </div>
+    <div class="filter-chips recipes-cookable-filters" hidden id="recipes-cookable-filters">
+    </div>
     <div class="split-view">
       <div class="list-scroller page-scrollport recipes-list recipes-list--split split-view__list" data-scroll-port="recipes" id="recipes-list">
         <ul class="row-carrier">
@@ -833,7 +835,7 @@
             </textarea>
           </div>
           <div class="form-group" id="recipe-image-group">
-            <label class="form-label">
+            <label class="form-label" for="recipe-image">
               Bild
             </label>
             <div class="recipe-image-editor">
@@ -845,7 +847,7 @@
               <button class="btn btn--secondary btn--sm" id="recipe-image-pick" type="button">
                 Bild wählen
               </button>
-              <button class="btn btn--ghost btn--sm" id="recipe-image-remove" type="button">
+              <button class="btn btn--ghost btn--sm" hidden id="recipe-image-remove" type="button">
                 Bild entfernen
               </button>
             </div>

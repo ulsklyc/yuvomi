@@ -480,11 +480,6 @@
 
 .schedule-warnings p { margin: 0; }
 
-/* Hier stand `.schedule-override-actions`: zwei Textkapseln je Zeile, unter
- * 640px als eigene zweite Zeile. Seit R18 (2026-10-07) traegt jede Listenzeile
- * EINEN Mehr-Knopf (utils/row-action.ts, `rowMenuHtml`), der in der Zeile
- * bleibt - die Geometrie kommt aus `.row-actions` (layout.css). */
-
 .schedule-statistics,
 .schedule-stat-sections,
 .schedule-stat-card {
@@ -528,17 +523,15 @@
 
 /* DER ZEITRAUM WIRD SCHMAL ZUR AUSWAHL, NICHT ZUM SCROLLER (R9 M11).
  *
- * Hier stand `overflow-x: auto`: bei 390px war das Feld 324px breit, die drei
- * Segmente brauchten 387px, und "Eigener Zeitraum" endete bei x=418 hinter
- * dem Rand - eine Wahl, die man erst durch Wischen findet (A2 P2). Das Segment
- * umbrechen zu lassen hiesse zwei Zeilen fuer drei Worte. Unter der Breite,
- * die es braucht, steht deshalb das native Auswahlfeld mit denselben drei
- * Eintraegen (schedule.js, STATISTICS_RANGES).
+ * Die drei Segmente brauchen 387px. Wo das Feld schmaler ist, steht deshalb
+ * das native Auswahlfeld mit denselben drei Eintraegen (STATISTICS_RANGES): ein
+ * Scroller versteckte "Eigener Zeitraum" hinter dem Rand (A2 P2), ein
+ * umbrechendes Segment waeren zwei Zeilen fuer drei Worte.
  *
- * Der Container ist das Feld selbst, nicht das Fenster: ob drei Labels
- * passen, haengt an der Breite der Karte (und der Sprache), und dieselbe
- * Karte steht am Desktop in einer Spalte. Die Schwelle ist die gemessene
- * Segmentbreite in Deutsch plus Polster. */
+ * Der Container ist das Feld selbst, nicht das Fenster: ob drei Labels passen,
+ * haengt an der Breite der Karte (und der Sprache), und dieselbe Karte steht am
+ * Desktop in einer Spalte. Die Schwelle ist die gemessene Segmentbreite in
+ * Deutsch plus Polster. */
 .schedule-stat-range {
   container: schedule-stat-range / inline-size;
 }
@@ -707,9 +700,9 @@
   }
 }
 
-/* Desktop follows the shared full-width module shell.  The Schedule page
- * used to opt into the narrow reading measure and then split its only content
- * panel into two columns, leaving the right half of desktop screens empty. */
+/* Desktop follows the shared full-width module shell, not the narrow reading
+ * measure: a single content panel split into two columns inside it would leave
+ * the right half of desktop screens empty. */
 @container schedule-page (min-width: 720px) {
   .schedule-library--shifts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1184,7 +1177,7 @@
    * .form-field` und `.schedule-stat-filter-actions` bleiben als eigene Zeilen
    * stehen - seit `.schedule-stat-filters` selbst verschwindet, sind sie ohne
    * Wirkung, aber harmlos, und eine von ihnen war ohnehin schon ein gepruefter
-   * Guard (test-schedule.js). "Meine Einstellungen" stehen seit R14 im
+   * Guard (test-schedule-cascade.js). "Meine Einstellungen" stehen seit R14 im
    * Einstellungsblatt (settings/pages/personal-schedule.ts), das settings.css
    * laedt - hier gibt es sie nicht mehr zu verstecken. */
   .schedule-tabs,

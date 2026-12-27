@@ -124,10 +124,11 @@ function buildReminderRow(account: CaldavAccount, list: ReminderList) {
     const previous = list.targetModule;
     select.disabled = true;
     try {
-      await patchList(account, list, { targetModule: select.value });
+      const saved = await patchList(account, list, { targetModule: select.value });
       list.targetModule = select.value;
       assignees.hidden = list.targetModule !== 'tasks';
-      showToast(t('settings.reminderMapUpdated'), 'success');
+      // Eintraege des alten Moduls bleiben, gleichen aber nicht mehr ab (#3111).
+      showToast(t(saved?.data?.released > 0 ? 'settings.reminderMapReleased' : 'settings.reminderMapUpdated'), 'success');
     } catch (err) {
       select.value = previous ?? 'tasks';
       showToast(errorSentence(err), 'danger');
@@ -240,9 +241,21 @@ function unreachableCard(account: CaldavAccount, err: unknown): HTMLElement {
   return card;
 }
 
+/**
+ * The number of the latest load per list (#3625). Saving, syncing and reading the
+ * remote server all reload the list, and two of them can overlap: the load that
+ * started last draws, an earlier one stops at its next answer and draws nothing,
+ * neither cards nor a failure. Counted per list element, so that a late reload of
+ * a sheet already left takes nothing from the one that is open.
+ */
+const latestLoad = new WeakMap<HTMLElement, number>();
+
 async function loadAccounts(container: HTMLElement) {
   const listEl = container.querySelector<HTMLElement>('#reminders-accounts');
   if (!listEl) return;
+  const load = (latestLoad.get(listEl) ?? 0) + 1;
+  latestLoad.set(listEl, load);
+  const overtaken = () => latestLoad.get(listEl) !== load;
   listEl.replaceChildren();
 
   const reload = () => loadAccounts(container);
@@ -252,12 +265,15 @@ async function loadAccounts(container: HTMLElement) {
     const res = await api.get('/calendar/caldav/accounts');
     accounts = res.data || [];
   } catch (err) {
+    if (overtaken()) return;
     listEl.append(createRetryState({
       message: loadErrorSentence(err) ?? t('settings.caldavConnectionFailed'),
       onRetry: reload,
     }));
     return;
   }
+
+  if (overtaken()) return;
 
   if (accounts.length === 0) {
     draw(listEl, html`<p class="form-hint">${t('settings.caldavEmptyState')}</p>`, 'beforeend');
@@ -270,9 +286,11 @@ async function loadAccounts(container: HTMLElement) {
       const remindersRes = await api.get(`/calendar/caldav/accounts/${account.id}/reminder-lists`);
       reminderLists = remindersRes.data || [];
     } catch (err) {
+      if (overtaken()) return;
       listEl.append(unreachableCard(account, err));
       continue;
     }
+    if (overtaken()) return;
     listEl.append(accountCard(account, reminderLists, reload));
   }
 }

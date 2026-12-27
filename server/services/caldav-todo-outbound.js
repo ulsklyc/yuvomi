@@ -65,7 +65,7 @@ export {
 } from './caldav-todo-outbound/ics.js';
 export { createTodoClient, MODULES } from './caldav-todo-outbound/core.js';
 export {
-  detachAccountRows, releaseShoppingMirror, pendingDeletions, pendingDeletionUids, deletionsWaitingForSelection, dropDeletionsOfMissingLists, pendingUpdates, pendingUpdateUids, todoUidFor, adoptOwnUpload, buildTodoICS, pendingCreations, countWaitingTodoUploads, pendingShoppingCreations,
+  detachAccountRows, detachListRows, listStillServes, releaseShoppingMirror, pendingDeletions, pendingDeletionUids, deletionsWaitingForSelection, dropDeletionsOfMissingLists, pendingUpdates, pendingUpdateUids, todoUidFor, adoptOwnUpload, buildTodoICS, pendingCreations, countWaitingTodoUploads, pendingShoppingCreations,
 } from './caldav-todo-outbound/queue.js';
 // Zwischenstand (Strang 4S): die Routen unter routes/tasks/ und
 // routes/shopping/ reichen noch keine Verbindung. Diese Namen sind für sie
@@ -79,6 +79,7 @@ export {
   markTodoOutboundForRoutes as markTodoOutbound,
   recurrenceFollowupTargetForRoutes as recurrenceFollowupTarget,
   handOverForeignSeriesForRoutes as handOverForeignSeries,
+  holdsForeignMaster,
   takeBackForeignSeriesForRoutes as takeBackForeignSeries,
 } from './caldav-todo-outbound/queue.js';
 export {

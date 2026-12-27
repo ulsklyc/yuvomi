@@ -102,6 +102,8 @@ export const shopState: ShopModuleState = {
    * Zuruecksetzen und jeder Uebernahme aus einem Vorschlag.
    */
   quickAddCategoryChosen: false,
+  /** A name that stays as it is ("7 Up"): chosen from the suggestions, or split once and typed back. */
+  quickAddSettledName: null,
   /** Laufende Sortable-Instanzen, damit ein Neuaufbau der Liste sie abräumt. */
   itemSortables: [],
   SETTLE_PAUSE_MS_OVERRIDE: null, // nur fuer Tests, siehe __test unten

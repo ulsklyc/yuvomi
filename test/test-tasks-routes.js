@@ -1302,13 +1302,14 @@ test('Kommentare: eine beim Bearbeiten dazugekommene Erwähnung wird gemeldet', 
  * auf), die Aufrufe sind also gezählt, wenn die Antwort da ist.
  *
  * @param {() => Promise<void>} fn
+ * @param {Record<string, unknown>[]} [payloads] nimmt auf, was gesendet wurde
  * @returns {Promise<number[]>}
  */
-async function mentionPushes(fn) {
+async function mentionPushes(fn, payloads = []) {
   /** @type {number[]} */
   const pushed = [];
   const original = pushService.sendPushToUser;
-  pushService.sendPushToUser = async (_db, userId) => { pushed.push(Number(userId)); return 1; };
+  pushService.sendPushToUser = async (_db, userId, payload) => { pushed.push(Number(userId)); payloads.push(payload); return 1; };
   try { await fn(); } finally { pushService.sendPushToUser = original; }
   return pushed;
 }
@@ -1345,13 +1346,19 @@ test('Kommentare: wem das Modul entzogen ist, bekommt keine Erwähnungs-Meldung'
   assert.notEqual(wieder.modules.tasks, 'none', 'Aufräumen: Bobs Zugriff ist wiederhergestellt');
   // Gegenprobe in derselben Aufgabe: mit Zugriff kommt die Meldung an, die
   // Stille oben lag also an der Modulprüfung und nicht am Aufbau des Tests.
+  /** @type {Record<string, unknown>[]} */
+  const payloads = [];
   const offen = await mentionPushes(async () => {
     const posted = await call('POST', `/${task.body.data.id}/comments`, {
       as: { id: ALICE, role: 'admin' }, body: { comment: '@bob jetzt schon' },
     });
     assert.equal(posted.status, 201);
-  });
+  }, payloads);
   assert.deepEqual(offen, [BOB]);
+  // Ein Etikett je Aufgabe, und eine weitere Erwähnung ersetzt still: neu melden
+  // darf sich nur eine Erinnerung (#3734).
+  assert.equal(payloads[0].tag, `task-comment-${task.body.data.id}`);
+  assert.ok(!('renotify' in payloads[0]));
 });
 
 test('Kommentare: eine Erwähnung erreicht niemanden, der die Aufgabe nicht sieht', async () => {
@@ -2237,5 +2244,18 @@ test('eine Teilaufgabe unter einer verborgenen Elternaufgabe ist fuer andere nic
     assert.equal((await call('PUT', `/${sub}`, { as: alice, body: { title: 'Schritt' } })).status, 200);
     assert.equal((await call('PUT', `/${parent}`, { as: alice, body: { visibility: 'all' } })).status, 200);
     assert.equal((await call('PATCH', `/${sub}/status`, { as: bob, body: { status: 'done' } })).status, 200);
+  }
+});
+
+// The list's ties must not depend on which index SQLite picks for the filters.
+test('GET /: tasks equal in every sort key stand in creation order, with and without a status filter', async () => {
+  const add = db.prepare(`
+    INSERT INTO tasks (title, status, priority, category, created_by, created_at)
+    VALUES (?, ?, 'low', 'misc', ?, '2020-01-01T00:00:00Z')
+  `);
+  const ids = ['open', 'in_progress', 'open', 'in_progress'].map((/** @type {string} */ status, /** @type {number} */ i) => Number(add.run(`Tie ${i}`, status, ALICE).lastInsertRowid));
+  for (const query of ['/', '/?status=open&status=in_progress', '/?include_future=1']) {
+    const res = await call('GET', query, { as: { id: ALICE, role: 'admin' } });
+    assert.deepEqual(res.body.data.map((/** @type {{id: number}} */ t) => t.id).filter((/** @type {number} */ id) => ids.includes(id)), ids, query);
   }
 });

@@ -2,17 +2,14 @@
  * Beleg-Feld (Dokumente anhängen) - /components/document-attach.ts
  *
  * Global geladen, nicht seitenweise: Der Router lädt nur ein Page-CSS je Seite,
- * ein Modul-CSS trüge das Feld also nicht in ein anderes Modul. Genau daran
- * hing, dass .document-dropzone dreimal nebeneinander existierte.
+ * ein Modul-CSS trüge das Feld also nicht in ein anderes Modul.
  *
- * FARBE: neutral im Ruhezustand, Stimme im Zustand (2026-08-19). Hier stand
- * „Farbe kommt aus --module-accent: das Feld nimmt den Ton des Moduls an, in
- * dessen Formular es steht" - das ist die Herkunfts-Regel auf den Kopf
- * gestellt: ein Beleg-Feld nennt eine Datei, und in welchem Modul es steht,
- * beantwortet der Modulkopf darueber schon.
+ * FARBE: neutral im Ruhezustand, Stimme im Zustand. Ein Beleg-Feld nennt eine
+ * Datei, und in welchem Modul es steht, beantwortet der Modulkopf darueber
+ * schon.
  * -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 .doc-attach__chips {
   display: flex;
@@ -262,22 +259,13 @@ a.doc-attach__chip-name:focus-visible {
 /* --------------------------------------------------------
  * Ablegefläche für eine Datei (.document-dropzone)
  *
- * EINE Definition. Sie stand zweimal - in documents.css und in calendar.css -
- * und die beiden Fassungen waren auseinandergelaufen: verschiedener Radius,
- * verschiedene Icon-Kachel, verschiedener Dateiname, und nur eine von beiden
- * hatte einen Fokusring. Dasselbe Markup, zwei Optiken.
+ * EINE Definition für alle Module: Radius --radius-lg wie jede große Fläche,
+ * Fokusring, und keine Icon-Kachel mit Schatten - das wäre eine Karte in einer
+ * Karte.
  *
- * Maßgeblich ist die Dokumente-Fassung (Radius --radius-lg wie jede große
- * Fläche, Fokusring) mit EINER Korrektur: ihre Icon-Kachel stand auf
- * --color-surface-elevated plus Schatten, also als Karte in einer Karte.
- *
- * SEIT 2026-08-19 IST DIE GANZE FLÄCHE NEUTRAL. Hier stand „sie trägt jetzt das
- * Tönungsrezept (16 % Modulfarbe)" - das galt für die Icon-Kachel, die v2.22.0
- * dann neutralisiert hat, während Fläche, Kante und Dateiname den Modulton
- * behielten. Ein Platzhalter nennt nichts, also bleibt er neutral; der Zustand
+ * DIE GANZE FLÄCHE IST NEUTRAL: ein Platzhalter nennt nichts. Der Zustand
  * (Hover, Dragover, Fokus) gehört der Stimme, weil die Ablegefläche ein
- * geteiltes Bedienelement ist. Die dritte Fassung derselben Zone stand übrigens
- * bis dahin unbemerkt in housekeeping.css.
+ * geteiltes Bedienelement ist.
  * -------------------------------------------------------- */
 
 .document-dropzone {
@@ -334,11 +322,9 @@ a.doc-attach__chip-name:focus-visible {
 }
 
 /* Der Input bleibt auch fokussiert unsichtbar. `.sr-only:focus-visible`
- * (layout.css) holt versteckte Elemente als Skip-Link-Streifen nach oben links
- * - hier stand dann "Dateien auswaehlen - Keine ausgewaehlt" ueber dem
- * Dialogkopf, sobald der Dialog der Drop-Zone den Erstfokus gab (seit
- * 2026-09-25 ist sie der einzige Weg zur Dateiwahl und damit das erste Feld).
- * Den Fokus zeigt die Zone selbst ueber `:focus-within` darueber. */
+ * (layout.css) holt versteckte Elemente als Skip-Link-Streifen nach oben links,
+ * hier also ueber den Dialogkopf, sobald der Dialog der Drop-Zone den Erstfokus
+ * gibt. Den Fokus zeigt die Zone selbst ueber `:focus-within` darueber. */
 .document-dropzone .sr-only:focus-visible {
   position: absolute;
   width: 1px;
@@ -407,4 +393,4 @@ a.doc-attach__chip-name:focus-visible {
   background: var(--color-surface);
   font-weight: var(--font-weight-semibold);
 }
-} /* @layer legacy */
+} /* @layer components */

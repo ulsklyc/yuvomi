@@ -5,7 +5,7 @@
  *        bietet die Aktion an, ihr Klick baut das Formular, und geprueft wird,
  *        was darin steht - und was nicht (Wiederholung, Stichtag, Anhang,
  *        fremde Kennungen). Nichts wird dabei geschrieben.
- * Ausfuehren: npm run test:calendar-duplicate
+ * Ausfuehren: npm run test:calendar-sync-target-hint
  */
 // remind_at ist naive UTC, die Termine sind Wanduhrzeit: beides in einer Zone.
 process.env.TZ = 'UTC';

@@ -2191,10 +2191,454 @@ main#component-root
                             border-bottom-left-radius: 9999px
                             background-color: rgb(255, 255, 255)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px -1px 0px 0px inset
-                p#budget-mode-hint.form-hint.settings-group__footer
+                  div.form-row.settings-setting-row
+                    display: grid
+                    box-sizing: border-box
+                    min-height: 48px
+                    padding-top: 8px
+                    padding-right: 16px
+                    padding-bottom: 8px
+                    padding-left: 16px
+                    border-top-width: 1px
+                    border-top-style: solid
+                    border-top-color: rgb(237, 234, 227)
+                    align-items: center
+                    row-gap: 4px
+                    column-gap: 16px
+                    grid-template-columns: minmax(0px, 1fr) auto
+                    div.form-row__copy.settings-setting-row__copy
+                      display: contents
+                      box-sizing: border-box
+                      row-gap: 4px
+                      column-gap: 4px
+                      label.form-row__label.settings-setting-row__label
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        align-self: center
+                        grid-column-start: 1
+                        grid-row-start: 1
+                        font-weight: 500
+                        overflow-wrap: anywhere
+                        hyphens: auto
+                        cursor: default
+                    div.form-row__control.settings-setting-row__control
+                      display: flex
+                      box-sizing: border-box
+                      max-width: 171.5px
+                      min-height: auto
+                      justify-content: flex-end
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      grid-column-start: 2
+                      grid-row-start: 1
+                      select#budget-month-start.form-input
+                        display: block
+                        max-width: 100%
+                        min-height: 48px
+                        padding-top: 8px
+                        padding-right: 24px
+                        padding-bottom: 8px
+                        padding-left: 8px
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 10px
+                        border-top-right-radius: 10px
+                        border-bottom-right-radius: 10px
+                        border-bottom-left-radius: 10px
+                        background-color: rgba(0, 0, 0, 0)
+                        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+                        background-size: 16px 16px
+                        background-position: 100% 50%
+                        background-repeat: no-repeat
+                        text-overflow: ellipsis
+                        appearance: none
+                        color: rgb(99, 97, 91)
+                        line-height: 20.8px
+                        white-space: pre
+                        cursor: pointer
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
+                p#budget-month-start-hint.form-hint.settings-group__footer
                   box-sizing: border-box
                   max-width: 361.499px
                   margin-top: -4px
+                  margin-right: 16px
+                  margin-bottom: 20px
+                  margin-left: 16px
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                p#budget-mode-hint.form-hint.settings-group__footer
+                  box-sizing: border-box
+                  max-width: 361.499px
+                  margin-top: -12px
                   margin-right: 16px
                   margin-bottom: 20px
                   margin-left: 16px

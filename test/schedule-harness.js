@@ -102,7 +102,12 @@ export function scopedLucide() {
     }
   };
   createIcons.scoped = true;
-  return { createIcons, calls };
+  // Der zweite Weg des Bundles (utils/lucide-icons.ts, iconElement): das Plus
+  // des FAB kommt fertig gezeichnet, ohne Platzhalter (#3415).
+  // Nicht aufzaehlbar: die Symbolwahl (iconNames()) findet weiter keine Liste.
+  const icons = Object.defineProperty({}, 'Plus', { value: 'plus' });
+  const createElement = () => document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  return { createIcons, createElement, icons, calls };
 }
 
 /**
