@@ -29,7 +29,7 @@ const log = createLogger('AdminNotices');
  * @param {Pick<typeof defaultPushService, 'sendPushToUser'>} [opts.pushService]
  * @returns {Promise<number>} subscriptions delivered to, 0 when no admin was reached
  */
-export async function notifyAdmins(db, { titleKey, bodyKey, pathKeys, url, tag, params }, { pushService = defaultPushService } = {}) {
+async function notifyAdmins(db, { titleKey, bodyKey, pathKeys, url, tag, params }, { pushService = defaultPushService } = {}) {
   const admins = /** @type {{ id: number }[]} */ (db.prepare(`
     SELECT u.id FROM users u
     WHERE u.role = 'admin' AND ${householdMemberSql('u')}

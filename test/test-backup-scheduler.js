@@ -464,7 +464,8 @@ describe('#2519: ein gescheiterter Lauf meldet sich bei den Admins', () => {
     assert.match(payload.title, /WebDAV/);
     const text = `${payload.title} ${payload.body}`;
     assert.doesNotMatch(text, /127\.0\.0\.1|ECONNREFUSED|geheim|nas|\{\{/, text);
-    assert.strictEqual(backupScheduler.getStatus(db).lastBackup?.webdav?.error, 'ECONNREFUSED', 'the page it points to names the reason');
+    const kept = /** @type {{ webdav?: { error?: string } } | null} */ (backupScheduler.getStatus(db).lastBackup);
+    assert.strictEqual(kept?.webdav?.error, 'ECONNREFUSED', 'the page it points to names the reason');
     db.close();
   });
 
