@@ -64,7 +64,7 @@ async function withRealFormat(run) {
 
 test('a link that only stands free once the text is tidied up is one too', async () => {
   await withRealFormat(() => {
-    for (const link of ['Room 3,www.meet.example/x', 'Room 3\\nwww.meet.example/x?t=1', 'Room 3;www.meet.example/x']) {
+    for (const link of ['Room 3,www.meet.example/x', 'Room 3\\nwww.meet.example/x?t=1', 'Room 3;www.meet.example/x', '(www.meet.example/x)', 'Link:www.meet.example/x']) {
       assert.equal(mapsLink(link, {}), null, link);
     }
     assert.ok(mapsLink('Rathaus\\nMarktplatz 1', {}), 'an escaped address still is an address');

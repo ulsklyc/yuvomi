@@ -13,9 +13,9 @@ export interface MapsLink {
   external: boolean;
 }
 
-const LINK = /:\/\/|(^|\s)www\./i;
+const LINK = /:\/\/|\bwww\./i;
 
-/** Does the text carry a link, as stored or as shown (`,www.` gets its space only there)? */
+/** Does the text carry a link, as stored or as shown (an escaped line break before `www.` ends only there)? */
 const carriesLink = (address: string) => LINK.test(address) || LINK.test(fmtLocation(address));
 
 type Device = { userAgent?: string; platform?: string; maxTouchPoints?: number };
