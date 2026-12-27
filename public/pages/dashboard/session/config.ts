@@ -87,6 +87,17 @@ export function installConfig(ses: OverviewSession): void {
     return reading;
   };
 
+  // A stored head band means the account no longer follows the household default,
+  // so the phone sends it only when it was changed (#3854).
+  async function savePhoneArrangement(phone: Array<Pick<WidgetConfig, 'id' | 'visible' | 'order'>> | null): Promise<void> {
+    const glance = ses.glanceVisible;
+    const glanceChanged = glance !== ses.savedGlanceVisible;
+    await savePreferences({ dashboard_widgets_phone: phone, ...(glanceChanged ? { dashboard_today_glance: glance } : {}) });
+    if (!glanceChanged) return;
+    ses.savedGlanceVisible = glance;
+    ses.followsDefault = false;
+  }
+
   ses.persistWidgetConfig = async function persistWidgetConfig(nextConfig) {
     const previousConfig = ses.savedWidgetConfig.map((w) => ({ ...w }));
     const previousQuery = dashboardQuery(ses.savedWidgetConfig);
@@ -98,14 +109,10 @@ export function installConfig(ses: OverviewSession): void {
     // Kacheln, die nur auf dem Telefon sichtbar sind, benoetigen ihren Slice.
     if (ses.desktopWidgetConfig !== null) {
       const phoneSlim = ses.widgetConfig.map(({ id, visible, order }) => ({ id, visible, order }));
-      await savePreferences({ dashboard_widgets_phone: phoneSlim, dashboard_today_glance: ses.glanceVisible });
+      await savePhoneArrangement(phoneSlim);
       ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(phoneSlim);
       ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
       ses.followsPhoneDefault = false;
-      ses.savedGlanceVisible = ses.glanceVisible;
-      // The phone save writes dashboard_today_glance, and a stored glance means
-      // the account no longer follows the household default.
-      ses.followsDefault = false;
       ses.widgetConfig = ses.desktopWidgetConfig.map((w) => ({ ...w }));
       ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
       ses.desktopWidgetConfig = null;
@@ -201,7 +208,7 @@ export function installConfig(ses: OverviewSession): void {
     });
     if (!confirmed) return;
     try {
-      await savePreferences({ dashboard_widgets_phone: null, dashboard_today_glance: ses.glanceVisible });
+      await savePhoneArrangement(null);
     } catch {
       showToast(t('common.errorGeneric'), 'danger');
       return;
@@ -209,9 +216,6 @@ export function installConfig(ses: OverviewSession): void {
     ses.phoneWidgetConfig = null;
     ses.savedPhoneWidgetConfig = null;
     ses.followsPhoneDefault = true;
-    ses.savedGlanceVisible = ses.glanceVisible;
-    // The phone reset writes dashboard_today_glance, same as a phone save.
-    ses.followsDefault = false;
     if (ses.desktopWidgetConfig !== null) {
       ses.widgetConfig = ses.desktopWidgetConfig.map((w) => ({ ...w }));
       ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
