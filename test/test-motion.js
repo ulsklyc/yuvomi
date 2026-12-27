@@ -2518,18 +2518,6 @@ test('R18: das Detail-Popover nimmt im Ausgang die 4 % des Menues zurueck, ohne 
   assert.doesNotMatch(keyframesBody('detail-pane-enter'), /scale/);
 });
 
-test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Knopf', () => {
-  const tokens = css('tokens.css');
-  const ms = (name) => Number(tokens.match(new RegExp(`${name}:\\s*(\\d+)ms`))?.[1]);
-  const items = motionItems().filter((m) => !m.reduced && /^\.empty-state(?:__[\w-]+)?$/.test(m.selector) && m.kind === 'animation' && m.item !== 'none');
-  assert.ok(items.some((m) => m.selector === '.empty-state'), 'Vorbedingung: der Leerzustand blendet weiter ein');
-  for (const m of items) {
-    const durations = [...m.item.matchAll(/var\((--duration-[\w-]+)\)/g)].map((d) => ms(d[1]));
-    assert.ok(durations.length >= 1, `${m.selector}: Dauer aus einem Token`);
-    assert.ok(durations.reduce((a, b) => a + b, 0) <= 300, `${m.selector}: ${m.item} - Dauer plus Verzoegerung ueber 300ms`);
-  }
-});
-
 test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster und Achse stehen', () => {
   const health = healthSource();
   assert.match(health, /import \{[^}]*\bdrawChartOnce\b[^}]*\} from '\/utils\/chart-motion\.(?:js|ts)';/);
@@ -2741,28 +2729,10 @@ test('Kalender: die Ansicht baut erst, wenn die Kapsel gleitet (afterGlideStart 
 // Frame, auf jeder Linie, genau waehrend des Starts), und die Linien standen
 // ab dem ersten Frame da - auch wenn der Inhalt 80ms spaeter kam.
 // --------------------------------------------------------------------------
-test('R19: das Skelett blendet nach --duration-sm ein und schimmert nur mit transform', () => {
-  const layout = [...eachRule(css('layout.css'))];
-  const base = layout.find((r) => r.selector.trim() === '.skeleton' && r.at.length === 0);
-  assert.ok(base, '.skeleton hat keine Basisregel in layout.css');
-  assert.match(base.body, /animation:\s*skeleton-in\s+var\(--duration-\w+\)\s+var\(--ease-[\w-]+\)\s+var\(--duration-sm\)\s+backwards/,
-    'die Linien stehen ab dem ersten Frame - ein Aufblitzen fuer 80ms ist Flackern, kein Status');
-  assert.doesNotMatch(base.body, /background-size|background-position/);
-  const sheen = layout.find((r) => r.selector.trim() === '.skeleton::after' && r.at.length === 0);
-  assert.ok(sheen, 'kein Schimmer-Band als ::after');
-  assert.match(sheen.body, /animation:\s*skeleton-shimmer\b/);
-  const frames = keyframesBody('skeleton-shimmer');
-  assert.match(frames, /transform:/);
-  assert.doesNotMatch(frames, /background-position/, 'der Schimmer malt wieder in jedem Frame');
-  for (const file of allSheets) {
-    for (const rule of eachRule(css(file))) {
-      if (/(^|[\s,])\.skeleton(?![\w-])/.test(rule.selector)) {
-        assert.doesNotMatch(rule.body, /background-(size|position)/, `${file}: ${rule.selector} bringt den alten Schimmer zurueck`);
-      }
-    }
-  }
-  const reduced = layout.find((r) => r.selector.trim() === '.skeleton::after' && r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)));
-  assert.ok(reduced && /animation:\s*none/.test(reduced.body), 'unter reduzierter Bewegung schimmert es weiter');
+test('R19: das Skelett schimmert nur mit transform', () => {
+  // Wartezeit, Fuellung und reduzierte Bewegung misst test:motion-cascade am Element.
+  const props = new Set([...keyframesBody('skeleton-shimmer').matchAll(/([\w-]+)\s*:/g)].map((m) => m[1]));
+  assert.deepEqual([...props], ['transform'], 'der Schimmer malt wieder in jedem Frame');
 });
 
 test('R19: die Uebersicht blendet vom Skelett zum Inhalt ueber swapContent', () => {
@@ -3163,21 +3133,6 @@ test('DW-P2-2: dashboard.js liest keine Glasfeder - ausser dem Blatt-Eintritt', 
 // DW-P3-12: Ablage und Kachelleisten standen beim Betreten des Anpassen-Modus
 // im ersten Frame, waehrend das Raster glitt. Sie blenden per @starting-style
 // ein - nur Deckkraft, Dauer und Kurve aus Tokens.
-test('DW-P3-12: Ablage, Chips und Kachelleisten blenden per @starting-style ein', () => {
-  const rules = [...eachRule(css('dashboard.css'))];
-  // eachRule liest in @starting-style nicht hinein (wie die Guards darueber:
-  // per Block). Je Block die Selektorliste seiner Regel mit opacity: 0.
-  const starting = [...css('dashboard.css').matchAll(/@starting-style\s*\{\s*([^{}]+)\{([^}]*)\}/g)]
-    .filter((m) => /opacity:\s*0\s*;/.test(m[2]))
-    .map((m) => m[1].split(',').map((sel) => sel.trim()));
-  for (const sel of ['.widget-restore', '.widget-restore-chip-group', '.widget-restore__chips > .widget-restore-chip', '.widget-edit-controls']) {
-    assert.ok(starting.some((list) => list.includes(sel)), `${sel}: kein @starting-style mit opacity 0`);
-    const timed = rules.find((r) => !r.at.length && r.selector.split(',').map((s) => s.trim()).includes(sel)
-      && /transition[^;]*opacity var\(--duration-md\) var\(--ease-out\)/.test(r.body));
-    assert.ok(timed, `${sel}: blendet nicht in --duration-md auf --ease-out`);
-  }
-});
-
 // R24 S12 (Critique G0-Shell-P3-7): die Seitenleiste klappte per 400 ms
 // `width` + `margin-left` - der ganze Inhalt wurde in jedem Frame neu ausgelegt
 // (gemessen 17 Breiten je Umschalten). Jetzt EIN Layout und eine View

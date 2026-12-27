@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appCss, freshCss, live, masters, one, within, withShell } from './drawn-app.js';
-import { DESKTOP, PHONE, declarations, px, splitTop } from './css-cascade.js';
+import { DESKTOP, PHONE, declarations, parseHtml, px, splitTop } from './css-cascade.js';
 import { eachRule } from './css-rules.js';
 import { matchesComplex } from './fake-dom.js';
 
@@ -356,4 +356,40 @@ test('R22: die Buchungszeile traegt am Zeiger keine Hover-Blende - unter jeder b
   const el = one(page.root, '.budget-entry.list-row');
   assert.equal(css.value(el, 'transition', { env: within(css, page.env), state: live() }), 'none');
   assert.ok(timings(css.value(el, 'transition', { env: within(css, PHONE), state: live() })).size > 0, 'Gegenprobe: am Finger blendet der Druck');
+});
+
+// ------------------------------------------------------------------
+// Leerzustand und Uebersicht
+// ------------------------------------------------------------------
+
+test('R18: der Leerzustand steht nach hoechstens 300 ms, samt Verzoegerung, auch sein Knopf', () => {
+  const hits = MASTERS.filter((m) => m.root.querySelector('.empty-state'));
+  assert.ok(hits.length > 0, 'Reichweite: ein Abzug mit Leerzustand');
+  let moving = 0;
+  for (const m of hits) {
+    const css = appCss(m.sheet);
+    const box = one(m.root, '.empty-state');
+    for (const el of [box, ...box.querySelectorAll('*')]) {
+      const value = css.value(el, 'animation', { env: within(css, m.env), state: live() });
+      if (!value || value === 'none') continue;
+      const times = value.split(/\s+(?![^(]*\))/).filter((part) => /^[\d.]+m?s$/.test(part)).map(inMs);
+      assert.ok(times.length > 0 && times.reduce((a, b) => a + b, 0) <= 300, `${m.page}/${m.state} ${el.className}: ${value}`);
+      moving += 1;
+    }
+  }
+  assert.ok(moving > 0, 'Gegenprobe: der Leerzustand blendet ein');
+});
+
+test('DW-P3-12: Ablage, Chips und Kachelleisten blenden aus dem Nichts in --duration-md ein', () => {
+  for (const sel of ['.widget-restore', '.widget-restore-chip-group', '.widget-restore__chips > .widget-restore-chip', '.widget-edit-controls']) {
+    // Den Chip des Heute-Blocks (direktes Kind der Leiste) zeigt kein Abzug: er steht allein in seiner Leiste.
+    const lone = { root: parseHtml('<div class="widget-restore__chips"><button class="widget-restore-chip"></button></div>'), sheet: 'dashboard.css', env: DESKTOP };
+    const hit = sel.includes('>') ? lone : MASTERS.find((m) => m.page === 'dashboard' && m.root.querySelector(sel));
+    assert.ok(hit, `Reichweite: kein Abzug zeigt ${sel}`);
+    const css = appCss(hit.sheet);
+    const el = one(hit.root, sel);
+    assert.equal(startingValue(css, el, 'opacity'), '0', `${sel}: ohne Startwert erscheint es hart`);
+    const fade = timing(timings(css.value(el, 'transition', { env: within(css, hit.env), state: live() })), 'opacity', sel);
+    assert.equal(`${fade.ms}ms ${fade.curve}`, `${token('--duration-md')} ${token('--ease-out')}`, sel);
+  }
 });
