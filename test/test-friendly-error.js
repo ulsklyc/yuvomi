@@ -268,8 +268,10 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
   // dass eine ECHTE Antwort sie traegt, misst test:recipes-errors.
   const recipesServer = ['../server/routes/recipes.js', '../server/routes/meals.js'].map(read).join('\n');
   // Die Abos ebenso; dass eine ECHTE Antwort sie traegt, misst
-  // test:subscriptions-errors.
-  const subscriptionsServer = read('../server/routes/subscriptions.js');
+  // test:subscriptions-errors, bei den frueheren Zahlungen (#1056)
+  // test:subscription-history.
+  const subscriptionsServer = ['../server/routes/subscriptions.js', '../server/routes/subscription-history.ts']
+    .map(read).join('\n');
   // Inventar, Notizen, Kontakte und Geburtstage ebenso (dazu die Dienste, die
   // den Grund an ihre Route zurueckgeben); dass eine ECHTE Antwort ihn traegt,
   // misst test:inventory-notes-errors.
