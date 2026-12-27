@@ -1878,6 +1878,18 @@ test('die Reihenfolge behaelt, was das Blatt nie gezeigt hat', () => {
   assert.deepEqual(buildOrderPayload(['calendar']).module_order, ['calendar']);
 });
 
+test('a module the sheet has no row for keeps its saved place among its neighbours (#3781)', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => `third-party-${id}`);
+  /** Drawn by section: the custom modules stand last. */
+  const order = (/** @type {string[]} */ shown, /** @type {string[]} */ saved) => buildOrderPayload(shown, saved).module_order;
+  assert.deepEqual(order(['tasks', a, c], ['tasks', a, b, c]), ['tasks', a, b, c], 'in between');
+  assert.deepEqual(order(['tasks', b, c], ['tasks', a, b, c]), ['tasks', a, b, c], 'first');
+  assert.deepEqual(order(['tasks', a], ['tasks', a, b, c]), ['tasks', a, b, c], 'two at the end');
+  assert.deepEqual(order(['tasks', c], ['tasks', a, b, c]), ['tasks', a, b, c], 'two at the start');
+  assert.deepEqual(order(['tasks', a, c], [a, 'tasks', b, c]), ['tasks', a, b, c], 'an old order across the sections');
+  assert.deepEqual(order(['tasks', c, a], ['tasks', a, b, c]), ['tasks', c, a, b], 'after sorting it follows the one it stood behind');
+});
+
 test('die zwei Blaetter schreiben zwei disjunkte Schluesselmengen', () => {
   // Das ist die Zusicherung, die den Umzug traegt (Critique 2026-08-16): das
   // persoenliche Blatt kennt `disabled_modules` nicht mehr, und das

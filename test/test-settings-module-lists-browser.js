@@ -449,6 +449,14 @@ test('a member finds the enabled third-party modules in the list and in the thre
   assert.equal((await slots())[0], lamp);
 });
 
+test('hiding a module leaves a switched-off third-party module at its place in my order (#3781)', async () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => `third-party-${id}`);
+  await openNavigation({ module_order: ['tasks', a, b, c] }, { role: 'member', extras: [{ ...EXTRA, id: 'a', name: 'A' }, { ...EXTRA, id: 'c', name: 'C' }] });
+  savesAll();
+  await sheet.click(hides('health'));
+  assert.deepEqual((await hands.saved()).module_order.filter((/** @type {string} */ id) => id.startsWith('third-party-')), [a, b, c]);
+});
+
 test('a member sorts what they see, and what the sheet cannot show them stays in their order (#790)', async () => {
   await openNavigation({ module_order: ['third-party-my-lamp', 'tasks', 'calendar'] }, { role: 'member' });
   assert.deepEqual(sheet.takeRequests().map(({ path }) => path).filter((path) => path.startsWith('/modules')), ['/modules'], 'the list for admins is not asked for');
