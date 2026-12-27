@@ -795,6 +795,40 @@ test('Einstellungen: ein Sofort-Schalter im Formular hinterlaesst keinen offenen
   });
 });
 
+// #3454: Im Kalender ein Datum gewaehlt (kein Tippen) meldet den offenen Stand
+// trotzdem an. `<yuvomi-datepicker>` schreibt den Wert programmatisch ins
+// Textfeld und dispatcht dann selbst 'input'/'change' auf SICH (_emit() in
+// components/datepicker/index.ts) - beide untrusted, weil dispatchEvent() das nicht anders
+// kann. `mark()` wies bislang JEDES untrusted-Ereignis ab, egal von wo: das
+// trifft auch einen echten Griff in den Kalender. Die programmatische Seite
+// (Profil laden, ein Blatt neu zeichnen) ruft dagegen NIE _emit() - der
+// value-Setter des Elements emittiert nicht (siehe set value()
+// dort) - also ist jedes 'change'/'input' DIESES Elements schon
+// Nutzerarbeit, nie ein programmatischer Wert.
+test('Einstellungen: ein im Kalender gewaehltes Datum (kein Tippen) meldet den offenen Stand an (#3454)', async () => {
+  await withGuardEnv(async (/** @type {any} */ { guard, leave }) => {
+    const { container, form, fire } = guardFakes();
+    guard.watchLeafForms(container);
+    const datepickerField = { tagName: 'YUVOMI-DATEPICKER', closest: (/** @type {any} */ sel) => (sel === 'form' ? form : null) };
+    fire('change', datepickerField, false);
+    assert.equal(leave.hasLeaveGuard(), true,
+      '<yuvomi-datepicker> dispatcht nur auf echte Nutzerwahl hin (_emit()) - auch untrusted zaehlt es als Arbeit');
+  });
+});
+
+// Gegenprobe zum Test darueber: ein programmatisch gesetzter Wert (API-Laden,
+// Neuzeichnen) geht NIE ueber _emit() und loest also gar kein Ereignis aus -
+// trifft die Oberflaeche trotzdem eines von aussen (ein fremdes untrusted
+// 'change', nicht vom Element selbst dispatcht), bleibt die alte Regel.
+test('Einstellungen: ein fremdes untrusted-Ereignis bleibt abgewiesen, auch wenn es ein Formularfeld trifft (#3454, Gegenprobe)', async () => {
+  await withGuardEnv(async (/** @type {any} */ { guard, leave }) => {
+    const { container, field, fire } = guardFakes();
+    guard.watchLeafForms(container);
+    fire('change', field(), false);
+    assert.equal(leave.hasLeaveGuard(), false, 'ein normales Feld bleibt bei der alten Regel: untrusted = programmatisch');
+  });
+});
+
 // R24 (E11): die Rechte-Matrix speichert jede Wahl sofort und hat keinen
 // Entwurf mehr - sie meldet nichts an, und es gibt nichts zu verlieren. Der
 // Weg fuer Blaetter ohne Formular (`trackLeafEdits`, R15 A7 P1-1) hatte damit
@@ -902,7 +936,7 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
   for (const id of ['holiday-show-public', 'holiday-show-school']) {
     assert.match(cal, new RegExp(`attrs: \\{ id: '${id}', 'data-instant-save': true \\}`), `${id} ist ein Sofort-Schalter`);
   }
-  assert.match(cal, /bindHolidayLayerSwitches\(\{ showPublic, showSchool, publicColorGroup, schoolColorGroup \}\);/,
+  assert.match(cal, /bindHolidayLayerSwitches\(\{ showPublic, showSchool, publicColorGroup, schoolColorGroup, onSchoolRevert: updateSyncState \}\);/,
     'die Seite verdrahtet die Sofort-Speicherung wirklich');
 });
 
@@ -1720,7 +1754,7 @@ test('the shared currency list is sorted, unique and ISO-4217 shaped', () => {
   for (const code of CURRENCY_CODES) assert.match(code, /^[A-Z]{3}$/);
   // Frei gewaehlte Stichprobe aus drei Kontinenten: die Liste ist ein Vorrat,
   // kein Zufallsprodukt eines Refactorings.
-  for (const code of ['EUR', 'USD', 'ILS', 'JPY', 'ZAR']) {
+  for (const code of ['EUR', 'USD', 'ILS', 'JPY', 'ZAR', 'KYD']) {
     assert.ok(CURRENCY_CODES.includes(code), `${code} fehlt im Vorrat`);
   }
 });
@@ -3307,7 +3341,7 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
   assert.ok(section.options);
   const appearance = SETTINGS_SECTIONS.find((s) => s.id === 'personal-appearance');
   assert.ok(appearance?.options);
-  for (const key of ['settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel']) {
+  for (const key of ['settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverNightOnlyLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel']) {
     // Eine Option ist ein Schluessel oder ein Objekt mit `key` (R23: `synonyms`).
     const keyOf = (o) => (typeof o === 'string' ? o : o.key);
     assert.ok(section.options.map(keyOf).includes(key), `${key} im Geraete-Abschnitt`);
