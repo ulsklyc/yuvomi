@@ -17,7 +17,7 @@ import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const recurrenceScope = await import('../public/utils/recurrence-scope.ts');
-const { truncateRuleBefore, shiftSeriesStart, seriesSpan, shiftEndForStart,
+const { truncateRuleBefore, shiftSeriesStart, shiftSeriesEnd, shiftEndForStart,
         isLocalRecurringSeries, isExternalRecurringSeries, canOverrideCalendarOccurrence,
         followingMeansWholeSeries, requiresWholeSeriesConfirmation } = recurrenceScope;
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
@@ -264,7 +264,7 @@ for (const [zone, spring, autumn] of /** @type {[string, string[], string[]][]} 
 
 // What the server hands the form for such a night depends on its own zone and on how the series is
 // stored. Whatever it shows, a length nobody touched stays the length of the series.
-test('seriesSpan: an untouched length is the one of the series, for every stored form and server zone (#3918)', async () => {
+test('shiftSeriesEnd: an untouched length is the one of the series, for every stored form and server zone (#3918)', async () => {
   const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
   const { setDisplayTimeZone, wallInZone } = await import('../public/shared/timezone.ts');
   const before = process.env.TZ;
@@ -284,7 +284,7 @@ test('seriesSpan: an untouched length is the one of the series, for every stored
         const shown = { allDay: false, start: wallInZone(night.start_datetime, null), end: wallInZone(night.end_datetime, null) };
         shownEnds.add(shown.end.slice(11));
         const name = `${serverZone}, ${start_datetime}, ${tzid}, ${day}`;
-        const end = (/** @type {any} */ edited) => shiftEndForStart('2026-09-12T23:00', ...seriesSpan(shown, edited, master), false);
+        const end = (/** @type {any} */ edited) => shiftSeriesEnd('2026-09-12T23:00', shown, edited, master);
         assert.equal(end(shown), '2026-09-13T07:00', name);
         // The end follows a moved start by the shown length: still nobody chose another one.
         const earlier = (/** @type {string} */ wall) => new Date(Date.parse(`${wall}Z`) - 3600000).toISOString().slice(0, 16);
@@ -294,6 +294,79 @@ test('seriesSpan: an untouched length is the one of the series, for every stored
       }
     }
     assert.deepEqual([...shownEnds].sort(), ['06:00', '07:00', '08:00'], 'the nights really differ');
+  } finally {
+    setDisplayTimeZone(null);
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});
+
+// Neither rule is right everywhere, because the form does not know the zone of the server. What it must
+// not do is spoil a series the plain elapsed length (the rule before #3918) had right. Measured on an
+// ordinary night after saving: server zone x stored form x first night x opened night x edit.
+test('shiftSeriesEnd: no series ends up worse than with the elapsed length of the form (#3918)', async () => {
+  const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+  const { setDisplayTimeZone, wallInZone } = await import('../public/shared/timezone.ts');
+  const HOUR = 3600000;
+  const ms = (/** @type {string} */ wall) => Date.parse(`${wall}Z`);
+  const plus = (/** @type {string} */ wall, /** @type {number} */ hours) => new Date(ms(wall) + hours * HOUR).toISOString().slice(0, 16);
+  /** @typedef {{ start: string, end: string }} Span */
+  const length = (/** @type {Span} */ span) => ms(span.end) - ms(span.start);
+  const moved = (/** @type {number} */ hours) => (/** @type {Span} */ span) => ({ start: plus(span.start, hours), end: plus(span.end, hours) });
+  const edits = [
+    moved(0), moved(24), moved(7 * 24), moved(-1),
+    (/** @type {Span} */ span) => ({ start: span.start, end: `${span.end.slice(0, 11)}09:15` }),
+    (/** @type {Span} */ span) => ({ start: `${span.start.slice(0, 11)}22:00`, end: span.end }),
+  ];
+  const before = process.env.TZ;
+  /** The occurrence of `day` as the form shows it. @returns {Span | undefined} */
+  const shownOn = (/** @type {any} */ master, /** @type {string} */ serverZone, /** @type {string} */ day) => {
+    process.env.TZ = serverZone;
+    const around = [-24, 24].map((hours) => plus(`${day}T00:00`, hours).slice(0, 10));
+    const all = /** @type {any[]} */ (expandRecurringEvents(/** @type {any} */ ([master]), around[0], around[1], null, { householdZone: 'Europe/Berlin' }));
+    process.env.TZ = 'Europe/Berlin';
+    return all.map((e) => ({ start: wallInZone(e.start_datetime, null), end: wallInZone(e.end_datetime, null) }))
+      .find((span) => span.start.startsWith(day));
+  };
+  const ordinary = (/** @type {any} */ master, /** @type {string} */ serverZone) => {
+    for (let i = 0; i < 8; i++) {
+      const span = shownOn(master, serverZone, `2027-01-${16 + i}`);
+      if (span) return span;
+    }
+    return undefined;
+  };
+  let measured = 0;
+  let better = 0;
+  const worse = [];
+  setDisplayTimeZone('Europe/Berlin');
+  try {
+    process.env.TZ = 'Europe/Berlin';
+    for (const serverZone of ['UTC', 'Europe/Berlin']) for (const form of ['naive', 'tzid', 'utc'])
+      for (const first of ['2026-09-12', '2026-10-17', '2026-10-24', '2026-03-28'])
+        for (const night of ['2026-11-14', '2026-10-24', '2027-03-27', first]) for (const [index, edit] of edits.entries()) {
+          const [start_datetime, end_datetime] = [`${first}T23:00`, plus(`${first}T23:00`, 8)]
+            .map((wall) => (form === 'naive' ? wall : new Date(wall).toISOString()));
+          const master = { id: 1, all_day: 0, recurrence_rule: 'FREQ=WEEKLY', tzid: form === 'tzid' ? 'Europe/Berlin' : null, start_datetime, end_datetime };
+          const shown = shownOn(master, serverZone, night);
+          const usual = ordinary(master, serverZone);
+          if (!shown || !usual) continue;
+          const edited = edit(shown);
+          const wanted = length(edited) === length(shown) ? length(usual) : length(edited);
+          const start = shiftSeriesStart(start_datetime, shown.start, edited.start, false, 'FREQ=WEEKLY', 'FREQ=WEEKLY', master.tzid);
+          const elapsed = Date.parse(edited.end) - Date.parse(edited.start);
+          const plain = wallInZone(new Date(Date.parse(start) + elapsed).toISOString(), null);
+          const end = shiftSeriesEnd(start, { allDay: false, ...shown }, { allDay: false, ...edited }, master);
+          const right = (/** @type {string | null} */ saved) => {
+            const after = ordinary({ ...master, start_datetime: start, end_datetime: saved }, serverZone);
+            return Boolean(after) && length(/** @type {Span} */ (after)) === wanted;
+          };
+          measured += 1;
+          if (right(plain) && !right(end)) worse.push([serverZone, form, first, night, index, plain, end].join(' '));
+          if (!right(plain) && right(end)) better += 1;
+        }
+    assert.equal(measured, 564);
+    assert.deepEqual(worse, []);
+    assert.equal(better, 82, 'and the nights of #3918 are right');
   } finally {
     setDisplayTimeZone(null);
     if (before === undefined) delete process.env.TZ;
