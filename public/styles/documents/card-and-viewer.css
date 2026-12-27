@@ -34,6 +34,13 @@
       content-visibility: auto;
       contain-intrinsic-size: auto none auto 48px;
     }
+
+    /* In selection mode the 48px action bar is replaced by .select-circle
+     * (--target-base: 44px with a mouse, 48px on touch). Keep the reserved
+     * height matched so scrolling a long list does not shift the scrollbar. */
+    .documents-list--list.documents-list--selecting > .document-row:nth-child(n+20) {
+      contain-intrinsic-size: auto none auto var(--target-base);
+    }
   }
 }
 
