@@ -426,7 +426,7 @@
  * `.more-item__label`, layout/module-seal.css). break-word bleibt die letzte
  * Stufe fuer Woerter ohne Trennstelle. Eigener Span, weil die Umbruch-Regeln
  * nicht auf anonyme Flex-Textknoten wirken. Die Regel haelt test:typography
- * („wer ein Wort brechen laesst, schaltet den Strich nicht ab"). */
+ * („ein brechendes Wort wird silbengetrennt, nicht zerhackt"). */
 .meal-slot__type-text {
   min-width: 0;
   hyphens: auto;

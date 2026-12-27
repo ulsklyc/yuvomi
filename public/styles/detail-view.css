@@ -332,8 +332,8 @@
 /* --------------------------------------------------------
  * Teilaufgaben
  *
- * Abhakbar, nicht nur lesbar (#671): in der Liste liegen sie hinter einem
- * eingeklappten Fortschrittsbalken, den nicht jeder als Zugang erkennt. Ein
+ * Abhakbar, nicht nur lesbar (#671): in der Liste liegen sie eingeklappt
+ * hinter dem Zaehler der Metazeile („0/2" mit Chevron, tasks/card.css). Ein
  * Stand, der sichtbar ist, muss dort auch änderbar sein.
  * -------------------------------------------------------- */
 

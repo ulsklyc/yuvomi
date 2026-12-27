@@ -895,8 +895,8 @@
 /* DIE SUCHE BLEIBT SCHMALER ALS DIE LISTE, DIE SIE FILTERT - ohne eigene Regel
    (Re-Critique 2026-09-27, D4): page-search.css gibt jeder Kopfsuche
    `--page-search-width` (320px), und die Listenbahn ist nie schmaler als
-   `--layout-list-min` minus ihr Polster (356px). test-contacts-list-detail.js
-   haelt die Ungleichung. */
+   `--layout-list-min` minus ihr Polster (480 - 64 = 416px).
+   test:contacts-page haelt die Ungleichung. */
 
 /* IM AUSWAHLMODUS TRITT DAS MENUE AB (R23, Critique G5 P2). Neben Suche,
  * „Abbrechen" und „..." blieben dem Titel bei 390px 108px - „Kont...". Sein

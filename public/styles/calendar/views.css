@@ -498,8 +498,8 @@
   font-weight: var(--font-weight-medium);
   background: color-mix(in srgb, var(--ev-color) var(--tint-surface), var(--color-surface-work));
   /* 35 % wie Monat, Ganztag und Tag: EIN Ink-Rezept fuer jeden Block. Ein
-   * hoeherer Anteil liegt naeher an der Nutzerfarbe, also nie im besseren
-   * Kontrast. Kein 1px-Rahmen: die Lanes trennt ihr 2px-Abstand. */
+   * hoeherer Anteil rueckt die Tinte naeher an die Nutzerfarbe und verbessert den
+   * Kontrast nicht. Kein 1px-Rahmen: die Lanes trennt ihr 2px-Abstand. */
   color: color-mix(in srgb, var(--ev-color) 35%, var(--color-text-primary));
   /* DIE VOLLTON-KANTE IST DAS FARBSIGNAL DES BLOCKS (Etappe 3, 2026-08-17).
    * Im Dark war der Block eine entsaettigte Nebelflaeche: 16-%-Fuellung plus

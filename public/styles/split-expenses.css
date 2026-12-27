@@ -80,7 +80,7 @@
  * Kartenbauart (Critique 2026-07-30, P0). */
 
 /* Arbeitsflächen sind opak: Glass bleibt Overlays und Modals vorbehalten
- * (Begründung an .metric-card in budget.css). Diese Datei setzte auf
+ * (Begründung an .metric-card in panel.css). Diese Datei setzte auf
  * denselben Rollen --glass-bg-card und widersprach damit der Regel innerhalb
  * des eigenen Moduls. */
 .split-groups-panel {

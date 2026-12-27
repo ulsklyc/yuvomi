@@ -301,9 +301,9 @@
 .settings-status-summary__title,
 .settings-provider__name,
 .settings-sync-info__name,
-/* Dashboard-Widget-Titel eine Stufe über den Zeilen-Titeln (17px vs. 15px, die
- * Dichte-Variante darunter): gibt jedem Widget innere Hierarchie zwischen Name
- * und Inhalt (Critique P3). */
+/* Dashboard-Widget-Titel eine Stufe über den Zeilen-Titeln (17px semibold vs.
+ * 16px medium, Rolle Zeilentitel): gibt jedem Widget innere Hierarchie zwischen
+ * Name und Inhalt (Critique P3). */
 /* Gesundheit: der Titel eines Diagramms ("Blutdruck") und der Kopf der
  * letzten Messungen sind Untertitel unter dem Abschnitt - Headline, nicht 18
  * (ausserhalb der Skala) und nicht 14 sekundaer (R24, G5-Gesundheit-P2-2/P3-2). */

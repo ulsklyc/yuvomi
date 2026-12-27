@@ -96,8 +96,9 @@
 
 /* KEINE reservierte FAB-Gasse: ein `padding-inline-end` in der Zeile kostet 76px
  * in JEDER Zeile, bei 320px 24% der Viewportbreite. Den Freiraum trägt
- * `--fab-safe-zone` (Marge an .app-content, layout.css): kein Platz in der Zeile,
- * sondern ein kürzerer Scrollport. */
+ * `--fab-safe-zone` als Nachlauf am Ende des Scrollports (Polster an
+ * .page-scrollport, layout/mobile-frame.css): kein Platz in der Zeile, und der
+ * Scrollport bleibt fensterhoch. */
 
 /* Der Kopf endet an der Kuechen-Leiste, nicht am Lesemass (Re-Critique
  * 2026-09-27, D3): die Primaeraktion steht in allen vier Kuechen-Tabs an

@@ -89,8 +89,8 @@
  * Container .ingredient-list und der Add-Button. */
 
 /* EIN DIALEKT FUER "ZUTAT HINZUFUEGEN" (Re-Critique 2026-09-28, A4 P2-10):
- * hier und im Rezeptdialog `btn btn--secondary` mit Plus, vor derselben Zeile
- * (ingredientRowHTML). Hier steht nur die Lage. */
+ * hier und im Rezeptdialog `btn btn--secondary` mit Plus, unter denselben
+ * Zeilen (ingredientRowHTML). Hier steht nur die Lage. */
 .add-ingredient-btn {
   align-self: flex-start;
 }

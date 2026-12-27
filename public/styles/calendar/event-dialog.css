@@ -252,8 +252,8 @@
    * (`.agenda-event__body`), nicht an der Zeile, und braucht keinen eigenen
    * Einzug. */
 
-  /* Nur der Abstand ist schmaler als auf dem Desktop; umbrechen darf die
-   * Metazeile auch hier nicht (Begründung an der Basisregel oben). */
+  /* Umbrechen darf die Metazeile auch hier nicht (Begründung an der
+   * Basisregel oben); der kleinere Zeilenabstand wirkt nur, falls sie es tut. */
   .agenda-event__meta {
     gap: var(--space-1) var(--space-2);
   }
