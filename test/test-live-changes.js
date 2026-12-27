@@ -407,6 +407,28 @@ test('a write answers what it moved itself, a read answers nothing', async () =>
   assert.equal((await call('GET', '/tasks')).headers.get('x-live-receipt'), null);
 });
 
+test('when the numbers cannot be counted, the write itself still goes through', async () => {
+  const id = newTask();
+  // What a full disk or a locked file does to the counting: it fails, before the write and after it.
+  db.exec("CREATE TRIGGER no_settling BEFORE DELETE ON live_change_touched BEGIN SELECT RAISE(ABORT, 'no counting'); END");
+  try {
+    const both = await call('PATCH', `/tasks/${id}/status`, { status: 'done' });
+    assert.equal(both.status, 200, 'cannot be counted before the write');
+    assert.equal(both.headers.get('x-live-receipt'), null);
+    run('DROP TRIGGER no_settling');
+    await versions();
+    db.exec("CREATE TRIGGER no_settling BEFORE DELETE ON live_change_touched BEGIN SELECT RAISE(ABORT, 'no counting'); END");
+    const after = await call('PATCH', `/tasks/${id}/status`, { status: 'open' });
+    assert.equal(after.status, 200, 'cannot be counted after the write');
+    assert.equal(after.headers.get('x-live-receipt'), null);
+    assert.equal(db.prepare('SELECT status FROM tasks WHERE id = ?').get(id).status, 'open');
+  } finally {
+    db.exec('DROP TRIGGER IF EXISTS no_settling');
+  }
+  const told = await versions();
+  assert.deepEqual(await versions(), told, 'the notes were kept and counted once');
+});
+
 test('a handler that waits before it answers gets no receipt: another write may lie in between', async () => {
   const { liveReceipt } = await import('../server/middleware/live-receipt.ts');
   const app = express();
