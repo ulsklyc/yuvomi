@@ -270,6 +270,75 @@ test('a failed delivery is tried again, three times in all', async () => {
   assert.equal(out.pushed.length, 3, 'at :05, :10 and :15, not in between and not after');
 });
 
+// The session store creates its table itself, outside the migrations.
+db.exec('CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expired_at TEXT)');
+
+test('whoever is removed, switches it off or takes a channel away while a delivery hangs gets nothing more', async () => {
+  const own = [
+    { id: 1, provider: 'gotify', name: 'phone', scope: 'user' },
+    { id: 2, provider: 'gotify', name: 'tablet', scope: 'user' },
+  ];
+  /** @param {(ids: { first: number, second: number, out: any }) => void} meanwhile */
+  const duringFirstPush = async (meanwhile) => {
+    clear();
+    const [first, second] = [freshUser(), freshUser()];
+    switchOn(first);
+    switchOn(second);
+    event('Zahnarzt', `${TODAY}T09:30`);
+    const out = outlets({ channels: own });
+    const send = out.pushService.sendPushToUser;
+    out.pushService.sendPushToUser = async (...args) => {
+      if (!out.pushed.length) meanwhile({ first, second, out });
+      return send(...args);
+    };
+    await run(out);
+    return { first, second, out };
+  };
+
+  const removed = await duringFirstPush(({ first, second }) => {
+    removeUser(/** @type {any} */ (db), first);
+    removeUser(/** @type {any} */ (db), second);
+  });
+  assert.deepEqual(removed.out.pushed.map(({ userId }) => userId), [removed.first], 'only the push that was already under way');
+  assert.equal(removed.out.channelled.length, 0);
+
+  const off = await duringFirstPush(({ second }) => {
+    db.prepare('UPDATE daily_summary_settings SET enabled = 0 WHERE user_id = ?').run(second);
+  });
+  assert.deepEqual(off.out.pushed.map(({ userId }) => userId), [off.first]);
+  assert.equal(off.out.channelled.length, 2);
+
+  const gone = await duringFirstPush(({ out }) => { out.channelStore.listEnabledChannelsForUser = () => own.slice(1); });
+  assert.deepEqual(gone.out.channelled.map(({ channel }) => channel.id), [2, 2], 'the channel that is gone gets nothing');
+});
+
+test('channels of one member that cannot be read do not keep the others from their summary', async () => {
+  clear();
+  const [first, second] = [freshUser(), freshUser()];
+  switchOn(first);
+  switchOn(second);
+  event('Zahnarzt', `${TODAY}T09:30`);
+  const out = outlets();
+  out.channelStore.listEnabledChannelsForUser = (/** @type {any} */ ...[userId]) => {
+    if (userId === first) throw new Error('unreadable');
+    return [];
+  };
+  await run(out);
+  await run(out, new Date('2026-06-15T05:15:00Z'));
+  assert.deepEqual(out.pushed.map(({ userId }) => userId), [first, second], 'each once: the push of the first one arrived');
+});
+
+test('a full calendar of others does not hide what is mine later today', async () => {
+  clear();
+  const [me, other] = [freshUser(), freshUser()];
+  switchOn(me);
+  for (let i = 0; i < 205; i += 1) event(`Fremd ${i}`, `${TODAY}T08:00`, { people: [other] });
+  event('Meins', `${TODAY}T18:00`, { people: [me] });
+  const out = outlets();
+  await run(out);
+  assert.equal(out.pushed[0]?.payload.body, '18:00 Meins');
+});
+
 test('switched off again it stays silent', async () => {
   clear();
   const me = freshUser();
@@ -383,6 +452,26 @@ test('a time that has passed today starts tomorrow, a later one today, and never
   clock = AT_0705;
 });
 
+test('switched on after the preset time, a later time chosen next still counts today', async () => {
+  clear();
+  actor = freshUser();
+  event('Täglich', '2026-06-01T20:00', { rule: 'FREQ=DAILY' });
+  clock = new Date('2026-06-15T06:00:00Z'); // 08:00
+  await call('PUT', { enabled: true, locale: 'de' });
+  await call('PUT', { time: '09:00' });
+  const out = outlets();
+  await run(out, new Date('2026-06-15T06:01:00Z'));
+  assert.equal(out.pushed.length, 0);
+  await run(out, new Date('2026-06-15T07:00:00Z'));
+  assert.equal(out.pushed.length, 1, 'the switch comes before the time: nothing was sent yet today');
+  clock = new Date('2026-06-15T07:30:00Z');
+  await call('PUT', { time: '07:00' });
+  await call('PUT', { time: '10:00' });
+  await run(out, new Date('2026-06-15T08:00:00Z'));
+  assert.equal(out.pushed.length, 1, 'back and forth never brings a second one');
+  clock = AT_0705;
+});
+
 test('the schema refuses a time that is none and a language the app does not have', async () => {
   clear();
   actor = freshUser();
@@ -399,7 +488,6 @@ test('deactivating an account removes the setting', () => {
   switchOn(me);
   task('Eine Spur', null, { by: me });
   // The session store creates its table, not a migration.
-  db.exec('CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expired_at TEXT)');
   assert.equal(removeUser(/** @type {any} */ (db), me).outcome, 'deactivated');
   assert.equal(stored(me), undefined);
 });

@@ -16,6 +16,9 @@
  * A crash in between costs that day's summary; a second one is never sent. If every
  * delivery failed, the day is given back and tried again, MAX_ATTEMPTS times in all.
  *
+ * WHILE A DELIVERY HANGS somebody may be removed, switch the summary off or lose a
+ * channel. So both are read again before every push and before every channel.
+ *
  * Dependencies: server/authorize/index.ts, the readers of calendar and tasks,
  * push.js, channel-delivery.js, utils/i18n.js, utils/timezone.js.
  */
@@ -48,7 +51,7 @@ const MAX_TITLE = 80;
 export type DailySummarySetting = { enabled: boolean; time: string; locale: string | null };
 type Row = {
   user_id: number; enabled: number; send_time: string; locale: string | null;
-  last_day: string | null; attempts: number; retry_at: string | null;
+  last_day: string | null; day_skipped: number; attempts: number; retry_at: string | null;
 };
 type Channel = { id: number; provider: string; scope?: string };
 type Payload = { title: string; body: string; url: string; tag: string; priority: string };
@@ -84,7 +87,9 @@ export function dailySummarySetting(db: Database, userId: number): DailySummaryS
  * Stores what the member changed; the rest stays. A language alone never creates a
  * row: every device reports a new language, also of somebody without a summary.
  * Switching on, or a new time, that has already passed today starts tomorrow - nobody
- * expects a message in the moment they save. A day that was served stays served.
+ * expects a message in the moment they save. A day that was served stays served; one
+ * that was only skipped this way opens again for a time still ahead, because the form
+ * shows the time after the switch.
  */
 export function saveDailySummarySetting(
   db: Database, userId: number, change: Partial<DailySummarySetting>, now: Date = new Date(),
@@ -95,13 +100,15 @@ export function saveDailySummarySetting(
   const next = { ...current, ...change };
   const clock = householdClock(db, now);
   const rescheduled = next.enabled && (!current.enabled || next.time !== current.time);
-  const lastDay = rescheduled && next.time < clock.time ? clock.day : before?.last_day ?? null;
+  const served = before?.last_day === clock.day && !before.day_skipped;
+  let [lastDay, skipped] = [before?.last_day ?? null, before?.day_skipped ?? 0];
+  if (rescheduled && !served) [lastDay, skipped] = next.time < clock.time ? [clock.day, 1] : [null, 0];
   db.prepare(`
-    INSERT INTO daily_summary_settings (user_id, enabled, send_time, locale, last_day) VALUES (?, ?, ?, ?, ?)
+    INSERT INTO daily_summary_settings (user_id, enabled, send_time, locale, last_day, day_skipped) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET enabled = excluded.enabled, send_time = excluded.send_time,
-      locale = excluded.locale, last_day = excluded.last_day,
+      locale = excluded.locale, last_day = excluded.last_day, day_skipped = excluded.day_skipped,
       updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-  `).run(userId, next.enabled ? 1 : 0, next.time, next.locale, lastDay);
+  `).run(userId, next.enabled ? 1 : 0, next.time, next.locale, lastDay, skipped);
   return next;
 }
 
@@ -123,8 +130,9 @@ function eventLines(db: Database, userId: number, now: Date, day: string, zone: 
   const startOf = (key: string): number => new Date(localToUTC(`${key}T00:00:00`, zone)).getTime();
   const [from, to] = [startOf(day), startOf(shiftDateKey(day, 1))];
   // windowDays 1, clamped below: west of UTC an evening event of today is stored under tomorrow.
+  // No limit: it would count what the loop below leaves out, and the window ends it anyway.
   const events = getUpcomingEvents(db, {
-    userId, reader: personReader(userId), now, fromToday: true, windowDays: 1, limit: 200,
+    userId, reader: personReader(userId), now, fromToday: true, windowDays: 1, limit: Infinity,
   } as unknown as Parameters<typeof getUpcomingEvents>[1]) as unknown as {
     title: string; start_datetime: string; end_datetime: string | null; all_day: number; assigned_users_json?: string | null;
   }[];
@@ -167,9 +175,15 @@ function summaryFor(db: Database, row: Row, now: Date, day: string, zone: string
   };
 }
 
+/** Still a member, still switched on. */
+const stillWanted = (db: Database, userId: number): boolean => Boolean(db.prepare(`
+  SELECT 1 FROM daily_summary_settings s JOIN users u ON u.id = s.user_id
+  WHERE s.user_id = ? AND s.enabled = 1 AND ${activeAccountSql('u')}
+`).get(userId));
+
 /** Sends to every outlet of the member; true if one took it or there is none. */
 async function deliver(
-  db: Database, userId: number, payload: Payload, channels: Channel[],
+  db: Database, userId: number, payload: Payload, ownChannels: () => Channel[],
   { pushService, providers, fetchImpl }: Required<Pick<Outlets, 'pushService' | 'providers'>> & Pick<Outlets, 'fetchImpl'>,
 ): Promise<boolean> {
   let sent = 0;
@@ -182,9 +196,17 @@ async function deliver(
     failed += 1;
     log.error('Web Push failed for a daily summary:', (err as Error)?.message || err);
   }
-  for (const channel of channels) {
-    if (!providers[channel.provider]) continue;
+  let ids: number[] = [];
+  try {
+    ids = ownChannels().map(({ id }) => id);
+  } catch (err) {
+    failed += 1;
+    log.error('The channels for a daily summary could not be read:', (err as Error)?.message || err);
+  }
+  for (const id of ids) {
     try {
+      const channel = stillWanted(db, userId) && ownChannels().find((current) => current.id === id);
+      if (!channel || !providers[channel.provider]) continue;
       await sendToChannel({ db, channel, payload, fetchImpl, providers } as unknown as Parameters<typeof sendToChannel>[0]);
       sent += 1;
     } catch (err) {
@@ -221,23 +243,23 @@ export async function processDailySummaries(db: Database, {
   // Claimed and written for everybody before the first `await`: a second run meets closed days,
   // and no permission changes between the question and the text.
   const store = channelStore ?? createNotificationChannelStore({ db } as Parameters<typeof createNotificationChannelStore>[0]) as unknown as NonNullable<Outlets['channelStore']>;
-  const claim = db.prepare('UPDATE daily_summary_settings SET last_day = ? WHERE user_id = ?');
-  const messages: { row: Row; payload: Payload; channels: Channel[] }[] = [];
+  const claim = db.prepare('UPDATE daily_summary_settings SET last_day = ?, day_skipped = 0 WHERE user_id = ?');
+  const messages: { row: Row; payload: Payload }[] = [];
   for (const row of due) {
     claim.run(day, row.user_id);
     try {
       const payload = summaryFor(db, row, now, day, zone);
-      if (!payload) continue;
-      const channels = store.listEnabledChannelsForUser(row.user_id).filter((channel) => channel.scope === 'user');
-      messages.push({ row, payload, channels });
+      if (payload) messages.push({ row, payload });
     } catch (err) {
       log.error('A daily summary could not be put together:', (err as Error)?.message || err);
     }
   }
 
   let sent = 0;
-  for (const { row, payload, channels } of messages) {
-    const done = await deliver(db, row.user_id, payload, channels, { pushService, providers, fetchImpl });
+  for (const { row, payload } of messages) {
+    if (!stillWanted(db, row.user_id)) continue;
+    const ownChannels = () => store.listEnabledChannelsForUser(row.user_id).filter((channel) => channel.scope === 'user');
+    const done = await deliver(db, row.user_id, payload, ownChannels, { pushService, providers, fetchImpl });
     // Attempts of an earlier day do not count towards this one.
     const attempts = (row.retry_at?.slice(0, 10) === nowIso.slice(0, 10) ? row.attempts : 0) + 1;
     if (done || attempts >= MAX_ATTEMPTS) {
