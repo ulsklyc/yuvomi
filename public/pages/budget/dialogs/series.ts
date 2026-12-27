@@ -8,7 +8,8 @@ import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reportFieldErrors } from '/components/form-feedback.ts';
 import { vibrate } from '/utils/tactile.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
-import { formatDate, t } from '/i18n.js';
+import { t } from '/i18n.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { state, budgetHooks } from '../state.ts';
@@ -227,7 +228,7 @@ export function openSeriesEndModal(entry: BudgetEntry): void {
         const early = Boolean(start && endDate && endDate < start);
         if (reportFieldErrors([
           unread && [field, t('calendar.invalidDate')],
-          early && [field, t('budget.seriesEndBeforeStartDay', { date: formatDate(start) })],
+          early && [field, t('budget.seriesEndBeforeStartDay', { date: dateText(start, { year: true }) })],
         ])) return;
         const modalContext = captureModalContext();
         try {
