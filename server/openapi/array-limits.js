@@ -38,6 +38,13 @@ export const MAX_ORDER_ROWS = 500;
 export const MAX_SHOPPING_ITEMS = 1000;
 
 /**
+ * The longest amount a transfer can leave on an item: the ones of a name are
+ * joined with ' + ', at most one per source ingredient, each a field of 100
+ * characters with a count in front ('2 x ...'). Its undo sends it back (#3814).
+ */
+export const MAX_JOINED_QUANTITY = MAX_SHOPPING_ITEMS * 120;
+
+/**
  * The sentence every kitchen handover to a shopping list carries: its
  * `added_ids` (and `ingredient_ids`) go back unchanged in one undo request,
  * so a handover of more source ingredients than that request takes is

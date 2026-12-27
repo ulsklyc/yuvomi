@@ -100,6 +100,49 @@ function insertMealIngredients(mealId, ingredients) {
   }
 }
 
+/**
+ * Gives a meal these ingredients. One that stays keeps its row, so an undo still
+ * open on it finds it by id (#3814), and its mark: the dialog sends every
+ * ingredient again, and an unmarked one would raise the list twice (#2877).
+ *
+ * The rows are shown by id. A renamed one takes the free row at its place; where
+ * the new order needs a row between two that has none, all are written anew and
+ * only the marks stay, by name.
+ */
+function replaceMealIngredients(mealId, ingredients) {
+  const old = db.get().prepare('SELECT id, name, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(mealId)
+    .map((row) => ({ id: row.id, key: shoppingNameKey(row.name), marked: row.on_shopping_list, free: true }));
+  const rows = ingredients.map((ing) => {
+    const same = old.find((row) => row.free && row.key === shoppingNameKey(ing.name));
+    if (same) same.free = false;
+    return { ing, id: same?.id ?? null, marked: same?.marked ?? 0 };
+  });
+
+  let last = 0;
+  const inPlace = rows.every((row, i) => {
+    const next = rows.slice(i + 1).find((later) => later.id !== null)?.id ?? Infinity;
+    if (row.id === null) {
+      const slot = old.find((o) => o.free && o.id > last && o.id < next);
+      if (!slot) return next === Infinity;
+      slot.free = false;
+      row.id = slot.id;
+    }
+    const ascending = row.id > last;
+    last = row.id;
+    return ascending;
+  });
+
+  const keep = new Set(inPlace ? rows.map((row) => row.id) : []);
+  const remove = db.get().prepare('DELETE FROM meal_ingredients WHERE id = ?');
+  for (const row of old) if (!keep.has(row.id)) remove.run(row.id);
+  const update = db.get().prepare('UPDATE meal_ingredients SET name = ?, quantity = ?, category = ?, on_shopping_list = ? WHERE id = ?');
+  const insert = db.get().prepare('INSERT INTO meal_ingredients (meal_id, name, quantity, category, on_shopping_list) VALUES (?, ?, ?, ?, ?)');
+  for (const { ing, id, marked } of rows) {
+    if (keep.has(id) && id !== null) update.run(ing.name, ing.quantity, ing.category, marked, id);
+    else insert.run(mealId, ing.name, ing.quantity, ing.category, marked);
+  }
+}
+
 function sanitizedIngredients(ingredients) {
   return ingredients
     .map((ing) => ({
@@ -711,22 +754,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         }
 
         const instances = db.get().prepare('SELECT id FROM meals WHERE recurrence_template_id = ?').all(templateId);
-        const deleteIng  = db.get().prepare('DELETE FROM meal_ingredients WHERE meal_id = ?');
-        // What was transferred stays marked, by name: the dialog sends every
-        // ingredient again, and an unmarked one would raise the list twice (#2877).
-        const transferred = db.get().prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 1');
-        const mark = db.get().prepare('UPDATE meal_ingredients SET on_shopping_list = 1 WHERE id = ?');
-        for (const inst of instances) {
-          const marked = transferred.all(inst.id).map((/** @type {{name: string}} */ ing) => shoppingNameKey(ing.name));
-          deleteIng.run(inst.id);
-          insertMealIngredients(inst.id, cleanIngredients);
-          for (const ing of db.get().prepare('SELECT id, name FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(inst.id)) {
-            const at = marked.indexOf(shoppingNameKey(ing.name));
-            if (at === -1) continue;
-            marked.splice(at, 1);
-            mark.run(ing.id);
-          }
-        }
+        for (const inst of instances) replaceMealIngredients(inst.id, cleanIngredients);
       }
     });
 

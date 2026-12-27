@@ -1,6 +1,6 @@
 import { op, jsonBody, idParam, withCaseReasons } from '../helpers.js';
 import { DATE_PATTERN } from '../../utils/datetime-pattern.js';
-import { HANDOVER_LIMIT_NOTE, MAX_ORDER_ROWS, MAX_SHOPPING_ITEMS } from '../array-limits.js';
+import { HANDOVER_LIMIT_NOTE, MAX_JOINED_QUANTITY, MAX_ORDER_ROWS, MAX_SHOPPING_ITEMS } from '../array-limits.js';
 
 const schema = (name) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
 const apiError = (description) => ({ description, content: schema('ApiError') });
@@ -201,7 +201,7 @@ function shoppingHistoryAndItemPaths() {
     '/api/v1/shopping/items/undo-transfer': {
       post: op({
         summary: 'Undo a kitchen transfer to a shopping list',
-        description: 'Removes the items created by one transfer (the `added_ids` of the response) and clears the `on_shopping_list` flag on the meal ingredients they came from - exactly the `ingredient_ids` of the response when they are sent, including ingredients the transfer skipped because an open item of the same name was already on the list. Amounts the transfer raised (`updated_items`) are set back where the item still shows the amount the transfer wrote. Unknown ids are skipped; `removed` and `restored` report what actually went back. Clearing that flag writes meal-plan data, so as soon as one of the named items came from a meal, write access to the `meals` module is required as well and a credential without it is refused with 403. A transfer from the pantry or from a recipe carries no meal, and taking it back needs `shopping` alone.',
+        description: 'Removes the items created by one transfer (the `added_ids` of the response) and clears the `on_shopping_list` flag on the meal ingredients they came from - exactly the `ingredient_ids` of the response when they are sent, including ingredients the transfer skipped because an open item of the same name was already on the list. Amounts the transfer raised (`updated_items`) are set back where the item still shows the amount the transfer wrote; where someone changed it since, the item keeps its amount and the ingredient its flag. Unknown ids are skipped; `removed` and `restored` report what actually went back. Clearing that flag writes meal-plan data, so as soon as one of the named items came from a meal, write access to the `meals` module is required as well and a credential without it is refused with 403. A transfer from the pantry or from a recipe carries no meal, and taking it back needs `shopping` alone.',
         tag: 'Shopping',
         stateChanging: true,
         requestBody: body({
@@ -216,7 +216,7 @@ function shoppingHistoryAndItemPaths() {
               required: ['id', 'after'],
               properties: {
                 id: ROW_ID,
-                before: { type: ['string', 'null'], maxLength: 100, description: 'The amount before the transfer.' },
+                before: { type: ['string', 'null'], maxLength: MAX_JOINED_QUANTITY, description: 'The amount before the transfer.' },
                 after: { type: 'string', maxLength: 100, description: 'The amount the transfer wrote.' },
               },
             },
