@@ -94,6 +94,7 @@ import { parseSyncTargetValue } from '../../public/shared/sync-target.ts';
 // The selectable currencies - one list for server and browser (#841, allowlist
 // in test/test-layer-boundary.js).
 import { CURRENCY_CODES } from '../../public/shared/currency-codes.ts';
+import { CONTACT_NAME_ORDERS, DEFAULT_CONTACT_NAME_ORDER } from '../../public/shared/contact-name.ts';
 import { normalizeBudgetMonthStart, MAX_BUDGET_MONTH_START } from '../../public/shared/budget-period.ts';
 import { withTx, type TxDatabase } from '../db/tx.ts';
 
@@ -412,6 +413,8 @@ const ENTRIES: readonly Entry[] = [
   householdChoice('time_format', 'member', VALID_TIME_FORMATS, DEFAULT_TIME_FORMAT, 'time format'),
   // Week start - household-wide, every member may change it (like date/time format).
   householdChoice('week_start', 'member', VALID_WEEK_STARTS, DEFAULT_WEEK_START, 'week start'),
+  // How contacts are named where they are shown (#3791) - like the date format, any member.
+  householdChoice('contact_name_order', 'member', CONTACT_NAME_ORDERS, DEFAULT_CONTACT_NAME_ORDER, 'contact name order'),
   // Budget mode - a household-wide decision of principle, admin only (#476/#505).
   householdChoice('budget_mode', 'admin', VALID_BUDGET_MODES, DEFAULT_BUDGET_MODE, 'budget mode'),
   // The day the budget month starts on (#2063). It only decides how bookings are
@@ -1282,6 +1285,7 @@ const ANSWER_ORDER = [
   'weather_user',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
   'holiday_public_color', 'holiday_school_color', 'holiday_last_sync',
+  'contact_name_order',
 ];
 
 const BY_FIELD = new Map(ENTRIES.map((entry) => [entry.field, entry]));

@@ -4,6 +4,7 @@ import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n
 import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
 import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
 import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queue.js';
+import { CONTACT_NAME_COLUMNS, contactNamer } from './contact-names.ts';
 import { householdDisabledModules } from './household-modules.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -761,7 +762,7 @@ function linkSuggestionFields(database, contact) {
 
 function listBirthdayImportCandidates(database) {
   const rows = database.prepare(`
-    SELECT c.id, c.name, c.birthday, c.birthday_year_unknown,
+    SELECT c.id, ${CONTACT_NAME_COLUMNS}, c.birthday, c.birthday_year_unknown,
            EXISTS(SELECT 1 FROM birthdays b WHERE ${contactBirthdayMatch('c')}) AS already_imported
     FROM contacts c
     WHERE NOT EXISTS (
@@ -770,13 +771,16 @@ function listBirthdayImportCandidates(database) {
     ORDER BY c.name COLLATE NOCASE ASC
   `).all();
 
+  // Only the shown name follows the household's order (#3791); the suggestion
+  // below compares the stored one.
+  const names = contactNamer(database);
   const withBirthday = [];
   const withoutBirthday = [];
   for (const r of rows) {
     if (birthdayFromContact(r)) {
       withBirthday.push({
         id: r.id,
-        name: r.name,
+        name: names.shown(r),
         birthday: r.birthday,
         // Der Kontakt kennt nur Tag und Monat (#2095): die Liste zeigt das Jahr
         // nicht, der Import uebernimmt die Marke.
@@ -790,10 +794,10 @@ function listBirthdayImportCandidates(database) {
     } else {
       // Auch ohne Datum verknuepfbar (R22, D7: der Geburtstag-Dialog bietet
       // jeden Kontakt an, der noch keinen Eintrag traegt).
-      withoutBirthday.push({ id: r.id, name: r.name, already_imported: r.already_imported === 1 });
+      withoutBirthday.push({ id: r.id, name: names.shown(r), already_imported: r.already_imported === 1 });
     }
   }
-  return { withBirthday, withoutBirthday };
+  return { withBirthday: names.sorted(withBirthday, 'name'), withoutBirthday: names.sorted(withoutBirthday, 'name') };
 }
 
 /**

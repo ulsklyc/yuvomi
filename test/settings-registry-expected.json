@@ -91,6 +91,7 @@
       "holiday_public_color": "#FF3B30",
       "holiday_school_color": "#34C759",
       "holiday_last_sync": null,
+      "contact_name_order": "given_first",
       "screensaver_enabled": false
      }
     }
@@ -185,6 +186,7 @@
       "holiday_public_color": "#FF3B30",
       "holiday_school_color": "#34C759",
       "holiday_last_sync": null,
+      "contact_name_order": "given_first",
       "screensaver_enabled": false
      }
     }
@@ -387,6 +389,7 @@
       "holiday_public_color": "#112233",
       "holiday_school_color": "#445566",
       "holiday_last_sync": "2035-01-02T03:04:05Z",
+      "contact_name_order": "family_first",
       "screensaver_enabled": true
      }
     }
@@ -550,6 +553,7 @@
       "holiday_public_color": "#112233",
       "holiday_school_color": "#445566",
       "holiday_last_sync": "2035-01-02T03:04:05Z",
+      "contact_name_order": "family_first",
       "screensaver_enabled": true
      }
     }
@@ -716,6 +720,7 @@
       "holiday_public_color": "red",
       "holiday_school_color": "",
       "holiday_last_sync": "",
+      "contact_name_order": "given_first",
       "screensaver_enabled": false
      }
     }
@@ -810,6 +815,7 @@
       "holiday_public_color": "red",
       "holiday_school_color": "",
       "holiday_last_sync": "",
+      "contact_name_order": "given_first",
       "screensaver_enabled": false
      }
     }
@@ -956,6 +962,7 @@
       "holiday_public_color": "#FF3B30",
       "holiday_school_color": "#34C759",
       "holiday_last_sync": null,
+      "contact_name_order": "given_first",
       "screensaver_enabled": false
      }
     }
@@ -1066,6 +1073,7 @@
       "holiday_public_color": "#FF3B30",
       "holiday_school_color": "#34C759",
       "holiday_last_sync": null,
+      "contact_name_order": "given_first",
       "screensaver_enabled": false
      }
     }
@@ -1203,7 +1211,8 @@
    "holiday_show_school": false,
    "holiday_public_color": "#FF3B30",
    "holiday_school_color": "#34C759",
-   "holiday_last_sync": null
+   "holiday_last_sync": null,
+   "contact_name_order": "given_first"
   },
   "member": {
    "visible_meal_types": [
@@ -1283,7 +1292,8 @@
    "holiday_show_school": false,
    "holiday_public_color": "#FF3B30",
    "holiday_school_color": "#34C759",
-   "holiday_last_sync": null
+   "holiday_last_sync": null,
+   "contact_name_order": "given_first"
   }
  },
  "put": {
@@ -1824,6 +1834,44 @@
     "rows": {},
     "body": {
      "error": "Invalid week start. Allowed: monday, sunday, saturday",
+     "code": 400
+    }
+   }
+  },
+  "contact_name_order valid": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "contact_name_order": "family_first"
+    },
+    "changed": {
+     "contact_name_order": "family_first"
+    }
+   },
+   "member": {
+    "status": 200,
+    "rows": {
+     "contact_name_order": "family_first"
+    },
+    "changed": {
+     "contact_name_order": "family_first"
+    }
+   }
+  },
+  "contact_name_order invalid": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "Invalid contact name order. Allowed: given_first, family_first",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "Invalid contact name order. Allowed: given_first, family_first",
      "code": 400
     }
    }
