@@ -1,5 +1,5 @@
 export default {
-    version: 306,
+    version: 307,
     description: 'one comments table for records, starting with calendar events (#3799)',
     // One table for every record type that is not a task or an expense. `entity_id`
     // carries no foreign key because it points at a different table per type, so the

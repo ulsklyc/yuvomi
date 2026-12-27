@@ -397,7 +397,7 @@ answer the question the photo was attached for. `GET /api/v1/tasks/{id}` now ret
 array (same visibility rule as `GET /{id}/documents`) — the detail view had been rendering that field
 since it was built, but the API never filled it, so the row was always empty.
 
-### Comments on records (migration v306, #3799)
+### Comments on records (migration v307, #3799)
 One table for the conversation at a record, starting with calendar events. Task and expense comments
 keep their own tables.
 
