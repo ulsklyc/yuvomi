@@ -463,8 +463,7 @@
 }
 
 /* Der ASN-Hinweis und die „Keine Treffer"-Meldungen im DMS-Modal tragen
-   `.form-hint` (layout.css, global); bis 2026-09-24 stand hier eine Kopie
-   davon, weil die Regel nur in settings.css lebte. */
+   `.form-hint` (layout/forms.css, global); hier steht nur ihr Abstand. */
 .dms-search-hint {
   margin: var(--space-2) 0 0;
 }
@@ -499,11 +498,9 @@
   width: 72px;
   height: 96px;
   padding: 0;
-  /* KEINE eigene Kante mehr: das Feld traegt seit der Vollton-Regel den
-   * dokumentierten Well-Grund statt einer Modul-Waschung, und ein Well ist eine
-   * Vertiefung, kein umrandeter Kasten (Kasten-in-Kasten-Regel, tokens.css).
-   * Die Kante stand hier, weil die Waschung allein zu schwach trug - der Well
-   * traegt selbst (1.19:1 light, 1.22:1 dark, gemessen). */
+  /* KEINE eigene Kante: das Feld traegt den Well-Grund, und ein Well ist eine
+   * Vertiefung, kein umrandeter Kasten (Kasten-in-Kasten-Regel, tokens.css). Er
+   * traegt ohne Kante (1.19:1 light, 1.22:1 dark, gemessen). */
   display: inline-flex;
   align-items: center;
   justify-content: center;
