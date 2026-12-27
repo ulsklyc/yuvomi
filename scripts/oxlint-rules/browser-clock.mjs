@@ -64,10 +64,7 @@ const isValue = (node) => { const n = bare(node); return /^(Identifier|MemberExp
  * The open findings: `<path>#<function>`, with the issue that ends it. Only shrinks.
  * @type {Record<string, string>}
  */
-export const KNOWN = {
-  // The suffix of a duplicate upload; harmless, named in this issue.
-  'public/utils/folder-upload.ts#formatFolderUploadTimestamp': '#3748',
-};
+export const KNOWN = {};
 
 /** @param {any} node the name of the declared function around the node, or '' */
 const functionOf = (node) => { let n = node; while (n && n.type !== 'FunctionDeclaration') n = n.parent; return n?.id?.name ?? ''; };

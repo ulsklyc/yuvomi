@@ -15,9 +15,9 @@ import { KNOWN } from '../scripts/oxlint-rules/browser-clock.mjs';
 import { OXLINT, REPO, markedFixture, portableConfig } from './lint-harness.js';
 import { tempDir } from './tmp-dir.js';
 
-test('the BROWSER-CLOCK fixture gives exactly its eighteen marked lines, nothing in shared/timezone.ts or on the server (#829)', () => {
+test('the BROWSER-CLOCK fixture gives exactly its nineteen marked lines, nothing in shared/timezone.ts or on the server (#829)', () => {
   const { marked, found } = markedFixture('browser-clock', 'clock', 'BROWSER-CLOCK');
-  assert.equal(marked.length, 18, 'the fixture marks "now" (direct, bound, set, in a closure), an instant (name, member, template, string), toDateString and a day key as a Date (direct twice, bound, from three parts), night-hours.js, which only the other rule spares, and a parameter default (also under a known name elsewhere and beside the known place)');
+  assert.equal(marked.length, 19, 'the fixture marks "now" (direct, bound, set, in a closure), an instant (name, member, template, string), toDateString and a day key as a Date (direct twice, bound, from three parts), night-hours.js, which only the other rule spares, and a parameter default (also in what was the last known place and beside it)');
   assert.deepEqual([...new Set(found)], marked);
 });
 
