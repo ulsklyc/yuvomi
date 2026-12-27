@@ -162,7 +162,7 @@ class FakeEl {
     }
   }
 
-  dispatchEvent(event) { this.dispatch(event.type); return true; }
+  dispatchEvent(/** @type {any} */ event) { this.dispatch(event.type); return true; }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return this.attrs[name] ?? null; }
 

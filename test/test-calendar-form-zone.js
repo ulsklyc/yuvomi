@@ -133,7 +133,7 @@ class FakeEl {
       for (const fn of [...(node.listeners[type] ?? [])]) fn(event);
     }
   }
-  dispatchEvent(event) { this.dispatch(event.type); return true; }
+  dispatchEvent(/** @type {any} */ event) { this.dispatch(event.type); return true; }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return this.attrs[name] ?? null; }
   insertAdjacentHTML() {}
@@ -681,7 +681,7 @@ test('a suggested time without a date keeps the day of the all-day event (#3829)
     let proposal;
     const panel = openDialog(null, CREATE, (/** @type {any} */ field) => {
       proposal = Object.assign(field('modal-quick-add-proposal', '', 'div'), {
-        replaceChildren(/** @type {any[]} */ ...nodes) { this.children = nodes; },
+        replaceChildren(/** @type {any[]} */ ...nodes) { proposal.children = nodes; },
       });
     });
     panel.querySelector('#modal-save').focus = () => {};

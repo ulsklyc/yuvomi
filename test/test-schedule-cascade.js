@@ -60,7 +60,7 @@ test('R22 D6: Tageskopf, Stundenachse und Jetzt-Linie sehen aus wie in der Kalen
     ['.week-view__day-header', ['display', 'align-items', 'padding-block-start', 'text-align']],
     ['.week-view__day-num', ['font-size', 'font-weight']],
     ['.week-view__day-num--today', ['background-color', 'color', 'border-radius', 'display']],
-    ['.week-view__time-slot', ['height', 'padding-top']],
+    ['.week-view__time-slot', ['height', 'padding-top', 'padding-inline-end']],
     ['.week-view__time-label', ['font-size', 'color', 'font-variant-numeric']],
     ['.week-view__now-line', ['position', 'height', 'background-color', 'z-index']],
   ];

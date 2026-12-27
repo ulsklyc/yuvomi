@@ -1177,7 +1177,7 @@
    * .form-field` und `.schedule-stat-filter-actions` bleiben als eigene Zeilen
    * stehen - seit `.schedule-stat-filters` selbst verschwindet, sind sie ohne
    * Wirkung, aber harmlos, und eine von ihnen war ohnehin schon ein gepruefter
-   * Guard (test-schedule.js). "Meine Einstellungen" stehen seit R14 im
+   * Guard (test-schedule-cascade.js). "Meine Einstellungen" stehen seit R14 im
    * Einstellungsblatt (settings/pages/personal-schedule.ts), das settings.css
    * laedt - hier gibt es sie nicht mehr zu verstecken. */
   .schedule-tabs,

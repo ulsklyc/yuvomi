@@ -119,7 +119,7 @@ export interface BudgetPageState {
   prevSummary: BudgetSummary | null;
   loans: BudgetLoans;
   accounts: BudgetAccount[];
-  netWorth: number;
+  netWorth: number | null;
   netWorthInfo: { approx: boolean; ratesAt: string | null; byCurrency: any[] };
   accountFilterId: number | null;
   accountFilterFrom: string | null;

@@ -1062,7 +1062,7 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
         try {
           await mitSeite({}, async () => {
             page.setContainerForTest(seite);
-            document.querySelectorAll = seite.querySelectorAll;
+            document.querySelectorAll = /** @type {any} */ (seite.querySelectorAll);
             await mit({
               get: (path) => (path === '/pantry' ? PANTRY : { data: [] }),
               put: async () => {
