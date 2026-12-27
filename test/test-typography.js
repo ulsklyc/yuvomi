@@ -431,11 +431,11 @@ test('R19: der Kalender setzt Ziffern ueberall gleich breit', () => {
   assert.deepEqual(back.map((r) => r.selector), [], 'eine Regel darunter schaltet sie zurueck');
 });
 
-test('Kalender: Tageskopf der Agenda 15, die Aufgabe darin 13, ein Monatstitel einzeilig', () => {
+test('Kalender: Tageskopf der Agenda 15, die Aufgabe darin ein Zeilentitel (16), ein Monatstitel einzeilig', () => {
   for (const env of [PHONE, TABLET, DESKTOP]) {
     for (const cls of ['agenda-day__header', 'agenda-day__date', 'agenda-day__weekday']) assert.equal(ofClass('calendar.css', cls, env).size, 15, `.${cls} bei ${env.viewport}px`);
     assert.equal(ofClass('calendar.css', 'agenda-day__date', env).weight, WEIGHT.semibold, 'das Datum ist halbfett, nicht fett');
-    assert.equal(typeOf('calendar.css', '<div class="agenda-tasks"><button class="cal-task-chip">x</button></div>', 'button', env).size, 13, 'eine Zeile, kein Etikett');
+    assert.equal(typeOf('calendar.css', '<div class="list-row agenda-task"><div class="agenda-task__body"><div class="agenda-event__title"><span>x</span></div></div></div>', 'span', env).size, 16, 'eine Zeile, kein Etikett (#1466)');
   }
   // R23 (D14): am Tablet EINE Zeile mit Ellipse, der Zweizeilen-Block (R21 D4) ist entfallen.
   for (const env of [TABLET, DESKTOP]) {
