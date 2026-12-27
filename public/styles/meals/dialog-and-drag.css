@@ -10,7 +10,8 @@
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  background-color: var(--glass-bg-card);
+  /* Opaque like every menu (.popover-menu): the form behind it showed through (#1507). */
+  background-color: var(--color-surface);
   border: 1px solid var(--glass-border-subtle);
   border-radius: var(--radius-glass-inner);
   box-shadow: var(--glass-shadow-md);

@@ -18,6 +18,7 @@ import { readOnly, mayPlanRecipe, mayTakeFromPantry } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { state, chosenFactor, chosenServings, recipesMod } from '../state.ts';
 import { pantryMatchEl, pantryMatchBulkEl } from './pantry-match.ts';
+import { recipeDetailStockSummaryEl } from './cookable-filter.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 
 /**
@@ -166,9 +167,10 @@ function ingredientsSectionEl(recipe: Recipe) {
   const row = (ing: RecipeIngredient) => html`<li class="recipe-detail__ingredient"><span class="recipe-detail__ingredient-quantity" data-quantity="${ing.quantity ?? ''}">${scaleQuantityText(ing.quantity ?? '', factor) ?? ''}</span><span class="recipe-detail__ingredient-name">${ing.name}${readOnly() && ing.category
     ? html` <span class="recipe-detail__ingredient-category">${categoryLabel(ing.category)}</span>`
     : nothing}</span>${pantryMatchEl(recipe, ing)}</li>`;
+  const summary = recipeDetailStockSummaryEl(recipe);
   const bulk = pantryMatchBulkEl(recipe);
   return detailSection(t('recipes.ingredientsLabel'),
-    html`<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>${bulk}`,
+    html`${summary}<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>${bulk}`,
     { headExtraHtml, extraClass: ' recipe-detail__ingredients-section', recipeId: recipe.id });
 }
 

@@ -621,7 +621,7 @@
         "bulkSelect": "여러 개 선택",
         "selectTaskNamed": "{{title}} 선택",
         "bulkSelectedCount": "{{count}}개 선택됨",
-        "bulkMarkDone": "완료",
+        "bulkMarkDone": "완료로 표시",
         "bulkMarkOpen": "미완료",
         "bulkArchive": "보관",
         "bulkDelete": "삭제",
@@ -1126,7 +1126,9 @@
         "ics": {
             "reset": "원본으로 되돌리기",
             "resetToast": "변경 사항이 초기화되었습니다.",
-            "resetPendingToast": "초기화했습니다. 원래 내용은 다음 동기화 때 돌아옵니다."
+            "resetPendingToast": "초기화했습니다. 원래 내용은 다음 동기화 때 돌아옵니다.",
+            "readOnlySource": "읽기 전용 구독 캘린더의 일정입니다. 여기서 변경한 내용은 Yuvomi에만 남습니다.",
+            "editedHere": "이 일정은 Yuvomi에서 변경되었습니다."
         },
         "iconLabel": "아이콘",
         "iconSearchPlaceholder": "아이콘 검색",
@@ -1398,6 +1400,8 @@
         "pinnedLabel": "고정 (대시보드에 표시)",
         "pinAction": "고정",
         "unpinAction": "고정 해제",
+        "pinNamed": "{{name}} 고정",
+        "unpinNamed": "{{name}} 고정 해제",
         "deleteLabel": "메모 삭제",
         "deleteConfirm": "메모를 정말 삭제할까요?",
         "createdToast": "메모가 생성되었습니다",
@@ -1913,6 +1917,7 @@
         "netWorth": "순자산",
         "netWorthApproxNote": "{{date}} 환율로 환산",
         "netWorthPerCurrencyNote": "환율 없음 - 통화별 합계",
+        "missingRateNote": "환율이 없어 포함되지 않음: {{amounts}}",
         "addAccount": "계좌 추가",
         "accountsEmptyTitle": "아직 계좌가 없습니다",
         "accountsEmptyDescription": "입출금이나 저축 같은 계좌를 추가해 잔액을 관리하세요.",
@@ -4094,7 +4099,13 @@
         "servingsHint": "재료 양이 몇 인분 기준인지 적습니다. 모르면 비워 두세요.",
         "servingsInvalid": "1부터 99까지의 정수입니다.",
         "moreDetailsHint": "메모, 이미지, 링크",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "요리 가능",
+        "stockInStock": "재고 있음: {{count}}",
+        "stockOutOfStock": "품절: {{count}}",
+        "stockUnknown": "재고 알 수 없음: {{count}}",
+        "stockBadgeInStock": "재고 있음",
+        "stockBadgeOutOfStock": "품절"
     },
     "onboarding": {
         "step1Title": "{{name}}에 오신 것을 환영합니다",
@@ -5497,6 +5508,7 @@
             "logTitle": "복용 기록",
             "personsLabel": "사람",
             "skip": "건너뛰기",
+            "overdue": "시간 지남",
             "takeNamed": "{{name}} 복용",
             "skipNamed": "{{name}} 건너뛰기",
             "dueToday": {
@@ -6612,6 +6624,7 @@
         "bonusCredit": "적립",
         "bonusDebit": "차감",
         "notEnoughPoints": "이 상품에 필요한 포인트가 부족합니다.",
+        "pointsToGo": "{{points}} 부족",
         "bonusPoints": "포인트"
     },
     "datepicker": {
@@ -7284,5 +7297,13 @@
         "oidc_linked": "SSO 로그인을 연결했습니다.",
         "oidc_unlinked": "SSO 연결을 해제했습니다.",
         "byAdmin": "관리자에 의해"
+    },
+    "quickAdd": {
+        "eventHint": "팁: 예) \"Dentist Tuesday at four\"로 날짜와 시간을 미리 채울 수 있습니다.",
+        "taskHint": "팁: 예) \"Pay taxes tomorrow at 9\"로 기한과 시간을 미리 채울 수 있습니다.",
+        "unsupportedHint": "일반 제목 입력란입니다. 자동 날짜 및 시간 인식은 현재 독일어와 영어에서만 지원됩니다.",
+        "apply": "적용",
+        "applied": "항목이 채워졌습니다 - 저장하기 전에 확인하세요.",
+        "shoppingPrefilled": "채워짐: {{qty}} · {{name}} - 저장하려면 추가를 다시 누르세요."
     }
 }

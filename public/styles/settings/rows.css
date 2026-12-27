@@ -132,12 +132,10 @@
   max-inline-size: 50cqi;
 }
 
-/* DIE AUSWAHL IN DER ZEILE IST RANDLOS (R18, 2026-10-07). Hier stand ihre
- * Breitenregel; sie traegt jetzt die geteilte Form der Formularzeile
- * (`.form-row__control > select.form-input`, layout.css): Wert in
- * Sekundaerfarbe, rechtsbuendig, dahinter das Zeichen. Die Zeile ist eine
- * `.settings-setting-row.form-row` (settings/components.ts). Bis dahin sass am
- * Zeilenende ein Kasten mit Kontur, 143 bis 360px breit je nach Wert. */
+/* DIE AUSWAHL IN DER ZEILE IST RANDLOS (R18, 2026-10-07). Sie traegt die
+ * geteilte Form der Formularzeile (`.form-row__control > select.form-input`,
+ * layout.css): Wert in Sekundaerfarbe, rechtsbuendig, dahinter das Zeichen. Die
+ * Zeile ist eine `.settings-setting-row.form-row` (settings/components.ts). */
 
 /* Ein Kurzfeld (Zahl) traegt die Breite seines Werts, nicht die der Zeile. Es
  * steht in seinem eigenen <form>, damit Enter es absendet. */
@@ -512,9 +510,8 @@
   }
 }
 
-/* Die Zweispaltigkeit auf Tablets ist mit dem Träger entfallen: eine gruppierte
- * Liste ist EINE Spalte - nebeneinander gestellt bräuchte jede Zeile wieder
- * ihren eigenen Rand und wäre damit wieder eine Karte pro Zeile. */
+/* EINE Spalte in jeder Breite, auch auf Tablets: nebeneinander gestellt
+ * bräuchte jede Zeile ihren eigenen Rand und wäre damit eine Karte pro Zeile. */
 
 @media (prefers-reduced-motion: reduce) {
   .settings-module-row,

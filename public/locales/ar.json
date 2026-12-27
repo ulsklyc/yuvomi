@@ -767,7 +767,7 @@
         "bulkDeleteLabel_two": "حذف مهمتين",
         "bulkDeleteLabel_many": "حذف {{count}} مهمة",
         "bulkDeleted": "تم حذف المهام.",
-        "bulkMarkDone": "منجز",
+        "bulkMarkDone": "تمييز كمنجزة",
         "bulkMarkOpen": "مفتوح",
         "bulkSelect": "تحديد متعدد",
         "bulkSelectedCount": "المحدد: {{count}}",
@@ -1338,7 +1338,9 @@
         "ics": {
             "reset": "إعادة التعيين للأصل",
             "resetToast": "تم إعادة تعيين التغييرات.",
-            "resetPendingToast": "أُعيد الضبط. يعود النص الأصلي مع المزامنة التالية."
+            "resetPendingToast": "أُعيد الضبط. يعود النص الأصلي مع المزامنة التالية.",
+            "readOnlySource": "من تقويم مشترَك به للقراءة فقط. التغييرات هنا تبقى في Yuvomi.",
+            "editedHere": "تم تعديل هذا الحدث في Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "البحث عن أيقونة",
@@ -1635,6 +1637,8 @@
         "pinnedLabel": "تثبيت (يظهر على لوحة التحكم)",
         "pinAction": "تثبيت",
         "unpinAction": "إلغاء التثبيت",
+        "pinNamed": "تثبيت {{name}}",
+        "unpinNamed": "إلغاء تثبيت {{name}}",
         "deleteLabel": "حذف الملاحظة",
         "deleteConfirm": "هل تريد حذف الملاحظة؟",
         "createdToast": "تم إنشاء الملاحظة",
@@ -2163,6 +2167,7 @@
         "netWorth": "صافي الثروة",
         "netWorthApproxNote": "محوّل بأسعار صرف بتاريخ {{date}}",
         "netWorthPerCurrencyNote": "بلا سعر صرف - المجموع لكل عملة",
+        "missingRateNote": "غير مُدرج لعدم وجود سعر صرف: {{amounts}}",
         "addAccount": "إضافة حساب",
         "accountsEmptyTitle": "لا توجد حسابات بعد",
         "accountsEmptyDescription": "أضف حسابات مثل الجاري أو التوفير لتتبع أرصدتك.",
@@ -4313,7 +4318,13 @@
         "servingsHint": "عدد الحصص التي تكفيها الكميات. اتركه فارغًا إن لم يكن معروفًا.",
         "servingsInvalid": "رقم صحيح من 1 إلى 99.",
         "moreDetailsHint": "ملاحظات، صورة، رابط",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "يمكن طهيه",
+        "stockInStock": "متوفر: {{count}}",
+        "stockOutOfStock": "نفد: {{count}}",
+        "stockUnknown": "المخزون غير معروف: {{count}}",
+        "stockBadgeInStock": "متوفر",
+        "stockBadgeOutOfStock": "نفد"
     },
     "search": {
         "emptyHint": "اكتب للانتقال إلى قسم أو لإنشاء شيء جديد. من حرفين تجد أيضًا إدخالاتك، حتى بأجزاء الكلمات.",
@@ -5909,6 +5920,7 @@
             "logTitle": "سجل التناول",
             "personsLabel": "الشخص",
             "skip": "تخطّي",
+            "overdue": "متأخرة",
             "takeNamed": "تناول {{name}}",
             "skipNamed": "تخطّي {{name}}",
             "dueToday": {
@@ -7064,6 +7076,7 @@
         "bonusCredit": "إضافة",
         "bonusDebit": "خصم",
         "notEnoughPoints": "لا توجد نقاط كافية لهذه الجائزة.",
+        "pointsToGo": "يتبقى {{points}}",
         "bonusPoints": "النقاط"
     },
     "datepicker": {
@@ -7826,5 +7839,13 @@
         "oidc_linked": "تم ربط تسجيل الدخول عبر SSO.",
         "oidc_unlinked": "تم إلغاء ربط SSO.",
         "byAdmin": "بواسطة مسؤول"
+    },
+    "quickAdd": {
+        "eventHint": "تلميح: مثال «Dentist Tuesday at four» يملأ التاريخ والوقت مسبقاً.",
+        "taskHint": "تلميح: مثال «Pay taxes tomorrow at 9» يملأ تاريخ الاستحقاق والوقت مسبقاً.",
+        "unsupportedHint": "حقل عنوان عادي - تحليل التاريخ والوقت تلقائياً متاح حالياً بالألمانية والإنجليزية فقط.",
+        "apply": "تطبيق",
+        "applied": "تمت تعبئة الحقول - راجعها قبل الحفظ.",
+        "shoppingPrefilled": "تمت التعبئة: {{qty}} · {{name}} - اضغط إضافة للحفظ."
     }
 }

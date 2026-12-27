@@ -11,13 +11,9 @@
   min-height: 60vh;
 }
 
-/* VIER Spalten, nicht drei. KANBAN_COLS() in pages/tasks.js fuehrt offen,
- * laufend, erledigt und abgelegt; hier stand `repeat(3, 1fr)`, also fiel die
- * vierte in eine zweite Rasterzeile unter die erste Spalte. Weil eine
- * Rasterzeile ihre Hoehe von ihrer hoechsten Zelle nimmt, wanderte "Abgelegt"
- * mit jeder erledigten Aufgabe weiter nach unten - das Desktop-Symptom aus
- * #1250. Die Drei-Spalten-Regel stammt aus dem Redesign vom Maerz, die vierte
- * Spalte kam Ende April dazu: die Spalte wurde ergaenzt, das Layout nicht.
+/* VIER Spalten: KANBAN_COLS() fuehrt offen, laufend, erledigt und abgelegt.
+ * Fehlte eine im Raster, fiele die vierte in eine zweite Rasterzeile unter die
+ * erste und wanderte mit jeder erledigten Aufgabe weiter nach unten (#1250).
  *
  * Zwei Stufen statt einer: vier Spalten waeren ab 640px je rund 160px breit,
  * und eine Aufgabenkarte traegt dort Titel, Faelligkeit und Personen.

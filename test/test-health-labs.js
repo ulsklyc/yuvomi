@@ -23,6 +23,7 @@ const {
   analyteNames,
   analyteTrend,
   defaultTrendAnalyte,
+  referencePosition,
   LAB_FLAGS,
 } = await import('../public/utils/health-labs.ts');
 
@@ -235,6 +236,36 @@ test('Laborwerte mobil: Zeilen statt seitlich scrollender Tabelle, auffaellige z
     assert.equal(css.value(liste, 'display', { env: PHONE }), 'block', 'mobil die Zeilen');
     assert.equal(css.value(liste, 'display', { env: DESKTOP }), 'none', 'ab 640px keine Zeilen');
     assert.notEqual(css.value(tabelle, 'display', { env: DESKTOP }), 'none', 'ab 640px die Tabelle');
+  });
+});
+
+// #1798: where a value stands to its reference was only readable by comparing numbers.
+test('referencePosition: the range takes the same place in every row, the point follows the value', () => {
+  assert.deepEqual(referencePosition(5, 0, 10), { from: 0.25, to: 0.75, point: 0.5 });
+  assert.equal(referencePosition(150, 15, 150)?.point, 0.75, 'on the upper limit');
+  assert.ok((referencePosition(22, 30, 100)?.point ?? 1) < 0.25, 'below the range');
+  assert.equal(referencePosition(9999, 0, 10)?.point, 0.96, 'far outside it stays inside the bar');
+  assert.equal(referencePosition(-9999, 0, 10)?.point, 0.04);
+});
+
+test('referencePosition: one limit draws an open range, none draws nothing', () => {
+  assert.deepEqual(referencePosition(4, null, 8), { from: 0, to: 0.75, point: 0.375 });
+  assert.deepEqual(referencePosition(60, 30, null), { from: 0.25, to: 1, point: 0.5 });
+  for (const [value, low, high] of [[4.2, null, null], [null, 1, 2], [4, 5, 5], [4, 6, 5], [4, null, 0], [4, 0, null]]) {
+    assert.equal(referencePosition(value, low, high), null, JSON.stringify([value, low, high]));
+  }
+});
+
+test('lab results: each row with a reference shows the value on its range, in both layouts (#1798)', async () => {
+  await withHealth(labsSeite, ({ container }) => {
+    const rows = /** @type {any[]} */ ([...container.querySelectorAll('.health-lab-table tbody tr')]);
+    assert.deepEqual(rows.map((row) => row.querySelectorAll('.health-lab-range').length), [1, 1, 0, 1], 'none for the value without a reference');
+    assert.equal(container.querySelectorAll('.health-lab-rows__row > .health-lab-range').length, 3, 'and the same on a phone');
+    const vitD = rows[1].querySelector('.health-lab-range');
+    assert.equal(vitD.getAttribute('aria-hidden'), 'true', 'the text next to it says the same');
+    assert.ok(vitD.classList.contains('health-lab-range--out'));
+    assert.ok(parseFloat(vitD.querySelector('.health-lab-range__point').getAttribute('cx')) < 25, 'below the band');
+    assert.ok(!rows[0].querySelector('.health-lab-range').classList.contains('health-lab-range--out'));
   });
 });
 

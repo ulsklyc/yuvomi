@@ -1126,7 +1126,9 @@
         "ics": {
             "reset": "Ibalik sa orihinal",
             "resetToast": "Na-reset ang mga pagbabago.",
-            "resetPendingToast": "Naibalik. Babalik ang orihinal na teksto sa susunod na pag-sync."
+            "resetPendingToast": "Naibalik. Babalik ang orihinal na teksto sa susunod na pag-sync.",
+            "readOnlySource": "Mula sa naka-subscribe na kalendaryong read-only. Ang mga pagbabago rito ay mananatili sa Yuvomi.",
+            "editedHere": "Binago ang event na ito sa Yuvomi."
         },
         "iconLabel": "Icon",
         "iconSearchPlaceholder": "Maghanap ng icon",
@@ -1398,6 +1400,8 @@
         "pinnedLabel": "I-pin (lalabas sa dashboard)",
         "pinAction": "I-pin",
         "unpinAction": "I-unpin",
+        "pinNamed": "I-pin ang {{name}}",
+        "unpinNamed": "I-unpin ang {{name}}",
         "deleteLabel": "Tanggalin ang tala",
         "deleteConfirm": "Talagang tanggalin ang talang ito?",
         "createdToast": "Nagawa ang tala",
@@ -1913,6 +1917,7 @@
         "netWorth": "Kabuuang yaman",
         "netWorthApproxNote": "Na-convert sa palitan noong {{date}}",
         "netWorthPerCurrencyNote": "Walang palitan - kabuuan bawat currency",
+        "missingRateNote": "Hindi kasama dahil walang palitan: {{amounts}}",
         "addAccount": "Magdagdag ng account",
         "accountsEmptyTitle": "Wala pang account",
         "accountsEmptyDescription": "Magdagdag ng mga account tulad ng checking o savings para masubaybayan ang iyong balanse.",
@@ -4094,7 +4099,13 @@
         "servingsHint": "Ilang serving ang saklaw ng mga dami. Iwanang blangko kung hindi alam.",
         "servingsInvalid": "Buong numero mula 1 hanggang 99.",
         "moreDetailsHint": "Mga tala, larawan, link",
-        "servingsTimes": "× {{value}}"
+        "servingsTimes": "× {{value}}",
+        "cookableReady": "Maaaring lutuin",
+        "stockInStock": "May stock: {{count}}",
+        "stockOutOfStock": "Ubos na: {{count}}",
+        "stockUnknown": "Hindi alam ang stock: {{count}}",
+        "stockBadgeInStock": "May stock",
+        "stockBadgeOutOfStock": "Ubos na"
     },
     "onboarding": {
         "step1Title": "Maligayang pagdating sa {{name}}",
@@ -5497,6 +5508,7 @@
             "logTitle": "Talaan ng pag-inom",
             "personsLabel": "Tao",
             "skip": "Laktawan",
+            "overdue": "Lampas sa oras",
             "takeNamed": "Inumin ang {{name}}",
             "skipNamed": "Laktawan ang {{name}}",
             "dueToday": {
@@ -6612,6 +6624,7 @@
         "bonusCredit": "Idagdag",
         "bonusDebit": "Ibawas",
         "notEnoughPoints": "Kulang ang puntos para sa gantimpalang ito.",
+        "pointsToGo": "{{points}} pa",
         "bonusPoints": "Mga Puntos"
     },
     "datepicker": {
@@ -7284,5 +7297,13 @@
         "oidc_linked": "Naka-link ang pag-sign in sa SSO.",
         "oidc_unlinked": "Naalis ang link ng SSO.",
         "byAdmin": "Ng isang administrator"
+    },
+    "quickAdd": {
+        "eventHint": "Tip: hal. \"Dentist Tuesday at four\" ay pumupuno ng petsa at oras.",
+        "taskHint": "Tip: hal. \"Pay taxes tomorrow at 9\" ay pumupuno ng takdang petsa at oras.",
+        "unsupportedHint": "Simpleng pamagat lang - ang awtomatikong pagbasa ng petsa at oras ay nasa German at English pa lamang.",
+        "apply": "Ilapat",
+        "applied": "Napunan na ang mga field - suriin bago i-save.",
+        "shoppingPrefilled": "Napunan: {{qty}} · {{name}} - pindutin ang Idagdag para i-save."
     }
 }
