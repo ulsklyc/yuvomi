@@ -759,7 +759,9 @@ test('Seite: verlaengern - keine Rueckfrage, Toast mit Name und Datum, Rueckgaen
     await mitSeite(async () => {
       lastAction = null;
       const renewed = { ...abo(), next_payment_date: '2026-12-05' };
-      const { calls } = await mit({ post: async () => ({ data: renewed, undo: { token: 'abc' } }) }, () => page.renewSubscription(abo()));
+      let gezeigt = null;
+      const { calls } = await mit({ post: async (_p, b) => { gezeigt = b; return { data: renewed, undo: { token: 'abc' } }; } }, () => page.renewSubscription(abo()));
+      assert.deepEqual(gezeigt, { due_date: abo().next_payment_date }, 'das Datum, das die Karte zeigt (#1233)');
       assert.equal(gefragt, 0, 'keine Rueckfrage');
       assert.deepEqual(calls.filter(([v]) => v === 'POST').map(([, p]) => p), ['/budget/subscriptions/3/renew']);
       // R23 (D11): das Datum mit kurzem Wochentag (utils/date-format.ts).
@@ -1426,17 +1428,6 @@ test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote,
       // The test DOM writes an empty attribute bare (`value`), the string wrote `value=""`: the same.
       `<input class="form-input"${amountInputAttrs(currency, value)}>`.replace(/ value=""/, ' value'), `${currency} ${value}`);
   }
-});
-
-// "Mark as renewed" names the due date it shows: the server books no other one (#1233).
-test('Seite: "Verlaengert" schickt das Faelligkeitsdatum mit, das die Karte zeigt', async () => {
-  /** @type {any[]} */
-  const gesendet = [];
-  await mitSeite(() => mit({
-    get: serverDanach(),
-    post: async (/** @type {string} */ pfad, /** @type {any} */ body) => { gesendet.push([pfad, body]); return { data: abo() }; },
-  }, () => page.renewSubscription(abo())));
-  assert.deepEqual(gesendet, [[`/budget/subscriptions/${abo().id}/renew`, { due_date: abo().next_payment_date }]]);
 });
 
 // --------------------------------------------------------

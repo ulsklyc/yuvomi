@@ -1586,8 +1586,8 @@ test('Abo: saving sends the reminder switch for both new and existing subscripti
         assert.ok(request, 'the dialog must send a save request');
         assert.equal(request.url, existing ? '/budget/subscriptions/42' : '/budget/subscriptions');
         assert.equal(request.body.reminder_enabled, checked);
-        assert.equal(request.body.reminder_days, 3);
-        assert.equal(request.body.auto_renew, false, 'the switch of the automatic renewal, off');
+        const { reminder_days: days, auto_renew: renews } = request.body;
+        assert.deepEqual([days, renews], [3, false], 'the lead time, and the automatic renewal switched off');
       }
     }
   } finally {
