@@ -1,6 +1,6 @@
 /**
  * Module: Tasks (meta)
- * Purpose: GET /sync-targets, GET /completions, GET /:id/completions,
+ * Purpose: GET /sync-targets, GET /synced-lists, GET /completions, GET /:id/completions,
  *          GET /meta/options and the two /points routes.
  */
 
@@ -12,6 +12,7 @@ import { requireAdmin } from '../../middleware/require-admin.js';
 import { householdMemberSql, memberOrderSql, memberPositionSql } from '../../services/household-members.js';
 import { allTags } from '../../utils/task-tags.js';
 import { completionsPerDay } from '../../services/task-stats.js';
+import { syncedListsFor } from '../../services/task-synced-list.ts';
 import { householdTimeZone } from '../../utils/timezone.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import {
@@ -45,6 +46,13 @@ function countRebasableTasks(points: number) {
 }
 
 export function registerFeedRoutes(router: any) {
+  // GET /api/v1/tasks/synced-lists (#3800): the lists the caller sees a task from, for
+  // the filter `synced_list`. Names only, so reading tasks is enough; the addresses
+  // stay with /sync-targets below. Before the /:id routes.
+  router.get('/synced-lists', validateRequest(), (req: any, res: any) => {
+    res.json({ data: syncedListsFor(db.get(), taskReader(req)) });
+  });
+
   // --------------------------------------------------------
   // GET /api/v1/tasks/sync-targets (#695)
   // → { data: { caldav: [{ accountId, accountName, listUrl, listName }] } }
