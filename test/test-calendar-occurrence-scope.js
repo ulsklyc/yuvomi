@@ -57,6 +57,7 @@ globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiAp
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+const { nthWeekdayOf } = await import('../public/utils/nth-weekday.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
@@ -233,7 +234,7 @@ const PEOPLE = [{ id: 2, name: 'Alex' }, { id: 3, name: 'Kim' }];
  * Das Formular eines Termins, verdrahtet wie im Browser. `syncTargets`
  * beantwortet GET /calendar/sync-targets beim Verdrahten.
  */
-function openForm(event, { syncTargets = null, attachment = false } = {}) {
+function openForm(event, { mode = /** @type {'create' | 'edit'} */ ('edit'), syncTargets = null, attachment = false } = {}) {
   const panel = new FakeEl('div');
   const add = (tag, id, props = {}, parent = panel) => parent.append(new FakeEl(tag, { id, ...props }));
   add('input', 'modal-title', { value: event.title });
@@ -290,7 +291,7 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
   stubs.__apiStub = syncTargets
     ? { get: async (path) => (path === '/calendar/sync-targets' ? { data: syncTargets } : { data: [] }) }
     : undefined;
-  calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode: 'edit', event: { ...event, attachment_name: attachment ? 'plan.pdf' : null }, reminder: [] });
+  calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode, event: { ...event, attachment_name: attachment ? 'plan.pdf' : null }, reminder: [] });
   delete stubs.__apiStub;
   return panel;
 }
@@ -463,6 +464,206 @@ test('a series with its own zone: form and save count the weekday there (#2876)'
     delete g.__bindRRuleEvents;
     setDisplayTimeZone(null);
   }
+});
+
+/**
+ * Opens an event form with the rrule widget stubbed to capture rendered opts and bound callbacks.
+ * @param {any} event
+ * @param {{ mode?: 'create' | 'edit', displayZone?: string | null, shownDate?: string, shownTime?: string }} [options]
+ */
+function captureRRuleForEvent(event, { mode = 'edit', displayZone = null, shownDate, shownTime } = {}) {
+  setDisplayTimeZone(displayZone);
+  /** @type {any} */
+  const g = globalThis;
+  /** @type {any} */
+  let rendered;
+  /** @type {any} */
+  let bound;
+  let refreshed = 0;
+  try {
+    g.__renderRRuleFields = (/** @type {any[]} */ ...args) => { rendered = args[2]; return ''; };
+    g.__bindRRuleEvents = (/** @type {any[]} */ ...args) => {
+      bound = args[2];
+      return { refreshMonthdayHint() {}, refreshStartDate() { refreshed += 1; } };
+    };
+    calendar.buildEventModalContent({ mode, event });
+    const panel = openForm(event, { mode });
+    const dateInput = panel.querySelector('#modal-start-date');
+    const timeInput = panel.querySelector('#modal-start-time');
+    if (shownDate !== undefined) userTypes(dateInput, shownDate);
+    if (shownTime !== undefined) userTypes(timeInput, shownTime);
+    const countRefreshes = () => refreshed;
+    return { rendered, bound, panel, dateInput, timeInput, countRefreshes };
+  } finally {
+    delete g.__renderRRuleFields;
+    delete g.__bindRRuleEvents;
+  }
+}
+
+const nthCode = (/** @type {string} */ key) => {
+  const nth = nthWeekdayOf(key);
+  return nth ? `${nth.ordinal}${nth.weekday}` : null;
+};
+
+test('synced UTC series without tzid: nth weekday counts in UTC, also while editing (#3920)', () => {
+  try {
+    // Crossing midnight forward: 2026-02-15T23:30:00Z is Sunday Feb 15 in UTC, Monday Feb 16 00:30 in Berlin.
+    for (const tzid of ['', null]) {
+      const event = {
+        ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid,
+        start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z',
+      };
+      const form = captureRRuleForEvent(event, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
+      assert.deepEqual([form.rendered.startDate, form.rendered.ruleDate], ['2026-02-16', '2026-02-15']);
+      assert.equal(nthCode(form.rendered.ruleDate), '3SU');
+      assert.equal(form.bound.getRuleDate(), '2026-02-15');
+      assert.equal(nthCode(form.bound.getRuleDate()), '3SU');
+
+      // Changing time across UTC midnight updates the suggestion on UTC.
+      const before = form.countRefreshes();
+      userTypes(form.timeInput, '01:30');
+      form.timeInput.dispatch('change');
+      assert.equal(form.bound.getRuleDate(), '2026-02-16', '00:30 on Monday in UTC');
+      assert.equal(nthCode(form.bound.getRuleDate()), '3MO');
+      assert.ok(form.countRefreshes() > before);
+
+      // Moving the date back to 00:30 a week later keeps counting in UTC.
+      userTypes(form.timeInput, '00:30');
+      userTypes(form.dateInput, '2026-02-23');
+      form.dateInput.dispatch('change');
+      assert.equal(form.bound.getRuleDate(), '2026-02-22');
+      assert.equal(nthCode(form.bound.getRuleDate()), '4SU');
+    }
+
+    // Crossing midnight backward: 2026-02-16T01:30:00Z is Monday Feb 16 in UTC, Sunday Feb 15 20:30 in New York.
+    const nyEvent = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      start_datetime: '2026-02-16T01:30:00Z', end_datetime: '2026-02-16T02:30:00Z',
+    };
+    const nyForm = captureRRuleForEvent(nyEvent, { displayZone: 'America/New_York', shownDate: '2026-02-15', shownTime: '20:30' });
+    assert.deepEqual([nyForm.rendered.startDate, nyForm.rendered.ruleDate], ['2026-02-15', '2026-02-16']);
+    assert.equal(nthCode(nyForm.rendered.ruleDate), '3MO');
+    assert.equal(nyForm.bound.getRuleDate(), '2026-02-16');
+    userTypes(nyForm.timeInput, '18:30');
+    assert.equal(nyForm.bound.getRuleDate(), '2026-02-15', '23:30 on Sunday in UTC');
+    assert.equal(nthCode(nyForm.bound.getRuleDate()), '3SU');
+  } finally {
+    setDisplayTimeZone(null);
+  }
+});
+
+test('synced UTC series without tzid: month and year boundaries follow UTC (#3920)', () => {
+  try {
+    // 2026-02-28T23:30:00Z: Saturday Feb 28 in UTC (4SA), Sunday Mar 1 00:30 in Berlin (1SU).
+    const monthEvent = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: '',
+      start_datetime: '2026-02-28T23:30:00Z', end_datetime: '2026-03-01T00:30:00Z',
+    };
+    const monthForm = captureRRuleForEvent(monthEvent, { displayZone: 'Europe/Berlin', shownDate: '2026-03-01', shownTime: '00:30' });
+    assert.deepEqual([monthForm.rendered.startDate, monthForm.rendered.ruleDate], ['2026-03-01', '2026-02-28']);
+    assert.equal(nthCode(monthForm.rendered.ruleDate), '4SA');
+    assert.equal(monthForm.bound.getRuleDate(), '2026-02-28');
+    userTypes(monthForm.timeInput, '01:30');
+    assert.equal(monthForm.bound.getRuleDate(), '2026-03-01');
+    assert.equal(nthCode(monthForm.bound.getRuleDate()), '1SU');
+
+    // 2026-12-31T23:30:00Z: Thursday Dec 31 in UTC (-1TH), Friday Jan 1 00:30 in Berlin (1FR).
+    const yearEvent = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      start_datetime: '2026-12-31T23:30:00Z', end_datetime: '2027-01-01T00:30:00Z',
+    };
+    const yearForm = captureRRuleForEvent(yearEvent, { displayZone: 'Europe/Berlin', shownDate: '2027-01-01', shownTime: '00:30' });
+    assert.deepEqual([yearForm.rendered.startDate, yearForm.rendered.ruleDate], ['2027-01-01', '2026-12-31']);
+    assert.equal(nthCode(yearForm.rendered.ruleDate), '-1TH');
+    assert.equal(yearForm.bound.getRuleDate(), '2026-12-31');
+  } finally {
+    setDisplayTimeZone(null);
+  }
+});
+
+test('synced offset and invalid tzid match occurrenceClock(); local, all-day and copies stay untouched (#3920)', () => {
+  try {
+    // Non-Z offset without tzid repeats on its written offset date (server uses startText.slice(0, 10)).
+    const offsetEvent = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: '',
+      start_datetime: '2026-02-16T00:30:00+01:00', end_datetime: '2026-02-16T01:30:00+01:00',
+    };
+    const offsetForm = captureRRuleForEvent(offsetEvent, { displayZone: 'America/New_York', shownDate: '2026-02-15', shownTime: '18:30' });
+    assert.deepEqual([offsetForm.rendered.startDate, offsetForm.rendered.ruleDate], ['2026-02-15', '2026-02-16']);
+    assert.equal(offsetForm.bound.getRuleDate(), '2026-02-16');
+
+    // Compact +0000 offset without tzid counts in UTC.
+    const compactUtc = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      start_datetime: '2026-02-15T23:30:00+0000', end_datetime: '2026-02-16T00:30:00+0000',
+    };
+    const compactForm = captureRRuleForEvent(compactUtc, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
+    assert.equal(compactForm.rendered.ruleDate, '2026-02-15');
+    assert.equal(compactForm.bound.getRuleDate(), '2026-02-15');
+
+    // Invalid tzid falls back to UTC in occurrenceClock().
+    const invalidTzUtc = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: 'Not/A_Zone',
+      start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z',
+    };
+    const invalidUtcForm = captureRRuleForEvent(invalidTzUtc, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
+    assert.equal(invalidUtcForm.rendered.ruleDate, '2026-02-15');
+    assert.equal(invalidUtcForm.bound.getRuleDate(), '2026-02-15');
+
+    // Invalid tzid with naive start converts in household zone to UTC instant, then falls back to UTC date.
+    const invalidTzNaive = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: 'Not/A_Zone',
+      start_datetime: '2026-02-16T00:30', end_datetime: '2026-02-16T01:30',
+    };
+    const invalidNaiveForm = captureRRuleForEvent(invalidTzNaive, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
+    assert.equal(invalidNaiveForm.rendered.ruleDate, '2026-02-15');
+    assert.equal(invalidNaiveForm.bound.getRuleDate(), '2026-02-15');
+
+    // Local floating event stays on the display clock.
+    const localEvent = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      start_datetime: '2026-02-16T00:30', end_datetime: '2026-02-16T01:30',
+    };
+    const localForm = captureRRuleForEvent(localEvent, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
+    assert.deepEqual([localForm.rendered.startDate, localForm.rendered.ruleDate], ['2026-02-16', '2026-02-16']);
+    assert.equal(localForm.bound.getRuleDate(), '2026-02-16');
+
+    // All-day event keeps its own date.
+    const allDayEvent = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null, all_day: 1,
+      start_datetime: '2026-02-16', end_datetime: '2026-02-16',
+    };
+    const allDayForm = captureRRuleForEvent(allDayEvent, { displayZone: 'Europe/Berlin' });
+    assert.deepEqual([allDayForm.rendered.startDate, allDayForm.rendered.ruleDate], ['2026-02-16', '2026-02-16']);
+    assert.equal(allDayForm.bound.getRuleDate(), '2026-02-16');
+
+    // Duplicating a synced UTC series creates a local event, so it uses the display date.
+    const copyEvent = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z',
+    };
+    const copyForm = captureRRuleForEvent(copyEvent, { mode: 'create', displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
+    assert.deepEqual([copyForm.rendered.startDate, copyForm.rendered.ruleDate], ['2026-02-16', '2026-02-16']);
+    assert.equal(copyForm.bound.getRuleDate(), '2026-02-16');
+  } finally {
+    setDisplayTimeZone(null);
+  }
+});
+
+test('synced UTC series without tzid follows process TZ when no display zone is set (#3920)', () => {
+  const processZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (processZone === 'UTC') return;
+  const event = processZone === 'America/New_York'
+    ? { ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: '', start_datetime: '2026-02-16T01:30:00Z', end_datetime: '2026-02-16T02:30:00Z' }
+    : { ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: '', start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z' };
+  const [shownDate, shownTime, expectedRuleDate, expectedCode] = processZone === 'America/New_York'
+    ? ['2026-02-15', '20:30', '2026-02-16', '3MO']
+    : ['2026-02-16', '00:30', '2026-02-15', '3SU'];
+  const form = captureRRuleForEvent(event, { displayZone: null, shownDate, shownTime });
+  assert.equal(form.rendered.startDate, shownDate);
+  assert.equal(form.rendered.ruleDate, expectedRuleDate);
+  assert.equal(nthCode(form.rendered.ruleDate), expectedCode);
+  assert.equal(form.bound.getRuleDate(), expectedRuleDate);
 });
 
 test('Wahl „Nur diesen Termin": genau dieser Termin, mit der Person', async () => {

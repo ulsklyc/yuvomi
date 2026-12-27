@@ -20,7 +20,7 @@ import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml, toggleRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget, copiedSyncTarget } from '/shared/sync-target.ts';
-import { nowFields, wallInZone } from '/shared/timezone.ts';
+import { hasExplicitZone, isValidTimeZone, nowFields, wallInZone } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { state } from './state.ts';
@@ -232,12 +232,26 @@ function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | nu
   return attachmentState;
 }
 
+/** The clock a series' recurrence rule is counted on, matching `occurrenceClock()` on the server (#3920). */
+function ruleZoneOf(event: CalendarEventDetail | null | undefined): string | null {
+  if (!event || event.all_day) return null;
+  if (isValidTimeZone(event.tzid)) return event.tzid;
+  const start = String(event.start_datetime ?? '');
+  if (!hasExplicitZone(start)) return String(event.tzid ?? '').trim() ? 'UTC' : null;
+  const offset = /([+-])(\d{2}):?(\d{2})$/.exec(start);
+  if (!offset || (offset[2] === '00' && offset[3] === '00')) return 'UTC';
+  const fixed = `${offset[1]}${offset[2]}:${offset[3]}`;
+  if (isValidTimeZone(fixed)) return fixed;
+  const gmt = `Etc/GMT${offset[1] === '+' ? '-' : '+'}${Number(offset[2])}`;
+  return offset[3] === '00' && isValidTimeZone(gmt) ? gmt : null;
+}
+
 /** The day of the start for the nth weekday: it counts in the zone of the series, where the time can decide it (#2876). */
-function ruleDateOf(panel: HTMLElement, tzid: string | null | undefined): string {
+function ruleDateOf(panel: HTMLElement, zone: string | null | undefined): string {
   if (panel.querySelector<HTMLInputElement>('#modal-allday')?.checked) return readDateInput(panel, '#modal-allday-start');
   const date = readDateInput(panel, '#modal-start-date');
   const time = parseTimeInput(panel.querySelector<HTMLInputElement>('#modal-start-time')?.value ?? '');
-  return date && time ? wallInZone(`${date}T${time}`, tzid).slice(0, 10) : date;
+  return date && time ? wallInZone(`${date}T${time}`, zone).slice(0, 10) : date;
 }
 
 export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null; assign?: number[] }) {
@@ -253,7 +267,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       panel,
       panel.querySelector<HTMLInputElement>('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
     ),
-    getRuleDate: () => ruleDateOf(panel, event?.tzid),
+    getRuleDate: () => ruleDateOf(panel, ruleZoneOf(isEdit ? event : null)),
   });
   bindUserMultiSelect(panel, 'cal_assigned');
   wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
@@ -919,7 +933,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       // Kanonischer Datums-Key aus dem Kalenderzustand. Das Widget formatiert
       // ihn nur; es kennt weder die Zeit- noch die Ganztags-Feldnamen.
       startDate,
-      ruleDate: isEdit && !event.all_day ? wallInZone(event.start_datetime, event.tzid).slice(0, 10) : startDate,
+      ruleDate: isEdit && !event.all_day ? wallInZone(event.start_datetime, ruleZoneOf(event)).slice(0, 10) : startDate,
       // Ein UNTIL mit Uhrzeit endet am Ortstag der Serie, so wie der Server es
       // liest (#1974) - dafuer braucht das Formular ihre Zone und ihren Start.
       seriesZone: isEdit ? event.tzid : null,
