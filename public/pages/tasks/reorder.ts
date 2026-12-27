@@ -14,7 +14,7 @@ import { reloadIfTaskGone, canReorderTasks } from './common.ts';
 import { loadTasks } from './data.ts';
 import { taskResetButton } from './views/card.ts';
 import { draw } from '/utils/lit-draw.ts';
-import type { SortableOptions } from './types.ts';
+import type { SortableOptions, TaskOrderRun } from './types.ts';
 
 
 export function destroyTaskSortables() {
@@ -108,7 +108,7 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement, key: 
  * Sichert die Reihenfolge einer Gruppe. Ein Lauf je Gruppe zur Zeit: zwei Zuege
  * kurz hintereinander duerfen sich nicht ueberholen, sonst gewaenne der aeltere
  * Request. Weitere Zuege waehrend eines Laufs werden zu EINER Nachfolge
- * zusammengefasst - die liest die dann aktuelle Gruppe auf der Seite.
+ * zusammengefasst - die liest die Gruppe, in der zuletzt gezogen wurde.
  */
 function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, movedRow: HTMLElement) {
   const key = groupEl?.dataset.groupId;
@@ -133,8 +133,9 @@ function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, m
     try {
       do {
         run.again = false;
-        const liveGroup = findTaskGroup(run.container, key) ?? run.groupEl;
-        ok = await sendTaskOrder(liveGroup, run.container, key);
+        // Die Gruppe des juengsten Zugs, nicht die, die jetzt auf der Seite steht: die kann
+        // inzwischen aus dem Bestand gezeichnet sein, der den Zug noch nicht kennt.
+        ok = await sendTaskOrder(run.groupEl, run.container, key);
       } while (run.again && ok);
     } finally {
       taskState.orderRuns.delete(key);

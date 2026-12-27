@@ -629,8 +629,9 @@ test('ein Zug waehrend der Haltezeit: die abgehakte Zeile geht trotzdem, die Rei
   }
 });
 
-test('mehrfaches Neuzeichnen, fehlende und eingeklappte Gruppe waehrend laufendem PATCH (#3930)', async () => {
-  // 1) Zweites Neuzeichnen (g3) nach Zug 2, vor Antwort 1 -> PATCH 2 liest g3.
+test('zwei Zuege ueberstehen ein Neuzeichnen und ein Einklappen waehrend des PATCH (#3930)', async () => {
+  // 1) Zweites Neuzeichnen (g3) nach Zug 2, vor Antwort 1: aus dem Bestand, der noch keinen
+  //    der beiden Zuege kennt -> PATCH 2 liest g2, die Gruppe des juengsten Zugs.
   const patch1 = deferred();
   /** @type {number[][]} */
   const patches = [];
@@ -645,7 +646,7 @@ test('mehrfaches Neuzeichnen, fehlende und eingeklappte Gruppe waehrend laufende
   try {
     const g1 = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'household');
     const g2 = fakeGroup([[12, 'B'], [11, 'A'], [13, 'C']], 'household');
-    const g3 = fakeGroup([[12, 'B'], [13, 'C'], [11, 'A'], [14, 'D']], 'household');
+    const g3 = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'household');
     /** @type {any[]} */
     let liveGroups = [g1.group];
     const listEl = { dataset: {}, querySelectorAll: (/** @type {string} */ sel) => (sel === '.task-group' ? liveGroups : []), addEventListener() {} };
@@ -659,7 +660,7 @@ test('mehrfaches Neuzeichnen, fehlende und eingeklappte Gruppe waehrend laufende
     patch1.resolve({ data: [] });
     await tick();
     await tick();
-    assert.deepEqual(patches, [[12, 11, 13], [12, 13, 11, 14]], 'zweiter PATCH liest die aktuellste Gruppe g3');
+    assert.deepEqual(patches, [[12, 11, 13], [12, 13, 11]], 'beide Zuege kommen an');
     assert.equal(g1.title.html, '');
     assert.equal(g2.title.html, '');
     assert.match(g3.title.html, /data-group-reset="household"/);
@@ -681,7 +682,7 @@ test('mehrfaches Neuzeichnen, fehlende und eingeklappte Gruppe waehrend laufende
     await tick();
     assert.equal(g4.title.html, '', 'kein Reset-Knopf auf abgehaengter Gruppe');
 
-    // 3) Gruppe eingeklappt (ohne .row-carrier) waehrend run.again = true -> kein Fehler, kein leerer PATCH.
+    // 3) Gruppe eingeklappt (ohne .row-carrier), bevor der zweite Zug gesendet ist -> er geht trotzdem hinaus.
     patches.length = 0;
     const patch3 = deferred();
     setApiStub({
@@ -698,7 +699,7 @@ test('mehrfaches Neuzeichnen, fehlende und eingeklappte Gruppe waehrend laufende
     patch3.resolve({ data: [] });
     await tick();
     await tick();
-    assert.deepEqual(patches, [[32, 31]], 'eingeklappte Gruppe loest keinen leeren zweiten PATCH aus');
+    assert.deepEqual(patches, [[32, 31], [31, 32]], 'der zweite Zug geht nicht mit der eingeklappten Gruppe verloren');
   } finally {
     clearApiStub();
   }
