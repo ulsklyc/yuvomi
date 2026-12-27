@@ -24,6 +24,7 @@ import {
 import { computeLoanSchedule, remainingPrincipalFromPayments, remainingInstallmentsForBalance, rateForInstallment } from '../../services/loan-amortization.js';
 import { monthsUntil, todayKey } from '../../utils/timezone.js';
 import { cachedRate, cachedRateInfo } from '../../services/subscription-rates.js';
+import { householdRate } from '../../services/budget-household-amount.ts';
 import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../../utils/i18n.js';
 import { newNonMembers } from '../../services/household-members.js';
 import { MAX_INTERVAL_COUNT } from '../../../public/shared/budget-recurrence.ts';
@@ -1413,6 +1414,7 @@ export function validateAccountRef(raw, filter) {
  */
 export function listAccounts(includeArchived = false, filter = { clause: '', params: [] }) {
   const today = todayKey(db.get()); // YYYY-MM-DD in der Haushaltszone (#829)
+  const currency = budgetCurrency();
   // Sichtbarkeits-Filter (#476/#505): im personal-Modus dürfen fremde private
   // Einträge weder Saldo noch entry_count beeinflussen, sonst verrät ein geteiltes
   // Konto Betrag/Existenz privater Fremd-Einträge. Im shared-Modus ist f leer.
@@ -1458,6 +1460,8 @@ export function listAccounts(includeArchived = false, filter = { clause: '', par
       current_balance:   currentBalance,
       projected_balance: round(a.projected_balance),
       available_limit:   availableLimit,
+      // For the page's own sums over several accounts (#3785); null: no rate is known.
+      ...(a.currency && a.currency !== currency ? { household_rate: householdRate(db.get(), a.currency) } : {}),
     };
   });
 }
