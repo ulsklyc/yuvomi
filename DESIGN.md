@@ -5442,8 +5442,8 @@ den Rest der letzten Zeile. Jeder Tag behaelt seinen Block, auch ein leerer. Ein
 Bausteine der anderen Ansichten (Ereignisgrammatik, Glyphen, Uhrzeit nur als Beginn). Passt nicht
 alles hinein, stehen nur GANZE Eintraege da und „+N weitere" oeffnet den Tag (`fitDayBlock`) - nie
 ein angeschnittener. Anlegen ueber „+" im Blockkopf (auch per Tastatur) oder Doppelklick auf freie
-Flaeche. Tagesname und „+" messen ab vier Spalten `--target-base`, am Telefon 32px: ein Block ist dort
-rund 145px hoch, volle Ziele kosteten den zweiten Eintrag. Der Zeitraum heisst nach seinen sieben Daten, nicht nach einer ISO-Wochennummer.
+Flaeche. Tagesname und „+" messen ab vier Spalten `--target-base`, am Telefon nur in der Breite (Zielgroessen-Regel: eine Achse
+voll), in der Hoehe 32px: ein Block ist dort rund 145px hoch, volle Hoehe kostete den zweiten Eintrag. Der Zeitraum heisst nach seinen sieben Daten, nicht nach einer ISO-Wochennummer.
 
 ### Der Kalender per Tastatur und Screenreader (Critique 2026-09-24, P1)
 **Wer den Kalender nicht sieht oder nicht anfasst, erreicht jeden Termin, den der Finger

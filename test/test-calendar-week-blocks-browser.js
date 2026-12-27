@@ -70,9 +70,9 @@ after(async () => {
 
 /**
  * The laid-out week. `room` is what the page leaves the calendar body under its head.
- * @param {number} width @param {number} room
+ * @param {number} width @param {number} room @param {boolean} [touch]
  */
-async function measure(width, room) {
+async function measure(width, room, touch = false) {
   const { html, fit } = await view();
   const file = join(dir, `${width}.html`);
   writeFileSync(file, `<!doctype html><html lang="de"><head><meta charset="utf-8">
@@ -80,7 +80,7 @@ async function measure(width, room) {
 ${styleTags(SHEETS)}</head><body><div class="calendar-page" style="height:${room}px"><div id="cal-body" style="flex:1;display:flex;flex-direction:column;overflow:hidden">${html}</div></div></body></html>`);
   const page = await browser.newPage();
   try {
-    await page.setViewport({ width, height: room + 100 });
+    await page.setViewport({ width, height: room + 100, hasTouch: touch, isMobile: touch });
     await page.goto(pathToFileURL(file).href);
     return await page.evaluate((/** @type {string} */ source) => {
       const fitDayBlock = new Function(`return (${source})`)();
@@ -97,6 +97,10 @@ ${styleTags(SHEETS)}</head><body><div class="calendar-page" style="height:${room
         return {
           onScreen: box.left >= bounds.left - 1 && box.right <= bounds.right + 1 && box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1,
           width: box.width,
+          targets: ['.cal-block__day', '.cal-block__add'].map((s) => {
+            const target = /** @type {HTMLElement} */ (block.querySelector(s)).getBoundingClientRect();
+            return [target.width, target.height];
+          }),
           total: entries.length,
           shown: shown.length,
           whole: shown.every((el) => el.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom + 1),
@@ -133,6 +137,13 @@ for (const [name, width, room] of /** @type {const} */ ([['phone', 390, 600], ['
     assert.deepEqual(blocks[5].edges, [[false, false, true]]);
   });
 }
+
+// The rule for targets that stand alone (DESIGN.md): full size on one axis, 24px on the other.
+test('phone, by finger: day name and "+" are full-size targets on one axis, and two entries stay', async () => {
+  const full = (await measure(390, 600, true))[1];
+  for (const [width, height] of full.targets) assert.ok(width >= 48 && height >= 24, `${width}x${height}`);
+  assert.ok(full.shown >= 2, `${full.shown} entries`);
+});
 
 test('phone held sideways: a full day still shows an entry, not only the count', async () => {
   const full = (await measure(667, 220))[1];

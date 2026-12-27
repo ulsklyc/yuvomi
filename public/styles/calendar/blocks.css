@@ -89,19 +89,16 @@
 
 .cal-block__add {
   justify-content: center;
-  min-width: var(--space-8);
+  min-width: var(--target-base);
 }
 
 /* A block on a phone is some 145px high: at full target size its head would cost
- * the second entry of the day. From four columns on there is room for it. */
+ * the second entry of the day, so there both targets are full size in width only.
+ * From four columns on there is room for it. */
 @container cal-blocks (min-width: 40rem) {
   .cal-block__day,
   .cal-block__add {
     min-height: var(--target-base);
-  }
-
-  .cal-block__add {
-    min-width: var(--target-base);
   }
 }
 
