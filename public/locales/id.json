@@ -4823,6 +4823,7 @@
         "settlementSamePerson": "Pembayar dan penerima harus dua orang yang berbeda.",
         "member": "Anggota",
         "role": "Peran",
+        "exportJson": "Ekspor JSON",
         "roleGuest": "Tamu",
         "roleAdmin": "Admin",
         "groupType": {
