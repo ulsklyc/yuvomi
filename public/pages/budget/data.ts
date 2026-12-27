@@ -14,7 +14,15 @@ import { budgetStartDayOf } from '/shared/budget-period.ts';
 
 type MonthFlight = { month: string };
 
-type MonthResult = { err?: any; entries: BudgetEntry[]; summary: BudgetSummary; prevSummary: BudgetSummary | null; loans: BudgetLoans };
+type MonthResult = { err?: any; entries: BudgetEntry[]; summary: BudgetSummary; prevSummary: BudgetSummary | null; loans: BudgetLoans; accounts: AccountsAnswer | null };
+
+type AccountsAnswer = {
+  accounts?: BudgetAccount[];
+  net_worth?: number;
+  net_worth_approx?: boolean;
+  net_worth_rates_at?: string | null;
+  net_worth_by_currency?: typeof state.netWorthInfo.byCurrency;
+};
 
 // --------------------------------------------------------
 // API
@@ -47,21 +55,26 @@ export async function loadMonth(month: string): Promise<boolean> {
   const accountQuery = state.accountFilterId ? `&account_id=${state.accountFilterId}` : '';
   // Ansichts-Scope (#476/#505): nur im personal-Modus relevant; sonst ignoriert der Server ihn.
   const scopeQuery = state.budgetMode === 'personal' ? `&scope=${state.scope}` : '';
+  // With an account in another currency the page converts its own sums with the rates of the
+  // accounts, and the server its totals with the rates of now (#3819): both come from one load.
+  const rated = state.accounts.some((account) => account.household_rate !== undefined);
   // Der Fehler ist ein ERGEBNIS, kein Wurf: auch er darf nur stehen bleiben,
   // wenn seine Ladung noch die juengste ist.
   const request = async () => {
     try {
-      const [entriesRes, summaryRes, prevSummaryRes, loansRes] = await Promise.all([
+      const [entriesRes, summaryRes, prevSummaryRes, loansRes, accounts] = await Promise.all([
         api.get(`/budget?month=${month}${accountQuery}${scopeQuery}`),
         // Die Bilanz folgt dem Kontofilter wie die Liste (Re-Critique
         // 2026-10-17): sonst stand neben dem Kontoauszug der Saldo des Haushalts.
         api.get(`/budget/summary?month=${month}${accountQuery}${scopeQuery}`),
         api.get(`/budget/summary?month=${prevMonth}${accountQuery}${scopeQuery}`),
         api.get('/budget/loans'),
+        // Without an answer the accounts stay as they are; the month does not fail over it.
+        rated ? readAccounts().catch(() => null) : null,
       ]);
       return {
         entries: entriesRes.data, summary: summaryRes.data,
-        prevSummary: prevSummaryRes.data, loans: loansRes.data,
+        prevSummary: prevSummaryRes.data, loans: loansRes.data, accounts,
       };
     } catch (err) {
       return { err };
@@ -94,6 +107,7 @@ export async function loadMonth(month: string): Promise<boolean> {
       state.budgetMonthStart = budgetStartDayOf(result.summary?.period) ?? state.budgetMonthStart;
       state.prevSummary = result.prevSummary;
       state.loans       = result.loans;
+      if (result.accounts) applyAccounts(result.accounts);
       // Nach jedem Schreiben laedt der Monat neu - die Treffer der Suche mit,
       // sonst stuende eine geloeschte Buchung weiter in der Trefferliste.
       if (state.ledgerQuery) await loadLedgerSearch(state.ledgerQuery);
@@ -158,23 +172,40 @@ export function deleteEmptyAccountWithUndo(account: BudgetAccount): void {
   });
 }
 
-export async function loadAccounts() {
+async function readAccounts(): Promise<AccountsAnswer | undefined> {
+  // Immer inkl. archivierter Konten laden: für die Namensauflösung in der
+  // Transaktionsliste (ein Eintrag kann einem archivierten Konto gehören) und
+  // den optionalen „Archivierte anzeigen"-Modus. net_worth ignoriert archivierte
+  // serverseitig; die Kachel-Liste filtert clientseitig.
+  return (await api.get('/budget/accounts?include_archived=1')).data;
+}
+
+function applyAccounts(data: AccountsAnswer | undefined): void {
+  state.accounts = (data?.accounts ?? []).filter((entry: BudgetAccount) => !pendingAccountDeletes.has(entry.id));
+  state.netWorth = data?.net_worth ?? (data?.net_worth_by_currency ? null : 0);
+  state.netWorthInfo = {
+    approx: Boolean(data?.net_worth_approx),
+    ratesAt: data?.net_worth_rates_at ?? null,
+    byCurrency: data?.net_worth_by_currency ?? [],
+  };
+}
+
+/**
+ * Loads the accounts. If a rate has moved since, the totals of the month are read again: the
+ * page adds up its own sums with these rates (#3819).
+ * @returns true if the month came along - the figures behind the other tabs are then new.
+ */
+export async function loadAccounts(): Promise<boolean> {
+  const rates = new Map(state.accounts.map((account) => [account.id, account.household_rate]));
   try {
-    // Immer inkl. archivierter Konten laden: für die Namensauflösung in der
-    // Transaktionsliste (ein Eintrag kann einem archivierten Konto gehören) und
-    // den optionalen „Archivierte anzeigen"-Modus. net_worth ignoriert archivierte
-    // serverseitig; die Kachel-Liste filtert clientseitig.
-    const res = await api.get('/budget/accounts?include_archived=1');
-    state.accounts = (res.data?.accounts ?? []).filter((entry: BudgetAccount) => !pendingAccountDeletes.has(entry.id));
-    state.netWorth = res.data?.net_worth ?? (res.data?.net_worth_by_currency ? null : 0);
-    state.netWorthInfo = {
-      approx: Boolean(res.data?.net_worth_approx),
-      ratesAt: res.data?.net_worth_rates_at ?? null,
-      byCurrency: res.data?.net_worth_by_currency ?? [],
-    };
+    applyAccounts(await readAccounts());
   } catch (err) {
     console.error('[Budget] loadAccounts Fehler:', err);
+    return false;
   }
+  if (!state.accounts.some((account) => rates.has(account.id) && rates.get(account.id) !== account.household_rate)) return false;
+  await reloadMonth();
+  return true;
 }
 
 export async function loadBudgetMeta() {

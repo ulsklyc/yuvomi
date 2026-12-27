@@ -236,3 +236,53 @@ test('Der Hinweis nennt das Kursdatum und jeden Betrag ohne Kurs', async () => {
   assert.match(text, /^budget\.missingRateNote/);
   assert.ok(text.includes(formatSignedAmount(-20000, { role: 'flow', currency: 'JPY' }).text), text);
 });
+
+/** A server with a fresh rate for the yen: totals and accounts both use it. */
+async function withServerRate(/** @type {any[]} */ accounts, /** @type {(asked: string[]) => Promise<void>} */ fn) {
+  const before = { ...budgetUi.state };
+  const g = /** @type {any} */ (globalThis);
+  const api = g.__apiStub;
+  const rows = [booking(1, 1, -500), booking(2, 2, -20000)];
+  const fresh = RATED.map((a) => (a.id === 2 ? { ...a, household_rate: 0.007 } : a));
+  /** @type {string[]} */
+  const asked = [];
+  g.__apiStub = { get: async (/** @type {string} */ url) => {
+    asked.push(url);
+    if (url.startsWith('/budget/accounts')) return { data: { accounts: accounts.some((a) => a.household_rate !== undefined) ? fresh : accounts, net_worth: 0 } };
+    if (url.startsWith('/budget/summary')) return { data: { income: 0, expenses: -640, balance: -640, byCategory: [] } };
+    if (url === '/budget/loans') return { data: { loans: [], summary: {} } };
+    return { data: rows };
+  } };
+  Object.assign(budgetUi.state, {
+    currency: 'EUR', accounts, month: '2026-06', entries: rows, budgetMode: 'shared', accountFilterId: null, ledgerQuery: '',
+    summary: { income: 0, expenses: -620, balance: -620, byCategory: [] },
+  });
+  try { await fn(asked); } finally { Object.assign(budgetUi.state, before); g.__apiStub = api; }
+}
+const pageAndServer = () => [budgetUi.sumText(budgetUi.state.entries, 'total'), formatMoney(-budgetUi.state.summary.expenses, 'EUR')];
+
+test('after new rates, the sums of the page match the totals of the month (#3819)', async () => {
+  for (const known of [RATED, RATED.map((a) => (a.id === 2 ? { ...a, household_rate: null } : a))]) {
+    await withServerRate(known, async () => {
+      await budgetUi.loadMonth('2026-06');
+      assert.deepEqual(pageAndServer(), [formatMoney(640, 'EUR'), formatMoney(640, 'EUR')]);
+    });
+  }
+});
+
+test('accounts read with a new rate bring the month along (#3819)', async () => {
+  await withServerRate(RATED, async (asked) => {
+    assert.equal(await budgetUi.loadAccounts(), true);
+    assert.deepEqual(pageAndServer(), [formatMoney(640, 'EUR'), formatMoney(640, 'EUR')]);
+    asked.length = 0;
+    assert.equal(await budgetUi.loadAccounts(), false, 'the same rate again');
+    assert.deepEqual(asked, ['/budget/accounts?include_archived=1']);
+  });
+});
+
+test('without an account in another currency, a month does not ask for the accounts', async () => {
+  await withServerRate(ACCOUNTS.slice(0, 1), async (asked) => {
+    await budgetUi.loadMonth('2026-06');
+    assert.deepEqual(asked.filter((url) => url.startsWith('/budget/accounts')), []);
+  });
+});
