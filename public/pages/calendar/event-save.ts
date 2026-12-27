@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { getRRuleValues } from '/rrule-ui.ts';
-import { closeModal, askOverModal, captureModalContext } from '/components/modal.js';
+import { closeModal, askOverModal, captureModalContext } from '/components/modal/index.ts';
 import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, isDateInputValid, parseTimeInput } from '/i18n.js';

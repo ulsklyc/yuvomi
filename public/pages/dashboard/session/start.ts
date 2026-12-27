@@ -29,7 +29,7 @@ import { MEAL_ORDER, greeting, greetingPeriod, mastheadDateLabel, normalizeVisib
 import { primeMealTypeNames } from '/utils/meal-types.ts';
 import { localizeEventLists } from '../events.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { customizeHasChanges, customizeLeaveAllowed } from '../customize/overview.ts';
 import { setLeaveGuard } from '/utils/leave-guard.ts';
 import { createWallFit } from '../wall/program.ts';

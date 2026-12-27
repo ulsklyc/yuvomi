@@ -458,7 +458,7 @@ textarea::placeholder {
 }
 
 /* Die Fehlergruppe eines Feldes ist die Zeile selbst (`.form-field`,
- * components/modal.js): ihr Raster bleibt, die Meldung laeuft darunter. */
+ * components/modal/): ihr Raster bleibt, die Meldung laeuft darunter. */
 .form-rows > .form-row.form-field {
   display: grid;
 }

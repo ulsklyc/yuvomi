@@ -1,6 +1,6 @@
 /**
  * Modul: Sheet-Ziehen (geteilt) - EINE Grammatik fuer jedes mobile Blatt.
- * Zweck: Zieh-zum-Schliessen fuer das Dialog-Sheet (components/modal.js) und
+ * Zweck: Zieh-zum-Schliessen fuer das Dialog-Sheet (components/modal/) und
  *        das Mehr-Blatt (shell/router/more-sheet.ts): 1:1 mitgehen, schliessen bei Weg ODER
  *        Flick-Tempo, sonst zurueckfedern; nach oben ein Gummiband.
  *

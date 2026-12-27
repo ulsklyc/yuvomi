@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { confirmOverModal } from '/components/modal.js';
+import { confirmOverModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { collapseOut, expandIn } from '/utils/collapse.ts';
