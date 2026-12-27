@@ -18,10 +18,10 @@ import { initials } from '/utils/initials.ts';
  * Aus denselben Beschriftungen wie die Felder (wie im Termin-Dialog,
  * eventAdvancedTopics), als Liste der Sprache.
  */
-export function birthdayAdvancedTopics(withContact: boolean) {
+export function birthdayAdvancedTopics(withContact: boolean, withNameDay = true) {
   const topics = [
     withContact ? t('newLabel.contacts') : null,
-    t('birthdays.nameDayLabel'),
+    withNameDay ? t('birthdays.nameDayLabel') : null,
     t('birthdays.notesLabel'),
     t('reminders.sectionTitle'),
   ].filter(Boolean);

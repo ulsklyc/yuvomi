@@ -157,6 +157,13 @@ function confirmExternalSeriesDelete(event: DeletableEvent) {
       danger:       true,
     } as Parameters<typeof confirmModal>[1]);
   }
+  if (event.birthday_name && event.birthday_event_kind && event.birthday_event_kind !== 'birthday') {
+    return confirmModal(t('calendar.deleteYearlyDayEventTitle'), {
+      detail:       t('calendar.deleteYearlyDayEventDetail', { title }),
+      confirmLabel: t('calendar.deleteYearlyDayEventConfirm'),
+      danger:       true,
+    } as Parameters<typeof confirmModal>[1]);
+  }
   if (event.birthday_name) {
     return confirmModal(t('calendar.deleteBirthdayEventTitle'), {
       detail:       t('calendar.deleteBirthdayEventDetail', { title }),

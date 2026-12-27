@@ -15,13 +15,15 @@ import { renderSkeletonList } from '/utils/skeleton.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML as sharedEmptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state, birthdaysHooks } from '../state.ts';
-import { mayChangeBirthday, readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, photoAvatar } from '../common.ts';
+import { mayChangeBirthday, readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, kindLabel, photoAvatar } from '../common.ts';
+import { isBirthdayKind } from '/shared/yearly-day-kinds.ts';
 import { filteredBirthdays } from '../data.ts';
 
 export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
   const chip = countdownChip(birthday);
   const isToday = chip.mod === 'today';
-  const hasNameDay = birthday.next_name_day && Number.isInteger(birthday.name_day_days_until);
+  const isBirthday = isBirthdayKind(birthday.kind);
+  const hasNameDay = isBirthday && birthday.next_name_day && Number.isInteger(birthday.name_day_days_until);
   const nameDayMeta = hasNameDay
     ? html`<span class="birthday-item__name-day">${countdownLabel(birthday.name_day_days_until)} · ${dateText(birthday.next_name_day, { weekday: true })} · ${t('birthdays.celebratesNameDay')}</span>`
     : nothing;
@@ -80,10 +82,11 @@ export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
       <div class="birthday-item__media">${photoAvatar(birthday)}</div>
       <button type="button" class="list-row__main list-row__main--interactive" data-open=${birthday.id} data-md-focus>
         <strong class="list-row__name birthday-item__name">
-          ${birthday.name}${isToday ? CAKE_SVG : nothing}
+          ${birthday.name}${isToday && isBirthday ? CAKE_SVG : nothing}
         </strong>
-        <span class="list-row__meta birthday-item__meta${hasNameDay ? ' birthday-item__meta--with-name-day' : ''}">
+        <span class="list-row__meta birthday-item__meta${hasNameDay ? ' birthday-item__meta--with-name-day' : ''}${isBirthday ? '' : ' birthday-item__meta--with-kind'}">
           <span class="birthday-chip birthday-chip--${chip.mod}">${chip.label}</span>
+          ${isBirthday ? nothing : html`<span class="birthday-item__kind">${kindLabel(birthday.kind)}</span>`}
           <span class="birthday-item__when">${ageMeta(birthday)}</span>
           ${nameDayMeta}
           ${birthday.notes ? html`<span class="birthday-item__notes">${birthday.notes}</span>` : nothing}

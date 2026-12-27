@@ -1035,6 +1035,25 @@
           </div>
           <div class="birthday-modal__fields">
             <div class="form-group">
+              <label class="form-label" for="bd-kind">
+                Art
+              </label>
+              <select class="birthday-modal__select form-input" id="bd-kind">
+                <option :selected value="birthday">
+                  Geburtstag
+                </option>
+                <option value="anniversary">
+                  Jahrestag
+                </option>
+                <option value="memorial">
+                  Gedenktag
+                </option>
+                <option value="other">
+                  Anderer Jahrestag
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
               <label class="form-label" for="bd-name">
                 Name
                 <span aria-hidden="true" class="required-marker">
@@ -1202,67 +1221,69 @@
                 Beide Einträge führen dann zueinander. Das Datum bleibt getrennt.
               </p>
             </div>
-            <div class="birthday-name-day form-group">
-              <span class="form-label" id="bd-name-day-label">
-                Namenstag
-              </span>
-              <div aria-labelledby="bd-name-day-label" class="birthday-name-day__controls" role="group">
-                <select aria-label="Monat des Namenstags" class="birthday-modal__select form-input" id="bd-name-day-month">
-                  <option :selected value>
-                    Monat
-                  </option>
-                  <option value="01">
-                    Januar
-                  </option>
-                  <option value="02">
-                    Februar
-                  </option>
-                  <option value="03">
-                    März
-                  </option>
-                  <option value="04">
-                    April
-                  </option>
-                  <option value="05">
-                    Mai
-                  </option>
-                  <option value="06">
-                    Juni
-                  </option>
-                  <option value="07">
-                    Juli
-                  </option>
-                  <option value="08">
-                    August
-                  </option>
-                  <option value="09">
-                    September
-                  </option>
-                  <option value="10">
-                    Oktober
-                  </option>
-                  <option value="11">
-                    November
-                  </option>
-                  <option value="12">
-                    Dezember
-                  </option>
-                </select>
-                <select aria-label="Tag des Namenstags" class="birthday-modal__select form-input" disabled id="bd-name-day-day">
-                  <option :selected value>
-                    Tag
-                  </option>
-                </select>
-                <button aria-label="Namenstag entfernen" class="birthday-name-day__clear btn btn--secondary" id="bd-name-day-clear" title="Namenstag entfernen" type="button">
-                  <i aria-hidden="true" data-lucide="x">
-                  </i>
-                  <span>
-                    Namenstag entfernen
-                  </span>
-                </button>
-              </div>
-              <div class="birthday-name-day__hint">
-                Verwendet dieselbe Erinnerung wie der Geburtstag.
+            <div id="bd-name-day-wrap">
+              <div class="birthday-name-day form-group">
+                <span class="form-label" id="bd-name-day-label">
+                  Namenstag
+                </span>
+                <div aria-labelledby="bd-name-day-label" class="birthday-name-day__controls" role="group">
+                  <select aria-label="Monat des Namenstags" class="birthday-modal__select form-input" id="bd-name-day-month">
+                    <option :selected value>
+                      Monat
+                    </option>
+                    <option value="01">
+                      Januar
+                    </option>
+                    <option value="02">
+                      Februar
+                    </option>
+                    <option value="03">
+                      März
+                    </option>
+                    <option value="04">
+                      April
+                    </option>
+                    <option value="05">
+                      Mai
+                    </option>
+                    <option value="06">
+                      Juni
+                    </option>
+                    <option value="07">
+                      Juli
+                    </option>
+                    <option value="08">
+                      August
+                    </option>
+                    <option value="09">
+                      September
+                    </option>
+                    <option value="10">
+                      Oktober
+                    </option>
+                    <option value="11">
+                      November
+                    </option>
+                    <option value="12">
+                      Dezember
+                    </option>
+                  </select>
+                  <select aria-label="Tag des Namenstags" class="birthday-modal__select form-input" disabled id="bd-name-day-day">
+                    <option :selected value>
+                      Tag
+                    </option>
+                  </select>
+                  <button aria-label="Namenstag entfernen" class="birthday-name-day__clear btn btn--secondary" id="bd-name-day-clear" title="Namenstag entfernen" type="button">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                    <span>
+                      Namenstag entfernen
+                    </span>
+                  </button>
+                </div>
+                <div class="birthday-name-day__hint">
+                  Verwendet dieselbe Erinnerung wie der Geburtstag.
+                </div>
               </div>
             </div>
             <div class="form-group">

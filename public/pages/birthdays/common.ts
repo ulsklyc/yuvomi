@@ -12,6 +12,7 @@ import { initials } from '/utils/initials.ts';
 import { canChangeRecord, isNavModuleReadOnly } from '/permissions.ts';
 import { state } from './state.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
+import { isBirthdayKind, normalizeYearlyDayKind, yearlyDayIcon } from '/shared/yearly-day-kinds.ts';
 
 /**
  * Darf dieser Nutzer Geburtstage schreiben?
@@ -64,12 +65,38 @@ export const CAKE_SVG = html`<svg class="birthday-cake" viewBox="0 0 24 24" fill
 // Wochentag an jedem Eintrag).
 const WEEKDAY_WITHIN_DAYS = 14;
 
+export function kindLabel(kind: unknown): string {
+  switch (normalizeYearlyDayKind(kind)) {
+    case 'anniversary':
+      return t('birthdays.kindAnniversary');
+    case 'memorial':
+      return t('birthdays.kindMemorial');
+    case 'other':
+      return t('birthdays.kindOther');
+    default:
+      return t('birthdays.kindBirthday');
+  }
+}
+
+export function kindIcon(kind: unknown): string {
+  return yearlyDayIcon(kind);
+}
+
+export function dateLabelForKind(kind: unknown): string {
+  return isBirthdayKind(kind) ? t('birthdays.birthDateLabel') : t('birthdays.dateLabel');
+}
+
+export function yearCountLabel(birthday: Pick<BirthdayAgeFields, 'kind' | 'next_age'>): string {
+  if (birthday.next_age == null) return '';
+  if (isBirthdayKind(birthday.kind)) return t('birthdays.turnsAge', { age: birthday.next_age });
+  return birthday.next_age > 0 ? t('birthdays.yearsCount', { count: birthday.next_age }) : '';
+}
+
 export function ageMeta(birthday: BirthdayAgeFields) {
   const near = Number.isFinite(birthday.days_until) && birthday.days_until! < WEEKDAY_WITHIN_DAYS;
   const date = dateText(birthday.next_birthday, { weekday: near });
-  return birthday.next_age != null
-    ? `${date} · ${t('birthdays.turnsAge', { age: birthday.next_age })}`
-    : date;
+  const count = yearCountLabel(birthday);
+  return count ? `${date} · ${count}` : date;
 }
 
 // Countdown im einheitlichen Wort-Register (kein „5d"-Kürzel): Heute / Morgen

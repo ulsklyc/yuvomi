@@ -6,7 +6,8 @@ import { openModal as openSharedModal } from '/components/modal.js';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
-import { dialogBody } from '../common.ts';
+import { dialogBody, dateLabelForKind, kindIcon, kindLabel } from '../common.ts';
+import { isBirthdayKind } from '/shared/yearly-day-kinds.ts';
 import { readRowHtml } from '/utils/read-row.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import type { Birthday } from '../types.ts';
@@ -25,6 +26,7 @@ import { nameDayReadText } from '../name-day.ts';
  * (Kalender, Namenstag) erklaeren das Ausfuellen und bleiben weg.
  */
 function birthdayReadHtml(birthday: Birthday) {
+  const isBirthday = isBirthdayKind(birthday.kind);
   return html`
     <div class="birthday-modal birthday-modal--read" data-view="read" data-birthday-id=${birthday.id}>
       <div class="birthday-modal__identity">
@@ -35,8 +37,9 @@ function birthdayReadHtml(birthday: Birthday) {
         </div>
         <div class="birthday-modal__fields detail-view">
           <div class="detail-view__rows">
-            ${foreign(readRowHtml({ icon: 'cake', label: t('birthdays.birthDateLabel'), value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false) }))}
-            ${foreign(readRowHtml({ icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayReadText(birthday.name_day) }))}
+            ${isBirthday ? '' : foreign(readRowHtml({ icon: kindIcon(birthday.kind), label: t('birthdays.kindLabel'), value: kindLabel(birthday.kind) }))}
+            ${foreign(readRowHtml({ icon: kindIcon(birthday.kind), label: dateLabelForKind(birthday.kind), value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false) }))}
+            ${isBirthday ? foreign(readRowHtml({ icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayReadText(birthday.name_day) })) : ''}
             ${foreign(readRowHtml({ icon: 'align-left', label: t('birthdays.notesLabel'), value: birthday.notes || '', multiline: true }))}
             ${foreign(readRowHtml({ icon: 'bell', label: t('reminders.offsetLabel'), value: reminderReadText(birthday) }))}
           </div>
