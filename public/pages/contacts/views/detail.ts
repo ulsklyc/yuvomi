@@ -3,7 +3,7 @@
  */
 
 import type { Contact, ContactAddress, OnBirthdayLinked } from '../types.ts';
-import { refocusAfterRender } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { openDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { externalHref } from '/utils/html.ts';

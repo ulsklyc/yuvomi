@@ -8,7 +8,7 @@ import { syncFilterButton, openFilterSheet, filterChipsHtml, personChipsHtml } f
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS } from '/utils/task-fields.ts';
+import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS, syncedListLabel } from '/utils/task-fields.ts';
 import { taskHooks, DEFAULT_STATUS_FILTER, defaultFilters, state, SHOW_FUTURE_KEY } from '../state.ts';
 import { readOnly, actingAsDisplay } from '../access.ts';
 import { catLabel, canReorderTasks } from '../common.ts';
@@ -56,6 +56,7 @@ export function activeFilterCount() {
     + state.filters.assigned_to.length
     + state.filters.category.length
     + state.filters.tags.length
+    + (state.filters.synced_list?.length ?? 0)
     + (state.showFuture ? 1 : 0)
     + (state.dueToday ? 1 : 0)
     + (activeCreatorFilter() ? 1 : 0);
@@ -183,6 +184,12 @@ export function filterSheetGroups() {
     });
     f.category.forEach((v) => parts.push(catLabel(v)));
     parts.push(...f.tags);
+    for (const id of f.synced_list ?? []) {
+      const list = state.syncedLists.find((entry) => String(entry.id) === id);
+      // Not loaded: a chip that cannot name the list must not set it either.
+      if (!list) return null;
+      parts.push(syncedListLabel(list));
+    }
     if (f.creator) {
       const u = /** @type {{id: number, display_name: string}|undefined} */ (
         state.users.find((/** @type {{id: number, display_name: string}} */ user) => user.id === f.creator)
@@ -286,6 +293,14 @@ export function filterSheetGroups() {
     groups.push({ heading: t('tasks.filterGroupTag'),
       fold: state.filters.tags.length ? 'open' : 'closed',
       html: chipsHtml('tag', t('tasks.filterGroupTag'), state.allTags.map((entry) => ({ value: entry.tag, label: entry.tag }))) });
+  }
+
+  // The reminder list a task comes from (#3800): only where a task comes from one, so
+  // a household without a sync sees nothing new. Folded like category and tag.
+  if (state.syncedLists.length) {
+    groups.push({ heading: t('tasks.syncTargetLabel'),
+      fold: state.filters.synced_list?.length ? 'open' : 'closed',
+      html: chipsHtml('synced_list', t('tasks.syncTargetLabel'), state.syncedLists.map((list) => ({ value: list.id, label: syncedListLabel(list) }))) });
   }
 
   // ANSICHT, ABGESETZT AM ENDE (R16). „Gruppieren nach" und „Geplante anzeigen"

@@ -69,7 +69,8 @@ import { t } from '/i18n.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { prefersInkText } from '/utils/contrast.ts';
-import { openModal, closeModal, captureModalContext, isOwnModalOpen, beginModalOpen, confirmOverModal, reportFieldError, btnError, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal, dialogInitialFocus } from '/components/modal.js';
+import { reportFieldError, btnError } from '/components/form-feedback.ts';
 import { normalizeQuickLinkUrl, quickLinkHost } from '/shared/quick-link-url.ts';
 import { iconElement } from '/utils/lucide-icons.ts';
 import { sortableSet } from '/utils/sortable.ts';
@@ -558,7 +559,7 @@ function openQuickLinkForm(link: QuickLink | null, onDone: FormDone): void {
     // Still the form the user is looking at: not closed, replaced or left
     // with its page (its signal), and not parked under a question such as
     // "Discard changes?" (#1997) - only then does the manager come back.
-    const stillOpen = () => !signal.aborted && isOwnModalOpen(modalContext);
+    const stillOpen = () => !signal.aborted && modalContext.isOpen();
     state.busy = true;
     draw();
     try {

@@ -3,7 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { openModal, refocusAfterRender } from '/components/modal.js';
+import { openModal } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
 import '/components/category-manager/index.ts';
 import { navigate } from '/shell/navigation.ts';
