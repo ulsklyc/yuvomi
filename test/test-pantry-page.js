@@ -124,6 +124,44 @@ test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die Charge nicht, R
   });
 });
 
+test('#3853: redrawn in the undo window, a deleted batch stays out of the list, its counts and its places; undo brings it back', async () => {
+  const items = [
+    batchRow({ id: 1, product_id: 1, name: 'Rice' }), batchRow({ id: 2, product_id: 1, name: 'Rice' }),
+    batchRow({ id: 3, product_id: null, name: 'Flour', location_id: 2, location_name: 'Freezer' }),
+  ];
+  await withPantry({ items, products: [productRow({ id: 1, name: 'Rice' })] }, async (page) => {
+    const rows = () => page.container.querySelectorAll('.pantry-row').map((/** @type {any} */ row) => row.dataset.id).sort();
+    assert.deepEqual(rows(), ['1', '2', '3'], 'Reichweite: three batches');
+    const place = page.container.querySelectorAll('[data-filter]').map((/** @type {any} */ el) => el.dataset.filter).find((/** @type {string} */ id) => id === 'place:2');
+    assert.equal(place, 'place:2', 'Reichweite: the freezer has a chip');
+    await page.swipe('.swipe-row[data-swipe-id="3"]', -120);
+    page.door.state.query = 'r';
+    page.door.renderFilters();
+    page.door.renderList();
+    assert.deepEqual(rows(), ['1', '2']);
+    assert.match(page.at('#pantry-live').textContent, /"count":1\}/, 'one product is found');
+    assert.equal(page.container.querySelector('[data-filter="place:2"]'), null, 'nothing is left in the freezer');
+    page.undos[0].restore();
+    assert.deepEqual(rows(), ['1', '2', '3']);
+
+    // One of two batches: the product row turns into the row of the batch that is left.
+    await page.swipe('.swipe-row[data-swipe-id="2"]', -120);
+    page.door.renderList();
+    assert.deepEqual(rows(), ['1', '3']);
+    page.undos[1].restore();
+    assert.deepEqual(rows(), ['1', '2', '3']);
+  });
+});
+
+test('#3853: the only batch of the pantry, deleted and redrawn, leaves the empty page and not "nothing found"', async () => {
+  await withPantry({ items: [batchRow({ id: 3, product_id: null, name: 'Flour' })], products: [] }, async (page) => {
+    await page.swipe('.swipe-row[data-swipe-id="3"]', -120);
+    page.door.renderList();
+    assert.equal(page.container.querySelectorAll('.pantry-row').length, 0);
+    assert.ok(page.container.textContent.includes('pantry.emptyTitle'), page.container.textContent);
+  });
+});
+
 test('Rueckgaengig waehrend des Ausklappens: die Zeile bleibt stehen, auch wenn das Ausklappen danach endet', async () => {
   let done = () => {};
   const collapse = /** @type {Promise<void>} */ (new Promise((resolve) => { done = resolve; }));

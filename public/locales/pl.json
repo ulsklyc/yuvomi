@@ -1859,6 +1859,8 @@
         "splitToggle": "Podziel ten wydatek",
         "splitToggleHint": "Tworzy także wydatek wspólny. Nic nie zostanie zapisane, jeśli nie da się zapisać obu. Wszyscy w grupie widzą tytuł, kwotę, datę i kategorię.",
         "splitFailed": "Nie udało się zapisać podziału, więc nic nie dodano.",
+        "splitGroupArchived": "Ta grupa jest zarchiwizowana, więc nic nie dodano. Wybierz inną grupę.",
+        "splitNotMember": "Ty, płatnik lub ktoś z podziału nie należy do tej grupy, więc nic nie dodano. Wybierz inną grupę lub sprawdź jej członków.",
         "addedSplitToast": "Dodano wpis i podzielono",
         "savedToast": "Wpis zapisany",
         "deletedToast": "Wpis usunięty",

@@ -188,7 +188,8 @@ test('on the phone, cancel and a later save keep the head band that was just sav
     assert.equal(band(), true, 'cancel keeps the head band that was saved');
     await page.click('dashboard-customize-btn');
     await page.click('dashboard-customize-save');
-    assert.equal(puts.at(-1)?.dashboard_today_glance, true, 'a save with no change writes the head band that is shown');
+    assert.notEqual(puts.at(-1)?.dashboard_today_glance, false, 'a save with no change does not write the head band of before');
+    assert.equal(band(), true, 'and the head band stays');
   });
 });
 
@@ -215,6 +216,36 @@ test('on the phone, a reset keeps the head band setting that cancel returns to (
     assert.equal(rememberedPrefs()?.dashboard_today_glance, false, 'reset: the way back keeps the head band hidden');
     assert.equal(rememberedPrefs()?.dashboard_widgets_phone, null, 'reset: the way back follows the desktop arrangement');
   });
+});
+
+test('#3854 on the phone, saving or resetting keeps following the household default, unless the head band was changed', async () => {
+  answerConfirms(true);
+  /** @type {[string, boolean][]} */
+  const cases = [['save', false], ['reset', false], ['save', true], ['reset', true]];
+  for (const [what, hideBand] of cases) {
+    const name = `${what}${hideBand ? ' with the head band hidden' : ''}`;
+    /** @type {any[]} */
+    const puts = [];
+    await withOverview({
+      user: ADMIN, width: 390,
+      prefs: { ...OWN, dashboard_follows_default: true, dashboard_today_glance: true, dashboard_widgets_phone: [{ id: 'notes', visible: true, order: 0 }] },
+    }, async (page) => {
+      /** @type {any} */ (globalThis).__apiStub.put = async (/** @type {string} */ _path, /** @type {any} */ body) => { puts.push(body); return { data: {} }; };
+      await page.click('dashboard-customize-btn');
+      if (hideBand) {
+        page.doc.querySelector('[data-glance-hide]')?.click();
+        await page.settle();
+      }
+      if (what === 'save') await page.click('dashboard-customize-save');
+      else page.doc.querySelector('[data-customize-phone-reset]')?.click();
+      await page.settle();
+      assert.equal(puts.length, 1, `${name}: one request`);
+      assert.ok('dashboard_widgets_phone' in puts[0], `${name}: the phone arrangement is written`);
+      // A stored head band is an arrangement of one's own for the server (dashboard_follows_default).
+      assert.equal(puts[0].dashboard_today_glance, hideBand ? false : undefined, name);
+      assert.equal(rememberedPrefs()?.dashboard_follows_default, !hideBand, name);
+    });
+  }
 });
 
 /**
@@ -301,18 +332,6 @@ test('a reload that ends after leaving the overview does not replace what was re
     await Promise.all(save.lastDispatch ?? []);
     await page.settle();
     assert.equal(/** @type {any} */ (__test.getOverviewMemo()?.data)?.marker, 'newer', 'the page that was left writes nothing any more');
-  });
-});
-
-test('on the phone, saving while following the household default stops following it', async () => {
-  await withOverview({
-    user: ADMIN, width: 390,
-    prefs: { dashboard_follows_default: true, dashboard_today_glance: true },
-  }, async (page) => {
-    assert.equal(rememberedPrefs()?.dashboard_follows_default, true, 'Reichweite: the page starts on the household default');
-    await page.click('dashboard-customize-btn');
-    await page.click('dashboard-customize-save');
-    assert.equal(rememberedPrefs()?.dashboard_follows_default, false, 'saved: the way back no longer follows the household default');
   });
 });
 

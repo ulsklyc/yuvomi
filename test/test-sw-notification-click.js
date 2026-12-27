@@ -67,8 +67,8 @@ function loadSw({ windows }) {
   };
 }
 
-/** @param {{ answers: boolean }} options */
-function makeWindow({ answers }) {
+/** @param {{ answers: boolean, takesOver?: boolean, gone?: boolean }} options */
+function makeWindow({ answers, takesOver = true, gone = false }) {
   const win = {
     focused: 0,
     /** @type {any[]} */
@@ -76,10 +76,13 @@ function makeWindow({ answers }) {
     /** @type {string[]} */
     loaded: [],
     focus() { win.focused += 1; },
-    async navigate(/** @type {string} */ url) { win.loaded.push(url); },
+    async navigate(/** @type {string} */ url) {
+      if (gone) throw new TypeError('the window is closed');
+      win.loaded.push(url);
+    },
     postMessage(/** @type {any} */ data, /** @type {MessagePort[]} */ [port]) {
       win.messages.push({ ...data });
-      if (answers) port.postMessage({ ok: true });
+      if (answers) port.postMessage({ ok: takesOver });
       port.close();
     },
   };
@@ -108,6 +111,24 @@ test('a window that does not answer is loaded, but only after the deadline', asy
   sw.passDeadline();
   await tap.done;
   assert.deepEqual(win.loaded, ['/tasks']);
+});
+
+test('a window with nobody signed in says so, and is loaded without the wait', async () => {
+  const win = makeWindow({ answers: true, takesOver: false });
+  const sw = loadSw({ windows: [win] });
+  await sw.tap('/tasks').done;
+  assert.deepEqual(win.loaded, ['/tasks'], 'the deadline never passed in this case');
+  assert.deepEqual(sw.opened, []);
+});
+
+test('a window closed during the wait does not swallow the tap', async () => {
+  const win = makeWindow({ answers: false, gone: true });
+  const sw = loadSw({ windows: [win] });
+  const tap = sw.tap('/tasks');
+  await settle();
+  sw.passDeadline();
+  await tap.done;
+  assert.deepEqual(sw.opened, ['/tasks']);
 });
 
 test('without an open window a new one opens', async () => {
