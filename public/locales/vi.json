@@ -2427,6 +2427,7 @@
         "resetMemberLayoutConfirmDetail": "Cách sắp xếp tổng quan cá nhân của {{name}} sẽ bị xóa để quay lại theo mặc định của gia đình, bao gồm cả các thay đổi sau này. Thứ tự menu, lối tắt di động và các mô-đun đã ẩn trở về chuẩn. Quyền truy cập không thay đổi.",
         "resetMemberLayoutToast": "Đã đặt lại bố cục của {{name}}.",
         "memberDeactivatedToast": "Đã vô hiệu hóa {{name}}. Các mục vẫn được giữ lại.",
+        "memberDeactivatedOpenTasks": "Công việc đang mở vẫn được giao: {{number}}.",
         "memberFormerBadge": "Thành viên cũ",
         "memberOrderHint": "Thứ tự này áp dụng cho cả gia đình. Kéo tay cầm hoặc dùng phím mũi tên để thay đổi.",
         "logout": "Đăng xuất",
@@ -4825,7 +4826,8 @@
             "resume": "Tiếp tục",
             "reason": {
                 "split_invalid": "Không thể ghi nhận cách chia này.",
-                "not_a_member": "Người trả hoặc một người tham gia không còn trong nhóm."
+                "not_a_member": "Người trả hoặc một người tham gia không còn trong nhóm.",
+                "former_member": "Người trả hoặc một người tham gia là thành viên cũ."
             },
             "missedQuestion": "Một số ngày đã bị bỏ lỡ trong lúc tạm dừng",
             "missedSkip": "Tiếp tục từ {{date}}",

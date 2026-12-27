@@ -2310,6 +2310,7 @@
         "resetMemberLayoutConfirmDetail": "L'organisation personnelle de l'aperçu de {{name}} est supprimée afin de suivre à nouveau la valeur par défaut du foyer, y compris ses modifications ultérieures. L'ordre du menu, les raccourcis mobiles et les modules masqués reviennent au standard. Les droits d'accès ne changent pas.",
         "resetMemberLayoutToast": "La disposition de {{name}} a été réinitialisée.",
         "memberDeactivatedToast": "{{name}} : compte désactivé. Les éléments sont conservés.",
+        "memberDeactivatedOpenTasks": "Tâches ouvertes encore attribuées : {{number}}.",
         "memberFormerBadge": "Ancien membre",
         "memberOrderHint": "Cet ordre s’applique à tout le foyer. Fais glisser une poignée ou utilise les flèches pour le modifier.",
         "logout": "Se déconnecter",
@@ -4825,7 +4826,8 @@
             "resume": "Reprendre",
             "reason": {
                 "split_invalid": "La répartition ne peut pas être enregistrée.",
-                "not_a_member": "Le payeur ou un participant ne fait plus partie du groupe."
+                "not_a_member": "Le payeur ou un participant ne fait plus partie du groupe.",
+                "former_member": "Le payeur ou un participant est un ancien membre."
             },
             "missedQuestion": "Des échéances ont été manquées pendant la pause",
             "missedSkip": "Reprendre à partir du {{date}}",
