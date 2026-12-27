@@ -134,6 +134,11 @@ for (const [name, width, room] of /** @type {const} */ ([['phone', 390, 600], ['
   });
 }
 
+test('phone held sideways: a full day still shows an entry, not only the count', async () => {
+  const full = (await measure(667, 220))[1];
+  assert.ok(full.shown >= 1 && full.whole, `${full.shown} entries: ${JSON.stringify(full)}`);
+});
+
 // The page keeps a strip free under the view for the bottom bar (--page-scroll-clearance).
 for (const [name, width, room] of /** @type {const} */ ([['low phone', 390, 440], ['low landscape', 667, 220]])) {
   test(`${name}: the end of the week scrolls clear of the strip kept under it`, async () => {

@@ -35,6 +35,8 @@
 
 @container cal-blocks (min-width: 40rem) {
   .cal-blocks__grid {
+    /* A row more for the full-size targets in the head, on a phone held sideways too. */
+    --row-floor: 8rem;
     --rows: 2;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

@@ -88,7 +88,7 @@ export function periodLabelFallbacks() {
       : state.view === 'blocks' || state.view === 'people'
         ? getRangeForView(state.view, state.cursor!)
         : null;
-  // A span over the year end touches the current year, so it is clear without one too.
+  // Over the year end the days themselves say which years are meant.
   if (!span || (span.from.slice(0, 4) !== year && span.to.slice(0, 4) !== year)) return [];
   return [t('calendar.dayRangeLabel', { from: formatDayMonth(span.from), to: formatDayMonth(span.to) })];
 }
