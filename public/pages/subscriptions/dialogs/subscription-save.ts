@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { beginModalOpen, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
@@ -18,6 +18,7 @@ import { reload } from '../data.ts';
 import { PageProblem, errorText, reportError, selectedMetaGone } from '../errors.ts';
 import { offerCurrentAccounts, offerCurrentMeta } from './fields.ts';
 import { missedPaymentsChoice } from './missed-payments.ts';
+import { openEarlierPaymentsDialog } from './earlier-payments.ts';
 import type { ApiErrorLike, Subscription } from '../types.ts';
 
 /** Ein Datumsfeld (yuvomi-datepicker): sein `value` ist der ISO-Tag. */
@@ -182,13 +183,19 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
     if (accountSelect) payload.account_id = Number(accountSelect.value) || null;
     const visibilitySelect = state.meta.budget_mode === 'personal' ? panel.querySelector<HTMLSelectElement>('#subscription-visibility') : null;
     if (visibilitySelect) payload.visibility = visibilitySelect.value === 'private' ? 'private' : 'shared';
-    if (existing) await api.put(`/budget/subscriptions/${existing.id}`, payload);
-    else await api.post('/budget/subscriptions', payload);
+    // Read before the dialog closes (#1056).
+    const addHistory = panel.querySelector<HTMLInputElement>('#subscription-add-history')!.checked;
+    const saved: { data: Subscription } = existing
+      ? await api.put(`/budget/subscriptions/${existing.id}`, payload)
+      : await api.post('/budget/subscriptions', payload);
     // Nur DIESEN Dialog: einen inzwischen geoeffneten anderen laesst die
     // spaete Antwort stehen (#1997).
     await closeModal({ force: true, context: dialog });
+    // Aborted by any dialog opened from now on, and by leaving the page.
+    const history = addHistory ? beginModalOpen() : null;
     if (await reloadAfterSave(() => reload(undefined, { motion: true, owner }))) refocusAfterRender();
     showToast(t(existing ? 'subscriptions.savedToast' : 'subscriptions.addedToast'), 'success');
+    if (history && !history.aborted) openEarlierPaymentsDialog(saved.data);
   } catch (err) {
     const goneSelect = selectedMetaGone(err);
     if (goneSelect) {

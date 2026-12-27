@@ -139,6 +139,10 @@ function subscriptionFormMarkup(subscription: Subscription | null, { edit, formC
           </div>
         </div>
         ${accountFieldHtml(subscription)}
+        ${foreign(formSwitchRowHtml({
+          label: t('subscriptions.historySwitch'), hint: t('subscriptions.historySwitchHint'), hintId: 'subscription-add-history-hint',
+          attrs: { id: 'subscription-add-history' },
+        }))}
       </section>
 
       <section class="subscription-form__section">

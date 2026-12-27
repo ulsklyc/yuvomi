@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The payments from before a subscription was entered can be added** (#1056). The subscription
+  dialog offers it after saving: choose a period and the price of that time, check one row per due
+  date (paid, not paid yet or left out) and confirm. Dates that are already recorded are not added
+  again, and each added payment counts towards "ends after N payments".
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

@@ -1476,4 +1476,10 @@ router.delete('/:id', validateRequest(), (req, res) => {
 // reaches the central handler (server/middleware/error-handler.js) like in
 // every other route file.
 
+// For the routes of the earlier payments (routes/subscription-history.ts).
+export {
+  actorId, bookingAccountId, bookingCurrency, budgetMode, decorate, fetchBookingRates, loadSubscription,
+  mayEditSub, subscriptionGone, syncReminder,
+};
+
 export default router;

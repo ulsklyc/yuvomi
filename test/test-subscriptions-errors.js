@@ -307,6 +307,9 @@ const SERVER_REASONS = [
   'subscriptions_category_exists', 'subscriptions_payment_method_exists',
   'subscriptions_end_before_next_payment', 'subscriptions_occurrence_count_too_low', 'subscriptions_logo_content_mismatch',
   'subscriptions_no_logo_found',
+  // The earlier payments (#1056), routes/subscription-history.ts.
+  'subscriptions_history_range', 'subscriptions_history_not_past', 'subscriptions_history_too_long',
+  'subscriptions_history_too_many', 'subscriptions_history_changed',
 ];
 
 test('Server: jeder Grund der Abos hat einen Satz, und genau die "gibt es nicht mehr" stehen in GONE_REASONS', () => {

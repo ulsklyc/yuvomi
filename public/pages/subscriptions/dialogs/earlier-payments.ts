@@ -1,0 +1,230 @@
+/**
+ * The payments that were due before a subscription was entered (#1056): the
+ * person chooses a range and a price, checks one row per date, then books.
+ * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
+ */
+
+import { html, nothing } from 'lit-html';
+import { api } from '/api.js';
+import { captureModalContext, closeModal, isOwnModalOpen, openModal, refocusAfterRender, reportFieldErrors } from '/components/modal.js';
+import { isDateInputValid, parseDateInput, t } from '/i18n.js';
+import { todayKey } from '/shared/date.ts';
+import { addCycle } from '/shared/interval-date.ts';
+import { dateText } from '/utils/date-format.ts';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { amountFieldError, amountFieldHtml } from '/utils/amount-field.ts';
+import { parseAmountInput } from '/utils/money.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { pageOwner } from '../state.ts';
+import { dialogBody, money, readOnly } from '../common.ts';
+import { reload } from '../data.ts';
+import { errorText, reportError } from '../errors.ts';
+import type { ApiErrorLike, Subscription } from '../types.ts';
+
+type Choice = 'paid' | 'pending' | 'skip';
+type Row = { date: string; status: 'new' | 'existing' | 'similar' };
+type Preview = {
+  account_id: number | null;
+  rows: Row[];
+  amount: number;
+  currency: string;
+  booking_currency: string;
+  account_archived: boolean;
+  remaining: number | null;
+  completed: boolean;
+  next_payment_date: string;
+};
+type Range = { from: string; to: string; amount: number };
+
+const dayBefore = (day: string) => addCycle(day, 'daily', -1);
+
+/** The last day a payment can be added for: before today and before the next payment. */
+function latestDay(subscription: Subscription) {
+  const today = todayKey();
+  return dayBefore(subscription.next_payment_date < today ? subscription.next_payment_date : today);
+}
+
+/** What each row starts with: paid, but nothing beyond the end of the subscription. */
+function defaultChoices(preview: Preview): Map<string, Choice> {
+  let left = preview.remaining ?? Infinity;
+  return new Map(preview.rows.filter((row) => row.status !== 'existing').map((row) => {
+    if (row.status === 'similar' || left < 1) return [row.date, 'skip'];
+    left -= 1;
+    return [row.date, 'paid'];
+  }));
+}
+
+function rowMarkup(row: Row, preview: Preview, choices: Map<string, Choice>, onChoose: (date: string, choice: Choice) => void) {
+  const date = dateText(row.date, { year: true });
+  return html`
+    <li class="subscription-history__row">
+      <span class="subscription-history__date">${date}</span>
+      <span class="subscription-history__amount">${money(preview.amount, preview.booking_currency)}</span>
+      ${row.status === 'existing'
+        ? html`<span class="form-hint">${t('subscriptions.historyExisting')}</span>`
+        : html`<select class="form-input subscription-history__status" aria-label="${t('subscriptions.historyStatusLabel', { date })}"
+            @change=${(event: Event) => onChoose(row.date, (event.target as HTMLSelectElement).value as Choice)}>
+            ${(['paid', 'pending', 'skip'] as const).map((value) => html`
+              <option value="${value}" ?selected=${choices.get(row.date) === value}>${t(`subscriptions.historyChoice_${value}`)}</option>`)}
+          </select>`}
+      ${row.status === 'similar' ? html`<span class="form-hint subscription-history__similar">${t('subscriptions.historySimilar')}</span>` : nothing}
+    </li>`;
+}
+
+function resultMarkup(preview: Preview, choices: Map<string, Choice>, onChoose: (date: string, choice: Choice) => void) {
+  if (!preview.rows.length) {
+    return html`<p class="form-hint">${t('subscriptions.historyEmpty', { date: dateText(preview.next_payment_date, { year: true }) })}</p>`;
+  }
+  const count = [...choices.values()].filter((choice) => choice !== 'skip').length;
+  const { remaining } = preview;
+  return html`
+    ${preview.currency !== preview.booking_currency
+      ? html`<p class="form-hint">${t('subscriptions.historyConverted', { from: preview.currency, to: preview.booking_currency })}</p>` : nothing}
+    ${preview.account_archived ? html`<p class="form-hint">${t('subscriptions.historyArchived')}</p>` : nothing}
+    ${remaining === null ? nothing : html`<p class="form-hint">${t('subscriptions.historyRemaining', { count: remaining })}</p>`}
+    <ul class="subscription-history__list">${preview.rows.map((row) => rowMarkup(row, preview, choices, onChoose))}</ul>
+    ${remaining !== null && remaining > 0 && count === remaining && !preview.completed
+      ? html`<p class="form-hint">${t('subscriptions.historyCompletes', { date: dateText(preview.next_payment_date, { year: true }) })}</p>` : nothing}`;
+}
+
+const formMarkup = (subscription: Subscription, latest: string) => html`
+  <form id="subscription-history-form" class="subscription-history" novalidate>
+    <p class="subscription-history__intro">${t('subscriptions.historyIntro', { name: subscription.name })}</p>
+    <div class="form-grid-2">
+      <div class="form-group">
+        <label class="form-label" for="subscription-history-from">${t('subscriptions.historyFrom')}</label>
+        <yuvomi-datepicker id="subscription-history-from" type="date" min="1900-01-01" max="${latest}" value=""></yuvomi-datepicker>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subscription-history-to">${t('subscriptions.historyTo')}</label>
+        <yuvomi-datepicker id="subscription-history-to" type="date" min="1900-01-01" max="${latest}" value="${latest}"></yuvomi-datepicker>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="subscription-history-price">${t('subscriptions.historyPrice', { currency: subscription.currency })}</label>
+      ${foreign(amountFieldHtml({ id: 'subscription-history-price', currency: subscription.currency, value: subscription.amount, describedBy: 'subscription-history-price-hint' }))}
+      <p class="form-hint" id="subscription-history-price-hint">${t('subscriptions.historyPriceHint')}</p>
+    </div>
+    <div id="subscription-history-result"></div>
+    <p class="sr-only" role="status" id="subscription-history-status"></p>
+    <div class="modal-panel__footer subscriptions-modal-footer">
+      <button class="btn btn--secondary" type="button" id="subscription-history-close">${t('common.cancel')}</button>
+      <button class="btn btn--secondary" type="submit">${t('subscriptions.historyShow')}</button>
+      <button class="btn btn--primary" type="button" id="subscription-history-add" hidden></button>
+    </div>
+  </form>`;
+
+function wireHistoryForm(panel: HTMLElement, subscription: Subscription) {
+  const dialog = captureModalContext();
+  const owner = pageOwner();
+  const url = `/budget/subscriptions/${subscription.id}/history`;
+  const field = <T extends Element = HTMLInputElement>(name: string) => panel.querySelector<T & HTMLElement & { value: string }>(`#subscription-history-${name}`)!;
+  const result = panel.querySelector<HTMLElement>('#subscription-history-result')!;
+  // The footer may have moved out of the form (modal/footer.ts), so: by id in the panel.
+  const addButton = panel.querySelector<HTMLButtonElement>('#subscription-history-add')!;
+  const latest = latestDay(subscription);
+  let shown: { preview: Preview; range: Range; choices: Map<string, Choice> } | null = null;
+  // An answer to an earlier range never draws over a later one.
+  let ticket = 0;
+  let busy = false;
+
+  const paint = () => {
+    const count = shown ? [...shown.choices.values()].filter((choice) => choice !== 'skip').length : 0;
+    const tooMany = shown?.preview.remaining != null && count > shown.preview.remaining;
+    draw(result, shown ? resultMarkup(shown.preview, shown.choices, (date, choice) => { shown!.choices.set(date, choice); paint(); }) : html``);
+    addButton.hidden = !shown?.choices.size;
+    addButton.disabled = busy || !count || tooMany;
+    addButton.textContent = t('subscriptions.historyAdd', { count });
+    field<HTMLElement>('status').textContent = !shown ? ''
+      : tooMany ? t('subscriptions.errorHistoryTooMany') : addButton.hidden ? '' : addButton.textContent;
+  };
+  const clear = () => { ticket += 1; shown = null; paint(); };
+
+  async function show() {
+    const fields: [Element, string][] = [];
+    for (const input of [field('from'), field('to')]) {
+      if (!isDateInputValid(input.value) || !input.value || parseDateInput(input.value) > latest) {
+        fields.push([input, t('subscriptions.historyDateInvalid', { date: dateText(latest, { year: true }) })]);
+      }
+    }
+    const price = field('price');
+    const problem = amountFieldError(price, subscription.currency, {
+      sign: 'nonNegative', original: subscription.amount, originalCurrency: subscription.currency, precision: true,
+    } as Parameters<typeof amountFieldError>[2]);
+    if (problem) fields.push(problem as [Element, string]);
+    else if (!price.value.trim()) fields.push([price, t('subscriptions.historyPriceMissing')]);
+    if (reportFieldErrors(fields)) return;
+    const range = { from: parseDateInput(field('from').value), to: parseDateInput(field('to').value), amount: parseAmountInput(price.value)! };
+    clear();
+    const mine = ticket;
+    try {
+      const { data } = await api.post(`${url}/preview`, range);
+      if (mine !== ticket || !isOwnModalOpen(dialog)) return;
+      shown = { preview: data, range, choices: defaultChoices(data) };
+      paint();
+    } catch (err) {
+      if (mine === ticket && isOwnModalOpen(dialog)) await reportError(err, { owner, dialog });
+    }
+  }
+
+  async function add() {
+    if (!shown || busy || readOnly()) return;
+    const { preview, range, choices } = shown;
+    const mine = ticket;
+    busy = true;
+    addButton.disabled = true;
+    try {
+      const { data } = await api.post(url, {
+        ...range, currency: preview.currency, booking_currency: preview.booking_currency, account_id: preview.account_id,
+        rows: [...choices].map(([date, status]) => ({ date, status })),
+      });
+      showToast(t('subscriptions.historyAdded', { count: data.created }), 'success');
+      const open = isOwnModalOpen(dialog);
+      // A later period with another price starts where this one ended.
+      const next = addCycle(range.to, 'daily', 1);
+      // Somebody already typing the next range keeps what they typed.
+      if (open && mine !== ticket) paint();
+      else if (open && next <= latest && data.subscription.status !== 'completed') {
+        clear();
+        field('from').value = next;
+        field('to').value = latest;
+        field('price').value = String(subscription.amount);
+        field('from').focus();
+      } else if (open) await closeModal({ force: true, context: dialog });
+      if (await reloadAfterSave(() => reload(undefined, { motion: true, owner }))) refocusAfterRender();
+    } catch (err) {
+      if ((err as ApiErrorLike)?.data?.reason === 'subscriptions_history_changed' && isOwnModalOpen(dialog)) {
+        showToast(errorText(err), 'danger');
+        busy = false;
+        await show();
+        return;
+      }
+      await reportError(err, { owner, dialog });
+    } finally {
+      busy = false;
+      if (isOwnModalOpen(dialog)) paint();
+    }
+  }
+
+  const form = panel.querySelector<HTMLFormElement>('#subscription-history-form')!;
+  form.addEventListener('submit', (event) => { event.preventDefault(); void show(); });
+  form.addEventListener('input', (event) => {
+    if ((event.target as Element).closest('#subscription-history-result')) return;
+    if (shown) clear(); else ticket += 1;
+  });
+  addButton.addEventListener('click', () => { void add(); });
+  panel.querySelector('#subscription-history-close')!.addEventListener('click', () => { void closeModal(); });
+}
+
+export function openEarlierPaymentsDialog(subscription: Subscription) {
+  if (readOnly()) return;
+  openModal({
+    title: t('subscriptions.historyTitle'),
+    size: 'md',
+    mount: dialogBody(formMarkup(subscription, latestDay(subscription))),
+    onSave(panel: HTMLElement) {
+      wireHistoryForm(panel, subscription);
+    },
+  });
+}
