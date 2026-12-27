@@ -26,7 +26,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalPart  = (/** @type {string} */ name) => read(`public/components/modal/${name}.ts`);
-// Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
+// Since phase 4, B3 the focus helpers live here.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => pageSource('tasks');

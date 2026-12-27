@@ -212,7 +212,7 @@ const STUBS = {
     // Wer sehen will, DASS ein Dialog das Einheitenwort hier holt, setzt globalThis.__intervalUnitLabel.
     export const intervalUnitLabel = (...args) => globalThis.__intervalUnitLabel?.(...args) ?? '';
   `,
-  '/components/modal.js': `
+  '/components/modal/index.ts': `
     // Dialogregel Erstfokus (Critique R24 S3): wie das Original, rein.
     export const dialogInitialFocus = (isEdit, required = 'first-field') => (isEdit ? 'edit' : required);
     // Like the original, openModal() returns the handle of THIS dialog (phase 4,
@@ -265,7 +265,7 @@ const STUBS = {
     );
     // Der Tausch selbst muss laufen, genau einmal und synchron. Wer die
     // Dirty-Basis dahinter messen will, haengt die ECHTE Funktion aus
-    // components/modal.js an globalThis.__swapFieldsKeepingDirtyBase.
+    // components/modal/dirty.ts an globalThis.__swapFieldsKeepingDirtyBase.
     export const swapFieldsKeepingDirtyBase = (panel, swap) => (
       typeof globalThis.__swapFieldsKeepingDirtyBase === 'function'
         ? globalThis.__swapFieldsKeepingDirtyBase(panel, swap)
@@ -307,9 +307,10 @@ const STUBS = {
       return current === undefined || typeof context !== 'string' || current === context;
     };
     export const promptModal = async (...args) => globalThis.__promptModal?.(...args) ?? null;
-    // Like the door itself, until the last caller names the new home.
-    export * from '/components/dialog-focus.ts';
-    export * from '/components/form-feedback.ts';
+  `,
+  // The old path hands on the door, like the original.
+  '/components/modal.js': `
+    export * from '/components/modal/index.ts';
   `,
   // Focus and field errors live beside the dialog (phase 4, M5). Its own parts import them
   // relatively and keep the originals.
@@ -343,7 +344,7 @@ const STUBS = {
     export const clearFieldError = (...args) => {
       globalThis.__clearFieldError?.(...args);
     };
-    // Wie das Original (components/modal.js): alle Eintraege mit Feld, je Feld
+    // Wie das Original (components/form-feedback.ts): alle Eintraege mit Feld, je Feld
     // der erste - ueber __reportFieldError gemeldet, in der Reihenfolge der
     // Liste (eine Dokumentreihenfolge kennt der Stub nicht).
     export const reportFieldErrors = (errors) => {
@@ -357,7 +358,7 @@ const STUBS = {
       }
       return any;
     };
-    // Die Regeln des Markups (components/modal.js, Critique R21): das Original
+    // Die Regeln des Markups (components/form-feedback.ts, Critique R21): das Original
     // liest den ValidityState der Felder - die Attrappen-Panels der Suiten
     // haben keinen, also meldet der Stub nichts. Wer den Weg messen will,
     // setzt globalThis.__constraintErrors.

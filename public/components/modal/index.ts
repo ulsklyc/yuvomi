@@ -19,9 +19,11 @@
  * Im offenen Formular
  *   swapFieldsKeepingDirtyBase(panel, swap) → Felder im offenen Formular
  *                                    tauschen, ohne dass der Tausch als Eingabe zählt
- *   focusFirstField(panel)         → Fokus nach dem Pane-Wechsel, touch-bewusst
  *
- * NICHT AN DER TÜR (M3): was nur einzelne Bausteine brauchen, importieren sie aus dem Teil -
+ * NICHT AN DER TÜR: was nur einzelne Bausteine brauchen, importieren sie aus dem Teil. Die
+ * Decke der Namen hier hält test:modal-utils, sie sinkt nur.
+ *   ../dialog-focus.ts   Fokus beim Öffnen, Schließen und Neuzeichnen
+ *   ../form-feedback.ts  Feldfehler, Knopfzustände
  *   ./footer.ts     mountFooter, updateHeaderAction, decorateFooterDelete
  *   ./dirty.ts      refreshDirtySnapshot
  *   ./dock.ts       dockNextModal
@@ -40,29 +42,5 @@ export { dialogInitialFocus } from './focus-trap.ts';
 export { beginModalOpen, captureModalContext } from './lifecycle.ts';
 export { askOverModal, confirmOverModal, promptModal, selectModal } from './questions.ts';
 export { isModalParked } from './suspend.ts';
-export type { DialogHandle, DialogLifecycle, ModalOptions } from './types.ts';
+export type { DialogHandle } from './types.ts';
 export { whenModalClosed } from './waiters.ts';
-
-// Dialog focus and form feedback: own components since phase 4, B3.
-export {
-  firstEntryField,
-  lastInputWasKeyboard,
-  focusFirstField,
-  rememberFocus,
-  focusRestoreTarget,
-  refocusAfterRender,
-  renderKeepingFocus,
-  forgetRestore,
-  restoreFocusAfterClose,
-} from '../dialog-focus.ts';
-export {
-  wireBlurValidation,
-  validateAll,
-  reportFieldError,
-  clearFieldError,
-  reportFieldErrors,
-  constraintErrors,
-  btnSuccess,
-  btnLoading,
-  btnError,
-} from '../form-feedback.ts';

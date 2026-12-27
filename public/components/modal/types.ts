@@ -9,7 +9,7 @@ import type { InitialFocus } from './focus-trap.ts';
  * Was ein Dialog von openModal() bekommt (E4): sein Signal faellt beim
  * Schliessen, beim Verdraengen und mit der Seite.
  */
-export interface DialogLifecycle { signal: AbortSignal }
+interface DialogLifecycle { signal: AbortSignal }
 
 /**
  * What openModal() returns (phase 4, B3, decision E2): the handle of THIS dialog.

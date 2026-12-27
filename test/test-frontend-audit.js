@@ -20032,7 +20032,7 @@ test('wer refocusAfterRender importiert, ruft es auch', () => {
   for (const dir of SCREEN_DIRS) {
     for (const datei of flatJsWithFolderPages(dir)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
-      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/(?:dialog-focus\.ts|modal\.js)'/.test(src);
+      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/dialog-focus\.ts'/.test(src);
       if (!importiert) continue;
       importeure += 1;
       if (/refocusAfterRender\s*\(/.test(src)) continue;
