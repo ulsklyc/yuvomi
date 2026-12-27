@@ -4,7 +4,9 @@
  */
 
 import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.ts';
-import { openModal as openSharedModal, closeModal, wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, dialogInitialFocus } from '/components/modal.js';
+import { wireBlurValidation } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { advancedSection } from '/components/modal/advanced-section.ts';
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
@@ -18,7 +20,7 @@ import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml, toggleRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget, copiedSyncTarget } from '/shared/sync-target.ts';
-import { nowFields } from '/shared/timezone.ts';
+import { nowFields, wallInZone } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { state } from './state.ts';
@@ -230,6 +232,14 @@ function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | nu
   return attachmentState;
 }
 
+/** The day of the start for the nth weekday: it counts in the zone of the series, where the time can decide it (#2876). */
+function ruleDateOf(panel: HTMLElement, tzid: string | null | undefined): string {
+  if (panel.querySelector<HTMLInputElement>('#modal-allday')?.checked) return readDateInput(panel, '#modal-allday-start');
+  const date = readDateInput(panel, '#modal-start-date');
+  const time = parseTimeInput(panel.querySelector<HTMLInputElement>('#modal-start-time')?.value ?? '');
+  return date && time ? wallInZone(`${date}T${time}`, tzid).slice(0, 10) : date;
+}
+
 export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null; assign?: number[] }) {
   const isEdit = mode === 'edit';
   // Der Wiederholungsbaustein kennt absichtlich keine Feld-IDs des Kalenders.
@@ -243,6 +253,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       panel,
       panel.querySelector<HTMLInputElement>('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
     ),
+    getRuleDate: () => ruleDateOf(panel, event?.tzid),
   });
   bindUserMultiSelect(panel, 'cal_assigned');
   wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
@@ -457,6 +468,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   wireDateFollow('#modal-allday-start', '#modal-allday-end');
   panel.querySelector('#modal-start-date')?.addEventListener('change', recurrenceBinding.refreshStartDate);
   panel.querySelector('#modal-allday-start')?.addEventListener('change', recurrenceBinding.refreshStartDate);
+  panel.querySelector('#modal-start-time')?.addEventListener('change', recurrenceBinding.refreshStartDate);
 
   // Dynamische Termindauer (#441): das Ende folgt dem Start um die gemerkte
   // Dauer. Ändert der Nutzer das Ende, wird die neue Dauer übernommen und bei
@@ -902,10 +914,12 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
 
     ${renderRRuleFields('event', isEdit ? event.recurrence_rule : null, {
       allowCount: true,
+      allowNthWeekday: true,
       expandsFromStart: true,
       // Kanonischer Datums-Key aus dem Kalenderzustand. Das Widget formatiert
       // ihn nur; es kennt weder die Zeit- noch die Ganztags-Feldnamen.
       startDate,
+      ruleDate: isEdit && !event.all_day ? wallInZone(event.start_datetime, event.tzid).slice(0, 10) : startDate,
       // Ein UNTIL mit Uhrzeit endet am Ortstag der Serie, so wie der Server es
       // liest (#1974) - dafuer braucht das Formular ihre Zone und ihren Start.
       seriesZone: isEdit ? event.tzid : null,
