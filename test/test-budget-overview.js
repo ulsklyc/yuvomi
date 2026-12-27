@@ -1457,6 +1457,19 @@ test('Fremdwaehrung (#3785): Uebersicht, Statistik und Plan sagen, was in ihren 
   await withBudget({ entries, answers: { '/budget/summary': { data: summary } } }, async (page) => {
     assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
   });
+  // Expected payments have their own total and their own gap: the note follows that line.
+  const { conversion, ...booked } = summary;
+  const expected = { ...booked, pending: { count: 1, income: 0, expenses: 0, conversion } };
+  await withBudget({ entries, answers: { '/budget/summary': { data: expected } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
+    const line = page.container.querySelector('.budget-pending-note');
+    assert.ok(line?.nextElementSibling?.classList.contains('budget-conversion-note'), 'right below the expected payments');
+  });
+  const APPROX = { approx: true, rates_at: '2026-10-09T08:00:00.000Z', unconverted: [] };
+  const both = { ...summary, conversion: APPROX, pending: { ...expected.pending, conversion: APPROX } };
+  await withBudget({ entries, answers: { '/budget/summary': { data: both } } }, async (page) => {
+    assert.equal(noteOf(page).length, 1, 'the same sentence stands once');
+  });
   await withBudget({ tab: 'plan', answers: { '/budget/plans': { data: { plans: [], savings: null, isCurrentMonth: true, conversion: JPY_MISSING } } } }, async (page) => {
     assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
   });

@@ -134,6 +134,10 @@ export function renderBody() {
   const conversion = conversionText(s.conversion);
   const conversionNote = conversion
     ? html`<p class="budget-conversion-note">${conversion}</p>` : nothing;
+  // The expected payments have a total and a gap of their own; the same sentence stands once.
+  const pendingConversion = s.pending?.count ? conversionText(s.pending.conversion) : '';
+  const pendingConversionNote = pendingConversion && pendingConversion !== conversion
+    ? html`<p class="budget-conversion-note">${pendingConversion}</p>` : nothing;
 
   // „Nur Ausgaben" (#504): Einnahmen- und Saldo-Karte entfallen ganz, die Ausgaben-
   // Karte trägt die Zeile allein. Wer ausschließlich Ausgaben erfasst, sieht so keinen
@@ -210,6 +214,7 @@ export function renderBody() {
     </div>
     ${conversionNote}
     ${pendingNote}
+    ${pendingConversionNote}
 
     <!-- Kategorie-Balken -->
     ${s.byCategory.length ? html`
