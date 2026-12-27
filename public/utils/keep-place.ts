@@ -17,13 +17,18 @@ function pathOf(el: Element, root: Element): string {
   return [':scope', ...steps].join(' > ');
 }
 
-/** A control named by its row and its own attributes: rows move, their data stays. */
-function nameOf(el: Element): string {
+/**
+ * A control named by its row and its own attributes: rows move, their data stays.
+ * One without such data (the grip of a task) goes by its classes. Null without
+ * either: the first button of the row is the check, and Space would complete the task.
+ */
+function nameOf(el: Element): string | null {
   const attrs = (node: Element) => [...node.attributes]
     .filter((a) => a.name === 'id' || /^data-(id|swipe-id|md-id|date|action|group-toggle)$/.test(a.name))
     .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
   const row = el.parentElement?.closest('[data-id], [data-swipe-id], [data-md-id], [data-date]');
-  return `${row ? `${attrs(row)} ` : ''}${el.localName}${attrs(el)}`;
+  const own = attrs(el) || [...el.classList].map((name) => `.${CSS.escape(name)}`).join('');
+  return own ? `${row ? `${attrs(row)} ` : ''}${el.localName}${own}` : null;
 }
 
 /**

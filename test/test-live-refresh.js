@@ -182,3 +182,60 @@ test('leaving the page ends the polling and any waiting load', async (t) => {
   assert.equal(state.polls, asked);
   assert.equal(state.loads, 0);
 });
+
+/**
+ * One task row of the list, as far as keepPlace() asks: the check comes first, the
+ * grip carries no data of its own.
+ * @param {Array<{ tag: string, attrs: Record<string, string> }>} controls
+ */
+function taskRow(controls) {
+  const row = { attributes: [{ name: 'data-id', value: '5' }] };
+  const buttons = controls.map(({ tag, attrs }) => ({
+    localName: tag,
+    attributes: Object.entries(attrs).map(([name, value]) => ({ name, value })),
+    classList: (attrs.class ?? '').split(' ').filter(Boolean),
+    parentElement: { closest: () => row },
+    isConnected: false,
+    focused: false,
+    focus() { this.focused = true; },
+  }));
+  /** Only the kind of selector nameOf() writes: `[row] tag[attr="x"].class`. */
+  const matches = (/** @type {any} */ el, /** @type {string} */ selector) => {
+    const own = selector.slice(selector.lastIndexOf(' ') + 1);
+    return own.startsWith(el.localName)
+      && [...own.matchAll(/\[([\w-]+)="([^"]*)"\]/g)].every(([, name, value]) => attrsOf(el)[name] === value)
+      && [...own.replace(/\[[^\]]*\]/g, '').matchAll(/\.([\w-]+)/g)].every(([, name]) => el.classList.includes(name));
+  };
+  const attrsOf = (/** @type {any} */ el) => Object.fromEntries(el.attributes.map((/** @type {any} */ a) => [a.name, a.value]));
+  return { buttons, find: (/** @type {string} */ selector) => buttons.find((el) => matches(el, selector)) ?? null };
+}
+
+test('a redraw gives the focus back to the same control, not to the check of the row', async (t) => {
+  const g = /** @type {any} */ (globalThis);
+  const before = { document: g.document, CSS: g.CSS };
+  t.after(() => {
+    for (const [name, value] of Object.entries(before)) { if (value === undefined) delete g[name]; else g[name] = value; }
+  });
+  const { keepPlace } = await import('../public/utils/keep-place.ts');
+  g.CSS = { escape: String };
+  /** @type {Array<{ tag: string, attrs: Record<string, string> }>} */
+  const controls = [
+    { tag: 'button', attrs: { class: 'task-status-btn check-ring', 'data-action': 'toggle-status', 'data-id': '5' } },
+    { tag: 'button', attrs: { class: 'row-action list-row__drag' } },
+    { tag: 'button', attrs: {} },
+  ];
+  const focusAfter = async (/** @type {number} */ index) => {
+    const old = taskRow(controls);
+    const drawn = taskRow(controls);
+    g.document = { activeElement: old.buttons[index] };
+    const root = /** @type {any} */ ({
+      parentElement: null, scrollTop: 0, scrollLeft: 0, contains: () => true,
+      querySelectorAll: () => [], querySelector: drawn.find,
+    });
+    await keepPlace(root, () => { g.document.activeElement = null; });
+    return drawn.buttons.findIndex((el) => el.focused);
+  };
+  assert.equal(await focusAfter(0), 0, 'the check itself');
+  assert.equal(await focusAfter(1), 1, 'the grip: Space on the check would complete the task');
+  assert.equal(await focusAfter(2), -1, 'a control without a name gets no focus rather than the wrong one');
+});
