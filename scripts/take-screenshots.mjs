@@ -196,7 +196,7 @@ function initFlags(arg) {
   //
   // Als CSS und nicht über das `hidden`-Attribut des Elements: updateBranding()
   // setzt dieses Attribut bei jeder Navigation neu aus der geladenen Version
-  // (router.js:452), ein einmaliges Verstecken hielte also nur bis zum nächsten
+  // (shell/router/branding.ts), ein einmaliges Verstecken hielte also nur bis zum nächsten
   // Modul. Der Style wird ins Dokument gehängt, sobald es einen head gibt.
   const hideVersion = () => {
     if (document.getElementById('shot-hide-version')) return;

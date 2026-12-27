@@ -586,7 +586,7 @@ test('scheduler marks pushed_at even when user has no subscriptions', async () =
 
 // ---------------------------------------------------------------------------
 // Client-seitige Verdrahtung: wall-mode.js ruft den Hook nur bei Uebergaengen.
-// isWallActive() liefert den Zustand fuer den einmaligen Boot-Report in router.js.
+// isWallActive() liefert den Zustand fuer den einmaligen Boot-Report in shell/router/session-sync.ts.
 // wall-mode.js hat nur einen Browser-Import (timezone.js) - Stubs fuer document
 // und localStorage genuegen (#1904).
 // ---------------------------------------------------------------------------
@@ -610,7 +610,7 @@ test('wall-mode: syncWallMode ruft den Hook nur bei Uebergaengen, isWallActive m
 
   // Kaltstart auf `/`: theme-init.js setzt data-wall-mode schon VOR syncWallMode.
   // Der Hook bleibt stumm (kein Uebergang), aber isWallActive() liefert true
-  // fuer den einmaligen Boot-Report in router.js (initPushAndReport).
+  // fuer den einmaligen Boot-Report in shell/router/session-sync.ts (initPushAndReport).
   setWallModeEnabled(true);
   root.toggleAttribute('data-wall-mode', true);
   syncWallMode('/');
@@ -640,9 +640,9 @@ test('wall-mode: syncWallMode ruft den Hook nur bei Uebergaengen, isWallActive m
 });
 
 // ---------------------------------------------------------------------------
-// Boot-time report (#1904): router.js laesst sich nicht importieren (es haengt
+// Boot-time report (#1904): router.ts laesst sich nicht importieren (es haengt
 // beim Laden Listener an `window` und zieht die halbe App nach). Gefahren wird
-// deshalb der ECHTE Quelltext der Verdrahtung: die Stuecke aus router.js laufen
+// deshalb der ECHTE Quelltext der Verdrahtung: die Stuecke aus router.ts laufen
 // in einem Bereich, in dem jeder freie Name eine Attrappe ist. Ein Textguard auf
 // den Koerper von initPushAndReport sah nicht, ob navigate() sie ueberhaupt
 // bekommt - `initPush: initPushAndReport` -> `initPush` blieb gruen.
@@ -664,21 +664,21 @@ function balancedFrom(src, start, open) {
     }
     if (c === '(' || c === '{' || c === '[') stack.push(c === '[' ? ']' : close[c]);
     else if (c === ')' || c === '}' || c === ']') {
-      assert.equal(c, stack.pop(), 'Klammern in router.js passen nicht zusammen');
+      assert.equal(c, stack.pop(), 'Klammern in router.ts passen nicht zusammen');
       if (stack.length === 0) return src.slice(start, i + 1);
     }
   }
   assert.fail('keine schliessende Klammer');
 }
 
-/** Fuehrt Quelltext aus router.js aus; freie Namen kommen aus `stubs`, sonst ist es eine leere Funktion. */
+/** Fuehrt Quelltext aus router.ts aus; freie Namen kommen aus `stubs`, sonst ist es eine leere Funktion. */
 function runRouterSnippet(code, stubs) {
   const noop = () => {};
   const scope = new Proxy(stubs, {
     has: (target, key) => key in target || (typeof key === 'string' && !(key in globalThis)),
     get: (target, key) => (key === Symbol.unscopables ? undefined : key in target ? target[key] : noop),
   });
-  // `with` braucht den Sloppy-Mode einer Function; der Code ist der eigene Quelltext aus router.js.
+  // `with` braucht den Sloppy-Mode einer Function; der Code ist der eigene Quelltext aus router.ts.
   return new Function('scope', `with (scope) { return (async () => {\n${code}\n})(); }`)(scope);
 }
 
@@ -710,7 +710,7 @@ test('router.js: der visibilitychange-Listener meldet beim Aufwachen den Wandzus
   const src = routerSource();
   const snippets = [...src.matchAll(/document\.addEventListener\(\s*['"]visibilitychange['"]/g)]
     .map((m) => balancedFrom(src, m.index, '('));
-  assert.ok(snippets.length > 0, 'router.js haengt einen visibilitychange-Listener an');
+  assert.ok(snippets.length > 0, 'shell/router/session-sync.ts haengt einen visibilitychange-Listener an');
   const listeners = [];
   const reports = [];
   let wall = true;
@@ -773,10 +773,10 @@ test('POST /test ohne endpoint laesst alle Wand-Pausen unveraendert (#1904)', as
 test('router.js: onWallActiveChange(reportWallPauseState) und Lebendauer-Erneuerung sind verdrahtet (#1904)', () => {
   const src = routerSource();
   assert.match(src, /onWallActiveChange\s*\(\s*reportWallPauseState\s*\)/,
-    'onWallActiveChange(reportWallPauseState) muss in router.js stehen');
+    'onWallActiveChange(reportWallPauseState) muss in shell/router/session-sync.ts stehen');
   // Der visibilitychange-Listener laeuft als Verhalten im Test oben.
   assert.match(src, /setInterval\s*\(.*reportWallPauseState.*60\s*\*\s*60\s*\*\s*1000/s,
-    'stuendlicher setInterval fuer laufende Wand muss in router.js stehen');
+    'stuendlicher setInterval fuer laufende Wand muss in shell/router/session-sync.ts stehen');
 });
 
 test('POST /subscribe setzt wall_paused_at zurueck wenn ein anderer Nutzer dasselbe Endpoint uebernimmt (#1904)', async () => {

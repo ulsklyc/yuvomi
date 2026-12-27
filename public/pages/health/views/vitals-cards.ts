@@ -8,18 +8,18 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { CHART } from '/utils/chart.ts';
-import { drawChartOnce } from '/utils/ux.js';
+import { drawChartOnce } from '/utils/chart-motion.ts';
 import { trendIcon, trendValence } from '/utils/metric-card.ts';
 import { computeVitalSeries, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import { areaEmptyHtml } from '../common.ts';
 import { fmtVitalDelta, vitalCardValue, type VitalMetric } from '../format.ts';
-import { PHONE_QUERY, isPhone, type ChannelKey, type VitalRange, type VitalSeries, type VitalSeriesMark } from '../charts.ts';
+import { PHONE_QUERY, isPhone, type ChannelKey, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { overview } from './overview-model.ts';
 import { activity } from './activity-model.ts';
-import { vitals } from '../vitals-state.ts';
+import { vitals, vitalPeriodReady } from '../vitals-state.ts';
 import { syncHoists } from '../detail-chrome.ts';
 import { chartMarkup } from './vital-chart.ts';
 import { openVitalModal } from '../dialogs/vital.ts';
@@ -42,7 +42,8 @@ const cardRange = (): VitalRange => (vitals.range === 'day' ? 'week' : vitals.ra
 
 export function renderCards() {
   const host = vitals.root!.querySelector('#health-vitals-cards');
-  if (!host) return;
+  // A period still on its way keeps what is drawn; its answer draws it.
+  if (!host || !vitalPeriodReady()) return;
   watchPhoneQuery();
   const phone = isPhone();
   const empty: VitalMetric[] = [];
@@ -50,7 +51,7 @@ export function renderCards() {
   const all = VITAL_METRICS.map((metric) => ({
     metric,
     // Die Trendlinie der Kachel braucht einen Verlauf; am Tag zeigt sie die Woche.
-    series: computeVitalSeries(vitals.rows, { type: metric.type, range: cardRange(), anchor: vitals.anchor }) as unknown as VitalSeries,
+    series: computeVitalSeries(vitals.rows, { type: metric.type, range: cardRange(), anchor: vitals.anchor, unitCounts: vitals.unitCounts }),
   }));
   for (const entry of all) (entry.series.latest ? measured : empty).push(entry.metric);
   // Die gewaehlte Messart ist eine gemessene - sonst zeigte das Diagramm
@@ -199,7 +200,7 @@ export function cardMarkup(metric: VitalMetric, series: VitalSeries, { phone = f
  * einzeichnen). Linien haengen an `.health-chart__lines`, Balken tragen
  * `.chart__bar`; Raster und Achse stehen. Den Merker benennt das Diagramm
  * selbst (`aria-label`), ein neuer Analyt ist ein neues Diagramm, eine neue
- * Woche nicht. Der Helfer ist `drawChartOnce` (utils/ux.js).
+ * Woche nicht. Der Helfer ist `drawChartOnce` (utils/chart-motion.ts).
  * @param {ParentNode|null} root
  * @param {string} prefix  Bereich, Teil des Merkers
  */
@@ -215,7 +216,7 @@ export function drawHealthCharts(root: ParentNode | null, prefix: string) {
 // Mini-Trendlinie für die Metrik-Karte: gibt der Karte Sub-Domänen-Charakter, ohne
 // den vollen Chart zu wiederholen. Rein dekorativ (aria-hidden) — die exakten Werte
 // liefern Karte, Detail-Chart und Screenreader-Tabelle. Nur bei ≥2 Datenpunkten.
-export function sparklineMarkup(points: VitalSeriesMark[], key: ChannelKey, metric: VitalMetric) {
+export function sparklineMarkup(points: VitalSeries['points'], key: ChannelKey, metric: VitalMetric) {
   const withVal = points
     .map((p, i) => ({ v: p[key], i }))
     .filter((o) => o.v !== null && o.v !== undefined);
@@ -258,8 +259,8 @@ export function deltaMarkup(delta: number | null | undefined, metric: VitalMetri
   if (delta === null || delta === undefined) return html`<span class="metric-card__trend"></span>`;
   // betterWhen bleibt null: „hoch" ist je nach Metrik gut ODER schlecht
   // (Gewichtsabnahme, SpO₂, Glukose-Kontrolle) - die Farbe bleibt neutral,
-  // die Richtung trägt allein der Pfeil (utils/metric-card.js).
-  // Dasselbe Markup wie trendMarkup() (utils/metric-card.js), als Template:
+  // die Richtung trägt allein der Pfeil (utils/metric-card.ts).
+  // Dasselbe Markup wie trendMarkup() (utils/metric-card.ts), als Template:
   // Valenz und Pfeil aus denselben Funktionen; ein Paritaetstest haelt beide gleich.
   return html`<span class="metric-card__trend metric-card__trend--${trendValence(delta, null)}"><i data-lucide="${trendIcon(delta)}" class="icon-sm" aria-hidden="true"></i>${fmtVitalDelta(metric, delta)}</span>`;
 }
@@ -303,14 +304,14 @@ function watchVitalDetailWidth(host: HTMLElement, drawnH: number) {
 
 export function renderDetail() {
   const host = vitals.root!.querySelector<HTMLElement>('#health-vitals-detail');
-  if (!host) return;
+  if (!host || !vitalPeriodReady()) return;
   // Ohne jede Messung gibt es nichts zu zeichnen (R21, D6): die ruhige Zeile
   // ueber dem Diagramm sagt es, ein leeres Diagramm darunter nicht noch einmal.
   if (vitals.root!.classList.contains('health-vitals--empty')) { host.replaceChildren(); return; }
   const metric = vitalMetric(vitals.selectedType) || VITAL_METRICS[0];
   const series = computeVitalSeries(vitals.rows, {
-    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor,
-  }) as unknown as VitalSeries;
+    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor, unitCounts: vitals.unitCounts,
+  });
 
   const geo = vitalDetailGeometry(host);
   watchVitalDetailWidth(host, geo.H);
@@ -327,7 +328,7 @@ export function renderDetail() {
   // DIE KURVE ZEICHNET SICH EINMAL EIN (Critique R18): die Vitaldiagramme
   // standen fertig da, waehrend die Berichte im Budget sich einzeichnen. Einmal
   // je Messgroesse und Sitzung - wer den Zeitraum blaettert, vergleicht und
-  // wartet nicht noch einmal 300ms (drawChartOnce, utils/ux.js). Raster und
+  // wartet nicht noch einmal 300ms (drawChartOnce, utils/chart-motion.ts). Raster und
   // Achse stehen; der Beschnitt haengt an der Gruppe aus Flaeche und Kurven.
   drawChartOnce(`health-vitals-${metric.type}`, { lines: host.querySelector('.health-chart__lines') });
 

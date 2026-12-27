@@ -9,7 +9,7 @@
  * SEIN EINSATZGESETZ IST DAS DES SIEGELS PLUS ZWEI BEDINGUNGEN. Es erscheint
  * dort, wo ohnehin ein Siegel steht (also an Mischstellen), UND das Objekt
  * traegt eine Person, UND es gibt mehr als einen moeglichen Beteiligten. Im
- * Solo-Haushalt entfaellt es still (utils/household.js) - der Brief sagt das
+ * Solo-Haushalt entfaellt es still (utils/household.ts) - der Brief sagt das
  * woertlich, und es ist derselbe Satz, aus dem der Solo-Schalter entstanden
  * ist: was nur eine sinnvolle Belegung hat, wird nicht gezeigt.
  *

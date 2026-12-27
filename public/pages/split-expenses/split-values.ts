@@ -15,7 +15,7 @@ import type { DefaultSplitEntry, ExpenseSplit, SplitExpense, SplitGroup } from '
  * - equal: keine Werte nötig
  *
  * Die Werte landen in Eingabefeldern und stehen deshalb in der Schreibweise der
- * Region (amountToInput / toStoredNumber aus utils/money.js): gelesen werden sie
+ * Region (amountToInput / toStoredNumber aus utils/money.ts): gelesen werden sie
  * von toDecimalString, und ein Feld, das "12.50" vorbelegt und "0,00" als
  * Platzhalter zeigt, widerspricht sich selbst.
  */

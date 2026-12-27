@@ -27,7 +27,7 @@ export function chronological(items: Array<{ range: { start: number; end: number
 }
 
 // MORNING_HOUR, EARLY_HOUR und alignedHourScroll() stehen im geteilten
-// Zeitraster (utils/time-grid.js): dieselbe Regel gilt im Schichtplan.
+// Zeitraster (utils/time-grid.ts): dieselbe Regel gilt im Schichtplan.
 
 /**
  * EIN ZEITFORMAT FUER DEN GANZEN KALENDER (Critique 2026-09-24, P2).
@@ -48,7 +48,7 @@ export function chronological(items: Array<{ range: { start: number; end: number
  * es - ein Termin klingt in jeder Ansicht gleich.
  *
  * Seit R23 (D11) wohnen withTimeSuffix/clockText/timeSpanText in
- * utils/date-format.js: der Schichtplan, die Haushaltshilfe und die Uebersicht
+ * utils/date-format.ts: der Schichtplan, die Haushaltshilfe und die Uebersicht
  * schreiben ihre Spannen jetzt mit derselben Regel.
  */
 

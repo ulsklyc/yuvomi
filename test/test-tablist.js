@@ -17,7 +17,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// wireScrollFade() (utils/ux.js) braucht ResizeObserver/MutationObserver -
+// wireScrollFade() (utils/scroll-fade.ts) braucht ResizeObserver/MutationObserver -
 // no-op-Stubs, dasselbe Prinzip wie global.HTMLElement in test-popover-menu.js.
 global.ResizeObserver = class { observe() {} disconnect() {} };
 global.MutationObserver = class { observe() {} disconnect() {} };
@@ -130,7 +130,7 @@ test('without manualActivation (default, every other wireTablist caller), ArrowR
 
 // R16 (Bewegung): der Reiterwechsel nennt seine Richtung in der Reihenfolge der
 // Leiste, damit der neue Inhalt von der Seite kommt, zu der man gewechselt hat
-// (utils/content-swap.js). Vorwaerts +1, rueckwaerts -1 - auch ueber den Umbruch
+// (utils/content-swap.ts). Vorwaerts +1, rueckwaerts -1 - auch ueber den Umbruch
 // der Pfeiltasten hinweg zaehlt die Lage in der Leiste, nicht die Taste.
 test('onChange carries the direction of the switch in tab order', () => {
   const { container, buttons } = makeTablist();
@@ -259,3 +259,19 @@ for (const rtl of [false, true]) {
     assert.equal(Math.abs(container.scrollLeft), 0, 'going back to the first tab returns to the start');
   });
 }
+
+// R21: der erste Reiter des Schichtplans steht ohne Schichtart versteckt in der Leiste.
+test('a hidden tab is no target of the arrow keys, Home or End', () => {
+  const { container, buttons } = makeTablist();
+  buttons[1].hidden = true;
+  buttons[3].hidden = true;
+  global.document = /** @type {any} */ ({ activeElement: buttons[0] });
+  wireTablist(container, { activeId: 'shifts', manualActivation: true });
+
+  container.dispatch('keydown', keydown('ArrowRight'));
+  assert.equal(document.activeElement, buttons[2], 'ArrowRight skips the hidden tab');
+  container.dispatch('keydown', keydown('ArrowRight'));
+  assert.equal(document.activeElement, buttons[0], 'and wraps past the hidden last one');
+  container.dispatch('keydown', keydown('End'));
+  assert.equal(document.activeElement, buttons[2]);
+});

@@ -63,6 +63,11 @@ export interface CalendarEvent {
   created_by?: number;
   provider_status?: string | null;
   external_source?: 'local' | 'google' | 'apple' | 'ics' | 'caldav';
+  /** UID at the provider; a changed occurrence of a mirrored series carries `<uid>::<key>`. */
+  external_calendar_id?: string | null;
+  /** Someone wants it out of iCloud: that waits, or iCloud refused it. Its changes stay here either way. */
+  icloud_removal_pending?: boolean;
+  icloud_removal_refused?: boolean;
   subscription_id?: number | null;
   calendar_ref_id?: number | null;
   source_calendar_ref_id?: number | null;
@@ -92,6 +97,7 @@ export interface CalendarTask {
   due_date: string | null;
   due_time: string | null;
   archived_at?: string | null;
+  is_routine?: number | boolean;
   assigned_users?: CalendarPerson[];
 }
 
@@ -433,7 +439,7 @@ export const calState: CalendarPageVars = {
   _monthListQuietUntil: 0,
   _monthSplitQuery: null,
   /**
-   * Die beiden Listener der Seite (Kuerzel aus router.js, 640er-Schwelle) haengen
+   * Die beiden Listener der Seite (Kuerzel aus shell/router/shortcuts.ts, 640er-Schwelle) haengen
    * sich im ersten render() an und bleiben dann: in jedem render() gebunden
    * verdoppelten sie sich mit jedem Besuch, beim Import gebunden waeren sie der
    * Seiteneffekt, den CONTRIBUTING.md fuer Seiten ausschliesst („no side effects

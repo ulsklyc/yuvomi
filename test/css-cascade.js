@@ -4,8 +4,8 @@
  *        sondern WAS an einem gezeichneten Element gilt: das Markup kommt aus
  *        den echten Renderern (als Baum aus test/fake-dom.js), die Regeln aus
  *        `eachRule()` (test/css-rules.js), und hier wird ausgerechnet, welche
- *        Deklaration gewinnt (Bedingung der At-Regel, Spezifitaet,
- *        Reihenfolge, `!important`), welche Custom Property das Element erbt
+ *        Deklaration gewinnt (Bedingung der At-Regel, `!important`,
+ *        Kaskadenschicht, Spezifitaet, Reihenfolge), welche Custom Property das Element erbt
  *        und was `var()`, `calc()` und `clamp()` daraus machen - bis zum
  *        Token in tokens.css. Ein Fall bleibt gruen, wenn eine Regel
  *        gleichwertig umgeschrieben wird, und wird rot, wenn sich der Wert
@@ -19,6 +19,11 @@
  *   container, grid-column, grid-row). Eine spaetere Kurzform schlaegt also
  *   eine fruehere Langform und umgekehrt. Steht in der Kurzform ein `var()`,
  *   zerlegt sie erst nach dem Einsetzen (wie "pending substitution").
+ * - Schichten (`@layer`): die Reihenfolge nennt die Anweisung in tokens.css, die
+ *   in der App vor jedem Blatt laedt; was sie nicht nennt, kommt danach. Ohne
+ *   Schicht schlaegt jede Schicht, `!important` dreht die Reihenfolge um, und
+ *   `revert-layer` gibt den Wert der Schicht darunter zurueck. Eine namenlose
+ *   Schicht kennt sie nicht (eachRule() nennt keinen Namen).
  * - `::before`/`::after`: `value(el, prop, { pseudo: 'after' })` nimmt die
  *   Regeln des Pseudo-Elements; Custom Properties erbt es vom Element.
  * - `@import` am Kopf eines Blatts (nach @charset/@layer, vor jeder Regel,
@@ -31,7 +36,8 @@
  * der Aufrufer sie als Zustand nennt (`state`). At-Bedingungen rechnet sie
  * gegen eine Umgebung (`env`): Fensterbreite und -hoehe, Breite eines
  * benannten Containers, Medienmerkmale; was sie nicht beantworten kann, gilt
- * als nicht erfuellt. Kaskadenschichten (`@layer`) ordnet sie nicht. Die
+ * als nicht erfuellt - ausser einem Container: haengt der gefragte Wert an einem,
+ * den `env.containers` nicht nennt, wirft sie (`null`: den gibt es hier nicht). Die
  * Kurzform selbst bleibt abfragbar, wie sie zuletzt gewann - auch wenn danach
  * eine Langform gewann. Wo ein Befund an Layout haengt (Hoehen, Umbrueche),
  * misst die Sichtpruefung (test:document-guards), nicht sie.
@@ -44,19 +50,30 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { eachRule, stripComments } from './css-rules.js';
 import { matchesComplex, parseComplex, parseCompound, parseHtml, select, splitTop } from './fake-dom.js';
+import { readFileSync } from './read-source.js';
 
 export { parseHtml, select, splitTop };
 
 const REM = 16;
+/** @type {WeakMap<object, number>} */
+const ids = new WeakMap();
+let lastId = 0;
+/** Eine Nummer je Funktion (`state`, `env.supports`): JSON kennt sie nicht, der Merkzettel braucht sie. @param {unknown} fn */
+function idOf(fn) {
+  if (typeof fn !== 'function') return 0;
+  if (!ids.has(fn)) ids.set(fn, lastId += 1);
+  return ids.get(fn);
+}
+/** Der Rang des Inline-Stils, verglichen an der Identitaet. */
+const INLINE = [Infinity];
 
 /** @typedef {import('./fake-dom.js').FakeElement} CssNode */
 /** @typedef {Map<CssNode, Set<string>> | ((el: CssNode, name: string, arg?: string) => boolean)} CssState Pseudoklassen je Element (`focus-visible`, `hover`), oder eine Funktion wie `hasState()` */
-/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number>, media?: Record<string, string>, supports?: boolean, rem?: number }} CssEnv  `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
-/** @typedef {{ prop: string, value: string, important: boolean, short?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird */
-/** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: 'before' | 'after' }} CssQuery */
+/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number | null>, media?: Record<string, string>, supports?: boolean | ((condition: string) => boolean), rem?: number, print?: boolean }} CssEnv  `print`: die Seite wird gedruckt, `@media print` gilt und `@media screen` nicht; `supports`: alle @supports-Bloecke gelten (Vorgabe) oder keiner; eine Funktion beantwortet jede geklammerte Bedingung einzeln, erst dann rechnen `not`, `and` und `or`; `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
+/** @typedef {{ prop: string, value: string, important: boolean, short?: string, open?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird; `open`: die @container-Bedingung, die der Aufrufer nicht beantwortet hat */
+/** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: string }} CssQuery */
 
 /**
  * Deklarationen eines Rumpfs, in Reihenfolge (ohne Zerlegung der Kurzformen).
@@ -259,7 +276,7 @@ function toPx(amount, unit, rem = REM) {
 
 /**
  * @param {string} feature
- * @param {number | undefined} width
+ * @param {number | null | undefined} width
  * @param {CssEnv} env
  * @returns {boolean}
  */
@@ -309,12 +326,85 @@ function atHolds(preamble, env) {
   if (m) {
     return splitTop(m[1], ',').some((q) => q.split(/\s+and\s+/).every((f) => {
       const t = f.trim();
-      if (t === 'screen' || t === 'all') return true;
+      if (t === 'all') return true;
+      if (t === 'screen' || t === 'print') return (t === 'print') === Boolean(env.print);
       return featureHolds(t, env.viewport, env);
     }));
   }
-  if (/^@supports\b/.test(preamble)) return env.supports !== false;
+  m = /^@supports\s+(.+)$/.exec(preamble);
+  if (m) {
+    const knows = env.supports;
+    if (typeof knows !== 'function') return knows !== false;
+    return m[1].split(/\s+or\s+/).some((alt) => alt.split(/\s+and\s+/).every((term) => {
+      const not = /^not\s+(.+)$/.exec(term.trim());
+      return not ? !knows(not[1]) : knows(term.trim());
+    }));
+  }
   return false;
+}
+
+/**
+ * Fragt die At-Praeambel nach einem Container, zu dem `env.containers` nichts sagt?
+ * `null` ist eine Antwort: diesen Container gibt es hier nicht.
+ * @param {string} preamble
+ * @param {CssEnv} env
+ */
+function asksUnknownContainer(preamble, env) {
+  const m = /^@container\s+(?:([a-zA-Z][\w-]*)\s+)?\(/.exec(preamble);
+  return m != null && env.containers?.[m[1] ?? '*'] === undefined;
+}
+
+/**
+ * Die gewinnende Deklaration. Gewaenne eine Regel, deren Container der Aufrufer nicht
+ * genannt hat, gibt es keine Antwort: das Element saehe je nach Breite anders aus.
+ * @param {Map<string, CssDecl>} decls
+ * @param {string} prop
+ */
+function winner(decls, prop) {
+  const decl = decls.get(prop);
+  if (decl?.open) {
+    throw new Error(`css-cascade: ${prop} haengt an "${decl.open}", und env.containers nennt diesen Container nicht (eine Breite in px, oder null, wenn es ihn hier nicht gibt)`);
+  }
+  return decl;
+}
+
+// --------------------------------------------------------------------------
+// Schichten
+// --------------------------------------------------------------------------
+
+/** @type {string[] | null} */
+let layerCache = null;
+/** Die Schichten in der Reihenfolge, die tokens.css fuer die App festlegt. */
+function layerOrder() {
+  if (!layerCache) {
+    const statement = /@layer\s+([^;{]+);/.exec(stripComments(read('../public/styles/tokens.css')));
+    if (!statement) throw new Error('css-cascade: tokens.css nennt keine @layer-Reihenfolge');
+    layerCache = splitTop(statement[1]);
+  }
+  return layerCache;
+}
+
+/**
+ * Rang einer Schicht je Ebene ihres Namens (`a.b` -> Rang von a, Rang von b). Am Ende steht
+ * Infinity: was direkt in einer Schicht steht, schlaegt ihre Unterschichten, und was in
+ * keiner steht, schlaegt alle. `names` waechst um jede Schicht, die zum ersten Mal vorkommt.
+ * @param {string} layer
+ * @param {string[]} names
+ * @returns {number[]}
+ */
+function layerRank(layer, names) {
+  const parts = layer ? layer.split('.') : [];
+  return [...parts.map((_, i) => {
+    const name = parts.slice(0, i + 1).join('.');
+    if (!names.includes(name)) names.push(name);
+    return names.indexOf(name);
+  }), Infinity];
+}
+
+/** @param {number[]} x @param {number[]} y */
+function compareRank(x, y) {
+  const i = x.findIndex((rank, at) => rank !== y[at]);
+  return i < 0 ? 0 : x[i] < y[i] ? -1 : 1;
 }
 
 // --------------------------------------------------------------------------
@@ -375,9 +465,10 @@ export function stylesheet(rel, cssText) {
     imports.push(...head.map((p) => p.replace('../public/styles/', '')));
     return [...head.flatMap((p) => rulesOf(p)), ...eachRule(css)];
   };
+  const layers = [...layerOrder()];
   const rules = rulesOf(rel, cssText).map((rule, order) => {
     const selectors = splitTop(rule.selector);
-    return { ...rule, order, decls: declarations(rule.body).flatMap(expand), selectors };
+    return { ...rule, order, rank: layerRank(rule.layer, layers), decls: declarations(rule.body).flatMap(expand), selectors };
   });
   /** @type {WeakMap<object, Map<string, Map<string, CssDecl>>>} */
   const memo = new WeakMap();
@@ -391,27 +482,42 @@ export function stylesheet(rel, cssText) {
    * @returns {Map<string, CssDecl>}
    */
   function cascaded(el, env, state, pseudo = '') {
-    const key = state ? null : `${pseudo}|${JSON.stringify(env)}`;
+    const key = state && !(/** @type {any} */ (state).snapshot) ? null : `${pseudo}|${idOf(state)}|${idOf(env.supports)}|${JSON.stringify(env)}`;
     const known = key == null ? undefined : memo.get(el)?.get(key);
     if (known) return known;
     const tail = new RegExp(`::?${pseudo}$`);
-    /** @type {(CssDecl & { spec: number, order: number })[]} */
+    /** @type {(CssDecl & { rank: number[], spec: number, order: number })[]} */
     const hits = [];
     for (const rule of rules) {
-      if (!rule.at.every((preamble) => atHolds(preamble, env))) continue;
+      const open = rule.at.find((preamble) => asksUnknownContainer(preamble, env));
+      if (!rule.at.every((preamble) => asksUnknownContainer(preamble, env) || atHolds(preamble, env))) continue;
       const matched = rule.selectors.filter((s) => (pseudo
         ? tail.test(s) && matchesComplex(s.replace(tail, '') || '*', el, state)
         : matchesComplex(s, el, state)));
       if (!matched.length) continue;
       const spec = Math.max(...matched.map(specificity));
-      for (const decl of rule.decls) hits.push({ ...decl, spec, order: rule.order });
+      for (const decl of rule.decls) hits.push({ ...decl, rank: rule.rank, spec, order: rule.order, ...(open && { open }) });
     }
-    // Inline-Stil: hoechste Spezifitaet unter den normalen Deklarationen.
-    if (!pseudo) for (const decl of declarations(el.attrs?.get('style') ?? '').flatMap(expand)) hits.push({ ...decl, spec: 1e9, order: Infinity });
-    hits.sort((x, y) => (Number(x.important) - Number(y.important)) || (x.spec - y.spec) || (x.order - y.order));
+    // Inline-Stil: schlaegt jede Regel, auch ihr `!important` mit seinem.
+    if (!pseudo) for (const decl of declarations(el.attrs?.get('style') ?? '').flatMap(expand)) hits.push({ ...decl, rank: INLINE, spec: 0, order: Infinity });
+    // `!important` dreht die Schichten um, nur der Inline-Stil bleibt vorn.
+    const byLayer = (/** @type {typeof hits[0]} */ x, /** @type {typeof hits[0]} */ y) => {
+      if (x.rank === INLINE || y.rank === INLINE) return Number(x.rank === INLINE) - Number(y.rank === INLINE);
+      return x.important ? compareRank(y.rank, x.rank) : compareRank(x.rank, y.rank);
+    };
+    hits.sort((x, y) => (Number(x.important) - Number(y.important)) || byLayer(x, y) || (x.spec - y.spec) || (x.order - y.order));
     /** @type {Map<string, CssDecl>} */
     const out = new Map();
-    for (const hit of hits) out.set(hit.prop, hit);
+    for (const prop of new Set(hits.map((hit) => hit.prop))) {
+      let left = hits.filter((hit) => hit.prop === prop);
+      // `revert-layer`: die ganze Schicht tritt fuer diese Eigenschaft zurueck.
+      while (left.at(-1)?.value === 'revert-layer') {
+        const top = left[left.length - 1];
+        left = left.filter((hit) => compareRank(hit.rank, top.rank) !== 0);
+      }
+      const won = left.at(-1);
+      if (won) out.set(prop, won);
+    }
     if (key != null) {
       const byKey = memo.get(el) ?? new Map();
       byKey.set(key, out);
@@ -431,11 +537,11 @@ export function stylesheet(rel, cssText) {
    */
   function customProperty(el, name, env, state, pseudo = '') {
     if (el && pseudo) {
-      const own = cascaded(el, env, state, pseudo).get(name);
+      const own = winner(cascaded(el, env, state, pseudo), name);
       if (own) return { value: own.value, from: el };
     }
     for (let node = el; node && node.tag !== '#root'; node = node.parentElement) {
-      const own = cascaded(node, env, state).get(name);
+      const own = winner(cascaded(node, env, state), name);
       if (own) return { value: own.value, from: node };
     }
     const token = rootTokens().get(name);
@@ -470,7 +576,9 @@ export function stylesheet(rel, cssText) {
       const fallback = rest.length ? inner.slice(inner.indexOf(',') + 1).trim() : null;
       const token = rootTokens().get(name);
       const found = el ? customProperty(el, name, env, state) : (token == null ? null : { value: token, from: null });
-      if (found) out += resolveVars(found.value, found.from, env, state, depth + 1);
+      // Eine Custom Property, in der ein `var()` ohne Ersatz offen bleibt, ist im Browser ungueltig: dann gilt der Rueckfall.
+      const inserted = found && resolveVars(found.value, found.from, env, state, depth + 1);
+      if (inserted != null && !(fallback != null && inserted.includes('var(--'))) out += inserted;
       else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1);
       else out += `var(${name})`;
       i = end + 1;
@@ -495,7 +603,7 @@ export function stylesheet(rel, cssText) {
         const custom = customProperty(el, prop, env, state, pseudo);
         return custom == null ? null : resolveVars(custom.value, el, env, state);
       }
-      const decl = cascaded(el, env, state, pseudo).get(prop);
+      const decl = winner(cascaded(el, env, state, pseudo), prop);
       if (!decl) return null;
       const value = resolveVars(decl.value, el, env, state);
       return decl.short ? /** @type {Record<string, (v: string) => string>} */ (longhandsOf(decl.short))[prop](value) : value;
@@ -604,13 +712,14 @@ export const at = (base, { width = base.viewport, pointer = base.media.pointer, 
 
 /**
  * Rechnet einen aufgeloesten Laengenausdruck in px aus (calc, clamp, min, max,
- * Zahlen mit px/rem/%). `percent` ist die Basis fuer `%`. Wirft bei allem,
+ * round(down, a, b), Zahlen mit px/rem/%). `percent` ist die Basis fuer `%`,
+ * `cqi` die Breite des Containers, `vw` die des Fensters in px. Wirft bei allem,
  * was keine Laenge ist - ein Test soll dann rot werden, nicht still raten.
  * @param {string | null | undefined} expr
- * @param {{ percent?: number | null }} [opts]
+ * @param {{ percent?: number | null, cqi?: number | null, vw?: number | null }} [opts]
  * @returns {number}
  */
-export function px(expr, { percent = null } = {}) {
+export function px(expr, { percent = null, cqi = null, vw = null } = {}) {
   const src = String(expr).trim();
   let i = 0;
   const ws = () => { while (/\s/.test(src[i] ?? '')) i += 1; };
@@ -619,7 +728,7 @@ export function px(expr, { percent = null } = {}) {
   /** @returns {number} */
   function primary() {
     ws();
-    const fn = /^(calc|clamp|min|max)\(/.exec(src.slice(i));
+    const fn = /^(?:(calc|clamp|min|max)\(|round\(\s*down\s*,)/.exec(src.slice(i));
     if (fn) {
       i += fn[0].length;
       /** @type {number[]} */
@@ -628,18 +737,24 @@ export function px(expr, { percent = null } = {}) {
       while (src[i] === ',') { i += 1; args.push(sum()); ws(); }
       if (src[i] !== ')') fail('erwartet )');
       i += 1;
+      if (!fn[1] && args.length !== 2) fail('round() mit genau zwei Werten');
+      if (!fn[1]) return Math.floor(args[0] / args[1]) * args[1];
       if (fn[1] === 'calc') return args[0];
       if (fn[1] === 'min') return Math.min(...args);
       if (fn[1] === 'max') return Math.max(...args);
       return Math.max(args[0], Math.min(args[1], args[2]));
     }
     if (src[i] === '(') { i += 1; const v = sum(); ws(); if (src[i] !== ')') fail('erwartet )'); i += 1; return v; }
-    const num = /^(-?(?:\d+\.?\d*|\.\d+))(px|rem|%)?/.exec(src.slice(i));
+    const num = /^(-?(?:\d+\.?\d*|\.\d+))(px|rem|%|cqi|vw)?/.exec(src.slice(i));
     if (!num) return fail('keine Zahl');
     i += num[0].length;
     const n = Number(num[1]);
     if (num[2] === 'rem') return n * REM;
     if (num[2] === '%') { if (percent == null) return fail('% ohne Basis'); return (n / 100) * percent; }
+    if (num[2] === 'cqi' || num[2] === 'vw') {
+      const base = num[2] === 'cqi' ? cqi : vw;
+      return base == null ? fail(`${num[2]} ohne Basis`) : (n / 100) * base;
+    }
     return n;
   }
   /** @returns {number} */

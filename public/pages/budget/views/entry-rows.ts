@@ -20,7 +20,7 @@ import type { BudgetEntry } from '../types.ts';
 /** Die Buchungszeilen selbst - einmal gebaut, von Liste und Gruppen benutzt. */
 /**
  * Farbe und Textur des Punkts einer Ausgabe (R22, D9): die Farbe der Kategorie
- * aus derselben Zuordnung wie Balken, Ring und Plan (utils/budget-category-colors.js).
+ * aus derselben Zuordnung wie Balken, Ring und Plan (utils/budget-category-colors.ts).
  * Schraffierte Serien (Tritanopie-Zweitkanal) stehen als Ring mit Kern - ein
  * 8px-Punkt traegt keine Schraffur. Liefert eine Funktion, damit die Zuordnung
  * je Liste einmal entsteht, nicht je Zeile.

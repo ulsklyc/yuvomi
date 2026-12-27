@@ -12,8 +12,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { readFileSync } from './read-source.js';
 
 const { colorPickerHtml, familyColorOptions, wireColorPicker, setColorPickerValue, colorPickerValue, sameColor } = await import('../public/utils/color-picker.ts');
 const { USER_COLORS } = await import('../public/utils/color.ts');

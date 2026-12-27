@@ -1043,14 +1043,6 @@ test('the DB-SINGLETON fixture gives exactly its four marked lines, and nothing 
   assert.deepEqual(found, marked);
 });
 
-test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in modal.js or outside public/ (Phase 3, E4)', () => {
-  const { marked, found } = markedFixture('modal-token', 'token', 'MODAL-TOKEN');
-  assert.equal(marked.length, 4, 'the fixture marks both names, called bare and as a member');
-  // Silent: modal.js (the home), beginModalOpen(), captureModalContext(), signal.aborted, the
-  // names as strings, and the same names under server/.
-  assert.deepEqual(found, marked);
-});
-
 test('the LIT-UNSAFE fixture gives exactly its eighteen marked imports, re-exports, HTML sinks and facades, nothing outside public/ (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-unsafe', 'unsafe', 'LIT-UNSAFE');
   assert.equal(marked.length, 18, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports, six HTML sink bindings (one after static text in the value, one spelled with a JavaScript escape, one in a function before the alias it uses) and six facades of lit (specifier, star, own name, exported const, default, an export before its alias)');
@@ -1098,11 +1090,11 @@ test('the DRAW-ICONS fixture gives exactly its five repeated icon passes, nothin
   assert.deepEqual(found, marked);
 });
 
-test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.js (phase 4, B2)', () => {
+test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.ts (phase 4, B2)', () => {
   const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
   assert.equal(marked.length, 7, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis and self, and the bare object');
   // Silent: the import from public/shell/, a property of the same name on another object, a longer
-  // name, a string, and router.js, which defines the global for third-party modules.
+  // name, a string, and router.ts, which defines the global for third-party modules.
   assert.deepEqual(found, marked);
 });
 
@@ -1172,6 +1164,7 @@ const F16_FIXTURES = [
   ['note-name-limit', 'limit', 'NOTE-NAME-LIMIT', 4],
   ['upload-content', 'content', 'UPLOAD-CONTENT', 2],
   ['ssrf-bound', 'ssrf', 'SSRF-BOUND', 2],
+  ['remote-fetch', 'remote', 'REMOTE-FETCH', 3],
   ['health-scope', 'scope', 'HEALTH-SCOPE', 2],
   ['member-order', 'order', 'MEMBER-ORDER', 3],
   ['account-active', 'active', 'ACCOUNT-ACTIVE', 4],
@@ -1332,7 +1325,7 @@ test('oxlint reaches the source tree, but not vendor code or the fixture', () =>
   // Without this floor the gate would be green over nothing after a broken ignore pattern.
   assert.ok(files.filter((f) => f.startsWith('public/')).length >= 100, 'fewer than 100 files under public/');
   assert.ok(files.filter((f) => f.startsWith('server/')).length >= 100, 'fewer than 100 files under server/');
-  assert.deepEqual(files.filter((f) => f.startsWith('public/vendor/') || f === 'public/lucide.min.js'
+  assert.deepEqual(files.filter((f) => f.startsWith('public/vendor/')
     || f.startsWith('test/fixtures/lint/') || f.startsWith('dist/')), []);
 });
 

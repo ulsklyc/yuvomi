@@ -16,11 +16,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { markupOf, nodesMarkup } from './lit-markup.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -170,7 +171,7 @@ test('getLastHealthRoute: ignoriert ungültige gespeicherte Route', () => {
 });
 
 // --------------------------------------------------------
-// Router-Registrierung (Struktur-Assertions gegen router.js)
+// Router-Registrierung (Struktur-Assertions gegen router.ts)
 // --------------------------------------------------------
 test('router.js registriert alle Health-Routen auf das Health-Seitenmodul', () => {
   const src = routerSource();
@@ -510,7 +511,7 @@ test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
 // Blutdruck + Puls 2 x 270px fuer drei Messungen, Puls in Amber; neun Kacheln
 // in vier Spalten mit drei leeren Zellen, Aktivitaet 170px leer neben vier
 // Kennzahlen; Uebersicht-Kacheln ohne Trendlinie. Nachher: Segment + EIN
-// Stepper (utils/period-stepper.js) in einer Zeile, Diagramme 2 x 200px.
+// Stepper (utils/period-stepper.ts) in einer Zeile, Diagramme 2 x 200px.
 // R24 (Critique G5 P3-4, P3-5). Zyklus vorher: Ring „Nächste Periode: in 22
 // Tagen" + Kachel „Nächste Periode 19.11." nebeneinander. Labor vorher: Verlauf
 // ueber ein natives <select>, Spalte „Bewertung" leer bis auf eine Zeile,
@@ -528,7 +529,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
-const { FLOW_LEVELS } = await import('../public/shared/health-cycle.js');
+const { FLOW_LEVELS } = await import('../public/shared/health-cycle/vocabulary.ts');
 
 /** Ein paar Takte, bis Antworten und Folge-Renders durch sind. */
 const zug = () => settle(20);
@@ -1110,13 +1111,14 @@ test('R24 E9: die Uebersicht erfasst ueber ein Menue am FAB - vier Wege, ausserh
   });
 });
 
-test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne Versatz, schmal mit Richtung', async () => {
+test('R16: der Bereichswechsel blendet - in der Spalte am Panel, schmal am Scrollport und mit Richtung (#2361)', async () => {
   const { update } = await import('../public/pages/health/index.ts');
   // Der Loader leitet swapContent() an __motionStub: Host und Richtung je Wechsel.
   const blenden = /** @type {[FakeEl, number][]} */ ([]);
   const vorher = /** @type {TestGlobals} */ (globalThis).__motionStub;
-  // Nur die Panels der Gesundheit: der Master-Detail-Baustein blendet seine Spalte selbst.
-  /** @type {TestGlobals} */ (globalThis).__motionStub = (name, host, opts) => { if (name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) blenden.push([host, opts?.direction ?? 0]); };
+  // Nur Panels und Scrollport der Gesundheit: der Master-Detail-Baustein blendet seine
+  // Spalte selbst. Schmal laeuft der Wechsel ueber swapRegion().
+  /** @type {TestGlobals} */ (globalThis).__motionStub = (name, host, opts) => { if ((name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) || (name === 'swapRegion' && host?.getAttribute?.('data-scroll-port') === 'health')) blenden.push([host, opts?.direction ?? 0]); };
   try {
     for (const [breite, hinein] of [[1280, 0], [390, 1]]) {
       blenden.length = 0;
@@ -1130,17 +1132,21 @@ test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne
           await zug();
         };
         const panel = (/** @type {string} */ pfad) => container.querySelector(`[data-health-panel="${pfad}"]`);
+        const traeger = (/** @type {string} */ pfad) => (breite === 390 ? container.querySelector('[data-scroll-port="health"]') : panel(pfad));
         assert.equal(blenden.length, 0, `${breite}: der erste Aufbau blendet nicht`);
         await gehe('/health/vitals');
         assert.equal(blenden.length, 1, `${breite}: der Wechsel blendet einmal`);
-        assert.ok(blenden[0][0] === panel('/health/vitals'), `${breite}: am neuen Panel`);
+        assert.ok(blenden[0][0] === traeger('/health/vitals'), `${breite}: ${breite === 390 ? 'am Scrollport' : 'am neuen Panel'}`);
         assert.equal(blenden[0][1], hinein, `${breite}: ${hinein ? 'eine Ebene tiefer gleitet hinein' : 'die Detailspalte blendet nur'}`);
         await gehe('/health/vitals');
         assert.equal(blenden.length, 1, 'dieselbe Auswahl ist kein Wechsel');
         await gehe('/health/labs');
         assert.equal(blenden.length, 2, `${breite}: Bereich zu Bereich blendet auch`);
-        assert.ok(blenden[1][0] === panel('/health/labs'));
+        assert.ok(blenden[1][0] === traeger('/health/labs'));
         assert.equal(blenden[1][1], 0, 'zwischen zwei Bereichen nur Deckkraft');
+        await gehe('/health');
+        assert.equal(blenden.length, 3, `${breite}: zurueck blendet auch`);
+        assert.equal(blenden[2][1], breite === 390 ? -1 : 0, `${breite}: zurueck in der Gegenrichtung, in der Spalte nur Deckkraft`);
         assert.equal(container.querySelectorAll('.health-panel--entering').length, 0);
       });
     }
@@ -1371,7 +1377,7 @@ test('R18: eine Bereichszeile reserviert ihre Statuszeile - Name mittig, Status 
 });
 
 test('R24 G5 P2-2: der Detailkopf steht ohne eigene Karte auf der Hoehe der Liste, die Uebersicht traegt keinen', async () => {
-  const { readFileSync: lies } = await import('node:fs');
+  const { readFileSync: lies } = await import('./read-source.js');
   const blatt = (/** @type {string} */ f) => lies(new URL(`../public/styles/${f}`, import.meta.url), 'utf8');
   // Der Kopf steht unter layout.css UND health.css, in dieser Reihenfolge.
   const beide = stylesheet('../public/styles/layout.css', `${blatt('layout.css')}\n${blatt('health.css')}`);

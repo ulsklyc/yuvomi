@@ -1,0 +1,186 @@
+/* Part of health.css, which lists the parts in cascade order. */
+@layer pages {
+/* ========================================================
+ * NÄHRWERTE-TAB (#1326)
+ * ====================================================== */
+
+.health-nutrition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.health-nutrition-today__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* Kein Tagesziel: zwei Saetze in der Flucht des Abschnittstitels (health.js
+ * `nutritionTodaySectionMarkup`, Critique 2026-10-16). */
+.health-nutrition-today__none {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+}
+
+.health-nutrition-today__none > p {
+  margin: 0;
+}
+
+.health-nutrition-today__none-title {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.health-nutrition-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Beschriftung - Balken - Zahl in EINER Rasterzeile, damit die Balken aller
+ * acht Zeilen an derselben Kante beginnen und enden: sonst vergliche man acht
+ * Fortschritte, die je woanders anfangen. Unter 480px faellt die Zahl in eine
+ * eigene Zeile, weil drei Spalten dort den Balken auf Fingerbreite quetschen. */
+.health-nutrition-progress__row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 9rem) 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.health-nutrition-progress__label {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.health-nutrition-progress__bar {
+  display: block;
+  block-size: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+  overflow: hidden;
+}
+
+.health-nutrition-progress__fill {
+  display: block;
+  block-size: 100%;
+  /* scaleX statt einer Breite in Prozent: der Balken bleibt eine
+   * Kompositor-Eigenschaft und rechnet kein Layout nach. */
+  inline-size: 100%;
+  transform: scaleX(var(--nutrition-scale, 0));
+  /* AUSGESCHRIEBEN, NICHT LOGISCH: `transform-origin` kennt `inline-start`
+   * nicht - die Grammatik nimmt nur `left|right|top|bottom|center` und
+   * Laengen. Ein logisches Schluesselwort macht die Deklaration ungueltig,
+   * sie faellt weg, und der Ursprung steht auf dem Vorgabewert `50% 50%`:
+   * der Balken waechst dann aus der MITTE nach beiden Seiten. Im Browser
+   * gemessen: `inline-start` ergibt 245px bei 490px Breite, `left center`
+   * ergibt 0px. Dieselbe Falle samt Spiegelung steht seit dem Budget-Widget
+   * in dashboard.css (`.budget-widget__share-saved`). */
+  transform-origin: left center;
+  border-radius: inherit;
+  background: var(--module-health);
+}
+
+/* Der Zeilenanfang liegt in `ar`/`fa` rechts, und weil der Ursprung oben
+ * ausgeschrieben steht, muss die Spiegelung es auch. */
+[dir="rtl"] .health-nutrition-progress__fill {
+  transform-origin: right center;
+}
+
+/* Ueberschritten ist ein ZUSTAND, keine Warnung: die Farbe sagt "darueber",
+ * nicht "falsch" - wer sein Eiweissziel uebertrifft, hat nichts falsch
+ * gemacht. */
+.health-nutrition-progress__bar--over .health-nutrition-progress__fill {
+  background: var(--color-warning);
+}
+
+.health-nutrition-progress__value {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.health-nutrition-row-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.health-nutrition-row {
+  /* Seit R23 S11b eine `.list-row` (ihr Knopf streckt sich ueber sie). */
+  align-items: flex-start;
+  padding: var(--space-3) 0;
+}
+
+.health-nutrition-row + .health-nutrition-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.health-nutrition-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.health-nutrition-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.health-nutrition-row__title {
+  /* Zeilentitel-Stufe (R23, N2): 16/500 wie jede Listenzeile, nicht 600. */
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.health-nutrition-row__when {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.health-nutrition-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.health-nutrition-row__chip {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+}
+
+.health-nutrition-row__note {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* 639px ist die gemeinsame Telefon-Grenze der Seite (tokens.css 11c) - eine
+ * eigene Zahl hier waere ein Breakpoint, den nur dieser Tab kennt. */
+@media (max-width: 639px) {
+  .health-nutrition-progress__row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .health-nutrition-progress__bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+}

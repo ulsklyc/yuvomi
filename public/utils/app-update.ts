@@ -10,7 +10,7 @@
  * 200 ms nach jedem `controllerchange` neu, der Router zeigte auf `SW_UPDATED`
  * einen Hinweis und lud nach 8 s. Der erste schlug den zweiten immer, und
  * keiner fragte, ob gerade ein Dialog offen ist, eine Seite ungespeicherte
- * Arbeit haelt (utils/leave-guard.js) oder jemand tippt - ein halb
+ * Arbeit haelt (utils/leave-guard.ts) oder jemand tippt - ein halb
  * ausgefuelltes Formular war dann weg.
  *
  * DIE REGEL. Ein Update macht die Shell SOFORT alt (`onStale`, der Schutz aus

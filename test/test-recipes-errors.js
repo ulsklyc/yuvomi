@@ -640,7 +640,7 @@ test('Seite: loeschen mit Ruecknahme - "schon geloescht" ist ein Erfolg ohne Toa
 
 test('Seite: ein eigenes Bild waehlen - die Pruefung des Bildes sagt ihren Satz, ein anderer Fehler den allgemeinen, nie seinen eigenen Text', async () => {
   for (const [datei, expected] of [
-    // Falscher Typ: die Pruefung in utils/avatar-crop.js sagt ihren Satz.
+    // Falscher Typ: die Pruefung in utils/avatar-crop.ts sagt ihren Satz.
     [{ type: 'text/plain', size: 10 }, 'settings.profilePictureTypeError'],
     // Ein Bild, das sich nicht lesen laesst, weil es hier keinen FileReader
     // gibt: ein Fehler, den keine Pruefung benannt hat ("FileReader is not
@@ -1057,9 +1057,12 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
           isConnected: true,
         };
         globalThis.__isOwnModalOpen = () => eigenerOffen;
+        // Spalte und offenes Blatt: gesucht wird im Dokument (#3816), nicht nur in der Seite.
+        const imDokument = document.querySelectorAll;
         try {
           await mitSeite({}, async () => {
             page.setContainerForTest(seite);
+            document.querySelectorAll = /** @type {any} */ (seite.querySelectorAll);
             await mit({
               get: (path) => (path === '/pantry' ? PANTRY : { data: [] }),
               put: async () => {
@@ -1070,6 +1073,7 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
             }, lauf);
           });
         } finally {
+          document.querySelectorAll = imDokument;
           delete globalThis.__isOwnModalOpen;
         }
         const label = `${name}, ${fall}`;

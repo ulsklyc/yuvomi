@@ -8,15 +8,21 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
+import { mock } from 'node:test';
 import * as nodeAssert from 'node:assert/strict';
+
+// Keep the whole suite on one fixed instant so seeding and later "today" reads
+// never straddle midnight UTC mid-run (#3733).
+const SUITE_NOW = Date.now();
+mock.timers.enable({ apis: ['Date'], now: SUITE_NOW });
 import { openSchemaDb } from './helpers/schema-db.js';
 import { addLocalDays, toLocalDateKey } from '../public/shared/date.ts';
 import { eachRule } from './css-rules.js';
 import { elementOf, px, select, sheet, token } from './css-cascade.js';
 import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { readFileSync } from './read-source.js';
 const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
 const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 
@@ -2747,7 +2753,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
  * zeigt das Programm eine Zeile weniger, und „+N weitere" zaehlt sie mit. */
 test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.js');
+  const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.ts');
   const store = new Map();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
@@ -2898,7 +2904,7 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  * „Hell" setzt `light`), und `syncWallMode` las `wasNight` aus dem Attribut -
  * Nacht und schon Nacht, also kein Zweig, und die helle Flaeche blieb bis
  * 06:00. Nachgespielt wird die Reihenfolge mit einer Stub-Wurzel: theme-init
- * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.js,
+ * als echtes Skript, die Router-Init als ihre Drei-Wege-Logik (router.ts,
  * Initialisierung), dann der echte `syncWallMode` samt Minutentakt.
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
@@ -2974,7 +2980,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
         storage, makeStorage({}), globalThis.document, globalThis.location, deviceNight,
       );
       nodeAssert.ok(root.hasAttribute('data-wall-night'), 'Vorbedingung: theme-init setzt nachts data-wall-night');
-      // 2. Router-Init: das gespeicherte Theme noch einmal (router.js, Initialisierung)
+      // 2. Router-Init: das gespeicherte Theme noch einmal (router.ts, Initialisierung)
       if (stored === 'dark' || stored === 'light') root.setAttribute('data-theme', stored);
       else root.removeAttribute('data-theme');
       // 3. syncWallMode aus der Navigation, danach ein Minutentakt in der Nacht
@@ -3294,7 +3300,7 @@ const DEMO_ALLE = [['tasks', 1, 93], ['calendar', 1, 86], ['meals', 2, 58], ['sh
   ['notes', 1, 153], ['weather', 2, 45], ['clock', 2, 42], ['quicklinks', 2, 42]].map(span);
 
 test('U1 b: rowFillSpans - nach rechts waechst nur, was Breite in Inhalt umsetzt', () => {
-  nodeAssert.equal(typeof widgets.rowFillSpans, 'function', 'rowFillSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.rowFillSpans, 'function', 'rowFillSpans fehlt in utils/dashboard-widgets.ts');
   // Notizen (2 Spalten) neben einem freien Rest: ohne `wide` waechst nichts.
   const items = [kachel('notes', 2, 20), kachel('weather', 2, 30)];
   nodeAssert.deepEqual([...widgets.rowFillSpans(items, 3)], [], 'Breite ohne Inhalt ist Leere quer (DW-P2-6)');
@@ -3317,7 +3323,7 @@ test('U1 b, F9: rowFillSpans holes - schmal und breit in ein Loch, auch in ein l
 });
 
 test('U1 b: columnFillSpans fuellt nur ein echtes Loch, kein Spaltenende', () => {
-  nodeAssert.equal(typeof widgets.columnFillSpans, 'function', 'columnFillSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.columnFillSpans, 'function', 'columnFillSpans fehlt in utils/dashboard-widgets.ts');
   // a ist hoeher als b, darunter c ueber beide: b waechst bis an c.
   nodeAssert.deepEqual([...widgets.columnFillSpans([kachel('a', 1, 10), kachel('b', 1, 4), kachel('c', 2, 3)], 2)], [['b', 10]]);
   // Ohne c ist es das Ende der Spalte: keine Hoehe ohne Inhalt.
@@ -3327,7 +3333,7 @@ test('U1 b: columnFillSpans fuellt nur ein echtes Loch, kein Spaltenende', () =>
 });
 
 test('U1 b: fillGridSpans - kein Loch im Demo-Haushalt (Erwachsene, Kind, alle Kacheln) bei 2, 3 und 4 Spalten', () => {
-  nodeAssert.equal(typeof widgets.fillGridSpans, 'function', 'fillGridSpans fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.fillGridSpans, 'function', 'fillGridSpans fehlt in utils/dashboard-widgets.ts');
   for (const [name, items] of [['Seed', DEMO_SEED], ['Kind', DEMO_KIND], ['alle', DEMO_ALLE]]) {
     for (const cols of [2, 3, 4]) {
       const filled = widgets.fillGridSpans(items, cols);
@@ -3714,7 +3720,7 @@ test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft 
 // --------------------------------------------------------
 
 test('U1 b: contentSpanRows - Zeilen aus den Daten, die Groesse ist die Obergrenze, leer ist eine Zeile', () => {
-  nodeAssert.equal(typeof widgets.contentSpanRows, 'function', 'contentSpanRows fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.contentSpanRows, 'function', 'contentSpanRows fehlt in utils/dashboard-widgets.ts');
   const g = widgets.TILE_GEOMETRY;
   const spurenFuer = (px) => Math.ceil(px / g.unit - 1e-6);
   // Aequivalenz gegen die Datenzeilen: fuer jede Zahl an Eintraegen, jede
@@ -3823,7 +3829,7 @@ test('U1 b: jede Listenkachel meldet die Spuren ihrer gezeichneten Zeilen (data-
  * weitere geladene Zeilen - und "+N weitere" zaehlt herunter. Die Spanne bleibt
  * die ohne Zusatzzeilen (keine Rueckkopplung in die Packung). */
 test('U14: fillRowCount - so viele Zusatzzeilen, wie ganz in die zugeteilten Spuren passen', () => {
-  nodeAssert.equal(typeof widgets.fillRowCount, 'function', 'fillRowCount fehlt in utils/dashboard-widgets.js');
+  nodeAssert.equal(typeof widgets.fillRowCount, 'function', 'fillRowCount fehlt in utils/dashboard-widgets.ts');
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 59), 0, 'nicht gestreckt: keine');
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 60), 1);
   nodeAssert.equal(widgets.fillRowCount([60, 74, 81], 80), 2, 'eine angeschnittene Zeile steht nicht');
@@ -4354,6 +4360,33 @@ test('Kennzahlreihe wiederholt nicht, was ein sichtbares Widget schon sagt', asy
     'faellt ein Kandidat weg, rueckt der naechste nach - die Reihe wird nicht kuerzer');
   assert(mit.some((id) => !ohne.includes(id)),
     'und der Nachrueckende ist einer, der vorher nicht dran war');
+});
+
+// #3703: der Zyklus-Slice fragt mit der eigenen user_id, sonst liefert die
+// Route auch Perioden, die ein anderes Mitglied mit visibility: family
+// geteilt hat - ist eine geteilte neuer als die eigene, zaehlt die Kachel von
+// ihr statt von der eigenen (wie #3501 in Health). Beide Faelle in EINEM
+// test(), nacheinander statt nebenlaeufig - zwei withStage({ globals:
+// { __apiStub } }) gleichzeitig ueberschreiben sich sonst gegenseitig.
+test('#3703: ensureCycleSlice fragt /health/cycle/periods mit der eigenen user_id, oder gar nicht ohne sie', async () => {
+  /** @type {string[]} */
+  let asked = [];
+  const __apiStub = { get: async (/** @type {string} */ path) => { asked.push(path); return { data: [] }; } };
+  await withStage({ ...OVERVIEW_STAGE, globals: { __apiStub } }, async () => {
+    const { ses } = await overviewSession({ steps: ['slices'], user: { id: 7, role: 'member', display_name: 'Lea' } });
+    await ses.ensureCycleSlice();
+    const periodsCall = asked.find((path) => path.startsWith('/health/cycle/periods'));
+    nodeAssert.equal(periodsCall, '/health/cycle/periods?user_id=7');
+    nodeAssert.deepEqual(ses.data.cycle, { periods: [], settings: [] });
+  });
+
+  asked = [];
+  await withStage({ ...OVERVIEW_STAGE, globals: { __apiStub } }, async () => {
+    const { ses } = await overviewSession({ steps: ['slices'], user: null });
+    await ses.ensureCycleSlice();
+    nodeAssert.deepEqual(asked, [], 'ohne bekannte eigene Id wird nichts gefragt');
+    nodeAssert.equal(ses.data.cycle, null);
+  });
 });
 
 // --------------------------------------------------------
@@ -5153,7 +5186,7 @@ test('rebuildWall gibt screensaverEnabled an renderWallSurface weiter (Verdrahtu
 // Hier laeuft deshalb die echte Seite gegen eine Attrappe des Containers, und
 // der Knopf, den `wireWallSurface` findet, ist der aus dem Markup, das die Seite
 // gerade geschrieben hat: ein Handler an einer anderen ID bleibt ungebunden.
-// `preview()` ist das echte aus components/photo-screensaver.js; gesteuert wird
+// `preview()` ist das echte aus components/photo-screensaver.ts; gesteuert wird
 // nur, was die Fotoroute antwortet.
 //
 // Der Fall haelt seine Globals ueber mehrere `await` und wartet deshalb zuerst
@@ -5298,7 +5331,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     asked.length = 0;
     await clicks[0]({ detail: 1 });
     nodeAssert.ok(asked.includes('/screensaver/photos'), 'der Klick ruft preview() - die Fotoroute wurde gefragt');
-    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.js)');
+    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.ts)');
 
     // preview() meldet true (ein Foto): kein zweiter Toast.
     photos = { data: { enabled: true, photos: [{ id: 'p1', takenAt: null }] } };
@@ -5913,6 +5946,11 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
     const [click] = shell.listeners.get('click') ?? [];
     const [keydown] = grid.listeners.get('keydown') ?? [];
     nodeAssert.ok(click && keydown && sortable, 'Reichweite: Leisten, Tastatur und Ziehen sind verdrahtet');
+    // Gezogen wird die Kachel, und nur an ihrem Griff (DW-P2-3); kein natives Drag-and-Drop daneben.
+    const tile = (await import('./fake-dom.js')).parseHtml(markupOf(__test.renderWidgetWrapper(cfg[3], (await import('lit-html')).html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 }))).children[0];
+    nodeAssert.ok(tile.matches(sortable.draggable), 'die Kachel ist ziehbar');
+    nodeAssert.deepEqual(tile.querySelectorAll('*').filter((/** @type {any} */ el) => el.matches(sortable.handle)).map((/** @type {any} */ el) => el.hasAttribute('data-widget-drag-handle')), [true], 'am Griff, nicht an der ganzen Kachel');
+    nodeAssert.deepEqual([...grid.listeners.keys(), ...shell.listeners.keys()].filter((/** @type {string} */ type) => /^(drag|drop$|touch)/.test(type)), [], 'kein zweiter Drag');
     const wrapper = (/** @type {string} */ id) => grid.children.find((/** @type {any} */ el) => el.dataset.widgetId === id);
     /** @param {Record<string, string>} attrs @param {{ menu?: boolean }} [where] */
     const button = (attrs, { menu = false } = {}) => {
@@ -6521,7 +6559,6 @@ test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus 
 const beforeRouteDay = pendingTests.slice();
 test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async () => {
   await Promise.allSettled(beforeRouteDay);
-  const { mock } = await import('node:test');
   const { get } = await import('../server/db.js');
   const { createCalendarApp } = await import('./calendar-app.js');
   const routeDb = get();
@@ -6551,14 +6588,14 @@ test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async
       { zone: 'America/Los_Angeles', at: '2026-04-01T03:00:00Z', day: '31. Maerz', month: '2026-03' },
     ]) {
       setZone(zone);
-      mock.timers.enable({ apis: ['Date'], now: new Date(at) });
+      mock.timers.setTime(new Date(at).getTime());
       try {
         const body = await (await fetch(`http://127.0.0.1:${server.address().port}/api/v1/dashboard/`)).json();
         const meals = (body.todayMeals ?? []).map((/** @type {{ title: string }} */ m) => m.title).filter((/** @type {string} */ t) => t.startsWith('Mahlzeit '));
         nodeAssert.deepEqual(meals, [`Mahlzeit ${day}`], `${zone}, ${at}: heute ist der ${day} des Haushalts`);
         nodeAssert.equal(body.budget?.month, month, `${zone}, ${at}: der Budget-Monat ist der des Haushalts`);
       } finally {
-        mock.timers.reset();
+        mock.timers.setTime(SUITE_NOW);
       }
     }
   } finally {
@@ -6712,6 +6749,16 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
     if (savedWindow) Object.defineProperty(globalThis, 'window', savedWindow);
     else Reflect.deleteProperty(globalThis, 'window');
   }
+});
+
+test('#2063: the budget tile names the days it sums when the month is not the calendar month', async () => {
+  const { __test } = /** @type {any} */ (await import('../public/pages/dashboard/index.ts'));
+  const data = { entryCount: 1, income: 10, expenses: 5, balance: 5 };
+  const range = markupOf(__test.renderBudgetWidget({ ...data, period: { from: '2026-10-27', to: '2026-11-26' } }, 'EUR', '1x1'));
+  nodeAssert.match(range, /dayRangeLabel.{1,30}2026-10-27.{1,20}2026-11-26/);
+  const plain = markupOf(__test.renderBudgetWidget(data, 'EUR', '1x1'));
+  nodeAssert.equal(plain.includes('2026-10-27'), false);
+  nodeAssert.equal(plain.includes('monthlyBalance</span>'), true, 'the headline stands alone');
 });
 
 await Promise.all(pendingTests);

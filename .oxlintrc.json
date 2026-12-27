@@ -14,7 +14,6 @@
   ],
   "ignorePatterns": [
     "public/vendor/**",
-    "public/lucide.min.js",
     "dist/**",
     "**/node_modules/**",
     ".claude/**",
@@ -425,17 +424,6 @@
             "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
           }
         ],
-        "yv/modal-token": [
-          "error",
-          {
-            "selector": "CallExpression[callee.type='Identifier'][callee.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
-          },
-          {
-            "selector": "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
-          }
-        ],
         "yv/shell-global": [
           "error",
           {
@@ -464,6 +452,32 @@
         ],
         "yv/draw-icons": [
           "error"
+        ],
+        "yv/browser-clock": [
+          "error"
+        ],
+        "yv/zone-formatter": [
+          "error"
+        ],
+        "yv/enter-ime": [
+          "error"
+        ],
+        "yv/stagger-host": [
+          "error"
+        ],
+        "yv/money-number": [
+          "error"
+        ],
+        "yv/decimal-swap": [
+          "error",
+          {
+            "selector": "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.value=/^[.,]$/][arguments.1.value=/^[.,]$/]",
+            "message": "DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.regex.pattern=/^(\\\\?[.,]|\\[\\\\?[.,]\\])$/][arguments.1.value=/^[.,]$/]",
+            "message": "DECIMAL-SWAP: read a typed number with toDecimalString()/parseAmountInput() (public/utils/money.ts); the separator belongs to the region."
+          }
         ]
       }
     },
@@ -486,6 +500,17 @@
           {
             "selector": "FunctionDeclaration[id.name='createCalDAVClient']:not(:has(CallExpression[callee.name='withCalendarObjectUrlFilter']))",
             "message": "CALDAV-WRAP: createCalDAVClient() hands its client through withCalendarObjectUrlFilter(); without it tsdav keeps only `.ics` object URLs."
+          }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
           }
         ]
       }
@@ -747,6 +772,22 @@
     },
     {
       "files": [
+        "public/pages/budget/**",
+        "public/pages/subscriptions/**",
+        "public/pages/split-expenses/**"
+      ],
+      "rules": {
+        "yv/money-format": [
+          "error",
+          {
+            "selector": "Property[key.name='style'][value.value='currency']",
+            "message": "MONEY-FORMAT: an amount in the budget goes through formatMoney()/formatSignedAmount() (public/utils/money.ts), one sign convention."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/utils/timezone.js"
       ],
       "rules": {
@@ -785,18 +826,34 @@
     },
     {
       "files": [
-        "public/components/modal.js"
+        "public/router.ts"
       ],
       "rules": {
-        "yv/modal-token": "off"
+        "yv/shell-global": "off"
       }
     },
     {
       "files": [
-        "public/router.js"
+        "public/night-hours.js"
       ],
       "rules": {
-        "yv/shell-global": "off"
+        "yv/zone-formatter": "off"
+      }
+    },
+    {
+      "files": [
+        "public/utils/master-detail.ts"
+      ],
+      "rules": {
+        "yv/enter-ime": "off"
+      }
+    },
+    {
+      "files": [
+        "public/utils/money.ts"
+      ],
+      "rules": {
+        "yv/decimal-swap": "off"
       }
     },
     {
@@ -823,9 +880,7 @@
     },
     {
       "files": [
-        "server/services/caldav-sync.js",
-        "server/services/caldav-sync/**",
-        "server/services/apple-calendar.js"
+        "server/services/caldav-sync.js"
       ],
       "rules": {
         "yv/cal-name-trim": [
@@ -846,9 +901,66 @@
     },
     {
       "files": [
+        "server/services/caldav-sync/**",
+        "server/services/apple-calendar.js"
+      ],
+      "rules": {
+        "yv/cal-name-trim": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])",
+            "message": "CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks."
+          }
+        ],
+        "yv/cal-color-own": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||'][left.property.name='color']:matches([right.name=/([Cc]olor|COLOR)$/], [right.property.name=/([Cc]olor|COLOR)$/]):not([right.name='fallbackColor'])",
+            "message": "CAL-COLOR-OWN: the inherited calendar colour does not go into calendar_events.color (#891); leave it null and let cal_color carry it."
+          }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/services/caldav-reminders-sync.js",
-        "server/services/caldav-outbound.js",
         "server/services/cardav-sync.js"
+      ],
+      "rules": {
+        "yv/cal-name-trim": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])",
+            "message": "CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks."
+          }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/caldav-outbound.js"
       ],
       "rules": {
         "yv/cal-name-trim": [
@@ -1052,6 +1164,25 @@
     },
     {
       "files": [
+        "server/services/dms/**",
+        "server/services/caldav-todo-outbound/**"
+      ],
+      "rules": {
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/services/*-slices.ts"
       ],
       "rules": {
@@ -1134,6 +1265,15 @@
       ],
       "rules": {
         "yv/sync-only": "off"
+      }
+    },
+    {
+      "files": [
+        "public/shared/timezone.ts"
+      ],
+      "rules": {
+        "yv/browser-clock": "off",
+        "yv/zone-formatter": "off"
       }
     },
     {

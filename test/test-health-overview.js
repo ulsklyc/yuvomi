@@ -406,7 +406,9 @@ test('overview: failing cycle settings stay harmless, any other failure aborts t
 
 // #3552: Abmelden und ein anderes Konto anmelden laedt die Seite nicht neu -
 // eine Antwort, die erst danach eintrifft, darf nicht mehr in die Uebersicht
-// des jetzt angemeldeten Kontos geschrieben werden.
+// des jetzt angemeldeten Kontos geschrieben werden. Die geteilte Stelle aus
+// #3593 laedt die Seite inzwischen neu; dieser Test bleibt als Absicherung
+// des einzelnen Loaders, falls das je nicht mehr zutrifft.
 test('#3552: eine Antwort, die nach dem Kontowechsel eintrifft, bleibt draussen', async () => {
   healthState.healthUser = { id: 4, display_name: 'Ada' };
   const h = await loadOverviewHarness({ cycleEnabled: false, personId: 4, meId: 4 });
@@ -420,7 +422,8 @@ test('#3552: eine Antwort, die nach dem Kontowechsel eintrifft, bleibt draussen'
   assert.equal(h.overview.error, false, 'kein Fehlerzustand - die Antwort wird nur verworfen');
 });
 
-// R23 (D4): die Person kommt aus der Sitzung (utils/health-person.js). Steht
+// R23 (D4): die Person kommt aus der Sitzung (utils/health-person.ts). Steht
+
 // dort eine fremde und ist die Liste noch nicht da, erst die Liste - sonst
 // laufen beide nebeneinander wie bisher.
 test('overview: members and data load side by side once the person is known', async () => {

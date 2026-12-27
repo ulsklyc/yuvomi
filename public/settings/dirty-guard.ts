@@ -10,7 +10,7 @@
  * Until then the question was only asked by the links in the shell; Back, the
  * command palette, the tab bar and the more-sheet went past the guard in
  * `navigate()` - and silently threw away the open state. Now the guard registers
- * with the router's leave guard (utils/leave-guard.js) WHILE something is open,
+ * with the router's leave guard (utils/leave-guard.ts) WHILE something is open,
  * and only for as long: without open state the navigation stays without await
  * (see hasLeaveGuard in the router). The prompt is the same as that of the dialog
  * and of the customize mode (danger, "Discard").
@@ -121,7 +121,13 @@ export function watchLeafForms(container: HTMLElement) {
   const mark = (event: Event) => {
     // Only real inputs: values set programmatically (data from the API, re-renders
     // of a sheet) must not count as user work.
-    if (!event.isTrusted) return;
+    //
+    // <yuvomi-datepicker> (#3454) is the one exception: a choice in its sheet, and typing,
+    // dispatch `input`/`change` on the element itself (`_emit()` in components/datepicker/index.ts),
+    // untrusted like any synthetic event. Its `value` setter dispatches nothing, and a blur only
+    // what really changed (#3453), so each of its events is the user's work.
+    const fromDatepicker = (event.target as Element | null)?.tagName === 'YUVOMI-DATEPICKER';
+    if (!event.isTrusted && !fromDatepicker) return;
     const form = savableForm(event.target as Element | null);
     if (form) {
       dirtyForms.add(form);

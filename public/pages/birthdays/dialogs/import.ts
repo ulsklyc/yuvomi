@@ -12,14 +12,17 @@ import { emptyHintHTML } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { birthDateShort } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
-import { readOnly, dialogBody } from '../common.ts';
+import { mayChangeBirthday, readOnly, dialogBody } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { ImportCandidate, ImportCandidates } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 export function importCandidateRowHtml(c: ImportCandidate) {
-  if (c.already_imported) {
+  // Ein fremder Geburtstag, den ich nicht verknuepfen darf, steht wie ein
+  // uebernommener da: die Person ist schon in der Liste.
+  const suggested = c.suggested_birthday_id ? state.birthdays.find((b) => b.id === c.suggested_birthday_id) : null;
+  if (c.already_imported || (suggested && !mayChangeBirthday(suggested))) {
     return html`
       <div class="bd-import-row bd-import-row--done">
         <span class="bd-import-row__check" aria-hidden="true"><i data-lucide="check"></i></span>

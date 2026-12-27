@@ -5,7 +5,7 @@
  *        24px breit ist.
  * Ausfuehren: npm run test:kitchen-tabs-fit-browser (haengt an test:document-guards)
  *
- * WARUM IM BROWSER. Die Unit-Probe in test-kitchen-tabs.js rechnet mit
+ * WARUM IM BROWSER. Die Unit-Probe in test-kitchen-cascade.js rechnet mit
  * Deklarationen, und genau daran ist der erste Versuch vorbeigelaufen: das
  * Modul deckelte den Knopf mit `max-width: 24px`, waehrend `.btn--icon` in
  * layout.css `min-width: var(--target-base)` setzt. In CSS gewinnt `min-width`
@@ -30,7 +30,7 @@
  * installierte Ersatzschrift. Die ist breiter, und die Leiste laeuft in dieser
  * Sonde deshalb auch mit den 24px ueber. Eine absolute Breitenzusage waere hier
  * also eine Zusage ueber die Schriften des Runners, nicht ueber die App. Die
- * kalibrierten Wortbreiten stehen in test-kitchen-tabs.js (`WORD`), gemessen in
+ * kalibrierten Wortbreiten stehen in test-kitchen-cascade.js (`WORD`), gemessen in
  * der echten Schrift; diese Sonde haelt das, was von der Maschine unabhaengig
  * ist: die GERENDERTE Breite des Knopfes, die Trefferflaeche, und dass die
  * Variante der Leiste genau die Differenz der beiden Zielgroessen spart.
@@ -39,13 +39,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
+import { styleTags } from './read-source.js';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'sub-tabs', 'kitchen-tabs'];
 
 /* Die vier Kuechen-Tabs mit den Zaehlern, die Einkauf und Vorrat tragen - der
@@ -85,7 +85,7 @@ const bar = (id, tightClass) => `<div id="${id}" class="kitchen-tabs-host">
 
 const PAGE = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${SHEETS.map((name) => `<link rel="stylesheet" href="${pathToFileURL(join(ROOT, 'public/styles', `${name}.css`)).href}">`).join('\n')}
+${styleTags(SHEETS)}
 <style>
   /* Das Seitenpolster der Shell, in dem die Leiste steht (--space-4 je Seite). */
   .kitchen-tabs-host { padding-inline: var(--space-4); }

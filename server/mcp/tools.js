@@ -105,7 +105,8 @@ function fieldsNote(fields) {
 
 function listTasks(db, actorId, args) {
   let sql = `
-    SELECT t.id, t.title, t.status, t.priority, t.category, t.due_date, t.due_time
+    SELECT t.id, t.title, t.status, t.priority, t.category, t.due_date, t.due_time,
+      t.is_routine
     FROM tasks t
     WHERE ${taskScopeWhere('t', { includeFuture: !!args.include_future, bind: '@today' })}
       -- Sichtbarkeit (#474): kein Zugriff auf private/eingeschränkte Aufgaben
@@ -166,7 +167,10 @@ function listTasks(db, actorId, args) {
   // enthalten ("Haus, Hof"), eine verbundene Zeichenkette wäre nicht mehr
   // eindeutig trennbar.
   const tagMap = loadTagsFor(db, rows.map((r) => r.id));
-  for (const row of rows) row.tags = tagMap.get(row.id) ?? [];
+  for (const row of rows) {
+    row.tags = tagMap.get(row.id) ?? [];
+    row.is_routine = row.is_routine === 1;
+  }
   return rows;
 }
 
@@ -570,6 +574,33 @@ function jsonBody(payload) {
   return JSON.stringify(parsed);
 }
 
+// #2744: dieselbe Typkoerzierung wie bei `payload` (#599), hier für `path_params`
+// und `query`. Ein Client, der jedes objektwertige Tool-Argument gleich behandelt,
+// schickt sie als JSON-Text - `renderPath()` suchte dann `"itemId"` auf einem
+// String statt einem Objekt und meldete "Missing path parameter", ohne dass
+// `path_params` wirklich fehlte.
+/**
+ * @param {unknown} value
+ * @param {string} label
+ * @returns {any}
+ */
+function jsonObjectArg(value, label) {
+  if (value === undefined || value === null) return {};
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return {};
+    try {
+      value = JSON.parse(trimmed);
+    } catch {
+      throw new ToolError(`${label} must be a JSON object (or a string containing one).`);
+    }
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new ToolError(`${label} must be a JSON object (or a string containing one).`);
+  }
+  return value;
+}
+
 function internalBaseUrl() {
   return (
     process.env.MCP_INTERNAL_BASE_URL
@@ -773,7 +804,7 @@ const IDEMPOTENCY_KEY_SCHEMA = {
 const CORE_TOOLS = [
   {
     name: 'list_tasks',
-    description: 'List the family\'s current top-level tasks (open by default). Optionally filter by status and tags. Each task carries its tags; tags are free-form labels mirrored from CalDAV task lists and are distinct from the single category a task has.',
+    description: 'List the family\'s current top-level tasks (open by default). Optionally filter by status and tags. Each task carries its tags; tags are free-form labels mirrored from CalDAV task lists and are distinct from the single category a task has. A task with is_routine true is a routine: with a due date in the past it waits to be done and is not overdue.',
     scope: { module: 'tasks', access: 'read' },
     inputSchema: {
       type: 'object',
@@ -942,7 +973,7 @@ const OPENAPI_TOOLS = [
     },
     handler: (ctx, args) => {
       const operation = resolveOpenApiOperation(args);
-      const path = renderPath(operation.path, args.path_params || {});
+      const path = renderPath(operation.path, jsonObjectArg(args.path_params, 'path_params'));
       const contentTypes = operation.request_content_types || [];
       const contentType = contentTypes.includes('application/octet-stream')
         ? 'application/octet-stream'
@@ -968,7 +999,7 @@ const OPENAPI_TOOLS = [
         if (operation.request_body_required && contentType === 'application/json') payload = {};
       }
       return internalApiRequest(ctx, operation.method, path, {
-        query: args.query,
+        query: jsonObjectArg(args.query, 'query'),
         payload,
         contentData: args.content_data,
         contentType,

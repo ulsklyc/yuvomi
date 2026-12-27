@@ -5,7 +5,7 @@
  * Ausführen: node test-calendar.js
  */
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
@@ -665,6 +665,7 @@ test('Icon-Regel: kein Baustein ruft das Icon an eventGlyphsHtml() vorbei', () =
 // nextOccurrence: INTERVAL-Korrektheit mit BYDAY
 // --------------------------------------------------------
 import { nextOccurrence, nextOccurrenceAfter, seriesStartFor, matchesRRuleByday } from '../server/services/recurrence.js';
+import { readFileSync } from './read-source.js';
 
 test('nextOccurrence: WEEKLY BYDAY=MO,TU,WE,TH,FR INTERVAL=2 — kein täglicher Übergang', () => {
   const rule = 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;INTERVAL=2';
@@ -2327,7 +2328,8 @@ test('Titelfassung am Telefon: die Wochen teilen sich 320px, keine Zeile unter 4
 // 12px-Einzug bei x=24 - eine dritte Fluchtlinie, weder Karte noch Text.
 test('Agenda und Tagesliste: Aufgaben und Feiertage ruecken nicht ein', () => {
   const rules = [...eachRule(calendarCss)].filter((r) => r.at.length === 0);
-  for (const sel of ['.agenda-tasks', '.agenda-holidays']) {
+  // Aufgaben sind seit #1466 Zeilen im selben Traeger wie die Termine.
+  for (const sel of ['.agenda-holidays']) {
     const rule = rules.find((r) => r.selector.trim() === sel);
     assert(rule, `${sel} fehlt`);
     const pad = /(?:^|[;\s{])padding:\s*([^;]+);/.exec(/** @type {NonNullable<typeof rule>} */ (rule).body)?.[1]?.trim().split(/\s+/);
@@ -3690,7 +3692,7 @@ function fakeAgendaContainer() {
   // Seit R10 (L5) steht die Agenda in Liste + Detail: `.calendar-agenda-split`
   // gibt es im Textstub nicht, der Baustein haengt sich dann nicht ein.
   // Seit R23 S11 setzt die Agenda ihre Tage IN die Liste (`#agenda-view`,
-  // utils/row-fill.js): der Stub haengt sie an denselben Text.
+  // utils/row-fill.ts): der Stub haengt sie an denselben Text.
   const list = { ...fakeDomElement(), insertAdjacentHTML: (pos, chunk) => container.insertAdjacentHTML(pos, chunk), isConnected: false };
   return {
     ...container,
@@ -4143,16 +4145,16 @@ test('#1064: das Blatt kennt jede Quelle aus den Terminen und jede ausgeblendete
 
 test('#1064: beide Filter kommen gegen den Speicher geprueft zurueck', () => {
   const { restorePeopleFilter, restoreHiddenSources, UNASSIGNED } = calendarHelpers;
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1, UNASSIGNED, 99]) }, () => {
-    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
+  mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1, UNASSIGNED, 99]) }, () => {
+    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)), 1);
     assert(set.has(1) && set.has(UNASSIGNED) && !set.has(99) && set.size === 2,
       'der Eintrag ueberlebt das Laden, eine unbekannte ID nicht');
   });
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1, 2, UNASSIGNED]) }, () => {
-    assert(restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER))).size === 0, 'alle Personen und der Eintrag heisst alle - also kein Filter');
+  mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1, 2, UNASSIGNED]) }, () => {
+    assert(restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)), 1).size === 0, 'alle Personen und der Eintrag heisst alle - also kein Filter');
   });
-  mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1]) }, () => {
-    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
+  mitSpeicher({ 'yuvomi:calendar:people:1': JSON.stringify([1]) }, () => {
+    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)), 1);
     assert(set.size === 1 && !set.has(UNASSIGNED), 'ein alter Filter bekommt den Eintrag nicht untergeschoben');
   });
   mitSpeicher({
@@ -4417,7 +4419,7 @@ test('Stundenleiste: volle Stunden, im 12-Stunden-Format ohne „:00"', () => {
   assert(calendarHelpers.compactHourLabel('08.00') === '08.00', 'die Locale-Schreibweise (id) bleibt unveraendert');
   // Und die Stundenleiste benutzt sie - in Woche UND Tag.
   const src = calendarSource();
-  // Die Achse baut das geteilte Zeitraster (utils/time-grid.js) aus genau dieser Beschriftung.
+  // Die Achse baut das geteilte Zeitraster (utils/time-grid.ts) aus genau dieser Beschriftung.
   const uses = src.match(/timeGridHoursHtml\(hourGutterLabel\)/g) ?? [];
   assert(uses.length === 2, `Woche und Tag muessen hourGutterLabel verwenden, gefunden: ${uses.length}`);
 });
@@ -4746,6 +4748,119 @@ test('Aufgabe im Kalender: die Uhrzeit am Chip folgt dem Zeitformat (#2018)', ()
   }
 });
 
+// #1466: In der Agenda und der Tagesliste standen Aufgaben als Chips hinter
+// allen Terminen. Sie sind Zeilen derselben Liste, nach Uhrzeit einsortiert.
+/** Die Zeilen, die die Tagesliste des Telefon-Monats fuer den 15.06. schreibt. */
+function dayListHtml(/** @type {Record<string, unknown>} */ extra) {
+  let html = '';
+  const node = () => ({ classList: { toggle() {} }, setAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {} });
+  const open = node();
+  const rows = { ...node(), scrollTop: 0, insertAdjacentHTML: (/** @type {string} */ _position, /** @type {string} */ chunk) => { html += chunk; } };
+  const list = { querySelector: (/** @type {string} */ sel) => (sel === '#month-open-day' ? open : sel === '#month-list-rows' ? rows : null) };
+  withOvernightState(extra, () => {
+    const restore = installMiniDom();
+    try {
+      calendarHelpers.renderMonthList(/** @type {HTMLElement} */ (/** @type {unknown} */ (list)), { fresh: true });
+    } finally { restore(); }
+  });
+  return html;
+}
+
+/** Die Zeilen in Dokumentreihenfolge: `e<id>` fuer Termine, `t<id>` fuer Aufgaben. */
+function rowOrder(/** @type {string} */ html) {
+  return [...html.matchAll(/class="list-row agenda-(event|task)" data-(?:task-)?id="(\d+)"/g)].map((m) => `${m[1][0]}${m[2]}`);
+}
+
+/**
+ * @param {number} id
+ * @param {string|null} due_time
+ */
+function dueTask(id, due_time, extra = {}) {
+  return { id, title: `Aufgabe ${id}`, priority: 'none', status: 'open', due_date: '2026-06-15', due_time, ...extra };
+}
+
+/**
+ * @param {number} id
+ * @param {string} start_datetime
+ * @param {string} end_datetime
+ */
+function timedEvent(id, start_datetime, end_datetime) {
+  return { id, title: `Termin ${id}`, all_day: 0, assigned_users: [], start_datetime, end_datetime };
+}
+
+test('#1466: eine Aufgabe mit Uhrzeit steht zwischen den Terminen, eine ohne dahinter', () => {
+  const html = dayListHtml({
+    events: [
+      { id: 1, title: 'Ferien', all_day: 1, assigned_users: [], start_datetime: '2026-06-15', end_datetime: '2026-06-15' },
+      timedEvent(2, '2026-06-15T09:00', '2026-06-15T10:00'),
+      timedEvent(3, '2026-06-15T14:00', '2026-06-15T15:00'),
+    ],
+    tasks: [dueTask(8, null), dueTask(7, '18:00:00'), dueTask(9, '11:30:00')],
+  });
+  assert(rowOrder(html).join(' ') === 'e1 e2 t9 e3 t7 t8', `Reihenfolge: ${rowOrder(html).join(' ')}`);
+  assert((html.match(/class="row-carrier"/g) ?? []).length === 1, 'Termine und Aufgaben stehen in EINEM Traeger');
+  assert(!/cal-task-chip|agenda-tasks/.test(html), 'kein Chip-Block mehr');
+});
+
+test('#1466: ein am Vortag begonnener Termin steht oben, bei gleicher Uhrzeit der Termin vor der Aufgabe', () => {
+  const html = dayListHtml({
+    events: [
+      timedEvent(1, '2026-06-14T22:00', '2026-06-15T01:30'),
+      timedEvent(2, '2026-06-15T09:00', '2026-06-15T10:00'),
+    ],
+    tasks: [dueTask(8, '09:00'), dueTask(7, '00:30'), dueTask(6, '09:00')],
+  });
+  assert(rowOrder(html).join(' ') === 'e1 t7 e2 t8 t6', `Reihenfolge: ${rowOrder(html).join(' ')}`);
+});
+
+test('#1466: sortiert wird nach der Uhrzeit in der Zone des Haushalts', () => {
+  withDisplayTimeZone('Europe/Berlin', () => {
+    // 09:00 UTC ist im Berliner Sommer 11:00 - die Aufgabe um 10:00 steht davor.
+    const html = dayListHtml({
+      events: [timedEvent(1, '2026-06-15T09:00:00Z', '2026-06-15T10:00:00Z')],
+      tasks: [dueTask(9, '10:00')],
+    });
+    assert(rowOrder(html).join(' ') === 't9 e1', `Reihenfolge: ${rowOrder(html).join(' ')}`);
+  });
+});
+
+test('#1466: ein Tag nur mit Aufgaben zeigt Zeilen; der Ring ist ein Zeichen, kein Haekchen', () => {
+  Object.assign(globalThis, { __timeSuffix: 'Uhr' });
+  try {
+    const html = dayListHtml({ tasks: [dueTask(9, '14:30:00', { priority: 'urgent' }), dueTask(8, null)] });
+    assert(rowOrder(html).join(' ') === 't9 t8', `Reihenfolge: ${rowOrder(html).join(' ')}`);
+    const [timed, untimed] = html.split('class="list-row agenda-task"').slice(1);
+    assert(/^ data-task-id="9" data-date="2026-06-15" role="button" tabindex="0"/.test(timed), `die Zeile ist ein Knopf: ${timed.slice(0, 120)}`);
+    assert(/aria-label="calendar\.taskChipAriaLabel\{[^"]*\}, tasks\.priorityLabel: tasks\.priorityUrgent, 14:30"/.test(timed),
+      `der Name nennt Aufgabe, Prioritaet und Uhrzeit: ${timed.slice(0, 300)}`);
+    assert(/<span class="check-ring check-ring--static agenda-task__glyph" aria-hidden="true"><\/span>/.test(timed), 'der Ring steht als stummes Zeichen da');
+    assert(!/checkbox|aria-checked|<button|<input/.test(timed), 'nichts an der Zeile gibt sich als Haekchen aus');
+    assert(/priority-dot--urgent" aria-hidden="true"/.test(timed), 'die Rangmarke bleibt sichtbar');
+    assert(/14:30 Uhr/.test(timed), 'die Uhrzeit steht in der Schreibweise der Terminzeilen');
+    assert(!/agenda-event__meta/.test(untimed), 'ohne Uhrzeit keine leere Metazeile');
+    assert(!/priority-dot/.test(untimed), '„ohne Prioritaet" traegt keine Marke');
+  } finally {
+    Reflect.deleteProperty(globalThis, '__timeSuffix');
+  }
+});
+
+test('#1466: erledigte Aufgaben bleiben draussen, der Personenfilter wirkt auf die Zeilen', () => {
+  const tasks = calendarHelpers.filterTasksForCalendar(/** @type {CalendarTask[]} */ (/** @type {unknown} */ ([
+    dueTask(1, null, { assigned_users: [{ id: 5 }] }),
+    dueTask(2, null, { assigned_users: [{ id: 6 }] }),
+    dueTask(3, null, { assigned_users: [{ id: 5 }], status: 'done' }),
+  ])));
+  const html = dayListHtml({ tasks, people: new Set([5]) });
+  assert(rowOrder(html).join(' ') === 't1', `Zeilen: ${rowOrder(html).join(' ')}`);
+});
+
+test('#1466: die Aufgabenzeile behaelt die Zielhoehe der Listenzeile', () => {
+  const own = [...eachRule(calendarCss)].filter((r) => /\.agenda-task(?![\w-])/.test(r.selector));
+  assert(own.length > 0, 'die Regel der Zeile fehlt');
+  assert(!own.some((r) => /(?:^|[;\s])(?:min-height|height|max-height|padding)\s*:/.test(r.body)),
+    'Hoehe und Polsterung kommen von .list-row (min-height: --target-lg, mehr als --target-base)');
+});
+
 test('Kopf: die Tablist heisst „Ansicht", die Knoepfe nennen ihre Kuerzel', () => {
   const html = calendarHelpers.toolbarHtml();
   assert(/role="tablist" aria-label="calendar\.viewSwitcher"/.test(html), 'die Tablist muss „Ansicht" heissen, nicht wie die H1');
@@ -4860,22 +4975,9 @@ test('Telefon-Monat: die Auswahl wird angesagt - aus einer Live-Region, die den 
   assert(!/announceMonthDay/.test(view), 'renderView() darf nicht ansagen - sonst redet jeder Filterwechsel');
 });
 
-test('Aufgaben-Chip: Trefferflaeche in der Liste auf --target-base, im Ganztags-Stapel mindestens 24px', () => {
+test('Aufgaben-Chip im Ganztags-Stapel mindestens 24px, Terminbloecke mit Fokusring', () => {
   const css = readFileSync(new URL('../public/styles/calendar.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
-  const before = rules.find((r) => r.selector.trim() === '.agenda-tasks .cal-task-chip::before');
-  assert(before && /inset-block:\s*calc\(-1 \* var\(--task-hit-grow\)\)/.test(before.body), 'die Liste dehnt die Aufgabe nicht per ::before');
-  const list = rules.find((r) => r.selector.trim() === '.agenda-tasks');
-  assert(list && /--task-hit-grow:\s*calc\(\(var\(--target-base\) - var\(--space-6\)\) \/ 2\)/.test(list.body),
-    'die Dehnung muss aus --target-base kommen');
-  // Seit 2026-09-24 duerfen sich die Dehnungen zweier Aufgaben ueberlappen
-  // (8px Zeilenabstand statt 20-24px) - aber nur UNTER den Chips: die sichtbare
-  // Bar trifft immer sich selbst.
-  assert(/row-gap:\s*var\(--space-2\)/.test(/** @type {NonNullable<typeof list>} */ (list).body), 'der Zeilenabstand der Aufgaben ist wieder die doppelte Dehnung (48px-Takt)');
-  assert(/isolation:\s*isolate/.test(/** @type {NonNullable<typeof list>} */ (list).body) && /z-index:\s*-1/.test(/** @type {NonNullable<typeof before>} */ (before).body),
-    'ueberlappende Dehnungen muessen unter den Chips liegen, sonst trifft ein Tipp auf die untere Bar die obere Aufgabe');
-  const chip = rules.find((r) => r.selector.trim() === '.agenda-tasks .cal-task-chip');
-  assert(chip && /overflow:\s*visible/.test(chip.body), 'der Chip schneidet sein eigenes ::before ab (overflow)');
   const stack = rules.find((r) => r.selector.trim() === '.allday-cell .cal-task-chip');
   assert(stack && /min-height:\s*var\(--space-6\)/.test(stack.body), 'im Ganztags-Stapel bleibt die Aufgabe unter 24px');
   const focus = rules.find((r) => /\.week-event:focus-visible/.test(r.selector) && /\.day-event:focus-visible/.test(r.selector));
@@ -5178,9 +5280,9 @@ test('Termin-Dialog: die Sichtbarkeitswarnung klappt ihren Abschnitt auf', () =>
  * ein Seiten-Blatt - im Dialog standen sieben Hinweise in 16px Primaertinte,
  * und `.form-help` (Anhang) hatte nirgends eine Regel. Geprueft wird das
  * gerenderte Markup gegen die Blaetter, die auf /calendar wirklich geladen
- * sind: index.html, calendar.css und reminders.css (router.js laedt es fuer
+ * sind: index.html, calendar.css und reminders.css (shell/router/offline.ts laedt es fuer
  * jede angemeldete Sitzung) und document-attach.css, das der Dialog selbst
- * nachlaedt (utils/component-style.js).
+ * nachlaedt (utils/component-style.ts).
  */
 test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /calendar laedt', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -5223,7 +5325,7 @@ test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /c
 // „Städtereise" 13.-15.10. stand im Monat als drei gleiche Chips und in der
 // Woche als drei Chips a 128px; der Screenreader hoerte dreimal „Ganztaegig".
 // Jetzt: EIN Band je Wochenzeile, gepackt in Spuren (packLanes aus
-// utils/week-strip.js, dieselbe Packung wie die Uebersichtskachel), mit
+// utils/week-strip.ts, dieselbe Packung wie die Uebersichtskachel), mit
 // offenem Ende, wo der Termin ueber die Zeile hinauslaeuft.
 // --------------------------------------------------------
 const { packLanes } = await import('../public/utils/week-strip.ts');
@@ -6053,7 +6155,7 @@ test('Filter am Desktop: verankertes Popover ohne Abdunkeln statt Blatt (A2 P2-7
   assert(pop.getAttribute('role') === 'dialog' && pop.getAttribute('aria-labelledby'), 'ein benannter Dialog');
   assert(/data-filter-sheet-reset/.test(pop.html), 'das Zuruecksetzen reist mit');
   assert(/calendar\.filters|>Filter</.test(pop.html), 'der Titel steht im Popover');
-  // Das GETEILTE Popover (utils/filter-sheet.js, layout.css `.filter-popover`):
+  // Das GETEILTE Popover (utils/filter-sheet.ts, layout.css `.filter-popover`):
   // seine Form haelt test:mobile-chrome, hier nur, dass der Kalender es nutzt.
   assert(pop.className === 'filter-popover', 'das geteilte Popover, keine Kalender-Kopie');
   assert(![...eachRule(calendarCss)].some((r) => r.selector.includes('.cal-filters-popover')), 'keine zweite Popover-Form in calendar.css');
@@ -6123,7 +6225,7 @@ test('D1: der Ansichtswahl-Knopf nennt die aktive Ansicht in Worten, sein Zeiche
 
 test('Zeitraum-Kopf (R17 Z1): der Filterknopf traegt den geteilten Zaehler und nennt ihn', () => {
   const two = buttonTag(calendarHelpers.toolbarHtml({ filterCount: 2 }), 'cal-filters');
-  assert(/\bpage-filter-btn\b/.test(two.tag), 'derselbe Baustein wie jeder Filterknopf (utils/filter-sheet.js)');
+  assert(/\bpage-filter-btn\b/.test(two.tag), 'derselbe Baustein wie jeder Filterknopf (utils/filter-sheet.ts)');
   assert(/\bpage-filter-btn--active\b/.test(two.tag), 'aktiv, sobald ein Filter etwas wegnimmt');
   const badge = two.whole.match(/<span class="page-filter-btn__count"([^>]*)>([^<]*)<\/span>/);
   assert(badge, 'die Zahl steht als Badge am Knopf');
@@ -6571,10 +6673,10 @@ test('am Display wird ein gespeichertes „Mir zugewiesen" uebergangen (#1808)',
   // im Blatt, der ihn wieder ausgestellt haette.
   const KEY = 'yuvomi:calendar:assignedToMe';
   const basis = { events: FILTER_TERMINE, users: NUTZER, people: new Set(), hiddenSources: new Map(), layerBirthdays: true };
-  const tagMit = (user) => mitSpeicher({ [KEY]: '1' }, (daten) => {
+  const tagMit = (user) => mitSpeicher({ [`${KEY}:${user.id}`]: '1' }, (daten) => {
     const assignedToMe = calendarHelpers.restoreAssignedToMe(user);
     const ids = mitFilterzustand({ ...basis, user, currentUserId: user.id, assignedToMe }, tagesIds);
-    return { ids, gespeichert: daten.get(KEY) };
+    return { ids, gespeichert: daten.get(`${KEY}:${user.id}`) };
   });
 
   const mensch = tagMit({ id: 1 });
@@ -6847,7 +6949,7 @@ test('R19 Agenda: ueber dem angedockten Tageskopf laeuft keine Karte durch', () 
   assert(/bottom:\s*100%/.test(/** @type {NonNullable<typeof band>} */ (band).body) && /block-size:\s*var\(--space-2\)/.test(/** @type {NonNullable<typeof band>} */ (band).body) && /background-color:\s*inherit/.test(/** @type {NonNullable<typeof band>} */ (band).body),
     'das Band ist genau das Polster des Ports hoch, in der Farbe des Kopfs');
   const port = rules.find((r) => r.selector.trim() === '.agenda-view' && !r.at.length);
-  assert(/padding:\s*var\(--space-2\)/.test(port?.body ?? ''), 'Vorbedingung: der Port polstert oben --space-2 - aendert sich das, zieht das Band mit');
+  assert(/padding(?:-block-start)?:\s*var\(--space-2\)/.test(port?.body ?? ''), 'Vorbedingung: der Port polstert oben --space-2 - aendert sich das, zieht das Band mit');
 });
 
 test('R19 Woche: die erste sichtbare Stunde steht ganz da, auch am Scrollende', () => {
@@ -7391,7 +7493,7 @@ test('R21 S7: die kompakte Kopfzeile faltet Suche und Verwalten, die offene Such
  * blieb ein Feld. Gemessen 1280 mit nachgestelltem Browser ohne `:has()`
  * (Regeln mit `:has()` entfernt, `@supports not selector(:has(*))` aktiv):
  * 70x40 Feld -> 40x40 Lupe. Die Rueckfallform liest den Stand "Begriff steht"
- * aus der Klasse `is-filled`, die utils/page-search.js nachhaelt. */
+ * aus der Klasse `is-filled`, die utils/page-search.ts nachhaelt. */
 await test('R22-F: die kompakte Kalendersuche wird auch ohne :has() zur Lupe', async () => {
   const fallback = [...eachRule(calendarCss)].filter((r) => r.at.some((a) => /^@supports not selector\(:has\(\*\)\)/.test(a.trim())));
   const icon = fallback.find((r) => /label\.page-search:not\(:focus-within\):not\(\.is-filled\)$/.test(r.selector.trim())
@@ -7486,7 +7588,7 @@ test('R23: die Folgeaktion einer Detailzeile passt am Telefon neben ihren Wert',
 
 // R23 S11 (optimize): der Wechsel in die Agenda hielt das alte Bild 205 ms
 // (1440, 4x CPU) - 31 Tage Markup fuer ein Bild, das fuenf zeigt. Die Tage
-// ausser Sicht kommen in Happen (utils/row-fill.js), ihr Platzhalter hat
+// ausser Sicht kommen in Happen (utils/row-fill.ts), ihr Platzhalter hat
 // dieselbe Schaetzhoehe wie `content-visibility`. Ein Neuzeichnen IN der
 // Agenda und ein Sprungziel (`?open=`) zeichnen ganz.
 test('R23: die Agenda zeichnet beim Wechsel erst die Tage im Bild, der Platzhalter misst wie content-visibility', () => {

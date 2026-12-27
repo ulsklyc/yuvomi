@@ -10,10 +10,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { withShopping, itemRow, listRow } from './shopping-harness.js';
 import { settle } from './overview-harness/stage.js';
 import { stylesheet, token, elementOf, hasState, px, at, PHONE, DESKTOP } from './css-cascade.js';
+import { readFileSync } from './read-source.js';
 
 /**
  * Wartet runde um runde, bis `ok()` gilt - unter Last braucht ein Neuaufbau mehr als eine feste Rundenzahl.
@@ -342,6 +342,27 @@ test('Schnellfeld: der Vorschlag zeigt den Namen des Vorschlags, nicht das Objek
     assert.equal(input.value, 'Milch');
     assert.equal(/** @type {any} */ (page.container.querySelector('#item-cat-select')).value, 'Milchprodukte');
     assert.equal(/** @type {any} */ (page.container.querySelector('#item-qty-input')).value, '1 l');
+  });
+});
+
+test('Schnellfeld: Freitext mit Menge und Einheit fuellt zuerst die Felder vor, statt direkt zu speichern (#1410)', async () => {
+  await withShopping({
+    items: [BROT],
+    write: (m, path, body) => (m === 'POST' && path === '/shopping/1/items' ? { data: itemRow({ id: 31, .../** @type {any} */ (body) }) } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const input = /** @type {any} */ (c.querySelector('#item-name-input'));
+    const qty = /** @type {any} */ (c.querySelector('#item-qty-input'));
+    input.value = '2 kg Kartoffeln';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [], 'erster Submit speichert noch nicht direkt');
+    assert.equal(input.value, 'Kartoffeln');
+    assert.equal(qty.value, '2 kg');
+
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [{ name: 'Kartoffeln', quantity: '2 kg', category: 'Sonstiges' }]);
   });
 });
 

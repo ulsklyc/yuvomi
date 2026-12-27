@@ -4,7 +4,7 @@
  *        ich sie umschreiben, wie heisst ihre Kategorie, wie liest sich ihre
  *        Faelligkeit. Reine Funktionen ohne DOM und ohne Seiten-State.
  * Abhaengigkeiten: i18n.js (t, Datums-/Zeitformate), utils/date.js,
- *                  utils/timezone.js, utils/document-preview.js
+ *                  utils/timezone.js, utils/document-preview.ts
  *
  * Warum eigene Datei: Diese Regeln beantworten dieselbe Frage in der Liste, in
  * der Leseansicht und - seit die Uebersicht dieselbe Leseansicht oeffnet - auch
@@ -243,7 +243,7 @@ export function docMime(doc: DocumentLike): string {
 }
 
 // Vorschaubar -> /preview (inline), sonst /download. Welche Typen das sind, steht
-// einmal in utils/document-preview.js, nicht hier.
+// einmal in utils/document-preview.ts, nicht hier.
 export function docHref(doc: DocumentWithId): string {
   return isPreviewable(doc.mime_type)
     ? `/api/v1/documents/${doc.id}/preview`
@@ -299,7 +299,7 @@ export function formatDueDate(dateStr: string | null | undefined, timeStr: strin
    * einzige Angabe, die nichts beitrug: eine Aufgabe, die dieses Jahr fällig
    * ist, sagt mit „11.08." dasselbe in 35px weniger.
    *
-   * Seit R23 sagt das `dateText` (utils/date-format.js) fuer die ganze App:
+   * Seit R23 sagt das `dateText` (utils/date-format.ts) fuer die ganze App:
    * Reihenfolge und Trenner der Datumsformat-Praeferenz, das Jahr nur
    * ausserhalb des laufenden. */
   const dateLabel = dateText(dayKey, { today: todayDay });
@@ -321,6 +321,25 @@ export function formatDueDate(dateStr: string | null | undefined, timeStr: strin
     return { label: `${t('tasks.dueTomorrow')}${timeLabel}`, cls: '' };
   }
   return { label: fullLabel, cls: '' };
+}
+
+/**
+ * When a routine's turn is (#1713), in place of `formatDueDate`: a routine is
+ * never overdue, it is due, coming up, or has been waiting. `days` is the
+ * distance from today, negative once the day has passed.
+ */
+export function routineDueText(dateStr: string | null | undefined): (DueText & { days: number }) | null {
+  const dayKey = String(dateStr ?? '').slice(0, 10);
+  const now = nowFields();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey) || !now) return null;
+  const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
+  const days = Math.round(
+    ((parseLocalDateKey(dayKey) as unknown as number) - (parseLocalDateKey(today) as unknown as number)) / 86_400_000,
+  );
+  if (days < 0) return { days, label: t('tasks.routineWaiting', { count: -days }), cls: 'due-date--today' };
+  if (days === 0) return { days, label: t('tasks.dueToday'), cls: 'due-date--today' };
+  if (days === 1) return { days, label: t('tasks.dueTomorrow'), cls: '' };
+  return { days, label: t('tasks.routineInDays', { count: days }), cls: '' };
 }
 
 // --------------------------------------------------------

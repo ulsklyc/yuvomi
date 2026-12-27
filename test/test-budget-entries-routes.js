@@ -268,14 +268,15 @@ test('GET /export: CSV mit BOM, Header und Zeilen (month-Range)', async () => {
   assert.match(r.contentType, /text\/csv/);
   assert.match(r.disposition, /budget-2031-02\.csv/);
   assert.equal(r.text.charCodeAt(0), 0xFEFF, 'BOM (U+FEFF) vorangestellt');
-  assert.match(r.text, /Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by/);
+  assert.match(r.text, /Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by,Currency\n/);
   assert.match(r.text, /"Kaffee"/);
   // Punkt-Dezimal ohne Tausendertrennung (#521): in einem komma-getrennten CSV
   // wäre ein Komma-Dezimaltrenner ein zweites Feldtrennzeichen und würde die
-  // Betragsspalte zerreißen. Die Datenzeile muss exakt 8 Felder behalten.
+  // Betragsspalte zerreißen. Die Datenzeile muss exakt 9 Felder behalten.
   assert.match(r.text, /-4\.50/, 'Betrag mit Dezimalpunkt');
   const dataLine = r.text.replace(/^﻿/, '').trim().split('\n')[1];
-  assert.equal(dataLine.split(',').length, 8, 'Betrag erzeugt kein zusätzliches CSV-Feld');
+  assert.equal(dataLine.split(',').length, 9, 'Betrag erzeugt kein zusätzliches CSV-Feld');
+  assert.match(dataLine, /,EUR$/, 'die Waehrung des Betrags steht am Ende der Zeile (#3785)');
   assert.match(dataLine, /,Booked,/, 'eine erfolgte Buchung ist als solche ausgewiesen (#637)');
 });
 
@@ -364,6 +365,53 @@ test('PUT /:id: ungültige Subkategorie → 400', async () => {
   const r = await call('PUT', `/${id}`, { body: { category: 'food', subcategory: 'bogus' } });
   assert.equal(r.status, 400);
   assert.match(r.body.error, /subcategory/i);
+});
+
+// #3558: an der laufenden Serie liess eine neue Kategorie oder Unterkategorie
+// allein die gespeicherte, nicht mehr passende Gegenseite stehen - PUT /:id
+// weist dasselbe Paar ab.
+test('#3558: PUT /:id/series: eine neue Kategorie prueft die gespeicherte Unterkategorie neu', async () => {
+  const anchor = insertEntry({
+    title: 'mismatch', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { category: 'food' } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.error, /subcategory/i);
+});
+
+test('#3558: PUT /:id/series: eine neue Unterkategorie allein prueft sie gegen die gespeicherte Kategorie', async () => {
+  const anchor = insertEntry({
+    title: 'mismatch', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { subcategory: 'groceries' } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.error, /subcategory/i);
+});
+
+test('#3558: PUT /:id/series: category: null behaelt die gespeicherte Kategorie, kein 500', async () => {
+  const anchor = insertEntry({
+    title: 'nullcat', amount: -10, category: 'subscriptions', subcategory: 'subscription_entertainment',
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const r = await call('PUT', `/${anchor}/series`, { body: { category: null } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.series.category, 'subscriptions');
+  assert.equal(r.body.data.series.subcategory, 'subscription_entertainment');
+});
+
+test('#3558: PUT /:id/series: subcategory: null behaelt die gespeicherte, mit fremder Kategorie weist sie ab', async () => {
+  const other = db.prepare("SELECT key FROM budget_subcategories WHERE category_key = 'subscriptions' ORDER BY sort_order DESC, key DESC").pluck().get();
+  const anchor = insertEntry({
+    title: 'nullsub', amount: -10, category: 'subscriptions', subcategory: other,
+    date: '2033-04-10', is_recurring: 1, recurrence_interval: 'monthly',
+  });
+  const kept = await call('PUT', `/${anchor}/series`, { body: { subcategory: null } });
+  assert.equal(kept.status, 200, JSON.stringify(kept.body));
+  assert.equal(kept.body.data.series.subcategory, other);
+  const refused = await call('PUT', `/${anchor}/series`, { body: { category: 'food', subcategory: null } });
+  assert.deepEqual([refused.status, refused.body.reason], [400, 'entry_subcategory_invalid']);
 });
 
 test('PUT /:id: Konto setzen und wieder entfernen', async () => {
@@ -2250,6 +2298,38 @@ test('#1742: ein Enddatum falscher Gestalt scheitert auf jedem Weg am Schema mit
     assert.deepEqual([r.status, r.body.reason, r.body.fields?.[0]?.path], [400, 'entry_end_date_invalid', 'body/end_date'], `${method} ${path}`);
   }
 });
+
+// #3556: ein vergangenes Enddatum geloescht oder nach hinten verschoben
+// liess die Monate der Pause als nie geoeffnet stehen; der naechste Aufruf
+// legte dort rueckwirkend Vorkommen an und aenderte geschlossene Monate.
+// Woechentlich seit 98 Tagen, zu Ende vor 42, kein Monat je geoeffnet. Tage
+// relativ zu heute: heute ist ein Faelligkeitstag, an jedem Tag des Laufs. Der
+// Monat der ersten Buchung liegt vor dem gemessenen Zeitraum.
+const DUE_BEFORE_THE_END = [-63, -56, -49, -42];
+const endedLongAgo = (/** @type {string} */ title) => {
+  const anchor = seriesSince(title, dayFromNow(-98), 'weekly');
+  db.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?').run(dayFromNow(-42), anchor);
+  return anchor;
+};
+for (const path of ['/series', '']) {
+  test(`#3556: PUT /:id${path}: ein geloeschtes vergangenes Enddatum fuellt die Pause nicht nach, ab heute geht es weiter`, async () => {
+    const anchor = endedLongAgo(`cleared end${path}`);
+    await seriesPut(anchor, { end_date: null }, path);
+    assert.deepEqual(await datesBetween(anchor, dayFromNow(-66), dayFromNow(7)), [...DUE_BEFORE_THE_END, 0, 7].map(dayFromNow));
+  });
+
+  test(`#3556: PUT /:id${path}: ein neues, auch schon vergangenes Enddatum bucht nichts nach, selbst am neuen Ende nicht`, async () => {
+    const anchor = endedLongAgo(`moved end${path}`);
+    await seriesPut(anchor, { end_date: dayFromNow(-14) }, path);
+    assert.deepEqual(await datesBetween(anchor, dayFromNow(-66), dayFromNow(7)), DUE_BEFORE_THE_END.map(dayFromNow));
+  });
+
+  test(`#3556: PUT /:id${path}: auch mit einem neuen Rhythmus bleibt die Pause leer`, async () => {
+    const anchor = endedLongAgo(`cleared end, new rhythm${path}`);
+    await seriesPut(anchor, { end_date: null, recurrence_interval: 'monthly' }, path);
+    assert.deepEqual(await datesBetween(anchor, dayFromNow(-66), dayFromNow(-1)), DUE_BEFORE_THE_END.map(dayFromNow));
+  });
+}
 
 // ── #3489: eine bestaetigte Buchung geht nie verloren und verdoppelt sich nie ─
 

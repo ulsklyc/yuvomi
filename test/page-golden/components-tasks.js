@@ -12,8 +12,8 @@
  *          moves. A new page is a new
  *          file here plus its masters; see the head of test/test-page-golden.js.
  */
+import { readFileSync } from '../read-source.js';
 
-import { readFileSync } from 'node:fs';
 
 /** Position in the Phase 4 plan: the suite draws and the seeds run in this order. */
 export const order = 59;

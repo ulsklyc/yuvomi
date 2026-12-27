@@ -6,6 +6,7 @@ import { t } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
+import { fuzzyScore } from '/utils/fuzzy.ts';
 import { matchesPantryFilter, pantryItemStatus, pantryProductStock, pantryStockStatus } from '/utils/pantry-status.ts';
 import { state, pendingDeletes, pendingProductDeletes } from './state.ts';
 import { withIntent, quantityText, expiryBadge, stockBadge } from './format.ts';
@@ -21,6 +22,46 @@ export function productStock(): Map<string, PantryStock> {
 }
 
 // --------------------------------------------------------
+// Search
+// --------------------------------------------------------
+
+/** Below this many characters a scattered match says nothing: "ei" is in half of all names. */
+const FUZZY_MIN_CHARS = 3;
+
+interface PantrySearch {
+  /** Does the product name (or the name of a batch) match? */
+  name: (name: string | null | undefined) => boolean;
+  /** Does the batch match: its name and, for a query found as typed, its note or place? */
+  item: (item: PantryItem) => boolean;
+  /** Orders fuzzy matches, better ones higher; 0 for every name when the query is found as typed. */
+  score: (name: string) => number;
+}
+
+/**
+ * The active search, or null without one. A query is looked up as typed, in
+ * name, note and place. Only when the WHOLE pantry holds no such match does it
+ * fall back to names with the typed characters in order ("mlch" finds "Milch").
+ * The whole pantry and not the filtered part: otherwise "milch" under
+ * "Expired" would list other products as soon as no milk has expired. Notes
+ * and places stay out of the fallback: "eier" is scattered over "Gefrierschrank".
+ */
+function activeSearch(): PantrySearch | null {
+  const q = state.query.toLowerCase();
+  if (!q) return null;
+  const name = (value: string | null | undefined) => Boolean(value?.toLowerCase().includes(q));
+  const item = (batch: PantryItem) => name(batch.name) || name(batch.notes)
+    || Boolean(batch.location_name && name(locationLabel(batch.location_name)));
+  const typed: PantrySearch = { name, item, score: () => 0 };
+  if ([...q].length < FUZZY_MIN_CHARS) return typed;
+  const found = state.items.some((batch) => !pendingDeletes.has(batch.id)
+      && !(batch.product_id != null && pendingProductDeletes.has(batch.product_id)) && item(batch))
+    || state.products.some((product) => !pendingProductDeletes.has(product.id) && name(product.name));
+  if (found) return typed;
+  const fuzzy = (value: string | null | undefined) => fuzzyScore(q, value) > 0;
+  return { name: fuzzy, item: (batch) => fuzzy(batch.name), score: (value) => fuzzyScore(q, value) };
+}
+
+// --------------------------------------------------------
 // Auswahl / Gruppierung
 // --------------------------------------------------------
 
@@ -31,18 +72,17 @@ export function placeFilterId(filter: string | null = state.filter): number | nu
 }
 
 export function visibleItems(): PantryItem[] {
-  const q = state.query.toLowerCase();
+  const search = activeSearch();
   const place = placeFilterId();
   // Gefiltert wird nach dem, was die Zeile ZEIGT - sonst faellt ein Artikel aus
   // „Fast leer", waehrend die Zeile ihn noch dort zeigt.
   const stock = state.filter === 'low' ? productStock() : null;
   return state.items.map(withIntent).filter((item) => {
+    // A product deleted with its batches is gone in its undo window (#1448, step 5).
+    if (item.product_id != null && pendingProductDeletes.has(item.product_id)) return false;
     // A place chip (#1448) asks "what is in the freezer?": the batches there.
     if (place != null ? item.location_id !== place : !matchesPantryFilter(item, state.filter, state.todayKey, stock as any)) return false;
-    if (!q) return true;
-    return item.name?.toLowerCase().includes(q)
-      || item.notes?.toLowerCase().includes(q)
-      || (item.location_name && locationLabel(item.location_name).toLowerCase().includes(q));
+    return !search || search.item(item);
   });
 }
 
@@ -141,12 +181,15 @@ export function productBadges(batches: PantryItem[], stock: PantryStock | null |
  * of Shopping (`sort_order`), a category without a known entry goes last, and
  * no category means the default one ("Other"). Products sort by name like the
  * server sorts batches (case-insensitive); batches by place order, best-before
- * (none last) and id.
+ * (none last) and id. When the search fell back to fuzzy matches, the closest
+ * name leads its section; the sections keep their order.
  *
  * @returns {PantryProductSection[]}
  */
 export function productSections(matching: PantryItem[]): PantryProductSection[] {
   const products = productEntries(matching);
+  const search = activeSearch();
+  const score = new Map(products.map((p): [PantryProductEntry, number] => [p, search?.score(p.name) ?? 0]));
 
   const catOrder = new Map<string, number>(state.categories.map((c, idx): [string, number] => [c.name, idx]));
   const sections = new Map<string, PantryProductEntry[]>();
@@ -161,7 +204,7 @@ export function productSections(matching: PantryItem[]): PantryProductSection[] 
     .map(([category, list]) => ({
       key: category,
       label: categoryLabel(category),
-      products: list.sort((a, b) => nameOrder(a.name, b.name) || ((a.id ?? 0) - (b.id ?? 0))),
+      products: list.sort((a, b) => (score.get(b)! - score.get(a)!) || nameOrder(a.name, b.name) || ((a.id ?? 0) - (b.id ?? 0))),
     }));
 }
 
@@ -174,11 +217,8 @@ export function productSections(matching: PantryItem[]): PantryProductSection[] 
  * empty product). The search narrows it like the unfiltered list.
  */
 export function lowProducts(): PantryProductEntry[] {
-  const q = state.query.toLowerCase();
-  const matching = state.items.map(withIntent).filter((item) => !q
-    || item.name?.toLowerCase().includes(q)
-    || item.notes?.toLowerCase().includes(q)
-    || (item.location_name && locationLabel(item.location_name).toLowerCase().includes(q)));
+  const search = activeSearch();
+  const matching = state.items.map(withIntent).filter((item) => !search || search.item(item));
   const nameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
   // A low product has a minimum above 0 (out wins at 0), so the share is defined.
   const share = (p: PantryProductEntry) => (p.stock.out ? 0 : p.stock.total / Number(p.stock.min));
@@ -198,12 +238,14 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
   const byProduct = batchesByProduct();
   const stock = productStock();
   const known = new Map<string, PantryProduct>(state.products.map((p): [string, PantryProduct] => [`p${p.id}`, p]));
-  const q = state.query.toLowerCase();
+  const search = activeSearch();
   const keys = new Set(matching.map(productKeyOf));
   for (const p of state.products) {
     if (pendingProductDeletes.has(p.id)) continue;
-    if (!byProduct.has(`p${p.id}`) && (!q || p.name?.toLowerCase().includes(q))) keys.add(`p${p.id}`);
+    if (!byProduct.has(`p${p.id}`) && (!search || search.name(p.name))) keys.add(`p${p.id}`);
   }
+  // Nor one deleted with its batches, while its undo window runs (step 5).
+  for (const id of pendingProductDeletes) keys.delete(`p${id}`);
 
   const placeOrder = new Map<number, number>(state.locations.map((loc, idx): [number, number] => [loc.id, idx]));
   const last = state.locations.length;
@@ -228,7 +270,7 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
       stock: (stock.get(key) ?? pantryStockStatus(0, null)) as PantryStock,
       // Matched through a batch only (a place, a note): open it, so the hit is
       // visible. The remembered state stays as it is.
-      openForSearch: Boolean(q) && batches.length > 1 && !(product?.name ?? first?.name ?? '').toLowerCase().includes(q),
+      openForSearch: search !== null && batches.length > 1 && !search.name(product?.name ?? first?.name),
     };
   });
 }
@@ -236,4 +278,15 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
 /** The place of a batch as the row names it. */
 export function placeText(item: PantryItem): string {
   return item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated');
+}
+
+/**
+ * The products `product` can be merged into (#1448, step 5): the others in the
+ * same unit, by name. The server adds up only one unit, so the menu offers
+ * "Merge" only when this list has one.
+ */
+export function mergeTargets(product: PantryProduct): PantryProduct[] {
+  return state.products
+    .filter((p) => p.id !== product.id && p.unit === product.unit && !pendingProductDeletes.has(p.id))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id - b.id);
 }

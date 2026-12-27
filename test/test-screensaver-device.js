@@ -16,7 +16,7 @@
 
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 
 // The real Date, taken before anything else runs: page() mocks it, and the
 // tests registered above a top-level await may already have started by the
@@ -103,6 +103,7 @@ test('a junk value and a blocked storage fall back to the defaults without throw
 
 const listeners = {};
 const toasts = [];
+/** @type {any[]} */
 const requests = [];
 const pageStorage = makeStorage();
 
@@ -174,7 +175,7 @@ async function page() {
   globalThis.__apiStub = {
     get: (path) => new Promise((resolve) => { requests.push({ path, resolve }); }),
   };
-  component = await import('../public/components/photo-screensaver.js');
+  component = await import('../public/components/photo-screensaver.ts');
   // The timer is armed by a session, not by loading (#1919; the session cases
   // are in test-screensaver-idle.js). Every case here is a signed-in device.
   component.armScreensaver();
@@ -644,6 +645,76 @@ test('the screensaver dims at night without wall mode, and the hour turns it whi
     assert.equal(node.dataset.night, '', 'and dims again on the next photo');
     gesture();
   } finally {
+    night.setNightHours(22, 6);
+    setZone(null);
+  }
+});
+
+/** Night at the mocked hour, or not. @param {boolean} on */
+const nightNow = (on) => {
+  const hour = new Date().getUTCHours();
+  if (on) night.setNightHours(hour, (hour + 2) % 24);
+  else night.setNightHours((hour + 3) % 24, (hour + 5) % 24);
+};
+
+test('only during the night hours: by day the idle timer starts nothing, at night it does, untouched (#2590)', async () => {
+  await page();
+  setZone('UTC');
+  assert.equal(prefs.isScreensaverNightOnly(), false, 'off unless chosen');
+  prefs.setScreensaverNightOnly(true);
+  try {
+    assert.equal(pageStorage.getItem('yuvomi-screensaver-night-only'), '1');
+    nightNow(false);
+    gesture();
+    requests.length = 0;
+    mock.timers.tick(300_000);
+    mock.timers.tick(300_000);
+    assert.equal(requests.length, 0, 'day');
+    nightNow(true);
+    mock.timers.tick(300_000);
+    assert.equal(requests.length, 1, 'the night begins without a touch');
+    requests[0].resolve(PHOTOS);
+    await flush();
+    assert.ok(overlay());
+    mock.timers.tick(20_000);
+    assert.ok(overlay(), 'the night goes on');
+    nightNow(false);
+    mock.timers.tick(20_000);
+    assert.equal(overlay(), undefined, 'the night is over: gone at the next photo change');
+    mock.timers.tick(300_000);
+    assert.equal(requests.length, 1, 'and it does not come back by day');
+    nightNow(true);
+    mock.timers.tick(300_000);
+    assert.equal(requests.length, 2, 'the next night it does');
+  } finally {
+    gesture();
+    prefs.setScreensaverNightOnly(false);
+    night.setNightHours(22, 6);
+    setZone(null);
+  }
+  assert.equal(pageStorage.map.has('yuvomi-screensaver-night-only'), false, 'the default leaves no key');
+});
+
+test('only during the night hours: a start by hand works by day and stays, and ends with a night it has seen (#2590)', async () => {
+  await page();
+  setZone('UTC');
+  prefs.setScreensaverNightOnly(true);
+  try {
+    nightNow(false);
+    const start = /** @type {any} */ (await startByHand());
+    await start.answer();
+    assert.equal(start.result, true);
+    mock.timers.tick(60_000);
+    assert.ok(overlay(), 'by day it was asked for');
+    nightNow(true);
+    mock.timers.tick(20_000);
+    assert.ok(overlay());
+    nightNow(false);
+    mock.timers.tick(20_000);
+    assert.equal(overlay(), undefined);
+  } finally {
+    gesture();
+    prefs.setScreensaverNightOnly(false);
     night.setNightHours(22, 6);
     setZone(null);
   }

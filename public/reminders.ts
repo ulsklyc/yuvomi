@@ -14,6 +14,7 @@ import { toastSurface, capPersistentToasts } from '/utils/toast-surface.ts';
 import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from '/utils/dashboard-widgets.ts';
 import { wallShowsOn } from '/utils/wall-mode.ts';
 import { navigate } from '/shell/navigation.ts';
+import { closeModal, isModalParked } from '/components/modal.js';
 
 // --------------------------------------------------------
 // Konfiguration
@@ -33,6 +34,7 @@ const MAX_DEFERRED_RETRIES = 5;
 interface Reminder {
   id: number;
   entity_type: string;
+  remind_at?: string | null;
   entity_title?: string | null;
   target_url?: string | null;
   cycle_anchor_kind?: string | null;
@@ -43,7 +45,10 @@ interface Reminder {
 }
 
 let _pollTimer: ReturnType<typeof setInterval> | null = null;
-let _shownIds      = new Set<number>(); // bereits angezeigte Reminder-IDs in dieser Session
+/** Was diese Sitzung schon gezeigt hat: die Erinnerung und ihr Zeitpunkt. Eine Routine
+ * stellt dieselbe Zeile auf den naechsten Durchgang (#3813); die id allein hielte den
+ * fuer schon gezeigt. */
+const _shown = new Map<number, string>();
 let _isInitialized = false;
 let _deferredRetries = 0;
 
@@ -68,6 +73,44 @@ async function requestPermission(): Promise<NotificationPermission | 'unsupporte
   return Notification.requestPermission();
 }
 
+let _leaving = false;
+
+/**
+ * Leads to the page of a reminder, from the toast and from the system
+ * notification alike. navigate() closes an open form without asking, so the
+ * question about unsaved input comes first. While such a question is up, from
+ * here or from the form itself, only the user answers it. `opened` runs once
+ * the page has changed: whoever stays keeps the reminder.
+ */
+async function openReminderPage(url: string, opened: () => void): Promise<void> {
+  if (_leaving || isModalParked()) return;
+  _leaving = true;
+  try {
+    if (!(await closeModal())) return;
+    const before = location.pathname;
+    await navigate(url);
+    // The page may refuse to be left (utils/leave-guard.ts), and navigate() does not say so.
+    if (location.pathname === before && !isPath(url, before)) return;
+    opened();
+  } finally {
+    _leaving = false;
+  }
+}
+
+const isPath = (url: string, path: string): boolean => url.split('?')[0] === path;
+
+const isAppUrl = (url: unknown): url is string => typeof url === 'string' && url.startsWith('/') && !url.startsWith('//');
+
+/**
+ * A tap on a push message: the service worker hands over the address (sw.js,
+ * notificationclick) and loads it itself when no answer comes back.
+ */
+function onWorkerMessage(event: MessageEvent): void {
+  if (event.data?.type !== 'OPEN_PAGE' || !isAppUrl(event.data.url)) return;
+  event.ports[0]?.postMessage({ ok: true });
+  void openReminderPage(event.data.url, () => {});
+}
+
 /**
  * Zeigt eine native Browser-Benachrichtigung an.
  *
@@ -83,11 +126,10 @@ function showBrowserNotification(title: string, body: string, targetUrl: string 
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const n = new Notification(title, { body, icon: '/icons/icon-192.png' });
-    if (typeof targetUrl === 'string' && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
+    if (isAppUrl(targetUrl)) {
       n.onclick = () => {
         window.focus?.();
-        navigate(targetUrl);
-        n.close();
+        void openReminderPage(targetUrl, () => n.close());
       };
     }
     setTimeout(() => n.close(), 8000);
@@ -184,25 +226,26 @@ interface ReminderOrigin {
   accent: string;
   icon: string;
   labelKey: string;
-  url?: string;
+  /** Same page as the push notification (REMINDER_ORIGINS in server/services/notifications.js). */
+  url: string;
   toastTitleKey?: string;
   sentence?: boolean;
 }
 
 const REMINDER_ORIGINS: Record<string, ReminderOrigin> = {
-  task:                   { accent: 'var(--module-tasks)',     icon: 'check-square', labelKey: 'nav.tasks' },
-  event:                  { accent: 'var(--module-calendar)',  icon: 'calendar',     labelKey: 'nav.calendar' },
-  subscription:           { accent: 'var(--module-budget)',    icon: 'wallet',       labelKey: 'subscriptions.tabLabel' },
-  inventory_item:         { accent: 'var(--module-inventory)', icon: 'package',      labelKey: 'nav.inventory' },
-  inventory_tracked_date: { accent: 'var(--module-inventory)', icon: 'package',      labelKey: 'nav.inventory' },
-  pantry_item:            { accent: 'var(--module-pantry)',    icon: 'archive',      labelKey: 'nav.pantry' },
-  cycle_period:           { accent: 'var(--module-health)',    icon: 'droplet',      labelKey: 'health.cycle.title' },
-  cycle_log_nudge:        { accent: 'var(--module-health)',    icon: 'droplet',      labelKey: 'health.cycle.title' },
-  schedule_entry:         { accent: 'var(--module-schedule)',  icon: 'briefcase-business', labelKey: 'nav.schedule' },
-  schedule_extra_entry:   { accent: 'var(--module-schedule)',  icon: 'briefcase-business', labelKey: 'nav.schedule' },
-  waste_pickup:           { accent: 'var(--module-waste)',     icon: 'trash-2',      labelKey: 'nav.waste' },
-  document_expiry:        { accent: 'var(--module-documents)', icon: 'calendar-clock', labelKey: 'nav.documents' },
-  health_prevention_due:  { accent: 'var(--module-health)',    icon: 'syringe',      labelKey: 'health.tabs.prevention' },
+  task:                   { accent: 'var(--module-tasks)',     icon: 'check-square', labelKey: 'nav.tasks', url: '/tasks' },
+  event:                  { accent: 'var(--module-calendar)',  icon: 'calendar',     labelKey: 'nav.calendar', url: '/calendar' },
+  subscription:           { accent: 'var(--module-budget)',    icon: 'wallet',       labelKey: 'subscriptions.tabLabel', url: '/budget?tab=subscriptions' },
+  inventory_item:         { accent: 'var(--module-inventory)', icon: 'package',      labelKey: 'nav.inventory', url: '/inventory' },
+  inventory_tracked_date: { accent: 'var(--module-inventory)', icon: 'package',      labelKey: 'nav.inventory', url: '/inventory' },
+  pantry_item:            { accent: 'var(--module-pantry)',    icon: 'archive',      labelKey: 'nav.pantry', url: '/pantry' },
+  cycle_period:           { accent: 'var(--module-health)',    icon: 'droplet',      labelKey: 'health.cycle.title', url: '/health' },
+  cycle_log_nudge:        { accent: 'var(--module-health)',    icon: 'droplet',      labelKey: 'health.cycle.title', url: '/health' },
+  schedule_entry:         { accent: 'var(--module-schedule)',  icon: 'briefcase-business', labelKey: 'nav.schedule', url: '/schedule/patterns' },
+  schedule_extra_entry:   { accent: 'var(--module-schedule)',  icon: 'briefcase-business', labelKey: 'nav.schedule', url: '/schedule/patterns' },
+  waste_pickup:           { accent: 'var(--module-waste)',     icon: 'trash-2',      labelKey: 'nav.waste', url: '/waste' },
+  document_expiry:        { accent: 'var(--module-documents)', icon: 'calendar-clock', labelKey: 'nav.documents', url: '/documents' },
+  health_prevention_due:  { accent: 'var(--module-health)',    icon: 'syringe',      labelKey: 'health.tabs.prevention', url: '/health/prevention' },
   fasting_goal:            { accent: 'var(--module-health)',    icon: 'timer',         labelKey: 'health.fasting.title', url: '/health/fasting' },
   fasting_next_start:      { accent: 'var(--module-health)',    icon: 'timer',         labelKey: 'health.fasting.title', url: '/health/fasting' },
   // Keine Erinnerung, sondern eine Meldung (#1912): der Toast traegt deshalb
@@ -239,21 +282,21 @@ function createOriginSeal(entityType: string) {
  * Verarbeitet eine Liste fälliger Erinnerungen und zeigt Toast + Browser-Notification.
  */
 function processReminders(reminders: Reminder[]) {
-  const newOnes = reminders.filter((r) => !_shownIds.has(r.id));
+  const newOnes = reminders.filter((r) => _shown.get(r.id) !== (r.remind_at ?? ''));
   if (!newOnes.length) return;
 
   let deferred = false;
   newOnes.forEach((reminder) => {
     // NUR MERKEN, WAS AUCH ERSCHIENEN IST.
     //
-    // Vorher wanderte jede Erinnerung in `_shownIds`, BEVOR feststand, ob sie
+    // Vorher wanderte jede Erinnerung in `_shown`, BEVOR feststand, ob sie
     // eine Fläche gefunden hat. Beim ersten Laden gibt es die noch nicht:
     // `initReminders()` läuft im Auth-Guard von `navigate()`, die App-Shell mit
     // ihren Toast-Regionen entsteht ein paar hundert Zeilen später im SELBEN
     // Aufruf. Wer sich das Ungezeigte merkt, zeigt es nie wieder - die
     // Erinnerung war für diese Sitzung verbraucht, ohne je erschienen zu sein.
     if (!showReminderToast(reminder)) { deferred = true; return; }
-    _shownIds.add(reminder.id);
+    _shown.set(reminder.id, reminder.remind_at ?? '');
     const labelKey = REMINDER_ORIGINS[reminder.entity_type]?.labelKey;
     showBrowserNotification(
       labelKey ? t(labelKey) : t('reminders.toastTitle'),
@@ -408,10 +451,14 @@ function showReminderToast(reminder: Reminder): boolean {
   }, 30_000);
 
   textBlock.addEventListener('click', () => {
-    clearTimeout(dismissTimer);
-    dismissReminder(reminder.id);
-    toast.remove();
-    if (targetUrl) navigate(targetUrl);
+    // An origin this client does not know has no page: only "Dismiss" may wave it away.
+    if (!targetUrl) return;
+    // On a phone the toast lies above an open form: whoever keeps their input keeps the reminder.
+    void openReminderPage(targetUrl, () => {
+      clearTimeout(dismissTimer);
+      dismissReminder(reminder.id);
+      toast.remove();
+    });
   });
 
   return true;
@@ -428,7 +475,7 @@ async function dismissReminder(id: number) {
   try {
     await api.patch(`/reminders/${id}/dismiss`, {});
     forgetPendingReminders();
-    _shownIds.delete(id);
+    _shown.delete(id);
   } catch {
     // Netzwerkfehler ignorieren
   }
@@ -448,7 +495,7 @@ async function dismissReminder(id: number) {
 async function poll({ fresh = false } = {}) {
   try {
     const wall = wallShowsOn();
-    // Geteilt mit der Uebersicht (fetchPendingReminders in utils/dashboard-widgets.js):
+    // Geteilt mit der Uebersicht (fetchPendingReminders in utils/dashboard-widgets.ts):
     // beim Start ging dieselbe Frage sonst zweimal hinaus. Das Intervall fragt ohnehin neu.
     const data = await fetchPendingReminders(dashboardRequest('/reminders/pending', { wall }), { get: (path: string) => api.get(path), fresh });
     // Persoenlich gefragt, ueber einer Wand angekommen (jemand ist waehrend
@@ -474,6 +521,7 @@ async function poll({ fresh = false } = {}) {
 function init() {
   if (_isInitialized) return;
   _isInitialized = true;
+  navigator.serviceWorker?.addEventListener('message', onWorkerMessage);
   poll();
   _pollTimer = setInterval(poll, POLL_INTERVAL_MS);
 }
@@ -487,8 +535,9 @@ function stop() {
     _pollTimer = null;
   }
   _isInitialized = false;
+  navigator.serviceWorker?.removeEventListener('message', onWorkerMessage);
   forgetPendingReminders();
-  _shownIds.clear();
+  _shown.clear();
   _deferredRetries = 0;
   updateBellBadge(0);
 }

@@ -4,25 +4,28 @@
  *   - facades: /api.js, /i18n.js and /utils/html.js stay at their path,
  *     ungehashed and with every export (third-party module contract);
  *   - static copy: the files the app loads by URL, from COPY_LIST, with
- *     stylesheets minified one by one (the cascade order stays index.html's);
+ *     stylesheets minified one by one (the cascade order stays index.html's),
+ *     and the files of npm packages from PACKAGE_COPIES - `npm run dev` serves
+ *     those at the same addresses;
  *   - index.html: the router's modulepreload needs the hashed file of a page,
  *     and the start page is preloaded at low priority behind the shell;
  *   - module list: dist/.vite/modules.json names every source module in the
  *     bundle (the copy-list guard and the third-party notices read it).
- * Abhaengigkeiten: node:child_process (git ls-files), node:fs, esbuild (CSS-Minify), ../build-third-party-notices.mjs, ./static-files.ts, vite (Typen)
+ * Abhaengigkeiten: node:child_process (git ls-files), node:fs, ../build-third-party-notices.mjs, ./static-files.ts, ./file-versions.ts (CSS-Minify), vite (Typen)
  */
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
-import { transformSync as transformWithEsbuild } from 'esbuild';
+import { dirname, extname, join, relative, sep } from 'node:path';
 import type { Plugin } from 'vite';
 import { writeNotices } from '../build-third-party-notices.mjs';
-import { FACADES, NOT_COPIED, copyEntryFor } from './static-files.ts';
+import { assertPartsHaveSheet, isStylePart } from './css-parts.ts';
+import { renderStylesheet, versionHtml, versionedFiles, type VersionedFile } from './file-versions.ts';
+import { FACADES, NOT_COPIED, PACKAGE_COPIES, copyEntryFor } from './static-files.ts';
 
 const toPosix = (p: string): string => p.split(sep).join('/');
 
-/** Hand copies under public/vendor/ are loaded at runtime, not bundled (E12). */
+/** Files of PACKAGE_COPIES under /vendor/ are loaded at runtime, not bundled. */
 export const isExternal = (id: string): boolean => id.startsWith('/vendor/');
 
 /** Every file under `dir`, relative and with `/`, sorted. */
@@ -55,10 +58,40 @@ export function sourceFiles(dir: string): string[] {
     .sort();
 }
 
-/** Files of public/ the copy list ships, sorted. */
+/** The files PACKAGE_COPIES ships: path in dist/ -> file in node_modules. Throws when a package or file is missing. */
+export function packageFiles(repoRoot: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const { pkg, from, to } of PACKAGE_COPIES) {
+    const source = join(repoRoot, 'node_modules', pkg, from);
+    if (!existsSync(source)) throw new Error(`[yuvomi:static-copy] ${pkg}/${from} is missing - run npm ci`);
+    if (from.endsWith('/')) for (const rel of listFiles(source)) files.set(to + rel, join(source, rel));
+    else files.set(to, source);
+  }
+  return files;
+}
+
+/** The bytes of a package file as they go to dist/, by its path there. */
+export function packageFileContent(rel: string, source: string): Buffer {
+  const content = readFileSync(source);
+  if (!PACKAGE_COPIES.some((copy) => copy.to === rel && copy.dropSourceMapLine)) return content;
+  const at = content.lastIndexOf('//# sourceMappingURL=');
+  if (at < 0) throw new Error(`[yuvomi:static-copy] ${rel} names no source map any more - drop dropSourceMapLine`);
+  return content.subarray(0, at);
+}
+
+/**
+ * Everything the build copies into dist/ - files of public/ and of npm packages -, sorted. The parts
+ * of a cut stylesheet are not among them: they ship joined (css-parts.ts).
+ */
 export function copiedFiles(publicDir: string): string[] {
   const skip = new Set(NOT_COPIED.map((entry) => entry.path));
-  return sourceFiles(publicDir).filter((rel) => !skip.has(rel) && copyEntryFor(rel) !== null);
+  const files = sourceFiles(publicDir);
+  assertPartsHaveSheet(files);
+  const own = files.filter((rel) => !skip.has(rel) && !isStylePart(rel) && copyEntryFor(rel) !== null);
+  const foreign = [...packageFiles(join(publicDir, '..')).keys()];
+  const twice = foreign.filter((rel) => own.includes(rel));
+  if (twice.length) throw new Error(`[yuvomi:static-copy] in public/ and in PACKAGE_COPIES: ${twice.join(', ')}`);
+  return [...own, ...foreign].sort();
 }
 
 /**
@@ -79,39 +112,66 @@ export function facadesPlugin(publicDir: string): Plugin {
   };
 }
 
-/** Copies COPY_LIST into the output directory; stylesheets are minified file by file. */
-export function staticCopyPlugin(publicDir: string): Plugin {
+/** The versioned files of public/ and the packages, as the build writes them (file-versions.ts). */
+export function versionedBuildFiles(publicDir: string): Map<string, VersionedFile> {
+  const fromPackages = packageFiles(join(publicDir, '..'));
+  return versionedFiles(publicDir, copiedFiles(publicDir), (rel) => {
+    const packageFile = fromPackages.get(rel);
+    return packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel));
+  });
+}
+
+/**
+ * Copies COPY_LIST and PACKAGE_COPIES into the output directory; stylesheets are minified file by file, a cut one joined first.
+ * `versioned`: the imports of a sheet name the versioned address (the default layout).
+ */
+export function staticCopyPlugin(publicDir: string, { versioned = false } = {}): Plugin {
   return {
     name: 'yuvomi:static-copy',
     apply: 'build',
     writeBundle(options) {
       const outDir = String(options.dir);
+      const fromPackages = packageFiles(join(publicDir, '..'));
+      const files = versioned ? versionedBuildFiles(publicDir) : new Map<string, VersionedFile>();
       for (const rel of copiedFiles(publicDir)) {
         const target = join(outDir, rel);
         mkdirSync(dirname(target), { recursive: true });
-        const source = readFileSync(join(publicDir, rel));
+        const file = files.get(rel);
         if (rel.startsWith('styles/') && rel.endsWith('.css')) {
-          const name = rel.slice(rel.lastIndexOf('/') + 1);
-          // esbuild, not lightningcss (Vite's CSS minifier): lightningcss folds a
-          // hand-written pair `-webkit-backdrop-filter` + `backdrop-filter` into
-          // one line and shortens the @supports condition that names both, and
-          // merges and rewrites declarations elsewhere - 157 losses over the
-          // sheets, no glass in Chrome and Firefox (document-guards probe 12 on
-          // #2631). Safari 15.4, the floor, needs the prefix, the source keeps
-          // both lines by hand, and the minifier must touch neither. esbuild
-          // without a target and with whitespace minification only (its syntax
-          // minifier would still merge adjacent rules with equal bodies) drops
-          // comments and whitespace and nothing else; test:dist-css holds every
-          // declaration and @supports condition against the source.
-          const result = transformWithEsbuild(source.toString('utf8'), {
-            loader: 'css', minifyWhitespace: true, minifySyntax: false, charset: 'utf8', sourcemap: 'external', sourcefile: name,
-          });
-          writeFileSync(target, `${result.code.trimEnd()}\n/*# sourceMappingURL=${name}.map */\n`);
-          if (result.map) writeFileSync(`${target}.map`, result.map);
+          const sheet = file ? { code: file.content, map: file.map } : renderStylesheet(publicDir, rel);
+          writeFileSync(target, sheet.code);
+          if (sheet.map) writeFileSync(`${target}.map`, sheet.map);
         } else {
-          writeFileSync(target, source);
+          const packageFile = fromPackages.get(rel);
+          writeFileSync(target, file?.content ?? (packageFile ? packageFileContent(rel, packageFile) : readFileSync(join(publicDir, rel))));
         }
       }
+    },
+  };
+}
+
+const DEV_TYPES: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript' };
+
+/**
+ * `npm run dev`: the files of PACKAGE_COPIES at the addresses they have in
+ * dist/. Vite serves public/, and they are not there. The import of such an
+ * address stays as written, as in the build (`isExternal`).
+ */
+export function packageFilesDevPlugin(repoRoot: string): Plugin {
+  return {
+    name: 'yuvomi:package-files-dev',
+    apply: 'serve',
+    enforce: 'pre',
+    resolveId: (id) => (isExternal(id) ? { id, external: true } : null),
+    configureServer(server) {
+      const files = packageFiles(repoRoot);
+      server.middlewares.use((req, res, next) => {
+        const rel = decodeURIComponent((req.url ?? '').split(/[?#]/)[0]!).slice(1);
+        const file = files.get(rel);
+        if (!file) return next();
+        res.setHeader('Content-Type', DEV_TYPES[extname(file)] ?? 'application/octet-stream');
+        res.end(packageFileContent(rel, file));
+      });
     },
   };
 }
@@ -190,10 +250,38 @@ export function isPageEntry(pathBelowPages: string): boolean {
 }
 
 /**
- * Two additions to dist/index.html, both read from the finished bundle:
+ * For every page the chunks its chunk imports statically, directly or through
+ * others, without those in `loaded` (the files index.html names). Files once,
+ * pages as indexes into them: the pages share most of them.
+ */
+export function pageImports(
+  pages: Readonly<Record<string, string>>,
+  importsOf: (file: string) => readonly string[],
+  loaded: ReadonlySet<string>,
+): { files: string[]; pages: Record<string, number[]> } {
+  const perPage = Object.entries(pages).map(([page, entry]) => {
+    const seen = new Set([entry]);
+    for (const file of seen) for (const dep of importsOf(file)) seen.add(dep);
+    seen.delete(entry);
+    return [page, [...seen].filter((file) => !loaded.has(file)).sort()] as const;
+  });
+  const files = [...new Set(perPage.flatMap(([, deps]) => deps))].sort();
+  const at = new Map(files.map((file, index) => [file, index]));
+  return {
+    files: files.map((file) => `/${file}`),
+    pages: Object.fromEntries(perPage.map(([page, deps]) => [page, deps.map((file) => at.get(file)!)])),
+  };
+}
+
+/**
+ * Versioned addresses for the stylesheets, classic scripts and locale files of
+ * dist/index.html (file-versions.ts), and two additions read from the finished bundle:
  *   - `#yuvomi-page-urls`: the table "source path of a page -> built file". The
  *     router uses it only for `modulepreload`; loading a page goes through
  *     `import.meta.glob`. A JSON block is data, not a script: no CSP hash needed.
+ *   - `#yuvomi-page-imports`: per page, the chunks it imports statically that the
+ *     start does not load itself (`pageImports`), so warming a page also brings
+ *     what it waits for when it is opened.
  *   - the start page (the overview) and its static imports as modulepreload with
  *     `fetchpriority="low"`, after the links Vite writes for the shell. That is
  *     the start chain index.html carried by hand before the build (Critique
@@ -235,8 +323,11 @@ export function indexHtmlPlugin(publicDir: string, startPage: string): Plugin {
             if (!seen.has(dep)) { seen.add(dep); queue.push(dep); }
           }
         }
+        const entries = Object.fromEntries(Object.entries(sorted).map(([page, url]) => [page, url.slice(1)]));
+        const imports = pageImports(entries, (file) => byFile.get(file)?.imports ?? [], new Set([...already, ...order] as string[]));
+
         return {
-          html,
+          html: versionHtml(html, versionedBuildFiles(publicDir)),
           tags: [
             ...order.map((file) => ({
               tag: 'link',
@@ -247,6 +338,12 @@ export function indexHtmlPlugin(publicDir: string, startPage: string): Plugin {
               tag: 'script',
               attrs: { type: 'application/json', id: 'yuvomi-page-urls' },
               children: jsonForHtml(sorted),
+              injectTo: 'head' as const,
+            },
+            {
+              tag: 'script',
+              attrs: { type: 'application/json', id: 'yuvomi-page-imports' },
+              children: jsonForHtml(imports),
               injectTo: 'head' as const,
             },
           ],
@@ -274,7 +371,7 @@ function repoPath(repoRoot: string, id: string): string {
  *     no module behind in a chunk) - the copy-list guard reads this;
  *   - `rendered`: the modules whose code is in a chunk - the third-party notices
  *     read this, it is what ships;
- *   - `external`: runtime imports left as they are (the hand copies in vendor/);
+ *   - `external`: runtime imports left as they are (package files under /vendor/);
  *   - `chunks`: which modules each output chunk carries (guards that ask "is
  *     this source module in the precache" read it).
  */

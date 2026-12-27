@@ -30,13 +30,13 @@ import type { ShoppingItem, ShoppingPageState } from '../types.ts';
 
 type ShoppingList = ShoppingPageState['lists'][number];
 
-/** A text row of the read view: the shared read row (utils/read-row.js), which escapes its text. */
+/** A text row of the read view: the shared read row (utils/read-row.ts), which escapes its text. */
 function readRow(row: { icon: string; label: string; value: string; multiline?: boolean }): Markup {
   return html`${foreign(readRowHtml(row))}`;
 }
 
 /**
- * The link row of the read view. ZWILLING VON readRowHtml (utils/read-row.js)
+ * The link row of the read view. ZWILLING VON readRowHtml (utils/read-row.ts)
  * fuer genau diese Zeile: ihr Wert ist ein Link, und als fertiges Markup
  * (`valueHtml`) muesste die Adresse wieder maskiert werden (esc). Dasselbe Markup,
  * dieselben Klassen; test-read-row.js vergleicht beide. Eine leere Adresse
@@ -184,13 +184,13 @@ function itemMoreDetailsMarkup(item: ShoppingItem): Markup {
  * unter Menge und Kategorie - die beiden bleiben nebeneinander, wie sie
  * waren, und der Dialog sieht mit einer Liste genauso aus wie mit fuenf,
  * nur ohne diese Zeile: mit einer Liste gibt es nichts zu waehlen. Sie
- * spricht die Zielform des Hauses (utils/form-row.js, DESIGN.md
+ * spricht die Zielform des Hauses (utils/form-row.ts, DESIGN.md
  * "Formularzeile"): Etikett links, der Wert rechts als randlose Auswahl.
  * Kein eigener "Verschieben"-Weg und kein Ziehen: der Dialog ist ohnehin der
  * Ort, an dem man einen Artikel umhaengt.
  *
  * ZWILLING VON formRowsHtml(formRowHtml({ label, labelFor, field: true, control }))
- * (utils/form-row.js) fuer genau diese Zeile: dasselbe Markup, die Auswahl als
+ * (utils/form-row.ts) fuer genau diese Zeile: dasselbe Markup, die Auswahl als
  * Vorlage statt als String; test-shopping-move-ui.js vergleicht beide.
  */
 export function listFormRow(label: string, control: Markup): Markup {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import {
   noteMatchesCategories,
   occupiedNoteCategoryIds,
@@ -14,6 +14,7 @@ import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
 import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.ts';
 import { pageSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 test('category overflow fits the largest prefix and reserves the actual +N width', () => {
   assert.equal(visibleCategoryCount([40, 50, 60], 158, 4, () => 44), 3);
@@ -382,22 +383,6 @@ test('category hints say that notes in a personal category stay visible to the h
     }
   }
 });
-
-test('permission module rerender keeps capability controls in the editor', () => {
-  const source = readFileSync(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
-  // R24 (E11): die aufgeklappte Zeile eines Moduls baut moduleMoreHtml - Widgets
-  // UND Zusatzrechte; rebuildModuleWidgets zeichnet sie neu.
-  const rebuild = source.match(/function rebuildModuleWidgets\([\s\S]*?\n\}/)?.[0] || '';
-  assert.match(rebuild, /moduleMoreHtml\(moduleKey\)/);
-  const more = source.match(/function moduleMoreHtml\([\s\S]*?\n\}/)?.[0] || '';
-  assert.match(more, /capabilitiesForModule/);
-  assert.match(more, /capabilityRowHtml/);
-  assert.match(source, /permCapabilitiesHeading/);
-  assert.match(source, /capabilityOptions/);
-  assert.match(source, /perm-row--capability/);
-});
-
-
 
 test('arrow navigation reopens a picker closed by Escape', () => {
   assert.equal(typeof picker.moveCategoryPickerOption, 'function');

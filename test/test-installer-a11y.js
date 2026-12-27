@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 
 import { SUPPORTED_LOCALES } from '../tools/installer/i18n-mini.js';
+import { readFileSync } from './read-source.js';
+import { rootBody } from './css-rules.js';
 
 const HTML_PATH = new URL('../tools/installer/install.html', import.meta.url);
 const LOCALES_DIR = new URL('../tools/installer/locales/', import.meta.url);
@@ -720,7 +722,7 @@ test('der Schalterknopf des Installers ist in beiden Themes heller als seine Bah
   const fbDark = { ...fbLight, ...decls(block(block(fbCss, '@media (prefers-color-scheme: dark)') ?? '', ':root') ?? '') };
 
   const tkCss = strip(tokensCss);
-  const tkLight = decls(block(tkCss, ':root {') ?? '');
+  const tkLight = decls(rootBody(tkCss));
   const tkDark = { ...tkLight, ...decls(block(tkCss, ':root:not([data-theme="light"]) {') ?? '') };
 
   /** @type {string[]} */
@@ -814,7 +816,7 @@ test('der Inline-Fallback stimmt Wert fuer Wert mit tokens.css ueberein', () => 
   const fbLinear = decls(block(block(fbCss, linear) ?? '', ':root') ?? '');
   const fbDark = decls(block(block(fbCss, '@media (prefers-color-scheme: dark)') ?? '', ':root') ?? '');
   assert.ok(Object.keys(fbDark).length > 0, 'Dark-Block im Inline-Fallback nicht gefunden');
-  const tkBase = decls(block(tkCss, ':root {'));
+  const tkBase = decls(rootBody(tkCss));
   const tkLinear = decls(block(block(tkCss, linear), ':root'));
   const tkDark = decls(block(tkCss, ':root:not([data-theme="light"]) {'));
   assert.ok(Object.keys(tkDark).length > 0, 'Dark-Block in tokens.css nicht gefunden');

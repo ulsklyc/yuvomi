@@ -9,6 +9,8 @@
  */
 
 import { parseLocalDateKey, addLocalDays } from '/shared/date.ts';
+import { medicationEndedOn } from '/shared/medication-end.ts';
+import { displayTimeZone, nowDateTimeValue, wallTimeCandidates, wallTimeToInstantMs } from '/shared/timezone.ts';
 
 /** Ein Einnahmeplan, wie die Seite ihn liest. */
 export interface MedicationScheduleLike {
@@ -35,7 +37,7 @@ export interface MedicationLogLike {
   created_at?: string | null;
 }
 
-type MedicationActiveLike = { id?: number | null; active?: unknown };
+type MedicationActiveLike = { id?: number | null; active?: unknown; end_date?: string | null };
 
 interface DueDose {
   scheduleId: number | null;
@@ -157,7 +159,10 @@ export function indicesToDaysMask(indices: readonly (number | string)[] | null |
  *
  * Sie steht EINMAL hier und nicht an jedem Leser: wer wissen will, ob ein
  * Medikament Dosen erzeugt, fragt diese Funktion oder nimmt `currentSchedules()`.
- * Eine weitere Bedingung (etwa ein Enddatum) gehoert in diese Funktion.
+ * Das Enddatum (#1942) gehoert bewusst NICHT hier hinein: es gilt je Tag, und
+ * ein beendetes Medikament bleibt mit den Tagen bis dahin in Einnahmetreue und
+ * Serie. Die Grenze ziehen `currentSchedules()` und `courseLogs()`; wer nach
+ * "heute noch" fragt, nimmt `medicationCurrentOn()`.
  *
  * `active` am PLAN ist eine andere Frage und bleibt bei `computeDueDoses()`.
  *
@@ -168,20 +173,55 @@ export function medicationCountsToday(med: MedicationActiveLike | null | undefin
 }
 
 /**
+ * Zaehlt das Medikament UND ist sein letzter Einnahmetag nicht vorbei? Die Frage
+ * jeder Flaeche, die etwas fuer heute anbietet (Bedarfsliste, Statuszeile).
+ *
+ * @param med
+ * @param dateKey - Tag (YYYY-MM-DD).
+ */
+export function medicationCurrentOn(med: MedicationActiveLike | null | undefined, dateKey: string): boolean {
+  return medicationCountsToday(med) && !medicationEndedOn(med, dateKey);
+}
+
+/**
  * Die Einnahmeplaene der Medikamente, die heute zaehlen - der eine Eingang fuer
  * jeden Leser der Faelligkeit (Heute faellig, naechste Erinnerungen,
  * Einnahmetreue, Serie).
  *
+ * Das Ende des Medikaments (#1942) kommt als Obergrenze auf das Fenster jedes
+ * Plans: das fruehere der beiden Enden gewinnt.
+ *
  * @param meds - Medikamenten-Zeilen, wie die Seite sie laedt.
  * @param schedulesByMed - Plaene je Medikamenten-Id.
  */
-export function currentSchedules<M extends { id: number; active?: unknown }, S>(
+export function currentSchedules<M extends { id: number; active?: unknown; end_date?: string | null }, S extends MedicationScheduleLike>(
   meds: M[] | null | undefined,
   schedulesByMed: Record<number, S[]> | null | undefined,
 ): S[] {
   return (Array.isArray(meds) ? meds : [])
     .filter(medicationCountsToday)
-    .flatMap((m) => (schedulesByMed && schedulesByMed[m.id]) || []);
+    .flatMap((m) => {
+      const plans = (schedulesByMed && schedulesByMed[m.id]) || [];
+      const end = m.end_date;
+      if (!end) return plans;
+      return plans.map((s) => (s.end_date && s.end_date < end ? s : { ...s, end_date: end }));
+    });
+}
+
+/**
+ * Die geplanten Dosen eines Medikaments, die in Einnahmetreue und Serie
+ * eingehen: keine nach dem letzten Einnahmetag (#1942). Ohne diese Grenze
+ * stuende eine solche Buchung im Zaehler, ihr Plan aber nicht im Nenner, und sie
+ * deckte die ausgelassene Dosis eines anderen Medikaments.
+ *
+ * @param med
+ * @param logs
+ */
+export function courseLogs<T extends { scheduled_at?: string | null }>(
+  med: { end_date?: string | null } | null | undefined,
+  logs: T[] | null | undefined,
+): T[] {
+  return scheduledLogs(logs).filter((l) => !medicationEndedOn(med, String(l.scheduled_at).slice(0, 10)));
 }
 
 /**
@@ -305,36 +345,36 @@ export function parseLogInstant(value: string | Date | null | undefined): Date |
 
   const local = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
   if (local) {
-    const [, y, mo, d, h, mi, s] = local;
-    return new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s || 0));
+    // The hour that comes twice in autumn: the first of the two, as `new Date(y, m, ...)` reads it.
+    const [first] = wallTimeCandidates(raw.replace(' ', 'T'), displayTimeZone() ?? '');
+    if (first) return new Date(first.instant);
+    const ms = wallTimeToInstantMs(raw);
+    return ms == null ? null : new Date(ms);
   }
   const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /**
- * Ein Zeitpunkt als 'YYYY-MM-DDTHH:MM' in Wanduhrzeit.
+ * Ein Zeitpunkt als 'YYYY-MM-DDTHH:MM' in Wanduhrzeit DES HAUSHALTS.
  *
  * Das Gegenstueck zu parseLogInstant fuer den Schreibweg: `toISOString()` waere
  * hier falsch, weil die Route den Wert auf Minuten kuerzt und die Zone dabei
- * verliert - die Einnahme stuende dann mit der UTC-Zahl im Protokoll.
- *
- * Damit ist auch gesagt, was der Countdown NICHT kann: Wanduhrzeit gilt in der
- * Zone des Haushalts (`TZ`, siehe server/utils/timezone.js), so wie
- * `scheduled_at`, `due_time` und der ganze Kalender es halten. Wer eine Dosis in
- * Berlin bucht und sie in New York abliest, liest 12:00 als 12:00. Das ist die
- * Konvention des Hauses und keine Nachlaessigkeit dieser Funktion: ein echter
- * Instant nur fuer `taken_at` haette zwei Formate in einer Spalte und einen
- * Countdown, der zwei Zeitrechnungen vergleicht - teurer als der Fall, den er
- * loest, solange ein Haushalt an einem Ort wohnt.
+ * verliert - die Einnahme stuende dann mit der UTC-Zahl im Protokoll. Ebenso
+ * falsch waeren `getFullYear()`/`getHours()` auf `value` direkt (#3705): das
+ * sind die Felder der GERAETE-Zone, nicht der Haushaltszone, die
+ * `scheduled_at`, `due_time` und der ganze Kalender meinen. Auf einem Geraet
+ * ausserhalb der Haushaltszone waere die Einnahme um den Zonenabstand daneben
+ * gespeichert. `nowDateTimeValue()` (public/shared/timezone.ts) liest die
+ * Anzeigezone und faellt ohne gesetzte Zone auf die Geraete-Zone zurueck -
+ * dieselbe Zone, die `displayTimeZone()` ueberall sonst in dieser Oberflaeche
+ * gilt.
  *
  * @param value
  * @returns
  */
 export function toLocalStamp(value: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
-    + `T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+  return nowDateTimeValue(value);
 }
 
 /**
@@ -430,6 +470,20 @@ export function randomIdempotencyKey(): string {
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The headers of a create request in one dialog (#2592): the same body keeps its
+ * Idempotency-Key, so sending it again after a lost answer replays instead of
+ * creating twice. A changed body gets a new key.
+ */
+export function idempotentHeaders(): (body: unknown) => Record<string, string> {
+  let last: { json: string, key: string } | null = null;
+  return (body) => {
+    const json = JSON.stringify(body);
+    if (last?.json !== json) last = { json, key: randomIdempotencyKey() };
+    return { 'Idempotency-Key': last.key };
+  };
 }
 
 /**

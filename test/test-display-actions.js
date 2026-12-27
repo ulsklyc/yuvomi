@@ -171,6 +171,10 @@ function addTask(title, visibility = 'all', points = 5) {
   `).get(title, visibility, points).id);
 }
 
+// Vor dem ersten test(): ein await danach ueberlebt den Server (#3217).
+const KATALOG = await admin('POST', '/rewards/catalog', { name: 'Eis', cost: 3 });
+const EIS = KATALOG.body.data.id;
+
 // --------------------------------------------------------
 // Die Naht, an der der Schreibweg ueberhaupt haengt
 // --------------------------------------------------------
@@ -764,9 +768,6 @@ test('jede andere Schreibroute der beiden Module bleibt zu', async () => {
 // Einloesung beantragen
 // --------------------------------------------------------
 
-const KATALOG = await admin('POST', '/rewards/catalog', { name: 'Eis', cost: 3 });
-const EIS = KATALOG.body.data.id;
-
 test('das Tablett beantragt eine Einloesung fuer die gewaehlte Person', async () => {
   const res = await display('POST', '/rewards/redemptions', { catalog_id: EIS, user_id: LEA });
   assert.equal(res.status, 201);
@@ -821,6 +822,29 @@ test('die Einloesung folgt denselben Grenzen wie das Abhaken', async () => {
     'ohne Schreibrecht auf Belohnungen geht es nicht',
   );
   db.prepare("DELETE FROM access_permissions WHERE subject_id = ? AND resource_key = 'rewards'").run(String(MAX));
+});
+
+test('a wall tablet and a member without rewards write access set no goal (#1359)', async () => {
+  const created = await admin('POST', '/auth/users', { username: 'nils', display_name: 'Nils', password: 'nilspass12345' });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = created.body.user.id;
+  assert.equal((await admin('PUT', `/rewards/participants/${id}`, { enabled: true })).status, 200);
+  const nils = as(await login('nils', 'nilspass12345'));
+  const path = `/rewards/participants/${id}/goal`;
+  const goal = () => db.prepare('SELECT goal_catalog_id AS id FROM reward_participants WHERE user_id = ?').get(id).id;
+
+  assert.equal((await display('PUT', path, { catalog_id: EIS })).status, 403, 'the tablet');
+  for (const level of ['read', 'none']) {
+    db.prepare(`
+      INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+      VALUES ('user', ?, 'module', 'rewards', ?)
+    `).run(String(id), level);
+    assert.equal((await nils('PUT', path, { catalog_id: EIS })).status, 403, level);
+    db.prepare("DELETE FROM access_permissions WHERE subject_id = ? AND resource_key = 'rewards'").run(String(id));
+  }
+  assert.equal(goal(), null);
+  assert.equal((await nils('PUT', path, { catalog_id: EIS })).status, 200, 'with write access it works');
+  assert.equal(goal(), EIS);
 });
 
 test('das Entscheiden bleibt, wo der Haushalt es hingelegt hat', async () => {

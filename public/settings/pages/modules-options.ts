@@ -1,7 +1,12 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { settingSwitchRowHtml } from '/settings/components.ts';
+import { draw, type Markup } from '/utils/lit-draw.ts';
+import { navigate } from '/shell/navigation.ts';
+import { bindInstantSwitch, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { MAX_BUDGET_MONTH_START, normalizeBudgetMonthStart } from '/shared/budget-period.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 /**
@@ -12,6 +17,11 @@ import type { SettingsRenderParams } from '/settings/registry.ts';
  * nach demselben Muster dazu.
  */
 const APPEARANCE_PATH = '/settings/personal/appearance';
+
+function toAppearance(event: Event) {
+  event.preventDefault();
+  navigate(APPEARANCE_PATH);
+}
 
 type Toggle = {
   id: string;
@@ -54,8 +64,8 @@ const TOGGLES: Toggle[] = [
   {
     id: 'tasks-show-creator',
     key: 'tasks_show_creator',
-    read: (/** @type {Record<string, unknown>} */ preferences: Preferences) => Boolean(preferences.tasks_show_creator),
-    payload: (/** @type {boolean} */ checked: boolean) => ({ tasks_show_creator: checked }),
+    read: (preferences: Preferences) => Boolean(preferences.tasks_show_creator),
+    payload: (checked: boolean) => ({ tasks_show_creator: checked }),
     savedKey: 'settings.tasksShowCreatorSaved',
   },
 ];
@@ -97,113 +107,128 @@ const PARTS: Array<string | undefined> = ['budget', 'health', 'housekeeping', 't
  * die Gruppe mit mehreren Zeilen (Schichtplan-Vorlagen); er ist dort der
  * Suchtreffer.
  */
-function groupHtml({ titleKey = null, rows, footer }: { titleKey?: string | null; rows: string; footer: string }): string {
-  return `
-      ${titleKey ? `<h2 class="settings-section__title">${t(titleKey)}</h2>` : ''}
+function groupTemplate({ titleKey = null, rows, footer }: { titleKey?: string | null; rows: Markup | Markup[]; footer: Markup }): Markup {
+  return html`
+      ${titleKey ? html`<h2 class="settings-section__title">${t(titleKey)}</h2>` : nothing}
       <div class="row-carrier settings-group">${rows}</div>
       ${footer}`;
 }
 
-function partHtml(part: string | undefined, preferences: Preferences, checked: Map<string, boolean>): string {
+/** The day the budget month starts on (#2063): 1 to 28. */
+function monthStartSelect(current: number): Markup {
+  return html`<select class="form-input" id="budget-month-start" aria-describedby="budget-month-start-hint">${
+    Array.from({ length: MAX_BUDGET_MONTH_START }, (_, index) => index + 1)
+      .map((day) => html`<option value="${day}" ?selected=${day === current}>${day}</option>`)}</select>`;
+}
+
+function partTemplate(part: string | undefined, preferences: Preferences, checked: Map<string, boolean>): Markup {
   switch (part) {
     case 'budget':
-      return groupHtml({
-        rows: settingSwitchRowHtml({
-          label: t('settings.budgetModePersonalLabel'),
-          checked: checked.get('budget-mode-personal'),
-          attrs: { id: 'budget-mode-personal', 'aria-describedby': 'budget-mode-hint' },
-        }),
-        footer: `
+      return groupTemplate({
+        rows: [
+          settingSwitchRowTemplate({
+            label: t('settings.budgetModePersonalLabel'),
+            checked: checked.get('budget-mode-personal'),
+            attrs: { id: 'budget-mode-personal', 'aria-describedby': 'budget-mode-hint' },
+          }),
+          settingRowTemplate({
+            label: t('settings.budgetMonthStartLabel'),
+            labelFor: 'budget-month-start',
+            control: monthStartSelect(normalizeBudgetMonthStart(preferences.budget_month_start)),
+          }),
+        ],
+        footer: html`
+      <p class="form-hint settings-group__footer" id="budget-month-start-hint">${t('settings.budgetMonthStartHint')}</p>
       <p class="form-hint settings-group__footer" id="budget-mode-hint">${t('settings.budgetModeHint')}</p>
       <p class="form-hint settings-group__footer">
         ${t('settings.currencyMovedHint')}
-        <a href="${APPEARANCE_PATH}" id="budget-region-link">${t('settings.regionTitle')}</a>
+        <a href="/settings/personal/appearance" id="budget-region-link" @click=${toAppearance}>${t('settings.regionTitle')}</a>
       </p>`,
       });
     case 'health':
-      return groupHtml({
-        rows: settingSwitchRowHtml({
+      return groupTemplate({
+        rows: settingSwitchRowTemplate({
           label: t('settings.healthCycleEnableLabel'),
           checked: checked.get('health-cycle-enabled'),
           attrs: { id: 'health-cycle-enabled', 'aria-describedby': 'health-cycle-hint' },
         }),
-        footer: `
+        footer: html`
       <p class="form-hint settings-group__footer" id="health-cycle-hint">${t('settings.healthCycleHint')}</p>`,
       });
     case 'housekeeping':
-      return groupHtml({
-        rows: settingSwitchRowHtml({
+      return groupTemplate({
+        rows: settingSwitchRowTemplate({
           label: t('settings.housekeepingPaymentTasksLabel'),
           checked: checked.get('housekeeping-payment-tasks'),
           attrs: { id: 'housekeeping-payment-tasks', 'aria-describedby': 'housekeeping-payment-tasks-hint' },
         }),
-        footer: `
+        footer: html`
       <p class="form-hint settings-group__footer" id="housekeeping-payment-tasks-hint">${t('settings.housekeepingPaymentTasksHint')}</p>`,
       });
     case 'tasks':
-      return groupHtml({
+      return groupTemplate({
         rows: [
-          settingSwitchRowHtml({
+          settingSwitchRowTemplate({
             label: t('settings.tasksSubtasksExpandedLabel'),
             checked: checked.get('tasks-subtasks-expanded'),
             attrs: { id: 'tasks-subtasks-expanded', 'aria-describedby': 'tasks-subtasks-expanded-hint' },
           }),
-          settingSwitchRowHtml({
+          settingSwitchRowTemplate({
             label: t('settings.tasksShowCreatorLabel'),
             checked: checked.get('tasks-show-creator'),
             attrs: { id: 'tasks-show-creator', 'aria-describedby': 'tasks-show-creator-hint' },
           }),
-        ].join(''),
-        footer: `
+        ],
+        footer: html`
       <p class="form-hint settings-group__footer" id="tasks-subtasks-expanded-hint">${t('settings.tasksSubtasksExpandedHint')}</p>
       <p class="form-hint settings-group__footer" id="tasks-show-creator-hint">${t('settings.tasksShowCreatorHint')}</p>`,
       });
     case 'schedule':
-      return groupHtml({
+      return groupTemplate({
         titleKey: 'settings.scheduleTemplatesTitle',
-        rows: SCHEDULE_TEMPLATES.map(([key, labelKey]) => settingSwitchRowHtml({
+        rows: SCHEDULE_TEMPLATES.map(([key, labelKey]) => settingSwitchRowTemplate({
           label: t(labelKey),
           checked: !(preferences.schedule_hidden_templates ?? []).includes(key),
           attrs: { id: `schedule-template-${key}`, 'data-template': key },
-        })).join(''),
-        footer: `
+        })),
+        footer: html`
       <p class="form-hint settings-group__footer">${t('settings.scheduleTemplatesHint')}</p>`,
       });
     default:
-      return '';
+      return nothing;
   }
 }
 
 function renderPage(container: HTMLElement, preferences: Preferences, part: string | undefined): void {
   const checked = checkedState(preferences);
   const parts = PARTS.includes(part) ? [part] : PARTS;
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', parts
-    .map((entry) => `<section class="settings-section">${partHtml(entry, preferences, checked)}</section>`)
-    .join(''));
+  draw(container, html`${parts.map((entry) => html`<section class="settings-section">${partTemplate(entry, preferences, checked)}</section>`)}`);
+}
+
+function bindMonthStart(select: HTMLSelectElement | null) {
+  if (!select) return;
+  let saved = select.value;
+  select.addEventListener('change', async () => {
+    select.disabled = true;
+    try {
+      await savePreferences({ budget_month_start: Number(select.value) });
+      saved = select.value;
+      showToast(t('settings.budgetMonthStartSaved'), 'success');
+    } catch (error) {
+      select.value = saved;
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+    } finally {
+      if (select.isConnected) select.disabled = false;
+    }
+  });
 }
 
 function bindEvents(container: HTMLElement) {
-  const link = container.querySelector('#budget-region-link');
-  link?.addEventListener('click', (event) => {
-    if (!window.yuvomi?.navigate) return;
-    event.preventDefault();
-    window.yuvomi.navigate(APPEARANCE_PATH);
-  });
-
+  bindMonthStart(container.querySelector<HTMLSelectElement>('#budget-month-start'));
   for (const toggle of TOGGLES) {
-    const input = container.querySelector<HTMLInputElement>(`#${toggle.id}`);
-    input?.addEventListener('change', async () => {
-      input.disabled = true;
-      try {
-        await savePreferences(toggle.payload(input.checked));
-        window.yuvomi?.showToast(t(toggle.savedKey), 'success');
-      } catch (error) {
-        input.checked = !input.checked; // Rollback nur bei Save-Fehler
-        window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
-      } finally {
-        if (input.isConnected) input.disabled = false;
-      }
+    bindInstantSwitch(container.querySelector<HTMLInputElement>(`#${toggle.id}`), {
+      save: (checked) => savePreferences(toggle.payload(checked)),
+      savedMessage: t(toggle.savedKey),
     });
   }
 
@@ -217,10 +242,10 @@ function bindEvents(container: HTMLElement) {
       try {
         const hidden = templateInputs.filter((el) => el && !el.checked).map((el) => el!.dataset.template);
         await savePreferences({ schedule_hidden_templates: hidden });
-        window.yuvomi?.showToast(t('settings.scheduleTemplatesSaved'), 'success');
+        showToast(t('settings.scheduleTemplatesSaved'), 'success');
       } catch (error) {
         input.checked = !input.checked;
-        window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+        showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
       } finally {
         templateInputs.forEach((el) => { if (el?.isConnected) el.disabled = false; });
       }

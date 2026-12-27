@@ -10,7 +10,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, type DialogHandle } from '/components/modal.js';
-import { FLOW_LEVELS, SYMPTOM_TYPES, MOOD_TYPES, normalizeSymptomEntries, CERVIX_MUCUS_TYPES, TEST_RESULT_VALUES, INTIMACY_TYPES, BASAL_TEMP_UNITS } from '/shared/health-cycle.js';
+import { FLOW_LEVELS, SYMPTOM_TYPES, MOOD_TYPES, normalizeSymptomEntries, CERVIX_MUCUS_TYPES, TEST_RESULT_VALUES, INTIMACY_TYPES, BASAL_TEMP_UNITS } from '/shared/health-cycle/vocabulary.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { cycle } from '../views/cycle-model.ts';
@@ -29,12 +29,12 @@ import { navigate } from '/shell/navigation.ts';
 // --------------------------------------------------------
 
 // Diese Wertelisten kommen aus
-// health-cycle.js (CERVIX_MUCUS_TYPES/TEST_RESULT_VALUES/INTIMACY_TYPES,
+// health-cycle/ (CERVIX_MUCUS_TYPES/TEST_RESULT_VALUES/INTIMACY_TYPES,
 // importiert oben) - EIN Zuhause statt einer dritten Kopie hier (die
 // vorherigen lokalen Listen standen dieser Konsolidierung nur im Weg, siehe
 // dortiger Dokblock). LH- und Schwangerschaftstest teilen sich denselben
 // labelKey-Namensraum (health.cycle.test.<value>), deshalb exportiert
-// health-cycle.js dafuer nur die Werte, kein eigenes _TYPES-Array.
+// health-cycle/ dafuer nur die Werte, kein eigenes _TYPES-Array.
 const TEST_RESULT_CHOICES = TEST_RESULT_VALUES.map((v) => ({ value: v, labelKey: `health.cycle.test.${v}` }));
 
 /**
@@ -75,7 +75,7 @@ function choiceButton(dataAttr: ChoiceAttr, value: string, pressed: boolean, lab
   }
 }
 
-/** Beschriftung je Einheit der Basaltemperatur (BASAL_TEMP_UNITS, health-cycle.js). */
+/** Beschriftung je Einheit der Basaltemperatur (BASAL_TEMP_UNITS, health-cycle/). */
 /** @type {Readonly<Record<string, string>>} */
 const BBT_UNIT_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({ c: 'health.cycle.bbt.celsius', f: 'health.cycle.bbt.fahrenheit' });
 
@@ -110,7 +110,7 @@ export function openDayLogModal(dateKey: string) {
   // GELEERTES `feelings: []` ist "keine Gefuehle mehr", nicht "keine Angabe",
   // und darf das laengst geleerte Gefuehl nicht aus dem eingefrorenen `mood`
   // wiederbeleben (dieselbe Regel wie normalizeFeelingEntries() in
-  // health-cycle.js).
+  // health-cycle/).
   const existingFeelings = new Set(
     Array.isArray(existing?.feelings)
       ? existing.feelings

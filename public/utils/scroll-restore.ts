@@ -30,9 +30,9 @@
 // gerade kommt - dass das gelegentlich gleich aussieht, ist Zufall.
 //
 // REICHWEITE (seit R22, D2): `#main-content` UND die inneren Scrollports.
-// Neun Modul-Roots (.budget-page, .calendar-page, .contacts-page, .health-page,
-// .meals-page, .notes-page, .pantry-page, .recipes-page, .shopping-page) sind
-// `overflow: hidden` auf voller Höhe und scrollen einen inneren Container; dort
+// Zehn Modul-Roots (.budget-page, .calendar-page, .contacts-page, .health-page,
+// .meals-page, .notes-page, .pantry-page, .recipes-page, .schedule-page,
+// .shopping-page) sind `overflow: hidden` auf voller Höhe und scrollen einen inneren Container; dort
 // steht `#main-content` immer auf 0. Bis R22 landete ein Zurück dort oben
 // (gemessen in sieben Modulen: 200-300 px -> 0). Jetzt BENENNT jedes Modul
 // seinen Port - `data-scroll-port="<name>"` neben der Rolle `.page-scrollport`
@@ -125,7 +125,7 @@ export function portPositionsFor(key: string, { restore = false }: { restore?: b
  * LAEUFT GERADE EIN RUECKWEG? (Critique R22-F, F2.1). Der Router setzt das
  * vor dem Render einer Seite, die er auf einen gemerkten Stand zurueckholt,
  * und nimmt es zurueck, sobald der Stand gesetzt ist. Lange Listen
- * (utils/row-fill.js) zeichnen dann ganz statt in Happen: die Zeilen ueber
+ * (utils/row-fill.ts) zeichnen dann ganz statt in Happen: die Zeilen ueber
  * dem Ziel brauchen ihre echte Hoehe, sonst stuende der Rueckweg woanders.
  */
 let _restoring = false;

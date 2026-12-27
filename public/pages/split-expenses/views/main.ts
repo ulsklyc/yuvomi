@@ -7,7 +7,7 @@ import { t, getNumberFormat } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { state, splitState } from '../state.ts';
@@ -56,7 +56,7 @@ export function groupToolsMenu(): Markup {
       <button type="button" role="menuitem" class="popover-menu__item${danger ? ' popover-menu__item--danger' : ''}" id="${id}">
         <i data-lucide="${icon}" class="icon-md" aria-hidden="true"></i><span>${text}</span>
       </button>`;
-  return html`${groupToolsTrigger()}
+  return html`
     <div class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu" aria-label="${label}">
       ${item('split-invite', 'user-plus', t('splitExpenses.addMember'))}
       ${item('split-edit-group', 'pencil', t('splitExpenses.editGroup'))}
@@ -73,7 +73,7 @@ const SPLIT_ROW = '[data-row-key]';
 
 /* `motion: true` setzt, wer die DATEN der Gruppe geaendert hat (Ausgabe oder
  * Serie angelegt, gespeichert, geloescht): die neue Zeile zieht auf, und was
- * dadurch die Stelle wechselt, gleitet (utils/list-motion.js). Traeger ist
+ * dadurch die Stelle wechselt, gleitet (utils/list-motion.ts). Traeger ist
  * `#split-main` - die Abschnitte darin baut jedes Zeichnen neu. Gruppen- und
  * Archivwechsel zeichnen ohne Bewegung neu: dort wechselt die Frage. */
 export function renderMain({ motion = false } = {}) {
@@ -154,9 +154,12 @@ function drawMain(main: HTMLElement) {
         <button class="btn btn--secondary" id="split-restore-group" ?hidden=${isSplitGuest()}>
           <i data-lucide="archive-restore" class="icon-md" aria-hidden="true"></i>
           ${t('splitExpenses.restoreGroup')}
-        </button>` : groupToolsMenu()}
+        </button>` : groupToolsTrigger()}
       </div>`}
     </section>
+    ${/* Das Menue steht NEBEN dem Kopf: schmal ist dessen Leiste `display: none`,
+        * und darin ginge es auch im Top-Layer ohne Flaeche auf (0x0). */ nothing}
+    ${canAct ? groupToolsMenu() : nothing}
     ${/* ABSCHNITTSTITEL AUF DER BUEHNE, ZEILEN IM TRAEGER (R16 Schritt 2b,
         * Reiter-Skelett des Budgets). Hier standen drei Karten mit dem Titel
         * als 17px-Kartentitel IN der Flaeche und den Zeilen in deren Polster -

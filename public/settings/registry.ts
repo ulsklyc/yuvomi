@@ -3,7 +3,7 @@
  * Purpose: the single list of what the settings show and where. The sidebar and the root read the
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
- *          router.js, shell/, pages/settings/index.ts and the settings sheets.
+ *          ../shell/router/, shell/, pages/settings/index.ts and the settings sheets.
  * Dependencies: ../shell/module-order.ts, ../permissions.ts, ../utils/extension-i18n.ts.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';
@@ -86,6 +86,8 @@ export interface SettingsLeaf {
   labelKey?: string;
   descriptionKey?: string;
   ssoOnlyDescriptionKey?: string;
+  /** A key with another word people type for the sheet, as with the options. */
+  synonyms?: string;
   module?: string;
   moduleStatus?: boolean;
   placement?: 'end';
@@ -315,6 +317,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.wallModeLabel', synonyms: 'settingsSynonyms.wallMode' },
       'settings.nightHoursLabel',
       'settings.screensaverIdleLabel',
+      'settings.screensaverNightOnlyLabel',
       'settings.screensaverClockLabel',
       'settings.screensaverCoverLabel',
     ],
@@ -734,6 +737,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.budgetModeHint',
     options: [
       'settings.budgetModePersonalLabel',
+      'settings.budgetMonthStartLabel',
     ],
     adminOnly: true,
     loader: () => import('/settings/pages/modules-options.ts'),
@@ -903,7 +907,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
 
 /**
  * THE SHEETS - what the sidebar and the root show and what the router knows as a route
- * (`SETTINGS_LEAVES.map(({ path }) => ...)`, router.js). A sheet has no rights of its own: it is
+ * (`SETTINGS_LEAVES.map(({ path }) => ...)`, shell/router/routes.ts). A sheet has no rights of its own: it is
  * visible as soon as one of its sections is. The sections stand in SETTINGS_SECTIONS (their order
  * there = their order in the sheet, "Fuer mich" before "Fuer den Haushalt").
  *
@@ -937,7 +941,7 @@ export const SETTINGS_LEAVES = freezeEntries<SettingsLeaf>([
   { id: 'module-calendar-sync', domainId: 'modules', path: '/settings/modules/calendar-sync', labelKey: 'settings.pageSyncCalendar', descriptionKey: 'settings.pageSyncCalendarDescription', icon: 'refresh-cw', module: 'calendar', moduleStatus: false },
   { id: 'module-tasks', domainId: 'modules', path: '/settings/modules/tasks', labelKey: 'nav.tasks', descriptionKey: 'settings.sheetTasksDescription', icon: 'check-square', module: 'tasks' },
   { id: 'module-rewards', domainId: 'modules', path: '/settings/modules/rewards', labelKey: 'nav.rewards', descriptionKey: 'settings.sheetRewardsDescription', icon: 'award', module: 'rewards' },
-  { id: 'module-schedule', domainId: 'modules', path: '/settings/modules/schedule', labelKey: 'nav.schedule', descriptionKey: 'settings.sheetScheduleDescription', icon: 'briefcase-business', module: 'schedule' },
+  { id: 'module-schedule', domainId: 'modules', path: '/settings/modules/schedule', labelKey: 'nav.schedule', descriptionKey: 'settings.sheetScheduleDescription', synonyms: 'search.scheduleTimetable', icon: 'briefcase-business', module: 'schedule' },
   { id: 'module-kitchen', domainId: 'modules', path: '/settings/modules/kitchen', labelKey: 'nav.kitchen', descriptionKey: 'settings.pageKitchenDescription', icon: 'utensils', module: 'kitchen' },
   { id: 'module-housekeeping', domainId: 'modules', path: '/settings/modules/housekeeping', labelKey: 'nav.housekeeping', descriptionKey: 'settings.sheetHousekeepingDescription', icon: 'paintbrush', module: 'housekeeping' },
   { id: 'module-waste', domainId: 'modules', path: '/settings/modules/waste', labelKey: 'nav.waste', descriptionKey: 'settings.sheetWasteDescription', icon: 'trash-2', module: 'waste' },
@@ -1281,7 +1285,7 @@ export function searchSettings(query: string | null | undefined, { user, transla
   const hit = (text: string) => normalizeSettingsSearch(text).includes(needle);
 
   const leaves = visible.filter((leaf) => hit(
-    `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)}`,
+    `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)} ${leaf.synonyms ? translate(leaf.synonyms) : ''}`,
   ));
   const leafIds = new Set(leaves.map((leaf) => leaf.id));
 

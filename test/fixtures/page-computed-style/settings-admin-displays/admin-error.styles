@@ -2351,12 +2351,81 @@ main#component-root
                     margin-bottom: 0px
                     padding-left: 0px
                     list-style-type: none
-                    li.form-hint
+                    li
                       box-sizing: border-box
-                      max-width: 361.499px
-                      color: rgb(99, 97, 91)
-                      font-size: 13px
-                      line-height: 19.11px
+                      div.settings-retry-state
+                        display: grid
+                        box-sizing: border-box
+                        padding-top: 20px
+                        padding-right: 20px
+                        padding-bottom: 20px
+                        padding-left: 20px
+                        border-top-width: 1px
+                        border-right-width: 1px
+                        border-bottom-width: 1px
+                        border-left-width: 1px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgb(215, 0, 21)
+                        border-right-color: rgb(215, 0, 21)
+                        border-bottom-color: rgb(215, 0, 21)
+                        border-left-color: rgb(215, 0, 21)
+                        border-top-left-radius: 12px
+                        border-top-right-radius: 12px
+                        border-bottom-right-radius: 12px
+                        border-bottom-left-radius: 12px
+                        background-color: rgb(255, 227, 227)
+                        justify-items: start
+                        row-gap: 12px
+                        column-gap: 12px
+                        p.settings-inline-error
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          margin-top: 0px
+                          margin-bottom: 0px
+                          color: rgb(184, 0, 18)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                        button.btn.btn--secondary.settings-retry-state__button
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: color(srgb 0.721569 0 0.0705882 / 0.5)
+                          border-right-color: color(srgb 0.721569 0 0.0705882 / 0.5)
+                          border-bottom-color: color(srgb 0.721569 0 0.0705882 / 0.5)
+                          border-left-color: color(srgb 0.721569 0 0.0705882 / 0.5)
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          justify-content: center
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(184, 0, 18)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          text-align: center
+                          white-space: nowrap
+                          cursor: pointer
                   form#display-form.settings-form
                     display: flex
                     box-sizing: border-box

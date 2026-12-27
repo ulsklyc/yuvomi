@@ -10,7 +10,7 @@ import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Weist einen Betrag zurueck, den der Server nicht annaehme, und nennt den
- * Grund am Feld (D1, utils/amount-field.js): gruppiert ("1.200" unter de),
+ * Grund am Feld (D1, utils/amount-field.ts): gruppiert ("1.200" unter de),
  * keine Zahl, nicht positiv oder mehr Stellen, als die Waehrung kennt.
  *
  * `original` ist der gespeicherte Betrag eines bestehenden Eintrags: liegt er
@@ -162,6 +162,9 @@ export const BUDGET_REFUSALS = new Map([
   ['entry_end_date_invalid', ['#bm-end-date', 'calendar.invalidDate']],
   ['entry_account_invalid', ['#bm-account', 'budget.accountNotFound']],
   ['entry_responsible_invalid', [null, 'budget.responsibleNotMember']],
+  ['entry_split_invalid', ['#bm-split-group', 'budget.splitFailed']],
+  ['entry_split_archived', ['#bm-split-group', 'budget.splitFailed']],
+  ['entry_split_not_member', ['#bm-split-group', 'budget.splitFailed']],
   ['series_start_too_early', ['#bm-date', 'budget.seriesStartTooEarly']],
   ['series_end_before_start', ['#bm-end-date', 'calendar.endBeforeStart']],
   ['entry_recurrence_invalid', ['#bm-interval', BUDGET_SAVE_FAILED]],

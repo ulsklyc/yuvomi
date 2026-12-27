@@ -168,7 +168,7 @@ function stopPush() {
 
 /**
  * Teilt dem Server mit, ob dieses Geraet gerade die Wand zeigt (#1904).
- * Aufrufer stehen alle in router.js: der Hook `onWallActiveChange` (wall-mode.js
+ * Aufrufer stehen alle in shell/router/session-sync.ts: der Hook `onWallActiveChange` (wall-mode.js
  * ruft ihn, wenn sich der aktive Zustand aendert), der Boot-Report nach
  * initPush(), der visibilitychange-Listener und die stuendliche Erneuerung.
  * Fire-and-forget: ein Fehler darf die Wand nicht stoeren.

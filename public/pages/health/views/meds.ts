@@ -11,6 +11,7 @@ import { addLocalDays, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { refillState } from '/utils/health-meds.ts';
+import { medicationEndedOn } from '/shared/medication-end.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationScheduleRow, MedicationLogRow } from '../types.ts';
@@ -20,9 +21,9 @@ import { canEditFor, readOnly } from '../access.ts';
 import { meds } from './meds-model.ts';
 import { overview } from './overview-model.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
-import { visibleRows } from '../undo-delete.ts';
-import { openMedLogModal } from '../dialogs/med-log.ts';
+import { beginLoad, visibleRows, withoutPendingDeletes } from '../undo-delete.ts';
 import { openMedModal } from '../dialogs/med.ts';
+import { carryHistory, rereadMedLog, wireMedLog } from './meds-history.ts';
 import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 import { adherenceMarkup, doseAttempts, doseInFlight, dueTodayMarkup, ensurePrnTicker, handleDose, handlePrnDose, medLogHistoryMarkup, prnListMarkup, prnMeds } from './meds-doses.ts';
@@ -50,20 +51,30 @@ async function mountMeds() {
   }
   meds.loaded = true;
   renderMedsShell();
+  void rereadMedLog();
+}
+
+/** Ein Zeitfenster in der Ruecknahmefrist fehlt in jeder frisch geladenen Planliste (#3698). */
+export function withoutPendingSchedules(schedulesByMed: Record<number, MedicationScheduleRow[]>, load: number): Record<number, MedicationScheduleRow[]> {
+  const flat = Object.values(schedulesByMed).flat();
+  const kept = new Set(withoutPendingDeletes('medSchedules', flat, load).map((row) => row.id));
+  return Object.fromEntries(Object.entries(schedulesByMed).map(([id, rows]) => [id, rows.filter((row) => kept.has(row.id))])) as Record<number, MedicationScheduleRow[]>;
 }
 
 async function loadMeds() {
   const startedAt = Date.now();
   const signedInAs = signedInHealthUserId();
+  const load = beginLoad('medSchedules');
   const query = meds.personId ? `?user_id=${encodeURIComponent(meds.personId)}` : '';
   const res = await api.get(medsWithPlansPath(query, meds.adherenceDays));
   // #3552: a signed-out account's answer must never land in the next account's area.
   if (signedInHealthUserId() !== signedInAs) return;
   const plans = splitMedPlans(res.data, meds.adherenceDays);
   meds.list = plans.list;
-  meds.schedulesByMed = plans.schedulesByMed;
+  meds.schedulesByMed = withoutPendingSchedules(plans.schedulesByMed, load);
   meds.logsByMed = Object.fromEntries(Object.entries(plans.logsByMed)
     .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
+  carryHistory();
   // Der Stand ist da: offene Dosis-Versuche fuer diese Medikamente sind geklaert (#2069).
   doseAttempts.confirmedBy(startedAt, meds.list.map((m) => m.id));
 }
@@ -227,13 +238,16 @@ export function medCardMarkup(med: MedicationRow) {
   const own = canEditFor(meds.personId, meds.meId);
 
   const badges = [];
+  const ended = medicationEndedOn(med, todayKey());
+  if (ended) badges.push(html`<span class="tag health-med-badge--muted">${t('health.meds.badge.ended')}</span>`);
   if (!med.active) badges.push(html`<span class="tag health-med-badge--muted">${t('health.meds.badge.inactive')}</span>`);
   if (med.prn) badges.push(html`<span class="tag">${t('health.meds.badge.prn')}</span>`);
 
   let stock: Markup = nothing;
   if (rf.level !== 'none') {
     const unit = med.stock_unit ? ` ${med.stock_unit}` : '';
-    const warn = rf.below;
+    // A finished course needs no refill (#1942).
+    const warn = rf.below && !ended;
     const warnLabel = rf.level === 'out' ? t('health.meds.stock.out') : t('health.meds.stock.low');
     stock = html`
       <div class="health-med-card__stock${warn ? ' is-warn' : ''}">
@@ -243,7 +257,7 @@ export function medCardMarkup(med: MedicationRow) {
       </div>`;
   }
 
-  const cls = `health-med-card${med.active ? '' : ' is-inactive'}`;
+  const cls = `health-med-card${med.active && !ended ? '' : ' is-inactive'}`;
   const inner = html`
       <div class="health-med-card__head">
         <span class="health-med-card__name">${med.name}</span>
@@ -262,9 +276,10 @@ export function wireMeds() {
   installPopoverMenus(meds.root!);
   wirePersonSwitcher(meds, switchMedsPerson);
 
-  // Der Riegel vor der ersten schreibenden Verdrahtung (#1265): Tastatur,
-  // Menues und Personenwechsel darueber lesen, alles darunter bucht oder
-  // oeffnet einen Dialog.
+  // Das Einnahmeprotokoll verdrahtet sich selbst, weil es allein neu zeichnet:
+  // Blaettern liest nur, das Korrigieren (#701) sperrt dort derselbe Riegel.
+  wireMedLog(meds.root!);
+
   // VOR dem Riegel, und das ist kein Versehen: wirePrn() haengt nicht nur den
   // Bedarfsknopf an, es startet ueber ensurePrnTicker() auch das Intervall, das
   // den Countdown nachfuehrt und die Zeile auf "bereit" umschaltet. Der
@@ -274,6 +289,9 @@ export function wireMeds() {
   // ohne Knopf findet `[data-prn-take]` nichts zu verdrahten.
   wirePrn(meds.root!);
 
+  // Der Riegel vor der ersten schreibenden Verdrahtung (#1265): Tastatur,
+  // Menues und Personenwechsel darueber lesen, alles darunter bucht oder
+  // oeffnet einen Dialog.
   if (readOnly()) return;
 
   meds.root!.querySelectorAll<HTMLElement>('[data-med-edit]').forEach((card) =>
@@ -282,10 +300,6 @@ export function wireMeds() {
       const med = meds.list.find((m) => m.id === id);
       if (med) openMedModal(med);
     }));
-
-  // Eine Zeile im Einnahmeprotokoll korrigieren (#701).
-  meds.root!.querySelectorAll<HTMLElement>('[data-medlog-edit]').forEach((row) =>
-    row.addEventListener('click', () => openMedLogModal(Number(row.dataset.medlogEdit))));
 
   meds.root!.querySelectorAll<HTMLButtonElement>('[data-dose-take]').forEach((btn) =>
     btn.addEventListener('click', () => handleDose(btn, 'take')));
@@ -302,6 +316,7 @@ async function switchMedsPerson() {
     meds.error = err;
   }
   renderMedsShell();
+  void rereadMedLog();
 }
 
 export async function reloadMeds() {
@@ -313,4 +328,5 @@ export async function reloadMeds() {
     meds.error = err;
   }
   renderMedsShell();
+  void rereadMedLog();
 }

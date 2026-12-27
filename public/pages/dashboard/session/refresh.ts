@@ -4,15 +4,15 @@ import { rowsArriving, rowsLeaving, shownRowKeys } from '../rebuild.ts';
 import { overviewSignature } from '../overview-memo.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { api } from '/api.js';
-import { dashboardQuery } from '/utils/dashboard-widgets.ts';
-import { loadPendingReminders } from './helpers.ts';
+import { loadPendingReminders, storedQuery } from './helpers.ts';
 import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';
-import { expandIn } from '/utils/ux.js';
+import { expandIn } from '/utils/collapse.ts';
+import { loadWallPeople } from '../wall/tick-off.ts';
 
 export function installRefresh(ses: OverviewSession): void {
   // Was der neue Stand nicht mehr nennt, klappt aus, bevor die Flaeche ohne
-  // es neu entsteht (utils/list-motion.js: collapseRow VOR dem Neuzeichnen).
+  // es neu entsteht (utils/list-motion.ts: collapseRow VOR dem Neuzeichnen).
   // Nachgeladen, nicht im Startgraphen: gebraucht wird es erst nach einem
   // Schreibvorgang (test:startup-preload).
   ses.closeLeavingRows = async function closeLeavingRows(cfg) {
@@ -33,15 +33,18 @@ export function installRefresh(ses: OverviewSession): void {
     const before = onlyIfChanged ? overviewSignature(ses.data) : null;
     try {
       const requestDay = householdToday();
+      const query = storedQuery(ses);
       // Die Erinnerungen haengen an nichts davon: sie laufen neben der
       // Uebersicht, nicht danach - nach einer Blatt-Aktion wartet die Flaeche
       // sonst eine Runde laenger auf ihren neuen Stand.
-      const [fresh, pendingReminders] = await Promise.all([
-        api.get(ses.overviewRequest(dashboardQuery(ses.widgetConfig))),
+      const [fresh, pendingReminders, wallPeople] = await Promise.all([
+        api.get(ses.overviewRequest(query)),
         loadPendingReminders(ses.overviewRequest),
+        ses.wallMode ? loadWallPeople(ses.user) : null,
       ]);
       if (ses.signal.aborted) return;
       localizeEventLists(fresh);
+      if (wallPeople) ses.wallPeople = wallPeople;
       // DIE EIGENEN SLICES WERDEN NEU GEHOLT, NICHT WEITERGEREICHT. /dashboard
       // liefert Zyklus (owner-only), Dienstplan und Abfuhr nie mit, und ein
       // Refresh darf sie nicht auf „nie geladen" zurueckwerfen - nur
@@ -76,6 +79,8 @@ export function installRefresh(ses: OverviewSession): void {
       }
       fresh.waste = ses.data.waste;
       fresh.pendingReminders = pendingReminders;
+      // Inzwischen gelten andere Filter: diese Antwort kennt sie nicht, der Nachlauf fragt neu (#3717).
+      if (storedQuery(ses) !== query) { ses.refreshAgain = true; return; }
       const unchanged = before !== null && overviewSignature(fresh) === before;
       ses.data = fresh;
       // Wie der Aufbau: ob die Countdown-Kachel steht, sagt der neue Stand -

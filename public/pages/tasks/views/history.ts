@@ -4,7 +4,8 @@
 
 import { api } from '/api.js';
 import { btnLoading } from '/components/modal.js';
-import { stagger, wireScrollFade } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t, formatTime } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
@@ -17,6 +18,7 @@ import { zonedDateKey } from '/shared/timezone.ts';
 import { historyDayLabel } from '/utils/day-label.ts';
 import { taskState, taskHooks, state } from '../state.ts';
 import { mdRowIds, syncHistoryPane } from '../pane-sync.ts';
+import { loadStats, renderStats, wireStats } from './stats.ts';
 
 // --------------------------------------------------------
 // Verlauf (#791)
@@ -93,7 +95,7 @@ export function renderHistoryEntry(entry: any): Markup {
   // `?open=` nennt in der ganzen App eine Aufgabe, und eine Aufgabe ist
   // hoechstens einmal erledigt (uniq_task_completion), also traegt keine
   // zweite Zeile dieselbe ID. `data-task-id` laesst das Loeschen aus der
-  // Spalte die Zeile sofort ausblenden (taskRowsIn in task-detail.ts), wie in
+  // Spalte die Zeile sofort ausblenden (taskRowsIn in task-detail/writes.ts), wie in
   // der Liste. Die Zeile ist selbst der Knopf, also braucht sie kein
   // `data-md-focus`: Pfeile, Enter und Esc landen auf ihr.
   return html`
@@ -113,7 +115,7 @@ export function renderHistoryEntry(entry: any): Markup {
 /** Die Personenauswahl - „Alle" plus je ein Mitglied.
  *
  * EINE PERSONENZEILE (Critique R24 G2-Quer-P2-1): dieselbe Zeile wie im
- * Filterblatt und in den Belohnungen (`personChipsHtml`, utils/filter-sheet.js) -
+ * Filterblatt und in den Belohnungen (`personChipsHtml`, utils/filter-sheet.ts) -
  * Chips mit Scheibe und Vorname, "Alle" als Text. Bis R24 stand hier der alte
  * Umschalter-Dialekt `.group-toggle` (den tasks.js fuer die Ansicht laengst
  * ersetzt hatte): am Desktop in eine halbe Breite gekappt, "Leo Joh..."
@@ -163,7 +165,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
     // aktiven Personenfilter eine Sackgasse: „Erneut versuchen" schickte
     // dieselbe scheiternde Abfrage los, und es gab kein „Alle", auf das man
     // haette ausweichen koennen.
-    draw(listEl, renderHistoryPeople());
+    draw(listEl, html`${renderStats()}${renderHistoryPeople()}`);
     const errorBox = document.createElement('div');
     listEl.appendChild(errorBox);
     mountLoadError(errorBox, {
@@ -173,6 +175,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
       retryLabel: t('common.retry'),
       onRetry: () => loadHistory(container),
     });
+    wireStats(listEl, () => renderHistory(container));
     wireHistoryPeople(listEl, container);
     if (window.lucide) window.lucide.createIcons({ el: listEl });
     syncHistoryPane(listEl, orderBefore, { afterWrite, quiet });
@@ -204,6 +207,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
     }));
 
   draw(listEl, html`
+    ${renderStats()}
     ${renderHistoryPeople()}
     ${body}
     ${hasMore ? html`<div class="history-more">
@@ -212,6 +216,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
   `);
   stagger(listEl.querySelectorAll('.history-row'), { host: listEl });
 
+  wireStats(listEl, () => renderHistory(container));
   wireHistoryPeople(listEl, container);
   listEl.querySelector<HTMLElement>('#history-more')?.addEventListener('click', (e) => {
     // Kein Zuruecksetzen noetig und keins moeglich: `loadHistory` faengt seinen
@@ -265,6 +270,8 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
     params.set('before_at', state.history.cursor.before_at);
     params.set('before_id', String(state.history.cursor.before_id));
   }
+  // The numbers above the feed (#1753). `append` only pages the feed.
+  const stats = append ? null : loadStats();
   try {
     const res = await api.get(`/tasks/completions?${params}`);
     state.history.entries = append ? [...state.history.entries, ...(res.data ?? [])] : (res.data ?? []);
@@ -276,6 +283,7 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
     state.history.error = err;
     if (!append) { state.history.entries = []; state.history.hasMore = false; state.history.cursor = null; }
   } finally {
+    await stats;
     state.history.loading = null;
     release();
     // `beforeRender` (setViewMode): stellt den Kopf im selben Task um, in dem

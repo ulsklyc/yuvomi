@@ -26,7 +26,7 @@
  *           aus dem echten Markup gebaut ist, bis zum commit().
  *        4. `utils/kitchen-transfer.ts`: Ruecknahme und Ausweg schreiben in den
  *           Einkauf und fragen jetzt dessen Recht.
- *        5. `components/category-manager.ts`: die Entscheidung „der Aufrufer
+ *        5. `components/category-manager/index.ts`: die Entscheidung „der Aufrufer
  *           versteckt den Ausloeser" traegt nur, solange jeder `basePath` dem
  *           Modul der Seite gehoert. Das haelt der letzte Test.
  *
@@ -38,11 +38,11 @@
 import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources } from './app-sources.js';
 import { routerSource } from './page-files.js';
+import { readFileSync } from './read-source.js';
 
 // Die Aufgabenseite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -429,56 +429,6 @@ test('`n`, Router und CSS lesen DASSELBE Attribut', () => {
 // 4. Das Beleg-Feld (components/document-attach.ts)
 // =========================================================================
 
-const entschaerfen = (s) => s
-  .replaceAll('&quot;', '"').replaceAll('&#039;', "'")
-  .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
-
-/**
- * Ein Panel, gebaut aus dem ECHTEN Markup von renderDocumentAttachField():
- * es liefert genau die Knoten, deren Attribut im Markup steht, und merkt sich
- * jeden Listener. So misst der Test die Naht zwischen render() und bind() -
- * was render() nicht zeichnet, kann bind() nicht verdrahten.
- */
-function panelAusMarkup(markup) {
-  const hat = (attr) => new RegExp(`\\s${attr}(?=[\\s>=])`).test(markup);
-  const knoten = () => {
-    const k = {
-      listeners: {},
-      addEventListener(type, fn) { (k.listeners[type] ??= []).push(fn); },
-      removeAttribute() {},
-      click() { for (const fn of k.listeners.click ?? []) fn({}); },
-    };
-    return k;
-  };
-  const chips = Object.assign(knoten(), {
-    html: '',
-    replaceChildren() { chips.html = ''; },
-    insertAdjacentHTML(_pos, html) { chips.html += html; },
-  });
-  const empty = { hidden: false };
-  const input = hat('data-doc-attach-input') ? Object.assign(knoten(), { files: [], value: '' }) : null;
-  const upload = hat('data-doc-attach-upload') ? knoten() : null;
-  const pick = hat('data-doc-attach-pick') ? knoten() : null;
-  const initial = /data-doc-attach-initial="([^"]*)"/.exec(markup)?.[1] ?? '[]';
-  const field = Object.assign(knoten(), {
-    dataset: {
-      docAttachInitial: entschaerfen(initial),
-      docAttachMax: /data-doc-attach-max="([^"]*)"/.exec(markup)?.[1] ?? '0',
-    },
-    classList: { toggle() {} },
-    contains: () => false,
-    querySelector: (sel) => ({
-      '[data-doc-attach-chips]': chips,
-      '[data-doc-attach-empty]': empty,
-      '[data-doc-attach-input]': input,
-      '[data-doc-attach-upload]': upload,
-      '[data-doc-attach-pick]': pick,
-    })[sel] ?? null,
-  });
-  const panel = { querySelector: (sel) => (sel === '[data-doc-attach]' && hat('data-doc-attach') ? field : null) };
-  return { panel, field, chips, input, upload };
-}
-
 const beleg = [{ document_id: 5, name: 'Beleg.pdf', mime_type: 'application/pdf' }];
 
 /** Was an den Server ginge - ueber den __apiStub des Loaders. */
@@ -490,69 +440,28 @@ function apiMitschnitt() {
   return aufrufe;
 }
 
-class LeserAttrappe {
-  readAsDataURL() { this.result = 'data:text/plain;base64,eA=='; this.onload(); }
-}
+// Was das gezeichnete Feld dann tut (Chips, fallengelassene Datei, Hochladen beim
+// Speichern, kein Feld ohne Leserecht), misst test:document-attach-browser.
+const attachField = () => markupOf(attach.renderDocumentAttachField({ attachments: beleg }));
 
-test('Beleg-Feld bei `documents: read`: kein Hochladen, vorhandene Anhaenge bleiben sichtbar', async () => {
-  await withAccess({ tasks: 'write', documents: 'read' }, async () => {
-    const markup = attach.renderDocumentAttachField({ attachments: beleg });
-    assert.match(markup, /\sdata-doc-attach[\s>]/, 'das Feld selbst bleibt - es zeigt den Zustand');
+test('Beleg-Feld: Hochladen steht nur da, wo `POST /documents` angenommen wuerde', () => {
+  withAccess({ tasks: 'write', documents: 'read' }, () => {
+    const markup = attachField();
+    assert.match(markup, /\sdata-doc-attach[\s>=]/, 'das Feld selbst bleibt - es zeigt den Zustand');
     assert.doesNotMatch(markup, /data-doc-attach-upload/, 'kein Hochladen-Knopf');
     assert.doesNotMatch(markup, /data-doc-attach-input/, 'kein Dateifeld');
     assert.doesNotMatch(markup, /documentAttach\.hint/, 'der Hinweis nennt das Hochladen und entfaellt mit ihm');
     assert.match(markup, /data-doc-attach-pick/,
       'Verknuepfen bleibt: GET /documents und die Verknuepfung ueber den Pfad der Seite nimmt der Server an');
-
-    const aufrufe = apiMitschnitt();
-    const { panel, field, chips } = panelAusMarkup(markup);
-    const belege = attach.bindDocumentAttachField(panel, { category: 'other' });
-    assert.ok(belege, 'bind() findet das Feld');
-    assert.match(chips.html, /Beleg\.pdf/, 'der vorhandene Anhang steht als Chip da');
-    assert.match(chips.html, /href="\/api\/v1\/documents\/5\/preview"/, 'und laesst sich oeffnen - Lesen ist erlaubt');
-
-    // Die Ablageflaeche ist nicht verdrahtet: eine hineingezogene Datei wird
-    // nicht angenommen, also kann das Speichern auch nichts hochladen.
-    assert.equal(field.listeners.drop, undefined, 'kein drop-Listener ohne Hochladen-Recht');
-    assert.equal(field.listeners.dragover, undefined);
-    assert.deepEqual(await belege.commit(), [5]);
-    assert.deepEqual(aufrufe, [], 'kein POST /documents - also kein 403');
   });
-  delete globalThis.__apiStub;
-});
-
-test('Beleg-Feld bei `documents: write`: unveraendert, Hochladen landet im Speichern (Gegenfall)', async () => {
-  const echterLeser = globalThis.FileReader;
-  globalThis.FileReader = LeserAttrappe;
-  try {
-    await withAccess({ tasks: 'write', documents: 'write' }, async () => {
-      const markup = attach.renderDocumentAttachField({ attachments: beleg });
-      assert.match(markup, /data-doc-attach-upload/);
-      assert.match(markup, /data-doc-attach-input/);
-      assert.match(markup, /documentAttach\.hint/);
-
-      const aufrufe = apiMitschnitt();
-      const { panel, field } = panelAusMarkup(markup);
-      const belege = attach.bindDocumentAttachField(panel, { category: 'other' });
-      assert.equal(field.listeners.drop?.length, 1, 'die Ablageflaeche ist verdrahtet');
-      const datei = { name: 'Quittung.txt', size: 10, type: 'text/plain' };
-      field.listeners.drop[0]({ dataTransfer: { files: [datei] }, preventDefault() {} });
-      assert.deepEqual(await belege.commit(), [5, 42]);
-      assert.equal(aufrufe.length, 1);
-      assert.equal(aufrufe[0].path, '/documents');
-    });
-  } finally {
-    globalThis.FileReader = echterLeser;
-    delete globalThis.__apiStub;
-  }
-});
-
-test('Beleg-Feld bei `documents: none`: kein Feld, bind() gibt null', () => {
+  withAccess({ tasks: 'write', documents: 'write' }, () => {
+    const markup = attachField();
+    assert.match(markup, /data-doc-attach-upload/);
+    assert.match(markup, /data-doc-attach-input/);
+    assert.match(markup, /documentAttach\.hint/);
+  });
   withAccess({ tasks: 'write', documents: 'none' }, () => {
-    const markup = attach.renderDocumentAttachField({ attachments: beleg });
-    assert.equal(markup, '', 'schon das Lesen antwortet mit 403 - jeder Chip-Link ginge ins Leere');
-    assert.equal(attach.bindDocumentAttachField(panelAusMarkup(markup).panel), null,
-      'die Aufrufer lassen die Verknuepfungen dann unberuehrt, statt sie leer zu ueberschreiben');
+    assert.equal(attachField(), '', 'schon das Lesen antwortet mit 403 - jeder Chip-Link ginge ins Leere');
   });
 });
 
@@ -565,7 +474,7 @@ test('Aufgaben-Dialog (fertige Seite): das Feld folgt dem Dokumente-Recht, nicht
 
   withAccess({ tasks: 'write', documents: 'read' }, () => {
     const html = dialog();
-    assert.match(html, /\sdata-doc-attach[\s>]/);
+    assert.match(html, /\sdata-doc-attach[\s>=]/);
     assert.match(html, /Anleitung\.pdf/, 'der verknuepfte Beleg bleibt als Zustand im Dialog');
     assert.doesNotMatch(html, /data-doc-attach-upload|data-doc-attach-input/,
       'tasks: write + documents: read zeigte hier ein Hochladen, dessen Speichern im 403 endete');
@@ -579,7 +488,7 @@ test('Aufgaben-Dialog (fertige Seite): das Feld folgt dem Dokumente-Recht, nicht
 });
 
 // =========================================================================
-// 5. Kuechen-Transfer (utils/kitchen-transfer.js)
+// 5. Kuechen-Transfer (utils/kitchen-transfer.ts)
 // =========================================================================
 
 function toastMitschnitt() {
@@ -647,14 +556,14 @@ test('Transfer ohne Liste: der Ausweg „Neue Liste erstellen" nur, wo man eine 
 
 test('Kategorie-Verwalter: jeder basePath gehoert dem Modul der Seite, die ihn oeffnet', () => {
   // Die Komponente fragt das Recht nicht selbst (Vertrag im Kopf von
-  // components/category-manager.ts); der Aufrufer versteckt den Ausloeser mit
+  // components/category-manager/index.ts); der Aufrufer versteckt den Ausloeser mit
   // seinem readOnly(). Das ist nur dann dieselbe Frage, wenn der Verwalter in
   // das EIGENE Modul schreibt. Ein basePath in ein fremdes Modul macht diese
   // Zusicherung rot - dort muesste der Aufrufer mayWritePath() fragen.
   const navZuModul = new Map(serverPerms.PERMISSION_MODULES.flatMap((m) => m.navIds.map((nav) => [nav, m.key])));
   const gefunden = [];
   for (const { rel, src } of SOURCES) {
-    if (rel === 'components/category-manager.ts' || !src.includes('<yuvomi-category-manager>')) continue;
+    if (rel === 'components/category-manager/index.ts' || !src.includes('<yuvomi-category-manager>')) continue;
     const alle = [...src.matchAll(/\bbasePath:\s*/g)];
     assert.ok(alle.length > 0, `${rel} oeffnet den Verwalter ohne erkennbaren basePath`);
     // A folder page (pages/<module>/..., phase 4 C) belongs to its module.
