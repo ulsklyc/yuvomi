@@ -1,4 +1,5 @@
 import { t, formatTime } from '/i18n.js';
+import { compareMealsByTime, mealTime, MEAL_DEFAULT_TIMES } from '/shared/meal-time.ts';
 import { hasEventIcon, eventIconHtml } from '/utils/event-icon.ts';
 import { html, nothing } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
@@ -105,21 +106,15 @@ export function buildTodayHighlights(data: OverviewData | null | undefined) {
   };
 }
 
-// Nominale Slot-Zeiten der Mahlzeiten: Mahlzeiten tragen keine Uhrzeit, brauchen
-// im chronologischen Tagesprogramm aber einen Platz. Die Werte ordnen nur ein,
-// sie behaupten keine Essenszeit - deshalb erscheinen sie nie als Label.
-export const MEAL_SORT_TIME = { breakfast: '08:00', lunch: '12:30', snack: '15:30', dinner: '18:30' };
-
-// Die Slots im Tagesverlauf, aus denselben nominalen Zeiten: der Snack (15:30)
-// liegt zwischen Mittag und Abend.
-const MEAL_DAY_ORDER: readonly MealType[] = Object.freeze(
-  (Object.keys(MEAL_SORT_TIME) as MealType[]).sort((a, b) => MEAL_SORT_TIME[a].localeCompare(MEAL_SORT_TIME[b])),
-);
+// Die Slots im Tagesverlauf, nach ihren Vorgabezeiten (shared/meal-time.ts):
+// der Snack (15:30) liegt zwischen Mittag und Abend.
+const MEAL_DAY_ORDER = Object.keys(MEAL_DEFAULT_TIMES) as MealType[];
 
 // Pick the meal relevant to the current time of day (matches greeting thresholds:
-// morning → breakfast, afternoon → lunch, evening → dinner). If the target meal
-// is not planned, fall back to the next planned meal later today - in day order,
-// snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit an die Wand.
+// morning → from the first, afternoon → from noon, evening → from 18:00), by the
+// real start of each meal (#2676). A meal with its own time counts as long as it
+// is not over. Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit
+// an die Wand.
 function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, OverviewMeal | null>> | null | undefined) {
   const order = MEAL_DAY_ORDER;
   const list: OverviewMeal[] = Array.isArray(meals)
@@ -128,14 +123,15 @@ function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, Overvi
       ? order.map((type) => (meals[type] ? { ...meals[type], meal_type: type } : null)).filter(Boolean) as OverviewMeal[]
       : [];
 
-  const h = nowFields().hour;
+  const { hour: h, minute } = nowFields();
   const targetType: MealType = h < 12 ? 'breakfast' : h < 18 ? 'lunch' : 'dinner';
+  const from = h < 12 ? 0 : h < 18 ? 12 * 60 : 18 * 60;
 
-  for (let i = order.indexOf(targetType); i < order.length; i++) {
-    const found = list.find((m) => m.meal_type === order[i]);
-    if (found) return { meal: found, mealType: order[i] };
-  }
-  return { meal: null, mealType: targetType };
+  const day = list.filter((m) => m.meal_type in MEAL_DEFAULT_TIMES).sort(compareMealsByTime);
+  const inPeriod = (m: OverviewMeal) => mealTime(m).startMinute >= from;
+  const found = day.find((m) => (mealTime(m).own ? mealTime(m).endMinute > h * 60 + minute : inPeriod(m)))
+    ?? day.find(inPeriod);
+  return found ? { meal: found, mealType: found.meal_type } : { meal: null, mealType: targetType };
 }
 
 /* WER SCHAUT (R20, Kinder-Standards). Die Seite setzt das in `render()`; die
@@ -258,11 +254,14 @@ export function buildTodayProgram(data: OverviewData | null | undefined, { inclu
   }
 
   if (includeMeals && highlights.meal) {
+    const time = mealTime(highlights.meal);
     rows.push({
       kind: 'meal',
       objectId: highlights.meal.id ?? null,
-      sortKey: MEAL_SORT_TIME[highlights.mealType] ?? MEAL_SORT_TIME.dinner,
-      timeLabel: '',
+      sortKey: time.start,
+      // Only an own time is a time somebody planned (#2676); a default only orders.
+      timeLabel: time.own ? formatTime(time.start) : '',
+      ...(time.own ? { wallTimeEnd: formatTime(time.end) } : {}),
       title: highlights.meal.title,
       sub: MEAL_LABELS()[highlights.mealType] ?? t('dashboard.todayDinner'),
       icon: MEAL_ICONS[highlights.mealType] ?? 'utensils',

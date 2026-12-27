@@ -1238,7 +1238,12 @@
         "viewRecipeNamed": "عرض وصفة {{title}}",
         "recipeIngredientsLabel": "مكونات من الوصفة",
         "recipeIngredientsEdit": "تعديل",
-        "moreDetailsHint": "وصفة، ملاحظات، رابط"
+        "moreDetailsHint": "وصفة، ملاحظات، رابط",
+        "startTimeLabel": "وقت البدء",
+        "durationLabel": "المدة (بالدقائق)",
+        "durationReadLabel": "المدة",
+        "startTimeInvalid": "أدخل وقتًا صالحًا.",
+        "durationInvalid": "أدخل مدة من 1 إلى 1440 دقيقة."
     },
     "calendar": {
         "searchOpen": "البحث عن المواعيد",

@@ -88,6 +88,10 @@ export const SHARED_MODULES = [
   // route which line may change a tick; two copies would draw a box that answers 409, or let
   // a line without a box be rewritten through the route.
   'markdown-checklist',
+  // #2676: when a planned meal is (its own start and duration, else the default of its
+  // type). The server orders the overview with it, the pages draw the time; two copies
+  // would order a day one way and label it another.
+  'meal-time',
   // #1942: whether a medication is past its last day of intake. The reminder run and the start
   // page stop its doses with it, the health page marks it as ended; two copies would remind of
   // a dose the page no longer lists. A comparison of two calendar keys only.

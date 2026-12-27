@@ -1004,7 +1004,12 @@
         "viewRecipeNamed": "Recept voor {{title}} bekijken",
         "recipeIngredientsLabel": "Ingrediënten uit het recept",
         "recipeIngredientsEdit": "Aanpassen",
-        "moreDetailsHint": "Recept, notities, link"
+        "moreDetailsHint": "Recept, notities, link",
+        "startTimeLabel": "Begintijd",
+        "durationLabel": "Duur (minuten)",
+        "durationReadLabel": "Duur",
+        "startTimeInvalid": "Voer een geldige tijd in.",
+        "durationInvalid": "Voer een duur van 1 tot 1440 minuten in."
     },
     "calendar": {
         "searchOpen": "Afspraken zoeken",

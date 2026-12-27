@@ -1004,7 +1004,12 @@
         "viewRecipeNamed": "Προβολή συνταγής για «{{title}}»",
         "recipeIngredientsLabel": "Υλικά από τη συνταγή",
         "recipeIngredientsEdit": "Προσαρμογή",
-        "moreDetailsHint": "Συνταγή, σημειώσεις, σύνδεσμος"
+        "moreDetailsHint": "Συνταγή, σημειώσεις, σύνδεσμος",
+        "startTimeLabel": "Ώρα έναρξης",
+        "durationLabel": "Διάρκεια (λεπτά)",
+        "durationReadLabel": "Διάρκεια",
+        "startTimeInvalid": "Εισαγάγετε έγκυρη ώρα.",
+        "durationInvalid": "Εισαγάγετε διάρκεια από 1 έως 1440 λεπτά."
     },
     "calendar": {
         "searchOpen": "Αναζήτηση εκδηλώσεων",

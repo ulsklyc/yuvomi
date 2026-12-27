@@ -1004,7 +1004,12 @@
         "viewRecipeNamed": "{{title}}のレシピを表示",
         "recipeIngredientsLabel": "レシピの材料",
         "recipeIngredientsEdit": "調整",
-        "moreDetailsHint": "レシピ・メモ・リンク"
+        "moreDetailsHint": "レシピ・メモ・リンク",
+        "startTimeLabel": "開始時刻",
+        "durationLabel": "所要時間（分）",
+        "durationReadLabel": "所要時間",
+        "startTimeInvalid": "有効な時刻を入力してください。",
+        "durationInvalid": "1～1440分の所要時間を入力してください。"
     },
     "calendar": {
         "searchOpen": "予定を検索",

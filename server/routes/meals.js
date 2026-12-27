@@ -184,12 +184,12 @@ function deleteMealOccurrence(meal, actorId) {
   db.get().prepare('DELETE FROM meals WHERE id = ?').run(meal.id);
 }
 
-function createMealRecord({ date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id = null, ingredients = [] }, actorId) {
+function createMealRecord({ date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id = null, start_time = null, duration_minutes = null, ingredients = [] }, actorId) {
   const cleanIngredients = sanitizedIngredients(ingredients);
   const result = db.get().prepare(`
-    INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, actorId);
+    INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, start_time, duration_minutes, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, start_time, duration_minutes, actorId);
   insertMealIngredients(result.lastInsertRowid, cleanIngredients);
   return loadMealWithIngredients(result.lastInsertRowid);
 }
@@ -276,8 +276,8 @@ function materializeRecurringMeals(from, to) {
     // `cookForNewOccurrence()` fragt dasselbe Praedikat wie die Schreibrouten;
     // die Vorlage selbst und die schon bestehenden Mahlzeiten bleiben unberuehrt.
     const insertMeal = db.get().prepare(`
-      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, start_time, duration_minutes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const ingredientsByTemplate = new Map();
@@ -296,6 +296,8 @@ function materializeRecurringMeals(from, to) {
         template.recipe_id,
         template.id,
         cookByTemplate.get(template.id),
+        template.start_time,
+        template.duration_minutes,
         template.created_by
       );
       insertMealIngredients(result.lastInsertRowid, ingredientsByTemplate.get(template.id));
@@ -461,6 +463,9 @@ router.post('/', validateRequest(), (req, res) => {
   const recipeId    = recipeIdOf(req.body.recipe_id);
   const vCook       = cookField(req.body.cook_user_id);
   const repeatWeekly = req.body.repeat_weekly === true;
+  // Own time and duration (#2676): the form is the schema's; `""` is none.
+  const startTime   = req.body.start_time || null;
+  const duration    = req.body.duration_minutes ?? null;
   // Leeres/fehlendes repeat_until heißt „ohne Ende" - die Serie bleibt dann
   // unbegrenzt, wie vor #619, aber jetzt als bewusste Wahl statt als einziger Zustand.
   const vRepeatUntil = repeatWeekly
@@ -493,8 +498,8 @@ router.post('/', validateRequest(), (req, res) => {
     if (repeatWeekly) {
       const template = db.get().prepare(`
         INSERT INTO meal_recurrence_templates
-          (start_date, end_date, weekday, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (start_date, end_date, weekday, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, start_time, duration_minutes, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         vDate.value,
         vRepeatUntil.value,
@@ -505,6 +510,8 @@ router.post('/', validateRequest(), (req, res) => {
         vRecipeUrl.value,
         recipeId,
         vCook.value,
+        startTime,
+        duration,
         req.authUserId || req.session.userId
       );
       recurrenceTemplateId = template.lastInsertRowid;
@@ -519,9 +526,9 @@ router.post('/', validateRequest(), (req, res) => {
     }
 
     const result = db.get().prepare(`
-      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(vDate.value, req.body.meal_type, vTitle.value, vNotes.value, vRecipeUrl.value, recipeId, recurrenceTemplateId, vCook.value, req.authUserId || req.session.userId);
+      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, start_time, duration_minutes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(vDate.value, req.body.meal_type, vTitle.value, vNotes.value, vRecipeUrl.value, recipeId, recurrenceTemplateId, vCook.value, startTime, duration, req.authUserId || req.session.userId);
 
     const mealId = result.lastInsertRowid;
 
@@ -582,6 +589,8 @@ router.post('/apply-plan', validateRequest(), (req, res) => {
       recipe_url: vRecipeUrl.value,
       recipe_id: recipeId,
       cook_user_id: vCook.value,
+      start_time: assignment.start_time || null,
+      duration_minutes: assignment.duration_minutes ?? null,
       ingredients: assignment.ingredients || [],
     });
   }
@@ -680,6 +689,13 @@ router.put('/:id', validateRequest(), (req, res) => {
     const nRecipeUrl = req.body.recipe_url !== undefined ? (req.body.recipe_url || null)       : tpl.recipe_url;
     const nRecipeId  = req.body.recipe_id  !== undefined ? (req.body.recipe_id  || null)       : tpl.recipe_id;
 
+    // Own time and duration (#2676), like the cook below: sent, they reach the
+    // series and every meal; left out, each meal keeps its own.
+    const timeSets = [
+      ['start_time', req.body.start_time === undefined ? undefined : (req.body.start_time || null)],
+      ['duration_minutes', req.body.duration_minutes],
+    ].filter(([, value]) => value !== undefined);
+
     // DER KOCH DER SERIE (#1679). Mitgeschickt, gilt er fuer die Vorlage und
     // fuer jede Mahlzeit der Serie; fehlt das Feld, bleibt er UEBERALL, wie
     // er ist - auch an den Mahlzeiten, die einzeln einen anderen bekommen
@@ -736,6 +752,12 @@ router.put('/:id', validateRequest(), (req, res) => {
         WHERE recurrence_template_id = ?
       `).run(nMealType, nTitle, nNotes, nRecipeUrl, nRecipeId, templateId);
 
+      for (const [column, value] of timeSets) {
+        // `column` is one of the two literals above, never request text.
+        db.get().prepare(`UPDATE meal_recurrence_templates SET ${column} = ? WHERE id = ?`).run(value, templateId);
+        db.get().prepare(`UPDATE meals SET ${column} = ? WHERE recurrence_template_id = ?`).run(value, templateId);
+      }
+
       if (vCook.given) {
         db.get().prepare('UPDATE meal_recurrence_templates SET cook_user_id = ? WHERE id = ?')
           .run(vCook.value, templateId);
@@ -787,7 +809,9 @@ router.put('/:id', validateRequest(), (req, res) => {
         notes      = ?,
         recipe_url = ?,
         recipe_id  = ?,
-        cook_user_id = ?
+        cook_user_id = ?,
+        start_time = ?,
+        duration_minutes = ?
     WHERE id = ?
   `).run(
     req.body.date      ?? null,
@@ -797,6 +821,8 @@ router.put('/:id', validateRequest(), (req, res) => {
     req.body.recipe_url  !== undefined ? (req.body.recipe_url || null)  : meal.recipe_url,
     req.body.recipe_id   !== undefined ? (req.body.recipe_id || null)   : meal.recipe_id,
     vCook.given ? vCook.value : meal.cook_user_id,
+    req.body.start_time       !== undefined ? (req.body.start_time || null) : meal.start_time,
+    req.body.duration_minutes !== undefined ? req.body.duration_minutes     : meal.duration_minutes,
     id
   );
 

@@ -121,6 +121,8 @@ export const dashboardSchemas = {
       cook_user_id: { type: ['integer', 'null'] },
       cook_name: { type: ['string', 'null'] },
       cook_color: { type: ['string', 'null'] },
+      start_time: { type: ['string', 'null'], description: 'Own start time `HH:MM`; `null`: the default of the meal type.' },
+      duration_minutes: { type: ['integer', 'null'], description: 'Own duration; `null`: the default.' },
       recipe_has_image: { type: ['integer', 'null'] },
       recipe_has_own_image: { type: ['integer', 'null'] },
       recipe_image_version: { type: ['string', 'null'] },
@@ -129,7 +131,7 @@ export const dashboardSchemas = {
       updated_at: { type: 'string' },
     },
     required: ['id', 'date', 'meal_type', 'title', 'recipe_id', 'cook_user_id', 'cook_name', 'cook_color',
-      'recipe_has_image', 'recipe_has_own_image'],
+      'start_time', 'duration_minutes', 'recipe_has_image', 'recipe_has_own_image'],
   },
   DashboardNote: {
     type: 'object',

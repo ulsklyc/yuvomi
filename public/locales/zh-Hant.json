@@ -1004,7 +1004,12 @@
         "viewRecipeNamed": "檢視{{title}}的食譜",
         "recipeIngredientsLabel": "食譜中的食材",
         "recipeIngredientsEdit": "調整",
-        "moreDetailsHint": "食譜、備註、連結"
+        "moreDetailsHint": "食譜、備註、連結",
+        "startTimeLabel": "開始時間",
+        "durationLabel": "時長（分鐘）",
+        "durationReadLabel": "時長",
+        "startTimeInvalid": "請輸入有效的時間。",
+        "durationInvalid": "請輸入 1 到 1440 分鐘的時長。"
     },
     "calendar": {
         "searchOpen": "搜尋日程",

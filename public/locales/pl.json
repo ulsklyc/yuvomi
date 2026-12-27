@@ -1179,7 +1179,12 @@
         "viewRecipeNamed": "Zobacz przepis na {{title}}",
         "recipeIngredientsLabel": "Składniki z przepisu",
         "recipeIngredientsEdit": "Dostosuj",
-        "moreDetailsHint": "Przepis, notatki, link"
+        "moreDetailsHint": "Przepis, notatki, link",
+        "startTimeLabel": "Godzina rozpoczęcia",
+        "durationLabel": "Czas trwania (minuty)",
+        "durationReadLabel": "Czas trwania",
+        "startTimeInvalid": "Podaj prawidłową godzinę.",
+        "durationInvalid": "Podaj czas trwania od 1 do 1440 minut."
     },
     "calendar": {
         "searchOpen": "Szukaj wydarzeń",

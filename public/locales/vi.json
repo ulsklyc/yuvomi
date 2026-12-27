@@ -1004,7 +1004,12 @@
         "viewRecipeNamed": "Xem công thức {{title}}",
         "recipeIngredientsLabel": "Nguyên liệu từ công thức",
         "recipeIngredientsEdit": "Điều chỉnh",
-        "moreDetailsHint": "Công thức, ghi chú, liên kết"
+        "moreDetailsHint": "Công thức, ghi chú, liên kết",
+        "startTimeLabel": "Giờ bắt đầu",
+        "durationLabel": "Thời lượng (phút)",
+        "durationReadLabel": "Thời lượng",
+        "startTimeInvalid": "Nhập giờ hợp lệ.",
+        "durationInvalid": "Nhập thời lượng từ 1 đến 1440 phút."
     },
     "calendar": {
         "searchOpen": "Tìm sự kiện",

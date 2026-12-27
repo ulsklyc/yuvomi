@@ -25,6 +25,7 @@ import { wireMealTitleCombobox } from './meal-title-combobox.ts';
 import { refreshCookPicker, showCookForScope, wireCookPicker } from './meal-cook.ts';
 import { mealFormMarkup, recipeIngredientsOf, recipeIngredientsToRows, wireMealTypeChips } from './meal-form.ts';
 import { closeModal, collectModalIngredients, saveModal } from './meal-save.ts';
+import { wireMealTimeFields } from './meal-time.ts';
 import { openMealReadModal } from './meal-read.ts';
 import type { MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
@@ -85,6 +86,7 @@ export function openMealModal(opts: MealModalOptions) {
     initialFocus: isEdit ? 'edit' : 'first-field',
     onSave(panel) {
       wireMealTypeChips(panel);
+      wireMealTimeFields(panel, meal);
       // Zutaten
       const ingList   = panel.querySelector('#ingredient-list');
       const addIngBtn = panel.querySelector('#add-ingredient-btn');

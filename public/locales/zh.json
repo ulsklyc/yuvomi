@@ -1004,7 +1004,12 @@
         "viewRecipeNamed": "查看{{title}}的食谱",
         "recipeIngredientsLabel": "食谱中的食材",
         "recipeIngredientsEdit": "调整",
-        "moreDetailsHint": "食谱、备注、链接"
+        "moreDetailsHint": "食谱、备注、链接",
+        "startTimeLabel": "开始时间",
+        "durationLabel": "时长（分钟）",
+        "durationReadLabel": "时长",
+        "startTimeInvalid": "请输入有效的时间。",
+        "durationInvalid": "请输入 1 到 1440 分钟的时长。"
     },
     "calendar": {
         "searchOpen": "搜索日程",

@@ -1004,7 +1004,12 @@
         "viewRecipeNamed": "{{title}} tarifini görüntüle",
         "recipeIngredientsLabel": "Tariften malzemeler",
         "recipeIngredientsEdit": "Düzenle",
-        "moreDetailsHint": "Tarif, notlar, bağlantı"
+        "moreDetailsHint": "Tarif, notlar, bağlantı",
+        "startTimeLabel": "Başlangıç saati",
+        "durationLabel": "Süre (dakika)",
+        "durationReadLabel": "Süre",
+        "startTimeInvalid": "Geçerli bir saat girin.",
+        "durationInvalid": "1 ile 1440 dakika arasında bir süre girin."
     },
     "calendar": {
         "searchOpen": "Etkinlik ara",

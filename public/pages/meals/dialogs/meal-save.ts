@@ -14,6 +14,7 @@ import { state, mealsHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadWeek } from '../data.ts';
 import { selectedCookId } from './meal-cook.ts';
+import { readMealTime } from './meal-time.ts';
 import type { ModalContext } from '../types.ts';
 
 /**
@@ -62,10 +63,13 @@ export async function saveModal(overlay: HTMLElement) {
   // der Titel steht oben, wurde aber zuletzt geprueft.
   const dateValid = Boolean(date) && isDateInputValid(dateRaw);
   const untilInvalid = Boolean(repeatUntilRaw) && (!repeat_until || !isDateInputValid(repeatUntilRaw));
+  const editedMeal = state.modal?.mode === 'edit' ? state.modal.meal : null;
+  const { invalid: timeInvalid, ...time } = readMealTime(overlay, editedMeal, meal_type);
   if (reportFieldErrors([
     !title && [overlay.querySelector('#modal-title'), t('common.nameRequired')],
     !dateValid && [overlay.querySelector('#modal-date'), t('calendar.invalidDate')],
     untilInvalid && [repeatUntilEl, t('calendar.invalidDate')],
+    timeInvalid && [timeInvalid.field, timeInvalid.message],
     (dateValid && !untilInvalid && repeat_until && repeat_until < date && [repeatUntilEl, t('meals.recurrenceUntilBeforeStart')]) as NonNullable<Parameters<typeof reportFieldErrors>[0]>[number],
   ])) return;
 
@@ -81,7 +85,7 @@ export async function saveModal(overlay: HTMLElement) {
     const { mode, meal } = state.modal!;
 
     if (mode === 'create') {
-      const res     = await api.post('/meals', { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, ingredients, repeat_weekly, repeat_until });
+      const res     = await api.post('/meals', { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, ...time, ingredients, repeat_weekly, repeat_until });
       state.meals.push(res.data);
     } else {
       if (scope === 'series') {
@@ -93,10 +97,14 @@ export async function saveModal(overlay: HTMLElement) {
         // Serie; ein fehlendes Feld laesst alle, wie sie sind.
         const seriesBody: Record<string, unknown> = { meal_type, title, notes, recipe_url, recipe_id, ingredients, repeat_until };
         if (state.modal!.cookTouched) seriesBody.cook_user_id = cook_user_id;
+        // Like the cook: only a time changed in this dialog reaches the series (#2676).
+        for (const key of ['start_time', 'duration_minutes'] as const) {
+          if (time[key] !== (meal[key] ?? null)) seriesBody[key] = time[key];
+        }
         await api.put(`/meals/${meal.id}?scope=series`, seriesBody);
       } else {
         // Nur diese Instanz
-        await api.put(`/meals/${meal.id}`, { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id });
+        await api.put(`/meals/${meal.id}`, { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, ...time });
 
         // Zutaten synchronisieren
         const existingIds = new Set((meal.ingredients ?? []).map((i) => i.id));

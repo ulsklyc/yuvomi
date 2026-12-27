@@ -1004,7 +1004,12 @@
         "viewRecipeNamed": "View recipe for {{title}}",
         "recipeIngredientsLabel": "Ingredients from the recipe",
         "recipeIngredientsEdit": "Adjust",
-        "moreDetailsHint": "Recipe, notes, link"
+        "moreDetailsHint": "Recipe, notes, link",
+        "startTimeLabel": "Start time",
+        "durationLabel": "Duration (minutes)",
+        "durationReadLabel": "Duration",
+        "startTimeInvalid": "Enter a valid time.",
+        "durationInvalid": "Enter a duration from 1 to 1440 minutes."
     },
     "calendar": {
         "searchOpen": "Search events",
