@@ -467,6 +467,16 @@ test('a series with its own zone: form and save count the weekday there (#2876)'
   }
 });
 
+test('Wahl „Nur diesen Termin": genau dieser Termin, mit der Person', async () => {
+  const panel = openForm(OCCURRENCE);
+  userChecks(personBox(panel, 2));
+  const { writes } = await clickSave(panel, OCCURRENCE, { answer: 'this' });
+  const put = writes.find((c) => c.method === 'put');
+  assert.equal(put?.path, '/calendar/41/occurrences/2026-10-02');
+  assert.deepEqual(put.body.assigned_to, [2]);
+  assert.equal(writes.some((c) => c.path === '/calendar/41'), false, 'die Serie bleibt unberuehrt');
+});
+
 /**
  * Opens an event form with the rrule widget stubbed to capture rendered opts and bound callbacks.
  * @param {any} event
@@ -676,16 +686,6 @@ test('synced UTC series without tzid follows process TZ when no display zone is 
   assert.equal(form.rendered.ruleDate, expectedRuleDate);
   assert.equal(nthCode(form.rendered.ruleDate), expectedCode);
   assert.equal(form.bound.getRuleDate(), expectedRuleDate);
-});
-
-test('Wahl „Nur diesen Termin": genau dieser Termin, mit der Person', async () => {
-  const panel = openForm(OCCURRENCE);
-  userChecks(personBox(panel, 2));
-  const { writes } = await clickSave(panel, OCCURRENCE, { answer: 'this' });
-  const put = writes.find((c) => c.method === 'put');
-  assert.equal(put?.path, '/calendar/41/occurrences/2026-10-02');
-  assert.deepEqual(put.body.assigned_to, [2]);
-  assert.equal(writes.some((c) => c.path === '/calendar/41'), false, 'die Serie bleibt unberuehrt');
 });
 
 test('Wahl „Diesen und folgende": der Schnitt ab diesem Termin', async () => {
