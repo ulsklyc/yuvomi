@@ -250,6 +250,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['subscriptions_history_too_long', 'subscriptions.errorHistoryTooLong'],
   ['subscriptions_history_too_many', 'subscriptions.errorHistoryTooMany'],
   ['subscriptions_history_changed', 'subscriptions.errorHistoryChanged'],
+  ['subscriptions_history_not_booked', 'subscriptions.errorHistoryNotBooked'],
   ['subscriptions_category_not_found', 'subscriptions.errorCategoryGone'],
   ['subscriptions_payment_method_not_found', 'subscriptions.errorPaymentMethodGone'],
   // Nicht die Kategorie, um die es geht, sondern die im Abo-Dialog GEWAEHLTE:

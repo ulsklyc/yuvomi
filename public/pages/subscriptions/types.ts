@@ -34,6 +34,8 @@ export interface Subscription {
   status?: string;
   /** Older answers carry `enabled` instead of `status`. */
   enabled?: Flag;
+  /** false: active, but its payments are no budget entries (#3788). */
+  book_expense?: Flag;
   end_type?: EndType | null;
   end_date?: string | null;
   occurrence_count?: number | null;

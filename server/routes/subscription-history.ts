@@ -37,7 +37,7 @@ type Request = {
 type Response = { status: (code: number) => Response; json: (body: unknown) => unknown };
 type Rates = { currency: string; budgetCurrency: string; rates: Record<string, number> };
 /** The row of loadSubscription(): the history columns and what else the answers read. */
-type Row = HistorySubscription & { account_id: number | null; account_archived: number | null };
+type Row = HistorySubscription & { account_id: number | null; account_archived: number | null; book_expense: number };
 type Context = { row: Row; currency: string; amount: number | null; list: HistoryRow[] };
 
 const changed = (res: Response) => res.status(409).json({ error: 'The subscription or its payments changed since the preview.', code: 409, reason: 'subscriptions_history_changed' });
@@ -53,6 +53,11 @@ function historyContext(req: Request, res: Response, rates: Rates | null): Conte
   if (!row) { subscriptionGone(res); return null; }
   if (!mayEditSub(req, row)) {
     res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
+    return null;
+  }
+  // Earlier payments are budget entries; a subscription that is not booked has none (#3788).
+  if (!row.book_expense) {
+    res.status(409).json({ error: 'This subscription is not booked as an expense.', code: 409, reason: 'subscriptions_history_not_booked' });
     return null;
   }
   const { from, to } = req.body;

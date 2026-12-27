@@ -16,6 +16,7 @@ import type { Subscription } from '../types.ts';
 type FormPayments = {
   auto_renew: boolean;
   enabled: boolean;
+  book_expense: boolean;
   next_payment_date: string;
   billing_cycle: string;
   cycle_interval: number;
@@ -31,14 +32,16 @@ type FormPayments = {
  * Asked when it is switched on or gets another date. Not for one that already
  * renews automatically: its missed days are the server's to catch up, and after
  * a pause it continues from today, because nothing was paid meanwhile. A
- * completed one is asked: its contract may have gone on.
+ * completed one is asked: its contract may have gone on. So is one that is
+ * booked again (#3788).
  *
  * undefined: no question; null: cancelled.
  */
 export async function missedPaymentsChoice(form: FormPayments, existing: Subscription | null): Promise<MissedAnswer | undefined> {
-  if (!form.auto_renew || !form.enabled) return undefined;
+  // Nothing is booked, so there is nothing to ask (#3788).
+  if (!form.auto_renew || !form.enabled || !form.book_expense) return undefined;
   const date = form.next_payment_date;
-  if (existing?.auto_renew && !isCompleted(existing) && existing.next_payment_date === date) return undefined;
+  if (existing?.auto_renew && existing.book_expense !== false && !isCompleted(existing) && existing.next_payment_date === date) return undefined;
   const next = nextPaymentNotBefore(date, form.billing_cycle, form.cycle_interval, todayKey(), form.end_date);
   const left = form.occurrence_count == null ? Infinity : form.occurrence_count - Number(existing?.occurrences_done || 0);
   const count = Math.min(next.skipped, left);

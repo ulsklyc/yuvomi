@@ -227,7 +227,8 @@ const SUBSCRIPTION_FIELDS = {
   reminder_enabled: { type: 'boolean' },
   auto_renew: { type: 'boolean', description: 'The server books every due date up to today (household time zone) as POST /renew does and moves the date on; days missed while it runs are caught up. Default false. A paused subscription is left alone. See `missed` for a date before today.' },
   missed: { type: ['string', 'null'], enum: [...MISSED_MODES, null], description: 'With `auto_renew`: what happens to payments due before today when the subscription starts to renew automatically (created, switched on, resumed) or gets another date. `skip` (also `null` or left out): nothing is booked for them, `next_payment_date` moves to the first due date from today. `book`: the date stays and the server books each of them at the current amount. Not stored.' },
-  enabled: { type: 'boolean' },
+  enabled: { type: 'boolean', description: 'Active: it counts in the monthly cost, reminds and renews. Default true.' },
+  book_expense: { type: 'boolean', description: 'Its payments are entries of the budget. With `false` there is none, expected or booked: renewing only moves the date and counts the payment, and `missed` is read as `skip`. Switching it off removes the expected entry of the next payment, paid ones stay. Default true; left out of a PUT it keeps the stored value.' },
   category_id: ROW_ID_OR_NULL,
   payment_method_id: ROW_ID_OR_NULL,
   website_url: TEXT_OR_NULL,
@@ -452,7 +453,7 @@ const SUBSCRIPTION_CHECKS = '`subscriptions_end_before_next_payment`, `subscript
 // #1909: der Kategorie-Verwalter sagt "gibt es nicht mehr" in der Sprache der Oberflaeche.
 const BUDGET_CAT_GONE = '`budget_category_not_found` (404, the category does not exist - deleted)';
 const BUDGET_SUB_GONE = '`budget_subcategory_not_found` (404, the subcategory does not exist - deleted)';
-const HISTORY_REASONS = '`subscriptions_history_range` (400, the range starts after it ends or before 1900), `subscriptions_history_not_past` (400, the range reaches today), `subscriptions_history_too_long` (400, more than 400 dates), `subscriptions_no_exchange_rate` (409, no rate to the currency of the booking)';
+const HISTORY_REASONS = '`subscriptions_history_range` (400, the range starts after it ends or before 1900), `subscriptions_history_not_past` (400, the range reaches today), `subscriptions_history_too_long` (400, more than 400 dates), `subscriptions_history_not_booked` (409, the subscription has `book_expense: false`), `subscriptions_no_exchange_rate` (409, no rate to the currency of the booking)';
 const CASE_REASONS = {
   // Anlegen nennt den Fall auch: wird das neue Abo geloescht, waehrend seine
   // Buchung den Kurs holt, antwortet es 404 statt eine Buchung ohne Abo zu hinterlassen.

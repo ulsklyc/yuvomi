@@ -1,0 +1,279 @@
+/**
+ * Test: a subscription that is active but not booked as an expense (#3788)
+ * Module: server/routes/subscriptions.js (POST, PUT, renew, undo, the hourly
+ *         run), routes/subscription-history.ts, migration 304
+ *
+ * `enabled` says the subscription runs: overview, reminder, renewal.
+ * `book_expense` says its payments are written into the budget. With it off
+ * there is no entry, neither expected nor booked, and switching it never
+ * creates or loses one that was paid.
+ *
+ * Run: npm run test:subscription-book-expense
+ */
+
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
+process.env.DB_PATH = ':memory:';
+delete process.env.FIXER_API_KEY;
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import Database from 'better-sqlite3-multiple-ciphers';
+import { createBudgetApp } from './budget-app.js';
+import { tempDir } from './tmp-dir.js';
+
+const dbmod = await import('../server/db.js');
+const { bookDueSubscriptions, _setRatesForTest } = await import('../server/routes/subscriptions.js');
+const { MIGRATIONS, migrate } = dbmod;
+const db = dbmod.get();
+
+const user = (/** @type {string} */ name) => Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', 'member')").run(name, name).lastInsertRowid);
+const ADA = user('ada');
+const BOB = user('bob');
+const config = (/** @type {string} */ key, /** @type {string} */ value) => db.prepare(`
+  INSERT INTO sync_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value
+`).run(key, value);
+config('currency', 'EUR');
+config('budget_mode', 'shared');
+config('household_timezone', 'UTC');
+
+let actor = ADA;
+const app = await createBudgetApp({
+  auth: (/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
+    req.authUserId = actor; req.authRole = 'member'; req.session = { userId: actor, role: 'member' };
+    next();
+  },
+  after: [['/api/v1/budget/subscriptions', (await import('../server/routes/subscription-history.ts')).default]],
+});
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => { server.on('listening', () => resolve(undefined)); });
+const address = /** @type {import('node:net').AddressInfo} */ (server.address());
+test.after(() => { server.close(); });
+
+/** @returns {Promise<{ status: number, body: any }>} */
+async function call(/** @type {string} */ method, /** @type {string} */ route, /** @type {unknown} */ body) {
+  const res = await fetch(`http://127.0.0.1:${address.port}/api/v1/budget${route}`, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: res.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text };
+}
+const BASE = {
+  name: 'Radio', amount: 10, currency: 'EUR', billing_cycle: 'monthly', cycle_interval: 1,
+  next_payment_date: '2030-01-15', reminder_enabled: true, reminder_days: 3,
+};
+/** @returns {Promise<any>} */
+async function create(/** @type {Record<string, unknown>} */ fields = {}) {
+  const res = await call('POST', '/subscriptions', { ...BASE, book_expense: false, ...fields });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  return res.body.data;
+}
+/** @returns {Promise<any>} */
+async function put(/** @type {number} */ id, /** @type {Record<string, unknown>} */ fields) {
+  const res = await call('PUT', `/subscriptions/${id}`, fields);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  return res.body.data;
+}
+const renew = (/** @type {number} */ id) => call('POST', `/subscriptions/${id}/renew`, {});
+const undo = (/** @type {number} */ id, /** @type {any} */ renewed) => call('POST', `/subscriptions/${id}/renew/undo`, renewed.body.undo);
+const row = (/** @type {number} */ id) => /** @type {any} */ (db.prepare('SELECT * FROM budget_subscriptions WHERE id = ?').get(id));
+/** Every subscription entry as "day amount". */
+const entries = () => /** @type {any[]} */ (db.prepare(
+  "SELECT date, amount FROM budget_entries WHERE category = 'subscriptions' ORDER BY date, id",
+).all()).map((entry) => `${entry.date} ${entry.amount}`);
+const reminder = (/** @type {number} */ id) => /** @type {any} */ (db.prepare("SELECT remind_at FROM reminders WHERE entity_type = 'subscription' AND entity_id = ?").get(id))?.remind_at;
+const run = (/** @type {string} */ iso) => bookDueSubscriptions(new Date(iso));
+const summary = async () => (await call('GET', '/subscriptions')).body.data.summary;
+
+test.afterEach(() => {
+  actor = ADA;
+  config('budget_mode', 'shared');
+  config('currency', 'EUR');
+  _setRatesForTest(null);
+  db.prepare('DELETE FROM budget_subscriptions').run();
+  db.prepare('DELETE FROM budget_entries').run();
+  db.prepare('DELETE FROM budget_accounts').run();
+});
+
+test('migration 304: every stored subscription keeps booking, paused and completed ones too', () => {
+  const version = MIGRATIONS.find((m) => m.description.includes('#3788'))?.version ?? 0;
+  assert.equal(version, 304);
+  const old = new Database(join(tempDir('yuvomi-bookexpense-'), 'db.sqlite'));
+  migrate(old, MIGRATIONS.filter((m) => m.version < version));
+  const owner = old.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'member')").run().lastInsertRowid;
+  const add = old.prepare(`
+    INSERT INTO budget_subscriptions (name, amount, currency, billing_cycle, next_payment_date, enabled, completed_at, created_by)
+    VALUES (?, 1, 'EUR', 'monthly', '2030-01-01', ?, ?, ?)
+  `);
+  add.run('active', 1, null, owner);
+  add.run('paused', 0, null, owner);
+  add.run('completed', 0, '2029-01-01T00:00:00Z', owner);
+  migrate(old, MIGRATIONS);
+  assert.deepEqual(old.prepare('SELECT name, enabled, book_expense FROM budget_subscriptions ORDER BY id').all(), [
+    { name: 'active', enabled: 1, book_expense: 1 },
+    { name: 'paused', enabled: 0, book_expense: 1 },
+    { name: 'completed', enabled: 0, book_expense: 1 },
+  ]);
+  old.close();
+});
+
+test('not booked: counted and reminded like any active one, without an entry', async () => {
+  const sub = await create();
+  assert.equal(sub.book_expense, false);
+  assert.equal(sub.enabled, true);
+  assert.equal(sub.status, 'active');
+  assert.deepEqual(entries(), []);
+  assert.equal(reminder(sub.id), '2030-01-12T09:00:00Z'.slice(0, reminder(sub.id).length));
+  const totals = await summary();
+  assert.equal(totals.active_count, 1);
+  assert.equal(totals.monthly_total, 10);
+});
+
+test('a create and a PUT without the field: booked by default, the stored choice kept', async () => {
+  const plain = await call('POST', '/subscriptions', { ...BASE, name: 'Old client' });
+  assert.equal(plain.body.data.book_expense, true);
+  assert.deepEqual(entries(), ['2030-01-15 -10']);
+  const sub = await create();
+  const saved = await put(sub.id, { name: 'Renamed' });
+  assert.equal(saved.book_expense, false);
+  assert.deepEqual(entries(), ['2030-01-15 -10']);
+  assert.equal((await call('POST', '/subscriptions', { ...BASE, book_expense: 'no' })).status, 400);
+});
+
+test('no projection into the budget: month, summary, export and plans leave it out', async () => {
+  await create();
+  for (const month of ['2030-01', '2030-02', '2030-03']) {
+    assert.deepEqual((await call('GET', `?month=${month}`)).body.data, [], month);
+    const totals = (await call('GET', `/summary?month=${month}`)).body.data;
+    assert.equal(totals.expenses, 0, month);
+    assert.equal(totals.pending.count, 0, month);
+    assert.deepEqual(totals.byCategory, [], month);
+    assert.ok(!(await call('GET', `/export?month=${month}`)).body.includes('Radio'), month);
+    assert.ok(!JSON.stringify((await call('GET', `/plans?month=${month}`)).body.data).includes('subscriptions'), month);
+  }
+  assert.equal((await summary()).monthly_total, 10);
+});
+
+test('switching off removes only the expected entry; on again writes the next one, nothing in between', async () => {
+  const sub = await create({ book_expense: true });
+  assert.equal((await renew(sub.id)).status, 200);
+  assert.deepEqual(entries(), ['2030-01-15 -10', '2030-02-15 -10']);
+  await put(sub.id, { book_expense: false });
+  assert.deepEqual(entries(), ['2030-01-15 -10']);
+  assert.equal(row(sub.id).budget_entry_id, null);
+  assert.equal((await renew(sub.id)).status, 200);
+  assert.equal((await renew(sub.id)).status, 200);
+  assert.deepEqual(entries(), ['2030-01-15 -10']);
+  await put(sub.id, { book_expense: true });
+  assert.deepEqual(entries(), ['2030-01-15 -10', '2030-04-15 -10']);
+  assert.equal(row(sub.id).occurrences_done, 3);
+});
+
+test('booked again with an old date and automatic renewal: the time in between is not booked', async () => {
+  const sub = await create({ auto_renew: true });
+  // The server was off: the stored date lies far back and the run has not been there yet.
+  db.prepare("UPDATE budget_subscriptions SET next_payment_date = '2020-01-15' WHERE id = ?").run(sub.id);
+  const saved = await put(sub.id, { book_expense: true });
+  assert.ok(saved.next_payment_date > '2026-01-01', saved.next_payment_date);
+  assert.deepEqual(entries(), [`${saved.next_payment_date} -10`]);
+});
+
+test('an old date without booking is not asked about: the first due date from today, nothing counted', async () => {
+  const sub = await create({ auto_renew: true, next_payment_date: '2020-01-15', missed: 'book' });
+  assert.ok(sub.next_payment_date > '2026-01-01', sub.next_payment_date);
+  assert.equal(sub.occurrences_done, 0);
+  assert.deepEqual(entries(), []);
+});
+
+test('the hourly run moves the date and counts, writes nothing and asks for no rate', async () => {
+  let asked = 0;
+  _setRatesForTest(async () => { asked += 1; return { rates: {} }; });
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'USD', ?)").run(ADA).lastInsertRowid;
+  const sub = await create({ auto_renew: true, account_id: Number(account), end_type: 'after_count', occurrence_count: 3 });
+  assert.deepEqual(await run('2030-02-20T12:00:00Z'), { booked: 2, failed: 0 });
+  assert.equal(row(sub.id).next_payment_date, '2030-03-15');
+  assert.equal(row(sub.id).occurrences_done, 2);
+  assert.equal(reminder(sub.id).slice(0, 10), '2030-03-12');
+  assert.deepEqual(await run('2030-03-20T12:00:00Z'), { booked: 1, failed: 0 });
+  assert.ok(row(sub.id).completed_at);
+  assert.equal(reminder(sub.id), undefined);
+  assert.deepEqual(entries(), []);
+  assert.equal(asked, 0);
+});
+
+test('renewed by hand without a rate, and taken back', async () => {
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'USD', ?)").run(ADA).lastInsertRowid;
+  const sub = await create({ currency: 'CHF', account_id: Number(account), end_type: 'after_count', occurrence_count: 1 });
+  const renewed = await renew(sub.id);
+  assert.equal(renewed.status, 200, JSON.stringify(renewed.body));
+  assert.equal(renewed.body.data.status, 'completed');
+  assert.equal(renewed.body.data.occurrences_done, 1);
+  assert.deepEqual(entries(), []);
+  const back = await undo(sub.id, renewed);
+  assert.equal(back.status, 200, JSON.stringify(back.body));
+  assert.equal(back.body.data.status, 'active');
+  assert.equal(back.body.data.next_payment_date, '2030-01-15');
+  assert.equal(back.body.data.occurrences_done, 0);
+  assert.deepEqual(entries(), []);
+});
+
+test('no undo after booking was switched in between: no entry appears or goes', async () => {
+  // Paid with booking on, then switched off: the paid entry stays where it is.
+  const booked = await create({ book_expense: true, end_type: 'after_count', occurrence_count: 1 });
+  const first = await renew(booked.id);
+  await put(booked.id, { book_expense: false });
+  const refused = await undo(booked.id, first);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.reason, 'subscriptions_renew_undo_stale');
+  assert.deepEqual(entries(), ['2030-01-15 -10']);
+  db.prepare('DELETE FROM budget_entries').run();
+
+  // Renewed without booking, then switched on: the entry of the next payment stays.
+  const open = await create({ end_type: 'after_count', occurrence_count: 1 });
+  const second = await renew(open.id);
+  await put(open.id, { book_expense: true, enabled: true, end_type: 'never' });
+  assert.equal((await undo(open.id, second)).status, 409);
+  assert.deepEqual(entries(), ['2030-02-15 -10']);
+});
+
+test('account moved, its currency changed, archived, household currency changed: no entry comes back', async () => {
+  const account = Number(db.prepare("INSERT INTO budget_accounts (name, created_by) VALUES ('Giro', ?)").run(ADA).lastInsertRowid);
+  const sub = await create();
+  await put(sub.id, { account_id: account });
+  for (const change of [{ currency: 'USD' }, { archived: true }]) {
+    const res = await call('PUT', `/accounts/${account}`, { name: 'Giro', ...change });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(entries(), [], JSON.stringify(change));
+  }
+  assert.equal((await call('DELETE', `/accounts/${account}`)).status, 204);
+  config('currency', 'CHF');
+  await put(sub.id, { name: 'After the currency' });
+  assert.deepEqual(entries(), []);
+});
+
+test('earlier payments are refused while nothing is booked', async () => {
+  const sub = await create();
+  const range = { from: '2025-01-01', to: '2025-04-30', amount: 10 };
+  for (const route of ['history/preview', 'history']) {
+    const res = await call('POST', `/subscriptions/${sub.id}/${route}`, route === 'history'
+      ? { ...range, currency: 'EUR', booking_currency: 'EUR', account_id: null, rows: [{ date: '2025-01-15', status: 'paid' }] } : range);
+    assert.equal(res.status, 409, route);
+    assert.equal(res.body.reason, 'subscriptions_history_not_booked');
+  }
+  assert.deepEqual(entries(), []);
+  assert.equal(row(sub.id).occurrences_done, 0);
+});
+
+test('personal mode: a second member sees no private one and cannot switch its booking', async () => {
+  config('budget_mode', 'personal');
+  const mine = await create({ visibility: 'private' });
+  const shared = await create({ name: 'Shared', visibility: 'shared' });
+  actor = BOB;
+  const listed = (await call('GET', '/subscriptions')).body.data.subscriptions.map((/** @type {any} */ s) => s.name);
+  assert.deepEqual(listed, ['Shared']);
+  assert.equal((await call('PUT', `/subscriptions/${mine.id}`, { book_expense: true })).status, 403);
+  assert.equal((await call('PUT', `/subscriptions/${shared.id}`, { book_expense: true })).status, 403);
+  assert.equal(row(mine.id).book_expense, 0);
+  assert.deepEqual((await call('GET', '?month=2030-01')).body.data, []);
+  assert.deepEqual(entries(), []);
+});
