@@ -125,10 +125,8 @@
 }
 
 
-/* Die Kennzahl-Zeile ist .metric-grid (budget.css) mit --summary-cards: 4.
- * Die frühere eigene .subscriptions-summary-card war die zweite von fünf
- * Kartenbauarten im selben Modul (Critique 2026-07-30, P0) - sie ist ersatzlos
- * entfallen, das Markup trägt jetzt .metric-card. */
+/* Die Kennzahl-Zeile ist .metric-grid (panel.css) mit --summary-cards: 4, ihre
+ * Karten sind .metric-card. */
 
 /* Arbeitsflächen sind opak, auch hier: Glass bleibt Overlays und Modals
  * vorbehalten (Begründung an .metric-card in budget.css). Diese Datei
@@ -147,9 +145,8 @@
   box-shadow: var(--shadow-sm);
 }
 
-/* .subscriptions-budget-progress ist entfallen: der Balken in der Kennzahlkarte
- * ist jetzt .metric-card__progress (budget.css) und färbt sich bei
- * Überschreitung um, statt stumm bei voller Breite stehen zu bleiben. */
+/* Der Balken in der Kennzahlkarte ist .metric-card__progress (panel.css) und
+ * färbt sich bei Überschreitung um. */
 
 .subscriptions-analytics {
   display: grid;
@@ -393,13 +390,10 @@
 
 /* Der Zeilenkörper ist ein echter `<button>` und trägt die Grammatik der
  * app-weiten klickbaren Zeile (.list-row__main--interactive, list-row.css):
- * Fokusring, Zielgröße, kein Knopf-Aussehen. Er öffnet das Bearbeiten, das
- * vorher ein eigener Icon-Knopf in der Zeile war.
+ * Fokusring, Zielgröße, kein Knopf-Aussehen. Er öffnet das Bearbeiten; ein
+ * Tap-Handler auf dem `<article>` hätte keinen Tastaturweg.
  *
- * Die Spalten der Karte sind damit auf ihn gewandert - vier Icon-Knöpfe je
- * Zeile waren die lauteste Stelle des Bildschirms, und ein Tap-Handler auf dem
- * `<article>` hätte den Knopf entfernt, ohne einen Tastaturweg an seine Stelle
- * zu setzen. */
+ * Die Spalten der Karte liegen deshalb auf ihm. */
 .subscription-card__main {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -667,9 +661,8 @@
   border-radius: var(--radius-sm);
 }
 
-/* Hier stand `width/min-height: var(--target-md)` - 40px fest, also auch am
- * FINGER, wo das Minimum 48px ist. Die Größe gehört der Shell (layout.css,
- * .btn--icon auf --target-base); ein Modul, das sie neu beantwortet, gibt eine
+/* Ohne eigene Größe: die gehört der Shell (layout.css, .btn--icon auf
+ * --target-base, 48px am FINGER); ein Modul, das sie neu beantwortet, gibt eine
  * zweite Antwort auf eine Shell-Frage. */
 
 .subscriptions-metadata-add,

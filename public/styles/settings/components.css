@@ -18,8 +18,8 @@
   margin-top: var(--space-2);
 }
 
-/* Die eigene Schalterleiste der WebDAV-Formulare ist entfallen (R19): der
- * Schalter ist eine Zeile der Gruppe (settingSwitchRowTemplate) wie jede andere. */
+/* Der Schalter der WebDAV-Formulare ist eine Zeile der Gruppe
+ * (settingSwitchRowTemplate) wie jede andere, ohne eigene Leiste. */
 
 /* Die Betreuer-Auswahl im Mitglied-Dialog: eine Chip-Gruppe mit eigenem
  * Etikett, keine Zeile - sie steht ueber den Zeilen des Dialogs (R19). */
@@ -125,7 +125,7 @@
 }
 
 /* Aufklapp-Zeile ist eine Trefferfläche wie die Zeilen darunter: --target-lg.
-   Kein display:flex - das entfernt in Chrome den Disclosure-Marker. */
+   Kein display:flex - Chrome zeigt damit den Disclosure-Marker nicht mehr. */
 .caldav-calendars-summary {
   cursor: pointer;
   user-select: none;
@@ -498,8 +498,8 @@
 }
 
 /* Flächenlos: die Fläche gehört dem Träger. Kante und Radius stehen bewusst
- * nicht mehr hier - `.row-carrier > * + *` setzt die Haarlinie, und ein Radius
- * je Zeile wäre wieder die Karte, die gerade entfallen ist. */
+ * nicht hier - `.row-carrier > * + *` setzt die Haarlinie, und ein Radius je
+ * Zeile wäre eine Karte je Zeile. */
 /* Drei Spalten: Symbol, Text, Endzone. Bis #2180 waren es fuenf - Griff und
    Auf/Ab-Paar standen VOR dem Symbol, auf dem Telefon das Paar als zweite
    Zeile unter dem Titel. Seither endet die Zeile nach DESIGN.md D10:
@@ -547,12 +547,10 @@
   cursor: grabbing;
 }
 
-/* "IN MEINER NAVIGATION" IST EIN SCHALTER (R24, G6-Einst-P3-2). Bis dahin
-   ein Knopf mit durchgestrichenem Auge, gedrueckt = ausgeblendet. Jetzt die
-   geteilte Schalterzeile (`toggleRowHtml`, layout.css) mit verborgenem Namen:
-   in der Endzone nur die Bahn, so breit wie die Schalter auf `modules-active`.
-   Polster und eigener Hover der Zeile entfallen hier - die Zeile ist die
-   Modulzeile, nicht dieses Label. */
+/* "IN MEINER NAVIGATION" IST EIN SCHALTER (R24, G6-Einst-P3-2): die geteilte
+   Schalterzeile (`toggleRowHtml`, layout.css) mit verborgenem Namen, in der
+   Endzone nur die Bahn, so breit wie die Schalter auf `modules-active`. Ohne
+   Polster und eigenen Hover - die Zeile ist die Modulzeile, nicht dieses Label. */
 .settings-module-hide.toggle-row {
   flex: none;
   min-height: var(--target-base);
@@ -565,14 +563,12 @@
   cursor: default;
 }
 
-/* EINE AUSGEBLENDETE ZEILE IST AUFGERAEUMT, NICHT GESPERRT (Critique 2026-08-16).
-   Hier stand `opacity: 0.6` auf Symbol und Titel - genau das, was DESIGN.md
-   verbietet ("einen Zustand nicht ueber opacity auf dem eigenen Inhalt zeigen,
-   sondern eine Sprosse der Toenungsskala steigen"). Gemessen fiel das
-   Modulsymbol damit auf 2,79:1 und riss die 3:1-Grenze fuer Bedienelemente, der
-   Titel landete bei 4,52:1 - dem knappsten Wert der Seite, ausgerechnet auf der
-   Beschriftung, die der einzige Weg zurueck ist. Der Zustand liegt jetzt am
-   TRAEGER statt am Inhalt: die Zeile toent, der Text bleibt voll lesbar. */
+/* EINE AUSGEBLENDETE ZEILE IST AUFGERAEUMT, NICHT GESPERRT (Critique
+   2026-08-16). DESIGN.md: "einen Zustand nicht ueber opacity auf dem eigenen
+   Inhalt zeigen, sondern eine Sprosse der Toenungsskala steigen". Mit `opacity:
+   0.6` fiele das Modulsymbol auf 2,79:1 und risse die 3:1-Grenze fuer
+   Bedienelemente. Der Zustand liegt am TRAEGER statt am Inhalt: die Zeile
+   toent, der Text bleibt voll lesbar - er ist der einzige Weg zurueck. */
 .settings-module-row--hidden {
   background: color-mix(in srgb, var(--color-accent) var(--tint-wash), transparent);
 }
@@ -677,14 +673,11 @@
   margin-inline-end: calc(-1 * (var(--space-3) + var(--target-base)));
 }
 
-/* DIE MULDE DER SEITENLEISTE, NICHT DIE VERLAUFSKACHEL (R23, D9). Hier stand
- * eine `.vivid-mark`-Kachel mit Sheen-Verlauf, und das Zeichen fuellte sie
- * randlos (100 %) - die vierte Form desselben Modulzeichens neben Mulde,
- * Scheibe und nacktem Zeichen (Critique G6-4). Die Modulliste der
- * Einstellungen ist eine Liste wie die Seitenleiste und das Mehr-Blatt: 8 %
- * Tinte im Grund, die Vertiefung eines Felds, das Zeichen im Modulton und mit
- * Luft (24px in 44px, das Verhaeltnis der Seitenleiste). Regel und Messung:
- * layout.css, `.nav-sidebar .nav-item__icon-well`. */
+/* DIE MULDE DER SEITENLEISTE, NICHT DIE VERLAUFSKACHEL (R23, D9). Die
+ * Modulliste der Einstellungen ist eine Liste wie die Seitenleiste und das
+ * Mehr-Blatt: 8 % Tinte im Grund, die Vertiefung eines Felds, das Zeichen im
+ * Modulton und mit Luft (24px in 44px, das Verhaeltnis der Seitenleiste). Regel
+ * und Messung: layout.css, `.nav-sidebar .nav-item__icon-well`. */
 .settings-module-row__icon {
   display: grid;
   place-items: center;
@@ -744,14 +737,9 @@
   padding: var(--space-0h) var(--space-2);
   border-radius: var(--radius-full);
   font-weight: var(--font-weight-semibold);
-  /* „EXTERN" / „EINGEBAUT" IST EINE SACHANGABE, KEINE IDENTITAET.
-   *
-   * Hier stand Akzent-Text auf akzent-getoenter Flaeche, mit einer
-   * Kontrastbegruendung im Kommentar (der rohe Akzent scheiterte bei 3,99:1
-   * dark, weil der Grund eine Toenung DERSELBEN Farbe war). Die Skalen-Regel
-   * loest den Fall auf: die Zuordnung, die dieses Etikett nennt, ist keine
-   * Identitaet mit eigener Farbe - sie sagt, WOHER ein Modul kommt, so wie ein
-   * Versionsetikett sagt, WANN. Neutral, und der Kontrastkampf entfaellt. */
+  /* „EXTERN" / „EINGEBAUT" IST EINE SACHANGABE, KEINE IDENTITAET: das Etikett
+   * sagt, WOHER ein Modul kommt, so wie ein Versionsetikett sagt, WANN. Neutral
+   * (Skalen-Regel). */
   background: var(--color-fill-well);
   color: var(--color-text-primary);
 }

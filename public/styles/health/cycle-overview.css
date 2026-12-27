@@ -4,9 +4,8 @@
    ZYKLUS-TAB (/health/cycle)
    ======================================================== */
 
-/* Der Ladezustand der uebrigen Bereiche ist ein Skelett (areaLoadingMarkup,
- * health.js), kein Wort mehr - die Textpolster `.health-*__loading` sind damit
- * entfallen. Das Skelett steht buendig, wo gleich die Karten stehen. */
+/* Der Ladezustand der uebrigen Bereiche ist ein Skelett (areaLoadingMarkup)
+ * ohne eigenes Textpolster: es steht buendig, wo gleich die Karten stehen. */
 .health-cycle__loading {
   padding: var(--space-4) 0;
 }
@@ -162,11 +161,10 @@
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
-  /* Modulton als Inhalts-Aussage ("wo bin ich"), keine Kartenexplosion. Der
-   * 3px-Seitenstreifen ist entfallen (Re-Critique 2026-09-27, A6 P2-4): ein
-   * Streifen an einer Karte ist das Muster, das DESIGN.md fuer Traeger ohne
-   * freie Nutzerfarbe ausschliesst. Den Ton traegt das Zeichen links im
-   * Vollton (.cycle-bubble__icon), die Flaeche nur die Waschung. */
+  /* Modulton als Inhalts-Aussage ("wo bin ich"), keine Kartenexplosion. Den Ton
+   * traegt das Zeichen links im Vollton (.cycle-bubble__icon), die Flaeche nur
+   * die Waschung. Kein Seitenstreifen: den schliesst DESIGN.md fuer Traeger
+   * ohne freie Nutzerfarbe aus. */
   background: color-mix(in oklab, var(--module-health) var(--tint-wash), var(--color-surface));
 }
 
