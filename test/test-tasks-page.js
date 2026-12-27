@@ -133,7 +133,7 @@ test('Griff: ein Halten am Griff der Handordnung oeffnet keine Personenauswahl, 
 });
 
 // Der Ring laedt unter dem Zeiger ein, in jedem Zustand. `.check-ring` steht in
-// list-row.css (`@layer legacy`), die Zustandsfarbe im Seitenblatt (`@layer pages`):
+// list-row.css (`@layer components`), die Zustandsfarbe im Seitenblatt (`@layer pages`):
 // sie schlug die Einladung, und erledigt und begonnen blieben stumm (#3700).
 test('#3700: der Statusring laedt am Zeiger in jedem Zustand ein, am Finger behaelt er die Zustandsfarbe', async () => {
   const css = stylesheet('../public/styles/tasks.css', "@import url('/styles/list-row.css');\n@import url('/styles/tasks.css');");
@@ -708,6 +708,24 @@ test('Riegel: mit Leserecht erreicht keine schreibende Aktion den Handler - mit 
   } finally {
     delete g.__openDetailView;
     delete g.__promptModal;
+  }
+});
+
+test('"Edit" in the row menu opens the form, the title keeps opening the read view (#3736)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7 })] }, async (page) => {
+      const edit = await antippen(page, 'edit-task');
+      assert.deepEqual([page.opened.map((/** @type {any} */ o) => o.title), views.length], [['tasks.editTask'], 0]);
+      assert.equal(edit.opened, 1);
+      const read = await antippen(page, 'open-task');
+      assert.deepEqual([read.opened, views.length], [0, 1]);
+    });
+  } finally {
+    delete g.__openDetailView;
   }
 });
 

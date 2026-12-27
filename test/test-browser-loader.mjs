@@ -23,6 +23,8 @@ function shellStub(name, register) {
 const STUBS = {
   '/sw-register.js': `
     export function clearApiCache() {}
+    export const UPDATE_RELOAD_DELAY_MS = 200;
+    export function onServiceWorkerUpdate() { return () => {}; }
   `,
   '/api.js': `
     // Tests, die eine REIHENFOLGE pruefen (die Antwort kommt NACH der
@@ -92,6 +94,7 @@ const STUBS = {
       syncAccount: async () => ({ data: null }),
       getStatus: async () => ({ data: [] }),
     };
+    export const isAbortError = (err) => err?.name === 'AbortError';
   `,
   '/i18n.js': `
     export const t = (key, values = {}) => {
@@ -227,6 +230,8 @@ const STUBS = {
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
     // globalThis.__lastInputKeyboard = true.
     export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
+    // Whether a form waits under a question; a suite sets globalThis.__modalParked = true.
+    export const isModalParked = () => globalThis.__modalParked === true;
     // Suiten, die pruefen wollen, OB und WANN ein Handler schliesst (das
     // Formular bleibt nach einem Abbrechen offen), setzen globalThis.__closeModal.
     // Liefert, was der Haken liefert: das Original sagt mit false, dass das

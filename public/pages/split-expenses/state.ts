@@ -42,6 +42,7 @@ export const state: SplitPageState = {
   // Die Ausgaben-Kategorien des Budgets ({ key, name }), aus /budget/meta.
   // Die Aufteilung fuehrt seit R24 dieselben (Migration 271).
   budgetCategories: [],
+  budgetSubcategories: {},
   // Statusfilter der Gruppenliste (#574): 'archived' zeigt das Archiv
   // schreibgeschützt, inklusive Weg zurück über restoreGroup().
   groupStatus: 'active',

@@ -57,12 +57,21 @@ import { readFileSync } from './read-source.js';
 export { parseHtml, select, splitTop };
 
 const REM = 16;
+/** @type {WeakMap<object, number>} */
+const ids = new WeakMap();
+let lastId = 0;
+/** Eine Nummer je Funktion (`state`, `env.supports`): JSON kennt sie nicht, der Merkzettel braucht sie. @param {unknown} fn */
+function idOf(fn) {
+  if (typeof fn !== 'function') return 0;
+  if (!ids.has(fn)) ids.set(fn, lastId += 1);
+  return ids.get(fn);
+}
 /** Der Rang des Inline-Stils, verglichen an der Identitaet. */
 const INLINE = [Infinity];
 
 /** @typedef {import('./fake-dom.js').FakeElement} CssNode */
 /** @typedef {Map<CssNode, Set<string>> | ((el: CssNode, name: string, arg?: string) => boolean)} CssState Pseudoklassen je Element (`focus-visible`, `hover`), oder eine Funktion wie `hasState()` */
-/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number | null>, media?: Record<string, string>, supports?: boolean, rem?: number }} CssEnv  `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
+/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number | null>, media?: Record<string, string>, supports?: boolean | ((condition: string) => boolean), rem?: number }} CssEnv  `supports`: alle @supports-Bloecke gelten (Vorgabe) oder keiner; eine Funktion beantwortet jede geklammerte Bedingung einzeln, erst dann rechnen `not`, `and` und `or`; `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
 /** @typedef {{ prop: string, value: string, important: boolean, short?: string, open?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird; `open`: die @container-Bedingung, die der Aufrufer nicht beantwortet hat */
 /** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: string }} CssQuery */
 
@@ -321,7 +330,15 @@ function atHolds(preamble, env) {
       return featureHolds(t, env.viewport, env);
     }));
   }
-  if (/^@supports\b/.test(preamble)) return env.supports !== false;
+  m = /^@supports\s+(.+)$/.exec(preamble);
+  if (m) {
+    const knows = env.supports;
+    if (typeof knows !== 'function') return knows !== false;
+    return m[1].split(/\s+or\s+/).some((alt) => alt.split(/\s+and\s+/).every((term) => {
+      const not = /^not\s+(.+)$/.exec(term.trim());
+      return not ? !knows(not[1]) : knows(term.trim());
+    }));
+  }
   return false;
 }
 
@@ -464,7 +481,7 @@ export function stylesheet(rel, cssText) {
    * @returns {Map<string, CssDecl>}
    */
   function cascaded(el, env, state, pseudo = '') {
-    const key = state ? null : `${pseudo}|${JSON.stringify(env)}`;
+    const key = state && !(/** @type {any} */ (state).snapshot) ? null : `${pseudo}|${idOf(state)}|${idOf(env.supports)}|${JSON.stringify(env)}`;
     const known = key == null ? undefined : memo.get(el)?.get(key);
     if (known) return known;
     const tail = new RegExp(`::?${pseudo}$`);

@@ -161,7 +161,7 @@ test('#3722: a step whose answer was lost but that landed is not told on the way
     const { page, server, transit } = await sentOnPagehideEvent();
     server.lose.patch = true;
     transit.release();
-    await until(() => unheard().length === 1, 'the step to fall unseen');
+    await until(() => server.reads.length >= 1 && quiet(server)(), 'the list to be read');
     await drain();
     page.toasts.length = 0;
     fire('pageshow');
@@ -648,8 +648,7 @@ for (const [unknown, lose] of [[false, false], [true, false], [false, true]]) {
       server.lose.patch = true;
       server.offline = unknown;
       transit.release();
-      await until(() => unheard().length === 1, 'the step to fall unseen');
-      await until(quiet(server), 'the list to be read');
+      await until(() => (unknown ? unheard().length === 1 : server.reads.length >= 1) && quiet(server)(), 'the step to settle or fall unseen');
       await drain();
       page.toasts.length = 0;
       const read = gate();
@@ -691,6 +690,141 @@ test('#3722: another device brought the stock to the amount of a refused step: t
     await until(() => page.toasts.length > 0, 'the take to answer');
     fire('online');
     await until(() => told(page).length > 0, 'the step to be told');
+    await drain();
+    assert.deepEqual(told(page), [DROPPED]);
+    assert.deepEqual(parked(), []);
+  } finally {
+    fire('pageshow');
+    cleanup();
+  }
+});
+
+test('#3729: a refused step decided by the confirmed read is still told after an external write leaves the same amount and version', async () => {
+  for (const kind of /** @type {Array<'500' | '409'>} */ (['500', '409'])) {
+    try {
+      const page = stage(250);
+      const server = stubServer(250);
+      P.setUserForTest(4);
+      const hold = gate();
+      if (kind === '500') {
+        server.hold.patch = hold;
+        server.refuse.patch = 500;
+      } else {
+        const origPatch = G.__apiStub.patch;
+        G.__apiStub.patch = async () => {
+          server.open += 1;
+          await hold.promise;
+          server.open -= 1;
+          G.__apiStub.patch = origPatch;
+          throw Object.assign(new Error('changed'), {
+            status: 409,
+            data: { error: 'changed', code: 409, reason: 'pantry_item_changed', data: { id: BUTTER_ID, quantity: 260, version: 2 } },
+          });
+        };
+      }
+      P.setQuantityDebounceMsForTest(200);
+      P.adjustQuantity(butter(), -1, page.row);
+      fire('pagehide');
+      await until(() => server.open === 1, `${kind}: the step to be sent`);
+      hold.release();
+      await until(() => unheard().length === 1 && server.reads.length >= 1 && quiet(server)(), `${kind}: the list to be read`);
+      await drain();
+      page.toasts.length = 0;
+      // Outside the pantry write queue: a recipe take, shopping transfer, or edit PUT leaves (150, v2).
+      server.quantity = 150;
+      server.version = 2;
+      fire('pageshow');
+      await until(() => told(page).length > 0, `${kind}: the refused step to be told`);
+      await drain();
+      assert.deepEqual(told(page), [DROPPED], kind);
+      assert.deepEqual(parked(), [], kind);
+    } finally {
+      fire('pageshow');
+      cleanup();
+    }
+  }
+});
+
+test('#3729: a landed step with a lost answer decided by the confirmed read is not told after an external write moves the stock', async () => {
+  try {
+    const { page, server, transit } = await sentOnPagehideEvent();
+    server.lose.patch = true;
+    transit.release();
+    await until(() => server.reads.length >= 1 && quiet(server)(), 'the list to be read');
+    await drain();
+    page.toasts.length = 0;
+    // Outside the pantry write queue: a recipe takes 30 after the step landed.
+    server.quantity = 120;
+    server.version = 3;
+    fire('pageshow');
+    await until(() => server.reads.length >= 1 && quiet(server)(), 'pageshow read to finish');
+    await drain();
+    assert.deepEqual(told(page), []);
+    assert.deepEqual(parked(), []);
+  } finally {
+    fire('pageshow');
+    cleanup();
+  }
+});
+
+test('#3729: a read from before a resend lands does not strip the fallen notice when the resend lands without a readable receipt', async () => {
+  for (const mode of /** @type {Array<'cut' | 'lose'>} */ (['cut', 'lose'])) {
+    try {
+      const { page, server, first } = await sentBeforePagehide();
+      const resend = gate();
+      server.hold.patch = resend;
+      fire('pagehide');
+      await drain();
+      // Original PATCH fails while the resend is still in flight.
+      const preResendRead = gate();
+      server.hold.get = preResendRead;
+      server.refuse.patch = 500;
+      first.release();
+      await until(() => server.reads.length === 1, 'the pre-resend read to start');
+      // Pre-resend read sees (250, v1) before the resend reaches the server.
+      preResendRead.release();
+      await drain();
+      // Now the resend lands (150, v2), but its answer is cut or unreadable.
+      server[mode].patch = true;
+      resend.release();
+      await until(() => server.quantity === 150 && quiet(server)(), `${mode}: the resend to land and the follow-up read to settle`);
+      await drain();
+      page.toasts.length = 0;
+      fire('pageshow');
+      await drain();
+      assert.deepEqual(told(page), [], `${mode}: the landed resend is not falsely told as dropped`);
+      assert.deepEqual(parked(), [], `${mode}`);
+    } finally {
+      fire('pageshow');
+      cleanup();
+    }
+  }
+});
+
+test('#3729: when a resend fails without landing, the notice is decided after it ends and survives a later matching external write', async () => {
+  try {
+    const { page, server, first } = await sentBeforePagehide();
+    const resend = gate();
+    server.hold.patch = resend;
+    fire('pagehide');
+    await drain();
+    const preResendRead = gate();
+    server.hold.get = preResendRead;
+    server.refuse.patch = 500;
+    first.release();
+    await until(() => server.reads.length === 1, 'the pre-resend read to start');
+    preResendRead.release();
+    await drain();
+    server.refuse.patch = 500;
+    resend.release();
+    await until(() => server.reads.length >= 2 && quiet(server)(), 'the post-resend read to finish');
+    await drain();
+    // Outside the pantry write queue: a recipe takes 100 leaving (150, v2).
+    server.quantity = 150;
+    server.version = 2;
+    page.toasts.length = 0;
+    fire('pageshow');
+    await until(() => told(page).length > 0, 'the refused step to be told');
     await drain();
     assert.deepEqual(told(page), [DROPPED]);
     assert.deepEqual(parked(), []);
