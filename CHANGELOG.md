@@ -65,6 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **Bring your recipe collection along as a CSV file** (#2882). Recipes have an "Import from CSV"
+  button: choose the file, match its columns, read what happens to each row, then import. Commas,
+  semicolons and tabs work, as does a file from German Excel. Names that exist already are skipped,
+  overwritten or imported under a new name. Overwriting keeps the photo and the meal plan entries.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).

@@ -80,6 +80,10 @@
       <div class="page-toolbar__actions">
         <div class="recipes-source-filter" hidden id="recipes-source-filter">
         </div>
+        <button aria-label="Aus CSV importieren" class="btn btn--ghost btn--icon" id="recipes-import" title="Aus CSV importieren" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="file-up">
+          </i>
+        </button>
       </div>
     </div>
     <div class="filter-chips recipes-cookable-filters" hidden id="recipes-cookable-filters">
@@ -98,11 +102,18 @@
           <p class="empty-state__hint">
             Ein Rezept lässt sich direkt einplanen oder auf die Einkaufsliste übernehmen.
           </p>
-          <button class="btn btn--primary empty-state__cta" type="button">
-            <i aria-hidden="true" class="icon-md" data-lucide="plus">
-            </i>
-            Rezept erstellen
-          </button>
+          <div class="empty-state__actions">
+            <button class="btn btn--primary empty-state__cta" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+              Rezept erstellen
+            </button>
+            <button class="btn btn--secondary empty-state__cta" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="file-up">
+              </i>
+              Aus CSV importieren
+            </button>
+          </div>
         </div>
       </div>
       <section aria-label="Rezeptdetails" class="split-view__detail" id="recipes-detail" tabindex="-1">

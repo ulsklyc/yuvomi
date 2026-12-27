@@ -58,6 +58,12 @@ export const HANDOVER_LIMIT_NOTE = ` A transfer of more than ${MAX_SHOPPING_ITEM
   + `\`kitchen_transfer_too_large\` (\`params.limit\`) before anything is written, so that its \`added_ids\` and `
   + '`ingredient_ids` fit into one POST /api/v1/shopping/items/undo-transfer.';
 
+/** Recipes of one CSV import (#2882); a household's collection is a few hundred. */
+export const MAX_IMPORT_RECIPES = 1000;
+
+/** Ingredient lines of one imported row. Above MAX_INGREDIENTS the row fails by itself, not the whole file. */
+export const MAX_IMPORT_ROW_INGREDIENTS = 2000;
+
 /** Ingredients of one recipe or meal, and the ingredient ids of one recipe. */
 export const MAX_INGREDIENTS = 200;
 

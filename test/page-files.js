@@ -407,7 +407,7 @@ export function scheduleSource() {
 export const RECIPES_PART_ORDER = [
   'state.ts', 'types.ts', 'access.ts', 'errors.ts', 'data.ts', 'views/list.ts', 'index.ts', 'actions.ts',
   'views/source-filter.ts', 'views/cookable-filter.ts', 'views/master-detail.ts', 'views/detail.ts', 'views/pantry-match.ts', 'pantry-choices.ts',
-  'stock-refresh.ts', 'dialogs/pantry-match.ts', 'dialogs/recipe-form.ts', 'dialogs/plan.ts', 'transfer.ts', 'take.ts',
+  'stock-refresh.ts', 'dialogs/pantry-match.ts', 'dialogs/recipe-form.ts', 'dialogs/plan.ts', 'dialogs/import.ts', 'transfer.ts', 'take.ts',
   'recipe-actions.ts', 'views/select.ts', 'test-hooks.ts',
 ];
 

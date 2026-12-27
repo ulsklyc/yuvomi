@@ -21,6 +21,7 @@ import { assignPantryProduct } from '../services/pantry-products.js';
 import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { planImport, applyImport, importReport, MAX_IMPORT_CHARS } from '../services/recipe-import.js';
 
 const log = createLogger('Recipes');
 const router = express.Router();
@@ -289,6 +290,33 @@ router.post('/', validateRequest(), (req, res) => {
 
   const created = loadRecipeWithIngredients(req, recipeId);
   res.status(201).json({ data: created });
+});
+
+/**
+ * POST /api/v1/recipes/import (#2882)
+ * The rows a CSV file was read into. `dry_run` answers with what would happen
+ * and writes nothing; otherwise the same plan is written in one transaction.
+ * `expected_overwrite` holds the recipes a preview named: another member may
+ * have added or renamed one since, and it is not overwritten unseen.
+ * A repeated request is answered by the Idempotency-Key middleware.
+ */
+router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const { dry_run: dryRun, on_duplicate: onDuplicate = 'skip', expected_overwrite: expected, recipes } = req.body;
+  if (JSON.stringify(recipes).length > MAX_IMPORT_CHARS) {
+    return res.status(400).json({ error: 'The file holds too much text for one import. Split it.', code: 400, reason: 'recipes_import_too_large' });
+  }
+  const result = withTx(db.get(), () => {
+    const plan = planImport(db.get(), recipes, onDuplicate);
+    if (!dryRun) {
+      if (expected && plan.some((entry) => entry.action === 'overwrite' && !expected.includes(entry.id))) return null;
+      applyImport(db.get(), plan, req.authUserId || req.session.userId);
+    }
+    return importReport(plan);
+  });
+  if (!result) {
+    return res.status(409).json({ error: 'The recipes changed since the preview. Check it again.', code: 409, reason: 'recipes_import_changed' });
+  }
+  res.json({ data: result });
 });
 
 router.put('/:id', validateRequest(), (req, res) => {

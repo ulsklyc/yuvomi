@@ -22,6 +22,7 @@ export const recipesMod: RecipesModuleState = {
 export const recipesHooks: RecipesHooks = {
   onSplitClick: null,
   openRecipeFromQuery: null,
+  openRecipeImport: null,
 };
 
 /**

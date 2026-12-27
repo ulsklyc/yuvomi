@@ -359,6 +359,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // step (b) the address checks of the recipe providers stand only there.
     // The real answer, with `fields`, measures test:recipe-provider-routes.
     + `\n${read('../server/openapi/paths/recipeproviders.js').replace(/'x-reason': (?:\{ [a-zA-Z]+: )?'([a-z_]+)'/g, "reason: '$1'")}`
+    // The row limit of the CSV recipe import stands in the schema (#2882); the
+    // real answer measures test:recipe-import-routes.
+    + `\n${read('../server/openapi/paths/recipes.js').replace(/'x-reason': \{ [a-zA-Z]+: '([a-z_]+)'/g, "reason: '$1'")}`
     // A CalendarOccurrenceError carries its reason as `code`, and
     // sendCalendarOccurrenceError sends it as `reason` (#2956); the real
     // answer measures test:calendar-routes.

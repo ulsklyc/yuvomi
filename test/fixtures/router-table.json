@@ -187,6 +187,7 @@
  "ROUTER /api/v1/recipes router",
  "GET /api/v1/recipes [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/recipes [validateRequestMiddleware, <anonymous>]",
+ "POST /api/v1/recipes/import [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/recipes/:id [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/recipes/:id/image [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/recipes/:id [validateRequestMiddleware, <anonymous>]",

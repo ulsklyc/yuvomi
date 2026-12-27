@@ -9,7 +9,7 @@ import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { mountLoadError, mountEmptyState, mountSearchEmpty } from '/utils/empty-state.ts';
 import { recipeThumbEl } from '/utils/recipe-thumb.ts';
 import { readOnly } from '../access.ts';
-import { state, recipesMod } from '../state.ts';
+import { state, recipesMod, recipesHooks } from '../state.ts';
 import { loadRecipes, listedRecipes, filteredRecipes } from '../data.ts';
 import { recipeRowStockEl, renderCookableFilter } from './cookable-filter.ts';
 import type { Recipe } from '../types.ts';
@@ -122,16 +122,24 @@ export function fabEl() {
  */
 export function emptyListOptions() {
   if (readOnly()) return { icon: 'book-text', title: t('recipes.emptyTitle') };
+  const add = {
+    label: t('recipes.emptyAction'),
+    icon: 'plus',
+    onClick: () => document.querySelector<HTMLElement>('.page-fab')?.click(),
+  };
   return {
     icon: 'book-text',
     title: t('recipes.emptyTitle'),
     description: t('recipes.emptyDescription'),
     hint: t('emptyHint.recipes'),
-    action: {
-      label: t('recipes.emptyAction'),
-      icon: 'plus',
-      onClick: () => document.querySelector<HTMLElement>('.page-fab')?.click(),
-    },
+    action: add,
+    // A household that moves here brings its collection with it (#2882).
+    actions: [add, {
+      label: t('recipes.csv.action'),
+      icon: 'file-up',
+      tone: 'secondary',
+      onClick: () => recipesHooks.openRecipeImport?.(),
+    }],
   };
 }
 

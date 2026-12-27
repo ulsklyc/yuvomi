@@ -93,6 +93,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // (#2810, Folge 5b, server/services/kitchen-handover.js). Die Grenze traegt
   // ihre Zahl (CASE_PARAMS).
   ['kitchen_transfer_too_large', 'kitchen.errorTransferTooLarge'],
+  ['recipes_import_changed', 'recipes.errorImportChanged'],
+  ['recipes_import_too_many_rows', 'recipes.errorImportTooMuch'],
+  ['recipes_import_too_large', 'recipes.errorImportTooMuch'],
   ['shopping_store_exists', 'shopping.errorStoreExists'],
   ['shopping_category_not_found', 'shopping.errorCategoryGone'],
   // Dieselben Gruende liest der Kategorie-Manager selbst (mit Zaehler, wo es

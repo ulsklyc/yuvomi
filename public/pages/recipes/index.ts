@@ -19,6 +19,8 @@ import { renderSourceFilter } from './views/source-filter.ts';
 import { renderRecipeList, fabEl } from './views/list.ts';
 import { openRecipeModal } from './dialogs/recipe-form.ts';
 import { onSplitClick } from './actions.ts';
+import { openRecipeImport } from './dialogs/import.ts';
+import { readOnly } from './access.ts';
 
 /**
  * Oeffnet das per ?open=<id> benannte Rezept, wenn es in der geladenen Liste steht.
@@ -144,7 +146,8 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   const fab = fabEl();
   const [page] = elementsOf(html`<div class="recipes-page app-page app-page--reading app-page--list-detail page-measure--narrow" data-composition="reading">
     <h1 class="sr-only">${t('nav.recipes')}</h1>
-    <div class="page-toolbar page-toolbar--in-group">${foreign(search)}<div class="page-toolbar__actions"><div class="recipes-source-filter" id="recipes-source-filter" hidden></div></div></div>
+    <div class="page-toolbar page-toolbar--in-group">${foreign(search)}<div class="page-toolbar__actions"><div class="recipes-source-filter" id="recipes-source-filter" hidden></div>${readOnly() ? nothing : html`<button type="button" class="btn btn--ghost btn--icon" id="recipes-import"
+      aria-label="${t('recipes.csv.action')}" title="${t('recipes.csv.action')}" @click=${openRecipeImport}><i data-lucide="file-up" class="icon-md" aria-hidden="true"></i></button>`}</div></div>
     <div class="recipes-cookable-filters filter-chips" id="recipes-cookable-filters" hidden></div>
     <div class="split-view"><div class="list-scroller page-scrollport recipes-list split-view__list" data-scroll-port="recipes" id="recipes-list" aria-busy="true">${foreign(renderSkeletonList({ rows: 5, lines: 2 }))}</div>${foreign(splitViewDetailHtml({
       id: 'recipes',
@@ -228,5 +231,6 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
 
 recipesHooks.onSplitClick = onSplitClick;
 recipesHooks.openRecipeFromQuery = openRecipeFromQuery;
+recipesHooks.openRecipeImport = openRecipeImport;
 
 export { __test } from './test-hooks.ts';

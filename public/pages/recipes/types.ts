@@ -85,6 +85,7 @@ export interface RecipesModuleState {
 export interface RecipesHooks {
   onSplitClick: typeof onSplitClick | null;
   openRecipeFromQuery: (() => void) | null;
+  openRecipeImport: (() => void) | null;
 }
 
 /** A pantry product as the match dialogs offer it (pantryChoices). */

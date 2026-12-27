@@ -231,6 +231,7 @@ jobs:
           suite test:document-attach-browser    # the attachment field and its document picker
           suite test:install-wall-browser       # install banner, kitchen timer and screensaver over time
           suite test:managers-browser           # tag manager and category manager over real nodes
+          suite test:recipe-import-browser      # CSV recipe import: double tap, closed during the import, HTML in a cell
           suite test:modal-signal-browser       # the dialog signal of modal.js
           suite test:paperless-folders-browser  # Paperless folders against a loopback Paperless
           suite test:detail-view-browser        # shared read view: sheet, popover, detail column and the way into the form

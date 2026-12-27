@@ -1,6 +1,6 @@
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { MAX_PREPARATION, MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
-import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_KEYS, MAX_PANTRY_TAKE_CHANGES } from '../array-limits.js';
+import { HANDOVER_LIMIT_NOTE, MAX_IMPORT_RECIPES, MAX_IMPORT_ROW_INGREDIENTS, MAX_INGREDIENTS, MAX_KEYS, MAX_PANTRY_TAKE_CHANGES } from '../array-limits.js';
 
 // Dieselbe Form wie in paths/family.js.
 const apiError = (description) => ({
@@ -173,6 +173,62 @@ function takeFromPantryPath() {
   };
 }
 
+function importPath() {
+  const text = (description = '') => ({ type: 'string', ...(description ? { description } : {}) });
+  return {
+    post: op({
+      summary: 'Import recipes read from a CSV file',
+      tag: 'Recipes',
+      description: 'The app reads the CSV file and sends one entry per recipe. With `dry_run: true` nothing is written and the answer says what would happen to each entry; without it the same plan is written in one transaction. '
+        + '`on_duplicate` decides what happens to a name that exists already: `skip` (default), `rename` (import as "Name (2)") or `overwrite`. Overwriting keeps the recipe id, so its photo and meal plan entries stay, and replaces only the fields the entry fills; a mirrored recipe or a name more than one recipe has is skipped. '
+        + 'Text is stored as written, and a `recipe_url` that is not http or https is appended to the notes instead. '
+        + 'The answer has `counts` and one `rows` entry per input with `action` (`create`, `rename`, `overwrite`, `skip`, `error`), `problem`, `new_title`, `recipe_id` (overwrite only) and `warnings`. '
+        + 'Send an `Idempotency-Key` so a repeated request answers with the first result instead of importing again. Requires write access to `meals`.',
+      stateChanging: true,
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['recipes'],
+              properties: {
+                dry_run: { type: 'boolean' },
+                on_duplicate: { type: 'string', enum: ['skip', 'overwrite', 'rename'] },
+                expected_overwrite: { type: 'array', maxItems: MAX_IMPORT_RECIPES, items: { type: 'integer' }, description: 'The `recipe_id`s a preview reported as overwritten. An import that would overwrite any other recipe is refused.' },
+                recipes: {
+                  type: 'array',
+                  maxItems: MAX_IMPORT_RECIPES,
+                  'x-reason': { maxItems: 'recipes_import_too_many_rows' },
+                  items: {
+                    type: 'object',
+                    required: ['row', 'title'],
+                    properties: {
+                      row: { type: 'integer', minimum: 1, description: 'The row in the file, echoed in the answer.' },
+                      title: text(),
+                      servings: text('As written in the file; a whole number from 1 to 99, optionally followed by a word.'),
+                      ingredients: {
+                        type: 'array',
+                        maxItems: MAX_IMPORT_ROW_INGREDIENTS,
+                        items: { type: 'object', required: ['name'], properties: { name: text(), quantity: { type: ['string', 'null'] } } },
+                      },
+                      preparation: text(),
+                      notes: text(),
+                      recipe_url: text(),
+                      meal_types: { type: 'array', maxItems: 4, items: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack'] } },
+                      extra: { type: 'array', maxItems: 20, items: { type: 'string' }, description: 'Cells with no field of their own, appended to the notes.' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }),
+  };
+}
+
 export function recipesPaths() {
   return withCaseReasons('recipes', CASE_REASONS, {
     '/api/v1/recipes': {
@@ -187,6 +243,7 @@ export function recipesPaths() {
         responses: CREATED,
       }),
     },
+    '/api/v1/recipes/import': importPath(),
     '/api/v1/recipes/{id}': {
       put: withValidationRefusal(op({
         summary: 'Update recipe',
@@ -336,6 +393,7 @@ const MIRRORED = '`recipe_mirrored` (403, the recipe comes from a connected reci
 const SHOPPING_WRITE_REQUIRED = '`cross_module_access` (403, the caller has no write access to the shopping module - for API tokens a `shopping:write` scope)';
 const PANTRY_WRITE_REQUIRED = '`cross_module_access` (403, the caller has no write access to the pantry module - for API tokens a `pantry:write` scope)';
 const CASE_REASONS = {
+  '/api/v1/recipes/import': { post: '`recipes_import_changed` (409, the import would overwrite a recipe that is not in `expected_overwrite`), `recipes_import_too_many_rows` (400, more recipes than one import takes), `recipes_import_too_large` (400, too much text for one import); nothing is written' },
   '/api/v1/recipes/{id}': { put: `${RECIPE_GONE}, ${MIRRORED}`, delete: `${RECIPE_GONE}, ${MIRRORED}` },
   '/api/v1/recipes/{id}/to-shopping-list': {
     post: `${RECIPE_GONE}, \`shopping_list_not_found\` (404, the chosen shopping list does not exist), \`recipes_ingredients_changed\` (409, the ingredients changed since \`ingredientIds\` were loaded; \`recipe\` carries the current recipe), ${SHOPPING_WRITE_REQUIRED}`,

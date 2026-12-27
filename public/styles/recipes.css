@@ -748,4 +748,50 @@ button.recipe-detail__ingredient-match:hover {
   gap: var(--space-4);
   padding: 0;
 }
+
+/* CSV import (#2882) */
+.recipe-import__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  column-gap: var(--space-3);
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.recipe-import__unused {
+  margin-block-end: var(--space-3);
+}
+
+.recipe-import__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.recipe-import__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.recipe-import__action {
+  font-weight: var(--font-weight-semibold);
+}
+
+.recipe-import__row--error .recipe-import__action {
+  color: var(--color-danger);
+}
+
+.recipe-import__meta {
+  grid-column: 2;
+}
 } /* @layer pages */
