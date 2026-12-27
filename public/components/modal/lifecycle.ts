@@ -22,7 +22,8 @@ import { modal } from './state.ts';
  *     einer Antwort aufgeht: das Signal faellt bei einem neueren Wunsch, bei
  *     jedem Dialog, der inzwischen aufgeht, und mit der Seite.
  *   - `captureModalContext()` traegt dasselbe als `ctx.signal`, dazu den Knoten
- *     des Dialogs fuer closeModal({ context }).
+ *     des Dialogs fuer closeModal({ context }) und `isOpen()` - dieselben Namen
+ *     wie am DialogHandle, den openModal() zurueckgibt.
  *
  * DIE SEITE KOMMT VOM ROUTER (`bindModalsToPage`): er besitzt je Seitenaufbau
  * einen AbortController und bricht ihn beim Seitenwechsel ab (shell/router/render-page.ts,
@@ -36,13 +37,15 @@ import { modal } from './state.ts';
  * utils/page-lifecycle.ts; `abort(reason)`/`signal.reason` gibt es ab 15.4.
  */
 
-/** What closeModal({ context }) and isOwnModalOpen() need of a context: the node of the dialog. */
+/** What closeModal({ context }) needs of a context: the node of the dialog. */
 export interface OwnDialog { overlay?: Element | null }
 
 /** Where an asynchronous flow began (captureModalContext). */
 export interface ModalContext {
   overlay: Element | null;
   signal: AbortSignal;
+  /** Whether the dialog that was open at the capture still is the open one, not while it closes. */
+  isOpen: () => boolean;
 }
 
 /** Die Gruende, je einmal erzeugt (ein `abort()` ohne Grund baut je Aufruf eine Ausnahme samt Stapel, shell/router/scroll-ports.ts PAGE_LEFT). */
@@ -139,11 +142,13 @@ function _contextController(): AbortController {
  * faellt auch bei einer Navigation weg und wieder zurueck.
  */
 export function captureModalContext(): ModalContext {
+  // Der Dialog selbst, fuer closeModal({ context }): nur DIESEN darf ein
+  // spaeter Ablauf schliessen (#1997).
+  const { overlay } = modal;
   return {
-    // Der Dialog selbst, fuer closeModal({ context }): nur DIESEN darf ein
-    // spaeter Ablauf schliessen (#1997).
-    overlay: modal.overlay,
+    overlay,
     signal: _contextController().signal,
+    isOpen: () => isOwnModalOpen({ overlay }),
   };
 }
 
@@ -151,8 +156,9 @@ export function captureModalContext(): ModalContext {
  * Ob der Dialog, der bei captureModalContext() offen war, noch der offene ist -
  * derselbe Knoten, auch nach einer Rueckfrage, die ihn geparkt und
  * zurueckgegeben hat. Die Regel hinter closeModal({ context }) (#1997); eine
- * Seite fragt sie selbst nur fuer das, was AN DIESEM DIALOG haengt (etwa den
- * Fokus nach dem Schliessen zurueckzutragen).
+ * Seite fragt sie ueber `isOpen()` an Kontext oder Handle, und nur fuer das,
+ * was AN DIESEM DIALOG haengt (etwa den Fokus nach dem Schliessen
+ * zurueckzutragen).
  */
 export function isOwnModalOpen(context: OwnDialog | null | undefined): boolean {
   // Schliessend zaehlt nicht als offen: modal.overlay zeigt bis _doClose()
