@@ -1,5 +1,5 @@
 export default {
-    version: 306,
+    version: 307,
     description: 'meals: own start time and duration of a planned meal (#2676)',
     // NULL (every existing row) means the default of the meal type
     // (public/shared/meal-time.ts). The series template carries both as well.
