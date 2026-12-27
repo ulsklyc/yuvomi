@@ -24,7 +24,7 @@
  *      contact_*, carddav_* -> contacts; cycle_*, health_*, medication* -> health;
  *      family_document*, dms_* -> documents; meal_*, meals, recipe_*, recipes -> meals;
  *      note_*, notes -> notes; task_*, tasks -> tasks; display_* -> display;
- *      notification_*, push_* -> delivery; housekeeping_*, inventory_*, pantry_*, reward_*,
+ *      notification_*, push_*, daily_summary_settings -> delivery; housekeeping_*, inventory_*, pantry_*, reward_*,
  *      schedule_*, shopping_*, waste_* -> the module of that name.
  *   3. A table named after a nav id goes to the module that lists it: birthdays -> calendar.
  *   4. No clear answer from the name: decided on 2026-11-12 by what the table is
@@ -97,6 +97,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   cycle_periods: 'health',
   cycle_reminder_anchors: 'health',
   cycle_settings: 'health',
+  daily_summary_settings: 'delivery',
   device_pairing_codes: 'auth', // a code that signs a person in on a phone
   display_accounts: 'display',
   display_devices: 'display',

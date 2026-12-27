@@ -12,7 +12,8 @@
 import { html, nothing } from 'lit-html';
 import { api, auth } from '/api.js';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
-import { beginModalOpen, constraintErrors, openModal, reportFieldErrors, type DialogHandle } from '/components/modal.js';
+import { beginModalOpen, openModal, type DialogHandle } from '/components/modal.js';
+import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
 import { bindUserMultiSelect, getSelectedUserIds, renderUserMultiSelect } from '/components/user-multi-select.ts';
 import { formRowTemplate } from '/settings/components.ts';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
