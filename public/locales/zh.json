@@ -2119,6 +2119,8 @@
         "tabAccount": "账户",
         "tabsAriaLabel": "设置类别",
         "sectionDesign": "外观",
+        "largeTextLabel": "放大文字",
+        "largeTextHint": "仅对你生效，适用于你登录的每一台设备。",
         "sectionAppName": "应用名称",
         "sectionShopping": "购物",
         "shoppingCategoriesLabel": "购物分类",

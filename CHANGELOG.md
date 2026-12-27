@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
+  turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
+  large page titles keep their size), on every device where you are signed in, without changing anything for other household members. The
+  device remembers the choice so the first paint already has the chosen size, also offline, and
+  clears it on sign-out. A device that is already open picks up a change made elsewhere when the app
+  is next loaded. `GET` and `PUT /api/v1/preferences` accept `large_text` (boolean, default
+  `false`).
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

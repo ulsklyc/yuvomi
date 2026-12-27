@@ -2170,6 +2170,8 @@
         "tabBackup": "Pamamahala ng Backup",
         "tabsAriaLabel": "Mga bahagi ng setting",
         "sectionDesign": "Itsura",
+        "largeTextLabel": "Mas malaking teksto",
+        "largeTextHint": "Para sa iyo lang, sa bawat device kung saan ka naka-sign in.",
         "sectionAppName": "Pangalan ng aplikasyon",
         "sectionModules": "Mga Modyul",
         "modulesTitle": "Mga aktibong modyul",

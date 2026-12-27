@@ -2100,7 +2100,7 @@ function fakeDocument() {
       focus() {},
     };
   };
-  return { createElement, documentElement: { classList: { toggle() {}, remove() {} } } };
+  return { createElement, documentElement: { classList: { toggle() {}, remove() {} }, hasAttribute: () => false } };
 }
 
 test('Standard-Erinnerungsliste: die Freigabestelle sehen nur Admins, und der Hinweis sagt, wer freigibt (#1516)', async () => {

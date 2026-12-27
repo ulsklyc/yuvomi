@@ -2119,6 +2119,8 @@
         "tabAccount": "Λογαριασμός",
         "tabsAriaLabel": "Τμήματα ρυθμίσεων",
         "sectionDesign": "Εμφάνιση",
+        "largeTextLabel": "Μεγαλύτερο κείμενο",
+        "largeTextHint": "Μόνο για εσάς, σε κάθε συσκευή όπου συνδέεστε.",
         "sectionAppName": "Όνομα εφαρμογής",
         "sectionShopping": "Αγορές",
         "shoppingCategoriesLabel": "Κατηγορίες αγορών",

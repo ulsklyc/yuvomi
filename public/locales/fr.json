@@ -2119,6 +2119,8 @@
         "tabAccount": "Compte",
         "tabsAriaLabel": "Sections des paramètres",
         "sectionDesign": "Apparence",
+        "largeTextLabel": "Texte plus grand",
+        "largeTextHint": "Pour vous uniquement, sur chaque appareil où vous êtes connecté.",
         "sectionAppName": "Nom de l'application",
         "sectionShopping": "Courses",
         "shoppingCategoriesLabel": "Catégories de courses",

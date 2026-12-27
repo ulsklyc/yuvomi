@@ -2119,6 +2119,8 @@
         "tabAccount": "Konto",
         "tabsAriaLabel": "Inställningsavsnitt",
         "sectionDesign": "Utseende",
+        "largeTextLabel": "Större text",
+        "largeTextHint": "Bara för dig, på alla enheter där du är inloggad.",
         "sectionAppName": "Appnamn",
         "sectionShopping": "Inköp",
         "shoppingCategoriesLabel": "Inköpskategorier",

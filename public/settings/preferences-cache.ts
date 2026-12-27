@@ -47,6 +47,7 @@ export type Preferences = {
   module_order?: string[];
   module_colors?: Record<string, { light?: string; dark?: string }>;
   mobile_nav_order?: string[];
+  large_text?: boolean;
   housekeeping_payment_tasks?: boolean;
   budget_mode?: string;
   budget_month_start?: number;

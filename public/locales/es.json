@@ -2119,6 +2119,8 @@
         "tabAccount": "Cuenta",
         "tabsAriaLabel": "Secciones de configuración",
         "sectionDesign": "Diseño",
+        "largeTextLabel": "Texto más grande",
+        "largeTextHint": "Solo para ti, en todos los dispositivos donde inicies sesión.",
         "sectionAppName": "Nombre de la aplicación",
         "sectionShopping": "Compras",
         "shoppingCategoriesLabel": "Categorías de compra",

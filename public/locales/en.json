@@ -2121,6 +2121,8 @@
         "tabsAriaLabel": "Settings sections",
         "sectionContactSync": "Contact Synchronization",
         "sectionDesign": "Appearance",
+        "largeTextLabel": "Larger text",
+        "largeTextHint": "Only for you, on every device where you are signed in.",
         "sectionAppName": "Application name",
         "sectionModules": "Modules",
         "modulesTitle": "Active modules",

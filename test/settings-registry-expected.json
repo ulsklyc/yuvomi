@@ -39,6 +39,7 @@
       "hidden_modules": [],
       "module_order": [],
       "module_colors": {},
+      "large_text": false,
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
@@ -132,6 +133,7 @@
       "hidden_modules": [],
       "module_order": [],
       "module_colors": {},
+      "large_text": false,
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
@@ -323,6 +325,7 @@
         "dark": "#556677"
        }
       },
+      "large_text": true,
       "mobile_nav_order": [
        "tasks",
        "kitchen",
@@ -485,6 +488,7 @@
         "dark": "#445566"
        }
       },
+      "large_text": true,
       "mobile_nav_order": [
        "tasks",
        "kitchen",
@@ -658,6 +662,7 @@
         "dark": "#445566"
        }
       },
+      "large_text": false,
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
@@ -751,6 +756,7 @@
         "dark": "#445566"
        }
       },
+      "large_text": false,
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
@@ -898,6 +904,7 @@
        "tasks"
       ],
       "module_colors": {},
+      "large_text": false,
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
@@ -1007,6 +1014,7 @@
        "tasks"
       ],
       "module_colors": {},
+      "large_text": false,
       "mobile_nav_order": [],
       "housekeeping_payment_tasks": false,
       "budget_mode": "shared",
@@ -1152,6 +1160,7 @@
    "hidden_modules": [],
    "module_order": [],
    "module_colors": {},
+   "large_text": false,
    "mobile_nav_order": [],
    "housekeeping_payment_tasks": false,
    "budget_mode": "shared",
@@ -1231,6 +1240,7 @@
    "hidden_modules": [],
    "module_order": [],
    "module_colors": {},
+   "large_text": false,
    "mobile_nav_order": [],
    "housekeeping_payment_tasks": false,
    "budget_mode": "shared",
@@ -3887,6 +3897,44 @@
     "rows": {},
     "body": {
      "error": "health_prevention_notify_caregivers must be a boolean",
+     "code": 400
+    }
+   }
+  },
+  "large_text true": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "large_text:user:admin": "1"
+    },
+    "changed": {
+     "large_text": true
+    }
+   },
+   "member": {
+    "status": 200,
+    "rows": {
+     "large_text:user:member": "1"
+    },
+    "changed": {
+     "large_text": true
+    }
+   }
+  },
+  "large_text not boolean": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "large_text must be a boolean",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "large_text must be a boolean",
      "code": 400
     }
    }
