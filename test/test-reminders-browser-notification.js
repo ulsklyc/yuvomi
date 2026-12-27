@@ -37,10 +37,12 @@ test('reminder toast text follows the document direction in RTL locales', () => 
 
 test('polling localizes fasting reminders on the device, and a tap opens the page of the origin', async () => {
   const container = new Element('div');
+  /** @type {any[]} */
   const notifications = [];
   const navigated = [];
   const dismissed = [];
   let focused = 0;
+  /** @type {any[]} */
   let pending = [{ id: 101, entity_type: 'fasting_goal', entity_id: 7, entity_title: null }];
 
   class FakeNotification {
@@ -100,8 +102,15 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     assert.deepEqual(navigated, ['/health/fasting']);
     assert.deepEqual(dismissed, ['/reminders/101/dismiss']);
 
+    // The system notification asks before it leaves an open form, like the toast.
+    keepsForm = true;
     notifications[0].onclick();
-    assert.equal(focused, 1);
+    await settle();
+    assert.deepEqual(navigated, ['/health/fasting'], 'whoever keeps the form stays on the page');
+    keepsForm = false;
+    notifications[0].onclick();
+    await settle();
+    assert.equal(focused, 2);
     assert.deepEqual(navigated, ['/health/fasting', '/health/fasting']);
     assert.equal(notifications[0].closed, true);
 
@@ -134,6 +143,27 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     await settle();
     assert.equal(taskToast.removed, true);
     assert.deepEqual(dismissed, ['/reminders/101/dismiss', '/reminders/103/dismiss']);
+
+    // While the question is up, a second activation must not close the question itself.
+    pending = [{ id: 105, entity_type: 'event', entity_title: 'Dentist' }];
+    refresh();
+    await settle();
+    const eventAction = container.children.at(-1).children[1];
+    const eventNotification = notifications.at(-1);
+    let asked = 0;
+    let answer = (/** @type {boolean} */ _closed) => {};
+    Object.assign(globalThis, { __closeModal: () => { asked += 1; return asked === 1 ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve(true); } });
+    eventAction.listeners.click();
+    eventAction.listeners.click();
+    eventNotification.onclick();
+    await settle();
+    assert.equal(asked, 1, 'one question at a time');
+    assert.equal(navigated.length, 3, 'nothing leaves the page before the answer');
+    answer(false);
+    await settle();
+    assert.equal(navigated.length, 3);
+    assert.equal(dismissed.length, 2, 'the form and the reminder stay');
+    Object.assign(globalThis, { __closeModal: async () => !keepsForm });
 
     // An origin this client does not know has no page: a tap keeps the reminder.
     pending = [{ id: 104, entity_type: 'from_a_newer_server', entity_id: 7, entity_title: null }];

@@ -69,6 +69,26 @@ async function requestPermission(): Promise<NotificationPermission | 'unsupporte
   return Notification.requestPermission();
 }
 
+let _leaving = false;
+
+/**
+ * Leads to the page of a reminder, from the toast and from the system
+ * notification alike. navigate() closes an open form without asking, so the
+ * question about unsaved input comes first. One at a time: a second activation
+ * would answer that question itself and lose the form.
+ */
+async function openReminderPage(url: string, before: () => void = () => {}): Promise<void> {
+  if (_leaving) return;
+  _leaving = true;
+  try {
+    if (!(await closeModal())) return;
+  } finally {
+    _leaving = false;
+  }
+  before();
+  navigate(url);
+}
+
 /**
  * Zeigt eine native Browser-Benachrichtigung an.
  *
@@ -87,7 +107,7 @@ function showBrowserNotification(title: string, body: string, targetUrl: string 
     if (typeof targetUrl === 'string' && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
       n.onclick = () => {
         window.focus?.();
-        navigate(targetUrl);
+        void openReminderPage(targetUrl);
         n.close();
       };
     }
@@ -409,15 +429,15 @@ function showReminderToast(reminder: Reminder): boolean {
     toast.addEventListener('animationend', () => toast.remove(), { once: true });
   }, 30_000);
 
-  textBlock.addEventListener('click', async () => {
+  textBlock.addEventListener('click', () => {
     // An origin this client does not know has no page: only "Dismiss" may wave it away.
     if (!targetUrl) return;
     // On a phone the toast lies above an open form: whoever keeps their input keeps the reminder.
-    if (!(await closeModal())) return;
-    clearTimeout(dismissTimer);
-    dismissReminder(reminder.id);
-    toast.remove();
-    navigate(targetUrl);
+    void openReminderPage(targetUrl, () => {
+      clearTimeout(dismissTimer);
+      dismissReminder(reminder.id);
+      toast.remove();
+    });
   });
 
   return true;
