@@ -7,6 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
 
@@ -283,4 +284,74 @@ test('a household that deleted the default category still gets a category it has
 
   const keys = (await anna('GET', '/tasks/meta/options')).body.categories.map((/** @type {any} */ c) => c.key);
   for (const row of [task, ...task.subtasks]) assert.ok(keys.includes(row.category), row.category);
+});
+
+/* #3928: the app sends the personal default list with the new task, and the server takes
+ * it through the same check and the same outbound step as POST /tasks. The "CalDAV
+ * server" here only counts what reaches it and refuses. */
+let davRequests = 0;
+const dav = createServer((req, res) => { davRequests += 1; res.writeHead(401).end(); });
+await new Promise((resolve) => dav.listen(0, '127.0.0.1', () => resolve(undefined)));
+dav.unref();
+const DAV = `http://127.0.0.1:${/** @type {any} */ (dav.address()).port}/`;
+const account = db.prepare("INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Home', ?, 'u', 'p')")
+  .run(DAV).lastInsertRowid;
+for (const [list, enabled, writable] of [['chores', 1, 1], ['off', 0, 1], ['shared', 1, 0]]) {
+  db.prepare(`INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, enabled, target_module, writable)
+    VALUES (?, ?, ?, ?, 'tasks', ?)`).run(account, `${DAV}${list}/`, list, enabled, writable);
+}
+const target = (/** @type {string} */ list) => `caldav:${account}|${DAV}${list}/`;
+/** @param {number} id */
+const targetsOf = (id) => db.prepare('SELECT target_caldav_list_url AS url FROM tasks WHERE id = ? OR parent_task_id = ? ORDER BY id')
+  .all(id, id).map((/** @type {any} */ r) => r.url);
+/** What one write sends to the list server, once it has had time to. */
+async function davRequestsOf(/** @type {() => Promise<unknown>} */ write) {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  davRequests = 0;
+  await write();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return davRequests;
+}
+
+test('a task from a template goes to the list sent with it, the sub-steps stay without one', async () => {
+  const template = await save(anna, await taskWithSteps(anna, { title: 'Listed' }, ['a', 'b']), 'Listed');
+  /** @type {any} */
+  let made;
+
+  const sent = await davRequestsOf(async () => { made = await use(anna, template, { sync_target: target('chores') }); });
+
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.deepEqual(targetsOf(made.data.id), [`${DAV}chores/`, null, null]);
+  const viaForm = await davRequestsOf(() => anna('POST', '/tasks', { title: 'From the form', sync_target: target('chores') }));
+  assert.ok(viaForm > 0, 'the outbound attempt reaches the list server');
+  assert.equal(sent, viaForm, 'one outbound attempt, as for a task from the form');
+});
+
+test('a template use without a list stays local, as older clients send it', async () => {
+  const template = await save(anna, await taskWithSteps(anna, { title: 'Unlisted' }, ['a']), 'Unlisted');
+  for (const body of [{}, { sync_target: '' }, { sync_target: null }]) {
+    const made = await use(anna, template, body);
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.deepEqual(targetsOf(made.data.id), [null, null]);
+  }
+});
+
+test('a list the form could not pick is refused, and no task is made', async () => {
+  const template = await save(anna, await taskWithSteps(anna, { title: 'Refused' }, []), 'Refused');
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n;
+  const before = count();
+  for (const sync_target of [target('off'), target('shared'), target('gone'), `caldav:999|${DAV}chores/`, 'google:x']) {
+    const reply = await use(anna, template, { sync_target });
+    assert.equal(reply.status, 400, `${sync_target}: ${JSON.stringify(reply.body)}`);
+  }
+  assert.equal(count(), before);
+});
+
+test('a private template takes the list too and stays private', async () => {
+  const template = await save(anna, await taskWithSteps(anna, { title: 'Quiet', visibility: 'private' }, []), 'Quiet');
+
+  const made = (await use(anna, template, { sync_target: target('chores'), visibility: 'all' })).data;
+
+  assert.deepEqual(targetsOf(made.id), [`${DAV}chores/`]);
+  assert.equal((await ben('GET', `/tasks/${made.id}`)).status, 404);
 });
