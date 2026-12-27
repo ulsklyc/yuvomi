@@ -869,6 +869,14 @@ async function withWallPage(answer, check) {
   }
 }
 
+/** Das eine Skript der Seite, klassisch und ohne Attribute. @param {string} html */
+function onlyScript(html) {
+  assert.equal(html.toLowerCase().split('<script').length, 2, 'genau ein Skript');
+  const [, rest] = html.split('<script>');
+  assert.ok(rest, 'klassisch und in der Seite');
+  return rest.split('</script>')[0];
+}
+
 /** Der Kalendertag in Berlin, `shift` Tage weiter. @param {number} [shift] */
 const berlinDay = (shift = 0) => {
   const day = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })}T12:00:00Z`);
@@ -911,11 +919,9 @@ test('#3796: das Beispiel zeigt heute, liest nur, und die Seite versteht ein Bro
     assert.match(String(seen[0].url), /audience=household/, 'nie die persoenliche Fassung');
     assert.ok(!html.includes('secret-token'), 'das Token bleibt im Programm');
 
-    const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
-    assert.equal(scripts.length, 1);
-    assert.equal(scripts[0][1], '', 'klassisch und in der Seite');
-    assert.deepEqual(es5Findings(scripts[0][2]), []);
-    assert.doesNotMatch(scripts[0][2], /\bfetch\b|\bPromise\b/);
+    const script = onlyScript(html);
+    assert.deepEqual(es5Findings(script), []);
+    assert.doesNotMatch(script, /\bfetch\b|\bPromise\b/);
     const css = String(/<style>([\s\S]*?)<\/style>/.exec(html)?.[1]);
     assert.ok(css.length > 100);
     assert.equal(NEWER_CSS.exec(css), null);
@@ -940,7 +946,7 @@ test('#3796: die Seite laedt sich aus der gelesenen Antwort neu und versucht es 
   const day = { upcomingEvents: [], users: [], wallTasks: [] };
   let answer = /** @type {unknown} */ (day);
   await withWallPage((url) => (url.startsWith('/api/v1/weather') ? { data: null } : answer), async (page) => {
-    const script = String(/<script>([\s\S]*?)<\/script>/.exec(await (await fetch(page)).text())?.[1]);
+    const script = onlyScript(await (await fetch(page)).text());
     /** @type {(() => void)[]} */
     const timers = [];
     /** @type {any[]} */
