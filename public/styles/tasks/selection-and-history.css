@@ -510,3 +510,73 @@ textarea.task-comment__input::placeholder {
   font-size: var(--text-sm);
 }
 }
+
+@layer pages {
+  /* Statistics above the history feed (#1753). Same reading measure as the rows. */
+  .task-stats {
+    max-width: var(--page-measure, var(--content-max-width-narrow));
+    margin-bottom: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .task-stats__counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .task-stats__count {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+
+  .task-stats__count dt {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .task-stats__count dd {
+    margin: 0;
+    font-size: var(--text-2xl);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-stats__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .task-stats__title {
+    font-size: var(--text-base);
+  }
+
+  .task-stats__chart {
+    display: block;
+    width: 100%;
+    height: calc(var(--space-12) * 2);
+    border-bottom: 1px solid var(--color-border);
+    fill: var(--module-accent);
+  }
+
+  .task-stats__axis {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .task-stats__axis,
+  .task-stats__note {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+}

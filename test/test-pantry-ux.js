@@ -771,6 +771,75 @@ test('#1448: die Suche zeigt ein Produkt ganz - ueber den Ort gefunden aufgeklap
   assert.deepEqual(empty.flatMap((s) => s.products.map((p) => p.name)), ['Zahnpasta'], 'das leere Produkt findet sein Name');
 });
 
+test('the pantry search falls back to scattered characters only when nothing holds the query as typed', () => {
+  groupedPantry();
+  __test.state.query = 'mlch';
+  assert.deepEqual(__test.visibleItems().map((i) => i.id), [1, 2], 'Milch without its i');
+  const names = () => __test.productSections(__test.visibleItems()).flatMap((s) => s.products.map((p) => p.name));
+  assert.deepEqual(names(), ['Milch']);
+  assert.equal(__test.productSections(__test.visibleItems())[0].products[0].openForSearch, false, 'found by its name: stays closed');
+  __test.state.query = 'zhnpst';
+  assert.deepEqual(names(), ['Zahnpasta'], 'a product without batches too');
+
+  // "but" is in Butter as typed, so Blaubeertorte (b-u-t scattered) stays out.
+  __test.state.items.push(batch(6, 14, { name: 'Blaubeertorte' }));
+  __test.state.query = 'but';
+  assert.deepEqual(names(), ['Butter']);
+
+  // Two characters are not enough for the fallback.
+  __test.state.query = 'mc';
+  assert.deepEqual(names(), []);
+});
+
+test('the fuzzy fallback reads names only, and no filter switches it on', () => {
+  groupedPantry();
+  __test.state.items.push(batch(6, 14, { name: 'Erbsen', location_id: 1, location_name: 'Gefrierschrank Keller', notes: 'erst im Winter essen, immer reichlich' }));
+  __test.state.query = 'eier';
+  assert.deepEqual(__test.visibleItems(), [], '"eier" is scattered over the place and the note, not over a name');
+  __test.state.query = 'gefrier';
+  assert.deepEqual(__test.visibleItems().map((i) => i.id), [6], 'as typed, the place still counts');
+
+  // Found as typed somewhere in the pantry: the filter hiding it is no reason to guess.
+  __test.state.items.push(batch(7, 15, { name: 'Paprika-Essig sauer', expires_on: '2026-10-01' }));
+  __test.state.query = 'passa';
+  __test.state.filter = 'expired';
+  assert.deepEqual(__test.visibleItems(), [], 'Passata exists, only not expired: no substitute (P-a-prika-E-s-s-ig s-a-uer) for it');
+  // Counter-check: without Passata the same query falls back.
+  __test.state.items = __test.state.items.filter((i) => i.product_id !== 11);
+  __test.state.products = __test.state.products.filter((p) => p.id !== 11);
+  __test.state.query = 'papka';
+  assert.deepEqual(__test.visibleItems().map((i) => i.id), [7]);
+});
+
+test('fuzzy matches: the closest name leads its section, sections and urgency keep their order', () => {
+  groupedPantry();
+  __test.state.items.push(
+    batch(6, 14, { name: 'Bunte Tomaten', expires_on: '2026-10-01' }),
+    batch(7, 15, { name: 'Zuckerbntm', expires_on: '2026-10-05' }),
+    batch(8, 16, { name: 'Bananentoast mit Marmelade', category: 'Haushalt', expires_on: '2026-10-03' }),
+  );
+  __test.state.query = 'bntm';
+  // "Zuckerbntm" holds it as typed: the others stay out.
+  assert.deepEqual(__test.visibleItems().map((i) => i.id), [7]);
+  __test.state.items = __test.state.items.map((i) => (i.id === 7 ? { ...i, name: 'Zuckerbnt m' } : i));
+  const sections = __test.productSections(__test.visibleItems());
+  assert.deepEqual(sections.map((s) => s.key), ['Haushalt', 'Sonstiges'], 'the order of the categories, not of the scores');
+  assert.deepEqual(sections[1].products.map((p) => p.name), ['Zuckerbnt m', 'Bunte Tomaten'], 'the longer run first, against the alphabet');
+  __test.state.filter = 'expired';
+  assert.deepEqual(__test.flatItems(__test.visibleItems()).map((i) => i.id), [6, 8, 7], 'expired: by date, whatever the score');
+
+  __test.state.filter = 'low';
+  __test.state.items = [
+    batch(20, 20, { name: 'Bunte Tomaten', quantity: 1, min_quantity: 10 }),
+    batch(21, 21, { name: 'Zuckerbnt m', quantity: 9, min_quantity: 10 }),
+  ];
+  __test.state.products = [
+    { id: 20, name: 'Bunte Tomaten', unit: 'pcs', category: 'Sonstiges', batch_count: 1, min_quantity: 10 },
+    { id: 21, name: 'Zuckerbnt m', unit: 'pcs', category: 'Sonstiges', batch_count: 1, min_quantity: 10 },
+  ];
+  assert.deepEqual(__test.lowProducts().map((p) => p.name), ['Bunte Tomaten', 'Zuckerbnt m'], 'low: the emptier one first');
+});
+
 test('#1448: ein Produkt mit EINER Charge ist die heutige Zeile, mit ihrem Ort in der Meta-Zeile', () => {
   groupedPantry();
   const butter = __test.productSections(__test.state.items)[0].products[0];
