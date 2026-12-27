@@ -816,10 +816,15 @@ export function getRRuleValues(root: ParentNode, prefix: string) {
   const lastDay = !!root.querySelector<HTMLInputElement>(`#${prefix}-rrule-last-day`)?.checked;
 
   const nthInput = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-nth`);
-  const nth = nthInput?.checked ? {
+  const source = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-source`)?.value || '';
+  const sourceParsed = parseRRule(source);
+  const chosenNth = nthInput?.checked ? {
     ordinal: Number(root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-nth-ordinal`)?.value),
     weekday: root.querySelector<HTMLSelectElement>(`#${prefix}-rrule-nth-weekday`)?.value || '',
   } : null;
+  // Where the choice is not offered (tasks), a stored one stays: the form cannot show it, so
+  // changing the interval or the end must not turn it into a day of the month.
+  const nth = nthInput ? chosenNth : sourceParsed.nth;
 
   const built = buildRRule({ freq, interval, byday, until, count, lastDay, nth });
 
@@ -833,11 +838,6 @@ export function getRRuleValues(root: ParentNode, prefix: string) {
   // überein, was das Original in diese Oberfläche übersetzt, hat niemand an der
   // Wiederholung gedreht - dann geht die Regel im Wortlaut zurück.
   // Eine bewusst geleerte Wiederholung (built === null) fällt nicht darunter.
-  const source = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-source`)?.value || '';
-  const sourceParsed = parseRRule(source);
-  // Wo die Wahl nicht angeboten wird (Aufgaben), zeigt das Formular sie nicht -
-  // der Vergleich darf sie dann auch nicht verlangen.
-  if (!nthInput) sourceParsed.nth = null;
   const shownUntil = root.querySelector<HTMLInputElement>(`#${prefix}-rrule-source-until`)?.value;
   if (shownUntil) sourceParsed.until = shownUntil;
   const rule = (built && source && buildRRule(sourceParsed) === built) ? source : built;

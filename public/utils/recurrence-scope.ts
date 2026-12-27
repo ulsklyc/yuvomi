@@ -461,13 +461,19 @@ export function shiftSeriesStart(masterStart: string, instanceStart: string, edi
   // die Instanz selbst gewandert ist) und nimmt dort den Tag der Regel.
   const nth = parseNthWeekday(rule);
   const [from, to] = [dayOf(instanceStart), dayOf(editedStart)];
-  if (!nth || from === to) return shifted;
-  const monthsMoved = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+  // Only a monthly rule has a month to keep; a weekly or daily one would start weeks earlier.
+  if (!nth || (previousRule && !/(?:^|[;:])FREQ=MONTHLY(?:;|$)/i.test(previousRule))) return shifted;
   // The month that counts is the one of the FIRST occurrence: a start beside the rule may have none
   // left in its own month, and the new day there would be an appointment the series never had.
   const previous = parseNthWeekday(previousRule);
-  const interval = Number(/(?:^|;)INTERVAL=(\d+)/i.exec(previousRule ?? '')?.[1]) || 1;
-  const master = (previous && firstNthWeekdayFrom(dayOf(masterStart), previous, interval)) || dayOf(masterStart);
+  const intervalOf = (text?: string | null) => Number(/(?:^|;)INTERVAL=(\d+)/i.exec(text ?? '')?.[1]) || 1;
+  const master = (previous && firstNthWeekdayFrom(dayOf(masterStart), previous, intervalOf(previousRule))) || dayOf(masterStart);
+  if (from === to) {
+    // Another weekday or interval goes on from that first occurrence; anything else moves nothing.
+    const sameChoice = !previous || (previous.ordinal === nth.ordinal && previous.weekday === nth.weekday && intervalOf(previousRule) === intervalOf(rule));
+    return sameChoice ? shifted : master + shifted.slice(10);
+  }
+  const monthsMoved = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
   return nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth) + shifted.slice(10);
 }
 

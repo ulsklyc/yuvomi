@@ -732,3 +732,24 @@ test('shiftSeriesStart: a start beside the rule adds no earlier occurrence when 
   // The start is itself an occurrence: nothing changes.
   assert.equal(shiftSeriesStart('2026-01-18', '2026-02-15', '2026-02-22', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-01-25');
 });
+
+test('shiftSeriesStart: another weekday without another date adds no earlier occurrence (#2876)', () => {
+  const old = 'FREQ=MONTHLY;BYDAY=3SU';
+  // Start 20 January beside the rule, first occurrence 15 February: "fourth" goes on from there, not on 25 January.
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-02-15', '2026-02-15', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-02-15');
+  assert.equal(shiftSeriesStart('2026-01-20T09:00', '2026-02-15T09:00', '2026-02-15T10:30', false, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-02-15T10:30');
+  // Every 2 months counts from the first occurrence too, not from a month that had none.
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-02-15', '2026-02-15', true, `${old};INTERVAL=2`, old), '2026-02-15');
+  // The same choice (title or time changed), or a start on the rule: the series stays where it is.
+  assert.equal(shiftSeriesStart('2026-01-20', '2026-02-15', '2026-02-15', true, `${old};COUNT=5`, old), '2026-01-20');
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-02-15', '2026-02-15', true, 'FREQ=MONTHLY;BYDAY=4SU', old), '2026-01-18');
+});
+
+test('shiftSeriesStart: a weekly or daily series that becomes monthly does not start weeks earlier (#2876)', () => {
+  // Weekly from 28 January, 4 February dragged to the 3rd: one day earlier, not 6 January.
+  for (const old of ['FREQ=WEEKLY', 'FREQ=DAILY', 'FREQ=WEEKLY;BYDAY=WE']) {
+    assert.equal(shiftSeriesStart('2026-01-28', '2026-02-04', '2026-02-03', true, 'FREQ=MONTHLY;BYDAY=1TU', old), '2026-01-27', old);
+  }
+  // From another monthly rule the month counts as before.
+  assert.equal(shiftSeriesStart('2026-01-18', '2026-03-18', '2026-03-31', true, 'FREQ=MONTHLY;BYDAY=-1TU', 'FREQ=MONTHLY'), '2026-01-27');
+});

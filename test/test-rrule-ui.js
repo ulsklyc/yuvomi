@@ -968,6 +968,22 @@ test('#2876: ohne das Angebot (Aufgaben) bleibt eine ordinale Regel unberuehrt',
   assert.equal(kept(rule, opts), rule);
 });
 
+test('#2876: a form that does not offer the choice (tasks) keeps it when interval or end change', () => {
+  const opts = { expandsFromStart: false };
+  /** @param {string} rule @param {(form: any) => void} change */
+  const after = (rule, change) => {
+    const root = /** @type {any} */ (eventRoot(renderRRuleFields('event', rule, opts)));
+    change(root);
+    return getRRuleValues(root, 'event').recurrence_rule;
+  };
+  const interval = (/** @type {any} */ root) => { root.get('#event-rrule-interval').value = '2'; };
+  assert.equal(after('FREQ=MONTHLY;BYDAY=3SU', interval), 'FREQ=MONTHLY;INTERVAL=2;BYDAY=3SU');
+  assert.equal(after('FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3', interval), 'FREQ=MONTHLY;INTERVAL=2;BYDAY=3SU');
+  // Another answer to the same question replaces it.
+  assert.equal(after('FREQ=MONTHLY;BYDAY=3SU', (root) => { root.get('#event-rrule-freq').value = 'YEARLY'; }), 'FREQ=YEARLY');
+  assert.equal(after('FREQ=MONTHLY;BYDAY=3SU', (root) => { root.get('#event-rrule-last-day').checked = true; }), 'FREQ=MONTHLY;BYMONTHDAY=-1');
+});
+
 test('das Ende der Serie traegt den geteilten Datumswaehler, kein natives Feld (#442)', () => {
   const html = renderRRuleFields('event', 'FREQ=WEEKLY;UNTIL=20260930', { expandsFromStart: false, allowCount: true });
   assert.match(html, /<yuvomi-datepicker [^>]*id="event-rrule-until"/);
