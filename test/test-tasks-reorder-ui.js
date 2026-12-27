@@ -257,7 +257,8 @@ test('#2994: eine Liste von vor dem Zug wird nicht gezeichnet, solange die neue 
   tasks.state.tasks = mine;
   /** @type {(answer: any) => void} */
   let saved = () => {};
-  globalThis.__apiStub = {
+  const g = /** @type {any} */ (globalThis);
+  g.__apiStub = {
     patch: () => new Promise((resolve) => { saved = resolve; }),
     get: async () => ({ data: [task({ id: 99 })] }),
   };
@@ -272,7 +273,7 @@ test('#2994: eine Liste von vor dem Zug wird nicht gezeichnet, solange die neue 
     saved({ data: [] });
     await tick();
     tasks.state.tasks = before;
-    delete globalThis.__apiStub;
+    delete g.__apiStub;
   }
 });
 
