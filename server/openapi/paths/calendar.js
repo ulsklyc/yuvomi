@@ -224,7 +224,7 @@ function calendarEventListPaths() {
       get: withValidationRefusal(op({
         summary: 'List public & school holidays in a date range',
         tag: 'Calendar',
-        description: 'Reads cached OpenHolidays entries that overlap `from`/`to`. Returns `{ data: [{ id, type (`public`|`school`), start_date, end_date, name, color }] }`. Empty when no holiday country is configured, and when `from` lies after `to`.',
+        description: 'Reads cached OpenHolidays entries that overlap `from`/`to`. Returns `{ data: [{ id, type (`public`|`school`), start_date, end_date, name, color, region? }] }`. `region` (short code such as `DE-BY`, `AT`, or group code when two groups share a subdivision) is included only when more than one holiday region is configured. Empty when no holiday country is configured, and when `from` lies after `to`.',
         params: [
           dayParam('from', 'First day, `YYYY-MM-DD`.', true),
           dayParam('to', 'Last day, `YYYY-MM-DD`.', true),
