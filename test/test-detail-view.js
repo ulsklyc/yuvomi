@@ -197,7 +197,7 @@ test('ein neuer Termin startet weiterhin direkt im Formular', async () => {
 
 test('die Termin-Verdrahtung ist zweigeteilt', async () => {
   const src = await calendarJs();
-  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null \}: \{[^}]*\}\)/);
+  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null, assign \}: \{[^}]*\}\)/);
   assert.match(src, /onSave\(panel\) \{ wireEventForm\(panel/, 'openEventModal nutzt dieselbe Verdrahtung');
   assert.match(src, /mount: \(panel: HTMLElement, pane: HTMLElement\) =>/, 'die Detailansicht mountet das Formular später');
 

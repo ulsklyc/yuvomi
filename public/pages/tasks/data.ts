@@ -75,6 +75,7 @@ export function taskQuery(): string {
   // ODER-verknuepft); nur das Panel hatte sie nie angeboten (D#1017).
   state.filters.category.forEach((v) => params.append('category', v));
   state.filters.tags.forEach((tag) => params.append('tag', tag));
+  state.filters.synced_list?.forEach((id) => params.append('synced_list', id));
   if (state.showFuture && state.viewMode !== 'routines') params.set('include_future', '1');
   return params.toString() ? `?${params}` : '';
 }
@@ -131,6 +132,33 @@ export async function refreshTags() {
     // frisch, und `getRecentFilters` darf nicht mehr dagegen beschneiden.
     state.metaStale.tags = true;
   }
+}
+
+/**
+ * The reminder lists for the filter sheet (#3800). Never throws: without them the
+ * page stands, only the filter group is missing.
+ */
+export async function loadSyncedLists() {
+  try {
+    const { data, fromCache } = await api.getWithSource('/tasks/synced-lists');
+    state.syncedLists = data?.data ?? [];
+    state.metaStale.syncedLists = fromCache === true;
+  } catch {
+    state.syncedLists = [];
+    state.metaStale.syncedLists = true;
+  }
+}
+
+/**
+ * Drops the lists from the filter that the sheet cannot show - gone since the last visit,
+ * or not loaded: they would narrow the page with no chip to take them back. True: dropped.
+ */
+export function dropHiddenListFilter(): boolean {
+  const chosen = state.filters.synced_list ?? [];
+  const shown = chosen.filter((id) => state.syncedLists.some((list) => String(list.id) === id));
+  if (shown.length === chosen.length) return false;
+  state.filters.synced_list = shown;
+  return true;
 }
 
 export async function loadTaskForEdit(id: number | string) {

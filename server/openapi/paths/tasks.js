@@ -97,6 +97,7 @@ export function tasksPaths() {
             schema: { type: 'array', items: { type: 'string' } },
             description: 'Repeat once per tag (?tag=a&tag=b). Each occurrence is one literal tag, never a comma-separated list, so a tag containing a comma survives.',
           },
+          repeatable('synced_list', { type: 'integer', minimum: 1 }, 'Id of a reminder list from `GET /api/v1/tasks/synced-lists`: only tasks that come from it. Repeatable; several values are OR-ed. A list the caller sees no task from matches no task, like one that does not exist.'),
           { name: 'include_future', in: 'query', required: false, schema: { type: 'string' }, description: 'Any non-empty value also returns tasks whose start date lies in the future.' },
         ],
       }),
@@ -138,6 +139,7 @@ export function tasksPaths() {
           repeatable('assigned_to', { type: 'integer', minimum: 1 }, 'As on `GET /api/v1/tasks`.'),
           repeatable('category', { type: 'string' }, 'As on `GET /api/v1/tasks`.'),
           repeatable('tag', { type: 'string' }, 'As on `GET /api/v1/tasks`.'),
+          repeatable('synced_list', { type: 'integer', minimum: 1 }, 'As on `GET /api/v1/tasks`.'),
           { name: 'include_future', in: 'query', required: false, schema: { type: 'string' }, description: 'As on `GET /api/v1/tasks`.' },
         ],
       }),
@@ -176,6 +178,15 @@ export function tasksPaths() {
           500: SERVER_ERROR,
         },
         description: 'Available to every authenticated user (#695). Returns `{ data: { caldav: [{ accountId, accountName, listUrl, listName }] } }`, restricted to reminder lists the household has enabled **for tasks** - a list pointing at shopping is omitted, because a task sent there would come back as a shopping item - and that take new entries (#1840: a list shared read-only is omitted; one whose server does not report privileges stays). POST/PUT /tasks refuse a read-only list as a new `sync_target` with 400; a task whose stored target became read-only later keeps it and waits locally. Carries no credentials or server URLs; account management stays admin-only. The identifier for `sync_target` on POST/PUT /tasks is `caldav:<accountId>|<listUrl>`.',
+      }),
+    },
+    '/api/v1/tasks/synced-lists': {
+      get: op({
+        summary: 'List the reminder lists the caller sees synced tasks from',
+        operationId: 'listTaskSyncedLists',
+        tag: 'Tasks',
+        responses: typedResponses(200, 'The lists, sorted by name', 'TaskSyncedListsResponse'),
+        description: 'The values of the filter `synced_list` (#3800). A list is named only when at least one top-level task from it is visible to the caller, archived ones included; a paired display sees only tasks with visibility `all` (the wall rule). A list that was switched off keeps its name while its tasks are here. Carries no addresses; choosing a list for a new task is `GET /api/v1/tasks/sync-targets`.',
       }),
     },
     '/api/v1/tasks/tags': {

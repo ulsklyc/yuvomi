@@ -138,7 +138,7 @@ test('an event, its people and its skipped days move the calendar number', async
 
 // What a CalDAV/ICS run and the outbound push write that no screen shows.
 const BOOKKEEPING = {
-  tasks: ['updated_at', 'external_object_url', 'outbound_dirty', 'outbound_attempts', 'seen_on_server'],
+  tasks: ['updated_at', 'outbound_dirty', 'outbound_attempts', 'seen_on_server'],
   calendar_events: ['updated_at', 'external_object_url', 'outbound_dirty', 'outbound_attempts',
     'outbound_move_to', 'outbound_snapshot', 'seen_on_server', 'feed_original'],
 };
@@ -153,6 +153,12 @@ test('a sync run that writes a row back unchanged, or only its own bookkeeping, 
     run("UPDATE calendar_events SET outbound_dirty = 1, external_object_url = 'x' WHERE id = ?", event);
   });
   assert.deepEqual(by, { tasks: 0, calendar: 0, rewards: 0 });
+});
+
+test('a task that got its address on the server moves the number: it now names its reminder list (#3800)', async () => {
+  const task = newTask();
+  const by = await moved(() => run("UPDATE tasks SET external_object_url = 'https://dav.example/garden/1.ics' WHERE id = ?", task));
+  assert.deepEqual(by, { tasks: 1, calendar: 0, rewards: 0 });
 });
 
 test('every column of tasks and calendar_events is either watched or listed as bookkeeping', () => {

@@ -25,7 +25,7 @@ import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
 import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
-import { taskQuery, loadTasks, loadTaskForEdit, loadReminderForTask, refreshTaskList } from './data.ts';
+import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask, refreshTaskList } from './data.ts';
 import { wireTagBadgeFilter } from './views/card.ts';
 import { syncSplitHeight } from './pane-sync.ts';
 import { destroyKanbanSortables, kanbanColsShown } from './views/kanban.ts';
@@ -104,7 +104,7 @@ async function ensureAwayMeta(user: any) {
     try {
       const { data: meta = {}, fromCache } = await api.getWithSource('/tasks/meta/options');
       const alleStale = fromCache === true;
-      state.metaStale = { users: alleStale, categories: alleStale, tags: alleStale };
+      state.metaStale = { ...state.metaStale, users: alleStale, categories: alleStale, tags: alleStale };
       state.users         = meta.users      ?? state.users;
       state.categories    = meta.categories ?? state.categories;
       state.allTags       = meta.tags       ?? state.allTags;
@@ -349,14 +349,17 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       // mit in den Ladefehler ziehen, deshalb eigener Fallback.
       api.get('/preferences').catch(() => ({ data: {} })),
       loadDisplayPeople(state.user),
+      // Catches its own error: without the lists the page stands without that filter.
+      loadSyncedLists(),
     ]);
     state.loadError = null;
     // `metaData` traegt jetzt `{ data, fromCache }` - der Rumpf steht in `.data`.
     const meta = metaData.data ?? {};
     // `/tasks/meta/options` bringt als einziger Pfad alle drei.
     const alleStale = metaData.fromCache === true;
-    state.metaStale = { users: alleStale, categories: alleStale, tags: alleStale };
-    state.tasks = tasksData.data ?? [];
+    state.metaStale = { ...state.metaStale, users: alleStale, categories: alleStale, tags: alleStale };
+    // Asked with a list filter nobody can see any more: ask again without it (#3800).
+    state.tasks = (dropHiddenListFilter() ? await api.get(`/tasks${taskQuery()}`) : tasksData).data ?? [];
     state.users = meta.users ?? [];
     state.displayPeople = displayPeople;
     state.categories = meta.categories ?? [];
@@ -379,7 +382,8 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     state.displayPeople = [];
     state.categories = [];
     state.allTags = [];
-    state.metaStale = { users: false, categories: false, tags: false };
+    state.syncedLists = [];
+    state.metaStale = { users: false, categories: false, tags: false, syncedLists: false };
     state.defaultPoints = 0;
     state.subtasksExpandedByDefault = false;
     state.showCreator = false;

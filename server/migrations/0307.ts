@@ -13,8 +13,9 @@
 //
 // AN UPDATE COUNTS ONLY WHEN A WATCHED COLUMN MOVED. Every sync run writes its
 // mirrored rows back, mostly unchanged, and the outbound push stamps its own
-// bookkeeping (outbound_*, seen_on_server, the object URL, the stored feed
-// original); trg_*_updated_at adds a second UPDATE to every change. A new
+// bookkeeping (outbound_*, seen_on_server, the object URL of an event, the stored
+// feed original); trg_*_updated_at adds a second UPDATE to every change. The object
+// URL of a task is watched: it says which reminder list the task names (#3800). A new
 // column that a screen shows needs a migration that rebuilds its trigger
 // (test:live-changes lists the ones that may stay out).
 
@@ -62,7 +63,7 @@ export default {
         audience: task,
         columns: `id title description category priority status due_date due_time assigned_to created_by
           is_recurring recurrence_rule parent_task_id created_at start_date external_uid external_source
-          external_account_id points visibility recurrence_origin_id recurrence_from_completion archived_at
+          external_account_id external_object_url points visibility recurrence_origin_id recurrence_from_completion archived_at
           target_caldav_account_id target_caldav_list_url countdown locked recurrence_series_id sort_order
           rotation_mode rotation_last_user rotation_last_position external_rrule is_routine`,
       },
