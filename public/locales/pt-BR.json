@@ -6614,6 +6614,8 @@
         "takenNothing": "Não restava nada de \"{{name}}\".",
         "parkedStepDropped": "Sua alteração em \"{{name}}\" não foi confirmada. Confira o estoque.",
         "parkedStepsDropped": "Suas alterações em {{names}} não foram confirmadas. Confira o estoque.",
+        "parkedStepUnclear": "Não está claro se sua alteração em \"{{name}}\" foi aplicada. Confira o estoque.",
+        "parkedStepsUnclear": "Não está claro se suas alterações em {{names}} foram aplicadas. Confira o estoque.",
         "stepDropped": "Sua alteração em \"{{name}}\" não foi confirmada. Confira o estoque.",
         "toShoppingAll": "Enviar tudo para a lista de compras",
         "bulkPillLabel": "{{count}} itens acabando",

@@ -510,16 +510,29 @@ export function replayParkedSteps(now: number = Date.now(), own: boolean = false
   // What fell on a batch this page writes right now is told after that write.
   for (const e of all) if (e.page === PAGE_INSTANCE && hasFallen(e) && hasQueuedWrite(e.batch)) tellUnheardAfterWrites(e.batch);
   const fell = new Map<number, string>();
+  // A batch dropped here because a step of it went out as the page closed
+  // (#3594): its outcome is unclear, never "wasn't sent" - the two say
+  // different things (#3706). A batch can get both kinds of drop (its notice,
+  // and a plain entry of the same batch); then the sent one wins, since
+  // telling the user "wasn't sent" would be wrong for what was.
+  const sentBatches = new Set<number>();
   let decided = false;
-  const tell = () => {
-    const names = [...new Set(fell.values())];
+  const tellOne = (uniqueNames: ReadonlySet<string>, oneKey: string, manyKey: string) => {
+    const names = [...uniqueNames];
     if (!names.length) return;
     showToast(names.length === 1
-      ? t('pantry.parkedStepDropped', { name: names[0] })
-      : t('pantry.parkedStepsDropped', { names: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(names) }), 'warning');
+      ? t(oneKey, { name: names[0] })
+      : t(manyKey, { names: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(names) }), 'warning');
   };
-  const drop = (id: number, name: string) => {
+  const tell = () => {
+    const dropped = new Set([...fell].filter(([id]) => !sentBatches.has(id)).map(([, name]) => name));
+    const unclear = new Set([...fell].filter(([id]) => sentBatches.has(id)).map(([, name]) => name));
+    tellOne(dropped, 'pantry.parkedStepDropped', 'pantry.parkedStepsDropped');
+    tellOne(unclear, 'pantry.parkedStepUnclear', 'pantry.parkedStepsUnclear');
+  };
+  const drop = (id: number, name: string, sent = false) => {
     fell.set(id, name);
+    if (sent) sentBatches.add(id);
     if (decided) tell();
   };
   // A step sent as its page closed that the stock shows as landed (#3594) is
@@ -536,10 +549,14 @@ export function replayParkedSteps(now: number = Date.now(), own: boolean = false
     const current = stateItem(entry.batch);
     if (!current) continue;
     if (contested(entry)) {
-      drop(entry.batch, current.name);
+      drop(entry.batch, current.name, isNotice(entry) && entry.sent != null);
       continue;
     }
-    if (isNotice(entry) || parkedTooOld(entry, now) || entry.unit !== String(current.unit ?? '')
+    if (isNotice(entry)) {
+      drop(entry.batch, current.name, entry.sent != null);
+      continue;
+    }
+    if (parkedTooOld(entry, now) || entry.unit !== String(current.unit ?? '')
       || !bookingLanded(entry, current.quantity, current.version)) {
       drop(entry.batch, current.name);
       continue;

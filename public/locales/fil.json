@@ -6756,6 +6756,8 @@
         "takenNothing": "Wala nang natira sa \"{{name}}\".",
         "parkedStepDropped": "Hindi nakumpirma ang pagbabago mo sa \"{{name}}\". Pakisuri ang stock.",
         "parkedStepsDropped": "Hindi nakumpirma ang mga pagbabago mo sa {{names}}. Pakisuri ang stock.",
+        "parkedStepUnclear": "Hindi malinaw kung naisagawa ang pagbabago mo sa \"{{name}}\". Pakisuri ang stock.",
+        "parkedStepsUnclear": "Hindi malinaw kung naisagawa ang mga pagbabago mo sa {{names}}. Pakisuri ang stock.",
         "stepDropped": "Hindi nakumpirma ang pagbabago mo sa \"{{name}}\". Pakisuri ang stock.",
         "toShoppingAll": "Idagdag lahat sa listahan ng pamimili",
         "bulkPillLabel": "{{count}} item ang nauubos na",

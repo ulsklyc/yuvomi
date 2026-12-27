@@ -6756,6 +6756,8 @@
         "takenNothing": "Não restava nada de «{{name}}».",
         "parkedStepDropped": "A sua alteração em «{{name}}» não foi confirmada. Verifique o stock.",
         "parkedStepsDropped": "As suas alterações em {{names}} não foram confirmadas. Verifique o stock.",
+        "parkedStepUnclear": "Não é claro se a sua alteração em «{{name}}» foi aplicada. Verifique o stock.",
+        "parkedStepsUnclear": "Não é claro se as suas alterações em {{names}} foram aplicadas. Verifique o stock.",
         "stepDropped": "A sua alteração em «{{name}}» não foi confirmada. Verifique o stock.",
         "toShoppingAll": "Tudo para a lista de compras",
         "bulkPillLabel": "{{count}} itens quase esgotados",

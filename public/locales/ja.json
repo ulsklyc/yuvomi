@@ -6756,6 +6756,8 @@
         "takenNothing": "「{{name}}」はもう残っていませんでした。",
         "parkedStepDropped": "「{{name}}」への変更は確認できませんでした。在庫を確認してください。",
         "parkedStepsDropped": "{{names}}への変更は確認できませんでした。在庫を確認してください。",
+        "parkedStepUnclear": "「{{name}}」への変更が反映されたかどうかは確認できません。在庫を確認してください。",
+        "parkedStepsUnclear": "{{names}}への変更が反映されたかどうかは確認できません。在庫を確認してください。",
         "stepDropped": "「{{name}}」への変更は確認できませんでした。在庫を確認してください。",
         "toShoppingAll": "すべて買い物リストへ",
         "bulkPillLabel": "{{count}} 件が残りわずか",

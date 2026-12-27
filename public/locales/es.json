@@ -6756,6 +6756,8 @@
         "takenNothing": "No quedaba nada de «{{name}}».",
         "parkedStepDropped": "Tu cambio en «{{name}}» no se ha confirmado. Comprueba las existencias.",
         "parkedStepsDropped": "Tus cambios en {{names}} no se han confirmado. Comprueba las existencias.",
+        "parkedStepUnclear": "No está claro si tu cambio en «{{name}}» se aplicó. Comprueba las existencias.",
+        "parkedStepsUnclear": "No está claro si tus cambios en {{names}} se aplicaron. Comprueba las existencias.",
         "stepDropped": "Tu cambio en «{{name}}» no se ha confirmado. Comprueba las existencias.",
         "toShoppingAll": "Todo a la lista de la compra",
         "bulkPillLabel": "{{count}} artículos casi agotados",

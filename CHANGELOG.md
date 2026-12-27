@@ -118,6 +118,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Closing the pantry page while a quantity change is sent no longer says it couldn't be sent, when it
+  was** (#3706). If a step went out as you left and the next load could not tell that it landed, it
+  said "couldn't be sent" - wrong when it really was sent and only the outcome stayed unclear (the
+  server refused it, or something else changed the batch first). That case now gets its own message,
+  asking you to check the stock either way.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
