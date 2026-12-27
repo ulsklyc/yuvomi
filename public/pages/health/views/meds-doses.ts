@@ -10,7 +10,7 @@ import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import { offerUndo } from '/utils/undo-delete.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
-import { zonedDateKey } from '/shared/timezone.ts';
+import { nowDateTimeValue, zonedDateKey } from '/shared/timezone.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { computeDueDoses, computeAdherence, medicationCurrentOn, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
@@ -137,6 +137,17 @@ export function markDoseCheck(btn: HTMLElement | null, on: boolean) {
   if (btn?.classList?.contains('check-ring')) btn.classList.toggle('check-ring--done', on);
 }
 
+/**
+ * Die Uhrzeit einer geplanten Dosis, in beiden Listen dieselbe. Ist sie vorbei und
+ * nichts gebucht, steht "Ueberfaellig" darunter - Farbe UND Wort (#1503): eine Dosis
+ * von vor zwoelf Stunden sah aus wie eine kommende.
+ */
+export function doseTimeMarkup(dose: DueDose, log: MedicationLogRow | null | undefined) {
+  const open = log?.status !== 'taken' && log?.status !== 'skipped';
+  if (!open || dose.scheduledAt >= nowDateTimeValue()) return html`<span class="health-dose__time">${dose.time}</span>`;
+  return html`<span class="health-dose__time health-dose__time--overdue">${dose.time} <span class="health-dose__overdue">${t('health.meds.overdue')}</span></span>`;
+}
+
 export function dueRowMarkup(dose: DueDose, med: MedicationRow | null | undefined, log: MedicationLogRow | null | undefined) {
   const name = med ? med.name : '';
   const own = canEditFor(meds.personId, meds.meId);
@@ -145,7 +156,7 @@ export function dueRowMarkup(dose: DueDose, med: MedicationRow | null | undefine
   return html`
     <li class="list-row health-dose health-dose--check">
       ${doseCheckMarkup(dose, log, name, own)}
-      <span class="health-dose__time">${dose.time}</span>
+      ${doseTimeMarkup(dose, log)}
       <span class="list-row__name health-dose__name">${name}${doseText}</span>
       ${doseActionsMarkup(dose, log, name, own)}
     </li>`;

@@ -24,6 +24,7 @@
  *   series-scope.ts
  *   event-save.ts
  *   event-delete.ts
+ *   event-duplicate.ts
  *   event-form.ts
  *   detail.ts
  *   period-title.ts
@@ -37,6 +38,7 @@
  *   views/month.ts
  *   views/week.ts
  *   views/day.ts
+ *   views/people.ts
  *   views/period-swipe.ts
  *   sidebar.ts
  *   views/dispatch.ts
@@ -62,7 +64,7 @@ import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
 import { dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, findDeepLinkedOccurrence, getRangeForView, newEventDate, openDeepLink, validDateParam } from './dates.ts';
 import { restoreWasteTypeFilter } from './overlays.ts';
-import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers } from './data.ts';
+import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers, reloadForView } from './data.ts';
 import { restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeopleFilter } from './filters-sheet.ts';
 import { openEventModal } from './event-form.ts';
 import { openEventDetail } from './detail.ts';
@@ -198,8 +200,11 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     api.get('/preferences').catch(() => ({ data: {} })),
     api.get('/documents/meta/options').catch(() => ({ data: {} })),
   ]);
-  toolbarEl.inert = false;
   applyEventFormPreferences(prefsRes.data, documentOptionsRes.data);
+  // Der Zeitraum oben rechnet mit dem Wochenstart, den erst die Praeferenzen
+  // kennen. Weicht er ab, wird nachgeladen, bevor etwas gezeichnet ist (#3870).
+  await reloadForView();
+  toolbarEl.inert = false;
   restoreLayers();
   state.wasteVisibleTypeIds = restoreWasteTypeFilter(user?.id);
   // Gegen 'compact' geprueft (R23 D14): wer nie umgeschaltet hat, sieht Bloecke;

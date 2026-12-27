@@ -58,6 +58,12 @@
   gap: var(--space-3) var(--space-2);
 }
 
+/* The message stands behind its field, also between date and time: the time
+ * still fills its place beside the date instead of the next line. */
+.cal-when.form-field--error {
+  grid-auto-flow: row dense;
+}
+
 .cal-when__label {
   margin-bottom: 0;
 }
@@ -247,16 +253,13 @@
     margin-bottom: var(--space-1);
   }
 
-  /* Hier stand `padding: var(--space-2)` - 8px rundum statt der 8/12 der
-   * geteilten Zeile, "weil links die Farbkante steht". Die Farbkante haengt
-   * aber am Text (`.agenda-event__body`), nicht an der Zeile, und mit 8px stand
-   * die Agenda als einzige Liste neben Einkauf, Vorrat und Kontakten auf einem
-   * eigenen Einzug (R22, D8). Die Zeile traegt jetzt die Polsterung von
-   * `.list-row`; die `min-height` kommt ebenfalls von dort. */
+  /* Keine eigene Polsterung der Zeile: sie traegt die von `.list-row`, samt
+   * `min-height` (R22, D8). Die Farbkante haengt am Text
+   * (`.agenda-event__body`), nicht an der Zeile, und braucht keinen eigenen
+   * Einzug. */
 
-  /* Hier stand `flex-wrap: wrap` - die Erlaubnis, aus der die zweizeilige
-   * Metazeile wurde. Der Abstand bleibt schmaler als auf dem Desktop, das
-   * Umbrechen nicht (Begründung an der Basisregel oben). */
+  /* Umbrechen darf die Metazeile auch hier nicht (Begründung an der
+   * Basisregel oben); der kleinere Zeilenabstand wirkt nur, falls sie es tut. */
   .agenda-event__meta {
     gap: var(--space-1) var(--space-2);
   }

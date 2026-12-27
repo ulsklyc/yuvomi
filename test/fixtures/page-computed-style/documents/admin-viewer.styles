@@ -7375,10 +7375,9 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 4px
                   column-gap: 4px
                   user-select: text
-          p.document-viewer__note
+          p.document-viewer__note.document-viewer__note--on-demand
+            display: none
             box-sizing: border-box
-            min-width: auto
-            min-height: auto
             margin-top: 0px
             margin-bottom: 0px
             padding-right: max(0px, 100% - 361.499px)

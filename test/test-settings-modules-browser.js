@@ -453,6 +453,29 @@ test('lists that do not load take only their own row: the rest stands, and a ret
   assert.equal(await sheet.see(`${HOST} .settings-retry-state__button`), null);
 });
 
+test('who only reads tasks is asked for no list: no field, no empty state, no error, saved target or not (#3434)', async () => {
+  sheet.answer('GET /tasks/sync-targets', { data: { caldav: [LIST] } });
+  await open(TASKS);
+  const asked = () => sheet.takeRequests().filter(({ path }) => path === '/tasks/sync-targets').length;
+  assert.ok(await sheet.see('#tasks-default-target'), 'with write access the field stands');
+  assert.equal(asked(), 1);
+  await sheet.page.evaluate(`import('/permissions.js').then(({ setPermissions }) => {
+    setPermissions({ admin: false, modules: { tasks: 'read' }, widgets: {}, capabilities: {} });
+  })`);
+  try {
+    for (const preferences of [{}, { tasks_default_target: 'caldav:3|https://dav/l' }]) {
+      await open(TASKS, preferences);
+      const { text } = await sheet.see('#settings-section-personal-tasks');
+      assert.ok(text.includes(await sheet.t('settings.tasksDefaultsTitle')));
+      assert.equal(await sheet.see('#tasks-default-target'), null);
+      for (const key of ['settings.tasksDefaultTargetEmpty', 'settings.tasksDefaultTargetLoadError']) assert.ok(!text.includes(await sheet.t(key)), key);
+      assert.equal(asked(), 0, 'the server would refuse it');
+    }
+  } finally {
+    await sheet.page.evaluate(`import('/api.js').then(({ auth }) => auth.me()).then(() => true)`);
+  }
+});
+
 // ------------------------------------------------------------------ health
 
 const HEALTH = '/settings/modules/health';
@@ -941,6 +964,9 @@ test('the channels of the household are up to the admins; without one the sheet 
   await openChannels();
   assert.ok((await sheet.see('#notification-channel-list')).text.includes(await sheet.t('settings.notificationChannelEmpty')));
   assert.equal(await sheet.see(CHANNEL), null);
+  // Hint, button and the empty list stand on a card like every list of the settings (#1772).
+  assert.ok(await sheet.see('.settings-card #notification-channel-add'));
+  assert.ok(await sheet.see('#notification-channel-list > .settings-card'));
 });
 
 test('a channel shows and requires only the fields of its provider, and says so if mail is not set up (#944)', async () => {

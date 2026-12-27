@@ -6,6 +6,8 @@ import {
   SUBSCRIPTION_STATUSES,
 } from '../../services/budget-fields.js';
 import { MAX_ATTACHMENTS, MAX_MEMBER_IDS, MAX_ORDER_ROWS } from '../array-limits.js';
+import { SPLIT_ENTRY } from './splitexpenses.js';
+import { MISSED_MODES, SPLIT_METHODS } from '../../services/split-expense-fields.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 9). Das Schema traegt Typ und
@@ -140,6 +142,19 @@ const ENTRY_FIELDS = {
   visibility: ENTRY_VISIBILITY,
   attachment_document_ids: { ...ROW_IDS, maxItems: MAX_ATTACHMENTS, description: 'Receipts from the documents module.' },
 };
+/** `split` of POST /budget (#2592): who the new expense is shared with. */
+const CREATE_SPLIT = {
+  type: ['object', 'null'],
+  required: ['group_id'],
+  properties: {
+    group_id: { ...ROW_ID, description: 'The split group; the caller needs access to it.' },
+    payer_id: { ...ROW_ID, description: 'A member of the group who paid; left out: the caller.' },
+    split_method: { type: 'string', enum: [...SPLIT_METHODS], description: 'How the amount is split; left out: `equal`.' },
+    participants: { type: 'array', maxItems: MAX_MEMBER_IDS, items: ROW_ID, description: 'Members of the group who share the amount; left out: the payer.' },
+    splits: { type: 'array', maxItems: MAX_MEMBER_IDS, items: SPLIT_ENTRY, description: 'The value per participant for `exact`, `percentage` and `shares`, as for a split expense.' },
+  },
+  description: 'Also create a split expense from the new entry, in the same transaction. Title, amount, date, currency (the account\'s), category and subcategory come from the entry. Only for a single booked expense (negative `amount`, not recurring, not pending). If the split cannot be saved, nothing is saved: `entry_split_archived` (409, the group is archived), `entry_split_not_member` (400, the caller, the payer or a participant is not in the group), otherwise `entry_split_invalid` (400).',
+};
 // Datum, Status und Belege gehoeren der einzelnen Buchung, nicht der Serie.
 const { date: _date, is_pending: _pending, attachment_document_ids: _receipts, ...SERIES_BASE } = ENTRY_FIELDS;
 const SERIES_FIELDS = {
@@ -208,6 +223,8 @@ const SUBSCRIPTION_FIELDS = {
   next_payment_date: DAY,
   reminder_days: NUMBER,
   reminder_enabled: { type: 'boolean' },
+  auto_renew: { type: 'boolean', description: 'The server books every due date up to today (household time zone) as POST /renew does and moves the date on; days missed while it runs are caught up. Default false. A paused subscription is left alone. See `missed` for a date before today.' },
+  missed: { type: ['string', 'null'], enum: [...MISSED_MODES, null], description: 'With `auto_renew`: what happens to payments due before today when the subscription starts to renew automatically (created, switched on, resumed) or gets another date. `skip` (also `null` or left out): nothing is booked for them, `next_payment_date` moves to the first due date from today. `book`: the date stays and the server books each of them at the current amount. Not stored.' },
   enabled: { type: 'boolean' },
   category_id: ROW_ID_OR_NULL,
   payment_method_id: ROW_ID_OR_NULL,
@@ -247,19 +264,19 @@ export function budgetPaths() {
     '/api/v1/budget/transfers/{id}/series': {
       put: op({ summary: 'Update a recurring transfer series', tag: 'Budget', params: [transferId()], stateChanging: true, requestBody: body(TRANSFER_SERIES_FIELDS, { description: 'Transfer fields as for POST /budget/transfers; date is the series start date. Omitted fields retain their current series values from both linked definitions, including the destination account.' }), description: 'Updates both series definitions and their future bookings atomically, preserving past bookings when the schedule changes. Visibility applies to the entire series, including its past. Requires edit permission for both linked entries. Returns the outgoing anchor in data. Returns 400 for a non-recurring transfer, invalid fields, an invalid start date, or is_recurring set to false; delete the series to end it. An unknown transfer returns 404. A body outside the schema is a 400 with reason validation before the transfer is looked up.', responses: answers({ ...OK, 403: NO_RIGHT, 404: TRANSFER_NOT_FOUND }) }),
     },
-    '/api/v1/budget/summary': { get: op({ summary: 'Get budget summary', tag: 'Budget', description: '`period` (`from`, `to`, both `YYYY-MM-DD`) names the days the figures cover. `byCategory` uses the reserved `__saving__` bucket for Financials / Savings; pass it as the entry-list category filter to drill down without colliding with a household category named `saving`. `transfers` is the sum of booked transfer outflows for the month, regardless of category; linked transfers are excluded from income, expenses and balance. With `account_id`, `transfers_in` is the sum of booked transfers arriving on that account; it is absent without the filter, where both halves of a transfer cancel out. `pending` (`count`, `income`, `expenses`) reports what is expected and in no total: expected bookings and the subscription payments projected for the month (see `GET /api/v1/budget`). `pending.expected_omitted: true` appears only when the projection hit its limit of 5000 lines; the figures then contain no subscription payment.', params: [
+    '/api/v1/budget/summary': { get: op({ summary: 'Get budget summary', tag: 'Budget', description: '`period` (`from`, `to`, both `YYYY-MM-DD`) names the days the figures cover. `byCategory` uses the reserved `__saving__` bucket for Financials / Savings; pass it as the entry-list category filter to drill down without colliding with a household category named `saving`. `transfers` is the sum of booked transfer outflows for the month, regardless of category; linked transfers are excluded from income, expenses and balance. With `account_id`, `transfers_in` is the sum of booked transfers arriving on that account; it is absent without the filter, where both halves of a transfer cancel out. `pending` (`count`, `income`, `expenses`) reports what is expected and in no total: expected bookings and the subscription payments projected for the month (see `GET /api/v1/budget`). `pending.expected_omitted: true` appears only when the projection hit its limit of 5000 lines; the figures then contain no subscription payment. Without `account_id` every figure is in the household currency; amounts on an account in another currency are converted at the cached rate. `conversion` appears only when the period holds such amounts: `approx` (something was converted), `rates_at` (when the oldest rate used was fetched) and `unconverted` (`currency`, `income`, `expenses`, `transfers`), the amounts no rate is known for, which are in no figure. `pending.conversion` says the same for the expected ones.', params: [
       MONTH_QUERY('the household\'s current month'),
       query('account_id', ROW_ID, 'Only entries booked to this account, the same filter as `GET /api/v1/budget`: income, expenses, balance, `byCategory` and `pending` all count that account alone, and no projected subscription payment is included because it is not booked to any account. A positive whole number; anything else is refused with 400.'),
       SCOPE,
     ], responses: answers(OK) }) },
     '/api/v1/budget/plans': {
-      get: op({ summary: 'Get planned budget vs. actual for a month (category caps + savings goal)', tag: 'Budget', description: '`period` (`from`, `to`, both `YYYY-MM-DD`) names the days the actual figures cover. In personal budget mode they count what you can see, like the summary: `scope` (`mine`|`household`, default `mine`) picks the view, private entries of others do not count, and the amount of an entry of someone else whose details are hidden (`shared_amount`) counts only toward income and balance of the savings goal, never toward a category. Shared mode counts every entry.', params: [MONTH_QUERY('the current month'), SCOPE], responses: answers(OK) }),
+      get: op({ summary: 'Get planned budget vs. actual for a month (category caps + savings goal)', tag: 'Budget', description: '`period` (`from`, `to`, both `YYYY-MM-DD`) names the days the actual figures cover. In personal budget mode they count what you can see, like the summary: `scope` (`mine`|`household`, default `mine`) picks the view, private entries of others do not count, and the amount of an entry of someone else whose details are hidden (`shared_amount`) counts only toward income and balance of the savings goal, never toward a category. Shared mode counts every entry. The figures are in the household currency; `conversion` as in `GET /api/v1/budget/summary`.', params: [MONTH_QUERY('the current month'), SCOPE], responses: answers(OK) }),
     },
     '/api/v1/budget/plans/{category}': {
       put: op({ summary: 'Set planned monthly amount for a category or the savings goal (__savings__)', tag: 'Budget', params: [planKey()], stateChanging: true, requestBody: body({ amount: AMOUNT }), description: 'Body: { amount }, greater than zero. An unknown expense category is refused with 400.', responses: answers(OK) }),
       delete: op({ summary: 'Remove a category budget or the savings goal', tag: 'Budget', params: [planKey()], stateChanging: true, responses: answers(OK) }),
     },
-    '/api/v1/budget/export': { get: op({ summary: 'Export budget entries as CSV', tag: 'Budget', description: 'Expected bookings and projected subscription payments are included with `Expected` in the `Status` column. Subscription payments are projected for at most 366 days from the later of `from` and the first day of the household\'s current budget month; a wider range sets the response header `X-Budget-Expected-Until` (`YYYY-MM-DD`, last projected day). `X-Budget-Expected-Omitted: true` is set when the projection hit its limit of 5000 lines and the file contains none.', params: [
+    '/api/v1/budget/export': { get: op({ summary: 'Export budget entries as CSV', tag: 'Budget', description: 'Expected bookings and projected subscription payments are included with `Expected` in the `Status` column. Subscription payments are projected for at most 366 days from the later of `from` and the first day of the household\'s current budget month; a wider range sets the response header `X-Budget-Expected-Until` (`YYYY-MM-DD`, last projected day). `X-Budget-Expected-Omitted: true` is set when the projection hit its limit of 5000 lines and the file contains none. The last column, `Currency`, names the currency of the amount: the one of its account.', params: [
       MONTH_QUERY('the current one; ignored when both `from` and `to` are given'),
       query('from', DAY, 'First day `YYYY-MM-DD` of a range; used together with `to`.'),
       query('to', DAY, 'Last day `YYYY-MM-DD` of a range; used together with `from`.'),
@@ -345,7 +362,7 @@ export function budgetPaths() {
         ],
         responses: answers(OK),
       }),
-      post: op({ summary: 'Create budget entry (optional `visibility`: private|shared|shared_amount; owner is the creator; optional `attachment_document_ids`: receipts from the documents module)', tag: 'Budget', description: DOCUMENT_LINKS_READ_NOTE, stateChanging: true, documentDeleteConflict: true, documentLinkRefusal: true, requestBody: body(ENTRY_FIELDS), responses: answers(CREATED) }),
+      post: op({ summary: 'Create budget entry (optional `visibility`: private|shared|shared_amount; owner is the creator; optional `attachment_document_ids`: receipts from the documents module)', tag: 'Budget', description: DOCUMENT_LINKS_READ_NOTE, stateChanging: true, documentDeleteConflict: true, documentLinkRefusal: true, requestBody: body({ ...ENTRY_FIELDS, split: CREATE_SPLIT }), responses: answers({ 201: { description: 'Created. With `split`, `data.split_expense` names the new split expense as `{ id, group_id }`; the field is absent otherwise.' } }) }),
     },
     '/api/v1/budget/{id}': {
       put: op({ summary: 'Update budget entry (`attachment_document_ids` replaces the receipt links; omit the field to leave them untouched)', tag: 'Budget', params: [entryId()], description: `${DOCUMENT_LINKS_READ_NOTE} On the first entry of a running series, a changed rhythm (\`recurrence_interval\`, \`recurrence_interval_count\`, \`recurrence_virtual\`, \`recurrence_rule\`) applies to the whole series: missing past occurrences are created on the old grid, occurrences from today on are rebuilt, and none is generated before today on the new grid. The entry's \`date\` is that booking's date only; the series keeps its start day. Setting \`is_recurring\` again on the first entry of an ended series lets it go on: a title, amount, category, subcategory, account or \`responsible_user_ids\` that differs from this first entry also applies to its open entries dated today or later (the account not if the series is smoothed). Confirmed entries and open ones from an earlier rhythm keep their values. A changed visibility applies to every entry of the series; sent unchanged, it only narrows entries that are more open. An amount is in the currency of the entry's account (the budget currency without one); changing the amount of a loan repayment converts it back to the loan currency the same way the repayment was booked, and is refused with 409 and \`reason: loan_payment_rate_unavailable\` when no rate is known. ${KEEP_RULE} A body outside the schema is a 400 with reason validation before the entry is looked up.`, stateChanging: true, documentDeleteConflict: true, documentLinkRefusal: true, requestBody: body(ENTRY_FIELDS), responses: answers({ ...OK, 403: NO_RIGHT, 404: ENTRY_NOT_FOUND }) }),
@@ -359,7 +376,7 @@ export function budgetPaths() {
       delete: op({ summary: 'Delete recurring budget entry series', tag: 'Budget', params: [entryId()], stateChanging: true, responses: answers({ ...NO_CONTENT, 403: NO_RIGHT, 404: ENTRY_NOT_FOUND }) }),
     },
     '/api/v1/budget/stats': {
-      get: op({ summary: 'Get budget statistics for week, month, or year', tag: 'Budget', params: [
+      get: op({ summary: 'Get budget statistics for week, month, or year', tag: 'Budget', description: 'The figures are in the household currency; `conversion` as in `GET /api/v1/budget/summary`. `comparison` (the previous period) carries its own `conversion`.', params: [
         query('range', { type: 'string', enum: [...STATS_RANGES] }, 'The period; `month` without it.'),
         query('anchor', DAY, 'A day `YYYY-MM-DD` inside the period; today without it.'),
         SCOPE,
@@ -388,7 +405,7 @@ export function budgetPaths() {
     },
     '/api/v1/budget/subscriptions/categories/{id}': {
       put: op({ summary: 'Rename a subscription category', tag: 'Budget', params: [idParam('id', 'Category ID, plain decimal digits.')], stateChanging: true, requestBody: body({ name: TEXT, color: HEX_COLOR }), description: 'Renaming clears `label_key`: the given name applies from then on instead of the translated default. `color` left out or `null` keeps the stored one.', responses: answers({ ...OK, 404: SUBSCRIPTION_GONE_ANSWER, 409: NAME_TAKEN }) }),
-      delete: op({ summary: 'Delete a subscription category', tag: 'Budget', params: [idParam('id', 'Category ID, plain decimal digits.')], stateChanging: true, responses: answers({ ...OK, 404: SUBSCRIPTION_GONE_ANSWER }) }),
+      delete: op({ summary: 'Delete a subscription category', tag: 'Budget', description: 'Its linked budget subcategory goes with it; budget entries and split expenses that carry it keep their category and lose the subcategory.', params: [idParam('id', 'Category ID, plain decimal digits.')], stateChanging: true, responses: answers({ ...OK, 404: SUBSCRIPTION_GONE_ANSWER }) }),
     },
     '/api/v1/budget/subscriptions/payment-methods': {
       post: op({ summary: 'Create subscription payment method', tag: 'Budget', stateChanging: true, requestBody: NAME_BODY, responses: answers({ ...CREATED, 409: NAME_TAKEN }) }),
@@ -407,7 +424,7 @@ export function budgetPaths() {
       post: op({ summary: 'Find selectable logo options from a website URL or service name', tag: 'Budget', stateChanging: true, requestBody: body({ query: TEXT, website_url: TEXT }), description: 'Body: { query } (or the older { website_url }): a website address or a service name.', responses: answers({ ...OK, 404: apiError('No supported logo was found.'), 502: apiError('The website could not be reached.') }) }),
     },
     '/api/v1/budget/subscriptions/{id}/renew': {
-      post: withValidationRefusal(op({ summary: 'Advance a subscription to its next renewal date, or complete it when its end condition is reached', description: 'Preserves `reminder_enabled`. A renewed subscription with reminders disabled has no reminder row. Besides `data` the answer carries `undo: { token }`; the state before the payment stays on the server, and POST /renew/undo with that token takes the payment back (R23).', tag: 'Budget', params: [subscriptionId()], stateChanging: true, responses: answers({ ...OK, 403: NO_RIGHT, 404: SUBSCRIPTION_GONE_ANSWER, 409: apiError('The subscription is completed.') }) })),
+      post: withValidationRefusal(op({ summary: 'Advance a subscription to its next renewal date, or complete it when its end condition is reached', description: 'Preserves `reminder_enabled`. A renewed subscription with reminders disabled has no reminder row. Besides `data` the answer carries `undo: { token }`; the state before the payment stays on the server, and POST /renew/undo with that token takes the payment back (R23). Optional `due_date`: the due date to book, without it the next one at the time of the call. Is it no longer the next payment date, nothing is booked and the answer is the subscription as it stands, without `undo` (#1233). A due date that already has its paid entry is never booked again; the date moves on and the payment count stays. When the expected entry of an active subscription is missing (deleted, or not written yet), it is written again and booked.', tag: 'Budget', params: [subscriptionId()], stateChanging: true, requestBody: body({ due_date: DAY }, { optional: true }), responses: answers({ ...OK, 403: NO_RIGHT, 404: SUBSCRIPTION_GONE_ANSWER, 409: apiError('The subscription is completed, or its missing entry cannot be written without an exchange rate.') }) })),
     },
     '/api/v1/budget/subscriptions/{id}/renew/undo': {
       post: op({ summary: 'Take a payment back (undo a renewal)', description: 'Body: { token } from the `undo` block of POST /renew. Valid for the latest payment only, for the account that paid, within 10 minutes; the bookings involved come from what the renewal recorded on the server, never from the request. Due date and payment count go back, a completion is lifted, the booking of the next payment that the renewal created is deleted, and the paid booking is the linked next-payment booking again (rewritten from the subscription). Only valid while the subscription is exactly what ONE renewal made of the recorded state; otherwise (or with an unknown, used or expired token) 409 with `reason: "subscriptions_renew_undo_stale"`. Same write rule as PUT. A body outside the schema is a 400 with reason validation before the subscription is looked up.', tag: 'Budget', params: [subscriptionId()], stateChanging: true, requestBody: body({ token: TEXT }), responses: answers({ ...OK, 403: NO_RIGHT, 404: SUBSCRIPTION_GONE_ANSWER, 409: apiError('The renewal can no longer be taken back.') }) }),
@@ -435,7 +452,7 @@ const CASE_REASONS = {
     put: `${SUBSCRIPTION_GONE}, ${SELECTED_META_GONE}, ${SUBSCRIPTION_CHECKS}`,
     delete: SUBSCRIPTION_GONE,
   },
-  '/api/v1/budget/subscriptions/{id}/renew': { post: `${SUBSCRIPTION_GONE}, \`subscriptions_subscription_completed\` (409, the subscription is completed; reactivate it first)` },
+  '/api/v1/budget/subscriptions/{id}/renew': { post: `${SUBSCRIPTION_GONE}, \`subscriptions_subscription_completed\` (409, the subscription is completed; reactivate it first), \`subscriptions_no_exchange_rate\` (409, the expected entry is missing and there is no rate to write it in the currency of its account; nothing is counted)` },
   '/api/v1/budget/subscriptions/{id}/renew/undo': { post: `${SUBSCRIPTION_GONE}, \`subscriptions_renew_undo_stale\` (409, somebody renewed or edited the subscription since)` },
   '/api/v1/budget/subscriptions/categories': { post: '`subscriptions_category_exists` (409)' },
   '/api/v1/budget/subscriptions/categories/{id}': {

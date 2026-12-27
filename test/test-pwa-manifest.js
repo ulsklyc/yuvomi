@@ -131,6 +131,33 @@ test('theme_color folgt dem Rohwert von --_neutral-100 aus tokens.css', () => {
     'der App-Grund im Manifest ist nicht mehr der Token-Wert');
 });
 
+// Refs #3291: der W3C-Entwurf definiert color_scheme_dark auf oberster Ebene
+// des Manifests (nicht unter user_preferences, einem frueheren, nicht
+// geltenden Entwurf). Das deckt den Streifen aus #3291 selbst noch nicht ab -
+// Android folgt diesem Schluessel heute, so weit bekannt, noch nicht fuer eine
+// installierte App - es ist fuer Browser, die ihn lesen.
+test('color_scheme_dark folgt dem Rohwert von --_neutral-100 im Dark-Block', () => {
+  const tokens = readFileSync(path.join(HERE, '..', 'public', 'styles', 'tokens.css'), 'utf8');
+  const darkBlock = tokens.match(/@media screen and \(prefers-color-scheme: dark\)[\s\S]*?--_neutral-100:\s*(#[0-9a-fA-F]{3,8})\s*;/);
+  assert.ok(darkBlock, '--_neutral-100 nicht im Dark-Media-Block gefunden');
+  const darkValue = darkBlock[1].trim().toUpperCase();
+
+  /** @type {Array<[string, any]>} */
+  const manifests = [['statische Datei', staticManifest], ['Server-Route', serverManifest()]];
+  for (const [label, manifest] of manifests) {
+    assert.ok(manifest.color_scheme_dark, `color_scheme_dark fehlt (${label})`);
+    assert.equal(manifest.color_scheme_dark.theme_color.toUpperCase(), darkValue,
+      `color_scheme_dark.theme_color ist nicht der dunkle Token-Wert (${label})`);
+    assert.equal(manifest.color_scheme_dark.background_color.toUpperCase(), darkValue,
+      `color_scheme_dark.background_color ist nicht der dunkle Token-Wert (${label})`);
+  }
+
+  const html = readFileSync(path.join(HERE, '..', 'public', 'index.html'), 'utf8');
+  const meta = html.match(/<meta name="theme-color" content="([^"]*)" media="\(prefers-color-scheme: dark\)"/);
+  assert.ok(meta, 'index.html traegt keine dunkle theme-color-Meta');
+  assert.equal(meta[1].toUpperCase(), darkValue, 'die dunkle theme-color-Meta ist nicht der dunkle Token-Wert');
+});
+
 // Gegenprobe zur Ableitung selbst: liest der Guard die Route ueberhaupt, oder
 // verglichen die Tests oben ein leeres Objekt mit sich selbst?
 test('die Route wird wirklich ausgelesen', () => {

@@ -8,7 +8,7 @@ import { reportFieldError, reportFieldErrors } from '/components/modal.js';
 import { t, getNumberFormat } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
-import { fieldDefault, foreign, lazyImage } from '/utils/lit-draw.ts';
+import { draw, fieldDefault, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem } from '/utils/money.ts';
 import { amountProblemText } from '/utils/amount-field.ts';
@@ -55,8 +55,7 @@ export function participantChip(member: ChipPerson, checked: boolean | undefined
       </label>`;
 }
 
-export function groupMemberCheckboxes(selectedIds: Array<number | string> | null = null, splitValues: Record<string, string> = {}): Markup {
-  const members = state.groupMembers.length ? state.groupMembers : state.members;
+export function groupMemberCheckboxes(selectedIds: Array<number | string> | null = null, splitValues: Record<string, string> = {}, members: SplitMember[] = state.groupMembers.length ? state.groupMembers : state.members): Markup {
   const selectedSet = selectedIds ? new Set(selectedIds.map(Number)) : null;
   const rows = members.map((member) => {
     const id = member.id ?? member.user_id;
@@ -306,6 +305,29 @@ export function wireSplitFields(panel: HTMLElement, formSelector: string): void 
   // Der Grund fuer einen gesperrten Betrag erscheint beim Verlassen des
   // Feldes, nicht bei jedem Tastendruck (syncAmountReason).
   panel.querySelector('[name="amount"]')?.addEventListener('change', () => validateSplitForm(panel, { reveal: true }));
+  wireParticipantRows(panel);
+}
+
+/** Draws the participant rows into `mount`, replacing those of another group (#2592). */
+export function drawParticipantRows(mount: HTMLElement, rows: Markup): void {
+  const host = document.createElement('div');
+  draw(host, rows);
+  mount.replaceChildren(host);
+}
+
+/** Replaces the options of a payer select with the members of another group. */
+export function fillPayerSelect(select: HTMLSelectElement, members: SplitMember[], selected: number | string | null | undefined): void {
+  select.replaceChildren(...members.map((member) => {
+    const option = document.createElement('option');
+    option.value = String(member.id ?? member.user_id);
+    option.textContent = member.display_name ?? '';
+    return option;
+  }));
+  if (members.some((m) => String(m.id ?? m.user_id) === String(selected))) select.value = String(selected);
+}
+
+/** The participant rows of a form; again after they are redrawn for another group (#2592). */
+export function wireParticipantRows(panel: HTMLElement): void {
   panel.querySelectorAll<HTMLInputElement>('input[name="participants"]').forEach((input) => {
     const row = input.closest('.split-participant-row');
     const valueInput = row?.querySelector<HTMLInputElement>('.split-split-value');
