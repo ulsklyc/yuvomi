@@ -327,3 +327,35 @@ test('without an exchange rate to the currency of its account the run waits, and
     db.prepare('DELETE FROM budget_accounts').run();
   }
 });
+
+test('an account changed while the rate is on its way is seen: no amount in the wrong currency', async () => {
+  const account = (/** @type {string} */ currency) => Number(db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES (?, 'checking', ?, ?)").run(currency, currency, ADA).lastInsertRowid);
+  const [usd, chf] = [account('USD'), account('CHF')];
+  /** @type {(() => void) | null} */
+  let meanwhile = null;
+  // One EUR is two USD; there is no rate to CHF.
+  _setRatesForTest(async (/** @type {string} */ base) => {
+    meanwhile?.();
+    meanwhile = null;
+    return { rates: base === 'USD' ? { EUR: 2 } : {} };
+  });
+  try {
+    const moved = await create({ account_id: usd });
+    const linked = row(moved.id).budget_entry_id;
+    meanwhile = () => { db.prepare('UPDATE budget_entries SET account_id = ? WHERE id = ?').run(chf, linked); };
+    assert.deepEqual(await bookDueSubscriptions(at('2030-01-15T12:00:00Z')), { booked: 0, failed: 0 });
+    assert.equal(row(moved.id).next_payment_date, '2030-01-15', 'it waits for a rate to the new account');
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_entries').run();
+    // The same without an entry, and the currency of the account itself changes.
+    const bare = await create({ account_id: usd });
+    db.prepare('DELETE FROM budget_entries').run();
+    meanwhile = () => { db.prepare("UPDATE budget_accounts SET currency = 'CHF' WHERE id = ?").run(usd); };
+    assert.deepEqual(await bookDueSubscriptions(at('2030-01-15T12:00:00Z')), { booked: 0, failed: 0 });
+    assert.equal(row(bare.id).occurrences_done, 0, 'no payment counted without an entry');
+  } finally {
+    _setRatesForTest(null);
+    db.prepare('DELETE FROM budget_subscriptions').run();
+    db.prepare('DELETE FROM budget_accounts').run();
+  }
+});

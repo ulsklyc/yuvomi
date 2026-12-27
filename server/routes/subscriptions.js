@@ -657,8 +657,7 @@ function bookedCurrency(/** @type {any} */ row) {
  * it the run would book 30 EUR as 30 USD with nobody looking, so it waits and
  * the next one asks again. The currency of the budget has its fallback (bookingAmount).
  */
-async function accountRate(/** @type {any} */ row) {
-  const currency = bookedCurrency(row);
+async function accountRate(/** @type {any} */ row, /** @type {string} */ currency) {
   if (currency === row.currency || currency === budgetCurrency()) return undefined;
   const fetched = await fetchBookingRates(row.currency, currency);
   return bookingAmount(row, currency, fetched) == null ? null : fetched;
@@ -701,13 +700,15 @@ export async function bookDueSubscriptions(now = new Date()) {
       // Asked again before every step: somebody may pause, edit or renew meanwhile.
       for (let step = 0; step < MAX_BOOKINGS_PER_RUN && nextDue(id); step += 1) {
         const row = loadSubscription(id);
-        const rate = await accountRate(row);
-        // The await gave way to other requests: decided again from the row as it is now.
+        const currency = bookedCurrency(row);
+        const rate = await accountRate(row, currency);
+        // The await gave way to other requests: decided again from the row and the
+        // account as they are now, against the currency the rate was asked for.
         const current = loadSubscription(id);
         if (!current || !nextDue(id)) break;
-        if (current.currency !== row.currency || bookedCurrency(current) !== bookedCurrency(row)) continue;
+        if (current.currency !== row.currency || bookedCurrency(current) !== currency) continue;
         if (rate === null) {
-          log.warn(`Automatic renewal of subscription ${id} waits: no exchange rate from ${row.currency} to ${bookedCurrency(row)}.`);
+          log.warn(`Automatic renewal of subscription ${id} waits: no exchange rate from ${row.currency} to ${currency}.`);
           break;
         }
         // No entry was written while the rate was missing; this payment needs one.
