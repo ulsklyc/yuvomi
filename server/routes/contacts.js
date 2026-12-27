@@ -9,6 +9,7 @@ import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, oneOf, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from '../api/formats.ts';
 import { uniqueKey } from '../utils/category-slug.js';
+import { contactNamer } from '../services/contact-names.ts';
 import { composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.ts';
 import {
   CONTACT_PHONE_MAX_LENGTH, CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_PATTERN, CONTACT_FIELD_MAX_LENGTH,
@@ -640,8 +641,9 @@ router.get('/', validateRequest(), (req, res) => {
   // `category` sonst mehrdeutig.
   sql += ' ORDER BY contacts.category ASC, COALESCE(NULLIF(contacts.last_name, \'\'), contacts.name) COLLATE NOCASE ASC, contacts.name COLLATE NOCASE ASC';
 
+  const names = contactNamer(db.get());
   const contacts = db.get().prepare(sql).all(...params)
-    .map((c) => withBirthdayLink(req, withoutPhoto(c)));
+    .map((c) => ({ ...withBirthdayLink(req, withoutPhoto(c)), display_name: names.shown(c) }));
   res.json({ data: contacts });
 });
 
@@ -786,6 +788,8 @@ function readContact(req, contactId) {
   if (!contact) return undefined;
   return {
     ...withBirthdaySuggestion(req, withBirthdayLink(req, withoutPhoto(contact))),
+    // The name as the household wants it shown (#3791); `name` stays the stored one.
+    display_name: contactNamer(db.get()).shown(contact),
     ...loadMultiValueFields(contactId)
   };
 }
