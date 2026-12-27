@@ -11,7 +11,7 @@ import { advancedSection } from '/components/modal/advanced-section.ts';
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { shiftEndDateKey } from '/shared/date.ts';
-import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.ts';
+import { requiresWholeSeriesConfirmation, isLocalRecurringSeries } from '/utils/recurrence-scope.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { eventIconName, eventIconHtml } from '/utils/event-icon.ts';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
@@ -234,10 +234,12 @@ function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | nu
 
 /**
  * The clock a series' recurrence rule is counted on, matching `occurrenceClock()` on the server (#3920).
- * `rewritten`: the save sends the times of the form. The server then stores them without an offset, so the
- * offset the start has now no longer counts; the zone of the series stays.
+ * Where the save sends the times of the form, the server stores them without an offset: the one the start has
+ * now no longer counts, the zone of the series stays. That is so for changed times, and always for a series
+ * of our own (`shiftSeriesStart()`).
  */
-function ruleZoneOf(event: CalendarEventDetail | null | undefined, rewritten = false): string | null {
+function ruleZoneOf(event: CalendarEventDetail | null | undefined, changed = false): string | null {
+  const rewritten = changed || isLocalRecurringSeries(event);
   if (!event || (event.all_day && !rewritten)) return null;
   if (isValidTimeZone(event.tzid)) return event.tzid;
   const start = rewritten ? '' : String(event.start_datetime ?? '');

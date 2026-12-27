@@ -512,6 +512,9 @@ function captureRRuleForEvent(event, { mode = 'edit', displayZone = null, shownD
   }
 }
 
+/** A series read from a calendar server: the save leaves out times nobody changed. */
+const SYNCED = { ...OCCURRENCE, is_local_recurring_series: false, external_source: 'caldav' };
+
 const nthCode = (/** @type {string} */ key) => {
   const nth = nthWeekdayOf(key);
   return nth ? `${nth.ordinal}${nth.weekday}` : null;
@@ -522,7 +525,7 @@ test('synced UTC series without tzid: nth weekday counts in UTC until the times 
     // Crossing midnight forward: 2026-02-15T23:30:00Z is Sunday Feb 15 in UTC, Monday Feb 16 00:30 in Berlin.
     for (const tzid of ['', null]) {
       const event = {
-        ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid,
+        ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid,
         start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z',
       };
       const form = captureRRuleForEvent(event, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
@@ -556,7 +559,7 @@ test('synced UTC series without tzid: nth weekday counts in UTC until the times 
 
     // Crossing midnight backward: 2026-02-16T01:30:00Z is Monday Feb 16 in UTC, Sunday Feb 15 20:30 in New York.
     const nyEvent = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
       start_datetime: '2026-02-16T01:30:00Z', end_datetime: '2026-02-16T02:30:00Z',
     };
     const nyForm = captureRRuleForEvent(nyEvent, { displayZone: 'America/New_York', shownDate: '2026-02-15', shownTime: '20:30' });
@@ -575,7 +578,7 @@ test('synced UTC series without tzid: month and year boundaries follow UTC (#392
   try {
     // 2026-02-28T23:30:00Z: Saturday Feb 28 in UTC (4SA), Sunday Mar 1 00:30 in Berlin (1SU).
     const monthEvent = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: '',
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: '',
       start_datetime: '2026-02-28T23:30:00Z', end_datetime: '2026-03-01T00:30:00Z',
     };
     const monthForm = captureRRuleForEvent(monthEvent, { displayZone: 'Europe/Berlin', shownDate: '2026-03-01', shownTime: '00:30' });
@@ -588,7 +591,7 @@ test('synced UTC series without tzid: month and year boundaries follow UTC (#392
 
     // 2026-12-31T23:30:00Z: Thursday Dec 31 in UTC (-1TH), Friday Jan 1 00:30 in Berlin (1FR).
     const yearEvent = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
       start_datetime: '2026-12-31T23:30:00Z', end_datetime: '2027-01-01T00:30:00Z',
     };
     const yearForm = captureRRuleForEvent(yearEvent, { displayZone: 'Europe/Berlin', shownDate: '2027-01-01', shownTime: '00:30' });
@@ -604,7 +607,7 @@ test('synced offset and invalid tzid match occurrenceClock(); local, all-day and
   try {
     // Non-Z offset without tzid repeats on its written offset date (server uses startText.slice(0, 10)).
     const offsetEvent = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: '',
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: '',
       start_datetime: '2026-02-16T00:30:00+01:00', end_datetime: '2026-02-16T01:30:00+01:00',
     };
     const offsetForm = captureRRuleForEvent(offsetEvent, { displayZone: 'America/New_York', shownDate: '2026-02-15', shownTime: '18:30' });
@@ -613,7 +616,7 @@ test('synced offset and invalid tzid match occurrenceClock(); local, all-day and
 
     // Compact +0000 offset without tzid counts in UTC.
     const compactUtc = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
       start_datetime: '2026-02-15T23:30:00+0000', end_datetime: '2026-02-16T00:30:00+0000',
     };
     const compactForm = captureRRuleForEvent(compactUtc, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
@@ -622,7 +625,7 @@ test('synced offset and invalid tzid match occurrenceClock(); local, all-day and
 
     // Invalid tzid falls back to UTC in occurrenceClock().
     const invalidTzUtc = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: 'Not/A_Zone',
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: 'Not/A_Zone',
       start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z',
     };
     const invalidUtcForm = captureRRuleForEvent(invalidTzUtc, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
@@ -631,7 +634,7 @@ test('synced offset and invalid tzid match occurrenceClock(); local, all-day and
 
     // Invalid tzid with naive start converts in household zone to UTC instant, then falls back to UTC date.
     const invalidTzNaive = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: 'Not/A_Zone',
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: 'Not/A_Zone',
       start_datetime: '2026-02-16T00:30', end_datetime: '2026-02-16T01:30',
     };
     // The zone of the series outlives a new time, an unreadable one too: it still counts in UTC.
@@ -643,7 +646,7 @@ test('synced offset and invalid tzid match occurrenceClock(); local, all-day and
 
     // Local floating event stays on the display clock.
     const localEvent = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
       start_datetime: '2026-02-16T00:30', end_datetime: '2026-02-16T01:30',
     };
     const localForm = captureRRuleForEvent(localEvent, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
@@ -652,7 +655,7 @@ test('synced offset and invalid tzid match occurrenceClock(); local, all-day and
 
     // All-day event keeps its own date.
     const allDayEvent = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null, all_day: 1,
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: null, all_day: 1,
       start_datetime: '2026-02-16', end_datetime: '2026-02-16',
     };
     const allDayForm = captureRRuleForEvent(allDayEvent, { displayZone: 'Europe/Berlin' });
@@ -661,7 +664,7 @@ test('synced offset and invalid tzid match occurrenceClock(); local, all-day and
 
     // Duplicating a synced UTC series creates a local event, so it uses the display date.
     const copyEvent = {
-      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
       start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z',
     };
     const copyForm = captureRRuleForEvent(copyEvent, { mode: 'create', displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
@@ -676,8 +679,8 @@ test('synced UTC series without tzid follows process TZ when no display zone is 
   const processZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (processZone === 'UTC') return;
   const event = processZone === 'America/New_York'
-    ? { ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: '', start_datetime: '2026-02-16T01:30:00Z', end_datetime: '2026-02-16T02:30:00Z' }
-    : { ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: '', start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z' };
+    ? { ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: '', start_datetime: '2026-02-16T01:30:00Z', end_datetime: '2026-02-16T02:30:00Z' }
+    : { ...SYNCED, recurrence_rule: 'FREQ=MONTHLY', tzid: '', start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z' };
   const [shownDate, shownTime, expectedRuleDate, expectedCode] = processZone === 'America/New_York'
     ? ['2026-02-15', '20:30', '2026-02-16', '3MO']
     : ['2026-02-16', '00:30', '2026-02-15', '3SU'];
@@ -686,6 +689,19 @@ test('synced UTC series without tzid follows process TZ when no display zone is 
   assert.equal(form.rendered.ruleDate, expectedRuleDate);
   assert.equal(nthCode(form.rendered.ruleDate), expectedCode);
   assert.equal(form.bound.getRuleDate(), expectedRuleDate);
+});
+
+test('a series of our own stored in UTC counts on the day of the form: its save always sends the times (#3920)', () => {
+  try {
+    const event = {
+      ...OCCURRENCE, recurrence_rule: 'FREQ=MONTHLY', tzid: null,
+      start_datetime: '2026-02-15T23:30:00Z', end_datetime: '2026-02-16T00:30:00Z',
+    };
+    const form = captureRRuleForEvent(event, { displayZone: 'Europe/Berlin', shownDate: '2026-02-16', shownTime: '00:30' });
+    assert.deepEqual([form.rendered.ruleDate, form.bound.getRuleDate()], ['2026-02-16', '2026-02-16']);
+  } finally {
+    setDisplayTimeZone(null);
+  }
 });
 
 test('Wahl „Diesen und folgende": der Schnitt ab diesem Termin', async () => {
