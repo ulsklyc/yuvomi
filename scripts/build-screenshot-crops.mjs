@@ -55,14 +55,14 @@ const QUALITY = 0.82;
  * Rahmen auf der Seite.
  */
 export const CROPS = [
-  { name: 'handoff-meals',            from: 'meals',     rect: [8, 108, 400, 250] },
-  { name: 'handoff-shopping-produce', from: 'shopping',  rect: [8, 94, 400, 250] },
+  { name: 'handoff-meals',            from: 'meals',     rect: [8, 169, 400, 250] },
+  { name: 'handoff-shopping-produce', from: 'shopping',  rect: [8, 105, 400, 250] },
   { name: 'handoff-tasks',            from: 'tasks',     rect: [8, 64, 400, 250] },
   { name: 'handoff-rewards',          from: 'rewards',   rect: [8, 645, 400, 250] },
-  { name: 'handoff-documents',        from: 'documents', rect: [8, 420, 400, 250] },
+  { name: 'handoff-documents',        from: 'documents', rect: [8, 414, 400, 250] },
   { name: 'handoff-budget',           from: 'budget',    rect: [8, 176, 400, 250] },
-  { name: 'handoff-pantry',           from: 'pantry',    rect: [8, 360, 400, 250] },
-  { name: 'handoff-shopping-bakery',  from: 'shopping',  rect: [8, 404, 400, 250] },
+  { name: 'handoff-pantry',           from: 'pantry',    rect: [8, 348, 400, 250] },
+  { name: 'handoff-shopping-bakery',  from: 'shopping',  rect: [8, 415, 400, 250] },
   { name: 'hero-wall',                from: 'dashboard-wall', shot: 'web', rect: [0, 0, 1376, 860] },
 ];
 

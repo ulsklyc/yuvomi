@@ -436,7 +436,7 @@
                       </code>
                     </li>
                   </ol>
-                  <ul class="settings-cards" id="display-list">
+                  <ul class="settings-cards" data-popover-menus="true" id="display-list">
                     <li class="settings-card" data-display="8">
                       <h3 class="settings-card__title">
                         matrix wall
@@ -444,16 +444,19 @@
                       <p class="form-hint">
                         Gekoppelt
                       </p>
-                      <ul class="settings-members">
-                        <li class="settings-members__item">
-                          <span class="settings-members__name">
-                            Unbenanntes Gerät
-                          </span>
-                          <span class="form-hint">
-                            Noch nie verbunden
-                          </span>
-                          <button class="btn btn--secondary btn--sm" data-device="1" data-display-revoke="8" type="button">
-                            Widerrufen
+                      <ul class="row-divided settings-members">
+                        <li class="settings-member">
+                          <div class="settings-member__info">
+                            <span class="settings-member__name">
+                              Unbenanntes Gerät
+                            </span>
+                            <span class="settings-member__meta">
+                              Noch nie verbunden
+                            </span>
+                          </div>
+                          <button aria-label="Zugang von „matrix wall“ widerrufen" class="row-action" data-device="1" data-display-revoke="8" data-name="matrix wall" type="button">
+                            <i aria-hidden="true" data-lucide="ban">
+                            </i>
                           </button>
                         </li>
                       </ul>
@@ -669,8 +672,23 @@
                                 <option value="900">
                                   15 Minuten
                                 </option>
+                                <option value="0">
+                                  Nie
+                                </option>
                               </select>
                             </div>
+                          </div>
+                          <div class="settings-setting-row settings-setting-row--switch">
+                            <label class="toggle-row toggle-row--switch">
+                              <span class="toggle-row__label">
+                                Nur in den Nachtstunden starten
+                              </span>
+                              <span class="toggle">
+                                <input id="display-options-8-night-only" name="night_only" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
                           </div>
                           <div class="settings-setting-row settings-setting-row--switch">
                             <label class="toggle-row toggle-row--switch">
@@ -766,7 +784,7 @@
   <div class="modal-panel modal-panel--sm">
     <div class="modal-panel__header">
       <h2 class="modal-panel__title" id="shared-modal-title">
-        Zugang dieses Geräts beenden?
+        Zugang von „matrix wall“ beenden?
       </h2>
       <div class="modal-panel__header-actions">
         <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">

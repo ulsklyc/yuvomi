@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Ganztägige Ereignisse (oben in Wochen-/Tagesansicht)
  * -------------------------------------------------------- */
@@ -39,18 +39,12 @@
 }
 
 /* In der 44px-Spalte (mobil) rueckt die Beschriftung 4px vom Raster ab statt
- * 8px: „08:00" braucht 34px, und mit 8px Abstand klebte die Ziffer 2px an der
- * Bildschirmkante. Stundenzahl und Ganztags-Beschriftung behalten dieselbe
- * Endkante (test-calendar.js), also aendern sich beide zusammen. Die
- * Beschriftung haelt zusaetzlich 2px Abstand zur Bildschirmkante: ein Wort,
+ * 8px, wie die Stundenzahl (time-grid.css): beide behalten dieselbe Endkante
+ * (test-calendar.js), also aendern sich beide zusammen. Die Beschriftung haelt zusaetzlich 2px Abstand zur Bildschirmkante: ein Wort,
  * das die Spalte fuellt, bricht vorher um (am Desktop 4px, hier 2px). */
 @media (max-width: 639px) {
-  .week-view__time-slot,
   .calendar-all-day-label {
     padding-inline-end: var(--space-1);
-  }
-
-  .calendar-all-day-label {
     padding-inline-start: var(--space-0h);
   }
 }

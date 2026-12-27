@@ -56,7 +56,7 @@ export function groupToolsMenu(): Markup {
       <button type="button" role="menuitem" class="popover-menu__item${danger ? ' popover-menu__item--danger' : ''}" id="${id}">
         <i data-lucide="${icon}" class="icon-md" aria-hidden="true"></i><span>${text}</span>
       </button>`;
-  return html`${groupToolsTrigger()}
+  return html`
     <div class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu" aria-label="${label}">
       ${item('split-invite', 'user-plus', t('splitExpenses.addMember'))}
       ${item('split-edit-group', 'pencil', t('splitExpenses.editGroup'))}
@@ -154,9 +154,12 @@ function drawMain(main: HTMLElement) {
         <button class="btn btn--secondary" id="split-restore-group" ?hidden=${isSplitGuest()}>
           <i data-lucide="archive-restore" class="icon-md" aria-hidden="true"></i>
           ${t('splitExpenses.restoreGroup')}
-        </button>` : groupToolsMenu()}
+        </button>` : groupToolsTrigger()}
       </div>`}
     </section>
+    ${/* Das Menue steht NEBEN dem Kopf: schmal ist dessen Leiste `display: none`,
+        * und darin ginge es auch im Top-Layer ohne Flaeche auf (0x0). */ nothing}
+    ${canAct ? groupToolsMenu() : nothing}
     ${/* ABSCHNITTSTITEL AUF DER BUEHNE, ZEILEN IM TRAEGER (R16 Schritt 2b,
         * Reiter-Skelett des Budgets). Hier standen drei Karten mit dem Titel
         * als 17px-Kartentitel IN der Flaeche und den Zeilen in deren Polster -

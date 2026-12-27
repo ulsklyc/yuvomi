@@ -3,6 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
+import { accountKey } from '/utils/account-storage.ts';
 import { openModal as openSharedModal } from '/components/modal.js';
 import { t, getLocale, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
@@ -119,17 +120,21 @@ export function wasteTypeOptions(): Array<{ id: number; name: string | null; col
  * Typen sind zu diesem Zeitpunkt (Seitenaufbau) noch nicht geladen. Eine
  * inzwischen geloeschte Typ-Id im gespeicherten Set matcht schlicht kein
  * Vorkommen mehr und tut nichts. */
-export function restoreWasteTypeFilter(): Set<number> {
+export function restoreWasteTypeFilter(userId: number | null | undefined): Set<number> {
+  const key = accountKey(WASTE_VISIBLE_TYPES_KEY, userId);
+  if (!key) return new Set();
   let stored: unknown;
-  try { stored = JSON.parse(localStorage.getItem(WASTE_VISIBLE_TYPES_KEY) ?? '[]'); } catch { stored = []; }
+  try { stored = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { stored = []; }
   if (!Array.isArray(stored)) return new Set();
   return new Set(stored.map(Number).filter((id) => Number.isInteger(id)));
 }
 
 export function persistWasteTypeFilter() {
+  const key = accountKey(WASTE_VISIBLE_TYPES_KEY, state.user?.id);
+  if (!key) return;
   try {
-    if (state.wasteVisibleTypeIds.size === 0) localStorage.removeItem(WASTE_VISIBLE_TYPES_KEY);
-    else localStorage.setItem(WASTE_VISIBLE_TYPES_KEY, JSON.stringify([...state.wasteVisibleTypeIds]));
+    if (state.wasteVisibleTypeIds.size === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify([...state.wasteVisibleTypeIds]));
   } catch {}
 }
 

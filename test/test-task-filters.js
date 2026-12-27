@@ -48,12 +48,13 @@ const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // Dokument, im Browser `document`, hier das von lit-html.
 globalThis.document ??= /** @type {any} */ (litDocument);
 
-const KEY = 'yuvomi:recentTaskFilters';
+const KEY = 'yuvomi:recentTaskFilters:1';
 const emptySet = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
 
 /** Setzt den Bestand, gegen den die gemerkten Sets geprueft werden. */
 function withKnown({ categories = [], tags = [], users = [], loadError = null, fromCache = false } = {}) {
   store.clear();
+  tasks.state.currentUserId = 1;
   tasks.state.categories = categories.map((key) => ({ key, name: key, sort_order: 0 }));
   tasks.state.allTags = tags.map((tag) => ({ tag, count: 1 }));
   tasks.state.users = users.map((id) => ({ id, display_name: `U${id}` }));
@@ -419,13 +420,13 @@ test('Phase 4 (2c): der Seitenrahmen vor dem ersten Laden zeigt die gewaehlte An
   const pressed = (/** @type {any} */ root) => Object.fromEntries(select(root, '#view-toggle [data-view]')
     .map((b) => [b.getAttribute('data-view'), b.getAttribute('aria-pressed')]));
   const list = frame('list');
-  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false' });
+  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false', routines: 'false' });
   assert.ok(select(list, '.tasks-page')[0].className.includes('app-page--list-detail'), 'die Liste steht in der Spaltenform');
   assert.equal(select(list, '#task-list .widget-skeleton').length, 3, 'drei Platzhalter, bis die Aufgaben da sind');
   const board = frame('kanban');
-  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false' });
+  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false', routines: 'false' });
   assert.ok(!select(board, '.tasks-page')[0].className.includes('app-page--list-detail'), 'das Brett hat keine Detailspalte');
-  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true' });
+  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true', routines: 'false' });
   tasks.state.viewMode = 'list';
 });
 
@@ -559,7 +560,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
   // R19: der Verlauf ist keine Schalter-Zeile mehr, sondern die dritte Wahl
   // der Ansichtsgruppe (view-history, neben Liste und Kanban).
   const views = () => Object.fromEntries(tasks.toolsMenuItems().find((i) => i.group)?.items.map((/** @type {any} */ i) => [i.action, i]) ?? []);
-  assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history']);
+  assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history', 'view-routines']);
   assert.deepEqual(Object.keys(byAction()), ['open-filters', 'bulk-select', 'sort-mode', 'bulk-archive', 'bulk-tag-add', 'bulk-tag-remove', 'manage-categories', 'manage-tags'],
     'alles, was vorher als loses Icon im Kopf stand, steht beschriftet im Menue (R23 D13: dazu der Sortiermodus am Finger; #2425: der Filter unter 390px)');
   assert.equal(byAction()['bulk-select'].disabled, false);
@@ -580,7 +581,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
   try {
     assert.deepEqual(Object.keys(byAction()), ['open-filters'],
       'bei Nur-lesen bleibt nur, was zeigt (#467) - Auswahl fuehrt nur zu schreibenden Sammelaktionen');
-    assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history'], 'die Ansichten bleiben');
+    assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history', 'view-routines'], 'die Ansichten bleiben');
   } finally {
     clearPermissions();
   }
@@ -1188,10 +1189,10 @@ test('R17: erreicht die neue Aufgabe die Ansicht nicht (Filter, Brett, fremde Se
 // #1808: ein Wandtablett hat kein „mir"
 // --------------------------------------------------------
 test('am Display: kein Schalter „Mir zugewiesen", und ein gespeicherter Wert wird uebergangen (#1808)', () => {
-  // Im Browser gemessen: der Schluessel liegt im Geraetespeicher, ueberlebt das
-  // Koppeln, und die Seite fragte danach `assigned_to=<Display-Id>` - eine leere
+  // Im Browser gemessen: ein gespeicherter Wert liess die Seite `assigned_to=<Display-Id>` - eine leere
   // Liste bei fuenfzehn offenen Aufgaben.
-  const KEY = 'yuvomi:taskAssignedToMe';
+  const KEY = 'yuvomi:taskAssignedToMe:1';
+  const WALL_KEY = 'yuvomi:taskAssignedToMe:9';
   const vorher = tasks.state.user;
   const showHtml = () => tasks.filterSheetGroups().find((g) => g.heading === 'tasks.filterGroupPerson')?.html ?? '';
   try {
@@ -1206,16 +1207,16 @@ test('am Display: kein Schalter „Mir zugewiesen", und ein gespeicherter Wert w
 
     baseState({ currentUserId: 9 });
     tasks.state.user = { id: 9, access_scope: 'display' };
-    store.set(KEY, '1');
+    store.set(WALL_KEY, '1');
     assert.doesNotMatch(showHtml(), /data-filter-mine/, 'am Display wird der Schalter nicht angeboten');
     tasks.restoreAssignedToMe();
     assert.deepEqual(tasks.state.filters.assigned_to, [], 'der gespeicherte Wert filtert nicht auf das Display-Konto');
     assert.equal(tasks.taskQuery().includes('assigned_to'), false, 'und die Abfrage traegt keine Person');
-    assert.equal(store.get(KEY), '1', 'der Speicher bleibt stehen - die Wahl gehoert dem Menschen an diesem Geraet');
+    assert.equal(store.get(WALL_KEY), '1', 'der Speicher bleibt stehen - das Display schreibt nicht darueber');
     // Der Bestandsabruf schreibt den Schalter bei jedem Laden zurueck. Am Display
     // ist er nie gesetzt - ohne Riegel stuende nach dem ersten Laden '0' im Speicher.
     tasks.persistAssignedToMe();
-    assert.equal(store.get(KEY), '1', 'auch das Zurueckschreiben beim Laden laesst die Wahl des Menschen stehen');
+    assert.equal(store.get(WALL_KEY), '1', 'auch das Zurueckschreiben beim Laden laesst den Wert stehen');
     // Gegenstueck: beim Menschen schreibt derselbe Aufruf weiter.
     baseState();
     tasks.state.user = { id: 1 };

@@ -21,6 +21,7 @@
 type LeaveGuardFn = (toPath: string) => boolean | Promise<boolean>;
 
 let guard: LeaveGuardFn | null = null;
+let asking = 0;
 
 /**
  * Meldet einen Waechter an. `fn(toPath)` liefert (oder verspricht) `false`,
@@ -58,10 +59,18 @@ export function hasLeaveGuard(): boolean {
 export async function mayLeave(toPath: string): Promise<boolean> {
   const current = guard;
   if (!current) return true;
+  asking += 1;
   try {
     return (await current(toPath)) !== false;
   } catch (err) {
     console.error('[leave-guard]', err);
     return true;
+  } finally {
+    asking -= 1;
   }
+}
+
+/** Whether the page is asking right now. Its question is a dialog like any other: closeModal() would answer it. */
+export function isAskingToLeave(): boolean {
+  return asking > 0;
 }

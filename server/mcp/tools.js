@@ -105,7 +105,8 @@ function fieldsNote(fields) {
 
 function listTasks(db, actorId, args) {
   let sql = `
-    SELECT t.id, t.title, t.status, t.priority, t.category, t.due_date, t.due_time
+    SELECT t.id, t.title, t.status, t.priority, t.category, t.due_date, t.due_time,
+      t.is_routine
     FROM tasks t
     WHERE ${taskScopeWhere('t', { includeFuture: !!args.include_future, bind: '@today' })}
       -- Sichtbarkeit (#474): kein Zugriff auf private/eingeschränkte Aufgaben
@@ -166,7 +167,10 @@ function listTasks(db, actorId, args) {
   // enthalten ("Haus, Hof"), eine verbundene Zeichenkette wäre nicht mehr
   // eindeutig trennbar.
   const tagMap = loadTagsFor(db, rows.map((r) => r.id));
-  for (const row of rows) row.tags = tagMap.get(row.id) ?? [];
+  for (const row of rows) {
+    row.tags = tagMap.get(row.id) ?? [];
+    row.is_routine = row.is_routine === 1;
+  }
   return rows;
 }
 
@@ -800,7 +804,7 @@ const IDEMPOTENCY_KEY_SCHEMA = {
 const CORE_TOOLS = [
   {
     name: 'list_tasks',
-    description: 'List the family\'s current top-level tasks (open by default). Optionally filter by status and tags. Each task carries its tags; tags are free-form labels mirrored from CalDAV task lists and are distinct from the single category a task has.',
+    description: 'List the family\'s current top-level tasks (open by default). Optionally filter by status and tags. Each task carries its tags; tags are free-form labels mirrored from CalDAV task lists and are distinct from the single category a task has. A task with is_routine true is a routine: with a due date in the past it waits to be done and is not overdue.',
     scope: { module: 'tasks', access: 'read' },
     inputSchema: {
       type: 'object',
