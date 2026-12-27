@@ -1433,7 +1433,9 @@ test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote,
 // --------------------------------------------------------
 test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; Abbrechen sendet nichts', async () => {
   const { todayKey } = await import('../public/shared/date.ts');
-  const tag = (/** @type {number} */ offset) => new Date(Date.parse(`${todayKey()}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+  const { addCycle } = await import('../public/shared/interval-date.ts');
+  const umgebung = /** @type {any} */ (globalThis);
+  const tag = (/** @type {number} */ offset) => addCycle(todayKey(), 'daily', offset);
   /** @returns {Promise<{ fragen: string[], gesendet: any[] }>} */
   const speichern = async (/** @type {any} */ form, /** @type {any} */ existing, /** @type {string} */ antwort) => {
     const panel = formular({ ...ABO_FORM, '#subscription-cycle': 'weekly', '#subscription-next-date': tag(-15), ...form.werte });
@@ -1444,7 +1446,7 @@ test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; A
     /** @type {any[]} */
     const gesendet = [];
     const merken = async (/** @type {string} */ _pfad, /** @type {any} */ body) => { gesendet.push(body); return { data: {} }; };
-    globalThis.__openModal = (/** @type {any} */ opts) => {
+    umgebung.__openModal = (/** @type {any} */ opts) => {
       fragen.push(mountedMarkup(opts));
       const knopf = (/** @type {string} */ name) => ({ dataset: { resume: name }, addEventListener: (/** @type {string} */ _e, /** @type {() => void} */ fn) => { if (name === antwort) queueMicrotask(fn); } });
       opts.onSave({ querySelectorAll: () => [knopf('skip'), knopf('book')], querySelector: () => knopf('cancel') });
@@ -1452,7 +1454,7 @@ test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; A
     try {
       await mitSeite(() => mit({ get: serverDanach(), put: merken, post: merken }, () => page.saveSubscription(panel, existing)));
     } finally {
-      delete globalThis.__openModal;
+      delete umgebung.__openModal;
     }
     assert.equal(panel.querySelector('[type="submit"]').disabled, false, 'der Knopf ist wieder frei');
     return { fragen, gesendet };

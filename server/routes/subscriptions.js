@@ -1172,7 +1172,7 @@ router.post('/', validateRequest(), async (req, res) => {
     const occurrenceCount = endType === 'after_count' ? Number(req.body.occurrence_count) : null;
     const nextPaymentDate = firstPayment(null, {
       enabled: req.body.enabled === false ? 0 : 1, autoRenew: req.body.auto_renew ? 1 : 0, date: req.body.next_payment_date,
-      cycle: req.body.billing_cycle, interval: validated.cycleInterval,
+      cycle: req.body.billing_cycle, interval: validated.cycleInterval ?? 1,
     }, req.body.missed);
     const endErrors = endConfigErrors({
       end_type: endType, end_date: endDate, occurrence_count: occurrenceCount,
