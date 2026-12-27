@@ -40,6 +40,11 @@
  * und bei 320px ein stiller 32px-Überlauf. Als Zeilenliste in der geteilten
  * 720er-Lesespalte teilt der Tab jetzt Fläche und Rhythmus mit Einkauf und
  * Vorrat, statt ein viertes Layout zu sein (Critique 2026-07-30). */
+.recipes-cookable-filters {
+  padding-inline: var(--page-inline-pad);
+  padding-block-start: var(--space-2);
+}
+
 .recipes-list {
   padding-inline: var(--page-inline-pad);
   padding-block-start: var(--space-4);
@@ -319,10 +324,32 @@
   white-space: nowrap;
 }
 
-.list-row__meta + .recipe-row__planned::before {
+.list-row__meta + .recipe-row__planned::before,
+.list-row__meta + .recipe-row__stock::before,
+.recipe-row__stock + .recipe-row__planned::before {
   content: '·';
   margin-inline: var(--space-1) var(--space-1);
   color: var(--color-text-tertiary);
+}
+
+.recipe-row__stock {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recipe-row__stock--in_stock,
+.recipe-detail__cookability-part--in_stock,
+.recipe-detail__ingredient-stock--in_stock {
+  color: var(--color-success);
+}
+
+.recipe-row__stock--out_of_stock,
+.recipe-detail__cookability-part--out_of_stock,
+.recipe-detail__ingredient-stock--out_of_stock {
+  color: var(--color-danger);
 }
 
 /* AUCH AM TELEFON (Sammel-Ticket R22-F, F4.7). Unter 26rem Zeilenbreite fiel
@@ -488,6 +515,26 @@ button.recipe-detail__ingredient-match:hover {
  * zugeordnet" an jeder offenen Zutat. Das Wort steht nicht mehr an der Zeile -
  * recipes.js `pantryMatchEl` -, der Weg zu den offenen Zuordnungen ist EIN
  * Knopf unter der Liste.) */
+.recipe-detail__cookability {
+  margin: 0;
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-detail__ingredient-pantry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.recipe-detail__ingredient-stock {
+  font-size: var(--type-caption);
+  white-space: nowrap;
+}
+
 .recipe-detail__match-open {
   justify-self: start;
 }

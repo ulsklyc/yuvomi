@@ -43,6 +43,12 @@ export function versionConflictData(err: unknown): { quantity?: number | string 
   return batch && typeof batch === 'object' ? batch : null;
 }
 
+/** Whether a 409 conflict payload matches `(quantity, version)`. */
+export function conflictMatches(data: { quantity?: number | string | null; version?: unknown }, quantity: number, version: number): boolean {
+  return versionOf(data) === version
+    && normalizePantryQuantity(data.quantity, { fallback: NaN }) === quantity;
+}
+
 /** Applies the server's quantity and version from a 409 conflict payload onto the local batch. */
 export function applyConflictBatch(item: PantryItem, data: { quantity?: number | string | null; version?: unknown }): void {
   if (data.quantity !== undefined) {
@@ -146,10 +152,43 @@ function foundBy(booking: PantryBooking, fresh: number, freshVersion: number | n
     && (freshVersion == null || version == null || version + 1 === freshVersion);
 }
 
-/** Decides the steps that fell on this batch by the stock in the state, which the server confirmed (decideFallen). */
-export function decideFallenOnStock(id: number): void {
+/**
+ * Decides the steps that fell on this batch by the stock in the state, which the server confirmed (decideFallen).
+ * @returns whether one is left that may still land (`mayLandLate`)
+ */
+export function decideFallenOnStock(id: number, mayLandLate = false): boolean {
   const known = stateItem(id);
-  if (known) decideFallen(id, (e) => sentLanded(e, known.quantity, versionOf(known)));
+  return known ? decideFallen(id, (e) => sentLanded(e, known.quantity, versionOf(known)), mayLandLate) : false;
+}
+
+/** How long after the first read a step given up without an answer is still looked for (#3812). */
+const LATE_LANDING_MS = 60_000;
+
+/** The batches with a second look ahead, and its timer. */
+const lateLooks = new Map<number, ReturnType<typeof setTimeout>>();
+
+/** For tests only: no look of one case reaches into the next. */
+export function dropLateLooks(): void {
+  for (const timer of lateLooks.values()) clearTimeout(timer);
+  lateLooks.clear();
+}
+
+/**
+ * A STEP GIVEN UP MAY LAND LATE (#3812): the read right after shows the old
+ * stock, and the server books the step after that. So it keeps what it sent
+ * for one more read, and that one decides for good, also when it fails: a
+ * later booking of the same amount must not pass for the step (#3729), and it
+ * is told rather once too often than never. A write of this page decides it
+ * before, by the stock it finds.
+ */
+function lookForLateLanding(id: number): void {
+  if (lateLooks.has(id)) return;
+  lateLooks.set(id, setTimeout(() => {
+    lateLooks.delete(id);
+    // Told or settled meanwhile: nothing to look for.
+    if (!parkedSteps(pantryMod._userId).some((e) => e.batch === id && e.page === PAGE_INSTANCE && hasFallen(e))) return;
+    reloadList().then(() => decideFallenOnStock(id));
+  }, pantryMod.LATE_LANDING_MS_OVERRIDE ?? LATE_LANDING_MS));
 }
 
 /**
@@ -233,7 +272,9 @@ export function settleUnknownStock(id: number, load?: number): void {
   if (load != null && load <= mark) return;
   unknownStock.delete(id);
   const current = stateItem(id);
-  if (!current || !intents.has(id)) return;
+  if (!current) return;
+  if (decideFallenOnStock(id, true)) lookForLateLanding(id);
+  if (!intents.has(id)) return;
   rebaseWaitingStep(id, Number(current.quantity), versionOf(current));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current));
@@ -274,17 +315,39 @@ export function markStockUnknown(id: number): boolean {
   return fell;
 }
 
+/** What a step sent; `late`: no answer came, it may still land. */
+interface PantrySent {
+  quantity: number;
+  version: number | null | undefined;
+  late?: boolean;
+}
+
+/**
+ * What a step that failed with `err` keeps of what it sent, for the stock to
+ * show whether it landed after all: nothing where the server clearly refused
+ * it (400, 403, 429), or a later booking of the same amount would pass for it
+ * (#3812). A conflict and an open outcome mark the batch unknown, and the next
+ * read decides them.
+ */
+export function sentOpen(err: unknown, quantity: number, version: number | null | undefined): PantrySent | null {
+  if (!isVersionConflict(err) && !stockOutcomeOpen(err)) return null;
+  const status = (err as { status?: number } | null)?.status;
+  return { quantity, version, late: writeTimedOut(err) || !status || status === 504 };
+}
+
 /**
  * A STEP FALLS (#3722): the one way for it. It is parked as fallen, whether
  * anything stood in storage for it or not, and leaves once the user has heard
  * it. `sent` is what its own write carried, if one went out: should that have
- * landed after all, nothing is told (sentLanded).
+ * landed after all, nothing is told (sentLanded). `null` where the server
+ * refused it for sure (sentOpen): nothing of it is kept to compare (#3812).
  */
-export function stepFalls(key: PantryStepKey, sent?: { quantity: number; version: number | null | undefined }): void {
+export function stepFalls(key: PantryStepKey, sent?: PantrySent | null): void {
   const before = parkedStep(key);
-  const carried = sent ? { sent: sent.quantity, ...(sent.version != null ? { sentVersion: sent.version } : {}) }
+  const carried = sent === null ? {}
+    : sent ? { sent: sent.quantity, ...(sent.version != null ? { sentVersion: sent.version } : {}), ...(sent.late ? { late: true as const } : {}) }
     : before && isNotice(before) && before.step === key.step && before.sent != null
-      ? { sent: before.sent, ...(before.sentVersion != null ? { sentVersion: before.sentVersion } : {}) } : {};
+      ? { sent: before.sent, ...(before.sentVersion != null ? { sentVersion: before.sentVersion } : {}), ...(before.late ? { late: true as const } : {}) } : {};
   parkStep(key, { batch: key.batch, notice: true, fell: true, ...carried, at: Date.now(), user: pantryMod._userId });
   bindUnheard();
 }
@@ -484,7 +547,20 @@ export function replayParkedSteps(now: number = Date.now(), own: boolean = false
       // now must not take the request with it. Send `expected_version` (#3388)
       // so a write landing between the load and this replay is refused.
       const body = expectedVersion != null ? { quantity, expected_version: expectedVersion } : { quantity };
-      const res = await api.patch(`/pantry/${entry.batch}`, body, { keepalive: true, signal });
+      let res;
+      try {
+        res = await api.patch(`/pantry/${entry.batch}`, body, { keepalive: true, signal });
+      } catch (err) {
+        if (signal.aborted) throw err;
+        const conflictData = versionConflictData(err);
+        // Another visible tab replayed the same parked step first, leaving the
+        // exact quantity and version this replay wanted: treat it as confirmed (#3729).
+        if (expectedVersion != null && conflictData && conflictMatches(conflictData, quantity, expectedVersion + 1)) {
+          res = { data: conflictData };
+        } else {
+          throw err;
+        }
+      }
       if (signal.aborted) return;
       if (!res?.data) throw Object.assign(new Error('The parked step answered without a readable receipt.'), { status: 0 });
       unparkStep(key);
@@ -509,7 +585,7 @@ export function replayParkedSteps(now: number = Date.now(), own: boolean = false
         unparkStep(key);
         return;
       }
-      stepFalls(key, { quantity, version: expectedVersion });
+      stepFalls(key, sentOpen(err, quantity, expectedVersion));
       // Refused by optimistic concurrency (#3388): apply the current batch
       // from the 409 and re-read as for an unknown stock.
       const conflictData = versionConflictData(err);

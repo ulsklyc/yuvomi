@@ -63,6 +63,15 @@ export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['reorder_not_allowed', 'tasks.errorReorderNotAllowed'],
   // Die eine Absage jedes Admin-Gates (Phase 2, C2): derselbe Satz wie ohne Grund.
   ['admin_required', 'common.errorNoPermission'],
+  // #1669: hinter diesen steht nur "das darfst du nicht" - die Oberflaeche bietet
+  // die Handlung nicht an, der Servertext waere der einzige englische Satz.
+  ['not_authorized', 'common.errorNoPermission'],
+  ['family_member_contact', 'common.errorNoPermission'],
+  ['rewards_reopen_not_allowed', 'common.errorNoPermission'],
+  ['FASTING_CAPABILITY_REQUIRED', 'common.errorNoPermission'],
+  ['FASTING_SUBJECT_FORBIDDEN', 'common.errorNoPermission'],
+  ['FASTING_ACK_FORBIDDEN', 'common.errorNoPermission'],
+  ['FASTING_SETTINGS_FORBIDDEN', 'common.errorNoPermission'],
 ]);
 
 /**
@@ -342,6 +351,14 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Vorrat (#1448): ein Produkt ohne Charge wird geloescht, und im
   // Rueckgaengig-Fenster hat jemand wieder eine Charge eingebucht.
   ['pantry_product_has_batches', 'pantry.errorProductHasStock'],
+  // Ein Produkt bearbeitet, zusammengefuehrt, mit Chargen geloescht (#1448,
+  // Schritt 5): Name und Einheit eines anderen Produkts (die Seite fragt dann
+  // nach dem Zusammenfuehren), verschiedene Einheiten, ein Produkt in sich
+  // selbst, und die Chargen haben sich im Rueckgaengig-Fenster geaendert.
+  ['pantry_product_exists', 'pantry.errorProductExists'],
+  ['pantry_product_unit_mismatch', 'pantry.errorProductUnitMismatch'],
+  ['pantry_product_merge_same', 'pantry.errorProductMergeSame'],
+  ['pantry_product_batches_changed', 'pantry.errorProductBatchesChanged'],
   // Aufgaben (#1909). Die 404 heisst "geloescht oder nicht mehr sichtbar"
   // (privat gestellt) - fuer diese Person ist die Aufgabe in beiden Faellen
   // weg, ein Loeschen mit diesem Grund ist deshalb ein Erfolg.
@@ -350,6 +367,11 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Kommentar, der geaendert oder geloescht werden sollte, ebenso (#1909).
   ['tasks_parent_not_found', 'tasks.errorParentGone'],
   ['tasks_comment_not_found', 'tasks.errorCommentGone'],
+  // Routinen (#1713): das Formular bietet den Schalter dort gar nicht an; eine
+  // zweite Ansicht, die hinterherhinkt, kann die Absage trotzdem bekommen.
+  ['tasks_routine_subtask', 'tasks.errorRoutine'],
+  ['tasks_routine_needs_interval', 'tasks.errorRoutine'],
+  ['tasks_routine_synced', 'tasks.errorRoutine'],
   // Eine Serie, deren Regel eine andere App fuehrt (#2506): abgehakt wird dort.
   // Alle Wege nach 'done' erreichen ihn (Liste, Wisch, Detail, Tablett, Kanban).
   ['task_foreign_series', 'tasks.errorForeignSeries'],

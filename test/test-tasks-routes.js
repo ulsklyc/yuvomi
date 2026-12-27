@@ -2246,3 +2246,16 @@ test('eine Teilaufgabe unter einer verborgenen Elternaufgabe ist fuer andere nic
     assert.equal((await call('PATCH', `/${sub}/status`, { as: bob, body: { status: 'done' } })).status, 200);
   }
 });
+
+// The list's ties must not depend on which index SQLite picks for the filters.
+test('GET /: tasks equal in every sort key stand in creation order, with and without a status filter', async () => {
+  const add = db.prepare(`
+    INSERT INTO tasks (title, status, priority, category, created_by, created_at)
+    VALUES (?, ?, 'low', 'misc', ?, '2020-01-01T00:00:00Z')
+  `);
+  const ids = ['open', 'in_progress', 'open', 'in_progress'].map((/** @type {string} */ status, /** @type {number} */ i) => Number(add.run(`Tie ${i}`, status, ALICE).lastInsertRowid));
+  for (const query of ['/', '/?status=open&status=in_progress', '/?include_future=1']) {
+    const res = await call('GET', query, { as: { id: ALICE, role: 'admin' } });
+    assert.deepEqual(res.body.data.map((/** @type {{id: number}} */ t) => t.id).filter((/** @type {number} */ id) => ids.includes(id)), ids, query);
+  }
+});

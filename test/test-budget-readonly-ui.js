@@ -223,6 +223,8 @@ test('Leere Buchungsliste mit `budget: read`: nur der Titel, kein CTA und keine 
   withAccess({ budget: 'write' }, () => {
     const html = budget.renderEntries();
     assert.match(html, /id="empty-cta-budget"/);
+    // Kein Waehrungszeichen: der Haushalt rechnet nicht immer in Dollar (#1689).
+    assert.match(html, /data-lucide="wallet"/);
     // Seit der Critique 2026-09-25 auch mit Schreibrecht EIN Satz und der
     // Knopf - die Anleitung „ueber den + Button" ist ganz entfallen.
     assert.doesNotMatch(html, /budget\.emptyDescription|emptyHint\.budget/);

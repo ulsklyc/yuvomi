@@ -48,6 +48,7 @@ export interface DetailTask {
   is_recurring?: number | boolean | null;
   recurrence_rule?: string | null;
   recurrence_from_completion?: number | boolean | null;
+  is_routine?: number | boolean | null;
   points?: number | null;
   visibility?: string | null;
   countdown?: number | boolean | null;

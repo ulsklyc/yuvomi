@@ -1296,7 +1296,7 @@ test('Serie loeschen im Konto-Drilldown rechnet aus der Bilanz DES KONTOS heraus
   const s = budgetUi.state;
   const zuvor = {
     month: s.month, entries: s.entries, summary: s.summary, prevSummary: s.prevSummary,
-    loans: s.loans, accountFilterId: s.accountFilterId, activeTab: s.activeTab, budgetMode: s.budgetMode,
+    loans: s.loans, accountFilterId: s.accountFilterId, activeTab: s.activeTab, budgetMode: s.budgetMode, accounts: s.accounts,
   };
   const hier = { id: 11, amount: -50, category: 'food', date: '2026-06-05', is_pending: 0, account_id: 3, recurrence_parent_id: 10 };
   const bilanz = () => ({
@@ -1350,7 +1350,7 @@ test('Serie loeschen im Konto-Drilldown rechnet aus der Bilanz DES KONTOS heraus
 
     // Ungefiltert zeigt die Liste alles, was die Bilanz zaehlt: sofort herausrechnen.
     const geschwister = { ...hier, id: 12, account_id: 4 };
-    Object.assign(s, { accountFilterId: null, entries: [hier, geschwister], summary: bilanz() });
+    Object.assign(s, { accountFilterId: null, accounts: [{ id: 3 }, { id: 4 }], entries: [hier, geschwister], summary: bilanz() });
     await budgetUi.deleteEntrySeries(11);
     assert.equal(s.summary.expenses, 0, 'ungefiltert rechnet das Loeschen beide Vorkommen sofort heraus');
     assert.equal(s.summary.balance, 2000);
