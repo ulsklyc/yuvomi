@@ -185,6 +185,7 @@
         "schedule": "Iskedyul ng shift"
     },
     "search": {
+        "scheduleTimetable": "Iskedyul ng klase",
         "emptyHint": "Mag-type para pumunta sa isang bahagi o gumawa ng bago. Mula 2 karakter, makikita mo rin ang iyong mga entry, pati sa bahagi ng salita.",
         "title": "Maghanap",
         "placeholder": "Maghanap",
@@ -2126,7 +2127,7 @@
         "countdownGraceDaysInvalid": "Maglagay ng buong numero sa pagitan ng 0 at {{max}}.",
         "countdownGraceDaysSaved": "Na-save ang palugit na panahon.",
         "scheduleTemplatesTitle": "Mga quick-start template",
-        "scheduleTemplatesHint": "Kung aling mga template ang inaalok ng quick-start para sa mga uri ng shift. Ang mga uri ng shift na nagawa na ay hindi maaapektuhan sa alinmang paraan, at palagi itong maaaring palitan ng pangalan o burahin.",
+        "scheduleTemplatesHint": "Kung aling mga template ang inaalok ng quick-start para sa mga uri ng shift. Ang mga uri ng shift na nagawa na ay hindi maaapektuhan sa alinmang paraan, at palagi itong maaaring palitan ng pangalan o burahin. May mga template ng klase para sa iskedyul ng klase.",
         "scheduleTemplatesSaved": "Na-save ang mga quick-start template.",
         "breadcrumbLabel": "Landas ng nabigasyon",
         "sectionPersonal": "Personal",
@@ -3545,7 +3546,7 @@
         "pageDisplaysDescription": "Gumawa ng wall tablet, ipares ang device at bawiin ang access nito.",
         "sheetDashboardDescription": "Itakda ang palugit para sa mga nag-expire na countdown sa overview.",
         "sheetCalendarDescription": "Sarili mong default ng event, mga subscription at export, pati mga holiday at simula ng linggo.",
-        "sheetScheduleDescription": "Piliin kung aling quick-start template ang iniaalok ng iskedyul ng shift.",
+        "sheetScheduleDescription": "Mga shift at iskedyul ng klase. Piliin kung aling quick-start template ang iniaalok ng iskedyul ng shift.",
         "sheetTasksDescription": "Ang listahan mo ng paalala para sa mga bagong gawain, mga subtask at sync ng paalala.",
         "sheetBudgetDescription": "I-on ang mga personal na budget na may pinagsasaluhang entry.",
         "sheetDocumentsDescription": "Itakda ang lokasyon ng imbakan para sa mga bagong dokumento at ikonekta ang panlabas na pamamahala ng dokumento.",

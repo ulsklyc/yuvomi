@@ -2612,7 +2612,7 @@
         "countdownGraceDaysInvalid": "请输入 0 到 {{max}} 之间的整数。",
         "countdownGraceDaysSaved": "宽限期已保存。",
         "scheduleTemplatesTitle": "快速开始模板",
-        "scheduleTemplatesHint": "班次类型的快速开始提供哪些模板。已创建的班次类型不受任何影响，随时可以重命名或删除。",
+        "scheduleTemplatesHint": "班次类型的快速开始提供哪些模板。已创建的班次类型不受任何影响，随时可以重命名或删除。课程表可使用课时模板。",
         "scheduleTemplatesSaved": "快速开始模板已保存。",
         "breadcrumbLabel": "导航路径",
         "caldavAccountAdded": "CalDAV 账户添加成功",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "创建壁挂平板、配对设备并撤销其访问权限。",
         "sheetDashboardDescription": "设置概览中已过期倒计时的宽限期。",
         "sheetCalendarDescription": "你的日程默认值、订阅和导出，以及节假日和每周起始日。",
-        "sheetScheduleDescription": "选择排班表提供哪些快速开始模板。",
+        "sheetScheduleDescription": "排班和课程表。选择排班表提供哪些快速开始模板。",
         "sheetTasksDescription": "新任务的提醒列表、子任务和提醒同步。",
         "sheetBudgetDescription": "开启带共享条目的个人预算。",
         "sheetDocumentsDescription": "设置新文档的存储位置并连接外部文档管理。",
@@ -3972,6 +3972,7 @@
         "stockBadgeOutOfStock": "已用完"
     },
     "search": {
+        "scheduleTimetable": "课程表",
         "emptyHint": "输入即可跳转到某个模块或新建内容。输入 2 个字符起还能搜索你的条目，词的一部分也能找到。",
         "title": "搜索",
         "open": "打开搜索",

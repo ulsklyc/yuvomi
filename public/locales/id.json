@@ -185,6 +185,7 @@
         "schedule": "Jadwal shift"
     },
     "search": {
+        "scheduleTimetable": "Jadwal pelajaran",
         "emptyHint": "Ketik untuk membuka bagian atau membuat sesuatu. Mulai 2 karakter, entri kamu juga ditemukan, bahkan dengan potongan kata.",
         "title": "Cari",
         "placeholder": "Cari",
@@ -2126,7 +2127,7 @@
         "countdownGraceDaysInvalid": "Masukkan bilangan bulat antara 0 dan {{max}}.",
         "countdownGraceDaysSaved": "Masa tenggang disimpan.",
         "scheduleTemplatesTitle": "Templat mulai cepat",
-        "scheduleTemplatesHint": "Templat mana yang ditawarkan mulai cepat untuk jenis shift. Jenis shift yang sudah dibuat tetap tidak terpengaruh, dan selalu bisa diganti nama atau dihapus.",
+        "scheduleTemplatesHint": "Templat mana yang ditawarkan mulai cepat untuk jenis shift. Jenis shift yang sudah dibuat tetap tidak terpengaruh, dan selalu bisa diganti nama atau dihapus. Untuk jadwal pelajaran tersedia templat jam pelajaran.",
         "scheduleTemplatesSaved": "Templat mulai cepat disimpan.",
         "breadcrumbLabel": "Jalur navigasi",
         "sectionPersonal": "Pribadi",
@@ -3545,7 +3546,7 @@
         "pageDisplaysDescription": "Buat tablet dinding, pasangkan perangkat, dan cabut aksesnya.",
         "sheetDashboardDescription": "Atur masa tenggang hitung mundur yang kedaluwarsa di ringkasan.",
         "sheetCalendarDescription": "Bawaan acara, langganan, dan ekspor milikmu, ditambah hari libur dan awal minggu.",
-        "sheetScheduleDescription": "Pilih templat mulai cepat yang ditawarkan jadwal sif.",
+        "sheetScheduleDescription": "Sif dan jadwal pelajaran. Pilih templat mulai cepat yang ditawarkan jadwal sif.",
         "sheetTasksDescription": "Daftar pengingatmu untuk tugas baru, subtugas, dan sinkronisasi pengingat.",
         "sheetBudgetDescription": "Aktifkan anggaran pribadi dengan entri bersama.",
         "sheetDocumentsDescription": "Atur lokasi penyimpanan dokumen baru dan hubungkan manajemen dokumen eksternal.",

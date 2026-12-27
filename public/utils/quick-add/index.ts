@@ -105,6 +105,19 @@ function hasWordBounds(text: string, start: number, end: number): boolean {
   return !isWordChar(text[start - 1]) && !isWordChar(text[end]);
 }
 
+/**
+ * matchAll with a left word boundary: a match that starts inside a word ("Te-am Montag",
+ * "Muse-um 16 Uhr") is tried again further right, so the optional preposition cannot
+ * swallow the day or the hour behind it. No lookbehind: old browsers cannot parse it.
+ */
+function* wordMatches(text: string, re: RegExp): Generator<RegExpExecArray> {
+  re.lastIndex = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (isWordChar(text[m.index - 1])) re.lastIndex = m.index + 1;
+    else yield m;
+  }
+}
+
 function hasRecurrenceBefore(text: string, start: number, vocab: QuickAddLocaleVocab): boolean {
   const before = text.slice(0, start).trimEnd().toLocaleLowerCase();
   if (!before) return false;
@@ -196,7 +209,7 @@ function weekdayHits(text: string, vocab: QuickAddLocaleVocab): WeekdayHit[] {
   const dayRe = new RegExp(`(${prepPart}${modPart})(${dayAlt})(\\.)?`, 'giu');
   const morningRe = vocab.weekdayMornings.length ? new RegExp(`^\\s+(?:${altRe(vocab.weekdayMornings)})(?![\\p{L}\\p{N}_])`, 'iu') : null;
   const hits: WeekdayHit[] = [];
-  for (const m of text.matchAll(dayRe)) {
+  for (const m of wordMatches(text, dayRe)) {
     const word = m[2].toLocaleLowerCase();
     const start = m.index!;
     const end = start + m[0].length;
@@ -360,7 +373,7 @@ function matchTime(
       `(?:(${prepAlt})\\s+)?${escapeRe(vocab.halfWord)}\\s+(\\d{1,2}|${numWordAlt})(?:\\s+(${markerAlt}))?`,
       'giu',
     );
-    for (const m of text.matchAll(halfRe)) {
+    for (const m of wordMatches(text, halfRe)) {
       const start = m.index!;
       const end = start + m[0].length;
       if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;
@@ -379,7 +392,7 @@ function matchTime(
     `(?:(${prepAlt})\\s+)?(\\d{1,2}):(\\d{2})(?:\\s*(?:(${suffixAlt})(?:\\s+(${markerAlt}))?|(${markerAlt})))?`,
     'giu',
   );
-  for (const m of text.matchAll(colonRe)) {
+  for (const m of wordMatches(text, colonRe)) {
     const start = m.index!;
     const end = start + m[0].length;
     if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;
@@ -397,7 +410,7 @@ function matchTime(
     `(?:(${prepAlt})\\s+)?(\\d{1,2}|${numWordAlt})\\s*(?:(${suffixAlt})(?:\\s+(${markerAlt}))?|(${markerAlt}))`,
     'giu',
   );
-  for (const m of text.matchAll(markedRe)) {
+  for (const m of wordMatches(text, markedRe)) {
     const start = m.index!;
     const end = start + m[0].length;
     if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;
@@ -429,7 +442,7 @@ function matchTime(
   // 5. Day-part keywords: "noon", "midnight", "mittag", "mitternacht"
   const partAlt = altRe(Object.keys(vocab.dayParts));
   const partRe = new RegExp(`(?:(${prepAlt})\\s+)?(${partAlt})`, 'giu');
-  for (const m of text.matchAll(partRe)) {
+  for (const m of wordMatches(text, partRe)) {
     const start = m.index!;
     const end = start + m[0].length;
     if (!hasWordBounds(text, start, end) || overlaps(used, start, end)) continue;

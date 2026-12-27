@@ -2204,7 +2204,7 @@
         "countdownGraceDaysInvalid": "Zadejte celé číslo mezi 0 a {{max}}.",
         "countdownGraceDaysSaved": "Ochranná lhůta uložena.",
         "scheduleTemplatesTitle": "Šablony rychlého startu",
-        "scheduleTemplatesHint": "Které šablony rychlý start u typů směn nabízí. Již vytvořené typy směn zůstávají nedotčené a lze je kdykoliv přejmenovat nebo smazat.",
+        "scheduleTemplatesHint": "Které šablony rychlý start u typů směn nabízí. Již vytvořené typy směn zůstávají nedotčené a lze je kdykoliv přejmenovat nebo smazat. Pro rozvrhy hodin jsou k dispozici šablony vyučovacích hodin.",
         "scheduleTemplatesSaved": "Šablony rychlého startu uloženy.",
         "breadcrumbLabel": "Navigační cesta",
         "sectionPersonal": "Osobní",
@@ -3640,7 +3640,7 @@
         "pageDisplaysDescription": "Vytvořit nástěnný tablet, spárovat zařízení a odvolat jeho přístup.",
         "sheetDashboardDescription": "Nastavte lhůtu pro prošlá odpočítávání v přehledu.",
         "sheetCalendarDescription": "Vaše výchozí hodnoty událostí, odběry a exporty, navíc svátky a začátek týdne.",
-        "sheetScheduleDescription": "Zvolte, jaké šablony rychlého startu nabízí plán směn.",
+        "sheetScheduleDescription": "Směny a rozvrhy hodin. Zvolte, jaké šablony rychlého startu nabízí plán směn.",
         "sheetTasksDescription": "Váš seznam připomínek pro nové úkoly, podúkoly a synchronizace připomínek.",
         "sheetBudgetDescription": "Zapněte osobní rozpočty se sdílenými položkami.",
         "sheetDocumentsDescription": "Nastavte úložiště nových dokumentů a připojte externí správu dokumentů.",
@@ -3960,6 +3960,7 @@
         "moreDetails": "Další údaje"
     },
     "search": {
+        "scheduleTimetable": "Rozvrh hodin",
         "emptyHint": "Piš a přejdi do oblasti nebo něco vytvoř. Od 2 znaků najdeš i své záznamy, dokonce podle části slova.",
         "title": "Hledat",
         "placeholder": "Hledat",

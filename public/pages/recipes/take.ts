@@ -118,7 +118,8 @@ export async function takeRecipeFromPantry(recipe: Recipe, btn: HTMLButtonElemen
           try {
             await api.post('/pantry/take/undo', { changes });
             refreshKitchenBadges();
-            void refreshPantryStock(owner);
+            // The message outlives a change of the kitchen tab: the page shown now, not the one of the take.
+            void refreshPantryStock(recipesMod._container);
             showToast(t('recipes.takeFromPantryUndone'), 'info');
           } catch (err) {
             showToast(errorSentence(err), 'danger');

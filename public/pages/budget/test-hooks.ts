@@ -11,7 +11,7 @@ import { transferSummary, summaryWith, currentMonth } from './format.ts';
 import { LOAN_REFUSALS, loanSaveError, BUDGET_REFUSALS, budgetError, showBudgetError } from './refusals.ts';
 import { responsiblePicker, responsibleFilterName, toggleResponsibleFilter, responsibleFilterLabel } from './responsible.ts';
 import { syncHeadFit } from './shell/fit.ts';
-import { loadMonth } from './data.ts';
+import { loadAccounts, loadMonth } from './data.ts';
 import { listToolsMenu } from './views/ledger-tools.ts';
 import { entryRows } from './views/entry-rows.ts';
 import { renderLoanCard, loanNextDueLabel, loanPaymentDate } from './views/loan-card.ts';
@@ -145,6 +145,7 @@ const testDoor = {
   // des Buchungs-Tabs laufen, statt seinen Quelltext zu lesen.
   // #1781: Laden und Blaettern als Programm, mit gesteuerten Antworten.
   loadMonth,
+  loadAccounts,
   stepPeriod,
   jumpToCurrentPeriod,
   changeTab,

@@ -2829,7 +2829,7 @@
         "countdownGraceDaysInvalid": "Vui lòng nhập số nguyên từ 0 đến {{max}}.",
         "countdownGraceDaysSaved": "Đã lưu thời gian gia hạn.",
         "scheduleTemplatesTitle": "Mẫu khởi động nhanh",
-        "scheduleTemplatesHint": "Những mẫu nào mà khởi động nhanh cung cấp cho các loại ca. Các loại ca đã tạo vẫn không bị ảnh hưởng trong mọi trường hợp, và luôn có thể đổi tên hoặc xóa.",
+        "scheduleTemplatesHint": "Những mẫu nào mà khởi động nhanh cung cấp cho các loại ca. Các loại ca đã tạo vẫn không bị ảnh hưởng trong mọi trường hợp, và luôn có thể đổi tên hoặc xóa. Với thời khóa biểu có các mẫu tiết học.",
         "scheduleTemplatesSaved": "Đã lưu các mẫu khởi động nhanh.",
         "breadcrumbLabel": "Đường dẫn điều hướng",
         "emptyStateAddFirst": "Thêm tài khoản đầu tiên của bạn",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Tạo máy tính bảng gắn tường, ghép nối thiết bị và thu hồi quyền truy cập của nó.",
         "sheetDashboardDescription": "Đặt thời gian gia hạn cho các bộ đếm ngược đã hết hạn trên tổng quan.",
         "sheetCalendarDescription": "Mặc định sự kiện, đăng ký và xuất của bạn, cùng ngày lễ và ngày bắt đầu tuần.",
-        "sheetScheduleDescription": "Chọn các mẫu khởi động nhanh mà lịch ca cung cấp.",
+        "sheetScheduleDescription": "Ca làm việc và thời khóa biểu. Chọn các mẫu khởi động nhanh mà lịch ca cung cấp.",
         "sheetTasksDescription": "Danh sách nhắc nhở của bạn cho việc mới, việc con và đồng bộ nhắc nhở.",
         "sheetBudgetDescription": "Bật ngân sách cá nhân với các mục dùng chung.",
         "sheetDocumentsDescription": "Đặt nơi lưu tài liệu mới và kết nối hệ thống quản lý tài liệu bên ngoài.",
@@ -4090,6 +4090,7 @@
         "stockBadgeOutOfStock": "Hết hàng"
     },
     "search": {
+        "scheduleTimetable": "Thời khóa biểu",
         "emptyHint": "Nhập để chuyển đến một mục hoặc tạo mới. Từ 2 ký tự, bạn cũng tìm được các mục của mình, kể cả bằng một phần của từ.",
         "title": "Tìm kiếm",
         "open": "Mở tìm kiếm",

@@ -2612,7 +2612,7 @@
         "countdownGraceDaysInvalid": "Inserisci un numero intero tra 0 e {{max}}.",
         "countdownGraceDaysSaved": "Periodo di tolleranza salvato.",
         "scheduleTemplatesTitle": "Modelli di avvio rapido",
-        "scheduleTemplatesHint": "Quali modelli offre l'avvio rapido per i tipi di turno. I tipi di turno già creati restano comunque invariati e possono sempre essere rinominati o eliminati.",
+        "scheduleTemplatesHint": "Quali modelli offre l'avvio rapido per i tipi di turno. I tipi di turno già creati restano comunque invariati e possono sempre essere rinominati o eliminati. Per gli orari scolastici ci sono modelli per le ore di lezione.",
         "scheduleTemplatesSaved": "Modelli di avvio rapido salvati.",
         "breadcrumbLabel": "Percorso di navigazione",
         "caldavAccountAdded": "Account CalDAV aggiunto",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Crea un tablet da parete, associa un dispositivo e revocane l'accesso.",
         "sheetDashboardDescription": "Imposta il periodo di tolleranza dei conti alla rovescia scaduti nella panoramica.",
         "sheetCalendarDescription": "Le tue impostazioni per eventi, iscrizioni ed esportazioni, più festività e inizio settimana.",
-        "sheetScheduleDescription": "Scegli quali modelli di avvio rapido offre il piano turni.",
+        "sheetScheduleDescription": "Turni e orari scolastici. Scegli quali modelli di avvio rapido offre il piano turni.",
         "sheetTasksDescription": "Il tuo elenco promemoria per nuove attività, sottoattività e la sincronizzazione dei promemoria.",
         "sheetBudgetDescription": "Attiva budget personali con voci condivise.",
         "sheetDocumentsDescription": "Imposta la posizione dei nuovi documenti e collega una gestione documentale esterna.",
@@ -3972,6 +3972,7 @@
         "stockBadgeOutOfStock": "Esaurito"
     },
     "search": {
+        "scheduleTimetable": "Orario scolastico",
         "emptyHint": "Digita per andare a una sezione o creare qualcosa. Da 2 caratteri trovi anche le tue voci, pure per parti di parola.",
         "title": "Ricerca",
         "open": "Apri ricerca",

@@ -2612,7 +2612,7 @@
         "countdownGraceDaysInvalid": "請輸入 0 到 {{max}} 之間的整數。",
         "countdownGraceDaysSaved": "寬限期已儲存。",
         "scheduleTemplatesTitle": "快速開始模板",
-        "scheduleTemplatesHint": "班次類型的快速開始提供哪些模板。已建立的班次類型不受任何影響，隨時可以重新命名或刪除。",
+        "scheduleTemplatesHint": "班次類型的快速開始提供哪些模板。已建立的班次類型不受任何影響，隨時可以重新命名或刪除。課表可使用課堂節次模板。",
         "scheduleTemplatesSaved": "快速開始模板已儲存。",
         "breadcrumbLabel": "導航路徑",
         "caldavAccountAdded": "CalDAV 帳戶新增成功",
@@ -3531,7 +3531,7 @@
         "pageDisplaysDescription": "建立壁掛平板、配對裝置並撤銷其存取權限。",
         "sheetDashboardDescription": "設定概覽中已過期倒數計時的寬限期。",
         "sheetCalendarDescription": "你的日程預設值、訂閱和匯出，以及節假日和每週起始日。",
-        "sheetScheduleDescription": "選擇排班表提供哪些快速開始模板。",
+        "sheetScheduleDescription": "排班和課表。選擇排班表提供哪些快速開始模板。",
         "sheetTasksDescription": "新任務的提醒列表、子任務和提醒同步。",
         "sheetBudgetDescription": "開啟帶共享條目的個人預算。",
         "sheetDocumentsDescription": "設定新文件的儲存位置，並連線外部文件管理系統。",
@@ -3972,6 +3972,7 @@
         "stockBadgeOutOfStock": "已用完"
     },
     "search": {
+        "scheduleTimetable": "課表",
         "emptyHint": "輸入文字即可前往某個模組或新建內容。輸入至少 2 個字元時也能搜尋你的條目，只輸入部分字詞也找得到。",
         "title": "搜尋",
         "open": "開啟搜尋",

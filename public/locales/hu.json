@@ -2858,7 +2858,7 @@
         "countdownGraceDaysInvalid": "Adjon meg egy egész számot 0 és {{max}} között.",
         "countdownGraceDaysSaved": "Türelmi idő mentve.",
         "scheduleTemplatesTitle": "Gyors indítási sablonok",
-        "scheduleTemplatesHint": "Mely sablonokat kínálja a gyors indítás a műszaktípusoknál. A már létrehozott műszaktípusok mindenképp érintetlenek maradnak, és mindig átnevezhetők vagy törölhetők.",
+        "scheduleTemplatesHint": "Mely sablonokat kínálja a gyors indítás a műszaktípusoknál. A már létrehozott műszaktípusok mindenképp érintetlenek maradnak, és mindig átnevezhetők vagy törölhetők. Órarendekhez tanórasablonok is vannak.",
         "scheduleTemplatesSaved": "Gyors indítási sablonok mentve.",
         "breadcrumbLabel": "Navigációs útvonal",
         "emptyStateAddFirst": "Adja hozzá az első fiókját",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Fali táblagép létrehozása, eszköz párosítása és hozzáférésének visszavonása.",
         "sheetDashboardDescription": "A lejárt visszaszámlálások türelmi idejének beállítása az áttekintésen.",
         "sheetCalendarDescription": "Saját eseménybeállítások, előfizetések és exportok, valamint ünnepnapok és hétkezdet.",
-        "sheetScheduleDescription": "Annak kiválasztása, milyen gyors indítási sablonokat kínál a beosztás.",
+        "sheetScheduleDescription": "Műszakok és órarendek. Annak kiválasztása, milyen gyors indítási sablonokat kínál a beosztás.",
         "sheetTasksDescription": "Saját emlékeztetőlista új feladatokhoz, részfeladatok és emlékeztető-szinkronizálás.",
         "sheetBudgetDescription": "Személyes költségvetések bekapcsolása megosztott tételekkel.",
         "sheetDocumentsDescription": "Az új dokumentumok tárolási helyének beállítása és külső dokumentumkezelés csatlakoztatása.",
@@ -4090,6 +4090,7 @@
         "stockBadgeOutOfStock": "Elfogyott"
     },
     "search": {
+        "scheduleTimetable": "Órarend",
         "emptyHint": "Gépelj, hogy egy területre ugorj vagy létrehozz valamit. 2 karaktertől a bejegyzéseidet is megtalálod, akár szórészlettel is.",
         "title": "Keresés",
         "open": "Keresés megnyitása",

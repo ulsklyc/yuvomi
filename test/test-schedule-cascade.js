@@ -60,7 +60,7 @@ test('R22 D6: Tageskopf, Stundenachse und Jetzt-Linie sehen aus wie in der Kalen
     ['.week-view__day-header', ['display', 'align-items', 'padding-block-start', 'text-align']],
     ['.week-view__day-num', ['font-size', 'font-weight']],
     ['.week-view__day-num--today', ['background-color', 'color', 'border-radius', 'display']],
-    ['.week-view__time-slot', ['height', 'padding-top']],
+    ['.week-view__time-slot', ['height', 'padding-top', 'padding-inline-end']],
     ['.week-view__time-label', ['font-size', 'color', 'font-variant-numeric']],
     ['.week-view__now-line', ['position', 'height', 'background-color', 'z-index']],
   ];
@@ -74,6 +74,13 @@ test('R22 D6: Tageskopf, Stundenachse und Jetzt-Linie sehen aus wie in der Kalen
       assert.deepEqual(props.map((prop) => read(ours, prop, env)), values, `${sel} bei ${env.viewport}px`);
     }
   }
+});
+
+test('the hour axis stands closer to the grid on phones (#3821)', () => {
+  const slot = WEEK.root.querySelector('.week-view__time-slot');
+  const end = (/** @type {Env} */ env) => read(slot, 'padding-inline-end', env);
+  assert.equal(end(PHONE), read(slot, '--space-1', PHONE) ?? '4px');
+  assert.notEqual(end(PHONE), end(DESKTOP));
 });
 
 // R22-F/R24 S7b: seit EIN Port beide Achsen rollt, klebt der Titel an seiner sichtbaren Oberkante.

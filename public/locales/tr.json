@@ -2612,7 +2612,7 @@
         "countdownGraceDaysInvalid": "Lütfen 0 ile {{max}} arasında bir tam sayı girin.",
         "countdownGraceDaysSaved": "Ek süre kaydedildi.",
         "scheduleTemplatesTitle": "Hızlı başlangıç şablonları",
-        "scheduleTemplatesHint": "Vardiya türleri için hızlı başlangıcın hangi şablonları sunduğu. Zaten oluşturulmuş vardiya türleri her durumda etkilenmez ve her zaman yeniden adlandırılabilir veya silinebilir.",
+        "scheduleTemplatesHint": "Vardiya türleri için hızlı başlangıcın hangi şablonları sunduğu. Zaten oluşturulmuş vardiya türleri her durumda etkilenmez ve her zaman yeniden adlandırılabilir veya silinebilir. Ders programları için ders saati şablonları vardır.",
         "scheduleTemplatesSaved": "Hızlı başlangıç şablonları kaydedildi.",
         "breadcrumbLabel": "Gezinme yolu",
         "caldavAccountAdded": "CalDAV hesabı eklendi",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Duvar tableti oluştur, cihaz eşleştir ve erişimini iptal et.",
         "sheetDashboardDescription": "Genel bakıştaki süresi dolmuş geri sayımlar için ek süreyi ayarla.",
         "sheetCalendarDescription": "Kendi etkinlik varsayılanların, abonelikler ve dışa aktarmalar; ayrıca tatiller ve hafta başlangıcı.",
-        "sheetScheduleDescription": "Vardiya planının hangi hızlı başlangıç şablonlarını sunacağını seç.",
+        "sheetScheduleDescription": "Vardiyalar ve ders programları. Vardiya planının hangi hızlı başlangıç şablonlarını sunacağını seç.",
         "sheetTasksDescription": "Yeni görevler için hatırlatıcı listen, alt görevler ve hatırlatıcı senkronizasyonu.",
         "sheetBudgetDescription": "Paylaşılan kayıtlarla kişisel bütçeleri aç.",
         "sheetDocumentsDescription": "Yeni belgelerin depolama yerini ayarla ve harici bir belge yönetimi bağla.",
@@ -3972,6 +3972,7 @@
         "stockBadgeOutOfStock": "Tükendi"
     },
     "search": {
+        "scheduleTimetable": "Ders programı",
         "emptyHint": "Bir bölüme gitmek ya da yeni bir şey oluşturmak için yaz. 2 karakterden itibaren kayıtlarını da bulursun, kelimenin bir kısmıyla bile.",
         "title": "Arama",
         "open": "Aramayı aç",

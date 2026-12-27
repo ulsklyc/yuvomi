@@ -91,7 +91,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   // Kein --narrow (Re-Critique 2026-09-27, D3): der Kuechenkopf gehoert der
   // Kuechen-Leiste und endet an ihrer Kante wie in den drei Geschwister-Tabs -
   // sonst sprang die angedockte Primaeraktion beim Tabwechsel zwischen
-  // Lesemass (x 865) und Leistenkante (x 1288). Test: test-meals.js (D3).
+  // Lesemass (x 865) und Leistenkante (x 1288). Test: test-kitchen-cascade.js (D3).
   //
   // Geteilter Baustein (utils/page-search.ts) statt eines eigenen Inputs. Er
   // bringt Lupe, Leeren-Knopf, `<label for>` und die mobilen Eingabe-Attribute

@@ -30,9 +30,9 @@
 // gerade kommt - dass das gelegentlich gleich aussieht, ist Zufall.
 //
 // REICHWEITE (seit R22, D2): `#main-content` UND die inneren Scrollports.
-// Neun Modul-Roots (.budget-page, .calendar-page, .contacts-page, .health-page,
-// .meals-page, .notes-page, .pantry-page, .recipes-page, .shopping-page) sind
-// `overflow: hidden` auf voller Höhe und scrollen einen inneren Container; dort
+// Zehn Modul-Roots (.budget-page, .calendar-page, .contacts-page, .health-page,
+// .meals-page, .notes-page, .pantry-page, .recipes-page, .schedule-page,
+// .shopping-page) sind `overflow: hidden` auf voller Höhe und scrollen einen inneren Container; dort
 // steht `#main-content` immer auf 0. Bis R22 landete ein Zurück dort oben
 // (gemessen in sieben Modulen: 200-300 px -> 0). Jetzt BENENNT jedes Modul
 // seinen Port - `data-scroll-port="<name>"` neben der Rolle `.page-scrollport`

@@ -189,10 +189,10 @@ function rescaleIngredientSections(recipe: Recipe, value: number, factor: number
   }
 }
 
-/** Baut jeden Zutaten-Abschnitt dieses Rezepts neu (Aufklapper + Spalte). */
+/** Baut jeden Zutaten-Abschnitt dieses Rezepts neu: in der Spalte und im offenen Blatt, das ausserhalb der Seite liegt. */
 export function renderIngredientSections(recipe: Recipe) {
-  const sections = recipesMod._container?.querySelectorAll(
-    `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
+  const sections = document.querySelectorAll(
+    `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`);
   // Die Icons des neuen Abschnitts bringt elementsOf() mit (ingredientsSectionEl).
   for (const el of sections) el.replaceWith(...elementsOf(ingredientsSectionEl(recipe), el.ownerDocument));
   syncPantryTakeButton(recipe);
@@ -207,8 +207,8 @@ export function renderIngredientSections(recipe: Recipe) {
  * @param {any} recipe
  */
 function syncPantryTakeButton(recipe: Recipe) {
-  const bars = recipesMod._container?.querySelectorAll(
-    `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
+  const bars = document.querySelectorAll(
+    `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`);
   for (const bar of bars) {
     const current = bar.querySelector('[data-action="take-from-pantry"]');
     const markup = pantryTakeButton(recipe, recipe.ingredients ?? []);

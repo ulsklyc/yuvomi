@@ -2895,7 +2895,7 @@
         "countdownGraceDaysInvalid": "Vennligst skriv inn et helt tall mellom 0 og {{max}}.",
         "countdownGraceDaysSaved": "Tidsfrist lagret.",
         "scheduleTemplatesTitle": "Oppstartstemplater",
-        "scheduleTemplatesHint": "Hvilke maler hurtigstarten for vakttype tilbyr. Vakttyper som allerede er opprettet forblir uberørte uansett, og kan alltid endres eller slettes.",
+        "scheduleTemplatesHint": "Hvilke maler hurtigstarten for vakttype tilbyr. Vakttyper som allerede er opprettet forblir uberørte uansett, og kan alltid endres eller slettes. For timeplaner finnes det maler for skoletimer.",
         "scheduleTemplatesSaved": "Oppstartstemplater lagret.",
         "breadcrumbLabel": "Navigasjonssti",
         "emptyStateAddFirst": "Legg til din første konto",
@@ -3527,7 +3527,7 @@
         "pageDisplaysDescription": "Opprett et nettbrett, par en enhet og trekk tilbake tilgangen dens.",
         "sheetDashboardDescription": "Angi utløpsfristen for utløpte nedtellinger i oversikten.",
         "sheetCalendarDescription": "Dine egne standardinnstillinger for hendelser, abonnementer og eksporter, samt helligdager og ukesstart.",
-        "sheetScheduleDescription": "Velg hvilke hurtigstartmaler vaktplanleggeren tilbyr.",
+        "sheetScheduleDescription": "Vakter og timeplaner. Velg hvilke hurtigstartmaler vaktplanleggeren tilbyr.",
         "sheetTasksDescription": "Din påminnelsesliste for nye oppgaver, underoppgaver og synkronisering av påminnelser.",
         "sheetBudgetDescription": "Slå på personlige budsjetter med delte oppføringer.",
         "sheetDocumentsDescription": "Angi lagringssted for nye dokumenter og koble til et eksternt dokumenthåndteringssystem.",
@@ -4090,6 +4090,7 @@
         "stockBadgeOutOfStock": "Tomt"
     },
     "search": {
+        "scheduleTimetable": "Timeplan",
         "emptyHint": "Skriv minst 2 tegn for å søke i alle områder, inkludert deler av ord.",
         "title": "Søk",
         "open": "Åpne søk",

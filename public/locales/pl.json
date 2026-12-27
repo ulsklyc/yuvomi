@@ -203,6 +203,7 @@
         "schedule": "Grafik"
     },
     "search": {
+        "scheduleTimetable": "Plan lekcji",
         "emptyHint": "Pisz, aby przejść do obszaru lub coś utworzyć. Od 2 znaków znajdziesz też swoje wpisy, nawet po fragmentach słów.",
         "title": "Szukaj",
         "placeholder": "Szukaj",
@@ -2312,7 +2313,7 @@
         "countdownGraceDaysInvalid": "Podaj liczbę całkowitą od 0 do {{max}}.",
         "countdownGraceDaysSaved": "Okres karencji zapisany.",
         "scheduleTemplatesTitle": "Szablony szybkiego startu",
-        "scheduleTemplatesHint": "Jakie szablony oferuje szybki start dla rodzajów zmian. Już utworzone rodzaje zmian pozostają nietknięte w każdym przypadku i zawsze można je zmienić nazwę lub usunąć.",
+        "scheduleTemplatesHint": "Jakie szablony oferuje szybki start dla rodzajów zmian. Już utworzone rodzaje zmian pozostają nietknięte w każdym przypadku i zawsze można je zmienić nazwę lub usunąć. Do planów lekcji są szablony godzin lekcyjnych.",
         "scheduleTemplatesSaved": "Zapisano szablony szybkiego startu.",
         "breadcrumbLabel": "Ścieżka nawigacji",
         "sectionPersonal": "Osobiste",
@@ -3765,7 +3766,7 @@
         "pageDisplaysDescription": "Dodać tablet ścienny, sparować urządzenie i unieważnić jego dostęp.",
         "sheetDashboardDescription": "Ustaw okres karencji dla wygasłych odliczań w przeglądzie.",
         "sheetCalendarDescription": "Twoje ustawienia wydarzeń, subskrypcje i eksporty, a także święta i początek tygodnia.",
-        "sheetScheduleDescription": "Wybierz, jakie szablony szybkiego startu oferuje grafik zmian.",
+        "sheetScheduleDescription": "Zmiany i plany lekcji. Wybierz, jakie szablony szybkiego startu oferuje grafik zmian.",
         "sheetTasksDescription": "Twoja lista przypomnień dla nowych zadań, podzadania i synchronizacja przypomnień.",
         "sheetBudgetDescription": "Włącz budżety osobiste ze wspólnymi wpisami.",
         "sheetDocumentsDescription": "Ustaw miejsce zapisu nowych dokumentów i połącz zewnętrzne zarządzanie dokumentami.",

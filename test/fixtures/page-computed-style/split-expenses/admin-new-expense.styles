@@ -1207,6 +1207,7 @@ main#component-root
                   display: contents
                   box-sizing: border-box
                   overflow-wrap: anywhere
+                  hyphens: auto
                   h3.split-section-title.u-section-title
                     box-sizing: border-box
                     min-height: auto
@@ -1236,6 +1237,7 @@ main#component-root
                   row-gap: 8px
                   column-gap: 8px
                   overflow-wrap: anywhere
+                  hyphens: auto
                   button#split-settle.btn.btn--secondary.btn--sm
                     display: flex
                     min-width: auto
@@ -1438,6 +1440,7 @@ main#component-root
                   font-weight: 600
                   line-height: 26px
                   overflow-wrap: anywhere
+                  hyphens: auto
               div#split-expense-list
                 box-sizing: border-box
                 div.row-carrier.split-expense-rows
@@ -1601,6 +1604,7 @@ main#component-root
                   display: contents
                   box-sizing: border-box
                   overflow-wrap: anywhere
+                  hyphens: auto
                   h3.split-section-title.u-section-title
                     box-sizing: border-box
                     min-height: auto
@@ -1938,6 +1942,7 @@ main#component-root
                   font-weight: 600
                   line-height: 26px
                   overflow-wrap: anywhere
+                  hyphens: auto
               div.row-carrier
                 box-sizing: border-box
                 max-width: 100%
@@ -2070,6 +2075,7 @@ main#component-root
                   font-weight: 600
                   line-height: 26px
                   overflow-wrap: anywhere
+                  hyphens: auto
                 button.btn.btn--secondary.btn--sm.split-recurring-add
                   display: flex
                   max-width: 100%
@@ -2108,6 +2114,7 @@ main#component-root
                   line-height: 20.58px
                   text-align: center
                   overflow-wrap: anywhere
+                  hyphens: auto
                   cursor: pointer
                   i.icon-md
                     display: block
@@ -2146,6 +2153,7 @@ main#component-root
                   font-weight: 600
                   line-height: 26px
                   overflow-wrap: anywhere
+                  hyphens: auto
               div.split-activity
                 box-sizing: border-box
                 div.split-muted

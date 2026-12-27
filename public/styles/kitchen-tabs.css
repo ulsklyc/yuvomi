@@ -51,7 +51,7 @@
   /* Der Zaehler ist eine eigene Marke neben dem Wort: 4px Abstand (gap unten)
    * und 4px Innenpolster, kein eigener Aussenrand. Er bleibt eine Pille
    * (min-width aus sub-tabs.css). Zusammen mit dem Abstand oben passt die
-   * Leiste bei 375px in allen vier Tabs; gerechnet in test-kitchen-tabs.js. */
+   * Leiste bei 375px in allen vier Tabs; gerechnet in test-kitchen-cascade.js. */
   .kitchen-tabs-bar .sub-tab__badge {
     margin-inline-start: 0;
     padding-inline: var(--space-1);

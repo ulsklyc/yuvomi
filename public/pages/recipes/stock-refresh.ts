@@ -17,19 +17,24 @@ export function redrawStock(recipes: Iterable<Recipe>) {
   renderRecipeList();
 }
 
+let latestRead = 0;
+
 /**
  * Stock moved (take from pantry, or its undo): copy the server's new readings
  * onto the loaded recipes. A failed read keeps the page as it is - the booking
- * stands, and the next visit shows it.
+ * stands, and the next visit shows it. Only the answer to the latest read counts:
+ * a take and its undo each read, and the first answer may arrive last (#3816).
  */
 export async function refreshPantryStock(owner: HTMLElement | null) {
+  latestRead += 1;
+  const read = latestRead;
   let fresh: Recipe[];
   try {
     fresh = (await api.get('/recipes')).data ?? [];
   } catch {
     return;
   }
-  if (!stillShown(owner)) return;
+  if (read !== latestRead || !stillShown(owner)) return;
   const byId = new Map(fresh.map((recipe) => [recipe.id, recipe]));
   const changed: Recipe[] = [];
   for (const recipe of state.recipes) {

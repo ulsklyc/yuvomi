@@ -359,7 +359,11 @@ function renderSideTab(body: Element): boolean {
     };
     paint(); // sofort aus dem State (beim Mount geladen)
     // Salden nach zwischenzeitlichen Einträgen frisch ziehen, ohne den Wechsel zu blockieren.
-    loadAccounts().then(() => { if (state.activeTab === 'accounts') paint(); });
+    // Haben sich dabei die Kurse bewegt, kam der Monat mit: wer inzwischen auf einem seiner Reiter ist, sieht ihn neu.
+    void loadAccounts().then((monthCame) => {
+      if (state.activeTab === 'accounts') paint();
+      else if (monthCame && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody();
+    });
     return true;
   }
   if (state.activeTab === 'subscriptions') {

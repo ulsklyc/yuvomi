@@ -2557,7 +2557,7 @@
         "countdownGraceDaysInvalid": "Insira um número inteiro entre 0 e {{max}}.",
         "countdownGraceDaysSaved": "Prazo de carência salvo.",
         "scheduleTemplatesTitle": "Modelos de início rápido",
-        "scheduleTemplatesHint": "Que modelos o início rápido oferece para os tipos de turno. Os tipos de turno já criados permanecem inalterados de qualquer forma, e podem sempre ser renomeados ou eliminados.",
+        "scheduleTemplatesHint": "Que modelos o início rápido oferece para os tipos de turno. Os tipos de turno já criados permanecem inalterados de qualquer forma, e podem sempre ser renomeados ou eliminados. Para grades horárias há modelos de aulas.",
         "scheduleTemplatesSaved": "Modelos de início rápido salvos.",
         "backupSchedulerDisabled": "Desativado",
         "backupSchedulerEnabled": "Ativado",
@@ -3526,7 +3526,7 @@
         "pageDisplaysDescription": "Criar um tablet de parede, conectar um dispositivo e revogar o seu acesso.",
         "sheetDashboardDescription": "Defina o prazo de carência para contagens regressivas expiradas na visão geral.",
         "sheetCalendarDescription": "Seus padrões de eventos, assinaturas e exportações, além de feriados e início da semana.",
-        "sheetScheduleDescription": "Escolha quais modelos de início rápido o plano de turnos oferece.",
+        "sheetScheduleDescription": "Turnos e grades horárias. Escolha quais modelos de início rápido o plano de turnos oferece.",
         "sheetTasksDescription": "Sua lista de lembretes para novas tarefas, subtarefas e a sincronização de lembretes.",
         "sheetBudgetDescription": "Ative orçamentos pessoais com lançamentos compartilhados.",
         "sheetDocumentsDescription": "Defina o local de armazenamento de novos documentos e conecte um sistema externo de gestão de documentos.",
@@ -3972,6 +3972,7 @@
         "stockBadgeOutOfStock": "Sem estoque"
     },
     "search": {
+        "scheduleTimetable": "Grade horária",
         "emptyHint": "Digite para ir a uma área ou criar algo. A partir de 2 caracteres, você também encontra seus registros, até por partes de palavras.",
         "title": "Pesquisa",
         "open": "Abrir pesquisa",

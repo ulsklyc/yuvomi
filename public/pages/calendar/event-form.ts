@@ -262,7 +262,23 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   const alldayCheck = panel.querySelector<HTMLInputElement>('#modal-allday')!;
   const timeFields  = panel.querySelector<HTMLElement>('#time-fields')!;
   const alldayFields = panel.querySelector<HTMLElement>('#allday-fields')!;
+  // The visible dates move along (#3829): each form has its own pair of fields, and the
+  // hidden one still holds the dates from before.
+  const dateField = (sel: string) => panel.querySelector<HTMLElement & { value: string }>(sel);
+  const carryDates = (from: 'allday' | 'timed', to: 'allday' | 'timed') => {
+    const pair = { allday: ['#modal-allday-start', '#modal-allday-end'], timed: ['#modal-start-date', '#modal-end-date'] };
+    const [start, end] = pair[from].map(dateField);
+    const [toStart, toEnd] = pair[to].map(dateField);
+    if (!start || !end || !toStart || !toEnd) return;
+    if (start.value === toStart.value && end.value === toEnd.value) return;
+    if (!start.value || !end.value || !isDateInputValid(start.value) || !isDateInputValid(end.value)) return;
+    toStart.value = start.value;
+    toStart.dispatchEvent(new Event('change', { bubbles: true }));
+    toEnd.value = end.value;
+    if (to === 'timed') durationMemory?.datesChanged();
+  };
   alldayCheck.addEventListener('change', () => {
+    carryDates(alldayCheck.checked ? 'timed' : 'allday', alldayCheck.checked ? 'allday' : 'timed');
     if (alldayCheck.checked) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
     else                      { timeFields.style.display = '';     alldayFields.style.display = 'none'; }
     recurrenceBinding.refreshStartDate();
@@ -420,7 +436,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   // Dynamische Termindauer (#441): das Ende folgt dem Start um die gemerkte
   // Dauer. Ändert der Nutzer das Ende, wird die neue Dauer übernommen und bei
   // der nächsten Start-Änderung angewendet. Nur für Zeit-Termine.
-  wireDurationMemory(panel);
+  const durationMemory = wireDurationMemory(panel);
 
   panel.querySelector('#modal-cancel')!.addEventListener('click', closeModal as EventListener);
 
@@ -491,7 +507,7 @@ function wireDurationMemory(panel: HTMLElement) {
   const startTimeEl = panel.querySelector<HTMLElement & { value: string }>('#modal-start-time');
   const endDateEl   = panel.querySelector<HTMLElement & { value: string }>('#modal-end-date');
   const endTimeEl   = panel.querySelector<HTMLElement & { value: string }>('#modal-end-time');
-  if (!startDateEl || !startTimeEl || !endDateEl || !endTimeEl) return;
+  if (!startDateEl || !startTimeEl || !endDateEl || !endTimeEl) return null;
 
   const daysBetween = (fromKey: string, toKey: string) =>
     Math.round((new Date(toKey + 'T00:00:00').getTime() - new Date(fromKey + 'T00:00:00').getTime()) / 86400000);
@@ -509,19 +525,29 @@ function wireDurationMemory(panel: HTMLElement) {
   // Init: bereits gesetzte Dauer übernehmen, sonst Präferenz-Default.
   let durationMin = readDuration() ?? (state.defaultDuration || 60);
 
-  startTimeEl.addEventListener('change', () => {
+  const followStart = () => {
     const sd = parseDateInput(startDateEl.value);
     const st = parseTimeInput(startTimeEl.value);
     if (!sd || !st) return;
     const next = addDurationToDateTime(sd, st, durationMin);
     endTimeEl.value = formatTimeInput(next.time);
     if (isDateInputValid(endDateEl.value)) endDateEl.value = formatDateInput(next.date);
-  });
+  };
+  startTimeEl.addEventListener('change', followStart);
 
   endTimeEl.addEventListener('change', () => {
     const dur = readDuration();
     if (dur) durationMin = dur;
   });
+
+  return {
+    /** New dates from the all-day form: their span counts, unless the end would lie before the start. */
+    datesChanged() {
+      const dur = readDuration();
+      if (dur) durationMin = dur;
+      else followStart();
+    },
+  };
 }
 
 // Neue Termine ohne explizite Uhrzeit starten heute zur nächsten halben

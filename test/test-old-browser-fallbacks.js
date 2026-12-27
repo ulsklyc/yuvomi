@@ -1087,13 +1087,6 @@ test('ohne Popover-API bleibt jedes Popover zu (#2107)', async () => {
 const openProps = (own) => [...new Set(cssOf(EVERYTHING, own).rules.filter((r) => r.selectors.some((s) => OPEN_PSEUDO.test(s)))
   .flatMap((r) => r.decls.map((d) => d.prop)))].filter((prop) => !/^transition|^--/.test(prop));
 
-/**
- * OFFENER FUND: das Kontextmenue der Dokumente behaelt mit dem Polyfill `z-index: var(--z-dropdown)`.
- * Seine Grundregel steht in `@layer pages` und schlaegt `--z-top-layer` aus `components`; der Zwilling
- * in `pages` setzt keinen z-index. Der Fall unten verlangt, dass der Fund noch besteht.
- */
-const LOW_MENU = 'documents-context-menu';
-
 /** @type {Record<string, string>} */
 const INITIAL = { opacity: '1', 'pointer-events': 'auto', transform: 'none', translate: 'none', visibility: 'visible' };
 /**
@@ -1118,7 +1111,7 @@ function polyfillGaps({ own, env, el }, more = []) {
     const polyfilled = read(NO_POPOVER, state);
     const z = shown(NO_POPOVER, own, el, 'z-index', { base: env, state });
     // Ohne Top-Layer hebt nur der z-index das offene Popover ueber Dialoge und Meldungen: der groesste, den es gibt.
-    return [...(z === '2147483647' || el.classList.contains(LOW_MENU) ? [] : [`z-index ${z}`]), ...native.flatMap((line, i) => (line.replace(` ${OPEN_CLASS}`, '') === polyfilled[i].replace(` ${OPEN_CLASS}`, '') ? [] : [`mit API ${line}, mit Polyfill ${polyfilled[i]}`]))];
+    return [...(z === '2147483647' ? [] : [`z-index ${z}`]), ...native.flatMap((line, i) => (line.replace(` ${OPEN_CLASS}`, '') === polyfilled[i].replace(` ${OPEN_CLASS}`, '') ? [] : [`mit API ${line}, mit Polyfill ${polyfilled[i]}`]))];
   } finally {
     el.classList.remove(OPEN_CLASS);
   }
@@ -1133,13 +1126,6 @@ test('offen zeigt sich jedes Popover mit dem Polyfill wie mit der API, und ueber
     gaps.push(...polyfillGaps(popover).map((gap) => `${popover.where}: ${gap}`));
   }
   assert.deepEqual(gaps, [], 'dem Zwilling an `.\\:popover-open` in reset.css fehlt etwas, oder er steht in einer tieferen Schicht');
-});
-
-test('die Ausnahme fuer das Kontextmenue der Dokumente hat ihren Anlass noch', async () => {
-  const popover = (await popovers()).find(({ el }) => el.classList.contains(LOW_MENU));
-  assert.ok(popover, 'Reichweite');
-  popover.el.classList.add(OPEN_CLASS);
-  assert.notEqual(shown(NO_POPOVER, popover.own, popover.el, 'z-index'), '2147483647', 'behoben: LOW_MENU streichen');
 });
 
 test('die Faltzeile haelt mit offenem Menue still und faltet mit geschlossenem - mit dem Polyfill wie mit der API (#2650)', async () => {

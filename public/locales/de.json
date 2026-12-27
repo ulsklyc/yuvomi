@@ -185,6 +185,7 @@
         "schedule": "Schichtplan"
     },
     "search": {
+        "scheduleTimetable": "Stundenplan",
         "emptyHint": "Tippe, um zu einem Bereich zu springen oder etwas anzulegen. Ab 2 Zeichen findest du auch deine Einträge, sogar über Wortteile.",
         "title": "Suche",
         "placeholder": "Suchen",
@@ -2126,7 +2127,7 @@
         "countdownGraceDaysInvalid": "Bitte eine ganze Zahl zwischen 0 und {{max}} eingeben.",
         "countdownGraceDaysSaved": "Nachfrist gespeichert.",
         "scheduleTemplatesTitle": "Schnellstart-Vorlagen",
-        "scheduleTemplatesHint": "Welche Vorlagen der Schnellstart bei den Schichtarten anbietet. Angelegte Schichtarten bleiben unabhängig davon bestehen und lassen sich jederzeit umbenennen oder löschen.",
+        "scheduleTemplatesHint": "Welche Vorlagen der Schnellstart bei den Schichtarten anbietet. Angelegte Schichtarten bleiben unabhängig davon bestehen und lassen sich jederzeit umbenennen oder löschen. Für Stundenpläne gibt es Schulstunden als Vorlagen.",
         "scheduleTemplatesSaved": "Schnellstart-Vorlagen gespeichert.",
         "breadcrumbLabel": "Navigationspfad",
         "sectionPersonal": "Persönlich",
@@ -3545,7 +3546,7 @@
         "pageDisplaysDescription": "Ein Wandtablett anlegen, ein Gerät koppeln und seinen Zugang widerrufen.",
         "sheetDashboardDescription": "Nachfrist für abgelaufene Countdowns auf der Übersicht festlegen.",
         "sheetCalendarDescription": "Eigene Termin-Vorgaben, Abos und Exporte, dazu Feiertage und Wochenstart.",
-        "sheetScheduleDescription": "Festlegen, welche Schnellstart-Vorlagen der Schichtplan anbietet.",
+        "sheetScheduleDescription": "Schichten und Stundenpläne. Festlegen, welche Schnellstart-Vorlagen der Schichtplan anbietet.",
         "sheetTasksDescription": "Eigene Erinnerungsliste für neue Aufgaben, Unteraufgaben und die Erinnerungs-Synchronisation.",
         "sheetBudgetDescription": "Persönliche Budgets mit geteilten Einträgen einschalten.",
         "sheetDocumentsDescription": "Speicherort für neue Dokumente und ein externes Dokumentenmanagement festlegen.",

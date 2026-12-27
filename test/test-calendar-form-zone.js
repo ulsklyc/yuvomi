@@ -133,6 +133,7 @@ class FakeEl {
       for (const fn of [...(node.listeners[type] ?? [])]) fn(event);
     }
   }
+  dispatchEvent(/** @type {any} */ event) { this.dispatch(event.type); return true; }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return this.attrs[name] ?? null; }
   insertAdjacentHTML() {}
@@ -620,3 +621,79 @@ for (const mode of /** @type {const} */ (['create', 'edit'])) {
     });
   }
 }
+
+/** The dates and times of the form, as the person reads them. */
+const shownDates = (/** @type {FakeEl} */ panel) => {
+  const ids = panel.querySelector('#modal-allday').checked
+    ? ['modal-allday-start', 'modal-allday-end']
+    : ['modal-start-date', 'modal-start-time', 'modal-end-date', 'modal-end-time'];
+  return ids.map((id) => panel.querySelector(`#${id}`).value);
+};
+const flipAllDay = (/** @type {FakeEl} */ panel, /** @type {boolean} */ on) => {
+  panel.querySelector('#modal-allday').checked = on;
+  panel.querySelector('#modal-allday').dispatch('change');
+};
+const CREATE = /** @type {any} */ ({ date: '2026-10-14', time: '09:00' });
+const shownDay = (/** @type {string} */ key) => {
+  const panel = openDialog(null, /** @type {any} */ ({ date: key, time: '09:00' }));
+  return panel.querySelector('#modal-start-date').value;
+};
+
+test('switching all-day keeps the date that was visible, in both directions (#3829)', () => {
+  const panel = openDialog(null, CREATE);
+  const [d14, d16, d20] = ['2026-10-14', '2026-10-16', '2026-10-20'].map(shownDay);
+  flipAllDay(panel, true);
+  assert.deepEqual(shownDates(panel), [d14, d14]);
+  userSets(panel.querySelector('#modal-allday-start'), d16);
+  flipAllDay(panel, false);
+  assert.deepEqual(shownDates(panel), [d16, '09:00', d16, '10:00']);
+  userSets(panel.querySelector('#modal-start-date'), d20);
+  flipAllDay(panel, true);
+  assert.deepEqual(shownDates(panel), [d20, d20]);
+});
+
+test('several days stay several days when a time follows (#3829)', () => {
+  const panel = openDialog(null, CREATE);
+  const [d14, d16] = ['2026-10-14', '2026-10-16'].map(shownDay);
+  flipAllDay(panel, true);
+  userSets(panel.querySelector('#modal-allday-end'), d16);
+  flipAllDay(panel, false);
+  assert.deepEqual(shownDates(panel), [d14, '09:00', d16, '10:00']);
+  userSets(panel.querySelector('#modal-start-time'), '16:00');
+  assert.deepEqual(shownDates(panel), [d14, '16:00', d16, '17:00'], 'the end keeps its distance');
+});
+
+test('one day made timed never ends before it begins (#3829)', () => {
+  const panel = openDialog(null, /** @type {any} */ ({ date: '2026-10-14', time: '23:30' }));
+  const [d14, d15] = ['2026-10-14', '2026-10-15'].map(shownDay);
+  flipAllDay(panel, true);
+  userSets(panel.querySelector('#modal-allday-end'), d14);
+  flipAllDay(panel, false);
+  assert.deepEqual(shownDates(panel), [d14, '23:30', d15, '00:30']);
+});
+
+test('a suggested time without a date keeps the day of the all-day event (#3829)', async () => {
+  const before = globalThis.document;
+  globalThis.document = /** @type {any} */ ({ ...before, createElement: (/** @type {string} */ tag) => new FakeEl(tag) });
+  /** @type {any} */ (globalThis).__locale = 'en';
+  try {
+    /** @type {any} */
+    let proposal;
+    const panel = openDialog(null, CREATE, (/** @type {any} */ field) => {
+      proposal = Object.assign(field('modal-quick-add-proposal', '', 'div'), {
+        replaceChildren(/** @type {any[]} */ ...nodes) { proposal.children = nodes; },
+      });
+    });
+    panel.querySelector('#modal-save').focus = () => {};
+    const d16 = shownDay('2026-10-16');
+    flipAllDay(panel, true);
+    userSets(panel.querySelector('#modal-allday-start'), d16);
+    userSets(panel.querySelector('#modal-title'), 'Conference at 4', 'input');
+    proposal.children[1].dispatch('click');
+    assert.equal(panel.querySelector('#modal-allday').checked, false, 'reach: "Apply" made it a timed event');
+    assert.deepEqual(shownDates(panel), [d16, '16:00', d16, '17:00']);
+  } finally {
+    globalThis.document = before;
+    delete /** @type {any} */ (globalThis).__locale;
+  }
+});

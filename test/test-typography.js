@@ -244,8 +244,7 @@ test('R19: ein Zeilentitel hat hoechstens zwei Zeilen, dann Ellipse - kein Modul
   // EINE Ausnahme (U1 b, DW-P1-3): die Zeilen der Listen-Kacheln der Uebersicht stehen ab 768px in EINER Zeile -
   // die Kachel ist so hoch wie ihre Zeilen, und das geht nur, wenn eine Zeile eine Hoehe HAT.
   const tile = (/** @type {Text} */ t) => t.page === 'dashboard' && t.width >= 768 && t.el.closest('.widget__rows') != null;
-  // FUND (R8 C2a, gemeldet): `.settings-prevention-type__name` ist `display: flex` und hebt die Kappung auf.
-  const off = names.filter((t) => !tile(t) && !t.el.classList.contains('settings-prevention-type__name') && JSON.stringify(clamp(t.css, t.el, t.env)) !== JSON.stringify(TWO));
+  const off = names.filter((t) => !tile(t) && JSON.stringify(clamp(t.css, t.el, t.env)) !== JSON.stringify(TWO));
   assert.deepEqual(report(off, (t) => String(clamp(t.css, t.el, t.env))), []);
   assert.ok(names.some(tile), 'Reichweite: die Ausnahme gibt es noch');
   for (const [cls, sheet] of /** @type {const} */ ([['subscription-card__name', 'budget.css'], ['rw-standing__name', 'rewards.css']])) {
@@ -295,8 +294,7 @@ test('R21 S5 + DW-P1-4: jede Listenzeile der Uebersicht ist die geteilte Zeile',
   // Wer sich Titel, Name oder Metazeile einer Zeile nennt, traegt die Rolle mit.
   const wants = (/** @type {string} */ c) => (/__(?:title|name)$/.test(c) ? 'list-row__name' : /__(?:meta|status|shift)$/.test(c) ? 'list-row__meta' : null);
   assert.deepEqual([...new Set(rows.flatMap((t) => classes(t.el).filter((c) => wants(c) && !classes(t.el).includes(String(wants(c)))).map((c) => `${c} ohne ${wants(c)}`)))], []);
-  // FUND (R8 C2a, gemeldet): `.countdown-item__days` steht auch in der spaeteren Rolle Metazeile und verliert so das Halbfett.
-  const ends = rows.filter((t) => t.el.classList.contains('list-row__end') && !t.el.classList.contains('countdown-item__days') && !t.el.className.includes('badge') && !/__count\b/.test(t.el.className));
+  const ends = rows.filter((t) => t.el.classList.contains('list-row__end') && !t.el.className.includes('badge') && !/__count\b/.test(t.el.className));
   assert.ok(ends.length, 'Reichweite: Endangaben');
   const tabular = (/** @type {Text} */ t) => inherited(t.css, t.el, 'font-variant-numeric', t.env)?.value;
   assert.deepEqual(report(ends.filter((t) => t.size !== 13 || t.weight !== WEIGHT.semibold || tabular(t) !== 'tabular-nums'), (t) => `${t.size}/${t.weight}/${tabular(t)}`), [], 'die Endzone: Footnote halbfett, gleich breite Ziffern');
@@ -533,12 +531,6 @@ const BREAKS_WITHOUT_HYPHENS = {
   'backfill-moved__title': 'LEGACY', 'split-group-meta': 'LEGACY', 'task-comment__text': 'LEGACY',
 };
 
-/**
- * FUND (R8 C2a, gemeldet): diese Stellen brechen ohne Strich und standen in keiner Liste - die Regel traf sie
- * ueber `> *` oder einen Vorfahren, und der Textleser sah nur Klassen. Sinkt nur.
- */
-const BREAKS_AT_PLACE = ['.split-section-head', '.caldav-reminder-item'];
-
 /** Laesst der Text ein Wort brechen, und trennt er es? @param {any} css @param {any} el @param {any} env */
 function wordBreak(css, el, env) {
   const get = (/** @type {string} */ prop) => inherited(css, el, prop, env)?.value ?? '';
@@ -556,13 +548,11 @@ test('ein brechendes Wort wird silbengetrennt, nicht zerhackt (W1)', async () =>
   assert.ok(new Set(breaking.map((t) => t.page)).size >= 10, 'Reichweite');
   // Gefragt ist die Klasse, die den Bruch erlaubt: ihr Element, nicht ein Kind, das ihn erbt. Code und Adressen haben keine Silben.
   const chopped = breaking.filter((t) => t.w.hyphens !== 'auto' && classes(t.w.from).length && t.el.tag !== 'code');
-  const placed = (/** @type {Text} */ t) => BREAKS_AT_PLACE.some((sel) => t.el.closest(sel));
-  assert.deepEqual(BREAKS_AT_PLACE.filter((sel) => !chopped.some((t) => !excused(t.el) && t.el.closest(sel))), [], 'erfuellte Stellen streichen');
-  assert.deepEqual(report(chopped.filter((t) => !excused(t.el) && !placed(t)), () => 'bricht ohne Strich'), [], 'hyphens: auto; hyphenate-limit-chars: 6 4 4 ergaenzen');
+  assert.deepEqual(report(chopped.filter((t) => !excused(t.el)), () => 'bricht ohne Strich'), [], 'hyphens: auto; hyphenate-limit-chars: 6 4 4 ergaenzen');
 
   // Die Klassen, die ein Blatt brechen laesst, auch in Dialogen - und der Bestand sinkt nur.
   /** @type {Set<string>} */
-  const missing = new Set(chopped.filter((t) => !placed(t)).flatMap((t) => classes(t.w.from)));
+  const missing = new Set(chopped.flatMap((t) => classes(t.w.from)));
   /** @type {Set<string>} */
   const known = new Set();
   let seen = 0;
