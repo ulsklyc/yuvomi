@@ -84,21 +84,32 @@ export async function loadTasks(container: HTMLElement | null, renderOpts: { pan
   // Uebersicht oder aus dem Kalender geoeffnet (#918), und dort frischt der
   // Aufrufer seine eigene Ansicht auf.
   if (!container) return;
-  if (!(await fetchTasks())) return;
+  await fetchTasks();
   taskHooks.renderTaskList!(container, renderOpts);
+}
+
+/** Wartet, bis keine Gruppe mehr ihre Reihenfolge sichert. */
+async function orderSaved() {
+  while (taskState.orderRuns.size) await Promise.allSettled([...taskState.orderRuns.values()].map((run) => run.done));
 }
 
 /**
  * Nur der Bestand, ohne Neuzeichnen - fuer Wege, die dazwischen noch eine Bewegung spielen.
- * Liefert `false`, wenn zwischen Start und Antwort eine Handordnung begann (veraltete Antwort).
+ *
+ * Nie mit einer Reihenfolge von vor einem Zug (#3930): solange einer gesichert wird, wartet
+ * die Abfrage, und beginnt einer waehrend ihr, fragt sie danach noch einmal. Die Antwort nur
+ * wegzuwerfen liesse auch das liegen, weswegen geladen wurde: eine neue Aufgabe, einen Haken.
  */
-export async function fetchTasks(): Promise<boolean> {
-  persistAssignedToMe();
-  const orderEpoch = taskState.orderEpoch;
-  const data = await api.get(`/tasks${taskQuery()}`);
-  if (taskState.orderEpoch !== orderEpoch) return false;
-  state.tasks = data.data ?? [];
-  return true;
+export async function fetchTasks(): Promise<void> {
+  for (;;) {
+    if (taskState.orderRuns.size) await orderSaved();
+    persistAssignedToMe();
+    const { orderEpoch } = taskState;
+    const data = await api.get(`/tasks${taskQuery()}`);
+    if (taskState.orderEpoch !== orderEpoch) continue;
+    state.tasks = data.data ?? [];
+    return;
+  }
 }
 
 /**

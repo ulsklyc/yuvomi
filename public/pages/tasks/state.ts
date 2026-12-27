@@ -223,6 +223,9 @@ export const taskState: TaskModuleState = {
   /** Zaehler der Handordnungs-Zuege - aeltere fetchTasks()-Antworten zeichnen nicht darueber. */
   orderEpoch: 0,
 
+  /** Gruppen mit laufender Sicherung ihrer Reihenfolge: Gruppen-ID -> Lauf (reorder.ts). */
+  orderRuns: new Map(),
+
   /** Zaehler der Ansichtswechsel - nur der juengste zeichnet (setViewMode). */
   viewSwitchSeq: 0,
 

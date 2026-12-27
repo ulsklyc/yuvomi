@@ -388,88 +388,79 @@ const rankOf = (id) => tasks.state.tasks.find((t) => t.id === id)?.sort_order;
 /** @param {number[]} order @param {number[]} ranks */
 const ranked = (order, ranks) => order.map((id, i) => ({ id, sort_order: ranks[i] }));
 
-test('loadTasks gestartet vor einem Zug ueberschreibt state.tasks und DOM nach dem Zug nicht (#3930)', async () => {
-  const getWait = deferred();
-  const prevTasks = tasks.state.tasks;
-  const prevRender = taskHooks.renderTaskList;
+/**
+ * Eine Abfrage laeuft, da beginnt ein Zug in der Gruppe 11, 12. Die erste Antwort traegt den
+ * Stand vor dem Zug, die zweite den danach; `calls` haelt fest, was wann hinausging.
+ * @param {(container: any) => Promise<unknown>} start
+ * @param {any[]} before @param {any[]} after
+ */
+async function zugWaehrendAbfrage(start, before, after) {
+  const firstGet = deferred();
+  const patch = deferred();
+  /** @type {string[]} */
+  const calls = [];
   /** @type {any[]} */
   const renders = [];
-  /** @type {Array<{ path: string, body: any }>} */
-  const patches = [];
+  const prevTasks = tasks.state.tasks;
+  const prevRender = taskHooks.renderTaskList;
   tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })];
   taskHooks.renderTaskList = () => { renders.push(tasks.state.tasks.map((t) => [t.id, t.sort_order])); };
   setApiStub({
-    get: async () => getWait.promise,
-    patch: async (/** @type {string} */ path, /** @type {any} */ body) => {
-      patches.push({ path, body });
-      return { data: ranked(body.order, [1, 2]) };
-    },
+    get: async () => { calls.push('get'); return calls.filter((c) => c === 'get').length === 1 ? firstGet.promise : { data: after }; },
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => { calls.push(`patch ${body.order}`); return patch.promise; },
   });
   try {
     const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
-    const { container, listeners } = fakeContainer([group]);
-    mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(/** @type {any} */ (container)));
-
-    const pendingLoad = loadTasks(/** @type {any} */ (container));
-    /** @type {any} */ (listeners).keydown({
-      key: 'ArrowDown',
-      preventDefault() {},
-      target: { closest: (/** @type {string} */ sel) => (sel === '.list-row__drag' ? { closest: () => rowsEl.children[0] } : null) },
-    });
+    const { container } = fakeContainer([group]);
+    const pending = start(container);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    firstGet.resolve({ data: before });
     await tick();
-    assert.deepEqual(patches, [{ path: '/tasks/reorder', body: { order: [12, 11] } }]);
-
-    getWait.resolve({ data: [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })] });
-    await pendingLoad;
-
-    assert.deepEqual(renders, [], 'veraltetes loadTasks zeichnet nicht neu');
-    assert.equal(rankOf(12), 1, 'neuer Rang bleibt stehen');
-    assert.equal(rankOf(11), 2, 'neuer Rang bleibt stehen');
-
-    // Eine spaetere Abfrage NACH dem Zug darf ganz normal aktualisieren.
-    setApiStub({
-      get: async () => ({ data: [task({ id: 12, sort_order: 10 }), task({ id: 11, sort_order: 20 })] }),
-    });
-    const applied = await fetchTasks();
-    assert.equal(applied, true);
-    await loadTasks(/** @type {any} */ (container));
-    assert.equal(renders.length, 1, 'frisches loadTasks nach dem Zug zeichnet neu');
-    assert.equal(rankOf(12), 10);
+    assert.deepEqual(renders, [], 'der Stand vor dem Zug wird nicht gezeichnet');
+    assert.deepEqual(calls, ['get', 'patch 12,11'], 'neu gefragt wird erst, wenn der Zug gesichert ist');
+    patch.resolve({ data: ranked([12, 11], [1, 2]) });
+    await pending;
+    assert.deepEqual(calls, ['get', 'patch 12,11', 'get']);
+    return renders;
   } finally {
     tasks.state.tasks = prevTasks;
     taskHooks.renderTaskList = prevRender;
     clearApiStub();
   }
+}
+
+test('ein Zug waehrend des Ladens: die Reihenfolge bleibt, und die neue Aufgabe kommt an (#3930)', async () => {
+  const renders = await zugWaehrendAbfrage((container) => loadTasks(container),
+    [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 }), task({ id: 13 })],
+    [task({ id: 12, sort_order: 1 }), task({ id: 11, sort_order: 2 }), task({ id: 13 })]);
+  assert.deepEqual(renders, [[[12, 1], [11, 2], [13, undefined]]]);
 });
 
-test('reloadWithRowMotion: veraltetes fetchTasks vor einem Zug zeichnet nach dem Zug nicht (#3930)', async () => {
-  const getWait = deferred();
-  const prevTasks = tasks.state.tasks;
-  const prevRender = taskHooks.renderTaskList;
+test('ein Zug waehrend das Abhaken nachlaedt: die Reihenfolge bleibt, die Zeile geht (#3930)', async () => {
+  const renders = await zugWaehrendAbfrage((container) => reloadWithRowMotion(container, 99),
+    [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })],
+    [task({ id: 12, sort_order: 1 }), task({ id: 11, sort_order: 2 })]);
+  assert.deepEqual(renders, [[[12, 1], [11, 2]]]);
+});
+
+test('eine Abfrage waehrend ein Zug gesichert wird wartet auf ihn (#3930)', async () => {
+  const patch = deferred();
   /** @type {string[]} */
-  const renders = [];
-  tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 }), task({ id: 99, sort_order: 3 })];
-  taskHooks.renderTaskList = () => { renders.push('render'); };
-  setApiStub({
-    get: async () => getWait.promise,
-    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: ranked(body.order, [1, 2]) }),
-  });
+  const calls = [];
+  const prevTasks = tasks.state.tasks;
+  setApiStub({ get: async () => { calls.push('get'); return { data: [] }; }, patch: async () => { calls.push('patch'); return patch.promise; } });
   try {
     const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
     const { container } = fakeContainer([group]);
-    const pendingMotion = reloadWithRowMotion(/** @type {any} */ (container), 99);
     mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    const pending = fetchTasks();
     await tick();
-
-    getWait.resolve({ data: [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })] });
-    await pendingMotion;
-
-    assert.deepEqual(renders, [], 'veraltete Abfrage aus Abhaken zeichnet nicht ueber den Zug');
-    assert.equal(rankOf(12), 1);
-    assert.equal(rankOf(11), 2);
+    assert.deepEqual(calls, ['patch']);
+    patch.resolve({ data: [] });
+    await pending;
+    assert.deepEqual(calls, ['patch', 'get']);
   } finally {
     tasks.state.tasks = prevTasks;
-    taskHooks.renderTaskList = prevRender;
     clearApiStub();
   }
 });
@@ -540,7 +531,7 @@ test('zweiter Zug nach Neuzeichnen waehrend laufendem PATCH liest die lebende Gr
   }
 });
 
-test('fehlerhafter PATCH mit wartendem zweitem Zug laedt neu und raeumt taskOrderRuns auf (#3930)', async () => {
+test('fehlerhafter PATCH mit wartendem zweitem Zug laedt neu und raeumt orderRuns auf (#3930)', async () => {
   const patch1 = deferred();
   /** @type {number[][]} */
   const patches = [];
@@ -578,7 +569,7 @@ test('fehlerhafter PATCH mit wartendem zweitem Zug laedt neu und raeumt taskOrde
     // Ein weiterer Zug startet wieder sauber einen neuen Lauf.
     mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
     await tick();
-    assert.equal(patches.length, 2, 'taskOrderRuns wurde aufgeraeumt');
+    assert.equal(patches.length, 2, 'orderRuns wurde aufgeraeumt');
   } finally {
     taskHooks.renderTaskList = prevRender;
     if (prevWindow === undefined) delete /** @type {any} */ (globalThis).window; else globalThis.window = prevWindow;
@@ -586,23 +577,29 @@ test('fehlerhafter PATCH mit wartendem zweitem Zug laedt neu und raeumt taskOrde
   }
 });
 
-test('reloadWithRowMotion: Zug waehrend der Haltezeit nach fetchTasks zeichnet nicht darueber (#3930)', async () => {
+test('ein Zug waehrend der Haltezeit: die abgehakte Zeile geht trotzdem, die Reihenfolge bleibt (#3930)', async () => {
   const prevTasks = tasks.state.tasks;
   const prevRender = taskHooks.renderTaskList;
-  /** @type {string[]} */
+  /** @type {any[]} */
   const renders = [];
   let animated = false;
   tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 }), task({ id: 99, sort_order: 3 })];
-  taskHooks.renderTaskList = () => { renders.push('render'); };
+  taskHooks.renderTaskList = () => { renders.push(tasks.state.tasks.map((t) => [t.id, t.sort_order])); };
+  let gets = 0;
   setApiStub({
-    get: async () => ({ data: [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })] }),
+    get: async () => {
+      gets += 1;
+      return { data: gets === 1 ? [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })] : [task({ id: 12, sort_order: 1 }), task({ id: 11, sort_order: 2 })] };
+    },
     patch: async (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: ranked(body.order, [1, 2]) }),
   });
   try {
     const g = fakeGroup([[11, 'A'], [12, 'B'], [99, 'Exit']], 'household');
+    Object.assign(g.group, { querySelectorAll: (/** @type {string} */ sel) => (sel === '.swipe-row' ? g.rowsEl.children : []) });
     /** @type {any} */
     const exitRow = g.rowsEl.children[2];
     exitRow.isConnected = true;
+    for (const row of g.rowsEl.children) Object.assign(row, { contains: (/** @type {any} */ other) => other === row });
     exitRow.closest = (/** @type {string} */ sel) => (sel === '.task-group' ? g.group : null);
     exitRow.animate = () => { animated = true; return { finished: Promise.resolve(), playState: 'finished' }; };
     const listEl = {
@@ -621,10 +618,8 @@ test('reloadWithRowMotion: Zug waehrend der Haltezeit nach fetchTasks zeichnet n
     mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
     await pendingMotion;
 
-    assert.equal(animated, false, 'collapseOut startet nach einem Zug nicht mehr');
-    assert.deepEqual(renders, [], 'kein Neuzeichnen mit der Reihenfolge vor dem Zug');
-    assert.equal(rankOf(12), 1);
-    assert.equal(rankOf(11), 2);
+    assert.equal(animated, true, 'die Zeile klappt weg');
+    assert.deepEqual(renders, [[[12, 1], [11, 2]]], 'gezeichnet wird der Stand nach dem Zug, ohne die abgehakte');
   } finally {
     tasks.state.tasks = prevTasks;
     taskHooks.renderTaskList = prevRender;

@@ -56,16 +56,6 @@ function announceTaskMove(container: HTMLElement, row: HTMLElement) {
   });
 }
 
-type TaskOrderRun = {
-  again: boolean;
-  groupEl: HTMLElement;
-  container: HTMLElement;
-  done: Promise<unknown> | null;
-};
-
-/** Gruppen mit laufender Sicherung: Gruppen-ID -> { again, groupEl, container, done }. */
-const taskOrderRuns = new Map<string, TaskOrderRun>();
-
 /** Lebende Gruppe mit dieser ID im aktuellen #task-list des Containers. */
 function findTaskGroup(container: HTMLElement, key: string): HTMLElement | null {
   const listEl = container.querySelector<HTMLElement>('#task-list');
@@ -110,8 +100,6 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement, key: 
     return true;
   } catch (err) {
     showToast(errorSentence(err), 'danger');
-    // Das DOM zeigt eine Reihenfolge, die der Server nicht kennt.
-    await loadTasks(container);
     return false;
   }
 }
@@ -130,7 +118,7 @@ function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, m
   refreshTaskHandleLabels(groupEl.querySelector<HTMLElement>('.row-carrier'));
   announceTaskMove(container, movedRow);
 
-  const running = taskOrderRuns.get(key);
+  const running = taskState.orderRuns.get(key);
   if (running) {
     running.groupEl = groupEl;
     running.container = container;
@@ -139,18 +127,21 @@ function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, m
   }
 
   const run: TaskOrderRun = { again: false, groupEl, container, done: null };
-  taskOrderRuns.set(key, run);
+  taskState.orderRuns.set(key, run);
   run.done = (async () => {
+    let ok = true;
     try {
-      let ok = true;
       do {
         run.again = false;
         const liveGroup = findTaskGroup(run.container, key) ?? run.groupEl;
         ok = await sendTaskOrder(liveGroup, run.container, key);
       } while (run.again && ok);
     } finally {
-      taskOrderRuns.delete(key);
+      taskState.orderRuns.delete(key);
     }
+    // Das DOM zeigt eine Reihenfolge, die der Server nicht kennt. Erst nach dem
+    // eigenen Lauf: das Laden wartet auf Zuege, die noch gesichert werden.
+    if (!ok) await loadTasks(run.container);
   })();
 }
 
@@ -186,7 +177,7 @@ export async function resetTaskOrder(groupEl: HTMLElement | null, container: HTM
   try {
     // Ein Zug derselben Gruppe, der noch gesichert wird, wuerde das Zuruecksetzen
     // ueberholen, und die Raenge waeren wieder da. Erst abwarten.
-    await taskOrderRuns.get(key)?.done;
+    await taskState.orderRuns.get(key)?.done;
     await api.post('/tasks/reorder/reset', { ids });
     await reloadAfterSave(() => loadTasks(container));
     const el = container.querySelector('#tasks-reorder-announce');
