@@ -40,7 +40,7 @@ export function stamp(value: Date = new Date(), other?: Date) {
 }
 export const arrow = (at = new Date()) => at.getDate(); // clock-15
 // A known name in another file is not the known place.
-export function toLocalStamp(value: Date = new Date()) {
+export function formatFolderUploadTimestamp(value: Date = new Date()) {
   return value.getMinutes(); // clock-16
 }
 export function labels() {

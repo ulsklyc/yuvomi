@@ -20,6 +20,7 @@ import { fmtNum } from '../format.ts';
 import { chartGridFor, chartXLabels } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { LAB_FLAG_LABEL_KEYS, flagIndicatorMarkup, labs } from './labs-model.ts';
+import { beginLoad, withoutPendingDeletes } from '../undo-delete.ts';
 import { chartTableMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { openLabModal } from '../dialogs/lab.ts';
 import { refreshHealthFab } from '../fab.ts';
@@ -52,9 +53,18 @@ async function mountLabs() {
 }
 
 async function loadLabs() {
+  const load = beginLoad('labResults');
   const query = labs.personId ? `?user_id=${encodeURIComponent(labs.personId)}` : '';
   const res = await api.get(`/health/labs${query}`);
-  labs.reports = res.data || [];
+  const reports: LabReportRow[] = res.data || [];
+  // Ein Wert in der Ruecknahmefrist steht am Server noch. Ein Nachladen in
+  // dieser Zeit darf ihn nicht zurueckbringen (#3698).
+  const rows = reports.flatMap((r) => r.results || []).filter((row): row is LabResultRow & { id: number } => row.id != null);
+  const kept = new Set(withoutPendingDeletes('labResults', rows, load).map((r) => r.id));
+  for (const report of reports) {
+    report.results = (report.results || []).filter((row) => row.id == null || kept.has(row.id));
+  }
+  labs.reports = reports;
   // Auswahl/Trend-Analyt an die neue Liste angleichen.
   if (!labs.reports.some((r) => r.id === labs.selectedReportId)) {
     labs.selectedReportId = labs.reports[0]?.id ?? null;
