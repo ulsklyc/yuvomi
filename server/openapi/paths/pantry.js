@@ -77,6 +77,11 @@ function itemProperties({ keepUnit, partial }) {
       pattern: OPTIONAL_DATE_PATTERN,
       description: 'Best-before day `YYYY-MM-DD`; a day that does not exist is refused. `""` or `null` means none.',
     },
+    purchased_on: {
+      type: ['string', 'null'],
+      pattern: OPTIONAL_DATE_PATTERN,
+      description: 'Purchase day `YYYY-MM-DD`; a day that does not exist or lies after the household\'s today is refused (a stored date sent back unchanged is kept). `""` or `null` means none. Left out, also on a replace, the stored date stays.',
+    },
     min_quantity: { type: ['number', 'null'], minimum: 0, description: 'Deprecated, see the operation. `null` clears the product minimum.' },
     notes: { type: ['string', 'null'], maxLength: MAX_TEXT, description: `At most ${MAX_TEXT} characters. \`null\` or \`""\` means none.` },
   };
@@ -245,7 +250,8 @@ function stockPaths() {
         summary: 'Take checked shopping items into the pantry',
         description: 'Creates or increments pantry items from the checked items of a shopping list. Does not modify the shopping list itself - clear it separately via DELETE /api/v1/shopping/{listId}/items/checked. '
           + 'An item joins an existing batch when the name (trimmed, whitespace collapsed, case-insensitive), the storage location and the unit fit - the same unit, or one that converts (g/kg, ml/l; the amount is converted into the unit of the batch) - and the best-before dates are equal or one of them is empty. '
-          + 'The response lists `changes` per item (`added`, or `merged` with `quantity_added` and `expires_set`), which `POST /api/v1/pantry/import-shopping/undo` takes back. '
+          + 'A new batch gets as `purchased_on` the household day the shopping item was ticked off (or last edited). A batch with quantity 0 takes that day; a batch with stock keeps the older of the two days, and stays without one when it had none. '
+          + 'The response lists `changes` per item (`added`, or `merged` with `quantity_added` and `expires_set`, plus `purchased_on` and `purchased_previous` when the purchase date changed), which `POST /api/v1/pantry/import-shopping/undo` takes back. '
           + 'Reads the shopping list, so it requires read access to the `shopping` module in addition to `pantry` - a credential without it is refused with 403 and `reason: "cross_module_access"`, for any body. '
           + 'Then the body is checked against the schema. A row whose shopping item is not checked (or gone) is skipped and counted in `skipped`; a row with a storage location that does not exist answers 400 `Location not found.` and nothing is taken over. '
           + 'An `expires_on` that is not a real day is dropped and the item still arrives.',
@@ -282,6 +288,7 @@ function stockPaths() {
       post: withValidationRefusal(op({
         summary: 'Undo a take-over from a shopping list',
         description: 'Body: `{ changes }`, the `changes` of one `POST /api/v1/pantry/import-shopping` response. A batch the take-over created is deleted; a batch it topped up is reduced by exactly the amount it added, and a best-before date the take-over set is cleared again. '
+          + 'A purchase date the take-over changed goes back to `purchased_previous`, unless someone has changed it since. '
           + 'The amount is subtracted, not written back, so a change someone made to the batch in the meantime stays. Batches that are gone are skipped; `removed` and `reduced` report what actually went back. '
           + 'A `merged` entry without `quantity_added` is skipped.',
         tag: 'Pantry',
@@ -300,6 +307,8 @@ function stockPaths() {
                   kind: { type: 'string', enum: ['added', 'merged'] },
                   quantity_added: { type: 'number' },
                   expires_set: { type: 'boolean' },
+                  purchased_on: { type: ['string', 'null'] },
+                  purchased_previous: { type: ['string', 'null'] },
                 },
               },
             },
@@ -442,7 +451,7 @@ function itemPaths() {
     '/api/v1/pantry/{itemId}': {
       put: withValidationRefusal(op({
         summary: 'Replace pantry item',
-        description: `${MIN_QUANTITY_MIRROR} A full replace: only \`name\` is required; \`quantity\` left out is 1, \`location_id\`, \`expires_on\` and \`notes\` left out are cleared, \`unit\` and \`category\` left out stay. The body is checked against the schema before the item is looked up.`,
+        description: `${MIN_QUANTITY_MIRROR} A full replace: only \`name\` is required; \`quantity\` left out is 1, \`location_id\`, \`expires_on\` and \`notes\` left out are cleared, \`unit\`, \`category\` and \`purchased_on\` left out stay. The body is checked against the schema before the item is looked up.`,
         tag: 'Pantry',
         params: [idParam('itemId', 'Item ID, plain decimal digits.')],
         stateChanging: true,
@@ -450,7 +459,7 @@ function itemPaths() {
       })),
       patch: withValidationRefusal(op({
         summary: 'Partially update pantry item',
-        description: `${MIN_QUANTITY_MIRROR} Only the fields sent change; \`{}\` changes nothing, a missing body is refused. \`location_id\`, \`expires_on\` and \`notes\` sent as \`null\` clear, \`unit\` and \`category\` sent as \`null\` keep the stored value. Pass \`expected_version\` (optional, the batch's \`version\` as last read) to guard against stale absolute writes: if the batch changed in the meantime, the server refuses with 409 (\`pantry_item_changed\`) and returns the current batch in \`data\`.`,
+        description: `${MIN_QUANTITY_MIRROR} Only the fields sent change; \`{}\` changes nothing, a missing body is refused. \`location_id\`, \`expires_on\`, \`purchased_on\` and \`notes\` sent as \`null\` clear, \`unit\` and \`category\` sent as \`null\` keep the stored value. Pass \`expected_version\` (optional, the batch's \`version\` as last read) to guard against stale absolute writes: if the batch changed in the meantime, the server refuses with 409 (\`pantry_item_changed\`) and returns the current batch in \`data\`.`,
         tag: 'Pantry',
         params: [idParam('itemId', 'Item ID, plain decimal digits.')],
         stateChanging: true,

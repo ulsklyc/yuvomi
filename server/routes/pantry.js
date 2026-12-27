@@ -40,7 +40,7 @@ import {
   editPantryProduct, mergePantryProducts, deletePantryProductWithBatches,
 } from '../services/pantry-products.js';
 import { restoreTakenFromPantry } from '../services/pantry-take.js';
-import { todayKey as householdToday } from '../utils/timezone.js';
+import { todayKey as householdToday, householdTimeZone, utcToWall } from '../utils/timezone.js';
 import { mayReadModule } from '../authorize/index.ts';
 import { validateRequest } from '../api/validate-request.ts';
 
@@ -137,7 +137,9 @@ function loadItems() {
 /**
  * Validiert die Felder eines Artikels. `partial: true` lässt fehlende Felder
  * unangetastet (PATCH), sonst gelten die Defaults für ein neues Objekt.
- * @returns {{ values: object|null, errors: string[] }}
+ * @param {any} body
+ * @param {{ partial?: boolean, current?: Record<string, any>|null }} [opts]
+ * @returns {{ values: Record<string, any>, errors: string[] }}
  */
 function validateItemFields(body, { partial = false, current = null } = {}) {
   const values = {};
@@ -190,6 +192,18 @@ function validateItemFields(body, { partial = false, current = null } = {}) {
     const vExp = date(body.expires_on, 'expires_on');
     results.push(vExp);
     values.expires_on = vExp.value;
+  }
+
+  // ONLY WHEN SENT, also on a full update (#2883): an older client's PUT
+  // without the field keeps the date. After the household's today is refused,
+  // except a stored date sent back unchanged (the household can move west).
+  if (body.purchased_on !== undefined) {
+    const vBought = date(body.purchased_on, 'purchased_on');
+    results.push(vBought);
+    if (vBought.value && vBought.value !== current?.purchased_on && vBought.value > householdToday(db.get())) {
+      results.push({ error: 'The purchase date cannot be in the future.' });
+    }
+    values.purchased_on = vBought.value;
   }
 
   // ONLY WHEN SENT, also on a full update and on create: the minimum is the
@@ -371,6 +385,33 @@ function requireShoppingRead(req, res, next) {
 // alten Stand zurueckzuschreiben - was jemand in der Zwischenzeit an der
 // Charge geaendert hat, bleibt.
 // --------------------------------------------------------
+/**
+ * The day a ticked shopping item was bought, as the household counts it (#2883).
+ * `updated_at` is when it was ticked off, or a later edit: never before the
+ * purchase, and closer to it than the day it is put away.
+ * @param {{ updated_at: string }} source
+ * @param {string} zone
+ * @param {string} today
+ */
+function tripDay(source, zone, today) {
+  const day = utcToWall(source.updated_at, zone)?.date;
+  return day && day < today ? day : today;
+}
+
+/**
+ * The purchase date of a batch after `added` went into it (#2883). Food safety:
+ * old stock must never look fresh. An empty batch takes the new day. Stock that
+ * is still there keeps the older day, and stays undated when it had none.
+ * @param {{ quantity: number, purchased_on: string|null }} batch
+ * @param {string} boughtOn
+ * @param {number} added
+ */
+function purchaseDateAfter(batch, boughtOn, added) {
+  if (!(added > 0)) return batch.purchased_on;
+  if (!(Number(batch.quantity) > 0)) return boughtOn;
+  return batch.purchased_on && boughtOn < batch.purchased_on ? boughtOn : batch.purchased_on;
+}
+
 router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, res) => {
   const vList = idParam(req.body.list_id, 'list_id');
   if (vList.error) return res.status(400).json({ error: vList.error, code: 400 });
@@ -412,15 +453,16 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
   // eine sync_config-Abfrage plus zwei Intl.DateTimeFormat-Konstruktionen,
   // und die Schleife laeuft synchron in einer Transaktion.
   const today = householdToday(db.get());
+  const zone = householdTimeZone(db.get());
 
   const result = withTx(db.get(), () => {
     const sameLocation = db.get().prepare(
-      'SELECT id, name, quantity, unit, expires_on FROM pantry_items WHERE location_id IS ? ORDER BY id ASC',
+      'SELECT id, name, quantity, unit, expires_on, purchased_on FROM pantry_items WHERE location_id IS ? ORDER BY id ASC',
     );
-    const bump = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, version = version + 1 WHERE id = ?');
+    const bump = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, purchased_on = ?, version = version + 1 WHERE id = ?');
     const insert = db.get().prepare(`
-      INSERT INTO pantry_items (name, quantity, unit, location_id, category, expires_on, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO pantry_items (name, quantity, unit, location_id, category, expires_on, purchased_on, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     // Die beste passende Charge: gleiche Einheit und gleiches MHD vor gleicher
     // Einheit vor umrechenbarer Einheit - "Milch 1 l" landet lieber bei der
@@ -474,18 +516,23 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
       if (match) {
         const added = normalizePantryQuantity(convertPantryQuantity(quantity, unit, match.unit), { fallback: quantity });
         const expiresSet = !match.expires_on && Boolean(expiresOn);
+        const purchasedOn = purchaseDateAfter(match, tripDay(source, zone, today), added);
         bump.run(
           normalizePantryQuantity(Number(match.quantity) + added, { fallback: added }),
           match.expires_on ?? expiresOn,
+          purchasedOn,
           match.id,
         );
-        changes.push({ pantry_item_id: match.id, kind: 'merged', quantity_added: added, expires_set: expiresSet });
+        changes.push({ pantry_item_id: match.id, kind: 'merged', quantity_added: added, expires_set: expiresSet,
+          // Only when the date changed, so the undo knows what to put back.
+          ...(purchasedOn !== match.purchased_on && { purchased_on: purchasedOn, purchased_previous: match.purchased_on }),
+        });
         // Eine aufgefüllte Charge kann von Menge 0 zurückkommen - dann ist die
         // Erinnerung wieder fällig, die das Ausbuchen abgeräumt hat.
         syncReminder(getItem(match.id), access, today);
         merged += 1;
       } else {
-        const inserted = insert.run(source.name, quantity, unit, locationId, category, expiresOn, userId);
+        const inserted = insert.run(source.name, quantity, unit, locationId, category, expiresOn, tripDay(source, zone, today), userId);
         assignPantryProduct(db.get(), inserted.lastInsertRowid, { userId });
         syncReminder(getItem(inserted.lastInsertRowid), access, today);
         changes.push({ pantry_item_id: Number(inserted.lastInsertRowid), kind: 'added' });
@@ -522,12 +569,19 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
   // uebergangen wird hier nur, was es nicht sagt: eine ID unter 1 und ein
   // `merged` ohne `quantity_added`.
   const changes = req.body.changes
-    .map((/** @type {any} */ c) => ({
-      id: c.pantry_item_id,
-      kind: c.kind,
-      quantity: c.quantity_added,
-      expiresSet: c.expires_set === true,
-    }))
+    .map((/** @type {any} */ c) => {
+      // The date the take-over set and the one before it (#2883). Without a
+      // readable previous day there is nothing to put back.
+      const boughtPrev = date(c.purchased_previous, 'purchased_previous');
+      return {
+        id: c.pantry_item_id,
+        kind: c.kind,
+        quantity: c.quantity_added,
+        expiresSet: c.expires_set === true,
+        boughtSet: c.purchased_previous === undefined || boughtPrev.error ? undefined : c.purchased_on,
+        boughtBefore: boughtPrev.value,
+      };
+    })
     .filter((/** @type {any} */ c) => c.id > 0 && (c.kind === 'added' || Number.isFinite(c.quantity)));
   if (!changes.length) return res.json({ data: { removed: 0, reduced: 0 } });
 
@@ -536,6 +590,13 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
 
   const result = withTx(db.get(), () => {
     const reduce = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, version = version + 1 WHERE id = ?');
+    const redate = db.get().prepare('UPDATE pantry_items SET purchased_on = ? WHERE id = ?');
+    // Newest first: two rows of one take-over can move the same batch's date
+    // twice. Only while the date is still the one the take-over set.
+    for (const change of changes.toReversed()) {
+      if (change.kind !== 'merged' || !change.boughtSet || change.boughtBefore > today) continue;
+      if (getItem(change.id)?.purchased_on === change.boughtSet) redate.run(change.boughtBefore, change.id);
+    }
     let removed = 0;
     let reduced = 0;
     for (const change of changes) {
@@ -746,7 +807,7 @@ router.delete('/products/:productId', validateRequest(), (/** @type {any} */ req
 
 // --------------------------------------------------------
 // POST /api/v1/pantry
-// Body: { name, quantity?, unit?, location_id?, category?, expires_on?, min_quantity?, notes? }
+// Body: { name, quantity?, unit?, location_id?, category?, expires_on?, purchased_on?, min_quantity?, notes? }
 // Response: { data: PantryItem }
 // --------------------------------------------------------
 router.post('/', validateRequest(), (req, res) => {
@@ -759,11 +820,11 @@ router.post('/', validateRequest(), (req, res) => {
   const created = withTx(db.get(), () => {
     const result = db.get().prepare(`
       INSERT INTO pantry_items
-        (name, quantity, unit, location_id, category, expires_on, min_quantity, notes, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (name, quantity, unit, location_id, category, expires_on, purchased_on, min_quantity, notes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       values.name, values.quantity, values.unit, values.location_id,
-      values.category, values.expires_on, values.min_quantity ?? null, values.notes,
+      values.category, values.expires_on, values.purchased_on ?? null, values.min_quantity ?? null, values.notes,
       req.authUserId || req.session.userId
     );
     assignPantryProduct(db.get(), result.lastInsertRowid, { userId: req.authUserId || req.session.userId });
@@ -799,12 +860,14 @@ router.put('/:itemId', validateRequest(), (req, res) => {
     db.get().prepare(`
       UPDATE pantry_items
       SET name = ?, quantity = ?, unit = ?, location_id = ?, category = ?,
-          expires_on = ?, min_quantity = CASE WHEN ? THEN ? ELSE min_quantity END, notes = ?,
+          expires_on = ?, purchased_on = CASE WHEN ? THEN ? ELSE purchased_on END,
+          min_quantity = CASE WHEN ? THEN ? ELSE min_quantity END, notes = ?,
           version = version + 1
       WHERE id = ?
     `).run(
       values.name, values.quantity, values.unit, values.location_id,
-      values.category, values.expires_on, minGiven ? 1 : 0, values.min_quantity ?? null, values.notes, item.id
+      values.category, values.expires_on,
+      'purchased_on' in values ? 1 : 0, values.purchased_on ?? null, minGiven ? 1 : 0, values.min_quantity ?? null, values.notes, item.id
     );
     // A changed name or unit moves the batch to the matching product (#1448).
     // The category reaches the product only when this edit changed it: the

@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A pantry item can carry a purchase date, and the list says how long ago it was bought**
+  (#2883). Items booked in from a shopping list get the day they were ticked off. Adding to stock
+  that is still there keeps the older date, and stock without a date stays without one, so old food
+  never looks fresh; an empty item takes the new date. Existing items have no date. `POST`, `PUT`
+  and `PATCH /api/v1/pantry` accept `purchased_on`; left out, the stored date stays.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

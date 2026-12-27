@@ -217,6 +217,11 @@
   color: var(--color-text-secondary);
 }
 
+/* The purchase date is a fact about stock on the shelf (#2883). */
+.pantry-row--out .pantry-row__bought {
+  display: none;
+}
+
 .pantry-badge--danger  { color: var(--color-danger); }
 .pantry-badge--warning { color: var(--color-warning); }
 

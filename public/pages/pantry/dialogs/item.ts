@@ -4,8 +4,9 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { t } from '/i18n.js';
+import { t, parseDateInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
+import { todayKey } from '/shared/date.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
@@ -47,6 +48,7 @@ export function itemReadMarkup(item: PantryItem): Markup {
         ${foreign(readRowHtml({ icon: 'map-pin', label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') }))}
         ${foreign(readRowHtml({ icon: 'tag', label: t('pantry.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' }))}
         ${foreign(readRowHtml({ icon: 'calendar', label: t('pantry.expiresLabel'), value: item.expires_on ? dateText(item.expires_on) : '' }))}
+        ${foreign(readRowHtml({ icon: 'shopping-basket', label: t('pantry.purchasedLabel'), value: item.purchased_on ? dateText(item.purchased_on) : '' }))}
         ${foreign(readRowHtml({ icon: 'triangle-alert', label: t('pantry.minQuantityLabel'), value: item.min_quantity != null ? amount(item.min_quantity) : '' }))}
         ${foreign(readRowHtml({ icon: 'align-left', label: t('pantry.notesLabel'), value: item.notes || '', multiline: true }))}
       </div>
@@ -127,6 +129,11 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
                            value="${isEdit && item!.expires_on ? item!.expires_on : ''}"></yuvomi-datepicker>
         <p class="form-hint">${t('pantry.expiresHint')}</p>
       </div>
+      <div class="form-group">
+        <label class="form-label" for="pantry-purchased">${t('pantry.purchasedLabel')}</label>
+        <yuvomi-datepicker id="pantry-purchased" type="date" max="${todayKey()}"
+                           value="${isEdit && item!.purchased_on ? item!.purchased_on : ''}"></yuvomi-datepicker>
+      </div>
       ${advancedSectionMarkup(html`
         <div class="form-group">
           <label class="form-label" for="pantry-min">${t('pantry.minQuantityLabel')}</label>
@@ -187,6 +194,21 @@ export async function saveItem(panel: HTMLElement, mode: 'create' | 'edit', item
 
   const minInput = panel.querySelector<HTMLInputElement>('#pantry-min')!;
   const minRaw = minInput.value.trim();
+  // The picker holds no value for typed text it refuses (unreadable, or past
+  // `max`); read as empty it would clear the stored date. The server refuses a
+  // day after the household's today; a stored one may stay.
+  const boughtInput = panel.querySelector<HTMLElement & { value: string }>('#pantry-purchased')!;
+  const boughtRaw = panel.querySelector<HTMLInputElement>('#pantry-purchased .ydp__input')?.value.trim() || boughtInput.value;
+  const purchasedOn = boughtRaw ? parseDateInput(boughtRaw) || null : null;
+  if (boughtRaw && !purchasedOn) {
+    reportFieldError(boughtInput, t('calendar.invalidDate'));
+    return;
+  }
+  if (purchasedOn && purchasedOn > todayKey() && purchasedOn !== item?.purchased_on) {
+    reportFieldError(boughtInput, t('pantry.purchasedFuture'));
+    return;
+  }
+
   const payload: PantryItemPayload = {
     name,
     quantity: normalizePantryQuantity(panel.querySelector<HTMLInputElement>('#pantry-quantity')!.value, { fallback: 1 }),
@@ -204,6 +226,10 @@ export async function saveItem(panel: HTMLElement, mode: 'create' | 'edit', item
   if (minRaw !== (minInput.dataset.initial ?? '').trim()) {
     payload.min_quantity = minRaw === '' ? null : normalizePantryQuantity(minRaw, { fallback: 0 });
   }
+
+  // An edit sends the date only when it was changed (#2883), so a dialog
+  // opened before a take-over from shopping does not write the old day back.
+  if (mode === 'create' || purchasedOn !== item!.purchased_on) payload.purchased_on = purchasedOn;
 
   saveBtn.disabled = true;
   try {

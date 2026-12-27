@@ -43,7 +43,7 @@ const CATEGORIES = [['Milchprodukte', 'milk'], ['Sonstiges', 'shopping-basket']]
 export const batchRow = (over = {}) => {
   const row = {
     id: 1, name: 'Milch', quantity: 2, unit: 'l', location_id: 1, category: 'Milchprodukte', expires_on: null,
-    min_quantity: null, notes: null, created_by: 1, created_at: STAMP, updated_at: STAMP, product_id: 1, ...over,
+    purchased_on: null, min_quantity: null, notes: null, created_by: 1, created_at: STAMP, updated_at: STAMP, product_id: 1, ...over,
   };
   const place = LOCATIONS.find((loc) => loc.id === row.location_id);
   return { ...row, location_name: place?.name ?? null, location_icon: place?.icon ?? null };

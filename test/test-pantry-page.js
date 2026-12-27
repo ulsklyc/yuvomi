@@ -522,3 +522,88 @@ test('#3842: Rueckgaengig zeigt die Charge wieder, auch wenn die Liste im Fenste
     assert.deepEqual(rowIds(page), ['1'], 'ohne neuen Tastendruck');
   });
 });
+
+// --------------------------------------------------------
+// Purchase date (#2883). The harness clock stands on 2026-10-08.
+// --------------------------------------------------------
+const bought = (/** @type {number} */ id, /** @type {string | null} */ purchased_on, /** @type {Record<string, unknown>} */ over = {}) =>
+  batchRow({ id, name: `Item ${id}`, product_id: id, category: 'Sonstiges', purchased_on, ...over });
+const AGES = {
+  items: [bought(1, '2026-10-08'), bought(2, '2026-10-07'), bought(3, '2026-10-03'), bought(4, null), bought(5, '2026-10-10')],
+  products: [1, 2, 3, 4, 5].map((id) => productRow({ id, name: `Item ${id}`, category: 'Sonstiges' })),
+};
+
+test('#2883: a row says when its batch was bought, an undated row says nothing', async () => {
+  await withPantry(AGES, (page) => {
+    const said = (/** @type {number} */ id) => page.container.querySelector(`.pantry-row[data-id="${id}"] .pantry-row__bought`)?.textContent.trim() ?? null;
+    assert.equal(said(1), 'pantry.boughtToday');
+    assert.equal(said(2), 'pantry.boughtYesterday');
+    assert.equal(said(3), 'pantry.boughtDays{"count":5}');
+    assert.equal(said(4), null);
+    // A day ahead of the household (it moved west since) reads as today.
+    assert.equal(said(5), 'pantry.boughtToday');
+  });
+});
+
+test('#2883: an empty batch keeps its date in the data but does not show it', () => {
+  const css = sheet('pantry.css');
+  const row = elementOf('<div class="pantry-row pantry-row--out"><span class="pantry-row__bought">x</span></div>', '.pantry-row__bought');
+  assert.equal(css.value(row, 'display', { env: PHONE }), 'none');
+});
+
+test('#2883: the form sends the purchase date and refuses a future one', async () => {
+  await withPantry(AGES, async (page) => {
+    await page.tap('.pantry-row[data-id="3"] [data-action="edit"]');
+    const { panel } = page.openDialog();
+    const field = /** @type {any} */ (panel.querySelector('#pantry-purchased'));
+    assert.equal(field.getAttribute('value'), '2026-10-03');
+    assert.equal(field.getAttribute('max'), '2026-10-08');
+    field.value = '2026-10-09';
+    const save = /** @type {any} */ (panel.querySelector('#pantry-save'));
+    save.click();
+    await settle(20);
+    assert.equal(page.bodies.length, 0, 'a future date is not sent');
+    // The real picker holds no value for typed text it refuses (past `max`, or
+    // unreadable): that must not be saved as "no date".
+    const text = page.doc.createElement('input');
+    text.className = 'ydp__input';
+    field.append(text);
+    for (const typed of ['2026-10-09', 'gestern']) {
+      field.value = '';
+      text.value = typed;
+      save.click();
+      await settle(20);
+      assert.equal(page.bodies.length, 0, `"${typed}" is not sent`);
+    }
+    text.value = '';
+    field.value = '2026-10-02';
+    save.click();
+    await settle(20);
+    assert.equal(page.bodies.at(-1)?.[2].purchased_on, '2026-10-02');
+  });
+});
+
+test('#2883: an edit that leaves the date alone does not send it, an emptied field sends null', async () => {
+  for (const { typed, sent } of [{ typed: '2026-10-03', sent: undefined }, { typed: '', sent: null }]) {
+    await withPantry(AGES, async (page) => {
+      await page.tap('.pantry-row[data-id="3"] [data-action="edit"]');
+      const { panel } = page.openDialog();
+      /** @type {any} */ (panel.querySelector('#pantry-purchased')).value = typed;
+      /** @type {any} */ (panel.querySelector('#pantry-save')).click();
+      await settle(20);
+      assert.equal(page.bodies.at(-1)?.[2].purchased_on, sent);
+    });
+  }
+});
+
+test('#2883: a read-only member sees the purchase date and cannot edit it', async () => {
+  await withPantry({ ...AGES, modules: READ }, async (page) => {
+    await page.tap('.pantry-row[data-id="3"] [data-action="details"]');
+    const config = page.opened.at(-1);
+    const body = page.doc.createElement('div');
+    config.mount(body);
+    assert.match(body.textContent, /pantry\.purchasedLabel/);
+    assert.match(body.textContent, /03\.10\.2026|10\/03\/2026|2026-10-03|3\.10\./);
+    assert.ok(!body.querySelector('#pantry-purchased'));
+  });
+});
