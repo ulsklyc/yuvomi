@@ -499,7 +499,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     : null;
 
   panel.querySelector('#modal-save')!.addEventListener('click', () => {
-    if (quickAdd?.tryApplyOnSubmit()) return;
+    // A copy brings its date along (#1632): there only Apply sets another one.
+    if (!event && quickAdd?.tryApplyOnSubmit()) return;
     return saveEvent(panel, mode, event, reminder, attachmentState);
   });
   // Pflichtfelder melden sich beim Verlassen inline statt erst beim

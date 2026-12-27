@@ -259,20 +259,24 @@ export function fromUnsharedSubscription(event: { external_source?: string | nul
 
 /**
  * Das Ziel, mit dem die Kopie eines Termins aufgeht (#1632): der Kalender des
- * Originals, wenn er unter den schreibbaren Zielen steht, sonst `null` - dann
- * gilt die Regel fuer neue Termine.
+ * Originals, wenn er unter den schreibbaren Zielen steht. `null` heisst: es gilt
+ * die Regel fuer neue Termine - nur fuer einen Termin aus einem geteilten Abo.
  *
  * Zuerst die aufgeloeste Quelle: sie sagt, wo der Termin WIRKLICH liegt, auch
  * wenn er beim Anbieter umgezogen ist und das Zielfeld noch den alten Kalender
  * nennt. Nur ein Termin, der nicht aus Google oder CalDAV stammt (oder keine
  * Quelle kennt), wird ueber seine Zielfelder gelesen.
  *
- * EINE KOPIE REICHT NIE WEITER ALS IHR ORIGINAL, ausser jemand waehlt es: ein
- * nur lokal gespeicherter Termin und einer aus einem nicht geteilten Abo gehen
- * mit "Nur lokal" auf, auch wenn der eigene Standard ein anderer Kalender ist.
+ * EINE KOPIE REICHT NIE WEITER ALS IHR ORIGINAL, ausser jemand waehlt es: alles
+ * andere geht mit "Nur lokal" auf, auch wenn der eigene Standard ein anderer
+ * Kalender ist - nur lokal gespeicherte Termine, nicht geteilte Abos, ein Ziel,
+ * das gerade nicht angeboten wird, und iCloud (`apple`). Uploads zu Google und
+ * CalDAV fragen nicht nach der Sichtbarkeit: eine private Kopie stuende dort fuer
+ * alle Leser des Kalenders.
  */
 export function copiedSyncTarget(targets: SyncTargets | null | undefined, from: CopiedEventCalendar): string | null {
-  if (fromUnsharedSubscription(from)) return SYNC_TARGET_LOCAL;
+  // Ein Zielfeld an einem iCloud-Termin ruht: er liegt in iCloud, nicht dort.
+  if (fromUnsharedSubscription(from) || from.external_source === 'apple') return SYNC_TARGET_LOCAL;
   const ref = from.source_calendar_ref_id;
   if (ref != null) {
     const google = (targets?.google ?? []).find((cal) => cal.calendarRefId === ref);
@@ -283,7 +287,7 @@ export function copiedSyncTarget(targets: SyncTargets | null | undefined, from: 
     const own = caldav.find((cal) => cal.accountId === from.caldav_account_id)
       ?? (caldav.length === 1 ? caldav[0] : null);
     if (own) return caldavTargetValue(own.accountId, own.calendarUrl);
-    if (from.external_source === 'google' || from.external_source === 'caldav') return null;
+    if (from.external_source === 'google' || from.external_source === 'caldav') return SYNC_TARGET_LOCAL;
   }
   const offered = new Set(buildSyncTargetOptions(targets, { local: '', google: '', caldav: '', unavailable: '' }).map((o) => o.value));
   const own = [
@@ -295,6 +299,5 @@ export function copiedSyncTarget(targets: SyncTargets | null | undefined, from: 
   ];
   const kept = own.find((value): value is string => Boolean(value) && offered.has(value as string));
   if (kept) return kept;
-  const onlyLocal = (from.external_source ?? 'local') === 'local' && ref == null && !own.some(Boolean);
-  return onlyLocal ? SYNC_TARGET_LOCAL : null;
+  return from.external_source === 'ics' ? null : SYNC_TARGET_LOCAL;
 }

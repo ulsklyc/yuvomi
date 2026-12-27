@@ -196,24 +196,38 @@ test('ein aus Google uebernommener Termin waehlt seinen Google-Kalender', () => 
   assert.equal(copiedSyncTarget(TARGETS, { external_source: 'google', source_calendar_ref_id: 11 }), 'google:club@g');
 });
 
-test('CalDAV: bei derselben URL in zwei Konten entscheidet das Konto des Termins, sonst nichts', () => {
+test('CalDAV: bei derselben URL in zwei Konten entscheidet das Konto des Termins, sonst "Nur lokal"', () => {
   const from = { external_source: 'caldav', source_calendar_ref_id: 12 };
   assert.equal(copiedSyncTarget(TARGETS, { ...from, caldav_account_id: 5 }), 'caldav:5|https://dav/x/');
-  assert.equal(copiedSyncTarget(TARGETS, from), null);
+  assert.equal(copiedSyncTarget(TARGETS, from), '');
 });
 
 test('die Zielfelder des Originals gelten, wenn das Ziel noch angeboten wird', () => {
   assert.equal(copiedSyncTarget(TARGETS, { target_google_calendar_id: 'club@g' }), 'google:club@g');
   assert.equal(copiedSyncTarget(TARGETS, { target_caldav_account_id: 4, target_caldav_calendar_url: 'https://dav/x/' }), 'caldav:4|https://dav/x/');
   assert.equal(copiedSyncTarget(TARGETS, { target_outlook_account_id: 6, target_outlook_calendar_id: 'AQ' }), 'outlook:6|AQ');
-  assert.equal(copiedSyncTarget(TARGETS, { target_google_calendar_id: 'gone@g' }), null);
+  assert.equal(copiedSyncTarget(TARGETS, { target_google_calendar_id: 'gone@g' }), '', 'weg heisst lokal, nicht zu einem anderen Anbieter');
 });
 
-test('geteiltes Abo und nur lesbare Quelle: die Regel fuer neue Termine gilt', () => {
+test('nur ein geteiltes Abo folgt der Regel fuer neue Termine, eine nicht angebotene Quelle bleibt lokal', () => {
   assert.equal(copiedSyncTarget(TARGETS, { external_source: 'ics', subscription_shared: 1, source_calendar_ref_id: null }), null);
   // Die Quelle wird nicht (mehr) angeboten; ein altes Zielfeld nennt einen
   // anderen Kalender als den, in dem der Termin liegt.
-  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'google', source_calendar_ref_id: 99, target_google_calendar_id: 'club@g' }), null);
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'google', source_calendar_ref_id: 99, target_google_calendar_id: 'club@g' }), '');
+});
+
+test('ein iCloud-Termin geht nur lokal auf, auch mit einem ruhenden Zielfeld', () => {
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'apple', source_calendar_ref_id: 50 }), '');
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'apple', source_calendar_ref_id: 50, target_google_calendar_id: 'club@g' }), '');
+});
+
+test('zugewiesen bleiben nur Haushaltsmitglieder', async () => {
+  /** @type {number[] | undefined} */
+  let chosen;
+  hooks.__renderUserMultiSelect = (/** @type {unknown} */ _users, /** @type {number[]} */ ids) => { chosen = ids; return ''; };
+  await duplicate(OCCURRENCE);
+  delete hooks.__renderUserMultiSelect;
+  assert.deepEqual(chosen, [1, 2], 'Person 99 gehoert nicht zum Haushalt, der Server lehnte sie ab');
 });
 
 test('nur lokal gespeichert und nicht geteiltes Abo: "Nur lokal"', () => {

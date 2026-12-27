@@ -214,6 +214,7 @@ async function openForm({ mode = 'create', event = null, targets = TARGETS, defa
 
   const details = add('details', null, { classes: ['form-advanced'] });
   add('select', 'event-sync-target', { classes: ['form-input'] }, details);
+  if (calendar.state.localCalendars.length > 1) add('select', 'event-local-calendar', {}, add('div', null, { classes: ['form-group'] }, details));
   for (const [, attrs, text] of group.matchAll(/<small class="form-hint"([^>]*)>([\s\S]*?)<\/small>/g)) {
     const hint = add('small', /id="([\w-]+)"/.exec(attrs)?.[1] ?? null, { classes: ['form-hint'] }, details);
     hint.hidden = /\shidden\b/.test(attrs);
@@ -630,7 +631,7 @@ test('#1632: ein nicht mehr angebotener Kalender wird fuer die Kopie nicht nachg
   const gone = 'weg@group.calendar.google.com';
   const panel = await openCopy({ external_source: 'google', source_calendar_ref_id: 99, target_google_calendar_id: gone });
   assert.equal(panel.querySelectorAll('option').some((/** @type {any} */ o) => o.value === `google:${gone}`), false);
-  assert.equal(target(panel), LEO, 'die Regel fuer neue Termine');
+  assert.equal(target(panel), '', 'und die Kopie geht nicht zu einem anderen Kalender');
 });
 
 test('#1632: ein nur lokal gespeichertes Original bleibt lokal, auch mit Google als eigenem Standard', async () => {
@@ -643,6 +644,25 @@ test('#1632: ein nur lokal gespeichertes Original bleibt lokal, auch mit Google 
   select.value = EMMA;
   select.dispatch('change');
   assert.equal(target(panel), EMMA, 'die Hand darf es');
+});
+
+test('#1632: ein privater iCloud-Termin geht als Kopie nicht an den eigenen Google-Standard', async () => {
+  const panel = await openCopy({ external_source: 'apple', source_calendar_ref_id: 50, visibility: 'private' });
+  assert.equal(target(panel), '');
+  assert.equal(visibilityOf(panel), 'private');
+  await userAssigns(panel, 3);
+  assert.equal(target(panel), '');
+});
+
+test('#1632: die Kopie bleibt im lokalen Kalender des Originals', async () => {
+  const before = calendar.state.localCalendars;
+  calendar.state.localCalendars = /** @type {any} */ ([{ id: 3, name: 'Home', is_default: true }, { id: 4, name: 'Club' }]);
+  try {
+    const panel = await openCopy({ external_source: 'local', local_calendar_id: 4 });
+    assert.equal(panel.querySelector('#event-local-calendar').value, '4', 'nicht der Standard, der zu iCloud hochladen kann');
+  } finally {
+    calendar.state.localCalendars = before;
+  }
 });
 
 test('#1632: aus einem nicht geteilten Abo geht die Kopie privat und nur lokal auf', async () => {
