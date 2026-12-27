@@ -678,6 +678,13 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* What the totals convert or leave out (#3785). */
+.budget-widget__conversion {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
 /* Sparziel-Fortschritt im Budget-Widget (#468) */
 .budget-widget__goal { margin-top: var(--space-3); }
 .budget-widget__goal-head {

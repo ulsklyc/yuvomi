@@ -459,6 +459,12 @@
 
 /* Was diesen Monat noch aussteht, direkt unter den Karten - die Zahl fehlt in
  * allen dreien. */
+.budget-conversion-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
 .budget-pending-note {
   display: flex;
   align-items: center;

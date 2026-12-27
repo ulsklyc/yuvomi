@@ -1895,6 +1895,7 @@
         "netWorth": "Património líquido",
         "netWorthApproxNote": "Convertido às taxas de {{date}}",
         "netWorthPerCurrencyNote": "Sem taxa de câmbio - total por moeda",
+        "missingRateNote": "Não incluído por falta de taxa de câmbio: {{amounts}}",
         "addAccount": "Adicionar conta",
         "accountsEmptyTitle": "Ainda não há contas",
         "accountsEmptyDescription": "Adicione contas como corrente ou poupança para acompanhar os seus saldos.",

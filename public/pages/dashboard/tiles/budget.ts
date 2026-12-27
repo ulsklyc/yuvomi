@@ -1,6 +1,8 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateRangeText } from '/utils/date-format.ts';
+import { conversionText } from '/utils/budget-conversion.ts';
+import type { BudgetConversion } from '/utils/budget-conversion.ts';
 import { budgetCategoryLabel, formatCurrency } from '../format.ts';
 import { LIST_ROWS_TALL, TILE_PARTS, fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';
@@ -25,6 +27,8 @@ export type BudgetData = {
   /** The days summed, sent only when the budget month is not the calendar month (#2063). */
   period?: { from: string; to: string } | null;
   topExpenses?: BudgetTopExpense[] | null;
+  /** Sent only when an account in another currency is in the month (#3785). */
+  conversion?: BudgetConversion;
 } & BudgetTopExpenseSummary;
 
 // Sparziel-Fortschritt statt bloßer Sparquote, sobald ein Budgetplan-Sparziel
@@ -136,13 +140,14 @@ export function renderBudgetWidget(budget: BudgetData | null | undefined, curren
   const hasData = (budget?.entryCount || 0) > 0;
   const topCount = (Array.isArray(budget?.topExpenses) && budget.topExpenses.length
     ? budget.topExpenses.length : budget?.topExpenseCategory ? 1 : 0);
+  const conversion = conversionText(budget?.conversion);
   const fill = hasData ? budgetTopFill(topCount, size) : 0;
   const span = tileSpan((s: string, k = 0) => {
     if (!hasData) return { items: 0 };
     const n = Math.min(topCount, listRowCap(s) === LIST_ROWS_TALL ? BUDGET_TOP_TALL + k : 1);
     const savings = budget?.savingsGoal! > 0 ? TILE_PARTS.budgetGoal : income > 0 ? TILE_PARTS.budgetSavings : TILE_PARTS.budgetSavingsBare;
     const top = n === 0 ? 0 : n === 1 ? TILE_PARTS.budgetTopOne : TILE_PARTS.budgetTopList + n * TILE_PARTS.budgetTopRow - 4;
-    return { body: TILE_PARTS.budgetPad + TILE_PARTS.budgetHeadline + savings + TILE_PARTS.budgetFlow + top };
+    return { body: TILE_PARTS.budgetPad + TILE_PARTS.budgetHeadline + savings + TILE_PARTS.budgetFlow + (conversion ? TILE_PARTS.budgetConversion : 0) + top };
   }, size, fill);
 
   if (!hasData) {
@@ -170,6 +175,7 @@ export function renderBudgetWidget(budget: BudgetData | null | undefined, curren
           <strong>${formatCurrency(expenses, currency)}</strong>
         </span>
       </div>
+      ${conversion ? html`<p class="budget-widget__conversion">${conversion}</p>` : nothing}
       ${renderBudgetTopExpenses(budget, currency, size, fill)}
     </div>
   </div>`;

@@ -1895,6 +1895,7 @@
         "netWorth": "Nettó vagyon",
         "netWorthApproxNote": "Átszámítva a(z) {{date}} árfolyamaival",
         "netWorthPerCurrencyNote": "Árfolyam nélkül - összeg pénznemenként",
+        "missingRateNote": "Nincs benne, mert hiányzik az árfolyam: {{amounts}}",
         "addAccount": "Számla hozzáadása",
         "accountsEmptyTitle": "Még nincsenek számlák",
         "accountsEmptyDescription": "Adj hozzá számlákat, például folyó- vagy megtakarítási számlát az egyenlegek követéséhez.",

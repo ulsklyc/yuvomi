@@ -1895,6 +1895,7 @@
         "netWorth": "Net worth",
         "netWorthApproxNote": "Converted at rates from {{date}}",
         "netWorthPerCurrencyNote": "No exchange rate - total per currency",
+        "missingRateNote": "Not included because an exchange rate is missing: {{amounts}}",
         "addAccount": "Add account",
         "accountsEmptyTitle": "No accounts yet",
         "accountsEmptyDescription": "Add accounts like checking or savings to track your balances.",

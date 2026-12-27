@@ -1895,6 +1895,7 @@
         "netWorth": "Net değer",
         "netWorthApproxNote": "{{date}} tarihli kurlarla çevrildi",
         "netWorthPerCurrencyNote": "Döviz kuru yok - para birimi başına toplam",
+        "missingRateNote": "Döviz kuru olmadığı için dahil edilmedi: {{amounts}}",
         "addAccount": "Hesap ekle",
         "accountsEmptyTitle": "Henüz hesap yok",
         "accountsEmptyDescription": "Bakiyeleri takip etmek için vadesiz veya tasarruf gibi hesaplar ekleyin.",
