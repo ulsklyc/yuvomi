@@ -21,7 +21,7 @@ import { canEditFor, readOnly } from '../access.ts';
 import { meds } from './meds-model.ts';
 import { overview } from './overview-model.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
-import { visibleRows } from '../undo-delete.ts';
+import { beginLoad, visibleRows, withoutPendingDeletes } from '../undo-delete.ts';
 import { openMedModal } from '../dialogs/med.ts';
 import { carryHistory, rereadMedLog, wireMedLog } from './meds-history.ts';
 import { refreshHealthFab } from '../fab.ts';
@@ -54,13 +54,21 @@ async function mountMeds() {
   void rereadMedLog();
 }
 
+/** Ein Zeitfenster in der Ruecknahmefrist fehlt in jeder frisch geladenen Planliste (#3698). */
+export function withoutPendingSchedules(schedulesByMed: Record<number, MedicationScheduleRow[]>, load: number): Record<number, MedicationScheduleRow[]> {
+  const flat = Object.values(schedulesByMed).flat();
+  const kept = new Set(withoutPendingDeletes('medSchedules', flat, load).map((row) => row.id));
+  return Object.fromEntries(Object.entries(schedulesByMed).map(([id, rows]) => [id, rows.filter((row) => kept.has(row.id))])) as Record<number, MedicationScheduleRow[]>;
+}
+
 async function loadMeds() {
   const startedAt = Date.now();
+  const load = beginLoad('medSchedules');
   const query = meds.personId ? `?user_id=${encodeURIComponent(meds.personId)}` : '';
   const res = await api.get(medsWithPlansPath(query, meds.adherenceDays));
   const plans = splitMedPlans(res.data, meds.adherenceDays);
   meds.list = plans.list;
-  meds.schedulesByMed = plans.schedulesByMed;
+  meds.schedulesByMed = withoutPendingSchedules(plans.schedulesByMed, load);
   meds.logsByMed = Object.fromEntries(Object.entries(plans.logsByMed)
     .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
   carryHistory();
