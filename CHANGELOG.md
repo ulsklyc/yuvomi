@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A contact whose first email address is longer than 200 characters can be saved again** (#3804).
+  The form copied that address into the shorter single email field, so every save was refused, even
+  if only the notes had changed. It now takes the first address that fits, like the vCard import.
+
 ## [2.103.0] - 2026-12-27
 
 ### Changed
