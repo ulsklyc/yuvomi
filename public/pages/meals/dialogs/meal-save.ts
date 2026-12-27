@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { closeModal as closeSharedModal, reportFieldErrors, captureModalContext } from '/components/modal.js';
+import { closeModal as closeSharedModal, captureModalContext } from '/components/modal.js';
+import { reportFieldErrors } from '/components/form-feedback.ts';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { errorSentence } from '/utils/friendly-error.ts';

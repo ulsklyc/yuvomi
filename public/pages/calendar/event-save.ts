@@ -5,7 +5,9 @@
 
 import { api } from '/api.js';
 import { getRRuleValues } from '/rrule-ui.ts';
-import { closeModal, askOverModal, reportFieldError, reportFieldErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { closeModal, askOverModal, captureModalContext } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, isDateInputValid, parseTimeInput } from '/i18n.js';
 import { isEndBeforeStart } from '/shared/date.ts';
 import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEditCalendarOccurrence, followingMeansWholeSeries, isLocalRecurringSeries, requestCalendarOccurrenceMutation, requiresWholeSeriesConfirmation, shiftEndForStart, shiftSeriesStart } from '/utils/recurrence-scope.ts';
