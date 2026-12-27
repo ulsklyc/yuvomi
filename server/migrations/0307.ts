@@ -1,5 +1,5 @@
 export default {
-    version: 306,
+    version: 307,
     description: 'subscriptions: active and booked as an expense are two choices (#3788)',
     // 1 for every existing row: paused and completed ones book as before once they run again.
     up: `

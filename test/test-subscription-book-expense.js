@@ -1,7 +1,7 @@
 /**
  * Test: a subscription that is active but not booked as an expense (#3788)
  * Module: server/routes/subscriptions.js (POST, PUT, renew, undo, the hourly
- *         run), routes/subscription-history.ts, migration 306
+ *         run), routes/subscription-history.ts, migration 307
  *
  * `enabled` says the subscription runs: overview, reminder, renewal.
  * `book_expense` says its payments are written into the budget. With it off
@@ -96,9 +96,9 @@ test.afterEach(() => {
   db.prepare('DELETE FROM budget_accounts').run();
 });
 
-test('migration 306: every stored subscription keeps booking, paused and completed ones too', () => {
+test('migration 307: every stored subscription keeps booking, paused and completed ones too', () => {
   const version = MIGRATIONS.find((m) => m.description.includes('#3788'))?.version ?? 0;
-  assert.equal(version, 306);
+  assert.equal(version, 307);
   const old = new Database(join(tempDir('yuvomi-bookexpense-'), 'db.sqlite'));
   migrate(old, MIGRATIONS.filter((m) => m.version < version));
   const owner = old.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'member')").run().lastInsertRowid;
