@@ -103,6 +103,7 @@ export function groupExportData(database, group, { memberOrder, guestViewer, may
       splits: input.splits,
       frequency: r.frequency,
       next_run_date: r.next_run_date,
+      anchor_day: r.anchor_day,
       paused_at: r.paused_at,
     };
   });
@@ -169,7 +170,10 @@ export function groupExportData(database, group, { memberOrder, guestViewer, may
 export function groupExportCsv({ participants, expenses, settlements, balanceChanges }) {
   const count = new Map();
   for (const p of participants) count.set(p.name, (count.get(p.name) || 0) + 1);
-  const labels = new Map(participants.map((/** @type {any} */ p) => [p.id, count.get(p.name) > 1 ? `${p.name} (#${p.id})` : p.name]));
+  const withId = (/** @type {any} */ p) => `${p.name} (#${p.id})`;
+  let labels = new Map(participants.map((/** @type {any} */ p) => [p.id, count.get(p.name) > 1 ? withId(p) : p.name]));
+  // Somebody is called "Sam (#1)" beside two Sams: then everyone gets the id.
+  if (new Set(labels.values()).size < labels.size) labels = new Map(participants.map((/** @type {any} */ p) => [p.id, withId(p)]));
 
   const money = (/** @type {any} */ value) => `"${value ?? ''}"`;
   const header = [

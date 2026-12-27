@@ -313,6 +313,28 @@ test('a former member keeps a column and can no longer export', async () => {
   assert.equal((await call('GET', `/groups/${group}/export`, { as: TWIN1 })).status, 404);
 });
 
+test('a series keeps the day it is meant for, also after a short month', async () => {
+  const group = await mkGroup('Series');
+  const made = await call('POST', `/groups/${group}/recurring`, { body: { title: 'Rent', amount: '30.00', frequency: 'monthly', participants: [OWNER], next_run_date: '2099-01-31' } });
+  assert.equal(made.status, 201, made.text);
+  // What a run leaves behind in February (split-expenses-scheduler.js).
+  db.prepare("UPDATE recurring_expenses SET next_run_date = '2099-02-28' WHERE id = ?").run(made.body.data.id);
+  const { data } = (await call('GET', `/groups/${group}/export?format=json`)).body;
+  assert.deepEqual([data.recurring[0].next_run_date, data.recurring[0].anchor_day], ['2099-02-28', 31]);
+});
+
+test('no two people share a column, also when a name looks like a label', async () => {
+  const look = mkUser('lookalike', `Sam (#${TWIN1})`);
+  const group = await mkGroup('Lookalike', [TWIN1, TWIN2, look]);
+  await mkExpense(group, { amount: '4.00', payer_id: look, participants: [OWNER, TWIN1, TWIN2, look] });
+  const file = await csvOf(group);
+  assert.equal(new Set(file.header).size, file.header.length, file.header.join(' | '));
+  assert.deepEqual(columnSums(file, 'Balance: '), {
+    [`Alex (#${OWNER})|EUR`]: -100, [`Sam (#${TWIN1})|EUR`]: -100, [`Sam (#${TWIN2})|EUR`]: -100, [`Sam (#${TWIN1}) (#${look})|EUR`]: 300,
+  });
+  assert.equal(file.rows[0]['Paid by'], `Sam (#${TWIN1}) (#${look})`);
+});
+
 test('every formula lead is neutralised', async () => {
   const group = await mkGroup('Leads');
   const titles = ['+1', '-2+3', '=1', '@a', 'a\tb'];
