@@ -222,11 +222,11 @@ const STUBS = {
     export const openModal = (...args) => {
       const own = globalThis.__openModal?.(...args);
       if (own && typeof own === 'object' && typeof own.close === 'function') return own;
-      const context = captureModalContext();
+      const context = contextId();
       return {
         signal: new AbortController().signal,
         close: async (opts = {}) => globalThis.__closeModal?.({ ...opts, context }),
-        isOpen: () => isOwnModalOpen(context),
+        isOpen: () => isOwnContext(context),
       };
     };
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
@@ -238,7 +238,11 @@ const STUBS = {
     // Formular bleibt nach einem Abbrechen offen), setzen globalThis.__closeModal.
     // Liefert, was der Haken liefert: das Original sagt mit false, dass das
     // Verwerfen abgelehnt wurde und der Dialog stehen bleibt.
-    export const closeModal = async (...args) => globalThis.__closeModal?.(...args);
+    // Der Kontext kommt als seine Kennung an (__modalContextId), nicht als das
+    // Objekt von captureModalContext(): die Suiten vergleichen die Kennung.
+    export const closeModal = async (...args) => globalThis.__closeModal?.(...args.map((arg) => (
+      arg?.context?.contextId === undefined ? arg : { ...arg, context: arg.context.contextId }
+    )));
     // Wer die Rueckfrage selbst sehen will (Titel, Optionen, Antwort), setzt
     // globalThis.__confirmModal - dasselbe Muster wie __apiStub in /api.js.
     export const confirmModal = async (...args) => (
@@ -304,7 +308,12 @@ const STUBS = {
         ? globalThis.__swapFieldsKeepingDirtyBase(panel, swap)
         : swap()
     );
-    export const captureModalContext = () => globalThis.__modalContextId?.() ?? 'test-modal-context';
+    const contextId = () => globalThis.__modalContextId?.() ?? 'test-modal-context';
+    // Wie das Original mit isOpen(), hier an der Kennung (isOwnContext).
+    export const captureModalContext = () => {
+      const id = contextId();
+      return { contextId: id, isOpen: () => isOwnContext(id) };
+    };
     // Der Oeffnungswunsch mit Signal (Phase 3, E4): ein Platz in der Reihe der
     // Wuensche, nur der neueste gilt (#1997, Codex an #2132). Er faellt bei einem
     // neueren Wunsch und wenn __modalContextId wechselt (ein anderer Dialog, eine
@@ -313,7 +322,7 @@ const STUBS = {
     let openIntent = 0;
     export const beginModalOpen = () => {
       const intent = ++openIntent;
-      const openContext = captureModalContext();
+      const openContext = contextId();
       const controller = new AbortController();
       globalThis.__modalWish?.(controller);
       const stale = () => intent !== openIntent
@@ -329,7 +338,7 @@ const STUBS = {
     // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das
     // Original: hat __modalContextId inzwischen gewechselt (ein anderer Dialog
     // hat den Slot), ist der eigene nicht mehr offen; ohne Sonde: ja.
-    export const isOwnModalOpen = (context) => {
+    const isOwnContext = (context) => {
       if (typeof globalThis.__isOwnModalOpen === 'function') return globalThis.__isOwnModalOpen(context);
       const current = globalThis.__modalContextId?.();
       return current === undefined || typeof context !== 'string' || current === context;

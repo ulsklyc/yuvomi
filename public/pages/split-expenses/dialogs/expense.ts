@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.ts';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
@@ -310,7 +310,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         }
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         try {
           if (groupSelect) await pageToGroup(groupId, members);

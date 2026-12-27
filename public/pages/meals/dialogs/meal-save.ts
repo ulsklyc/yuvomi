@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { closeModal as closeSharedModal, reportFieldErrors, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { closeModal as closeSharedModal, reportFieldErrors, captureModalContext } from '/components/modal.js';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
@@ -23,7 +23,7 @@ import type { ModalContext } from '../types.ts';
  * Mahlzeit-Dialog stuende sonst ohne sie da, und sein Speichern liefe ins Leere.
  */
 export function closeModal({ force = false, context = null }: { force?: boolean; context?: ModalContext | null } = {}) {
-  const own = !context || isOwnModalOpen(context);
+  const own = !context || context.isOpen();
   closeSharedModal({ force, context });
   if (own) state.modal = null;
 }

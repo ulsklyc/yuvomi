@@ -20,8 +20,8 @@ export interface DialogLifecycle { signal: AbortSignal }
  *   question closes when it comes back; without `force` it asks before it throws
  *   away changes. Resolves like closeModal().
  * - `isOpen()` is true while this dialog is the open one, not while it closes.
- * Successor of captureModalContext()/isOwnModalOpen()/closeModal({ context }) for a
- * caller that opened the dialog itself.
+ * Successor of captureModalContext()/closeModal({ context }) for a caller that opened
+ * the dialog itself; `signal` and `isOpen()` mean the same on both.
  */
 export interface DialogHandle {
   signal: AbortSignal;
