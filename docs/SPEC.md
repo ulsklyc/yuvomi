@@ -2481,6 +2481,16 @@ name. Both the REST API (`POST`/`PUT /api/v1/contacts` accept `firstName`, `last
 `namePrefix`, `nameSuffix` and derive `name` from them) and the vCard export (`N` carries the real
 components) use the same shared, isomorphic helper `public/shared/contact-name.ts`.
 
+**Family name first (#3791):** `contact_name_order` in the preferences (`given_first`, the default, or
+`family_first`; household-wide, any member, Settings → Modules → Contacts) decides how a contact is
+named wherever it is shown. The server turns the name around when it answers
+(`server/services/contact-names.ts`, rule in `shownContactName()`): `display_name` of a contact, the
+global search, the linked contact and the import list of the birthdays, and the member candidates of a
+split group. `name`, the form, the vCard export, CardDAV and the matching by name keep the stored name.
+Only a name built from its parts is turned around; a contact without parts, a name of its own and a
+household member stay as they are, and so does the name a birthday took over from a contact. The list
+sorts by last name in either order; the pickers sort by the shown name when the family name comes first.
+
 Existing contacts are not guessed at: the columns stay `NULL` until a source fills them. A CardDAV
 contact gets them on the next sync; one that was created purely from a vCard (`carddav_origin =
 'remote'`) also has its display name normalised once at that point, while an adopted (`merged`)

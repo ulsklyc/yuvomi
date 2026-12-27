@@ -424,9 +424,11 @@ test('die Modul-Optionen sind aufgeloest: jeder Teil steht im Blatt seines Modul
       housekeeping: 'module-housekeeping',
       tasks: 'module-tasks',
       schedule: 'module-schedule',
+      contacts: 'module-contacts',
     },
   );
-  for (const section of parts) assert.equal(section.adminOnly, true, `${section.id} ist haushaltweit`);
+  // The contact name order is the one any member may change, like the date format (#3791).
+  for (const section of parts) assert.equal(section.adminOnly, section.id !== 'options-contacts', `${section.id} ist haushaltweit`);
   // Dass jedes Blatt nur seinen Teil zeichnet, haelt test-settings-loading-browser.js.
   // Die frueheren Alias-Pfade sind wieder eigene Blaetter.
   for (const path of ['/settings/modules/budget', '/settings/modules/housekeeping']) {
@@ -3080,7 +3082,7 @@ test('R17: kein Einstellungsblatt rendert eine Karte mit genau einem Bedieneleme
   // einer unter der Attrappe um, bevor er zeichnet, sieht der Guard ihn nicht.
   const GROUPED = [
     'personal-appearance', 'personal-notifications', 'admin-family', 'modules-countdowns',
-    'personal-calendar', 'personal-feeds', 'modules-calendar', 'options-schedule', 'options-tasks',
+    'personal-calendar', 'personal-feeds', 'modules-calendar', 'options-schedule', 'options-tasks', 'options-contacts',
     'options-budget', 'options-housekeeping', 'options-health', 'modules-rewards', 'personal-health',
     'feed-birthdays', 'feed-schedule', 'feed-cycle', 'feed-inventory', 'feed-waste',
   ];
