@@ -17,7 +17,7 @@ import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const recurrenceScope = await import('../public/utils/recurrence-scope.ts');
-const { truncateRuleBefore, shiftSeriesStart, shiftEndForStart,
+const { truncateRuleBefore, shiftSeriesStart, seriesSpan, shiftEndForStart,
         isLocalRecurringSeries, isExternalRecurringSeries, canOverrideCalendarOccurrence,
         followingMeansWholeSeries, requiresWholeSeriesConfirmation } = recurrenceScope;
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
@@ -261,6 +261,45 @@ for (const [zone, spring, autumn] of /** @type {[string, string[], string[]][]} 
     }
   });
 }
+
+// What the server hands the form for such a night depends on its own zone and on how the series is
+// stored. Whatever it shows, a length nobody touched stays the length of the series.
+test('seriesSpan: an untouched length is the one of the series, for every stored form and server zone (#3918)', async () => {
+  const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+  const { setDisplayTimeZone, wallInZone } = await import('../public/shared/timezone.ts');
+  const before = process.env.TZ;
+  const shownEnds = new Set();
+  setDisplayTimeZone('Europe/Berlin');
+  try {
+    for (const serverZone of ['UTC', 'Europe/Berlin']) for (const [day, next] of [['2026-10-24', '2026-10-25'], ['2027-03-27', '2027-03-28']]) {
+      process.env.TZ = serverZone;
+      for (const [start_datetime, end_datetime, tzid] of [
+        ['2026-09-12T23:00', '2026-09-13T07:00', null],
+        ['2026-09-12T21:00:00Z', '2026-09-13T05:00:00Z', 'Europe/Berlin'],
+        ['2026-09-12T21:00:00Z', '2026-09-13T05:00:00Z', null],
+      ]) {
+        const master = { id: 1, start_datetime, end_datetime, tzid, recurrence_rule: 'FREQ=WEEKLY' };
+        const [night] = expandRecurringEvents([master], day, next, null, { householdZone: 'Europe/Berlin' })
+          .filter((/** @type {any} */ e) => wallInZone(e.start_datetime, null).startsWith(day));
+        const shown = { allDay: false, start: wallInZone(night.start_datetime, null), end: wallInZone(night.end_datetime, null) };
+        shownEnds.add(shown.end.slice(11));
+        const name = `${serverZone}, ${start_datetime}, ${tzid}, ${day}`;
+        const end = (/** @type {any} */ edited) => shiftEndForStart('2026-09-12T23:00', ...seriesSpan(shown, edited, master), false);
+        assert.equal(end(shown), '2026-09-13T07:00', name);
+        // The end follows a moved start by the shown length: still nobody chose another one.
+        const earlier = (/** @type {string} */ wall) => new Date(Date.parse(`${wall}Z`) - 3600000).toISOString().slice(0, 16);
+        assert.equal(end({ allDay: false, start: earlier(shown.start), end: earlier(shown.end) }), '2026-09-13T07:00', name);
+        // A length typed in the form counts as it stands there.
+        assert.equal(end({ allDay: false, start: `${day}T23:00`, end: `${next}T09:15` }), '2026-09-13T09:15', name);
+      }
+    }
+    assert.deepEqual([...shownEnds].sort(), ['06:00', '07:00', '08:00'], 'the nights really differ');
+  } finally {
+    setDisplayTimeZone(null);
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});
 
 // --------------------------------------------------------
 // Welche Serie lässt sich zerlegen? (#880)

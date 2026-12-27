@@ -482,6 +482,31 @@ export function shiftSeriesStart(masterStart: string, instanceStart: string, edi
   return shownStart(nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth) + shifted.slice(10));
 }
 
+type FormTimes = { allDay: boolean; start: string; end: string | null };
+
+/**
+ * Start and end whose distance the whole series gets. The server gives every
+ * occurrence the elapsed length of the series, so in the night of a clock
+ * change the form can show an end an hour off (#3918). A length nobody changed
+ * is therefore the one of the series itself, not the one of that night.
+ *
+ * @param shown  The times as the form opened
+ * @param edited The times as they are saved
+ * @param master The stored start and end of the series
+ */
+export function seriesSpan(
+  shown: FormTimes | null | undefined,
+  edited: FormTimes,
+  master: { start_datetime: string; end_datetime?: string | null },
+): [string, string | null] {
+  const at = (wall: string) => Date.parse(wall.includes('T') ? `${wall}Z` : wall);
+  const same = shown?.end && edited.end && master.end_datetime && !shown.allDay && !edited.allDay
+    && at(shown.end) - at(shown.start) === at(edited.end) - at(edited.start);
+  return same
+    ? [wallInZone(master.start_datetime, null), wallInZone(master.end_datetime!, null)]
+    : [edited.start, edited.end];
+}
+
 /**
  * Ende passend zu einem neuen Start, unter Beibehaltung der im Modal gewählten
  * Dauer. Gibt null zurück, wenn kein Ende gesetzt ist.
