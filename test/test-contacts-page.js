@@ -369,6 +369,28 @@ test('Kontakt-Dialog: Namensteile gehen nur mit, wenn es sie gab oder jemand sie
   });
 });
 
+test('Kontakt-Dialog: das Einzelfeld nimmt die erste E-Mail, die es fasst (#3804)', async () => {
+  const long = `${'a'.repeat(210)}@example.com`;
+  const mail = (/** @type {string} */ value) => ({ label: 'home', value });
+  for (const { emails, email, primary } of [
+    { emails: [long, 'anna@example.com'], email: 'anna@example.com', primary: [false, true] },
+    { emails: [long, `b${long}`], email: null, primary: [true, false] },
+    { emails: ['anna@example.com', 'weber@example.com'], email: 'anna@example.com', primary: [true, false] },
+  ]) {
+    const contact = contactRow({ emails: emails.map(mail) });
+    await withContacts({ answers: { [`/contacts/${contact.id}`]: { data: contact } } }, async ({ contacts, openDialog, bodies }) => {
+      await contacts.openContactModal({ mode: 'edit', contact });
+      const { panel } = await openDialog();
+      at(panel, '#cm-save').click();
+      await settle(20);
+      const body = /** @type {any} */ (bodies.at(-1));
+      assert.equal(body.email, email);
+      assert.deepEqual(body.emails.map((/** @type {any} */ e) => e.value), emails, 'die Liste geht ganz mit');
+      assert.deepEqual(body.emails.map((/** @type {any} */ e) => e.isPrimary), primary);
+    });
+  }
+});
+
 // ── Laden, Sortierung, Import ──────────────────────────────────────────────
 
 test('Nach dem Laden sortiert die Seite nach Kategorie und Locale, nicht nach der Server-Reihenfolge', async () => {
