@@ -108,10 +108,14 @@ function insertMealIngredients(mealId, ingredients) {
  * The rows are shown by id. A renamed one takes the free row at its place; where
  * the new order needs a row between two that has none, all are written anew and
  * only the marks stay, by name.
+ * @param {number} mealId
+ * @param {{ name: string, quantity: string | null, category: string }[]} ingredients  of sanitizedIngredients()
  */
 function replaceMealIngredients(mealId, ingredients) {
-  const old = db.get().prepare('SELECT id, name, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(mealId)
-    .map((row) => ({ id: row.id, key: shoppingNameKey(row.name), marked: row.on_shopping_list, free: true }));
+  /** @type {{ id: number, name: string, on_shopping_list: number }[]} */
+  const present = db.get().prepare('SELECT id, name, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(mealId);
+  const old = present.map((row) => ({ id: row.id, key: shoppingNameKey(row.name), marked: row.on_shopping_list, free: true }));
+  /** @type {{ ing: typeof ingredients[number], id: number | null, marked: number }[]} */
   const rows = ingredients.map((ing) => {
     const same = old.find((row) => row.free && row.key === shoppingNameKey(ing.name));
     if (same) same.free = false;

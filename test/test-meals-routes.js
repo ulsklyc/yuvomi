@@ -1136,6 +1136,19 @@ test('#3814 an amount longer than a field may be typed can go back', async () =>
   assert.deepEqual(openAmounts(list), [long]);
 });
 
+test('#3814 an amount of more or longer parts than a transfer can leave is not taken apart', async () => {
+  const list = d2List('3814-parts');
+  const add = db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)');
+  const parts = (/** @type {number} */ count) => Array.from({ length: count }, () => '1 kg').join(' + ');
+  add.run(list, 'Reis', parts(1000));
+  add.run(list, 'Mehl', parts(1001));
+  add.run(list, 'Salz', `1 ${'k'.repeat(119)}`);
+  const meal = (await createMeal({ date: '2027-05-07', title: 'Teile', ingredients: [{ name: 'Reis', quantity: '1 kg' }, { name: 'Mehl', quantity: '1 kg' }, { name: 'Salz', quantity: '1 g' }] })).body.data;
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.deepEqual([data.updated, data.skipped], [1, 2]);
+  assert.deepEqual(openAmounts(list).map((/** @type {string} */ a) => a.length), ['1001 kg'.length, parts(1001).length, 121]);
+});
+
 test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Name normalisiert', async () => {
   const list = d2List('D2-Karte');
   // " öl " ist dieselbe Zutat wie "Öl": SQLites NOCASE kannte das "Ö" nicht.

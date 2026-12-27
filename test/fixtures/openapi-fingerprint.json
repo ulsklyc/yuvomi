@@ -137,7 +137,7 @@
 ["paths /api/v1/shopping/price-history","e878fe3f88ff319dc7376e55ab09139483f32f29ab6810eb62cf070b816ed8ab"],
 ["paths /api/v1/shopping/suggestions","81ae7d9862e05cc7b4e291c55b8a6bc413369751f39184017783bdc2b3a0cccc"],
 ["paths /api/v1/shopping/versions","2164536cd6bdd72a62875a388a0b992369199a09300fdae9e091c055996be006"],
-["paths /api/v1/shopping/items/undo-transfer","9d14e4b0d577176d8d737418cc721d8626f41f89c70e2ab9a0d5b982de89245a"],
+["paths /api/v1/shopping/items/undo-transfer","e62751abf0b0549429e0e3fa711f8cf1aa0e4a3c244c2ae75e7f235667b4e4ad"],
 ["paths /api/v1/shopping/items/{itemId}","5b076ded68699de04c8b114ff1f06afe441d383cd57b33fd564219dc38d500f2"],
 ["paths /api/v1/shopping/{listId}","f3f5c17c80a9254f77b01e66d718ad63b4d1e89834760d41b71e7d11076aee4b"],
 ["paths /api/v1/shopping/{listId}/duplicate","792894d4ad6db7908eb7d5f9a7658cc448af24ed6e63f3d06bdcc34fb6d22721"],

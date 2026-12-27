@@ -208,10 +208,11 @@ test('Mehr laden: eine Antwort nach dem Gruppenwechsel haengt nichts an die neue
 
 test('#3803: a load of the group before, still running when the page goes to another one, writes nothing there', async () => {
   const { showGroup } = await import('../public/pages/split-expenses/data.ts');
-  const late = offen();
+  /** @type {PromiseWithResolvers<void>} */
+  const late = Promise.withResolvers();
   const b = buehne({
     activity: ersteSeite(), cursor: null,
-    antwort: async (path) => {
+    antwort: async (/** @type {string} */ path) => {
       await late.promise;
       if (path.includes('/activity')) return { data: [eintrag(500)], pagination: { limit: 12, offset: 0, has_more: false, next_cursor: null } };
       if (path.includes('/members')) return { data: [{ id: 1, display_name: 'Old group' }] };
