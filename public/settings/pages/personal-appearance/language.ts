@@ -5,6 +5,7 @@
  *          ./common.ts, ./region-options.ts.
  */
 import { html, nothing } from 'lit-html';
+import { api } from '/api.js';
 import { setLocale, t } from '/i18n.js';
 import { settingRowTemplate } from '/settings/components.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
@@ -81,6 +82,9 @@ export function bindLocale(container: HTMLElement, redraw: () => Promise<void>):
       }
       const locale = localeSelect.value;
       await setLocale(locale);
+      // The daily summary is written on the server, in the language last chosen
+      // (#3798). A display has none; a failure leaves the previous language.
+      api.put('/push/daily-summary', { locale }).catch(() => {});
       await redraw();
     } catch {
       // Die Sprachdatei kam nicht (offline, und dieses Geraet hat die Sprache

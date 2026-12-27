@@ -249,6 +249,31 @@ export function tasksOverviewSlice(
 }
 
 /**
+ * The open tasks of one day for the daily summary (#3798): due on `day`, and on
+ * request the ones due before it. The row rule and the scope are the ones of the
+ * blocks above; a routine is not overdue (#1713).
+ */
+export function tasksForDay(
+  db: Database,
+  actor: RowReader,
+  day: string,
+  { overdue = false }: { overdue?: boolean } = {},
+): { due: { title: string }[]; overdue: { title: string }[] } {
+  const read = (dueWhere: string) => db.prepare(`
+      SELECT t.title FROM tasks t
+      WHERE t.status != 'done' AND t.archived_at IS NULL
+        AND ${dueWhere}
+        AND ${taskScopeWhere('t', { bind: '@today' })}
+        AND ${taskVisibleWhere(actor, 't')}
+      ORDER BY t.due_date ASC, t.due_time IS NULL ASC, t.due_time ASC, t.id ASC
+    `).all({ today: day, me: actor.userId }) as { title: string }[];
+  return {
+    due: read('t.due_date = @today'),
+    overdue: overdue ? read('t.due_date < @today AND t.is_routine = 0') : [],
+  };
+}
+
+/**
  * Today's tasks per member, WITH TITLES, for the wall (#1817).
  *
  * WHY A READ OF ITS OWN. `urgentTasks` is capped at five household-wide - what

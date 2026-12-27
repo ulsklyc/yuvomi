@@ -3276,6 +3276,16 @@
         "currencyMovedHint": "통화는 이제 화면 표시 → 지역 / 형식에서 설정합니다.",
         "pageNotifications": "알림",
         "pageNotificationsDescription": "이 기기의 푸시와 가정의 알림 채널을 관리합니다.",
+        "dailySummaryTitle": "일일 요약",
+        "dailySummaryLabel": "일일 요약 받기",
+        "dailySummaryDescription": "오늘 일정과 오늘 마감인 할 일을 하루에 한 번 푸시 기기와 본인 채널로 보냅니다. 건강 기록은 포함되지 않습니다.",
+        "dailySummaryTime": "시각",
+        "dailySummaryTimeHint": "가구의 시간대를 기준으로 합니다. 내용이 없는 날에는 보내지 않습니다.",
+        "dailySummaryOverdue": "기한이 지난 할 일도 표시",
+        "dailySummaryMeals": "오늘의 식사도 표시",
+        "dailySummaryUnreachable": "아직 아무것도 받을 수 없습니다. 기기 중 하나에서 푸시 알림을 켜세요.",
+        "dailySummaryError": "일일 요약을 저장하지 못했습니다.",
+        "dailySummarySaved": "저장했습니다.",
         "pushToggleTitle": "푸시 알림",
         "pushToggleLabel": "이 기기에서 활성화",
         "pushChecking": "상태 확인 중 …",
@@ -7338,5 +7348,15 @@
         "apply": "적용",
         "applied": "항목이 채워졌습니다 - 저장하기 전에 확인하세요.",
         "shoppingPrefilled": "채워짐: {{qty}} · {{name}} - 저장하려면 추가를 다시 누르세요."
+    },
+    "dailySummary": {
+        "title": "오늘 하루",
+        "events": "일정",
+        "tasksDue": "오늘 마감인 할 일",
+        "overdue": "기한 지남",
+        "meals": "식사",
+        "more": "외 {{count}}개",
+        "more_one": "외 {{count}}개",
+        "more_other": "외 {{count}}개"
     }
 }

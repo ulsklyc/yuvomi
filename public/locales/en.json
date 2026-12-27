@@ -3294,6 +3294,16 @@
         "currencyMovedHint": "The currency is now set under Appearance → Region / Format.",
         "pageNotifications": "Notifications",
         "pageNotificationsDescription": "Manage push on this device and the household notification channels.",
+        "dailySummaryTitle": "Daily summary",
+        "dailySummaryLabel": "Send me a daily summary",
+        "dailySummaryDescription": "Today's events and tasks due today, once a day, on your push devices and your own channels. Health entries are never included.",
+        "dailySummaryTime": "Time",
+        "dailySummaryTimeHint": "In the household's time zone. A day with nothing in it stays silent.",
+        "dailySummaryOverdue": "Also list overdue tasks",
+        "dailySummaryMeals": "Also list today's meals",
+        "dailySummaryUnreachable": "Nothing can arrive yet: turn on push notifications on one of your devices.",
+        "dailySummaryError": "The daily summary could not be saved.",
+        "dailySummarySaved": "Saved.",
         "pushToggleTitle": "Push notifications",
         "pushToggleLabel": "Enable on this device",
         "pushChecking": "Checking status …",
@@ -7338,5 +7348,15 @@
         "apply": "Apply",
         "applied": "Fields filled - review before saving.",
         "shoppingPrefilled": "Filled: {{qty}} · {{name}} - press Add to save."
+    },
+    "dailySummary": {
+        "title": "Your day",
+        "events": "Events",
+        "tasksDue": "Tasks due today",
+        "overdue": "Overdue",
+        "meals": "Meals",
+        "more": "and {{count}} more",
+        "more_one": "and {{count}} more",
+        "more_other": "and {{count}} more"
     }
 }

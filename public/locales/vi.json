@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "Tiền tệ giờ được đặt trong Giao diện → Khu vực / Định dạng.",
         "pageNotifications": "Thông báo",
         "pageNotificationsDescription": "Quản lý push trên thiết bị này và các kênh thông báo của gia đình.",
+        "dailySummaryTitle": "Bản tóm tắt hằng ngày",
+        "dailySummaryLabel": "Gửi cho tôi bản tóm tắt hằng ngày",
+        "dailySummaryDescription": "Sự kiện hôm nay và việc đến hạn hôm nay, mỗi ngày một lần, tới thiết bị nhận thông báo đẩy và kênh riêng của bạn. Không bao giờ gồm dữ liệu sức khỏe.",
+        "dailySummaryTime": "Giờ gửi",
+        "dailySummaryTimeHint": "Theo múi giờ của gia đình. Ngày không có gì thì không gửi.",
+        "dailySummaryOverdue": "Liệt kê cả việc quá hạn",
+        "dailySummaryMeals": "Liệt kê cả bữa ăn hôm nay",
+        "dailySummaryUnreachable": "Chưa thể nhận được gì: hãy bật thông báo đẩy trên một thiết bị của bạn.",
+        "dailySummaryError": "Không lưu được bản tóm tắt hằng ngày.",
+        "dailySummarySaved": "Đã lưu.",
         "pushToggleTitle": "Thông báo đẩy",
         "pushToggleLabel": "Bật trên thiết bị này",
         "pushChecking": "Đang kiểm tra trạng thái …",
@@ -7338,5 +7348,15 @@
         "apply": "Áp dụng",
         "applied": "Đã điền các trường - vui lòng kiểm tra trước khi lưu.",
         "shoppingPrefilled": "Đã điền: {{qty}} · {{name}} - nhấn Thêm lần nữa để lưu."
+    },
+    "dailySummary": {
+        "title": "Ngày của bạn",
+        "events": "Sự kiện",
+        "tasksDue": "Việc đến hạn hôm nay",
+        "overdue": "Quá hạn",
+        "meals": "Bữa ăn",
+        "more": "và {{count}} mục nữa",
+        "more_one": "và {{count}} mục nữa",
+        "more_other": "và {{count}} mục nữa"
     }
 }

@@ -3576,6 +3576,16 @@
         "currencyMovedHint": "تُضبط العملة الآن ضمن المظهر ← المنطقة / التنسيق.",
         "pageNotifications": "الإشعارات",
         "pageNotificationsDescription": "إدارة الإشعارات الفورية على هذا الجهاز وقنوات إشعارات المنزل.",
+        "dailySummaryTitle": "الملخص اليومي",
+        "dailySummaryLabel": "أرسل لي ملخصًا يوميًا",
+        "dailySummaryDescription": "مواعيد اليوم والمهام المستحقة اليوم، مرة واحدة يوميًا، إلى أجهزة الإشعارات وقنواتك الخاصة. لا تُدرج البيانات الصحية أبدًا.",
+        "dailySummaryTime": "الوقت",
+        "dailySummaryTimeHint": "حسب المنطقة الزمنية للأسرة. لا يُرسل شيء في يوم خالٍ.",
+        "dailySummaryOverdue": "إدراج المهام المتأخرة أيضًا",
+        "dailySummaryMeals": "إدراج وجبات اليوم أيضًا",
+        "dailySummaryUnreachable": "لا يمكن أن يصلك شيء بعد: فعّل الإشعارات الفورية على أحد أجهزتك.",
+        "dailySummaryError": "تعذر حفظ الملخص اليومي.",
+        "dailySummarySaved": "تم الحفظ.",
         "pushToggleTitle": "إشعارات الدفع",
         "pushToggleLabel": "تفعيل على هذا الجهاز",
         "pushChecking": "جارٍ التحقق من الحالة …",
@@ -7883,5 +7893,19 @@
         "apply": "تطبيق",
         "applied": "تمت تعبئة الحقول - راجعها قبل الحفظ.",
         "shoppingPrefilled": "تمت التعبئة: {{qty}} · {{name}} - اضغط إضافة للحفظ."
+    },
+    "dailySummary": {
+        "title": "يومك",
+        "events": "المواعيد",
+        "tasksDue": "مهام مستحقة اليوم",
+        "overdue": "متأخرة",
+        "meals": "الوجبات",
+        "more": "و{{count}} أخرى",
+        "more_zero": "و{{count}} أخرى",
+        "more_one": "و{{count}} أخرى",
+        "more_two": "و{{count}} أخرى",
+        "more_few": "و{{count}} أخرى",
+        "more_many": "و{{count}} أخرى",
+        "more_other": "و{{count}} أخرى"
     }
 }

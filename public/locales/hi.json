@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "मुद्रा अब रूप-रंग → क्षेत्र / प्रारूप के अंतर्गत सेट की जाती है।",
         "pageNotifications": "सूचनाएँ",
         "pageNotificationsDescription": "इस डिवाइस पर पुश और घर के सूचना चैनल प्रबंधित करें।",
+        "dailySummaryTitle": "दैनिक सारांश",
+        "dailySummaryLabel": "मुझे दैनिक सारांश भेजें",
+        "dailySummaryDescription": "आज के कार्यक्रम और आज देय कार्य, दिन में एक बार, आपके पुश डिवाइस और आपके अपने चैनलों पर। स्वास्थ्य प्रविष्टियाँ कभी शामिल नहीं होतीं।",
+        "dailySummaryTime": "समय",
+        "dailySummaryTimeHint": "घर के समय क्षेत्र के अनुसार। जिस दिन कुछ न हो, उस दिन कुछ नहीं भेजा जाता।",
+        "dailySummaryOverdue": "अतिदेय कार्य भी दिखाएँ",
+        "dailySummaryMeals": "आज का भोजन भी दिखाएँ",
+        "dailySummaryUnreachable": "अभी कुछ नहीं पहुँच सकता: अपने किसी डिवाइस पर पुश सूचनाएँ चालू करें।",
+        "dailySummaryError": "दैनिक सारांश सहेजा नहीं जा सका।",
+        "dailySummarySaved": "सहेजा गया।",
         "pushToggleTitle": "पुश सूचनाएँ",
         "pushToggleLabel": "इस डिवाइस पर सक्षम करें",
         "pushChecking": "स्थिति जाँची जा रही है …",
@@ -7338,5 +7348,15 @@
         "apply": "लागू करें",
         "applied": "फ़ील्ड भर दिए गए हैं - सहेजने से पहले जांचें।",
         "shoppingPrefilled": "भरा गया: {{qty}} · {{name}} - सहेजने के लिए फिर से जोड़ें दबाएँ।"
+    },
+    "dailySummary": {
+        "title": "आपका दिन",
+        "events": "कार्यक्रम",
+        "tasksDue": "आज देय कार्य",
+        "overdue": "अतिदेय",
+        "meals": "भोजन",
+        "more": "और {{count}} और",
+        "more_one": "और {{count}} और",
+        "more_other": "और {{count}} और"
     }
 }

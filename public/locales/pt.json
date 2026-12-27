@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "A moeda agora é definida em Aparência → Região / Formato.",
         "pageNotifications": "Notificações",
         "pageNotificationsDescription": "Gerir as notificações push neste dispositivo e os canais do agregado.",
+        "dailySummaryTitle": "Resumo diário",
+        "dailySummaryLabel": "Enviar-me um resumo diário",
+        "dailySummaryDescription": "Os eventos de hoje e as tarefas com prazo hoje, uma vez por dia, nos seus dispositivos com notificações push e nos seus canais. Os registos de saúde nunca são incluídos.",
+        "dailySummaryTime": "Hora",
+        "dailySummaryTimeHint": "No fuso horário do agregado. Um dia sem nada não envia nada.",
+        "dailySummaryOverdue": "Listar também as tarefas em atraso",
+        "dailySummaryMeals": "Listar também as refeições de hoje",
+        "dailySummaryUnreachable": "Ainda não pode chegar nada: ative as notificações push num dos seus dispositivos.",
+        "dailySummaryError": "Não foi possível guardar o resumo diário.",
+        "dailySummarySaved": "Guardado.",
         "pushToggleTitle": "Notificações push",
         "pushToggleLabel": "Ativar neste dispositivo",
         "pushChecking": "A verificar o estado …",
@@ -7338,5 +7348,16 @@
         "apply": "Aplicar",
         "applied": "Campos preenchidos - reveja antes de guardar.",
         "shoppingPrefilled": "Preenchido: {{qty}} · {{name}} - prima Adicionar para guardar."
+    },
+    "dailySummary": {
+        "title": "O seu dia",
+        "events": "Eventos",
+        "tasksDue": "Tarefas para hoje",
+        "overdue": "Em atraso",
+        "meals": "Refeições",
+        "more": "e mais {{count}}",
+        "more_one": "e mais {{count}}",
+        "more_many": "e mais {{count}}",
+        "more_other": "e mais {{count}}"
     }
 }

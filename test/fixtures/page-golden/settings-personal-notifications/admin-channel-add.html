@@ -2,6 +2,7 @@
 # GET /api/v1/notifications/channels 200
 # GET /api/v1/notifications/providers 200
 # GET /api/v1/preferences 200
+# GET /api/v1/push/daily-summary 200
 <main id="component-root">
   <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
     <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
@@ -436,6 +437,68 @@
                     </div>
                   </div>
                 </div>
+              </section>
+              <section class="settings-section" id="daily-summary-section">
+                <h2 class="settings-section__title">
+                  Tagesübersicht
+                </h2>
+                <div class="row-carrier settings-group">
+                  <div class="settings-setting-row settings-setting-row--switch">
+                    <label class="toggle-row toggle-row--switch">
+                      <span class="toggle-row__label">
+                        Tägliche Übersicht senden
+                      </span>
+                      <span class="toggle">
+                        <input aria-describedby="daily-summary-enabled-description" data-key="enabled" id="daily-summary-enabled" role="switch" type="checkbox">
+                        <span aria-hidden="true" class="toggle__track">
+                        </span>
+                      </span>
+                    </label>
+                    <p class="settings-setting-row__description" id="daily-summary-enabled-description">
+                      Die heutigen Termine und die heute fälligen Aufgaben, einmal am Tag, an deine Push-Geräte und eigenen Kanäle. Gesundheitseinträge sind nie enthalten.
+                    </p>
+                  </div>
+                  <div class="settings-setting-row settings-setting-row--stacked">
+                    <div class="form-field settings-setting-row__control">
+                      <label class="form-label" for="daily-summary-time">
+                        Uhrzeit
+                      </label>
+                      <input :value="07:00" aria-describedby="daily-summary-time-hint" class="form-input" data-key="time" id="daily-summary-time" type="time">
+                      <p class="form-hint" id="daily-summary-time-hint">
+                        In der Zeitzone des Haushalts. An einem Tag ohne Inhalt kommt nichts.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="settings-setting-row settings-setting-row--switch">
+                    <label class="toggle-row toggle-row--switch">
+                      <span class="toggle-row__label">
+                        Überfällige Aufgaben mit aufführen
+                      </span>
+                      <span class="toggle">
+                        <input data-key="includeOverdue" id="daily-summary-includeOverdue" role="switch" type="checkbox">
+                        <span aria-hidden="true" class="toggle__track">
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="settings-setting-row settings-setting-row--switch">
+                    <label class="toggle-row toggle-row--switch">
+                      <span class="toggle-row__label">
+                        Heutige Mahlzeiten mit aufführen
+                      </span>
+                      <span class="toggle">
+                        <input data-key="includeMeals" id="daily-summary-includeMeals" role="switch" type="checkbox">
+                        <span aria-hidden="true" class="toggle__track">
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+                <p class="form-hint" hidden>
+                  Noch kann nichts ankommen: Aktiviere Push-Benachrichtigungen auf einem deiner Geräte.
+                </p>
+                <p aria-live="polite" class="form-hint" id="daily-summary-status" role="status">
+                </p>
               </section>
               <section class="settings-section" id="notification-channels-section">
                 <h2 class="settings-section__title">

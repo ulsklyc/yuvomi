@@ -3469,6 +3469,16 @@
         "currencyMovedHint": "Валюта теперь настраивается в разделе «Оформление → Регион / Формат».",
         "pageNotifications": "Уведомления",
         "pageNotificationsDescription": "Управлять push на этом устройстве и каналами уведомлений семьи.",
+        "dailySummaryTitle": "Ежедневная сводка",
+        "dailySummaryLabel": "Присылать мне ежедневную сводку",
+        "dailySummaryDescription": "Сегодняшние события и задачи со сроком сегодня, раз в день, на ваши устройства с push-уведомлениями и в ваши каналы. Записи о здоровье в сводку не входят никогда.",
+        "dailySummaryTime": "Время",
+        "dailySummaryTimeHint": "По часовому поясу домохозяйства. В пустой день ничего не приходит.",
+        "dailySummaryOverdue": "Показывать и просроченные задачи",
+        "dailySummaryMeals": "Показывать и сегодняшние приёмы пищи",
+        "dailySummaryUnreachable": "Пока ничего не сможет прийти: включите push-уведомления на одном из своих устройств.",
+        "dailySummaryError": "Не удалось сохранить ежедневную сводку.",
+        "dailySummarySaved": "Сохранено.",
         "pushToggleTitle": "Push-уведомления",
         "pushToggleLabel": "Включить на этом устройстве",
         "pushChecking": "Проверка состояния …",
@@ -7700,5 +7710,17 @@
         "apply": "Применить",
         "applied": "Поля заполнены - проверьте перед сохранением.",
         "shoppingPrefilled": "Заполнено: {{qty}} · {{name}} - нажмите «Добавить» ещё раз для сохранения."
+    },
+    "dailySummary": {
+        "title": "Ваш день",
+        "events": "События",
+        "tasksDue": "Задачи на сегодня",
+        "overdue": "Просроченные",
+        "meals": "Приёмы пищи",
+        "more": "и ещё {{count}}",
+        "more_one": "и ещё {{count}}",
+        "more_few": "и ещё {{count}}",
+        "more_many": "и ещё {{count}}",
+        "more_other": "и ещё {{count}}"
     }
 }

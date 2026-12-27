@@ -14,6 +14,8 @@ import express from 'express';
 import * as db from '../db.js';
 import { checkPushEndpoint, pushService as defaultPushService } from '../services/push.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { createNotificationChannelStore } from '../services/notification-channels.js';
+import { mayHaveDailySummary, readDailySummarySettings, saveDailySummarySettings } from '../services/daily-summary.ts';
 
 /**
  * The push router; tests hand in their own push service and database.
@@ -22,6 +24,30 @@ import { validateRequest } from '../api/validate-request.ts';
 export function buildRouter({ pushService = defaultPushService, database } = {}) {
   const getDb = () => (database || db.get());
   const router = express.Router();
+
+  // The caller's own daily summary (#3798). `reachable`: whether anything of
+  // theirs can receive it; a household channel never does.
+  const summaryAnswer = (/** @type {any} */ database, /** @type {number} */ userId, /** @type {object} */ settings) => ({
+    data: {
+      ...settings,
+      reachable: Boolean(database.prepare('SELECT 1 FROM push_subscriptions WHERE user_id = ?').get(userId))
+        || createNotificationChannelStore({ db: database }).listEnabledChannelsForUser(userId)
+          .some((channel) => channel?.scope === 'user'),
+    },
+  });
+  const refuseSummary = (/** @type {any} */ res) => res.status(403).json({ error: 'Not allowed.', code: 403 });
+
+  router.get('/daily-summary', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+    const userId = req.authUserId || req.session.userId;
+    if (!mayHaveDailySummary(getDb(), userId)) return refuseSummary(res);
+    res.json(summaryAnswer(getDb(), userId, readDailySummarySettings(getDb(), userId)));
+  });
+
+  router.put('/daily-summary', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+    const userId = req.authUserId || req.session.userId;
+    if (!mayHaveDailySummary(getDb(), userId)) return refuseSummary(res);
+    res.json(summaryAnswer(getDb(), userId, saveDailySummarySettings(getDb(), userId, req.body ?? {})));
+  });
 
   router.get('/vapid-public-key', validateRequest(), (req, res) => {
     res.json({ data: { key: pushService.getPublicKey(getDb()) } });

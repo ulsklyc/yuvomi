@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "Para birimi artık Görünüm → Bölge / Biçim altında ayarlanır.",
         "pageNotifications": "Bildirimler",
         "pageNotificationsDescription": "Bu cihazdaki push bildirimlerini ve evin bildirim kanallarını yönetme.",
+        "dailySummaryTitle": "Günlük özet",
+        "dailySummaryLabel": "Bana günlük özet gönder",
+        "dailySummaryDescription": "Bugünün etkinlikleri ve bugün teslim edilecek görevler, günde bir kez, anlık bildirim cihazlarınıza ve kendi kanallarınıza gönderilir. Sağlık kayıtları asla dahil edilmez.",
+        "dailySummaryTime": "Saat",
+        "dailySummaryTimeHint": "Hanenin saat dilimine göre. İçeriği olmayan günde bir şey gönderilmez.",
+        "dailySummaryOverdue": "Gecikmiş görevleri de listele",
+        "dailySummaryMeals": "Bugünün öğünlerini de listele",
+        "dailySummaryUnreachable": "Henüz hiçbir şey ulaşamaz: cihazlarınızdan birinde anlık bildirimleri açın.",
+        "dailySummaryError": "Günlük özet kaydedilemedi.",
+        "dailySummarySaved": "Kaydedildi.",
         "pushToggleTitle": "Anlık bildirimler",
         "pushToggleLabel": "Bu cihazda etkinleştir",
         "pushChecking": "Durum kontrol ediliyor …",
@@ -7338,5 +7348,15 @@
         "apply": "Uygula",
         "applied": "Alanlar dolduruldu - kaydetmeden önce kontrol edin.",
         "shoppingPrefilled": "Dolduruldu: {{qty}} · {{name}} - kaydetmek için tekrar Ekle’ye basın."
+    },
+    "dailySummary": {
+        "title": "Günün",
+        "events": "Etkinlikler",
+        "tasksDue": "Bugün yapılacak görevler",
+        "overdue": "Gecikmiş",
+        "meals": "Öğünler",
+        "more": "ve {{count}} tane daha",
+        "more_one": "ve {{count}} tane daha",
+        "more_other": "ve {{count}} tane daha"
     }
 }

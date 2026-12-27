@@ -3276,6 +3276,16 @@
         "currencyMovedHint": "Mata uang kini diatur di Tampilan → Wilayah / Format.",
         "pageNotifications": "Notifikasi",
         "pageNotificationsDescription": "Mengelola push di perangkat ini dan saluran notifikasi rumah tangga.",
+        "dailySummaryTitle": "Ringkasan harian",
+        "dailySummaryLabel": "Kirimi saya ringkasan harian",
+        "dailySummaryDescription": "Acara hari ini dan tugas yang jatuh tempo hari ini, sekali sehari, ke perangkat push dan saluran Anda sendiri. Catatan kesehatan tidak pernah disertakan.",
+        "dailySummaryTime": "Waktu",
+        "dailySummaryTimeHint": "Menurut zona waktu rumah tangga. Hari tanpa isi tidak mengirim apa pun.",
+        "dailySummaryOverdue": "Sertakan juga tugas yang terlambat",
+        "dailySummaryMeals": "Sertakan juga makanan hari ini",
+        "dailySummaryUnreachable": "Belum ada yang bisa sampai: aktifkan notifikasi push di salah satu perangkat Anda.",
+        "dailySummaryError": "Ringkasan harian tidak dapat disimpan.",
+        "dailySummarySaved": "Tersimpan.",
         "pushToggleTitle": "Notifikasi push",
         "pushToggleLabel": "Aktifkan di perangkat ini",
         "pushChecking": "Memeriksa status …",
@@ -7338,5 +7348,15 @@
         "apply": "Terapkan",
         "applied": "Kolom telah diisi - periksa sebelum menyimpan.",
         "shoppingPrefilled": "Diisi: {{qty}} · {{name}} - tekan Tambah lagi untuk menyimpan."
+    },
+    "dailySummary": {
+        "title": "Hari Anda",
+        "events": "Acara",
+        "tasksDue": "Tugas jatuh tempo hari ini",
+        "overdue": "Terlambat",
+        "meals": "Makanan",
+        "more": "dan {{count}} lainnya",
+        "more_one": "dan {{count}} lainnya",
+        "more_other": "dan {{count}} lainnya"
     }
 }

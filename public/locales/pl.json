@@ -3488,6 +3488,16 @@
         "currencyMovedHint": "Walutę ustawia się teraz w Wygląd → Region / Format.",
         "pageNotifications": "Powiadomienia",
         "pageNotificationsDescription": "Zarządzać powiadomieniami push na tym urządzeniu i kanałami gospodarstwa.",
+        "dailySummaryTitle": "Podsumowanie dnia",
+        "dailySummaryLabel": "Wysyłaj mi codzienne podsumowanie",
+        "dailySummaryDescription": "Dzisiejsze wydarzenia i zadania z terminem na dziś, raz dziennie, na urządzenia z powiadomieniami push i Twoje własne kanały. Wpisy dotyczące zdrowia nigdy się w nim nie znajdują.",
+        "dailySummaryTime": "Godzina",
+        "dailySummaryTimeHint": "W strefie czasowej gospodarstwa. W dniu bez treści nic nie przychodzi.",
+        "dailySummaryOverdue": "Uwzględniaj zaległe zadania",
+        "dailySummaryMeals": "Uwzględniaj dzisiejsze posiłki",
+        "dailySummaryUnreachable": "Na razie nic nie może dotrzeć: włącz powiadomienia push na jednym ze swoich urządzeń.",
+        "dailySummaryError": "Nie udało się zapisać podsumowania dnia.",
+        "dailySummarySaved": "Zapisano.",
         "pushToggleTitle": "Powiadomienia push",
         "pushToggleLabel": "Włącz na tym urządzeniu",
         "pushChecking": "Sprawdzanie stanu …",
@@ -7700,5 +7710,17 @@
         "apply": "Zastosuj",
         "applied": "Pola wypełnione - sprawdź przed zapisaniem.",
         "shoppingPrefilled": "Wypełniono: {{qty}} · {{name}} - naciśnij Dodaj ponownie, aby zapisać."
+    },
+    "dailySummary": {
+        "title": "Twój dzień",
+        "events": "Wydarzenia",
+        "tasksDue": "Zadania na dziś",
+        "overdue": "Zaległe",
+        "meals": "Posiłki",
+        "more": "i jeszcze {{count}}",
+        "more_one": "i jeszcze {{count}}",
+        "more_few": "i jeszcze {{count}}",
+        "more_many": "i jeszcze {{count}}",
+        "more_other": "i jeszcze {{count}}"
     }
 }

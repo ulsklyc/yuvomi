@@ -22,11 +22,16 @@ const WITH_INPUT = [
   ['/api/v1/push/unsubscribe', 'post'],
   ['/api/v1/push/wall-mode', 'put'],
   ['/api/v1/push/test', 'post'],
+  ['/api/v1/push/daily-summary', 'put'],
 ];
 
 export function pushPaths() {
   /** @type {Record<string, Record<string, any>>} */
   const paths = {
+    '/api/v1/push/daily-summary': {
+      get: op({ summary: 'Get the caller\'s daily summary setting', tag: 'Push', responses: answers(200, '`{ data: { enabled, time, includeOverdue, includeMeals, locale, reachable } }`. `reachable` is false when neither a push subscription nor a channel of the caller exists. 403 for a guest or a display account.') }),
+      put: op({ summary: 'Change the caller\'s daily summary setting', tag: 'Push', stateChanging: true, requestBody: jsonBody('#/components/schemas/DailySummaryInput'), responses: answers(200, 'The setting after the change, same shape as GET. 403 for a guest or a display account.') }),
+    },
     '/api/v1/push/vapid-public-key': { get: op({ summary: 'Get VAPID public key', tag: 'Push' }) },
     '/api/v1/push/subscribe': { post: op({ summary: 'Register a push subscription', tag: 'Push', stateChanging: true, requestBody: jsonBody('#/components/schemas/PushSubscribeInput'), responses: answers(201, 'Subscription stored for the caller, `{ data: { id } }`. Subscribing an endpoint again updates its keys; an endpoint taken over from another account loses its wall pause.'), description: 'Body: the browser\'s `PushSubscription.toJSON()`, `{ endpoint, keys: { p256dh, auth } }`; further fields such as `expirationTime` are ignored. `endpoint` must be a public https address (no private or local host, no credentials, at most 2048 characters), otherwise 400.' }) },
     '/api/v1/push/unsubscribe': { post: op({ summary: 'Remove a push subscription', tag: 'Push', stateChanging: true, requestBody: jsonBody('#/components/schemas/PushUnsubscribeInput'), responses: answers(204, 'Removed, or there was no such subscription of the caller') }) },

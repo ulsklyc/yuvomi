@@ -3294,6 +3294,16 @@
         "currencyMovedHint": "Valutaen er nå satt under Utseende → Region / Format.",
         "pageNotifications": "Varslinger",
         "pageNotificationsDescription": "Administrer push-varslinger på denne enheten og varslingskanalene for husholdningen.",
+        "dailySummaryTitle": "Daglig sammendrag",
+        "dailySummaryLabel": "Send meg et daglig sammendrag",
+        "dailySummaryDescription": "Dagens hendelser og oppgaver med frist i dag, én gang om dagen, til push-enhetene og dine egne kanaler. Helseoppføringer tas aldri med.",
+        "dailySummaryTime": "Klokkeslett",
+        "dailySummaryTimeHint": "I husstandens tidssone. En dag uten innhold sender ingenting.",
+        "dailySummaryOverdue": "Ta også med forfalte oppgaver",
+        "dailySummaryMeals": "Ta også med dagens måltider",
+        "dailySummaryUnreachable": "Ingenting kan komme frem ennå: slå på push-varsler på en av enhetene dine.",
+        "dailySummaryError": "Kunne ikke lagre det daglige sammendraget.",
+        "dailySummarySaved": "Lagret.",
         "pushToggleTitle": "Push-varslinger",
         "pushToggleLabel": "Aktiver på denne enheten",
         "pushChecking": "Sjekker status …",
@@ -7338,5 +7348,15 @@
         "apply": "Bruk",
         "applied": "Feltene er fylt ut - kontroller før du lagrer.",
         "shoppingPrefilled": "Fylt ut: {{qty}} · {{name}} - trykk Legg til for å lagre."
+    },
+    "dailySummary": {
+        "title": "Dagen din",
+        "events": "Hendelser",
+        "tasksDue": "Oppgaver med frist i dag",
+        "overdue": "Forfalt",
+        "meals": "Måltider",
+        "more": "og {{count}} til",
+        "more_one": "og {{count}} til",
+        "more_other": "og {{count}} til"
     }
 }

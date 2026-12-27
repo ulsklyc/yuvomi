@@ -24,6 +24,7 @@ import { syncAllFastingReminders } from './fasting-reminders.js';
 import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { todayKey } from '../utils/timezone.js';
 import { moveRoutinesOn } from './routines.ts';
+import { dailySummaryPayload, queueDueDailySummaries } from './daily-summary.ts';
 
 const log = createLogger('Notifications');
 const APP_NAME = 'Yuvomi';
@@ -689,8 +690,23 @@ function channelsHearing(activeDb, store, reminder) {
     .filter((channel) => channel.scope === 'user' || !householdChannelHeardReminder(activeDb, reminder, channel));
 }
 
-/** @param {any} activeDb @param {any} reminder @param {string} locale @param {string} dateFormat */
-function prepareReminderPayload(activeDb, reminder, locale, dateFormat) {
+/**
+ * `null` means there is nothing to say (an empty daily summary), `undefined`
+ * that it could not be read.
+ * @param {any} activeDb @param {any} reminder @param {string} locale @param {string} dateFormat @param {Date} now
+ */
+function prepareReminderPayload(activeDb, reminder, locale, dateFormat, now) {
+  // Its own title, in the recipient's language (services/daily-summary.ts). It
+  // reads several modules, so a failing read costs this one message, not the run:
+  // the row stays pending until the next run or the catch-up limit.
+  if (reminder.entity_type === 'daily_summary') {
+    try {
+      return dailySummaryPayload(activeDb, reminder, now);
+    } catch (err) {
+      log.error(`Daily summary ${reminder.id} failed:`, safeError(err));
+      return undefined;
+    }
+  }
   reminder.cycle_owner_name = cycleOwnerName(activeDb, reminder);
   if (reminder.entity_type === 'shopping_move_returned') {
     reminder.move_notice = moveNoticeFields(activeDb, reminder.entity_id);
@@ -793,6 +809,14 @@ export async function processDueNotifications(activeDb, {
     log.error('Prevention reminder sync failed:', err?.message || err);
   }
 
+  // Each member's daily summary whose time has come becomes a due row here and
+  // is delivered below like a reminder (#3798).
+  try {
+    queueDueDailySummaries(activeDb, now);
+  } catch (err) {
+    log.error('Daily summary queueing failed:', err instanceof Error ? err.message : err);
+  }
+
   // A routine whose turn has passed takes its reminders along (#1713), with or
   // without anybody opening the app. One that is due and not sent yet goes out
   // first, in this run; its routine moves on in the next.
@@ -836,7 +860,11 @@ export async function processDueNotifications(activeDb, {
   const { locale, dateFormat } = resolveHouseholdFormats(activeDb);
 
   for (const reminder of due) {
-    const payload = prepareReminderPayload(activeDb, reminder, locale, dateFormat);
+    let payload = prepareReminderPayload(activeDb, reminder, locale, dateFormat, now);
+    if (!payload) {
+      if (payload === null) markPushed.run(nowIso, reminder.id);
+      continue;
+    }
     const targets = planReminderTargets(activeDb, store, reminder);
 
     // Ziele, die beim Senden nicht mehr zaehlen (#2942): der Vermerk `pushed_at`
@@ -861,6 +889,15 @@ export async function processDueNotifications(activeDb, {
           continue;
         }
         target.channel = channel;
+      }
+      // A summary lists many things, and any of them may have been hidden while
+      // the targets before this one were being sent: read it again.
+      if (reminder.entity_type === 'daily_summary') {
+        payload = prepareReminderPayload(activeDb, reminder, locale, dateFormat, now);
+        if (!payload) {
+          stillDue = false;
+          break;
+        }
       }
       const delivery = upsertPendingDelivery(activeDb, {
         reminderId: reminder.id,

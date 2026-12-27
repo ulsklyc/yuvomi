@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "A pénznem most az Megjelenés → Régió / Formátum alatt van beállítva.",
         "pageNotifications": "Értesítések",
         "pageNotificationsDescription": "Push kezelése ezen az eszközön és a háztartás értesítési csatornái.",
+        "dailySummaryTitle": "Napi összefoglaló",
+        "dailySummaryLabel": "Kérek napi összefoglalót",
+        "dailySummaryDescription": "A mai események és a ma esedékes feladatok naponta egyszer, a push értesítést fogadó eszközeidre és a saját csatornáidra. Egészségügyi bejegyzés soha nincs benne.",
+        "dailySummaryTime": "Időpont",
+        "dailySummaryTimeHint": "A háztartás időzónája szerint. Üres napon nem érkezik semmi.",
+        "dailySummaryOverdue": "A lejárt feladatok is szerepeljenek",
+        "dailySummaryMeals": "A mai étkezések is szerepeljenek",
+        "dailySummaryUnreachable": "Még semmi sem érkezhet meg: kapcsold be a push értesítéseket valamelyik eszközödön.",
+        "dailySummaryError": "A napi összefoglalót nem sikerült menteni.",
+        "dailySummarySaved": "Mentve.",
         "pushToggleTitle": "Push értesítések",
         "pushToggleLabel": "Engedélyezés ezen az eszközön",
         "pushChecking": "Állapot ellenőrzése …",
@@ -7338,5 +7348,15 @@
         "apply": "Alkalmaz",
         "applied": "A mezők kitöltve - mentés előtt ellenőrizd őket.",
         "shoppingPrefilled": "Kitöltve: {{qty}} · {{name}} - a mentéshez nyomd meg újra a Hozzáadás gombot."
+    },
+    "dailySummary": {
+        "title": "A napod",
+        "events": "Események",
+        "tasksDue": "Ma esedékes feladatok",
+        "overdue": "Lejárt",
+        "meals": "Étkezések",
+        "more": "és még {{count}}",
+        "more_one": "és még {{count}}",
+        "more_other": "és még {{count}}"
     }
 }

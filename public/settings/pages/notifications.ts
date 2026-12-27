@@ -2,7 +2,7 @@
  * Settings-Seite: Push-Benachrichtigungen (pro Gerät) und Admin-Notification-Channels.
  */
 import { html, nothing } from 'lit-html';
-import { t } from '/i18n.js';
+import { getLocale, t } from '/i18n.js';
 import { pushSupported, pushStatus, enablePush, disablePush, repairPush } from '/push.ts';
 import { api, notifications } from '/api.js';
 import { confirmModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
@@ -152,9 +152,107 @@ function renderPage(container: HTMLElement, user: SettingsUser | null | undefine
         </div>
       </div>
     </section>
+    <section class="settings-section" id="daily-summary-section" hidden></section>
     <section class="settings-section" id="notification-channels-section"></section>
   `);
   renderChannelShell(container, user);
+}
+
+type DailySummary = {
+  enabled: boolean;
+  time: string;
+  includeOverdue: boolean;
+  includeMeals: boolean;
+  reachable: boolean;
+};
+
+function renderDailySummary(section: HTMLElement, state: DailySummary) {
+  const toggle = (key: 'enabled' | 'includeOverdue' | 'includeMeals', label: string, description = '') => settingSwitchRowTemplate({
+    label: t(label),
+    checked: state[key],
+    ...(description ? { description: t(description), descriptionId: `daily-summary-${key}-description` } : {}),
+    attrs: { id: `daily-summary-${key}`, 'data-key': key },
+  });
+  draw(section, html`
+    <h2 class="settings-section__title">${t('settings.dailySummaryTitle')}</h2>
+    <div class="row-carrier settings-group">
+      ${toggle('enabled', 'settings.dailySummaryLabel', 'settings.dailySummaryDescription')}
+      <div class="settings-setting-row settings-setting-row--stacked">
+        <div class="settings-setting-row__control form-field">
+          <label class="form-label" for="daily-summary-time">${t('settings.dailySummaryTime')}</label>
+          <input class="form-input" type="time" id="daily-summary-time" data-key="time"
+            aria-describedby="daily-summary-time-hint" ${fieldDefault(state.time)}>
+          <p class="form-hint" id="daily-summary-time-hint">${t('settings.dailySummaryTimeHint')}</p>
+        </div>
+      </div>
+      ${toggle('includeOverdue', 'settings.dailySummaryOverdue')}
+      ${toggle('includeMeals', 'settings.dailySummaryMeals')}
+    </div>
+    <p class="form-hint" ?hidden=${!state.enabled || state.reachable}>${t('settings.dailySummaryUnreachable')}</p>
+    <p class="form-hint" id="daily-summary-status" role="status" aria-live="polite"></p>
+  `);
+}
+
+/**
+ * The member's own daily summary (#3798). Saves run one after the other, so an
+ * older answer never overwrites a newer choice. Returns a refresh for the push
+ * switch above, which changes whether anything can arrive.
+ */
+async function setupDailySummary(container: HTMLElement): Promise<() => void> {
+  const section = container.querySelector<HTMLElement>('#daily-summary-section');
+  if (!section) return () => {};
+  let state: DailySummary;
+  try {
+    state = (await api.get('/push/daily-summary')).data;
+  } catch {
+    // A display account has none (403); offline, the rest of the page still works.
+    return () => {};
+  }
+  let queue: Promise<void> = Promise.resolve();
+  let waiting = 0;
+  const say = (text: string) => {
+    const status = section.querySelector('#daily-summary-status');
+    if (status) status.textContent = text;
+  };
+  const show = () => renderDailySummary(section, state);
+  function send(request: () => Promise<{ data: DailySummary }>, done: string) {
+    waiting += 1;
+    queue = queue.then(async () => {
+      let message = done;
+      let answer: DailySummary | null = null;
+      try {
+        answer = (await request()).data;
+      } catch {
+        message = t('settings.dailySummaryError');
+      }
+      waiting -= 1;
+      if (waiting) return;
+      // After a failure the server says what holds now.
+      answer ??= await api.get('/push/daily-summary').then((res) => res.data, () => null);
+      if (answer) state = answer;
+      // Redrawing from the old state does not reset a control lit has not seen change.
+      show();
+      section!.querySelectorAll<HTMLInputElement>('input[data-key]').forEach((input) => {
+        const value = state[input.dataset.key as keyof DailySummary];
+        if (typeof value === 'boolean') input.checked = value;
+        else input.value = String(value);
+      });
+      say(message);
+    });
+  }
+  function change(patch: Partial<DailySummary>) {
+    send(() => api.put('/push/daily-summary', { ...patch, locale: getLocale() }), t('settings.dailySummarySaved'));
+  }
+  show();
+  section.hidden = false;
+  section.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement;
+    const key = input.dataset.key;
+    if (!key) return;
+    if (input.type === 'checkbox') change({ [key]: input.checked });
+    else if (input.value) change({ [key]: input.value.slice(0, 5) });
+  });
+  return () => send(() => api.get('/push/daily-summary'), '');
 }
 
 function renderChannelShell(container: HTMLElement, user: SettingsUser | null | undefined) {
@@ -500,6 +598,7 @@ async function setupChannelControls(container: HTMLElement, user: SettingsUser |
 export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   try {
     renderPage(container, user);
+    const refreshSummary = await setupDailySummary(container);
     await setupChannelControls(container, user);
 
     const toggle  = container.querySelector<HTMLInputElement>('#push-toggle')!;
@@ -554,6 +653,7 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
       try {
         const st = toggle.checked ? await enablePush() : await disablePush();
         applyAvailability({ ...await pushStatus(), ...st });
+        refreshSummary();
       } catch {
         // Erst den Stand, dann die Meldung - umgekehrt ueberschrieb applyState
         // den Fehler sofort wieder.

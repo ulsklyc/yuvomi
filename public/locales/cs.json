@@ -3366,6 +3366,16 @@
         "currencyMovedHint": "Měna se nyní nastavuje v Vzhled → Region / Formát.",
         "pageNotifications": "Oznámení",
         "pageNotificationsDescription": "Spravovat push na tomto zařízení a oznamovací kanály domácnosti.",
+        "dailySummaryTitle": "Denní přehled",
+        "dailySummaryLabel": "Posílat mi denní přehled",
+        "dailySummaryDescription": "Dnešní události a úkoly s dnešním termínem, jednou denně, na vaše zařízení s push oznámeními a do vašich vlastních kanálů. Zdravotní záznamy v něm nikdy nejsou.",
+        "dailySummaryTime": "Čas",
+        "dailySummaryTimeHint": "V časovém pásmu domácnosti. V den bez obsahu nic nepřijde.",
+        "dailySummaryOverdue": "Uvádět i úkoly po termínu",
+        "dailySummaryMeals": "Uvádět i dnešní jídla",
+        "dailySummaryUnreachable": "Zatím nemůže nic dorazit: zapněte push oznámení na některém svém zařízení.",
+        "dailySummaryError": "Denní přehled se nepodařilo uložit.",
+        "dailySummarySaved": "Uloženo.",
         "pushToggleTitle": "Push oznámení",
         "pushToggleLabel": "Aktivovat na tomto zařízení",
         "pushChecking": "Kontrola stavu …",
@@ -7534,5 +7544,17 @@
         "apply": "Použít",
         "applied": "Pole předvyplněna - před uložením je zkontrolujte.",
         "shoppingPrefilled": "Předvyplněno: {{qty}} · {{name}} - uložte dalším přidáním."
+    },
+    "dailySummary": {
+        "title": "Váš den",
+        "events": "Události",
+        "tasksDue": "Úkoly na dnešek",
+        "overdue": "Po termínu",
+        "meals": "Jídla",
+        "more": "a další: {{count}}",
+        "more_one": "a další: {{count}}",
+        "more_few": "a další: {{count}}",
+        "more_many": "a další: {{count}}",
+        "more_other": "a další: {{count}}"
     }
 }

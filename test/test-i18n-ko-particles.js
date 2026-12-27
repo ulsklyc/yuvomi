@@ -560,6 +560,8 @@ const DYNAMIC_KEY_SITES = {
     'settings.googleCalendar', 'settings.outlookCalendar',
   ],
   'services/admin-notices.js|bodyKey': () => adminNoticeKeys(/\bbodyKey: ('[^']+')/g),
+  // moreLine(): the plural variant of "and N more" (#3798).
+  'services/daily-summary.ts|key': () => ['dailySummary.more_one', 'dailySummary.more_other'],
 };
 
 /** The keys the callers of notifyAdmins() write behind one property. @param {RegExp} property */

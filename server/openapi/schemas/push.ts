@@ -40,6 +40,17 @@ export const pushSchemas = {
       active: { type: 'boolean', description: '`true` pauses delivery to this device while it shows the wall, `false` resumes it.' },
     },
   },
+  DailySummaryInput: {
+    type: 'object',
+    description: 'Only the fields sent change. The text of the summary cannot be set.',
+    properties: {
+      enabled: { type: 'boolean' },
+      time: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: 'Time of day in the household time zone, `HH:MM`.' },
+      includeOverdue: { type: 'boolean', description: 'Also list overdue tasks.' },
+      includeMeals: { type: 'boolean', description: 'Also list the day\'s meals.' },
+      locale: { type: 'string', maxLength: 35, description: 'Language of the message, a locale code of the app. An unknown one is ignored.' },
+    },
+  },
   PushTestInput: {
     type: 'object',
     description: 'Every field is optional; without a body the push carries the default title and an empty text.',

@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "货币现在在“外观 → 地区 / 格式”中设置。",
         "pageNotifications": "通知",
         "pageNotificationsDescription": "管理本设备的推送通知和家庭的通知渠道。",
+        "dailySummaryTitle": "每日摘要",
+        "dailySummaryLabel": "向我发送每日摘要",
+        "dailySummaryDescription": "每天一次，把今天的日程和今天到期的任务发送到你的推送设备和个人渠道。绝不包含健康记录。",
+        "dailySummaryTime": "时间",
+        "dailySummaryTimeHint": "按家庭时区。没有内容的日子不发送。",
+        "dailySummaryOverdue": "同时列出逾期任务",
+        "dailySummaryMeals": "同时列出今天的餐食",
+        "dailySummaryUnreachable": "目前还收不到任何内容：请在你的某台设备上开启推送通知。",
+        "dailySummaryError": "无法保存每日摘要。",
+        "dailySummarySaved": "已保存。",
         "pushToggleTitle": "推送通知",
         "pushToggleLabel": "在此设备上启用",
         "pushChecking": "正在检查状态 …",
@@ -7338,5 +7348,15 @@
         "apply": "应用",
         "applied": "已填入字段 - 保存前请检查。",
         "shoppingPrefilled": "已填入：{{qty}} · {{name}} - 再次点击添加以保存。"
+    },
+    "dailySummary": {
+        "title": "今天的安排",
+        "events": "日程",
+        "tasksDue": "今天到期的任务",
+        "overdue": "已逾期",
+        "meals": "餐食",
+        "more": "还有 {{count}} 项",
+        "more_one": "还有 {{count}} 项",
+        "more_other": "还有 {{count}} 项"
     }
 }

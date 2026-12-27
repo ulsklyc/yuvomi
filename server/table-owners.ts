@@ -97,6 +97,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   cycle_periods: 'health',
   cycle_reminder_anchors: 'health',
   cycle_settings: 'health',
+  daily_summary_settings: 'delivery',
   device_pairing_codes: 'auth', // a code that signs a person in on a phone
   display_accounts: 'display',
   display_devices: 'display',

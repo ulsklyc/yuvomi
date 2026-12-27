@@ -516,3 +516,11 @@ export const CALENDAR_FEED = answering('/calendar/feed', {
     "includeBirthdays": true
   }
 });
+
+/**
+ * Daily summary on the notifications sheet: switched on, nothing that could receive it.
+ * Route: GET /api/v1/push/daily-summary (server/routes/push.js).
+ */
+export const DAILY_SUMMARY = answering('/push/daily-summary', {
+  data: { enabled: true, time: '07:00', includeOverdue: true, includeMeals: false, locale: 'en', reachable: false },
+});

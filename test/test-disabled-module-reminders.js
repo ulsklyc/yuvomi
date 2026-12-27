@@ -414,7 +414,12 @@ test('jede Herkunft, die die Datenbank annimmt, steht in ORIGIN_MODULE und zeigt
   assert.ok(checkTypes.length >= 12, `nur ${checkTypes.length} Typen in der CHECK-Liste gefunden`);
   assert.ok(Array.isArray(validTypes) && validTypes.length >= 12, 'VALID_ENTITY_TYPES ist nicht exportiert oder leer');
 
-  const unmapped = [...new Set([...checkTypes, ...validTypes])].filter((type) => !Object.hasOwn(ORIGIN_MODULE, type));
+  // `daily_summary` belongs to no module (#3798): its text asks each module's
+  // switch and permission itself (services/daily-summary.ts, test:daily-summary),
+  // and `/pending` must not list it.
+  assert.ok(!Object.hasOwn(ORIGIN_MODULE, 'daily_summary') && !validTypes.includes('daily_summary'));
+  const unmapped = [...new Set([...checkTypes, ...validTypes])]
+    .filter((type) => type !== 'daily_summary' && !Object.hasOwn(ORIGIN_MODULE, type));
   assert.deepEqual(unmapped, [],
     'Herkunft ohne Modul in server/services/reminder-origins.js - sie faellt still aus /pending');
 

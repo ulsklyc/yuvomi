@@ -3313,6 +3313,16 @@
         "currencyMovedHint": "Die Währung wird jetzt unter Darstellung → Region / Format eingestellt.",
         "pageNotifications": "Benachrichtigungen",
         "pageNotificationsDescription": "Push auf diesem Gerät und Benachrichtigungskanäle des Haushalts verwalten.",
+        "dailySummaryTitle": "Tagesübersicht",
+        "dailySummaryLabel": "Tägliche Übersicht senden",
+        "dailySummaryDescription": "Die heutigen Termine und die heute fälligen Aufgaben, einmal am Tag, an deine Push-Geräte und eigenen Kanäle. Gesundheitseinträge sind nie enthalten.",
+        "dailySummaryTime": "Uhrzeit",
+        "dailySummaryTimeHint": "In der Zeitzone des Haushalts. An einem Tag ohne Inhalt kommt nichts.",
+        "dailySummaryOverdue": "Überfällige Aufgaben mit aufführen",
+        "dailySummaryMeals": "Heutige Mahlzeiten mit aufführen",
+        "dailySummaryUnreachable": "Noch kann nichts ankommen: Aktiviere Push-Benachrichtigungen auf einem deiner Geräte.",
+        "dailySummaryError": "Die Tagesübersicht konnte nicht gespeichert werden.",
+        "dailySummarySaved": "Gespeichert.",
         "pushToggleTitle": "Push-Benachrichtigungen",
         "pushToggleLabel": "Auf diesem Gerät aktivieren",
         "pushChecking": "Status wird geprüft …",
@@ -7338,5 +7348,15 @@
         "apply": "Übernehmen",
         "applied": "Felder vorausgefüllt - bitte vor dem Speichern prüfen.",
         "shoppingPrefilled": "Vorausgefüllt: {{qty}} · {{name}} - zum Speichern erneut hinzufügen."
+    },
+    "dailySummary": {
+        "title": "Dein Tag",
+        "events": "Termine",
+        "tasksDue": "Heute fällige Aufgaben",
+        "overdue": "Überfällig",
+        "meals": "Mahlzeiten",
+        "more": "und {{count}} weitere",
+        "more_one": "und {{count}} weitere",
+        "more_other": "und {{count}} weitere"
     }
 }

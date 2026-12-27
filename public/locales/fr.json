@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "La devise se configure désormais dans Apparence → Région / Format.",
         "pageNotifications": "Notifications",
         "pageNotificationsDescription": "Gérer les notifications push sur cet appareil et les canaux du foyer.",
+        "dailySummaryTitle": "Résumé quotidien",
+        "dailySummaryLabel": "M'envoyer un résumé quotidien",
+        "dailySummaryDescription": "Les événements du jour et les tâches à échéance aujourd'hui, une fois par jour, sur vos appareils avec notifications push et vos propres canaux. Les données de santé n'y figurent jamais.",
+        "dailySummaryTime": "Heure",
+        "dailySummaryTimeHint": "Dans le fuseau horaire du foyer. Un jour sans rien reste silencieux.",
+        "dailySummaryOverdue": "Ajouter aussi les tâches en retard",
+        "dailySummaryMeals": "Ajouter aussi les repas du jour",
+        "dailySummaryUnreachable": "Rien ne peut encore arriver : activez les notifications push sur l'un de vos appareils.",
+        "dailySummaryError": "Impossible d'enregistrer le résumé quotidien.",
+        "dailySummarySaved": "Enregistré.",
         "pushToggleTitle": "Notifications push",
         "pushToggleLabel": "Activer sur cet appareil",
         "pushChecking": "Vérification du statut …",
@@ -7338,5 +7348,16 @@
         "apply": "Appliquer",
         "applied": "Champs préremplis - vérifiez avant d’enregistrer.",
         "shoppingPrefilled": "Prérempli : {{qty}} · {{name}} - appuyez sur Ajouter pour enregistrer."
+    },
+    "dailySummary": {
+        "title": "Votre journée",
+        "events": "Événements",
+        "tasksDue": "Tâches à faire aujourd'hui",
+        "overdue": "En retard",
+        "meals": "Repas",
+        "more": "et {{count}} de plus",
+        "more_one": "et {{count}} de plus",
+        "more_many": "et {{count}} de plus",
+        "more_other": "et {{count}} de plus"
     }
 }

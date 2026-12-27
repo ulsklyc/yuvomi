@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "Valutan ställs nu in under Utseende → Region / Format.",
         "pageNotifications": "Aviseringar",
         "pageNotificationsDescription": "Hantera push på den här enheten och hushållets aviseringskanaler.",
+        "dailySummaryTitle": "Daglig sammanfattning",
+        "dailySummaryLabel": "Skicka en daglig sammanfattning till mig",
+        "dailySummaryDescription": "Dagens händelser och uppgifter med förfallodag i dag, en gång om dagen, till dina push-enheter och egna kanaler. Hälsouppgifter tas aldrig med.",
+        "dailySummaryTime": "Tid",
+        "dailySummaryTimeHint": "I hushållets tidszon. En dag utan innehåll skickas inget.",
+        "dailySummaryOverdue": "Ta även med försenade uppgifter",
+        "dailySummaryMeals": "Ta även med dagens måltider",
+        "dailySummaryUnreachable": "Inget kan komma fram än: slå på pushnotiser på en av dina enheter.",
+        "dailySummaryError": "Det gick inte att spara den dagliga sammanfattningen.",
+        "dailySummarySaved": "Sparat.",
         "pushToggleTitle": "Push-aviseringar",
         "pushToggleLabel": "Aktivera på den här enheten",
         "pushChecking": "Kontrollerar status …",
@@ -7338,5 +7348,15 @@
         "apply": "Använd",
         "applied": "Fälten har fyllts i - granska innan du sparar.",
         "shoppingPrefilled": "Ifyllt: {{qty}} · {{name}} - tryck på Lägg till igen för att spara."
+    },
+    "dailySummary": {
+        "title": "Din dag",
+        "events": "Händelser",
+        "tasksDue": "Uppgifter som ska göras i dag",
+        "overdue": "Försenade",
+        "meals": "Måltider",
+        "more": "och {{count}} till",
+        "more_one": "och {{count}} till",
+        "more_other": "och {{count}} till"
     }
 }

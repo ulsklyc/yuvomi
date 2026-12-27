@@ -704,6 +704,8 @@
  "DELETE /api/v1/modules/:id [requireAdmin, requireWebInstall, requireBrowserSession, validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/modules/assets/:id/{*assetPath} [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/push router",
+ "GET /api/v1/push/daily-summary [validateRequestMiddleware, <anonymous>]",
+ "PUT /api/v1/push/daily-summary [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/push/vapid-public-key [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/push/subscribe [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/push/unsubscribe [validateRequestMiddleware, <anonymous>]",

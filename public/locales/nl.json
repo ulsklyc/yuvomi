@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "De valuta wordt nu ingesteld onder Weergave → Regio / Formaat.",
         "pageNotifications": "Meldingen",
         "pageNotificationsDescription": "Push op dit apparaat en de meldingskanalen van het huishouden beheren.",
+        "dailySummaryTitle": "Dagoverzicht",
+        "dailySummaryLabel": "Stuur mij een dagoverzicht",
+        "dailySummaryDescription": "De afspraken van vandaag en de taken die vandaag klaar moeten zijn, eenmaal per dag, naar je apparaten met pushmeldingen en je eigen kanalen. Gezondheidsgegevens staan er nooit in.",
+        "dailySummaryTime": "Tijd",
+        "dailySummaryTimeHint": "In de tijdzone van het huishouden. Op een dag zonder inhoud komt er niets.",
+        "dailySummaryOverdue": "Ook achterstallige taken tonen",
+        "dailySummaryMeals": "Ook de maaltijden van vandaag tonen",
+        "dailySummaryUnreachable": "Er kan nog niets aankomen: zet pushmeldingen aan op een van je apparaten.",
+        "dailySummaryError": "Het dagoverzicht kon niet worden opgeslagen.",
+        "dailySummarySaved": "Opgeslagen.",
         "pushToggleTitle": "Pushmeldingen",
         "pushToggleLabel": "Op dit apparaat inschakelen",
         "pushChecking": "Status wordt gecontroleerd …",
@@ -7338,5 +7348,15 @@
         "apply": "Toepassen",
         "applied": "Velden ingevuld - controleer voor het opslaan.",
         "shoppingPrefilled": "Ingevuld: {{qty}} · {{name}} - druk opnieuw op Toevoegen om op te slaan."
+    },
+    "dailySummary": {
+        "title": "Jouw dag",
+        "events": "Afspraken",
+        "tasksDue": "Taken voor vandaag",
+        "overdue": "Te laat",
+        "meals": "Maaltijden",
+        "more": "en nog {{count}}",
+        "more_one": "en nog {{count}}",
+        "more_other": "en nog {{count}}"
     }
 }

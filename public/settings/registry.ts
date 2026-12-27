@@ -334,6 +334,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     options: [
       { key: 'settings.pushToggleTitle', synonyms: 'settingsSynonyms.push' },
       { key: 'settings.notificationChannelsTitle', terms: ['ntfy', 'Gotify', 'Webhook'] },
+      { key: 'settings.dailySummaryTitle' },
     ],
     adminOnly: false,
     loader: () => import('/settings/pages/notifications.ts'),

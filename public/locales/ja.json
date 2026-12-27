@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "通貨は「外観 → 地域 / 形式」で設定するようになりました。",
         "pageNotifications": "通知",
         "pageNotificationsDescription": "このデバイスのプッシュ通知と世帯の通知チャンネルを管理します。",
+        "dailySummaryTitle": "毎日のまとめ",
+        "dailySummaryLabel": "毎日のまとめを受け取る",
+        "dailySummaryDescription": "今日の予定と今日が期限のタスクを1日1回、プッシュ通知の端末と自分のチャンネルに送ります。健康の記録は含まれません。",
+        "dailySummaryTime": "時刻",
+        "dailySummaryTimeHint": "世帯のタイムゾーンで指定します。何もない日は送信しません。",
+        "dailySummaryOverdue": "期限切れのタスクも載せる",
+        "dailySummaryMeals": "今日の食事も載せる",
+        "dailySummaryUnreachable": "まだ何も届きません。お使いの端末でプッシュ通知を有効にしてください。",
+        "dailySummaryError": "毎日のまとめを保存できませんでした。",
+        "dailySummarySaved": "保存しました。",
         "pushToggleTitle": "プッシュ通知",
         "pushToggleLabel": "このデバイスで有効にする",
         "pushChecking": "ステータスを確認しています …",
@@ -7338,5 +7348,15 @@
         "apply": "適用",
         "applied": "項目を入力しました - 保存前に確認してください。",
         "shoppingPrefilled": "入力しました: {{qty}} · {{name}} - 保存するにはもう一度追加を押してください。"
+    },
+    "dailySummary": {
+        "title": "今日の予定",
+        "events": "予定",
+        "tasksDue": "今日が期限のタスク",
+        "overdue": "期限切れ",
+        "meals": "食事",
+        "more": "ほか{{count}}件",
+        "more_one": "ほか{{count}}件",
+        "more_other": "ほか{{count}}件"
     }
 }

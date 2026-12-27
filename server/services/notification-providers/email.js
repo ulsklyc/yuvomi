@@ -34,6 +34,8 @@ function headerSafe(value) {
  */
 function subjectFor(payload) {
   const title = headerSafe(payload?.title);
+  // A message with a body of many lines names its own subject (daily summary).
+  if (payload?.subject) return headerSafe(payload.subject);
   const body = headerSafe(payload?.body);
   if (title && body && title !== body) return `${title}: ${body}`;
   return title || body || 'Yuvomi';
@@ -68,7 +70,7 @@ function renderText(payload, link) {
 // hier zusaetzlich, weil manche Clients HTML grosszuegig interpretieren.
 function renderHtml(payload, link) {
   const body = esc(String(payload?.body ?? '').trim() || 'Reminder');
-  const parts = [`<p>${body}</p>`];
+  const parts = [`<p>${body.replace(/\n/g, '<br>')}</p>`];
   if (link) parts.push(`<p><a href="${esc(link)}">${esc(link)}</a></p>`);
   return parts.join('');
 }

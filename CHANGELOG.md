@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A daily summary at a time of your choice** (#3798). Each member can switch on, under
+  Settings, Notifications, a message with today's events and the tasks due today, optionally also
+  overdue tasks and today's meals. It comes once a day in their language over Web Push and their own
+  notification channels, never a household channel, holds only what they can open, never health
+  entries, and stays silent on an empty day.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

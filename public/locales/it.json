@@ -3257,6 +3257,16 @@
         "currencyMovedHint": "La valuta ora si imposta in Aspetto → Regione / Formato.",
         "pageNotifications": "Notifiche",
         "pageNotificationsDescription": "Gestisci le notifiche push su questo dispositivo e i canali della famiglia.",
+        "dailySummaryTitle": "Riepilogo giornaliero",
+        "dailySummaryLabel": "Inviami un riepilogo giornaliero",
+        "dailySummaryDescription": "Gli eventi di oggi e le attività in scadenza oggi, una volta al giorno, sui tuoi dispositivi con notifiche push e sui tuoi canali. Le voci sulla salute non sono mai incluse.",
+        "dailySummaryTime": "Ora",
+        "dailySummaryTimeHint": "Nel fuso orario della famiglia. Un giorno senza nulla resta in silenzio.",
+        "dailySummaryOverdue": "Elenca anche le attività in ritardo",
+        "dailySummaryMeals": "Elenca anche i pasti di oggi",
+        "dailySummaryUnreachable": "Non può ancora arrivare nulla: attiva le notifiche push su uno dei tuoi dispositivi.",
+        "dailySummaryError": "Impossibile salvare il riepilogo giornaliero.",
+        "dailySummarySaved": "Salvato.",
         "pushToggleTitle": "Notifiche push",
         "pushToggleLabel": "Attiva su questo dispositivo",
         "pushChecking": "Verifica dello stato …",
@@ -7338,5 +7348,16 @@
         "apply": "Applica",
         "applied": "Campi compilati - controlla prima di salvare.",
         "shoppingPrefilled": "Compilato: {{qty}} · {{name}} - premi Aggiungi per salvare."
+    },
+    "dailySummary": {
+        "title": "La tua giornata",
+        "events": "Eventi",
+        "tasksDue": "Attività in scadenza oggi",
+        "overdue": "In ritardo",
+        "meals": "Pasti",
+        "more": "e altri {{count}}",
+        "more_one": "e altri {{count}}",
+        "more_many": "e altri {{count}}",
+        "more_other": "e altri {{count}}"
     }
 }

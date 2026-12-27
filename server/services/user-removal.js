@@ -74,6 +74,7 @@ export const PRIVATE_USER_COLUMNS = new Set([
   // Zugangsmaterial - endet mit dem Konto.
   'api_tokens.subject_user_id',
   'push_subscriptions.user_id',
+  'daily_summary_settings.user_id',
   'password_resets.user_id',
   'user_totp.user_id',
   'user_passkeys.user_id',

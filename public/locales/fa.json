@@ -3276,6 +3276,16 @@
         "currencyMovedHint": "واحد پول اکنون در ظاهر ← منطقه / قالب تنظیم می‌شود.",
         "pageNotifications": "اعلان‌ها",
         "pageNotificationsDescription": "مدیریت اعلان فوری روی این دستگاه و کانال‌های اعلان خانواده.",
+        "dailySummaryTitle": "خلاصهٔ روزانه",
+        "dailySummaryLabel": "خلاصهٔ روزانه برایم بفرست",
+        "dailySummaryDescription": "رویدادهای امروز و کارهایی که موعدشان امروز است، روزی یک بار، به دستگاه‌های دارای اعلان و کانال‌های خودتان. موارد سلامت هرگز در آن نیست.",
+        "dailySummaryTime": "ساعت",
+        "dailySummaryTimeHint": "بر اساس منطقهٔ زمانی خانوار. در روز بدون مورد چیزی فرستاده نمی‌شود.",
+        "dailySummaryOverdue": "کارهای عقب‌افتاده هم فهرست شود",
+        "dailySummaryMeals": "وعده‌های غذایی امروز هم فهرست شود",
+        "dailySummaryUnreachable": "هنوز چیزی نمی‌تواند برسد: اعلان‌ها را در یکی از دستگاه‌هایتان روشن کنید.",
+        "dailySummaryError": "خلاصهٔ روزانه ذخیره نشد.",
+        "dailySummarySaved": "ذخیره شد.",
         "pushToggleTitle": "اعلان‌های Push",
         "pushToggleLabel": "فعال‌سازی روی این دستگاه",
         "pushChecking": "در حال بررسی وضعیت …",
@@ -7338,5 +7348,15 @@
         "apply": "اعمال",
         "applied": "فیلدها پر شدند - پیش از ذخیره بررسی کنید.",
         "shoppingPrefilled": "پر شد: {{qty}} · {{name}} - برای ذخیره دوباره افزودن را بزنید."
+    },
+    "dailySummary": {
+        "title": "روز شما",
+        "events": "رویدادها",
+        "tasksDue": "کارهای موعد امروز",
+        "overdue": "عقب‌افتاده",
+        "meals": "وعده‌های غذایی",
+        "more": "و {{count}} مورد دیگر",
+        "more_one": "و {{count}} مورد دیگر",
+        "more_other": "و {{count}} مورد دیگر"
     }
 }
