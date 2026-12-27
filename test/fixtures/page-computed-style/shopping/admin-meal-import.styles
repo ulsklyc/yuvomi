@@ -4149,13 +4149,13 @@ dialog#shared-modal-overlay.modal-overlay
             li
               box-sizing: border-box
               user-select: text
-              label.form-check
+              label.shopping-import-row
                 display: flex
                 box-sizing: border-box
-                min-height: 40px
+                min-height: 44px
                 align-items: center
-                row-gap: 8px
-                column-gap: 8px
+                row-gap: 12px
+                column-gap: 12px
                 user-select: text
                 cursor: pointer
                 input
@@ -4187,6 +4187,7 @@ dialog#shared-modal-overlay.modal-overlay
                   flex-grow: 1
                   user-select: text
                   overflow-wrap: anywhere
+                  hyphens: auto
                 span.shopping-import-items__quantity
                   display: block
                   box-sizing: border-box
@@ -4200,13 +4201,13 @@ dialog#shared-modal-overlay.modal-overlay
             li
               box-sizing: border-box
               user-select: text
-              label.form-check
+              label.shopping-import-row
                 display: flex
                 box-sizing: border-box
-                min-height: 40px
+                min-height: 44px
                 align-items: center
-                row-gap: 8px
-                column-gap: 8px
+                row-gap: 12px
+                column-gap: 12px
                 user-select: text
                 cursor: pointer
                 input
@@ -4238,6 +4239,7 @@ dialog#shared-modal-overlay.modal-overlay
                   flex-grow: 1
                   user-select: text
                   overflow-wrap: anywhere
+                  hyphens: auto
                 span.shopping-import-items__quantity
                   display: block
                   box-sizing: border-box
@@ -4251,13 +4253,13 @@ dialog#shared-modal-overlay.modal-overlay
             li
               box-sizing: border-box
               user-select: text
-              label.form-check
+              label.shopping-import-row
                 display: flex
                 box-sizing: border-box
-                min-height: 40px
+                min-height: 44px
                 align-items: center
-                row-gap: 8px
-                column-gap: 8px
+                row-gap: 12px
+                column-gap: 12px
                 user-select: text
                 cursor: pointer
                 input
@@ -4289,6 +4291,7 @@ dialog#shared-modal-overlay.modal-overlay
                   flex-grow: 1
                   user-select: text
                   overflow-wrap: anywhere
+                  hyphens: auto
                 span.shopping-import-items__quantity
                   display: block
                   box-sizing: border-box
@@ -4302,13 +4305,13 @@ dialog#shared-modal-overlay.modal-overlay
             li
               box-sizing: border-box
               user-select: text
-              label.form-check
+              label.shopping-import-row
                 display: flex
                 box-sizing: border-box
-                min-height: 40px
+                min-height: 44px
                 align-items: center
-                row-gap: 8px
-                column-gap: 8px
+                row-gap: 12px
+                column-gap: 12px
                 user-select: text
                 cursor: pointer
                 input
@@ -4340,6 +4343,7 @@ dialog#shared-modal-overlay.modal-overlay
                   flex-grow: 1
                   user-select: text
                   overflow-wrap: anywhere
+                  hyphens: auto
                 span.shopping-import-items__quantity
                   display: block
                   box-sizing: border-box
