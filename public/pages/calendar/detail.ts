@@ -5,7 +5,8 @@
 
 import { api } from '/api.js';
 import { recurrenceRow } from '/rrule-ui.ts';
-import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
+import { beginModalOpen } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view/index.ts';
 import { commentThreadNode } from '/components/comments/thread.ts';
 import { t, formatTime } from '/i18n.js';

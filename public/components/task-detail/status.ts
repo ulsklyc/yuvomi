@@ -9,7 +9,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { closeDetailView } from '/components/detail-view/index.ts';
-import { btnLoading, refocusAfterRender } from '/components/modal.js';
+import { btnLoading } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { offerUndo } from '/utils/undo-delete.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';

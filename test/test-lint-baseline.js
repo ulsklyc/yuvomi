@@ -788,7 +788,7 @@ const GENERATOR = join(REPO, 'scripts', 'generate-oxlint-overrides.mjs');
 test('the push senders are read from push-service-importers', () => {
   assert.deepEqual([...PUSH_SENDERS].sort(), [
     'server/routes/calendar/crud/comments.ts', 'server/routes/push.js', 'server/routes/tasks/comments.ts',
-    'server/services/admin-notices.js',
+    'server/services/admin-notices.js', 'server/services/daily-summary.ts',
     'server/services/medication-scheduler.js', 'server/services/notifications.js',
     'server/services/sign-in-changes.js',
   ]);

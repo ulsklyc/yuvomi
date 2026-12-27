@@ -6,7 +6,7 @@
  */
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { rememberFocus } from '/components/modal.js';
+import { rememberFocus } from '/components/dialog-focus.ts';
 import { elementsOf } from '/utils/lit-draw.ts';
 import { pushOverlay } from '/utils/overlay-history.ts';
 import { closeDetailView } from './close.ts';
