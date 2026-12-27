@@ -5,12 +5,14 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { pushSupported, pushStatus, enablePush, disablePush, repairPush } from '/push.ts';
 import { api, notifications } from '/api.js';
-import { confirmModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { confirmModal } from '/components/modal.js';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { getPwaInstallState } from '/utils/pwa-install.ts';
 import { settingSwitchRowTemplate } from '/settings/components.ts';
+import { setupDailySummary } from '/settings/daily-summary.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
@@ -152,6 +154,7 @@ function renderPage(container: HTMLElement, user: SettingsUser | null | undefine
         </div>
       </div>
     </section>
+    <section class="settings-section" id="daily-summary-section"></section>
     <section class="settings-section" id="notification-channels-section"></section>
   `);
   renderChannelShell(container, user);
@@ -500,7 +503,10 @@ async function setupChannelControls(container: HTMLElement, user: SettingsUser |
 export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   try {
     renderPage(container, user);
-    await setupChannelControls(container, user);
+    await Promise.all([
+      setupDailySummary(container.querySelector<HTMLElement>('#daily-summary-section')!),
+      setupChannelControls(container, user),
+    ]);
 
     const toggle  = container.querySelector<HTMLInputElement>('#push-toggle')!;
     const status  = container.querySelector<HTMLElement>('#push-status')!;

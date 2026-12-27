@@ -8,7 +8,7 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { reportFieldError, reportFieldErrors } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { settingRowTemplate } from '/settings/components.ts';
 import { renderPasskeyCard } from '/settings/passkeys.ts';
 import { renderSignInChanges } from '/settings/sign-in-changes.ts';

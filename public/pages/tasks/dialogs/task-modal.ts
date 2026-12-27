@@ -3,7 +3,8 @@
  */
 
 import { bindRRuleEvents, getRRuleValues } from '/rrule-ui.ts';
-import { openModal as openSharedModal, wireBlurValidation, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, dialogInitialFocus } from '/components/modal.js';
+import { wireBlurValidation } from '/components/form-feedback.ts';
 import { t, formatDateInput, formatTimeInput } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';

@@ -4,7 +4,8 @@
  */
 
 import { t } from '/i18n.js';
-import { openModal as openSharedModal, refocusAfterRender, beginModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, beginModalOpen } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { readOnly, categoryLabel } from '../common.ts';

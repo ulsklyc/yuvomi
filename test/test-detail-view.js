@@ -26,7 +26,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalPart  = (/** @type {string} */ name) => read(`public/components/modal/${name}.ts`);
-// Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
+// Since phase 4, B3 the focus helpers live here.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => pageSource('tasks');
@@ -104,8 +104,6 @@ test('im Sheet steht Bearbeiten als Hauptaktion unten, Löschen zurückgenommen 
 test('der Dialog hat die Bausteine des Pane-Wechsels', async () => {
   assert.match(await modalPart('dirty'), /export function refreshDirtySnapshot\(/);
   assert.match(await modalPart('footer'), /export function mountFooter\(/);
-  const door = await modalPart('index');
-  assert.match(door, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
   assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
   assert.match(await modalPart('footer'), /export function updateHeaderAction\(/);
 });
@@ -197,7 +195,7 @@ test('ein neuer Termin startet weiterhin direkt im Formular', async () => {
 
 test('die Termin-Verdrahtung ist zweigeteilt', async () => {
   const src = await calendarJs();
-  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null \}: \{[^}]*\}\)/);
+  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null, assign \}: \{[^}]*\}\)/);
   assert.match(src, /onSave\(panel\) \{ wireEventForm\(panel/, 'openEventModal nutzt dieselbe Verdrahtung');
   assert.match(src, /mount: \(panel: HTMLElement, pane: HTMLElement\) =>/, 'die Detailansicht mountet das Formular später');
 
