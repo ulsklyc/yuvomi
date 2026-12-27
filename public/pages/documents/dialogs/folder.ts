@@ -8,9 +8,8 @@ import {
   openModal as openSharedModal,
   closeModal,
   captureModalContext,
-  reportFieldErrors,
-  constraintErrors,
 } from '/components/modal.js';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';

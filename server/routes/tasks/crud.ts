@@ -27,6 +27,7 @@ import * as v from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { ARCHIVE_STATUS, MAX_ROTATION_POOL } from '../../services/task-fields.js';
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
+import { attachSyncedLists } from '../../services/task-synced-list.ts';
 import { ownReminderIds } from '../../services/reminder-flags.js';
 import {
   pushToCalDAV,
@@ -436,7 +437,7 @@ export function registerTaskReadRoutes(router: any) {
   // --------------------------------------------------------
   // GET /api/v1/tasks
   // Listet Top-Level-Aufgaben mit optionalen Filtern.
-  // Query-Parameter: status, priority, assigned_to, category, archived
+  // Query-Parameter: status, priority, assigned_to, category, archived, synced_list
   // Response: { data: Task[] }  (jede Task enthält subtask_progress)
   // --------------------------------------------------------
   router.get('/', validateRequest(), (req: any, res: any) => {
@@ -488,6 +489,7 @@ export function registerTaskReadRoutes(router: any) {
 
     const rows = db.get().prepare(sql).all(...filter.params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
     attachLastCompletion(rows.filter((row: any) => row.status !== 'done' && !row.archived_at), reader);
+    attachSyncedLists(db.get(), reader, rows);
     res.json({ data: attachReminderFlags(attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))), reader.userId) });
   });
 
@@ -527,6 +529,7 @@ export function registerTaskReadRoutes(router: any) {
     attachTags([task]);
     attachRotation([task]);
     attachLastCompletion([task], reader);
+    attachSyncedLists(db.get(), reader, [task]);
     res.json({ data: task });
   });
 }

@@ -126,11 +126,15 @@ test('another display language redraws the sheet in it; one that does not load p
   assert.deepEqual([back.value, back.disabled], [before, false]);
   await sheet.page.evaluate(() => /** @type {any} */ (window).__restoreFetch());
 
+  // The daily summary is written on the server and follows the language (#3798).
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '07:00', locale: 'fr' } });
+  sheet.takeWrites();
   await sheet.choose('#locale-select', 'fr');
   await sheet.until('the sheet speaks French', () => document.documentElement.lang === 'fr'
     && /** @type {HTMLSelectElement} */ (document.querySelector('#locale-select'))?.value === 'fr');
   await sheet.says('label[for="locale-select"]', await sheet.t('settings.localeLabel'));
   assert.equal(await kept('yuvomi-locale'), 'fr');
+  assert.deepEqual(sheet.takeWrites().filter(({ path }) => path === '/push/daily-summary').map(({ body }) => body), [{ locale: 'fr' }]);
 });
 
 test('storage that refuses does not keep the sheet from standing', async () => {
