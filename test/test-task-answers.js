@@ -38,7 +38,7 @@
  *          The clock stands still (`mock.timers`, 18.11.2026 12:00 UTC), the
  *          household lives in Europe/Berlin.
  *
- *          (2) An unexpected error in each of the 32 routes reaches the
+ *          (2) An unexpected error in each of the 33 routes reaches the
  *          central error handler - 500 with its fixed sentence and its log
  *          line `Unhandled error: <METHOD> <pattern> -> 500` - and the router
  *          keeps answering; `GET /sync-targets` among them, whose own
@@ -816,7 +816,7 @@ function assertCentral(res, method, pattern) {
   logged.error.length = 0;
 }
 
-test('an unexpected error in each of the 32 routes is a 500 of the central handler, and the router goes on', async () => {
+test('an unexpected error in each of the 33 routes is a 500 of the central handler, and the router goes on', async () => {
   logged.error.length = 0;
   const victim = task({ title: 'Opfer' });
   const subject = task({ title: 'Subjekt', description: '- [ ] a' });
@@ -828,6 +828,7 @@ test('an unexpected error in each of the 32 routes is a 500 of the central handl
   const rows = [
     ['GET', '/categories', NO_BODY, `${P}/categories`],
     ['GET', '/sync-targets', NO_BODY, `${P}/sync-targets`],
+    ['GET', '/synced-lists', NO_BODY, `${P}/synced-lists`],
     ['GET', '/completions', NO_BODY, `${P}/completions`],
     ['GET', '/tags', NO_BODY, `${P}/tags`],
     ['POST', '/tags/apply', { ids: [subject], add: ['Neu'] }, `${P}/tags/apply`],
@@ -859,7 +860,7 @@ test('an unexpected error in each of the 32 routes is a 500 of the central handl
     ['GET', '/points/affected?points=1', NO_BODY, `${P}/points/affected`],
     ['POST', '/points/rebase', { from: 1, to: 2 }, `${P}/points/rebase`],
   ];
-  assert.equal(rows.length, 32, 'one row per route');
+  assert.equal(rows.length, 33, 'one row per route');
   for (const [method, route, body, pattern] of rows) {
     assertCentral(await call(method, route, body, { fail: true }), method, pattern);
   }

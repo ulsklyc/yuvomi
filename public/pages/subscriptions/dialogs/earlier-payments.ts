@@ -6,7 +6,9 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { captureModalContext, closeModal, isOwnModalOpen, openModal, refocusAfterRender, reportFieldErrors } from '/components/modal.js';
+import { captureModalContext, closeModal, openModal } from '/components/modal.js';
+import { reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
 import { todayKey } from '/shared/date.ts';
 import { addCycle } from '/shared/interval-date.ts';
@@ -160,11 +162,11 @@ function wireHistoryForm(panel: HTMLElement, subscription: Subscription) {
     const mine = ticket;
     try {
       const { data } = await api.post(`${url}/preview`, range);
-      if (mine !== ticket || !isOwnModalOpen(dialog)) return;
+      if (mine !== ticket || !dialog.isOpen()) return;
       shown = { preview: data, range, choices: defaultChoices(data) };
       paint();
     } catch (err) {
-      if (mine === ticket && isOwnModalOpen(dialog)) await reportError(err, { owner, dialog });
+      if (mine === ticket && dialog.isOpen()) await reportError(err, { owner, dialog });
     }
   }
 
@@ -180,7 +182,7 @@ function wireHistoryForm(panel: HTMLElement, subscription: Subscription) {
         rows: [...choices].map(([date, status]) => ({ date, status })),
       });
       showToast(t('subscriptions.historyAdded', { count: data.created }), 'success');
-      const open = isOwnModalOpen(dialog);
+      const open = dialog.isOpen();
       // A later period with another price starts where this one ended.
       const next = addCycle(range.to, 'daily', 1);
       // Somebody already typing the next range keeps what they typed.
@@ -194,7 +196,7 @@ function wireHistoryForm(panel: HTMLElement, subscription: Subscription) {
       } else if (open) await closeModal({ force: true, context: dialog });
       if (await reloadAfterSave(() => reload(undefined, { motion: true, owner }))) refocusAfterRender();
     } catch (err) {
-      if ((err as ApiErrorLike)?.data?.reason === 'subscriptions_history_changed' && isOwnModalOpen(dialog)) {
+      if ((err as ApiErrorLike)?.data?.reason === 'subscriptions_history_changed' && dialog.isOpen()) {
         showToast(errorText(err), 'danger');
         busy = false;
         await show();
@@ -203,7 +205,7 @@ function wireHistoryForm(panel: HTMLElement, subscription: Subscription) {
       await reportError(err, { owner, dialog });
     } finally {
       busy = false;
-      if (isOwnModalOpen(dialog)) paint();
+      if (dialog.isOpen()) paint();
     }
   }
 
