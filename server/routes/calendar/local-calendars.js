@@ -18,6 +18,9 @@ import {
   validateCalendarId,
   validateCalendarName,
 } from '../../services/local-calendars.js';
+import {
+  readAllDefaultAssignees, readDefaultAssignees, validateAssigneeIds, writeDefaultAssignees,
+} from '../../services/default-assignees.js';
 import { uploadsLocalEvents } from '../../services/apple-calendar.js';
 import { calendarSources } from '../../services/calendar-selection.js';
 import { queueEventDeletion, flushOutbound } from '../../services/calendar-outbound.js';
@@ -75,6 +78,32 @@ function sendValidationErrors(res, results) {
   });
 }
 
+// The people a calendar presets (#3793): the list only, checked like those of a
+// synced calendar. A person already stored stays valid.
+/**
+ * @param {any} database
+ * @param {any} body
+ * @param {number[]} [stored]
+ * @returns {{ present: boolean, ids?: number[], error?: string, reason?: string, params?: undefined }}
+ */
+function validateDefaultPeople(database, body, stored = []) {
+  const field = 'default_assignee_user_ids';
+  return validateAssigneeIds(database, body, { stored, listField: field, singleField: field });
+}
+
+/**
+ * One calendar with its default people, as the routes answer it.
+ * @param {any} req
+ * @param {any} database
+ * @param {number} id
+ * @param {{ includeFeedToken?: boolean }} [options]
+ */
+function answerCalendar(req, database, id, options = {}) {
+  return serializeCalendar(req, localCalendarById(database, id), feedUrl, {
+    ...options, assigneeIds: readDefaultAssignees(database, 'localCalendar', id),
+  });
+}
+
 /** @param {import('../../authorize/index.ts').RowReader} reader */
 function loadCalendars(database, reader) {
   ensureDefaultCalendar(database);
@@ -94,6 +123,7 @@ router.get('/calendars', validateRequest(), (req, res) => {
   // hinauf. Die Rückfrage vor dem Löschen eines anderen Kalenders nennt das,
   // weil dessen Termine dorthin fallen. Ein Ja oder Nein, keine Zugangsdaten.
   const icloudUpload = uploadsLocalEvents(db.get());
+  const defaultPeople = readAllDefaultAssignees(db.get(), 'localCalendar');
   // DANEBEN ALLE WAEHLBAREN KALENDER (#2062): eigene, synchronisierte und
   // Abos unter dem Schluessel des Kalendermoduls (`local:N`, `cal:N`,
   // `sub:N`). Der Optionen-Dialog der Kalender-Kachel liest sie; dieselbe
@@ -102,7 +132,9 @@ router.get('/calendars', validateRequest(), (req, res) => {
   // Die Feed-Adresse liest auch ohne das Token weiter, das sie erfragt hat: nie an ein eingeschraenktes.
   res.json({
     data: rows.map((row) => ({
-      ...serializeCalendar(req, row, feedUrl, { includeFeedToken: mayAdminister(req) }),
+      ...serializeCalendar(req, row, feedUrl, {
+        includeFeedToken: mayAdminister(req), assigneeIds: defaultPeople.get(row.id) ?? [],
+      }),
       event_count: row.event_count ?? 0,
       uploads_to_icloud: icloudUpload && !!row.is_default,
     })),
@@ -113,16 +145,20 @@ router.get('/calendars', validateRequest(), (req, res) => {
 router.post('/calendars', requireCalendarWrite, validateRequest(), (req, res) => {
   const vName = validateCalendarName(req.body?.name);
   const vColor = validateCalendarColor(req.body?.color ?? '#007AFF');
-  if (vName.error || vColor.error) return sendValidationErrors(res, [vName, vColor]);
-
   const database = db.get();
+  const people = validateDefaultPeople(database, req.body);
+  if (vName.error || vColor.error || people.error) return sendValidationErrors(res, [vName, vColor, people]);
+
   const sortOrder = database.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM local_calendars').get().next;
-  const id = database.prepare(`
-    INSERT INTO local_calendars (name, color, is_default, sort_order, created_by)
-    VALUES (?, ?, 0, ?, ?)
-  `).run(vName.value, vColor.value, sortOrder, getUserId(req)).lastInsertRowid;
-  const row = localCalendarById(database, id);
-  res.status(201).json({ data: serializeCalendar(req, row, feedUrl) });
+  const id = withTx(database, () => {
+    const inserted = Number(database.prepare(`
+      INSERT INTO local_calendars (name, color, is_default, sort_order, created_by, default_visibility)
+      VALUES (?, ?, 0, ?, ?, ?)
+    `).run(vName.value, vColor.value, sortOrder, getUserId(req), req.body?.default_visibility ?? 'all').lastInsertRowid);
+    if (people.present) writeDefaultAssignees(database, 'localCalendar', inserted, people.ids ?? []);
+    return inserted;
+  });
+  res.status(201).json({ data: answerCalendar(req, database, id) });
 });
 
 router.patch('/calendars/reorder', requireCalendarWrite, validateRequest(), (req, res) => {
@@ -170,7 +206,13 @@ router.put('/calendars/:id', requireCalendarWrite, validateRequest(), (req, res)
   if (Object.hasOwn(req.body ?? {}, 'sort_order')) {
     changes.sort_order = req.body.sort_order;
   }
+  if (Object.hasOwn(req.body ?? {}, 'default_visibility')) {
+    changes.default_visibility = req.body.default_visibility;
+  }
+  const people = validateDefaultPeople(database, req.body, readDefaultAssignees(database, 'localCalendar', id));
+  checks.push(people);
   if (checks.some((check) => check.error)) return sendValidationErrors(res, checks);
+  if (people.present) writeDefaultAssignees(database, 'localCalendar', id, people.ids ?? []);
   if (Object.keys(changes).length) {
     // Importierte Termine trugen bis #2303 eine Kopie der Kalenderfarbe und
     // blieben beim Umfaerben auf der alten stehen. Im selben Schritt wie das
@@ -180,16 +222,18 @@ router.put('/calendars/:id', requireCalendarWrite, validateRequest(), (req, res)
       UPDATE local_calendars
       SET name = COALESCE(@name, name),
           color = COALESCE(@color, color),
-          sort_order = COALESCE(@sort_order, sort_order)
+          sort_order = COALESCE(@sort_order, sort_order),
+          default_visibility = COALESCE(@default_visibility, default_visibility)
       WHERE id = @id
     `).run({
       id,
       name: changes.name ?? null,
       color: changes.color ?? null,
       sort_order: changes.sort_order ?? null,
+      default_visibility: changes.default_visibility ?? null,
     });
   }
-  res.json({ data: serializeCalendar(req, localCalendarById(database, id), feedUrl, { includeFeedToken: mayAdminister(req) }) });
+  res.json({ data: answerCalendar(req, database, id, { includeFeedToken: mayAdminister(req) }) });
 });
 
 /**

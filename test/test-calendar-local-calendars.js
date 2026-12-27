@@ -1252,3 +1252,97 @@ test('following: leaving local_calendar_id out keeps the calendar, null moves th
   assert.equal(await split({ title: 'Kept' }), other.id);
   assert.equal(await split({ title: 'Moved', local_calendar_id: null }), standard.id);
 });
+
+// Default people and visibility of an own calendar (#3793). The form applies
+// them; the routes only store and answer them.
+const { removeUser } = await import('../server/services/user-removal.js');
+
+/** @param {string} name */
+function addMember(name) {
+  return Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', 'member')")
+    .run(name, name).lastInsertRowid);
+}
+
+const listed = async (/** @type {number} */ id) => (await call('GET', '/calendars')).body.data.find((/** @type {any} */ row) => row.id === id);
+
+test('calendar defaults: created, listed, changed, cleared; a calendar without them answers none', async () => {
+  const mia = addMember('mia');
+  const noah = addMember('noah');
+  const plain = await createCalendar('Plain', '#101010');
+  assert.deepEqual(plain.default_assignee_user_ids, []);
+  assert.equal(plain.default_visibility, 'all');
+
+  const created = await call('POST', '/calendars', {
+    body: { name: 'Parents', color: '#202020', default_assignee_user_ids: [noah, mia], default_visibility: 'assignees' },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = created.body.data.id;
+  assert.deepEqual(created.body.data.default_assignee_user_ids, [noah, mia], 'the order of choice is kept');
+  assert.equal(created.body.data.default_visibility, 'assignees');
+  assert.deepEqual((await listed(id)).default_assignee_user_ids, [noah, mia]);
+  assert.equal((await listed(id)).default_visibility, 'assignees');
+
+  const renamed = await call('PUT', `/calendars/${id}`, { body: { name: 'Both parents' } });
+  assert.deepEqual(renamed.body.data.default_assignee_user_ids, [noah, mia], 'a rename leaves the defaults');
+  assert.equal(renamed.body.data.default_visibility, 'assignees');
+
+  const cleared = await call('PUT', `/calendars/${id}`, { body: { default_assignee_user_ids: [], default_visibility: 'all' } });
+  assert.equal(cleared.status, 200, JSON.stringify(cleared.body));
+  assert.deepEqual(cleared.body.data.default_assignee_user_ids, []);
+  assert.equal(cleared.body.data.default_visibility, 'all');
+});
+
+test('calendar defaults: unknown people, non-members, a bad visibility and readers are refused without a change', async () => {
+  const worker = addMember('worker');
+  db.prepare('INSERT INTO housekeeping_workers (user_id, daily_rate) VALUES (?, 0)').run(worker);
+  const calendar = await createCalendar('Guarded', '#303030');
+  const put = (/** @type {object} */ body) => call('PUT', `/calendars/${calendar.id}`, { body });
+
+  assert.equal((await put({ default_assignee_user_ids: [999999] })).body.reason, 'calendar_assignee_unknown');
+  assert.equal((await put({ default_assignee_user_ids: [worker] })).body.reason, 'calendar_assignee_not_member');
+  assert.equal((await put({ default_visibility: 'nobody' })).status, 400);
+  assert.equal((await call('POST', '/calendars', { body: { name: 'Never', default_assignee_user_ids: [999999] } })).status, 400);
+  assert.ok(!(await call('GET', '/calendars')).body.data.some((/** @type {any} */ row) => row.name === 'Never'));
+  try {
+    actor = /** @type {typeof ADMIN} */ ({ id: 1, role: 'member', access: 'read' });
+    assert.equal((await put({ default_visibility: 'private' })).status, 403);
+  } finally { actor = ADMIN; }
+  assert.deepEqual((await listed(calendar.id)).default_assignee_user_ids, []);
+  assert.equal((await listed(calendar.id)).default_visibility, 'all');
+});
+
+test('calendar defaults: a removed person leaves them, and so does a deleted calendar', async () => {
+  const gone = addMember('gone');
+  const stays = addMember('stays');
+  const res = await call('POST', '/calendars', { body: { name: 'Leaving', default_assignee_user_ids: [gone, stays] } });
+  const id = res.body.data.id;
+  // The person authored something, so the account is deactivated and its row stays.
+  db.prepare("INSERT INTO calendar_events (title, start_datetime, created_by) VALUES ('trace', '2035-01-01', ?)").run(gone);
+  removeUser(db, gone);
+  assert.deepEqual((await listed(id)).default_assignee_user_ids, [stays]);
+
+  assert.equal((await call('DELETE', `/calendars/${id}`)).status, 204);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM local_calendar_assignees WHERE calendar_id = ?').get(id).n, 0);
+});
+
+test('calendar defaults: an API caller that names no people or visibility gets what it got before', async () => {
+  const other = addMember('api-default');
+  const res = await call('POST', '/calendars', { body: { name: 'Api', default_assignee_user_ids: [other], default_visibility: 'private' } });
+  const event = await createEvent('From an API client', res.body.data.id);
+  assert.deepEqual(event.assigned_users, []);
+  assert.equal(event.visibility, 'all');
+});
+
+test('calendar defaults: who creates an "assignees only" event without being assigned still sees it', async () => {
+  const author = addMember('author');
+  const assignee = addMember('assignee');
+  const calendar = (await call('POST', '/calendars', { body: { name: 'Theirs', default_assignee_user_ids: [assignee], default_visibility: 'assignees' } })).body.data;
+  try {
+    actor = { id: author, role: 'member' };
+    const res = await call('POST', '/', {
+      body: { title: 'For them', start_datetime: '2035-07-01T09:00', local_calendar_id: calendar.id, assigned_to: [assignee], visibility: 'assignees' },
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal((await call('GET', `/${res.body.data.id}`)).status, 200);
+  } finally { actor = ADMIN; }
+});

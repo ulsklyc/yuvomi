@@ -136,6 +136,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   housekeeping_work_sessions: 'housekeeping',
   housekeeping_workers: 'housekeeping',
   ics_subscription_assignees: 'calendar',
+  local_calendar_assignees: 'calendar',
   ics_subscriptions: 'calendar',
   idempotency_keys: 'core', // request replay keys of middleware/idempotency.js
   inventory_categories: 'inventory',

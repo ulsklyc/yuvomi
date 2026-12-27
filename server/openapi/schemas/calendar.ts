@@ -63,6 +63,8 @@ export const calendarSchemas = {
       // name answers `calendar_name_invalid` with `params.limit`.
       name: { type: 'string', description: `Trimmed, 1 to ${CALENDAR_NAME_MAX} characters; otherwise 400 with \`reason: calendar_name_invalid\` and \`params: { limit }\`.` },
       color: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$', description: 'Omitted: `#007AFF`.' },
+      default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 }, description: 'People the event form presets for a new event in this calendar (#3793), household members only. `[]` clears them. The API does not apply them to an event it creates.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'Visibility the event form presets for a new event in this calendar (#3793); `all` means no default. It does not make the calendar private, and the API does not apply it to an event it creates.' },
     },
   },
   LocalCalendarReorderInput: {
@@ -77,6 +79,8 @@ export const calendarSchemas = {
       name: { type: 'string', description: `Trimmed, 1 to ${CALENDAR_NAME_MAX} characters; otherwise 400 with \`reason: calendar_name_invalid\` and \`params: { limit }\`.` },
       color: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' },
       sort_order: { type: 'integer', minimum: 0 },
+      default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 }, description: 'People the event form presets for a new event in this calendar (#3793), household members only. `[]` clears them. The API does not apply them to an event it creates.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'Visibility the event form presets for a new event in this calendar (#3793); `all` means no default. It does not make the calendar private, and the API does not apply it to an event it creates.' },
     },
   },
   LocalCalendarDeleteInput: {
@@ -337,7 +341,7 @@ export const calendarSchemas = {
   },
   LocalCalendarListItem: {
     type: 'object',
-    required: ['id', 'name', 'color', 'is_default', 'sort_order', 'feed_token', 'feed_url', 'event_count', 'uploads_to_icloud'],
+    required: ['id', 'name', 'color', 'is_default', 'sort_order', 'feed_token', 'feed_url', 'default_assignee_user_ids', 'default_visibility', 'event_count', 'uploads_to_icloud'],
     properties: {
       id: { type: 'integer' },
       name: { type: 'string' },
@@ -347,6 +351,8 @@ export const calendarSchemas = {
       feed_token: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
       feed_url: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
       event_count: { type: 'integer', minimum: 0, description: 'Events of this calendar the caller can see.' },
+      default_assignee_user_ids: { type: 'array', items: { type: 'integer' }, description: 'Default people of new events (#3793), in the order chosen.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'] },
       uploads_to_icloud: { type: 'boolean' },
     },
   },
