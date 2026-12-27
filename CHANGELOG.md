@@ -190,6 +190,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asks you to check the stock.
 - **Passing through a date field without changing it no longer counts as a change** (#3453). Leaving
   the field, or going from it into its calendar, was reported as a new date although it was the same.
+- **A synced monthly series suggests the weekday it repeats on** (#3920). For a series that carries no
+  time zone of its own, the option "on a weekday of the month" could name the day before or after when
+  the event lies close to midnight.
 - **A date picked in the calendar of a settings form is no longer lost without a question** (#3454).
   If you chose your birth date in the profile with the calendar only and left the page before saving,
   the date was gone. Yuvomi now asks first, as it does for a typed date.
