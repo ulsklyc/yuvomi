@@ -136,7 +136,6 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   housekeeping_work_sessions: 'housekeeping',
   housekeeping_workers: 'housekeeping',
   ics_subscription_assignees: 'calendar',
-  local_calendar_assignees: 'calendar',
   ics_subscriptions: 'calendar',
   idempotency_keys: 'core', // request replay keys of middleware/idempotency.js
   inventory_categories: 'inventory',
@@ -147,6 +146,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   inventory_items: 'inventory',
   inventory_locations: 'inventory',
   invites: 'auth', // an invitation creates an account
+  local_calendar_assignees: 'calendar',
   local_calendars: 'calendar',
   meal_ingredients: 'meals',
   meal_recurrence_exceptions: 'meals',
