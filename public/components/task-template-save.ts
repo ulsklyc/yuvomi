@@ -1,6 +1,6 @@
 /**
  * Module: "Save as template" in the menu of a task (#1278)
- * Purpose: asks for the name and saves. Apart from task-detail.ts, whose read view asks
+ * Purpose: asks for the name and saves. Apart from task-detail/, whose read view asks
  *          for no title in a dialog (test:task-groups).
  */
 

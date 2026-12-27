@@ -16,7 +16,7 @@ import { remoteFailure } from '../utils/http.js';
 import {
   BACKUP_FAILURE_SENTENCES, BACKUP_STATUS_KEYS, backupFailureReason, knownBackupFailureReason,
 } from '../utils/backup-status.js';
-import { notifyAdminsOfBackupFailure } from './admin-notices.js';
+import { notifyAdminsOfBackupFailure, notifyAdminsOfUploadFailure } from './admin-notices.js';
 
 const log = createLogger('BackupScheduler');
 
@@ -275,6 +275,8 @@ async function performBackup(db, { pushService, notify = false } = {}) {
         // Shown on the backup page: the class of the WebDAV failure, never the
         // server's or fetch's text with its URL (Phase 0 section H).
         lastBackup.webdav = { success: false, error: remoteFailure(webdavErr)?.detail ?? 'WebDAV upload failed.' };
+        // Like a failed backup: only the automatic run, and after the page can name the reason (#2519).
+        if (notify) await notifyAdminsOfUploadFailure(db, { pushService });
       }
     }
   } catch (err) {

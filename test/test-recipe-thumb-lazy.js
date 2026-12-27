@@ -125,6 +125,9 @@ test('#2048 Sweep: kein <img> aus der DOM-API setzt src vor loading', () => {
       if (src >= 0 && src < loading) offenders.push(`${file.slice(publicDir.length)}:${i + 1}`);
     });
   }
-  assert.ok(checked >= 4, `der Sweep sieht die faulen Bilder (gefunden: ${checked})`);
+  // Bis zum lit-Umbau der Aufgaben-Leseansicht waren es vier. Deren Dokument-Vorschau ist jetzt
+  // eine Vorlage (task-detail/rows.ts): `loading` steht fest darin, lit bindet `src` erst danach.
+  // Ihr gezeichnetes Bild misst test:task-detail-browser ("documents: ...").
+  assert.ok(checked >= 3, `der Sweep sieht die faulen Bilder (gefunden: ${checked})`);
   assert.deepEqual(offenders, [], 'loading vor src setzen, sonst laedt Safari sofort');
 });

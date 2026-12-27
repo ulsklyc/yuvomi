@@ -462,9 +462,9 @@ test('M5: der Kopf traegt ein Ansichtsmenue mit genau einer gewaehlten Ansicht',
     assert.match(html, /id="cal-views-menu"[^>]*popovertarget="cal-views-menu-panel"[^>]*aria-haspopup="menu"/,
       'der Ausloeser oeffnet das Menue und kuendigt es an');
     const items = [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)"[\s\S]*?data-cal-view="(\w+)"\s+aria-keyshortcuts="(\w)"/g)];
-    assert.deepEqual(items.map((m) => m[2]), ['month', 'week', 'day', 'agenda'], 'alle vier Ansichten, Reihenfolge des Segments');
+    assert.deepEqual(items.map((m) => m[2]), ['month', 'week', 'blocks', 'people', 'day', 'agenda'], 'alle sechs Ansichten, Reihenfolge des Segments');
     assert.deepEqual(items.filter((m) => m[1] === 'true').map((m) => m[2]), ['week'], 'genau die aktuelle ist gewaehlt');
-    assert.deepEqual(items.map((m) => m[3]), ['m', 'w', 'd', 'a'], 'die Eintraege sagen ihre Kuerzel an wie die Tabs');
+    assert.deepEqual(items.map((m) => m[3]), ['m', 'w', 'b', 'p', 'd', 'a'], 'die Eintraege sagen ihre Kuerzel an wie die Tabs');
     assert.match(html, /role="tablist"/, 'das Segment bleibt fuer breite Schirme im Markup');
   } finally {
     calendar.state.view = vorher;
@@ -577,8 +577,5 @@ test('P8: der Detail-Fuss einer Aufgabe ist eine Reihe - Starten und Archivieren
   assert.ok(hide && /display:\s*none/.test(hide.body), 'Starten und Archivieren treten in das Menue');
   const show = all.find((r) => r.selector.trim() === '.detail-view__footer > .task-detail__more');
   assert.match(show?.body ?? '', /display:\s*inline-flex/);
-  const src = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
-  assert.match(src, /id: MORE_BUTTON_ID/, 'der Mehr-Knopf ist eine Aktion des Fusses');
-  assert.match(src, /classList\.add\('task-detail__overflow'\)/, 'Starten und Archivieren werden als ueberlaufend markiert');
-  assert.match(src, /\.click\(\)/, 'ein Menueeintrag loest den echten Knopf aus - ein Handler, eine Sperrlogik');
+  // Welche Knoepfe zuruecktreten und dass ein Eintrag den echten Knopf ausloest: test:task-detail-browser.
 });

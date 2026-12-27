@@ -62,7 +62,8 @@ export function distPrecache(root = DIST) {
  * @param {string} sourcePath
  */
 export function isPrecachedSource(sourcePath, root = DIST) {
-  const precache = new Set(distPrecache(root));
+  // Without `?v=`: the file under its path, whatever version the address carries.
+  const precache = new Set(distPrecache(root).map((url) => url.split('?')[0]));
   if (precache.has(sourcePath)) return true;
   const id = `public${sourcePath}`;
   const { chunks } = JSON.parse(readDist('.vite/modules.json', root));

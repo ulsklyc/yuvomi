@@ -2,6 +2,7 @@ import { moduleAccentToken } from '/utils/module-accent.ts';
 import { currentRoute } from './routes.ts';
 import type { ShellRoute } from './routes.ts';
 import { swapTheme } from '/utils/view-transition.ts';
+import { assetUrl } from '/utils/asset-url.ts';
 
 // --------------------------------------------------------
 // Standalone-Modus: Dynamische theme-color Anpassung
@@ -135,7 +136,8 @@ export function preloadStyleImports(href: string) {
     const link = document.createElement('link');
     link.rel = 'preload';
     link.as = 'style';
-    link.href = imported;
+    // The address the built sheet's @import names (scripts/build/file-versions.ts).
+    link.href = assetUrl(imported);
     document.head.appendChild(link);
   }
 }
@@ -146,8 +148,8 @@ export function preloadStyleImports(href: string) {
 const pageStyleHref = (el: Element | null) => el?.getAttribute('data-page-style') || el?.getAttribute('href');
 
 /**
- * EXTENSION CSS GOES TO ITS OWN LAYER (phase 4, D1, decision E4). Every app sheet sits in
- * `@layer legacy` (order in tokens.css); an unlayered sheet would beat all of them whatever its
+ * EXTENSION CSS GOES TO ITS OWN LAYER (phase 4, D1, decision E4). Every rule of an app sheet
+ * sits in a layer (order in tokens.css); an unlayered sheet would beat all of them whatever its
  * specificity. A CSS import with `layer(extensions)` puts the sheet of an extension into the last
  * layer: above the app for normal rules, below it for `!important`. A <style> fires load and
  * error for its import like a <link> does.
@@ -163,18 +165,20 @@ function extensionStyle(href: string) {
 export function loadPageStyle(moduleName: string | null, routeStyle: string | null = null, { extension = false } = {}) {
   if (!moduleName && !routeStyle) return { ready: Promise.resolve(), cleanup: () => {}, abandon: () => {} };
   const href = routeStyle || `/styles/${moduleName}.css`;
-  if (pageStyleHref(activePageStyle) === href) {
+  // The address the element carries: the build's versioned one (utils/asset-url.ts).
+  const url = assetUrl(href);
+  if (pageStyleHref(activePageStyle) === url) {
     return { ready: Promise.resolve(), cleanup: () => {}, abandon: () => {} };
   }
 
   preloadStyleImports(href);
   let link: HTMLLinkElement | HTMLStyleElement;
   if (extension) {
-    link = extensionStyle(href);
+    link = extensionStyle(url);
   } else {
     const sheet = document.createElement('link');
     sheet.rel = 'stylesheet';
-    sheet.href = href;
+    sheet.href = url;
     link = sheet;
   }
 

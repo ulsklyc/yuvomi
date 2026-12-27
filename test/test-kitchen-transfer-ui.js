@@ -355,6 +355,24 @@ test('Import-Dialog im Einkauf: gehen die Rechte verloren, waehrend er offen ste
   }
 });
 
+test('#2877: the import preview says what will happen to the amounts, not that it has', async () => {
+  const stubs = /** @type {any} */ (globalThis);
+  const api = stubs.__apiStub;
+  const zuvorId = shopping.state.activeListId;
+  shopping.state.activeListId = LISTE.id;
+  stubs.__apiStub = { get: async () => ({ data: [] }), post: async () => ({ data: { transferred: 1, added: 0, updated: 1, skipped: 0, meals: 1 } }) };
+  try {
+    await withAccess(BEIDE, async () => {
+      const panel = await oeffne(() => shopping.openMealPlanImport({}), { '#shopping-import-from': '2026-09-21', '#shopping-import-to': '2026-09-27' });
+      await panel.element('#shopping-import-from').listeners.change();
+      assert.equal(panel.element('#shopping-import-preview').textContent, 'shopping.importMealsPreviewUpdated{"number":1}');
+    });
+  } finally {
+    stubs.__apiStub = api;
+    shopping.state.activeListId = zuvorId;
+  }
+});
+
 // -------------------------------------------------------------------------
 // Dialogfuss nach dem Kanon (R8 H10): [Loeschen links] ... [Abbrechen] [Primaer]
 // -------------------------------------------------------------------------
@@ -568,4 +586,37 @@ test('R16: das Kopfbild beschneidet (3:2, cover) und verzerrt nicht', async () =
   assert.match(frame?.body ?? '', /aspect-ratio:\s*3\s*\/\s*2/);
   assert.match(frame?.body ?? '', /overflow:\s*hidden/);
   assert.match(image?.body ?? '', /object-fit:\s*cover/, 'das Bild wird beschnitten, nicht gestaucht');
+});
+
+test('#2877: a raised amount is told and can be undone, also when nothing new was added', async () => {
+  const { transferMessage, announceTransfer } = await import('../public/utils/kitchen-transfer.ts');
+  assert.equal(transferMessage('meals.transferSuccess', { added: 0, updated: 2, skipped: 0, list: 'Woche' }),
+    'kitchen.transferUpdated{"number":2}', 'no "0 ingredients added" in front of it');
+  assert.equal(transferMessage('meals.transferSuccess', { added: 1, updated: 2, skipped: 3, list: 'Woche' }),
+    'meals.transferSuccess{"count":1,"list":"Woche"} kitchen.transferUpdated{"number":2} kitchen.transferSkipped{"count":3}');
+
+  /** @type {any[]} */
+  const toasts = [];
+  /** @type {any[]} */
+  const sent = [];
+  const stubs = /** @type {any} */ (globalThis);
+  const { yuvomi } = globalThis.window;
+  const api = stubs.__apiStub;
+  globalThis.window.yuvomi = { ...yuvomi, showToast: (/** @type {any[]} */ ...args) => toasts.push(args) };
+  stubs.__apiStub = { get: async () => ({ data: {} }), post: async (/** @type {any[]} */ ...args) => { sent.push(args); return { data: {} }; } };
+  try {
+    await withAccess(BEIDE, async () => {
+      const updatedItems = [{ id: 7, before: '200 g', after: '500 g' }];
+      announceTransfer({ message: 'm', updatedItems, ingredientIds: [3] });
+      assert.equal(typeof toasts[0][3], 'function', 'the toast offers the undo');
+      await toasts[0][3]();
+      assert.deepEqual(sent, [['/shopping/items/undo-transfer', { ids: [], ingredient_ids: [3], updated_items: updatedItems }]]);
+      assert.equal(toasts[1][0], 'kitchen.transferAmountsUndone', 'nothing was removed, so the message does not say so');
+      announceTransfer({ message: 'm', ingredientIds: [3] });
+      assert.equal(toasts[2][3], null, 'nothing added and nothing raised: no undo');
+    });
+  } finally {
+    globalThis.window.yuvomi = yuvomi;
+    stubs.__apiStub = api;
+  }
 });

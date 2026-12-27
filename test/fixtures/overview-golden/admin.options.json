@@ -540,6 +540,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": "child",
         "assigned_color": "#D97706",
         "assigned_users": [
@@ -602,6 +603,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -652,6 +654,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -702,6 +705,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -752,6 +756,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -1863,26 +1868,32 @@
       "balance": -95,
       "entryCount": 11,
       "topExpenseCategory": "personal_health",
+      "topExpenseCategoryName": "Personal Care / Health",
       "topExpenseAmount": 75,
       "topExpenses": [
         {
           "category": "personal_health",
+          "categoryName": "Personal Care / Health",
           "amount": 75
         },
         {
           "category": "shopping_clothing",
+          "categoryName": "Shopping and Clothing",
           "amount": 65
         },
         {
           "category": "transport",
+          "categoryName": "Transport",
           "amount": 55
         },
         {
           "category": "education",
+          "categoryName": "Education",
           "amount": 45
         },
         {
           "category": "leisure",
+          "categoryName": "Leisure and Entertainment",
           "amount": 35
         }
       ],

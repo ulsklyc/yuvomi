@@ -169,14 +169,16 @@ function renderChannelShell(container: HTMLElement, user: SettingsUser | null | 
   }
   draw(section, html`
     <h2 class="settings-section__title">${t('settings.notificationChannelsTitle')}</h2>
-    <p class="form-hint">${t('settings.notificationChannelsDescription')}</p>
-    <div class="settings-form-actions">
-      <button type="button" class="btn btn--secondary" id="notification-channel-add">
-        <i data-lucide="plus" aria-hidden="true"></i>
-        <span>${t('settings.notificationChannelAdd')}</span>
-      </button>
+    <div class="settings-card settings-form">
+      <p class="form-hint">${t('settings.notificationChannelsDescription')}</p>
+      <div class="settings-form-actions">
+        <button type="button" class="btn btn--secondary" id="notification-channel-add">
+          <i data-lucide="plus" aria-hidden="true"></i>
+          <span>${t('settings.notificationChannelAdd')}</span>
+        </button>
+      </div>
+      <p class="form-hint" id="notification-channel-status" role="status" aria-live="polite"></p>
     </div>
-    <p class="form-hint" id="notification-channel-status" role="status" aria-live="polite"></p>
     <div id="notification-channel-list"></div>
   `);
 }
@@ -199,7 +201,7 @@ function renderChannelList(container: HTMLElement, channels: NotificationChannel
     // ein nackter Hinweissatz, jede andere leere Liste der Einstellungen
     // zeigt den kompakten Leerzustand (modules-navigation.ts). Der Anlegeweg
     // steht darueber im Formular.
-    draw(list, html`${foreign(emptyStateHTML({ compact: true, description: t('settings.notificationChannelEmpty') }))}`);
+    draw(list, html`<div class="settings-card">${foreign(emptyStateHTML({ compact: true, description: t('settings.notificationChannelEmpty') }))}</div>`);
     return;
   }
   draw(list, html`${channels.map((rawChannel, index) => {

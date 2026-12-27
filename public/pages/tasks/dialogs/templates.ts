@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  *
  * The task templates (#1278): one picker that makes a task from a template and
- * renames and deletes them. Saving one is in the task's menu (task-detail.ts).
+ * renames and deletes them. Saving one is in the task's menu (components/task-detail/menus.ts).
  */
 
 import { html } from 'lit-html';

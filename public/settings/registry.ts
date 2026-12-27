@@ -86,6 +86,8 @@ export interface SettingsLeaf {
   labelKey?: string;
   descriptionKey?: string;
   ssoOnlyDescriptionKey?: string;
+  /** A key with another word people type for the sheet, as with the options. */
+  synonyms?: string;
   module?: string;
   moduleStatus?: boolean;
   placement?: 'end';
@@ -315,6 +317,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.wallModeLabel', synonyms: 'settingsSynonyms.wallMode' },
       'settings.nightHoursLabel',
       'settings.screensaverIdleLabel',
+      'settings.screensaverNightOnlyLabel',
       'settings.screensaverClockLabel',
       'settings.screensaverCoverLabel',
     ],
@@ -715,6 +718,20 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     loader: () => import('/settings/pages/modules-kitchen.ts'),
   },
   {
+    // Any member may change it, like the date format (server/settings/registry.ts, #3791).
+    id: 'options-contacts',
+    sheetId: 'module-contacts',
+    scope: 'household',
+    labelKey: 'settings.contactsFamilyNameFirstLabel',
+    descriptionKey: 'settings.contactsFamilyNameFirstHint',
+    options: [
+      'settings.contactsFamilyNameFirstLabel',
+    ],
+    adminOnly: false,
+    loader: () => import('/settings/pages/modules-options.ts'),
+    props: { part: 'contacts' },
+  },
+  {
     id: 'sync-contacts',
     sheetId: 'module-contacts',
     scope: 'household',
@@ -734,6 +751,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.budgetModeHint',
     options: [
       'settings.budgetModePersonalLabel',
+      'settings.budgetMonthStartLabel',
     ],
     adminOnly: true,
     loader: () => import('/settings/pages/modules-options.ts'),
@@ -937,13 +955,13 @@ export const SETTINGS_LEAVES = freezeEntries<SettingsLeaf>([
   { id: 'module-calendar-sync', domainId: 'modules', path: '/settings/modules/calendar-sync', labelKey: 'settings.pageSyncCalendar', descriptionKey: 'settings.pageSyncCalendarDescription', icon: 'refresh-cw', module: 'calendar', moduleStatus: false },
   { id: 'module-tasks', domainId: 'modules', path: '/settings/modules/tasks', labelKey: 'nav.tasks', descriptionKey: 'settings.sheetTasksDescription', icon: 'check-square', module: 'tasks' },
   { id: 'module-rewards', domainId: 'modules', path: '/settings/modules/rewards', labelKey: 'nav.rewards', descriptionKey: 'settings.sheetRewardsDescription', icon: 'award', module: 'rewards' },
-  { id: 'module-schedule', domainId: 'modules', path: '/settings/modules/schedule', labelKey: 'nav.schedule', descriptionKey: 'settings.sheetScheduleDescription', icon: 'briefcase-business', module: 'schedule' },
+  { id: 'module-schedule', domainId: 'modules', path: '/settings/modules/schedule', labelKey: 'nav.schedule', descriptionKey: 'settings.sheetScheduleDescription', synonyms: 'search.scheduleTimetable', icon: 'briefcase-business', module: 'schedule' },
   { id: 'module-kitchen', domainId: 'modules', path: '/settings/modules/kitchen', labelKey: 'nav.kitchen', descriptionKey: 'settings.pageKitchenDescription', icon: 'utensils', module: 'kitchen' },
   { id: 'module-housekeeping', domainId: 'modules', path: '/settings/modules/housekeeping', labelKey: 'nav.housekeeping', descriptionKey: 'settings.sheetHousekeepingDescription', icon: 'paintbrush', module: 'housekeeping' },
   { id: 'module-waste', domainId: 'modules', path: '/settings/modules/waste', labelKey: 'nav.waste', descriptionKey: 'settings.sheetWasteDescription', icon: 'trash-2', module: 'waste' },
   { id: 'module-documents', domainId: 'modules', path: '/settings/modules/documents', labelKey: 'nav.documents', descriptionKey: 'settings.sheetDocumentsDescription', icon: 'folder-lock', module: 'documents' },
   { id: 'module-inventory', domainId: 'modules', path: '/settings/modules/inventory', labelKey: 'nav.inventory', descriptionKey: 'settings.sheetInventoryDescription', icon: 'package', module: 'inventory' },
-  { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.pageSyncContactsDescription', icon: 'book-user', module: 'contacts' },
+  { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.sheetContactsDescription', icon: 'book-user', module: 'contacts' },
   { id: 'module-health', domainId: 'modules', path: '/settings/modules/health', labelKey: 'nav.health', descriptionKey: 'settings.sheetHealthDescription', icon: 'heart-pulse', module: 'health' },
   { id: 'module-budget', domainId: 'modules', path: '/settings/modules/budget', labelKey: 'nav.budget', descriptionKey: 'settings.sheetBudgetDescription', icon: 'wallet', module: 'budget' },
   // `placement: 'end'` keeps the sheet behind the sorted module sheets (settingsSheetsForDomain):
@@ -1281,7 +1299,7 @@ export function searchSettings(query: string | null | undefined, { user, transla
   const hit = (text: string) => normalizeSettingsSearch(text).includes(needle);
 
   const leaves = visible.filter((leaf) => hit(
-    `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)}`,
+    `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)} ${leaf.synonyms ? translate(leaf.synonyms) : ''}`,
   ));
   const leafIds = new Set(leaves.map((leaf) => leaf.id));
 
