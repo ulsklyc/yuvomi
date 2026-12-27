@@ -17,6 +17,7 @@ import {
   resolveRenewal,
 } from '../services/subscriptions.js';
 import { getRates } from '../services/subscription-rates.js';
+import { insertSubscriptionEntry, recordSubscriptionPayment } from '../services/subscription-entries.ts';
 import {
   subscriptionBudgetAmount, subscriptionBudgetCurrency, subscriptionBudgetTitle,
 } from '../services/subscription-budget-projection.js';
@@ -385,12 +386,9 @@ function writeLinkedBooking(row, budgetCur, amount) {
     `).run(...values, row.budget_entry_id);
     if (updated.changes) return row.budget_entry_id;
   }
-  const [title, signed, subcategory, date, ownerId, visibility, accountId] = values;
-  const entryId = database.prepare(`
-    INSERT INTO budget_entries
-      (title, amount, category, subcategory, date, is_recurring, created_by, owner_id, visibility, account_id)
-    VALUES (?, ?, 'subscriptions', ?, ?, 0, ?, ?, ?, ?)
-  `).run(title, signed, subcategory, date, row.created_by, ownerId, visibility, accountId).lastInsertRowid;
+  const entryId = insertSubscriptionEntry(database, row, {
+    title: values[0], amount, date: row.next_payment_date, accountId: bookingAccountId(row),
+  });
   database.prepare('UPDATE budget_subscriptions SET budget_entry_id = ? WHERE id = ?').run(entryId, row.id);
   return entryId;
 }
@@ -557,8 +555,7 @@ const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean
     // for the same payment, written when somebody set the date back.
     database.prepare('DELETE FROM budget_entries WHERE id = ?').run(linked.id);
   } else if (linked) {
-    database.prepare('INSERT INTO subscription_payments (subscription_id, due_date, budget_entry_id) VALUES (?, ?, ?)')
-      .run(current.id, current.next_payment_date, linked.id);
+    recordSubscriptionPayment(database, current.id, current.next_payment_date, linked.id);
     // Die bezahlte Buchung: Betrag, Titel und Tag nach dem Stand des Abos am
     // bezahlten Tag, dann abgekoppelt. Eigentuemer und Sichtbarkeit bleiben,
     // wie sie sind - wie auf main: wer die Buchung selbst privat gestellt
