@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "재고 검색",
         "searchNoResults": "항목을 찾을 수 없습니다.",
         "filterNoResults": "이 선택에는 항목이 없습니다.",
+        "similarOnly": "정확히 일치하는 항목이 없습니다. 비슷한 이름입니다.",
         "resultCount": "{{count}}개를 찾았습니다.",
         "resultCount_one": "{{count}}개를 찾았습니다.",
         "emptyTitle": "재고가 아직 비어 있습니다",

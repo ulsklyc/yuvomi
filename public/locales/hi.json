@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "भंडार में खोजें",
         "searchNoResults": "कोई वस्तु नहीं मिली।",
         "filterNoResults": "इस चयन में कोई वस्तु नहीं है।",
+        "similarOnly": "कोई सटीक मिलान नहीं मिला। ये नाम मिलते-जुलते हैं।",
         "resultCount": "{{count}} वस्तुएँ मिलीं।",
         "resultCount_one": "{{count}} वस्तु मिली।",
         "emptyTitle": "भंडार अभी खाली है",

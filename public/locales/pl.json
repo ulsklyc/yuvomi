@@ -6956,6 +6956,7 @@
         "searchPlaceholder": "Szukaj w spiżarni",
         "searchNoResults": "Nie znaleziono produktu.",
         "filterNoResults": "Brak produktów w tym wyborze.",
+        "similarOnly": "Brak dokładnych wyników. Te nazwy są podobne.",
         "resultCount": "Znaleziono {{count}} produktów.",
         "resultCount_one": "Znaleziono {{count}} produkt.",
         "resultCount_many": "Znaleziono {{count}} produktów.",

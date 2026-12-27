@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Søk i Spiskammeret",
         "searchNoResults": "Ingen elementer funnet.",
         "filterNoResults": "Ingen elementer i dette utvalget.",
+        "similarOnly": "Ingen eksakte treff. Disse navnene ligner.",
         "resultCount": "{{count}} elementer funnet.",
         "resultCount_one": "{{count}} elementer funnet.",
         "emptyTitle": "Spiskammeret ditt er fortsatt tomt",

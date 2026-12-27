@@ -6510,6 +6510,7 @@
         "searchPlaceholder": "Buscar na despensa",
         "searchNoResults": "Nenhum item encontrado.",
         "filterNoResults": "Nenhum item neste filtro.",
+        "similarOnly": "Nenhuma correspondência exata. Estes nomes são parecidos.",
         "resultCount": "{{count}} itens encontrados.",
         "resultCount_one": "{{count}} item encontrado.",
         "emptyTitle": "Sua despensa está vazia",

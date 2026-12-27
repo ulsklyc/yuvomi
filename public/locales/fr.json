@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Rechercher dans la réserve",
         "searchNoResults": "Aucun article trouvé.",
         "filterNoResults": "Aucun article dans cette sélection.",
+        "similarOnly": "Aucune correspondance exacte. Ces noms sont proches.",
         "resultCount": "{{count}} articles trouvés.",
         "resultCount_one": "{{count}} article trouvé.",
         "emptyTitle": "La réserve est encore vide",

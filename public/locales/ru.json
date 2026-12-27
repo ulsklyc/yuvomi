@@ -6956,6 +6956,7 @@
         "searchPlaceholder": "Поиск по запасам",
         "searchNoResults": "Товар не найден.",
         "filterNoResults": "В этой выборке нет товаров.",
+        "similarOnly": "Точных совпадений нет. Показаны похожие названия.",
         "resultCount": "Найдено {{count}} товаров.",
         "resultCount_one": "Найден {{count}} товар.",
         "resultCount_many": "Найдено {{count}} товаров.",

@@ -12,7 +12,7 @@ import { redrawList } from '/utils/list-motion.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { pantryMod, state } from '../state.ts';
 import { withIntent } from '../format.ts';
-import { productStock, placeFilterId, visibleItems, flatItems, batchesByProduct, productSections, lowProducts } from '../products.ts';
+import { productStock, placeFilterId, visibleItems, flatItems, batchesByProduct, productSections, lowProducts, similarNamesOnly } from '../products.ts';
 import { readOnly, PANTRY_ROW, announce } from '../common.ts';
 import { renderFilters } from './filters.ts';
 import { rowOptions, rowMarkup } from './row.ts';
@@ -61,10 +61,11 @@ function drawList(list: HTMLElement, hold: PantryHold | null) {
     ? productSections(items) as PantryListSection[]
     : (state.filter === 'low' ? [{ key: 'flat', label: null, products: lowProducts(hold) as PantryProductEntry[] }] : null);
   const shown = sections ? sections.reduce((n, s) => n + s.products!.length, 0) : items.length;
+  const similar = shown > 0 && similarNamesOnly();
   // Filtern und Suchen ändern die Liste, ohne dass sich der Fokus bewegt -
   // ohne Ansage bleibt die neue Trefferzahl für Screenreader unsichtbar.
   if (state.filter !== 'all' || state.query) {
-    announce(t('pantry.resultCount', { count: shown }));
+    announce(`${similar ? `${t('pantry.similarOnly')} ` : ''}${t('pantry.resultCount', { count: shown })}`);
   }
 
   if (!shown) {
@@ -84,7 +85,7 @@ function drawList(list: HTMLElement, hold: PantryHold | null) {
   // The list stays the holder of the shared empty and error states and of the
   // chip row, so lit owns no part of it: the groups come in as finished nodes,
   // their icons drawn.
-  list.append(...elementsOf(html`${groups.map(groupMarkup)}`, list.ownerDocument));
+  list.append(...elementsOf(html`${similar ? html`<p class="form-hint pantry-similar">${t('pantry.similarOnly')}</p>` : nothing}${groups.map(groupMarkup)}`, list.ownerDocument));
 
   wirePantrySwipe(list);
 }

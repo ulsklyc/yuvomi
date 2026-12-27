@@ -7108,6 +7108,7 @@
         "searchPlaceholder": "البحث في المؤن",
         "searchNoResults": "لم يتم العثور على عنصر.",
         "filterNoResults": "لا توجد عناصر في هذا التحديد.",
+        "similarOnly": "لا يوجد تطابق تام. هذه الأسماء مشابهة.",
         "resultCount": "تم العثور على {{count}} عناصر.",
         "resultCount_one": "تم العثور على {{count}} عنصر.",
         "resultCount_two": "تم العثور على عنصرين.",

@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "在庫を検索",
         "searchNoResults": "品目が見つかりません。",
         "filterNoResults": "この絞り込みに該当する品目はありません。",
+        "similarOnly": "完全に一致するものはありません。似た名前を表示しています。",
         "resultCount": "{{count}}件見つかりました。",
         "resultCount_one": "{{count}}件見つかりました。",
         "emptyTitle": "在庫はまだ空です",

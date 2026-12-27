@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Maghanap sa paminggalan",
         "searchNoResults": "Walang natagpuang item.",
         "filterNoResults": "Walang item sa pagpiling ito.",
+        "similarOnly": "Walang eksaktong tugma. Magkakahawig ang mga pangalang ito.",
         "resultCount": "{{count}} item ang natagpuan.",
         "resultCount_one": "{{count}} item ang natagpuan.",
         "emptyTitle": "Wala pa ring laman ang iyong paminggalan",

@@ -6813,6 +6813,7 @@
         "searchPlaceholder": "Hledat ve spíži",
         "searchNoResults": "Žádná položka nenalezena.",
         "filterNoResults": "V tomto výběru nejsou žádné položky.",
+        "similarOnly": "Nic přesně neodpovídá. Tyto názvy jsou podobné.",
         "resultCount": "Nalezeno {{count}} položek.",
         "resultCount_one": "Nalezena {{count}} položka.",
         "emptyTitle": "Spíž je zatím prázdná",

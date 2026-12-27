@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Cerca nella dispensa",
         "searchNoResults": "Nessun articolo trovato.",
         "filterNoResults": "Nessun articolo in questa selezione.",
+        "similarOnly": "Nessuna corrispondenza esatta. Questi nomi sono simili.",
         "resultCount": "{{count}} articoli trovati.",
         "resultCount_one": "{{count}} articolo trovato.",
         "emptyTitle": "La dispensa è ancora vuota",

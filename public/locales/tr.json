@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Kilerde ara",
         "searchNoResults": "Ürün bulunamadı.",
         "filterNoResults": "Bu seçimde ürün yok.",
+        "similarOnly": "Tam eşleşme yok. Bu adlar benzer.",
         "resultCount": "{{count}} ürün bulundu.",
         "resultCount_one": "{{count}} ürün bulundu.",
         "emptyTitle": "Kiler henüz boş",

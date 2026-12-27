@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "搜尋庫存",
         "searchNoResults": "未找到商品。",
         "filterNoResults": "此篩選下沒有商品。",
+        "similarOnly": "沒有完全相符的項目。以下是相似的名稱。",
         "resultCount": "找到 {{count}} 件商品。",
         "resultCount_one": "找到 {{count}} 件商品。",
         "emptyTitle": "庫存還是空的",

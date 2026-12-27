@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "جستجو در انبار",
         "searchNoResults": "کالایی یافت نشد.",
         "filterNoResults": "در این انتخاب کالایی وجود ندارد.",
+        "similarOnly": "مورد کاملاً مطابقی یافت نشد. این نام‌ها مشابه‌اند.",
         "resultCount": "{{count}} کالا یافت شد.",
         "resultCount_one": "{{count}} کالا یافت شد.",
         "emptyTitle": "انبار هنوز خالی است",

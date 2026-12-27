@@ -6,7 +6,7 @@ import { t } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
-import { fuzzyScore } from '/utils/fuzzy.ts';
+import { fuzzyScore, isCloseMatch } from '/utils/fuzzy.ts';
 import { matchesPantryFilter, pantryItemStatus, pantryProductStock, pantryStockStatus } from '/utils/pantry-status.ts';
 import { state, pendingDeletes, pendingProductDeletes } from './state.ts';
 import { withIntent, quantityText, expiryBadge, stockBadge } from './format.ts';
@@ -35,12 +35,15 @@ interface PantrySearch {
   item: (item: PantryItem) => boolean;
   /** Orders fuzzy matches, better ones higher; 0 for every name when the query is found as typed. */
   score: (name: string) => number;
+  /** Nothing holds the query as typed; the matches are only similar names (#3842). */
+  similar: boolean;
 }
 
 /**
  * The active search, or null without one. A query is looked up as typed, in
  * name, note and place. Only when the WHOLE pantry holds no such match does it
- * fall back to names with the typed characters in order ("mlch" finds "Milch").
+ * fall back to names with the typed characters in order ("mlch" finds "Milch"),
+ * close together (isCloseMatch, #3842).
  * The whole pantry and not the filtered part: otherwise "milch" under
  * "Expired" would list other products as soon as no milk has expired. Notes
  * and places stay out of the fallback: "eier" is scattered over "Gefrierschrank".
@@ -51,14 +54,19 @@ function activeSearch(): PantrySearch | null {
   const name = (value: string | null | undefined) => Boolean(value?.toLowerCase().includes(q));
   const item = (batch: PantryItem) => name(batch.name) || name(batch.notes)
     || Boolean(batch.location_name && name(locationLabel(batch.location_name)));
-  const typed: PantrySearch = { name, item, score: () => 0 };
+  const typed: PantrySearch = { name, item, score: () => 0, similar: false };
   if ([...q].length < FUZZY_MIN_CHARS) return typed;
   const found = state.items.some((batch) => !pendingDeletes.has(batch.id)
       && !(batch.product_id != null && pendingProductDeletes.has(batch.product_id)) && item(batch))
     || state.products.some((product) => !pendingProductDeletes.has(product.id) && name(product.name));
   if (found) return typed;
-  const fuzzy = (value: string | null | undefined) => fuzzyScore(q, value) > 0;
-  return { name: fuzzy, item: (batch) => fuzzy(batch.name), score: (value) => fuzzyScore(q, value) };
+  const fuzzy = (value: string | null | undefined) => isCloseMatch(q, value);
+  return { name: fuzzy, item: (batch) => fuzzy(batch.name), score: (value) => fuzzyScore(q, value), similar: true };
+}
+
+/** Does the active search show similar names only (#3842)? */
+export function similarNamesOnly(): boolean {
+  return activeSearch()?.similar ?? false;
 }
 
 // --------------------------------------------------------

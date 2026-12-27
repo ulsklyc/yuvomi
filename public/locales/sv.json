@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Sök i skafferiet",
         "searchNoResults": "Ingen vara hittades.",
         "filterNoResults": "Inga varor i det här urvalet.",
+        "similarOnly": "Inget stämmer exakt. De här namnen liknar.",
         "resultCount": "{{count}} varor hittades.",
         "resultCount_one": "{{count}} vara hittades.",
         "emptyTitle": "Skafferiet är fortfarande tomt",

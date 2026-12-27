@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Cari di persediaan",
         "searchNoResults": "Barang tidak ditemukan.",
         "filterNoResults": "Tidak ada barang dalam pilihan ini.",
+        "similarOnly": "Tidak ada yang cocok persis. Nama-nama ini mirip.",
         "resultCount": "{{count}} barang ditemukan.",
         "resultCount_one": "{{count}} barang ditemukan.",
         "emptyTitle": "Persediaan masih kosong",

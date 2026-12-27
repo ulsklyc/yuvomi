@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Vorrat durchsuchen",
         "searchNoResults": "Kein Artikel gefunden.",
         "filterNoResults": "Keine Artikel in dieser Auswahl.",
+        "similarOnly": "Nichts passt genau. Diese Namen sind ähnlich.",
         "resultCount": "{{count}} Artikel gefunden.",
         "resultCount_one": "{{count}} Artikel gefunden.",
         "emptyTitle": "Der Vorrat ist noch leer",

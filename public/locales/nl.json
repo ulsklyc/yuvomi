@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Voorraad doorzoeken",
         "searchNoResults": "Geen artikel gevonden.",
         "filterNoResults": "Geen artikelen in deze selectie.",
+        "similarOnly": "Niets komt precies overeen. Deze namen lijken erop.",
         "resultCount": "{{count}} artikelen gevonden.",
         "resultCount_one": "{{count}} artikel gevonden.",
         "emptyTitle": "De voorraad is nog leeg",

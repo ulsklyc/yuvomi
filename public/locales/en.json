@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Search pantry",
         "searchNoResults": "No items found.",
         "filterNoResults": "No items in this selection.",
+        "similarOnly": "Nothing matches exactly. These names are similar.",
         "resultCount": "{{count}} items found.",
         "resultCount_one": "{{count}} item found.",
         "emptyTitle": "Your pantry is still empty",

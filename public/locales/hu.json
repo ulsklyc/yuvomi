@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Keresés a készletben",
         "searchNoResults": "Nem található tétel.",
         "filterNoResults": "Nincs tétel ebben a válogatásban.",
+        "similarOnly": "Nincs pontos találat. Ezek a nevek hasonlóak.",
         "resultCount": "{{count}} tétel található.",
         "resultCount_one": "{{count}} tétel található.",
         "emptyTitle": "A készlet még üres",

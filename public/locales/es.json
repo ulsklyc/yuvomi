@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "Buscar en la despensa",
         "searchNoResults": "No se encontró ningún artículo.",
         "filterNoResults": "No hay artículos en esta selección.",
+        "similarOnly": "No hay coincidencias exactas. Estos nombres son parecidos.",
         "resultCount": "{{count}} artículos encontrados.",
         "resultCount_one": "{{count}} artículo encontrado.",
         "emptyTitle": "La despensa aún está vacía",

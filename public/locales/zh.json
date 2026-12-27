@@ -6652,6 +6652,7 @@
         "searchPlaceholder": "搜索库存",
         "searchNoResults": "未找到商品。",
         "filterNoResults": "此筛选下没有商品。",
+        "similarOnly": "没有完全匹配的项目。以下是相似的名称。",
         "resultCount": "找到 {{count}} 件商品。",
         "resultCount_one": "找到 {{count}} 件商品。",
         "emptyTitle": "库存还是空的",
