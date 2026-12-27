@@ -13,9 +13,10 @@
 //
 // AN UPDATE COUNTS ONLY WHEN A WATCHED COLUMN MOVED. Every sync run writes its
 // mirrored rows back, mostly unchanged, and the outbound push stamps its own
-// bookkeeping (outbound_*, seen_on_server, the object URL of an event, the stored
+// bookkeeping (outbound_dirty and the like, seen_on_server, the object URL of an event, the stored
 // feed original); trg_*_updated_at adds a second UPDATE to every change. The object
-// URL of a task is watched: it says which reminder list the task names (#3800). A new
+// URL of a task is watched: it says which reminder list the task names (#3800). So is
+// outbound_move_to: an event waiting to move is shown under its target (#3939). A new
 // column that a screen shows needs a migration that rebuilds its trigger
 // (test:live-changes lists the ones that may stay out).
 
@@ -50,6 +51,11 @@ export default {
     /** Points are listed for everyone; allowance money is between its owner and the admins. */
     const ofLedger = (row: Row) => `(${row}.unit <> 'money' OR u.id = ${row}.user_id OR u.role = 'admin')`;
     const ofFeed = (row: Row) => `(${row}.shared = 1 OR u.id = ${row}.created_by)`;
+    /** Whoever sees an event shown under this synced calendar (SOURCE_CALENDAR_JOIN). */
+    const ofSyncedCalendar = (row: Row) => `EXISTS (SELECT 1 FROM calendar_events e
+      WHERE (e.calendar_ref_id = ${row}.id
+        OR ${row}.external_id IN (e.outbound_move_to, e.target_google_calendar_id, e.target_caldav_calendar_url))
+        AND ${event('e')})`;
 
     type Watch = {
       area: 'tasks' | 'calendar' | 'rewards';
@@ -88,12 +94,17 @@ export default {
           attachment_name attachment_mime attachment_size attachment_data target_caldav_account_id
           target_caldav_calendar_url created_at attachment_document_id target_google_calendar_id visibility tzid
           countdown target_outlook_account_id target_outlook_calendar_id color_modified recurrence_parent_id
-          recurrence_id overridden_fields caldav_account_id local_calendar_id series_authored provider_status`,
+          recurrence_id overridden_fields caldav_account_id local_calendar_id series_authored provider_status
+          outbound_move_to`,
       },
       event_assignments: { area: 'calendar', audience: ofEventAssignment, columns: 'event_id user_id' },
       calendar_event_exceptions: { area: 'calendar', audience: ofEvent, columns: 'event_id exception_date created_at' },
       // Sharing a feed, or taking it back, shows or hides its events.
       ics_subscriptions: { area: 'calendar', audience: ofFeed, columns: 'name color shared created_by' },
+      // An event takes its name and colour from its calendar. The household's own
+      // calendars are listed for everyone.
+      local_calendars: { area: 'calendar', audience: () => 'TRUE', columns: 'name color is_default' },
+      external_calendars: { area: 'calendar', audience: ofSyncedCalendar, columns: 'source external_id name color' },
     };
 
     // No conflict clause: the one of the statement that fires the trigger would win.

@@ -140,7 +140,7 @@ test('an event, its people and its skipped days move the calendar number', async
 const BOOKKEEPING = {
   tasks: ['updated_at', 'outbound_dirty', 'outbound_attempts', 'seen_on_server'],
   calendar_events: ['updated_at', 'external_object_url', 'outbound_dirty', 'outbound_attempts',
-    'outbound_move_to', 'outbound_snapshot', 'seen_on_server', 'feed_original'],
+    'outbound_snapshot', 'seen_on_server', 'feed_original'],
 };
 
 test('a sync run that writes a row back unchanged, or only its own bookkeeping, moves nothing', async () => {
@@ -159,6 +159,31 @@ test('a task that got its address on the server moves the number: it now names i
   const task = newTask();
   const by = await moved(() => run("UPDATE tasks SET external_object_url = 'https://dav.example/garden/1.ics' WHERE id = ?", task));
   assert.deepEqual(by, { tasks: 1, calendar: 0, rewards: 0 });
+});
+
+test('a calendar move that is queued or given up moves the number: the event is shown under the target (#3939)', async () => {
+  const event = newEvent();
+  for (const target of ['https://dav.example/garden/', null]) {
+    const by = await moved(() => run('UPDATE calendar_events SET outbound_move_to = ?, outbound_attempts = 0 WHERE id = ?', target, event));
+    assert.deepEqual(by, { tasks: 0, calendar: 1, rewards: 0 }, String(target));
+  }
+});
+
+test('the name and colour an event takes from its calendar move the number, a sync run without news does not', async () => {
+  const own = insert("INSERT INTO local_calendars (name, color, is_default, sort_order) VALUES ('Garden', '#112233', 0, 9)");
+  const synced = insert("INSERT INTO external_calendars (source, external_id, name, color) VALUES ('caldav', 'https://dav.example/work/', 'Work', '#445566')");
+  run("INSERT INTO calendar_events (title, start_datetime, created_by, external_source, calendar_ref_id) VALUES ('Shift', '2030-01-02T10:00', 1, 'caldav', ?)", synced);
+  const upsert = (/** @type {string} */ color) => run(`INSERT INTO external_calendars (source, external_id, name, color)
+    VALUES ('caldav', 'https://dav.example/work/', 'Work', ?)
+    ON CONFLICT(source, external_id) DO UPDATE SET name = excluded.name, color = excluded.color`, color);
+  const moves = {
+    'own calendar renamed': () => run("UPDATE local_calendars SET name = 'Yard' WHERE id = ?", own),
+    'own calendar recoloured': () => run("UPDATE local_calendars SET color = '#000000' WHERE id = ?", own),
+    'own calendar removed': () => run('DELETE FROM local_calendars WHERE id = ?', own),
+    'synced calendar recoloured': () => upsert('#778899'),
+  };
+  for (const [name, write] of Object.entries(moves)) assert.deepEqual(await moved(write), { tasks: 0, calendar: 1, rewards: 0 }, name);
+  assert.deepEqual(await moved(() => upsert('#778899')), { tasks: 0, calendar: 0, rewards: 0 }, 'the same again');
 });
 
 test('every column of tasks and calendar_events is either watched or listed as bookkeeping', () => {
@@ -247,6 +272,14 @@ test('what a member may not see never moves their numbers', async () => {
   assert.deepEqual(await who(() => { event = insert("INSERT INTO calendar_events (title, start_datetime, created_by, visibility) VALUES ('Surprise', '2030-02-02T10:00', 1, 'private')"); }), mine('calendar'), 'private event');
   assert.deepEqual(await who(() => run("INSERT INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, '2030-02-09')", event)), mine('calendar'), 'skipped day');
   assert.deepEqual(await who(() => run('DELETE FROM calendar_events WHERE id = ?', event)), mine('calendar'), 'private event deleted');
+
+  const synced = insert("INSERT INTO external_calendars (source, external_id, name) VALUES ('google', 'mine@example.invalid', 'Mine')");
+  const rename = (/** @type {string} */ name) => () => run('UPDATE external_calendars SET name = ? WHERE id = ?', name, synced);
+  assert.deepEqual(await who(rename('Mine 1')), { admin: [], max: [] }, 'a synced calendar without events');
+  run("INSERT INTO calendar_events (title, start_datetime, created_by, visibility, external_source, calendar_ref_id) VALUES ('Doctor', '2030-02-05T10:00', 1, 'private', 'google', ?)", synced);
+  assert.deepEqual(await who(rename('Mine 2')), mine('calendar'), 'a synced calendar with private events only');
+  run("INSERT INTO calendar_events (title, start_datetime, created_by, external_source, target_google_calendar_id) VALUES ('Party', '2030-02-06T10:00', 1, 'local', 'mine@example.invalid')");
+  assert.deepEqual(await who(rename('Mine 3')), both('calendar'), 'and with an event for everyone that is still to be sent there');
 
   const sub = insert("INSERT INTO ics_subscriptions (name, url, created_by, shared) VALUES ('Work', 'https://example.invalid/a.ics', 1, 0)");
   const feedEvent = () => run("INSERT INTO calendar_events (title, start_datetime, created_by, external_source, subscription_id) VALUES ('Shift', '2030-02-03T10:00', 1, 'ics', ?)", sub);
