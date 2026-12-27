@@ -189,7 +189,7 @@ export const sharedSchemas = {
       foreign_series_id: { type: ['integer', 'null'], description: 'Only next to `foreign_series_occurrence`: the event id of the series, which can be deleted as a whole. Null when the caller may not see or change it, or when only occurrences of the series are known.' },
       birthday_name: { type: 'string', description: 'Only on an event generated from the birthdays module.' },
       birthday_date: { type: ['string', 'null'], format: 'date', description: 'Only on a generated event. Null when the year of birth is unknown.' },
-      birthday_event_kind: { type: 'string', enum: ['birthday', 'name_day'], description: 'Only on a generated event.' },
+      birthday_event_kind: { type: 'string', enum: ['birthday', 'name_day', 'anniversary', 'memorial', 'other'], description: 'Only on a generated event.' },
       name_day: { type: ['string', 'null'], pattern: '^\\d{2}-\\d{2}$', description: '`MM-DD`, only on a generated event.' },
       is_recurring_instance: flag('Present on a row expanded from a series: 0 on the first slot of the series, 1 on every later one.'),
       is_series_start: flag('Present on a row expanded from a series: 1 for its first occurrence.'),

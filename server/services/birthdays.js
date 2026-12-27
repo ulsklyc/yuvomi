@@ -7,6 +7,13 @@ import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queu
 import { CONTACT_NAME_COLUMNS, contactNamer } from './contact-names.ts';
 import { householdDisabledModules } from './household-modules.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import {
+  YEARLY_DAY_KINDS,
+  isBirthdayKind,
+  isYearlyDayKind,
+  normalizeYearlyDayKind,
+  yearlyDayIcon,
+} from '../../public/shared/yearly-day-kinds.ts';
 
 const BIRTHDAY_COLOR = '#E11D48';
 const BIRTHDAY_RRULE = 'FREQ=YEARLY;INTERVAL=1';
@@ -194,18 +201,79 @@ function birthdayReminderAt(birthDate, offsetMin = 0, today = todayKey(null), tz
 // Die clientseitige Übersetzung in public/utils/birthday-event.ts bleibt: sie ist
 // jetzt der Override für Nutzer, deren Anzeigesprache von der Datensprache des
 // Haushalts abweicht.
-function eventTitle(name, locale) {
+/** @param {unknown} val */
+function validateKind(val) {
+  if (val === undefined) return { value: undefined, error: null };
+  if (isYearlyDayKind(val)) return { value: val, error: null };
+  return { value: null, error: `Kind must be one of: ${YEARLY_DAY_KINDS.join(', ')}.` };
+}
+
+/**
+ * @param {any} name
+ * @param {any} locale
+ * @param {string} [kind]
+ * @param {number | null} [years]
+ */
+function eventTitle(name, locale, kind = 'birthday', years = null) {
+  const normalized = normalizeYearlyDayKind(kind);
+  if (normalized === 'anniversary') {
+    if (years != null && years > 0) {
+      return years === 1
+        ? translate(locale, 'birthdays.anniversaryCalendarEventTitleYears_one', { name, count: years })
+        : translate(locale, 'birthdays.anniversaryCalendarEventTitleYears', { name, count: years });
+    }
+    return translate(locale, 'birthdays.anniversaryCalendarEventTitle', { name });
+  }
+  if (normalized === 'memorial') {
+    if (years != null && years > 0) {
+      return years === 1
+        ? translate(locale, 'birthdays.memorialCalendarEventTitleYears_one', { name, count: years })
+        : translate(locale, 'birthdays.memorialCalendarEventTitleYears', { name, count: years });
+    }
+    return translate(locale, 'birthdays.memorialCalendarEventTitle', { name });
+  }
+  if (normalized === 'other') {
+    if (years != null && years > 0) {
+      return years === 1
+        ? translate(locale, 'birthdays.otherCalendarEventTitleYears_one', { name, count: years })
+        : translate(locale, 'birthdays.otherCalendarEventTitleYears', { name, count: years });
+    }
+    return translate(locale, 'birthdays.otherCalendarEventTitle', { name });
+  }
   return translate(locale, 'birthdays.calendarEventTitle', { name });
 }
 
 // Ohne Jahr steht kein Datum in der Beschreibung: das gespeicherte traegt das
 // Platzhalterjahr (#2095), und Tag und Monat nennt der Termin selbst.
-function eventDescription(name, birthDate, locale, dateFormat, yearUnknown = false) {
-  return birthDate && !yearUnknown
-    ? translate(locale, 'birthdays.calendarEventDescription', {
-        name,
-        date: formatDateKey(birthDate, dateFormat),
-      })
+/**
+ * @param {any} name
+ * @param {any} birthDate
+ * @param {any} locale
+ * @param {any} dateFormat
+ * @param {boolean} [yearUnknown]
+ * @param {string} [kind]
+ */
+function eventDescription(name, birthDate, locale, dateFormat, yearUnknown = false, kind = 'birthday') {
+  const normalized = normalizeYearlyDayKind(kind);
+  const withDate = Boolean(birthDate && !yearUnknown);
+  const date = withDate ? formatDateKey(birthDate, dateFormat) : '';
+  if (normalized === 'anniversary') {
+    return withDate
+      ? translate(locale, 'birthdays.anniversaryCalendarEventDescription', { name, date })
+      : translate(locale, 'birthdays.anniversaryCalendarEventDescriptionNoDate', { name });
+  }
+  if (normalized === 'memorial') {
+    return withDate
+      ? translate(locale, 'birthdays.memorialCalendarEventDescription', { name, date })
+      : translate(locale, 'birthdays.memorialCalendarEventDescriptionNoDate', { name });
+  }
+  if (normalized === 'other') {
+    return withDate
+      ? translate(locale, 'birthdays.otherCalendarEventDescription', { name, date })
+      : translate(locale, 'birthdays.otherCalendarEventDescriptionNoDate', { name });
+  }
+  return withDate
+    ? translate(locale, 'birthdays.calendarEventDescription', { name, date })
     : translate(locale, 'birthdays.calendarEventDescriptionNoDate', { name });
 }
 
@@ -255,12 +323,12 @@ function birthdayFromContact(contact) {
  * @param {{birthday?: unknown, birthdayYearUnknown?: unknown}} vcard
  */
 function endFollowOnContradictingDate(database, contactId, vcard) {
-  const had = database.prepare('SELECT birth_date, year_unknown FROM birthdays WHERE contact_id = ? AND date_follows_contact = 1').get(contactId);
+  const had = database.prepare("SELECT birth_date, year_unknown FROM birthdays WHERE contact_id = ? AND kind = 'birthday' AND date_follows_contact = 1").get(contactId);
   const gets = birthdayFromContact({ birthday: vcard.birthday, birthday_year_unknown: vcard.birthdayYearUnknown ? 1 : 0 });
   if (!had || !gets) return;
   const sameDay = had.birth_date.slice(5) === gets.birthDate.slice(5);
   if (sameDay && (had.year_unknown === 1 || (gets.yearUnknown === 0 && had.birth_date === gets.birthDate))) return;
-  database.prepare('UPDATE birthdays SET date_follows_contact = 0 WHERE contact_id = ?').run(contactId);
+  database.prepare("UPDATE birthdays SET date_follows_contact = 0 WHERE contact_id = ? AND kind = 'birthday'").run(contactId);
 }
 
 /**
@@ -285,7 +353,7 @@ function followContactBirthday(database, contactId, from = new Date()) {
     SELECT b.id, b.birth_date, b.year_unknown, c.birthday, c.birthday_year_unknown
       FROM birthdays b
       JOIN contacts c ON c.id = b.contact_id
-     WHERE b.contact_id = ? AND b.date_follows_contact = 1 AND b.family_user_id IS NULL
+     WHERE b.contact_id = ? AND b.kind = 'birthday' AND b.date_follows_contact = 1 AND b.family_user_id IS NULL
   `).get(contactId);
   const next = row && birthdayFromContact(row);
   if (!next || (next.birthDate === row.birth_date && next.yearUnknown === row.year_unknown)) return;
@@ -362,10 +430,11 @@ function syncRun(database, from) {
 
 function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typeof syncRun>} */ run, kind = 'birthday') {
   const isNameDay = kind === 'name_day';
+  const entryKind = normalizeYearlyDayKind(birthday.kind);
   const eventIdField = isNameDay ? 'name_day_calendar_event_id' : 'calendar_event_id';
   const linkedEventId = birthday[eventIdField];
   const sourceDate = isNameDay
-    ? (birthday.name_day ? `2000-${birthday.name_day}` : null)
+    ? (isBirthdayKind(entryKind) && birthday.name_day ? `2000-${birthday.name_day}` : null)
     : birthday.birth_date;
 
   // "Keine Benachrichtigung" → Geburtstag soll weder im Dashboard noch im
@@ -383,17 +452,20 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
   }
 
   const { locale, dateFormat } = run.formats();
+  const years = isNameDay || isBirthdayKind(entryKind)
+    ? null
+    : nextBirthdayAge(birthday.birth_date, run.today(), birthday.year_unknown === 1);
   const payload = {
-    title: isNameDay ? nameDayEventTitle(birthday.name, locale) : eventTitle(birthday.name, locale),
+    title: isNameDay ? nameDayEventTitle(birthday.name, locale) : eventTitle(birthday.name, locale, entryKind, years),
     description: isNameDay
       ? nameDayEventDescription(birthday.name, locale)
-      : eventDescription(birthday.name, birthday.birth_date, locale, dateFormat, birthday.year_unknown === 1),
+      : eventDescription(birthday.name, birthday.birth_date, locale, dateFormat, birthday.year_unknown === 1, entryKind),
     start_datetime: sourceDate,
     end_datetime: null,
     all_day: 1,
     location: null,
     color: BIRTHDAY_COLOR,
-    icon: isNameDay ? 'balloon' : 'cake',
+    icon: isNameDay ? 'balloon' : yearlyDayIcon(entryKind),
     assigned_to: null,
     recurrence_rule: BIRTHDAY_RRULE,
     created_by: birthday.created_by,
@@ -602,13 +674,14 @@ function deleteBirthdayArtifacts(database, birthday) {
  */
 function retitleBirthdayEvents(database) {
   const { locale, dateFormat } = resolveHouseholdFormats(database);
+  const today = todayKey(database);
   const rows = database.prepare(`
-    SELECT b.name, b.birth_date, b.year_unknown, 'birthday' AS event_kind,
+    SELECT b.name, b.birth_date, b.year_unknown, b.kind AS entry_kind, 'birthday' AS event_kind,
            e.id, e.title, e.description, e.external_source, e.external_calendar_id, e.caldav_account_id
     FROM birthdays b
     JOIN calendar_events e ON e.id = b.calendar_event_id
     UNION ALL
-    SELECT b.name, NULL AS birth_date, 0 AS year_unknown, 'name_day' AS event_kind,
+    SELECT b.name, NULL AS birth_date, 0 AS year_unknown, b.kind AS entry_kind, 'name_day' AS event_kind,
            e.id, e.title, e.description, e.external_source, e.external_calendar_id, e.caldav_account_id
     FROM birthdays b
     JOIN calendar_events e ON e.id = b.name_day_calendar_event_id
@@ -620,12 +693,16 @@ function retitleBirthdayEvents(database) {
 
   let changed = 0;
   for (const row of rows) {
+    const entryKind = normalizeYearlyDayKind(row.entry_kind);
+    const years = row.event_kind === 'name_day' || isBirthdayKind(entryKind)
+      ? null
+      : nextBirthdayAge(row.birth_date, today, row.year_unknown === 1);
     const title = row.event_kind === 'name_day'
       ? nameDayEventTitle(row.name, locale)
-      : eventTitle(row.name, locale);
+      : eventTitle(row.name, locale, entryKind, years);
     const description = row.event_kind === 'name_day'
       ? nameDayEventDescription(row.name, locale)
-      : eventDescription(row.name, row.birth_date, locale, dateFormat, row.year_unknown === 1);
+      : eventDescription(row.name, row.birth_date, locale, dateFormat, row.year_unknown === 1, entryKind);
     if (title === row.title && description === (row.description ?? null)) continue;
 
     update.run(title, description, row.id);
@@ -660,12 +737,13 @@ function hydrateBirthday(database, row, from = new Date(), today = todayKey(data
 
 function hydrateBirthdayOccurrences(database, row, from = new Date()) {
   const birthday = hydrateBirthday(database, row, from);
+  const kind = normalizeYearlyDayKind(row.kind);
   const occurrences = [{
     ...birthday,
-    kind: 'birthday',
+    kind,
     next_date: birthday.next_birthday,
   }];
-  if (birthday.name_day && birthday.next_name_day) {
+  if (isBirthdayKind(kind) && birthday.name_day && birthday.next_name_day) {
     occurrences.push({
       ...birthday,
       kind: 'name_day',
@@ -736,7 +814,7 @@ function syncAllBirthdayReminders(database, userId, from = new Date()) {
  * @returns {string} SQL-Bedingung
  */
 function contactBirthdayMatch(alias) {
-  return `(b.contact_id = ${alias}.id OR (${alias}.family_user_id IS NOT NULL AND b.family_user_id = ${alias}.family_user_id))`;
+  return `(b.kind = 'birthday' AND (b.contact_id = ${alias}.id OR (${alias}.family_user_id IS NOT NULL AND b.family_user_id = ${alias}.family_user_id)))`;
 }
 
 /**
@@ -882,7 +960,7 @@ function sameNameKey(name) {
 function sameNameBirthdayId(database, name) {
   const key = sameNameKey(name);
   if (!key) return null;
-  const rows = database.prepare('SELECT id, name FROM birthdays WHERE contact_id IS NULL AND family_user_id IS NULL').all();
+  const rows = database.prepare("SELECT id, name FROM birthdays WHERE kind = 'birthday' AND contact_id IS NULL AND family_user_id IS NULL").all();
   const hits = rows.filter((row) => sameNameKey(row.name) === key);
   return hits.length === 1 ? hits[0].id : null;
 }
@@ -906,7 +984,7 @@ function sameNameBirthdayId(database, name) {
 function sameDateBirthday(database, contact) {
   const mine = birthDayParts(contact?.birthday, contact?.birthday_year_unknown === 1 || contact?.birthday_year_unknown === true);
   if (!mine) return null;
-  const rows = database.prepare('SELECT id, name, birth_date, year_unknown FROM birthdays WHERE contact_id IS NULL AND family_user_id IS NULL').all();
+  const rows = database.prepare("SELECT id, name, birth_date, year_unknown FROM birthdays WHERE kind = 'birthday' AND contact_id IS NULL AND family_user_id IS NULL").all();
   const hits = rows.filter((row) => {
     const theirs = birthDayParts(row.birth_date, row.year_unknown === 1);
     return theirs && theirs.monthDay === mine.monthDay
@@ -966,5 +1044,6 @@ export {
   sameNameKey,
   syncAllBirthdayReminders,
   syncBirthdayArtifacts,
+  validateKind,
   validateYearUnknown,
 };

@@ -1,0 +1,384 @@
+/**
+ * Test: Anniversaries and other yearly days in Birthdays (#3789)
+ * Covers:
+ * - Migration 0305 upgrade safety on populated DBs (existing birthdays -> 'birthday',
+ *   unique contact link applies to kind='birthday' only)
+ * - CRUD validation for kind ('birthday', 'anniversary', 'memorial', 'other')
+ * - With/without contact (including a contact that already has a birthday)
+ * - Permissions (second member without calendar_edit_others, contacts:none)
+ * - Contact deletion (ON DELETE SET NULL keeps yearly day)
+ * - Contact import / birthday_id / date_follows_contact ignore non-birthday rows
+ * - Leap year Feb 29 & missing year (year_unknown) handling
+ * - Calendar events, reminders, dashboard slice, language retitling & ICS feed
+ * - Existing birthdays unchanged
+ * Run: node --test test/test-yearly-days.js
+ */
+
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
+process.env.DB_PATH = ':memory:';
+process.env.TZ = 'UTC';
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+// @ts-expect-error better-sqlite3-multiple-ciphers ships no type declarations
+import Database from 'better-sqlite3-multiple-ciphers';
+
+const dbmod = await import('../server/db.js');
+const { MIGRATIONS, migrate } = dbmod;
+const { default: birthdaysRouter } = await import('../server/routes/birthdays.js');
+const { default: contactsRouter } = await import('../server/routes/contacts.js');
+const { default: remindersRouter } = await import('../server/routes/reminders.js');
+const { createCalendarApp } = await import('./calendar-app.js');
+const birthdaysService = await import('../server/services/birthdays.js');
+const { buildBirthdayFeed } = await import('../server/services/birthday-ics.js');
+const { birthdaysOverviewSlice } = await import('../server/services/birthdays-slices.ts');
+
+const db = dbmod.get();
+
+const aliceId = Number(db.prepare(
+  "INSERT INTO users (username, display_name, password_hash, role) VALUES ('alice', 'Alice', 'x', 'member')",
+).run().lastInsertRowid);
+const bobId = Number(db.prepare(
+  "INSERT INTO users (username, display_name, password_hash, role) VALUES ('bob', 'Bob', 'x', 'member')",
+).run().lastInsertRowid);
+
+const { resolvePermissions } = await import('../server/authorize/index.ts');
+
+let actor = { id: aliceId, role: 'member', scopes: null };
+const app = await createCalendarApp({
+  mount: ['calendar'],
+  auth: (req, _res, next) => {
+    const perms = resolvePermissions(db, { id: actor.id, role: actor.role, family_role: 'other' });
+    req.authUserId = actor.id;
+    req.authRole = actor.role;
+    req.authScopes = actor.scopes;
+    req.sessionModuleAccess = perms.modules;
+    req.session = { userId: actor.id, role: actor.role };
+    next();
+  },
+  before: [
+    ['/api/v1/birthdays', birthdaysRouter],
+    ['/api/v1/contacts', contactsRouter],
+    ['/api/v1/reminders', remindersRouter],
+  ],
+});
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+test.after(() => { server.close(); db.close(); });
+
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {any} [body]
+ * @param {any} [as]
+ */
+async function api(method, path, body, as = actor) {
+  const prev = actor;
+  actor = as;
+  try {
+    const res = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const json = res.status === 204 ? null : await res.json();
+    return { status: res.status, body: json };
+  } finally {
+    actor = prev;
+  }
+}
+
+const CONGRATS_RE = /happy birthday|congratulat|glückwunsch|alles gute|herzlichen|feiert/i;
+
+test('migration 0305 upgrades populated DB, defaults existing birthdays to birthday, and scopes contact uniqueness to birthdays', () => {
+  const mem = new Database(':memory:');
+  try {
+    const before305 = MIGRATIONS.filter((m) => m.version < 305);
+    const upTo305 = MIGRATIONS.filter((m) => m.version <= 305);
+    assert.ok(upTo305.length > before305.length, 'migration 0305 must exist');
+
+    migrate(mem, before305);
+    const uid = Number(mem.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('u', 'U', 'x', 'member')").run().lastInsertRowid);
+    const cid = Number(mem.prepare("INSERT INTO contacts (name, birthday) VALUES ('Claire', '1990-05-10')").run().lastInsertRowid);
+    const bid = Number(mem.prepare("INSERT INTO birthdays (name, birth_date, created_by, contact_id) VALUES ('Claire', '1990-05-10', ?, ?)").run(uid, cid).lastInsertRowid);
+
+    migrate(mem, upTo305);
+    const existing = mem.prepare('SELECT kind, contact_id FROM birthdays WHERE id = ?').get(bid);
+    assert.equal(existing.kind, 'birthday');
+    assert.equal(existing.contact_id, cid);
+
+    // Second birthday for same contact must still fail.
+    assert.throws(() => {
+      mem.prepare("INSERT INTO birthdays (name, birth_date, created_by, contact_id, kind) VALUES ('Dup', '1990-05-10', ?, ?, 'birthday')").run(uid, cid);
+    }, /UNIQUE/);
+
+    // Anniversary and memorial for the same contact must succeed.
+    mem.prepare("INSERT INTO birthdays (name, birth_date, created_by, contact_id, kind) VALUES ('Wedding', '2016-06-15', ?, ?, 'anniversary')").run(uid, cid);
+    mem.prepare("INSERT INTO birthdays (name, birth_date, created_by, contact_id, kind) VALUES ('Grandma', '2020-02-29', ?, ?, 'memorial')").run(uid, cid);
+
+    // Invalid kind rejected by CHECK constraint.
+    assert.throws(() => {
+      mem.prepare("INSERT INTO birthdays (name, birth_date, created_by, kind) VALUES ('Bad', '2020-01-01', ?, 'party')").run(uid);
+    }, /CHECK/);
+  } finally {
+    mem.close();
+  }
+});
+
+test('POST /birthdays creates anniversary, memorial, and other yearly days with or without a contact, even when contact already has a birthday', async () => {
+  const cRes = await api('POST', '/contacts', { name: 'Sam Taylor', birthday: '1988-04-20' });
+  assert.equal(cRes.status, 201, JSON.stringify(cRes.body));
+  const contactId = cRes.body.data.id;
+
+  const bRes = await api('POST', '/birthdays', { name: 'Sam Taylor', birth_date: '1988-04-20', contact_id: contactId });
+  assert.equal(bRes.status, 201, JSON.stringify(bRes.body));
+  assert.equal(bRes.body.data.kind, 'birthday');
+
+  // Anniversary WITH same contact (already has a birthday).
+  const aRes = await api('POST', '/birthdays', {
+    name: 'Wedding with Sam',
+    kind: 'anniversary',
+    birth_date: '2016-06-15',
+    contact_id: contactId,
+    reminder_offset: '1440',
+  });
+  assert.equal(aRes.status, 201, JSON.stringify(aRes.body));
+  assert.equal(aRes.body.data.kind, 'anniversary');
+  assert.equal(aRes.body.data.contact_id, contactId);
+  assert.equal(aRes.body.data.date_follows_contact, 0);
+  assert.equal(aRes.body.data.name_day, null);
+  assert.equal(typeof aRes.body.data.next_age, 'number');
+
+  // Memorial WITHOUT contact on Feb 29 (leap day).
+  const mRes = await api('POST', '/birthdays', {
+    name: 'Grandpa Joe',
+    kind: 'memorial',
+    birth_date: '2020-02-29',
+    reminder_offset: '0',
+  });
+  assert.equal(mRes.status, 201, JSON.stringify(mRes.body));
+  assert.equal(mRes.body.data.kind, 'memorial');
+  assert.equal(mRes.body.data.contact_id, null);
+  assert.match(mRes.body.data.next_birthday, /-(02-28|02-29)$/);
+
+  // Other WITHOUT year (year_unknown).
+  const oRes = await api('POST', '/birthdays', {
+    name: 'Day we moved in',
+    kind: 'other',
+    birth_date: '2021-09-01',
+    year_unknown: true,
+    reminder_offset: '1440',
+  });
+  assert.equal(oRes.status, 201, JSON.stringify(oRes.body));
+  assert.equal(oRes.body.data.kind, 'other');
+  assert.equal(oRes.body.data.next_age, null);
+  assert.equal(oRes.body.data.birth_date, '2000-09-01');
+
+  // Invalid kind -> 400.
+  const badKind = await api('POST', '/birthdays', { name: 'Bad', kind: 'graduation', birth_date: '2020-05-01' });
+  assert.equal(badKind.status, 400);
+
+  // Name day on non-birthday -> 400.
+  const badNameDay = await api('POST', '/birthdays', { name: 'Bad', kind: 'anniversary', birth_date: '2020-05-01', name_day: '05-01' });
+  assert.equal(badNameDay.status, 400);
+
+  // Second birthday on same contact -> still 409.
+  const dupB = await api('POST', '/birthdays', { name: 'Sam 2', kind: 'birthday', birth_date: '1988-04-20', contact_id: contactId });
+  assert.equal(dupB.status, 409);
+
+  // Calendar event titles carry year count when year is known and no congratulations.
+  const aEv = db.prepare('SELECT title, description, icon FROM calendar_events WHERE id = ?').get(aRes.body.data.calendar_event_id);
+  assert.ok(aEv, 'anniversary event must exist');
+  assert.match(aEv.title, /Wedding with Sam/);
+  assert.match(aEv.title, new RegExp(`\\(${aRes.body.data.next_age} years?\\)`));
+  assert.doesNotMatch(aEv.title, CONGRATS_RE);
+  assert.doesNotMatch(aEv.description, CONGRATS_RE);
+  assert.notEqual(aEv.icon, 'cake');
+
+  const oEv = db.prepare('SELECT title, description, icon FROM calendar_events WHERE id = ?').get(oRes.body.data.calendar_event_id);
+  assert.ok(oEv);
+  assert.match(oEv.title, /Day we moved in/);
+  assert.doesNotMatch(oEv.title, /years?\)/i);
+  assert.doesNotMatch(oEv.title, CONGRATS_RE);
+  assert.notEqual(oEv.icon, 'cake');
+
+  // Existing birthday event remains unchanged ("Birthday: ...").
+  const bEv = db.prepare('SELECT title, icon FROM calendar_events WHERE id = ?').get(bRes.body.data.calendar_event_id);
+  assert.equal(bEv.title, 'Birthday: Sam Taylor');
+  assert.equal(bEv.icon, 'cake');
+
+  // Calendar API exposes birthday_event_kind.
+  const calRes = await api('GET', '/calendar?from=2026-01-01&to=2026-12-31');
+  assert.equal(calRes.status, 200);
+  const aCal = calRes.body.data.find((/** @type {any} */ e) => e.id === aRes.body.data.calendar_event_id);
+  assert.ok(aCal);
+  assert.equal(aCal.birthday_event_kind, 'anniversary');
+  assert.equal(aCal.birthday_date, '2016-06-15');
+  const oCal = calRes.body.data.find((/** @type {any} */ e) => e.id === oRes.body.data.calendar_event_id);
+  assert.ok(oCal);
+  assert.equal(oCal.birthday_event_kind, 'other');
+  assert.equal(oCal.birthday_date, null);
+
+  // Reminder carries the year count and no congratulations.
+  const rem = db.prepare("SELECT entity_id, remind_at FROM reminders WHERE entity_type = 'event' AND entity_id = ?").get(aRes.body.data.calendar_event_id);
+  assert.ok(rem, 'anniversary reminder must exist');
+  const remDay = rem.remind_at.slice(0, 10);
+  const upRem = await api('GET', `/reminders/upcoming?from=${encodeURIComponent(`${remDay}T00:00:00Z`)}&to=${encodeURIComponent(`${remDay}T23:59:59Z`)}`);
+  assert.equal(upRem.status, 200, JSON.stringify(upRem.body));
+  const aRem = upRem.body.data.find((/** @type {any} */ r) => r.entity_id === aRes.body.data.calendar_event_id);
+  assert.ok(aRem, 'anniversary reminder appears in /reminders/upcoming');
+  assert.match(aRem.entity_title, new RegExp(`\\(${aRes.body.data.next_age} years?\\)`));
+  assert.doesNotMatch(aRem.entity_title, CONGRATS_RE);
+
+  // Dashboard slice emits the yearly day with its kind and year count (no name_day row).
+  const slice = birthdaysOverviewSlice(db, { userId: aliceId, wall: false }, { now: new Date('2026-06-01T10:00:00Z'), today: '2026-06-01', zone: 'UTC' });
+  const dashAnniv = slice.birthdays.filter((x) => x.id === aRes.body.data.id);
+  assert.equal(dashAnniv.length, 1);
+  assert.equal(dashAnniv[0].kind, 'anniversary');
+  assert.equal(dashAnniv[0].next_age, 10);
+
+  // ICS feed includes yearly day with neutral title, no year count, and preserves birthday UID.
+  const ics = buildBirthdayFeed(db, new Date('2026-06-01T00:00:00Z'));
+  assert.match(ics, new RegExp(`UID:birthday-${bRes.body.data.id}@yuvomi`));
+  assert.match(ics, new RegExp(`UID:anniversary-${aRes.body.data.id}@yuvomi`));
+  assert.match(ics, /SUMMARY:Anniversary: Wedding with Sam\r\n/);
+  assert.doesNotMatch(ics, /Wedding with Sam \(\d+ years?\)/);
+  assert.match(ics, /UID:memorial-/);
+  assert.match(ics, /RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1/);
+});
+
+test('non-birthday yearly day does not mark contact as having a birthday, follow birth date, or block import', async () => {
+  const cRes = await api('POST', '/contacts', { name: 'Elena', birthday: '1992-07-07' });
+  assert.equal(cRes.status, 201);
+  const contactId = cRes.body.data.id;
+
+  const aRes = await api('POST', '/birthdays', {
+    name: 'Elena',
+    kind: 'anniversary',
+    birth_date: '2018-08-08',
+    contact_id: contactId,
+  });
+  assert.equal(aRes.status, 201);
+
+  // Contact detail must NOT treat the anniversary as its birthday_id.
+  const cGet = await api('GET', `/contacts/${contactId}`);
+  assert.equal(cGet.status, 200);
+  assert.equal(cGet.body.data.birthday_id, null);
+
+  // Import candidates must NOT mark Elena as already_imported.
+  const cand = await api('GET', '/birthdays/import/candidates');
+  assert.equal(cand.status, 200);
+  const elena = cand.body.data.withBirthday.find((/** @type {any} */ c) => c.id === contactId);
+  assert.ok(elena);
+  assert.equal(elena.already_imported, false);
+
+  // Contact's birthday can still be imported alongside the anniversary.
+  const imp = await api('POST', '/birthdays/import', { contact_ids: [contactId] });
+  assert.equal(imp.status, 201);
+  assert.equal(imp.body.data.imported, 1);
+
+  // Updating contact's birthday updates ONLY the birthday row, not the anniversary.
+  const upd = await api('PUT', `/contacts/${contactId}`, { birthday: '1992-07-09' });
+  assert.equal(upd.status, 200);
+  const annivAfter = db.prepare('SELECT birth_date FROM birthdays WHERE id = ?').get(aRes.body.data.id);
+  assert.equal(annivAfter.birth_date, '2018-08-08');
+
+  // Deleting the contact keeps the yearly day with contact_id = NULL.
+  const del = await api('DELETE', `/contacts/${contactId}`);
+  assert.equal(del.status, 204);
+  const annivOrphan = db.prepare('SELECT contact_id, kind FROM birthdays WHERE id = ?').get(aRes.body.data.id);
+  assert.equal(annivOrphan.contact_id, null);
+  assert.equal(annivOrphan.kind, 'anniversary');
+});
+
+test('PUT /birthdays/:id enforces permissions, member birthday guard, contact uniqueness on kind switch, and clears name_day', async () => {
+  const cRes = await api('POST', '/contacts', { name: 'Noah' });
+  const contactId = cRes.body.data.id;
+
+  const bRes = await api('POST', '/birthdays', {
+    name: 'Noah',
+    kind: 'birthday',
+    birth_date: '1990-03-03',
+    name_day: '05-05',
+    contact_id: contactId,
+    reminder_offset: '1440',
+  });
+  assert.equal(bRes.status, 201);
+  assert.ok(bRes.body.data.name_day_calendar_event_id);
+
+  // Second member without calendar_edit_others cannot edit or delete Alice's anniversary.
+  db.prepare(`
+    INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+    VALUES ('user', ?, 'capability', 'calendar_edit_others', 'none')
+    ON CONFLICT(subject_type, subject_id, resource_type, resource_key) DO UPDATE SET access = 'none'
+  `).run(String(bobId));
+  const aRes = await api('POST', '/birthdays', {
+    name: 'Alice Only',
+    kind: 'anniversary',
+    birth_date: '2019-04-04',
+    contact_id: contactId,
+  });
+  assert.equal(aRes.status, 201);
+  const bobPut = await api('PUT', `/birthdays/${aRes.body.data.id}`, { notes: 'hacked' }, { id: bobId, role: 'member', scopes: null });
+  assert.equal(bobPut.status, 403);
+  const bobDel = await api('DELETE', `/birthdays/${aRes.body.data.id}`, undefined, { id: bobId, role: 'member', scopes: null });
+  assert.equal(bobDel.status, 403);
+
+  // Member without contacts read access cannot link a non-birthday yearly day to a contact.
+  const noContactsId = Number(db.prepare(
+    "INSERT INTO users (username, display_name, password_hash, role) VALUES ('carol', 'Carol', 'x', 'member')",
+  ).run().lastInsertRowid);
+  db.prepare(`
+    INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+    VALUES ('user', ?, 'module', 'contacts', 'none')
+  `).run(String(noContactsId));
+  const noContacts = await api('POST', '/birthdays', {
+    name: 'Blocked link',
+    kind: 'other',
+    birth_date: '2020-10-10',
+    contact_id: contactId,
+  }, { id: noContactsId, role: 'member', scopes: null });
+  assert.equal(noContacts.status, 403);
+
+  // Switching anniversary -> birthday on a contact that already has a birthday -> 409.
+  const switchDup = await api('PUT', `/birthdays/${aRes.body.data.id}`, { kind: 'birthday' });
+  assert.equal(switchDup.status, 409);
+
+  // Switching birthday -> anniversary clears name_day and removes its calendar event.
+  const oldNdEvId = bRes.body.data.name_day_calendar_event_id;
+  const switched = await api('PUT', `/birthdays/${bRes.body.data.id}`, { kind: 'anniversary' });
+  assert.equal(switched.status, 200);
+  assert.equal(switched.body.data.kind, 'anniversary');
+  assert.equal(switched.body.data.name_day, null);
+  assert.equal(switched.body.data.name_day_calendar_event_id, null);
+  assert.equal(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(oldNdEvId), undefined);
+
+  // Member profile birthday cannot change kind away from birthday.
+  const memberB = db.prepare(
+    "INSERT INTO birthdays (name, birth_date, created_by, family_user_id, kind) VALUES ('Bob', '1991-01-01', ?, ?, 'birthday')",
+  ).run(bobId, bobId).lastInsertRowid;
+  const memSwitch = await api('PUT', `/birthdays/${memberB}`, { kind: 'anniversary' }, { id: bobId, role: 'member', scopes: null });
+  assert.equal(memSwitch.status, 400);
+});
+
+test('retitleBirthdayEvents updates non-birthday event titles with year count in the household language', () => {
+  const rowId = Number(db.prepare(
+    "INSERT INTO birthdays (name, birth_date, created_by, kind, reminder_offset) VALUES ('First Home', '2016-11-11', ?, 'other', '1440')",
+  ).run(aliceId).lastInsertRowid);
+  const row = db.prepare('SELECT * FROM birthdays WHERE id = ?').get(rowId);
+  const synced = birthdaysService.syncBirthdayArtifacts(db, row, new Date('2026-01-10T12:00:00Z'));
+
+  db.prepare("INSERT INTO sync_config (key, value) VALUES ('language', 'de') ON CONFLICT(key) DO UPDATE SET value = 'de'").run();
+  try {
+    birthdaysService.retitleBirthdayEvents(db);
+    const expectedYears = birthdaysService.nextBirthdayAge('2016-11-11');
+    const ev = db.prepare('SELECT title, description FROM calendar_events WHERE id = ?').get(synced.calendar_event_id);
+    assert.match(ev.title, /First Home/);
+    assert.match(ev.title, new RegExp(`${expectedYears} Jahre`));
+    assert.doesNotMatch(ev.title, CONGRATS_RE);
+    assert.doesNotMatch(ev.description, CONGRATS_RE);
+  } finally {
+    db.prepare("DELETE FROM sync_config WHERE key = 'language'").run();
+  }
+});

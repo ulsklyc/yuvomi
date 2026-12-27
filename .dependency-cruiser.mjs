@@ -124,6 +124,8 @@ export const SHARED_MODULES = [
   // #2375: which unit a measurement type carries and what converts. The chart calculates with
   // it, the route accepts exactly that and checks the hard limits on the converted value.
   'vital-units',
+  // #3789: fixed yearly day kinds, icons and year-count helper shared by birthdays, calendar and dashboard.
+  'yearly-day-kinds',
 ];
 
 export default {
