@@ -429,6 +429,7 @@ h1, h2, h3, h4, h5, h6 {
 @supports not selector(:popover-open) {
   .documents-context-menu.\:popover-open {
     display: flex;
+    z-index: var(--z-top-layer);
     opacity: 1;
     transform: none;
     pointer-events: auto;

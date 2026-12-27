@@ -308,9 +308,7 @@ test('jeder gezeichnete Dialog: der Stapel weicht jedem Knopf und jeder Kopf- un
     const body = drawn.querySelector('body');
     for (const dialog of drawn.querySelectorAll(DIALOGS)) {
       // Das Mehr-Blatt weicht nicht dem Stapel, der Stapel weicht ihm ganz (R21, unten).
-      // `.dialog-surface` (Symbolwahl, Avatar-Zuschnitt) oeffnet sich selbst in der Top-Layer, ueber dem Dialog,
-      // in dem der Stapel zu Gast ist (modal/top-layer.ts): dort liegt der Stapel darunter, nie darauf.
-      if (dialog.matches(`${YIELD_SELECTOR}, .dialog-surface`) || dialog.closest('[hidden], [inert]')) continue;
+      if (dialog.matches(YIELD_SELECTOR) || dialog.closest('[hidden], [inert]')) continue;
       const own = [...dialog.descendants()].filter((/** @type {any} */ el) => el.closest(DIALOGS) === dialog && !el.closest('[hidden]') && (el.matches(CONTROLS) || isBar(el)));
       const key = `${dialog.className}|${own.map((/** @type {any} */ el) => `${el.tag}.${el.className}`).sort().join()}`;
       if (!own.length || seen.has(key)) continue;
