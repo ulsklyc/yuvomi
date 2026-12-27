@@ -66,25 +66,13 @@
   padding-inline: var(--space-4);
 }
 
-/* WAS DIE ZEILE AM ENDE TRAEGT, ENTSCHEIDET IHRE EIGENE BREITE
- * (Critique 2026-08-13, zweite Runde).
- *
- * Der Beitritt zur geteilten Zeile hat hier eine umbrechende Zeile in eine
- * ABGESCHNITTENE verwandelt: `.list-row` setzt `flex-wrap: nowrap`, und diese
- * Zeile fuehrt Uhrzeit, Name, zwei Knoepfe und einen Status. Gemessen bei
- * 390px: clientWidth 324 gegen scrollWidth 449, „Ueberspringen" lag bei
- * left=360 in einem 390px-Viewport - zu 92 von 122px ausserhalb des Bildes,
- * ohne Scrollweg dorthin, weil der Traeger clippt. In einem Modul, das
- * Medikamente fuehrt, ist eine unerreichbare Aktion der teuerste Ort dafuer.
- *
- * Die Antwort ist die der anderen Module: die Zweitangabe weicht nach ihrer
- * eigenen Breite. Das LABEL faellt weg, nicht der Knopf - sein `aria-label`
- * traegt den ganzen Satz weiter, seine Zielgroesse kommt unveraendert aus
- * `.btn`. `flex-wrap` zurueckzuholen waere der andere Weg und der falsche: er
- * braeche die geteilte Regel fuer alle vierzehn Module. */
-/* Einnehmen ist der Ring vor der Zeile (R24, E10), Ueberspringen steht im
- * schmalen Mehr-Knopf am Ende (R21, D10 Zeilen-Endzone): beide bleiben in jeder
- * Breite erreichbar, beide mit Namen. */
+/* DIE AKTIONEN BLEIBEN IN JEDER BREITE IM BILD (Critique 2026-08-13):
+ * `.list-row` bricht nicht um und der Traeger clippt - was ueberlaeuft, ist ohne
+ * Scrollweg unerreichbar, und in einem Modul, das Medikamente fuehrt, ist das der
+ * teuerste Fehler. Deshalb ist Einnehmen der Ring vor der Zeile (R24, E10), und
+ * an der geplanten Dosis steht Ueberspringen im schmalen Mehr-Knopf am Ende (R21,
+ * D10). Beide tragen ihren Namen als `aria-label`. `flex-wrap` zurueckzuholen
+ * waere der falsche Weg: er braeche die geteilte Regel fuer alle Module. */
 
 /* Ohne Container kein Query: die Dosenlisten liegen in Karten, nicht in einem
  * `.row-carrier`, also macht die Liste ihn selbst auf - mit dem geteilten

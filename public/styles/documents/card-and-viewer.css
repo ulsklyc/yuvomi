@@ -463,7 +463,8 @@
 }
 
 /* Der ASN-Hinweis und die „Keine Treffer"-Meldungen im DMS-Modal tragen
-   `.form-hint` (layout/forms.css, global); hier steht nur ihr Abstand. */
+   `.form-hint` (layout/forms.css, global); hier steht nur der Abstand des
+   ASN-Hinweises. */
 .dms-search-hint {
   margin: var(--space-2) 0 0;
 }
@@ -500,7 +501,8 @@
   padding: 0;
   /* KEINE eigene Kante: das Feld traegt den Well-Grund, und ein Well ist eine
    * Vertiefung, kein umrandeter Kasten (Kasten-in-Kasten-Regel, tokens.css). Er
-   * traegt ohne Kante (1.19:1 light, 1.22:1 dark, gemessen). */
+   * traegt ohne Kante: gegen --color-surface-2 der Zeile gerechnet 1,15:1 hell
+   * und 1,54:1 dunkel. */
   display: inline-flex;
   align-items: center;
   justify-content: center;

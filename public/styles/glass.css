@@ -299,8 +299,8 @@
   }
 }
 
-/* Kein eigener reduced-motion-Block: reset.css nimmt in diesem Medienzustand
- * jede Transition auf 0s. */
+/* Hier kein reduced-motion-Block: reset.css nimmt Transitions in diesem
+ * Medienzustand auf 0s, ausser den dort gelisteten Ersatz-Blenden. */
 
 /* ================================================================
  * PHASE 2 — Modul-Komponenten
@@ -657,8 +657,8 @@ textarea.form-input {
 /* ================================================================
  * 29. Note-Items — opake Karten
  *
- * backdrop-filter gehört ausschließlich dem Chrome (Tab-Bar, Sidebar, Sheets,
- * FAB); Inhalte sind opak (Glas-ist-Chrome-Regel, DESIGN.md).
+ * backdrop-filter gehört ausschließlich dem Chrome, Inhalte sind opak
+ * (Glas-ist-Chrome-Regel samt Liste, DESIGN.md).
  * ================================================================ */
 .notes-page .note-item {
   background-color: var(--color-surface-work);
@@ -716,8 +716,8 @@ textarea.form-input {
  * 30. Meal-Slots
  *
  * Keine Regel hier: die Flaeche der Seite steht in meals.css (`@layer pages`),
- * der Slot der Uebersicht ist eine neutrale Mulde in dashboard.css - in deren
- * Akzent gewaschen waere er violett (DW-P2-8).
+ * der Slot der Uebersicht ist eine neutrale Mulde in dashboard.css - ein
+ * Ton aus --module-accent waere dort der violette der Uebersicht (DW-P2-8).
  * ================================================================ */
 
 /* ================================================================
@@ -800,10 +800,10 @@ textarea.form-input {
 /* ================================================================
  * 35. Buehne - eine Flaeche, kein Verlauf
  *
- * Der Scrollport ist opak und deckt die Shell vollstaendig: ein Verlauf auf
- * .app-shell waere nie zu sehen. Glas bricht in der App nur INHALT (R18,
- * Entscheidung 07.10.2026) - was unter der Tab-Kapsel, der Seitenleiste oder
- * einem Blatt durchlaeuft.
+ * Der Scrollport ist opak und deckt die Shell, wo Inhalt steht: ein Verlauf auf
+ * .app-shell laege unter ihm und kaeme hoechstens im Streifen der Seitenleiste
+ * durch. Glas bricht in der App nur INHALT (R18, Entscheidung 07.10.2026) - was
+ * unter der Tab-Kapsel, der Seitenleiste oder einem Blatt durchlaeuft.
  *
  * Ein Verlauf oder Filter auf einem overflow:auto-Element rastert in WebKit und
  * Blink beim Scrollen ausserdem unzuverlaessig (leerer Bildschirm, Issue #166).
@@ -829,7 +829,7 @@ textarea.form-input {
  * ================================================================ */
 @media (prefers-reduced-transparency: reduce) {
   /* Nur, was echtes Chrome-Material ist: Inhalte und der Scrollport sind in
-   * jedem Zustand selbst opak (Abschnitt 35). */
+   * jedem Zustand selbst opak (Abschnitte 29 und 35). */
   .fab-action__label,
   .fab-action__btn {
     backdrop-filter: none;
@@ -838,8 +838,10 @@ textarea.form-input {
 
   /* Modul-Köpfe brauchen hier nichts: .page-toolbar (layout/page-toolbar.css) ist
    * opak (--color-bg) und trägt bewusst KEIN backdrop-filter. Auch keine
-   * Vier-Modul-Liste (#577): ein `.x-page .x-toolbar` schlägt mit 0-2-0 das
-   * Polster der Basisregel und bricht den Full-bleed-Rail. */
+   * Liste einzelner Module (#577): sie faerbte nur einen Teil der Koepfe um, und
+   * ein `.x-page .x-toolbar` (0-2-0) mit eigenem Polster schluege
+   * `--page-inline-pad` und braeche den Full-bleed-Rail. Guard:
+   * test:frontend-audit. */
 }
 
 /* ================================================================
@@ -912,8 +914,9 @@ textarea.form-input {
  *
  * Kein bewegter Backdrop darunter (R18): er laege vollstaendig unter der opaken
  * Flaeche und kostete nur Compositor-Ebenen (#443, #716). Das Marken-Lichtfeld
- * (`--brand-field`, tokens.css) steht auf den Zugangsseiten und im Ladebild,
- * wo nichts Opakes darueber liegt.
+ * (`--brand-field`, tokens.css) steht auf den Zugangsseiten, im Ladebild und
+ * hinter "Sitzung nicht pruefbar" (layout/shell.css), wo nichts Opakes darueber
+ * liegt.
  * ================================================================ */
 .app-content {
   position: relative;
