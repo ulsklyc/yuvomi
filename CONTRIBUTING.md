@@ -173,7 +173,8 @@ up there, and the `/bin/sh` and process group parts of `test:restore-swap` and
 `tools/` and `.github/scripts/`, `public/`, its classic scripts in `public/tsconfig.classic.json`, its service
 worker in `public/tsconfig.sw.json`, `test/`; the solution file is `tsconfig.json`) with `strict`, `checkJs`,
 `erasableSyntaxOnly` and `verbatimModuleSyntax` (the last two not in the two script projects, which
-hold plain JS), and compares the diagnostics with
+hold plain JS). `public/tsconfig.json` has `allowJs` off instead of `checkJs`: app code is TypeScript, and
+`test:static-copy-list` lists the eleven `.js` files that stay. The check compares the diagnostics with
 `tsc-baseline.json`, one count per file and error code. The baseline only sinks: a count that
 rises or a new key fails the check, in CI as a required job. A change that fixes types runs
 `node scripts/check-tsc-baseline.ts --update`, which writes back lower counts and nothing else;

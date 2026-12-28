@@ -1,7 +1,7 @@
 /**
  * Module: from reading to the form and back (phase 4, R3)
  * Purpose: the sheet turns into the edit form of the page and back without losing what was typed.
- * Dependencies: /components/modal.js (focus), /components/modal/ (footer.ts, dirty.ts), ./types.ts
+ * Dependencies: /components/dialog-focus.ts, /components/modal/ (footer.ts, dirty.ts), ./types.ts
  */
 import { html } from 'lit-html';
 import { t } from '/i18n.js';

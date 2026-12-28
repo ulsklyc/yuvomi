@@ -11,7 +11,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { todayKey } from '/shared/date.ts';
-import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { reportFieldError } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { sentenceParts, setIntervalSentenceKey } from '/utils/interval-sentence.ts';

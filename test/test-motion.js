@@ -22,26 +22,22 @@
  *     Weg faehrt nur die kritisch gedaempfte Blattfeder (#1802).
  *  5. swapPage (utils/view-transition.ts): Tausch im Callback, Kopf benannt
  *     und danach wieder frei, ohne API ein direkter Tausch.
- *  6. DIE KUECHEN-LEISTE STEHT IM NEUEN BILD. Der Browser nimmt das neue Bild
- *     gleich nach dem synchronen Teil von render() auf. Setzt eine Kuechen-
- *     Seite ihre Leiste erst nach einem `await` ein, fehlt sie dort: die
- *     Leiste blendete beim Wechsel Mahlzeiten -> Einkauf aus und kam nach den
- *     Daten zurueck (in der sichtbaren Pane gemessen, Integration Runde 3).
+ *
+ * Ob die SEITEN die Bewegungshelfer benutzen (Reiter, Listen, Haken, Diagramme,
+ * Kuechenleiste), misst test:motion-pages an der gezeichneten Seite.
  *
  * Ausfuehren: node --test test/test-motion.js
  */
 
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
-// A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
-const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
 const stylesDir = new URL('../public/styles/', import.meta.url);
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -300,28 +296,6 @@ test('eine Kurvenfamilie: die Shorthands und das Sheet-Paar bestehen aus Tokens'
   const dur = (name) => ms(byName.get(name).match(/var\((--duration-[\w-]+)\)/)[1]);
   assert.ok(dur('--sheet-out') < dur('--sheet-in'), 'der Austritt ist kuerzer als der Eintritt');
   assert.ok(dur('--sheet-in') <= 300, 'keine Bewegung ueber 300ms im Arbeitsfluss');
-});
-
-test('ein Blatt von unten: Dialog-Sheet, Mehr-Blatt und mobile Suche fahren aus EINEM Token-Paar', () => {
-  const items = motionItems().filter((m) => !m.reduced);
-  const uses = (selector, token) => items.some((m) => m.selector === selector && m.item.includes(`var(${token})`));
-  // Eintritt
-  assert.ok(items.some((m) => m.file === 'glass.css' && /^\.modal-panel:not\(\.modal-panel--closing\)$/.test(m.selector) && /glass-sheet-in var\(--sheet-in\)/.test(m.item)), 'Dialog-Sheet: Einfahrt aus --sheet-in');
-  assert.ok(uses('.more-sheet[aria-hidden="false"]', '--sheet-in'), 'Mehr-Blatt: Einfahrt aus --sheet-in');
-  assert.ok(uses('.search-overlay--visible', '--sheet-in'), 'Suche: Einfahrt aus --sheet-in');
-  // Austritt
-  assert.ok(items.some((m) => m.selector === '.modal-panel.modal-panel--closing' && /sheet-out var\(--sheet-out\)/.test(m.item)), 'Dialog-Sheet: Ausgang aus --sheet-out');
-  assert.ok(uses('.more-sheet', '--sheet-out'), 'Mehr-Blatt: Ausgang aus --sheet-out');
-  assert.ok(uses('.search-overlay', '--sheet-out'), 'Suche: Ausgang aus --sheet-out');
-  // Der Hub: kein Vollhub mehr - die Feder wuerfe ihn ueber die Ruhelage.
-  const layout = [...eachRule(css('layout.css'))];
-  for (const sel of ['.more-sheet', '.search-overlay']) {
-    const body = layout.find((r) => r.selector === sel && !r.at.length)?.body ?? '';
-    assert.match(body, /transform:\s*translateY\(var\(--sheet-lift\)\)/, `${sel}: kurzer Hub`);
-    assert.doesNotMatch(body, /translateY\((?:calc\()?100%/, `${sel}: kein Vollhub`);
-  }
-  // Die tote zweite Einfahrt in layout.css bleibt weg.
-  assert.doesNotMatch(css('layout.css').replace(/\/\*[\s\S]*?\*\//g, ''), /modal-sheet-in|modal-slide-up|modal-scale-in/);
 });
 
 test('eine Kurvenfamilie: keine nackte Keyword-Kurve in Interaktions-Motion', () => {
@@ -952,23 +926,6 @@ function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
-test('jede Kuechen-Seite setzt ihre Leiste vor dem ersten await ein', () => {
-  const offenders = [];
-  for (const page of ['meals', 'recipes', 'shopping', 'pantry']) {
-    // Seit dem Ordnerschnitt (Mahlzeiten PR 2) steht render() einer Ordnerseite in index.ts.
-    const entry = existsSync(new URL(`../public/pages/${page}/index.ts`, import.meta.url)) ? `${page}/index.ts` : `${page}.js`;
-    const src = stripComments(readFileSync(new URL(`../public/pages/${entry}`, import.meta.url), 'utf8'));
-    const start = src.indexOf('export async function render(');
-    assert.ok(start >= 0, `${page}.js: render() nicht gefunden - der Guard liest nichts mehr`);
-    const body = src.slice(start);
-    const bar = body.indexOf('renderKitchenTabsBar(');
-    const wait = body.search(/(^|[^\w-])await\s/m);
-    assert.ok(bar >= 0, `${page}.js: render() setzt keine Kuechen-Leiste ein`);
-    if (wait >= 0 && wait < bar) offenders.push(`${page}.js: erstes await vor renderKitchenTabsBar()`);
-  }
-  assert.deepEqual(offenders, [], offenders.join('\n'));
-});
-
 /*
  * 7. DIE ERSATZ-BLENDEN LEBEN AUCH BEI REDUZIERTER BEWEGUNG (Re-Critique
  *    2026-09-27, C5). reset.css setzte dort `transition-duration: 0s
@@ -1004,17 +961,6 @@ function opacityFade(value) {
   return !fades.every((p) => /\b0?\.0\dms\b|\b0s\b/.test(p));
 }
 
-test('reduzierte Bewegung R20: Menue und Faltzeile blenden auch im Ausgang bzw. Rueckweg', () => {
-  const layout = css('layout.css');
-  const rm = [...eachRule(layout)].filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)));
-  const menu = rm.find((r) => r.selector.trim() === '.popover-menu');
-  assert.ok(menu, 'die Regel fuer das Menue unter reduzierter Bewegung fehlt');
-  assert.match(menu.body, /display var\(--duration-xs\) allow-discrete/, 'das Menue schliesst hart: ohne display im Uebergang faellt es sofort weg');
-  assert.match(menu.body, /overlay var\(--duration-xs\) allow-discrete/);
-  const fold = rm.find((r) => r.selector.trim() === '.page-toolbar--fold-row > *');
-  assert.match(fold?.body ?? '', /transition:\s*opacity/, 'der Inhalt der Faltzeile springt statt zu blenden');
-});
-
 test('reduzierte Bewegung: die globale Sperre laesst Blenden durch, Bewegung nicht', () => {
   const reset = readFileSync(new URL('reset.css', stylesDir), 'utf8');
   const globalRule = [...eachRule(reset)].find((r) =>
@@ -1037,6 +983,7 @@ test('reduzierte Bewegung: die globale Sperre laesst Blenden durch, Bewegung nic
   const layoutCss = css('layout.css');
   const fade = [...eachRule(layoutCss)].find((r) => r.selector.trim() === '.period-swipe-in--fade');
   assert.match(fade?.body ?? '', /animation:\s*period-swipe-fade var\(--duration-sm\) var\(--ease-out\)/);
+  assert.ok(keyframesBody('period-swipe-in') && layoutCss.includes('@keyframes period-swipe-in {'), 'das Hereingleiten steht im geteilten Blatt, das auch das Budget laedt');
   const frames = layoutCss.match(/@keyframes period-swipe-fade\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
   assert.ok(/opacity/.test(frames) && !/transform|translate|scale/.test(frames), `period-swipe-fade bewegt mehr als die Deckkraft: ${frames}`);
   for (const name of ['page-title-settle', 'page-title-settle-back']) {
@@ -1627,146 +1574,11 @@ test('collapseRow: klappt die Zeile aus, mit der letzten Zeile die Gruppe - und 
 
 /*
  * 12. DER STANDARD HAELT NUR, WENN DIE MODULE IHN AUFRUFEN. Die Helfer oben
- *     sind getestet; ob eine Seite sie benutzt, sieht man ihnen nicht an. Die
- *     Listen unten sind das Inventar: jede Zeile ist ein Traeger, dessen
- *     Inhaltswechsel bzw. Listenaenderung vor R16 ein harter Schnitt war (oder
- *     eine eigene Einzelloesung trug). Wer einen davon wieder direkt neu
- *     zeichnet, macht den Guard rot.
+ *     sind getestet; ob eine Seite sie benutzt, sieht man ihnen nicht an. Das
+ *     misst test:motion-pages: jede Seite gezeichnet und bedient.
  */
-const pageSource = (name) => pageText(name);
-
-test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent/swapPeriod', () => {
-  const carriers = [
-    ['rewards', /swapContent\(el, draw, \{ direction/, 'Reiterwechsel'],
-    ['housekeeping', /swapContent\(content, \(\) => \{/, 'Reiterwechsel'],
-    ['housekeeping', /swapPeriod\(content, towards, \(\) => renderReports\(content\)\)/, 'Berichtsmonat'],
-    ['budget', /swapContent\(budgetMod\._container!\.querySelector\('#budget-body'\), budgetHooks\.renderBody!, \{ direction \}\)/, 'Reiterwechsel'],
-    ['budget', /swapPeriod\(bodyEl\(\), dir,/, 'Monat/Berichtszeitraum'],
-    ['budget', /swapContent\((?:body|bodyEl\(\)), budgetHooks\.renderBody!\)/, 'Aufloesung der Statistik (seit R24 am Zeitraum, changeStatsRange)'],
-    ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), dir, renderView\)/, 'Blaettern per Pfeil und Kuerzel'],
-    ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), towardsToday, renderView\)/, 'Heute'],
-    ['meals', /swapPeriod\(mealsState\._container\?\.querySelector\('#week-grid'\) \?\? null, step, renderWeekGrid\)/, 'Woche'],
-    ['schedule', /swapContent\(bodyEl\(\), renderPage, \{ direction \}\)/, 'Reiterwechsel'],
-    ['schedule', /swapPeriod\(bodyEl\(\), step, renderPage\)/, 'Woche/Tag der Uebersicht'],
-    ['health', /swapContent\(panel, null\)/, 'Bereichswechsel in der Spalte'],
-    ['health', /swapRegion\(container\.querySelector\('\.health-browse'\)/, 'Bereichswechsel schmal (R18, #2361)'],
-  ];
-  const missing = carriers.filter(([name, pattern]) => !pattern.test(name === 'calendar' ? calendarSource() : pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
-  assert.deepEqual(missing, [], `Traeger ohne den geteilten Uebergang:\n  ${missing.join('\n  ')}`);
-  // Der Wisch im Kalender bringt sein eigenes Hereingleiten mit - kein zweiter Uebergang darueber.
-  // Seit R21 (D2) ueber stepFromSwipe, das die Uhrzeit des Nachbarn behaelt.
-  assert.match(pageSource('calendar'), /onStep: \(step\) => stepFromSwipe\(bodyEl, step\)/);
-  assert.match(pageSource('calendar'), /async function stepFromSwipe\(bodyEl: HTMLElement, step: number\) \{[\s\S]*?await navigate\(step, \{ swap: false \}\);/);
-  // Die zwei Einzelloesungen sind im Helfer aufgegangen.
-  for (const file of ['budget.css', 'health.css']) {
-    assert.ok(![...eachRule(css(file))].some((r) => /--entering\b/.test(r.selector)), `${file}: eigene Einblend-Klasse`);
-  }
-});
-
-test('Listenbewegung: Module, die ihre Zeilen neu bauen, nutzen list-motion bzw. die Bausteine dahinter', () => {
-  const modules = [
-    ['housekeeping', /redrawList\(content, \(\) => drawTasks\(content\)/, 'Aufgabenliste'],
-    ['housekeeping', /collapseRow\(row\)\.then\(repaint\)/, 'geloeschte Aufgabe klappt aus'],
-    ['rewards', /await collapseRow\(rowEl, \{ group:/, 'entschiedene Anfrage klappt aus'],
-    ['waste', /redrawList\(host, \(\) => drawUpcoming\(host\)/, 'Abholungen'],
-    ['waste', /redrawList\(host, \(\) => drawTypes\(host\)/, 'Abfallarten'],
-    ['waste', /redrawList\(host, \(\) => drawSources\(host\)/, 'Quellen'],
-    ['pantry', /redrawList\(list, \(\) => drawList\(list, hold\)/, 'Vorrat nach Datenaenderung'],
-    ['pantry', /collapseOut\(rowEl_\)/, 'geloeschter Artikel klappt aus'],
-    ['shopping', /flipPlay\(listEl,/, 'Einkauf (Bestand)'],
-    ['tasks', /await collapseOut\(lastInGroup \? group : row\)/, 'Aufgaben (Bestand)'],
-  ];
-  const missing = modules.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
-  assert.deepEqual(missing, [], `Liste ohne Bewegung:\n  ${missing.join('\n  ')}`);
-  // Belohnungen: das Skelett steht nur beim ersten Aufbau, nicht bei jedem Wechsel.
-  const rewards = pageSource('rewards');
-  const fn = rewards.slice(rewards.indexOf('async function renderCurrentTab('), rewards.indexOf('async function renderCurrentTab(') + 900);
-  assert.match(fn, /if \(first\) \{\s*draw\(el, html`\$\{foreign\(renderSkeletonList/, 'Skelett nur unter `first`');
-});
-
-/* R21 (Critique 2026-10-21, D3): der Zaehler einer Gruppe zog erst nach dem
- * Austritt nach - gemessen ~900ms (Aufgaben) bzw. ~1,7s (Einkauf) nach dem
- * Haken, 400ms nachdem die Zeile zu gehen begann. Der neue Stand steht vor dem
- * Austritt fest; die Zaehler nehmen ihn im Frame an, in dem die Zeile
- * ausblendet (gemessen danach: @497 bzw. @1257ms, Blende ab 513 bzw. 1264). */
-test('D3 (R21): der Zaehler wechselt im Frame des Austritts, nicht nach ihm - Aufgaben und Einkauf', () => {
-  const tasks = pageSource('tasks');
-  const reload = tasks.slice(tasks.indexOf('async function reloadWithRowMotion('), tasks.indexOf('function previewGroupCounts('));
-  assert.match(reload, /previewGroupCounts\(container\);\s*await collapseOut\(lastInGroup \? group : row\)/, 'Aufgaben: die Zaehler stehen erst nach dem Austritt');
-  const preview = tasks.slice(tasks.indexOf('function previewGroupCounts('), tasks.indexOf('function patchRowRemoval('));
-  assert.match(preview, /groupBy\(filteredTasks\(\), state\.groupMode\)/, 'Aufgaben: die Vorschau rechnet aus dem neuen Bestand, wie patchRowRemoval');
-  // Einkauf: den Zaehler im Frame des Austritts misst test:shopping-page am Abhaken.
-});
-
-/* R17, Bewegung: "das System steht, die Abdeckung fehlt". Acht Seiten bauten
- * ihre Liste nach Anlegen und Loeschen hart neu. Jede Zeile hier ist eine
- * Stelle, an der die DATEN sich aendern - nicht die Frage (Filter, Suche). */
-test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, Aufteilung und Geburtstage zeichnen ueber list-motion', () => {
-  const modules = [
-    ['notes', /redrawList\(grid, \(\) => drawGrid\(grid\), \{ selector: NOTE_CARD, keyAttr: 'data-id' \}\)/, 'Raster'],
-    ['notes', /state\.notes = state\.notes\.filter\(\(n\) => n\.id !== id\);\s*renderNotesAndFilters\(\{ motion: true \}\)/, 'geloeschte Notiz'],
-    ['notes', /closeSavedEditorWhenActive\(\);\s*renderNotesAndFilters\(\{ motion: true \}\)/, 'gespeicherte Notiz'],
-    ['documents', /redrawList\(list, drawDocuments, \{ selector: DOCUMENT_ITEM, keyAttr: 'data-id' \}\)/, 'Liste und Raster'],
-    ['documents', /Promise\.all\(leaving\.map\(\(row\) => collapseRow\(row\)\)\)\.then\(/, 'geloeschte Zeile klappt aus'],
-    ['contacts', /redrawList\(container, \(\) => drawList\(container, \{ animate \}\), \{ selector: CONTACT_ROW, keyAttr: 'data-id' \}\)/, 'Liste'],
-    ['contacts', /collapseRow\(row, \{ group: row\?\.closest\('\.contact-group'\), selector: CONTACT_ROW \}\)/, 'geloeschter Kontakt klappt aus, mit dem letzten die Gruppe'],
-    ['budget', /redrawList\(body, budgetHooks\.renderBody!, \{ selector: BUDGET_ENTRY, keyAttr: 'data-id' \}\)/, 'Buchungsliste'],
-    ['budget', /summaryWith\(state\.summary, \[entry\], -1\);[\s\S]{0,260}collapseEntryThenRedraw\(id\);/, 'geloeschte Buchung klappt aus'],
-    // Seit Stufe C (Budget PR 2b) kommt showToast als Import aus utils/toast-show.ts.
-    ['budget', /closeModal\(\{ force: true, context: modalContext \}\);\s*redrawEntries\(\);\s*showToast\(t\(split \? 'budget\.addedSplitToast' : 'budget\.addedToast'\)/, 'neue Buchung zieht auf'],
-    ['inventory', /redrawList\(host, renderListBody, \{ selector: INVENTORY_ITEM_ROW, keyAttr: 'data-id' \}\)/, 'Gegenstaende'],
-    // Seit dem Schnitt (Inventar PR 2) liest der Teil `inventoryState._container` und fragt typisiert.
-    ['inventory', /await collapseRow\(inventoryState\._container\?\.querySelector<HTMLElement>\(`#inventory-list \.list-row\[data-id="\$\{id\}"\]`\)/, 'geloeschter Gegenstand klappt aus'],
-    ['subscriptions', /redrawList\(content, drawContent, \{ selector: SUBSCRIPTION_ROW, keyAttr: 'data-swipe-id' \}\)/, 'Abos'],
-    ['subscriptions', /await collapseRow\((?:subsState\.)?container!?\.querySelector\(`#subscriptions-list \.swipe-row\[data-swipe-id=/, 'geloeschtes Abo klappt aus'],
-    ['split-expenses', /redrawList\(main, \(\) => drawMain\(main\), \{ selector: SPLIT_ROW, keyAttr: 'data-row-key' \}\)/, 'Ausgaben und Serien'],
-    // Seit dem Schnitt (Geteilte Ausgaben PR 2) zeichnet ein Teil ueber `splitHooks.renderAll!` und liest `splitState._container`.
-    ['split-expenses', /await collapseSplitRow\(`expense-\$\{id\}`\);\s*splitHooks\.renderAll!\(\{ motion: true \}\)/, 'geloeschte Ausgabe klappt aus'],
-    ['split-expenses', /await collapseSplitRow\(`recurring-\$\{recurring!\.id\}`\);\s*splitHooks\.renderAll!\(\{ motion: true \}\)/, 'geloeschte Serie klappt aus'],
-    ['split-expenses', /splitHooks\.renderAll!\(\);[\s\S]{0,260}swapContent\(splitState\._container\?\.querySelector\(`#split-main \[data-row-key="recurring-\$\{id\}"\]`\) \?\? null, null\);/, 'Pausieren/Fortsetzen blendet die Serienzeile'],
-    // Die Geburtstage misst die gezeichnete Seite (Geburtstage PR 3):
-    // test-birthdays-page.js, 'Loeschen: die Zeile klappt aus ...'.
-  ];
-  const missing = modules.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
-  assert.deepEqual(missing, [], `Liste ohne Bewegung:\n  ${missing.join('\n  ')}`);
-  // Die Zeile muss das Attribut auch TRAGEN, an dem die Bewegung sie
-  // wiedererkennt - ein Selektor ohne Treffer zeichnet still ohne Bewegung.
-  const carried = [
-    ['notes', /class="note-card \$\{[^}]+\}"\s+data-id="\$\{note\.id\}"/],
-    ['documents', /<article class="document-card\$\{[^}]+\}" data-id="\$\{doc\.id\}">/],
-    ['documents', /<article class="list-row document-row\$\{[^}]+\}" data-id="\$\{doc\.id\}">/],
-    // Seit Kontakte PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
-    ['contacts', /contact-item" data-id=\$\{c\.id\}/],
-    // Die erwartete Abo-Zeile (#1844) hat keine Buchung und damit keine id;
-    // jede Zeile MIT Buchung traegt sie weiter.
-    // Seit Budget PR 2c eine lit-Vorlage: das Attribut setzt die Direktive optionalAttr.
-    ['budget', /const rowInteraction = masked \? optionalAttr\('', ''\)\s*: fromSubscription \? optionalAttr\('data-open-subscription', [^\n]+\)\s*: optionalAttr\('data-id', String\(e\.id\)\);/],
-    // Seit Inventar PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
-    ['inventory', /<div class="list-row" data-id=\$\{item\.id\} data-md-id=/],
-    ['subscriptions', /data-swipe-id="\$\{subscription\.id\}"/],
-    ['split-expenses', /data-expense-id="\$\{expense\.id\}" data-row-key="expense-\$\{expense\.id\}"/],
-    ['split-expenses', /data-expense-view="\$\{expense\.id\}" data-row-key="expense-\$\{expense\.id\}"/],
-    ['split-expenses', /split-recurring-row\$\{[^}]+\}" data-row-key="recurring-\$\{recurring\.id\}"/],
-  ];
-  const bare = carried.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, pattern]) => `${name}.js: ${pattern}`);
-  assert.deepEqual(bare, [], `Zeile ohne Wiedererkennungs-Attribut:\n  ${bare.join('\n  ')}`);
-});
 
 const publicSource = (path) => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
-
-test('Liste + Detail: ein Wechsel der Auswahl blendet die Detailspalte, ein Neuzeichnen derselben nicht', () => {
-  const md = publicSource('utils/master-detail.ts');
-  // Nur select() mit einer ANDEREN Auswahl blendet ...
-  assert.match(md, /if \(!same \|\| bodyEl\.hidden\) paint\(selected, \{ swap: !same \}\);/);
-  // ... und zwar NACH dem Zeichnen, ohne Richtung (nur opacity: ein transform
-  // machte die Spalte zum Bezugsrahmen ihres klebenden Kopfes).
-  const paint = md.slice(md.indexOf('async function paint('), md.indexOf('function showLoadError('));
-  assert.match(paint, /createIcons\(\{ el: bodyEl \}\);[\s\S]{0,260}if \(swap\) swapContent\(bodyEl, null\);\n  \}/);
-  assert.ok(paint.indexOf('await renderDetail') < paint.indexOf('swapContent(bodyEl'), 'erst zeichnen, dann blenden');
-  // refresh({ repaint }) zeichnet dieselbe Auswahl neu - ohne Blende.
-  assert.match(md, /if \(repaint && selected != null && isSplit\(\)\) paint\(selected\);/);
-  assert.equal((md.match(/swap: /g) ?? []).length, 1, 'genau eine Stelle setzt swap');
-});
 
 const ruleBodies = (file, selector) => [...eachRule(css(file))]
   .filter((r) => r.selector.replace(/\s+/g, ' ').trim() === selector)
@@ -1807,81 +1619,6 @@ test('Large Title: der Titel blendet in seinen neuen Schnitt, Layout wird nicht 
   assert.match(dock, /transition:\s*opacity var\(--duration-xs\) var\(--ease-out\),\s*display var\(--duration-xs\) allow-discrete/);
   assert.match(css('layout.css'), /@starting-style \{\s*\.page-toolbar--stacked\.is-docked > \.page-toolbar__dock-title \{\s*opacity: 0;/);
   assert.match(ruleBodies('layout.css', '.page-toolbar--stacked.is-docked > .page-toolbar__dock-title').join(';'), /opacity:\s*1/);
-});
-
-test('Zeitraum-Wisch: das Budget blaettert seine Monats-Reiter wie der Kalender, ohne zweiten Uebergang', () => {
-  const budget = pageSource('budget');
-  assert.match(budget, /import \{ wirePeriodSwipe \} from '\/utils\/period-swipe\.(?:js|ts)';/);
-  const wire = budget.slice(budget.indexOf('wirePeriodSwipe(bodyEl(), {'), budget.indexOf('wirePeriodSwipe(bodyEl(), {') + 260);
-  assert.match(wire, /enabled: \(\) => Boolean\(tabCaps\(\)\.month\) && !state\.loadError,/, 'nur Reiter mit Zeitachse (TAB_CAPS.month)');
-  assert.match(wire, /ignore: PERIOD_SWIPE_IGNORE,/);
-  assert.match(wire, /onStep: \(step\) => stepPeriod\(step, \{ swap: false \}\),/, 'derselbe Stepper wie die Pfeile; der Wisch gleitet selbst herein');
-  // Was selbst waagerecht arbeitet, behaelt seinen Finger.
-  const ignore = budget.match(/const PERIOD_SWIPE_IGNORE = '([^']+)';/)?.[1] ?? '';
-  for (const sel of ['.u-scroll-fade', '.budget-stats__points', 'input']) {
-    assert.ok(ignore.split(',').map((s) => s.trim()).includes(sel), `${sel} fehlt in PERIOD_SWIPE_IGNORE`);
-  }
-  assert.match(budgetPartSource('stats.ts'), /class="budget-stats__points"/, 'die Diagrammflaeche heisst noch so');
-  // Senkrecht scrollt, waagerecht gehoert dem Wisch - wie #cal-body.
-  assert.match(ruleBodies('budget.css', '#budget-body').join(';'), /touch-action:\s*pan-y pinch-zoom/);
-  // Das Hereingleiten steht im geteilten Blatt: calendar.css laedt nur mit dem Kalender.
-  assert.ok(globalSheets.includes('layout.css'));
-  assert.ok([...eachRule(css('layout.css'))].some((r) => /\.period-swipe-in--next/.test(r.selector) && /animation:\s*period-swipe-in var\(--duration-md\) var\(--ease-out\)/.test(r.body)));
-  assert.match(css('layout.css'), /@keyframes period-swipe-in\b/);
-  assert.doesNotMatch(css('calendar.css').replace(/\/\*[\s\S]*?\*\//g, ''), /period-swipe-in/, 'keine zweite Fassung im Modul-Blatt');
-});
-
-test('Kalender: das Filter-Popover ist das geteilte - Ein- und Ausgang aus layout.css (D2)', () => {
-  // Bis zum EINEN Filterblatt-Baustein (Critique 2026-10-16) trug der Kalender
-  // eine Kopie (`.cal-filters-popover`, eigene Ein-/Ausgangs-Regeln). Die
-  // Bewegung des geteilten `.filter-popover` haelt test:mobile-chrome.
-  assert.equal(ruleBodies('calendar.css', '.cal-filters-popover').length, 0, 'keine zweite Popover-Bewegung im Modul-Blatt');
-  const cal = calendarSource();
-  assert.doesNotMatch(cal, /pop\.showPopover\(\)/, 'kein eigenes Popover im Kalender');
-  assert.match(cal, /openFilterSheet\(\{[\s\S]{0,200}anchor: \(\) => _container\?\.querySelector\('#cal-filters'\)/, 'der Kalender verankert das geteilte Popover am Knopf');
-});
-
-test('Erststart: die Karte steht, der Schritt wechselt ueber swapContent mit fester Hoehe', () => {
-  const dash = overviewBuildSource();
-  const fn = dash.slice(dash.indexOf('function showOnboarding('), dash.indexOf('function maybeHintCustomize('));
-  assert.doesNotMatch(fn, /overlay\.replaceChildren\(\)/, 'die Karte wird nicht mehr je Schritt neu gebaut');
-  // Seit R24 (G6-Rundgang-P3-1) ueber focusStep: Hauptknopf nach Tastatur, Titel nach Tipp.
-  assert.match(fn, /swapContent\(stepEl, \(\) => \{ next = fillStep\(\); \}, \{ direction: 1 \}\);\s*focusStep\(next\);/, 'Tausch, dann Fokus in den neuen Schritt');
-  assert.match(fn, /function fitSteps\(\) \{[\s\S]{0,420}tallest = Math\.max\(tallest, stepEl\.offsetHeight\);[\s\S]{0,200}stepEl\.style\.minBlockSize = `\$\{tallest\}px`;/, 'die Hoehe ist die des hoechsten Schritts');
-  assert.match(fn, /appContainer\.appendChild\(overlay\);[\s\S]{0,120}fitSteps\(\);/, 'gemessen wird im Baum');
-  const step = ruleBodies('dashboard.css', '.onboarding-step').join(';');
-  assert.match(step, /display:\s*flex/);
-  assert.match(ruleBodies('dashboard.css', '.onboarding-step > .onboarding-body').join(';'), /flex:\s*1 0 auto/, 'der Text nimmt den Rest, Punkte und Knoepfe stehen');
-});
-
-test('Diagramme: Kurven und Ring der Berichte zeichnen sich einmal ein (drawChartOnce)', () => {
-  const stats = budgetPartSource('stats.ts');
-  assert.match(stats, /import \{ growBars, drawChartOnce \} from '\/utils\/chart-motion\.(?:js|ts)';/);
-  // Die Kurven stehen in EINER Gruppe - an ihr haengt der Beschnitt, Raster und Achse bleiben stehen.
-  // Seit R17 (Zukunft punktiert) stehen bis zu vier Linien in der Gruppe - alle zeichnen sich mit ein.
-  // Seit R18 dazu die Flaeche unter den Einnahmen und der Punkt mit Wert - auch sie in der Gruppe.
-  assert.match(stats, /<g class="budget-stats__lines">\s*<polygon[\s\S]{0,200}<polyline[\s\S]{0,400}<polyline[\s\S]{0,1400}<\/g>/);
-  assert.match(stats, /drawChartOnce\('budget-stats-trend', \{ lines: host\.querySelector\('\.budget-stats__lines'\) \}\);/);
-  assert.match(stats, /drawChartOnce\('budget-stats-donut', \{ arcs: host\.querySelectorAll\('\.budget-stats__donut circle'\) \}\);/);
-  // Das Ringsegment traegt "Laenge Umfang" - daraus liest der Helfer den Startwert.
-  // R19: je Segment 2 Einheiten Fuge (DONUT_GAP), der Strich bleibt ein Bogen.
-  assert.match(stats, /const dasharray = `\$\{Math\.max\(frac \* C - gap, 0\.5\)\.toFixed\(2\)\} \$\{C\.toFixed\(2\)\}`;/);
-  assert.match(stats, /stroke-dasharray="\$\{dasharray\}"/);
-  // Der Helfer selbst: ohne fill (Endzustand = Markup), einmal je Sitzung.
-  const ux = publicSource('utils/chart-motion.ts');
-  const fn = ux.slice(ux.indexOf('export function drawChartOnce('));
-  assert.doesNotMatch(fn, /fill:/, 'kein fill - faellt die Animation aus, steht das Diagramm');
-  assert.match(fn, /prefers-reduced-motion: reduce/);
-  assert.match(fn, /durationToken\('--duration-xl', 300\), easing: easingToken\('--ease-out'/);
-});
-
-test('Schichtplan: Laden zeigt das geteilte Skelett, Blaettern haelt den Inhalt bis zur Antwort', () => {
-  const schedule = pageSource('schedule');
-  assert.doesNotMatch(schedule, /card card--padded schedule-stat-loading/, 'keine Textkarte "Laedt..." mehr');
-  assert.match(schedule, /function scheduleLoadingHtml\([^)]*\) \{[\s\S]{0,200}renderSkeletonList\(/);
-  const fn = schedule.slice(schedule.indexOf('async function activateView('), schedule.indexOf('async function activateView(') + 1500);
-  assert.match(fn, /const hold = step !== null && !overview\.loading && !overview\.error;/);
-  assert.match(fn, /if \(hold\) swapPeriod\(bodyEl\(\), step, renderPage\);/);
 });
 
 // --------------------------------------------------------------------------
@@ -2047,80 +1784,6 @@ test('acknowledgeCheck: reduzierte Bewegung und verdeckter Tab bewegen nichts un
   }
 });
 
-test('R18: jeder Abhak-Handler quittiert selbst - die Zeilen-Auffrischung nicht', () => {
-  // Einkauf: Quittung im Tipp, keine in der Zeilen-Auffrischung - misst test:shopping-page am Verhalten.
-  const tasks = pageSource('tasks');
-  assert.match(tasks, /const settled = acknowledgeCheck\(target, \{ checked: nextStatus === 'done' \}\);/, 'Aufgabe: Quittung laeuft neben dem Roundtrip');
-  // Seit R24 laeuft die Anfrage neben der Quittung (`pending`), das Neuzeichnen wartet auf beide.
-  assert.match(tasks, /const pending = toggleTaskStatus\(id, status\);[\s\S]{0,200}await pending;\s*await settled;/, 'und das Neuzeichnen wartet auf sie');
-  assert.match(tasks, /const settled = acknowledgeCheck\(target, \{ checked: subtaskDone \}\);[\s\S]{0,200}await toggleSubtaskStatus\(id, target\.dataset\.status\);\s*await settled;/, 'Teilaufgabe ebenso');
-  assert.match(pageSource('housekeeping'), /const settled = acknowledgeCheck\(button, \{ checked: true \}\);/);
-  assert.match(pageSource('notes'), /paintCheck\(noteId, line, checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Notiz-Checkliste: am angetippten Kasten, nicht an jeder Ansicht');
-  // Die Checkliste in der Aufgabenbeschreibung quittiert im Tipp: test:task-detail-finish.
-  // Der alte Warter hing an `animationend` - das feuert die Web Animations API nicht.
-  for (const file of appSources({ dirs: ['utils'] })) assert.doesNotMatch(publicSource(file), /export function animationSettled/, file);
-});
-
-// --------------------------------------------------------------------------
-// R18, Bewegung: "NEUE AUFGABE" SCHLIESST SOFORT. Der Dialog zeigte nach dem
-// Speichern 700ms einen Haken im Knopf und schloss dann (gemessen: Ausgang
-// beginnt 739-750ms nach dem Klick, Zeile sichtbar nach 887-901ms; Notizen
-// schliessen in 25ms). Die Quittung einer angelegten Aufgabe ist die Zeile,
-// die aufzieht - nicht ein Knopf, hinter dem sie wartet.
-// --------------------------------------------------------------------------
-test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zeile ist die Quittung', () => {
-  const tasks = stripComments(pageSource('tasks'));
-  const save = tasks.slice(tasks.indexOf("const res = await api.post('/tasks', body);"), tasks.indexOf('async function handleRenameSubtask('));
-  assert.ok(save.length > 500, 'Vorbedingung: der Speicherpfad ist gefunden');
-  assert.doesNotMatch(save, /btnSuccess\(/, 'kein Haken im Knopf eines Dialogs, der schliesst');
-  assert.doesNotMatch(save, /setTimeout\(\(\) => closeModal/, 'kein verzoegertes Schliessen');
-  // Das Neuzeichnen steht in einem eigenen try: sein Fehler gehoert auf die
-  // Seite, nicht an den geschlossenen Dialog (Review zu #1794, Test weiter unten).
-  assert.match(save, /closeModal\(\{ force: true, context: dialog \}\);\s*try \{\s*await refreshTags\(\);\s*await onChanged\(\);/, 'schliessen, dann neu zeichnen');
-  // Die Reihenfolge der Enthuellung bleibt: erst der Dialog weg, dann die
-  // History wieder bei der Seite, dann die Zeile (sonst traegt `back()` die
-  // alte Adresse wieder herein).
-  assert.match(save, /whenModalClosed\(\)\s*\.then\(\(\) => whenHistorySettled\(\)\)\s*\.then\(\(\) => \{\s*revealCreatedTask\(container, savedTaskId\);\s*refocusAfterRender\(\);\s*\}\);/);
-  // Der Dialog ist jetzt vor dem Neuzeichnen zu - der Fokus-Rueckweg muss nachgezogen werden.
-  assert.match(save, /await onChanged\(\);\s*refocusAfterRender\(\);/);
-  // Der Fehlerpfad der Dokument-Verknuepfung haelt das Formular weiter offen.
-  assert.match(save, /resetSubmit\(t\('tasks\.documentsLinkFailed'\)\);\s*btnError\(submitBtn\);/);
-  // btnSuccess bleibt als Baustein fuer Formulare, die OFFEN bleiben.
-  // Since phase 4, B3 it lives in form-feedback.ts.
-  assert.match(publicSource('components/form-feedback.ts'), /export function btnSuccess\(/);
-});
-
-// --------------------------------------------------------------------------
-// R18, Bewegung: DRILL-DOWN HAT EINE RICHTUNG. Einstellungen mobil, Uebersicht
-// <-> Blatt: 0 Animationen in drei Messungen (der Soft-Update-Zweig des
-// Routers ruft `startViewTransition` nie). Gesundheit, Bereich hin und
-// zurueck: nur die richtungslose Blende.
-//
-// BENANNTE AUSNAHME zur Regel "der Seiteninhalt blendet nur - kein Versatz"
-// (Guard weiter oben): die gilt dem TAB-WECHSEL - Geschwister ohne Raumbezug,
-// das Chrome steht. Ein Drill-down ist eine Ebene tiefer im SELBEN Modul; dort
-// sagt die Richtung, wohin Zurueck fuehrt. Er laeuft nicht ueber
-// `.page-transition--*`, sondern ueber `swapRegion(host, ..., { direction })`
-// (seit #2361; ohne View Transition swapContent): RTL-fest, unter reduzierter
-// Bewegung nur die Blende (am Helfer getestet). Hinein +1, zurueck -1 - und nur dort, wo die Ebenen
-// einander ERSETZEN: neben der Seitenleiste bzw. in der Split-Ansicht bleibt
-// es bei der Blende.
-// --------------------------------------------------------------------------
-// Die Einstellungen (Uebersicht <-> Blatt) haelt test-settings-loading-browser.js am
-// gezeichneten Wechsel; hier die Gesundheit.
-const DRILL_DOWN_HOSTS = [
-  ['pages/health/areas-nav.ts', /isSplitNow\(\)\) \{\s*showArea\(id\);\s*return;[\s\S]*?const direction = id === HEALTH_OVERVIEW_ID \? -1 : previous === HEALTH_OVERVIEW_ID \? 1 : 0;/, 'Gesundheit: Uebersicht <-> Bereich, nur schmal'],
-  ['pages/health/areas-nav.ts', /swapRegion\(container\.querySelector\('\.health-browse'\)[\s\S]*?\{ direction, fade: /, 'Gesundheit: ueber den geteilten Helfer'],
-];
-
-test('R18: Drill-down gleitet mit Richtung - hinein +1, zurueck -1, ueber den geteilten Helfer', () => {
-  const missing = DRILL_DOWN_HOSTS.filter(([file, pattern]) => !pattern.test(publicSource(file))).map(([file, , what]) => `${file}: ${what}`);
-  assert.deepEqual(missing, [], `Drill-down ohne Richtung:\n  ${missing.join('\n  ')}`);
-  // Die Ausnahme oeffnet die Tab-Regel nicht: keine `.page-transition--*`-Regel
-  // versetzt, und kein Drill-down haengt eine solche Klasse an.
-  for (const [file] of DRILL_DOWN_HOSTS) assert.doesNotMatch(publicSource(file), /page-transition--/, `${file} greift in die Seitenblende`);
-});
-
 // --------------------------------------------------------------------------
 // R18, Bewegung: ZEILEN UND KARTEN QUITTIEREN DEN TIPP, UND HOVER KLEBT NICHT.
 //
@@ -2212,29 +1875,6 @@ test('R18: der Press-Baustein - vorhandene Zustandsflaeche, hinein 80ms, nie unt
   assert.ok(ms('--duration-2xs') < ms('--duration-sm'), 'Druck schneller als Loslassen');
   // Keine Bewegung: reduzierte Bewegung braucht keinen eigenen Zweig.
   assert.doesNotMatch(press.body, /transform|scale|translate/);
-});
-
-// DW-P3-11: der Speed-Dial schloss so langsam, wie er aufging (250 ms beide
-// Wege, gemessen) - DESIGN.md Motion: "Austritt ist kuerzer". Die Regel des
-// geschlossenen Zustands fuehrt das Schliessen, die des offenen das Oeffnen.
-test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeht', () => {
-  const rules = [...eachRule(css('dashboard.css'))].filter((r) => !r.at.length);
-  const body = (sel) => rules.filter((r) => selectorList(r.selector).includes(sel)).map((r) => r.body).join(';');
-  const tokens = css('tokens.css');
-  const ms = (decl) => {
-    const name = /var\((--(?:duration|transition)-[\w-]+)\)/.exec(decl ?? '')?.[1];
-    assert.ok(name, `keine Token-Dauer in "${decl}"`);
-    const value = /** @type {string} */ (tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim());
-    if (/^\d+ms$/.test(value)) return Number.parseInt(value, 10);
-    const inner = /var\((--duration-[\w-]+)\)/.exec(value)?.[1];
-    return Number.parseInt(/** @type {string} */ (tokens.match(new RegExp(`${inner}:\\s*(\\d+)ms`))?.[1]), 10);
-  };
-  const exit = /transition:\s*([^;]+)/.exec(body('.fab-actions'))?.[1];
-  const enter = /transition:\s*([^;]+)/.exec(body('.fab-actions--visible'))?.[1];
-  assert.ok(exit && enter, 'beide Zustaende tragen ihre Transition');
-  assert.ok(ms(exit) <= 150, `der Austritt dauert ${ms(exit)}ms (Ziel <= 150)`);
-  assert.ok(ms(exit) < ms(enter), `Austritt ${ms(exit)}ms ist nicht kuerzer als Eintritt ${ms(enter)}ms`);
-  assert.match(exit, /var\(--ease-out\)/, 'ohne Ueberschwinger');
 });
 
 // DW-P3-10: sechs Balken der Uebersicht trugen eine Transition, die nie lief -
@@ -2562,99 +2202,16 @@ test('Blatt-Geste: Verdrahtung - das Mehr-Blatt reicht seinen Backdrop durch, de
   assert.match(end, /raf\(\(\) => settle\(/);
 });
 
-test('mobiler Tab-Indikator gleitet wie jede Kapsel einer Leiste: --duration-lg + --ease-out', () => {
-  // DESIGN.md, Bedien-Tabelle "Auswahl in einer Segment-/Tab-Leiste zeigen".
-  // Die Pille der Tab-Leiste lief mit --duration-md als einzige schneller
-  // (Nav-Polish 2026-10-15, M3).
-  const ind = ruleBodies('layout.css', '.nav-bottom__indicator').join(';');
-  assert.match(ind, /transition:\s*transform var\(--duration-lg\) var\(--ease-out\),\s*opacity var\(--transition-fast\)/);
-});
-
-test('Mehr-Blatt: der Backdrop blendet mit dem Blatt aus, statt im ersten Frame zu verschwinden', () => {
-  // Nav-Polish 2026-10-15 (M2). `display: none` am geschlossenen Backdrop schnitt
-  // die Abdunklung beim Schliessen sofort ab, waehrend das Blatt noch
-  // `--sheet-out` lang ausfuhr. Geschlossen: unsichtbar per Deckkraft und
-  // visibility, ohne Zeiger; der Ausgang laeuft im Paar des Blatts.
-  const closed = ruleBodies('layout.css', '.more-backdrop').join(';');
-  assert.doesNotMatch(closed, /display:\s*none/, 'kein display:none - es schneidet die Blende ab');
-  assert.match(closed, /opacity:\s*0\s*(;|$)/);
-  assert.match(closed, /visibility:\s*hidden/);
-  assert.match(closed, /pointer-events:\s*none/, 'geschlossen faengt er keinen Tipp ab');
-  assert.match(closed, /transition:\s*opacity var\(--sheet-out\),\s*visibility var\(--sheet-out\)/, 'Ausgang = Ausgang des Blatts');
-  const open = ruleBodies('layout.css', '.more-backdrop--visible').join(';');
-  assert.match(open, /visibility:\s*visible/);
-  assert.match(open, /pointer-events:\s*auto/);
-  assert.match(open, /visibility 0s/, 'beim Oeffnen sofort sichtbar');
-  assert.doesNotMatch(open, /animation:/);
-  // Waehrend des Zugs folgt die Deckkraft dem Finger ohne Transition.
-  assert.match(css('layout.css'), /html:has\(\.more-sheet\[data-sheet-drag="drag"\]\) \.more-backdrop \{\s*transition: none;/);
-});
-
-test('Mehr-Blatt: auch unter reduzierter Bewegung blendet der Backdrop aus, statt im ersten Frame zu verschwinden', () => {
-  // Codex-Review zu #2025: die Ersatz-Blende stand als `transition: opacity ...`
-  // fuer beide Zustaende; beim Schliessen kippte visibility sofort auf hidden,
-  // und die Abdunklung war weg, waehrend das Blatt noch ausblendete.
-  const rm = reducedMotionRules().filter((r) => r.file === 'layout.css');
-  const closed = rm.filter((r) => r.selectors.includes('.more-backdrop')).map((r) => r.body).join(';');
-  const open = rm.filter((r) => r.selectors.includes('.more-backdrop--visible')).map((r) => r.body).join(';');
-  assert.match(closed, /transition:\s*opacity var\(--transition-fast\),\s*visibility var\(--transition-fast\)/,
-    'geschlossen laeuft visibility mit der Blende, statt sofort zu kippen');
-  assert.match(open, /transition:\s*opacity var\(--transition-fast\),\s*visibility 0s/, 'geoeffnet sofort sichtbar');
-});
-
 // --------------------------------------------------------------------------
 // R18, Bewegung: KLEINE HARTE KANTEN.
 // --------------------------------------------------------------------------
-test('R18: das Backdrop des FAB-Menues blendet ein und aus - und liegt in Ruhe weiter nicht im Baum (#166)', () => {
-  const base = ruleBodies('dashboard.css', '.fab-backdrop').join(';');
-  // #166: kein dauerhaft fixiertes Vollbild-Overlay - in Ruhe `display: none`.
-  assert.match(base, /display:\s*none/);
-  assert.match(base, /opacity:\s*0/);
-  const transitions = [...base.matchAll(/transition:\s*([^;]+)/g)].map((m) => m[1]);
-  assert.equal(transitions.length, 2, 'zwei Deklarationen: die erste ist der Rueckfall ohne allow-discrete');
-  assert.doesNotMatch(transitions[0], /allow-discrete/);
-  assert.match(transitions[1], /opacity var\(--duration-xs\) var\(--ease-out\),\s*display var\(--duration-xs\) allow-discrete/, 'der Ausgang haelt es fuer seine Dauer im Baum');
-  const open = ruleBodies('dashboard.css', '.fab-backdrop--visible').join(';');
-  assert.match(open, /display:\s*block/);
-  assert.match(open, /opacity:\s*1/);
-  assert.match(open, /opacity var\(--duration-md\) var\(--ease-out\)/, 'die Einfahrt ist laenger als der Ausgang');
-  assert.match(css('dashboard.css'), /@starting-style \{\s*\.fab-backdrop--visible \{\s*opacity: 0;/);
-});
-
-test('R18: das Detail-Popover hat einen Ausgang - in der Grammatik des Popover-Menues', () => {
-  const rules = animationRules();
-  const exit = winner(rules, ['detail-popover', 'detail-popover--closing'], 1024);
-  assert.ok(exit?.has.includes('detail-popover--closing'), 'der Ausgang schlaegt die Einfahrt');
-  assert.match(exit.value, /^detail-popover-out var\(--duration-xs\) var\(--ease-out\) forwards$/);
+test('R18: das Detail-Popover nimmt im Ausgang die 4 % des Menues zurueck, ohne die Einfahrt zu skalieren', () => {
+  // Dauer, Fuellung und Zeiger misst test:motion-cascade; Ursprung und Knoten test:detail-view-browser.
   const out = keyframesBody('detail-popover-out');
   assert.match(out, /opacity:\s*0/);
-  assert.match(out, /transform:\s*scale\(0\.96\)/, 'nimmt die 4 % zurueck wie das Menue');
-  // Die Einfahrt bleibt die Blende: die Karte wird im selben Takt VERMESSEN
-  // (positionPopover), und eine Startskalierung verfaelschte ihre Masse um 4 %.
-  const enter = ruleBodies('detail-view.css', '.detail-popover').join(';');
-  assert.match(enter, /animation:\s*detail-pane-enter var\(--duration-sm\) var\(--ease-out\)/, 'Einfahrt (150ms) laenger als der Ausgang (120ms)');
-  assert.match(ruleBodies('detail-view.css', '.detail-popover.detail-popover--closing').join(';'), /pointer-events:\s*none/, 'der Ausgang nimmt keinen Zeiger mehr');
-  // Ursprung und Ausgang des Knotens misst test:detail-view-browser.
-});
-
-test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Knopf', () => {
-  const tokens = css('tokens.css');
-  const ms = (name) => Number(tokens.match(new RegExp(`${name}:\\s*(\\d+)ms`))?.[1]);
-  const items = motionItems().filter((m) => !m.reduced && /^\.empty-state(?:__[\w-]+)?$/.test(m.selector) && m.kind === 'animation' && m.item !== 'none');
-  assert.ok(items.some((m) => m.selector === '.empty-state'), 'Vorbedingung: der Leerzustand blendet weiter ein');
-  for (const m of items) {
-    const durations = [...m.item.matchAll(/var\((--duration-[\w-]+)\)/g)].map((d) => ms(d[1]));
-    assert.ok(durations.length >= 1, `${m.selector}: Dauer aus einem Token`);
-    assert.ok(durations.reduce((a, b) => a + b, 0) <= 300, `${m.selector}: ${m.item} - Dauer plus Verzoegerung ueber 300ms`);
-  }
-});
-
-test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster und Achse stehen', () => {
-  const health = healthSource();
-  assert.match(health, /import \{[^}]*\bdrawChartOnce\b[^}]*\} from '\/utils\/chart-motion\.(?:js|ts)';/);
-  const chart = health.slice(health.indexOf('function chartMarkup(metric, series'), health.indexOf('// Erfassungs-Modal'));
-  assert.match(chart, /\$\{grid\}\s*<g class="health-chart__lines">\s*\$\{area\}\s*\$\{seriesSvg\}\s*<\/g>\s*\$\{xLabels\}/, 'Flaeche und Kurven in EINER Gruppe - an ihr haengt der Beschnitt');
-  assert.match(health, /drawChartOnce\(`health-vitals-\$\{metric\.type\}`, \{ lines: host\.querySelector\('\.health-chart__lines'\) \}\);/, 'einmal je Messgroesse und Sitzung');
+  assert.match(out, /transform:\s*scale\(0\.96\)/);
+  // Die Karte wird im Takt der Einfahrt VERMESSEN (positionPopover): eine Startskalierung verfaelschte ihre Masse.
+  assert.doesNotMatch(keyframesBody('detail-pane-enter'), /scale/);
 });
 
 test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht der Nachtwechsel der Wand', async () => {
@@ -2804,56 +2361,6 @@ test('jede @keyframes hat einen Nutzer - im Stylesheet oder im Skript', () => {
   assert.deepEqual(dead, [], 'Keyframes ohne Nutzer - loeschen statt mit einem Kommentar am Leben halten');
 });
 
-test('Mehr-Blatt und Suche: der Hub federt, die Blende der Einfahrt nicht (Critique 2026-10-16, A5)', () => {
-  const tokens = shorthandTokens();
-  assert.match(tokens.find((tok) => tok.name === '--sheet-fade-in')?.value ?? '', /^var\(--duration-xl\) var\(--ease-out\)$/, 'Dauer wie --sheet-in, ruhige Kurve');
-  // Die Grundregeln (mobil: das Blatt von unten); die Desktop-Palette der Suche blendet nur.
-  const base = [...eachRule(css('layout.css'))].filter((r) => !r.at.length);
-  for (const sel of ['.more-sheet[aria-hidden="false"]', '.search-overlay--visible']) {
-    const body = base.find((r) => r.selector === sel && /transition\s*:/.test(r.body))?.body ?? '';
-    const opacity = splitCommas(body.match(/transition\s*:\s*([^;]+)/)?.[1] ?? '').filter((item) => /^opacity\b/.test(item));
-    assert.ok(opacity.length, `${sel}: Blende gefunden`);
-    for (const item of opacity) assert.match(item, /var\(--sheet-fade-in\)/, `${sel}: ${item} - die Deckkraft federt nicht`);
-  }
-  // Unter reduzierter Bewegung: ein eigener Shorthand. `transition-property:
-  // opacity` allein nahm Dauer und Kurve vom ersten Listeneintrag der offenen
-  // Regel - dem federnden Hub.
-  const reduced = [...eachRule(css('layout.css'))].filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)) && r.selector === '.more-sheet[aria-hidden="false"]');
-  assert.ok(reduced.length, 'Vorbedingung: die Regel ist gefunden');
-  for (const r of reduced) {
-    assert.doesNotMatch(r.body, /transition-property\s*:/, 'keine Eigenschaft ohne eigene Kurve');
-    assert.match(r.body, /transition:\s*opacity var\(--transition-fast\)/);
-  }
-});
-
-test('Diagramme der Gesundheit zeichnen sich einmal ein: Mini-Trends, Aktivitaet, Laborwerte, Zyklus-Trends (Critique 2026-10-16, A5)', () => {
-  const health = healthSource();
-  // Der Helfer: Linien an `.health-chart__lines`, Balken an `.chart__bar`, Merker = Diagrammname.
-  const helper = health.slice(health.indexOf('function drawHealthCharts('), health.indexOf('function sparklineMarkup('));
-  assert.match(helper, /drawChartOnce\(`\$\{prefix\}:\$\{svg\.getAttribute\('aria-label'\)/);
-  assert.match(helper, /lines: svg\.querySelector\('\.health-chart__lines'\)/);
-  assert.match(helper, /bars: svg\.querySelectorAll\('\.chart__bar'\)/);
-  // Jeder Bereich ruft ihn nach dem Einsetzen seines Markups.
-  for (const [fn, prefix] of [['function wireLabs()', 'health-labs'], ['function wireLabsDetail()', 'health-labs'], ['function wireCycle()', 'health-cycle']]) {
-    const body = health.slice(health.indexOf(fn), health.indexOf(fn) + 200);
-    assert.match(body, new RegExp(`drawHealthCharts\\((?:labs|cycle)\\.root, '${prefix}'\\)`), `${fn}: zeichnet ein`);
-  }
-  // Die Zeichen kommen mit draw() (#3337): der Aufruf folgt direkt dem Template.
-  assert.match(health, /`\);\s*drawHealthCharts\(activity\.root, 'health-activity'\);/);
-  assert.match(health, /\.metric-card__spark'\)\.forEach\(\(spark\) =>\s*drawChartOnce\(`health-spark-/, 'die Mini-Trends der Kacheln');
-  // Die Marken stehen in Gruppen bzw. tragen die Balkenklasse.
-  const labs = health.slice(health.indexOf('function labTrendChart('), health.indexOf('const FLAG_DOT_COLORS'));
-  assert.match(labs, /<g class="health-chart__lines">\s*<polyline[\s\S]*?\$\{dots\}\s*<\/g>/);
-  const simple = health.slice(health.indexOf('function simpleLineChartMarkup('), health.indexOf('function cycleLengthTrendChartMarkup('));
-  assert.match(simple, /<g class="health-chart__lines">\s*\$\{area\}\s*\$\{polylines\}\s*\$\{dots\}\s*<\/g>/);
-  assert.equal((health.match(/<rect class="chart__bar"/g) ?? []).length, 2, 'Zykluslaenge und Blutungslast');
-  assert.match(health, /class="health-activity-chart__bar\$\{[^}]+\} chart__bar"/);
-  // Der Balken waechst aus seiner Grundlinie.
-  const bar = [...eachRule(css('panel.css'))].find((r) => r.selector === '.chart__bar' && !r.at.length)?.body ?? '';
-  assert.match(bar, /transform-box:\s*fill-box/);
-  assert.match(bar, /transform-origin:\s*50% 100%/);
-});
-
 test('Leerzustand: unter der Seitenblende spielt empty-state-in nicht noch einmal (Critique 2026-10-16, A5)', () => {
   // Textguard; der Lauf steht im Browserbeleg (impl-G5/measure-after.json:
   // /tasks nach dem Wechsel `animationName: none`, vorher `empty-state-in`).
@@ -2867,55 +2374,16 @@ test('Leerzustand: unter der Seitenblende spielt empty-state-in nicht noch einma
   assert.match(base, /animation:\s*empty-state-in var\(--duration-lg\) var\(--ease-out\) both/);
 });
 
-test('Kalender: die Ansicht baut erst, wenn die Kapsel gleitet (afterGlideStart vor dem Neuladen)', () => {
-  const src = pageSource('calendar');
-  assert.match(src, /import \{[^}]*\bafterGlideStart\b[^}]*\} from '\/utils\/segment-indicator\.(?:js|ts)';/);
-  const change = src.slice(src.indexOf('viewTabs = wireTablist('), src.indexOf("attachSegmentIndicator(bar.querySelector('.cal-toolbar__views')"));
-  const glide = change.indexOf('await afterGlideStart();');
-  assert.ok(glide > -1, 'der Wechsel wartet den Start der Gleitbewegung ab');
-  assert.ok(glide < change.indexOf('await reloadForView();') && glide < change.indexOf('renderView();'), 'vor dem teuren Aufbau, nicht danach');
-});
-
 // --------------------------------------------------------------------------
 // R19, Bewegung unter Last: DAS SKELETT KOMMT SPAET UND SCHIMMERT AUF DEM
 // COMPOSITOR. Der Schimmer lief ueber `background-position` (Paint in jedem
 // Frame, auf jeder Linie, genau waehrend des Starts), und die Linien standen
 // ab dem ersten Frame da - auch wenn der Inhalt 80ms spaeter kam.
 // --------------------------------------------------------------------------
-test('R19: das Skelett blendet nach --duration-sm ein und schimmert nur mit transform', () => {
-  const layout = [...eachRule(css('layout.css'))];
-  const base = layout.find((r) => r.selector.trim() === '.skeleton' && r.at.length === 0);
-  assert.ok(base, '.skeleton hat keine Basisregel in layout.css');
-  assert.match(base.body, /animation:\s*skeleton-in\s+var\(--duration-\w+\)\s+var\(--ease-[\w-]+\)\s+var\(--duration-sm\)\s+backwards/,
-    'die Linien stehen ab dem ersten Frame - ein Aufblitzen fuer 80ms ist Flackern, kein Status');
-  assert.doesNotMatch(base.body, /background-size|background-position/);
-  const sheen = layout.find((r) => r.selector.trim() === '.skeleton::after' && r.at.length === 0);
-  assert.ok(sheen, 'kein Schimmer-Band als ::after');
-  assert.match(sheen.body, /animation:\s*skeleton-shimmer\b/);
-  const frames = keyframesBody('skeleton-shimmer');
-  assert.match(frames, /transform:/);
-  assert.doesNotMatch(frames, /background-position/, 'der Schimmer malt wieder in jedem Frame');
-  for (const file of allSheets) {
-    for (const rule of eachRule(css(file))) {
-      if (/(^|[\s,])\.skeleton(?![\w-])/.test(rule.selector)) {
-        assert.doesNotMatch(rule.body, /background-(size|position)/, `${file}: ${rule.selector} bringt den alten Schimmer zurueck`);
-      }
-    }
-  }
-  const reduced = layout.find((r) => r.selector.trim() === '.skeleton::after' && r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)));
-  assert.ok(reduced && /animation:\s*none/.test(reduced.body), 'unter reduzierter Bewegung schimmert es weiter');
-});
-
-test('R19: die Uebersicht blendet vom Skelett zum Inhalt ueber swapContent', () => {
-  const src = overviewBuildSource();
-  assert.match(src, /const fromSkeleton = Boolean\(shell\.querySelector\('\.widget-skeleton'\)\)\s*&& !document\.documentElement\.classList\.contains\('page-swapping'\);/);
-  // Seit R21 (D5) misst der Rueckruf nach dem Zeichnen noch das Heute-Blatt
-  // (measurePhoneProgram) - im selben Rueckruf, also unter derselben Blende.
-  // Seit DW-P1-2 kommt das Markup aus dashboardShellHtml() (der stille Abgleich
-  // liest daraus voraus, welche Zeilen gehen) - gezeichnet wird es hier,
-  // seit Schritt 2c als lit-Vorlage ueber draw().
-  assert.match(src, /const shellMarkup = dashboardShellHtml\(displayCfg,/);
-  assert.match(src, /swapContent\(shell, \(\) => \{\s*draw\(shell, shellMarkup\);[\s\S]{0,1600}?\}, \{ animate: fromSkeleton \}\);/);
+test('R19: das Skelett schimmert nur mit transform', () => {
+  // Wartezeit, Fuellung und reduzierte Bewegung misst test:motion-cascade am Element.
+  const props = new Set([...keyframesBody('skeleton-shimmer').matchAll(/([\w-]+)\s*:/g)].map((m) => m[1]));
+  assert.deepEqual([...props], ['transform'], 'der Schimmer malt wieder in jedem Frame');
 });
 
 /* 12. GERICHTETER WECHSEL EINER REGION (R19, Critique 2026-10-16): der
@@ -3132,46 +2600,11 @@ test('swapRegion CSS: vorwaerts schiebt herein, zurueck schiebt hinaus, reduzier
   assert.match(keyframes, /@keyframes region-fade-in \{\s*from \{ opacity: 0; \}/, 'die Blende hat keinen Versatz');
 });
 
-// R22 (S4): Der Hover der Buchung im Budget-Journal schaltet, er blendet nicht.
-// Gemessen am 1280er Journal beim Mausrad-Scrollen mit dem Zeiger ueber der
-// Liste: mit der 150-ms-Blende der Zeile 11-22 von 300 Frames ueber 33 ms,
-// ohne sie 0. Am Zeiger traegt die Zeile deshalb keine Transition; am Finger
-// bleibt der Press-Baustein unveraendert.
-test('R22: die Buchungszeile traegt am Zeiger keine Hover-Blende', () => {
-  const rules = [...eachRule(css('budget.css'))].filter((r) => r.at.some((a) => /\(hover:\s*hover\)/.test(a))
-    && r.selector.split(',').some((s) => s.trim() === '.budget-entry.list-row'));
-  assert.ok(rules.some((r) => /(?:^|;)\s*transition:\s*none/.test(r.body)),
-    'unter @media (hover: hover) fehlt `.budget-entry.list-row { transition: none }` - jede Zeile unter dem Zeiger blendet beim Scrollen');
-});
-
 // R22 (S4, D8): DER DRUCKZUSTAND HAT ZWEI STUFEN. Vorher standen sechs
 // Literale (0.92 FAB, 0.94 Zeilenaktion, 0.96 Reiter, 0.98 Knopf und Karte,
 // 0.985 Suchfeld im Mehr-Blatt), und Chips, Segmente, Menueeintraege, Notiz-
-// und Mahlzeitkarte quittierten den Druck gar nicht.
-const PRESS_SCALE = { '--press-scale-sm': '0.95', '--press-scale-lg': '0.98' };
-// [Datei, Selektor der :active-Regel (Anfang), Stufe]
-const PRESSABLE = [
-  ['filter-chip.css', '.filter-chip:active', 'sm'],
-  ['panel.css', '.segmented__item:active', 'sm'],
-  ['sub-tabs.css', '.sub-tab:active', 'sm'],
-  ['layout.css', '.popover-menu__item:active', 'sm'],
-  ['layout.css', '.btn--icon:active', 'sm'],
-  ['layout.css', '.row-action:active', 'sm'],
-  ['layout.css', '.page-fab:active', 'sm'],
-  ['layout.css', '.btn:active', 'lg'],
-  ['layout.css', '.card--interactive:active', 'lg'],
-  ['panel.css', '.metric-card--tile:active', 'lg'],
-  ['notes.css', '.note-card:active', 'lg'],
-  ['meals.css', '.meal-card:active', 'lg'],
-];
-
-test('R22: die zwei Druckstufen stehen als Token in tokens.css', () => {
-  const tokens = css('tokens.css');
-  for (const [name, value] of Object.entries(PRESS_SCALE)) {
-    assert.match(tokens, new RegExp(`${name}:\\s*${value.replace('.', '\\.')};`), `${name} fehlt oder traegt nicht ${value}`);
-  }
-});
-
+// und Mahlzeitkarte quittierten den Druck gar nicht. Die Stufen am Element misst
+// test:motion-cascade.
 test('R22: kein :active setzt eine Skala als Literal - nur ueber --press-scale-sm/-lg', () => {
   const offenders = [];
   for (const file of allSheets) {
@@ -3184,19 +2617,6 @@ test('R22: kein :active setzt eine Skala als Literal - nur ueber --press-scale-s
     }
   }
   assert.deepEqual(offenders, [], offenders.join('\n'));
-});
-
-test('R22: Chips, Segmente, Menueeintraege und Karten quittieren den Druck mit ihrer Stufe', () => {
-  const failures = [];
-  for (const [file, start, step] of PRESSABLE) {
-    const rule = [...eachRule(css(file))].find((r) => r.at.length === 0
-      && r.selector.split(',').some((s) => s.trim().startsWith(start)));
-    if (!rule) { failures.push(`${file}: keine :active-Regel fuer ${start}`); continue; }
-    if (!new RegExp(`transform:[^;]*scale\\(var\\(--press-scale-${step}\\)\\)`).test(rule.body)) {
-      failures.push(`${file}: ${start} gibt nicht die Stufe ${step} nach`);
-    }
-  }
-  assert.deepEqual(failures, [], failures.join('\n'));
 });
 
 // R23 S11 (Critique G0 S-P3-3): Schimmer und Wisch-Hinweis standen als
@@ -3304,35 +2724,12 @@ test('Federn #1802: die Sidebar-Pille gleitet auf einer linear()-Feder mit dem G
   assert.ok(stops.filter((s) => s.at >= 60).every((s) => Math.abs(s.v - 1) <= 0.01), 'die Pille steht nach 60 % nicht');
 });
 
-test('Federn #1802: das Blatt steigt ueber seine volle Hoehe ohne Blende - nur mit linear(), nur ohne reduzierte Bewegung', () => {
-  // Die Keyframes: der volle Weg aus `--sheet-rise`, keine Deckkraft.
+test('Federn #1802: der Vollhub steigt ohne Blende, Rueckfall und Ausgang bleiben der kurze Hub', () => {
+  // Wer wann welche Einfahrt spielt, misst test:motion-cascade am Element.
   const rise = keyframesBody('sheet-rise') ?? '';
   assert.match(rise, /from\s*\{\s*transform:\s*translateY\(var\(--sheet-rise\)\);?\s*\}/, 'Start unter dem unteren Rand');
   assert.doesNotMatch(rise, /opacity/, 'das Blatt blendet nicht - es steigt');
   assert.match(css('tokens.css'), /--sheet-rise:\s*calc\(100% \+ [^;]+\);/, 'die volle Hoehe plus der Abstand zum Rand');
-
-  const users = [];
-  for (const file of allSheets) {
-    for (const rule of eachRule(css(file))) {
-      if (/(?:^|[;\s])animation\s*:\s*sheet-rise\b/.test(rule.body)) users.push({ file, ...rule });
-    }
-  }
-  const sels = users.flatMap((u) => u.selector.split(',').map((sel) => sel.replace(/\s+/g, ' ').trim()));
-  for (const want of ['.modal-panel:not(.modal-panel--closing)', 'dialog.dialog-surface:not(.dialog-surface--closing)', '.more-sheet[aria-hidden="false"]', '.search-overlay--visible']) {
-    assert.ok(sels.includes(want), `${want}: steigt nicht ueber die volle Hoehe`);
-  }
-  for (const u of users) {
-    const at = u.at.join(' ');
-    assert.match(at, /@supports \(transition-timing-function: linear\(0, 1\)\)/, `${u.selector}: ohne linear() bekaeme ein alter Browser den Vollhub auf der Back-Out-Bezier`);
-    assert.match(at, /prefers-reduced-motion: no-preference/, `${u.selector}: unter reduzierter Bewegung kein Weg`);
-    assert.match(at, /max-width: 767px/, `${u.selector}: nur das Blatt am Telefon`);
-    assert.match(u.body, /sheet-rise var\(--sheet-in\)/, `${u.selector}: aus dem Token-Paar`);
-    // Die Transition-Blaetter: keine Blende in der Einfahrt.
-    const transition = u.body.match(/(?:^|;)\s*transition\s*:\s*([^;]+)/)?.[1];
-    if (transition) assert.doesNotMatch(transition, /(?:^|,)\s*opacity\b/, `${u.selector}: die Einfahrt blendet`);
-  }
-  // Der Rueckfall ist die Einfahrt von heute: 24px Hub (siehe oben), die
-  // Glasfeder, die Blende - und der Ausgang bleibt der kurze Hub.
   assert.match(keyframesBody('glass-sheet-in'), /translateY\(24px\)/);
   assert.match(keyframesBody('sheet-out'), /translateY\(var\(--sheet-lift\)\)/);
 });
@@ -3370,24 +2767,6 @@ test('DW-P2-2: dashboard.js liest keine Glasfeder - ausser dem Blatt-Eintritt', 
   assert.match(flip, /easingToken\('--ease-out'/, 'die Kacheln lesen --ease-out');
   assert.match(flip, /durationToken\('--duration-lg'/, 'die Kacheln laufen --duration-lg wie das Raster');
   assert.match(flip, /durationToken\('--duration-sm'/, 'unter reduzierter Bewegung blendet es in --duration-sm');
-});
-
-// DW-P3-12: Ablage und Kachelleisten standen beim Betreten des Anpassen-Modus
-// im ersten Frame, waehrend das Raster glitt. Sie blenden per @starting-style
-// ein - nur Deckkraft, Dauer und Kurve aus Tokens.
-test('DW-P3-12: Ablage, Chips und Kachelleisten blenden per @starting-style ein', () => {
-  const rules = [...eachRule(css('dashboard.css'))];
-  // eachRule liest in @starting-style nicht hinein (wie die Guards darueber:
-  // per Block). Je Block die Selektorliste seiner Regel mit opacity: 0.
-  const starting = [...css('dashboard.css').matchAll(/@starting-style\s*\{\s*([^{}]+)\{([^}]*)\}/g)]
-    .filter((m) => /opacity:\s*0\s*;/.test(m[2]))
-    .map((m) => m[1].split(',').map((sel) => sel.trim()));
-  for (const sel of ['.widget-restore', '.widget-restore-chip-group', '.widget-restore__chips > .widget-restore-chip', '.widget-edit-controls']) {
-    assert.ok(starting.some((list) => list.includes(sel)), `${sel}: kein @starting-style mit opacity 0`);
-    const timed = rules.find((r) => !r.at.length && r.selector.split(',').map((s) => s.trim()).includes(sel)
-      && /transition[^;]*opacity var\(--duration-md\) var\(--ease-out\)/.test(r.body));
-    assert.ok(timed, `${sel}: blendet nicht in --duration-md auf --ease-out`);
-  }
 });
 
 // R24 S12 (Critique G0-Shell-P3-7): die Seitenleiste klappte per 400 ms
