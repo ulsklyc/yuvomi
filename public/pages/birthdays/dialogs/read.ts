@@ -36,6 +36,13 @@ function birthdayReadHtml(birthday: Birthday) {
         <div class="birthday-modal__fields detail-view">
           <div class="detail-view__rows">
             ${foreign(readRowHtml({ icon: 'cake', label: t('birthdays.birthDateLabel'), value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false) }))}
+            ${(birthday.people?.length ?? 0) > 0
+              ? foreign(readRowHtml({
+                  icon: birthday.people!.length > 1 ? 'users' : 'user',
+                  label: t('birthdays.peopleForLabel'),
+                  value: birthday.people!.map((p) => p.display_name).filter(Boolean).join(', '),
+                }))
+              : ''}
             ${foreign(readRowHtml({ icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayReadText(birthday.name_day) }))}
             ${foreign(readRowHtml({ icon: 'align-left', label: t('birthdays.notesLabel'), value: birthday.notes || '', multiline: true }))}
             ${foreign(readRowHtml({ icon: 'bell', label: t('reminders.offsetLabel'), value: reminderReadText(birthday) }))}

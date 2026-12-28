@@ -122,6 +122,12 @@ const UNREADABLE_INPUT = ' An assignee id without an account is rejected with 40
   + 'no bytes (`attachment_data: the file is empty.`), more than the upload limit (`attachment_data: the file may be at most 5 MB.`, '
   + 'the number follows `MAX_UPLOAD_MB`) and bytes that do not match the type '
   + '(`attachment_data: the content does not match the declared file type.`). Nothing is written or uploaded.';
+const END_BEFORE_START_INPUT = ' An `end_datetime` before `start_datetime` is rejected with 400 '
+  + '(`end_datetime: the end cannot be before the start.`, `reason: calendar_end_before_start`) for both timed and all-day events; '
+  + 'values with `Z` or an offset are compared as household wall time, which is what gets stored: in the hour a clock change repeats, an end that is later in time '
+  + 'but earlier on the clock is rejected too. For all-day events only the date counts. '
+  + 'An omitted or null end and an end equal to the start are accepted. PUT checks the resulting pair only when '
+  + 'the request changes the start, the end or `all_day`, so an event already stored that way stays editable.';
 const SERIES_END_INPUT = ' A `recurrence_rule` whose `UNTIL` day lies before the start day is rejected with 400 '
   + '(`recurrence_rule: the series ends before the start date.`, `reason: calendar_series_ends_before_start`); an `UNTIL` on the start day is a series with one '
   + 'occurrence and is accepted. PUT checks this only when the request changes the rule or the start day, so an '
@@ -178,7 +184,7 @@ function calendarEventListPaths() {
         operationId: 'createCalendarEvent',
         tag: 'Calendar',
         stateChanging: true,
-        description: 'Supports optional document-storage attachments via `attachment_name`, `attachment_mime`, `attachment_size`, and `attachment_data` (base64 data URL). New attachments are linked through `attachment_document_id`; legacy events may still return `attachment_data`. Set `target_caldav_account_id` and `target_caldav_calendar_url` to push the event to a CalDAV calendar (omit or null for a local-only event).' + ATTACHMENT_RIGHTS + DATETIME_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
+        description: 'Supports optional document-storage attachments via `attachment_name`, `attachment_mime`, `attachment_size`, and `attachment_data` (base64 data URL). New attachments are linked through `attachment_document_id`; legacy events may still return `attachment_data`. Set `target_caldav_account_id` and `target_caldav_calendar_url` to push the event to a CalDAV calendar (omit or null for a local-only event).' + ATTACHMENT_RIGHTS + DATETIME_INPUT + END_BEFORE_START_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
         requestBody: jsonBody('#/components/schemas/CalendarEventCreateInput'),
         responses: {
           201: {
@@ -652,7 +658,7 @@ function calendarEventPaths() {
         tag: 'Calendar',
         params: [idParam()],
         stateChanging: true,
-        description: 'Supports document-storage attachments. Omit attachment fields to preserve the current attachment, send new `attachment_data` to create and link a document, or set `remove_attachment` to true to unlink it without deleting the library document. Legacy events may still return `attachment_data`. A recurrence-rule or anchor change that would orphan linked replacements returns 409 with `calendar_override_orphans` and the exact `orphaned_override_count`; retry with the same value in `confirmed_orphan_count` to preserve those replacements as standalone events. The same confirmation is required before assigning an outbound target to a series with linked replacements. Changing a mirrored field (title, description, location, color, all-day, start/end, recurrence) of an event synced to Google pushes the change there, and switching `target_google_calendar_id` moves it to the other Google calendar. The remote call runs after the response and is retried by the next sync run if it fails. PUT stores the validated start and end, exactly as POST does; up to v2.68.0 it wrote the raw request value. `start_datetime` may be omitted to keep it, but an empty or null start is rejected with 400; an empty or null `end_datetime` clears the end.' + ATTACHMENT_RIGHTS + DATETIME_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
+        description: 'Supports document-storage attachments. Omit attachment fields to preserve the current attachment, send new `attachment_data` to create and link a document, or set `remove_attachment` to true to unlink it without deleting the library document. Legacy events may still return `attachment_data`. A recurrence-rule or anchor change that would orphan linked replacements returns 409 with `calendar_override_orphans` and the exact `orphaned_override_count`; retry with the same value in `confirmed_orphan_count` to preserve those replacements as standalone events. The same confirmation is required before assigning an outbound target to a series with linked replacements. Changing a mirrored field (title, description, location, color, all-day, start/end, recurrence) of an event synced to Google pushes the change there, and switching `target_google_calendar_id` moves it to the other Google calendar. The remote call runs after the response and is retried by the next sync run if it fails. PUT stores the validated start and end, exactly as POST does; up to v2.68.0 it wrote the raw request value. `start_datetime` may be omitted to keep it, but an empty or null start is rejected with 400; an empty or null `end_datetime` clears the end.' + ATTACHMENT_RIGHTS + DATETIME_INPUT + END_BEFORE_START_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
         requestBody: jsonBody('#/components/schemas/CalendarEventUpdateInput'),
         responses: {
           200: {
@@ -729,6 +735,7 @@ const NOT_OWNER = '`not_owner` (403, without the module\'s `*_edit_others` capab
 const EVENT_GONE = '`calendar_event_not_found` (404, the event does not exist or is not visible to the caller)';
 const SERIES_GONE = '`calendar_series_not_found` (404, the series does not exist or is not visible to the caller)';
 const SELECTED_CALENDAR_GONE = '`calendar_selected_calendar_not_found` (400, the `local_calendar_id` names a local calendar that no longer exists)';
+const EVENT_END_CASE = '`calendar_end_before_start` (400, `end_datetime` lies before `start_datetime`)';
 const SERIES_CASES = '`calendar_series_no_occurrence` (400, the `recurrence_rule` has no occurrence on or after the start date), '
   + '`calendar_series_ends_before_start` (400, its `UNTIL` lies before the start day)';
 // Die Verwaltung der eigenen Kalender und die Liste der Sync-Ziele brauchen
@@ -826,7 +833,7 @@ const CASE_REASONS = {
     get: `${CALDAV_ACCOUNT_GONE}; ${REMOTE_FAILURE}`,
     patch: `${ASSIGNEE_REASONS}, \`reminder_list_assignee_not_tasks\` (400, default assignees for a list mapped to shopping), ${CALDAV_ACCOUNT_GONE}, \`caldav_reminder_list_not_found\` (404, no reminder list with this URL belongs to this account)`,
   },
-  '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}` },
+  '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${EVENT_END_CASE}, ${SERIES_CASES}` },
   '/api/v1/calendar/{id}/comments': { get: EVENT_GONE, post: EVENT_GONE },
   '/api/v1/calendar/{id}/comments/{commentId}': {
     patch: `${EVENT_GONE}, \`calendar_comment_not_found\` (404, the comment is not there - deleted in the meantime)`,
@@ -834,7 +841,7 @@ const CASE_REASONS = {
   },
   '/api/v1/calendar/{id}': {
     get: EVENT_GONE,
-    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
+    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${EVENT_END_CASE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
     delete: `${NOT_OWNER}, ${EVENT_GONE}, \`calendar_foreign_series_occurrence\` (409, a changed occurrence of a series in a synced calendar)`,
   },
   '/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}': {

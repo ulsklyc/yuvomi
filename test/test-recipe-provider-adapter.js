@@ -385,6 +385,36 @@ test('MealieAdapter: mirrorFormat >= 8, damit Bestandsspiegel die Gruppen einmal
   assert.ok(new MealieAdapter(account).mirrorFormat >= 8);
 });
 
+test('getRecipe: wiederholte Gruppenueberschrift auf Folgezutaten erzeugt keine zweite, nicht-benachbarte Wiederholung bleibt (#4004)', async () => {
+  const line = (/** @type {string} */ name, /** @type {object} */ extra) => ({ food: { name }, quantity: 1, ...extra });
+  mockHandler((_req, res) => sendJson(res, mealieDetail({ recipeIngredient: [
+    line('salt', { title: null }),
+    line('flour', { title: ' Dough ' }),
+    line('water', { title: 'Dough' }),
+    line('yeast', { title: 'dough' }),
+    line('oil', { title: '   ' }),
+    line('milk', { title: 5 }),
+    line('butter', { title: 'dough' }),
+    line('apples', { title: 'Filling' }),
+    line('sugar', { title: ' filling ' }),
+    line('crumb', { title: 'Dough' }),
+  ] })));
+  const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
+  assert.deepEqual(recipe.ingredients.map((/** @type {any} */ i) => [i.name, i.groupTitle ?? null]), [
+    ['salt', null],
+    ['flour', 'Dough'],
+    ['water', null],
+    ['yeast', null],
+    ['oil', null],
+    ['milk', null],
+    ['butter', null],
+    ['apples', 'Filling'],
+    ['sugar', null],
+    ['crumb', 'Dough'],
+  ]);
+  assert.ok(new MealieAdapter(account).mirrorFormat >= 9);
+});
+
 test('getRecipe: HTTP-Fehler wirft mit Statuscode', async () => {
   mockHandler((req, res) => sendJson(res, {}, 404));
   const adapter = new MealieAdapter(account);
