@@ -888,7 +888,7 @@ export function budgetAccountCurrency(id) {
   return db.get().prepare('SELECT currency FROM budget_accounts WHERE id = ?').get(id)?.currency || budgetCurrency();
 }
 
-function accountFractionDigits(currency) {
+export function accountFractionDigits(currency) {
   try { return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().minimumFractionDigits; }
   catch { return 2; }
 }
