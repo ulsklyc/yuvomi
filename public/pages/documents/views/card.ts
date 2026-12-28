@@ -160,10 +160,10 @@ export function fileTypeLabel(filename: string | null | undefined): string {
   return ext ? ext.toUpperCase() : '';
 }
 
-// Bis dahin traegt das Bild `data-thumb-pending`, nie `hidden`: ein lazy-Bild
-// ohne Flaeche kommt nie in Bildnaehe, und Chromium laedt es nie (#4089).
 // Zeigt das geladene Thumbnail und blendet den Glyph-Fallback aus. Deckt auch den
 // Cache-Fall ab, in dem das Bild schon vor dem Listener-Bind fertig geladen ist.
+// Bis es geladen ist, traegt das Bild `data-thumb-pending`, nie `hidden`: ein
+// lazy-Bild ohne Flaeche kommt nie in Bildnaehe, und Chromium laedt es nie (#4089).
 export function wireThumbnails(root: ParentNode): void {
   root.querySelectorAll<HTMLImageElement>('img[data-thumb]').forEach((img) => {
     const reveal = () => {

@@ -271,7 +271,7 @@ test('local tag folders can be created without saved views, using AND or OR with
   }
 });
 
-test('previews of Paperless documents load where they come into view, in the grid and in the link dialog (#4089)', { timeout: 180000 }, async () => {
+test('previews of Paperless documents load: a card once it comes near the screen, the first hit in the link dialog (#4089)', { timeout: 180000 }, async () => {
   const COUNT = 80;
   // One red pixel: enough for the browser to call the picture loaded.
   const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
