@@ -484,7 +484,8 @@ arithmetic over ingredients would be the catalogue. Entry 8 records where that p
 
 **Nutrition enters Yuvomi as a figure a person states about their own recipe or their own meal.
 Values per portion on a recipe, a daily target per person and a logged intake are the household's
-own data; #1328 and #1329 are agreed and ticketed, not yet built. What stays declined is the step
+own data, and a recipe mirrored from Mealie brings the values its source states (#1329); #1328 is
+agreed and ticketed, not yet built. What stays declined is the step
 in between: turning "200 g flour"
 into grams of carbohydrate, which needs a table of facts about products that somebody would have
 to keep correct forever.**
@@ -529,7 +530,10 @@ Two consequences follow from the same reasoning rather than from taste:
 Not in one function, for the same reason as entry 7: it is a rule about which columns get written
 at all. Half of it exists: #1326 built the daily target, the logged intake and the dashboard
 progress, in `health_nutrition_targets` and `health_nutrition_entries`, and #1327 the values per
-portion on a recipe and "Log as eaten". #1328 and #1329 are still ahead, so what follows is partly
+portion on a recipe and "Log as eaten", which #1329 fills for a recipe mirrored from Mealie: eight
+values per serving, copied, salt as sodium times 2.5, anything that is not a bare number left empty.
+Tandoor stays out until somebody has read a real answer of it.
+#1328 is still ahead, so what follows is partly
 a description of the schema and partly what the rule requires of the tickets that remain:
 
 - `recipe_ingredients.quantity` stays TEXT (`server/migrations/0013.ts`), and no code path parses
@@ -1544,3 +1548,50 @@ product, and D#966 weighed that argument again. What stays free is which tiles a
 
 An arrangement on a current version that the four sizes cannot reach, shown with a screenshot and
 the sizes picked. The wish for more control alone has been weighed in both threads.
+
+---
+
+## 25. A module gets two functions from the app, handed to it
+
+**The app hands every entry of a third-party module a frozen object, `app`, with `navigate` and
+`showToast`. The global `window.yuvomi` keeps these two for modules that also run on older
+versions; everything else on it is internal and goes away after 90 days' notice.**
+
+The global was never decided as an interface. The router put its functions there for its own pages,
+and modules found them. When the build closed every import but the three facades (entry 20), it
+became the only way to a toast or to another page, and nothing said so. By December 2026 the app's
+own code had stopped reading it, which left the question of what it promises to everyone else.
+
+Measured on 28 December 2026 in the 18 public repositories with a `module.json`: five use the
+global, and all five use only `showToast` or `navigate`. The other 17 functions switch parts of the
+app (the order of the navigation, the session, the theme) and appear in none of them. Modules in
+private use cannot be seen, which is why the 17 leave with notice instead of at once.
+
+Three other shapes were weighed:
+
+- **A fourth facade to import.** On a version without that file the import fails and the module does
+  not load at all. Yuvomi does not check versions before it loads a module (MODULES.md,
+  "Compatibility Across Yuvomi Releases"), so a module has to be able to ask, and a missing field can
+  be asked for.
+- **The global alone, with a documented core.** It cannot know who calls. The object can: it ties a
+  toast to the module it was handed to, so a late success stays out of the next one.
+- **Promising all 19.** It would bind the router to its own switches for as long as modules exist.
+
+This is a contract, not a barrier: a module runs with the session of the member who opens it
+(entry 12), and no shape of this object changes that.
+
+### Where the rule lives
+
+- `public/shell/module-app.ts`: `moduleApp()` builds the object, `moduleGlobal()` the global, and one
+  constant holds the day the 17 leave.
+- [MODULES.md](../MODULES.md), "Talking To The App", is the promise to authors.
+- `npm run test:shell-slots` holds the names, the warning and the day: it compares the day with the
+  release dates in the CHANGELOG, so the release that must no longer carry the 17 is red with them.
+  `npm run test:extension-widgets`, `npm run test:settings-loading-browser` and
+  `npm run test:router-shell-browser` hold the three entries.
+- Lint `SHELL-GLOBAL` keeps the app's own code off the global.
+
+### What would reopen it
+
+A module that needs a third function, named in an issue with what it does and where it gets stuck.
+The object can grow by a name; it does not grow in advance.

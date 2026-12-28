@@ -491,9 +491,9 @@ test('the sheet of an extension module draws each of its sections once, with wha
   const ENTRY = '/api/v1/modules/assets/frame-test/settings.js';
   const PATH = '/settings/modules/ext/frame-test';
   const register = (/** @type {unknown[]} */ modules) => settings.page.evaluate(async (path, own) => { (await import(path)).setExtensionSettingsModules(own); }, '/settings/registry.js', modules);
-  settings.components.stubScript(ENTRY, `export async function render(container, { section, user, query }) {
+  settings.components.stubScript(ENTRY, `export async function render(container, { section, user, query, app }) {
     const line = document.createElement('p');
-    line.dataset.told = JSON.stringify({ section, role: user.role, source: query.get('source') });
+    line.dataset.told = JSON.stringify({ section, role: user.role, source: query.get('source'), app: Object.isFrozen(app) && Object.keys(app).sort().join() });
     container.append(line);
   }`);
   await register([{ id: 'frame-test', name: 'Rahmentest', enabled: true, status: 'enabled', icon: 'star', settings: { entry: ENTRY, sections: ['household', 'mine'] } }]);
@@ -515,15 +515,15 @@ test('the sheet of an extension module draws each of its sections once, with wha
     assert.deepEqual([admin.title, admin.current], ['Rahmentest', 'Rahmentest'], 'the sheet stands in the sidebar under its name');
     assert.deepEqual(admin.scopes, ['Für mich', 'Für den Haushalt']);
     assert.deepEqual(admin.told, [
-      { section: 'mine', role: 'admin', source: 'direct', under: 'Für mich' },
-      { section: 'household', role: 'admin', source: 'direct', under: 'Für den Haushalt' },
+      { section: 'mine', role: 'admin', source: 'direct', app: 'navigate,showToast', under: 'Für mich' },
+      { section: 'household', role: 'admin', source: 'direct', app: 'navigate,showToast', under: 'Für den Haushalt' },
     ], 'the own first, whatever order the module names');
     assert.equal(admin.descriptions, 0, 'a module without a description gets no empty line');
     assert.equal(admin.status, 0, 'nor a line about being on');
 
     await settings.draw(`${PATH}?source=direct`, { role: 'member', waitFor: '.settings-leaf [data-told]' });
     const member = await seen();
-    assert.deepEqual(member.told, [{ section: 'mine', role: 'member', source: 'direct', under: null }], 'a member gets the own section, without a heading over one scope');
+    assert.deepEqual(member.told, [{ section: 'mine', role: 'member', source: 'direct', app: 'navigate,showToast', under: null }], 'a member gets the own section, without a heading over one scope');
     assert.deepEqual(member.scopes, []);
     await settings.clear();
 

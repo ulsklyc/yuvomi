@@ -46,7 +46,10 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
   if (!mayLogRecipe()) return;
   // Ohne Portionenzahl wird gefragt, nichts angenommen.
   if (!recipe.servings) {
-    showToast(t('recipes.logNeedsServings'), 'warning');
+    // Ein gespiegeltes Rezept laesst sich hier nicht bearbeiten: der Weg fuehrt zur Quelle (#1329).
+    showToast(recipe.source === 'native'
+      ? t('recipes.logNeedsServings')
+      : t('recipes.logNeedsServingsSource', { provider: t(recipe.source === 'tandoor' ? 'recipes.sourceTandoor' : 'recipes.sourceMealie') }), 'warning');
     return;
   }
   const owner = recipesMod._container;

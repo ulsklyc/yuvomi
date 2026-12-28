@@ -275,7 +275,8 @@ const STUBS = {
     // Wie das Original mit isOpen(), hier an der Kennung (isOwnContext).
     export const captureModalContext = () => {
       const id = contextId();
-      return { contextId: id, isOpen: () => isOwnContext(id) };
+      // signal faellt wie im Original, sobald ein anderer Dialog den Platz hat.
+      return { contextId: id, isOpen: () => isOwnContext(id), signal: { get aborted() { return !isOwnContext(id); } } };
     };
     // Der Oeffnungswunsch mit Signal (Phase 3, E4): ein Platz in der Reihe der
     // Wuensche, nur der neueste gilt (#1997, Codex an #2132). Er faellt bei einem
@@ -394,7 +395,7 @@ const STUBS = {
     export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
   `,
   '/components/modal/dirty.ts': `
-    export const refreshDirtySnapshot = () => {};
+    export const refreshDirtySnapshot = () => { globalThis.__refreshDirtySnapshot?.(); };
   `,
   '/components/modal/lifecycle.ts': `
     // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
@@ -680,6 +681,7 @@ const STUBS = {
   // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
   '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
   '/shell/modules.ts': shellStub('modules', 'registerModules'),
+  '/shell/theme.ts': shellStub('theme', 'registerTheme'),
   // showToast ist ein Modul (utils/toast-show.ts), keine Shell-Funktion; die
   // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
   // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).

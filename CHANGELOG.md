@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
+  turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
+  large page titles and the tab bar keep their size), on every device where you are signed in,
+  without changing anything for other household members. The device remembers the choice so the
+  first paint already has the chosen size, also offline, and clears it on sign-out. A device that is
+  already open picks up a change made elsewhere when the app is next loaded. `GET` and
+  `PUT /api/v1/preferences` accept `large_text` (boolean, default `false`).
+- **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
+  add up to nine additional countries, subdivisions or school-holiday groups beside the existing
+  primary region, each with its own color. Each entry carries its region's short code; the same holiday
+  on the same days is one entry that names all its regions. Households with one region see no change.
+- **Calendar month chips show person marks for assigned events** (#1561). Every month chip and
+  multi-day band with at least one assigned person renders a 2px segmented edge along the bottom
+  with one equal-width segment per person in that member's colour (primary assignee first). The
+  edge sits inside the chip's existing box so cell height and "+N" overflow stay unchanged, and
+  it works in both desktop month chips and phone month title rows. Unassigned events show no
+  mark, and assignee names stay in the chip's `title` attribute.
 - **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
   values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
   on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied
@@ -20,6 +37,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last time it was done. Routines have their own view in Tasks with what needs attention now, and
   are left out of the list, the board, the calendar, the overdue count and CalDAV to-do lists. A
   task already kept in a CalDAV list cannot become one.
+- **Split settlements can be added to the budget as income in one confirmed step** (Refs #2593).
+  Recording a settlement never creates a budget entry automatically. Whoever records a payment is
+  offered an optional confirmation step right after it; the receiver, the payer and whoever may
+  change the payment also find "Add as income" on it in the activity feed. Both need write access
+  to the budget and are not there for guests. Amount, date, title, category and account
+  (defaulting to the receiver's last visible manual income entry account, or their first active
+  budget account) are prefilled and editable. The income belongs to the receiver; only when that
+  is a guest it is your own. In personal budgets it starts private to them, and booking it for
+  them gives you no right to it. When you reverse the payment, their income stays. Over the API
+  you can take back one you booked yourself while it is unchanged (`remove_budget_income`);
+  otherwise the answer says `budget_income_kept`.
+  The amount is in the currency of the chosen account; the dialog says so when it differs from the
+  settlement.
+  Reversing a settlement never silently changes the budget: it offers the option to remove the
+  linked income, and if that income was edited after creation it warns and requires explicit
+  confirmation before removing it (otherwise returning `409` with `reason: "budget_income_edited"`
+  and rolling back the reversal atomically). New endpoints:
+  `GET /api/v1/split-expenses/groups/{id}/settlement-income-defaults` and
+  `POST /api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income`.
 - **A new expense can be split while you add it** (#2592). The dialog of a new budget expense has a
   "Split this expense" switch with group, payer and shares; the entry and the split expense are saved
   together, or neither is. The group used last is preselected, also when you move a saved entry to
@@ -71,6 +107,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **A Mealie label with the name of a shopping category is used** (#3790). Upper and lower case
+  do not matter, and a built-in category also matches under its name in the household language. No
+  category is created. The next sync reads your mirrored recipes again, and so does the first one
+  after you change your categories; ingredients already on a shopping list stay as they are. A label
+  you change in Mealie counts once Mealie reports the recipe as changed.
+- **Import a bank export file into the budget** (#1000). "Import CSV" in the menu of the transaction
+  list reads the file your bank exports, shows it before anything is saved, and lets you say which
+  column is the date, the amount (or debit and credit) and the description. The mapping is remembered
+  for the next file with the same header row and can be saved to a file and handed on. Rows you
+  imported before are skipped, a broken row does not stop the others, and the result names both. An
+  account is optional, categories stay empty unless a column holds them, and the CSV that Yuvomi
+  exports is read back without any choice, as plain entries (not a restore). An amount in another
+  currency than the account is reported, not converted.
+- **For module authors: every entry of a module now gets `app`** with `navigate(path)` and
+  `showToast(message, type, duration, action)`: the page as `context.app`, a dashboard widget and a
+  settings sheet in their second argument. Until now a module could open another page or show a
+  message only through the undocumented global `window.yuvomi`. A success message that arrives
+  after the person moved on no longer appears in the next module. For a module that also runs on
+  older versions: `const app = context.app ?? window.yuvomi;`. See "Talking To The App" in
+  MODULES.md.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
@@ -123,7 +179,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inventory. A style rule that changed nothing on screen made the browser restyle the whole page
   twice on every change.
 
+### Deprecated
+- **For module authors: `window.yuvomi` keeps `navigate` and `showToast`; its other 17 functions are
+  deprecated and will be removed in the first minor release on or after 2027-03-30**, at least 90
+  days after this release. They are switches of the app itself, such as `setModuleOrder` or
+  `clearSession`, and were never documented. Until then each works as before and logs one warning
+  per page load that says what to use instead. For the two that stay, `context.app` is the new way.
+  `window.oikos` is the same object, and it can no longer be written to: a module that replaces a
+  function on it gets an error.
+
 ### Fixed
+- **Adding a location or category from the pantry item form** (#3923). A name that differs only in
+  capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
+  told apart the way the server does it, and after write access was taken away the form no longer
+  asks for a name.
 - **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
   phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could

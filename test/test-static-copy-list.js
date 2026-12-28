@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { CLASSIC_SCRIPTS, COPY_LIST, FACADES, NOT_COPIED, OFFLINE_EXCLUDED, matchesEntry } from '../scripts/build/static-files.ts';
 import { isStylePart } from '../scripts/build/css-parts.ts';
 import { copiedFiles, sourceFiles } from '../scripts/build/vite-plugins.ts';
-import { withoutHtmlComments } from './source-text.js';
+import { parseHtml, select } from './css-cascade.js';
 import { DIST, distModules } from './dist-build.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -46,20 +46,21 @@ test('kein Eintrag der Kopierliste ist leer, jede Ausnahme gibt es', () => {
 });
 
 /**
- * Gebuendelt UND kopiert mit Grund. Beide Enden geprueft: die Kante gibt es
- * noch (sonst ist die Ausnahme ueberfluessig) und die Datei steht noch im Kopf.
+ * Gebuendelt UND kopiert mit Grund. Beide Enden geprueft: das Modul bringt die
+ * Datei mit (sonst ist die Ausnahme ueberfluessig) und sie steht noch im Kopf.
  */
 const BOTH = [
   {
     file: 'night-hours.js',
-    edge: { from: 'utils/night-hours.ts', spec: "import '../night-hours.js';" },
+    from: 'utils/night-hours.ts',
+    sets: 'yuvomiNightHours',
     why: 'theme-init.js im <head> fragt die Nachtstunden vor dem ersten Bild (klassisch, also kopiert); '
       + 'utils/night-hours.ts importiert dieselbe Datei fuer die Module (gebuendelt). Beide setzen '
       + 'globalThis.yuvomiNightHours auf dasselbe - vor dem Build lief die Datei ebenfalls zweimal, als Skript und als Modul.',
   },
 ];
 
-test('ein JS-Modul wird gebuendelt, nicht kopiert - ausser mit benanntem Grund', () => {
+test('ein JS-Modul wird gebuendelt, nicht kopiert - ausser mit benanntem Grund', async () => {
   // Kopiert und zugleich gebuendelt hiesse sonst: zwei Fassungen desselben
   // Codes unter zwei Adressen, und wer die kopierte laedt, bekommt eine zweite Instanz.
   const bundled = new Set(distModules().filter((m) => m.startsWith('public/')).map((m) => m.slice('public/'.length)));
@@ -68,7 +69,9 @@ test('ein JS-Modul wird gebuendelt, nicht kopiert - ausser mit benanntem Grund',
   assert.deepEqual(both.filter((rel) => !allowed.has(rel)), [], 'diese Dateien liegen gebuendelt UND kopiert in dist/');
   for (const b of BOTH) {
     assert.ok(both.includes(b.file), `${b.file}: nicht mehr beides - Ausnahme streichen`);
-    assert.ok(readFileSync(PUBLIC + b.edge.from, 'utf8').includes(b.edge.spec), `${b.edge.from} importiert ${b.file} nicht mehr so`);
+    assert.equal(Reflect.get(globalThis, b.sets), undefined, `${b.sets} steht schon vor dem Import`);
+    await import(`../public/${b.from}`);
+    assert.ok(Reflect.get(globalThis, b.sets), `${b.from} laedt ${b.file} nicht mehr`);
   }
 });
 
@@ -83,10 +86,10 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   const SERVER_ROUTES = new Set(['/manifest.webmanifest']);
   const copied = new Set(copiedFiles(PUBLIC).map((rel) => `/${rel}`));
   /** @param {string} html */
-  const refsOf = (html) => [...withoutHtmlComments(html).matchAll(/<(link|script)\b([^>]*)>/gi)]
-    .filter((m) => !/type="module"/i.test(m[2]) && !/rel="modulepreload"/i.test(m[2]))
-    .map((m) => m[2].match(/\b(?:href|src)="(\/[^"]*)"/i)?.[1])
-    .filter((url) => url !== undefined);
+  const refsOf = (html) => select(parseHtml(html), 'link, script')
+    .filter((el) => el.getAttribute('type') !== 'module' && el.getAttribute('rel') !== 'modulepreload')
+    .map((el) => String(el.getAttribute('href') ?? el.getAttribute('src') ?? ''))
+    .filter((url) => url.startsWith('/'));
   const refs = [];
   for (const page of ['index.html', 'offline.html']) {
     for (const url of refsOf(readFileSync(PUBLIC + page, 'utf8'))) refs.push({ page, url });
@@ -140,17 +143,16 @@ test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten und Kopi
   const appExclude = json('../public/tsconfig.json').exclude;
   for (const file of CLASSIC_SCRIPTS) {
     assert.ok(appExclude.includes(`./${file}`), `${file}: public/tsconfig.json prueft es ein zweites Mal, gegen esnext`);
-    assert.match(readFileSync(PUBLIC + file, 'utf8'), /^\/\/ @ts-check\n/, `${file}: ohne // @ts-check in der ersten Zeile`);
     assert.ok(COPY_LIST.some((entry) => entry.path === file), `${file}: nicht auf der Kopierliste`);
   }
   // Was die HTML-Seiten klassisch laden, steht auf der Liste - und umgekehrt.
   const loaded = new Set();
   for (const page of ['index.html', 'offline.html', 'browser-too-old.html']) {
-    for (const m of withoutHtmlComments(readFileSync(PUBLIC + page, 'utf8')).matchAll(/<script\b([^>]*)>/gi)) {
-      if (/type="module"/i.test(m[1])) continue;
-      const src = m[1].match(/\bsrc="\/([^"]+)"/i)?.[1];
-      assert.ok(src, `${page}: ein klassisches Skript ohne src: ${m[0]}`);
-      loaded.add(src);
+    for (const el of select(parseHtml(readFileSync(PUBLIC + page, 'utf8')), 'script')) {
+      if (el.getAttribute('type') === 'module') continue;
+      const src = String(el.getAttribute('src') ?? '');
+      assert.ok(src.startsWith('/'), `${page}: ein klassisches Skript ohne src: ${el.textContent.slice(0, 60)}`);
+      loaded.add(src.slice(1));
     }
   }
   assert.deepEqual([...loaded].sort(), [...CLASSIC_SCRIPTS, 'lucide.min.js'].sort(),

@@ -1739,6 +1739,7 @@ test('module-specific settings leaves only reference their owned preferences and
         'holiday_show_school',
         'holiday_public_color',
         'holiday_school_color',
+        'holiday_extra_regions',
         'holiday_last_sync',
       ],
     },
@@ -2341,6 +2342,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
     /const settledAt\s*=\s*new Map(?:<[^(]*>)?\(/,       // Bestaetigungszeit je Eintrag
     /^\s*\w*[sS]tale:\s/m,                   // Referenzlisten mit Frische-Flag
     /\{\s*fresh:\s/,                         // Ladeergebnis mit Frische-Flag
+    /\bstartLiveRefresh\(/,                  // laedt von selbst neu (#2994): eine Kopie waere kein neuer Stand
   ];
 
   const sw = read('../public/sw.js');
@@ -4742,7 +4744,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
     'Ton warning statt danger: eine fehlende Voraussetzung ist keine Störung');
   assert.match(helper, /navigate\('\/shopping'\)/,
     'die Antwort muss einen Ausweg tragen, nicht nur den Zustand benennen');
-  assert.match(helper, /isModuleDisabled\?\.\('shopping'\)/,
+  assert.match(helper, /isModuleDisabled\('shopping'\)/,
     'ist der Einkauf abgeschaltet, wäre der Ausweg eine Sackgasse - dann entfällt er');
 
   let checked = 0;
@@ -21193,7 +21195,7 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   // Baustein amountFieldHtml (Waehrung als Wahl im Suffix); die Zahlung bleibt
   // ein Feld im Label.
   const bausteine = src.match(/amountFieldHtml\(\{ id: 'split-[\w-]+', name: 'amount'/g) ?? [];
-  assert.equal(amounts.length + bausteine.length, 3, 'Ausgabe, Serie und Zahlung haben je ein Betragsfeld');
+  assert.equal(amounts.length + bausteine.length, 4, 'Ausgabe, Serie, Zahlung und Einnahme haben je ein Betragsfeld');
   assert.equal(bausteine.length, 2, 'Ausgabe und Serie nehmen den Baustein');
   for (const field of amounts) {
     assert.match(tagOf(field), /class="form-input budget-amount-input"/, 'der Betrag ist 48px/20/600 wie im Budget-Eintrag');
@@ -23065,7 +23067,7 @@ test('dashboard: returning to the tab refreshes only a stale overview', () => {
     const arg = call[1];
     const decl = src.lastIndexOf(`const ${arg} = householdToday();`, call.index);
     assert.ok(decl > 0, `${arg} ist nicht vor dem Ladepunkt festgehalten`);
-    assert.match(src.slice(decl, call.index), /api\.get\(overviewRequest\(/, `${arg} wird vor der Anfrage festgehalten, nicht danach`);
+    assert.match(src.slice(decl, call.index), /api\.get(?:WithSource)?\(overviewRequest\(/, `${arg} wird vor der Anfrage festgehalten, nicht danach`);
   }
   // Der Filterwechsel holt nur /dashboard und reicht Erinnerungen und
   // Dienstplan vom alten Stand weiter - das ist kein frischer Stand, sonst
