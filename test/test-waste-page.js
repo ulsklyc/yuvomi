@@ -308,6 +308,11 @@ test('Nur lesen: Schreib-Aktionen bleiben am Riegel, open-source geht durch (REA
 test('Leerzustaende: die Quellen bieten den Import an, das Onboarding Vorlagen und Import - beide nur mit Schreibrecht', async () => {
   const noSources = { types: [REST], schedules: [scheduleRow({ id: 1, type_id: 1 })] };
   await withWaste(noSources, async (page) => {
+    // R18: ein Nebenabschnitt spricht kompakt, sein Knopf steht hinter dem Primaerknopf der Seite zurueck.
+    const empty = one(page.container, '#waste-sources-list .empty-state');
+    assert.ok(empty.classList.contains('empty-state--compact'));
+    assert.equal(empty.querySelector('.empty-state__title, .empty-state__icon'), null);
+    assert.ok(one(page.container, '#waste-empty-add-source').classList.contains('btn--secondary'));
     const { title } = await dialogFrom(page, '#waste-empty-add-source');
     assert.equal(title, 'waste.importModalTitle');
   });

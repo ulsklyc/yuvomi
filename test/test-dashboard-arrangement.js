@@ -517,3 +517,67 @@ test('customizing on the phone does not change what a running refresh loads (#37
     assert.deepEqual(wasteTypes(ses), [1], 'the waste rows keep the choice of the desktop tile');
   });
 });
+
+// --- What customizing has to reach although it is hidden ---
+
+test('a hidden tile still offers its options, and they open: they act on the whole page (#814)', async () => {
+  const hidden = { ...OWN, dashboard_widgets: ['tasks', 'calendar', 'notes'].map((id, order) => ({ id, visible: id === 'notes', size: '1x1', order })) };
+  await withOverview({ user: ADMIN, prefs: hidden }, async (page) => {
+    await page.click('dashboard-customize-btn');
+    const tray = page.doc.querySelector('.widget-restore');
+    assert.ok(tray, 'Reichweite: the tray of hidden tiles is drawn');
+    for (const id of ['tasks', 'calendar']) assert.ok(tray.querySelector(`[data-widget-options="${id}"]`), `${id}: hidden, and its options still have a way in`);
+    const stubs = /** @type {any} */ (globalThis);
+    const before = stubs.__openModal;
+    /** @type {any[]} */
+    const opened = [];
+    stubs.__openModal = (/** @type {any} */ config) => { opened.push(config); };
+    try {
+      tray.querySelector('[data-widget-options="tasks"]')?.click();
+      for (let i = 0; i < 20 && !opened.length; i += 1) await page.settle();
+      assert.equal(opened.length, 1, 'the options open from the tray');
+    } finally { stubs.__openModal = before; }
+  });
+});
+
+test('the head band is part of the arrangement: reset clears both own values and follows the answer, undo and cancel bring it back (#740)', async () => {
+  answerConfirms(true);
+  /** @type {unknown[][]} */
+  const toasts = [];
+  await withOverview({ user: ADMIN, prefs: { ...OWN, dashboard_today_glance: true }, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) } }, async (page) => {
+    /** @type {any[]} */
+    const puts = [];
+    /** @type {any} */
+    let answer = {};
+    /** @type {any} */ (globalThis).__apiStub.put = async (/** @type {string} */ _path, /** @type {any} */ body) => { puts.push(body); return { data: answer }; };
+    const band = () => page.html().includes('today-cockpit');
+    const hide = async () => { await page.click('dashboard-customize-btn'); page.doc.querySelector('[data-glance-hide]')?.click(); await page.settle(); };
+    assert.equal(band(), true, 'Reichweite: the head band starts shown');
+
+    await hide();
+    assert.ok(page.doc.querySelector('[data-glance-show]'), 'hidden while customizing: the way back stands in the tray');
+    await page.click('dashboard-customize-cancel');
+    assert.equal(band(), true, 'cancel brings the head band back together with the tiles');
+
+    await hide();
+    await page.click('dashboard-customize-save');
+    assert.equal(puts.length, 1, 'tiles and head band go in ONE request');
+    assert.equal(puts[0].dashboard_today_glance, false);
+    assert.ok(Array.isArray(puts[0].dashboard_widgets));
+    assert.equal(band(), false);
+    const undo = /** @type {() => Promise<void>} */ (toasts.at(-1)?.[3]);
+    assert.equal(typeof undo, 'function', 'only the head band changed, and there still is an undo');
+    await undo();
+    await page.settle();
+    assert.equal(band(), true, 'undone');
+    assert.equal(puts[1].dashboard_today_glance, true);
+    assert.ok(Array.isArray(puts[1].dashboard_widgets));
+
+    answer = { dashboard_widgets: null, dashboard_today_glance: false, dashboard_follows_default: true };
+    await page.click('dashboard-customize-btn');
+    page.doc.querySelector('[data-customize-reset]')?.click();
+    await page.settle();
+    assert.deepEqual([puts[2].dashboard_widgets, puts[2].dashboard_today_glance], [null, null], 'reset clears BOTH own values');
+    assert.equal(band(), false, 'the head band follows the household default from the answer');
+  });
+});

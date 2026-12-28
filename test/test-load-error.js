@@ -13,6 +13,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSource } from './page-files.js';
 import { installMiniDom, MiniElement } from './mini-dom.js';
+import { withStage } from './overview-harness/stage.js';
 
 installMiniDom();
 const { mountLoadError, loadErrorHTML } = await import('../public/utils/empty-state.ts');
@@ -88,4 +89,65 @@ test('Der Schichtplan meldet einen Ladefehler nicht zusaetzlich per Toast', () =
     }
   }
   // Das Budget misst test:budget-dialogs an der gezeichneten Seite (Budget PR 3c).
+});
+
+// ------------------------------------------------------------------ Der Fehlerbildschirm (shell/router/error-card.ts)
+
+/**
+ * Der Bildschirm nach einem Absturz und die Optionen seines Fokus.
+ * @param {any} err @param {{ page?: string, home?: boolean }} options @param {(drawn: any) => void} fn
+ */
+async function crash(err, options, fn) {
+  await withStage({}, async ({ doc }) => {
+    setOnline(true);
+    const { renderError } = await import('../public/shell/router/error-card.ts');
+    const host = /** @type {any} */ (doc.createElement('main'));
+    host.insertAdjacentHTML('beforeend', '<p id="halb">halb gezeichnet</p>');
+    doc.body.append(host);
+    /** @type {any[]} */
+    const focused = [];
+    const proto = Object.getPrototypeOf(host);
+    const { focus } = proto;
+    proto.focus = function recordFocus(/** @type {any} */ opts) { focused.push(opts); return focus.call(this, opts); };
+    try { renderError(host, err, options); } finally { proto.focus = focus; }
+    fn({ host, focused, active: doc.activeElement, text: (/** @type {string} */ sel) => host.querySelector(sel)?.textContent.trim() ?? null });
+  });
+}
+
+test('Absturz EINER Seite: der Bildschirm nennt sie, die Ursache und zwei Auswege', async () => {
+  await crash(new TypeError('x is undefined'), { page: 'Notizen', home: true }, ({ host, focused, active, text }) => {
+    assert.equal(host.querySelector('#halb'), null, 'der halbe Baum ist abgeraeumt');
+    const card = host.children[0];
+    assert.equal(card.getAttribute('role'), 'alert');
+    assert.equal(text('h1, h2, h3'), 'common.pageFailedTitle{"page":"Notizen"}');
+    assert.match(text('.empty-state__description'), /^common\.\w+ common\.pageFailedHint$/, 'erst die Ursache, dann: der Rest laeuft weiter');
+    assert.equal(text('#error-reload-btn'), 'common.reload');
+    assert.equal(text('#error-home-btn'), 'common.toOverview');
+    assert.equal(active, card, 'die Tastatur haengt nicht im abgeraeumten Baum');
+    assert.deepEqual(focused, [{ preventScroll: true }]);
+  });
+});
+
+test('Absturz ohne Shell: allgemeiner Titel, kein Weg zur Uebersicht', async () => {
+  await crash({ status: 500, data: { error: 'Ein Satz des Servers.' } }, {}, ({ host, text }) => {
+    assert.equal(text('h1, h2, h3'), 'common.errorOccurred');
+    assert.equal(text('.empty-state__description'), 'common.errorServer');
+    assert.equal(host.querySelector('#error-home-btn'), null);
+    assert.ok(host.querySelector('#error-reload-btn'));
+  });
+});
+
+test('die Details des Absturzes tragen Name, Meldung und Stack - die Kopfzeile nur einmal', async () => {
+  const thrown = (/** @type {string} */ stack) => Object.assign(new TypeError('x is undefined'), { stack });
+  for (const [err, expected] of [
+    [thrown('TypeError: x is undefined\n    at a.js:1'), 'TypeError: x is undefined\n    at a.js:1'],
+    [thrown('a@a.js:1'), 'TypeError: x is undefined\na@a.js:1'],
+    [thrown(''), 'TypeError: x is undefined'],
+    ['nur ein Text', 'nur ein Text'],
+  ]) {
+    await crash(err, {}, ({ text }) => {
+      assert.equal(text('.empty-state__details summary'), 'common.errorDetails');
+      assert.equal(text('.empty-state__details pre'), expected);
+    });
+  }
 });

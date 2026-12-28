@@ -11,11 +11,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appCss, candidates, nameOf, one, snapshot, withShell } from './drawn-app.js';
+import { appCss, candidates, fontSize, live, nameOf, one, snapshot, withShell } from './drawn-app.js';
 import { MASTERS, WIDE, drawing, first, len, master, pagesOf, token, val } from './drawn-masters.js';
 import { readFileSync } from './read-source.js';
 import { markupOf } from './lit-markup.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml } from './css-cascade.js';
+import { CHART } from '../public/utils/chart.ts';
+import { contrastRatio } from '../public/utils/contrast.ts';
 
 /** @typedef {import('./drawn-masters.js').Master} Master */
 /** @typedef {typeof PHONE} Env */
@@ -360,4 +362,685 @@ test('Budget: die Abos stehen zwischen Budget und Darlehen', () => {
   const ids = [...one(master('budget').root, '.page-toolbar__bar').querySelectorAll('[data-tab-id]')].map((el) => el.getAttribute('data-tab-id'));
   const [budget, subscriptions, loans] = ['budget', 'subscriptions', 'loans'].map((id) => ids.indexOf(id));
   assert.ok(budget >= 0 && budget < subscriptions && subscriptions < loans, `${ids}`);
+});
+
+// ------------------------------------------------------------------
+// Seitenkoepfe, Kalenderflaechen, Zeilen (bis 2026-12-28 Regex in test-frontend-audit.js)
+// ------------------------------------------------------------------
+
+test('jedes Ziel einer Aufgabe, einer Notiz und des Schnellmenues ist ein Knopf, und Umschalter sagen ihren Stand', () => {
+  // Titel, Fortschritt und Filterchips waren <div> und <span>: ohne Tastatur nicht zu erreichen.
+  const targets = '.task-card__title, .kanban-card__title, .subtask-toggle, .note-card__open, .fab-action, .filter-chip';
+  assert.deepEqual(offenders(targets, 300, (el) => (el.tag !== 'button' || (el.matches('.fab-action') && el.hasAttribute('role'))) && 'kein Knopf', { each: true }), []);
+  assert.deepEqual(['tasks', 'notes', 'dashboard'].filter((page) => !pagesOf(drawing(targets)).includes(page)), [], 'Reichweite');
+  assert.deepEqual(offenders('.subtask-toggle', 5, (el) => !el.hasAttribute('aria-expanded') && 'ohne aria-expanded', { each: true }), []);
+  assert.deepEqual(offenders('[data-view="list"], [data-view="kanban"]', 4, (el) => !el.hasAttribute('aria-pressed') && !el.hasAttribute('aria-checked') && 'ohne Stand', { each: true }), []);
+  assert.deepEqual(offenders('[role="radiogroup"] [role="radio"]', 20, (el) => !el.hasAttribute('aria-checked') && 'ohne aria-checked', { each: true }), []);
+});
+
+test('Notizraster: eine bis vier Spalten nach der eigenen Breite, jede Gruppe beginnt eine Zeile, das Laden steht als Block', () => {
+  const { css, el: grid } = first('notes', '.notes-grid');
+  /** @param {number} page @param {boolean} [supports] */
+  const grids = (page, supports = false) => css.value(grid, 'grid-template-columns', { env: { ...WIDE, containers: { 'notes-page': page }, supports } });
+  const columns = (/** @type {number} */ n) => (n === 1 ? 'minmax(0, 1fr)' : `repeat(${n}, minmax(0, 1fr))`);
+  // #1765: nie fuenf, und die vierte Spalte erst ab 1200px.
+  for (const [width, n] of [[519, 1], [520, 2], [719, 2], [720, 3], [1199, 3], [1200, 4], [2400, 4]]) assert.equal(grids(width), columns(n), `${width}px`);
+  const display = (/** @type {boolean} */ supports) => css.value(grid, 'display', { env: { ...WIDE, containers: { 'notes-page': 900 }, supports } });
+  assert.deepEqual([display(false), display(true)], ['grid', 'grid-lanes'], 'grid-lanes nur, wo der Browser es kann');
+  assert.equal(val(css, first('notes', '.notes-group__title').el, 'grid-column', WIDE), '1 / -1');
+  const busy = elementOf('<div class="notes-grid" aria-busy="true"></div>', '.notes-grid');
+  assert.equal(val(css, busy, 'display', WIDE), 'block');
+  assert.deepEqual(['admin', 'admin-tablet'].map((state) => [...master('notes', state).root.querySelectorAll('.notes-group__title')].length), [2, 2], 'angepinnt und weitere');
+});
+
+test('Kuechenleiste: kein Reiter gibt nach, die Leiste scrollt, und kein Label wird gekuerzt', () => {
+  // Gleich breite Reiter kuerzten "Mahlzeiten", sobald eine Zahl daneben stand.
+  assert.deepEqual(offenders('.kitchen-tabs-bar .sub-tab', 150, (el, read) => read(el, 'flex', PHONE) !== '0 0 auto' && `${read(el, 'flex', PHONE)}`), []);
+  assert.deepEqual(offenders('.sub-tabs-bar', 60, (el, read) => read(el, 'overflow-x', PHONE) !== 'auto' && 'scrollt nicht'), []);
+  assert.deepEqual(offenders('.kitchen-tabs-bar .sub-tab__label', 150, (el, read) => read(el, 'text-overflow', PHONE) === 'ellipsis' && 'gekuerzt'), []);
+});
+
+test('Uebersicht der Einstellungen: ein Traeger je Bereich, einspaltig in jeder Breite, die Beschreibung nur neben Platz', () => {
+  assert.deepEqual(offenders('.settings-overview__list', 5, (el, read) => {
+    for (const env of WIDTHS) if (read(el, 'grid-template-columns', env)) return `${env.viewport}px: Spalten`;
+    return (read(el, 'background', PHONE) !== token('--color-surface-work') || read(el, 'overflow', PHONE) !== 'hidden') && 'kein Traeger';
+  }), []);
+  assert.deepEqual(offenders('.settings-overview__row-description', 5, (el, read) => {
+    const shown = [PHONE, DESKTOP].map((env) => read(el, 'display', env) !== 'none');
+    return (shown[0] || !shown[1]) && `${shown}`;
+  }), []);
+});
+
+test('Geburtstage: Metazeile und Notiz brechen nie um, die Notiz erscheint nach der Breite der Liste', () => {
+  // Der Umbruch machte die Zeile 121px hoch.
+  const { css, el: notes } = first('birthdays', '.birthday-item__notes');
+  const list = /** @type {El} */ (notes.closest('.birthdays-list'));
+  assert.ok(list.classList.contains('row-carrier'), 'der geteilte Traeger');
+  assert.deepEqual([val(css, list, 'container-name', PHONE), val(css, list, 'container-type', PHONE)], ['birthdays-list list-rows', 'inline-size']);
+  const shown = (/** @type {number} */ width) => val(css, notes, 'display', WIDE, { containers: { 'birthdays-list': width } }) !== 'none';
+  assert.deepEqual([shown(400), shown(1100)], [false, true], 'die Liste entscheidet, nicht das Fenster');
+  assert.deepEqual(offenders('.birthday-item__meta, .birthday-item__notes', 20, (el, read) => {
+    if (read(el, 'overflow', PHONE) !== 'hidden' || read(el, 'overflow-wrap', PHONE) === 'anywhere') return 'dehnt die Zeile';
+    // Mit Namenstag traegt die Metazeile zwei Angaben und darf umbrechen.
+    return read(el, 'flex-wrap', PHONE) === 'wrap' && !el.matches('.birthday-item__meta--with-name-day') && 'bricht um';
+  }), []);
+  assert.deepEqual(offenders('.birthday-item__name, .birthday-item__meta, .birthday-item__notes', 30, (el, read) => read(el, 'unicode-bidi', PHONE) !== 'plaintext' && 'ohne eigene Leserichtung'), []);
+});
+
+test('Lupe und Nadel sitzen am Zeilenanfang und am Zeilenende, nicht links und rechts', () => {
+  for (const [selector, least, side] of /** @type {const} */ ([['.page-search__icon', 300, 'inset-inline-start'], ['.note-card__pin', 20, 'inset-inline-end']])) {
+    assert.deepEqual(offenders(selector, least, (el, read) => (read(el, side, PHONE) == null || ['left', 'right'].some((p) => read(el, p, PHONE) != null)) && 'physisch'), [], selector);
+  }
+});
+
+test('Kalender: die Stundenachse ist lesbar, das Monatsraster zeigt seine Zellen auf der Arbeitsflaeche', () => {
+  assert.deepEqual(offenders('.week-view__time-label', 5, (el, read) => read(el, 'color', DESKTOP) !== token('--color-text-tertiary') && `${read(el, 'color', DESKTOP)}`), []);
+  assert.deepEqual(offenders('.month-grid', 5, (el, read) => (read(el, 'background-color', DESKTOP) !== token('--color-border-subtle') || read(el, 'gap', DESKTOP) !== token('--space-px')) && 'ohne Zellgrenze'), []);
+  // Ein Tag des Nachbarmonats wird ueber Ziffer und Balken leiser: eine Deckung risse auch seinen Text unter 4,5:1.
+  assert.deepEqual(offenders('.month-day', 30, (el, read) => {
+    const ground = read(el, 'background-color', DESKTOP) ?? read(el, 'background', DESKTOP);
+    if (!ground) return 'ohne Flaeche';
+    return ![null, '1'].includes(read(el, 'opacity', DESKTOP)) && 'gedimmt';
+  }), []);
+  assert.deepEqual(offenders('.cal-task-chip', 5, (el, read) => {
+    if (!el.querySelector('.priority-dot')) return 'ohne Rangmarke';
+    if (![null, 'none', '0'].includes(read(el, 'border-top-style', DESKTOP) ?? read(el, 'border', DESKTOP))) return 'Kante';
+    return (read(el, 'background', DESKTOP) !== token('--color-fill-well') || ![null, 'none'].includes(read(el, 'box-shadow', DESKTOP))) && 'getoent';
+  }), []);
+});
+
+test('Produktive Listen stehen auf opaker Flaeche, nie auf Glas', () => {
+  assert.deepEqual(offenders('.tasks-page .task-card, .shopping-page .shopping-item, .contacts-page .contact-item', 60, (el, read) => {
+    const grounds = ['background', 'background-color'].map((p) => read(el, p, DESKTOP) ?? '');
+    if (grounds.some((v) => /rgba\(/.test(v))) return `Glas: ${grounds}`;
+    if (![null, 'none'].includes(read(el, 'backdrop-filter', DESKTOP))) return 'Unschaerfe';
+    return ![null, '1'].includes(read(el, 'opacity', DESKTOP)) && 'durchsichtig';
+  }), []);
+});
+
+// ------------------------------------------------------------------
+// Bausteine und Flaechen (Critique R16-R18, bis 2026-12-28 Regex in test-frontend-audit.js)
+// ------------------------------------------------------------------
+
+test('die Achsenschrift eines Diagramms bleibt gleich gross, egal wie breit es steht', () => {
+  // 12 Einheiten Schrift im viewBox 600x200 waren bei 390px 6,5px und bei 1440px 22px.
+  const { W, H, PAD_L } = CHART;
+  const box = (/** @type {El} */ el) => (el.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
+  // Gestreckte Sparklines tragen keine Achse.
+  const plots = drawing('svg').map(({ m, css, els }) => ({ m, css, els: els.filter((el) => box(el)[2] === W && box(el)[3] === H && el.getAttribute('preserveAspectRatio') !== 'none') })).filter(({ els }) => els.length > 0);
+  assert.ok(pagesOf(plots).length >= 2, `Reichweite: ${pagesOf(plots)}`);
+  assert.deepEqual(plots.flatMap(({ m, els }) => els.filter((el) => !el.classList.contains('chart')).map((el) => `${m.page}: ${nameOf(el)}`)), []);
+  const { css, els: [chart] } = plots[0];
+  const read = (/** @type {string} */ prop) => val(css, chart, prop, DESKTOP);
+  assert.deepEqual([read('container-type'), read('aspect-ratio'), read('--chart-scale'), read('box-sizing')], ['inline-size', `${W} / ${H}`, `tan(atan2(100cqi, ${W}px))`, 'content-box']);
+  assert.equal(val(css, one(chart, '.chart__axis'), 'font-size', DESKTOP), `calc(${token('--text-xs')} / ${read('--chart-scale')})`);
+  // Ein SVG schneidet an seiner Content-Box; die Werte ragen ins Polster. Und das liegt physisch links, wo die Achse steht.
+  assert.equal(read('overflow'), 'visible');
+  const inset = read('padding-left') ?? '';
+  assert.match(inset, new RegExp(`^max\\(\\s*0px,\\s*calc\\(\\(64px \\* ${W} - 100% \\* ${PAD_L}\\) / ${W - PAD_L}\\)`));
+  assert.equal(read('width'), `calc(100% - ${inset})`);
+  const point = first('budget', '.budget-stats__point');
+  assert.match(val(point.css, point.el, 'left', DESKTOP) ?? '', /^calc\(\s*max\(\s*0px/, 'die Punkte beginnen hinter demselben Polster');
+});
+
+test('Praemienkarte: jede Glyphe hat eine eigene Groesse und schrumpft nicht', () => {
+  // Lucide ersetzt <i> durch <svg>: eine Regel auf `i` griff ins Leere, das Geschenk im Knopf war ein Punkt.
+  const { css } = first('rewards', '.rw-reward-card');
+  const cards = drawing('.rw-reward-card').flatMap(({ els }) => els);
+  const glyphs = cards.flatMap((card) => /** @type {El[]} */ ([...card.querySelectorAll('[data-lucide]')]));
+  assert.ok(glyphs.length >= 3, `Reichweite: ${glyphs.length}`);
+  const bad = new Set();
+  for (const glyph of glyphs) {
+    const parent = /** @type {El} */ (glyph.parentElement);
+    const shared = parent.textContent.trim() !== ''; // allein im Knopf drueckt sie niemand
+    parent.insertAdjacentHTML('beforeend', `<svg class="lucide ${glyph.className}"></svg>`);
+    const svg = /** @type {El} */ (parent.children.at(-1));
+    if (len(val(css, svg, 'width', PHONE) ?? '0px') < 12 || (shared && val(css, svg, 'flex-shrink', PHONE) !== '0')) bad.add(`${nameOf(parent)} ${glyph.getAttribute('data-lucide')}`);
+    svg.remove();
+  }
+  assert.deepEqual([...bad], []);
+});
+
+test('R16: der Abhakkreis ist ueberall derselbe - 20px, klein 16px, in Ruhe neutral, als Zeichen ohne Einladung', () => {
+  assert.deepEqual(offenders('.check-ring', 40, (el, read) => {
+    const want = el.classList.contains('check-ring--sm') ? '16px' : '20px';
+    const size = ['width', 'height'].map((p) => read(el, p, PHONE, 'after'));
+    return size.some((v) => v !== want) && `${size}`;
+  }), []);
+  assert.ok(['tasks', 'housekeeping'].every((page) => pagesOf(drawing('.check-ring')).includes(page)), 'Reichweite');
+  const css = appCss('tasks.css');
+  const rim = (/** @type {string} */ cls, /** @type {string[]} */ states) => {
+    const el = elementOf(`<div class="tasks-page"><button class="${cls}"></button></div>`, 'button');
+    const state = live(new Map([[el, new Set(states)]]));
+    return val(css, el, 'border-color', DESKTOP, { pseudo: 'after', state }) ?? val(css, el, 'border', DESKTOP, { pseudo: 'after', state });
+  };
+  assert.match(rim('check-ring', []) ?? '', new RegExp(`${token('--color-text-tertiary')}$`));
+  assert.notEqual(rim('check-ring', ['hover']), rim('check-ring', []), 'der Modulton laedt ein');
+  assert.equal(rim('check-ring check-ring--static', ['hover']), rim('check-ring check-ring--static', []), 'ein Zeichen nicht');
+});
+
+test('R16: die Buchungszeile der Belohnungen ist eine Listenzeile im Traeger, und kein Abschnittstitel traegt ein Zeichen', () => {
+  assert.deepEqual(offenders('.rw-ledger-row', 5, (el, read) => {
+    if (!el.classList.contains('list-row') || !el.closest('.row-carrier')) return 'kein Baustein';
+    if (!one(el, '.list-row__main').querySelector('.list-row__name')) return 'ohne Name';
+    return ['background', 'background-color', 'box-shadow', 'border-radius'].some((p) => ![null, 'none', '0', 'transparent'].includes(read(el, p, PHONE))) && 'eigene Flaeche';
+  }, { each: true }), []);
+  // Der Winkel eines Titels, der irgendwohin fuehrt, gehoert zum Baustein .section-title-link.
+  assert.deepEqual(offenders('.rw-section__title', 5, (el) => [...el.querySelectorAll('[data-lucide], svg')].some((icon) => !(/** @type {El} */ (icon).closest('.section-title-link'))) && 'Zeichen', { each: true }), []);
+});
+
+test('R16: der Koerper eines Dialogs traegt den Ton des offenen Moduls', () => {
+  // Er haengt ausserhalb der Modulwurzel; der aktive Chip im Filterblatt stand sonst in der Stimme der App.
+  const { css } = first('contacts', '.modal-panel__body');
+  const el = elementOf('<html style="--active-module-accent: #123456"><div class="modal-panel__body"></div></html>', '.modal-panel__body');
+  assert.equal(val(css, el, '--module-accent', PHONE), '#123456');
+});
+
+test('R16: ein Abschnittstitel steht auf der Buehne, seine Flaeche beginnt darunter', () => {
+  const sections = '.subscriptions-list-section, .subscriptions-chart, .split-section, .split-section-head, .housekeeping-section, .housekeeping-section-heading';
+  assert.deepEqual(offenders(sections, 60, (el, read) => {
+    const surface = ['background', 'background-color', 'box-shadow'].filter((p) => ![null, 'none', 'transparent'].includes(read(el, p, WIDE)));
+    if (surface.length > 0) return `Flaeche: ${surface}`;
+    return !['0', '0px', null].includes(read(el, 'padding', WIDE)) && 'Polster';
+  }), []);
+  assert.deepEqual(['subscriptions', 'split-expenses', 'housekeeping'].filter((page) => !pagesOf(drawing(sections)).includes(page)), [], 'Reichweite');
+  // Kein Titel steht in der Karte oder im Zeilentraeger, dessen Kopf er ist.
+  assert.deepEqual(offenders('.subscriptions-page .u-section-title, .split-page .u-section-title, .housekeeping-page .u-section-title', 30,
+    (el) => el.closest('.subscriptions-chart__card, .housekeeping-card, .row-carrier') && 'in der Flaeche', { each: true }), []);
+  assert.deepEqual(offenders('.subscriptions-list', 5, (el) => !el.classList.contains('row-carrier') && 'ohne Traeger', { each: true }), []);
+  // Zweispaltig gibt auch das Gruppen-Panel der Aufteilung seine Flaeche an die Liste ab.
+  const { css, el: panel } = first('split-expenses', '.split-groups-panel');
+  const ground = (/** @type {number} */ page) => val(css, panel, 'background-color', WIDE, { containers: { 'split-page': page } });
+  assert.equal(ground(1100), 'transparent');
+});
+
+test('R16: ein einzeiliger Kopf ist am Desktop in jedem Modul 69px hoch', () => {
+  assert.deepEqual(offenders('.page-toolbar', 300, (el, read) => {
+    const own = ['min-height', 'height', 'block-size'].map((p) => read(el, p, DESKTOP)).filter((v) => ![null, 'auto', '0'].includes(v));
+    const least = len(read(el, 'min-block-size', DESKTOP) ?? '0px');
+    return (least !== 69 || own.length > 0) && `${least} ${own}`;
+  }), []);
+});
+
+test('R16: Werte im Kontakt-Leseblatt stehen in Textfarbe, ihr Zeilenzeichen im Modulton', () => {
+  assert.deepEqual(offenders('.contact-detail__link', 5, (el, read) => {
+    if (read(el, 'color', PHONE) !== token('--color-text-primary')) return 'zweiter Rotton neben "Loeschen"';
+    const icon = el.closest('.detail-row')?.querySelector('.detail-row__icon');
+    return icon && read(/** @type {El} */ (icon), 'color', PHONE) !== token('--module-contacts') && 'Zeichen ohne Ton';
+  }), []);
+});
+
+test('R16: das Textfeld der Notiz fuellt den Editor, die Labels bleiben Namen', () => {
+  // Sechs Zeilen waren 160px, unter der Tastaturlinie.
+  const { css, el: text } = first('notes', '#note-content');
+  const least = (/** @type {Env} */ env) => Number(/max\(\s*([\d.]+)rem/.exec(val(css, text, 'min-height', env) ?? '')?.[1] ?? 0) * 16;
+  assert.ok(least(PHONE) >= 300, `Telefon ${least(PHONE)}`);
+  assert.ok(least(WIDE) >= 400, `Desktop ${least(WIDE)}`);
+  assert.deepEqual(offenders('label[for="note-content"], label[for="note-title"]', 4, (el) => !el.classList.contains('sr-only') && 'eigene Zeile'), []);
+});
+
+test('R16: der Turnus eines Abos steht genau einmal - schmal unter dem Betrag, breit in der Metazeile', () => {
+  const { css, el: row } = first('subscriptions', '.subscription-card__cost-cycle');
+  const meta = one(/** @type {El} */ (row.closest('.subscriptions-list')), '.subscription-card__meta-cycle');
+  const shown = (/** @type {number} */ list) => [row, meta].map((el) => val(css, el, 'display', WIDE, { containers: { 'subscriptions-list': list } }) !== 'none');
+  assert.deepEqual([shown(559), shown(560)], [[true, false], [false, true]]);
+});
+
+test('R17 E6: Zwei-Felder-Zeilen sind ein Baustein, und ein verstecktes Feld darin bleibt versteckt', () => {
+  assert.deepEqual(offenders('.form-pair', 12, (el, read) => !/^repeat\(auto-fit, ?minmax\(/.test(read(el, 'grid-template-columns', PHONE) ?? '') && 'eigenes Raster'), []);
+  assert.deepEqual(['shopping', 'pantry', 'inventory'].filter((page) => !pagesOf(drawing('.form-pair')).includes(page)), [], 'Reichweite');
+  // `display: grid` schlug das Attribut: der Kilometerstand stand im Inventar bei jedem Gegenstand.
+  assert.equal(val(appCss(), elementOf('<div class="form-pair" hidden></div>', 'div'), 'display', PHONE), 'none');
+  assert.deepEqual(drawing('.pantry-form-row, .inventory-form-row').map(({ m }) => m.page), []);
+});
+
+test('R17 E6: die Dialoge der Aufteilung beschriften, markieren und fuehren den Betrag wie der Budget-Eintrag', () => {
+  assert.deepEqual(offenders('label.form-field', 25, (el, _read, m) => {
+    if (m.page !== 'split-expenses') return null;
+    const name = el.querySelector('.form-label');
+    const field = el.querySelector('input, select, textarea, yuvomi-datepicker');
+    if (!name || !field) return 'ohne .form-label';
+    return Boolean(name.querySelector('.required-marker')) !== field.hasAttribute('required') && `${field.getAttribute('name')}: Stern und Pflicht`;
+  }, { each: true }), []);
+  assert.deepEqual(offenders('input[name="amount"]', 3, (el, read) => (!el.classList.contains('budget-amount-input') || read(el, 'font-size', PHONE) !== token('--text-xl')) && 'eigene Form'), []);
+});
+
+test('R17 E8: in den Einstellungen steht der Primaerknopf zuletzt in einer Aktionszeile, die rechts abschliesst', () => {
+  // Drei Plaetze fuer dieselbe Handlung: links, vollbreit, rechts klebend.
+  assert.deepEqual(offenders('.settings-form-actions', 60, (el, read) => {
+    const buttons = /** @type {El[]} */ ([...el.querySelectorAll('button, a.btn')]);
+    const at_ = buttons.findIndex((b) => b.classList.contains('btn--primary'));
+    if (at_ < 0) return null;
+    if (at_ !== buttons.length - 1) return 'nicht zuletzt';
+    return read(el, 'justify-content', PHONE) !== 'flex-end' && 'nicht rechts';
+  }, { each: true }), []);
+  assert.deepEqual(offenders('.settings-form button[type="submit"]', 25, (el) => !el.closest('.settings-form-actions, .modal-panel__footer') && 'nackt in der Formularspalte', { each: true }), []);
+});
+
+test('R18: der Name der Einkaufszeile schrumpft nicht, die Menge faellt in die zweite Zeile', () => {
+  assert.deepEqual(offenders('.shopping-item .list-row__main', 20, (el, read) => {
+    const flow = ['display', 'flex-wrap', 'align-items'].map((p) => read(el, p, PHONE)).join(' ');
+    return flow !== 'flex wrap baseline' && flow;
+  }), []);
+});
+
+test('R18: die Leseansicht einer Notiz ist der Dialogkoerper in Zettelfarbe, ohne Kasten', () => {
+  const { css, el: view } = first('notes', '.note-read-view');
+  // Die rote Kante ueber dem roten "Loeschen" las sich als Fehlermeldung.
+  for (const prop of ['border', 'border-color', 'border-radius']) assert.ok([null, 'none', '0'].includes(val(css, view, prop, PHONE)), prop);
+  const pad = val(css, elementOf('<div class="modal-panel__body"></div>', 'div'), 'padding', PHONE);
+  assert.equal(val(css, view, 'margin', PHONE), `calc(-1 * ${pad})`, 'sie gleicht genau die Polsterung des Koerpers aus');
+  assert.match(val(css, view, 'background', PHONE) ?? '', /^color-mix\(in srgb, #[\dA-F]{6} 16%, transparent\)$/i);
+});
+
+test('R18: ein voller Leerzustand je Seite, Nebenabschnitte tragen die kompakte Form ohne Titel und Zeichen', () => {
+  const states = drawing('.empty-state');
+  assert.ok(states.flatMap(({ els }) => els).length >= 60, 'Reichweite');
+  assert.deepEqual(offenders('.empty-state--compact', 15, (el) => el.querySelector('.empty-state__title, .empty-state__icon') && 'mit Titel', { each: true }), []);
+  // Der Platzhalter der zweiten Spalte (.split-view__empty-state) ist kein Leerzustand der Seite.
+  const hidden = (/** @type {El} */ el) => el.classList.contains('split-view__empty-state') || [el, ...ancestors(el)].some((x) => x.hasAttribute('hidden'));
+  const loud = states.filter(({ els }) => els.filter((el) => !el.classList.contains('empty-state--compact') && !hidden(el)).length > 1);
+  assert.deepEqual([...new Set(loud.map(({ m }) => `${m.page}/${m.state}`))], ['waste/admin-onboarding'], 'Bestand: der erste Schritt der Entsorgung zeigt zwei');
+});
+
+test('R18: die Brettspalte ist in beiden Themes eine Mulde unter ihren Karten', () => {
+  const css = appCss('tasks.css');
+  for (const theme of ['light', 'dark']) {
+    const color = (/** @type {string} */ cls, /** @type {string} */ prop) => val(css, elementOf(`<html data-theme="${theme}"><div class="${cls}"></div></html>`, `.${cls}`), prop, DESKTOP) ?? '';
+    const [well, card] = [color('kanban-col', 'background-color'), color('kanban-card', 'background-color')];
+    // Heller ist die Karte, wenn sie gegen Schwarz weiter weg steht.
+    assert.ok(Number(contrastRatio(card, '#000000')) > Number(contrastRatio(well, '#000000')), `${theme}: ${card} auf ${well}`);
+    assert.ok(Number(contrastRatio(card, well)) >= 1.15, `${theme}: Karte gegen Spalte ${contrastRatio(card, well)}`);
+    assert.ok(Number(contrastRatio(color('kanban-col__empty', 'color'), well)) >= 4.5, `${theme}: der Hinweis der leeren Spalte`);
+  }
+});
+
+test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Reihenfolge des Messwerts', () => {
+  // Der Datepicker ist physisch gebaut: ein logisches Polster nimmt ihm in RTL den Platz des Knopfs.
+  const css = appCss('health.css');
+  const field = elementOf('<html dir="rtl"><div class="form-row__control"><yuvomi-datepicker><div class="ydp"><input class="form-input ydp__input"><button class="ydp__trigger"></button></div></yuvomi-datepicker></div></html>', '.ydp__input');
+  const button = one(/** @type {El} */ (field.parentElement), '.ydp__trigger');
+  assert.notEqual(val(css, button, 'right', PHONE), null, 'Reichweite: der Knopf sitzt physisch rechts');
+  assert.deepEqual(offenders('.ydp__input', 60, (el, read) => {
+    const [left, right] = ['padding-left', 'padding-right'].map((p) => len(read(el, p, PHONE) ?? '0px'));
+    return right < 32 && `rechts ${right}, links ${left}`;
+  }), ['housekeeping: <input class="form-input ydp__input"> rechts 12, links 12']); // Bestand: `.housekeeping-field input` nimmt den Platz; faellt, sobald es behoben ist
+  const rules = css.rules.filter((rule) => rule.selectors.some((s) => /\.ydp__input(?![\w-])/.test(s)) && rule.decls.some((d) => /^padding-inline/.test(d.short ?? d.prop)));
+  assert.deepEqual(rules.flatMap((rule) => rule.selectors), []);
+  // "120 / 80 mmHg" ist eine Zahlenfolge, kein Satz.
+  const composite = elementOf('<html dir="rtl"><span class="form-composite"><select class="form-input"></select></span></html>', '.form-composite');
+  assert.equal(val(css, composite, 'direction', PHONE), 'ltr');
+});
+
+test('jeder Strich eines Zeichens ist gleich breit: die Eigenschaft steht an den Linien, denn sie erbt nicht', () => {
+  const css = appCss();
+  for (const hand of ['lucide', 'module-glyph', 'nav-item__icon', 'more-item__icon', 'event-icon--custom']) {
+    const line = elementOf(`<svg class="${hand}"><path></path></svg>`, 'path');
+    assert.equal(val(css, /** @type {El} */ (line.parentElement), 'stroke-width', PHONE), token('--icon-stroke'), hand);
+    assert.equal(val(css, line, 'vector-effect', PHONE), 'non-scaling-stroke', hand);
+  }
+  // In der Mitte dessen, was Lucide (2 auf 24) zwischen --icon-md und --icon-lg zeichnet.
+  const middle = (len(token('--icon-md')) + len(token('--icon-lg'))) / 24;
+  assert.ok(Math.abs(Number(token('--icon-stroke')) - middle) <= 0.05, `${token('--icon-stroke')} gegen ${middle}`);
+});
+
+test('#483: die Option der Personenauswahl haelt ihr verstecktes Kaestchen fest', () => {
+  // Ohne Bezugsrahmen rollte ein Tipp das ganze Blatt statt des Koerpers weg.
+  assert.deepEqual(offenders('.user-ms__option', 20, (el, read) => {
+    const box = el.querySelector('.user-ms__checkbox');
+    if (!box || read(/** @type {El} */ (box), 'position', PHONE) !== 'absolute') return 'Reichweite: das Kaestchen ist versteckt';
+    return read(el, 'position', PHONE) !== 'relative' && 'ohne Bezugsrahmen';
+  }), []);
+});
+
+test('Sidebar-Pille: Rand und Toenung kommen aus dem Akzent, der Schatten hat keinen hellen Ring', () => {
+  const { css, el: pill } = first('shell', '.nav-sidebar__indicator');
+  assert.match(val(css, pill, 'border', DESKTOP) ?? '', new RegExp(`^1px solid color-mix\\(in srgb, ${token('--color-accent')} `));
+  assert.match(val(css, pill, 'background', DESKTOP) ?? '', new RegExp(`^color-mix\\(in srgb, ${token('--color-accent')} 24%`));
+});
+
+// ------------------------------------------------------------------
+// Felder, Kennzahlen, Kacheln (bis 2026-12-28 Regex in test-frontend-audit.js)
+// ------------------------------------------------------------------
+
+/** Die Gruende, auf denen ein Feld stehen kann. */
+const GROUNDS = ['--color-surface', '--color-surface-work', '--color-surface-raised', '--color-surface-2', '--color-bg', '--color-surface-3',
+  '--color-fill-well', '--color-surface-hover', '--color-surface-elevated', '--color-surface-elevated-hover'];
+
+/** `:disabled` steht hier im Markup, der Rest in `more`. @param {Map<El, Set<string>>} [more] */
+function withDisabled(more) {
+  const state = live(more);
+  return (/** @type {El} */ el, /** @type {string} */ name, /** @type {string | undefined} */ arg) => (name === 'disabled' ? el.hasAttribute('disabled') : state(el, name, arg));
+}
+
+/** Ein Feld im Theme: seine Werte, seine Tokens und der knappste Kontrast einer Farbe gegen Gruende. @param {'light' | 'dark'} theme @param {string} markup @param {string} selector */
+function inTheme(theme, markup, selector) {
+  const css = appCss();
+  const el = elementOf(`<html data-theme="${theme}">${markup}</html>`, selector);
+  const state = withDisabled();
+  /** @param {string} prop @param {Env} [env] @param {string} [pseudo] */
+  const read = (prop, env = PHONE, pseudo) => val(css, el, prop, env, { pseudo, state });
+  const tok = (/** @type {string} */ name) => String(css.resolve(`var(${name})`, el, { env: PHONE }));
+  const worst = (/** @type {string} */ color, grounds = GROUNDS) => Math.min(...grounds.map((g) => Number(contrastRatio(color, g.startsWith('--') ? tok(g) : g))));
+  return { read, tok, worst };
+}
+
+/** Ein Textfeld je Blatt, Klasse und Umgebung: die Kaskade unterscheidet nicht mehr. */
+function fieldForms(selector = 'input.form-input, select.form-input, textarea.form-input') {
+  const seen = new Set();
+  return drawing(selector).flatMap(({ m, css, els }) => els.filter((el) => {
+    if (/^(?:checkbox|radio|color|range|hidden|file)$/.test(el.getAttribute('type') ?? '')) return false;
+    const key = [m.sheet, el.tag, el.className, ...ancestors(el).slice(0, 1).map((x) => x.className)].join('|');
+    return !seen.has(key) && Boolean(seen.add(key));
+  }).map((el) => ({ m, css, el })));
+}
+
+const FIELD = '<input class="form-input">';
+const LOCKED = '<input class="form-input" disabled>';
+
+test('ein gesperrtes Feld sieht gesperrt aus, sein Wert bleibt lesbar, und kein Modul malt es anders', () => {
+  for (const theme of /** @type {const} */ (['light', 'dark'])) {
+    const [free, off] = [FIELD, LOCKED].map((markup) => inTheme(theme, markup, 'input'));
+    for (const prop of ['color', 'background-color', 'border-color', 'cursor']) assert.notEqual(off.read(prop) ?? '', free.read(prop) ?? '', `${theme}: ${prop}`);
+    assert.match(off.read('cursor') ?? '', /^(?:not-allowed|default)$/);
+    // Chrome legt 0.7 Deckung auf `select:disabled`, WebKit eine eigene Fuellfarbe: beides aufgehoben, sonst gilt die Rechnung nicht.
+    assert.deepEqual([off.read('opacity'), off.read('-webkit-text-fill-color')], ['1', 'currentColor']);
+    assert.ok(off.worst(off.read('color') ?? '') >= 4.5, `${theme}: der Wert ${off.worst(off.read('color') ?? '')}`);
+    // Ein graues "30" las sich wie ein Wert: der Platzhalter ist im gesperrten Feld unsichtbar.
+    assert.equal(off.read('color', PHONE, 'placeholder'), 'transparent');
+    const more = { ...PHONE, media: { ...PHONE.media, 'prefers-contrast': 'more' } };
+    assert.ok(off.worst(off.read('border-color', more) ?? '') >= 3, `${theme}: die Kante im Kontrastmodus`);
+  }
+  // Jede gezeichnete Feldform, gesperrt: dieselbe Tinte, keine eigene Deckung.
+  const forms = fieldForms();
+  assert.ok(forms.length >= 40, `Reichweite: ${forms.length}`);
+  /** @type {Set<string>} */
+  const bad = new Set();
+  for (const { m, css, el } of forms) {
+    const had = el.hasAttribute('disabled');
+    el.setAttribute('disabled', '');
+    const read = (/** @type {string} */ prop) => val(css, el, prop, PHONE, { state: withDisabled() });
+    // Die randlose Auswahl der Formularzeile steht in Ruhe schon sekundaer und nimmt eine Stufe weniger.
+    const quiet = el.closest('.form-row__control, .form-composite') ? token('--color-text-tertiary') : null;
+    if (![token('--color-text-secondary'), quiet].includes(read('color'))) bad.add(`${m.page} ${nameOf(el)}: Tinte ${read('color')}`);
+    if (![null, '1'].includes(read('opacity'))) bad.add(`${m.page} ${nameOf(el)}: gedimmt`);
+    if (el.tag === 'select' && !el.hasAttribute('multiple') && !el.hasAttribute('size') && read('background-image') !== 'none') bad.add(`${m.page} ${nameOf(el)}: behaelt den Pfeil`);
+    if (!had) el.removeAttribute('disabled');
+  }
+  assert.deepEqual([...bad], []);
+  // Im gesperrten Fieldset traegt der Datepicker kein eigenes Attribut; der Knopf dimmt trotzdem.
+  const dimmed = elementOf('<fieldset disabled><yuvomi-datepicker><button class="ydp__trigger" disabled></button></yuvomi-datepicker></fieldset>', 'button');
+  assert.equal(val(appCss(), dimmed, 'color', PHONE, { state: withDisabled() }), token('--color-text-disabled'));
+});
+
+test('die randlose Auswahl einer Formularzeile hat gesperrt ihre eigene Stufe und keinen Finger', () => {
+  for (const wrap of ['form-row__control', 'form-composite']) {
+    for (const theme of /** @type {const} */ (['light', 'dark'])) {
+      const [free, off] = ['', ' disabled'].map((a) => inTheme(theme, `<span class="${wrap}"><select class="form-input"${a}></select></span>`, 'select'));
+      assert.notEqual(off.read('color'), free.read('color'), `${wrap} ${theme}`);
+      assert.match(off.read('cursor') ?? '', /^(?:not-allowed|default)$/);
+      // Der Hover der erhoehten Flaeche kommt in einer Formularzeile nicht vor.
+      assert.ok(off.worst(off.read('color') ?? '', GROUNDS.filter((g) => g !== '--color-surface-elevated-hover')) >= 4.5, `${wrap} ${theme}`);
+    }
+  }
+});
+
+test('R18: eine Feldhaut - 1px am 3:1-Minimum, eine Fuellung, eine enge Zeile, der Fokus in der Stimme', () => {
+  for (const theme of /** @type {const} */ (['light', 'dark'])) {
+    const { read, tok, worst } = inTheme(theme, FIELD, 'input');
+    assert.equal(read('border'), `1px solid ${tok('--color-border-control')}`);
+    assert.equal(read('background-color'), tok('--color-field-bg'));
+    assert.ok(Number(contrastRatio(tok('--color-text-placeholder'), tok('--color-field-bg'))) >= 4.5, `${theme}: Platzhalter`);
+    const edge = worst(tok('--color-border-control'), ['--color-surface', '--color-surface-work', '--color-surface-raised', '--color-bg']);
+    assert.ok(edge >= 3 && edge <= 3.3, `${theme}: die Kante haelt ${edge.toFixed(2)}:1`);
+    // Dunkel ist das Feld eine Mulde ueber der Karte, kein Loch.
+    if (theme === 'dark') assert.ok(Number(contrastRatio(tok('--color-field-bg'), '#000000')) > Number(contrastRatio(tok('--color-surface'), '#000000')));
+  }
+  // Die enge Zeile haelt den Inhalt unter der Mindesthoehe: sonst ist ein input hoeher als ein select.
+  assert.deepEqual(offenders('input.form-input, select.form-input', 400, (el, read) => {
+    if (/^(?:checkbox|radio|color|range|hidden|file)$/.test(el.getAttribute('type') ?? '')) return null;
+    if (read(el, 'line-height', PHONE) !== token('--line-height-snug')) return 'lockere Zeile';
+    const [border, width, ground] = ['border', 'border-width', 'background-color'].map((p) => read(el, p, PHONE));
+    if (/(?:1\.5|2)px/.test(`${border} ${width}`)) return `Kante ${border}`;
+    return ![token('--color-field-bg'), 'transparent', null].includes(ground) && !el.hasAttribute('disabled') && `zweite Fuellung ${ground}`;
+  }), []);
+  const focused = new Set(['focus', 'focus-visible']);
+  const voices = [token('--color-accent'), token('--color-danger'), 'transparent', null];
+  const tones = fieldForms('.form-input, .quick-add__input, .quick-add__qty, .quick-add__cat, .page-search__input')
+    .map(({ m, css, el }) => ({ at: `${m.page} ${nameOf(el)}`, color: val(css, el, 'border-color', PHONE, { state: live(new Map([[el, focused]])) }) }));
+  assert.ok(tones.filter(({ color }) => color === token('--color-accent')).length >= 40, 'Reichweite');
+  assert.deepEqual(tones.filter(({ color }) => !voices.includes(color)), []);
+});
+
+test('R18: eine Auswahl zeichnet ihr eigenes Zeichen am Zeilenende, ein Zahlfeld keine Pfeile', () => {
+  const css = appCss();
+  const select = (/** @type {string} */ dir, attrs = '') => elementOf(`<html dir="${dir}"><select class="form-input"${attrs}></select></html>`, 'select');
+  const ltr = select('ltr');
+  assert.deepEqual(['appearance', 'background-image', 'padding-inline-end'].map((p) => val(css, ltr, p, PHONE)), ['none', token('--field-chevron'), token('--space-8')]);
+  assert.match(val(css, ltr, 'background-position', PHONE) ?? '', /^right/);
+  assert.match(val(css, select('rtl'), 'background-position', PHONE) ?? '', /^left/);
+  assert.equal(val(css, select('ltr', ' multiple'), 'appearance', PHONE), null, 'eine Liste behaelt ihr natives Bild');
+  const chevron = (/** @type {string} */ html, env = PHONE) => css.resolve('var(--field-chevron)', elementOf(html, 'html'), { env });
+  const night = { ...PHONE, media: { ...PHONE.media, 'prefers-color-scheme': 'dark' } };
+  assert.notEqual(chevron('<html data-theme="dark"></html>'), chevron('<html data-theme="light"></html>'));
+  assert.equal(chevron('<html></html>', night), chevron('<html data-theme="dark"></html>'), 'beide Wege ins Dunkle');
+  const number = elementOf('<input type="number" class="form-input">', 'input');
+  assert.equal(val(css, number, '-moz-appearance', PHONE), 'textfield');
+  assert.equal(val(css, number, '-webkit-appearance', PHONE, { pseudo: '-webkit-inner-spin-button' }), 'none');
+});
+
+test('Wetterkachel: sie richtet sich nach ihrer Groesse, nicht nach dem Fenster', () => {
+  const css = appCss('dashboard.css');
+  /** @param {string} size @param {string} part @param {string} prop @param {number} width @param {Env} [env] */
+  const read = (size, part, prop, width, env = DESKTOP) => {
+    const el = elementOf(`<div class="dashboard"><div class="widget-wrapper widget-size--${size}"><div class="weather-widget widget"><div class="weather-widget__inner"><div class="weather-widget__meta"></div><div class="weather-forecast"></div></div></div></div></div>`, part);
+    return val(css, el, prop, env, { containers: { 'dashboard-widget': width } });
+  };
+  const wrapper = first('dashboard', '.widget-wrapper');
+  assert.match(val(wrapper.css, wrapper.el, 'container', DESKTOP) ?? '', /^dashboard-widget\s*\/\s*inline-size$/);
+  for (const env of [PHONE, DESKTOP]) {
+    assert.notEqual(read('2x2', '.weather-widget__inner', 'flex-direction', 479, env), 'row', `schmal, Fenster ${env.viewport}`);
+    assert.equal(read('2x2', '.weather-widget__inner', 'flex-direction', 480, env), 'row', `breit, Fenster ${env.viewport}`);
+  }
+  for (const part of ['.weather-widget__meta', '.weather-forecast']) assert.equal(read('1x1', part, 'display', 300), 'none', `1x1: ${part}`);
+  for (const size of ['2x1', '3x1', '4x1']) assert.equal(read(size, '.weather-widget__meta', 'display', 700), 'none', size);
+  assert.notEqual(read('2x2', '.weather-widget__meta', 'display', 700), 'none', 'Gegenprobe');
+});
+
+test('Notizkachel: eine, zwei oder drei Spalten nach ihrer eigenen Breite', () => {
+  const css = appCss('dashboard.css');
+  const grid = elementOf('<div class="notes-grid-widget"></div>', 'div');
+  const columns = [419, 420, 619, 620].map((width) => val(css, grid, 'grid-template-columns', PHONE, { containers: { 'dashboard-widget': width } }));
+  assert.deepEqual(columns, ['1fr', 'repeat(2, minmax(0, 1fr))', 'repeat(2, minmax(0, 1fr))', 'repeat(3, minmax(0, 1fr))']);
+});
+
+test('Uebersicht: eine Kachel traegt keine Akzentkappe, ihr Kopfknopf misst 44px am Finger und 40px am Zeiger', () => {
+  assert.deepEqual(offenders('.dashboard-overview, .today-cockpit, .widget, .housekeeping-card', 60, (el, read) => {
+    const cap = ['border-top', 'border-block-start'].map((p) => read(el, p, DESKTOP)).find((v) => v && !/^(?:0|none|1px)/.test(v));
+    if (cap) return `Kappe ${cap}`;
+    const before = read(el, 'height', DESKTOP, 'before');
+    return before != null && el.classList.contains('widget') && 'Glanzkante';
+  }), []);
+  const css = appCss('dashboard.css');
+  const btn = elementOf('<div class="dashboard"><button class="btn btn--secondary btn--icon dashboard-icon-btn"></button></div>', 'button');
+  for (const [env, size] of /** @type {const} */ ([[PHONE, 44], [DESKTOP, 40]])) {
+    for (const axis of /** @type {const} */ (['width', 'height'])) assert.equal(side((el, prop, e) => val(css, el, prop, e), btn, axis, env), size, `${env.viewport}px ${axis}`);
+  }
+});
+
+test('#1372: die Felder der Einkaufs-Schnellzeile dehnen sich mit ihr, die Kategorie bekommt mehr als die Menge', () => {
+  const { css, el: form } = first('shopping', '.quick-add__form');
+  for (const env of [PHONE, DESKTOP, WIDE]) {
+    const tracks = (val(css, form, 'grid-template-columns', env) ?? '').match(/minmax\([^)]*\)|\S+/g) ?? [];
+    assert.equal(tracks.at(-1), 'auto', `${env.viewport}px: der Knopf ist so breit wie sein Wort`);
+    // Ein uebersetzter Platzhalter kennt keine feste Breite.
+    const shares = tracks.slice(0, -1).map((t) => Number(/^minmax\((?:0|[\d.]+rem), ?([\d.]+)fr\)$/.exec(t)?.[1] ?? NaN));
+    assert.ok(shares.length >= 2 && shares.every((n) => n > 0), `${env.viewport}px: ${tracks}`);
+    const [qty, cat] = shares.slice(-2);
+    assert.ok(cat > qty, `${env.viewport}px: Kategorie ${cat}fr, Menge ${qty}fr`);
+  }
+  assert.equal(val(css, one(form, '.quick-add__input-wrap'), 'grid-column', PHONE), '1 / -1', 'am Telefon steht der Name allein');
+  for (const name of ['input', 'qty', 'cat']) {
+    const field = one(form, `.quick-add__${name}`);
+    for (const env of [PHONE, DESKTOP]) assert.equal(val(css, field, 'height', env), null, `${name}: keine feste Hoehe`);
+    assert.ok(len(val(css, field, 'min-height', PHONE)) >= 44, name);
+    if (name !== 'input') assert.equal(val(css, field, 'text-overflow', PHONE), 'ellipsis', `${name}: was nicht passt, endet mit Punkten`);
+  }
+});
+
+test('Zeilensteuerungen messen am Finger ein volles Ziel', () => {
+  for (const [selector, least] of /** @type {const} */ ([['.task-status-btn', 10], ['.item-check', 10], ['.note-card__pin', 20], ['.note-card__more', 20]])) {
+    assert.deepEqual(offenders(selector, least, (el, read) => {
+      // Der Ring liegt schmal in der Zeile; getippt wird sein ::before.
+      const size = /** @type {const} */ (['width', 'height']).map((axis) => Math.max(side(read, el, axis, PHONE), side((x, p, e) => read(x, p, e, 'before'), el, axis, PHONE)));
+      return size.some((v) => v < 44) && `${size}`;
+    }), [], selector);
+  }
+});
+
+test('R16: der Wert einer Kennzahlkarte steht in der Seitenspalte auf Title 1, sonst nach der Breite der Reihe', () => {
+  const css = appCss('budget.css');
+  const size = (/** @type {string} */ wrap, /** @type {string} */ cls, /** @type {number} */ grid) => val(css, elementOf(
+    `<div class="${wrap}"><div class="metric-grid${cls}"><div class="metric-card"><p class="metric-card__value"></p></div></div></div>`, '.metric-card__value'), 'font-size', WIDE, { containers: { 'metric-grid': grid } });
+  assert.deepEqual([900, 600, 400].map((w) => size('x', '', w)), ['--text-3xl', '--text-2xl', '--text-xl'].map(token), 'die Leiter');
+  // Eine 300px-Zeile klemmte den Wert der Seitenspalte auf Title 3.
+  for (const [wrap, cls] of [['page-columns__rail', ''], ['x', ' metric-grid--rail'], ['budget-overview__aside', '']]) assert.equal(size(wrap, cls, 300), token('--text-3xl'), `${wrap}${cls}`);
+  // Kein Modul setzt daneben einen eigenen Grad; 17px traegt nur die Reihe unter einer Leitzahl.
+  const steps = ['--text-3xl', '--text-2xl', '--text-xl'].map(token);
+  assert.deepEqual(offenders('.metric-card__value', 20, (el, read) => {
+    if (el.closest('.metric-card--lead')) return null; // die Leitzahl hat ihre eigene Rolle (panel.css)
+    const led = el.closest('.metric-grid--led');
+    const got = read(el, 'font-size', DESKTOP);
+    return !(led ? [token('--type-card-title')] : steps).includes(String(got)) && `${got}`;
+  }), []);
+});
+
+test('R16: Konten, Darlehen und Abos fuehren EINE Kurzzeile, keine Kennzahlkarte daneben', () => {
+  for (const [page, states] of /** @type {const} */ ([['budget', ['admin-accounts', 'admin-loans']], ['subscriptions', ['admin']]])) {
+    for (const state of states) {
+      const { root } = master(page, state);
+      const lines = root.querySelectorAll('.budget-glance__row');
+      assert.equal(lines.length, 1, `${page}/${state}: eine Kurzzeile`);
+      // Ohne Aufklapp-Ziel ist die Zeile ein Zeichen, kein Knopf.
+      assert.ok(lines[0].classList.contains('budget-glance__row--static') && lines[0].tag !== 'button', `${page}/${state}`);
+      assert.equal(root.querySelectorAll('.metric-grid, .metric-card').length, 0, `${page}/${state}: kein Kennzahlturm`);
+    }
+  }
+});
+
+test('R18: der Hover einer waehlbaren Kennzahlkarte hebt den Schatten, der Ring gehoert der Auswahl', () => {
+  const css = appCss('budget.css');
+  const shadow = (/** @type {string} */ cls, /** @type {string[]} */ states, env = DESKTOP) => {
+    const el = elementOf(`<button class="metric-card metric-card--select${cls}"></button>`, 'button');
+    return val(css, el, 'box-shadow', env, { state: live(new Map([[el, new Set(states)]])) }) ?? '';
+  };
+  const ring = (/** @type {string} */ value) => /inset 0 0 0 2px/.test(value);
+  assert.ok(shadow('', ['hover']).includes(token('--shadow-md') ?? '-') && !ring(shadow('', ['hover'])), shadow('', ['hover']));
+  assert.equal(shadow('', ['hover'], PHONE), shadow('', [], PHONE), 'am Finger bleibt kein Hover haengen');
+  assert.ok(ring(shadow(' is-active', [])) && shadow(' is-active', []).includes(token('--shadow-sm') ?? '-'), 'der Ring liegt ueber dem Schatten der Karte');
+  assert.ok(ring(shadow(' is-active', ['hover'])) && shadow(' is-active', ['hover']).includes(token('--shadow-md') ?? '-'));
+});
+
+test('R16/R24: das Einstellungsblatt hat eine Stufenleiter - Abschnitt, Karte, Gruppenlabel', () => {
+  const roles = /** @type {const} */ ([
+    ['.settings-section__title', '--type-section-title'], ['.settings-card__title', '--type-card-title'],
+    ['.settings-scope__title, .settings-shell__navigation-heading, .settings-overview__heading, .settings-navigation-group__title', '--text-xs'],
+  ]);
+  for (const [selector, size] of roles) {
+    assert.deepEqual(offenders(selector, 3, (el, read) => read(el, 'font-size', DESKTOP) !== token(size) && `${read(el, 'font-size', DESKTOP)}`), [], selector);
+  }
+  const css = appCss('settings.css');
+  // Keine Rolle haengt an der Reichweite: in ihr steht alles auf derselben Stufe.
+  for (const cls of ['settings-section__title', 'settings-card__title']) {
+    const [bare, scoped] = [`<h2 class="${cls}"></h2>`, `<section class="settings-scope"><h2 class="${cls}"></h2></section>`].map((html) => val(css, elementOf(html, 'h2'), 'font-size', DESKTOP));
+    assert.equal(scoped, bare, cls);
+  }
+});
+
+test('R18: die leere Brettspalte zeichnet ihr Ablageziel erst, wenn eine Karte gezogen wird', () => {
+  const css = appCss('tasks.css');
+  const board = (/** @type {string} */ card) => elementOf(`<div class="kanban-board"><div class="kanban-col"><p class="kanban-col__empty"></p></div><div class="kanban-col"><div class="kanban-card${card}"></div></div></div>`, '.kanban-col__empty');
+  assert.equal(val(css, board(''), 'border-color', DESKTOP) ?? 'transparent', 'transparent');
+  assert.match(val(css, board(''), 'border', DESKTOP) ?? '', /dashed transparent$/);
+  assert.equal(val(css, board(' sortable-chosen'), 'border-color', DESKTOP), token('--color-accent'));
+});
+
+// ------------------------------------------------------------------
+// Knoepfe, Koepfe, Kalenderzeilen (bis 2026-12-28 Regex in test-frontend-audit.js)
+// ------------------------------------------------------------------
+
+test('R17 E6: im Dialogfuss misst ein Icon-Knopf am Zeiger so hoch wie seine Nachbarn', () => {
+  const css = appCss();
+  for (const foot of ['modal-panel__footer', 'detail-view__footer']) {
+    const icon = elementOf(`<div class="${foot}"><button class="btn btn--icon btn--secondary"></button><button class="btn btn--primary">x</button></div>`, '.btn--icon');
+    const text = /** @type {El} */ (icon.parentElement?.children[1]);
+    const height = (/** @type {El} */ el, /** @type {Env} */ env) => Math.max(...['height', 'min-height'].map((prop) => val(css, el, prop, env)).filter(Boolean).map(len));
+    assert.equal(height(icon, DESKTOP), len(token('--target-md')), `${foot} am Zeiger`);
+    assert.equal(height(icon, DESKTOP), height(text, DESKTOP), `${foot}: wie der Textknopf daneben`);
+    assert.ok(height(icon, PHONE) >= 44, `${foot} am Finger`);
+  }
+});
+
+test('R16: ein Abschnittstitel als Weg ist ein Baustein und ein volles Ziel hoch', () => {
+  const looks = ['min-height', 'color', 'display', 'font-size', 'text-decoration', 'padding-inline'];
+  const plain = elementOf('<html><body><button class="section-title-link">x</button></body></html>', 'button');
+  const wanted = looks.map((prop) => val(appCss(), plain, prop, PHONE));
+  assert.ok(len(wanted[0]) >= 44, `ein volles Ziel: ${wanted[0]}`);
+  const same = offenders('.section-title-link', 2, (el, read) => looks.filter((prop, i) => read(el, prop, PHONE) !== wanted[i]).join() || null);
+  assert.deepEqual(same, []);
+  assert.deepEqual(pagesOf(drawing('.section-title-link')).filter((page) => ['rewards', 'calendar'].includes(page)).sort(), ['calendar', 'rewards']);
+});
+
+test('R16: die Aufgabenzeile der Haushaltshilfe hat EIN Ziel; erledigen und loeschen liegen im Wisch und im Dialog', () => {
+  const rows = drawing('.housekeeping-task', (m) => m.page === 'housekeeping').flatMap(({ els }) => els);
+  assert.ok(rows.length >= 1, 'Reichweite: der Abzug zeichnet eine Arbeit');
+  for (const row of rows) {
+    assert.equal(row.querySelectorAll('[data-edit-task]').length, 1);
+    assert.equal(row.querySelectorAll('.row-action, .list-row__actions').length, 0, 'Stift und Papierkorb stehen nicht in der Zeile');
+  }
+});
+
+test('die Uebersicht hat eine Hauptueberschrift, ihre Karten sprechen eine Stufe leiser, und kein Wort bricht mitten durch', () => {
+  const titled = drawing('.dashboard-overview__title');
+  for (const { m } of titled) assert.equal(m.root.querySelectorAll('h1').length, 1, `${m.page}/${m.state}: eine Hauptueberschrift`);
+  const { css, el: title, m } = first('dashboard', '.dashboard-overview__title');
+  assert.equal(title.tag, 'h2');
+  const value = one(m.root, '.today-cockpit-card__value');
+  assert.ok(Number(fontSize(css, value, PHONE)) < Number(fontSize(css, one(m.root, '.today-cockpit__header h2'), PHONE)), 'der Wert steht unter seinem Abschnittstitel');
+  for (const el of [title, value]) assert.deepEqual([val(css, el, 'overflow-wrap', PHONE), val(css, el, 'word-break', PHONE)], ['normal', 'normal'], nameOf(el));
+});
+
+test('R19: die Pfeile eines Zeitraum-Steppers stehen auf jeder Seite neutral', () => {
+  const ARROW = '.period-stepper__prev, .period-stepper__next';
+  const pages = pagesOf(drawing(ARROW));
+  for (const page of ['meals', 'calendar', 'budget']) assert.ok(pages.includes(page), `${page} zeichnet den geteilten Stepper`);
+  const neutral = val(appCss(), elementOf('<html><body><button class="btn btn--icon"></button></body></html>', 'button'), 'color', PHONE);
+  assert.deepEqual(offenders(ARROW, 6, (el, read) => read(el, 'color', PHONE) !== neutral && String(read(el, 'color', PHONE))), []);
+});
+
+test('ein klebender Abschnittskopf liegt ueber den Karten, die unter ihm durchlaufen', () => {
+  for (const [page, selector] of [['meals', '.day-header'], ['calendar', '.agenda-day__header'], ['contacts', '.contact-group__header']]) {
+    const { css, el } = first(page, selector);
+    const sticky = [PHONE, DESKTOP].filter((env) => val(css, el, 'position', env) === 'sticky');
+    assert.ok(sticky.length > 0, `${page}: ${selector} klebt`);
+    for (const env of sticky) assert.equal(val(css, el, 'z-index', env), token('--z-sticky'), `${page}: ${selector}`);
+  }
+});
+
+test('ein verstecktes Element bleibt versteckt, auch wenn seine Klasse eine Anzeige setzt', () => {
+  const css = appCss('calendar.css');
+  for (const cls of ['btn btn--icon', 'btn btn--danger', 'form-pair', 'row-action']) {
+    assert.equal(val(css, elementOf(`<button class="${cls}" hidden></button>`, 'button'), 'display', PHONE), 'none', cls);
+  }
+});
+
+test('der Grund der Seite ist deckend, und die Farbe einer Notiz faerbt ihre Karte nur an', () => {
+  const { css, el } = first('shell', '.app-content');
+  assert.equal(val(css, el, 'background-color', PHONE), token('--color-bg'));
+  const { css: notes, el: card } = first('notes', '.note-card[data-id]');
+  // Ein Browser, der color-mix() kann: der Rueckfall aus reset.css gilt nicht.
+  const modern = { ...PHONE, supports: () => true };
+  assert.match(String(val(notes, card, 'background', modern)), /^color-mix\(in srgb, #FFEB3B 16%, #FFFFFF\)$/i);
+  assert.equal(val(notes, card, 'color', PHONE), token('--color-text-primary'), 'die Schrift rechnet nicht mit der Zettelfarbe');
+  assert.match(card.getAttribute('style') ?? '', /--note-color:/, 'sie reist als Variable');
 });
