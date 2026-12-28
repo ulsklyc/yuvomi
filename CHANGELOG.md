@@ -163,6 +163,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Editing a budget entry keeps its third decimal** (#4006). On an account in a currency with three
+  decimals, such as KWD, changing only the title rounded the amount to two. A change that does not
+  touch the amount now leaves it alone, and an amount that is sent or corrected when an expected
+  entry is confirmed keeps the decimals of the account's currency.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer

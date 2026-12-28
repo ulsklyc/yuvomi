@@ -1240,6 +1240,37 @@ test('GET /summary: erwartete Buchungen zählen nicht mit, werden aber ausgewies
   assert.equal(food.total, -40);
 });
 
+/** Ein Konto in `currency`; waehlbar sind die dreistelligen Waehrungen heute nicht. */
+function currencyAccount(/** @type {string} */ currency) {
+  return Number(db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES (?, 'checking', ?, ?)")
+    .run(`Konto ${currency}`, currency, A).lastInsertRowid);
+}
+
+test('#4006: PUT /:id laesst den Betrag in Ruhe und speichert einen gesendeten in den Stellen des Kontos', async () => {
+  const [kwd, eur] = [currencyAccount('KWD'), currencyAccount('EUR')];
+  const id = insertEntry({ title: 'a', amount: 1.234, date: '2038-05-01', account_id: kwd });
+  const amountAfter = async (/** @type {object} */ body) => {
+    const r = await call('PUT', `/${id}`, { body });
+    assert.equal(r.status, 200);
+    return r.body.data.amount;
+  };
+  assert.equal(await amountAfter({ title: 'b' }), 1.234);
+  assert.equal(await amountAfter({ amount: -2.3456 }), -2.346);
+  // Das Konto derselben Anfrage zaehlt, nicht das bisherige.
+  assert.equal(await amountAfter({ amount: 1.234, account_id: eur }), 1.23);
+  assert.equal(await amountAfter({ amount: 1.234, account_id: kwd }), 1.234);
+  assert.equal(await amountAfter({ amount: 1.234, account_id: null }), 1.23);
+});
+
+test('#4006: PATCH /:id/confirm speichert den korrigierten Betrag in den Stellen des Kontos', async () => {
+  for (const [currency, expected] of [['KWD', -1.235], ['EUR', -1.23]]) {
+    const id = insertEntry({ amount: -5, date: '2038-05-02', is_pending: 1, account_id: currencyAccount(String(currency)) });
+    const r = await call('PATCH', `/${id}/confirm`, { body: { amount: 1.2346 } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.data.amount, expected, String(currency));
+  }
+});
+
 test('PATCH /:id/confirm: bucht und übernimmt den korrigierten Betrag', async () => {
   const id = insertEntry({ title: 'strom', amount: -60, category: 'housing', date: '2038-03-01', is_pending: 1 });
   const r = await call('PATCH', `/${id}/confirm`, { body: { amount: 58.4, date: '2038-03-03' } });

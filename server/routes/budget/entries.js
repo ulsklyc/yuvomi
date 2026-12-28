@@ -20,6 +20,7 @@ import { foldSearchText } from '../../services/search.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRefusal } from '../../services/document-links.js';
 import { fallbackTitle, refusedSplit, sendSplitFailure, splitNewEntry } from './entry-create.js';
+import { roundForAccount } from './account-amount.ts';
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
 import { answerSeries } from './series-answer.js';
 import {
@@ -1244,7 +1245,8 @@ router.put('/:id', validateRequest(), (req, res) => {
     const configuredFull = amount !== undefined
       ? (linkedPayment ? linkedSign * Math.abs(Number(amount)) : Number(amount))
       : (entry.recurrence_full_amount != null ? entry.recurrence_full_amount : entry.amount);
-    const nextAmount = entry.transfer_entry_id ? configuredFull : finalVirtual ? effectiveMonthly(configuredFull, finalInterval, finalCount) : cents(configuredFull);
+    const nextAmount = entry.transfer_entry_id ? configuredFull : finalVirtual ? effectiveMonthly(configuredFull, finalInterval, finalCount)
+      : amount === undefined && (entry.is_recurring || !finalRecurring) ? configuredFull : roundForAccount(configuredFull, accountProvided ? accountValue : entry.account_id);
     const nextFull   = finalVirtual ? cents(configuredFull) : null;
 
     // Sichtbarkeit umschaltbar (privat/geteilt); owner_id bleibt fix (#476/#505).
@@ -1429,7 +1431,7 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
   }
   const nextAmount = corrected === null
     ? entry.amount
-    : entry.transfer_entry_id ? (entry.amount < 0 ? -corrected : corrected) : cents(entry.amount < 0 ? -corrected : corrected);
+    : entry.transfer_entry_id ? (entry.amount < 0 ? -corrected : corrected) : roundForAccount(entry.amount < 0 ? -corrected : corrected, entry.account_id);
 
   withTx(db.get(), () => {
   db.get().prepare(`
