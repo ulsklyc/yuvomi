@@ -167,3 +167,12 @@ test('a recipe that goes away (the provider sync removes it) leaves the time of 
   db.prepare('DELETE FROM recipes WHERE id = ?').run(recipe);
   assert.deepEqual(times(stored(meal.id)), ['14:00', 45]);
 });
+
+test('the database takes no start time that the clock does not have, in a meal or in a series', () => {
+  const meal = db.prepare("INSERT INTO meals (date, meal_type, title, start_time, created_by) VALUES ('2026-10-03', 'dinner', 'M', ?, ?)");
+  const series = db.prepare("INSERT INTO meal_recurrence_templates (start_date, weekday, meal_type, title, start_time, created_by) VALUES ('2099-10-03', 5, 'dinner', 'T', ?, ?)");
+  for (const insert of [meal, series]) {
+    for (const time of ['24:00', '29:00']) assert.throws(() => insert.run(time, U), /CHECK constraint failed/, time);
+    for (const time of ['23:59', '00:00', null]) assert.equal(insert.run(time, U).changes, 1);
+  }
+});
