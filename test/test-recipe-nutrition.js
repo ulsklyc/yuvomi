@@ -39,6 +39,9 @@ let actor = ALICE;
 /** The module rights of the acting member, as server/index.js would resolve them. */
 /** @type {Record<string, string> | null} */
 let rights = null;
+/** The scopes of an API token; null is a session. */
+/** @type {string[] | null} */
+let scopes = null;
 const app = express();
 app.use(express.json());
 app.use(defaultEmptyBody);
@@ -47,6 +50,7 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void}
   req.authRole = 'member';
   req.session = { userId: actor, role: 'member' };
   req.sessionModuleAccess = rights;
+  req.authScopes = scopes;
   next();
 });
 // The module gate of server/index.js, built from the same two functions.
@@ -61,7 +65,7 @@ app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
 const base = await new Promise((/** @type {(url: string) => void} */ r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1`)));
 test.after(() => server.close());
-test.beforeEach(() => { actor = ALICE; rights = null; });
+test.beforeEach(() => { actor = ALICE; rights = null; scopes = null; });
 
 /**
  * @param {string} method
@@ -254,6 +258,15 @@ test('reading the recipe needs the meals module, writing the log needs no meals 
     assert.equal(res.status, 403, JSON.stringify(body));
     assert.equal(res.body.reason, 'cross_module_access');
   }
+});
+
+test('an API token needs the recipes scope beside the health one', async () => {
+  const recipe = await createRecipe(recipeValues(VALUES));
+  scopes = ['health:write'];
+  const refused = await log({ recipe_id: recipe.id, portions: 1 });
+  assert.deepEqual([refused.status, refused.body.reason], [403, 'cross_module_access']);
+  scopes = ['health:write', 'meals:read'];
+  assert.equal((await log({ recipe_id: recipe.id, portions: 1 })).status, 201);
 });
 
 test('another member sees neither the log nor a trace of it on the recipe', async () => {
