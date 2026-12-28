@@ -1143,11 +1143,7 @@ test('F4.1 Dialog-Feldtakt: in einem Behaelter mit Luecke traegt kein Feld eine 
     }
   }
   for (const cls of ['modal-panel__body', 'form-advanced__body', 'form-stack', 'form-pair']) assert.ok(seen.has(cls), `Reichweite: .${cls} (${[...seen]})`);
-  // Bestand, den der Textleser nicht sah (er las nur Felder direkt hinter dem oeffnenden Tag): faellt ein Eintrag weg, geht er hier heraus.
-  assert.deepEqual([...doubled].sort(), [
-    'subscriptions: Feld in <div class="subscription-form__organization-grid">',
-    'subscriptions: Feld in <div class="subscriptions-filter-sheet">',
-  ], 'zwischen zwei Feldern zaehlen Luecke und Marge (16px) zusammen');
+  assert.deepEqual([...doubled].sort(), [], 'zwischen zwei Feldern zaehlen Luecke und Marge (16px) zusammen');
   assert.deepEqual([...inline], []);
 });
 
