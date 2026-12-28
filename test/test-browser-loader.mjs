@@ -659,6 +659,7 @@ const STUBS = {
   // und __mountKitchenSearchTrailing (der Vorrats-Harness).
   '/utils/kitchen-tabs.ts': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
+    export const getLastKitchenRoute = () => '/meals';
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
     export const mountKitchenSearchTrailing = (...args) => globalThis.__mountKitchenSearchTrailing?.(...args);

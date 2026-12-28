@@ -1,0 +1,896 @@
+/**
+ * Modul: Die Kalenderseite, wie sie laeuft
+ * Zweck: Was ein Tipp, eine Taste, ein Schalter oder ein Ansichtswechsel auf der
+ *        gezeichneten Seite tut. Diese Zusagen standen als Regex ueber dem
+ *        Quelltext in test/test-calendar.js; hier laeuft die echte `render()`
+ *        (test/calendar-harness.js).
+ * Ausfuehren: npm run test:calendar-page
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TODAY, eventRow, withCalendar } from './calendar-harness.js';
+import { until } from './overview-harness/stage.js';
+
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
+/** @typedef {Awaited<ReturnType<typeof import('./calendar-harness.js').renderCalendar>>} Page */
+
+const PHONE = 390;
+const DESKTOP = 1280;
+/** Breit genug fuer die Seitenleiste (86.25rem). */
+const WIDE = 1600;
+
+const SWIM = eventRow(1, `${TODAY}T09:00`, `${TODAY}T10:00`, { title: 'Schwimmen' });
+const FAIR = eventRow(2, TODAY, TODAY, { title: 'Messe' });
+const BINS = { id: 7, title: 'Tonne raus', status: 'open', priority: 'none', due_date: TODAY, due_time: null };
+const PEOPLE = [{ id: 1, display_name: 'Linda Berg' }, { id: 2, display_name: 'Alex Berg' }];
+
+/** Der Tag, fuer den der zuletzt geoeffnete Termin-Dialog anlegt. @param {Page} page */
+const newEventDay = (page) => page.doc.querySelector('.modal-panel #modal-start-date')?.getAttribute('value');
+/** Schaltet einen Schalter um, wie ein Klick es taete. @param {FakeElement} input @param {boolean} on */
+const flip = (input, on) => { input.checked = on; input.dispatchEvent({ type: 'change' }); };
+/** @param {Page} page @param {string} view */
+const tab = (page, view) => page.at(`#cal-view-tab-${view}`);
+/** @param {Page} page */
+const label = (page) => page.at('#cal-label').textContent;
+/** @param {Page} page */
+const arrows = (page) => ['#cal-prev', '#cal-next'].map((sel) => page.at(sel).getAttribute('aria-label'));
+/** @param {Page} page @param {string} date */
+const cell = (page, date) => page.at(`#month-grid .month-day[data-date="${date}"]`);
+
+// --------------------------------------------------------
+// Aufbau
+// --------------------------------------------------------
+
+test('the full head stands before the data, inert until they are there; the sidebar reserves its column (R20, R21)', async () => {
+  let seen = false;
+  await withCalendar({
+    view: 'week', width: WIDE, events: [SWIM],
+    during: ({ container }) => {
+      seen = true;
+      const bar = /** @type {FakeElement} */ (container.querySelector('#cal-toolbar'));
+      assert.ok(bar.querySelector('#cal-label')?.textContent, 'the period is named before the first answer');
+      assert.ok(bar.querySelector('#cal-filters') && bar.querySelector('.cal-toolbar__views'), 'filter and views stand too');
+      assert.equal(/** @type {any} */ (bar).inert, true, 'no step runs against a week start nobody knows yet');
+      assert.ok(container.querySelector('#calendar-page')?.classList.contains('has-cal-sidebar'));
+      assert.equal(container.querySelector('#cal-sidebar')?.hidden, false, 'the empty sidebar holds its width');
+      assert.equal(container.querySelector('#cal-body')?.getAttribute('aria-busy'), 'true');
+    },
+  }, (page) => {
+    assert.ok(seen);
+    assert.equal(/** @type {any} */ (page.at('#cal-toolbar')).inert, false);
+    assert.equal(page.at('#cal-body').hasAttribute('aria-busy'), false);
+  });
+});
+
+test('the calendar head carries the shell variants of a period head and one module name (#1797)', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, (page) => {
+    const bar = page.at('#cal-toolbar');
+    for (const cls of ['page-toolbar', 'page-toolbar--period', 'page-toolbar--period-title', 'page-toolbar--period-as-title']) {
+      assert.ok(bar.classList.contains(cls), cls);
+    }
+    assert.equal(page.container.querySelectorAll('h1').length, 1);
+    assert.equal(page.at('h1.page-toolbar__title').textContent, 'calendar.title');
+    assert.ok(page.at('#cal-label').classList.contains('page-toolbar__period-title'));
+    const manage = page.at('#cal-calendars');
+    assert.ok(manage.classList.contains('btn--secondary') && manage.classList.contains('btn--icon'), 'the skin of a head icon');
+    assert.equal(manage.querySelector('i')?.dataset.lucide, 'calendar-cog', 'not the month sheet, which read as "today"');
+  });
+});
+
+test('the same head is not built twice: after the data only a head with other content is new (R22-F)', async () => {
+  /** @type {FakeElement | null | undefined} */
+  let early;
+  const during = (/** @type {{ container: FakeElement }} */ { container }) => { early = container.querySelector('#cal-filters'); };
+  await withCalendar({ view: 'month', width: DESKTOP, during }, (page) => {
+    assert.ok(early);
+    assert.ok(page.at('#cal-filters') === early, 'nothing to say that the first head did not say');
+  });
+  await withCalendar({ view: 'month', width: DESKTOP, local: [['yuvomi:calendar:layer:birthdays', 'false']], during }, (page) => {
+    assert.ok(page.at('#cal-filters') !== early, 'a filter counts: the head is drawn again');
+  });
+});
+
+test('hidden sources come back for the signed-in user only (#1064)', async () => {
+  /** @type {[string, string][]} */
+  const local = [['yuvomi:calendar:sources-hidden:3', JSON.stringify([{ key: 'cal:5', name: 'Arbeit', color: null }])]];
+  const events = [{ ...SWIM, calendar_ref_id: 5, source_calendar_ref_id: 5, cal_name: 'Arbeit' }, FAIR];
+  const drawn = (/** @type {Page} */ page) => ['1', '2'].filter((id) => page.container.querySelector(`#month-grid [data-id="${id}"]`));
+  await withCalendar({ view: 'month', width: DESKTOP, user: { id: 3, role: 'member' }, local, events }, (page) => assert.deepEqual(drawn(page), ['2']));
+  await withCalendar({ view: 'month', width: DESKTOP, user: { id: 4, role: 'member' }, local, events }, (page) => assert.deepEqual(drawn(page), ['1', '2']));
+});
+
+test('without read access to the shift plan nothing asks for it, and its layer has no switch', async () => {
+  const shifts = (/** @type {Page} */ page) => page.asked.some((path) => path.startsWith('/schedule/'));
+  const layer = async (/** @type {Page} */ page) => { page.at('#cal-filters').click(); return page.doc.querySelector('[data-filter-layer="schedule"]') !== null; };
+  await withCalendar({ width: DESKTOP, modules: { schedule: 'read' } }, async (page) => {
+    assert.equal(shifts(page), true, 'reach: with access the plan is loaded');
+    assert.equal(await layer(page), true);
+  });
+  await withCalendar({ width: DESKTOP, modules: { schedule: 'none' } }, async (page) => {
+    assert.equal(shifts(page), false, 'each load would answer 403');
+    assert.equal(await layer(page), false);
+  });
+  await withCalendar({ width: DESKTOP, modules: { schedule: 'read' }, yuvomi: { isModuleDisabled: (/** @type {string} */ name) => name === 'schedule' } }, async (page) => {
+    assert.equal(shifts(page), false, 'a module the household switched off');
+    assert.equal(await layer(page), false);
+  });
+});
+
+// --------------------------------------------------------
+// Anlegen
+// --------------------------------------------------------
+
+test('every "+" opens the dialog with a day: the button, the empty agenda, the empty day under the month, the time grid', async () => {
+  const fab = (/** @type {Page} */ page) => page.at('#fab-new-event').click();
+  await withCalendar({ view: 'week', width: PHONE }, async (page) => {
+    fab(page);
+    assert.equal(newEventDay(page), TODAY);
+    page.at('#cal-next').click();
+    await page.quiet();
+    fab(page);
+    assert.equal(newEventDay(page), '2026-09-27', 'the next three days of the same week do not show today');
+  });
+  await withCalendar({ view: 'week', width: DESKTOP }, (page) => {
+    page.state.cursor = '2026-09-27';
+    fab(page);
+    assert.equal(newEventDay(page), TODAY, 'on the desktop the same week shows today');
+  });
+  await withCalendar({ view: 'agenda', width: DESKTOP }, async (page) => {
+    page.at('#cal-next').click();
+    await page.quiet();
+    page.at('#agenda-empty-cta').click();
+    assert.equal(newEventDay(page), '2026-10-24');
+  });
+  await withCalendar({ view: 'month', width: PHONE }, async (page) => {
+    cell(page, '2026-09-10').click();
+    page.at('#month-list-cta').click();
+    assert.equal(newEventDay(page), '2026-09-10');
+  });
+  for (const [view, column] of [['week', '.week-view__col[data-date="2026-09-22"]'], ['day', '#day-col']]) {
+    await withCalendar({ view, width: DESKTOP, rect: () => ({ left: 0, top: 0, width: 100, height: 1440 }) }, (page) => {
+      page.at(column).dispatchEvent({ type: 'dblclick', clientX: 10, clientY: 600 });
+      assert.equal(newEventDay(page), view === 'week' ? '2026-09-22' : TODAY);
+      assert.equal(page.doc.querySelector('#modal-start-time')?.getAttribute('value'), '10:00', '600 of 1440 pixels');
+    });
+  }
+});
+
+// --------------------------------------------------------
+// Monat
+// --------------------------------------------------------
+
+test('month: on the desktop a click or Enter opens the day, on the phone it selects it', async () => {
+  for (const act of [(/** @type {Page} */ page, /** @type {string} */ day) => cell(page, day).click(), (/** @type {Page} */ page, /** @type {string} */ day) => page.press(cell(page, day), 'Enter'), (/** @type {Page} */ page, /** @type {string} */ day) => page.press(cell(page, day), ' ')]) {
+    await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+      act(page, '2026-09-10');
+      await page.quiet();
+      assert.deepEqual([page.state.view, page.state.cursor], ['day', '2026-09-10']);
+      assert.ok(page.container.querySelector('.day-view'));
+    });
+    await withCalendar({ view: 'month', width: PHONE }, async (page) => {
+      act(page, '2026-09-10');
+      await page.quiet();
+      assert.deepEqual([page.state.view, page.state.cursor], ['month', '2026-09-10'], 'the tap jumps into the day again');
+    });
+  }
+});
+
+test('phone month: a tap moves selection and tab stop, keeps the cells and the focus, and is announced (PR 1460)', async () => {
+  await withCalendar({ view: 'month', width: PHONE, events: [eventRow(4, '2026-09-10T09:00', '2026-09-10T10:00')] }, async (page) => {
+    const live = page.at('#cal-live');
+    assert.equal(live.getAttribute('aria-live'), 'polite');
+    assert.equal(page.at('#cal-body').contains(live), false, 'a region that is born with its content says nothing');
+    assert.equal(live.textContent, '', 'drawing alone does not talk');
+    const chosen = cell(page, '2026-09-10');
+    const before = page.doc.activeElement;
+    chosen.click();
+    await page.quiet();
+    assert.ok(cell(page, '2026-09-10') === chosen, 'the grid is not drawn again under the finger');
+    assert.ok(page.doc.activeElement === before, 'a tap does not move the focus');
+    for (const el of page.container.querySelectorAll('#month-grid .month-day')) {
+      assert.deepEqual([el.getAttribute('aria-selected'), el.tabIndex, el.hasAttribute('aria-pressed')], el === chosen ? ['true', 0, false] : ['false', -1, false], el.dataset.date);
+    }
+    assert.match(live.textContent, /calendar\.monthDayEntries\{"count":1\}/);
+    assert.equal(page.container.querySelectorAll('#month-list-rows [data-id="4"]').length, 1, 'the list below shows the chosen day');
+    live.textContent = '';
+    page.at('#month-titles-toggle').click();
+    await page.quiet();
+    assert.equal(live.textContent, '', 'drawing the view again (filter, titles) does not announce');
+  });
+});
+
+test('phone month: a day of the neighbour month turns the page and is chosen there; the keyboard keeps its cell', async () => {
+  await withCalendar({ view: 'month', width: PHONE }, async (page) => {
+    page.press(cell(page, '2026-10-02'), 'Enter');
+    await page.quiet();
+    assert.deepEqual([page.state.view, page.state.cursor], ['month', '2026-10-02']);
+    assert.match(label(page), /Oktober/);
+    assert.ok(page.doc.activeElement === cell(page, '2026-10-02'), 'the keyboard keeps its cell');
+  });
+});
+
+test('phone month: the title switch and the collapse button live at the month, not in the filter sheet', async () => {
+  await withCalendar({ view: 'month', width: PHONE }, async (page) => {
+    page.at('#cal-filters').click();
+    assert.ok(page.doc.querySelector('.modal-panel [data-filter-layer]'), 'reach: the sheet is open');
+    assert.equal(page.doc.querySelector('.modal-panel [data-filter-month-titles]'), null);
+    assert.equal(page.doc.querySelector('.modal-panel')?.textContent.includes('calendar.toggleMonthTitles'), false);
+    page.at('#month-titles-toggle').click();
+    await page.quiet();
+    assert.equal(page.at('#month-titles-toggle').getAttribute('aria-pressed'), 'true');
+    assert.ok(page.at('.month-view').classList.contains('month-view--titles'));
+    const { MONTH_TITLES_KEY } = await import('../public/pages/calendar/constants.ts');
+    assert.equal(globalThis.localStorage.getItem(MONTH_TITLES_KEY), 'true', 'the device keeps the choice');
+  });
+});
+
+test('phone month: a cell that cannot show everything says only "+N", the desktop names the rest', async () => {
+  const many = [1, 2, 3, 4].map((id) => eventRow(id, `${TODAY}T0${id}:00`, `${TODAY}T0${id}:30`));
+  // Every cell is 60px high; every chip ends below it but the first.
+  const rect = (/** @type {FakeElement} */ el) => {
+    if (el.classList.contains('month-day')) return { left: 0, top: 0, width: 50, height: 60 };
+    if (el.classList.contains('month-day__more')) return { left: 0, top: 0, width: 50, height: 14 };
+    const at = el.classList.contains('month-day__event') ? el.parentElement?.querySelectorAll('.month-day__event').indexOf(el) ?? -1 : -1;
+    return at < 0 ? null : { left: 0, top: 20 + at * 20, width: 50, height: 18 };
+  };
+  const computed = () => ({ paddingBottom: '0px' });
+  for (const [width, wanted] of /** @type {[number, string][]} */ ([[PHONE, '+3'], [DESKTOP, 'calendar.moreEvents{"count":3}']])) {
+    await withCalendar({ view: 'month', width, events: many, rect, computed }, async (page) => {
+      page.resized();
+      await page.quiet();
+      const more = cell(page, TODAY).querySelector('.month-day__more');
+      assert.deepEqual([more?.hidden, more?.textContent], [false, wanted]);
+    });
+  }
+});
+
+test('phone month: another day draws the list below anew, under the head of the agenda and back at the top (R19, R22-F)', async () => {
+  await withCalendar({ view: 'month', width: PHONE }, async (page) => {
+    const rows = page.at('#month-list-rows');
+    assert.equal(page.at('#month-open-day .agenda-day__date').textContent, 'common.today', 'the head of the list speaks as the agenda does (R19)');
+    rows.scrollTop = 40;
+    cell(page, '2026-09-10').click();
+    assert.equal(rows.scrollTop, 0);
+  });
+});
+
+// --------------------------------------------------------
+// Zeitraum
+// --------------------------------------------------------
+
+test('paging a month lands on today where the month holds it, else on the first', async () => {
+  /** @type {number[]} */
+  const slides = [];
+  const globals = { __motionStub: (/** @type {string} */ name, /** @type {FakeElement} */ host, /** @type {any} */ opts) => { if (name === 'swapContent' && host?.id === 'cal-body') slides.push(opts?.direction); } };
+  await withCalendar({ view: 'month', width: DESKTOP, globals }, async (page) => {
+    const step = async (/** @type {string} */ sel) => { page.at(sel).click(); await page.quiet(); return page.state.cursor; };
+    assert.equal(await step('#cal-next'), '2026-10-01');
+    assert.match(label(page), /Oktober 2026/);
+    assert.equal(await step('#cal-prev'), TODAY);
+    assert.deepEqual(slides, [1, -1], 'the new period comes from the side one pages to (R16)');
+    page.state.cursor = '2026-01-31';
+    assert.equal(await step('#cal-next'), '2026-02-01', 'not March, as setMonth() would count from the 31st');
+  });
+});
+
+test('the arrows step as far as the view shows and are named after it; the collapsed phone month goes by weeks', async () => {
+  await withCalendar({ view: 'month', width: PHONE }, async (page) => {
+    assert.deepEqual(arrows(page), ['calendar.prevMonth', 'calendar.nextMonth']);
+    page.at('#month-collapse').click();
+    assert.deepEqual(arrows(page), ['calendar.prevWeek', 'calendar.nextWeek'], 'collapsing renames them');
+    page.at('#cal-next').click();
+    await page.quiet();
+    assert.equal(page.state.cursor, '2026-10-01');
+    assert.match(page.at('#cal-live').textContent, /2026-10-01/, 'another day is chosen: say so');
+  });
+  for (const [width, view, names, next] of /** @type {[number, string, string[], string][]} */ ([
+    [DESKTOP, 'week', ['calendar.prevWeek', 'calendar.nextWeek'], '2026-10-01'],
+    [PHONE, 'week', ['calendar.prevDays{"count":3}', 'calendar.nextDays{"count":3}'], '2026-09-27'],
+    [DESKTOP, 'day', ['calendar.prevDay', 'calendar.nextDay'], '2026-09-25'],
+    [DESKTOP, 'agenda', ['calendar.prevDays{"count":30}', 'calendar.nextDays{"count":30}'], '2026-10-24'],
+  ])) {
+    await withCalendar({ view: 'month', width }, async (page) => {
+      tab(page, view).click();
+      await page.quiet();
+      assert.deepEqual(arrows(page), names, `${view}: a change of view renames the arrows`);
+      page.at('#cal-next').click();
+      await page.quiet();
+      assert.equal(page.state.cursor, next, view);
+    });
+  }
+});
+
+test('the agenda names the span it loads, the week the number of its own row', async () => {
+  await withCalendar({ view: 'agenda', width: DESKTOP }, (page) => {
+    assert.equal(label(page), `calendar.dayRangeLabel{"from":"${TODAY}","to":"2026-10-24"}`);
+    assert.ok(page.asked.includes(`/calendar/holidays?from=${TODAY}&to=2026-10-24`), 'the span on the label is the one loaded');
+  });
+  // A Sunday as start of the week: 2027-01-03 opens the row of ISO week 1, the day itself is still in week 53.
+  await withCalendar({ view: 'week', width: DESKTOP, now: '2027-01-03T10:00:00', preferences: { week_start: 'sunday' } }, (page) => {
+    assert.equal(page.state.weekStart, 0, 'reach');
+    assert.match(label(page), /"week":1,/);
+  });
+});
+
+test('a label that does not fit takes the shorter form at every change (R21 S7)', async () => {
+  // 8px a character in a box of 340px: the month fits, the span of the agenda only without its year.
+  const rect = (/** @type {FakeElement} */ el) => (el.id === 'cal-label' ? { left: 0, top: 0, width: 340, height: 20, scrollWidth: el.textContent.length * 8 } : null);
+  const globals = { __formatDayMonth: (/** @type {string} */ d) => String(d).slice(5) };
+  await withCalendar({ view: 'month', width: DESKTOP, rect, globals }, async (page) => {
+    tab(page, 'agenda').click();
+    await page.quiet();
+    assert.equal(label(page), 'calendar.dayRangeLabel{"from":"09-24","to":"10-24"}');
+  });
+});
+
+// --------------------------------------------------------
+// Woche und Tag
+// --------------------------------------------------------
+
+const SHIFT = {
+  key: '1:2026-09-24', date_key: TODAY, user_id: 1, user_name: 'Linda Berg', kind: 'shift',
+  shift_type: { id: 1, name: 'Spaet', short_code: 'S', color: '#8E44AD', start_time: '14:00', end_time: '22:00' },
+};
+
+test('week and day: Enter and Space open the event, the task and, from the head, the day', async () => {
+  for (const view of ['week', 'day']) {
+    for (const key of ['Enter', ' ']) {
+      await withCalendar({ view, width: DESKTOP, events: [SWIM, FAIR], tasks: [BINS] }, async (page) => {
+        page.press(page.at('#cal-body [data-id="1"]'), key);
+        page.press(page.at('.allday-row [data-id="2"]'), key);
+        assert.deepEqual(page.details.map((d) => d.title), ['Schwimmen', 'Messe'], `${view} ${key}`);
+        page.press(page.at('.allday-row .cal-task-chip'), key);
+        await until(() => page.asked.includes('/tasks/7'), `${view} ${key}: the task to open`);
+        page.press(page.at('#cal-body [data-id="1"]'), 'x');
+        assert.equal(page.details.length, 2, 'any other key does nothing');
+      });
+    }
+  }
+  await withCalendar({ view: 'week', width: DESKTOP, events: [SWIM] }, async (page) => {
+    page.press(page.at(`.week-view__day-header[data-date="${TODAY}"]`), 'Enter');
+    await page.quiet();
+    assert.deepEqual([page.state.view, page.state.cursor], ['day', TODAY]);
+    assert.ok(page.doc.activeElement === page.at('.day-view [data-id="1"]'), 'the focus goes along, to the first entry');
+  });
+});
+
+test('week and day: Enter on a shift opens its details, as a click does', async () => {
+  for (const view of ['week', 'day']) {
+    await withCalendar({ view, width: DESKTOP, modules: { schedule: 'read' }, answers: { '/schedule/entries': { data: { entries: [SHIFT] } } } }, (page) => {
+      const block = page.at('[data-action="view-schedule-entry"]');
+      block.click();
+      page.press(block, 'Enter');
+      const shown = page.details.length + page.opened.length;
+      assert.equal(shown, 2, `${view}: ${shown}`);
+    });
+  }
+});
+
+test('week and day share the hours of the time axis: full hours, without ":00" on a 12-hour clock', async () => {
+  const clock = (/** @type {string} */ time) => { const h = Number(String(time).slice(0, 2)); return `${h % 12 || 12}:${String(time).slice(3, 5)} ${h < 12 ? 'AM' : 'PM'}`; };
+  for (const [view, axis] of [['week', '.week-view__times'], ['day', '.day-view__times']]) {
+    for (const [globals, wanted] of /** @type {[Record<string, unknown>, string][]} */ ([[{ __formatTime: clock }, '8 AM'], [{}, '08:00']])) {
+      await withCalendar({ view, width: DESKTOP, globals }, (page) => {
+        const text = page.at(axis).children.map((el) => el.textContent.trim());
+        assert.ok(text.includes(wanted), `${view}: ${text}`);
+        if (wanted === '8 AM') assert.ok(text.every((t) => !t.includes(':00')), `${view}: ${text}`);
+      });
+    }
+  }
+});
+
+test('phone week: all-day entries are one line plus "+n", which opens and closes the row (Critique 2026-10-16)', async () => {
+  const two = [FAIR, eventRow(3, TODAY, TODAY, { title: 'Ferien' })];
+  const toggles = (/** @type {Page} */ page) => page.container.querySelectorAll('[data-allday-toggle]');
+  await withCalendar({ view: 'week', width: PHONE, events: two }, async (page) => {
+    const row = page.at('.allday-row');
+    const more = page.at('.allday-cell .allday-more');
+    assert.deepEqual([more.tagName, more.textContent, more.getAttribute('aria-label')], ['BUTTON', '+1', 'calendar.moreEvents{"count":1}']);
+    assert.equal(toggles(page).length, 2, 'the caption opens the row too');
+    const state = () => [row.classList.contains('is-expanded'), ...toggles(page).map((b) => b.getAttribute('aria-expanded'))];
+    assert.deepEqual(state(), [false, 'false', 'false']);
+    more.click();
+    assert.deepEqual(state(), [true, 'true', 'true']);
+    assert.ok(page.doc.activeElement === page.at('.calendar-all-day-label--toggle'), 'the "+n" goes, the focus stays in the row');
+    page.at('#cal-next').click();
+    await page.quiet();
+    page.at('#cal-prev').click();
+    await page.quiet();
+    assert.ok(page.at('.allday-row').classList.contains('is-expanded'), 'the choice holds for the session');
+    page.at('.calendar-all-day-label--toggle').click();
+    assert.equal(page.at('.allday-row').classList.contains('is-expanded'), false);
+  });
+  await withCalendar({ view: 'week', width: PHONE, events: [FAIR] }, (page) => assert.equal(toggles(page).length, 0, 'one entry needs no fold'));
+  await withCalendar({ view: 'week', width: DESKTOP, events: two }, (page) => assert.equal(toggles(page).length, 0, 'the desktop has the room'));
+  const bands = [eventRow(5, TODAY, '2026-09-25'), eventRow(6, TODAY, '2026-09-25')];
+  await withCalendar({ view: 'week', width: PHONE, events: bands }, (page) => {
+    assert.ok(toggles(page).length > 0, 'two bands of several days fold as well');
+    const drawn = page.container.querySelectorAll('.allday-row [data-id]');
+    assert.deepEqual([drawn.length, drawn.every((el) => el.closest('.allday-cell'))], [4, true], 'folded they are an entry of each day');
+  });
+});
+
+test('the band under the pointer is the hour a double click creates, and only for a real pointer (R22 D20)', async () => {
+  const rect = () => ({ left: 0, top: 0, width: 100, height: 1440 });
+  const move = async (/** @type {Page} */ page, /** @type {Record<string, unknown>} */ over = {}) => {
+    page.at('#day-col').dispatchEvent({ type: 'pointermove', clientX: 10, clientY: 615, pointerType: 'mouse', ...over });
+    await page.quiet();
+    return page.container.querySelectorAll('.cal-hover-slot');
+  };
+  await withCalendar({ view: 'day', width: DESKTOP, rect }, async (page) => {
+    const [band, ...rest] = await move(page);
+    assert.equal(rest.length, 0);
+    page.at('#day-col').dispatchEvent({ type: 'dblclick', clientX: 10, clientY: 615 });
+    const time = page.doc.querySelector('#modal-start-time')?.getAttribute('value') ?? '';
+    const [h, m] = time.split(':').map(Number);
+    assert.equal(band.style.top, page.calendar.hourOffset(h * 60 + m), `the band stands at ${time}`);
+    assert.equal(band.style.height, page.calendar.hourOffset(60), 'one hour high');
+    assert.ok(band.parentElement === page.at('#day-col'));
+    page.at('#day-col').dispatchEvent({ type: 'pointerleave' });
+    assert.equal(page.container.querySelectorAll('.cal-hover-slot').length, 0);
+    assert.equal((await move(page, { pointerType: 'touch' })).length, 0, 'a finger does not hover');
+  });
+  await withCalendar({ view: 'day', width: DESKTOP, rect, media: { pointer: 'coarse', hover: 'none' } }, async (page) => {
+    assert.equal((await move(page)).length, 0);
+  });
+});
+
+test('every block of an event carries the same glyphs: its icon and one mark of the series', async () => {
+  const series = { recurrence_rule: 'FREQ=DAILY', icon: 'dumbbell' };
+  const events = [{ ...SWIM, ...series }, { ...FAIR, ...series }, { ...SWIM, id: 3 }];
+  const glyphs = (/** @type {FakeElement} */ el) => el.querySelectorAll('i').map((i) => i.dataset.lucide).filter((name) => ['dumbbell', 'repeat'].includes(String(name)));
+  let seen = 0;
+  for (const [view, width] of /** @type {[string, number][]} */ ([['month', DESKTOP], ['month', PHONE], ['week', DESKTOP], ['day', DESKTOP], ['agenda', DESKTOP], ['agenda', PHONE], ['blocks', DESKTOP], ['people', DESKTOP]])) {
+    await withCalendar({ view, width, events, users: PEOPLE }, (page) => {
+      for (const el of page.container.querySelectorAll('#cal-body [data-id]')) {
+        if (el.parentElement?.closest('[data-id]')) continue;
+        // The dots of the phone month have no room for a glyph.
+        if (view === 'month' && width === PHONE && el.closest('#month-grid')) continue;
+        seen += 1;
+        assert.deepEqual(glyphs(el), el.dataset.id === '3' ? [] : ['dumbbell', 'repeat'], `${view} ${width}: ${el.outerHTML}`);
+      }
+    });
+  }
+  assert.ok(seen >= 12, `only ${seen} blocks seen`);
+});
+
+test('the day view alone is the container of its side column, the agenda alone the one of list and detail', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    for (const view of ['week', 'day', 'agenda', 'month']) {
+      if (view !== page.state.view) tab(page, view).click();
+      await page.quiet();
+      const has = (/** @type {string} */ cls) => page.at('#calendar-page').classList.contains(cls);
+      assert.deepEqual([has('app-page--columns'), has('app-page--list-detail')], [view === 'day', view === 'agenda'], view);
+    }
+  });
+});
+
+// --------------------------------------------------------
+// Kopf und Ansichtswahl
+// --------------------------------------------------------
+
+test('a change of view slides along the bar, and the new view is drawn inside the exchange (R19)', async () => {
+  /** @type {any[]} */
+  const swaps = [];
+  await withCalendar({
+    view: 'month', width: DESKTOP,
+    globals: { __motionStub: (/** @type {string} */ name, /** @type {FakeElement} */ host, /** @type {any} */ opts) => { if (name === 'swapRegion') swaps.push([host.id, opts?.direction, host.querySelector('.month-view') !== null]); } },
+  }, async (page) => {
+    tab(page, 'week').click();
+    await page.quiet();
+    tab(page, 'month').click();
+    await page.quiet();
+    assert.deepEqual(swaps, [['cal-body', 1, true], ['cal-body', -1, false]], 'to the right from the right, back from the left - and the old view still stands');
+    assert.match(label(page), /September/, 'the label goes along');
+  });
+});
+
+test('the trigger of the view menu takes name and word of the new view, its glyph stays (D1)', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    const trigger = page.at('#cal-views-menu');
+    const glyph = trigger.querySelector('i');
+    const read = () => [trigger.getAttribute('aria-label'), trigger.getAttribute('title'), trigger.dataset.view, trigger.querySelector('.cal-toolbar__view-menu-label')?.textContent];
+    const before = read();
+    tab(page, 'week').click();
+    await page.quiet();
+    assert.equal(page.at('#cal-views-menu'), trigger, 'the head is not drawn again for it');
+    const after = read();
+    assert.equal(after[2], 'week');
+    for (const at of [0, 1, 3]) assert.notEqual(after[at], before[at]);
+    assert.ok(after[0]?.includes(String(after[3])), `the name contains the word: ${after}`);
+    assert.equal(trigger.querySelector('i'), glyph);
+  });
+});
+
+test('the docked phone head names the place; for a screen reader the <h1> does (R22 D20)', async () => {
+  await withCalendar({ view: 'week', width: PHONE }, (page) => {
+    const place = page.at('.cal-toolbar__stepper').firstElementChild;
+    assert.ok(place?.classList.contains('cal-toolbar__place'));
+    assert.deepEqual([place?.textContent, place?.getAttribute('aria-hidden')], ['calendar.title', 'true']);
+  });
+});
+
+test('opening the search takes the sidebar away and closing it brings it back', async () => {
+  await withCalendar({ view: 'week', width: WIDE }, async (page) => {
+    const rail = () => [page.at('#calendar-page').classList.contains('has-cal-sidebar'), page.at('#cal-sidebar').hidden];
+    assert.deepEqual(rail(), [true, false]);
+    page.calState.searchActive = true;
+    const { renderSidebar } = await import('../public/pages/calendar/sidebar.ts');
+    renderSidebar();
+    assert.deepEqual(rail(), [false, true]);
+    page.calState.searchActive = false;
+    renderSidebar();
+    assert.deepEqual(rail(), [true, false]);
+  });
+});
+
+// --------------------------------------------------------
+// Seitenleiste und Filterblatt
+// --------------------------------------------------------
+
+test('the sidebar: a mini month except beside the month, "up next" except beside the agenda (R20, R21)', async () => {
+  await withCalendar({ view: 'month', width: WIDE, events: [SWIM] }, async (page) => {
+    for (const view of ['month', 'week', 'day', 'agenda']) {
+      if (view !== page.state.view) tab(page, view).click();
+      await page.quiet();
+      const side = page.at('#cal-sidebar');
+      assert.equal(side.hidden, false, `${view}: the column stays, nothing jumps`);
+      assert.deepEqual([side.querySelector('.cal-mini') !== null, side.querySelector('.cal-upnext') !== null], [view !== 'month', view !== 'agenda'], view);
+    }
+  });
+  // The agenda asks for nothing it does not show.
+  const span = (/** @type {Page} */ page) => page.asked.filter((path) => path.startsWith('/calendar?')).length;
+  const agenda = await withCalendar({ view: 'agenda', width: WIDE }, span);
+  const week = await withCalendar({ view: 'week', width: WIDE }, span);
+  assert.deepEqual([agenda, week], [1, 2], 'the week loads "up next" with a request of its own');
+});
+
+test('a day of the mini month moves the view there', async () => {
+  await withCalendar({ view: 'week', width: WIDE }, async (page) => {
+    page.at('#cal-sidebar [data-mini-date="2026-09-10"]').click();
+    await page.quiet();
+    assert.deepEqual([page.state.view, page.state.cursor], ['week', '2026-09-10']);
+    assert.ok(page.container.querySelector('.week-view__col[data-date="2026-09-10"]'));
+  });
+});
+
+const LOCAL = [{ id: 3, name: 'Familie', color: '#C2185B' }, { id: 9, name: 'Arbeit', color: '#336699' }];
+
+test('switches and chips of the sidebar filter the view as those of the sheet do', async () => {
+  const events = [{ ...SWIM, local_calendar_id: 3, assigned_users: [PEOPLE[0]] }, { ...FAIR, local_calendar_id: 9, assigned_users: [PEOPLE[1]] }];
+  const shown = (/** @type {Page} */ page) => ['1', '2'].filter((id) => page.container.querySelector(`#month-grid [data-id="${id}"]`));
+  await withCalendar({ view: 'month', width: WIDE, users: PEOPLE, calendars: LOCAL, events }, async (page) => {
+    const side = page.at('#cal-sidebar');
+    const on = (/** @type {string} */ sel) => /** @type {FakeElement} */ (side.querySelector(sel));
+    assert.deepEqual(shown(page), ['1', '2']);
+    flip(on('[data-filter-source="local:9"]'), false);
+    await page.quiet();
+    assert.deepEqual(shown(page), ['1']);
+    flip(on('[data-filter-source="local:9"]'), true);
+    await page.quiet();
+    on('[data-filter="person"][data-value="2"]').click();
+    await page.quiet();
+    assert.deepEqual(shown(page), ['2']);
+    assert.equal(on('[data-filter="person"][data-value="2"]').getAttribute('aria-pressed'), 'true');
+    on('[data-filter="person"][data-value="2"]').click();
+    await page.quiet();
+    flip(on('[data-filter-mine]'), true);
+    await page.quiet();
+    assert.deepEqual(shown(page), ['1'], 'assigned to me');
+  });
+});
+
+test('managing calendars is a list of rows; a row and "+" open a sheet with the one colour picker over it (R24 E6)', async () => {
+  const { dialogInitialFocus } = await import(/** @type {any} */ ('/components/modal/index.ts'));
+  let over = 0;
+  await withCalendar({
+    view: 'month', width: DESKTOP, calendars: LOCAL,
+    globals: { __askOverModal: (/** @type {() => unknown} */ ask) => { over += 1; ask(); return null; } },
+  }, async (page) => {
+    for (const [sel, edit] of /** @type {[string, boolean][]} */ ([['.cal-calendar-row[data-calendar-id="9"] .js-calendar-edit', true], ['.js-calendar-add', false]])) {
+      page.at('#cal-calendars').click();
+      await page.quiet();
+      const manager = /** @type {FakeElement} */ (page.doc.querySelector('.modal-panel .cal-calendar-manager'));
+      assert.equal(manager.querySelectorAll('.cal-calendar-row').length, 2);
+      assert.equal(manager.querySelectorAll('input, .btn--primary').length, 0, 'no form in the rows, nothing shouts');
+      assert.ok(manager.querySelector('.js-calendar-add')?.classList.contains('btn--sm'));
+      assert.equal(manager.querySelector('a')?.getAttribute('href'), '/settings/modules/calendar', 'the way to subscriptions and sync');
+      over = 0;
+      /** @type {FakeElement} */ (manager.querySelector(sel)).click();
+      await page.quiet();
+      assert.equal(over, 1, 'the sheet lies over the manager and gives it back');
+      const sheet = page.opened.at(-1);
+      assert.equal(sheet.initialFocus, dialogInitialFocus(edit));
+      assert.notEqual(dialogInitialFocus(true), dialogInitialFocus(false), 'reach');
+      const panel = /** @type {FakeElement} */ (page.doc.querySelector('.modal-panel'));
+      assert.equal(panel.querySelector('#local-calendar-name')?.getAttribute('value'), edit ? 'Arbeit' : '');
+      const colour = panel.querySelector('#local-calendar-color')?.closest('[data-color-picker]');
+      assert.ok(colour?.querySelector('[role="radiogroup"]'), 'the colour comes from the one picker, swatches first');
+    }
+  });
+});
+
+/** Oeffnet das Filterblatt und liefert seine Flaeche. @param {Page} page @returns {FakeElement} */
+const openFilters = (page) => {
+  page.at('#cal-filters').click();
+  const layer = page.doc.querySelector('[data-filter-layer]');
+  const panel = layer?.closest('.modal-panel') ?? layer?.closest('[popover]') ?? layer?.closest('.filter-popover');
+  assert.ok(panel, 'the sheet is open');
+  return /** @type {FakeElement} */ (panel);
+};
+
+test('the filter sheet: people first (mine, then chips), sources and layers as switches, managing calendars for writers', async () => {
+  const width = PHONE;
+  const modules = { schedule: 'read', waste: 'read' };
+  await withCalendar({ view: 'month', width, users: PEOPLE, calendars: LOCAL, modules, local: [['yuvomi:calendar:layer:waste', 'true']], answers: { '/waste/occurrences': { data: [{ id: 1, type_id: 1, type_name: 'Papier', type_color: '#336699', date: TODAY }] } } }, async (page) => {
+    const sheet = openFilters(page);
+    for (const attr of ['data-filter-layer', 'data-filter-source', 'data-filter-mine', 'data-filter-schedule-display', 'data-filter-waste-type']) {
+      const inputs = sheet.querySelectorAll(`input[${attr}]`);
+      assert.ok(inputs.length, `${attr} is missing`);
+      assert.ok(inputs.every((el) => el.getAttribute('role') === 'switch'), `${attr}: a switch, not a tick`);
+    }
+    const order = sheet.querySelectorAll('[data-filter-mine], [data-filter="person"], [data-filter-source], [data-filter-layer]').map((el) => (el.hasAttribute('data-filter-mine') ? 'mine' : el.hasAttribute('data-filter') ? 'person' : el.hasAttribute('data-filter-source') ? 'source' : 'layer'));
+    assert.deepEqual([...new Set(order)], ['mine', 'person', 'source', 'layer']);
+    assert.ok(sheet.textContent.includes('common.filtersResetDefault'), 'the one reset text');
+    assert.ok(sheet.querySelector('[data-filter-manage-calendars]'));
+  });
+  await withCalendar({ view: 'month', width, calendars: [] }, (page) => {
+    assert.ok(openFilters(page).querySelector('[data-filter-manage-calendars]'), 'without a calendar this is the way to the first one');
+  });
+  await withCalendar({ view: 'month', width, access: 'read', calendars: LOCAL }, (page) => {
+    assert.equal(openFilters(page).querySelector('[data-filter-manage-calendars]'), null);
+  });
+});
+
+test('beside the sidebar the sheet carries layers only, the count and the reset leave the axes of the sidebar alone (R23)', async () => {
+  /** @type {[string, string][]} */
+  const local = [['yuvomi:calendar:layer:birthdays', 'false']];
+  for (const [width, rail] of /** @type {[number, boolean][]} */ ([[DESKTOP, false], [WIDE, true]])) {
+    await withCalendar({ view: 'month', width, users: PEOPLE, calendars: LOCAL, local, events: [SWIM] }, async (page) => {
+      page.state.assignedToMe = true;
+      page.state.people.add(2);
+      page.state.hiddenSources.set('local:9', { name: 'Arbeit', color: null });
+      const { renderToolbar } = await import('../public/pages/calendar/toolbar.ts');
+      renderToolbar();
+      const button = page.at('#cal-filters');
+      assert.match(`${button.getAttribute('aria-label')} ${button.textContent}`, rail ? /\b1\b/ : /\b4\b/, 'the count');
+      const sheet = openFilters(page);
+      assert.equal(sheet.querySelectorAll('[data-filter-mine], [data-filter="person"], [data-filter-source]').length > 0, !rail);
+      const reset = sheet.querySelectorAll('button').find((el) => el.textContent.includes('common.filtersResetDefault'));
+      assert.ok(reset);
+      reset.click();
+      await page.quiet();
+      assert.equal(page.state.layerBirthdays, true, 'reach: the reset ran');
+      assert.deepEqual([page.state.assignedToMe, page.state.people.size, page.state.hiddenSources.size], rail ? [true, 1, 1] : [false, 0, 0]);
+    });
+  }
+});
+
+test('when the sidebar comes or goes, the filter button counts anew (R23)', async () => {
+  let wide = true;
+  const computed = (/** @type {any} */ el) => (el.id === 'cal-sidebar' ? { display: wide ? 'flex' : 'none' } : {});
+  await withCalendar({ view: 'month', width: WIDE, calendars: LOCAL, computed }, async (page) => {
+    const count = () => `${page.at('#cal-filters').getAttribute('aria-label')} ${page.at('#cal-filters').textContent}`;
+    page.resized();
+    page.state.assignedToMe = true;
+    assert.doesNotMatch(count(), /\d/);
+    wide = false;
+    page.resized();
+    await page.quiet();
+    assert.match(count(), /\b1\b/, 'the switch is in the sheet now, so the button counts it');
+    wide = true;
+    page.resized();
+    await page.quiet();
+    assert.doesNotMatch(count(), /\d/);
+  });
+});
+
+// --------------------------------------------------------
+// Agenda
+// --------------------------------------------------------
+
+test('the agenda is list and detail: wide a row opens beside it, narrow as everywhere else', async () => {
+  const rect = () => ({ left: 0, top: 0, width: 300, height: 40 });
+  for (const [width, split] of /** @type {[number, boolean][]} */ ([[DESKTOP, true], [PHONE, false]])) {
+    const computed = (/** @type {any} */ el) => (el.classList.contains('split-view__detail') ? { display: split ? 'block' : 'none' } : {});
+    await withCalendar({ view: 'agenda', width, events: [SWIM], computed, rect }, async (page) => {
+      const list = page.at('.split-view.calendar-agenda-split').firstElementChild;
+      assert.ok(list?.id === 'agenda-view' && list.classList.contains('split-view__list') && list.classList.contains('page-scrollport'));
+      page.at('.agenda-event[data-id="1"]').click();
+      await page.quiet();
+      const last = page.details.at(-1);
+      assert.equal(last?.title, 'Schwimmen');
+      assert.equal(last.pane !== undefined && page.at('.split-view__detail').contains(last.pane), split, `${width}: beside the list`);
+      assert.equal((page.container.querySelector('[data-md-id].is-selected') !== null), split, `${width}: the row is marked`);
+    });
+  }
+});
+
+test('changing into the agenda draws the days in sight first, redrawing it and a jump draw all (R23)', async () => {
+  const events = [1, 2, 3, 4, 5, 6].map((id) => eventRow(id, `2026-09-2${id + 3}T09:00`, `2026-09-2${id + 3}T10:00`));
+  // Each day (and its placeholder) is 300px high in a window of 800px.
+  const rect = (/** @type {FakeElement} */ el) => {
+    const at = el.parentElement?.id === 'agenda-view' ? el.parentElement.children.indexOf(el) : -1;
+    return at < 0 ? null : { left: 0, top: at * 300, width: 300, height: 300 };
+  };
+  const pending = (/** @type {Page} */ page) => page.container.querySelectorAll('#agenda-view .row-pending').length;
+  const days = (/** @type {Page} */ page) => page.container.querySelectorAll('#agenda-view .agenda-day').length;
+  await withCalendar({ view: 'week', width: PHONE, height: 800, events, rect }, async (page) => {
+    tab(page, 'agenda').click();
+    await until(() => page.container.querySelector('#agenda-view') !== null, 'the agenda');
+    assert.ok(pending(page) > 0 && days(page) > 0, `drawn ${days(page)}, waiting ${pending(page)}`);
+    await until(() => pending(page) === 0, 'the rest of the days');
+    assert.equal(days(page), 6);
+    const { renderView } = await import('../public/pages/calendar/views/dispatch.ts');
+    renderView();
+    assert.deepEqual([days(page), pending(page)], [6, 0], 'the agenda again: a filter change must not blank the days below');
+  });
+  await withCalendar({
+    view: 'agenda', width: PHONE, height: 800, events, rect, search: '?open=1', answers: { '/calendar/1': { data: events[0] } },
+    globals: { requestAnimationFrame: () => 0 },
+  }, (page) => assert.deepEqual([days(page), pending(page)], [6, 0], 'a jump needs its row at once'));
+});
+
+// --------------------------------------------------------
+// Sprungziele
+// --------------------------------------------------------
+
+test('?open= loads the event and stands on the day of the link, in both forms', async () => {
+  const row = eventRow(12, '2026-10-07T09:00', '2026-10-07T10:00', { title: 'Chor' });
+  for (const [search, day] of [['?open=12.2026-10-14', '2026-10-14'], ['?open=12&date=2026-10-14', '2026-10-14'], ['?open=12', '2026-10-07']]) {
+    await withCalendar({ view: 'agenda', width: DESKTOP, search, events: [row], answers: { '/calendar/12': { data: row } } }, (page) => {
+      assert.ok(page.asked.some((path) => path.startsWith('/calendar/12')), `${search}: the event is loaded`);
+      assert.equal(page.state.cursor, day, search);
+    });
+  }
+  await withCalendar({ view: 'agenda', width: DESKTOP, search: '?open=abc' }, (page) => assert.equal(page.state.cursor, TODAY, 'another form is not guessed at'));
+});
+
+// --------------------------------------------------------
+// Wischen
+// --------------------------------------------------------
+
+/** Ein Finger von x nach x, waagerecht. @param {Page} page @param {number[]} xs */
+const swipe = async (page, xs) => {
+  const body = page.at('#cal-body');
+  const at = (/** @type {number} */ x) => ({ touches: [{ clientX: x, clientY: 300 }], target: body, cancelable: true });
+  body.dispatchEvent({ type: 'touchstart', ...at(xs[0]) });
+  for (const x of xs.slice(1)) body.dispatchEvent({ type: 'touchmove', ...at(x) });
+};
+const TOUCH = { navigator: { maxTouchPoints: 5, userAgent: '', platform: '' }, requestIdleCallback: (/** @type {() => void} */ fn) => { fn(); return 1; } };
+
+test('swiping turns the page: the neighbour waits parked, its axis stands still, letting go steps (R21 D2, S8)', async () => {
+  const rect = (/** @type {FakeElement} */ el) => (el.classList.contains('week-view__times') ? { left: 0, top: 0, width: 44, height: 800 } : { left: 0, top: 0, width: 390, height: 800 });
+  await withCalendar({ view: 'week', width: PHONE, globals: TOUCH, rect }, async (page) => {
+    const parked = () => page.container.querySelectorAll('.period-swipe-ghost--parked');
+    await until(() => parked().length === 2, 'both neighbours');
+    const [next] = parked();
+    assert.ok(next.querySelector('.week-view__col[data-date="2026-09-27"]'), 'the next three days, drawn by the week itself');
+    await swipe(page, [300, 280, 200]);
+    const live = /** @type {FakeElement} */ (page.at('#cal-body').firstElementChild);
+    assert.equal(next.classList.contains('period-swipe-ghost--parked'), false, 'the parked picture itself is uncovered');
+    assert.equal(live.style.transform, 'translateX(-100px)');
+    assert.equal(next.style.transform, `translateX(${390 - 44 - 100}px)`, 'its columns follow on the own ones, without the time axis between');
+    for (const panel of [live, next]) assert.match(String(panel.querySelector('.week-view__times')?.style.transform), /translateX/, 'the axis counters the pull');
+    page.at('#cal-body').dispatchEvent({ type: 'touchend', touches: [] });
+    await until(() => page.state.cursor === '2026-09-27', 'the step');
+    await page.quiet();
+    assert.ok(page.container.querySelector('#cal-body .week-view__col[data-date="2026-09-27"]'));
+    await until(() => parked().length === 2, 'the neighbours of the new period');
+    assert.equal(parked().some((ghost) => ghost === next), false, 'the old pictures are gone');
+  });
+});
+
+test('swiping the day: the neighbour never covers the hours beside its column (R21 D2)', async () => {
+  const rect = (/** @type {FakeElement} */ el) => (el.classList.contains('day-view__col') ? { left: 44, top: 0, width: 346, height: 800 } : { left: 0, top: 0, width: 390, height: 800 });
+  await withCalendar({ view: 'day', width: PHONE, globals: TOUCH, rect }, async (page) => {
+    await until(() => page.container.querySelectorAll('.period-swipe-ghost--parked').length === 2, 'both neighbours');
+    await swipe(page, [300, 280, 200]);
+    const next = page.at('.period-swipe-ghost:not(.period-swipe-ghost--parked)');
+    assert.equal(next.style.clipPath, 'inset(0 0 0 44px)');
+    assert.equal(next.style.transform, 'translateX(246px)', 'it follows by the width of the column');
+  });
+});
+
+test('a parked month measures its cells once, not again when it is uncovered (R21 S8)', async () => {
+  let reads = 0;
+  const rect = (/** @type {FakeElement} */ el) => {
+    if (el.classList.contains('month-day') && el.closest('.period-swipe-ghost')) reads += 1;
+    return { left: 0, top: 0, width: 390, height: 60 };
+  };
+  await withCalendar({ view: 'month', width: PHONE, globals: TOUCH, rect, computed: () => ({ paddingBottom: '0px' }), events: [eventRow(1, '2026-10-05T09:00', '2026-10-05T10:00')] }, async (page) => {
+    await until(() => page.container.querySelectorAll('.period-swipe-ghost--parked').length === 2, 'both neighbours');
+    assert.ok(reads > 0, 'reach: parking measures');
+    reads = 0;
+    await swipe(page, [300, 280, 200]);
+    assert.equal(page.container.querySelectorAll('.period-swipe-ghost:not(.period-swipe-ghost--parked)').length, 1, 'reach: the neighbour is uncovered');
+    assert.equal(reads, 0);
+  });
+});
+
+// --------------------------------------------------------
+// Tasten
+// --------------------------------------------------------
+
+/** Die Tasten der Shell am Dokument der Seite. @param {Page} page */
+const withShortcuts = async (page) => {
+  const { initKeyboardShortcuts, showHelpModal } = await import('../public/shell/router/shortcuts.ts');
+  initKeyboardShortcuts();
+  const press = async (/** @type {string | undefined} */ key, /** @type {Record<string, unknown>} */ over = {}) => {
+    let prevented = false;
+    page.doc.dispatchEvent(/** @type {any} */ ({ type: 'keydown', key, preventDefault: () => { prevented = true; }, ...over }));
+    await page.quiet();
+    return prevented;
+  };
+  return { press, showHelpModal };
+};
+
+test('keys on the calendar: t, j, k and the arrows page, a letter for each view (P1)', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    const { press } = await withShortcuts(page);
+    for (const [key, view] of [['w', 'week'], ['b', 'blocks'], ['p', 'people'], ['d', 'day'], ['a', 'agenda'], ['m', 'month']]) {
+      await press(key);
+      assert.equal(page.state.view, view, key);
+    }
+    for (const [key, cursor] of [['j', '2026-10-01'], ['k', TODAY], ['ArrowRight', '2026-10-01'], ['t', TODAY], ['ArrowLeft', '2026-08-01']]) {
+      await press(key);
+      assert.equal(page.state.cursor, cursor, key);
+    }
+    page.at('#cal-filters').focus();
+    await press('ArrowRight');
+    assert.equal(page.state.cursor, '2026-08-01', 'an arrow belongs to the control that has the focus');
+    page.at('#cal-next').focus();
+    await press('ArrowRight');
+    assert.equal(page.state.cursor, '2026-09-24', 'but the arrows of the period let it through');
+    await press('g');
+    await press('d');
+    assert.deepEqual([page.visited, page.state.view], [['/'], 'month'], '"g d" goes home and does not open the day');
+  });
+});
+
+test('elsewhere the same letters do nothing, and the help names only keys that work here', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    const { press, showHelpModal } = await withShortcuts(page);
+    const help = () => { showHelpModal(); page.doc.querySelector('#shared-modal-overlay')?.remove(); return page.opened.at(-1).content; };
+    assert.match(help(), /calendar\.viewAgenda/);
+    globalThis.location.pathname = '/tasks';
+    await press('d');
+    assert.equal(page.state.view, 'month');
+    assert.doesNotMatch(help(), /calendar\.viewAgenda/);
+    assert.match(help(), /shortcuts\.new/, 'reach: the global keys stay');
+  });
+});
+
+test('a keydown without a key (password autofill) throws nothing and triggers nothing', async () => {
+  const { shellState } = await import('../public/shell/router/state.ts');
+  const before = shellState._openSearch;
+  let searches = 0;
+  shellState._openSearch = () => { searches += 1; };
+  try {
+    await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+      const { press } = await withShortcuts(page);
+      for (const over of [{}, { ctrlKey: true }, { metaKey: true }]) assert.equal(await press(undefined, over), false);
+      assert.equal(searches, 0);
+      assert.equal(await press('/'), true);
+      assert.equal(await press('K', { ctrlKey: true }), true);
+      assert.equal(searches, 2, 'real keys pass the same listener');
+    });
+  } finally {
+    shellState._openSearch = before;
+  }
+});
+
+// --------------------------------------------------------
+// Termin-Dialog
+// --------------------------------------------------------
+
+test('the two questions before saving a series leave the editor open', async () => {
+  const { confirmCalendarOverrideOrphans, confirmLocalWholeSeriesEdit } = await import('../public/pages/calendar/series-scope.ts');
+  /** @type {any[]} */
+  const asked = [];
+  await withCalendar({ width: DESKTOP, globals: { __confirmOverModal: (/** @type {string} */ title, /** @type {any} */ opts) => { asked.push([title, opts.closeOnConfirm]); return true; } } }, async () => {
+    await confirmCalendarOverrideOrphans(2);
+    await confirmLocalWholeSeriesEdit(/** @type {any} */ (SWIM));
+  });
+  assert.deepEqual(asked, [['calendar.overrideOrphanConfirmTitle{"count":2}', false], ['calendar.editWholeSeriesOnlyTitle', false]]);
+});
