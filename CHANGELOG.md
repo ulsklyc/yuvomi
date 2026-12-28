@@ -8,14 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Planned meals can carry their own start time and duration** (#2676). The Add meal and Edit meal
-  dialogs have start time and duration fields, prefilled with the default for the meal type (for
-  example 12:30 for lunch) and 30 minutes. Leaving them at the default stores nothing, so existing
-  plans stay unchanged and quick entry needs no extra steps. Custom values show in the meal
-  details, on Today at a glance and as a time range in the timeline, and order the day and meals
-  within a slot. In the API, `POST /api/v1/meals`, `PUT /api/v1/meals/{id}` (including
-  `?scope=series`) and `POST /api/v1/meals/apply-plan` accept optional `start_time` (`HH:MM`) and
-  `duration_minutes` (1-1440).
 - **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
   turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
   large page titles and the tab bar keep their size), on every device where you are signed in,
