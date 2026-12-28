@@ -347,11 +347,12 @@ async function ensureAccessToken(conn, account, fetchImpl = fetch) {
     );
   } catch (err) {
     if (err instanceof ReauthRequiredError) {
-      conn.prepare(`
-        UPDATE outlook_accounts SET needs_reauth = 1, last_error = ? WHERE id = ?
-      `).run(`Reconnect required: ${err.message}`, account.id);
+      // Only the token that was refused: a reconnect in the meantime has stored another one.
+      const marked = conn.prepare(`
+        UPDATE outlook_accounts SET needs_reauth = 1, last_error = ? WHERE id = ? AND refresh_token = ?
+      `).run(`Reconnect required: ${err.message}`, account.id, account.refresh_token).changes > 0;
       // Right away (#3663); not awaited, a slow push service must not hold the sync.
-      announceReauthNeeded(conn);
+      if (marked) announceReauthNeeded(conn);
     }
     throw err;
   }

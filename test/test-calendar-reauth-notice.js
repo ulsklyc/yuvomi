@@ -24,6 +24,7 @@ const google = await import('../server/services/google-calendar.js');
 const outlook = await import('../server/services/outlook-calendar.js');
 const { announceReauthNeeded } = await import('../server/services/calendar-reauth-notice.js');
 const { pushService } = await import('../server/services/push.js');
+const { setRestoreRunning, hasActiveExternalJobs } = await import('../server/utils/restore-state.js');
 
 const user = (/** @type {string} */ name, /** @type {string} */ role) => Number(db.prepare(
   "INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', ?)",
@@ -246,7 +247,49 @@ describe('reconnecting', () => {
   });
 });
 
-describe('the running server', () => {
+describe('a late refusal', () => {
+  it('of the replaced Outlook sign-in leaves the new connection alone', async () => {
+    const id = outlookAccount('a@example.com', 'old');
+    await outlook.sync({ fetchImpl: async () => {
+      // The admin reconnects while Microsoft still thinks about the old token.
+      db.prepare("UPDATE outlook_accounts SET refresh_token = 'new' WHERE id = ?").run(id);
+      return refusedFetch();
+    } });
+    await settle();
+    await announceReauthNeeded(db);
+    assert.deepEqual(db.prepare('SELECT needs_reauth, last_error FROM outlook_accounts').get(), { needs_reauth: 0, last_error: null });
+    assert.equal(pushes.length, 0);
+  });
+});
+
+describe('a restore', () => {
+  it('waits for a notice on its way, and none starts while it runs', async () => {
+    connectGoogle();
+    cfg('google_needs_reauth', '1');
+    const deliver = pushService.sendPushToUser;
+    /** @type {() => void} */
+    let release = () => {};
+    const held = new Promise((resolve) => { release = () => resolve(undefined); });
+    try {
+      setRestoreRunning(true);
+      await announceReauthNeeded(db);
+      setRestoreRunning(false);
+      assert.equal(pushes.length, 0);
+      pushService.sendPushToUser = async (...args) => { await held; return deliver(...args); };
+      const sent = announceReauthNeeded(db);
+      assert.equal(hasActiveExternalJobs(), true);
+      release();
+      await sent;
+    } finally {
+      release();
+      setRestoreRunning(false);
+      pushService.sendPushToUser = deliver;
+    }
+    assert.equal(pushes.length, 1);
+  });
+});
+
+describe('the running server', { timeout: 60_000 }, () => {
   /** Starts the server on `dbPath`, waits for its first sync tick and returns the notices it sent. */
   const pushesOfOneRun = async (/** @type {string} */ dbPath) => {
     /** @type {Record<string, string | undefined>} */
