@@ -10,7 +10,7 @@ node tools/installer/install-server.js
 # Open http://localhost:8090
 ```
 
-Requires Node.js 24.12 or newer on the host. The browser-based wizard is fully localized (27 languages, auto-detected from your browser), detects your container engine (Docker or Podman) first, then configures your `.env` - including optional reverse-proxy/HTTPS, Single Sign-On (OIDC), and automatic backups - starts the container, and creates your admin account. The engine still runs the app itself.
+Requires Node.js 24.12 or newer on the host. The browser-based wizard is fully localized (28 languages, auto-detected from your browser), detects your container engine (Docker or Podman) first, then configures your `.env` - including optional reverse-proxy/HTTPS, Single Sign-On (OIDC), and automatic backups - starts the container, and creates your admin account. The engine still runs the app itself.
 
 ### CLI Installer (Linux / macOS)
 
@@ -19,7 +19,7 @@ git clone https://github.com/ulsklyc/yuvomi.git && cd yuvomi
 bash install.sh
 ```
 
-The script checks prerequisites, generates security keys, asks for the base URL your household will use, configures optional integrations (weather via Open-Meteo coordinates, calendars, document storage), starts the container (Docker or Podman — auto-detected), and creates your admin account. Like the web installer, it is fully localized in 27 languages and auto-detects yours from the shell environment (`LANG`/`LC_ALL`).
+The script checks prerequisites, generates security keys, asks for the base URL your household will use, configures optional integrations (weather via Open-Meteo coordinates, calendars, document storage), starts the container (Docker or Podman — auto-detected), and creates your admin account. Like the web installer, it is fully localized in 28 languages and auto-detects yours from the shell environment (`LANG`/`LC_ALL`).
 
 Running it again on an existing installation is safe, in two ways:
 
@@ -28,7 +28,7 @@ Running it again on an existing installation is safe, in two ways:
 
 > **Base URL.** The script asks for the absolute origin your household will open (default `http://<host>:<port>`) and writes it as `BASE_URL`. Behind a reverse proxy, enter the public address there — for example `https://yuvomi.example.com`. Without it the server sends no password-reset or invitation emails at all, because it deliberately does not trust the request's `Host` header.
 
-Force a specific language with `--lang` (one of `de en es fr it sv el ru tr zh zh-Hant ja ar hi pt-BR pt uk pl nl cs vi hu ko id fa fil nb`):
+Force a specific language with `--lang` (one of `de en es fr it sv el ru tr zh zh-Hant ja ar hi pt-BR pt uk pl nl cs vi hu ko id fa fil nb ca`):
 
 ```bash
 bash install.sh --lang de
@@ -244,7 +244,7 @@ node tools/installer/install-server.js
 
 #### 3. Open the Wizard
 
-Open your browser and navigate to **http://localhost:8090**. The wizard detects your browser language (27 languages supported), verifies that a container engine is available (Docker with Compose v2, or Podman with `podman compose` / `podman-compose`), and reports an existing `.env` file as well as a running container before you start. The **simple setup** sets the public address (`BASE_URL`) to this computer's private address on your home network, for example `http://192.168.1.20:3000`, so invitation and password-reset links and the app on your phones work on the home Wi-Fi; it skips Docker bridges and VPN tunnels when it looks for that address, and the summary screen lets you change it. When it finds none, it says plainly that Yuvomi is then reachable only on this computer (`http://localhost:3000`). When it finds an existing `.env`, the **simple setup is disabled** and you continue with the advanced setup: the simple path writes fixed values for host, port, `SESSION_SECURE` and `TRUST_PROXY`, which would silently downgrade an installation that already runs behind a reverse proxy. The advanced setup instead fills its fields with the values from your `.env` - port, public address, exposure, timezone, weather, email, sign-on, storage and the rest - so whatever you leave untouched is written back unchanged, a hand-tuned `TRUST_PROXY=2` included, and the review page lists those values instead of "not set up". Passwords, client secrets and keys are never sent to the browser: their fields stay empty with the note "Current value is kept", and the installer puts the existing line back when it saves. The wizard then guides you through:
+Open your browser and navigate to **http://localhost:8090**. The wizard detects your browser language (28 languages supported), verifies that a container engine is available (Docker with Compose v2, or Podman with `podman compose` / `podman-compose`), and reports an existing `.env` file as well as a running container before you start. The **simple setup** sets the public address (`BASE_URL`) to this computer's private address on your home network, for example `http://192.168.1.20:3000`, so invitation and password-reset links and the app on your phones work on the home Wi-Fi; it skips Docker bridges and VPN tunnels when it looks for that address, and the summary screen lets you change it. When it finds none, it says plainly that Yuvomi is then reachable only on this computer (`http://localhost:3000`). When it finds an existing `.env`, the **simple setup is disabled** and you continue with the advanced setup: the simple path writes fixed values for host, port, `SESSION_SECURE` and `TRUST_PROXY`, which would silently downgrade an installation that already runs behind a reverse proxy. The advanced setup instead fills its fields with the values from your `.env` - port, public address, exposure, timezone, weather, email, sign-on, storage and the rest - so whatever you leave untouched is written back unchanged, a hand-tuned `TRUST_PROXY=2` included, and the review page lists those values instead of "not set up". Passwords, client secrets and keys are never sent to the browser: their fields stay empty with the note "Current value is kept", and the installer puts the existing line back when it saves. The wizard then guides you through:
 
 - Basics - domain/IP, HTTP host port (`OIKOS_HTTP_PORT`), timezone (`TZ`, which pre-sets the household zone; that one is changeable later under Settings → Account → Appearance → Region), how Yuvomi is exposed (`SESSION_SECURE`, `TRUST_PROXY`) and the public address (`BASE_URL`). The exposure choice follows the host you enter, and the wizard rejects an `http://` address combined with enforced secure cookies - nobody could sign in to that combination. A public address without `http://` or `https://` is refused with a message instead of being silently replaced by the address derived from host and port. A timezone the browser does not recognise (`Europe/Berln`) is refused on the spot instead of silently falling back to UTC
 - Security key generation (`SESSION_SECRET`, `DB_ENCRYPTION_KEY`) — on a re-run, keys already present in your `.env` are kept rather than regenerated, so running the wizard again on a live installation cannot lock you out of your encrypted database

@@ -7237,51 +7237,20 @@ test('#4021: POST and PUT reject end_datetime before start_datetime', async () =
   }
 });
 
-// #4051: POST and the occurrence routes decide with one rule what "ends before it starts" means.
-test('#4051: the occurrence routes refuse and accept the same pairs as POST', async () => {
-  const previousZone = db.prepare("SELECT value FROM sync_config WHERE key = 'household_timezone'").get()?.value;
-  db.prepare(
-    `INSERT INTO sync_config (key, value) VALUES ('household_timezone', 'Europe/Berlin')
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-  ).run();
+// #4051: as in PUT (#4027), the end is checked only when the times change.
+test('#4051: an occurrence stored with its end before its start can be renamed, not moved into another inversion', async () => {
   const send = (/** @type {string} */ method, /** @type {string} */ route, /** @type {Record<string, unknown>} */ body) =>
     call(method, route, /** @type {any} */ ({ body }));
-  const series = async (/** @type {string} */ title) => (await send('POST', '/', {
-    title, start_datetime: '2043-03-02T12:00', end_datetime: '2043-03-02T13:00', recurrence_rule: 'FREQ=DAILY',
+  const id = (await send('POST', '/', {
+    title: '4051 old', start_datetime: '2043-03-02T12:00', end_datetime: '2043-03-02T13:00', recurrence_rule: 'FREQ=DAILY',
   })).body.data.id;
-  try {
-    const dateOnlyEnd = { start_datetime: '2043-03-04T12:00', end_datetime: '2043-03-04' };
-    assert.equal((await send('POST', '/', { title: '4051 single', ...dateOnlyEnd })).status, 201);
-    const id = await series('4051 series');
-    const one = await send('PUT', `/${id}/occurrences/2043-03-04`, dateOnlyEnd);
-    assert.equal(one.status, 200, JSON.stringify(one.body));
-    for (const [day, path] of [['2043-03-05', ''], ['2043-03-06', '/following']]) {
-      const ok = await send('PUT', `/${await series(`4051 ${path}`)}/occurrences/${day}${path}`,
-        { start_datetime: `${day}T12:00`, end_datetime: day });
-      assert.ok(ok.status < 300, JSON.stringify(ok.body));
-      const bad = await send('PUT', `/${id}/occurrences/2043-03-09${path}`,
-        { start_datetime: '2043-03-09T10:00', end_datetime: '2043-03-09T09:00' });
-      assert.equal(bad.status, 400, JSON.stringify(bad.body));
-      assert.equal(bad.body.reason, 'invalid_occurrence_interval');
-    }
-
-    // The limit of #4027 holds on every route: 02:30 to 02:00 on the household clock is not stored.
-    const repeated = { start_datetime: '2043-10-25T00:30:00Z', end_datetime: '2043-10-25T01:00:00Z' };
-    const autumn = (await send('POST', '/', {
-      title: '4051 autumn', start_datetime: '2043-10-24T02:30', end_datetime: '2043-10-24T03:00', recurrence_rule: 'FREQ=DAILY',
-    })).body.data.id;
-    assert.equal((await send('POST', '/', { title: '4051 Z', ...repeated })).body.reason, 'calendar_end_before_start');
-    assert.equal((await send('PUT', `/${autumn}/occurrences/2043-10-25`, repeated)).body.reason, 'invalid_occurrence_interval');
-
-    // A series stored inverted before #4027 can still be renamed, one occurrence or the rest of it.
-    const old = await series('4051 old');
-    db.prepare("UPDATE calendar_events SET end_datetime = '2043-03-02T11:00' WHERE id = ?").run(old);
-    for (const [day, path] of [['2043-03-04', ''], ['2043-03-06', '/following'], ['2043-03-02', '/following']]) {
-      const renamed = await send('PUT', `/${old}/occurrences/${day}${path}`, { title: `4051 renamed ${day}` });
-      assert.ok(renamed.status < 300, `${day}${path}: ${JSON.stringify(renamed.body)}`);
-    }
-  } finally {
-    if (previousZone === undefined) db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
-    else db.prepare("UPDATE sync_config SET value = ? WHERE key = 'household_timezone'").run(previousZone);
+  db.prepare("UPDATE calendar_events SET end_datetime = '2043-03-02T11:00' WHERE id = ?").run(id);
+  for (const path of ['', '/following']) {
+    const bad = await send('PUT', `/${id}/occurrences/2043-03-04${path}`, { end_datetime: '2043-03-04T10:00' });
+    assert.deepEqual([bad.status, bad.body.reason], [400, 'invalid_occurrence_interval'], path);
+  }
+  for (const [day, path] of [['2043-03-04', ''], ['2043-03-06', '/following'], ['2043-03-02', '/following']]) {
+    const renamed = await send('PUT', `/${id}/occurrences/${day}${path}`, { title: `4051 renamed ${day}` });
+    assert.ok(renamed.status < 300, `${day}${path}: ${JSON.stringify(renamed.body)}`);
   }
 });

@@ -14,7 +14,6 @@ import {
 import { legacyOccurrenceKeyFor } from './legacy-occurrence-key.js';
 import { personAvatarUrlSql } from './person-avatar.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
-import { isEndBeforeStart } from '../../public/shared/date.ts';
 
 const DEFAULT_EXPANSION_ITERATIONS = 1000;
 export const MAX_EXPANSION_ITERATIONS = 100000;
@@ -355,48 +354,6 @@ export function seriesReadingZone(database, event) {
   return householdTimeZone(database);
 }
 
-/**
- * The form in which start and end of an event are compared: the household wall time that gets
- * stored, to the minute; for an all-day event the date.
- * @param {string|null|undefined} value
- * @param {boolean} allDay
- * @param {string} zone
- * @returns {string|null}
- */
-function comparableEventTime(value, allDay, zone) {
-  if (!value) return null;
-  const raw = String(value);
-  if (allDay) return raw.slice(0, 10);
-  if (hasExplicitZone(raw)) {
-    const wall = utcToWall(raw, zone);
-    if (wall) return `${wall.date}T${wall.time.slice(0, 5)}`;
-  }
-  return raw.slice(0, 16);
-}
-
-/**
- * Would this write leave the event with its end before its start? The one rule of every route
- * that writes an event or an occurrence, the same as in the dialog (`isEndBeforeStart`).
- *
- * `previous` is what is stored so far (null for a new event). Compared by value, not by what was
- * sent: a client that sends the whole event back must still be able to rename one that was
- * stored with its end before its start.
- *
- * @typedef {{ start_datetime?: string|null, end_datetime?: string|null, all_day?: boolean|number|null }} EventRange
- * @param {EventRange} next
- * @param {EventRange|null} previous
- * @param {string} zone household time zone
- * @returns {boolean}
- */
-export function introducesEndBeforeStart(next, previous, zone) {
-  const allDay = Boolean(next.all_day);
-  const at = (/** @type {string|null|undefined} */ value) => comparableEventTime(value, allDay, zone);
-  const [start, end] = [at(next.start_datetime), at(next.end_datetime)];
-  if (previous && allDay === Boolean(previous.all_day)
-    && start === at(previous.start_datetime) && end === at(previous.end_datetime)) return false;
-  return start !== null && isEndBeforeStart(start, end);
-}
-
 // --------------------------------------------------------
 // RRULE-Expansion: alle Vorkommen eines wiederkehrenden Events
 // innerhalb [from, to] generieren (inklusive beider Grenzen).
@@ -472,6 +429,11 @@ export function expandRecurringEvents(
     const hasLength = endMs !== null && Number.isFinite(endMs - startMs);
     const durationMs = hasLength ? endMs - startMs : null;
     const endWithoutLength = endMs === null || hasLength ? event.end_datetime : null;
+    // Without a zone on either end there is no elapsed time, only the clock: the length is counted
+    // on it, so the end does not follow the zone of the server process (#3970).
+    const wallMs = (/** @type {string} */ text) => Date.parse(text.includes('T') ? `${text}Z` : text);
+    const wallLengthMs = hasLength && !isAllDay && !hasExplicitZone(startText) && !hasExplicitZone(endText)
+      ? wallMs(endText) - wallMs(startText) : NaN;
     // Duration in days for all-day events (for date-only end calculation)
     const durationDays = isAllDay && durationMs !== null ? Math.round(durationMs / 86400000) : 0;
 
@@ -665,6 +627,13 @@ export function expandRecurringEvents(
             const d = new Date(currentDate + 'T00:00:00');
             d.setDate(d.getDate() + durationDays);
             newEnd = Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          } else if (Number.isFinite(wallLengthMs) && !hasExplicitZone(newStart)) {
+            // An end that is a day without a time stays one: as midnight it would lie before the start (#4051).
+            const dayOnly = !endText.includes('T') && startText.includes('T');
+            const endDate = dayOnly
+              ? new Date(wallMs(newStart.slice(0, 10)) + wallMs(endText) - wallMs(startText.slice(0, 10)))
+              : new Date(wallMs(newStart) + wallLengthMs);
+            newEnd = Number.isNaN(endDate.getTime()) ? null : endDate.toISOString().slice(0, dayOnly ? 10 : 16);
           } else {
             const endDate = new Date(new Date(newStart).getTime() + durationMs);
             /* DAS ENDE MUSS DIE SPEICHERFORM DES STARTS TRAGEN, DEN ES BEGLEITET.

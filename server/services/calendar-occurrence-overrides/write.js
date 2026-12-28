@@ -7,13 +7,13 @@
 import {
   dropInheritedEventReminders, eventAuthorId, fanOutEventReminders,
 } from '../event-reminder-fanout.js';
-import { introducesEndBeforeStart } from '../calendar-events.js';
 import {
   hasExplicitZone, householdTimeZone, storedToInstantMsPrecise,
 } from '../../utils/timezone.js';
 import {
   applyDocumentAccess, attachmentAccessMode, eventAudienceChanged,
 } from '../../authorize/index.ts';
+import { comparableEventTime, eventEndsBeforeStart } from '../event-interval.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
 import { forgetReminderDeliveries } from '../reminder-delivery-log.js';
 import {
@@ -24,13 +24,18 @@ import {
 } from './core.js';
 import { assertSlotChildVisible, loadSeriesForMutation } from './read.js';
 
-/**
- * @param {import('../calendar-events.js').EventRange} values what the write would leave
- * @param {import('../calendar-events.js').EventRange|null} previous what is stored so far
- * @param {string} zone household time zone
- */
+/** The end rule of POST and PUT /calendar (event-interval.ts), for one occurrence or the rest of a series (#4051).
+ * As in PUT it is checked only when the times change: what was stored with its end before its start can still be renamed.
+ * @param {any} values @param {any} previous the times before this write @param {string} zone */
 export function assertValidEffectiveInterval(values, previous, zone) {
-  if (introducesEndBeforeStart(values, previous, zone)) {
+  if (!values.end_datetime) return;
+  const times = (/** @type {any} */ row) => [Boolean(row.all_day), ...[row.start_datetime, row.end_datetime]
+    .map((value) => comparableEventTime(value, Boolean(row.all_day), zone))].join();
+  if (times(values) === times(previous)) return;
+  const start = wallTimeMs(values.start_datetime);
+  const end = wallTimeMs(values.end_datetime);
+  if (!Number.isFinite(start) || !Number.isFinite(end)
+    || eventEndsBeforeStart(values.start_datetime, values.end_datetime, Boolean(values.all_day), zone)) {
     throw new CalendarOccurrenceError(
       'end_datetime must not precede the effective start_datetime.',
       { status: 400, code: 'invalid_occurrence_interval' },

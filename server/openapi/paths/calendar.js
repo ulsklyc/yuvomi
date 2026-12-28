@@ -128,10 +128,6 @@ const END_BEFORE_START_INPUT = ' An `end_datetime` before `start_datetime` is re
   + 'but earlier on the clock is rejected too. For all-day events only the date counts. '
   + 'An omitted or null end and an end equal to the start are accepted. PUT checks the resulting pair only when '
   + 'the request changes the start, the end or `all_day`, so an event already stored that way stays editable.';
-const OCCURRENCE_END_INPUT = ' An effective end before the effective start is rejected with 400 (`reason: invalid_occurrence_interval`), by the same '
-  + 'rule as `calendar_end_before_start` on `POST /api/v1/calendar`: compared as household wall time, so also in the hour a clock change repeats; '
-  + 'an omitted or null end, an end equal to the start and an end that is only the start day are accepted. Checked only when the request changes '
-  + 'the start, the end or `all_day`.';
 const SERIES_END_INPUT = ' A `recurrence_rule` whose `UNTIL` day lies before the start day is rejected with 400 '
   + '(`recurrence_rule: the series ends before the start date.`, `reason: calendar_series_ends_before_start`); an `UNTIL` on the start day is a series with one '
   + 'occurrence and is accepted. PUT checks this only when the request changes the rule or the start day, so an '
@@ -452,7 +448,7 @@ function calendarCaldavPaths() {
         params: [idParam()],
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/CaldavAccountUpdateInput'),
-        responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 502: REMOTE_REFUSED }),
+        responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 409: apiError('Another account already has this URL and username (reason `caldav_account_exists`), or the account changed while its connection was tested (reason `caldav_account_changed`).'), 502: REMOTE_REFUSED }),
       }),
       delete: op({ summary: 'Delete CalDAV account', tag: 'Calendar', admin: true, params: [idParam(), DELETE_EVENTS_PARAM], stateChanging: true, responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND }) }),
     },
@@ -545,7 +541,7 @@ function calendarEventPaths() {
           stringPathParam('recurrenceId', RECURRENCE_ID_PARAM),
         ],
         stateChanging: true,
-        description: 'Creates or updates a linked replacement for one original slot of an eligible local-only series. Scalar fields, assignments, attachments, and `reminder_offsets` are compared with the expanded series defaults. Saving no actual difference restores the normal series occurrence only when a linked replacement existed for that slot; a slot excluded by a deletion or detached replacement remains excluded. `local_calendar_id` is refused here (400): calendar membership applies to the whole series.' + ATTACHMENT_RIGHTS + OCCURRENCE_END_INPUT + UNREADABLE_INPUT,
+        description: 'Creates or updates a linked replacement for one original slot of an eligible local-only series. Scalar fields, assignments, attachments, and `reminder_offsets` are compared with the expanded series defaults. Saving no actual difference restores the normal series occurrence only when a linked replacement existed for that slot; a slot excluded by a deletion or detached replacement remains excluded. `local_calendar_id` is refused here (400): calendar membership applies to the whole series.' + ATTACHMENT_RIGHTS + UNREADABLE_INPUT,
         requestBody: jsonBody('#/components/schemas/CalendarOccurrenceOnlyMutation'),
         responses: {
           200: {
@@ -589,7 +585,7 @@ function calendarEventPaths() {
           stringPathParam('recurrenceId', RECURRENCE_ID_PARAM),
         ],
         stateChanging: true,
-        description: 'Truncates the original series before the selected original slot, creates a successor series, transfers every later exclusion except the selected slot, and reparents later linked replacements atomically.' + ATTACHMENT_RIGHTS + OCCURRENCE_END_INPUT + UNREADABLE_INPUT,
+        description: 'Truncates the original series before the selected original slot, creates a successor series, transfers every later exclusion except the selected slot, and reparents later linked replacements atomically.' + ATTACHMENT_RIGHTS + UNREADABLE_INPUT,
         requestBody: jsonBody('#/components/schemas/CalendarOccurrenceFollowingMutation'),
         responses: {
           200: {
@@ -817,7 +813,7 @@ const CASE_REASONS = {
     put: `${CALDAV_ACCOUNT_GONE}, `
       + '`caldav_no_fields_to_update` (400, no field was supplied to change), '
       + '`caldav_no_calendars` (400, the server answered, but the account has no calendars), '
-      + `\`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
+      + `\`caldav_account_exists\` (409, another account already has this URL and username), \`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
     delete: CALDAV_ACCOUNT_GONE,
   },
   '/api/v1/calendar/caldav/accounts/{id}/calendars': {
