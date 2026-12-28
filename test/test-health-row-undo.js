@@ -323,6 +323,144 @@ test('#3808: a lab value deleted while its change is still being saved stays del
   await labValueSavedOnClosedForm(true, true);
 });
 
+test('#3864: a value added on a closed form, then deleted after the reports were loaded again, is not put back by the late save', async () => {
+  const report = { id: 2, report_date: '2026-01-01', results: [{ id: 4, analyte: 'Hb', value_num: 14 }] };
+  page.setViewStateForTest('labs', { reports: [report], selectedReportId: 2 });
+  const keep = { api: g.__apiStub, undo: g.__undoStub };
+  /** @type {(value: any) => void} */
+  let finishAdd = () => {};
+  g.__undoStub = () => {};
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    delete: async () => ({}),
+    post: () => new Promise((resolve) => { finishAdd = resolve; }),
+  };
+  /** @param {boolean} connected */
+  const make = (connected) => {
+    let markup = '';
+    /** @type {any[]} */
+    let buttons = [];
+    /** @type {any} */
+    let add = null;
+    /** @type {Record<string, any>} */
+    const fields = {
+      '#res-analyte': { value: 'Ferritin' },
+      '#res-value': { value: '40', validity: {}, addEventListener() {}, dispatchEvent() {} },
+      '#res-unit': { value: '' },
+      '#res-ref-low': { value: '', addEventListener() {} },
+      '#res-ref-high': { value: '', addEventListener() {} },
+      '#res-flag-preview': { replaceChildren() {} },
+    };
+    const host = {
+      ownerDocument: litDocument, dataset: {}, addEventListener() {},
+      replaceChildren(/** @type {any[]} */ ...nodes) {
+        markup = nodesMarkup(nodes);
+        add = { disabled: false, click: () => {}, addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { if (type === 'click') add.click = () => fn({ currentTarget: add }); } };
+        buttons = [...markup.matchAll(/data-result-del="(\d+)"/g)].map((m) => {
+          /** @type {any} */
+          const btn = { dataset: { resultDel: m[1] }, addEventListener: (/** @type {string} */ _t, /** @type {() => void} */ fn) => { btn.click = fn; } };
+          return btn;
+        });
+      },
+      querySelector: (/** @type {string} */ sel) => (sel === '[data-action="res-add"], [data-action="res-save"]' ? add : fields[sel] ?? null),
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '[data-result-del]' ? buttons : []),
+    };
+    const panel = { isConnected: connected, querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null) };
+    return {
+      panel,
+      add: () => add.click(),
+      pressId: (/** @type {number} */ id) => buttons.find((b) => b.dataset.resultDel === String(id)).click(),
+      shows: (/** @type {number} */ id) => markup.includes(`data-result-del="${id}"`),
+    };
+  };
+  try {
+    const first = make(true);
+    renderResultEditor(/** @type {any} */ (first.panel), labs.reports[0]);
+    const pending = first.add();
+    first.panel.isConnected = false;
+    // The report is reloaded while the save is still in flight: the server
+    // already stored the new value (id 6), the page just does not know its
+    // own request produced it yet.
+    const reloaded = structuredClone(report);
+    reloaded.results.push({ id: 6, analyte: 'Ferritin', value_num: 40 });
+    page.setViewStateForTest('labs', { reports: [reloaded], selectedReportId: 2 });
+    const again = make(true);
+    renderResultEditor(/** @type {any} */ (again.panel), labs.reports[0]);
+    assert.equal(again.shows(6), true, 'precondition: the new value is there after the reload');
+    again.pressId(6);
+    assert.equal(again.shows(6), false, 'precondition: deleted locally, pending its undo window');
+    finishAdd({ data: { id: 6, analyte: 'Ferritin', value_num: 40 } });
+    await pending;
+    assert.equal(again.shows(6), false, 'the late save does not bring the deleted value back');
+    assert.deepEqual(labs.reports[0].results?.map((/** @type {any} */ r) => r.id), [4]);
+  } finally {
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo;
+  }
+});
+
+test('#3864: an older save answer does not overwrite a newer one for the same value', async () => {
+  const report = { id: 2, report_date: '2026-01-01', results: [{ id: 44, analyte: 'Hb', value_num: 14 }] };
+  page.setViewStateForTest('labs', { reports: [report], selectedReportId: 2 });
+  const keep = { api: g.__apiStub, undo: g.__undoStub };
+  /** @type {Array<(value: any) => void>} */
+  const finishers = [];
+  g.__undoStub = () => {};
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    delete: async () => ({}),
+    patch: () => new Promise((resolve) => { finishers.push(resolve); }),
+  };
+  /** @param {boolean} connected */
+  const make = (connected) => {
+    /** @type {any} */
+    let save = null;
+    /** @type {Record<string, any>} */
+    const fields = {
+      '#res-analyte': { value: 'Hb' },
+      '#res-value': { value: '14', validity: {}, addEventListener() {}, dispatchEvent() {} },
+      '#res-unit': { value: '' },
+      '#res-ref-low': { value: '', addEventListener() {} },
+      '#res-ref-high': { value: '', addEventListener() {} },
+      '#res-flag-preview': { replaceChildren() {} },
+    };
+    const host = {
+      ownerDocument: litDocument, dataset: {}, addEventListener() {},
+      replaceChildren() {
+        save = { disabled: false, click: () => {}, addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { if (type === 'click') save.click = () => fn({ currentTarget: save }); } };
+      },
+      querySelector: (/** @type {string} */ sel) => (sel === '[data-action="res-add"], [data-action="res-save"]' ? save : fields[sel] ?? null),
+      querySelectorAll: () => [],
+    };
+    const panel = { isConnected: connected, querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null) };
+    return { panel, field: (/** @type {string} */ id) => fields[id], save: () => save.click() };
+  };
+  try {
+    const first = make(true);
+    renderResultEditor(/** @type {any} */ (first.panel), labs.reports[0], { editId: 44 });
+    first.field('#res-value').value = '20';
+    const p1 = first.save();
+    first.panel.isConnected = false;
+
+    const again = make(true);
+    renderResultEditor(/** @type {any} */ (again.panel), labs.reports[0], { editId: 44 });
+    again.field('#res-value').value = '30';
+    const p2 = again.save();
+
+    // The save started second (the newer edit) answers first.
+    finishers[1]({ data: { id: 44, analyte: 'Hb', value_num: 30 } });
+    await p2;
+    assert.equal(labs.reports[0].results?.find((/** @type {any} */ r) => r.id === 44)?.value_num, 30, 'precondition: the newer save applied');
+    // The save started first (the older edit) answers late.
+    finishers[0]({ data: { id: 44, analyte: 'Hb', value_num: 20 } });
+    await p1;
+    assert.equal(labs.reports[0].results?.find((/** @type {any} */ r) => r.id === 44)?.value_num, 30, 'the late, older answer does not overwrite the newer value');
+  } finally {
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo;
+  }
+});
+
 test('#3698: a row that is gone for another reason still says so', async () => {
   // Other ids than above: containers 2 and 7 were deleted here.
   const { commitRowOfContainer, markPendingDelete, pendingDeletes } = await import('../public/pages/health/undo-delete.ts');

@@ -195,6 +195,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **Health, lab values: a late save answer can no longer bring back a deleted value or replace a
+  newer one** (#3864). A value whose deletion is pending or has gone through stays gone even when
+  its own earlier, slow add answers after the delete; and when a value is edited twice before the
+  first edit's answer arrives, only the most recently started edit's answer can update the page -
+  an older answer that arrives last no longer overwrites it.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer

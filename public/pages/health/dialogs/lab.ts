@@ -327,11 +327,15 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     addBtn.disabled = true;
     try {
       if (editing) {
+        // Begonnen VOR dem Abruf (#3864): eine Antwort zaehlt nur, solange
+        // zwischen Start und Antwort kein neueres Speichern desselben Werts
+        // begann - sonst traegt die aeltere Antwort den neueren Wert ab.
+        const started = beginResultSave(editing.id!);
         // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
         const res = await api.patch(`/health/results/${editing.id}`, {
           unit: null, ref_low: null, ref_high: null, ...body,
         });
-        putLabResult(report, res.data);
+        if (isLatestResultSave(editing.id!, started)) putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
         putLabResult(report, res.data, { added: true });
@@ -359,11 +363,37 @@ function liveLabReport(report: LabReportRow) {
 }
 
 /**
+ * Welches Speichern eines Laborwerts zuletzt BEGONNEN wurde (#3864): je Id die
+ * Ladenummer seines Starts. Eine Antwort gilt nur, wenn ihr eigener Start noch
+ * der letzte ist - sonst lief inzwischen ein neueres Speichern desselben
+ * Werts, und seine (noch ausstehende oder schon da gewesene) Antwort zaehlt,
+ * nicht diese spaete.
+ */
+const latestResultSaveStarted = new Map<number, number>();
+let resultSaveCounter = 0;
+
+/** Ladenummer eines Speicherns, das JETZT beginnt (vor dem Abruf zu ziehen). */
+function beginResultSave(id: number) {
+  const started = ++resultSaveCounter;
+  latestResultSaveStarted.set(id, started);
+  return started;
+}
+
+/** Ob die Antwort eines mit `beginResultSave` begonnenen Speicherns noch gilt. */
+function isLatestResultSave(id: number, started: number) {
+  return latestResultSaveStarted.get(id) === started;
+}
+
+/**
  * Ein gespeicherter Laborwert gehoert in den Befund, den die Seite jetzt haelt;
  * das Formular kann noch den von vor einem Nachladen haben (#3808). Nur ein
- * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht.
+ * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht. Eine
+ * Loeschung, die noch aussteht oder schon durch ist, gewinnt immer (#3864): eine
+ * spaete Antwort holt den Wert sonst zurueck, obwohl der Server ihn gerade
+ * (oder gleich) verliert.
  */
 function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false } = {}) {
+  if (saved.id != null && pendingDeletes.labResults.has(saved.id)) return;
   const target = liveLabReport(report);
   const results = target.results || [];
   target.results = results.some((row) => row.id === saved.id)
