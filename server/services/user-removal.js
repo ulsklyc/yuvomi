@@ -108,6 +108,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   // Meldung an der Zeile und faellt mit dem Umzug ohnehin.
   'shopping_move_notices.user_id',
   'shopping_items.outbound_move_by',
+  // Die eigenen Spaltenzuordnungen des Bank-Imports (#1000); niemand sonst sieht sie.
+  'budget_import_mappings.user_id',
   // Gesundheit und Zyklus.
   'health_activities.user_id',
   'health_fasting_settings.user_id',
