@@ -11,7 +11,7 @@
 
 import { firstNthWeekdayFrom, nthWeekdayKey, parseNthWeekday } from './nth-weekday.ts';
 import { parseLocalDateKey, addLocalDays } from '../shared/date.ts';
-import { isValidTimeZone, wallFromZone, wallInZone, wallTimeToInstantMs, zonedFields } from '../shared/timezone.ts';
+import { displayTimeZone, isValidTimeZone, wallFromZone, wallInZone, wallTimeCandidates, wallTimeToInstantMs, zonedFields } from '../shared/timezone.ts';
 
 type CalendarOccurrenceEvent = {
   is_local_recurring_series?: boolean;
@@ -523,7 +523,17 @@ export function shiftSeriesEnd(
   if (untouched && newStart === first) return last;
   const end = untouched ? shiftEndForStart(newStart, first, last, false)! : fromForm;
   if (!crossesClockChange(newStart, end) && !(timed && crossesClockChange(first, last))) return end;
-  return wallInZone(new Date(wallTimeToInstantMs(newStart)! + elapsedLength(edited.start, edited.end)).toISOString(), null);
+  const instant = wallTimeToInstantMs(newStart)! + elapsedLength(edited.start, edited.end);
+  const elapsed = wallInZone(new Date(instant).toISOString(), null);
+  // In the hour a clock change repeats, the server and the exports read a stored wall time as its
+  // first pass. An end in the second pass cannot be written down: there the form's two times count.
+  return instant > firstPassMs(elapsed) ? end : elapsed;
+}
+
+/** The first instant a wall time of the form stands for. */
+function firstPassMs(wall: string): number {
+  const zone = displayTimeZone();
+  return Date.parse((zone && wallTimeCandidates(wall, zone)[0]?.instant) || wall);
 }
 
 /**

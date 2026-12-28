@@ -986,3 +986,35 @@ test('truncateRuleBefore: a weekday written with BYSETPOS keeps its week (#2876)
   assert.equal(before.length, 6);
   assert.deepEqual(days(truncateRuleBefore(whole, '2026-07-19') ?? ''), before);
 });
+
+// #4051: a series that begins in the hour a clock change repeats. The elapsed length of the form
+// would end it in the second pass of that hour, and a wall time there reads as the first one.
+test('shiftSeriesEnd: a series that begins in the repeated hour ends where the form says (#4051)', async () => {
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+  const before = process.env.TZ;
+  const cases = [
+    ['Europe/Berlin', '2026-10-25', '2026-10-27', '02:30', '03:30', ['03:00', '03:10', '03:29', '03:31']],
+    ['America/New_York', '2026-11-01', '2026-11-03', '01:30', '02:30', ['02:00', '02:10', '02:29', '02:31']],
+    ['Australia/Lord_Howe', '2026-04-05', '2026-04-07', '01:45', '02:45', ['02:00', '02:10', '02:14']],
+  ];
+  try {
+    for (const [zone, first, day, from, stored, ends] of /** @type {[string, string, string, string, string, string[]][]} */ (cases)) {
+      // With the zone set as a setting, and with the zone of the browser alone.
+      for (const setting of [zone, null]) {
+        process.env.TZ = setting ? 'UTC' : zone;
+        setDisplayTimeZone(setting);
+        const master = { start_datetime: `${first}T${from}`, end_datetime: `${first}T${stored}` };
+        const shown = { allDay: false, start: `${day}T${from}`, end: `${day}T${stored}` };
+        for (const to of ends) {
+          assert.equal(shiftSeriesEnd(master.start_datetime, shown, { ...shown, end: `${day}T${to}` }, master),
+            `${first}T${to}`, `${zone}, setting ${setting}, ${to}`);
+        }
+        assert.equal(shiftSeriesEnd(master.start_datetime, shown, shown, master), master.end_datetime);
+      }
+    }
+  } finally {
+    setDisplayTimeZone(null);
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});
