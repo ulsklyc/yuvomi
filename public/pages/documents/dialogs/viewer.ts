@@ -21,7 +21,7 @@ import { openPaperlessTags } from '/components/paperless-tags.ts';
 import { docState, docHooks, state } from '../state.ts';
 import { mayManage } from '../access.ts';
 import { categoryLabels, CATEGORY_ICONS, formatFileSize, SHARE_NOTE_KEYS } from '../common.ts';
-import { renderPdfPages } from './viewer-pdf.ts';
+import { renderPdfPages, replaceUnreadablePdf } from './viewer-pdf.ts';
 import { expiryViewerMarkup, subjectMetaMarkup } from '../views/card.ts';
 import { filteredDocuments } from '../views/list.ts';
 import type { FamilyDocument } from '../types.ts';
@@ -340,9 +340,10 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
         step(target);
       });
       // PDFs ohne nativen Inline-Viewer (mobile Browser): mit pdf.js auf Canvas rendern
-      if (previewKind(doc.mime_type) === 'pdf' && !canRenderPdfNatively()) {
-        const container = panel.querySelector('[data-pdf-pages]');
-        pdfTeardown = renderPdfPages(container, previewUrl, doc, downloadUrl);
+      if (previewKind(doc.mime_type) === 'pdf') {
+        pdfTeardown = canRenderPdfNatively()
+          ? replaceUnreadablePdf(panel, previewUrl, doc)
+          : renderPdfPages(panel.querySelector('[data-pdf-pages]'), previewUrl, doc, downloadUrl);
       }
       // Text-Dokumente: Inhalt asynchron laden
       if (previewKind(doc.mime_type) === 'text') {

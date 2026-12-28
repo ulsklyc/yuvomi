@@ -422,10 +422,11 @@ test('Planzeile mit `budget: read`: aus dem Knopf wird ein Kasten, Soll und Ist 
       const html = plans.renderRows([plan]);
       assert.match(html, /<button type="button" class="budget-plan-row /);
       assert.match(html, /budget\.planEditAction/);
+      assert.match(html, /<i data-lucide="pencil"[^>]*aria-hidden="true"/, 'the row shows that it opens (#1505)');
     });
     withAccess({ budget: 'read' }, () => {
       const html = plans.renderRows([plan]);
-      assert.doesNotMatch(html, /<button/);
+      assert.doesNotMatch(html, /<button|pencil/);
       assert.doesNotMatch(html, /budget\.planEditAction/);
       assert.match(html, /<div class="budget-plan-row budget-plan-row--tone-under budget-plan-row--static"/);
       assert.match(html, /Kat:food/);

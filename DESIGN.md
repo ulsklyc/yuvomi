@@ -1239,7 +1239,7 @@ das Verhaeltnis haelt.
 - **Seiten-Gutter:** ein kanonischer Wert `--page-gutter` (16px, ab 1024px 32px), damit
   Kopf und Inhalt dieselbe Fluchtlinie haben. Full-Bleed-Koepfe ruecken ihren Inhalt per
   `--page-inline-pad` auf die zentrierte Spalte - genau EINMAL pro Ahnenkette, sonst
-  addieren sich die Raender (Guard `page-inline-pad contract`).
+  addieren sich die Raender (Guard: die #577-Faelle in `test:control-cascade`).
 - **Breakpoints, verbindlich:** <=640 Mobile (eine Spalte, Bottom-Nav), 768 Tablet,
   >=1024 Desktop (Sidebar, mehrspaltig), >=1440 Wide; dazu die zweite Achse <500px Hoehe
   (kompakte Hoehe, siehe „Die Chrome-Regel"). Komponenten-interne Umbrueche gehoeren in
@@ -2472,8 +2472,8 @@ und wird keine Allowlist.
   (Zeitraum-Pfeile, Belohnungen, Haushaltshilfe, das angedockte Plus). Der schwebende FAB behaelt
   `--icon-xl`; angedockt ist er ein Textknopf mit `--icon-md`. Zeilenaktionen (`.row-action`,
   Notiz-Nadel, Ordner-Kebab) zeichnen mit dem Token `--icon-row` (18px, die Rolle eines Bauteils,
-  keine Stufe der Skala), Filter-Chips mit `--icon-md`. Guard: `test:frontend-audit`
-  ("D8: .btn > svg misst --icon-md ...").
+  keine Stufe der Skala), Filter-Chips mit `--icon-md`. Guard: `test:control-cascade`
+  ("D8: die Glyphe im Knopf hat eine Grundgroesse ...").
 - **Klein (`.btn--sm`):** fuer dichte Aktionsreihen - Polsterung 4px 12px, Luecke 4px, die
   Hoehe bleibt die Zielgroesse der Geraetewelt (`--target-md` am Zeiger, `--target-base` am
   Finger). Klein heisst schmaler, nicht unter die Zielgroesse. Steht seit 2026-09-24 in
@@ -3597,7 +3597,7 @@ Kopfknoepfe der Uebersicht und der Abschnittskopf (`.section-toolbar`); am Finge
 `--target-base`. Vorher standen bei 1280px Reiter und Listen-Kapseln mit 44px neben 40er
 Knoepfen, die Lupe des Kalenders mit 44, die Uebersicht mit 44, und der Dokumenten-Status mass
 50 neben 40er Chips (er rechnet jetzt wie das Kopf-Segment). Segmente schreiben ueberall 14px
-(`--text-sm`; der Kalender hatte 15). Guards: `test:frontend-audit` ("D8: eine Hoehe je
+(`--text-sm`; der Kalender hatte 15). Guards: `test:control-cascade` ("D8: eine Hoehe je
 Kopfzeile ..."), `test:typography`.
 
 **Der Absender steht genau einmal, und die Shell setzt ihn.** Das Markensiegel des Moduls

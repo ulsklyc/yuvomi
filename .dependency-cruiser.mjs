@@ -105,6 +105,9 @@ export const SHARED_MODULES = [
   // Notes category identity must match in the API and the duplicate-name picker; a pure
   // Unicode normalization.
   'note-category-name',
+  // #3797: the OpenDocument types, and the type of an upload the browser could not name. The
+  // folder-upload plan must accept exactly what the upload route does.
+  'opendocument',
   'pantry-units',
   // #1688: cookability counts and status from confirmed pantry matches only. The server computes
   // it on GET /recipes, POST /recipes and PUT /recipes/:id; the UI recomputes after editing a
