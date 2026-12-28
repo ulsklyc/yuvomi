@@ -208,7 +208,7 @@ test('writing back what is already there moves nothing, and a rolled back write 
 
 test('every column of a watched row table is either watched or listed as bookkeeping', () => {
   // A new column that a screen shows must join the trigger (in a new migration).
-  for (const [table, skipped] of Object.entries({ ...BOOKKEEPING, reward_redemptions: ['updated_at'], task_rotation_pool: /** @type {string[]} */ ([]),
+  for (const [table, skipped] of Object.entries({ ...BOOKKEEPING, reward_redemptions: ['updated_at', 'catalog_id'], task_rotation_pool: /** @type {string[]} */ ([]),
     reward_catalog: ['created_by', 'created_at', 'updated_at'], reward_participants: ['created_at', 'updated_at'] })) {
     const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(`trg_live_${table}_au`);
     for (const { name } of db.prepare(`PRAGMA table_info(${table})`).all()) {
@@ -562,14 +562,20 @@ test('every watched table tells the readers of its reading query, before and aft
       ['reward_catalog', offered, 'removed', drop, accounts],
       ['reward_catalog', offered, 'added while off', add(0), [1]],
       ['reward_catalog', offered, 'removed while off', drop, [1]],
+      ['reward_catalog', offered, 'one that was redeemed, added while off', add(0), [1]],
+      ['reward_catalog', offered, 'removed, though once redeemed', drop, [1]],
       ['reward_participants', enrolled, 'not enrolled, kept', takesPart(0), []],
       ['reward_participants', enrolled, 'enrolled', takesPart(1), accounts],
-      ['reward_participants', enrolled, 'a goal', () => { add(1)(); run('UPDATE reward_participants SET goal_catalog_id = ? WHERE user_id = ?', item, helper); }, accounts],
+      ['reward_participants', enrolled, 'a goal', () => run('UPDATE reward_participants SET goal_catalog_id = ? WHERE user_id = ?', item, helper), accounts],
       ['reward_participants', enrolled, 'switched off', takesPart(0), accounts],
       ['reward_participants', enrolled, 'enrolled again', takesPart(1), accounts],
       ['reward_participants', enrolled, 'removed', () => run('DELETE FROM reward_participants WHERE user_id = ?', helper), accounts],
     ];
+    // The request keeps its name and icon; who sees no reward that is off hears nothing of it going.
+    const redeemed = () => run("INSERT INTO reward_redemptions (user_id, catalog_id, reward_name, cost, status) VALUES (?, ?, 'r', 5, 'fulfilled')", helper, item);
     for (const [table, listed, what, write, expected] of steps) {
+      if (what === 'removed, though once redeemed') redeemed();
+      if (what === 'a goal') add(1)();
       tables.add(table);
       const look = async () => /** @type {[unknown[], boolean[]]} */ ([numbers('rewards'), await Promise.all(accounts.map(listed))]);
       const before = await look();
@@ -877,7 +883,8 @@ test('through the routes: a reward and who takes part move the rewards of everyo
   assert.deepEqual(await moved(enrol(true)), rewardsOnly, 'takes part');
   assert.deepEqual(await moved(enrol(true)), STILL, 'takes part already');
   assert.deepEqual(await moved(async () => assert.equal((await call('PUT', `/rewards/participants/${kim}/goal`, { catalog_id: id })).status, 200)), rewardsOnly, 'a goal');
-  assert.ok((await moved(async () => assert.equal((await call('DELETE', `/rewards/catalog/${id}`)).status, 200))).rewards > 0, 'gone, and with it the goal');
+  assert.ok((await moved(async () => assert.equal((await call('DELETE', `/rewards/catalog/${id}`)).status, 200))).rewards > 0, 'gone');
+  assert.equal(db.prepare('SELECT goal_catalog_id FROM reward_participants WHERE user_id = ?').get(kim).goal_catalog_id, null, 'and with it the goal');
 });
 
 test('a second run of migration 309 leaves the same triggers', async () => {

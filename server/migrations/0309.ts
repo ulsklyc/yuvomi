@@ -46,7 +46,7 @@ export default {
 
     /** A reward that is switched off stands only in the list of the admins (GET /rewards/catalog?all=1). */
     const ofReward = (row: Row) => `(${row}.is_active = 1 OR (u.role = 'admin' AND ${person}))`;
-    /** Whoever takes part stands in the ranking for everyone; an enrolment that is switched off stands nowhere. */
+    /** A member who takes part stands in the ranking for everyone; an enrolment that is switched off stands nowhere. */
     const ofParticipant = (row: Row) => `${row}.enabled = 1`;
 
     const changed = (columns: string) => columns.trim().split(/\s+/).map((column) => `NEW.${column} IS NOT OLD.${column}`).join(' OR ');
@@ -57,8 +57,8 @@ export default {
     db.exec([
       // The table is written for many reasons (password, role, feed tokens); names and
       // pictures stand on every task, event and reward, for everyone. A member who leaves
-      // is passed over in a rotation and drops out of the rewards. A new account stands
-      // nowhere yet (one made with a picture still counts once: migration 251 writes the
+      // is passed over in a rotation and drops out of the rewards. A new account is
+      // not told (one made with a picture still counts once: migration 251 writes the
       // key after it), and a deleted one takes its rows along through their own triggers.
       trigger('users_au', `AFTER UPDATE ON users WHEN ${changed('display_name avatar_color avatar_key deactivated_at')}`,
         ['tasks', 'calendar', 'rewards'].map((area) => bump(area, 'TRUE')).join('')),
@@ -69,8 +69,10 @@ export default {
         noteTask('OLD') + noteTask('NEW')),
       trigger('task_rotation_pool_bd', 'BEFORE DELETE ON task_rotation_pool', noteTask('OLD')),
 
+      // Not catalog_id: it goes empty when its reward is removed, which the catalogue tells;
+      // the request keeps the name and icon it was made with.
       trigger('reward_redemptions_ai', 'AFTER INSERT ON reward_redemptions', bump('rewards', ofRequest('NEW'))),
-      trigger('reward_redemptions_au', `AFTER UPDATE ON reward_redemptions WHEN ${changed(`id user_id catalog_id reward_name
+      trigger('reward_redemptions_au', `AFTER UPDATE ON reward_redemptions WHEN ${changed(`id user_id reward_name
         reward_icon cost status note requested_by decided_by decided_at created_at decision_reason kind currency`)}`,
         bump('rewards', `(${ofRequest('OLD')} OR ${ofRequest('NEW')})`)),
       trigger('reward_redemptions_bd', 'BEFORE DELETE ON reward_redemptions', bump('rewards', ofRequest('OLD'))),
