@@ -162,7 +162,7 @@
 ["paths /api/v1/meals/feed","9a80cf9e8156768e5c0047306e7fbaf6429e6108cf4cdde8411eac5391688394"],
 ["paths /api/v1/meals/feed/regenerate","bd4bcd14a92b59f0322a6f409e008b65162d48beeceb880a61772bc84885ccec"],
 ["paths /api/v1/meals/suggestions","69b882feb5757545ef64e5b7e40a7bc13e266adbf9f0af331b49e5e8f0ea917e"],
-["paths /api/v1/meals/{id}","4b480affbe105bb1f1d757d54f5c49ad3d7e4707fa1a22265941a208a8cccb7a"],
+["paths /api/v1/meals/{id}","d81be9d078fb220603632275ba3ad1d44024e1aab1f0bf45152b666edca5f614"],
 ["paths /api/v1/meals/{id}/ingredients","37e95d40fe51f8baeef49f298573733664216270059ba8782f84059066d4644d"],
 ["paths /api/v1/meals/ingredients/{ingId}","eb82bdbb85d5a72ca1db2bc3feebb254bb3362ccd1f014b4a64669b406d9204c"],
 ["paths /api/v1/meals/{id}/to-shopping-list","ed8b743898c195cbe5ef0f77d1155c25448429b807dcb6fda424cb11f3a62707"],

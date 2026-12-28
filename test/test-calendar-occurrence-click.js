@@ -378,7 +378,7 @@ test('#4098: markers take part in the fold of the week on a phone, after the ent
   const week = async (/** @type {any[]} */ shown, /** @type {boolean} */ phone, alldayExpanded = false) => {
     globalThis.window.matchMedia = () => /** @type {MediaQueryList} */ (/** @type {unknown} */ ({ matches: phone }));
     let html = '';
-    await withState({ view: 'week', events: shown, alldayExpanded }, () => { html = mount((c) => calendar.renderWeekView(c)).html(); });
+    await withState({ view: 'week', events: shown, alldayExpanded }, () => { html = mount((/** @type {any} */ c) => calendar.renderWeekView(c)).html(); });
     return { html, folds: html.includes('allday-row--fold'), rows: Number(/allday-row--week[^>]*grid-template-rows:repeat\((\d+),auto\)/.exec(html)?.[1]), bands: (html.match(/grid-column:\d+ \/ span \d+;grid-row:\d+/g) ?? []).length };
   };
   try {
@@ -403,7 +403,7 @@ test('#4098: month, week and day name a marker as one, and nothing else', async 
   const events = [entry(701, 1), entry(702, 0)];
   await withState({ view: 'week', events, cursor: '2026-06-17' }, () => {
     for (const render of ['renderWeekView', 'renderDayView']) {
-      const html = mount((c) => /** @type {any} */ (calendar)[render](c)).html();
+      const html = mount((/** @type {any} */ c) => /** @type {any} */ (calendar)[render](c)).html();
       const name = (/** @type {number} */ id) => new RegExp(`data-id="${id}"[\\s\\S]*?aria-label="([^"]*)"`).exec(html)?.[1] ?? '';
       assert.match(name(701), /^calendar\.markerLabel, Entry 701/, render);
       assert.match(name(702), /^Entry 702/, render);
