@@ -1,6 +1,7 @@
 import { openSchemaDb } from './helpers/schema-db.js';
 import http from 'node:http';
 import { localToUTCOccurrence, shiftDateKey, todayKey, utcDateKey, utcToWall } from '../server/utils/timezone.js';
+import { matchesRRuleByday, nextOccurrence } from '../server/services/recurrence.js';
 import { writeDefaultAssignees } from '../server/services/default-assignees.js';
 import { eventThread } from '../server/services/event-comments.ts';
 import { normalizeUrl, checkSSRF, isPrivateNetworkAllowed, fetchAndParse } from '../server/services/ics-subscription.js';
@@ -618,6 +619,115 @@ await (async () => {
       });
     }
     body = icsWith('Zahnarzt');
+
+    // #3145, Regeln ohne eigenen Tag: die alte Rechnung klemmte im kurzen Monat
+    // den UTC-Tag, die neue den Ortstag. Der Abstand der beiden ist nicht fest,
+    // und der Start rueckt um 25 Stunden.
+    {
+      const HORIZON = shiftDateKey(todayKey(syncDb), 360);
+      /** Ein Abo mit den Zeilen, die die Rechnung auf UTC-Tagen schrieb. */
+      const legacyRows = (/** @type {{ uid: string, zone: string, start: string, rule: string, count?: number, oldRule?: string }} */ { uid, zone, start, rule, count = Infinity, oldRule = rule }) => {
+        const first = localToUTCOccurrence(start, zone);
+        const [anchor, clock] = [first.slice(0, 10), first.slice(10)];
+        body = [
+          'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${uid}`,
+          `DTSTART;TZID=${zone}:${start.replace(/[-:]/g, '')}`, `RRULE:${rule}${count < Infinity ? `;COUNT=${count}` : ''}`,
+          'SUMMARY:Rent', 'END:VEVENT', 'END:VCALENDAR', '',
+        ].join('\r\n');
+        const id = syncDb.prepare(`
+          INSERT INTO ics_subscriptions (name, url, color, created_by) VALUES (?, ?, '#123456', 1)
+        `).run(uid, `http://127.0.0.1:${port}/cal.ics`).lastInsertRowid;
+        const rows = [];
+        let seen = 0;
+        for (let day = /** @type {string | null} */ (anchor); day && day <= HORIZON && seen < count; day = nextOccurrence(day, oldRule, { anchor })) {
+          if (!matchesRRuleByday(day, oldRule)) continue;
+          seen++;
+          if (day <= todayKey(syncDb)) continue;
+          const old = `${day}${clock}`;
+          const row = syncDb.prepare(`
+            INSERT INTO calendar_events
+              (title, start_datetime, external_calendar_id, external_source, subscription_id, created_by, feed_original)
+            VALUES ('Rent', ?, ?, 'ics', ?, 1, ?)
+          `).run(old, `${uid}__${day}`, id, JSON.stringify({ start_datetime: old })).lastInsertRowid;
+          syncDb.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, 1)').run(row);
+          syncDb.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('event', ?, ?, 1)").run(row, old);
+          rows.push({ id: row, day, start: old });
+        }
+        return { id, rows };
+      };
+      const after = (/** @type {any} */ id) => /** @type {any[]} */ (syncDb.prepare(`
+        SELECT e.id, e.title, e.start_datetime AS start, e.external_calendar_id AS uid,
+               (SELECT count(*) FROM event_assignments a WHERE a.event_id = e.id) AS people,
+               (SELECT count(*) FROM reminders r WHERE r.entity_type = 'event' AND r.entity_id = e.id) AS reminders
+        FROM calendar_events e WHERE e.subscription_id = ? ORDER BY e.start_datetime
+      `).all(id));
+
+      for (const { name, day, ...series } of [
+        { name: 'monatlich am 1., 00:30 Berlin', uid: 'first', zone: 'Europe/Berlin', start: '2026-10-01T00:30:00', rule: 'FREQ=MONTHLY', day: '01' },
+        { name: 'monatlich am 30., 19:00 Chicago', uid: 'thirtieth', zone: 'America/Chicago', start: '2026-10-30T19:00:00', rule: 'FREQ=MONTHLY', day: '30' },
+        { name: 'jaehrlich am 29. Februar, 00:30 Berlin', uid: 'leap', zone: 'Europe/Berlin', start: '2024-02-29T00:30:00', rule: 'FREQ=YEARLY', day: '29' },
+        { name: 'jaehrlich am 28. Februar, 19:00 Chicago', uid: 'leap-west', zone: 'America/Chicago', start: '2025-02-28T19:00:00', rule: 'FREQ=YEARLY', day: '28' },
+        // `BYMONTHDAY=-1` wandte die alte Rechnung bei abweichendem UTC-Tag nicht an.
+        { name: 'am Monatsletzten, 00:30 Berlin', uid: 'last', zone: 'Europe/Berlin', start: '2026-10-31T00:30:00', rule: 'FREQ=MONTHLY;BYMONTHDAY=-1', oldRule: 'FREQ=MONTHLY', day: '31' },
+        { name: 'am Monatsletzten, 19:00 Chicago', uid: 'last-west', zone: 'America/Chicago', start: '2026-10-31T19:00:00', rule: 'FREQ=MONTHLY;BYMONTHDAY=-1', oldRule: 'FREQ=MONTHLY', day: '31' },
+      ]) {
+        await atest(`Sync: ${name} - jede Zeile bleibt mit Person und Erinnerung (#3145)`, async () => {
+          const { id, rows } = legacyRows(series);
+          assert(rows.length > 0, 'keine alte Zeile im Fenster');
+          const edited = rows[rows.length - 1].id;
+          syncDb.prepare("UPDATE calendar_events SET title = 'Mine', user_modified = 1 WHERE id = ?").run(edited);
+          await sync(id);
+          const now = after(id);
+          for (const row of rows) {
+            const kept = now.find((r) => r.id === row.id);
+            assert(kept && kept.people === 1 && kept.reminders === 1, `${row.day} verloren: ${JSON.stringify(now)}`);
+            if (row.id === edited) { assert(kept.title === 'Mine', JSON.stringify(kept)); continue; }
+            const wall = /** @type {{date: string}} */ (utcToWall(kept.start, series.zone));
+            const last = shiftDateKey(`${shiftDateKey(`${wall.date.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1).slice(8);
+            assert(wall.date.slice(8) === (day < last ? day : last), `${row.day} steht am ${wall.date}`);
+          }
+          // Je Monat ein Vorkommen: die geaenderte Zeile hat keine Schwester bekommen.
+          const months = now.map((r) => /** @type {{date: string}} */ (utcToWall(r.id === edited
+            ? JSON.parse(syncDb.prepare('SELECT feed_original AS f FROM calendar_events WHERE id = ?').get(r.id).f).start_datetime
+            : r.start, series.zone)).date.slice(0, 7));
+          assert(new Set(months).size === months.length, `doppelt: ${months.join(' ')}`);
+          const before = JSON.stringify(now);
+          await sync(id);
+          assert(JSON.stringify(after(id)) === before, 'zweiter Sync hat Zeilen veraendert');
+        });
+      }
+
+      // Lord Howe stellt um 30 Minuten um, Troll um zwei Stunden.
+      for (const [zone, time] of [['Australia/Lord_Howe', '00:30:00'], ['Antarctica/Troll', '00:30:00']]) {
+        await atest(`Sync: Wochentage ueber die Umstellung in ${zone} (#3145)`, async () => {
+          const clockAt = (/** @type {string} */ date) => localToUTCOccurrence(`${date}T${time}`, zone).slice(11, 16);
+          const utcDayAt = (/** @type {string} */ date) => localToUTCOccurrence(`${date}T${time}`, zone).slice(0, 10);
+          let change = shiftDateKey(todayKey(syncDb), 14);
+          // Der Montag muss in UTC auf dem Vortag liegen, sonst gab es den Fehler nicht.
+          while (clockAt(change) === clockAt(shiftDateKey(change, -1)) || utcDayAt(shiftDateKey(change, -6)) === shiftDateKey(change, -6)) {
+            change = shiftDateKey(change, 1);
+          }
+          do change = shiftDateKey(change, -1); while (new Date(`${change}T00:00:00Z`).getUTCDay() !== 1);
+          const { id, rows } = legacyRows({
+            uid: zone, zone, start: `${change}T${time}`, rule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', count: 10,
+          });
+          await sync(id);
+          const now = after(id);
+          assert(now.length === 10, `${now.length} Zeilen`);
+          let kept = 0;
+          for (const row of rows) {
+            // Dasselbe Vorkommen, hoechstens um die Umstellung verschoben.
+            const stays = now.find((r) => Math.abs(Date.parse(r.start) - Date.parse(row.start)) <= 2 * 3600000);
+            if (!stays) continue;
+            kept++;
+            assert(stays.id === row.id && stays.people === 1 && stays.reminders === 1,
+              `${row.start}: Zeile ${stays.id} statt ${row.id}`);
+          }
+          assert(kept === 8, `${kept} Tage verglichen`);
+        });
+      }
+      body = icsWith('Zahnarzt');
+    }
 
     await atest('Migration 321 leert ETag und Last-Modified der Abos (#3145)', async () => {
       const m = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ x) => x.version === 321));

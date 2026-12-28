@@ -520,10 +520,13 @@ test('expandRRULE: ein UNTIL im Jahr 9999 beendet die Serie nicht (#3145)', () =
 });
 
 test('expandRRULE: ein BYDAY, das der Parser nicht anwendet, laesst die Schluessel wie zuvor (#3145)', () => {
-  // So nannte sie die Rechnung auf UTC-Tagen: Ortstag plus eins.
+  // So nannte sie die Rechnung auf UTC-Tagen: gezaehlt ab dem UTC-Tag des
+  // DTSTART, im kurzen Monat auf dessen letzten Tag geklemmt.
   for (const [rule, start, expected] of [
     ['FREQ=MONTHLY;BYDAY=1MO,3MO;COUNT=3', '20261005T190000', '2026-10-06,2026-11-06,2026-12-06'],
-    ['FREQ=MONTHLY;BYDAY=5FR;COUNT=2', '20261030T190000', '2026-10-31,2026-12-01'],
+    ['FREQ=MONTHLY;BYDAY=5FR;COUNT=2', '20261030T190000', '2026-10-31,2026-11-30'],
+    ['FREQ=MONTHLY;COUNT=5', '20261030T190000', '2026-10-31,2026-11-30,2026-12-31,2027-01-31,2027-02-28'],
+    ['FREQ=MONTHLY;INTERVAL=4;COUNT=3', '20261030T190000', '2026-10-31,2027-02-28,2027-06-30'],
     ['FREQ=YEARLY;BYMONTH=5;BYDAY=2SU;COUNT=2', '20260510T190000', '2026-05-11,2027-05-11'],
   ]) {
     const occ = expandRRULE(googleSeries('America/Chicago', start, rule), '2026-01-01', '2027-12-31');

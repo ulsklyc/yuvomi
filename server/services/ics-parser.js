@@ -9,9 +9,7 @@ import {
   nextOccurrence, matchesRRuleByday, rruleLine, parseRRule, untilInstantMs,
 } from './recurrence.js';
 import { resolveIcalColor } from '../utils/ical-color.js';
-import {
-  daysBetweenDateKeys, hasExplicitZone, isReadableStamp, localToUTC, localToUTCOccurrence, shiftDateKey, utcToWall,
-} from '../utils/timezone.js';
+import { hasExplicitZone, isReadableStamp, localToUTC, localToUTCOccurrence, utcToWall } from '../utils/timezone.js';
 import { instantKey, rawOccurrenceKey } from './imported-occurrence-key.js';
 
 function unfoldLines(ics) {
@@ -629,14 +627,15 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   const zonenUnsicher = !!vevent.tzid && !wall;
   const parsedRule = parseRRule(vevent.rrule);
   // DER SCHLUESSEL EINES VORKOMMENS BLEIBT, WIE ER WAR: an `uid__Tag` haengen
-  // Zuweisungen und Erinnerungen der gespiegelten Zeile. Die alte Rechnung auf
-  // UTC-Tagen nannte den UTC-Tag, also Ortstag plus den Abstand am DTSTART. Wo
-  // die Regel selbst den Tag bestimmt (Wochentage, Ordinal, Monatsletzter),
-  // nannte sie den gemeinten Ortstag. Gefragt wird die GELESENE Regel: ein
-  // `BYDAY=1MO,3MO` oder `5FR` wendet der Parser nicht an.
+  // Zuweisungen und Erinnerungen der gespiegelten Zeile. Die alte Rechnung
+  // zaehlte vom UTC-Tag des DTSTART aus, und genau so zaehlt `keyDay` mit. Ein
+  // fester Abstand zum Ortstag reicht nicht: der kurze Monat klemmt den 31. und
+  // den 1. verschieden. Wo die Regel selbst den Tag bestimmt (Wochentage,
+  // Ordinal, Monatsletzter), nannte sie den gemeinten Ortstag. Gefragt wird die
+  // GELESENE Regel: ein `BYDAY=1MO,3MO` oder `5FR` wendet der Parser nicht an.
   const rulePicksDay = !!parsedRule
     && (parsedRule.byday.length > 0 || !!parsedRule.bydayOrdinal || parsedRule.bymonthday === -1);
-  const keyShift = wall && !rulePicksDay ? daysBetweenDateKeys(seriesDay, startDate) : 0;
+  let keyDay = seriesDay !== startDate && !rulePicksDay ? startDate : null;
   // EXDATE zählt für COUNT mit (RFC 5545: COUNT vor Exclusion), erzeugt aber
   // keine Instanz – daher innerhalb der Schleife filtern, nicht die Zählung (#513).
   //
@@ -734,7 +733,7 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
         }
       }
       results.push({
-        uid: `${vevent.uid}__${keyShift ? shiftDateKey(current, keyShift) : current}`, summary: vevent.summary,
+        uid: `${vevent.uid}__${keyDay ?? current}`, summary: vevent.summary,
         description: vevent.description, location: vevent.location,
         dtstart: occStart, dtend: occEnd, rrule: null, allDay: vevent.allDay,
         color: vevent.color, status: vevent.status ?? null,
@@ -745,6 +744,7 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
     const next = nextOccurrence(current, stepRule, { anchor: seriesDay, utcDiffersFromLocal: zonenUnsicher });
     if (!next || next <= current) break;
     current = next;
+    if (keyDay) keyDay = nextOccurrence(keyDay, stepRule, { anchor: startDate });
   }
   return results;
 }

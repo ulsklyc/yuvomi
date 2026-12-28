@@ -165,7 +165,8 @@ function syncWindow() {
   return { windowStart: past.toISOString().slice(0, 10), windowEnd: future.toISOString().slice(0, 10) };
 }
 
-const DST_HOUR_MS = 3600000;
+// So weit stellt eine Zone hoechstens um: Troll zwei Stunden, Lord Howe eine halbe.
+const DST_SHIFT_MS = 2 * 3600000;
 const SERIES_ROW_KEY = /^(.*__)\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -174,8 +175,8 @@ const SERIES_ROW_KEY = /^(.*__)\d{4}-\d{2}-\d{2}$/;
  * Start von Montagabend. Allein nach dem Schluessel wanderte sie auf Dienstag
  * und naehme Personen und Erinnerungen mit. Ein Vorkommen uebernimmt deshalb
  * die Zeile seiner Serie mit demselben Feed-Start und gibt ihr seinen
- * Schluessel. Eine Stunde Luft: die alten Zeilen behielten ueber die
- * Zeitumstellung die UTC-Uhrzeit des DTSTART. Gemessen wird am Feed-Stand,
+ * Schluessel. Die Weite einer Zeitumstellung ist Luft: die alten Zeilen
+ * behielten ueber sie hinweg die UTC-Uhrzeit des DTSTART. Gemessen wird am Feed-Stand,
  * nicht an dem, was jemand von Hand verschoben hat.
  *
  * Wer seinen Schluessel an eine andere Zeile abgibt und selbst kein Vorkommen
@@ -204,12 +205,13 @@ function followSeriesStarts(database, subId, series) {
   const moves = [], drops = [];
   for (const [prefix, rows] of rowsBySeries) {
     const byUid = new Map(rows.map((/** @type {any} */ row) => [row.uid, row]));
-    const byStart = new Map(rows.map((/** @type {any} */ row) => [row.at, row]));
     const claimed = new Set(), taken = new Set();
     for (const ev of series.get(prefix) ?? []) {
       const at = Date.parse(ev.dtstart);
-      const near = (/** @type {any} */ row) => row && !claimed.has(row) && Math.abs(row.at - at) <= DST_HOUR_MS;
-      const row = [byUid.get(ev.uid), ...[0, -DST_HOUR_MS, DST_HOUR_MS].map((/** @type {number} */ d) => byStart.get(at + d))].find(near);
+      const off = (/** @type {any} */ row) => Math.abs(row.at - at);
+      const near = (/** @type {any} */ row) => row && !claimed.has(row) && off(row) <= DST_SHIFT_MS;
+      const own = byUid.get(ev.uid);
+      const row = near(own) ? own : rows.filter(near).sort((/** @type {any} */ a, /** @type {any} */ b) => off(a) - off(b))[0];
       if (!row) continue;
       claimed.add(row);
       if (row.uid === ev.uid) continue;
