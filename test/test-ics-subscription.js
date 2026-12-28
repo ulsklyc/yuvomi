@@ -570,7 +570,7 @@ await (async () => {
       ).run(row, text);
       const commentsAt = (/** @type {any} */ row) => {
         const thread = eventThread(syncDb, row, READER);
-        assert(thread, `kein Faden fuer Zeile ${row}`);
+        if (!thread) throw new Error(`kein Faden fuer Zeile ${row}`);
         return syncDb.prepare("SELECT entity_id, comment FROM comments WHERE entity_type = 'calendar_event' ORDER BY id").all()
           .filter((/** @type {any} */ c) => thread.ids.includes(c.entity_id)).map((/** @type {any} */ c) => c.comment).join(',');
       };
