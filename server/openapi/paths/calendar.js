@@ -433,7 +433,8 @@ function calendarLocalCalendarPaths() {
 }
 
 /** How the last run of a CalDAV direction ended for an account (#3530). */
-const caldavOutcome = (/** @type {string} */ what) => `Each account carries how its last ${what} run ended: \`lastErrorReason\` (null after a clean run, else \`remote_auth_failed\`, \`remote_http_status\`, \`remote_unreachable\`, \`remote_redirect_refused\`, \`remote_failed\`, \`caldav_sync_calendar_unreadable\`, \`caldav_sync_nothing_listed\` or \`caldav_sync_failed\`), \`lastErrorParams\` (\`{ status }\` for \`remote_http_status\`) and \`lastErrorAt\`. The calendar and the reminder run keep theirs apart. A request without administrative access to integrations (a paired display, a scoped token) gets the accounts without these three.`;
+const caldavOutcome = (/** @type {string} */ what) => `Each account carries how its last ${what} run ended: \`lastErrorReason\` (null after a clean run, else \`remote_auth_failed\`, \`remote_http_status\`, \`remote_unreachable\`, \`remote_redirect_refused\`, \`remote_failed\`, \`caldav_sync_calendar_unreadable\`, \`caldav_sync_nothing_listed\` or \`caldav_sync_failed\`), \`lastErrorParams\` (\`{ status }\` for \`remote_http_status\`) and \`lastErrorAt\`. The calendar and the reminder run keep theirs apart.`;
+const OUTCOME_HIDDEN = 'A request without administrative access to integrations (a paired display, a scoped token) gets the accounts without these three.';
 const CALDAV_RUN = 'Answers 200 even when an account failed: `data.failedAccounts` lists `{ id, name, reason, params? }`, empty when all went through (#3530).';
 
 /** `/api/v1/calendar/caldav/accounts` to `/api/v1/calendar/caldav/reminders/status`. */
@@ -471,7 +472,7 @@ function calendarCaldavPaths() {
       post: op({ summary: 'Run CalDAV event sync', tag: 'Calendar', admin: true, stateChanging: true, description: CALDAV_RUN }),
     },
     '/api/v1/calendar/caldav/status': {
-      get: op({ summary: 'Get CalDAV event sync status', tag: 'Calendar', description: caldavOutcome('calendar') }),
+      get: op({ summary: 'Get CalDAV event sync status', tag: 'Calendar', description: `${caldavOutcome('calendar')} ${OUTCOME_HIDDEN}` }),
     },
     '/api/v1/calendar/caldav/accounts/{id}/reminder-lists': {
       get: op({
@@ -488,7 +489,7 @@ function calendarCaldavPaths() {
       post: op({ summary: 'Run CalDAV reminders sync', tag: 'Calendar', admin: true, stateChanging: true, description: CALDAV_RUN }),
     },
     '/api/v1/calendar/caldav/reminders/status': {
-      get: op({ summary: 'Get CalDAV reminders sync status', tag: 'Calendar', description: caldavOutcome('reminder') }),
+      get: op({ summary: 'Get CalDAV reminders sync status', tag: 'Calendar', description: `${caldavOutcome('reminder')} ${OUTCOME_HIDDEN}` }),
     },
   };
 }
