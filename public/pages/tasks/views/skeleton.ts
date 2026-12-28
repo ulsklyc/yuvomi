@@ -86,6 +86,7 @@ export function pageSkeleton({ isKanban, isHistory }: { isKanban: boolean; isHis
       </div>
 
       <div class="tasks-body">
+        <div class="page-chip-row tasks-due-row" id="tasks-due-row" hidden></div>
         ${/* DIE SAMMELAKTIONEN STEHEN IN DER PILLE DER SHELL
               (utils/bulk-pill.ts, updateBulkActionsBar), wie in Einkauf,
               Kontakten und Vorrat - nicht mehr als eigene Leiste ueber der

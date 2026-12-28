@@ -2,7 +2,7 @@
  * The docked title of a header that scrolls with its page, and the controls that make room for it.
  */
 
-import { dockFoldables, dockFoldMenu } from './dock-fold.ts';
+import { dockFoldables, dockFoldMenu, syncDockFoldCount } from './dock-fold.ts';
 import { DOCK_TITLE_MIN_WIDTH } from './head-measure.ts';
 import type { HeadLine } from './head-measure.ts';
 
@@ -56,6 +56,7 @@ export function foldDockActions(toolbar: HTMLElement, { actions, dockable, lastL
     toolbar.style.removeProperty('--dock-fold-bar-h');
   }
   toolbar.classList.toggle('page-toolbar--dock-fold', fold);
+  syncDockFoldCount(dockFoldMenu(actions)?.trigger, fold ? [...actions!.children].filter((el) => el.hasAttribute('data-dock-fold')) : []);
   return fold;
 }
 

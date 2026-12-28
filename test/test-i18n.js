@@ -1143,3 +1143,12 @@ test('getWeekStart/setWeekStart: haushaltsweiter Wochenstart fuer Komponenten (#
   const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar/events.ts', import.meta.url), 'utf8'));
   assert.match(settings, /savePreferences\(\{ week_start: value \}\);\s*setWeekStart\(value\);/, 'die Einstellung spiegelt nach dem Speichern');
 });
+
+test('the question before reactivating an account names passkeys in every locale (#3782)', () => {
+  for (const file of readdirSync(LOCALES_DIR).filter((name) => name.endsWith('.json'))) {
+    const words = JSON.parse(readFileSync(new URL(file, LOCALES_DIR), 'utf8'));
+    // The word as the passkey settings use it; inflected languages share its first letters.
+    const word = words.passkeys.title.replace(/^Mga /, '').slice(0, 4).toLowerCase();
+    assert.ok(words.settings.reactivateMemberConfirmDetail.toLowerCase().includes(word), `${file}: ${word}`);
+  }
+});

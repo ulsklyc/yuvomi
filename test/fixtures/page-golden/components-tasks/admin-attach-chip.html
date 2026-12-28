@@ -184,6 +184,8 @@
       </div>
     </div>
     <div class="tasks-body">
+      <div class="page-chip-row tasks-due-row" hidden id="tasks-due-row">
+      </div>
       <div aria-live="polite" class="sr-only" id="tasks-reorder-announce" role="status">
       </div>
       <div class="split-view tasks-split">
@@ -3608,7 +3610,7 @@
               </i>
             </button>
           </div>
-          <textarea :value class="input" id="task-description" name="description" placeholder="Optionale Details…" rows="6">
+          <textarea :value class="input input--grows" id="task-description" name="description" placeholder="Optionale Details…" rows="3">
           </textarea>
           <small class="form-hint">
             Markdown wird unterstützt.

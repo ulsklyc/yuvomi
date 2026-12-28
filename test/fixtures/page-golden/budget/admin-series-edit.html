@@ -930,10 +930,10 @@
               Art des Darlehens
             </label>
             <select class="form-input" id="lm-direction">
-              <option :selected value="lent">
+              <option value="lent">
                 Verliehen (kommt zurück)
               </option>
-              <option value="borrowed">
+              <option :selected value="borrowed">
                 Aufgenommen (wird abbezahlt)
               </option>
             </select>
@@ -941,13 +941,13 @@
           <div class="form-group">
             <label class="form-label" for="lm-borrower">
               <span id="lm-borrower-label">
-                Person
+                Kreditgeber
               </span>
               <span aria-hidden="true" class="required-marker">
                 *
               </span>
             </label>
-            <input :value class="form-input" id="lm-borrower" maxlength="100" placeholder="z. B. Lais" required type="text">
+            <input :value class="form-input" id="lm-borrower" maxlength="100" placeholder="z. B. Bank" required type="text">
           </div>
         </div>
         <div class="form-grid-2" id="lm-manual-fields">

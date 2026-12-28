@@ -281,6 +281,7 @@ test('Filterzustand überlebt den Modulwechsel nicht', () => {
     accountFilterId: null, accountFilterFrom: null, responsibleFilterId: null, responsibleFilterCachedName: '',
     loanFilterId: null, loanStatusFilter: 'active', accountsShowArchived: false,
     categoryFilter: null, subcategoryFilter: null,
+    ledgerQuery: '', ledgerResults: null, ledgerError: null,
     // Bleibt bewusst: der Reiter, der Monat (render setzt ihn selbst) und die
     // Gruppierung, die eine gespeicherte Anzeige-Einstellung ist.
     activeTab: 'loans', month: '2026-03', groupByResponsible: true,

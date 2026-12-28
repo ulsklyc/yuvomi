@@ -301,8 +301,8 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
       <div class="form-group">
         <label class="label" for="task-description">${t('tasks.descriptionLabel')}</label>
         ${foreign(renderMarkdownToolbar())}
-        <textarea class="input" id="task-description" name="description"
-                  rows="6" placeholder="${t('tasks.descriptionPlaceholder')}" .value=${task?.description ?? ''}></textarea>
+        <textarea class="input input--grows" id="task-description" name="description"
+                  rows="3" placeholder="${t('tasks.descriptionPlaceholder')}" .value=${task?.description ?? ''}></textarea>
         <small class="form-hint">${t('tasks.descriptionMarkdownHint')}</small>
       </div>
 
