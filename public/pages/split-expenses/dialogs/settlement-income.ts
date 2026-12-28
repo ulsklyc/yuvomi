@@ -57,6 +57,9 @@ export async function openSettlementIncomeModal(settlement: Settlement, { justSa
   if (signal.aborted) return;
   const defaults: IncomeDefaults | undefined = defaultsRes?.data;
   if (!defaults) return;
+  // Paid to someone without a budget here (a guest): the only owner left would be
+  // the caller, so do not suggest it unasked. The activity still offers the step.
+  if (justSaved && !defaults.owners.some((owner) => owner.id === settlement.payee_id)) return;
 
   const defaultTitle = t('splitExpenses.settlementIncomeDefaultTitle', { payer: settlement.payer_name || '' }).trim();
   const initialAmount = amountToInput(settlement.amount, settlement.currency);

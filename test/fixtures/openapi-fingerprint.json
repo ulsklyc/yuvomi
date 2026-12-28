@@ -389,7 +389,7 @@
 ["paths /api/v1/split-expenses/groups/{id}/balances","e739a3b162dff6c02714fd12b4cd190f5b84bfb13a483e2a84a79823a75fd7b9"],
 ["paths /api/v1/split-expenses/groups/{id}/export","a0f048ce27475dfcaf1f449c1c2ccf932f2b3dbb2d3b54de428acfc2e1b120d6"],
 ["paths /api/v1/split-expenses/groups/{id}/settlements","6896b8e1fc1b8fe690528febb1cb51170b6762883a28e4fffc6389496237b24a"],
-["paths /api/v1/split-expenses/groups/{id}/settlement-income-defaults","5b925e6050e041d1f190f6e766648f19e061f77a416f2eaccd9d2c0d2dc690b9"],
+["paths /api/v1/split-expenses/groups/{id}/settlement-income-defaults","5c8950b25b93f3ca249e0c2db0cf45532280e58f1bda42af58e7a0331cf5f293"],
 ["paths /api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income","f3778c087d99bb10bdcd4b400defd11c3e65157344292702ca73528762eb8d4c"],
 ["paths /api/v1/split-expenses/groups/{id}/settlements/{settlementId}/reverse","c634e6f2ea5ca157fedfbcef0cd5ff021363f30d19ea327f5cace74a8560adfe"],
 ["paths /api/v1/split-expenses/groups/{id}/activity","e6ab2956c4475bf95170627c13f56a8caefed9b38f2f580d32a57bf4ff847b94"],

@@ -677,7 +677,7 @@ function settlementIncomePaths() {
       get: op({
         summary: 'Get prefilled defaults for turning a settlement into a Budget income entry',
         tag: 'SplitExpenses',
-        description: 'Defaults `owner_id` to `payee_id` (the person receiving the settlement) and `account_id` to that person\'s most recent visible manual income entry account, falling back to their first active Budget account or `null`. Denied for split-expense guests (`403`).',
+        description: 'Defaults `owner_id` to `payee_id` (the person receiving the settlement; the caller when that is no household member) and `account_id` to that person\'s most recent visible manual income entry account, falling back to their first active Budget account or `null`. Denied for split-expense guests (`403`).',
         params: [
           GROUP_ID,
           { name: 'payee_id', in: 'query', required: false, schema: DIGIT_TEXT, description: 'User ID of the person receiving the settlement.' },
