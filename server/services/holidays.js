@@ -757,7 +757,7 @@ async function syncYearAndType(database, country, subdivision, year, type, langC
       log.warn(`Fetch ${endpoint} ${country}/${subdivision ?? '-'}/${year}: ${err.message}`);
       fetchFailed = true;
       // No status and no broken body: the time limit or the network, not an answer.
-      unreachable = err.status === undefined && !(err instanceof SyntaxError);
+      unreachable = !(err instanceof SyntaxError) && /** @type {{ status?: number }} */ (err).status === undefined;
       holidays = localHolidayFallback(country, type, year, langCode, subdivision);
     }
   }
@@ -981,7 +981,7 @@ async function syncNow(database, force = false) {
   for (const target of fetchTargets) {
     for (const year of years) {
       for (const type of enabledTypes) {
-        if (unreachable && !(type === 'public' && LOCAL_COUNTRIES[target.country])) continue;
+        if (unreachable && !(type === 'public' && Object.hasOwn(LOCAL_COUNTRIES, target.country))) continue;
         const res = await syncYearAndType(database, target.country, target.subdivision, year, type, langCode);
         total += res.count;
         anyFailed ||= res.failed;
