@@ -206,8 +206,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   On the first sync after the update, existing entries are matched to the series by their start, or
   else by their day, and keep their assigned people and reminders. A series on several weekdays can
   have had an entry the evening before that the series never meant: it is removed, and the day that
-  was missing is added new, without the old entry's reminders. An entry you edited by hand keeps your
-  changes. Waste calendars subscribed by URL are read again too.
+  was missing is added new, without the people and reminders of the old entry. An entry you edited by
+  hand keeps your changes. Waste calendars subscribed by URL are read again too.
 - **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
