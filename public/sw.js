@@ -1102,8 +1102,11 @@ self.addEventListener('notificationclick', (event) => {
         const { answered, ok } = await windowOpensPage(client, targetUrl);
         if (ok) return;
         // No word at all by the deadline: the window may still be waking up (#3834), so it
-        // is left alone and a new window carries the tap instead of forcing this one to load.
-        if (!answered) break;
+        // is left focused and alone. clients.openWindow() below is also out: focus() already
+        // spent the one window interaction a notification tap grants, and Chromium refuses a
+        // second one. The queued OPEN_PAGE message is what carries the tap over once the window
+        // wakes up and answers it itself (answerPushTaps() in public/reminders.ts).
+        if (!answered) return;
         if (!('navigate' in client)) return;
         try {
           await client.navigate(targetUrl);

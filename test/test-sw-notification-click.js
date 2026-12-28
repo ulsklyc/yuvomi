@@ -2,11 +2,17 @@
  * Module: Service Worker - tap on a push message (#3817)
  * Purpose: The worker used to load the address into the open window, which threw away
  *          a form there without a question. It now hands the address to the window and
- *          loads it only when the window does not answer.
+ *          loads it itself only when the window SAYS nobody is signed in there; a window
+ *          that stays silent is left focused and alone instead (#3834).
  * Run: node --test test/test-sw-notification-click.js
  *
  * sw.js runs in a node:vm sandbox as in test-sw-network-first.js, and THE CLOCK BELONGS
  * TO THE TEST: `setTimeout` of the sandbox only stores the deadline.
+ *
+ * `clients` grants at most ONE window-interaction-consuming call per tap, as Chromium does:
+ * focus() spends it, and a later openWindow() in the same tap is refused with the same
+ * InvalidAccessError a real browser throws (#4054 review) - a stand-in that allowed any
+ * number of calls could not see a fix that calls openWindow() after focus() by mistake.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,6 +37,9 @@ function loadSw({ windows }) {
   const deadlines = [];
   /** @type {string[]} */
   const opened = [];
+  // A real notification tap grants exactly one window-interaction-consuming call; focus()
+  // spends it, and openWindow() after that is refused (#4054 review).
+  let interactionUsed = false;
   /** @type {any} */
   const sandbox = {
     self: {
@@ -39,8 +48,19 @@ function loadSw({ windows }) {
       registration: {},
     },
     clients: {
-      matchAll: async () => windows,
-      openWindow: async (/** @type {string} */ url) => { opened.push(url); },
+      matchAll: async () => windows.map((win) => {
+        const focus = win.focus.bind(win);
+        win.focus = () => {
+          interactionUsed = true;
+          focus();
+        };
+        return win;
+      }),
+      openWindow: async (/** @type {string} */ url) => {
+        if (interactionUsed) throw new DOMException('Not allowed to open a window.', 'InvalidAccessError');
+        interactionUsed = true;
+        opened.push(url);
+      },
     },
     caches: {},
     console,
@@ -102,7 +122,7 @@ test('an open window gets the address and is not loaded again', async () => {
   assert.deepEqual(sw.opened, []);
 });
 
-test('a window that does not answer by the deadline keeps what it has; a new window opens (#3834)', async () => {
+test('a window that does not answer by the deadline is left focused, not loaded or replaced (#3834)', async () => {
   const win = makeWindow({ answers: false });
   const sw = loadSw({ windows: [win] });
   const tap = sw.tap('/tasks');
@@ -110,8 +130,12 @@ test('a window that does not answer by the deadline keeps what it has; a new win
   assert.deepEqual(win.loaded, []);
   sw.passDeadline();
   await tap.done;
+  assert.equal(win.focused, 1);
   assert.deepEqual(win.loaded, [], 'a load would throw away an unsaved form a frozen tab had no time to ask about');
-  assert.deepEqual(sw.opened, ['/tasks']);
+  // Not openWindow() either: focus() already spent the tap's one window interaction, and a
+  // second call is refused in Chromium. The queued OPEN_PAGE message is what the window
+  // answers itself once it wakes up (answerPushTaps() in public/reminders.ts).
+  assert.deepEqual(sw.opened, []);
 });
 
 test('a window with nobody signed in says so, and is loaded without the wait', async () => {
