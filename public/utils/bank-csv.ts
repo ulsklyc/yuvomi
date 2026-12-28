@@ -39,7 +39,7 @@ export interface Mapping {
   /** The sign a usual booking carries in that column; the other one is a reversal. */
   debitSign: Sign | null;
   creditSign: Sign | null;
-  /** Filled in without the file showing it (whole amounts, an empty column): not known to the next file. */
+  /** Filled in without the file showing it (whole amounts, a column with hardly a booking): not known to the next file. */
   assumed: NotationField[];
   /** The columns whose values make an entry the same entry on the next import. */
   identity: number[];
@@ -159,7 +159,7 @@ export function detectDelimiter(text: string): Delimiter {
   return best.delimiter;
 }
 
-/** Whether a record can be a header: it names columns. A subtotal has an amount, or one word alone. */
+/** Whether a record looks like a header: it names columns. Most subtotals do not, they have an amount or one word alone. */
 const namesColumns = (cells: string[]) => !holdsDate(cells)
   && cells.filter((c) => c.trim()).length > 1 && !cells.some((c) => bareNumber(c));
 
@@ -176,9 +176,17 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   if (at === -1) return { delimiter, header: [], rowWidth: 0, records: [] };
   const rowsEndEmpty = records.slice(at).every((r) => r.cells.length !== width || endsEmpty(r.cells));
   // Bookings above the first usual row stay in, whatever their width and whatever stands
-  // between them (a subtotal): mapRows() reads or reports them.
-  for (let i = at; i >= 0 && !namesColumns(records[i].cells); i--) {
-    if (records[i].cells.length > 1 && holdsDate(records[i].cells)) at = i;
+  // between them (a subtotal): mapRows() reads or reports them. Above a line that looks like
+  // a header only what is a booking beyond doubt counts: the date where the bookings below
+  // have it, an amount, about as many columns. Then that line was a subtotal in words.
+  const dateAt = records.slice(at).find((r) => r.cells.length > 1 && holdsDate(r.cells))?.cells.findIndex((c) => isDate(c.trim())) ?? 0;
+  const isBooking = (cells: string[]) => isDate((cells[dateAt] ?? '').trim())
+    && Math.abs(cells.length - width) <= 1 && cells.some((c) => !isDate(c.trim()) && bareNumber(c));
+  let belowHeader = true;
+  for (let i = at; i >= 0; i--) {
+    const { cells } = records[i];
+    if (namesColumns(cells)) belowHeader = false;
+    else if (cells.length > 1 && holdsDate(cells) && (belowHeader || isBooking(cells))) { at = i; belowHeader = true; }
   }
   let header = records[at].cells;
   // Only a transaction can have its header above it; anything else there is preamble.
@@ -380,10 +388,15 @@ export function guessMapping(table: CsvTable): Mapping {
   return withGuessedNotation(table, mapping);
 }
 
-/** One sign has to stand on this many times as many bookings as the other to be the usual one. */
+/** The usual sign stands on at least this many bookings, and on this many times as many as the other. */
 const CLEAR_MAJORITY = 3;
 
-/** The usual sign of a debit or credit column; null when both occur too often to tell. Rows without a date (a total) have no say. */
+/**
+ * The usual sign of a debit or credit column, or null when it has to be asked. A few
+ * amounts without a sign are read as the common way to write a column, but do not
+ * prove it; a few with a minus can be a signed column or refunds. Rows without a
+ * date (a total) have no say.
+ */
 function guessSign(table: CsvTable, m: Mapping, index: number): { sign: Sign | null; shown: boolean } {
   let plus = 0;
   let minus = 0;
@@ -392,8 +405,8 @@ function guessSign(table: CsvTable, m: Mapping, index: number): { sign: Sign | n
     if (!amount || !/[1-9]/.test(amount.digits) || !isDate((cells[m.date ?? -1] ?? '').trim())) continue;
     if (amount.negative) minus += 1; else plus += 1;
   }
-  if (!plus && !minus) return { sign: 1, shown: false };
-  const clear = Math.max(plus, minus) >= CLEAR_MAJORITY * Math.min(plus, minus);
+  if (!minus && plus < CLEAR_MAJORITY) return { sign: 1, shown: false };
+  const clear = Math.max(plus, minus) >= CLEAR_MAJORITY * Math.max(1, Math.min(plus, minus));
   return { sign: clear ? (plus > minus ? 1 : -1) : null, shown: true };
 }
 
@@ -470,9 +483,9 @@ export function mapRows(
   const failed: FailedRow[] = [];
   const own = isOwnExport(table.header);
   const width = table.header.length;
-  // Is the last column filled on every usual row, a stray separator cannot have pushed an empty one past it.
-  const usual = table.records.filter((r) => r.cells.length === width && holdsDate(r.cells));
-  const lastFilled = usual.length > 0 && !usual.some((r) => endsEmpty(r.cells));
+  // A stray separator pushes the last column out. Where no booking can do without that column, the
+  // field pushed out would not be empty; anywhere else (a balance, a note) it could be, and hide a wrong amount.
+  const lastNeeded = [m.date, m.title, m.amount].includes(width - 1);
   for (const { line, cells } of table.records) {
     const text = (index: number | null) => (index === null ? '' : (cells[index] ?? '').trim());
     // The export puts a quote before text a spreadsheet would run; take it off again.
@@ -483,7 +496,7 @@ export function mapRows(
 
     // Longer than the header only as far as the file's rows usually are, or by one field, and empty there.
     const extra = cells.slice(width);
-    const fits = !extra.length || cells.length === table.rowWidth || (extra.length === 1 && lastFilled);
+    const fits = !extra.length || cells.length === table.rowWidth || (extra.length === 1 && lastNeeded);
     if (cells.length < width || !fits || extra.some((c) => c.trim())) { fail('columns'); continue; }
     const date = parseDate(text(m.date), m.dateFormat as DateFormat);
     if (!date) { fail('date'); continue; }

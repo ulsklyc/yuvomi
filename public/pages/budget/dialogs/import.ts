@@ -99,14 +99,15 @@ function columnSelect(table: CsvTable, mapping: Mapping, role: ColumnRole, label
     </div>`;
 }
 
-function choice(mapping: Mapping, role: 'dateFormat' | 'delimiter' | NotationField, label: string, options: [string, string][]): Markup {
+function choice(mapping: Mapping, role: 'dateFormat' | 'delimiter' | NotationField, label: string, options: [string, string][], hint = ''): Markup {
   return html`
     <div class="form-group">
       <label class="form-label" for="bi-${role}">${label}</label>
-      <select class="form-input" id="bi-${role}" data-choice="${role}">
+      <select class="form-input" id="bi-${role}" data-choice="${role}" aria-describedby=${hint ? `bi-${role}-hint` : nothing}>
         ${role === 'delimiter' ? nothing : html`<option value="" ?selected=${!mapping[role]}>${t('budget.importChoose')}</option>`}
         ${options.map(([value, name]) => html`<option value="${value}" ?selected=${String(mapping[role]) === value}>${name}</option>`)}
       </select>
+      ${hint ? html`<p class="form-hint" id="bi-${role}-hint">${hint}</p>` : nothing}
     </div>`;
 }
 
@@ -114,7 +115,7 @@ function mappingFields(table: CsvTable, mapping: Mapping): Markup {
   const column = (role: ColumnRole, label: string) => columnSelect(table, mapping, role, t(label));
   // Shown when known as well: a file read the wrong way round is put right here.
   const sign = (role: 'debit' | 'credit') => (mapping[role] === null ? nothing
-    : choice(mapping, `${role}Sign`, signLabel(role), [['1', '100'], ['-1', '-100']]));
+    : choice(mapping, `${role}Sign`, signLabel(role), [['1', '100'], ['-1', '-100']], t('budget.importSignHint')));
   return html`
     <div class="budget-import__grid">
       ${column('date', 'budget.dateLabel')}

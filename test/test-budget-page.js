@@ -963,6 +963,7 @@ test('#3989: ist das uebliche Vorzeichen offen, fragt der Dialog danach und spei
     await page.tap('#bi-submit');
     assert.equal(writes(page).length, 0);
     assert.match(reasonOf(panel), /importSign/);
+    assert.match(String(panel.querySelector('.budget-import__body')?.textContent), /importSignHint/, 'das Feld sagt, was das andere Vorzeichen heisst');
     set(panel, 'bi-debitSign', '1');
     await page.tap('#bi-submit');
     const [, , body] = writes(page)[0];

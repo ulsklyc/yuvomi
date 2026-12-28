@@ -103,11 +103,11 @@ test('a reversal in a debit or credit column goes the other way; a column signed
     return mapRows(table, assignColumn(table, assignColumn(table, guessMapping(table), 'debit', 2), 'credit', 3), none, 'EUR').rows.map((r) => r.amount);
   };
   assert.deepEqual(pair('2026-01-01;Bakery;5,00;\n2026-01-02;refund;-2,00;\n2026-01-03;Wage;;7,50\n2026-01-04;taken back;;-1,00\n'), [-5, 2, 7.5, -1]);
-  assert.deepEqual(pair('2026-01-01;Bakery;-5,00;\n2026-01-02;Grocer;-2,00;\n2026-01-03;Wage;;7,50\n'), [-5, -2, 7.5]);
+  assert.deepEqual(pair('2026-01-01;Bakery;-5,00;\n2026-01-02;Grocer;-2,00;\n2026-01-03;Wage;;7,50\n2026-01-04;Bar;-3,00;\n'), [-5, -2, 7.5, -3]);
   // One value with the other sign turns itself, not the column.
   assert.deepEqual(pair('2026-01-01;Bakery;-5,00;\n2026-01-02;Grocer;-2,00;\n2026-01-03;refund;2,00;\n2026-01-04;Wage;;7,50\n2026-01-05;Bar;-3,00;\n'), [-5, -2, 2, 7.5, -3]);
   // Nor does a total below the table, which is no booking.
-  assert.deepEqual(pair('2026-01-01;Bakery;-5,00;\n;Total;5,00;7,50\n;Total;5,00;7,50\n'), [-5]);
+  assert.deepEqual(pair(`${'2026-01-01;Bakery;-5,00;\n'.repeat(3)};Total;5,00;7,50\n;Total;5,00;7,50\n`), [-5, -5, -5]);
   // A card statement in one column: purchases without a sign, the payment with a minus.
   const card = readTable('Date;Text;Amount\n2026-01-01;a;3,50\n2026-01-02;payment;-200,00\n');
   assert.deepEqual(mapRows(card, assignColumn(card, guessMapping(card), 'debit', 2), none, 'EUR').rows.map((r) => r.amount), [-3.5, 200]);
@@ -299,6 +299,7 @@ test('a line without a date between the first bookings is not taken for the head
   for (const [name, subtotal] of [
     ['with an amount, as wide as usual', ';Subtotal;-3,00'], ['without an amount', 'Subtotal;;'],
     ['wider than usual', ';Subtotal;-3,00;'], ['one field', 'Subtotal'],
+    ['two words', 'Total;2 bookings;'], ['a currency that is not read', ';Subtotal;-3,00 kr'], ['another one', 'Subtotal;;-3,00 zł'],
   ]) {
     for (const header of ['Date;Text;Amount;', 'Date;Text;Amount', '']) {
       const { table, missing, rows } = accounted([header, ...early, subtotal, ...usual].filter((l, i) => i || l));
@@ -310,6 +311,8 @@ test('a line without a date between the first bookings is not taken for the head
   // What stands above a header is still no booking, a date in it or not.
   const above = readTable('Period;2026-01-01;to 2026-01-31;;\nBalance;100,00\nDate;Text;Amount\n2026-01-01;a;-1,00\n2026-01-02;b;-2,00\n', ';');
   assert.deepEqual([above.header, above.records.length], [['Date', 'Text', 'Amount'], 2]);
+  const dated = readTable('2026-01-31;Statement\nBalance;2026-01-31;100,00;;\nDate;Text;Amount\n2026-01-01;a;-1,00\n2026-01-02;b;-2,00\n', ';');
+  assert.deepEqual([dated.header, dated.records.length], [['Date', 'Text', 'Amount'], 2]);
 });
 
 test('one empty field too many is no wrong column count, unless a stray separator can have pushed it there (#3990)', () => {
@@ -319,6 +322,9 @@ test('one empty field too many is no wrong column count, unless a stray separato
   const table = readTable('Date;Text;Amount;Note\n2026-01-01;Shop; 5;-1,00;\n2026-01-02;Shop 2;-2,00;\n2026-01-03;Shop 3;-3,00;\n', ';');
   const { failed } = mapRows(table, picked(table), none, 'EUR');
   assert.deepEqual(failed.map((f) => [f.line, f.problem]), [[2, 'columns']]);
+  // Nor is a balance on every other row a proof: a booking on hold has none.
+  const held = readTable('Date;Text;Amount;Balance\n2026-01-01;Shop; 5;-1,00;\n2026-01-02;Shop 2;-2,00;92,00\n2026-01-03;Shop 3;-3,00;90,00\n2026-01-04;Shop 4;-3,00;87,00\n', ';');
+  assert.deepEqual(mapRows(held, picked(held), none, 'EUR').failed.map((f) => [f.line, f.problem]), [[2, 'columns']]);
 });
 
 test('a header that ends in a separator and a single booking that does not (#3990)', () => {
@@ -362,9 +368,23 @@ test('the usual sign of a debit column is saved with the mapping, and a file of 
   assert.deepEqual(amounts(even.table, even.mapping), [-3.5, 5]);
 
   // The credit column has a sign of its own.
-  const pair = readTable('Date;Text;Out;In\n2026-01-01;a;-1,00;\n2026-01-02;b;;2,00\n');
+  const pair = readTable(`Date;Text;Out;In\n${'2026-01-01;a;-1,00;\n2026-01-02;b;;2,00\n'.repeat(3)}`);
   const both = assignColumn(pair, assignColumn(pair, guessMapping(pair), 'debit', 2), 'credit', 3);
   assert.deepEqual([both.debitSign, both.creditSign], [-1, 1]);
+});
+
+test('one or two bookings are not enough to know the usual sign (#3989)', () => {
+  // A month with nothing but a refund: asked, not learned.
+  const refund = asDebit(cardFile('-5,00'));
+  assert.deepEqual(missingChoices(refund.mapping), ['debitSign']);
+  // Without a sign it is taken for the common way, but the next file may still say otherwise.
+  const one = asDebit(cardFile('5,00'));
+  assert.deepEqual([missingChoices(one.mapping), one.mapping.debitSign, one.mapping.assumed], [[], 1, ['debitSign']]);
+  const signed = later(one, cardFile('-1,00', '-2,00', '-3,00'));
+  assert.deepEqual(amounts(signed.table, signed.mapping), [-1, -2, -3]);
+  // The answer to a small file holds from then on.
+  const answered = later({ table: refund.table, mapping: chooseNotation(refund.mapping, 'debitSign', '1') }, cardFile('1,00', '2,00', '-3,00', '-4,00'));
+  assert.deepEqual(amounts(answered.table, answered.mapping), [-1, -2, 3, 4]);
 });
 
 test('an unclear first file asks for the usual sign, and a mapping saved before the sign was does too (#3989)', () => {
@@ -381,7 +401,7 @@ test('an unclear first file asks for the usual sign, and a mapping saved before 
   // Another column is another question.
   const table = readTable('Date;Text;A;B\n2026-01-01;a;-1,00;2,00\n');
   const first = assignColumn(table, guessMapping(table), 'debit', 2);
-  assert.deepEqual([first.debitSign, assignColumn(table, first, 'debit', 3).debitSign], [-1, 1]);
+  assert.deepEqual([first.debitSign, assignColumn(table, chooseNotation(first, 'debitSign', '-1'), 'debit', 3).debitSign], [null, 1]);
 });
 
 test('what a file does not show is not saved as known: the notation of whole amounts, the sign of an empty column (#3989)', () => {
@@ -402,8 +422,8 @@ test('what a file does not show is not saved as known: the notation of whole amo
   const pair = readTable('Date;Text;Out;In\n2026-01-01;Shop;1,00;\n');
   const noIncome = assignColumn(pair, assignColumn(pair, guessMapping(pair), 'debit', 2), 'credit', 3);
   assert.deepEqual(missingChoices(noIncome), []);
-  const wages = later({ table: pair, mapping: noIncome }, 'Date;Text;Out;In\n2026-02-01;w;;-9,00\n2026-02-02;w;;-8,00\n');
-  assert.deepEqual(amounts(wages.table, wages.mapping), [9, 8]);
+  const wages = later({ table: pair, mapping: noIncome }, 'Date;Text;Out;In\n2026-02-01;w;;-9,00\n2026-02-02;w;;-8,00\n2026-02-03;w;;-7,00\n');
+  assert.deepEqual(amounts(wages.table, wages.mapping), [9, 8, 7]);
 });
 
 test('the category is looked up with the amount of the row (#3990)', () => {
@@ -544,7 +564,11 @@ test('property: every layout is asked for its amount, and the picked columns kee
     let mapping = guessMapping(table);
     assert.deepEqual([mapping.amount, mapping.debit, mapping.credit], [null, null, null]);
     for (const [role, index] of pick) mapping = assignColumn(table, mapping, role, index);
-    assert.deepEqual(missingChoices(mapping), []);
+    // Only a signed column of one or two bookings is asked for.
+    if (missingChoices(mapping).length) {
+      assert.deepEqual([missingChoices(mapping), name.startsWith('signed'), expected.length < 3], [['debitSign'], true, true]);
+      mapping = chooseNotation(mapping, 'debitSign', '-1');
+    }
     const { rows, failed } = mapRows(table, mapping, none, 'EUR');
     assert.deepEqual(failed, [], `${name}: ${lines.join(' | ')}`);
     assert.deepEqual(rows.map((r) => Math.round(r.amount * 100)), expected, name);
