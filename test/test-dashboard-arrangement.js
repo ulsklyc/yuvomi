@@ -581,3 +581,12 @@ test('the head band is part of the arrangement: reset clears both own values and
     assert.equal(band(), false, 'the head band follows the household default from the answer');
   });
 });
+
+test('a head band with nothing to say still stands while customizing, or its switch would vanish (#740)', async () => {
+  const dashboard_widgets = ['tasks', 'calendar', 'meals', 'shopping'].map((id, order) => ({ id, visible: true, size: '1x1', order }));
+  await withOverview({ user: ADMIN, prefs: { dashboard_widgets, dashboard_today_glance: true, dashboard_follows_default: false } }, async (page) => {
+    assert.ok(!page.doc.querySelector('.today-cockpit'), 'Reichweite: the tiles cover every domain, the head band is empty');
+    await page.click('dashboard-customize-btn');
+    assert.ok(page.doc.querySelector('.today-cockpit [data-glance-hide]'), 'its hide button is reachable');
+  });
+});

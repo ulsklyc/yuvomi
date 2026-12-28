@@ -5440,7 +5440,7 @@ test('Tasks and Notes expose every click target as a real control', () => {
 });
 
 // Re-Critique 2026-10-17 (P1), der Fehlerbildschirm: was er zeichnet, haelt test-load-error.js an `renderError()`,
-// seinen Fokusring test-control-cascade-pages.js. Hier bleiben die beiden Aufrufer und die Texte jeder Sprache.
+// seinen Fokus ohne Rahmen test-control-cascade-pages.js. Hier bleiben die beiden Aufrufer und die Texte jeder Sprache.
 test('der Seitenwechsel reicht dem Fehlerbildschirm Seitennamen und Rueckweg, der Start ohne Shell nicht', () => {
   const router = routerSource();
   assert.match(router, /renderError\(errorHost, err, \{\s*page: navCatalog\(\)\.find\(\(n\) => n\.path === route\.path\)\?\.label \?\? null,\s*home: route\.path !== '\/',\s*\}\)/);

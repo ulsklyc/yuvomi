@@ -427,6 +427,17 @@ test('Geburtstage: Metazeile und Notiz brechen nie um, die Notiz erscheint nach 
   assert.deepEqual(offenders('.birthday-item__name, .birthday-item__meta, .birthday-item__notes', 30, (el, read) => read(el, 'unicode-bidi', PHONE) !== 'plaintext' && 'ohne eigene Leserichtung'), []);
 });
 
+test('ein Zettel in anderer Schriftrichtung liest sich in seiner eigenen, Titel und Text', () => {
+  assert.deepEqual(offenders('.note-card__title, .note-card__content', 40, (el, read) => read(el, 'unicode-bidi', PHONE) !== 'plaintext' && 'ohne eigene Leserichtung'), []);
+});
+
+test('der Fehlerbildschirm nimmt den Fokus ohne Rahmen um die halbe Seite, sein Knopf behaelt den Ring', () => {
+  const { css, el } = first('shell', '.page-crash');
+  const outline = (/** @type {El} */ at) => val(css, at, 'outline', DESKTOP, { state: live(new Map([[at, new Set(['focus', 'focus-visible'])]])) });
+  assert.equal(outline(el), 'none');
+  assert.ok(![null, 'none'].includes(outline(one(el, 'button'))), 'der Knopf darin');
+});
+
 test('Lupe und Nadel sitzen am Zeilenanfang und am Zeilenende, nicht links und rechts', () => {
   for (const [selector, least, side] of /** @type {const} */ ([['.page-search__icon', 300, 'inset-inline-start'], ['.note-card__pin', 20, 'inset-inline-end']])) {
     assert.deepEqual(offenders(selector, least, (el, read) => (read(el, side, PHONE) == null || ['left', 'right'].some((p) => read(el, p, PHONE) != null)) && 'physisch'), [], selector);
@@ -449,13 +460,21 @@ test('Kalender: die Stundenachse ist lesbar, das Monatsraster zeigt seine Zellen
   }), []);
 });
 
-test('Produktive Listen stehen auf opaker Flaeche, nie auf Glas', () => {
+test('Produktive Listen stehen auf opaker Flaeche, nie auf Glas, auch unter dem Zeiger', () => {
+  const glassy = (/** @type {string[]} */ grounds) => grounds.some((v) => /rgba\(|transparent(?! \d)/.test(v));
   assert.deepEqual(offenders('.tasks-page .task-card, .shopping-page .shopping-item, .contacts-page .contact-item', 60, (el, read) => {
     const grounds = ['background', 'background-color'].map((p) => read(el, p, DESKTOP) ?? '');
-    if (grounds.some((v) => /rgba\(/.test(v))) return `Glas: ${grounds}`;
+    if (glassy(grounds)) return `Glas: ${grounds}`;
+    if (el.matches('.task-card:not(.is-selected)') && grounds[1] !== token('--color-surface-work')) return `ohne Arbeitsflaeche: ${grounds}`;
     if (![null, 'none'].includes(read(el, 'backdrop-filter', DESKTOP))) return 'Unschaerfe';
     return ![null, '1'].includes(read(el, 'opacity', DESKTOP)) && 'durchsichtig';
   }), []);
+  for (const [page, selector] of [['tasks', '.tasks-page .task-card:not(.task-card--done):not(.task-card--archived):not(.is-selected)'], ['shopping', '.shopping-page .shopping-item'], ['contacts', '.contacts-page .contact-item:not(.contact-item--selected)']]) {
+    const { css, el } = first(page, selector);
+    const over = val(css, el, 'background-color', { ...DESKTOP, supports: () => true }, { state: live(new Map([[el, new Set(['hover'])]])) }) ?? '';
+    const opaque = over === token('--color-surface-hover') || (/^color-mix\(/.test(over) && over.includes(token('--color-surface-raised')));
+    assert.ok(opaque && !glassy([over]), `${selector}:hover ${over}`);
+  }
 });
 
 // ------------------------------------------------------------------
@@ -640,7 +659,7 @@ test('R18: ein voller Leerzustand je Seite, Nebenabschnitte tragen die kompakte 
   // Der Platzhalter der zweiten Spalte (.split-view__empty-state) ist kein Leerzustand der Seite.
   const hidden = (/** @type {El} */ el) => el.classList.contains('split-view__empty-state') || [el, ...ancestors(el)].some((x) => x.hasAttribute('hidden'));
   const loud = states.filter(({ els }) => els.filter((el) => !el.classList.contains('empty-state--compact') && !hidden(el)).length > 1);
-  assert.deepEqual([...new Set(loud.map(({ m }) => `${m.page}/${m.state}`))], ['waste/admin-onboarding'], 'Bestand: der erste Schritt der Entsorgung zeigt zwei');
+  assert.deepEqual([...new Set(loud.map(({ m }) => `${m.page}/${m.state}`))], ['waste/admin-onboarding'], 'Bestand (#4110): der erste Schritt der Entsorgung zeigt zwei');
 });
 
 test('R18: die Brettspalte ist in beiden Themes eine Mulde unter ihren Karten', () => {
@@ -664,12 +683,13 @@ test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Rei
   assert.deepEqual(offenders('.ydp__input', 60, (el, read) => {
     const [left, right] = ['padding-left', 'padding-right'].map((p) => len(read(el, p, PHONE) ?? '0px'));
     return right < 32 && `rechts ${right}, links ${left}`;
-  }), ['housekeeping: <input class="form-input ydp__input"> rechts 12, links 12']); // Bestand: `.housekeeping-field input` nimmt den Platz; faellt, sobald es behoben ist
+  }), ['housekeeping: <input class="form-input ydp__input"> rechts 12, links 12']); // Bestand: `.housekeeping-field input` nimmt den Platz (#4110); der Eintrag faellt mit dem Fix
   const rules = css.rules.filter((rule) => rule.selectors.some((s) => /\.ydp__input(?![\w-])/.test(s)) && rule.decls.some((d) => /^padding-inline/.test(d.short ?? d.prop)));
   assert.deepEqual(rules.flatMap((rule) => rule.selectors), []);
   // "120 / 80 mmHg" ist eine Zahlenfolge, kein Satz.
   const composite = elementOf('<html dir="rtl"><span class="form-composite"><select class="form-input"></select></span></html>', '.form-composite');
   assert.equal(val(css, composite, 'direction', PHONE), 'ltr');
+  assert.match(val(css, one(composite, 'select'), 'background-position', PHONE) ?? '', /^right /, 'das Zeichen der Einheit bleibt rechts, wo ihr Polster liegt');
 });
 
 test('jeder Strich eines Zeichens ist gleich breit: die Eigenschaft steht an den Linien, denn sie erbt nicht', () => {
@@ -693,10 +713,17 @@ test('#483: die Option der Personenauswahl haelt ihr verstecktes Kaestchen fest'
   }), []);
 });
 
-test('Sidebar-Pille: Rand und Toenung kommen aus dem Akzent, der Schatten hat keinen hellen Ring', () => {
+test('Sidebar-Pille: Rand und Toenung kommen aus dem Akzent, der Schatten legt keinen hellen Ring dazu', () => {
   const { css, el: pill } = first('shell', '.nav-sidebar__indicator');
   assert.match(val(css, pill, 'border', DESKTOP) ?? '', new RegExp(`^1px solid color-mix\\(in srgb, ${token('--color-accent')} `));
   assert.match(val(css, pill, 'background', DESKTOP) ?? '', new RegExp(`^color-mix\\(in srgb, ${token('--color-accent')} 24%`));
+  for (const theme of ['light', 'dark']) {
+    const own = elementOf(`<html data-theme="${theme}"><span class="nav-sidebar__indicator"></span></html>`, 'span');
+const shadow = val(css, own, 'box-shadow', DESKTOP) ?? '';
+    // Weiss ist nur die Lichtkante des Materials am oberen Rand, keine Schicht des Schattens.
+    assert.equal(shadow.split('255, 255, 255').length - 1, 1, `${theme}: ${shadow}`);
+    assert.match(shadow, /, 0 [1-9]\d*px [1-9]\d*px rgba\(0, 0, 0, [\d.]+\)$/, `${theme}: Versatz und Weichzeichnung, ${shadow}`);
+  }
 });
 
 // ------------------------------------------------------------------
@@ -768,6 +795,15 @@ test('ein gesperrtes Feld sieht gesperrt aus, sein Wert bleibt lesbar, und kein 
     if (!had) el.removeAttribute('disabled');
   }
   assert.deepEqual([...bad], []);
+  // Eine Deckung am Fieldset daempfte den Wert ein zweites Mal.
+  const inert = drawing('fieldset');
+  assert.ok(inert.length > 0, 'Reichweite: fieldset');
+  for (const { m, css, els } of inert) {
+    for (const el of els) {
+      const shut = (/** @type {El} */ e, /** @type {string} */ name) => name === 'disabled' && e === el;
+      assert.ok([null, '1'].includes(val(css, el, 'opacity', PHONE, { state: shut })), `${m.page} ${nameOf(el)}: gedimmt`);
+    }
+  }
   // Im gesperrten Fieldset traegt der Datepicker kein eigenes Attribut; der Knopf dimmt trotzdem.
   const dimmed = elementOf('<fieldset disabled><yuvomi-datepicker><button class="ydp__trigger" disabled></button></yuvomi-datepicker></fieldset>', 'button');
   assert.equal(val(appCss(), dimmed, 'color', PHONE, { state: withDisabled() }), token('--color-text-disabled'));
