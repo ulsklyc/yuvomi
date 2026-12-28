@@ -4,7 +4,8 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { openModal as openHostModal, closeModal, captureModalContext, beginModalOpen, confirmModal as confirmHostModal, constraintErrors, reportFieldErrors, whenModalClosed } from '/components/modal.js';
+import { openModal as openHostModal, closeModal, captureModalContext, beginModalOpen, confirmModal as confirmHostModal, whenModalClosed } from '/components/modal/index.ts';
+import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
 import { settingRowTemplate } from '/settings/components.ts';
 import { createPasskey, usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.ts';
 

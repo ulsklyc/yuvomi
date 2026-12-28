@@ -186,6 +186,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['health_prevention_selected_type_not_found', 'health.errorSelectedPreventionTypeGone'],
   ['health_prevention_record_not_found', 'health.errorPreventionRecordGone'],
   ['health_nutrition_entry_not_found', 'health.errorNutritionEntryGone'],
+  ['health_nutrition_recipe_no_servings', 'recipes.logNeedsServings'],
   ['health_cycle_period_not_found', 'health.errorPeriodGone'],
   ['health_cycle_log_not_found', 'health.errorCycleDayGone'],
   // Import der Perioden-Historie: was eine eingefuegte oder gewaehlte Datei
@@ -367,6 +368,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Die Aufgabe, an die eine neue Teilaufgabe sollte, ist inzwischen weg; ein
   // Kommentar, der geaendert oder geloescht werden sollte, ebenso (#1909).
   ['tasks_parent_not_found', 'tasks.errorParentGone'],
+  ['task_template_not_found', 'tasks.errorTemplateGone'],
+  ['task_template_too_large', 'tasks.errorTemplateTooLarge'],
   ['tasks_comment_not_found', 'tasks.errorCommentGone'],
   // Routinen (#1713): das Formular bietet den Schalter dort gar nicht an; eine
   // zweite Ansicht, die hinterherhinkt, kann die Absage trotzdem bekommen.
@@ -730,6 +733,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'pantry_location_not_found',
   'tasks_task_not_found',
   'tasks_parent_not_found',
+  'task_template_not_found',
   'tasks_comment_not_found',
   'schedule_shift_type_not_found',
   'schedule_custom_field_not_found',

@@ -4,12 +4,14 @@
  */
 
 import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.ts';
-import { openModal as openSharedModal, closeModal, wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { wireBlurValidation } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { advancedSection } from '/components/modal/advanced-section.ts';
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { shiftEndDateKey } from '/shared/date.ts';
-import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.ts';
+import { requiresWholeSeriesConfirmation, isLocalRecurringSeries } from '/utils/recurrence-scope.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { eventIconName, eventIconHtml } from '/utils/event-icon.ts';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
@@ -18,7 +20,7 @@ import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml, toggleRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget, copiedSyncTarget } from '/shared/sync-target.ts';
-import { nowFields } from '/shared/timezone.ts';
+import { hasExplicitZone, isValidTimeZone, nowFields, wallInZone } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { state } from './state.ts';
@@ -27,9 +29,10 @@ import { COLOR_INHERIT, EVENT_COLOR_NAMES, mayChangeEvent, pickerColors, readOnl
 import { openIconPickerDialog } from './icon-picker.ts';
 import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, localTime, pad, readDateInput, selectedAttachmentLabel, timeToMinutes } from './dates.ts';
 import { addDurationToDateTime } from './time-text.ts';
-import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
+import { eventTimeBaselines, eventTimesFromForm, eventTimesUntouched, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
 import type { CalendarReminder } from './reminders.ts';
 import { applyDefaultSyncTarget, canLeaveIcloud, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
+import { newEventStartValues, wireCalendarPresets } from './calendar-presets.ts';
 import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
 import { requestDeleteEvent } from './event-delete.ts';
@@ -119,7 +122,7 @@ export function openEventModal({ mode, event = null, date = null, reminder = nul
     // Tippen die Absicht, hier ist der Autofokus richtig. Bearbeiten holt am
     // Finger keine Tastatur (D4, R23 D13): der Titel des Blatts nimmt ihn.
     initialFocus: dialogInitialFocus(isEdit),
-    onSave(panel) { wireEventForm(panel, { mode, event, reminder }); },
+    onSave(panel) { wireEventForm(panel, { mode, event, reminder, assign }); },
   });
 }
 
@@ -229,7 +232,35 @@ function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | nu
   return attachmentState;
 }
 
-export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null }) {
+/**
+ * The clock a series' recurrence rule is counted on, matching `occurrenceClock()` on the server (#3920).
+ * Where the save sends the times of the form, the server stores them without an offset: the one the start has
+ * now no longer counts, the zone of the series stays. That is so for changed times, and always for a series
+ * of our own (`shiftSeriesStart()`).
+ */
+function ruleZoneOf(event: CalendarEventDetail | null | undefined, changed = false): string | null {
+  const rewritten = changed || isLocalRecurringSeries(event);
+  if (!event || (event.all_day && !rewritten)) return null;
+  if (isValidTimeZone(event.tzid)) return event.tzid;
+  const start = rewritten ? '' : String(event.start_datetime ?? '');
+  if (!hasExplicitZone(start)) return String(event.tzid ?? '').trim() ? 'UTC' : null;
+  const offset = /([+-])(\d{2}):?(\d{2})$/.exec(start);
+  if (!offset || (offset[2] === '00' && offset[3] === '00')) return 'UTC';
+  const fixed = `${offset[1]}${offset[2]}:${offset[3]}`;
+  if (isValidTimeZone(fixed)) return fixed;
+  const gmt = `Etc/GMT${offset[1] === '+' ? '-' : '+'}${Number(offset[2])}`;
+  return offset[3] === '00' && isValidTimeZone(gmt) ? gmt : null;
+}
+
+/** The day of the start for the nth weekday: it counts in the zone of the series, where the time can decide it (#2876). */
+function ruleDateOf(panel: HTMLElement, zone: string | null | undefined): string {
+  if (panel.querySelector<HTMLInputElement>('#modal-allday')?.checked) return readDateInput(panel, '#modal-allday-start');
+  const date = readDateInput(panel, '#modal-start-date');
+  const time = parseTimeInput(panel.querySelector<HTMLInputElement>('#modal-start-time')?.value ?? '');
+  return date && time ? wallInZone(`${date}T${time}`, zone).slice(0, 10) : date;
+}
+
+export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null; assign?: number[] }) {
   const isEdit = mode === 'edit';
   // Der Wiederholungsbaustein kennt absichtlich keine Feld-IDs des Kalenders.
   // Der Kalender liefert ihm das aktive Startdatum ausdrücklich: bei einem
@@ -242,6 +273,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       panel,
       panel.querySelector<HTMLInputElement>('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
     ),
+    // Asked for the first time while the form is being wired: nothing is touched yet.
+    getRuleDate: () => ruleDateOf(panel, ruleZoneOf(isEdit ? event : null, eventTimeBaselines.has(panel) && !eventTimesUntouched(panel))),
   });
   bindUserMultiSelect(panel, 'cal_assigned');
   wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
@@ -326,6 +359,9 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   // Populate the local calendar destination when several calendars exist.
   populateLocalCalendarSelect(panel.querySelector('#event-local-calendar'), event);
   wireLocalCalendarUploadHint(panel);
+  // Personen und Sichtbarkeit aus dem Kalender (#3793), nur beim Anlegen.
+  // A copy (#1632) keeps what its original had, so a calendar presets nothing there (#3793).
+  const presets = isEdit || event ? null : wireCalendarPresets(panel, { assign });
 
   // Load unified sync targets (Google + CalDAV)
   const syncTargetSelect = panel.querySelector<HTMLSelectElement>('#event-sync-target');
@@ -362,7 +398,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     let ziele: Awaited<ReturnType<typeof loadSyncTargets>> | null = null;
     const zielNachZuweisung = () => {
       if (mode !== 'create' || zielVonHand || !ziele) return;
-      const { value, ambiguous, severalAssignees } = assigneeSyncTarget(ziele, getSelectedUserIds(panel, 'cal_assigned'));
+      const { value, ambiguous, severalAssignees } = assigneeSyncTarget(ziele, presets ? presets.peopleForTarget() : getSelectedUserIds(panel, 'cal_assigned'));
       if (mehrdeutigHint) {
         mehrdeutigHint.hidden = !ambiguous;
         // Die Zielwahl steht unter „Weitere Einstellungen", und das ist beim
@@ -398,6 +434,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       zielVonHand = true;
       if (mehrdeutigHint) mehrdeutigHint.hidden = true;
       if (mehrerePersonenHint) mehrerePersonenHint.hidden = true;
+      presets?.refresh();
       syncOutlookHint();
     });
     // Einen Tick spaeter lesen: bindUserMultiSelect raeumt "Niemand" im selben change ab.
@@ -417,6 +454,9 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
         }
       }
       zielNachZuweisung();
+      // Wird der eigene Standard nicht (mehr) angeboten, bleibt der Termin doch
+      // hier, und die Vorgaben seines Kalenders gelten.
+      if (/^(google|caldav):/.test(state.defaultSyncTarget ?? '')) presets?.refresh();
       syncOutlookHint();
       // Das Laden stellt das bestehende Ziel erst jetzt ein (auch ueber eine
       // Wahl hinweg, die schneller war). Das ist der Ausgangsstand, keine
@@ -447,13 +487,14 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   };
   wireDateFollow('#modal-start-date', '#modal-end-date');
   wireDateFollow('#modal-allday-start', '#modal-allday-end');
-  panel.querySelector('#modal-start-date')?.addEventListener('change', recurrenceBinding.refreshStartDate);
-  panel.querySelector('#modal-allday-start')?.addEventListener('change', recurrenceBinding.refreshStartDate);
-
   // Dynamische Termindauer (#441): das Ende folgt dem Start um die gemerkte
   // Dauer. Ändert der Nutzer das Ende, wird die neue Dauer übernommen und bei
   // der nächsten Start-Änderung angewendet. Nur für Zeit-Termine.
   const durationMemory = wireDurationMemory(panel);
+  // After the end has followed: a changed end counts too, see ruleZoneOf().
+  for (const id of ['start-date', 'allday-start', 'start-time', 'end-date', 'allday-end', 'end-time']) {
+    panel.querySelector(`#modal-${id}`)?.addEventListener('change', recurrenceBinding.refreshStartDate);
+  }
 
   panel.querySelector('#modal-cancel')!.addEventListener('click', closeModal as EventListener);
 
@@ -706,11 +747,13 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     : derivedEnd.time;
   const selectedIcon = eventIconName(from ? from.icon : 'calendar');
 
-  // Neue Termine: optional den aktuellen Nutzer vorbelegen (#498). A People cell names the person itself (#1062).
+  // Neue Termine: Wahl > Kalender > eigene Vorgabe (calendar-presets.ts, #3793).
+  // Eine Kopie (#1632) bringt Personen und Sichtbarkeit ihres Originals mit; das ist eine Wahl.
+  const start = from ? null : newEventStartValues(assign);
   const selectedUserIds = from
     ? (from.assigned_users?.map((u) => u.id) ?? (from.assigned_to ? [from.assigned_to] : []))
-    : (assign ?? (state.defaultAssignMe && state.currentUserId != null ? [state.currentUserId] : []));
-  const visibility = from?.visibility || 'all';
+    : start!.people;
+  const visibility = (from ? from.visibility : start!.visibility) || 'all';
 
   // WAS OFT GEBRAUCHT WIRD, STEHT OBEN (Critique 2026-09-24, P2). Die
   // Reihenfolge folgt der Haeufigkeit: Titel, Wann, Wer, Wiederholung,
@@ -725,12 +768,14 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
   // selbst, dafuer muss niemand aufklappen.
   const visibilityOffered = state.users.length > 1 || othersCanRead('calendar');
   const attachmentHtml = eventAttachmentFieldHtml(isEdit ? event : null);
-  const advancedFieldsOpen = Boolean(from) && (
-    Boolean(from!.description?.trim())
+  // Ein neuer Termin oeffnet ihn nur fuer eine Sichtbarkeit, die sein Kalender
+  // vorgibt: wer sie nicht gewaehlt hat, muss sie sehen (#3793).
+  const advancedFieldsOpen = !from ? visibilityOffered && visibility !== 'all' : (
+    Boolean(from.description?.trim())
     || (visibilityOffered && visibility !== 'all')
-    || !!from!.countdown
+    || !!from.countdown
     || hasAttachment(from)
-    || from!.attachment_locked === true
+    || from.attachment_locked === true
   );
   // Der Aufklapper nennt, was hinter ihm liegt - sonst faende den Stichtag
   // nur, wer schon weiss, dass es ihn gibt (#647). Aus denselben Beschriftungen
@@ -890,10 +935,12 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
 
     ${renderRRuleFields('event', isEdit ? event.recurrence_rule : null, {
       allowCount: true,
+      allowNthWeekday: true,
       expandsFromStart: true,
       // Kanonischer Datums-Key aus dem Kalenderzustand. Das Widget formatiert
       // ihn nur; es kennt weder die Zeit- noch die Ganztags-Feldnamen.
       startDate,
+      ruleDate: isEdit && !event.all_day ? wallInZone(event.start_datetime, ruleZoneOf(event)).slice(0, 10) : startDate,
       // Ein UNTIL mit Uhrzeit endet am Ortstag der Serie, so wie der Server es
       // liest (#1974) - dafuer braucht das Formular ihre Zone und ihren Start.
       seriesZone: isEdit ? event.tzid : null,

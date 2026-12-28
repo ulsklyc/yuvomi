@@ -18,10 +18,11 @@ import { readdirSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
-import { pageSource } from './page-files.js';
+import { settle, withStage } from './overview-harness/stage.js';
 import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.ts';
 import { readFileSync } from './read-source.js';
 
+const { draw } = await import('../public/utils/lit-draw.ts');
 const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.ts');
@@ -391,17 +392,32 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   const control = birthDateControlHtml({ id: 'profile-birth-date', value: '2000-03-15', yearUnknown: true, describedBy: 'profile-error' });
   assert.match(control, /id="profile-birth-date-year-unknown" checked/);
   assert.match(control, /aria-describedby="profile-error"/);
-  const { readFileSync } = await import('./read-source.js');
-  const hk = pageSource('housekeeping');
-  assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown(?: as [\w |]+)?\)/, 'Hausprofil zeigt kein Platzhalterjahr');
-  assert.match(hk, /yearUnknown: item\.birth_year_unknown/);
-  assert.match(hk, /birth_year_unknown: workerBirth\.yearUnknown/);
-  // Der Bearbeiten-Dialog eines Mitglieds: test:settings-admin-family-browser.
-  for (const page of ['personal-account/profile.ts']) {
-    const src = readFileSync(new URL(`../public/settings/pages/${page}`, import.meta.url), 'utf8');
-    assert.match(src, /birthDateControlHtml\(\{[\s\S]{0,200}yearUnknown: user\?\.birth_year_unknown/, `${page} reicht die Marke an den Editor`);
-    assert.match(src, /birth_year_unknown: birth\.yearUnknown/, `${page} schickt die Marke mit`);
-  }
+  // Das Hausprofil: test:housekeeping-page. Der Bearbeiten-Dialog eines Mitglieds: test:settings-admin-family-browser.
+});
+
+test('eigenes Konto ohne Geburtsjahr: das Formular waehlt "Jahr unbekannt" vor und schickt es mit', async () => {
+  const { profileCard, bindProfile } = await import('../public/settings/pages/personal-account/profile.ts');
+  // Die Attrappe des Loaders; der Wurzelpfad steht nur dort.
+  const { auth } = await import(/** @type {string} */ ('/api.js'));
+  const own = auth.updateProfile;
+  /** @type {any[]} */
+  const sent = [];
+  auth.updateProfile = async (/** @type {any} */ body) => { sent.push(body); return { user: null }; };
+  try {
+    for (const unknown of [true, false]) {
+      await withStage({}, async ({ doc }) => {
+        const container = doc.createElement('div');
+        doc.body.append(container);
+        const user = /** @type {any} */ ({ id: 1, username: 'kim', display_name: 'Kim', avatar_color: '#123456', birth_date: '2000-03-15', birth_year_unknown: unknown });
+        draw(/** @type {any} */ (container), profileCard(user, false));
+        bindProfile(/** @type {any} */ (container), user);
+        assert.equal(/** @type {any} */ (container.querySelector('#profile-birth-date-year-unknown')).checked, unknown);
+        /** @type {any} */ (container.querySelector('#profile-form')).requestSubmit();
+        await settle();
+      });
+    }
+  } finally { auth.updateProfile = own; }
+  assert.deepEqual(sent.map((b) => [b.birth_date, b.birth_year_unknown]), [['2000-03-15', true], ['2000-03-15', false]]);
 });
 
 /* D7 (Critique R21): DER GEBURTSTAG FUEHRT ZU SEINEM KONTAKT. Ein importierter

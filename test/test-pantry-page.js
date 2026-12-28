@@ -11,6 +11,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { setPermissions } from '../public/permissions.ts';
 import { withPantry, batchRow, productRow } from './pantry-harness.js';
 import { settle, until } from './overview-harness/stage.js';
 import { sheet, elementOf, hasState, token, at, PHONE, DESKTOP } from './css-cascade.js';
@@ -248,6 +250,7 @@ test('Der Bearbeiten-Dialog: Menge und Einheit in einer Zeile, Loeschen als umra
     assert.ok(pair.querySelector('#pantry-unit'), 'die Einheit daneben');
     const remove = panel.querySelector('#pantry-delete');
     assert.ok(remove, 'der Loeschen-Knopf steht im Dialog');
+    assert.ok(panel.querySelector('#pantry-new-location') && panel.querySelector('#pantry-new-category'), '#3014: also while editing');
     assert.ok(remove.classList.contains('btn--danger-outline'));
     remove.click();
     assert.equal(page.undos.length, 1, 'es loescht mit Rueckgaengig');
@@ -422,6 +425,217 @@ test('Die Filterchips sind die geteilten kleinen Chips, ihre Glyphe hat keine ei
     assert.deepEqual(chips.filter((c) => c.classList.contains('filter-chip--active')).map((c) => c.dataset.filter), ['all']);
   });
 });
+
+/**
+ * #3014: the add form with everything typed, the prompt answering with
+ * `answers` in turn (null = cancelled) and POST answered by `post`.
+ * @param {{ answers: (string | null)[], post?: (path: string, body: any) => any, options?: any }} setup
+ * @param {(ctx: any) => Promise<void>} fn
+ */
+async function withNewChoice({ answers, post, options = {} }, fn) {
+  const g = /** @type {any} */ (globalThis);
+  await withPantry({ ...FULL, ...options }, async (page) => {
+    /** @type {string[][]} */
+    const asked = [];
+    g.__promptModal = async (/** @type {string} */ label, /** @type {string} */ draft) => {
+      asked.push([label, draft]);
+      return answers.shift() ?? null;
+    };
+    if (post) g.__apiStub.post = async (/** @type {string} */ path, /** @type {any} */ body) => { page.bodies.push(['POST', path, body]); return post(path, body); };
+    try {
+      await page.tap('#fab-new-pantry-item');
+      const { panel } = page.openDialog();
+      const field = (/** @type {string} */ id) => /** @type {any} */ (panel.querySelector(`#pantry-${id}`));
+      Object.assign(field('name'), { value: 'Sparkling water' });
+      field('quantity').value = '6';
+      field('unit').value = 'l';
+      field('expires').value = '2027-03-01';
+      field('notes').value = 'for the party';
+      const typed = () => ['name', 'quantity', 'unit', 'expires', 'notes'].map((id) => field(id).value);
+      const before = typed();
+      await fn({
+        page, panel, field, asked,
+        async create(/** @type {'location' | 'category'} */ kind) {
+          field(`new-${kind}`).click();
+          await settle(30);
+          assert.deepEqual(typed(), before, 'the typed values stay');
+        },
+        focused: () => page.doc.focusLog.at(-1)?.el,
+      });
+    } finally {
+      delete g.__promptModal;
+    }
+  });
+}
+
+const created = (/** @type {number} */ id) => (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: { id, name: body.name, icon: 'tag', sort_order: 9 } });
+const conflict = () => { throw Object.assign(new Error('exists'), { status: 409 }); };
+
+test('#3014: a new storage location is created, selected and focused, the typed values stay', async () => {
+  await withNewChoice({ answers: ['  Drinks cabinet '], post: created(9) }, async ({ page, field, create, focused }) => {
+    await create('location');
+    assert.deepEqual(page.bodies, [['POST', '/pantry/locations', { name: 'Drinks cabinet' }]]);
+    assert.equal(field('location').value, '9');
+    assert.equal(focused(), field('location'));
+    assert.ok(page.state.locations.some((/** @type {any} */ l) => l.name === 'Drinks cabinet'));
+  });
+});
+
+test('#3014: a new category goes to the shared list and the prompt says Shopping', async () => {
+  await withNewChoice({ answers: ['Party supplies'], post: created(9) }, async ({ page, field, create, focused, asked }) => {
+    await create('category');
+    assert.deepEqual(page.bodies, [['POST', '/shopping/categories', { name: 'Party supplies' }]]);
+    assert.equal(field('category').value, 'Party supplies');
+    assert.equal(focused(), field('category'));
+    assert.equal(asked[0][0], 'pantry.newCategoryPrompt');
+  });
+});
+
+test('#3014: cancelling creates nothing and returns focus to the select', async () => {
+  await withNewChoice({ answers: [null] }, async ({ page, field, create, focused }) => {
+    await create('location');
+    assert.deepEqual(page.bodies, []);
+    assert.equal(field('location').value, '');
+    assert.equal(focused(), field('location'));
+  });
+});
+
+test('#3014: a failed request says so, asks again with the typed name and keeps the form', async () => {
+  const fail = () => { throw Object.assign(new Error('boom'), { status: 500 }); };
+  await withNewChoice({ answers: ['Drinks cabinet', null], post: fail }, async ({ page, field, create, asked }) => {
+    await create('location');
+    assert.equal(page.toasts.length, 1);
+    assert.deepEqual(asked.map((/** @type {string[]} */ a) => a[1]), ['', 'Drinks cabinet']);
+    assert.equal(field('location').value, '');
+    assert.deepEqual(['save', 'new-location', 'new-category'].map((id) => field(id).disabled), [false, false, false]);
+  });
+});
+
+test('#3014: an existing name, any case and padded, is selected without a second one', async () => {
+  await withNewChoice({ answers: ['  keller ', ' milchPRODUKTE'] }, async ({ page, field, create }) => {
+    await create('location');
+    await create('category');
+    assert.deepEqual(page.bodies, []);
+    assert.equal(field('location').value, '2');
+    assert.equal(field('category').value, 'Milchprodukte');
+  });
+});
+
+test('#3014: a name another member just created (409) is read again and selected', async () => {
+  await withNewChoice({ answers: ['Attic'], post: conflict }, async ({ page, field, create }) => {
+    const g = /** @type {any} */ (globalThis);
+    const read = g.__apiStub.get;
+    g.__apiStub.get = async (/** @type {string} */ path) => {
+      const res = await read(path);
+      if (path === '/pantry') res.locations.push({ id: 12, name: 'attic', icon: 'tag', sort_order: 9 });
+      return res;
+    };
+    await create('location');
+    assert.equal(field('location').value, '12');
+    assert.equal(page.toasts.length, 0);
+  });
+});
+
+test('#3014: without write access to Shopping there is no action for a new category', async () => {
+  await withNewChoice({ answers: [], options: { modules: NO_SHOPPING } }, async ({ panel }) => {
+    assert.ok(panel.querySelector('#pantry-new-location'));
+    assert.equal(panel.querySelector('#pantry-new-category'), null);
+  });
+});
+
+/** @param {Record<string, 'write' | 'read' | 'none'>} modules */
+const rights = (modules) => setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+
+test('#3923: write access taken away while the form is open asks no name', async () => {
+  await withNewChoice({ answers: ['Attic'] }, async ({ page, create, asked }) => {
+    rights(READ);
+    await create('location');
+    await create('category');
+    assert.deepEqual(asked, []);
+    assert.deepEqual(page.bodies, []);
+  });
+});
+
+test('#3923: write access taken away while the name is asked creates nothing', async () => {
+  /** @type {['location' | 'category', Record<string, 'write' | 'read' | 'none'>][]} */
+  const cases = [['location', READ], ['category', READ], ['category', NO_SHOPPING]];
+  for (const [kind, modules] of cases) {
+    await withNewChoice({ answers: [] }, async ({ page, field, create }) => {
+      const before = field(kind).value;
+      /** @type {any} */ (globalThis).__promptModal = async () => { rights(modules); return 'Attic'; };
+      await create(kind);
+      assert.deepEqual(page.bodies, [], `${kind} ${JSON.stringify(modules)}`);
+      assert.equal(field(kind).value, before);
+    });
+  }
+});
+
+const places = (/** @type {any} */ page, /** @type {string[]} */ ...names) => {
+  names.forEach((name, i) => page.state.locations.push({ id: 20 + i, name, icon: 'tag', sort_order: 9 }));
+};
+
+test('#3923: names compare like the server, which folds only A-Z', async () => {
+  await withNewChoice({ answers: ['\u00e4pfel', '\u00c4PFEL'], post: created(9) }, async ({ page, field, create }) => {
+    places(page, '\u00c4pfel');
+    await create('location');
+    assert.deepEqual(page.bodies, [['POST', '/pantry/locations', { name: '\u00e4pfel' }]], 'two names for the server');
+    await create('location');
+    assert.equal(page.bodies.length, 1);
+    assert.equal(field('location').value, '20');
+  });
+});
+
+/** The locale a child run of this file has to be in; unset in the suite itself. */
+const LOCALE = process.env.PANTRY_TEST_LOCALE;
+
+test('#3923 device locale: ASCII I matches, also after a 409; a translated label keeps the locale', { skip: !LOCALE }, async () => {
+  const device = Intl.Collator().resolvedOptions().locale;
+  assert.equal(device, LOCALE?.slice(0, 5).replace('_', '-'), 'the process runs under the locale');
+  // Node's V8 lower-cases a call without a locale as English whatever the process
+  // locale is; the specification (and Firefox and Safari) takes the device's.
+  const lower = String.prototype.toLocaleLowerCase;
+  String.prototype.toLocaleLowerCase = function (locales) { return lower.call(this, locales ?? device); };
+  assert.equal('I'.toLocaleLowerCase(), '\u0131');
+  await withNewChoice({ answers: ['INCI', 'KILIM', 'i\u00e7ecekler'], post: conflict }, async ({ page, field, create }) => {
+    places(page, 'inci');
+    await create('location');
+    assert.equal(field('location').value, '20');
+    assert.deepEqual(page.bodies, []);
+
+    const g = /** @type {any} */ (globalThis);
+    const read = g.__apiStub.get;
+    g.__apiStub.get = async (/** @type {string} */ path) => {
+      const res = await read(path);
+      if (path === '/pantry') res.locations.push({ id: 30, name: 'kilim', icon: 'tag', sort_order: 9 });
+      return res;
+    };
+    await create('location');
+    assert.equal(field('location').value, '30');
+
+    // The label a Turkish app language shows for this default category.
+    g.__categoryLabel = (/** @type {string} */ name) => (name === 'Getr\u00e4nke' ? '\u0130\u00e7ecekler' : name);
+    try {
+      page.state.categories.push({ id: 40, name: 'Getr\u00e4nke', icon: 'tag', sort_order: 9 });
+      await create('category');
+    } finally {
+      delete g.__categoryLabel;
+    }
+    assert.equal(field('category').value, 'Getr\u00e4nke');
+    assert.equal(page.toasts.length, 0);
+  });
+});
+
+for (const locale of ['tr_TR.UTF-8', 'az_AZ.UTF-8']) {
+  test(`#3923: names on a ${locale} device`, { skip: Boolean(LOCALE) }, () => {
+    /** @type {NodeJS.ProcessEnv} */
+    const env = { ...process.env, LANG: locale, LC_ALL: locale, PANTRY_TEST_LOCALE: locale };
+    delete env.NODE_TEST_CONTEXT;
+    const run = spawnSync(process.execPath, ['--loader', './test/test-browser-loader.mjs', '--test', '--test-reporter=tap',
+      '--test-name-pattern=#3923 device locale', 'test/test-pantry-page.js'], { env, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /^# pass 1$/m, run.stdout);
+  });
+}
 
 test('#3339/9: der erste Abruf einer Seite klaert, was die vorige offen liess', async () => {
   await withPantry(FULL, async (page) => {

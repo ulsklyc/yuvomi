@@ -9,11 +9,16 @@
  * A CALL BEFORE THE REGISTRATION THROWS. The router registers before it draws the first page, so a
  * call without a registration is a wiring fault (a harness that forgot its stub, a module that runs
  * shell code at import time). A silent no-op would hide it.
+ *
+ * `peek()` is for the shared parts below the shell (the dialog, the kitchen tabs, the API client)
+ * that also run where no router registered anything: null there, and the caller skips the shell.
  */
 
 export interface ShellSlot<T extends object> {
   register: (impl: T) => void;
   get: () => T;
+  /** The registered functions, or null without a router. */
+  peek: () => T | null;
 }
 
 export function shellSlot<T extends object>(name: string): ShellSlot<T> {
@@ -24,5 +29,6 @@ export function shellSlot<T extends object>(name: string): ShellSlot<T> {
       if (!impl) throw new Error(`shell/${name}: called before the router registered it`);
       return impl;
     },
+    peek: () => impl,
   };
 }

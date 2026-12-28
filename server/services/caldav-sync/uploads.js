@@ -232,7 +232,7 @@ export async function uploadWaitingEvents(conn, client, account, serverCalendars
 
       const calRefId  = upsertExternalCalendar(
         conn, 'caldav', event.target_caldav_calendar_url,
-        calendarDisplayName(targetCal.displayName, event.target_caldav_calendar_url), null
+        calendarDisplayName(targetCal.displayName, event.target_caldav_calendar_url)
       );
       // Gebucht wird gegen den Stand NACH dem await (bookEventUpload).
       const booked = outbound.bookEventUpload(conn, event, {

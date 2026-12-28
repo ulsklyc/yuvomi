@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
@@ -117,7 +119,7 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
     precision: Boolean(targetCurrency),
   } as AmountCheck);
   if (amountProblem) fieldErrors.push(amountProblem);
-  // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+  // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
   // Was die eigenen Pruefungen oben schon nennen, steht nicht doppelt.
   for (const entry of constraintErrors(panel.querySelector<HTMLFormElement>('#subscription-form'))) {
     if (!fieldErrors.some(([field]) => field === entry[0])) fieldErrors.push(entry);

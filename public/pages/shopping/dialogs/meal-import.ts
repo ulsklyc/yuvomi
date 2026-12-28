@@ -8,7 +8,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
-import { openModal, closeModal, captureModalContext } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
