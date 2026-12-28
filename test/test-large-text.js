@@ -110,6 +110,10 @@ test('the device copy decides the size before the first paint, offline too', asy
   firstPaint(reload);
   assert.ok(reload.attributes.has('data-large-text'), 'a reload starts large');
 
+  const login = device(Object.fromEntries(dev.values));
+  firstPaint(login, '/login');
+  assert.ok(!login.attributes.has('data-large-text'), '/login opens at the default size despite a stale device copy (#4013)');
+
   // The offline snapshot of /preferences does not carry the field: the device copy stands.
   applyStoredLargeText({ offlineSnapshot: true, data: {} });
   assert.ok(dev.attributes.has('data-large-text'));
@@ -177,6 +181,71 @@ test('an answer that arrives late does not bring a size back', async () => {
   // A refused save changes nothing.
   await assert.rejects(saveLargeText(true, async () => { throw new Error('no'); }));
   assert.ok(!big());
+});
+
+test('a save in flight wins over a cached preferences answer and notifies on settle (#4013)', async () => {
+  const dev = device();
+  Object.assign(globalThis, { document: dev, localStorage: dev.localStorage });
+  const mod = await import('../public/utils/large-text.ts');
+  const big = () => dev.attributes.has('data-large-text');
+  const held = () => Promise.withResolvers();
+
+  mod.applyLargeText(false);
+  /** @type {Array<boolean | null>} */
+  const seen = [];
+  const stop = mod.onLargeTextChange(() => seen.push(mod.pendingLargeText()));
+
+  // Start saving true; simulate leaving and returning before it is answered.
+  const first = held();
+  const savingFirst = mod.saveLargeText(true, () => first.promise);
+  assert.equal(mod.pendingLargeText(), true);
+  assert.equal(mod.displayedLargeText(false, mod.largeTextMark()), true, 'pending choice beats stale cache');
+
+  // A read arriving during the save must not clobber the document either.
+  mod.applyLargeText(true);
+  mod.applyFetchedLargeText(false, mod.largeTextMark());
+  assert.ok(big(), 'a read while a save is pending does not revert the size');
+  mod.applyLargeText(false);
+
+  first.resolve(undefined);
+  await savingFirst;
+  assert.equal(mod.pendingLargeText(), null);
+  assert.ok(big());
+  assert.equal(mod.displayedLargeText(true, mod.largeTextMark()), true);
+  assert.deepEqual(seen, [true, null]);
+
+  // A save that settles between taking the mark and awaiting the cached read wins over the stale answer.
+  mod.applyLargeText(false);
+  const second = held();
+  const savingSecond = mod.saveLargeText(true, () => second.promise);
+  const markDuringSave = mod.largeTextMark();
+  second.resolve(undefined);
+  await savingSecond;
+  assert.equal(mod.displayedLargeText(false, markDuringSave), true, 'stale cached false does not win after save resolved');
+
+  // A rejected save clears pending and reverts displayedLargeText to the applied size.
+  mod.applyLargeText(false);
+  const third = held();
+  const savingThird = mod.saveLargeText(true, () => third.promise);
+  assert.equal(mod.pendingLargeText(), true);
+  assert.equal(mod.displayedLargeText(false, mod.largeTextMark()), true);
+  third.reject(new Error('refused'));
+  await assert.rejects(savingThird);
+  assert.equal(mod.pendingLargeText(), null);
+  assert.ok(!big());
+  assert.equal(mod.displayedLargeText(false, mod.largeTextMark()), false);
+
+  // Signing out during an in-flight save clears pending without letting the late resolve write it back.
+  const fourth = held();
+  const savingFourth = mod.saveLargeText(true, () => fourth.promise);
+  mod.forgetLargeText();
+  assert.equal(mod.pendingLargeText(), null);
+  fourth.resolve(undefined);
+  await savingFourth;
+  assert.equal(mod.pendingLargeText(), null);
+  assert.ok(!big());
+
+  stop();
 });
 
 test('event dialog on a phone: an error does not pull the "To" label beside the start time (#4013)', () => {
