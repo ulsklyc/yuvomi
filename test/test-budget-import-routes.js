@@ -178,6 +178,13 @@ test('values of the wrong type cost their row, not the request', async () => {
   assert.equal(res.body.data.imported, 1);
 });
 
+test('a category that is no text is unknown, whatever its truth value (#3990)', async () => {
+  const res = await send({ rows: [false, 0, null, undefined, ''].map((category, i) => row({ line: i + 2, key: `k${i}`, category })) });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.data.failed.map((/** @type {any} */ f) => [f.line, f.problem]), [[2, 'category'], [3, 'category']]);
+  assert.deepEqual(entries().map((/** @type {any} */ e) => e.category), ['', '', '']);
+});
+
 test('row count is limited, and writing needs budget write access', async () => {
   const res = await send({ rows: Array.from({ length: 3001 }, (_, i) => row({ key: `k${i}` })) });
   assert.equal(res.status, 400);
