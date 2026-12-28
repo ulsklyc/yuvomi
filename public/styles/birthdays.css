@@ -188,24 +188,6 @@
   flex-shrink: 0;
 }
 
-/* DIE NOTIZ IST EINE FRAGE DER BREITE, NICHT DES GERÄTS - deshalb der Container
- * am Träger und nicht der Viewport: massgeblich ist, was die ZEILE hat.
- *
- * GEMESSEN bei 390px, de, Demo-Haushalt: der Metazeile bleiben 262px, „in 31
- * Tagen" belegt 90px und „12.09.2026 · wird 8" 150px - für die Notiz bleiben
- * 22px, und darunter kappt sie das Datum vor sich mit. Ein angeschnittenes
- * Datum ist schlimmer als eine Notiz, die erst weiter oben erscheint. Wer die
- * Notiz sucht, öffnet den Eintrag; wer die Liste überfliegt, sucht das Datum.
- *
- * Die Notiz behält `overflow-wrap: anywhere` NICHT: sie steht jetzt in einer
- * Zeile, die nicht umbricht, und wird dort gekappt statt gebrochen.
- *
- * WARUM 560px UND NICHT 400: die Schwelle muss in BEIDEN Gerätewelten halten.
- * Bis R18 waren am Finger die Zeilenknöpfe weggeklappt; seit dem steht in
- * beiden Welten derselbe eine Mehr-Knopf. Ein Container weiss nicht, welche
- * Welt er bedient - 560px ist der Wert, ab dem die Notiz in beiden steht, ohne
- * dem Datum vor ihr Platz zu nehmen (gemessen: 128px freie Breite am Zeiger,
- * 240px am Finger). */
 /* Non-birthday entries show a kind label. On narrow cards (< 560px) it moves
  * to its own line below the countdown, date and year count so the date and
  * year count are never clipped (#3789). */
@@ -228,6 +210,24 @@
   }
 }
 
+/* DIE NOTIZ IST EINE FRAGE DER BREITE, NICHT DES GERÄTS - deshalb der Container
+ * am Träger und nicht der Viewport: massgeblich ist, was die ZEILE hat.
+ *
+ * GEMESSEN bei 390px, de, Demo-Haushalt: der Metazeile bleiben 262px, „in 31
+ * Tagen" belegt 90px und „12.09.2026 · wird 8" 150px - für die Notiz bleiben
+ * 22px, und darunter kappt sie das Datum vor sich mit. Ein angeschnittenes
+ * Datum ist schlimmer als eine Notiz, die erst weiter oben erscheint. Wer die
+ * Notiz sucht, öffnet den Eintrag; wer die Liste überfliegt, sucht das Datum.
+ *
+ * Die Notiz behält `overflow-wrap: anywhere` NICHT: sie steht jetzt in einer
+ * Zeile, die nicht umbricht, und wird dort gekappt statt gebrochen.
+ *
+ * WARUM 560px UND NICHT 400: die Schwelle muss in BEIDEN Gerätewelten halten.
+ * Bis R18 waren am Finger die Zeilenknöpfe weggeklappt; seit dem steht in
+ * beiden Welten derselbe eine Mehr-Knopf. Ein Container weiss nicht, welche
+ * Welt er bedient - 560px ist der Wert, ab dem die Notiz in beiden steht, ohne
+ * dem Datum vor ihr Platz zu nehmen (gemessen: 128px freie Breite am Zeiger,
+ * 240px am Finger). */
 .birthday-item__notes {
   display: none;
   min-width: 0;
