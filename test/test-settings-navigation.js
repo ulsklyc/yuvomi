@@ -1639,7 +1639,7 @@ test('#965 Review: ein bewusster Klick im entsperrten Zustand ueberlebt den naec
 /**
  * The holiday form as the sheet draws and wires it, on a stage in Node.
  * @param {Record<string, unknown>} stored
- * @param {(form: { node: (sel: string) => any, choose: (country: string) => Promise<void>, save: () => Promise<any>, removeExtra: () => Promise<void> }) => Promise<void>} fn
+ * @param {(form: { node: (sel: string) => any, choose: (country: string) => Promise<void>, save: () => Promise<any>, addExtra: (country: string) => Promise<void>, removeExtra: () => Promise<void> }) => Promise<void>} fn
  */
 async function withHolidayForm(stored, fn) {
   await withStage({}, async ({ doc }) => {
@@ -1652,7 +1652,16 @@ async function withHolidayForm(stored, fn) {
       },
       put: (_path, body) => { written.push(body); return { data: {} }; },
     });
-    const restore = installGlobals({ __apiStub: stub });
+    /** @type {any} */
+    let dialog = null;
+    const restore = installGlobals({
+      __apiStub: stub,
+      __openModal: (/** @type {any} */ config) => {
+        dialog = doc.createElement('div');
+        config.mount(dialog);
+        config.onSave(dialog, { signal: new AbortController().signal });
+      },
+    });
     try {
       const preferences = /** @type {any} */ ({
         holiday_show_public: true, holiday_show_school: true, holiday_public_color: '#FF3B30', holiday_school_color: '#34C759', ...stored,
@@ -1675,6 +1684,12 @@ async function withHolidayForm(stored, fn) {
           node('#holidays-form').dispatchEvent({ type: 'submit', preventDefault() {} });
           await settle();
           return written[0];
+        },
+        addExtra: async (country) => {
+          node('#holiday-extra-add-btn').click();
+          dialog.querySelector('#holiday-extra-country').value = country;
+          dialog.querySelector('#holiday-extra-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+          await settle();
         },
         removeExtra: async () => { node('[data-extra-remove="0"]').click(); await settle(); },
       });
@@ -1703,6 +1718,18 @@ test('changing the primary country to one without school holidays keeps the sett
     // Scotland and the others are no missing choice: there are no school holidays to miss.
     await form.choose('GB');
     assert.equal(form.node('#holiday-school-region-hint').hidden, true);
+  });
+});
+
+test('saving while the switch is locked leaves the stored value, so a region added afterwards shows what is stored (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [] }, async (form) => {
+    await form.choose('US');
+    const body = await form.save();
+    assert.equal(body.holiday_country, 'US');
+    assert.ok(!('holiday_show_school' in body), 'an empty box behind a lock is no choice');
+    await form.addExtra('DE');
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [true, false]);
+    assert.equal((await form.save()).holiday_show_school, true);
   });
 });
 

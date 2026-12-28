@@ -165,11 +165,10 @@ export function holidaysSection(preferences: Preferences): Markup {
  * holiday_show_school=1 synchronisiert fuer so ein Land einfach nichts) -
  * diese Sperre ist reine UI-Ehrlichkeit, keine Validierung.
  *
- * DER HAKEN WIRD GEMERKT, NICHT NUR GELOESCHT (Review-Fund zu #965). Der
- * Speichern-Pfad liest `showSchool.checked` woertlich aus dem Formular
- * (holidayPreferenceData) - bliebe der Haken bei einem gesperrten Land
- * stehen, wuerde ein Speichern holiday_show_school=1 fuer ein Land ohne
- * Datenquelle festschreiben. Ihn nur zu loeschen hatte aber die andere
+ * DER HAKEN WIRD GEMERKT, NICHT NUR GELOESCHT (Review-Fund zu #965). Ein
+ * gesperrter Schalter steht nicht im Speichern-Pfad (holidayPreferenceData):
+ * gespeichert bleibt, was zuletzt gewaehlt war, und der Haken sagt nach dem
+ * Entsperren dasselbe wie der Server. Ihn nur zu loeschen hatte die
  * Falle: ein Haushalt mit eingeschalteten Schulferien, der im Dropdown kurz
  * zu den USA und wieder zurueck blaettert, verlor die Ebene beim naechsten
  * Speichern, ohne den Schalter je beruehrt zu haben. Also: beim Sperren den
@@ -326,6 +325,7 @@ function holidayPreferenceData(container: HTMLElement, discoveryState: HolidayDi
   });
 
   const groupEl = container.querySelector<HTMLSelectElement>('#holiday-group');
+  const showSchool = container.querySelector<HTMLInputElement>('#holiday-show-school');
 
   return {
     holiday_country: location.country,
@@ -340,7 +340,8 @@ function holidayPreferenceData(container: HTMLElement, discoveryState: HolidayDi
       persistedGroup: discoveryState.persistedGroup,
     }),
     holiday_show_public: container.querySelector<HTMLInputElement>('#holiday-show-public')?.checked ?? false,
-    holiday_show_school: container.querySelector<HTMLInputElement>('#holiday-show-school')?.checked ?? false,
+    // Locked is no choice: the empty box must not overwrite what is stored (#3786).
+    ...(showSchool?.disabled ? {} : { holiday_show_school: showSchool?.checked ?? false }),
     holiday_public_color: container.querySelector<HTMLInputElement>('#holiday-public-color')!.value,
     holiday_school_color: container.querySelector<HTMLInputElement>('#holiday-school-color')!.value,
   };

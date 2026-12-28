@@ -83,7 +83,7 @@ export function ensureHolidayLayerSelection({ showPublic, showSchool }: { showPu
  * andere, und ohne Land oder ohne Ebene gibt es nichts zu holen.
  */
 export function holidayPlaceNeedsSync(
-  next: { holiday_country: string | null; holiday_subdivision: string | null; holiday_show_public: boolean; holiday_show_school: boolean },
+  next: { holiday_country: string | null; holiday_subdivision: string | null; holiday_show_public: boolean; holiday_show_school?: boolean },
   saved: { persistedCountry: string | null; persistedSubdivision: string | null },
 ) {
   if (!next.holiday_country || (!next.holiday_show_public && !next.holiday_show_school)) return false;
