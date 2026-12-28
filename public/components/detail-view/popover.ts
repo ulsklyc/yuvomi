@@ -48,6 +48,20 @@ function positionPopover(popover: HTMLElement, anchor: HTMLElement) {
   popover.style.transformOrigin = `${Math.round(Math.min(Math.max(0, rect.left - left), popRect.width))}px ${fitsBelow ? '0' : '100%'}`;
 }
 
+/**
+ * A card that grows after it was placed (a section that loads its own rows) keeps its
+ * footer inside the window. Only upwards: a card that shrinks stays where it is.
+ */
+function keepInWindow(popover: HTMLElement) {
+  if (typeof ResizeObserver !== 'function') return null;
+  const observer = new ResizeObserver(() => {
+    const maxTop = document.documentElement.clientHeight - popover.offsetHeight - POPOVER_MARGIN;
+    if (parseFloat(popover.style.top) > maxTop) popover.style.top = `${Math.max(POPOVER_MARGIN, maxTop)}px`;
+  });
+  observer.observe(popover);
+  return observer;
+}
+
 export function openAsPopover(opts: DetailViewOptions): ApplySections {
   // Ein vorheriges Popover hat openDetailView bereits abgeräumt. Hier erneut zu
   // schließen nähme dieser Ansicht ihre gerade vergebene Nummer, und alles
@@ -79,6 +93,7 @@ export function openAsPopover(opts: DetailViewOptions): ApplySections {
     class="detail-popover__title" id="detail-popover-title">${opts.title ?? ''}</h2>${body}${footer ?? nothing}</div>`);
   document.body.append(popover);
   positionPopover(popover, opts.anchor!);
+  const growth = keepInWindow(popover);
 
   const onKeydown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -142,6 +157,7 @@ export function openAsPopover(opts: DetailViewOptions): ApplySections {
     // zu verwerfen haben -, also geht es immer zu.
     overlayToken: pushOverlay(() => { closeDetailView(); }),
     teardown() {
+      growth?.disconnect();
       document.removeEventListener('keydown', onKeydown);
       document.removeEventListener('click', onOutsideClick, true);
     },

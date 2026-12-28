@@ -931,6 +931,20 @@ test('#1327: ohne gültiges Datum wird nichts erfasst, auch nicht still für heu
   });
 });
 
+test('#1329: verliert ein gespiegeltes Rezept seine Portionen, waehrend der Dialog offen ist, verweist die Absage an die Quelle', async () => {
+  const refuse = () => { throw Object.assign(new Error('x'), { status: 400, data: { reason: 'health_nutrition_recipe_no_servings' } }); };
+  const answers = { ...PEOPLE, 'POST /health/nutrition/entries/from-recipe': refuse };
+  for (const [source, sentence] of [['mealie', 'recipes.logNeedsServingsSource{"provider":"recipes.sourceMealie"}'], ['native', 'recipes.logNeedsServings']]) {
+    await withRecipes({ recipes: [fed({ source })], answers }, async ({ pane, tap, openDialog, toasts }) => {
+      await tap(LOG, pane());
+      const { panel } = await openDialog();
+      at(panel, '#log-date').value = '2026-12-01';
+      await tap('#log-confirm', panel);
+      assert.deepEqual(toasts.map(([text]) => text), [sentence]);
+    });
+  }
+});
+
 test('#1327: zur Wahl stehen ich und wen ich betreue, sonst niemand', async () => {
   const answers = { ...PEOPLE, '/health/caregivers/me': { data: [2] } };
   await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog }) => {

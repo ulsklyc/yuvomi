@@ -89,6 +89,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   calendar_pending_deletions: 'calendar',
   carddav_accounts: 'contacts',
   carddav_addressbook_selection: 'contacts',
+  comments: 'core',
   contact_addresses: 'contacts',
   contact_categories: 'contacts',
   contact_emails: 'contacts',

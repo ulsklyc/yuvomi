@@ -278,7 +278,11 @@ test('die Leseansicht fuehrt, was die Karte sagt: Zeilen in ihrer Reihenfolge, F
 test('die Leseansicht bezieht ihr Aussehen aus tasks.css - wer sie von aussen oeffnet, braucht das Blatt (#918)', async () => {
   const { eachRule } = await import('./css-rules.js');
   const { readFileSync } = await import('./read-source.js');
-  const selectors = [...eachRule(readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8'))].map((r) => r.selector).join('\n');
+  const tasksSheet = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
+  const commentsSheet = readFileSync(new URL('../public/styles/comments.css', import.meta.url), 'utf8');
+  // The comment thread is a sheet of its own (#3799); tasks.css brings it along.
+  assert.match(tasksSheet, /@import url\('\/styles\/comments\.css'\)/);
+  const selectors = [...eachRule(tasksSheet), ...eachRule(commentsSheet)].map((r) => r.selector).join('\n');
   const nodes = optionenBei('open', { priority: 'high', tags: ['a'], description: 'x', documents: [{ id: 1, name: 'Zettel', mime_type: 'image/png' }, { id: 2, name: 'Brief' }] })
     .sections.map((/** @type {any} */ s) => s?.node).filter(Boolean);
   const classes = new Set(nodes.flatMap((/** @type {any} */ n) => [n, ...n.querySelectorAll('*')]).flatMap((/** @type {any} */ n) => n.className.split(/\s+/)).filter(Boolean));

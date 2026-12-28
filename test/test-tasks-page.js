@@ -1012,6 +1012,24 @@ test('#3800: a list filter the sheet can no longer show is dropped, and the task
   }
 });
 
+test('#3930: back on the page while a move is still being saved, the list is asked for once it is', async () => {
+  const { taskState } = await import('../public/pages/tasks/state.ts');
+  const { render } = await import('../public/pages/tasks/index.ts');
+  await withTasks({}, async (page) => {
+    const saving = deferred();
+    const done = saving.promise.finally(() => taskState.orderRuns.delete('household'));
+    taskState.orderRuns.set('household', /** @type {any} */ ({ done }));
+    const from = page.asked.length;
+    const lists = () => page.asked.slice(from).filter((/** @type {string} */ path) => path === '/tasks' || path.startsWith('/tasks?')).length;
+    const drawn = render(/** @type {any} */ (page.container), { user: /** @type {any} */ (page.state.user), signal: new AbortController().signal });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    const early = lists();
+    saving.resolve(undefined);
+    await drawn;
+    assert.deepEqual([early, lists()], [0, 1], 'an answer from before the move would show the old order');
+  });
+});
+
 for (const viewMode of /** @type {const} */ (['list', 'kanban'])) {
   test(`#2994: ein Neuzeichnen von aussen gibt den Fokus demselben Knopf zurueck, nie dem einer anderen Aufgabe (${viewMode})`, async () => {
     const { keepPlace } = await import('../public/utils/keep-place.ts');

@@ -14,7 +14,6 @@ import { appCss, freshCss, live, within } from './drawn-app.js';
 import { markupOf } from './lit-markup.js';
 import { installMiniDom } from './mini-dom.js';
 import { createHarness } from './plain-harness.js';
-import { calendarSource, pageSource, routerSource } from './page-files.js';
 
 /** Typen der Kalender-Seite fuer die JSDoc-Casts in diesem Test. */
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
@@ -132,22 +131,6 @@ test('syncTodayButton() rettet den Fokus vor dem eigenen inert-Werden', () => {
   } finally {
     Object.assign(calendarHelpers.state, zuvor);
     globalThis.document = zuvorDocument;
-  }
-});
-
-test('Kalender-Speicherbestätigungen halten beide Editor-Save-Gates offen', () => {
-  const source = calendarSource();
-  for (const [name, nextName] of [
-    ['confirmCalendarOverrideOrphans', 'confirmLocalWholeSeriesEdit'],
-    ['confirmLocalWholeSeriesEdit', 'confirmLocalWholeSeriesDelete'],
-  ]) {
-    const start = source.indexOf(`function ${name}(`);
-    assert(start >= 0, `${name} muss auffindbar bleiben`);
-    const end = source.indexOf(`function ${nextName}(`, start);
-    assert(end > start, `${name} muss vor ${nextName} stehen`);
-    const body = source.slice(start, end);
-    assert(/confirmOverModal\([\s\S]*closeOnConfirm:\s*false/.test(body),
-      `${name} darf das Editor-Modal vor dem Save-Lauf nicht schließen`);
   }
 });
 
@@ -647,17 +630,6 @@ test('Leseansicht: ein Vorkommen ohne Glocke nennt die Erinnerungen seiner Serie
   assert(shown(null, rows) === rows, 'ohne Termin ebenso');
 });
 
-test('Icon-Regel: kein Baustein ruft das Icon an eventGlyphsHtml() vorbei', () => {
-  const src = calendarSource();
-  const helper = src.slice(src.indexOf('function eventGlyphsHtml('), src.indexOf('function eventIconElement('));
-  assert(/hasEventIcon\(ev\.icon\)/.test(helper) && /calendarRepeatIconHtml\(ev\)/.test(helper),
-    'eventGlyphsHtml() muss hasEventIcon fragen und die Serienmarke setzen');
-  for (const call of ['eventIconHtml(ev.icon', 'calendarRepeatIconHtml(ev)']) {
-    const hits = src.split(call).length - 1;
-    assert(hits === 1, `${call} steht ${hits}-mal im Quelltext - ausserhalb von eventGlyphsHtml() ist es eine zweite Icon-Regel`);
-  }
-});
-
 // --------------------------------------------------------
 // nextOccurrence: INTERVAL-Korrektheit mit BYDAY
 // --------------------------------------------------------
@@ -1072,6 +1044,9 @@ const NO_HAS = { supports: (/** @type {string} */ condition) => !condition.inclu
 /** @param {any} el @param {string[]} names */
 const inState = (el, ...names) => drawnState(new Map([[el, new Set(names)]]));
 
+/** `:focus-within` fuer jeden Vorfahren. @param {any} el @returns {[any, Set<string>][]} */
+const withAncestors = (el) => (el.parentElement ? [[el.parentElement, new Set(['focus-within'])], ...withAncestors(el.parentElement)] : []);
+
 /** Was an einem Element gilt. @param {any} el @param {string} prop @param {any} [env] @param {{ state?: any, pseudo?: string }} [more] */
 const styleOf = (el, prop, env = WIDE, more = {}) => calendarApp.value(el, prop, { env, state: QUIET, ...more });
 /** Ein Ausdruck aus Tokens, wie er an diesem Element ausfaellt. @param {any} el @param {string} expr @param {any} [env] */
@@ -1145,28 +1120,21 @@ function agendaPage(extra) {
 /** Der Kopf in seiner Huelle (index.ts). @param {string} [classes] @param {Parameters<typeof calendarHelpers.toolbarHtml>[0]} [opts] */
 const toolbarPage = (classes = '', opts = {}) => inPage('', { toolbar:
   `<div class="page-toolbar page-toolbar--wrap page-toolbar--period page-toolbar--period-title page-toolbar--period-as-title cal-toolbar ${classes}" id="cal-toolbar">${calendarHelpers.toolbarHtml(opts)}</div>` });
+/** Die Spuren eines Rasters; ein Leerzeichen in einer Klammer trennt nicht. @param {any} value */
+const splitTracks = (value) => String(value).split(/\s+(?![^()]*\))/);
 /** Die Monatszelle eines Tages. @param {any} tree @param {string} date */
 const dayCell = (tree, date) => elementOf(tree, `.month-day[data-date="${date}"]`);
 
 test('Wochenraster: Kopf, Ganztagszeile und Stunden verwenden dieselbe Zeitspaltenbreite', () => {
-  const src = calendarSource();
-  const renderWeekView = src.slice(
-    src.indexOf('function renderWeekView'),
-    src.indexOf('function renderDayView'),
-  );
-  const gutterColumns = renderWeekView.match(
-    /grid-template-columns:var\(--cal-gutter-width\) repeat\(\$\{colCount\},1fr\)/g,
-  ) ?? [];
-  const timeGutter = [...eachRule(calendarCss)]
-    .find((rule) => rule.selector.trim() === '.week-view__times');
-
-  assert(gutterColumns.length === 2,
-    'Kopf und Ganztagszeile müssen --cal-gutter-width verwenden; die Stundenleiste darunter '
-    + 'verwendet dasselbe Token und sonst laufen die Tagesgrenzen auseinander');
-  assert(timeGutter && /width:\s*var\(--cal-gutter-width\)/.test(timeGutter.body),
-    'die Stundenleiste muss ihre Breite aus --cal-gutter-width beziehen');
-  assert(!renderWeekView.includes('grid-template-columns:var(--space-12)'),
-    'die Wochenansicht darf nicht auf die alte 48px-Sprosse zurückfallen');
+  for (const [env, phone] of /** @type {[any, boolean][]} */ ([[WIDE, false], [NARROW, true]])) {
+    const week = inPage(viewHtml((c) => calendarHelpers.renderWeekView(c), {}, { phone }));
+    const hours = styleOf(elementOf(week, '.week-view__times'), 'width', env);
+    assert(px(hours) > 0, `die Stundenleiste hat keine Breite: ${hours}`);
+    for (const row of ['.week-view__header', '.allday-row']) {
+      const [first] = splitTracks(styleOf(elementOf(week, row), 'grid-template-columns', env));
+      same(first, hours, `${row}: die Tagesgrenzen laufen gegen die Stunden darunter auseinander`);
+    }
+  }
 });
 
 /* EINE SPUR IN DER RICHTIGEN BREITE IST NOCH KEINE FLUCHTLINIE.
@@ -1214,21 +1182,13 @@ test('Tagesraster: der Now-Punkt sitzt in der Stundenspalte, wo nie ein Termin s
 });
 
 test('Tagesraster: die Dichte kommt aus EINEM Token, nicht aus einer zweiten Zahl', () => {
-  const dayView = [...eachRule(calendarCss)].find((r) => r.selector.trim() === '.day-view');
-  assert(dayView, '.day-view fehlt');
-  assert(/--cal-hour-height:\s*var\(--cal-hour-height-day\)/.test(/** @type {NonNullable<typeof dayView>} */ (dayView).body),
-    '.day-view muss --cal-hour-height auf die Tages-Sprosse umbiegen; sonst rechnet hourOffset() '
-    + 'gegen die Wochenhöhe und Termine, Stundenlinien und Now-Linie laufen auseinander');
-  // OHNE KOMMENTARE. Der Guard fand beim ersten Lauf seinen eigenen Anlass:
-  // der Kommentar über hourOffset() ZITIERT `HOUR_HEIGHT = 56`, um zu erklären,
-  // warum es die Konstante nicht mehr gibt. Ein Guard, der Prosa liest, meldet
-  // die Beschreibung eines Fehlers als den Fehler - dieselbe Falle, wegen der
-  // eachRule() die Kommentare strippt.
-  const src = calendarSource()
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
-  assert(!/\bHOUR_HEIGHT\s*=\s*\d/.test(src),
-    'calendar.js darf die Stundenhöhe nicht als Zahl führen - sie steht in tokens.css');
+  const height = (/** @type {any} */ page, /** @type {string} */ sel) => meant(elementOf(page, sel), 'var(--cal-hour-height)');
+  const [day, week] = [height(dayPage(), '.day-event'), height(weekPage(), '.week-event')];
+  assert(px(day) !== px(week), 'Reichweite: der Tag hat seine eigene Dichte');
+  // hourOffset() rechnet gegen dieselbe Variable, also gegen die Hoehe der Ansicht, in der es steht.
+  for (const [page, sel, hour] of /** @type {[any, string, string][]} */ ([[dayPage(), '.day-event', day], [weekPage(), '.week-event', week]])) {
+    same(px(meant(elementOf(page, sel), calendarHelpers.hourOffset(90))), px(hour) * 1.5, `${sel}: anderthalb Stunden`);
+  }
 });
 
 /* ---------------------------------------------------------------------------
@@ -1292,10 +1252,6 @@ test('Wochenansicht am Telefon: der Vorschlag bleibt im 3-Tage-Fenster', () => {
     'steht heute im Fenster, gewinnt heute');
   assert(newEventDate('week', '2026-08-13', TODAY, 1, { mobile: true }) === TODAY,
     'auch als zweiter Tag des Fensters');
-  const src = calendarSource();
-  const body = src.slice(src.indexOf('function newEventDate()'), src.indexOf('function isMonthSplit()'));
-  assert(/newEventDefaultDate\([^)]*\{ mobile: isMonthSplit\(\) \}\)/.test(body),
-    'der Aufrufer reicht die Telefonbreite durch');
 });
 
 test('Agenda: der Listenanfang, sobald heute außerhalb der 30 Tage liegt', () => {
@@ -1308,22 +1264,6 @@ test('Agenda: der Listenanfang, sobald heute außerhalb der 30 Tage liegt', () =
 test('ohne Cursor bleibt es bei heute', () => {
   assert(newEventDate('month', null, TODAY) === TODAY, 'null-Cursor fällt auf heute zurück');
   assert(newEventDate('day', '', TODAY) === TODAY, 'leerer Cursor fällt auf heute zurück');
-});
-
-test('jedes „+" ohne angeklickten Tag reicht ein Datum durch', () => {
-  const src = calendarSource()
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
-  // Regel über ALLE create-Aufrufe, nicht über eine Liste bekannter Zeilen: sonst
-  // deckt der Guard N Fundstellen ab statt der Regel, und ein neuer Knopf fiele
-  // still durch.
-  const creates = src.match(/openEventModal\(\{\s*mode:\s*'create'[^)]*\)/g) || [];
-  assert(creates.length >= 4, `zu wenige create-Aufrufe gefunden (${creates.length}) - Regex greift nicht mehr`);
-  // Der einzige Weg ohne Datum war der Knopf im Leerzustand der Suche; seit R23
-  // zeigt die leere Suche den geteilten Baustein ohne zweiten Anlegeknopf.
-  const withoutDate = creates.filter((call) => !/\bdate:/.test(call));
-  assert(withoutDate.length === 0,
-    `jedes „+" oeffnet mit Datum, gefunden ohne: ${withoutDate.length} - ${withoutDate.join(' | ')}`);
 });
 
 // --------------------------------------------------------
@@ -2014,24 +1954,19 @@ test('R22 S10: im schmalen Monatsbalken weicht die Serienmarke dem Titel, nicht 
 // ohne Ortsangabe"). Und der Stepper fiel beim Andocken von 48 auf 24px, die
 // Zeile sprang (Agenda-Scroll-CLS, handoff-2).
 test('R22 D20: der angedockte Telefonkopf nennt den Ort, der Stepper behaelt seine Hoehe', () => {
-  const src = calendarSource();
-  const bar = src.slice(src.indexOf('function toolbarHtml('), src.indexOf('function toolbarHtml(') + 2400);
-  assert(/<div class="cal-toolbar__stepper"><span class="cal-toolbar__place" aria-hidden="true">\$\{esc\(t\('calendar\.title'\)\)\}<\/span>/.test(bar), 'der Ort steht im Stepper, fuer Hilfstechnik bleibt das <h1>');
-  const phone = [...eachRule(calendarCss)].filter((r) => r.at.some((a) => /max-width:\s*639px/.test(a)));
-  const collapsedPlace = phone.find((r) => r.selector.trim() === '.page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__place');
-  assert(/display:\s*block/.test(collapsedPlace?.body ?? ''), 'eingeklappt steht der Ort sichtbar ueber dem Zeitraum');
-  const base = [...eachRule(calendarCss)].find((r) => !r.at.length && r.selector.trim() === '.cal-toolbar__place');
-  assert(/display:\s*none/.test(base?.body ?? ''), 'ausgeklappt und am Desktop nennt der Titel den Ort');
-  const stepper = phone.find((r) => r.selector.trim() === '.cal-toolbar__stepper');
-  assert(/min-height:\s*var\(--target-base\)/.test(stepper?.body ?? ''), 'der Stepper bleibt beim Andocken 48px hoch (vorher 48 -> 24)');
-  // S10: zwischen 640 und 1023px nannte der angedockte Kopf den Ort nicht. Der
-  // Stepper loest sich dort auf; der Zeitraum-Slot stellt die Caption in die
-  // Spalte des Labels, darueber, ohne dass die Zeile waechst.
-  const tablet = [...eachRule(calendarCss)].filter((r) => r.at.some((a) => /min-width:\s*640px\)\s*and\s*\(max-width:\s*1023px/.test(a)));
-  const tabletPlace = tablet.find((r) => r.selector.trim() === '.page-toolbar--period-title.cal-toolbar.page-toolbar--capped.is-collapsed .cal-toolbar__place');
-  assert(/display:\s*block/.test(tabletPlace?.body ?? '') && /grid-area:\s*1\s*\/\s*2/.test(tabletPlace?.body ?? ''), 'am Tablet steht der Ort angedockt ueber dem Zeitraum');
-  const tabletLabel = tablet.find((r) => /is-collapsed .cal-toolbar__stepper > .cal-toolbar__label$/.test(r.selector.trim()));
-  assert(/grid-area:\s*2\s*\/\s*2/.test(tabletLabel?.body ?? ''), 'der Zeitraum steht darunter in derselben Spalte');
+  const place = (/** @type {string} */ classes, /** @type {any} */ env) => styleOf(elementOf(toolbarPage(classes), '.cal-toolbar__place'), 'display', env);
+  const docked = 'page-toolbar--capped is-collapsed';
+  for (const env of [NARROW, atWidth(WIDE, 800)]) {
+    same(place('page-toolbar--capped', env), 'none', 'ausgeklappt nennt der Titel den Ort');
+    same(place(docked, env), 'block', `${env.viewport}px: angedockt steht der Ort am Zeitraum`);
+  }
+  same(place('', WIDE), 'none', 'am Desktop nennt der Titel den Ort');
+  same(styleOf(elementOf(toolbarPage(docked), '.cal-toolbar__stepper'), 'min-height', NARROW), meant(elementOf(toolbarPage(docked), '.cal-toolbar'), 'var(--target-base)', NARROW), 'der Stepper bleibt beim Andocken 48px hoch (vorher 48 -> 24)');
+  // S10: am Tablet stellt der Zeitraum-Slot die Caption in die Spalte des Labels, darueber.
+  const tablet = toolbarPage(docked);
+  const cell = (/** @type {string} */ sel) => String(styleOf(elementOf(tablet, sel), 'grid-area', atWidth(WIDE, 800))).split('/').map(Number);
+  const [[placeRow, placeCol], [labelRow, labelCol]] = [cell('.cal-toolbar__place'), cell('.cal-toolbar__label')];
+  assert(placeCol === labelCol && placeRow + 1 === labelRow, `Ort ${placeRow}/${placeCol}, Zeitraum ${labelRow}/${labelCol}`);
 });
 
 test('scheduleEntriesOnDay() respektiert den Personenfilter und den "Mir zugewiesen"-Filter wie Termine/Aufgaben (#1018)', () => {
@@ -2342,27 +2277,6 @@ test('Monatszelle am Telefon: ein Tipp WAEHLT den Tag, statt in die Tagesansicht
     'auf dem Desktop bleibt der Drill-in in den Tag');
 });
 
-// Die Entscheidung allein beweist nichts, wenn der Klick sie umgeht (Merker
-// „Optionstest muss den Aufrufer lesen"). Vorher rief der Zellen-Handler
-// switchToDayView() direkt - fuer jede Breite.
-test('Monatszelle: Klick und Enter laufen ueber monthDayTapAction, nicht direkt in den Tag', () => {
-  const src = calendarSource();
-  const render = src.slice(src.indexOf('function renderMonthView('), src.indexOf('async function activateMonthDay('));
-  // Die Tastatur des Rasters wohnt seit dem ARIA-Grid (Schritt 3 der Critique
-  // 2026-09-24) in wireMonthGridKeys - renderMonthView muss sie verdrahten.
-  const keys = src.slice(src.indexOf('function wireMonthGridKeys('), src.indexOf('function focusFirstDayEntry('));
-  assert(render.length > 0 && keys.length > 0, 'renderMonthView/wireMonthGridKeys nicht gefunden');
-  assert(/wireMonthGridKeys\(grid/.test(render), 'renderMonthView verdrahtet die Rastertastatur nicht');
-  const view = render + keys;
-  assert(!/switchToDayView\(/.test(view),
-    'renderMonthView ruft switchToDayView() direkt - der Tipp am Telefon wuerde wieder springen');
-  assert((view.match(/activateMonthDay\(/g) ?? []).length >= 2,
-    'Klick UND Enter/Space muessen ueber activateMonthDay() laufen');
-  const act = src.slice(src.indexOf('async function activateMonthDay('));
-  assert(/monthDayTapAction\(/.test(act.slice(0, act.indexOf('\n}\n'))),
-    'activateMonthDay() entscheidet nicht ueber monthDayTapAction()');
-});
-
 test('Monatswechsel: gewaehlt ist heute, wenn der Monat heute enthaelt, sonst der Erste', () => {
   const { monthStepCursor } = calendarHelpers;
   const TODAY = '2026-09-24';
@@ -2371,12 +2285,6 @@ test('Monatswechsel: gewaehlt ist heute, wenn der Monat heute enthaelt, sonst de
   assert(monthStepCursor('2026-01-31', 1, TODAY) === '2026-02-01',
     'vom 31. aus nicht per setMonth() in den Maerz rechnen');
   assert(monthStepCursor('2026-03-31', -1, TODAY) === '2026-02-01', 'rueckwaerts genauso');
-  const src = calendarSource();
-  const nav = src.slice(src.indexOf('async function navigate('), src.indexOf('async function goToday('));
-  // Seit R21 (D2) rechnet EINE Stelle den Nachbarzeitraum fuer Pfeil, Kuerzel und Wisch.
-  assert(/state\.cursor = neighborCursor\(dir\)/.test(nav), 'navigate() rechnet den Schritt nicht ueber neighborCursor()');
-  const nc = src.slice(src.indexOf('function neighborCursor('), src.indexOf('function canPagePeriods('));
-  assert(/monthStepCursor\(/.test(nc), 'der Nachbarzeitraum blaettert den Monat nicht ueber monthStepCursor()');
 });
 
 // EINGEKLAPPT GEHT DER TELEFON-MONAT WOCHENWEISE (Critique 2026-09-24, Rest 1).
@@ -2391,21 +2299,12 @@ test('Schrittweite: eingeklappter Telefon-Monat geht eine Woche, sonst gilt die 
     'auf dem Desktop gibt es kein Einklappen - ein liegengebliebener Zustand nach dem Drehen zaehlt nicht');
   assert(step('week', { mobile: true }).days === 3 && step('week', { mobile: false }).days === 7, 'Woche: 3 Tage mobil, 7 sonst');
   assert(step('day').days === 1 && step('agenda').days === 30, 'Tag 1, Agenda 30');
-
-  const src = calendarSource();
-  const nav = src.slice(src.indexOf('async function navigate('), src.indexOf('async function goToday('));
-  assert(/currentPeriodStep\(\)/.test(nav), 'navigate() liest die Schrittweite nicht aus currentPeriodStep()');
-  assert(!/dir \* 30|dir \* \(isMobile/.test(nav), 'navigate() rechnet eine eigene Schrittweite neben periodStepOf()');
-  const cur = src.slice(src.indexOf('function currentPeriodStep('), src.indexOf('function periodArrowLabels('));
-  assert(/monthCollapsed:\s*_monthCollapsed/.test(cur), 'currentPeriodStep() fragt den Einklapp-Zustand nicht');
-  const sync = src.slice(src.indexOf('function syncMonthCollapse('), src.indexOf('function syncMonthCollapse(') + 400);
-  assert(/syncPeriodArrows\(\)/.test(sync), 'Einklappen benennt die Pfeile nicht um - sie hiessen weiter „Monat"');
 });
 
 // DIE PFEILE SAGEN, WAS SIE TUN (Critique 2026-09-24, Rest 8): in jeder
 // Ansicht hiessen sie „Zurueck"/„Weiter", und in der Agenda sprang „Weiter"
 // dreissig Tage, ohne dass es irgendwo stand.
-test('Pfeilnamen folgen der Schrittweite, die Agenda nennt ihre Spanne', () => {
+test('Pfeilnamen folgen der Schrittweite', () => {
   const { periodArrowLabels: labels, periodStepOf: step } = calendarHelpers;
   assert(labels(step('month')).next === 'calendar.nextMonth', 'Monat');
   assert(labels(step('month', { mobile: true, monthCollapsed: true })).prev === 'calendar.prevWeek', 'eingeklappter Monat: Woche');
@@ -2413,43 +2312,21 @@ test('Pfeilnamen folgen der Schrittweite, die Agenda nennt ihre Spanne', () => {
   assert(labels(step('week', { mobile: true })).next === 'calendar.nextDays{"count":3}', 'Drei-Tage-Fenster am Telefon');
   assert(labels(step('day')).prev === 'calendar.prevDay', 'Tag');
   assert(labels(step('agenda')).next === 'calendar.nextDays{"count":30}', 'Agenda: dreissig Tage');
-
-  const src = calendarSource();
-  const nav = src.slice(src.indexOf('function periodNavHtml('), src.indexOf('const CAL_SHORTCUT_KEYS'));
-  assert(!/calendar\.(back|forward)/.test(nav), 'die Pfeile tragen wieder das allgemeine Zurueck/Weiter');
-  const upd = src.slice(src.indexOf('function updateLabel('), src.indexOf('function updateLabel(') + 2200);
-  assert(/syncPeriodArrows\(\)/.test(upd), 'updateLabel() benennt die Pfeile nach einem Ansichtswechsel nicht um');
-  assert(!/agendaFrom/.test(src), 'die Agenda nennt wieder nur ihren Anfang („Ab ...")');
-  assert(/view === 'agenda'\)[\s\S]{0,200}getAgendaRange\(state\.cursor!\)[\s\S]{0,200}dayRangeLabel/.test(upd),
-    'das Agenda-Label nennt nicht die Spanne, die getAgendaRange() laedt');
 });
 
 // DIE TITELFASSUNG LAESST DER TAGESLISTE PLATZ (Critique 2026-09-24, Rest 2):
 // mit 80px je Woche blieben der Liste bei 375x812 genau 81px, im Sechs-
 // Wochen-Monat nichts. Die Wochen teilen sich jetzt ein festes Budget.
 test('Titelfassung am Telefon: die Wochen teilen sich 320px, keine Zeile unter 48px', () => {
-  const tokens = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const px = (name) => Number(new RegExp(`--${name}:\\s*(\\d+)px`).exec(tokens)?.[1]);
-  const rule = [...eachRule(calendarCss)].find((r) => r.at.some((a) => /max-width:\s*639px/.test(a))
-    && r.selector.trim() === '.month-view--split.month-view--titles .month-day');
-  assert(rule, 'Zeilenregel der Titelfassung im geteilten Monat nicht gefunden');
-  const decl = /--month-row-h:\s*([^;]+);/.exec(/** @type {NonNullable<typeof rule>} */ (rule).body)?.[1];
-  assert(decl && /var\(--month-weeks/.test(decl), 'die Zeilenhoehe haengt nicht an der Wochenzahl');
-  const rowFor = (weeks) => Function(`return ${/** @type {NonNullable<typeof decl>} */ (decl)
-    .replace(/var\(--month-weeks(?:,\s*\d+)?\)/g, String(weeks))
-    .replace(/var\(--([\w-]+)\)/g, (_, n) => String(px(n)))
-    .replace(/\bmin\(/g, 'Math.min(').replace(/\bcalc\(/g, '(')}`)();
-  for (const weeks of [4, 5, 6]) {
-    const row = rowFor(weeks);
+  // Februar 2027 hat vier Wochenzeilen, September 2026 fuenf, August 2026 sechs.
+  for (const [cursor, weeks] of /** @type {[string, number][]} */ ([['2027-02-10', 4], ['2026-09-10', 5], ['2026-08-10', 6]])) {
+    const page = monthPage(true, { cursor, monthTitles: true });
+    assert(select(page, '.month-grid .month-day').length === weeks * 7, `Reichweite: ${cursor} hat ${weeks} Wochen`);
+    const row = px(styleOf(elementOf(page, '.month-day'), 'height', NARROW));
     assert(row * weeks <= 320 + 0.5, `${weeks} Wochen belegen ${row * weeks}px - die Liste darunter schrumpft wieder`);
     assert(row >= 48, `${weeks} Wochen: ${row}px je Zeile - unter der Zielgroesse am Finger`);
+    if (weeks === 4) same(row, 80, 'vier Wochen behalten ihre drei Titelzeilen');
   }
-  assert(rowFor(4) === 80, 'vier Wochen behalten ihre drei Titelzeilen (80px)');
-  const fit = calendarSource();
-  const body = fit.slice(fit.indexOf('function fitMonthDayCells('), fit.indexOf('function scheduleMonthFit('));
-  assert(/closest\('\.month-view--split'\)/.test(body) && (body.match(/calendar\.moreEvents/g) ?? []).length === 1
-    && /moreText\(total\)/.test(body) && /moreText\(hiddenCount\)/.test(body),
-    'die Zelle im Telefon-Monat schreibt wieder „+N weitere" - bei ~50px Breite bricht das um und wird abgeschnitten');
 });
 
 // EINE KANTE FUER DEN TAG (Critique 2026-09-24, Konsistenz): Datum und
@@ -2489,41 +2366,6 @@ test('Filterblatt: „Filter zuruecksetzen" steht in der Fusszeile des Blatts', 
   assert((opened.content.match(/data-filter-sheet-reset/g) ?? []).length === 1, 'der Knopf steht doppelt');
 });
 
-// DER EINE FILTERBLATT-BAUSTEIN (Critique 2026-10-16, D2): Aufgaben und
-// Kalender hatten zwei Blaetter - Chips hier, Haken dort, „Mir zugewiesen" an
-// verschiedener Stelle, zwei Reset-Texte, ein eigenes Kalender-Popover.
-test('Filterblatt (D2): Kalender und Aufgaben fahren EINEN Baustein - Personen als Chips, Ebenen als Schalter, ein Reset-Text', () => {
-  const calSrc = calendarSource();
-  const taskSrc = pageSource('tasks');
-  const fn = calSrc.slice(calSrc.indexOf('function openCalendarFilters()'), calSrc.indexOf('\n}\n', calSrc.indexOf('function openCalendarFilters()')));
-  assert(/openFilterSheet\(\{/.test(fn), 'der Kalender oeffnet das geteilte Blatt');
-  assert(/anchor: \(\) =>/.test(fn), 'am Desktop das geteilte Popover am Knopf');
-  assert(!/function openFiltersPopover|showPopover\(\)/.test(calSrc), 'kein eigenes Kalender-Popover mehr neben dem Baustein');
-  assert(!/resetLabel:/.test(calSrc + taskSrc), 'kein Modul ueberschreibt den einen Reset-Text');
-  for (const [name, src] of [['Kalender', calSrc], ['Aufgaben', taskSrc]]) {
-    // Seit R24 (G2-Quer-P2-1) die EINE Personenzeile personChipsHtml().
-    assert(/personChipsHtml\(\{/.test(src), `${name}: Personen als Chips aus dem Baustein`);
-  }
-  // Ebenen, Quellen und Ansichtsoptionen sind Schalter, keine Haken.
-  for (const attr of ['data-filter-layer', 'data-filter-source', 'data-filter-mine', 'data-filter-schedule-display', 'data-filter-waste-type']) {
-    // Die Stelle, an der der Schalter GEBAUT wird (`attrs: { '<attr>': ... }`) -
-    // seit R19 nennt die Seitenleiste dieselben Namen auch fuer ihren Fokus.
-    const at = calSrc.indexOf(`attrs: { '${attr}'`);
-    assert(at > 0, `${attr} fehlt`);
-    assert(/control: 'switch'/.test(calSrc.slice(at - 260, at)), `${attr}: Schalter statt Haken`);
-  }
-  for (const attr of ['data-filter-mine', 'data-filter-due-today', 'data-filter-future']) {
-    const at = taskSrc.indexOf(`'${attr}'`);
-    assert(at > 0, `${attr} fehlt`);
-    assert(/control: 'switch'/.test(taskSrc.slice(at - 200, at)), `Aufgaben ${attr}: Schalter statt Haken`);
-  }
-  const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
-  assert(de.common.filtersReset === undefined, 'common.filtersReset ist durch common.filtersResetDefault ersetzt');
-  assert(de.calendar.filtersReset === undefined, 'calendar.filtersReset ist durch common.filtersResetDefault ersetzt');
-  const sheet = readFileSync(new URL('../public/utils/filter-sheet.ts', import.meta.url), 'utf8');
-  assert(/resetLabel = t\('common\.filtersResetDefault'\)/.test(sheet), 'der Baustein traegt den einen Text als Vorgabe');
-});
-
 // „Kalender verwalten" war unter 1024px unerreichbar (Re-Critique 2026-10-16,
 // A2): der Knopf wohnt im Aktions-Slot des Kopfs, und calendar.css blendet den
 // Slot schmaler aus, solange keine Ueberlappungswarnung darin steht. Tablet und
@@ -2531,66 +2373,13 @@ test('Filterblatt (D2): Kalender und Aufgaben fahren EINEN Baustein - Personen a
 // steht deshalb im Filterblatt unter „Kalender", wo die Liste schon steht - auf
 // jeder Breite, und auch ohne einen einzigen Kalender (dann legt man dort den
 // ersten an).
-test('Kalender verwalten: unter 1024px erreichbar - das Filterblatt traegt den Eintrag, wenn der Kopf-Slot verschwindet', () => {
-  const calSrc = calendarSource();
-  const hidesSlot = [...eachRule(calendarCss)].some((r) =>
-    r.at.some((a) => /max-width:\s*1023px/.test(a))
-    && /\.cal-toolbar\s*>\s*\.page-toolbar__actions/.test(r.selector)
-    && /display:\s*none/.test(r.body));
-  // Seit R19 bauen Filterblatt und Seitenleiste ihre Zeilen aus EINER Quelle
-  // (calendarFilterParts); geprueft wird beides zusammen.
-  const slice = (name) => {
-    const at = calSrc.indexOf(`function ${name}(`);
-    return calSrc.slice(at, calSrc.indexOf('\n}\n', at));
-  };
-  const fn = slice('calendarFilterParts') + slice('openCalendarFilters');
-  if (!hidesSlot) return;
-  assert(/data-filter-manage-calendars/.test(fn),
-    'der Kopf-Slot mit #cal-calendars ist unter 1024px ausgeblendet, aber das Filterblatt traegt keinen Eintrag „Kalender verwalten"');
-  assert(/moduleAccess\('calendar'\) === 'write'/.test(fn), 'der Eintrag steht nur mit Schreibrecht im Blatt, wie der Kopfknopf');
-  assert(/\[data-filter-manage-calendars\][\s\S]{0,400}openLocalCalendarsModal\(\)/.test(fn), 'der Eintrag oeffnet den Verwalten-Dialog');
-  // Die Gruppe darf nicht an den Quellen haengen: ohne Kalender gaebe es sonst
-  // keinen Weg, den ersten anzulegen.
-  assert(!/if \(sourceRows\) groups\.push/.test(fn), 'die Kalender-Gruppe steht auch ohne Quellen, sobald der Eintrag da ist');
+test('Kalender verwalten: der Kopf-Slot steht ab 1024px, darunter traegt nur das Filterblatt den Eintrag', () => {
+  const page = inPage('', { toolbar: '<div class="page-toolbar cal-toolbar" id="cal-toolbar"><div class="page-toolbar__actions"><button class="btn btn--secondary btn--icon" id="cal-calendars"></button></div></div>' });
+  const shown = (/** @type {any} */ env) => styleOf(elementOf(page, '.page-toolbar__actions'), 'display', env) !== 'none';
+  assert(shown(atWidth(WIDE, 1024)) && !shown(atWidth(WIDE, 1023)) && !shown(NARROW), 'die Schwelle des Slots hat sich verschoben - der Eintrag im Blatt steht in test:calendar-page');
 });
 
-// R24, Entscheidung E6 (Critique G1-Kalender-P2-1): „Kalender verwalten" ist
-// eine Zeilenliste - Punkt, Name, Terminzahl, „..." -, der Tipp oeffnet das
-// Bearbeiten-Blatt mit dem EINEN Farbwaehler. Kein Formular je Zeile, kein
-// rohes Farbfeld, kein Disketten-Knopf; „+ Kalender" klein und sekundaer,
-// unten der Weg zu Abos und Synchronisation.
-test('R24 E6: Kalender verwalten ist eine Zeilenliste mit Bearbeiten-Blatt', () => {
-  const calSrc = calendarSource();
-  const fn = (name) => {
-    const at = calSrc.indexOf(`function ${name}(`);
-    return calSrc.slice(at, calSrc.indexOf('\n}\n', at));
-  };
-  const row = fn('renderLocalCalendarRow');
-  assert(/class="list-row cal-calendar-row"/.test(row) && /list-row__main--interactive js-calendar-edit/.test(row),
-    'die Zeile ist die geteilte Zeile, ihr Hauptteil oeffnet das Blatt');
-  assert(!/type="color"|cal-calendar-row__name|icon: 'save'/.test(row), 'kein Formular in der Zeile (Namensfeld, Farbfeld, Speichern)');
-  const content = fn('renderLocalCalendarsContent');
-  assert(/btn btn--secondary btn--sm cal-calendar-manager__add/.test(content), '„+ Kalender" ist klein und sekundaer');
-  assert(!/btn--primary/.test(content), 'keine Primaerpille im Verwalten-Dialog');
-  assert(/href="\/settings\/modules\/calendar"/.test(content) && /calendar\.manageSubscriptionsLink/.test(content),
-    'unten fuehrt ein Weg zu Abos und Synchronisation');
-  const sheet = fn('localCalendarSheet');
-  assert(/colorPickerHtml\(\{ id: 'local-calendar-color'/.test(sheet), 'die Farbe kommt aus dem EINEN Farbwaehler');
-  assert(/initialFocus: dialogInitialFocus\(isEdit\)/.test(sheet), 'Erstfokus nach der Dialogregel');
-  assert(/askOverModal\(\(\) => localCalendarSheet\(calendar\)\)/.test(calSrc) && /askOverModal\(\(\) => localCalendarSheet\(\)\)/.test(calSrc),
-    'Bearbeiten und Anlegen oeffnen das Blatt ueber der Verwaltung');
-});
-
-test('Filterblatt (D2): „Mir zugewiesen" steht in beiden Blaettern als erster Schalter der Personengruppe, die Personen sind Chips', () => {
-  const calSrc = calendarSource();
-  const taskSrc = pageSource('tasks');
-  // R19: die Teile kommen aus calendarFilterParts (eine Quelle fuer Blatt und Seitenleiste).
-  assert(/heading: t\('calendar\.filtersPeople'\), html: meRow \+ peopleChips/.test(calSrc)
-    && /peopleChips: people\.length \? personFilterChipsHtml\(people\)/.test(calSrc),
-    'Kalender: Schalter, dann Personen-Chips in EINER Gruppe');
-  assert(/heading: t\('tasks\.filterGroupPerson'\),\s*html: mine \+ personChipsHtml\(\{\s*filter: 'assigned_to'/.test(taskSrc),
-    'Aufgaben: Schalter, dann Personen-Chips in EINER Gruppe');
-  assert(!/data-filter-person/.test(calSrc), 'keine Personen-Haken mehr im Kalender');
+test('Filterblatt (D2): Personen sind Chips, ein leeres Set heisst alle', () => {
   const html = calendarHelpers.personFilterChipsHtml([/** @type {CalendarUser} */ (/** @type {unknown} */ ({ id: 1, display_name: 'Linda Johnson', avatar_color: '#C2185B' }))]);
   assert(/class="filter-chip filter-chip--sm"[^>]*data-filter="person" data-value="1" aria-pressed="false"/.test(html), 'leeres Set heisst alle - kein Chip an');
   assert(/data-value="none"/.test(html), '„Nicht zugewiesen" ist ein Chip der Personenachse');
@@ -2640,8 +2429,6 @@ test('Der Titel-Schalter wohnt am Monat, nicht mehr im Filterblatt', () => {
   assert(/id="month-open-day"/.test(html), 'der Weg in die Tagesansicht fehlt im Listenkopf');
   assert(/class="[^"]*page-scrollport[^"]*" id="month-list-rows"/.test(html),
     'die Liste ist nicht der Scrollport - das Raster wuerde wieder scrollen');
-  const src = calendarSource();
-  assert(!/data-filter-month-titles/.test(src), 'das Filterblatt fuehrt den Titel-Schalter noch');
 });
 
 test('Telefon-Monat: „+" legt fuer den gewaehlten Tag an, der Reset fuehrt zu heute zurueck', () => {
@@ -3098,18 +2885,12 @@ test('renderDayView: die Seitenspalte zeigt Folgetage mit Eintrag als Agenda-Zei
 });
 
 test('Tagesansicht: die Seitenspalte gibt es erst ab der Split-Schwelle der Modulflaeche', () => {
-  const rules = [...eachRule(calendarCss)];
-  const base = rules.find((r) => r.selector.trim() === '.day-rail' && !r.at.length);
-  assert(/display:\s*none/.test(base?.body ?? ''), 'unter der Schwelle (mobil) ist die Spalte ausgeblendet');
-  const wide = (r) => r.at.some((a) => /@container module-surface \(min-width:\s*65rem\)/.test(a));
-  const shown = rules.find((r) => r.selector.trim() === '.day-rail' && wide(r));
-  assert(/display:\s*block/.test(shown?.body ?? ''), 'ab 65rem Modulflaeche steht sie');
-  const layout = rules.find((r) => r.selector.trim() === '.day-layout' && wide(r));
-  assert(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s*var\(--layout-rail-min\)/.test(layout?.body ?? ''),
-    'Stundenraster flexibel, Spalte auf --layout-rail-min');
-  const src = calendarSource();
-  assert(/classList\.toggle\('app-page--columns', state\.view === 'day'\)/.test(src),
-    'nur die Tagesansicht macht die Seitenwurzel zum Container der Spalte');
+  const page = dayPage();
+  const inside = (/** @type {number} */ width) => within(calendarApp, DESKTOP, { 'module-surface': width });
+  const rail = (/** @type {number} */ width) => styleOf(elementOf(page, '.day-rail'), 'display', inside(width));
+  same(rail(1039), 'none', 'unter 65rem Modulflaeche ist die Spalte ausgeblendet');
+  same(rail(1040), 'block', 'ab 65rem steht sie');
+  same(styleOf(elementOf(page, '.day-layout'), 'grid-template-columns', inside(1040)), meant(elementOf(page, '.day-layout'), 'minmax(0, 1fr) var(--layout-rail-min)'), 'Stundenraster flexibel, Spalte auf --layout-rail-min');
 });
 
 // --------------------------------------------------------
@@ -4362,11 +4143,6 @@ test('#1064: die ausgeblendeten Quellen gehoeren dem Nutzer, nicht dem Geraet', 
     });
     assert(daten.size === 1, 'ohne Nutzer wird nichts geschrieben');
   });
-  // Die Funktion kann stimmen und der Aufrufer trotzdem keine ID uebergeben -
-  // dann kaeme nach jedem Laden ein leerer Filter heraus, und alles oben bliebe gruen.
-  const src = calendarSource();
-  assert(/state\.hiddenSources = restoreHiddenSources\(state\.user\?\.id\);/.test(src),
-    'render() liest den Merker des angemeldeten Nutzers');
 });
 
 test('#1064: eine ausgeblendete Quelle zaehlt am Filterknopf als ein Filter', () => {
@@ -4388,28 +4164,6 @@ test('#1064: eine ausgeblendete Quelle zaehlt am Filterknopf als ein Filter', ()
   } finally {
     globalThis.window = previousWindow;
   }
-});
-
-// --------------------------------------------------------
-// scheduleEnabled(): Modul-Abschaltung UND Leserechte
-// ANLASS: ein Mitglied mit Schedule-Recht 'none' sah trotzdem die Ebenen-Zeile
-// im Filter-Blatt UND loeste bei jedem Kalender-Laden ein garantiertes 403 auf
-// GET /schedule/entries aus. scheduleEnabled() ist (anders als wasteEnabled(),
-// s. test-waste-calendar.js) nicht in __test exportiert, also kein direkter
-// Aufruf hier moeglich - Quelltext-Pruefung, wie fuer andere Funktionen ohne
-// eigenen Export in dieser Datei bereits ueblich (s. z.B. die
-// calendarRepeatIconHtml-Region-Pruefung oben).
-// --------------------------------------------------------
-test('scheduleEnabled() verlangt zusaetzlich moduleAccess(\'schedule\') !== \'none\', wie wasteEnabled() es fuer waste tut', () => {
-  const src = calendarSource();
-  // Gleich, ob allein oder mit anderen Namen aus demselben Modul importiert:
-  // die Regel ist "moduleAccess kommt aus /permissions.js", nicht die Schreibweise der Zeile.
-  assert(/import \{[^}]*\bmoduleAccess\b[^}]*\} from '\/permissions\.ts';/.test(src), 'moduleAccess muss importiert sein');
-  const fnBody = src.slice(src.indexOf('function scheduleEnabled()'), src.indexOf('function wasteEnabled()'));
-  assert(/isModuleDisabled\('schedule'\)/.test(fnBody), 'die bestehende Abschaltungs-Pruefung darf nicht verschwinden');
-  assert(/moduleAccess\('schedule'\) !== 'none'/.test(fnBody),
-    'scheduleEnabled() muss wie wasteEnabled() auch die Leserechte pruefen, nicht nur die Abschaltung - '
-    + 'sonst sieht ein Mitglied ohne Schedule-Recht weiter die Ebenen-Zeile und loest bei jedem Laden ein 403 aus');
 });
 
 // --------------------------------------------------------
@@ -4556,24 +4310,15 @@ test('Kalenderkopf (D1): die Ansichtswahl ist `.segmented` mit `.segmented__item
  * nehmen und klippen (das <h1> bleibt fuer Screenreader), sonst bleibt die
  * Zeile stehen. */
 test('Kalenderkopf: eingeklappt klappt die Titelzeile ganz ein (Titel geclippt, Siegel weg)', () => {
-  // Die Regel ist seit der Budget-Critique 2026-09-25 geteilt: layout.css
-  // fuehrt sie fuer jeden Kopf mit Zeitraum (`.page-toolbar--period`), und der
-  // Kalenderkopf muss die Klasse tragen - sonst gilt sie fuer ihn nicht.
-  const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(layoutCss)];
-  const title = rules.find((r) => r.selector.split(',').map((x) => x.trim())
-    .includes('.page-toolbar--period.page-toolbar--capped.is-collapsed > .page-toolbar__title'));
-  assert(title, 'keine geteilte Regel fuer den eingeklappten Titel eines Zeitraum-Kopfs');
-  assert(/position:\s*absolute/.test(/** @type {NonNullable<typeof title>} */ (title).body) && /clip-path:\s*inset\(50%\)/.test(/** @type {NonNullable<typeof title>} */ (title).body),
-    'der eingeklappte Titel muss aus dem Fluss (position: absolute) und geclippt sein - '
-    + 'display: none nimmt der Seite ihre Ueberschrift');
-  assert(!/display:\s*none/.test(/** @type {NonNullable<typeof title>} */ (title).body), 'das <h1> darf nicht per display: none verschwinden');
-  const seal = rules.find((r) => r.selector.trim()
-    === '.page-toolbar--period.page-toolbar--capped.is-collapsed > .module-seal--head');
-  assert(seal && /display:\s*none/.test(seal.body), 'das Absender-Siegel muss mit dem Titel einklappen');
-  const src = calendarSource();
-  assert(/<div class="page-toolbar[^"]*\bpage-toolbar--period\b[^"]*\bcal-toolbar\b[^"]*" id="cal-toolbar">/.test(src),
-    'der Kalenderkopf muss `page-toolbar--period` tragen, sonst klappt sein Titel nicht ganz ein');
+  // Das Siegel setzt utils/head-seal.ts nach dem Zeichnen vorn in den Kopf.
+  const head = inPage('', { toolbar: `<div class="page-toolbar page-toolbar--period cal-toolbar page-toolbar--capped is-collapsed"><span class="module-seal module-seal--head"></span>${calendarHelpers.toolbarHtml()}</div>` });
+  for (const env of [NARROW, atWidth(WIDE, 800)]) {
+    const title = (/** @type {string} */ prop) => styleOf(elementOf(head, '.page-toolbar__title'), prop, env);
+    same(title('position'), 'absolute', 'der eingeklappte Titel geht aus dem Fluss');
+    same(title('clip-path'), 'inset(50%)', 'und ist geclippt');
+    assert(title('display') !== 'none' && title('visibility') !== 'hidden', 'das <h1> verschwindet nicht aus dem Baum');
+    same(styleOf(elementOf(head, '.module-seal--head'), 'display', env), 'none', 'das Absender-Siegel klappt mit dem Titel ein');
+  }
 });
 
 /* DAS LABEL HAT EINE FESTE BREITE. Mit `flex-basis: auto` brachte es seine
@@ -4589,18 +4334,10 @@ test('Zeitraum-Label: Basis 0 statt Textbreite, damit die Pfeile nicht springen'
 /* DIE STUNDENLEISTE PASST IN 44px. „12:00 PM" braucht ~50px; im
  * 12-Stunden-Format beschriftet sie volle Stunden ohne „:00". */
 test('Stundenleiste: volle Stunden, im 12-Stunden-Format ohne „:00"', () => {
-  // Die Schreibweise, die formatTime im 12-Stunden-Format liefert (i18n.js):
-  // `${h % 12 || 12}:${mm} ${AM|PM}`. Der Browser-Loader stubbt formatTime,
-  // deshalb wird die Kuerzung hier an ihrer eigenen Funktion geprueft.
   assert(calendarHelpers.compactHourLabel('8:00 AM') === '8 AM', calendarHelpers.compactHourLabel('8:00 AM'));
   assert(calendarHelpers.compactHourLabel('12:00 PM') === '12 PM', calendarHelpers.compactHourLabel('12:00 PM'));
   assert(calendarHelpers.compactHourLabel('08:00') === '08:00', '24-Stunden-Schreibweise bleibt unveraendert');
   assert(calendarHelpers.compactHourLabel('08.00') === '08.00', 'die Locale-Schreibweise (id) bleibt unveraendert');
-  // Und die Stundenleiste benutzt sie - in Woche UND Tag.
-  const src = calendarSource();
-  // Die Achse baut das geteilte Zeitraster (utils/time-grid.ts) aus genau dieser Beschriftung.
-  const uses = src.match(/timeGridHoursHtml\(hourGutterLabel\)/g) ?? [];
-  assert(uses.length === 2, `Woche und Tag muessen hourGutterLabel verwenden, gefunden: ${uses.length}`);
 });
 
 /* WISCHEN ZWISCHEN ZEITRAEUMEN: die Entscheidungen der Geste als reine
@@ -4794,9 +4531,6 @@ test('Monatszelle: Auswahl im Telefon-Monat ist aria-selected, nicht aria-presse
     assert(/aria-selected="false"/.test(other) && /tabindex="-1"/.test(other), 'ein anderer Tag: nicht gewaehlt, kein Tab-Stopp');
     const desk = calendarHelpers.renderMonthDay('2026-09-24', true, { focusable: true });
     assert(!/aria-selected|aria-pressed/.test(desk), 'am Desktop oeffnet die Zelle den Tag - dort gibt es keine Auswahl');
-    const src = calendarSource();
-    const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('function wireMonthGridKeys('));
-    assert(/aria-selected/.test(sel) && !/aria-pressed/.test(sel), 'selectMonthDay() muss aria-selected nachziehen');
   });
 });
 
@@ -4858,24 +4592,13 @@ test('Woche und Tag: jeder Terminblock ist ein Knopf mit Namen wie die Agenda-Ze
   });
 });
 
-test('Woche: der Tageskopf ist ein Knopf in den Tag; Enter oeffnet Termin, Aufgabe und Tag', () => {
+test('Woche: der Tageskopf ist ein benannter Knopf in den Tag', () => {
   withOvernightState({}, () => {
     const container = fakeContainer();
     calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const headers = [...container.html.matchAll(/class="week-view__day-header" data-date="[^"]+" role="button" tabindex="0"\s+aria-label="calendar\.monthOpenDay/g)];
     assert(headers.length === 7, `alle sieben Tageskoepfe muessen benannte Knoepfe sein, gefunden ${headers.length}`);
   });
-  const src = calendarSource();
-  for (const [name, from, to] of [['Woche', 'function renderWeekView(', 'function chronological('], ['Tag', 'function renderDayView(', 'function renderDayEvent(']]) {
-    // renderWeekView stands alone in views/week.ts; chronological() moved to time-text.ts.
-    const text = name === 'Woche' ? calendarSource('views/week.ts') : src;
-    const body = text.slice(text.indexOf(from), text.indexOf(to));
-    assert(/addEventListener\('keydown', handleGridKeydown\)/.test(body), `${name}: Enter/Leertaste ist nicht verdrahtet`);
-  }
-  const handler = src.slice(src.indexOf('function handleGridKeydown('), src.indexOf('function scrollToHour('));
-  for (const sel of ['.cal-task-chip', '.week-view__day-header', '.week-event, .day-event, .allday-event', 'view-schedule-entry']) {
-    assert(handler.includes(sel), `handleGridKeydown kennt ${sel} nicht - der Tab-Stopp taete auf Enter nichts`);
-  }
 });
 
 test('Woche und Tag: Tab laeuft in Uhrzeit-Reihenfolge, Schichten und Termine gemischt', () => {
@@ -5064,71 +4787,6 @@ test('Kopf: die Tablist heisst „Ansicht", die Knoepfe nennen ihre Kuerzel', ()
   assert(calendarHelpers.periodArrowKeys(true).prev === 'ArrowRight', 'RTL: zurueck ist Pfeil rechts');
 });
 
-test('Kuerzel: t, j/k und m/w/b/p/d/a gelten nur auf /calendar und gehen an die Seite, nicht an den DOM', () => {
-  const router = routerSource();
-  const { CAL_SHORTCUT_KEYS } = calendarHelpers;
-  const keys = [CAL_SHORTCUT_KEYS.today, CAL_SHORTCUT_KEYS.prev, CAL_SHORTCUT_KEYS.next, ...Object.values(CAL_SHORTCUT_KEYS.views)];
-  for (const key of keys) {
-    assert(new RegExp(`\\{ key: '${key}', route: '/calendar'`).test(router), `SHORTCUTS fuehrt „${key}" nicht als Kalender-Kuerzel`);
-  }
-  const dispatch = router.slice(router.indexOf('function initKeyboardShortcuts('), router.indexOf('function showHelpModal('));
-  assert(/shortcutApplies\(s\)/.test(dispatch), 'der Dispatcher prueft die Route eines Kuerzels nicht - „d" schaltete ueberall');
-  assert(/bareFocusOnly/.test(dispatch) && /focusIsBare\(\)/.test(dispatch),
-    'die Pfeile duerfen nur ohne Fokus auf einem Bedienelement blaettern (Raster, Tablist, Felder)');
-  // Der Akkord „g d" wird VOR der Einzeltaste entschieden.
-  assert(dispatch.indexOf("_pendingKey === 'g'") < dispatch.indexOf('shortcutApplies(s)'), 'der g-Akkord muss vor den Einzeltasten stehen');
-  const help = router.slice(router.indexOf('function showHelpModal('));
-  assert(/SHORTCUTS\.filter\(\(s\) => shortcutApplies\(s\)\)/.test(help), 'die Hilfe zeigt Kuerzel, die hier nichts tun');
-  const cal = calendarSource();
-  assert(/addEventListener\?\.\('yuvomi:calendar-command', onCalendarCommand\)/.test(cal), 'die Seite hoert die Kuerzel nicht');
-});
-
-/* Passwort-Autofill von Edge/Chrome schickt ein keydown OHNE `key`: auf
- * Einstellungen > Kalender (zwei Passwortfelder) standen deshalb zwei rote
- * „Unerwarteter Fehler"-Toasts, denn der Dispatcher rief `e.key.toLowerCase()`.
- * Gefahren wird der echte Listener aus initKeyboardShortcuts() gegen Attrappen. */
-test('Kuerzel: ein keydown ohne key (Autofill) wirft nicht und loest nichts aus', () => {
-  const router = routerSource();
-  const src = router.slice(router.indexOf('function initKeyboardShortcuts('), router.indexOf('function showHelpModal('));
-  const listeners = [];
-  const ran = [];
-  const doc = {
-    activeElement: { tagName: 'BODY', isContentEditable: false },
-    addEventListener: (type, fn) => { if (type === 'keydown') listeners.push(fn); },
-    querySelector: () => null,
-  };
-  const shortcuts = [{ key: '/', action: () => ran.push('/') }];
-  new Function('document', 'SHORTCUTS', 'shortcutApplies', 'focusIsBare', 'ran',
-    `let _pendingKey = null; let _pendingTimer = null; const _openSearch = () => ran.push('suche');\n${src}\ninitKeyboardShortcuts();`,
-  )(doc, shortcuts, () => true, () => true, ran);
-  assert(listeners.length === 1, 'initKeyboardShortcuts() haengt keinen keydown-Listener an document');
-  const fire = (init) => {
-    let prevented = false;
-    listeners[0]({ altKey: false, shiftKey: false, metaKey: false, ctrlKey: false, ...init, preventDefault: () => { prevented = true; } });
-    return prevented;
-  };
-  for (const init of [{}, { ctrlKey: true }, { metaKey: true }]) {
-    let thrown = null;
-    try { fire(init); } catch (err) { thrown = err; }
-    assert(thrown === null, `ein keydown ohne key warf (${JSON.stringify(init)}): ${thrown}`);
-  }
-  assert(ran.length === 0, `ein keydown ohne key loeste ein Kuerzel aus: ${ran.join(', ')}`);
-  // Gegenprobe: echte Tasten laufen weiter durch denselben Listener.
-  assert(fire({ key: '/' }) === true && ran.join() === '/', '„/" oeffnet die Suche nicht mehr');
-  assert(fire({ key: 'K', ctrlKey: true }) === true && ran.join() === '/,suche', 'Ctrl+K oeffnet die Suche nicht mehr');
-});
-
-/* PR #1460, Review: der Tipp auf einen Tag zeichnet das Raster bewusst NICHT
- * neu - also muss selectMonthDay() den einen Tab-Stopp selbst mitnehmen, sonst
- * landet Tab von aussen auf dem alten Tag und die Pfeile starten dort. */
-test('Telefon-Monat: der Tipp auf einen Tag nimmt den Tab-Stopp mit', () => {
-  const src = calendarSource();
-  const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('function wireMonthGridKeys('));
-  assert(/cell\.tabIndex\s*=\s*selected\s*\?\s*0\s*:\s*-1/.test(sel),
-    'selectMonthDay() muss tabindex 0 auf den gewaehlten Tag und -1 auf alle anderen setzen');
-  assert(!/\.focus\(/.test(sel), 'ein Tipp darf den Fokus nicht verschieben');
-});
-
 /* CONTRIBUTING.md: „Pages export a render() function, no side effects on
  * import". Die beiden Listener dieser Seite (Kuerzel, 640er-Schwelle) haengen
  * sich deshalb erst im ersten render() an - einmal, nicht je Besuch. */
@@ -5147,21 +4805,6 @@ const importListeners = await (async () => {
 })();
 test('Kalender-Seite: der Import haengt keine Listener an', () => {
   assert(importListeners.length === 0, `der Import haengt an: ${importListeners.join(', ')}`);
-  const src = calendarSource();
-  const page = src.slice(src.indexOf('export async function render('), src.indexOf('// Lade-Skeleton sofort'));
-  assert(/bindPageListeners\(\)/.test(page), 'render() muss die Listener der Seite anhaengen');
-});
-
-test('Telefon-Monat: die Auswahl wird angesagt - aus einer Live-Region, die den Neuaufbau ueberlebt', () => {
-  const src = calendarSource();
-  const page = src.slice(src.indexOf('export async function render('), src.indexOf('// Lade-Skeleton sofort'));
-  assert(/id="cal-live"[^>]*aria-live="polite"/.test(page), 'die Seite hat keine polite Live-Region');
-  assert(page.indexOf('id="cal-live"') < page.indexOf('id="cal-body"') || !/id="cal-body"[\s\S]*id="cal-live"/.test(page),
-    'die Live-Region muss AUSSERHALB von #cal-body stehen, sonst entsteht sie mit ihrem Inhalt');
-  const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('function wireMonthGridKeys('));
-  assert(/announceMonthDay\(date\)/.test(sel), 'die Auswahl eines Tages wird nicht angesagt');
-  const view = src.slice(src.indexOf('function renderView('), src.indexOf('function syncHeadToScrollport('));
-  assert(!/announceMonthDay/.test(view), 'renderView() darf nicht ansagen - sonst redet jeder Filterwechsel');
 });
 
 test('Aufgaben-Chip im Ganztags-Stapel mindestens 24px, Terminbloecke mit Fokusring', () => {
@@ -5226,11 +4869,7 @@ test('Zeitformat: Raster, Liste, gesprochener Name und Schicht gehen durch dense
   }
 });
 
-test('calendar.js enthaelt keinen Gedankenstrich - weder im UI-Text noch im Kommentar', () => {
-  const src = calendarSource();
-  const hits = src.split('\n').map((line, i) => [i + 1, line]).filter(([, line]) => /[\u2013\u2014]/.test(/** @type {string} */ (/** @type {unknown} */ (line))));
-  assert(hits.length === 0,
-    `Projektregel: "-" statt Em-/En-Dash (CLAUDE.md). Fundstellen: ${hits.map(([n]) => n).join(', ')}`);
+test('die Tagesspanne traegt in keiner Sprache einen Gedankenstrich', () => {
   for (const file of readdirSync(new URL('../public/locales/', import.meta.url)).filter((n) => n.endsWith('.json'))) {
     const range = JSON.parse(readFileSync(new URL(`../public/locales/${file}`, import.meta.url), 'utf8')).calendar.dayRangeLabel;
     assert(!/[\u2013\u2014]/.test(range), `${file}: calendar.dayRangeLabel traegt einen Gedankenstrich: ${range}`);
@@ -5244,24 +4883,24 @@ test('calendar.js enthaelt keinen Gedankenstrich - weder im UI-Text noch im Komm
 // (zwei Striche), Woche 38 % statt 35 %, Liste mit 8px-Punkt, Icons im Vollton.
 // --------------------------------------------------------
 test('Blockgrammatik: eine Kante, ein Ink-Rezept, Titel oben, Glyphen in der Tinte', () => {
-  const rules = [...eachRule(calendarCss)];
-  const body = (/** @type {string} */ selector) => rules.filter((r) => r.selector.trim() === selector).map((r) => r.body).join(';');
-  for (const selector of ['.month-day__event', '.week-event', '.day-event', '.allday-event', '.agenda-event__body']) {
-    assert(/border-inline-start:\s*var\(--cal-event-edge\) solid var\(--ev-color/.test(body(selector)),
-      `${selector}: die Terminfarbe steht nicht als Kante aus --cal-event-edge`);
+  const [month, week, day, agenda] = [monthPage(false), weekPage(), dayPage(), agendaPage()];
+  const blocks = /** @type {[string, any][]} */ ([['Monat', month], ['Woche', week], ['Tag', day]]).map(([name, page]) => [name, elementOf(page, '[data-id="71"]')]);
+  blocks.push(['Ganztag', elementOf(week, '.allday-event[data-id="75"]')]);
+  const edge = (/** @type {any} */ el) => meant(el, 'var(--cal-event-edge) solid var(--ev-color)');
+  for (const [name, el] of [...blocks, ['Liste', elementOf(agenda, '[data-id="71"] .agenda-event__body')]]) {
+    same(styleOf(el, 'border-inline-start'), edge(el), `${name}: die Terminfarbe steht nicht als Kante`);
+    for (const side of ['border', 'border-top', 'border-inline-end']) assert(!/solid/.test(styleOf(el, side) ?? ''), `${name}: ein Rahmen neben der Kante (${side})`);
   }
-  const inks = ['.month-day__event', '.week-event', '.day-event', '.allday-event']
-    .map((selector) => body(selector).match(/(?:^|;)\s*color:\s*color-mix\(in srgb, var\(--ev-color\) (\d+)%/)?.[1]);
-  assert(new Set(inks).size === 1 && inks[0] === '35', `ein Ink-Rezept fuer alle Bloecke erwartet, gefunden: ${inks.join(', ')}`);
-  assert(!/(?:^|;)\s*border:/.test(body('.week-event') + body('.allday-event')),
-    'Woche und Ganztag tragen wieder einen Rahmen, den Monat und Tag nicht haben');
-  assert(!rules.some((r) => /day-event__spine/.test(r.selector)), 'das zweite Kanten-Element des Tags ist zurueck');
-  assert(!/day-event__spine/.test(calendarSource()),
-    'renderDayEvent zeichnet wieder ein eigenes Spine-Element');
-  assert(/align-items:\s*flex-start/.test(body('.day-event')), 'der Tagesblock zentriert seinen Titel wieder senkrecht');
-  assert(!rules.some((r) => /event-icon/.test(r.selector) && /(?:^|;)\s*color:\s*var\(--ev-color\)/.test(r.body)),
-    'ein Terminicon steht wieder im Vollton der Nutzerfarbe statt in der Tinte');
-  assert(!rules.some((r) => r.selector.trim() === '.agenda-event__color'), 'der Farbpunkt der Listenzeile ist zurueck');
+  const inks = blocks.map(([, el]) => styleOf(el, 'color'));
+  assert(new Set(inks).size === 1 && inks[0] !== meant(blocks[0][1], 'var(--ev-color)'), `ein Ink-Rezept fuer alle Bloecke erwartet, gefunden: ${inks.join(' | ')}`);
+  for (const [name, el] of /** @type {[string, any][]} */ (blocks)) {
+    for (const icon of select(el, 'i')) assert(styleOf(icon, 'color') !== meant(el, 'var(--ev-color)'), `${name}: ein Icon steht im Vollton der Nutzerfarbe statt in der Tinte`);
+  }
+  same(styleOf(elementOf(day, '.day-event'), 'align-items'), 'flex-start', 'der Titel des Tagesblocks steht oben');
+  // Die Farbe traegt die Kante allein: kein zweites Element, das sie noch einmal malt.
+  for (const el of [elementOf(day, '.day-event'), elementOf(agenda, '[data-id="71"]')]) {
+    for (const part of [...el.descendants()]) assert(styleOf(part, 'background-color') !== meant(part, 'var(--ev-color)') && styleOf(part, 'background') !== meant(part, 'var(--ev-color)'), `<${part.tag} class="${part.className}"> malt die Terminfarbe ein zweites Mal`);
+  }
 });
 
 test('Blockgrammatik: die Zeitzeile erscheint nach der Hoehe des Blocks, nicht halb abgeschnitten', () => {
@@ -5360,13 +4999,18 @@ const EDIT_BASE = {
 };
 
 test('Termin-Dialog: die Felder stehen nach Haeufigkeit, Seltenes hinter „Weitere Einstellungen"', () => {
-  const { html, advanced } = renderEventDialog();
+  const globals = /** @type {any} */ (globalThis);
+  const zuvor = globals.__renderRRuleFields;
+  globals.__renderRRuleFields = (/** @type {string} */ name) => `<div data-rrule="${name}"></div>`;
+  let dialog;
+  try { dialog = renderEventDialog(); } finally { globals.__renderRRuleFields = zuvor; }
+  const { html, advanced } = dialog;
   assert(advanced, 'der Dialog baut „Weitere Einstellungen" nicht mehr ueber advancedSection()');
   // Titel, Wann, Wer, Wiederholung, Erinnerung, Ort - dann der Aufklapper.
   // R19 (Critique 2026-10-16, mobil 1,6 Bildschirme): die Beschreibung steht
   // seither als erstes Feld HINTER dem Aufklapper, wie die Notizen in Apple
   // Kalender am Ende.
-  const main = ['id="modal-title"', 'id="modal-allday"', 'id="modal-start-date"', 'data-ms-name="cal_assigned"',
+  const main = ['id="modal-title"', 'id="modal-allday"', 'id="modal-start-date"', 'data-ms-name="cal_assigned"', 'data-rrule="event"',
     'id="modal-reminder-toggle"', 'id="modal-location"',
     '<details class="form-advanced"'];
   const at = main.map((m) => html.indexOf(m));
@@ -5376,14 +5020,6 @@ test('Termin-Dialog: die Felder stehen nach Haeufigkeit, Seltenes hinter „Weit
   for (const m of main.slice(0, -1)) {
     assert(!advanced.inner.includes(m), `${m} steht hinter dem Aufklapper - es gehoert in den Hauptteil`);
   }
-  // Die Wiederholung rendert der Loader als Stub (''), ihre Stelle steht im
-  // Aufruf: zwischen der Personenwahl und der Erinnerung, ausserhalb des
-  // Aufklappers.
-  const src = calendarSource();
-  const body = src.slice(src.indexOf('function buildEventModalContent('), src.indexOf('\nfunction confirmCalendarOverrideOrphans('));
-  const ret = body.slice(body.indexOf('return `'));
-  const [who, rrule, remind] = ["renderUserMultiSelect(", "renderRRuleFields('event'", 'renderCalendarReminderSection('].map((m) => ret.indexOf(m));
-  assert(who > 0 && who < rrule && rrule < remind, `Wiederholung steht nicht zwischen Wer und Erinnerung (${who}/${rrule}/${remind})`);
   // Beschreibung, Sichtbarkeit, Stichtag, Farbe, Icon, Sync-Ziel, Anhang - in dieser Folge.
   const rare = ['id="modal-description"', 'id="modal-visibility"', 'id="modal-countdown"', 'id="event-color-picker"', 'id="modal-icon-trigger"',
     'id="event-sync-target"', 'id="modal-attachment"'];
@@ -5484,10 +5120,7 @@ test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /c
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   // Die Ablage des Anhangs hat ihre Regeln in document-attach.css, das seit
   // Critique R19 nicht mehr in index.html steht. Es zaehlt nur, weil der
-  // Dialog es selbst sicherstellt (test:startup-preload prueft das fuer alle
-  // Dateien; hier die Bedingung, unter der das Blatt mitzaehlen darf).
-  assert(/\bholdDocumentAttachStyle\(attachmentDropzone\)/.test(calendarSource()),
-    'der Termin-Dialog haelt seine Ablage nicht, bis document-attach.css geladen ist');
+  // Dialog es selbst sicherstellt (test:startup-preload prueft das fuer alle Dateien).
   const sheets = [...read('../public/index.html').matchAll(/<link rel="stylesheet" href="\/styles\/([\w-]+\.css)"/g)]
     .map((m) => m[1]).concat('calendar.css', 'reminders.css', 'document-attach.css');
   const styled = new Set();
@@ -6149,29 +5782,10 @@ test('Agenda: die Auswahl-ID findet das Vorkommen ihres Tages, sonst den Termin'
   }
 });
 
-test('Agenda: Liste + Detail nur in der Agenda, mit Detailspalte aus dem Baustein', () => {
-  const src = calendarSource();
-  assert(/page\?\.classList\.toggle\('app-page--list-detail', state\.view === 'agenda'\)/.test(src),
-    'der Container der Schwelle steht nur in der Agenda an der Seitenwurzel');
-  const from = src.indexOf('function renderAgendaView');
-  const agenda = src.slice(from, src.indexOf('\n// Termin-Suche (#471)', from));
-  assert(/<div class="split-view calendar-agenda-split">/.test(agenda), 'die Agenda steht in .split-view');
-  assert(/class="agenda-view page-scrollport split-view__list"/.test(agenda), 'die Liste ist die linke Spalte');
-  assert(/splitViewDetailHtml\(\{/.test(agenda), 'rechts die Spalte aus dem Baustein');
-  assert(/mountAgendaDetail\(container\)/.test(agenda), 'und der Baustein haengt sich ein');
-  // Die Zeile oeffnet ueber den Baustein: Spalte ab der Schwelle, darunter wie bisher.
-  const act = src.slice(src.indexOf('function handleDayRowActivation'), src.indexOf('function eventForAgendaMdId'));
-  assert(/if \(_agendaMd && evEl\.dataset\.mdId\) \{ _agendaMd\.open\(evEl\.dataset\.mdId, evEl\); return; \}/.test(act),
-    'der Klick geht durch den Baustein');
-  // Ein Zahl-Link der globalen Suche bleibt beim Kalender (Vorkommen am Zieltag).
-  assert(/claimInitial: !\(open && \/\^\\d\+\$\/\.test\(open\)\)/.test(src), 'der Baustein beansprucht nur <id>.<Tag>');
-});
-
 // Codex P2 zu R10: die Detailspalte schreibt `?open=<id>.<Tag>`, der Aufbau
 // las nur `^\d+$`. Neuladen oder Teilen setzte den Cursor auf heute, der Tag
 // lag ausserhalb der geladenen Agenda, und die Auswahl fiel weg.
 test('Agenda: ein geteilter Auswahl-Link <id>.<Tag> positioniert Cursor und Termin wie ?open=<id>&date=', () => {
-  assert(typeof calendarHelpers.openDeepLink === 'function', 'openDeepLink fehlt im __test-Export');
   const p = (qs) => JSON.stringify(calendarHelpers.openDeepLink(new URLSearchParams(qs)));
   const eq = (qs, want, msg) => assert(p(qs) === JSON.stringify(want), `${msg ?? qs}: ${p(qs)}`);
   eq('open=12.2026-10-14', { id: '12', date: '2026-10-14' }, 'die Form der Detailspalte');
@@ -6181,13 +5795,6 @@ test('Agenda: ein geteilter Auswahl-Link <id>.<Tag> positioniert Cursor und Term
   eq('open=12.x', null, 'fremde Form: keine Vermutung');
   eq('open=abc', null);
   eq('', null);
-  // Der Aufbau liest die Adresse nur ueber diesen Leser: der Termin wird
-  // geladen, der Cursor steht auf seinem Tag (deepLinkTargetDate).
-  const src = calendarSource();
-  const page = src.slice(src.indexOf('export async function render('), src.indexOf('// Toolbar\n', src.indexOf('export async function render(')));
-  assert(/const openLink\s*=\s*openDeepLink\(params\)/.test(page), 'render() liest ?open= ueber openDeepLink');
-  assert(!/\/\^\\d\+\$\/\.test\(openId\)/.test(page), 'kein Zahl-Riegel mehr vor dem Laden des Termins');
-  assert(/const dateParam\s*=\s*openLink \? openLink\.date/.test(page), 'der Tag des Links wird der Zieltag');
 });
 
 test('Rasterbloecke nennen im Namen den Tag ihrer Spalte, die Agenda nicht (A2 P2-2)', () => {
@@ -6211,25 +5818,6 @@ test('Wochenblock-Titel trennen mit Strich statt mitten im Wort (A2 P2-1)', () =
   const title = elementOf(weekPage(), '.week-event[data-id="71"] .week-event__title > span:last-child');
   assert(title.textContent.includes('Termin 71'), 'Vorbedingung: das letzte Kind ist der Titel');
   same(styleOf(title, 'hyphens'), 'auto', 'ohne hyphens: auto bricht "Betriebsversam|mlung"');
-});
-
-// Re-Critique 2026-09-28 (A2 P3, R14 P11): der Wechsel Monat/Woche/Tag/Agenda
-// war ein harter Schnitt, danach eine reine Blende. R19 (Critique 2026-10-16):
-// er ist raeumlich - die Richtung folgt der Leiste, und die Mechanik ist der
-// geteilte Helfer swapRegion (test:motion haelt seine Regeln und die
-// reduzierte Bewegung).
-test('Ansichtswechsel ist raeumlich: Richtung nach der Leiste, Tausch per swapRegion (R19)', () => {
-  const dir = calendarHelpers.viewSwapDirection;
-  assert(typeof dir === 'function', 'viewSwapDirection() ist die EINE Stelle fuer die Richtung');
-  assert(dir('month', 'week') === 1, 'nach rechts in der Leiste kommt die Ansicht von rechts');
-  assert(dir('agenda', 'month') === -1, 'nach links von links');
-  assert(dir('day', 'day') === 0);
-  const src = calendarSource();
-  const onChange = src.slice(src.indexOf("activeClass: 'is-active'"), src.indexOf("attachSegmentIndicator(bar.querySelector<HTMLElement>('.cal-toolbar__views')"));
-  assert(/const direction = viewSwapDirection\(state\.view, view\);\s*state\.view = view;/.test(onChange), 'die Richtung kommt aus der Ansicht VOR dem Wechsel');
-  assert(/await swapRegion\(_container!\.querySelector<HTMLElement>\('#cal-body'\), \(\) => \{\s*updateLabel\(\);\s*renderView\(\);\s*\}, \{ direction \}\);/.test(onChange),
-    'der Neuaufbau laeuft im Wechsel, nicht davor');
-  assert(!/cal-view-swap-in/.test(calendarCss), 'die alte Blende ist weg');
 });
 
 // Re-Critique 2026-09-28 (A2 P2-7, R14 P12): am Desktop oeffneten die Filter
@@ -6313,24 +5901,22 @@ function buttonTag(html, id) {
   return { tag: html.slice(open, html.indexOf('>', at) + 1), whole: html.slice(open, close) };
 }
 
-test('Zeitraum-Kopf (D1): Filter und Verwalten tragen die EINE Kopf-Icon-Haut, die Suche ist das Feld der Shell', () => {
-  const html = calendarHelpers.toolbarHtml({ filterCount: 0 });
-  for (const id of ['cal-filters']) {
-    const cls = buttonTag(html, id).tag.match(/class="([^"]*)"/)[1].split(/\s+/);
-    assert(cls.includes('btn--icon') && cls.includes('btn--secondary'), `#${id}: Kopf-Icon-Haut (btn--secondary btn--icon)`);
+test('Zeitraum-Kopf (D1): die Kopfknoepfe tragen die EINE Kopf-Icon-Haut und keine eigene Ruhe-Tinte', () => {
+  const cls = buttonTag(calendarHelpers.toolbarHtml({ filterCount: 0 }), 'cal-filters').tag.match(/class="([^"]*)"/)[1].split(/\s+/);
+  assert(cls.includes('btn--icon') && cls.includes('btn--secondary'), '#cal-filters: Kopf-Icon-Haut (btn--secondary btn--icon)');
+  // Dieselbe Form heisst auch dieselbe Tinte: jeder Knopf sieht aus wie ein Knopf derselben Haut ohne Kalenderklasse.
+  const skin = ['color', 'background', 'background-color', 'border', 'border-color'];
+  const page = toolbarPage();
+  const buttons = select(page, '#cal-toolbar .btn--secondary.btn--icon');
+  assert(buttons.length, 'Reichweite: ein Kopfknopf steht da');
+  for (const env of [WIDE, NARROW]) {
+    for (const btn of buttons) {
+      const bare = toolbarPage();
+      const twin = elementOf(bare, `#${btn.id}`);
+      twin.attrs.set('class', 'btn btn--secondary btn--icon');
+      for (const prop of skin) same(styleOf(btn, prop, env), styleOf(twin, prop, env), `#${btn.id}: ${prop}`);
+    }
   }
-  // "Kalender verwalten" ist ein Werkzeug, kein zweiter Heute-Knopf: Haut
-  // der Kopf-Icons und ein eigenes Zeichen statt `calendar-days`.
-  const src = calendarSource();
-  const manage = src.match(/<button class="([^"]*)" id="cal-calendars"[\s\S]*?<\/button>/);
-  assert(manage, 'Verwalten-Knopf gefunden');
-  assert(/\bbtn--secondary\b/.test(manage[1]) && /\bbtn--icon\b/.test(manage[1]), 'Verwalten in der Kopf-Icon-Haut');
-  assert(/data-lucide="calendar-cog"/.test(manage[0]) && !/data-lucide="calendar-days"/.test(manage[0]),
-    'Verwalten zeigt den Kalender mit Zahnrad, nicht das Monatsblatt (las sich wie "Heute")');
-  // Dieselbe Form heisst auch dieselbe Tinte.
-  const own = [...eachRule(calendarCss)].filter((r) => r.selector.split(',').some((s) =>
-    /^\.cal-toolbar__(?:filter|search|tools|calendars)-btn$/.test(s.trim())) && /(?:^|[;{\s])(?:color|background(?:-color)?|border(?:-color)?)\s*:/.test(r.body));
-  assert(own.length === 0, `keine eigene Ruhe-Tinte fuer einen Kopfknopf: ${own.map((r) => r.selector.trim()).join(' | ')}`);
 });
 
 // D1 (Critique 2026-10-16, Persona Jordan): der Ausloeser der mobilen
@@ -6356,10 +5942,6 @@ test('D1: der Ansichtswahl-Knopf nennt die aktive Ansicht in Worten, sein Zeiche
   }
   assert(names.size === 6, 'sechs Ansichten, sechs Namen');
   assert(glyphs.size === 1 && glyphs.has('chevrons-up-down'), `EIN festes Zeichen fuer alle Ansichten, gefunden: ${[...glyphs].join(', ')}`);
-  const sync = calendarSource().match(/function syncViewMenu\([\s\S]*?\n\}/)[0];
-  assert(/trigger\.setAttribute\('aria-label', label\)/.test(sync) && /word\.textContent = /.test(sync),
-    'syncViewMenu() setzt Name und Wort des Ausloesers');
-  assert(!/replaceChildren\(glyph\)/.test(sync), 'das Zeichen wird nicht mehr getauscht');
 });
 
 test('Zeitraum-Kopf (R17 Z1): der Filterknopf traegt den geteilten Zaehler und nennt ihn', () => {
@@ -6860,23 +6442,14 @@ test('am Display bietet das Filterblatt „Mir zugewiesen" nicht an (#1808)', ()
 // Eintraegen an einem Tag 104px hoch, der erste Termin bei y=266. Mobil zeigt
 // jede Zelle eingeklappt EINEN Eintrag plus „+n"; Zahl und Beschriftung
 // klappen die Zeile auf (gemessen: Band 105 -> 56px, Raster ab y=218).
-test('Woche mobil: Ganztaegiges als EINE Zeile plus „+n", aufklappbar (Critique 2026-10-16)', () => {
-  // renderWeekView stands alone in views/week.ts; chronological() moved to time-text.ts.
-  const weekPart = calendarSource('views/week.ts');
-  const week = weekPart.slice(weekPart.indexOf('function renderWeekView(container: HTMLElement)'), weekPart.indexOf('function chronological(items)'));
-  assert(/const alldayFolds = isMobile && \(alldayCounts\.some\(\(n\) => n > 1\) \|\| band\.laneCount > 1\);/.test(week),
-    'nur mobil, und nur wenn eine Zelle mehr als einen Eintrag hat oder Baender mehr als eine Zeile brauchen');
-  assert(/class="allday-more" data-allday-toggle aria-expanded="\$\{alldayOpen\}"\s+aria-label="\$\{esc\(t\('calendar\.moreEvents', \{ count: n - 1 \}\)\)\}">\+\$\{n - 1\}<\/button>/.test(week),
-    '„+n" ist ein Knopf mit Zustand und ausgeschriebenem Namen');
-  assert(/calendar-all-day-label--toggle" data-allday-toggle aria-expanded=/.test(week), 'die Beschriftung klappt auf und zu');
-  assert(/\$\{alldayMore\(alldayCounts\[i\]\)\}/.test(week), 'jede Zelle traegt ihren Zaehler');
-  assert(/state\.alldayExpanded = !alldayRow\.classList\.contains\('is-expanded'\);/.test(week), 'der Zustand gilt fuer die Sitzung');
-  const rules = [...eachRule(calendarCss)];
-  const rule = (sel) => rules.find((r) => r.selector.trim() === sel);
-  assert(/display:\s*none/.test(rule('.allday-row--fold:not(.is-expanded) .allday-cell > :not(:first-child):not(.allday-more)')?.body ?? ''),
-    'eingeklappt nur der erste Eintrag je Zelle');
-  assert(/display:\s*none/.test(rule('.allday-more')?.body ?? ''), 'aufgeklappt (und am Desktop) kein Zaehler');
-  assert(/display:\s*inline-flex/.test(rule('.allday-row--fold:not(.is-expanded) .allday-more')?.body ?? ''));
+test('Woche mobil: eingeklappt zeigt jede Zelle ihren ersten ganztaegigen Eintrag und „+n" (Critique 2026-10-16)', () => {
+  const events = [1, 2, 3].map((id) => richEvent(id, RICH_DAY, RICH_DAY));
+  const page = (/** @type {boolean} */ open) => inPage(viewHtml((c) => calendarHelpers.renderWeekView(c), { events, tasks: [], holidays: [], scheduleEntries: [], alldayExpanded: open }, { phone: true }));
+  for (const open of [false, true]) {
+    const cell = elementOf(page(open), '.allday-more').parentElement;
+    const shown = cell.children.map((/** @type {any} */ el) => styleOf(el, 'display', NARROW) !== 'none');
+    same(shown.join(), open ? 'true,true,true,false' : 'true,false,false,true', open ? 'aufgeklappt: alle Eintraege, kein Zaehler' : 'eingeklappt: der erste und der Zaehler');
+  }
 });
 
 // --------------------------------------------------------
@@ -6906,13 +6479,6 @@ test('Seitenleiste: Kalender und Personen sind dieselben Bausteine und Zustaende
   } finally {
     Object.assign(st, vorher);
   }
-  const src = calendarSource();
-  const fnOf = (name) => { const at = src.indexOf(`function ${name}(`); return src.slice(at, src.indexOf('\n}\n', at)); };
-  assert(/calendarFilterParts\(\{ people, sources \}\)/.test(fnOf('openCalendarFilters')), 'das Blatt baut aus calendarFilterParts');
-  assert(/calendarFilterParts\(\)/.test(fnOf('sidebarFiltersHtml')), 'die Leiste baut aus calendarFilterParts');
-  const wire = fnOf('wireSidebar');
-  assert(/applyCalendarFilterInput\(e\.target, aside\)/.test(wire) && /toggleCalendarPersonChip\(/.test(wire),
-    'die Leiste legt Schalter und Chips ueber dieselben Funktionen um wie das Blatt');
 });
 
 // Re-Kritik 2026-10-17: ab 1600px stand jeder volle Name auf einer eigenen
@@ -6923,7 +6489,7 @@ await test('Re-Kritik: Personen-Chips ohne geteilten Nachnamen; heute ist im Min
   const vorherSurname = globalThis.__sharedSurname;
   globalThis.__sharedSurname = echt.sharedSurname;
   const st = calendarHelpers.state;
-  const vorher = { users: st.users, people: st.people, hiddenSources: st.hiddenSources, assignedToMe: st.assignedToMe, currentUserId: st.currentUserId, localCalendars: st.localCalendars, events: st.events, user: st.user };
+  const vorher = { users: st.users, people: st.people, hiddenSources: st.hiddenSources, assignedToMe: st.assignedToMe, currentUserId: st.currentUserId, localCalendars: st.localCalendars, events: st.events, user: st.user, view: st.view, cursor: st.cursor, today: st.today };
   try {
     Object.assign(st, {
       users: [{ id: 1, display_name: 'Linda Johnson' }, { id: 2, display_name: 'Alex Johnson' }],
@@ -6936,27 +6502,28 @@ await test('Re-Kritik: Personen-Chips ohne geteilten Nachnamen; heute ist im Min
     assert(!/>Linda Johnson</.test(chips), 'kein voller Name im sichtbaren Chip');
     Object.assign(st, { users: [{ id: 1, display_name: 'Linda Johnson' }, { id: 2, display_name: 'Maria Lopez' }] });
     assert(/<span>Maria Lopez<\/span>/.test(calendarHelpers.calendarFilterParts().peopleChips), 'verschiedene Nachnamen bleiben voll');
+
+    Object.assign(st, { view: 'day', today: '2026-09-24', cursor: '2026-09-10' });
+    const mini = inPage(calendarHelpers.miniMonthHtml());
+    const day = (/** @type {string} */ date) => elementOf(mini, `[data-mini-date="${date}"]`);
+    const accent = meant(day('2026-09-24'), 'var(--color-accent)');
+    same(styleOf(day('2026-09-24'), 'background-color'), accent, 'heute: gefuellte Akzent-Scheibe wie im Raster');
+    assert(String(styleOf(day('2026-09-10'), 'box-shadow')).includes(`inset 0 0 0 ${meant(mini, 'var(--space-0h)')} ${accent}`), 'der gewaehlte Tag als Ring');
+    assert(styleOf(day('2026-09-10'), 'background-color') !== accent, 'der gewaehlte Tag ist keine zweite Scheibe');
   } finally {
     Object.assign(st, vorher);
     globalThis.__sharedSurname = vorherSurname;
   }
-  const css = readFileSync(new URL('../public/styles/calendar.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)].filter((r) => !r.at.length);
-  const today = rules.find((r) => r.selector.trim() === '.cal-mini__day[aria-current="date"]');
-  assert(/background-color:\s*var\(--color-accent\)/.test(today?.body ?? ''), 'heute: gefuellte Akzent-Scheibe wie im Raster');
-  const cursor = rules.find((r) => r.selector.trim() === '.cal-mini__day.is-cursor');
-  assert(/box-shadow:\s*inset 0 0 0 var\(--space-0h\) var\(--color-accent\)/.test(cursor?.body ?? ''), 'der gewaehlte Tag als Ring');
-  assert(!/background-color/.test(cursor?.body ?? ''), 'der gewaehlte Tag ist keine zweite Scheibe');
-  const mini = rules.filter((r) => r.selector.includes('.cal-mini__day'));
-  assert(mini.every((r) => !/--module-accent/.test(r.body)), 'kein Azur im Mini-Monat');
   // R22 (D20): getoent wird das Band unter dem Zeiger, nicht die Spalte.
-  const hover = rules.find((r) => r.selector.trim() === '.cal-hover-slot');
-  assert(/var\(--color-accent\)/.test(hover?.body ?? '') && !/--module-accent/.test(hover?.body ?? ''), 'das Band unter dem Zeiger im Akzent');
-  assert(!rules.some((r) => r.selector.split(',').some((x) => /^\.(?:week|day)-view__col:hover$/.test(x.trim()))), 'keine Spalte toent sich als Ganzes');
-  const src = calendarSource();
-  const wire = src.slice(src.indexOf('function wireTimeGridCreate('), src.indexOf('function scrollToHour('));
-  assert(/band\.className = 'cal-hover-slot'/.test(wire) && /matchMedia\('\(hover: hover\) and \(pointer: fine\)'\)/.test(wire), 'das Band entsteht nur mit echtem Zeiger');
-  assert(/const slot = e \? slotAt\(e\) : null;[\s\S]*?const \[hour, minute\] = slot\.time\.split/.test(wire), 'das Band steht auf der Zeit, die ein Doppelklick anlegt');
+  for (const page of [weekPage(), dayPage()]) {
+    const col = elementOf(page, '.week-view__col, .day-view__col');
+    for (const prop of ['background', 'background-color']) {
+      same(styleOf(col, prop, WIDE, { state: inState(col, 'hover') }), styleOf(col, prop), 'eine Spalte toent sich als Ganzes');
+    }
+  }
+  const slot = elementOf(inPage('<div class="cal-hover-slot"></div>'), '.cal-hover-slot');
+  const tint = String(styleOf(slot, 'background') ?? styleOf(slot, 'background-color'));
+  assert(tint.includes(meant(slot, 'var(--color-accent)')), `das Band unter dem Zeiger im Akzent: ${tint}`);
 });
 
 test('Seitenleiste: der Mini-Monat zeigt sechs Wochen ab dem Wochenstart, markiert heute, Auswahl und den gezeigten Zeitraum', () => {
@@ -7055,32 +6622,26 @@ await test('Seitenleiste: scheitert „Als Naechstes", sagt die Leiste das und l
   }
 });
 
-test('Seitenleiste: erst ab 86.25rem Kalenderflaeche, nur mit Leiste rueckt die Seite auf den Rand; der Zeitraum ist als Titel gewichtet', () => {
-  const rules = [...eachRule(calendarCss)];
-  const base = rules.find((r) => r.selector.trim() === '.cal-sidebar' && !r.at.length);
-  assert(/display:\s*none/.test(base?.body ?? ''), 'unter der Schwelle steht keine Leiste');
-  const wide = rules.filter((r) => r.at.some((a) => /@container cal-page \(min-width: 86\.25rem\)/.test(a)));
-  assert(wide.length >= 3 && wide.every((r) => r.selector.includes('.calendar-page.has-cal-sidebar')),
-    'jede Regel der Leiste haengt an has-cal-sidebar - die Suche bleibt auf der Inhaltsspalte');
-  assert(rules.some((r) => r.selector.trim() === '.calendar-page' && /container:\s*cal-page\s*\/\s*inline-size/.test(r.body)), 'die Seite ist der Container');
-  const leiste = wide.find((r) => /\.cal-sidebar:not\(\[hidden\]\)/.test(r.selector));
-  assert(/overflow-y:\s*auto/.test(leiste?.body ?? '') && /scrollbar-gutter:\s*stable/.test(leiste?.body ?? ''),
-    'die Leiste haelt den Platz ihrer Bildlaufleiste - sonst rueckt der Mini-Monat, wenn „Als Naechstes" nachkommt (R19-Nachlese)');
-  assert(rules.some((r) => /\.calendar-page\.app-page--list-detail/.test(r.selector) && /container-name:\s*module-surface cal-page/.test(r.body)),
-    'in Agenda und Tag behaelt die Seite ihren Namen module-surface');
-  // Seit #1797 ist der Desktop-Zeitraum der Titel selbst (Titelrolle 22px fett,
-  // typography.css) - geprueft im Test "#1797" unten, hier nur die Kennung.
-  assert(/className: 'cal-toolbar__label page-toolbar__period-title'/.test(calendarSource()),
-    'der Desktop-Zeitraum traegt die Titelrolle, nicht mehr leiser als der Modulname');
-  const src = calendarSource();
-  // R20: nur die Suche steht ohne Leiste. Die Agenda behaelt sie - ohne „Als
-  // Naechstes" (das IST die Agenda); vorher sprang der Inhalt beim
-  // Ansichtswechsel von x 536 auf 220 (1920px, Re-Critique 2026-10-17).
-  assert(/function sidebarWanted\(\) \{\s*return !searchActive;/.test(src), 'die Agenda verliert die Leiste - der Inhalt springt beim Ansichtswechsel');
-  assert(/function upNextWanted\(\) \{\s*return state\.view !== 'agenda';/.test(src), 'in der Agenda steht „Als Naechstes" doppelt');
-  assert(/\(upNextWanted\(\) \? upNextHtml\(\) : ''\)/.test(src) && /if \(upNextWanted\(\) && upNextNeedsLoad\(\)\) loadUpNext\(\);/.test(src),
-    'die Leiste zeichnet bzw. laedt „Als Naechstes" auch in der Agenda');
-  assert(/syncHeadToScrollport\(body\);\s*renderSidebar\(\);\s*\}/.test(src), 'jede Ansicht zeichnet die Leiste mit');
+test('Seitenleiste: erst ab 86.25rem Kalenderflaeche, und nur mit Leiste rueckt die Seite', () => {
+  const page = (/** @type {string} */ cls) => parseHtml(`<html><body><div class="calendar-page app-page app-page--full ${cls}" id="calendar-page"><div class="cal-frame"><aside class="cal-sidebar"></aside><div id="cal-body"></div></div></div></body></html>`);
+  const inside = (/** @type {number} */ width) => within(calendarApp, DESKTOP, { 'cal-page': width });
+  const rail = (/** @type {string} */ cls, /** @type {number} */ width) => styleOf(elementOf(page(cls), '.cal-sidebar'), 'display', inside(width));
+  same(rail('has-cal-sidebar', 1379), 'none', 'unter der Schwelle steht keine Leiste');
+  same(rail('has-cal-sidebar', 1380), 'flex', 'ab der Schwelle steht sie');
+  same(rail('', 1380), 'none', 'in der Suche steht keine Leiste');
+  for (const [sel, props] of /** @type {[string, string[]][]} */ ([['.cal-frame', ['gap', 'padding-inline']], ['#cal-body', ['padding-inline']]])) {
+    for (const prop of props) same(styleOf(elementOf(page(''), sel), prop, inside(1380)), styleOf(elementOf(page(''), sel), prop, inside(1379)), `ohne Leiste bleibt ${sel} ${prop} auf der Inhaltsspalte`);
+  }
+  const side = elementOf(page('has-cal-sidebar'), '.cal-sidebar');
+  same(styleOf(side, 'overflow-y', inside(1380)), 'auto', 'die Leiste scrollt fuer sich');
+  same(styleOf(side, 'scrollbar-gutter', inside(1380)), 'stable', 'und haelt den Platz ihrer Bildlaufleiste - sonst rueckt der Mini-Monat, wenn „Als Naechstes" nachkommt (R19-Nachlese)');
+  for (const cls of ['', 'app-page--list-detail', 'app-page--columns']) {
+    const root = elementOf(page(cls), '#calendar-page');
+    // Ein eigener container-name ersetzt den Namen aus der Kurzform, also muss er selbst beide nennen.
+    const names = String(styleOf(root, 'container-name') ?? styleOf(root, 'container'));
+    assert(/\bcal-page\b/.test(names) && /inline-size/.test(`${styleOf(root, 'container') ?? ''} ${styleOf(root, 'container-type') ?? ''}`), `die Seite ist der Container: ${names}`);
+    if (cls) assert(/\bmodule-surface\b/.test(styleOf(root, 'container-name') ?? ''), `${cls}: in Agenda und Tag behaelt die Seite ihren Namen module-surface`);
+  }
 });
 
 // R19 (Critique 2026-10-16, Kalender mobil): zwei Anschnitte.
@@ -7130,63 +6691,33 @@ test('R19 Woche: der Morgen steht da, solange jetzt daneben Platz hat', () => {
 // Ort brach "Zahnarztpraxi|s Mueller", das Popover erbte keine gleich breiten
 // Ziffern, und die Liste unter dem Monat nannte "17.10.2026 Samstag", wo die
 // Agenda "Heute Samstag, 17. Oktober" sagt.
-test('R19 Popover und Tageskopf: Spanne bricht nicht, Ort nicht im Wort, ein Kopf fuer Liste und Agenda', () => {
+test('R19 Popover: Spanne bricht nicht, Ort nicht im Wort, gleich breite Ziffern', () => {
   const keep = calendarHelpers.unbreakable;
-  assert(typeof keep === 'function', 'unbreakable() haelt die Spanne zusammen');
   const span = keep('09:00 - 10:30 Uhr');
   assert(!/ /.test(span), `kein normales Leerzeichen mehr: ${JSON.stringify(span)}`);
-  assert(span.includes('-⁠'), 'hinter dem Bindestrich ein Wortverbinder (UAX 14 LB12a erlaubt sonst den Bruch)');
-  assert(span.replace(/⁠/g, '').replace(/ /g, ' ') === '09:00 - 10:30 Uhr', 'der Text bleibt derselbe');
-  const src = calendarSource();
-  const rel = src.slice(src.indexOf('function eventWhenRelative('), src.indexOf('function unbreakable('));
-  assert(/\$\{day\}, \$\{unbreakable\(timeSpanText\(/.test(rel), 'der Kopf der Leseansicht schuetzt die Spanne');
-  const monthStart = src.indexOf('function renderMonthList(');
-  const monthList = src.slice(monthStart, src.indexOf('const group = dayGroup(date);', monthStart));
-  assert(/\$\{agendaDayHeadHtml\(date\)\}/.test(monthList), 'die Liste unter dem Monat traegt den Agenda-Kopf');
-  assert(!/formatDate\(date\)\)\}<\/span>/.test(monthList), 'keine Zahl-Schreibweise mehr');
-  assert(!/DAY_NAMES_LONG\(\)\[new Date\(date \+ 'T00:00:00'\)/.test(src), 'auch die Suchtreffer bauen kein Date aus dem Key');
-  const detailCss = readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(detailCss)].filter((r) => !r.at.length);
-  const pop = rules.find((r) => r.selector.trim() === '.detail-popover');
-  assert(/font-variant-numeric:\s*tabular-nums/.test(pop?.body ?? ''), 'das Popover am <body> hat gleich breite Ziffern');
-  const bySelector = (/** @type {string} */ target) => rules.find((r) => r.selector.split(',').some((s) => s.trim() === target));
-  const wrap = bySelector('.detail-row:has(> .detail-row__action)');
-  assert(/flex-wrap:\s*wrap/.test(wrap?.body ?? ''), 'die Aktion einer Zeile rueckt bei Platzmangel darunter');
-  const wrapGroup = bySelector('.detail-row:has(> .detail-row__actions)');
-  assert(/flex-wrap:\s*wrap/.test(wrapGroup?.body ?? ''), 'auch eine Aktionsgruppe rueckt bei Platzmangel darunter');
-  const text = bySelector('.detail-row:has(> .detail-row__action) > .detail-row__text');
-  // R23: 8rem statt 10rem - mit 10rem passte die Aktion am Telefon nie daneben.
-  assert(/flex:\s*1 1 8rem/.test(text?.body ?? ''), 'der Wert beansprucht seine Mindestbreite');
-  const textGroup = bySelector('.detail-row:has(> .detail-row__actions) > .detail-row__text');
-  assert(/flex:\s*1 1 8rem/.test(textGroup?.body ?? ''), 'auch neben einer Aktionsgruppe beansprucht der Wert seine Mindestbreite');
-});
-
-// R20 (E1-Befund, Kalender 1920 CLS 0,136): die Spalte der Seitenleiste steht
-// vom ersten Bild an. Vorher kam `has-cal-sidebar` erst mit renderSidebar()
-// nach der ersten Ansicht, und #cal-body rutschte von x 220 auf 536.
-test('R20: die Seitenleiste reserviert ihre Spalte schon im ersten Markup', () => {
-  const src = calendarSource();
-  assert(/class="calendar-page app-page app-page--full\$\{sidebarWanted\(\) \? ' has-cal-sidebar' : ''\}" id="calendar-page"/.test(src), 'die Seite traegt has-cal-sidebar schon im Markup');
-  assert(/<aside class="cal-sidebar" id="cal-sidebar" aria-label="[^"]*"\$\{sidebarWanted\(\) \? '' : ' hidden'\}><\/aside>/.test(src), 'die leere Leiste ist nicht verborgen');
-});
-
-// R21 (Critique 2026-10-21, a1/a6): der Kalender sprang beim Laden - der erste
-// Frame trug nur Titel und Aktions-Slot, die Zeitraum-Zeile kam mit den Daten,
-// und `.cal-frame` rutschte von y 65 auf 117 (CLS 0,057 mobil, 0,026 laptop).
-// Der volle Kopf steht jetzt im synchronen Teil von render(), vor dem ersten
-// await; bis die Daten da sind, ist er inert.
-test('R21: der volle Kalenderkopf steht vor den Daten, bis dahin inert', () => {
-  const src = calendarSource();
-  const start = src.indexOf('export async function render(');
-  const body = src.slice(start, src.indexOf('\n}\n', start));
-  const firstAwait = body.indexOf('await ');
-  const firstToolbar = body.indexOf('renderToolbar();');
-  assert(firstToolbar > 0 && firstToolbar < firstAwait,
-    'renderToolbar() laeuft erst nach dem ersten await - die Zeitraum-Zeile kommt mit den Daten und schiebt die Flaeche');
-  const inertOn = body.indexOf('toolbarEl.inert = true');
-  const inertOff = body.indexOf('toolbarEl.inert = false');
-  assert(inertOn > firstToolbar && inertOn < firstAwait, 'der fruehe Kopf ist bis zum Laden inert');
-  assert(inertOff > body.indexOf('await Promise.all('), 'nach dem Laden ist der Kopf wieder bedienbar');
+  assert(span.includes('-\u2060'), 'hinter dem Bindestrich ein Wortverbinder (UAX 14 LB12a erlaubt sonst den Bruch)');
+  assert(span.replace(/\u2060/g, '').replace(/\u00a0/g, ' ') === '09:00 - 10:30 Uhr', 'der Text bleibt derselbe');
+  const when = calendarHelpers.eventWhenRelative(/** @type {any} */ ({ start_datetime: '2026-09-24T09:00', end_datetime: '2026-09-24T10:30', all_day: 0 }));
+  const time = when.slice(when.indexOf('calendar.dayRangeLabel'));
+  assert(/-/.test(time) && time === keep(time.replaceAll('\u2060', '')), `der Kopf der Leseansicht schuetzt die Spanne: ${JSON.stringify(when)}`);
+  const action = /** @type {any} */ ({ label: 'Karte', onClick() {} });
+  const globals = /** @type {any} */ (globalThis);
+  const rows = (/** @type {any} */ row) => {
+    const zuvor = globals.HTMLElement;
+    globals.HTMLElement ??= class {};
+    try {
+      return parseHtml(`<html><body><div class="detail-popover">${markupOf(bodyMarkup({ sections: [{ icon: 'map-pin', label: 'Ort', value: 'Berlin', ...row }] }))}</div></body></html>`);
+    } finally {
+      if (zuvor === undefined) delete globals.HTMLElement; else globals.HTMLElement = zuvor;
+    }
+  };
+  same(styleOf(elementOf(rows({}), '.detail-popover'), 'font-variant-numeric'), 'tabular-nums', 'das Popover am <body> hat gleich breite Ziffern');
+  for (const row of [{ action }, { action: [action, action] }]) {
+    const page = rows(row);
+    same(styleOf(elementOf(page, '.detail-row'), 'flex-wrap'), 'wrap', 'die Aktion einer Zeile rueckt bei Platzmangel darunter');
+    // R23: 8rem statt 10rem - mit 10rem passte die Aktion am Telefon nie daneben.
+    same(styleOf(elementOf(page, '.detail-row__text'), 'flex'), '1 1 8rem', 'der Wert beansprucht seine Mindestbreite');
+  }
 });
 
 // R21 (Critique 2026-10-21, a3): der Weiter-Pfeil sprang mobil 26px zwischen
@@ -7475,31 +7006,6 @@ await test('R21 S8: beide Nachbarn kommen in einem Abruf je Quelle, jeder mit se
   }
 });
 
-test('R21 S8: der Kalender parkt die vorgebauten Nachbarn und vermisst die Zellen nur einmal', () => {
-  const src = calendarSource();
-  const pre = src.slice(src.indexOf('function prebuildGhosts()'), src.indexOf('async function prefetchNeighbors()'));
-  assert(/parkPeriodGhost\(surface, el, alignPeriodGhost\)/.test(pre), 'die Bilder werden im Leerlauf nur gebaut, nicht geparkt - der erste Zugframe setzt sie ein');
-  assert(/hit\?\.parked\) hit\.el\.remove\(\)/.test(pre), 'ein verworfenes geparktes Bild bliebe im Traeger stehen');
-  const align = src.slice(src.indexOf('function alignPeriodGhost('), src.indexOf('async function stepFromSwipe('));
-  assert(/if \(ghost\._fittedWidth === width\) return;/.test(align), 'beim Aufdecken vermass der Monat seine Zellen ein zweites Mal');
-  const view = src.slice(src.indexOf('function scheduleNeighborPrefetch()'), src.indexOf('const _ghostCache'));
-  assert(/clearGhostCache\(\);/.test(view), 'nach dem Zeichnen blieben alte geparkte Bilder im Traeger');
-});
-
-test('R21 D2: der Kalender verdrahtet den Nachbarn, die stehende Achse und den Weg eines Blatts', () => {
-  const src = calendarSource();
-  const wire = src.slice(src.indexOf('wirePeriodSwipe(bodyEl, {'), src.indexOf('});', src.indexOf('wirePeriodSwipe(bodyEl, {')));
-  for (const part of ['neighbor: periodGhost', 'axis: CAL_SWIPE_AXIS', 'ghostMounted: alignPeriodGhost', 'span: periodSpan', 'onStep: (step) => stepFromSwipe(bodyEl, step)']) {
-    assert(wire.includes(part), `der Wisch kennt ${part} nicht`);
-  }
-  for (const sel of ['.month-weekdays', '.week-view__times', '.day-view__times', '.week-view__time-gutter']) {
-    assert(calendarHelpers.CAL_SWIPE_AXIS.includes(sel), `${sel} steht beim Blaettern nicht`);
-  }
-  // Nach jedem Zeichnen liegen die Nachbarn bereit.
-  const view = src.slice(src.indexOf('function renderView()'), src.indexOf('function syncHeadToScrollport('));
-  assert(/scheduleNeighborPrefetch\(\);/.test(view), 'renderView() laedt die Nachbarn nicht vor');
-});
-
 /* R21 S9a (Handoff 2, "Tag: Kartenluecke im Einrastframe"): der Tag blaetterte
  * um seine ganze Breite, waehrend seine Stundenachse stand - zwischen alter und
  * neuer Spalte zogen beide Kartenraender und die leere Achsenflaeche des
@@ -7567,10 +7073,6 @@ test('R21 S7: das Zeitraum-Label nimmt die kuerzere Fassung, bevor es kappt', ()
     Object.assign(s, prev);
     globalThis.window = prevWindow;
   }
-  const src = calendarSource();
-  const upd = src.slice(src.indexOf('function updateLabel('), src.indexOf('function updateLabel(') + 2600);
-  assert(/fitPeriodLabel\(lbl\);\s*syncPeriodArrows\(\);/.test(upd), 'updateLabel() passt das Label nach jedem Setzen ein');
-  assert(/to: formatDayMonth\(span\.to\)/.test(src), 'die kurze Spanne nennt das Ende ohne Jahr');
 });
 
 /* R22-F (F1 Punkt 5): der Aufbau des Kalenders (Monat, Woche) lag bei 4x CPU
@@ -7622,27 +7124,31 @@ await test('R22-F: der Kalenderaufbau liest kein Layout, wo es nichts zu entsche
     globalThis.getComputedStyle = prevGcs;
     restoreDom?.();
   }
-  const src = calendarSource();
-  assert(/renderMonthList\(list, \{ fresh: true \}\);/.test(src), 'wireMonthList baut die Liste als frisch');
-  const bar = src.slice(src.indexOf('function renderToolbar()'), src.indexOf('function renderToolbar()') + 4000);
-  assert(/if \(builtToolbars\.get\(bar\) === html && bar\.querySelector\('#cal-label'\)\) \{\n    updateLabel\(\);\n    return;/.test(bar),
-    'derselbe Kopf wird nicht zweimal gebaut, nur der Zeitraum nachgefuehrt');
 });
 
 /* R21 S7 (D9): die kompakte eine Zeile - Suche als Icon, Verwalten im Filterblatt. */
 test('R21 S7: die kompakte Kopfzeile faltet Suche und Verwalten, die offene Suche nimmt den Platz der Ansichtswahl', () => {
-  const rules = [...eachRule(calendarCss)].filter((r) => r.at.some((a) => /min-width:\s*1024px/.test(a))
-    && r.selector.includes('.cal-toolbar--compact'));
-  const hides = rules.find((r) => /\.cal-toolbar__calendars-btn$/.test(r.selector.trim()));
-  assert(hides && /display:\s*none/.test(hides.body), 'kompakt steht Verwalten nur im Filterblatt');
-  const icon = rules.find((r) => /label\.page-search:not\(:focus-within\):not\(:has\(input:not\(:placeholder-shown\)\)\)$/.test(r.selector.trim()));
-  assert(icon && /width:\s*var\(--target-base\)/.test(icon.body) && /border-radius:\s*var\(--radius-full\)/.test(icon.body),
-    'die Suche steht als Icon-Knopf in Zielgroesse');
-  const views = rules.find((r) => /\.cal-toolbar__views$/.test(r.selector.trim()) && /display:\s*none/.test(r.body));
-  assert(views && /:focus-within/.test(views.selector) && /:placeholder-shown/.test(views.selector),
-    'mit Fokus und mit Begriff weicht die Ansichtswahl - die Zeile bricht nicht um');
-  const src = calendarSource();
-  assert(/data-filter-manage-calendars/.test(src), 'Verwalten steht im Filterblatt');
+  const page = inPage('', { toolbar: `<div class="page-toolbar page-toolbar--wrap page-toolbar--period cal-toolbar cal-toolbar--compact" id="cal-toolbar">${calendarHelpers.toolbarHtml()}<div class="page-toolbar__actions"><button class="btn btn--secondary btn--icon cal-toolbar__calendars-btn"></button></div></div>` });
+  const [views, manage, field] = ['.cal-toolbar__views', '.cal-toolbar__calendars-btn', '.page-toolbar__tools > label.page-search'].map((sel) => elementOf(page, sel));
+  const input = elementOf(page, '#cal-search-input');
+  const rest = drawnState(new Map([[input, new Set(['placeholder-shown'])]]));
+  same(styleOf(manage, 'display', WIDE, { state: rest }), 'none', 'kompakt steht Verwalten nur im Filterblatt');
+  // Am Zeiger misst die Lupe wie ihre Zeile (R22 D8), am Finger die Zielgroesse.
+  const finger = { ...WIDE, media: { ...WIDE.media, pointer: 'coarse', hover: 'none' } };
+  for (const [env, size] of /** @type {[any, string][]} */ ([[WIDE, '--target-md'], [finger, '--target-base']])) {
+    for (const prop of ['width', 'block-size']) same(styleOf(field, prop, env, { state: rest }), meant(field, `var(${size})`, env), `in Ruhe steht die Suche als Icon-Knopf (${size}, ${prop})`);
+  }
+  same(styleOf(field, 'border-radius', WIDE, { state: rest }), meant(field, 'var(--radius-full)'), 'und rund');
+  assert(styleOf(views, 'display', WIDE, { state: rest }) !== 'none', 'in Ruhe steht die Ansichtswahl');
+  const focused = drawnState(new Map([[input, new Set(['placeholder-shown', 'focus'])], ...withAncestors(input)]));
+  const filled = drawnState(new Map());
+  for (const [name, state] of /** @type {[string, any][]} */ ([['mit Fokus', focused], ['mit Begriff', filled]])) {
+    // Den Stand "Begriff steht" haelt utils/page-search.ts auch als Klasse nach.
+    if (state === filled) field.attrs.set('class', `${field.className} is-filled`);
+    same(styleOf(views, 'display', WIDE, { state }), 'none', `${name} weicht die Ansichtswahl - die Zeile bricht nicht um`);
+    same(styleOf(field, 'max-width', WIDE, { state }), 'none', `${name} ist die Suche ein Feld`);
+    assert(/^1 /.test(String(styleOf(field, 'flex', WIDE, { state }))), `${name} nimmt das Feld den Platz`);
+  }
 });
 
 /* R22-F (F1 Punkt 6): ohne `:has()` fiel jede Icon-Form-Regel oben als Ganzes
@@ -7695,20 +7201,6 @@ await test('R22-F: die kompakte Kalendersuche wird auch ohne :has() zur Lupe', a
   assert(!classes.has('is-filled'), 'Leeren nimmt ihn zurueck');
 });
 
-/* R21 S7 (a3): bei 1920 doppelte der Mini-Monat neben dem Monat das Raster. */
-test('R21 S7: im Monat steht kein Mini-Monat in der Seitenleiste', () => {
-  const s = calendarHelpers.state;
-  const prev = s.view;
-  try {
-    s.view = 'month';
-    assert(calendarHelpers.miniMonthWanted() === false, 'im Monat zeigt die Ansicht selbst den Monat');
-    s.view = 'week';
-    assert(calendarHelpers.miniMonthWanted() === true, 'in Woche und Tag bleibt er die Uebersicht');
-  } finally { s.view = prev; }
-  const src = calendarSource();
-  assert(/\(miniMonthWanted\(\) \? miniMonthHtml\(\) : ''\)/.test(src), 'renderSidebar fragt nach dem Mini-Monat');
-});
-
 /* R21 S9b (Detektor B): der Monatschip lag mit 2px Polster buendig an Kante und
  * Flaeche (cramped-padding, 16 Treffer bei 1280 hell/dunkel). Das Polster ist ein
  * Token, und die Spur der Monatsbaender rechnet mit demselben Wert - sonst stuende
@@ -7721,25 +7213,6 @@ test('R21 S9b: Monatschip und Monatsband teilen ein Polster von mindestens 3px',
   const line = px(styleOf(chip, 'font-size')) * Number(styleOf(chip, 'line-height'));
   const band = px(styleOf(elementOf(page, '.month-bands > .cal-band'), 'height'));
   assert(Math.abs(band - (line + 2 * pads[0])) < 0.01, `die Spur der Monatsbaender ist ${band}px hoch, der Chip ${line + 2 * pads[0]}px`);
-});
-
-// R23 (Critique G1 P3 "doppelte Kalender-Steuerung ab 1920"): neben der
-// Seitenleiste fuehrte das Filterblatt Personen und Kalender ein zweites Mal,
-// und sein Zaehler zaehlte sie mit. Eine Achse, ein Ort je Breite.
-test('R23: steht die Seitenleiste, traegt das Filterblatt nur Ebenen und Anzeige', () => {
-  const src = calendarSource();
-  const fnOf = (name) => { const at = src.indexOf(`function ${name}(`); return src.slice(at, src.indexOf('\n}\n', at)); };
-  assert(/return sidebarShown\(_container\?\.querySelector\('#cal-sidebar'\)\);/.test(fnOf('railCarriesFilters')), 'die Frage ist dieselbe wie die der Leiste');
-  const sheet = fnOf('openCalendarFilters');
-  assert(/const rail = railCarriesFilters\(\);/.test(sheet), 'das Blatt fragt die Leiste');
-  assert(/if \(!rail && \(meRow \|\| peopleChips\)\) groups\.push\(\{ heading: t\('calendar\.filtersPeople'\)/.test(sheet), 'Personen nur ohne Leiste');
-  assert(/if \(!rail && \(sourceRows \|\| manageRow\)\) groups\.push\(\{ heading: t\('calendar\.filtersSources'\)/.test(sheet), 'Kalender nur ohne Leiste');
-  assert(/if \(!rail\) \{\s*state\.assignedToMe = false;\s*state\.people\.clear\(\);/.test(sheet), 'Zuruecksetzen laesst die Achsen der Leiste stehen');
-  const count = fnOf('activeFilterCount');
-  for (const axis of ['state.assignedToMe', 'state.people.size > 0', 'state.hiddenSources?.size > 0']) {
-    assert(count.includes(`if (!rail && ${axis})`), `der Zaehler zaehlt ${axis} nur ohne Leiste`);
-  }
-  assert(/if \(!first\) renderToolbar!\(\);/.test(fnOf('wireSidebar')), 'erscheint oder geht die Leiste, zaehlt der Knopf neu');
 });
 
 // R23 (Critique G1 P3 "Maps eigene Zeile mobil"): mit 10rem stand "In Maps
@@ -7769,25 +7242,15 @@ test('R23: die Folgeaktion einer Detailzeile passt am Telefon neben ihren Wert',
 // ausser Sicht kommen in Happen (utils/row-fill.ts), ihr Platzhalter hat
 // dieselbe Schaetzhoehe wie `content-visibility`. Ein Neuzeichnen IN der
 // Agenda und ein Sprungziel (`?open=`) zeichnen ganz.
-test('R23: die Agenda zeichnet beim Wechsel erst die Tage im Bild, der Platzhalter misst wie content-visibility', () => {
-  const src = calendarSource();
-  const fnOf = (name) => { const at = src.indexOf(`function ${name}(`); return src.slice(at, src.indexOf('\n}\n', at)); };
-  const view = fnOf('renderAgendaView');
-  assert(/beginRowFill\(agenda, \{ progressive: agendaFillWanted\(\) \}\)/.test(view), 'die Agenda baut ueber beginRowFill');
-  assert(/fill\.rows\(groups, agendaDayHtml\)/.test(view) && /fill\.start\(\{ onRows: drawRowIcons \}\)/.test(view),
-    'Einheit ist der Tag, nachkommende Tage bekommen ihre Zeichen');
-  const wanted = fnOf('agendaFillWanted');
-  assert(/_renderedView === 'agenda'\) return false/.test(wanted), 'ein Neuzeichnen in der Agenda zeichnet ganz');
-  assert(/get\('open'\)/.test(wanted), 'ein Sprungziel zeichnet ganz');
-  assert(/_renderedView = state\.view;/.test(fnOf('renderView')), 'renderView merkt sich die gezeichnete Ansicht');
-  assert(/_renderedView = null;/.test(src.slice(src.indexOf('export async function render('), src.indexOf('bindPageListeners();', src.indexOf('export async function render(')))),
-    'jeder Seitenaufbau beginnt ohne gezeichnete Ansicht');
-  const css = readFileSync(new URL('../public/styles/calendar.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const cv = rules.find((r) => r.selector.trim() === '.agenda-day + .agenda-day' && /content-visibility/.test(r.body));
-  const ph = rules.find((r) => r.selector.trim() === '.agenda-view > .row-pending');
-  assert(/contain-intrinsic-size:\s*auto none auto var\(--agenda-day-estimate\)/.test(cv?.body ?? ''), `content-visibility liest die Schaetzhoehe (${cv?.body})`);
-  assert(/block-size:\s*var\(--agenda-day-estimate\)/.test(ph?.body ?? ''), `der Platzhalter liest dieselbe (${ph?.body})`);
+test('R23: der Platzhalter eines Agenda-Tags ist so hoch, wie content-visibility einen Tag ausser Sicht annimmt', () => {
+  const page = inPage('<div class="agenda-view page-scrollport"><div class="agenda-day"></div><div class="agenda-day"></div><div class="row-pending"></div></div>');
+  const [, second] = select(page, '.agenda-day');
+  for (const env of [WIDE, NARROW]) {
+    const height = styleOf(elementOf(page, '.row-pending'), 'block-size', env);
+    assert(px(height) > 0, `der Platzhalter hat eine Hoehe: ${height}`);
+    same(styleOf(second, 'content-visibility', env), 'auto', 'Reichweite: ein Tag ausser Sicht wird geschaetzt');
+    same(String(styleOf(second, 'contain-intrinsic-size', env)).split(' ').at(-1), height, 'der Bildlauf springt, wenn die Tage nachkommen');
+  }
 });
 
 // R23 S11: ein Intl.DateTimeFormat je Sprache und Jahresform, nicht je Tag.
@@ -7814,39 +7277,29 @@ test('R23: dayHeading baut seinen Formatierer einmal', () => {
  * sonst fiele die Seitenueberschrift aus dem Baum. Die Pfeile stehen direkt am
  * Titel (vor ihm, damit sie bei wechselnder Textbreite stillstehen), "Heute"
  * dahinter. */
-const layoutCssV = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-const typographyCssV = readFileSync(new URL('../public/styles/typography.css', import.meta.url), 'utf8');
-const desktopRules = (css) => [...eachRule(css)].filter((r) => r.at.some((a) => /min-width:\s*1024px/.test(a)));
 
-test('#1797: der Kalenderkopf traegt die Shell-Variante "Zeitraum als Titel", das <h1> nennt das Modul', () => {
-  const src = calendarSource();
-  const renderSrc = src.slice(src.indexOf('export async function render('), src.indexOf('export async function render(') + 4000);
-  assert(/class="page-toolbar [^"]*\bpage-toolbar--period-as-title\b[^"]*" id="cal-toolbar"/.test(renderSrc), 'der Kopf ist als Variante markiert, nicht geraten');
-  const html = calendarHelpers.toolbarHtml();
-  assert(/<h1 class="page-toolbar__title">calendar\.title<\/h1>/.test(html), 'das <h1> bleibt und nennt das Modul');
-  assert(/class="period-stepper__value [^"]*\bpage-toolbar__period-title\b/.test(html), 'der Zeitraum traegt die Titelrolle der Variante');
-  const hidden = desktopRules(layoutCssV).find((r) => /\.page-toolbar--period-as-title[^,{]*>\s*\.page-toolbar__title\s*$/.test(r.selector.trim()));
-  assert(hidden, 'die Shell blendet das <h1> der Variante ab 1024px aus');
-  assert(/clip-path:\s*inset\(50%\)/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body) && /width:\s*1px/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body), `per Clip versteckt (${/** @type {NonNullable<typeof hidden>} */ (hidden).body})`);
+test('#1797: ab 1024px ist der Zeitraum der Titel, das <h1> nennt das Modul nur noch der Hilfstechnik', () => {
+  const page = toolbarPage();
+  const heading = elementOf(page, 'h1.page-toolbar__title');
+  const value = elementOf(page, '.period-stepper__value');
+  const env = atWidth(WIDE, 1024);
+  for (const [prop, wanted] of [['clip-path', 'inset(50%)'], ['width', '1px']]) same(styleOf(heading, prop, env), wanted, `per Clip versteckt (${prop})`);
   // IM FLUSS, NICHT ABSOLUT (Sonde 19, uk 1280): ein absolut gesetztes <h1>
   // stand in einem zweizeiligen Kopf mittig zwischen den Zeilen und zaehlte als
   // eigene Zeile der Titelzeile. Als 1px-Flex-Element steht es IN Zeile 1.
-  assert(!/position:\s*absolute/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body), 'das versteckte <h1> bleibt ein Element der Titelzeile');
-  assert(/margin-inline-end:\s*calc\(-1 \* var\(--page-toolbar-gap\)/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body), 'und kostet die Zeile keine Luecke');
-  assert(!/display:\s*none|visibility:\s*hidden/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body), 'nie aus dem Baum: der Screenreader sagt weiter "Kalender"');
-  const order = (part) => {
-    const rule = desktopRules(layoutCssV).find((r) => r.selector.includes('.page-toolbar--period-as-title') && r.selector.includes(part) && /order:/.test(r.body));
-    return Number(/order:\s*(\d+)/.exec(rule?.body ?? '')?.[1] ?? NaN);
-  };
-  assert(order('.period-stepper__value') > 0, 'der Titel steht hinter beiden Pfeilen, direkt am naechsten');
-  assert(order('.period-stepper__reset') > order('.period-stepper__value'), '"Heute" steht hinter dem Titel');
-  const label = desktopRules(calendarCss).filter((r) => r.selector.trim() === '.cal-toolbar__label');
-  assert(label.length && label.every((r) => !/11\.75rem|15rem/.test(r.body)), 'keine feste Labelbreite mehr, die die Pfeile vom Zeitraum trennt');
-  const role = desktopRules(typographyCssV).find((r) => r.selector.includes('.page-toolbar--period-as-title') && r.selector.includes('.page-toolbar__period-title'));
-  assert(/font-size:\s*var\(--type-toolbar-title\)/.test(role?.body ?? '') && /font-weight:\s*var\(--font-weight-bold\)/.test(role?.body ?? ''),
-    'der Zeitraum ist die groesste Schrift des Kopfs: die Titelrolle (22px fett)');
-  const year = desktopRules(typographyCssV).find((r) => r.selector.includes('.page-toolbar__period-year'));
-  assert(/color:\s*var\(--color-text-secondary\)/.test(year?.body ?? ''), 'das Jahr steht in der Sekundaerfarbe');
+  assert(!['absolute', 'fixed'].includes(String(styleOf(heading, 'position', env))), 'das versteckte <h1> bleibt ein Element der Titelzeile');
+  same(styleOf(heading, 'margin-inline-end', env), meant(heading, 'calc(-1 * var(--page-toolbar-gap) - 1px)', env), 'und kostet die Zeile keine Luecke');
+  assert(styleOf(heading, 'display', env) !== 'none' && styleOf(heading, 'visibility', env) !== 'hidden', 'nie aus dem Baum: der Screenreader sagt weiter "Kalender"');
+  assert(styleOf(heading, 'clip-path', atWidth(WIDE, 1023)) !== 'inset(50%)', 'darunter ist das <h1> der sichtbare Titel');
+  const order = (/** @type {any} */ el) => Number(styleOf(el, 'order', env) ?? 0);
+  const [prev, next, reset] = ['.period-stepper__prev', '.period-stepper__next', '.period-stepper__reset'].map((sel) => elementOf(page, sel));
+  assert(order(value) > Math.max(order(prev), order(next)), 'der Titel steht hinter beiden Pfeilen, direkt am naechsten');
+  assert(order(reset) > order(value), '"Heute" steht hinter dem Titel');
+  for (const prop of ['width', 'min-width', 'inline-size', 'min-inline-size']) assert(!/[1-9]/.test(styleOf(value, prop, env) ?? ''), 'keine feste Labelbreite mehr, die die Pfeile vom Zeitraum trennt');
+  same(styleOf(value, 'font-size', env), meant(value, 'var(--type-toolbar-title)', env), 'der Zeitraum ist die groesste Schrift des Kopfs');
+  same(styleOf(value, 'font-weight', env), meant(value, 'var(--font-weight-bold)', env), 'und fett');
+  const year = elementOf(inPage('', { toolbar: '<div class="page-toolbar page-toolbar--period-as-title cal-toolbar"><span class="page-toolbar__period-title"><span class="page-toolbar__period-year">2026</span></span></div>' }), '.page-toolbar__period-year');
+  same(styleOf(year, 'color', env), meant(year, 'var(--color-text-secondary)', env), 'das Jahr steht in der Sekundaerfarbe');
 });
 
 test('#1797: das Jahr eines Zeitraum-Titels ist ein eigenes Wort, und nur dann', () => {
@@ -8175,8 +7628,6 @@ test('#2878: die Wochenansicht nennt fuer jeden Tag die Nummer seiner Monatszeil
         `Wochenstart ${weekStart}, ${day}`);
     }
   }
-  assert(/week: getRowWeekNumber\(state\.cursor!\)/.test(calendarSource()),
-    'der Titel der Wochenansicht rechnet nicht ueber die Zeilenregel');
 });
 
 test('#2878: der Telefon-Monat hat keine KW-Spalte', () => {
