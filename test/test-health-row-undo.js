@@ -376,10 +376,11 @@ test('#3864: a late add response does not restore a deleted lab value', async ()
 });
 
 /**
- * Two saves of value 10 from two forms, the first answered last.
+ * Two overlapping saves of value 10 from two forms; the second must wait for the first.
  * @param {boolean} secondFails
+ * @param {boolean} [firstFails]
  */
-const twoSavesOfOneLabValue = async (secondFails) => {
+const twoSavesOfOneLabValue = async (secondFails, firstFails = false) => {
   const keep = { api: g.__apiStub, undo: g.__undoStub };
   /** @type {{ resolve: (v: any) => void, reject: (e: any) => void }[]} */
   const out = [];
@@ -406,11 +407,16 @@ const twoSavesOfOneLabValue = async (secondFails) => {
   try {
     const first = press();
     const second = press();
+    for (let i = 0; i < 5 && out.length < 1; i++) await Promise.resolve();
+    assert.equal(out.length, 1, 'second save waits until the first settles');
+    if (firstFails) out[0].reject(Object.assign(new Error('offline'), { status: 0 }));
+    else out[0].resolve({ data: { id: 10, analyte: 'Iron', value_num: 30 } });
+    await first;
+    for (let i = 0; i < 5 && out.length < 2; i++) await Promise.resolve();
+    assert.equal(out.length, 2, 'second save starts after the first finishes');
     if (secondFails) out[1].reject(Object.assign(new Error('offline'), { status: 0 }));
     else out[1].resolve({ data: { id: 10, analyte: 'Iron', value_num: 40 } });
     await second;
-    out[0].resolve({ data: { id: 10, analyte: 'Iron', value_num: 30 } });
-    await first;
     return labs.reports[0].results?.[0].value_num;
   } finally {
     page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
@@ -418,12 +424,16 @@ const twoSavesOfOneLabValue = async (secondFails) => {
   }
 };
 
-test('#3864: the answer of an earlier save does not cover a later one', async () => {
+test('#3864: overlapping saves of one lab value run in order and the later answer wins', async () => {
   assert.equal(await twoSavesOfOneLabValue(false), 40);
 });
 
 test('#3864: the later save failed: the earlier one is what the server holds, and it shows', async () => {
   assert.equal(await twoSavesOfOneLabValue(true), 30);
+});
+
+test('#3864: a failed earlier save does not block a later save of the same value', async () => {
+  assert.equal(await twoSavesOfOneLabValue(false, true), 40);
 });
 
 test('#3698: a row that is gone for another reason still says so', async () => {
