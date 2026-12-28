@@ -161,6 +161,7 @@ export const healthHooks: HealthHooks = {
   reloadMeds: null,
   renderMedsShell: null,
   reloadLabs: null,
+  refreshLabs: null,
   renderLabsShell: null,
   reloadActivity: null,
   renderActivityShell: null,
