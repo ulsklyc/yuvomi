@@ -302,21 +302,21 @@ function emptyMapping(delimiter: Delimiter): Mapping {
   };
 }
 
-/** Date, amount or debit/credit, description and currency: what a row is recognised by unless chosen otherwise. */
+/** Date, amount or debit/credit, and description: what a row is recognised by unless chosen otherwise. */
 function defaultIdentity(m: Mapping): number[] {
-  const columns = [m.date, m.amount, m.debit, m.credit, m.title, m.currency].filter((c): c is number => c !== null);
+  const columns = [m.date, m.amount, m.debit, m.credit, m.title].filter((c): c is number => c !== null);
   return [...new Set(columns)].sort((a, b) => a - b);
 }
 
 const column = (table: CsvTable, index: number) => table.records.map((r) => (r.cells[index] ?? '').trim());
 
 function isCurrencyColumn(values: string[]): boolean {
-  const filled = values.filter(Boolean);
-  if (!filled.length || !filled.every((v) => /^[A-Z]{3}$/.test(v))) return false;
+  // Filled on some rows only, it is the original currency of a payment abroad.
+  if (!values.length || !values.every((v) => /^[A-Z]{3}$/.test(v))) return false;
   let known: string[];
   // Without the list (an old browser) the column is picked by hand.
   try { known = Intl.supportedValuesOf('currency'); } catch { return false; }
-  return filled.every((v) => known.includes(v));
+  return values.every((v) => known.includes(v));
 }
 
 /** What can be told from the file alone. Everything else stays empty and is asked. */
@@ -345,7 +345,8 @@ export function guessMapping(table: CsvTable): Mapping {
   // reversal or an overdraft even brings the minus, and a wrong guess books
   // spending as income. It is asked once per format; the answer is saved.
   // Two such columns are the account's currency and the original one; asked, not guessed.
-  const currencies = columns.filter(({ index }) => isCurrencyColumn(column(table, index)));
+  const bookings = table.records.filter((r) => isDate((r.cells[mapping.date ?? -1] ?? '').trim()));
+  const currencies = columns.filter(({ index }) => isCurrencyColumn(bookings.map((r) => (r.cells[index] ?? '').trim())));
   if (currencies.length === 1) mapping.currency = currencies[0].index;
   const text = columns.filter((c) => c.letters >= 0.5 && c.index !== mapping.date && c.index !== mapping.currency).sort((a, b) => b.length - a.length);
   mapping.title = text[0]?.index ?? null;
@@ -462,7 +463,9 @@ export function mapRows(
       category,
       subcategory: category ? text(m.subcategory) : '',
       pending: text(m.status) === 'Expected',
-      key: JSON.stringify(identity).slice(0, MAX_KEY_LENGTH),
+      // With the currency it is booked in, not the column naming it: choosing
+      // another column must not make the rows already imported new ones.
+      key: JSON.stringify([currency, ...identity]).slice(0, MAX_KEY_LENGTH),
     });
   }
   return { rows, failed };

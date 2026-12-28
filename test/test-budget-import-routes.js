@@ -10,7 +10,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBudgetApp } from './budget-app.js';
-import { readTable, guessMapping, mapRows, headerKey } from '../public/utils/bank-csv.ts';
+import { readTable, guessMapping, assignColumn, mapRows, headerKey } from '../public/utils/bank-csv.ts';
 import { tokenAccessRequirement } from '../server/scopes.js';
 
 const dbmod = await import('../server/db.js');
@@ -74,6 +74,16 @@ test('round trip: what the export writes is read back with no mapping, and twice
   assert.equal(again.body.data.imported, 0);
   assert.equal(again.body.data.skipped.length, 4);
   assert.equal(entries().length, 4);
+});
+
+test('a currency column that is not the one of the amount: leaving it out brings the one row, not the others again', async () => {
+  const table = readTable('Date;Text;Amount;Billed;Currency\n2026-12-13;Shop;-10,00;-10,00;EUR\n2026-12-14;Hotel;-110,00;-120,00;USD\n2026-12-15;Bar;-5,00;-5,00;EUR\n');
+  const mapping = assignColumn(table, guessMapping(table), 'amount', 2);
+  assert.equal(mapping.currency, 4);
+  assert.equal((await send({ rows: mapRows(table, mapping, () => null, 'EUR').rows })).body.data.imported, 2);
+  const { data } = (await send({ rows: mapRows(table, assignColumn(table, mapping, 'currency', null), () => null, 'EUR').rows })).body;
+  assert.deepEqual([data.imported, data.skipped.length], [1, 2]);
+  assert.deepEqual(entries().map((/** @type {any} */ e) => e.title), ['Shop', 'Bar', 'Hotel']);
 });
 
 test('a row that cannot be written is reported, the others are written', async () => {

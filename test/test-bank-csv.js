@@ -148,6 +148,8 @@ test('a bank file: an amount that names another currency is reported, in its cel
   assert.deepEqual([mapping.currency, mapping.title], [5, 2], 'the one column of currency codes is told from the file');
   assert.deepEqual(mapRows(table, mapping, none, 'EUR').rows.map((r) => r.title), ['Cash machine']);
   assert.equal(mapRows(table, assignColumn(table, mapping, 'currency', null), none, 'EUR').rows.length, 2, 'and can be left out');
+  // Named only where it was spent abroad: that is the original currency, not the one of the amount.
+  assert.equal(guessMapping(readTable('Date,Text,Amount,Original\n2026-12-13,Shop,-1.00,\n2026-12-14,Hotel,-9.00,USD\n')).currency, null);
   // Account currency beside original currency: which one the amount is in is the person's to say.
   assert.equal(guessMapping(readTable('Date,Text,Amount,Currency,Original\n2026-12-13,Hotel,-1.00,EUR,USD\n')).currency, null);
 });
