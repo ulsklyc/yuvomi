@@ -275,7 +275,8 @@ const STUBS = {
     // Wie das Original mit isOpen(), hier an der Kennung (isOwnContext).
     export const captureModalContext = () => {
       const id = contextId();
-      return { contextId: id, isOpen: () => isOwnContext(id) };
+      // signal faellt wie im Original, sobald ein anderer Dialog den Platz hat.
+      return { contextId: id, isOpen: () => isOwnContext(id), signal: { get aborted() { return !isOwnContext(id); } } };
     };
     // Der Oeffnungswunsch mit Signal (Phase 3, E4): ein Platz in der Reihe der
     // Wuensche, nur der neueste gilt (#1997, Codex an #2132). Er faellt bei einem
