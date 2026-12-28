@@ -171,7 +171,7 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
           return;
         }
         let receiptDocumentId = visit.receipt_document_id || null;
-        const submit = form.querySelector<HTMLButtonElement>('[type="submit"]');
+        const submit = panel.querySelector<HTMLButtonElement>('[type="submit"]');
         const stopLoading = submit ? btnLoading(submit) : () => {};
         const modalContext = captureModalContext();
         try {
