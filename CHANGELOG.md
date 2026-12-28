@@ -209,6 +209,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it now creates one split expense, and a failed save says so.
 - **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
+- **A double tap on "Register payment" registers one payment.** In Split Expenses the second tap
+  registered the same payment again and shifted the balance. Sending the unchanged form again after a
+  lost answer no longer registers it twice either.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
   use, although nothing was left to see, so the category could never be removed.
 - **Actions on a detail row stay together when they wrap** (#3947). On an event's location row,
