@@ -786,3 +786,85 @@ test('the event form says what happens in iCloud when not everyone sees the even
     assert.doesNotMatch(open({ external_source: 'apple', external_calendar_id: 'a@test' }), /modal-icloud-remove/, 'nor a checkbox');
   } finally { calendar.localCalendarState.localCalendars = before; }
 });
+
+/**
+ * Opens the sheet the click would open over the manager and answers it: `fill`
+ * gets the form fields, the promise resolves with what the manager sends.
+ * @param {CalendarLocalCalendar} stored
+ * @param {(fields: Record<string, any>) => void} fill
+ * @param {{ users?: { id: number, display_name: string }[] }} [options]
+ */
+async function saveSheet(stored, fill, { users = [{ id: 1, display_name: 'Ann' }, { id: 2, display_name: 'Ben' }] } = {}) {
+  /** @type {unknown[][]} */
+  const puts = [];
+  const host = /** @type {Record<string, any>} */ (/** @type {unknown} */ (globalThis));
+  const saved = { open: host.__openModal, picker: host.__renderUserMultiSelect, selected: host.__getSelectedUserIds, users: calendar.state.users };
+  let html = '';
+  /** @type {number[]} */
+  let checked = [];
+  calendar.state.users = /** @type {any} */ (users);
+  try {
+    await withManager({ put: async (/** @type {unknown[]} */ ...args) => { puts.push(args); return { data: {} }; } }, async ({ click }) => {
+      calendar.localCalendarState.localCalendars = [stored];
+      host.__renderUserMultiSelect = (/** @type {unknown} */ _users, /** @type {number[]} */ ids) => { checked = [...ids]; return '<div class="user-ms" data-ms-name="calendar_people"></div>'; };
+      host.__getSelectedUserIds = () => checked;
+      host.__openModal = (/** @type {any} */ options) => {
+        html = options.content;
+        const listeners = /** @type {Record<string, Function>} */ ({});
+        const option = /<select\b[^>]*id="local-calendar-visibility"[\s\S]*?<\/select>/.exec(html)?.[0];
+        const fields = /** @type {Record<string, any>} */ ({
+          '#local-calendar-form': { addEventListener: (/** @type {string} */ type, /** @type {Function} */ fn) => { listeners[type] = fn; } },
+          '#local-calendar-name': { value: stored.name },
+          '#local-calendar-color': { value: stored.color },
+          '.user-ms': html.includes('class="user-ms"') ? {} : null,
+          '#local-calendar-visibility': option ? { value: /value="(\w+)"\s+selected/.exec(option)?.[1] } : null,
+        });
+        const panel = { querySelector: (/** @type {string} */ selector) => fields[selector] ?? null, querySelectorAll: () => [], addEventListener() {} };
+        options.onSave(panel);
+        fill({ ...fields, people: (/** @type {number[]} */ ids) => { checked = ids; } });
+        listeners.submit({ preventDefault() {} });
+      };
+      const ask = host.__askOverModal;
+      host.__askOverModal = (/** @type {() => Promise<unknown>} */ open) => open();
+      try { await click('save'); } finally { host.__askOverModal = ask; }
+    });
+  } finally {
+    calendar.state.users = saved.users;
+    for (const [key, value] of Object.entries({ __openModal: saved.open, __renderUserMultiSelect: saved.picker, __getSelectedUserIds: saved.selected })) {
+      if (value === undefined) delete host[key]; else host[key] = value;
+    }
+  }
+  return { html, puts };
+}
+
+const SCHOOL = /** @type {CalendarLocalCalendar} */ (/** @type {unknown} */ ({ id: 2, name: 'School', color: '#336699', is_default: false, default_assignee_user_ids: [2], default_visibility: 'all' }));
+
+test('the calendar sheet sets the people and the visibility of new events (#3793)', async () => {
+  const both = await saveSheet(SCHOOL, (fields) => {
+    fields.people([1, 2]);
+    fields['#local-calendar-visibility'].value = 'assignees';
+  });
+  assert.deepEqual(both.puts, [['/calendar/calendars/2', { default_assignee_user_ids: [1, 2], default_visibility: 'assignees' }]]);
+  assert.match(both.html, /calendar\.localCalendarNewEventsHint/, 'the sheet says that existing events stay');
+
+  const cleared = await saveSheet({ ...SCHOOL, default_visibility: 'private' }, (fields) => {
+    assert.equal(fields['#local-calendar-visibility'].value, 'private', 'the stored value is selected');
+    fields.people([]);
+  });
+  assert.deepEqual(cleared.puts, [['/calendar/calendars/2', { default_assignee_user_ids: [] }]]);
+
+  const untouched = await saveSheet(SCHOOL, () => {});
+  assert.deepEqual(untouched.puts, [], 'nothing changed, nothing sent');
+});
+
+test('the calendar sheet leaves presets alone that it cannot show (#3793)', async () => {
+  const formerMember = await saveSheet({ ...SCHOOL, default_assignee_user_ids: [2, 99] }, (fields) => { fields['#local-calendar-name'].value = 'School 2'; });
+  assert.deepEqual(formerMember.puts, [['/calendar/calendars/2', { name: 'School 2' }]]);
+
+  const alone = await saveSheet({ ...SCHOOL, default_visibility: 'private' }, (fields) => {
+    assert.equal(fields['#local-calendar-visibility'], null);
+    fields['#local-calendar-name'].value = 'School 2';
+  }, { users: [{ id: 1, display_name: 'Ann' }] });
+  assert.deepEqual(alone.puts, [['/calendar/calendars/2', { name: 'School 2' }]]);
+  assert.doesNotMatch(alone.html, /user-ms|localCalendarNewEventsHint/, 'a household of one has nobody to choose');
+});

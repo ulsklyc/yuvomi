@@ -5,7 +5,13 @@ const DEFAULT_CALENDAR_NAME = 'Yuvomi';
 const DEFAULT_CALENDAR_COLOR = '#007AFF';
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
-function serializeCalendar(req, row, feedUrl, { includeFeedToken = false } = {}) {
+/**
+ * @param {any} req
+ * @param {any} row
+ * @param {any} feedUrl
+ * @param {{ includeFeedToken?: boolean, assignees?: number[] }} [options]
+ */
+function serializeCalendar(req, row, feedUrl, { includeFeedToken = false, assignees = [] } = {}) {
   if (!row) return null;
   const token = includeFeedToken ? (row.feed_token ?? null) : null;
   return {
@@ -16,6 +22,8 @@ function serializeCalendar(req, row, feedUrl, { includeFeedToken = false } = {})
     sort_order: row.sort_order ?? 0,
     feed_token: token,
     feed_url: token ? feedUrl(req, token) : null,
+    default_assignee_user_ids: assignees,
+    default_visibility: row.default_visibility,
   };
 }
 

@@ -47,13 +47,13 @@
  * `selectModal` kommt aus `components/`, obwohl diese Datei in `utils/` liegt.
  * Die Alternative wäre, die Listenauswahl beim Aufrufer zu lassen - dann kapselt
  * der Helfer wieder nur den Text, und die Vorprüfung stünde erneut dreimal da.
- * Ein Zyklus entsteht nicht: `components/modal.js` importiert nur `i18n.js` und
+ * Ein Zyklus entsteht nicht: `components/modal/` importiert nur `i18n.js` und
  * `utils/html.ts`.
  */
 
 import { t } from '/i18n.js';
 import { api } from '/api.js';
-import { selectModal } from '/components/modal.js';
+import { selectModal } from '/components/modal/index.ts';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { errorSentence } from '/utils/friendly-error.ts';

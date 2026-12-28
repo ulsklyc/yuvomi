@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { closeModal } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
 import { vibrate } from '/utils/tactile.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';

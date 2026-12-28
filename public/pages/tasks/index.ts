@@ -15,6 +15,7 @@ import { assetUrl } from '/utils/asset-url.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { wirePageSearch } from '/utils/page-search.ts';
+import { startLiveRefresh } from '/utils/live-refresh.ts';
 import '/components/category-manager/index.ts';
 import '/components/tag-manager.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
@@ -24,7 +25,7 @@ import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
 import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
-import { taskQuery, loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
+import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask, refreshTaskList } from './data.ts';
 import { wireTagBadgeFilter } from './views/card.ts';
 import { syncSplitHeight } from './pane-sync.ts';
 import { destroyKanbanSortables, kanbanColsShown } from './views/kanban.ts';
@@ -103,7 +104,7 @@ async function ensureAwayMeta(user: any) {
     try {
       const { data: meta = {}, fromCache } = await api.getWithSource('/tasks/meta/options');
       const alleStale = fromCache === true;
-      state.metaStale = { users: alleStale, categories: alleStale, tags: alleStale };
+      state.metaStale = { ...state.metaStale, users: alleStale, categories: alleStale, tags: alleStale };
       state.users         = meta.users      ?? state.users;
       state.categories    = meta.categories ?? state.categories;
       state.allTags       = meta.tags       ?? state.allTags;
@@ -321,6 +322,18 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // Bedingung. `isHistory` traegt nur den Anfangszustand des Umschalters.
   const isHistory = state.viewMode === 'history';
 
+  // What another device changes (#2994). Started before the first load, so a
+  // change during it is seen; it waits until the page stands.
+  let ready = false;
+  if (signal) {
+    startLiveRefresh({
+      areas: ['tasks'],
+      signal,
+      isBusy: () => !ready,
+      refresh: (interrupted) => refreshTaskList(container, interrupted),
+    });
+  }
+
   // Initiales Skeleton (all values are from i18n keys or hardcoded constants, no user data)
   draw(container, pageSkeleton({ isKanban, isHistory }));
 
@@ -336,14 +349,17 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       // mit in den Ladefehler ziehen, deshalb eigener Fallback.
       api.get('/preferences').catch(() => ({ data: {} })),
       loadDisplayPeople(state.user),
+      // Catches its own error: without the lists the page stands without that filter.
+      loadSyncedLists(),
     ]);
     state.loadError = null;
     // `metaData` traegt jetzt `{ data, fromCache }` - der Rumpf steht in `.data`.
     const meta = metaData.data ?? {};
     // `/tasks/meta/options` bringt als einziger Pfad alle drei.
     const alleStale = metaData.fromCache === true;
-    state.metaStale = { users: alleStale, categories: alleStale, tags: alleStale };
-    state.tasks = tasksData.data ?? [];
+    state.metaStale = { ...state.metaStale, users: alleStale, categories: alleStale, tags: alleStale };
+    // Asked with a list filter nobody can see any more: ask again without it (#3800).
+    state.tasks = (dropHiddenListFilter() ? await api.get(`/tasks${taskQuery()}`) : tasksData).data ?? [];
     state.users = meta.users ?? [];
     state.displayPeople = displayPeople;
     state.categories = meta.categories ?? [];
@@ -366,7 +382,8 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     state.displayPeople = [];
     state.categories = [];
     state.allTags = [];
-    state.metaStale = { users: false, categories: false, tags: false };
+    state.syncedLists = [];
+    state.metaStale = { users: false, categories: false, tags: false, syncedLists: false };
     state.defaultPoints = 0;
     state.subtasksExpandedByDefault = false;
     state.showCreator = false;
@@ -403,6 +420,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // `loadHistory` faengt seinen Fehler selbst ab und wirft nie.
   if (state.viewMode === 'history') await firstPaint;
   mountTaskSplit(container, signal);
+  ready = true;
 }
 
 // The calls from a lower part up into a higher one (state.ts, taskHooks).

@@ -8,7 +8,7 @@ import { email } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, fieldDefault, type Markup } from '/utils/lit-draw.ts';
 import { createInlineError, createRetryState, settingRowTemplate } from '/settings/components.ts';
-import { reportFieldError, reportFieldErrors } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 

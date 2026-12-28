@@ -109,6 +109,13 @@ export async function seedOverviewExtras({ db, call, adminHeaders, ids, rows, sh
   SEVEN.forEach((s, i) => {
     const event = insertEvent.get(`${GOLDEN_TOKEN} event ${s}`, shift(dates.today, 30 + i), ids.admin).id;
     db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(event, ids.child);
+    // The only reminder of a SINGLE account (#3131): the matrix seed gives every
+    // account one on every row, so `has_reminder` alone could not show that it
+    // is answered per viewer.
+    if (i === 0) {
+      db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('event', ?, ?, ?)")
+        .run(event, `${shift(dates.today, 29)}T08:00:00`, ids.member);
+    }
   });
 
   // ---- Notes ---------------------------------------------------------------

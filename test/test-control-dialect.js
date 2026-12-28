@@ -480,7 +480,7 @@ export function scanRowChevronWithMenu(src) {
  * minlength, pattern, Zahl-/Mail-/URL-Typ), traegt `novalidate` - sonst zeigt
  * der Browser seine Blase in seiner Sprache und Gestalt, statt dass die
  * Meldung am Feld steht (`constraintErrors()` + `reportFieldErrors()` aus
- * components/modal.js). Gemessen vor S9a: 28 von 59 solchen Formularen ohne,
+ * components/modal/). Gemessen vor S9a: 28 von 59 solchen Formularen ohne,
  * in Schichtplan (5), Aufteilung (5), Haushaltshilfe (4), Abos, Dokumenten,
  * Fasten, den Einstellungen und der Tablet-Kopplung. `maxlength` zaehlt
  * nicht: es laesst sich nicht verletzen.
@@ -1269,7 +1269,7 @@ export function scanSectionToolbarCreate(src) {
  * `id: 'x'` (Leerzustand-Helfer der Gesundheit). Faellt das Gegenstueck weg
  * (`action: 'add-group'` umbenannt, `items: []`), bindet der Listener ins
  * Leere, und der Knopf ist weg oder tot. `close-modal` ist Kanon des Dialogs
- * (components/modal.js) und gilt in jeder Datei als gesendet.
+ * (components/modal/) und gilt in jeder Datei als gesendet.
  * Guard: `test:control-dialect` `action-hook`
  */
 const SHARED_ACTIONS = new Set(['close-modal']);
@@ -1723,7 +1723,7 @@ test('Scanner: Dialogregeln - edit-autofocus, advanced-hint, primary-disabled, p
     openSharedModal({ title: t('a.only'), content });
     openModal({ title: isEdit ? t('b.edit') : t('b.new'), initialFocus: isEdit ? 'edit' : 'first-field', content });`;
   assert.deepEqual(scanEditAutofocus(edit).map((h) => h.line), [1], 'nur der bearbeitende Dialog ohne initialFocus');
-  const adv = `import { advancedSection } from '/components/modal.js';
+  const adv = `import { advancedSection } from '/components/modal/advanced-section.ts';
     \${advancedSection(fieldsHtml, { open })}
     \${advancedSection(fieldsHtml, { hint: t('x.topics'), open })}
     \${advancedSection(list, { label: t('x.fold') })}`;
@@ -2219,7 +2219,7 @@ const RULES = {
   'row-action-count': { files: JS, scan: (s) => scanRowActionCount(s), canon: 'hoechstens zwei sichtbare `.row-action` je Zeile, der Rest in `rowMenuHtml()` (utils/row-action.ts)' },
   'row-endzone-order': { files: JS, scan: (s) => scanRowEndzoneOrder(s), canon: 'Endzone [eine Handlung][Mehr-Knopf][Griff] - der Griff zuletzt, keine Aktion hinter dem Mehr-Knopf (DESIGN.md D10)' },
   'row-primary-count': { files: JS, scan: (s) => scanRowPrimaryCount(s), canon: 'hoechstens EINE sichtbare Handlung je Zeile, der Rest in `rowMenuHtml()` (DESIGN.md D10)' },
-  'form-novalidate': { files: JS, scan: (s) => scanFormNovalidate(s), canon: '`<form novalidate>` + `reportFieldErrors(constraintErrors(form))` (components/modal.js) - keine Browser-Blase' },
+  'form-novalidate': { files: JS, scan: (s) => scanFormNovalidate(s), canon: '`<form novalidate>` + `reportFieldErrors(constraintErrors(form))` (components/form-feedback.ts) - keine Browser-Blase' },
   'row-chevron-with-menu': { files: JS, scan: (s) => scanRowChevronWithMenu(s), canon: 'Chevron nur an reiner Navigation; eine Zeile mit Mehr-Knopf traegt keinen (DESIGN.md D10)' },
   'row-text-capsule': { files: JS, scan: (s) => scanRowTextCapsule(s), canon: 'Bearbeiten/Loeschen einer Listenzeile = `rowMenuHtml()`, keine beschriftete `.btn`-Kapsel' },
   'row-danger-visible': { files: JS, scan: (s) => scanRowDangerVisible(s), canon: 'Loeschen einer Zeile = Eintrag in `rowMenuHtml()` (`danger: true`), kein sichtbarer Papierkorb' },
@@ -2242,7 +2242,7 @@ const RULES = {
   'section-toolbar-create': { files: JS, scan: (s) => scanSectionToolbarCreate(s), canon: 'Erstell-Aktion im Abschnittskopf hinter `popover-menu__trigger`, kein nackter `btn--icon` mit Plus-Icon (DESIGN.md D5)' },
   'action-hook': { files: JS, scan: (s, f) => scanActionHook(s, importedSources(s, f, JS_BY_FILE)), canon: 'jedes `[data-action="x"]` im Listener hat ein `x` im Markup derselben Datei oder eines importierten Moduls (#2119)' },
   'native-color': { files: JS, scan: (s, f) => scanNativeColor(s, f), canon: '`colorPickerHtml()` + `wireColorPicker()` (utils/color-picker.ts) - Familientoene, "Eigene" dahinter (E6)' },
-  'edit-autofocus': { files: JS, scan: (s) => scanEditAutofocus(s), canon: '`initialFocus: \'edit\'` an jedem Dialog, der auch bearbeitet (components/modal.js, R23 D13)' },
+  'edit-autofocus': { files: JS, scan: (s) => scanEditAutofocus(s), canon: '`initialFocus: \'edit\'` an jedem Dialog, der auch bearbeitet (components/modal/, R23 D13)' },
   'advanced-hint': { files: JS, scan: (s, f) => scanAdvancedHint(s, f), canon: '`advancedSection(html, { hint })` - "Weitere Angaben" nennt, was dahinter liegt (Inventar-Muster)' },
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
   'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.ts) statt nativer Kaestchen je Person' },

@@ -1,6 +1,7 @@
 /**
  * Modul: Push (Web Push)
- * Zweck: REST-API für VAPID-Public-Key, Subscribe/Unsubscribe und Test-Push.
+ * Zweck: REST-API für VAPID-Public-Key, Subscribe/Unsubscribe, Test-Push und die
+ *        eigene Tagesübersicht (#3798).
  *        Jede Route prueft die Anfrage vor dem Handler gegen ihre Operation im
  *        OpenAPI-Dokument (`validateRequest()`, #2810 Gruppe 11b): Form und
  *        Typ der Felder prueft allein das Dokument (Schritt b). Ob ein
@@ -13,13 +14,14 @@
 import express from 'express';
 import * as db from '../db.js';
 import { checkPushEndpoint, pushService as defaultPushService } from '../services/push.js';
+import { dailySummarySetting, saveDailySummarySetting } from '../services/daily-summary.ts';
 import { validateRequest } from '../api/validate-request.ts';
 
 /**
  * The push router; tests hand in their own push service and database.
- * @param {{ pushService?: Pick<typeof defaultPushService, 'getPublicKey' | 'sendPushToUser'>, database?: any }} [options]
+ * @param {{ pushService?: Pick<typeof defaultPushService, 'getPublicKey' | 'sendPushToUser'>, database?: any, now?: () => Date }} [options]
  */
-export function buildRouter({ pushService = defaultPushService, database } = {}) {
+export function buildRouter({ pushService = defaultPushService, database, now = () => new Date() } = {}) {
   const getDb = () => (database || db.get());
   const router = express.Router();
 
@@ -78,6 +80,18 @@ export function buildRouter({ pushService = defaultPushService, database } = {})
       `UPDATE push_subscriptions SET wall_paused_at = ${active ? "datetime('now')" : 'NULL'} WHERE endpoint = ? AND user_id = ?`,
     ).run(endpoint, userId);
     res.status(204).end();
+  });
+
+  // The summary of the caller's own day (#3798). It stands here and not under
+  // /notifications: that router holds the household's channels, for admins only.
+  router.get('/daily-summary', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+    res.json({ data: dailySummarySetting(getDb(), req.authUserId || req.session.userId) });
+  });
+
+  router.put('/daily-summary', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+    const { enabled, time, locale } = req.body;
+    const change = Object.fromEntries(Object.entries({ enabled, time, locale }).filter(([, value]) => value !== undefined));
+    res.json({ data: saveDailySummarySetting(getDb(), req.authUserId || req.session.userId, change, now()) });
   });
 
   // Async: Express 5 reicht ein abgelehntes Promise (etwa ein Fehler des
