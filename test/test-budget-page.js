@@ -876,7 +876,8 @@ test('#1000: eine Antwort nach dem Schliessen laesst den Dialog in Ruhe, der inz
         mapColumns(panel);
         await page.tap('#bi-submit');
         await settle(40);
-        assert.deepEqual([snapshots, back], other ? [0, 0] : [1, 1], name);
+        // The way back is always asked for: it does nothing itself while a dialog is open.
+        assert.deepEqual([snapshots, back], [other ? 0 : 1, fails ? 0 : 1], name);
         assert.equal(page.toasts.length, other ? 1 : 0, name);
         if (other && !fails) assert.match(String(page.toasts[0][0]), /^budget\.importResult/, name);
       });

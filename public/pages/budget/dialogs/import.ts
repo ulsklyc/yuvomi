@@ -358,7 +358,7 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
     else showToast(resultText(done), done.failed.length ? 'warning' : 'success');
     await Promise.all([reloadMonth(), loadAccounts()]);
     budgetHooks.renderBody!();
-    if (dialog.isOpen()) refocusAfterRender();
+    refocusAfterRender();
   }
 
   panel.querySelector<HTMLInputElement>('#bi-file')!.addEventListener('change', (event) => {
