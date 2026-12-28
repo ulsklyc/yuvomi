@@ -1,5 +1,5 @@
 export default {
-  version: 318,
+  version: 321,
   description: 'ICS and waste URL sources: ETag cleared so wrongly dated series are read again (#3145)',
   // Der Fix sitzt im Abruf: die Serie wird beim Sync in Einzeltermine zerlegt,
   // und was falsch datiert in der Datenbank steht, rueckt erst mit dem
