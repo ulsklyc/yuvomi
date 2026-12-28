@@ -9,6 +9,8 @@ import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { formatMoney } from '/utils/money.ts';
+import { unhandledErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { isNavModuleReadOnly } from '/permissions.ts';
 import { categoryPaint } from '/utils/budget-category-colors.ts';
 import { budgetCategoryLabel, budgetSubcategoryLabel } from '/utils/category-labels.ts';
@@ -32,6 +34,15 @@ import type { Settlement, SplitDebt, SplitGroup } from './types.ts';
  */
 export function readOnly() {
   return isNavModuleReadOnly('budget');
+}
+
+/**
+ * What a dialog says that catches its own failure so the form can be sent again: the same as the
+ * app for an error nobody caught (shell/router/global-events.ts). An expired session says nothing,
+ * the way to the sign-in page is the answer (#4097).
+ */
+export function reportFailure(err: unknown) {
+  if ((err as { status?: number } | null)?.status !== 401) showToast(unhandledErrorSentence(err), 'danger');
 }
 
 // loadGroupData publishes the members and activity for the same group together.

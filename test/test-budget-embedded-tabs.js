@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, deferred, settle, entryRow } from './budget-harness.js';
-import { GRUPPE, FormularDaten } from './budget-dialog-fixtures.js';
+import { GRUPPE, FormularDaten, absenden, feld, mitAufteilung as imReiter, writes } from './budget-dialog-fixtures.js';
 import { FakeElement } from './fake-dom.js';
 import { stylesheet, token, at, DESKTOP, PHONE } from './css-cascade.js';
 
@@ -1041,4 +1041,28 @@ test('Abo-Dialog: der Logo-Picker verbraucht sein Esc, sperrt das Formular und g
       assert.ok(page.doc.activeElement === opener, `${weg}: der Fokus steht auf dem Oeffner, nicht auf <body>`);
     }
   });
+});
+
+test('#4097: a payment and an expense that fail say what the app says for any failure, and nothing on an expired session', async () => {
+  /** @type {Array<[number, string[]]>} */
+  const answers = [[401, []], [500, ['common.errorServer']], [502, ['common.errorServer']], [403, ['common.errorNoPermission']]];
+  for (const [name, form, open] of /** @type {const} */ ([
+    ['Zahlung', '#split-settlement-form', async () => (await import('../public/pages/split-expenses/dialogs/settlement.ts')).openSettlementModal()],
+    ['Ausgabe', '#split-expense-form', async () => (await import('../public/pages/split-expenses/dialogs/expense.ts')).openExpenseModal(null)],
+  ])) {
+    for (const [status, want] of answers) {
+      await withBudget({ ...imReiter(), globals: { FormData: FormularDaten, navigator: { onLine: true, language: 'de' } }, write: () => { throw Object.assign(new Error('x'), { status, data: { error: 'Server sentence.' } }); } }, async (page) => {
+        await open();
+        await settle(20);
+        const panel = await page.dialog();
+        feld(panel, '[name="amount"]', '5');
+        if (name === 'Zahlung') { feld(panel, '[name="payer_id"]', '1'); feld(panel, '[name="payee_id"]', '2'); } else feld(panel, '[name="title"]', 'Pizza');
+        await absenden(form)(page, panel);
+        await settle(40);
+        assert.equal(writes(page).length, 1, `${name}: precondition, it was sent (${JSON.stringify(page.fieldErrors)})`);
+        assert.deepEqual([page.fieldErrors, page.toasts.map((x) => String(x[0]))], [[], want], `${name} ${status}`);
+        assert.equal(/** @type {any} */ (panel.querySelector(`${form} [type="submit"]`) ?? panel.querySelector('[type="submit"]')).disabled, false, `${name} ${status}: it can be sent again`);
+      });
+    }
+  }
 });
