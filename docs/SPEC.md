@@ -432,7 +432,7 @@ keep their own tables.
 
 API: `GET/POST /api/v1/calendar/{id}/comments`, `PATCH/DELETE /api/v1/calendar/{id}/comments/{commentId}`.
 Rights, mentions and undo as for task comments; who may see the event may read them. A recurring event
-has one thread for the series. Nothing is written to a synced calendar. A synced event that is deleted
+has one thread for the series; at CalDAV and iCloud the rows of one object share it. Nothing is written to a synced calendar. A synced event that is deleted
 loses its comments. A Google event that moves to another calendar keeps them if the whole household
 could see it.
 
@@ -1225,8 +1225,8 @@ rule in SQL in `server/routes/kitchen.js`).
 **Best-before notification (#811, v2.45.0).** A `pantry_item` reminder is created for every item
 that carries an `expires_on`, has a `created_by` who may see the pantry, and holds a quantity above
 zero. The lead time is the same seven days that turn the row yellow - two numbers for one question
-would put the notification on a day when nothing is marked; a guard in `test/test-frontend-audit.js`
-keeps both definitions together, and the same guard covers the inventory warranty threshold. There
+would put the notification on a day when nothing is marked; `test/test-pantry-expiry-reminders.js`
+keeps both definitions together, `test/test-inventory-item-reminders.js` does so for the inventory warranty threshold. There
 is no per-item lead time on purpose: an inventory deadline is maintained one at a time, a pantry is
 bulk goods.
 

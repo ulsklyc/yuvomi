@@ -94,7 +94,7 @@ function subscriptionBody(reminder) {
  *
  * Abonnements zeigen auf ihren Reiter: `/budget` allein oeffnet den zuletzt
  * benutzten. Der Toast fuehrt auf dieselben Seiten (REMINDER_ORIGINS in
- * public/reminders.ts, verglichen in test:frontend-audit).
+ * public/reminders.ts, verglichen in test:fasting-reminders).
  */
 export const REMINDER_ORIGINS = {
   task:                   { titleKey: 'nav.tasks',              url: '/tasks' },

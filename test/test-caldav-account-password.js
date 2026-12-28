@@ -171,6 +171,23 @@ test('Konto anlegen, Kalender einschalten, Konto loeschen: jede Route erreicht d
   assert.equal(accountRow(accountId), undefined, 'das Konto ist fort');
 });
 
+// The page can change an account since #3531: the address and username of another
+// one are a conflict with its own sentence, as on adding.
+test('ein Konto auf Adresse und Benutzer eines anderen zu aendern ist 409, und nichts ist gespeichert', async () => {
+  const add = async (/** @type {string} */ name) => {
+    const caldavUrl = dav.addCollection(name, { name });
+    const { body } = await admin('POST', '/calendar/caldav/accounts', { name, caldavUrl, username: 'u', password: 'p' });
+    return { id: body.data.accountId, caldavUrl };
+  };
+  const [first, second] = [await add('dup-a'), await add('dup-b')];
+  const before = accountRow(first.id);
+  const put = await admin('PUT', `/calendar/caldav/accounts/${first.id}`, { name: 'x', caldavUrl: second.caldavUrl, username: 'u', password: 'p' });
+  assert.deepEqual([put.status, put.body.reason], [409, 'caldav_account_exists'], JSON.stringify(put.body));
+  assert.deepEqual(accountRow(first.id), before);
+  const same = await admin('PUT', `/calendar/caldav/accounts/${first.id}`, { name: 'x', caldavUrl: first.caldavUrl, username: 'u', password: '' });
+  assert.equal(same.status, 200, 'its own address is no conflict');
+});
+
 // --------------------------------------------------------
 // Die Erinnerungsrouten reichen ihre Verbindung durch (Strang 4S, Gruppe 8):
 // Listen suchen, eine Liste einschalten, der Status. Jede Route einmal mit
