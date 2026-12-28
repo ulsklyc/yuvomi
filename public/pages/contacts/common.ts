@@ -37,6 +37,11 @@ export function catSortIndex(key: string) {
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
 }
 
+/** The name to show (#3791). An answer from before the setting, e.g. out of the offline cache, has only `name`. */
+export function shownName(contact: Pick<Contact, 'name' | 'display_name'>): string {
+  return contact.display_name || contact.name;
+}
+
 // Namens-Sortierung wie der Server: Nachname zuerst, sonst der Anzeigename (#535).
 export function byName(a: Contact, b: Contact) {
   return contactSortKey(a).localeCompare(contactSortKey(b));
@@ -94,7 +99,7 @@ export function contactAvatar(c: Contact) {
   // Prioritaet: 1. Haushaltsmitglied-Avatar, 2. Eigenes Foto, 3. Initialen.
   if (c.family_user_id) {
     const color = c.family_avatar_color || AVATAR_FALLBACK_COLOR;
-    const name  = c.family_display_name || c.name;
+    const name  = c.family_display_name || shownName(c);
     // Die Avatarfarbe nimmt der Server nur als #RRGGBB an (COLOR_PATTERN), kein
     // Freitext im `style`.
     const inner = c.family_avatar_data
@@ -120,11 +125,11 @@ export function contactAvatar(c: Contact) {
   // bewusst stehen. Das Foto liegt ueber den Initialen; scheitert es, tritt es
   // zurueck, statt eine leere Scheibe zu hinterlassen.
   if (c.has_photo) {
-    return html`<span class="contact-item__icon contact-item__icon--initials contact-item__icon--photo" aria-hidden="true">${initials(c.name, '?')}<img
+    return html`<span class="contact-item__icon contact-item__icon--initials contact-item__icon--photo" aria-hidden="true">${initials(shownName(c), '?')}<img
       src="/api/v1/contacts/${c.id}/photo" alt="" loading="lazy"
       @error=${(e: Event) => { (e.currentTarget as HTMLImageElement).hidden = true; }}></span>`;
   }
-  return html`<span class="contact-item__icon contact-item__icon--initials" aria-hidden="true">${initials(c.name, '?')}</span>`;
+  return html`<span class="contact-item__icon contact-item__icon--initials" aria-hidden="true">${initials(shownName(c), '?')}</span>`;
 }
 
 /**

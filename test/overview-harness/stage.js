@@ -21,6 +21,7 @@
  *
  * Ausfuehren: keine eigene Suite - Teil von test/overview-harness/.
  */
+import assert from 'node:assert/strict';
 import { FakeDocument, element } from '../fake-dom.js';
 
 /** `globalThis` als Ablage der Haken, die test-browser-loader.mjs liest. */
@@ -106,8 +107,26 @@ export function frozenDate(now) {
   return /** @type {DateConstructor} */ (/** @type {unknown} */ (FrozenDate));
 }
 
-/** Ein paar Takte warten, bis Antworten und Folgeaufrufe der Seite durch sind. */
+/**
+ * Ein paar Takte warten, bis Antworten und Folgeaufrufe der Seite durch sind.
+ * Nicht fuer einen Zeitgeber: die Takte koennen vor ihm um sein, dann `until()` (#3880).
+ */
 export const settle = async (rounds = 20) => { for (let i = 0; i < rounds; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+
+/**
+ * Waits until `ready()` holds, one timer turn at a time, so a debounced write
+ * and every answer queued behind it can run. Fails after a bounded number of
+ * turns instead of hanging.
+ * @param {() => boolean} ready
+ * @param {string} what
+ */
+export async function until(ready, what) {
+  for (let turn = 0; turn < 2000; turn += 1) {
+    if (ready()) return;
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  assert.fail(`timed out waiting for: ${what}`);
+}
 
 /**
  * Ein Speicher wie localStorage, mit `map` zum Nachsehen.

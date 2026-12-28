@@ -286,6 +286,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // test:housekeeping-routes und test:rewards-routes.
     ...readdirSync(new URL('../server/routes/housekeeping/', import.meta.url)).map((name) => `../server/routes/housekeeping/${name}`),
     '../server/routes/rewards.js',
+    // Routines (#1713): the service holds the refusal; measured in
+    // test:task-routines.
+    '../server/services/routines.ts',
     // Schnellzugriffe (#1909); die echte Antwort misst test:quick-links.
     '../server/routes/quick-links.js',
     // Rezeptdienste in den Kuechen-Einstellungen (#1909); die echte Antwort
@@ -348,6 +351,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // follow-up 5b): the answer is built in the service; the real answers
     // measure test:shopping-routes, test:meals-routes and test:recipes-routes.
     '../server/services/kitchen-handover.js',
+    // A changed occurrence of a synced series (#3760): refused where the
+    // deletion is queued; the real answer measures test:synced-series-object.
+    '../server/services/calendar-outbound/queue.js',
   ].map(read).join('\n').replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'")
     // A reason the request schema names (`x-reason`, #2810): since group 2A
     // step (b) the address checks of the recipe providers stand only there.
@@ -403,7 +409,7 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     // Der Kategorie-Verwalter der uebrigen Module (#1909).
     'budget_category_not_found', 'budget_subcategory_not_found', 'tasks_category_not_found',
     'contacts_category_not_found', 'notes_category_not_found', 'pantry_location_not_found',
-    'tasks_task_not_found', 'tasks_parent_not_found', 'tasks_comment_not_found', 'tasks_tag_not_found',
+    'tasks_task_not_found', 'tasks_parent_not_found', 'tasks_comment_not_found', 'tasks_tag_not_found', 'task_template_not_found',
     'calendar_subscription_not_found', 'members_member_not_found',
     'schedule_shift_type_not_found', 'schedule_custom_field_not_found', 'schedule_pattern_not_found',
     'schedule_override_not_found', 'schedule_extra_shift_not_found',
@@ -681,6 +687,10 @@ test('errorSentenceWithDetail: die Klasse eines fremden Dienstes im Rahmen, nie 
     assert.ok(sentence.includes(detail), `${reason}: die Klasse steht drin`);
     assert.ok(!sentence.includes('CalDAV server'), `${reason}: nie der englische Satz`);
   }
+  // Ein Server, der auf http fuehrt, HAT geantwortet: nie das nackte Wort, nie "nicht erreichbar".
+  const refused = remote('remote_redirect_refused', 'redirect');
+  assert.equal(errorSentence(refused), 'settings.remoteErrorRedirect');
+  assert.match(errorSentenceWithDetail(refused, FRAME), /^settings\.connectionFailedDetail.*settings\.remoteErrorRedirect/);
   // Ohne Klasse: der Satz des Grundes, nie der englische Satz im Rahmen.
   assert.equal(errorSentenceWithDetail(remote('remote_failed'), FRAME), 'settings.remoteErrorFailed');
   assert.equal(errorSentenceWithDetail(remote('remote_auth_failed'), FRAME), 'settings.remoteErrorAuthFailed');
@@ -812,4 +822,22 @@ test('unhandledErrorSentence: die bekannten Faelle, nie der Text des Servers (#1
   setOnline(false);
   assert.equal(unhandledErrorSentence(server(409)), 'common.errorOffline');
   assert.equal(unhandledErrorSentence({ status: 0 }), 'common.errorOfflineMutation');
+});
+
+// #1448, Schritt 5: jede Absage beim Bearbeiten, Zusammenfuehren und Loeschen
+// eines Produkts sagt ihren eigenen Satz, nicht den allgemeinen.
+test('Vorrat: die Absagen an einem Produkt haben je ihren Satz (#1448, Schritt 5)', async () => {
+  const { errorSentence, CASE_MESSAGES } = await load();
+  /** @type {Array<[string, number, string]>} */
+  const cases = [
+    ['pantry_product_exists', 409, 'pantry.errorProductExists'],
+    ['pantry_product_unit_mismatch', 409, 'pantry.errorProductUnitMismatch'],
+    ['pantry_product_merge_same', 400, 'pantry.errorProductMergeSame'],
+    ['pantry_product_batches_changed', 409, 'pantry.errorProductBatchesChanged'],
+  ];
+  for (const [reason, status, key] of cases) {
+    assert.equal(CASE_MESSAGES.get(reason), key, `${reason} ist zugeordnet`);
+    const err = Object.assign(new Error('Server sentence.'), { status, data: { error: 'Server sentence.', reason } });
+    assert.equal(errorSentence(err), key, reason);
+  }
 });

@@ -92,6 +92,8 @@ export const TILE_PARTS = Object.freeze({
   budgetSavingsBare: 37,
   budgetGoal: 52,
   budgetFlow: 48.2,
+  // Two caption lines and the gap above them (#3785).
+  budgetConversion: 48,
   budgetTopOne: 34,
   budgetTopList: 46.2,
   budgetTopRow: 25,

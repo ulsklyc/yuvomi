@@ -3,7 +3,9 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
+import { reportFieldErrors } from '/components/form-feedback.ts';
 import { vibrate } from '/utils/tactile.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
@@ -12,7 +14,9 @@ import { draw } from '/utils/lit-draw.ts';
 import { state, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { summaryWith } from '../format.ts';
-import { showBudgetError } from '../refusals.ts';
+import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { findEntry, reloadMonth } from '../data.ts';
 import type { BudgetEntry } from '../types.ts';
 
@@ -48,10 +52,11 @@ const SERIES_RHYTHM_FIELDS = new Set([
  *
  * @param {object} body   der Body, den der Dialog gebaut hat
  * @param {object} entry  das Vorkommen, an dem der Dialog geoeffnet wurde
+ * @param {string} [shownSubcategory]  die Unterkategorie, die das Formular beim Oeffnen zeigte
  * @returns {object}
  */
-export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEntry): Record<string, any> {
-  return changedSeriesBody(body, entry, { amount: Number(entry.amount), keepRhythm: false });
+export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEntry, shownSubcategory = entry.subcategory ?? ''): Record<string, any> {
+  return changedSeriesBody(body, entry, { amount: Number(entry.amount), subcategory: shownSubcategory, keepRhythm: false });
 }
 
 /**
@@ -67,7 +72,10 @@ export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEnt
  * hier geaendert hat - wie an einem Vorkommen.
  *
  * Verglichen wird mit dem, was das Formular zeigt: bei einer virtuellen Serie
- * ist das der Periodenbetrag, nicht der Monatsanteil in `amount`.
+ * ist das der Periodenbetrag, nicht der Monatsanteil in `amount`. Ebenso die
+ * Unterkategorie: hat die Kategorie genau eine, steht sie vorgewaehlt, auch wenn
+ * die Buchung keine traegt. Der Dialog reicht den Wert vom Oeffnen herein; beim
+ * Speichern neu berechnet, saehe eine eben im Dialog angelegte wie die Vorwahl aus.
  *
  * Das DATUM gehoert wie der Rhythmus hierher (#1545): die Serie hat einen
  * eigenen Starttag, und nur von der ersten Buchung aus laesst er sich
@@ -78,13 +86,14 @@ export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEnt
  *
  * @param {object} body   der Body, den der Dialog gebaut hat
  * @param {object} entry  die erste Buchung der Serie
+ * @param {string} [shownSubcategory]  die Unterkategorie, die das Formular beim Oeffnen zeigte
  * @returns {object}
  */
-export function anchorSeriesBody(body: Record<string, any>, entry: BudgetEntry): Record<string, any> {
+export function anchorSeriesBody(body: Record<string, any>, entry: BudgetEntry, shownSubcategory = entry.subcategory ?? ''): Record<string, any> {
   const shown = entry.recurrence_virtual && entry.recurrence_full_amount != null
     ? entry.recurrence_full_amount
     : entry.amount;
-  const out = changedSeriesBody(body, entry, { amount: Number(shown), keepRhythm: true });
+  const out = changedSeriesBody(body, entry, { amount: Number(shown), subcategory: shownSubcategory, keepRhythm: true });
   if (body.date && body.date !== entry.date) out.start_date = body.date;
   return out;
 }
@@ -94,12 +103,12 @@ export function anchorSeriesBody(body: Record<string, any>, entry: BudgetEntry):
  * (sie gehoeren der einzelnen Buchung - den Starttag der Serie setzt
  * anchorSeriesBody() eigens), den Rhythmus nur mit `keepRhythm`.
  */
-function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amount, keepRhythm }: { amount: number; keepRhythm: boolean }): Record<string, any> {
+function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amount, subcategory, keepRhythm }: { amount: number; subcategory: string; keepRhythm: boolean }): Record<string, any> {
   const before: Record<string, any> = {
     title: entry.title ?? '',
     amount,
     category: entry.category ?? '',
-    subcategory: entry.subcategory ?? '',
+    subcategory,
     account_id: entry.account_id ?? null,
     visibility: entry.visibility,
     responsible_user_ids: (entry.responsible_users ?? []).map((u) => u.id),
@@ -118,6 +127,14 @@ function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amou
     if (key in before && same(key === 'amount' ? Number(value) : value, before[key])) continue;
     out[key] = value;
   }
+  // #3558: der Server prueft category/subcategory als Paar. Ein Vorkommen kann
+  // eine eigene Kategorie tragen ("Nur dieser Eintrag") - geht dann nur das
+  // geaenderte Feld mit, prueft der Server es gegen das andere Feld der
+  // SERIE, das der Nutzer im Formular nie gesehen hat. Sobald eines der
+  // beiden Felder geaendert ist, geht deshalb das jeweils andere mit, so wie
+  // das Formular es gerade zeigt.
+  if ('category' in out && !('subcategory' in out)) out.subcategory = body.subcategory;
+  if ('subcategory' in out && !('category' in out)) out.category = body.category;
   return out;
 }
 
@@ -131,16 +148,17 @@ function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amou
  * ersten Buchung einer Serie (#1544) - dort beendet auch „Nur dieser Eintrag"
  * die Serie, an einem Vorkommen sagen die Knöpfe schon alles.
  */
-export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDanger = false, note = '' }: {
+export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDanger = false, note = '', endLabel = '' }: {
+  endLabel?: string;
   title: string;
   thisLabel: string;
   seriesLabel: string;
   seriesDanger?: boolean;
   note?: string;
-}): Promise<'this' | 'series' | null> {
+}): Promise<'this' | 'series' | 'end' | null> {
   return new Promise((resolve) => {
     let resolved = false;
-    function finish(value: 'this' | 'series' | null) {
+    function finish(value: 'this' | 'series' | 'end' | null) {
       if (resolved) return;
       resolved = true;
       closeModal({ force: true });
@@ -150,6 +168,7 @@ export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDang
         ${note ? html`<p class="form-hint">${note}</p>` : nothing}
         <div class="modal-actions modal-actions--stack">
           <button type="button" class="btn btn--secondary" id="rcs-this">${thisLabel}</button>
+          ${endLabel ? html`<button type="button" class="btn btn--secondary" id="rcs-end">${endLabel}</button>` : nothing}
           <button type="button" class="btn ${seriesDanger ? 'btn--danger' : 'btn--primary'}" id="rcs-series">${seriesLabel}</button>
           <button type="button" class="btn btn--secondary" id="rcs-cancel">${t('common.cancel')}</button>
         </div>`;
@@ -161,9 +180,60 @@ export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDang
       onSave(panel) {
         panel.querySelector('#rcs-this')?.addEventListener('click', () => finish('this'));
         panel.querySelector('#rcs-series')?.addEventListener('click', () => finish('series'));
+        panel.querySelector('#rcs-end')?.addEventListener('click', () => finish('end'));
         panel.querySelector('#rcs-cancel')?.addEventListener('click', () => finish(null));
       },
     });
+  });
+}
+
+/**
+ * "Diese Serie endet am ..." (#1742), aus der ersten Buchung wie aus jedem
+ * Vorkommen. Vorbelegt mit dem gespeicherten Ende, sonst mit dem Tag, fuer den
+ * die Buchung steht (`due_date`: danach schneidet der Server); ein geleertes Feld hebt das Ende auf. Nur `end_date` geht raus, der
+ * Server laesst dann die Werte jeder bleibenden Buchung, wie sie sind.
+ */
+export function openSeriesEndModal(entry: BudgetEntry): void {
+  if (readOnly()) return;
+  const body = html`
+    <div class="form-group">
+      <label class="form-label" for="bm-end-date">${t('budget.seriesEndDateLabel')}</label>
+      <yuvomi-datepicker type="date" id="bm-end-date" value="${entry.series_end_date || entry.due_date || entry.date}"></yuvomi-datepicker>
+      <p class="form-hint">${t('budget.recurringEndHint')}</p>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button type="button" class="btn btn--secondary" id="se-cancel">${t('common.cancel')}</button>
+      <button type="button" class="btn btn--primary" id="se-save">${t('common.save')}</button>
+    </div>`;
+
+  openSharedModal({
+    title: t('budget.recurringEndOn'),
+    size: 'sm',
+    mount: (el: HTMLElement) => draw(el, body),
+    onSave(panel) {
+      panel.querySelector('#se-cancel')?.addEventListener('click', () => closeModal());
+      panel.querySelector('#se-save')?.addEventListener('click', async () => {
+        if (readOnly()) return;
+        const field = panel.querySelector('#bm-end-date');
+        const endDate = field.value || null;
+        // Ein unlesbares Datum hat keinen Wert, nur Text - als leer gelesen
+        // hoebe es das Ende auf (wie im Buchungsdialog, entryFormErrors()).
+        const unread = !endDate && Boolean(field.querySelector('.ydp__input')?.value.trim());
+        if (reportFieldErrors([unread && [field, t('calendar.invalidDate')]])) return;
+        const modalContext = captureModalContext();
+        try {
+          const res = await api.put(`/budget/${entry.id}/series`, { end_date: endDate });
+          closeModal({ force: true, context: modalContext });
+          await reloadAfterSave(() => reloadMonth());
+          budgetHooks.renderBody!();
+          refocusAfterRender();
+          if (res.data.series) showToast(t('budget.recurringSeriesSaved'), 'success');
+          else showToast(t('budget.recurringEndNotRunning'), 'warning');
+        } catch (err) {
+          showBudgetError(err, { panel, fallback: BUDGET_SAVE_FAILED });
+        }
+      });
+    },
   });
 }
 

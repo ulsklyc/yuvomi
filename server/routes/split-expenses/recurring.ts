@@ -63,7 +63,7 @@ function recurringForViewer(row: any, req: any, manages: boolean, today: string)
  * fiele sie hier auf "niemand", truege nach dem ersten Speichern der Zahler
  * allein alles. `participants: null` heisst: nicht lesbar.
  */
-function storedSplitInput(row: any) {
+export function storedSplitInput(row: any) {
   let snapshot = null;
   try { snapshot = JSON.parse(row.split_snapshot || '{}'); } catch { /* unlesbar */ }
   if (Array.isArray(snapshot)) {

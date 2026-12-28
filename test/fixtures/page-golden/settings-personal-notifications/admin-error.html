@@ -2,6 +2,7 @@
 # GET /api/v1/notifications/channels 500
 # GET /api/v1/notifications/providers 200
 # GET /api/v1/preferences 200
+# GET /api/v1/push/daily-summary 200
 <main id="component-root">
   <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
     <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
@@ -437,25 +438,76 @@
                   </div>
                 </div>
               </section>
+              <section class="settings-section" id="daily-summary-section">
+                <h2 class="settings-section__title">
+                  Tagesübersicht
+                </h2>
+                <div class="row-carrier settings-group">
+                  <div class="settings-setting-row settings-setting-row--switch">
+                    <label class="toggle-row toggle-row--switch">
+                      <span class="toggle-row__label">
+                        Tagesübersicht senden
+                      </span>
+                      <span class="toggle">
+                        <input aria-describedby="daily-summary-description daily-summary-error" id="daily-summary-toggle" role="switch" type="checkbox">
+                        <span aria-hidden="true" class="toggle__track">
+                        </span>
+                      </span>
+                    </label>
+                    <p class="settings-setting-row__description" id="daily-summary-description">
+                      Einmal am Tag deine Termine und fälligen Aufgaben von heute, auf jedes Gerät mit eingeschaltetem Push. An leeren Tagen kommt nichts. Der Text kann auf dem Sperrbildschirm stehen.
+                    </p>
+                  </div>
+                  <div class="form-row settings-setting-row" hidden id="daily-summary-time-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <label class="form-row__label settings-setting-row__label" for="daily-summary-time">
+                        Uhrzeit
+                      </label>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <yuvomi-datepicker class="ydp" id="daily-summary-time" type="time">
+                        <div class="ydp__fields">
+                          <div class="ydp__sub ydp__sub--time">
+                            <input :value="07:00" aria-invalid="false" aria-label="Uhrzeit" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                            <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                            <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                              <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="9">
+                                </circle>
+                                <path d="M12 7v5l3 2">
+                                </path>
+                              </svg>
+                            </button>
+                          </div>
+                        </div>
+                      </yuvomi-datepicker>
+                    </div>
+                  </div>
+                </div>
+                <p class="form-error settings-group__footer" hidden id="daily-summary-error" role="alert">
+                </p>
+              </section>
               <section class="settings-section" id="notification-channels-section">
                 <h2 class="settings-section__title">
                   Haushaltskanäle
                 </h2>
-                <p class="form-hint">
-                  Admins können Kanäle hinzufügen, die Erinnerungen zusätzlich zu Web Push erhalten.
-                </p>
-                <div class="settings-form-actions">
-                  <button class="btn btn--secondary" id="notification-channel-add" type="button">
-                    <i aria-hidden="true" data-lucide="plus">
-                    </i>
-                    <span>
-                      Kanal hinzufügen
-                    </span>
-                  </button>
+                <div class="settings-card settings-form">
+                  <p class="form-hint">
+                    Admins können Kanäle hinzufügen, die Erinnerungen zusätzlich zu Web Push erhalten.
+                  </p>
+                  <div class="settings-form-actions">
+                    <button class="btn btn--secondary" id="notification-channel-add" type="button">
+                      <i aria-hidden="true" data-lucide="plus">
+                      </i>
+                      <span>
+                        Kanal hinzufügen
+                      </span>
+                    </button>
+                  </div>
+                  <p aria-live="polite" class="form-hint" id="notification-channel-status" role="status">
+                    Benachrichtigungskanal konnte nicht aktualisiert werden.
+                  </p>
                 </div>
-                <p aria-live="polite" class="form-hint" id="notification-channel-status" role="status">
-                  Benachrichtigungskanal konnte nicht aktualisiert werden.
-                </p>
                 <div id="notification-channel-list">
                 </div>
               </section>

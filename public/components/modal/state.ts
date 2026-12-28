@@ -4,7 +4,7 @@
  *          and write it here; nobody outside the folder imports this file.
  * Dependencies: types only.
  */
-import type { FocusMemo } from '/components/dialog-focus.ts';
+import type { FocusMemo } from '../dialog-focus.ts';
 
 /** The overlay node, with what the parts of the dialog keep on it. */
 export interface ModalOverlay extends HTMLDialogElement {

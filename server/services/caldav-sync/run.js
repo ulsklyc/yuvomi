@@ -728,7 +728,10 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
     // Ein Auftrag aus einem abgelehnten Umzug verdeckt nur das Objekt
     // in dem Stand, für den er vorgemerkt wurde (#1883).
-    if (acc.awaitsDeletion(ev.uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null)) {
+    // Mit der Serie gehen ihre geänderten Vorkommen aus demselben Objekt.
+    const awaitsDeletion = (/** @type {string} */ uid) =>
+      acc.awaitsDeletion(uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null);
+    if (awaitsDeletion(ev.uid) || (ev.seriesUid && awaitsDeletion(ev.seriesUid))) {
       acc.accountUids.add(ev.uid);
       return;
     }

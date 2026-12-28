@@ -3,7 +3,9 @@
  */
 
 import { t } from '/i18n.js';
+import { formatSignedAmount } from '/utils/money.ts';
 import { state } from './state.ts';
+import type { BudgetEntry } from './types.ts';
 
 // --------------------------------------------------------
 // Konten (#495)
@@ -62,4 +64,40 @@ export function accountCurrency(id: number | string | null | undefined) {
 // Budget-Waehrung; alle Karten wechseln zusammen, nie eine allein.
 export function viewCurrency() {
   return state.accountFilterId != null ? accountCurrency(state.accountFilterId) : state.currency;
+}
+
+/* EINE SUMME UEBER MEHRERE KONTEN STEHT IN DER BUDGET-WAEHRUNG (#3785). Der Server
+ * rechnet seine Summen um (server/services/budget-household-amount.ts); was die Seite
+ * selbst addiert - Tage, Unterkategorien, Filterzeile -, rechnet sie hier mit demselben
+ * Kurs um (`household_rate` in GET /budget/accounts). Ohne Kurs: null, der Betrag
+ * gehoert in keine Summe der Budget-Waehrung. */
+export function summableAmount(entry: BudgetEntry): number | null {
+  const amount = Number(entry.amount) || 0;
+  if (state.accountFilterId != null || entry.account_id == null) return amount;
+  const account = (state.accounts ?? []).find((a) => a.id === entry.account_id);
+  if (!account || account.household_rate === undefined) return amount;
+  return account.household_rate === null ? null : amount * account.household_rate;
+}
+
+/** False while the accounts did not load: the currency of the amount is then unknown. */
+export function accountKnown(entry: BudgetEntry): boolean {
+  return state.accountFilterId != null || entry.account_id == null
+    || (state.accounts ?? []).some((a) => a.id === entry.account_id);
+}
+
+/** The entries added up as text; amounts without a rate follow in their own currency. */
+export function sumText(entries: BudgetEntry[], role: 'total' | 'flow' | 'balance'): string {
+  let total = 0;
+  let counted = 0;
+  const missing = new Map<string, number>();
+  for (const entry of entries) {
+    const amount = summableAmount(entry);
+    if (amount !== null) { total += amount; counted += 1; continue; }
+    const currency = accountCurrency(entry.account_id);
+    missing.set(currency, (missing.get(currency) ?? 0) + (Number(entry.amount) || 0));
+  }
+  const text = (amount: number, currency: string) => formatSignedAmount(amount, { role, currency }).text;
+  const parts = [...missing].map(([currency, amount]) => text(amount, currency));
+  if (counted || !parts.length) parts.unshift(text(total, viewCurrency()));
+  return parts.join(' · ');
 }

@@ -252,17 +252,24 @@ export const mobilePlaces = (order: string[] | undefined, rows: NavigationRow[])
  * aktivierten Module, aber buildRows sortiert nur - eine ID ohne passende Zeile
  * bleibt wirkungslos.
  */
-export function buildOrderPayload(visibleGlobalOrder: string[], unrenderedIds: string[] = []) {
-  const visible = expandModuleOrder(visibleGlobalOrder);
-  // Was das Blatt nie gezeigt hat, darf es auch nicht loeschen: ein Mitglied
-  // bekommt `/modules?admin=1` nicht, also stehen Drittanbieter-Module gar
-  // nicht in seiner Liste. Ohne diesen Anhang wuerfe schon das Ausblenden
-  // EINES eingebauten Moduls die gespeicherte Reihenfolge seiner eigenen
-  // Zusatzmodule weg - still, denn sichtbar war sie hier nie (Codex-Review zu
-  // PR #790).
-  const missing = unrenderedIds.filter((id) => !visible.includes(id));
+export function buildOrderPayload(visibleGlobalOrder: string[], savedOrder: string[] = []) {
+  const order = expandModuleOrder(visibleGlobalOrder);
+  const saved = expandModuleOrder(savedOrder);
+  // Was das Blatt nie gezeigt hat, darf es weder loeschen noch verschieben: ein
+  // Mitglied bekommt nur die eingeschalteten Drittanbieter-Module, ein
+  // ausgeschaltetes steht nicht in seiner Liste (Codex-Review zu PR #790). Es
+  // bleibt hinter dem Eintrag seiner Sektion, hinter dem es gespeichert ist,
+  // sonst vor dem naechsten; steht keiner da, kommt es ans Ende (#3781).
+  saved.forEach((id, index) => {
+    if (order.includes(id)) return;
+    const neighbour = (other: string) => moduleSection(other) === moduleSection(id) && order.includes(other);
+    const before = saved.slice(0, index).reverse().find(neighbour);
+    const after = saved.slice(index + 1).find(neighbour);
+    const at = before ? order.indexOf(before) + 1 : after ? order.indexOf(after) : order.length;
+    order.splice(at, 0, id);
+  });
   return {
-    module_order: [...visible, ...missing],
+    module_order: order,
   };
 }
 

@@ -5,6 +5,8 @@ import http from 'node:http';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 
 import { createInstallerServer, negotiateEncoding, SECURITY_HEADERS } from '../tools/installer/install-server.js';
+import { token } from './css-cascade.js';
+import { stripComments } from './css-rules.js';
 import { readFileSync } from './read-source.js';
 
 // Repo-Root = Verzeichnis dieser Testdatei. Die statischen Routen liefern aus
@@ -69,9 +71,19 @@ test('der Installer serviert keine Schriften mehr - auch nicht die der App', asy
   // zurueckkommen. `public/` fuehrt seit dem Redesign kein @font-face - faellt
   // diese Zusicherung, steht wieder eine Schrift im Spiel, fuer die es keine
   // Auslieferung gibt.
-  const tokens = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(tokens, /@font-face/, 'tokens.css deklariert wieder eine Schrift');
-  assert.doesNotMatch(tokens, /Plus Jakarta/i, 'tokens.css nennt wieder Plus Jakarta Sans');
+  // Gelesen wird, was der Installer ausliefert, samt der @import-Kette.
+  await withServer(async (/** @type {string} */ base) => {
+    const seen = [];
+    const todo = ['/tokens.css'];
+    for (const path of todo) {
+      const css = stripComments(await (await fetch(`${base}${path}`)).text());
+      seen.push(path);
+      for (const [, next] of css.matchAll(/@import url\('([^']+)'\)/g)) if (!todo.includes(next)) todo.push(next);
+      assert.doesNotMatch(css, /@font-face/i, `${path} deklariert wieder eine Schrift`);
+    }
+    assert.ok(seen.length >= 3, `nur ${seen.join(', ')} gelesen - die @import-Kette der Token greift nicht`);
+  });
+  assert.doesNotMatch(token('--font-sans'), /jakarta/i, 'die App nennt wieder Plus Jakarta Sans');
 });
 
 // ── Token-Parität: install.html nutzt App-Tokens, keine eigenen Hardcodes ─────

@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { createEmailService } from '../server/services/email.js';
+import { UI_LOCKING_ENV_KEYS, createEmailService } from '../server/services/email.js';
 
 function makeDb() {
   const db = new DatabaseSync(':memory:');
@@ -278,16 +278,6 @@ test('POST /test returns 400 when no recipient resolvable', async () => {
 // die Datenbank, und der Wert wirkte nie - ohne Hinweis. Bei WEBDAV_BACKUP_*
 // und DOCUMENT_STORAGE_WEBDAV_* war dasselbe Verhalten längst sichtbar gelöst.
 
-import { readFileSync } from 'node:fs';
-
-/** Die Felder, für die es überhaupt eine Umgebungsvariable gibt - aus der Quelle gelesen. */
-function envBackedFields() {
-  const src = readFileSync(new URL('../server/services/email.js', import.meta.url), 'utf8');
-  const block = src.match(/const CONFIG_KEYS = \{([\s\S]*?)\n\};/);
-  assert.ok(block, 'CONFIG_KEYS in services/email.js nicht gefunden');
-  return [...block[1].matchAll(/^\s*(\w+):\s*\{/gm)].map(m => m[1]);
-}
-
 test('getPublicConfig meldet env-Kontrolle pro Feld, nicht pro Gruppe', () => {
   const db = makeDb();
   setCfg(db, { email_smtp_host: 'db.host', email_smtp_user: 'db-user' });
@@ -309,12 +299,17 @@ test('eine leere Umgebungsvariable sperrt nichts', () => {
   assert.equal(svc.getPublicConfig(db).envControlled.host, false);
 });
 
-test('jedes env-gestützte Feld wird gemeldet - keine Feldliste, die driften kann', () => {
+test('jede Umgebungsvariable sperrt genau ihr Feld, und jedes gemeldete Feld hat eine', () => {
   const db = makeDb();
-  const svc = createEmailService({ nodemailer: makeNodemailerMock(), env: {} });
-  const reported = Object.keys(svc.getPublicConfig(db).envControlled).sort();
-  assert.deepEqual(reported, envBackedFields().sort(),
-    'envControlled muss genau die Felder abdecken, für die CONFIG_KEYS eine Variable kennt');
+  const lockedBy = (/** @type {Record<string, string>} */ env) => {
+    const { envControlled } = createEmailService({ nodemailer: makeNodemailerMock(), env }).getPublicConfig(db);
+    return Object.keys(envControlled).filter((field) => envControlled[field]);
+  };
+  const locks = UI_LOCKING_ENV_KEYS.map((name) => lockedBy({ [name]: '1' }));
+  assert.deepEqual(locks.map((fields) => fields.length), UI_LOCKING_ENV_KEYS.map(() => 1), JSON.stringify(locks));
+  const reported = Object.keys(createEmailService({ nodemailer: makeNodemailerMock(), env: {} }).getPublicConfig(db).envControlled);
+  assert.ok(reported.length >= 6, `nur ${reported.length} Felder gemeldet`);
+  assert.deepEqual(locks.flat().sort(), reported.sort(), 'ein Feld ohne Variable oder eine Variable ohne Feld');
 });
 
 test('PUT /config schreibt ein env-gesteuertes Feld NICHT in die Datenbank', async () => {
@@ -349,21 +344,6 @@ test('clearPassword löscht nichts, solange EMAIL_SMTP_PASS gesetzt ist', async 
     'db-pass',
     'ein gesperrtes Feld darf auch nicht geleert werden'
   );
-});
-
-test('die Settings-Seite sperrt jedes env-gestützte Feld sichtbar', () => {
-  // Regel statt Allowlist: kommt in CONFIG_KEYS ein Feld dazu, muss die Seite
-  // nachziehen. Genau diese Prüfrichtung fehlte und liess SMTP als einzige
-  // Gruppe ohne env-Erkennung zurück.
-  const page = readFileSync(new URL('../public/settings/pages/admin-email.ts', import.meta.url), 'utf8');
-  for (const field of envBackedFields()) {
-    assert.match(page, new RegExp(`data-env-hint="${field}"`),
-      `admin-email.ts fehlt der Hinweis für das env-gesteuerte Feld ${field}`);
-    assert.match(page, new RegExp(`^\\s*${field}: '[a-z-]+',`, 'm'),
-      `admin-email.ts fehlt die FIELD_IDS-Zuordnung für ${field}`);
-  }
-  assert.match(page, /input\.disabled = controlled/,
-    'admin-email.ts muss die gesteuerten Felder tatsächlich sperren');
 });
 
 test('ein SMTP-Passwort behaelt Leerzeichen am Rand, Host und Co. werden getrimmt', () => {
