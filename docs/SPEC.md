@@ -1711,12 +1711,16 @@ external-calendar connections as two separate concerns).
 
 Indexes: `idx_holiday_cache_dates (start_date, end_date)`, `idx_holiday_cache_lookup (type, country, subdivision, year)`.
 Configuration lives in `sync_config`: `holiday_country`, `holiday_subdivision`, `holiday_group`, `holiday_show_public`,
-`holiday_show_school`, `holiday_public_color`, `holiday_school_color`, `holiday_last_sync`, `holiday_last_sync_scope`, `holiday_retry_after`, `holiday_retry_scope` (all admin-only).
+`holiday_show_school`, `holiday_public_color`, `holiday_school_color`, `holiday_last_sync`, `holiday_last_sync_scope`, `holiday_retry_after`, `holiday_retry_scope`, `holiday_retry_progress` (all admin-only).
 `holiday_extra_regions` (admin-only) holds up to nine further regions as a JSON array of
 `{ country, subdivision, group, color }`. A sync asks the holiday service once per country and
 subdivision, and after a complete run removes rows of regions no longer configured; a layer that is
 switched off keeps its rows. Two requests in a row without an answer (time limit, network) end the requests of
-that run; the cache stays and a later run tries again. With more than one region each entry carries
+that run, two in a row for one layer end that layer, and no request starts after 40 seconds; the cache
+stays. The next run goes on with what was left out or failed (`holiday_retry_progress`, #3994); what was
+fetched is asked for again in another scope, after 30 days, or by "Sync now" once the open requests are
+through. Regions that change during
+a run are not cleaned up by it (#4002). With more than one region each entry carries
 `regions`, the short codes; the same holiday on the same days is one entry that names them all, in the colour of the first region. The two layer switches apply to all regions.
 
 ### CalDAV Accounts

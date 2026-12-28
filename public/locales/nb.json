@@ -3064,7 +3064,7 @@
         "holidayGroupHint": "I noen flerspråklige land og kantoner varierer skolestart- og feriedatoer etter språksamfunn. Velg riktig region for korrekte datoer.",
         "holidayPublicLabel": "Vis offentlige høytidsdager",
         "holidaySchoolLabel": "Vis skoleferier",
-        "holidaySchoolUnavailable": "Ingen data om skoleferier er tilgjengelige for dette landet.",
+        "holidaySchoolUnavailable": "Ingen data om skoleferier er tilgjengelige for landet som er valgt over.",
         "holidaySchoolRegionHint": "Uten en region vises bare skoleferier som gjelder i hele landet. Velg regionen din ovenfor for å se feriene der.",
         "holidayAustraliaObservanceHint": "For Australia vises offentlige høytidsdager på deres faktiske datoer -erstatningsdager for høytidsdager som faller på en helg varierer etter delstat og vises ikke.",
         "holidayPublicColor": "Farge for offentlige høytidsdager",
