@@ -1096,9 +1096,10 @@ const pageText = (tab) => tab.page.$eval('main#main-content', (main) => main.tex
 /** The two pages that write a late answer into what is on screen: what they ask, and one value per account. */
 const LATE_PAGES = [
   {
-    path: '/health', asks: '/health/vitals', texts: ['95,5', '72,5'],
+    // Entering Health reads all areas from one request (#2360).
+    path: '/health', asks: '/health/summary', texts: ['95,5', '72,5'],
     /** @param {any} real @param {number} which */
-    body: (real, which) => ({ ...real, data: [{ ...real.data.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] }),
+    body: (real, which) => ({ ...real, data: { ...real.data, vitals: [{ ...real.data.vitals.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] } }),
   },
   {
     path: '/contacts', asks: '/contacts', texts: ['Adawert', 'Beawert'],
