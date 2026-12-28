@@ -1,5 +1,6 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/birthdays 403
+# GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
 # render rejected: ApiError: Du hast keinen Zugriff auf dieses Modul.
 <main data-popover-menus="true" id="component-root">
@@ -27,6 +28,11 @@
     </div>
     <div class="app-page__body">
       <section class="birthdays-list-section page-measure page-section page-section--list">
+        <div class="birthdays-filters">
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" id="birthdays-only-mine" type="button">
+            Nur meine
+          </button>
+        </div>
         <div class="birthdays-split split-view">
           <div class="birthdays-split__list split-view__list">
             <div aria-busy="true" class="birthdays-list row-carrier" id="birthdays-list">

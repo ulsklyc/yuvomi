@@ -22,6 +22,9 @@ import { pantryMatchEl, pantryMatchBulkEl } from './pantry-match.ts';
 import { recipeDetailStockSummaryEl } from './cookable-filter.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 
+/** Laufende Nummer fuer eindeutige IDs der Zutatengruppen-Ueberschriften (aria-labelledby). */
+let groupHeadingSeq = 0;
+
 /**
  * Der Inhalt eines Rezeptdetails: Mahlzeit-Chips, Zutaten samt Vorrats-
  * Zuordnung, Zubereitung, Notizen und die beiden Kreislauf-Ausgaenge. EINE Quelle fuer
@@ -177,15 +180,27 @@ function ingredientsSectionEl(recipe: Recipe) {
   const row = (ing: RecipeIngredient) => html`<li class="recipe-detail__ingredient"><span class="recipe-detail__ingredient-quantity" data-quantity="${ing.quantity ?? ''}">${scaleQuantityText(ing.quantity ?? '', factor) ?? ''}</span><span class="recipe-detail__ingredient-name">${ing.name}${readOnly() && ing.category
     ? html` <span class="recipe-detail__ingredient-category">${categoryLabel(ing.category)}</span>`
     : nothing}</span>${pantryMatchEl(recipe, ing)}</li>`;
-  // Die Gruppe steht an ihrer ersten Zutat (#2822) und bekommt davor eine eigene
-  // Zeile in DERSELBEN Liste: die Mengenspalte misst ueber alle Gruppen hinweg.
-  const rows = (ing: RecipeIngredient) => (ing.group_title
-    ? [html`<li class="recipe-detail__ingredient-group"><h4 class="recipe-detail__ingredient-group-title">${ing.group_title}</h4></li>`, row(ing)]
-    : [row(ing)]);
+  // Die Gruppe steht an ihrer ersten Zutat (#2822). Jede Gruppe ist eine eigene
+  // Liste mit Ueberschrift davor statt ein <li>, damit Screenreader nur Zutaten
+  // zaehlen (#4004); die Mengenspalte teilt der Rahmen per subgrid.
+  const groups: Array<{ title: string | null; items: RecipeIngredient[] }> = [];
+  for (const ing of ingredients) {
+    const title = ing.group_title?.trim() || null;
+    if (title || !groups.length) groups.push({ title, items: [ing] });
+    else groups[groups.length - 1].items.push(ing);
+  }
+  const hasGroups = groups.some((group) => group.title !== null);
+  const list = hasGroups
+    ? html`<div class="recipe-detail__ingredients">${groups.map((group) => {
+      if (!group.title) return html`<ul class="recipe-detail__ingredient-group" role="list">${group.items.map(row)}</ul>`;
+      const headingId = `recipe-ingredient-group-${recipe.id}-${++groupHeadingSeq}`;
+      return html`<h4 class="recipe-detail__ingredient-group-title" id="${headingId}">${group.title}</h4><ul class="recipe-detail__ingredient-group" role="list" aria-labelledby="${headingId}">${group.items.map(row)}</ul>`;
+    })}</div>`
+    : html`<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>`;
   const summary = recipeDetailStockSummaryEl(recipe);
   const bulk = pantryMatchBulkEl(recipe);
   return detailSection(t('recipes.ingredientsLabel'),
-    html`${summary}<ul class="recipe-detail__ingredients">${ingredients.flatMap(rows)}</ul>${bulk}`,
+    html`${summary}${list}${bulk}`,
     { headExtraHtml, extraClass: ' recipe-detail__ingredients-section', recipeId: recipe.id });
 }
 

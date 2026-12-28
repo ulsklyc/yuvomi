@@ -5,18 +5,21 @@
  * renames and deletes them. Saving one is in the task's menu (components/task-detail/menus.ts).
  */
 
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, whenModalClosed, captureModalContext } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
-import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
+import { constraintErrors, reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { emptyStateEl, loadErrorEl } from '/utils/empty-state.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { hidesPrivacyControls } from '/utils/household.ts';
 import { state } from '../state.ts';
+import { offeredDefaultTarget } from './sync-target.ts';
 
 type Template = { id: number; name: string; steps: string[]; visibility: 'all' | 'private' };
 
@@ -38,9 +41,15 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
   let asking: Asking = null;
   let busy = false;
 
+  /** The task form's warning (wireVisibilityWarning): nobody is assigned here. */
+  const onlyMeHint = () => (state.defaultVisibility === 'assignees' && !hidesPrivacyControls('tasks')
+      && templates.some((template) => template.visibility !== 'private')
+    ? html`<p class="task-field-hint field-hint--warn" role="status"><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.assigneesNobodyHint')}</span></p>`
+    : nothing);
+
   const paint = () => {
     draw(root, templates.length
-      ? html`<ul class="task-templates__list">${templates.map(row)}</ul>`
+      ? html`${onlyMeHint()}<ul class="task-templates__list">${templates.map(row)}</ul>`
       : html`${emptyStateEl({ icon: 'copy', title: t('tasks.templatesEmptyTitle'), description: t('tasks.templatesEmptyHint') })}`);
   };
 
@@ -53,14 +62,35 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
     }
   };
 
+  const focusOn = (id: number, control: string) =>
+    root.querySelector<HTMLElement>(`[data-template-id="${id}"] [data-template="${control}"]`)?.focus();
+
   const ask = (next: Asking) => {
+    const was = asking;
     asking = next;
     paint();
-    root.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    if (next) root.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    else if (was) focusOn(was.id, was.what);
+  };
+
+  /**
+   * Reads the list again after a write to row `id`. The control that had the focus
+   * is drawn anew: it goes to `control` of that row, or to the row now in its place.
+   */
+  const reread = async (id: number, control: string) => {
+    const at = templates.findIndex((template) => template.id === id);
+    if (asking?.id === id) asking = null;
+    await load();
+    // Somebody who has moved on meanwhile keeps their place.
+    if (document.activeElement !== document.body) return;
+    if (templates.some((template) => template.id === id)) return focusOn(id, control);
+    const next = templates[Math.min(at, templates.length - 1)];
+    if (next) focusOn(next.id, 'use');
+    else root.closest('.modal-panel')?.querySelector<HTMLElement>('[data-action="close-modal"]')?.focus();
   };
 
   /** One write at a time; a refusal is said, and the list is read again. */
-  const write = async (request: () => Promise<unknown>) => {
+  const write = async (id: number, request: () => Promise<unknown>) => {
     if (busy) return false;
     busy = true;
     try {
@@ -68,8 +98,7 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
       return true;
     } catch (err) {
       showToast(errorSentence(err), 'danger');
-      asking = null;
-      await load();
+      await reread(id, 'use');
       return false;
     } finally {
       busy = false;
@@ -78,9 +107,10 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
 
   const use = async (template: Template) => {
     let taskId = 0;
-    const made = await write(async () => {
+    const made = await write(template.id, async () => {
       const res = await api.post(`/tasks/templates/${template.id}/tasks`, {
         visibility: state.defaultVisibility, locked: state.defaultLocked,
+        sync_target: await offeredDefaultTarget(),
       });
       taskId = res.data.id;
     });
@@ -89,7 +119,9 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
     showToast(t('tasks.createdToast'), 'success');
     await whenModalClosed();
     await whenHistorySettled();
-    await onCreated(taskId);
+    await reloadAfterSave(async () => {
+      await onCreated(taskId);
+    });
     refocusAfterRender();
   };
 
@@ -97,17 +129,17 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
     event.preventDefault();
     const form = event.target as HTMLFormElement;
     if (reportFieldErrors(constraintErrors(form))) return;
-    const name = form.querySelector('input')!.value.trim();
-    if (!name) return;
-    if (!await write(() => api.put(`/tasks/templates/${template.id}`, { name }))) return;
-    asking = null;
-    await load();
+    const input = form.querySelector('input')!;
+    const name = input.value.trim();
+    // Spaces pass `required`; said at the field, as promptModal() does.
+    if (!name) return reportFieldError(input, t('common.required'));
+    if (!await write(template.id, () => api.put(`/tasks/templates/${template.id}`, { name }))) return;
+    await reread(template.id, 'rename');
   };
 
   const remove = async (template: Template) => {
-    if (!await write(() => api.delete(`/tasks/templates/${template.id}`))) return;
-    asking = null;
-    await load();
+    if (!await write(template.id, () => api.delete(`/tasks/templates/${template.id}`))) return;
+    await reread(template.id, 'use');
   };
 
   const cancel = html`<button type="button" class="btn btn--secondary" @click=${() => ask(null)}>${t('common.cancel')}</button>`;
@@ -116,8 +148,10 @@ function fillPicker(root: HTMLElement, onCreated: (taskId: number) => unknown) {
     if (asking?.id === template.id && asking.what === 'rename') {
       return html`<li class="task-templates__row" data-template-id=${template.id}>
         <form class="task-templates__ask" novalidate @submit=${(event: Event) => rename(event, template)}>
-          <input class="form-input" name="name" data-autofocus required maxlength="200" autocomplete="off"
-                 aria-label=${t('tasks.templateNamePrompt')} .value=${template.name}>
+          <div class="form-field">
+            <input class="form-input" name="name" data-autofocus required maxlength="200" autocomplete="off"
+                   aria-label=${t('tasks.templateNamePrompt')} .value=${template.name}>
+          </div>
           ${cancel}
           <button type="submit" class="btn btn--primary" data-template="save-name">${t('common.save')}</button>
         </form>

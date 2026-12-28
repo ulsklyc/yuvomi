@@ -20,6 +20,7 @@ import { sortableSet } from '/utils/sortable.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
+import { normalizeMobileNavOrder } from '/shell/module-order.ts';
 import {
   buildMobileNavigationPayload,
   buildOrderPayload,
@@ -27,6 +28,7 @@ import {
   hiddenModuleIds,
   mobilePlaces,
   moveRow,
+  placesAfterChoice,
   restoreHidden,
   setHidden,
   shownOrder,
@@ -78,8 +80,13 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     await saving;
   };
 
-  /** Die Plaetze, wie sie gespeichert sind, und die eine Wahl, die noch auf ihr Speichern wartet. */
-  let storedPlaces = state.mobile;
+  /*
+   * Die Plaetze, wie sie gespeichert sind - roh, nicht die fuer die Leiste aufgeloeste Fassung
+   * (state.mobile): ein Favorit, der gerade abgeschaltet oder fehlerhaft ist, faellt in der Leiste
+   * auf einen Ersatz, bliebe aber in Wahrheit weiter mein Favorit. `place()` darf diesen Ersatz nicht
+   * an seiner Stelle festschreiben, nur weil ich einen ANDEREN Platz gewaehlt habe (#3860).
+   */
+  let storedPlaces = normalizeMobileNavOrder(preferences.mobile_nav_order || []);
   let chosen: { index: number; orderId: string } | null = null;
   const placesStored = (order: string[]) => {
     storedPlaces = order;
@@ -163,7 +170,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
         }), 'success');
       } catch (error) {
         restoreHidden(state.rows, hiddenBefore);
-        state.mobile = mobilePlaces(storedPlaces.map((stored, slot) => (chosen?.index === slot ? chosen.orderId : stored)), state.rows);
+        state.mobile = mobilePlaces(storedPlaces, state.rows).map((id, slot) => (chosen?.index === slot ? chosen.orderId : id));
         state.busyId = null;
         paint();
         saveFailed(error);
@@ -177,13 +184,15 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     chosen = { index, orderId };
     paint();
     void inTurn(async () => {
-      const payload = buildMobileNavigationPayload(state.mobile);
+      // Asked only now: a hide() may have moved the places since, or have failed.
+      const payload = buildMobileNavigationPayload(placesAfterChoice(storedPlaces, state.rows, state.mobile, orderId));
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;
         placesStored(saved);
         state.mobile = mobilePlaces(saved, state.rows);
         showToast(t('settings.mobileNavigationSaved'), 'success');
       } catch (error) {
+        state.mobile = mobilePlaces(storedPlaces, state.rows);
         saveFailed(error);
       }
       state.savingPlaces = false;
