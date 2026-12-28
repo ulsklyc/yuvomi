@@ -4,7 +4,7 @@
 // keep idx_health_vitals_user_measured.
 
 export default {
-  version: 314,
+  version: 318,
   description: 'health readings: an index that answers the unit counts',
   up: 'CREATE INDEX IF NOT EXISTS idx_health_vitals_user_type ON health_vitals(user_id, type, unit, visibility)',
 };
