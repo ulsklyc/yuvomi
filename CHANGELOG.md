@@ -469,12 +469,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
-- **On a wall tablet, the note steps beside the clock instead of dropping onto the programme**
-  (#1955). Where a message would cover the time or date and there is room next to them for the
-  whole message at its normal width, it now moves sideways and stays at the top; at 768 px this
-  keeps the wall mode note off the first programme row. If both sides are free it takes the right
-  one, in right-to-left languages the left one. Phones have no such room and behave as before, and
-  so do messages outside the wall.
 - **Settings -> API access moves an expired token on its own** (#1683). A token that expires while
   the page is open now changes to "Revoked or expired" without a reload; the list is also read again
   when you return to the tab. "Revoke" for tokens and wall tablets is now the same icon button as in
