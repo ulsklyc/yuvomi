@@ -2,7 +2,7 @@
  * Module: category manager - renaming, removing and colouring a row (phase 4, R3)
  * Purpose: the dialogs of a row, its requests and what is drawn anew behind them; the sub rows
  *          go the same way under `basePath/:key/subcategories`.
- * Dependencies: /api.js, /i18n.js, /utils/color-picker.ts, /utils/friendly-error.ts, /components/modal.js (loaded on use).
+ * Dependencies: /api.js, /i18n.js, /utils/color-picker.ts, /utils/friendly-error.ts, /components/modal/index.ts (loaded on use).
  */
 import { api } from '/api.js';
 import { t } from '/i18n.js';
@@ -69,7 +69,7 @@ function paintMark(m: CategoryManagerElement, key: string, color: string | null 
 export async function renameCategory(m: CategoryManagerElement, key: string): Promise<void> {
   const cat = m._cats.find((c) => m._keyOf(c) === key);
   if (!cat) return;
-  const { promptModal, beginModalOpen } = await import('/components/modal.js');
+  const { promptModal, beginModalOpen } = await import('/components/modal/index.ts');
   const current = m._labelResolver(cat);
   let promptValue = current;
   while (true) {
@@ -100,7 +100,7 @@ export async function renameCategory(m: CategoryManagerElement, key: string): Pr
 export async function deleteCategory(m: CategoryManagerElement, key: string): Promise<void> {
   const cat = m._cats.find((c) => m._keyOf(c) === key);
   if (!cat) return;
-  const { confirmOverModal } = await import('/components/modal.js');
+  const { confirmOverModal } = await import('/components/modal/index.ts');
   const confirmed = await confirmOverModal(
     t(m._deleteConfirmKey, { name: m._labelResolver(cat) }),
     { danger: true, confirmLabel: t('common.delete'), detail: t(m._deleteDetailKey) }
@@ -145,7 +145,7 @@ export async function addSub(m: CategoryManagerElement, parent: string, name: st
 export async function renameSub(m: CategoryManagerElement, parent: string, subKey: string): Promise<void> {
   const found = m._findSub(parent, subKey);
   if (!found) return;
-  const { promptModal } = await import('/components/modal.js');
+  const { promptModal } = await import('/components/modal/index.ts');
   const current = m._labelResolver(found.sub);
   const newName = await promptModal(t('category.renamePrompt'), current);
   if (!newName || newName === current) return;
@@ -166,7 +166,7 @@ export async function renameSub(m: CategoryManagerElement, parent: string, subKe
 export async function deleteSub(m: CategoryManagerElement, parent: string, subKey: string): Promise<void> {
   const found = m._findSub(parent, subKey);
   if (!found) return;
-  const { confirmOverModal } = await import('/components/modal.js');
+  const { confirmOverModal } = await import('/components/modal/index.ts');
   const confirmed = await confirmOverModal(
     t('category.deleteSubConfirm', { name: m._labelResolver(found.sub) }),
     { danger: true, confirmLabel: t('common.delete'), detail: t(m._subDeleteDetailKey) }

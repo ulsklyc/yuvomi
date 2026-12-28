@@ -47,16 +47,18 @@
  * `selectModal` kommt aus `components/`, obwohl diese Datei in `utils/` liegt.
  * Die Alternative wäre, die Listenauswahl beim Aufrufer zu lassen - dann kapselt
  * der Helfer wieder nur den Text, und die Vorprüfung stünde erneut dreimal da.
- * Ein Zyklus entsteht nicht: `components/modal.js` importiert nur `i18n.js` und
- * `utils/html.ts`.
+ * Ein Zyklus entsteht nicht: `components/modal/` importiert keinen Kuechen-Tab.
  */
 
 import { t } from '/i18n.js';
 import { api } from '/api.js';
-import { selectModal } from '/components/modal.js';
+import { selectModal } from '/components/modal/index.ts';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { peekModules } from '/shell/modules.ts';
+import { peekNavigation } from '/shell/navigation.ts';
 
 type MissingShoppingListOptions = { beforeLeave?: (() => void) | null };
 
@@ -176,7 +178,7 @@ export const TRANSFER_TOAST_MS = 5000;
  * `shopping: read` landete er auf einer Seite, deren Anlegeweg ausgeblendet ist.
  */
 function shoppingReachable() {
-  return !window.yuvomi?.isModuleDisabled?.('shopping') && mayWritePath('/shopping');
+  return !peekModules()?.isModuleDisabled('shopping') && mayWritePath('/shopping');
 }
 
 /**
@@ -205,7 +207,7 @@ export function missingShoppingListAnswer({ beforeLeave }: MissingShoppingListOp
           label: t('kitchen.createShoppingList'),
           onClick: () => {
             beforeLeave?.();
-            window.yuvomi?.navigate('/shopping');
+            peekNavigation()?.navigate('/shopping');
           },
         }
       : null,
@@ -229,7 +231,7 @@ export async function resolveShoppingTarget(lists: ShoppingListTarget[], opts?: 
 
   if (!available.length) {
     const { message, action } = missingShoppingListAnswer(opts);
-    window.yuvomi?.showToast(message, 'warning', TRANSFER_TOAST_MS, action);
+    showToast(message, 'warning', TRANSFER_TOAST_MS, action);
     return null;
   }
 
@@ -349,12 +351,12 @@ export function announceTransfer({ message, addedIds = [], ingredientIds = [], u
           // Nutzer gerade angetippt hat. Ein zweiter Zähler wäre ein Key mit
           // _one/_few/_two-Kategorien über 23 Locales - für eine Bestätigung,
           // die nichts Neues sagt.
-          window.yuvomi?.showToast(t(ids.length ? 'kitchen.transferUndone' : 'kitchen.transferAmountsUndone'), 'info');
+          showToast(t(ids.length ? 'kitchen.transferUndone' : 'kitchen.transferAmountsUndone'), 'info');
         } catch (err) {
-          window.yuvomi?.showToast(errorSentence(err), 'danger');
+          showToast(errorSentence(err), 'danger');
         }
       }
     : null;
 
-  window.yuvomi?.showToast(message, 'success', TRANSFER_TOAST_MS, undo);
+  showToast(message, 'success', TRANSFER_TOAST_MS, undo);
 }

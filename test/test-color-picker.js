@@ -13,13 +13,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { elementOf, px } from './css-cascade.js';
+import { PAGES, appCss, live } from './drawn-app.js';
 import { readFileSync } from './read-source.js';
 
 const { colorPickerHtml, familyColorOptions, wireColorPicker, setColorPickerValue, colorPickerValue, sameColor } = await import('../public/utils/color-picker.ts');
 const { USER_COLORS } = await import('../public/utils/color.ts');
-const SRC = readFileSync(new URL('../public/utils/color-picker.ts', import.meta.url), 'utf8');
-const LAYOUT = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
 
 /**
  * DER FARBNAME NENNT DEN FARBTON (#1507).
@@ -71,7 +70,8 @@ function hueAndSaturation(hex) {
 
 
 test('Familientoene: jeder Name liegt im Farbton seines Hex-Werts (#1507, aus test-waste-ui)', () => {
-  const keys = [...SRC.matchAll(/'colorPicker\.(\w+)'/g)].map((m) => m[1]).filter((k) => !['custom', 'chooseCustom', 'standard'].includes(k));
+  // t() liefert im Test-Loader den Schluessel selbst.
+  const keys = familyColorOptions().map((o) => o.label.replace('colorPicker.', ''));
   assert.equal(keys.length, USER_COLORS.length, 'nicht jede Palettenfarbe hat einen Namen');
   const failures = [];
   keys.forEach((name, i) => {
@@ -89,9 +89,7 @@ test('Familientoene: jeder Name liegt im Farbton seines Hex-Werts (#1507, aus te
     if (!inside) failures.push(`${hex} heisst ${key}, liegt aber bei Farbton ${Math.round(hue)}`);
   });
   assert.deepEqual(failures, []);
-  // Und die Reihe, die der Baustein baut, ist genau diese.
-  assert.deepEqual(familyColorOptions().map((o) => o.value), USER_COLORS);
-  assert.deepEqual(familyColorOptions().map((o) => o.label), keys.map((k) => `colorPicker.${k}`));
+  assert.deepEqual(familyColorOptions().map((o) => o.value), USER_COLORS, 'Name und Farbe stehen in derselben Reihenfolge');
 });
 
 test('#EC4899 heisst in jeder Sprache Pink, kein Name doppelt (#1723, aus test-waste-ui)', () => {
@@ -219,35 +217,42 @@ test('setColorPickerValue: von aussen ohne Ereignis, Schreibweise egal', () => {
   assert.ok(sameColor('#aabbcc', '#AABBCC'));
 });
 
-test('Form in layout.css (global): Swatch + Abstand = Zielgroesse, Innenkante, Ring in Textfarbe', () => {
-  const rules = [...eachRule(LAYOUT)].filter((r) => !r.at.length);
-  const base = rules.find((r) => r.selector.trim() === '.color-swatch');
-  assert.ok(base, '.color-swatch fehlt in layout.css');
-  assert.match(base.body, /box-shadow:\s*inset 0 0 0 1px var\(--color-border\)/, 'Innenkante, sonst laeuft der Swatch im Dark in den Kartengrund');
+test('Form: Swatch + Abstand = Zielgroesse, keine Flaeche ueberlappt, Innenkante, Ring in Textfarbe', () => {
   // R24 S15: DIE TREFFERFLAECHEN STOSSEN ANEINANDER, KEINE UEBERLAPPT. Bis
   // dahin stand ein fester Ueberstand von 10px bei 12px/8px Abstand - je zwei
   // Nachbarflaechen ueberlappten, und ein Tipp neben einem Swatch traf den
-  // naechsten (gemessen 40x36 statt 48). Gehalten wird die Rechnung, nicht
-  // eine Zahl: Swatch = Zielgroesse - Abstand, ein Abstand fuer beide Achsen,
-  // der Ueberstand die halbe Differenz abzueglich des Rings (`inset` zaehlt ab
-  // der Innenkante des Rings).
-  const picker = rules.find((r) => r.selector.trim() === '.color-picker');
-  assert.match(picker?.body ?? '', /--swatch-hit:\s*var\(--target-base\)/, 'die Trefferflaeche ist die Zielgroesse');
-  assert.match(picker?.body ?? '', /--swatch-size:\s*calc\(var\(--swatch-hit\) - var\(--swatch-gap\)\)/, 'Swatch = Zielgroesse - Abstand');
-  assert.match(picker?.body ?? '', /gap:\s*var\(--swatch-gap\)/, 'Abstand zu "Eigene" ist derselbe');
-  const row = rules.find((r) => r.selector.trim() === '.color-picker__swatches');
-  assert.match(row?.body ?? '', /gap:\s*var\(--swatch-gap\);/, 'EIN Abstand fuer Reihe und Umbruch - laengs enger hiesse wieder Ueberlappung');
-  assert.match(base.body, /border:\s*var\(--space-0h\) solid transparent/);
-  const hit = rules.find((r) => r.selector.trim() === '.color-swatch::before');
-  assert.match(hit?.body ?? '', /inset:\s*calc\(\(var\(--swatch-size\) - var\(--swatch-hit\)\) \/ 2 - var\(--space-0h\)\)/);
-  const active = rules.find((r) => r.selector.trim() === '.color-swatch.color-swatch--active');
-  assert.match(active?.body ?? '', /border-color:\s*var\(--color-text-primary\)/);
-  const native = rules.find((r) => r.selector.trim() === '.color-picker .color-picker__native');
-  assert.match(native?.body ?? '', /opacity:\s*0/);
-  assert.match(native?.body ?? '', /inset:\s*calc\(\(var\(--swatch-size\) - var\(--swatch-hit\)\) \/ 2\)/, '"Eigene" hat keinen Ring, sonst dieselbe Flaeche');
-  assert.match(native?.body ?? '', /inline-size:\s*var\(--swatch-hit\)/);
-  for (const sheet of ['calendar', 'waste']) {
-    const css = readFileSync(new URL(`../public/styles/${sheet}.css`, import.meta.url), 'utf8');
-    assert.ok(![...eachRule(css)].some((r) => /^\.(?:waste-)?color-swatch$|^\.color-picker$/.test(r.selector.trim())), `${sheet}.css fuehrt eine eigene Fassung`);
+  // naechsten (gemessen 40x36 statt 48). `inset` zaehlt ab der Innenkante des
+  // Rings, "Eigene" hat keinen.
+  const root = elementOf(`<div>${colorPickerHtml({ id: 'c', value: USER_COLORS[0] })}</div>`, '.color-picker');
+  const [chosen, plain] = root.querySelectorAll('.color-swatch');
+  const row = elementOf(root, '.color-picker__swatches');
+  const custom = elementOf(root, '.color-picker__custom');
+  const native = elementOf(root, '.color-picker__native');
+  // Auch mit jedem Seitenblatt: keine Seite fuehrt eine eigene Fassung. PAGES kennt
+  // den Kalender, die Einstellungen und die Unterseiten des Budgets nicht.
+  const more = ['calendar.css', 'dashboard.css', 'settings-shell.css', 'settings.css', 'subscriptions.css', 'split-expenses.css'];
+  for (const own of ['', ...PAGES.map((page) => page.sheet), ...more]) {
+    const css = appCss(own);
+    for (const pointer of ['fine', 'coarse']) {
+      const env = { viewport: pointer === 'fine' ? 1280 : 390, media: { pointer, hover: pointer === 'fine' ? 'hover' : 'none' } };
+      const where = `${own || 'layout.css'}, ${pointer}`;
+      /** @type {(el: any, prop: string, pseudo?: string) => number} */
+      const size = (el, prop, pseudo) => { const got = css.value(el, prop, { env, state: live(), pseudo }); assert.ok(got, `${where}: ${el.className}${pseudo ?? ''} ${prop}`); return px(got); };
+      const target = px(css.resolve('var(--target-base)', root, { env }));
+      const gap = size(row, 'gap');
+      assert.ok(target >= 44, `${where}: Zielgroesse ${target}`);
+      for (const [el, prop] of /** @type {[any, string][]} */ ([[plain, 'inline-size'], [plain, 'block-size'], [custom, 'inline-size'], [custom, 'block-size']])) {
+        assert.equal(size(el, prop) + gap, target, `${where}: ${el.className} ${prop} + Abstand`);
+      }
+      assert.equal(size(root, 'gap'), gap, `${where}: der Abstand zu "Eigene" ist derselbe`);
+      const ring = px(String(css.value(plain, 'border', { env, state: live() })).split(' ')[0]);
+      assert.equal(size(plain, 'inline-size') - 2 * ring - 2 * size(plain, 'inset', 'before'), target, `${where}: Trefferflaeche des Swatches`);
+      assert.equal(size(custom, 'inline-size') - 2 * size(native, 'inset'), target, `${where}: Trefferflaeche von "Eigene"`);
+      assert.deepEqual([size(native, 'inline-size'), size(native, 'block-size')], [target, target], `${where}: das Feld fuellt sie`);
+      assert.equal(css.value(native, 'opacity', { env, state: live() }), '0', `${where}: das Systemfeld ist unsichtbar`);
+      const edge = css.resolve('var(--color-border)', plain, { env });
+      assert.equal(css.value(plain, 'box-shadow', { env, state: live() }), `inset 0 0 0 1px ${edge}`, `${where}: Innenkante, sonst laeuft der Swatch im Dark in den Kartengrund`);
+      assert.equal(css.value(chosen, 'border-color', { env, state: live() }), css.resolve('var(--color-text-primary)', chosen, { env }), `${where}: Ring der Wahl`);
+    }
   }
 });

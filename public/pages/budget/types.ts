@@ -30,8 +30,9 @@ export interface BudgetEntry {
   recurrence_interval_count?: number | null;
   recurrence_full_amount?: number | null;
   recurrence_confirm?: number | boolean;
-  /** End of the series, on its first entry only (#1742). */
+  /** End of the series, on every entry of it (#1742). */
   series_end_date?: string | null;
+  series_start_date?: string | null;
   transfer_entry_id?: number | null;
   loan_id?: number | null;
   loan_payment_id?: number | null;

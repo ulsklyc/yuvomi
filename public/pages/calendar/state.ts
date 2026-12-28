@@ -81,6 +81,7 @@ export interface CalendarEvent {
   local_calendar_color?: string | null;
   housekeeping_visit_id?: number | null;
   birthday_name?: string;
+  named_in_birthday?: boolean;
   target_google_calendar_id?: string | null;
   target_caldav_account_id?: number | null;
   attachment_document_id: number | null;
@@ -115,6 +116,9 @@ export interface CalendarLocalCalendar {
   feed_url: string | null;
   event_count: number;
   uploads_to_icloud: boolean;
+  /** What a new event in this calendar starts with (#3793). */
+  default_assignee_user_ids?: number[];
+  default_visibility?: 'all' | 'assignees' | 'private';
 }
 
 /** A public or school holiday from the holiday cache (`GET /calendar/holidays`). */
@@ -125,6 +129,8 @@ export interface CalendarHoliday {
   end_date: string;
   name: string;
   color: string;
+  /** Short codes of the regions with this holiday, sent only when more than one region is configured. */
+  regions?: string[];
 }
 
 /** A custom field of a shift type; shown in the overlay when `show_in_overlay` is set. */

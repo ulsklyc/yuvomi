@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
-import { openModal, closeModal, captureModalContext, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, toast, isAdmin, readOnly, dialogBody } from '../common.ts';

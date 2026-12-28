@@ -31,8 +31,10 @@ process.env.APPLE_CALDAV_URL = 'https://caldav.icloud.example/';
 process.env.APPLE_USERNAME = 'apple-user';
 process.env.APPLE_APP_SPECIFIC_PASSWORD = 'apple-pass';
 
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createCalendarApp } from './calendar-app.js';
 
 // Nach dem Setzen von DB_PATH: server/db.js verbindet BEIM IMPORT.
 const db = (await import('../server/db.js')).get();
@@ -52,8 +54,14 @@ const GCAL_A = 'a@group.calendar.google.com';
 const GCAL_B = 'b@group.calendar.google.com';
 const UID = 'move-me@example.org';
 
-/** @type {number} */ let OWNER; /** @type {number} */ let ANNA;
-/** @type {number} */ let BEN; /** @type {number} */ let CHRIS;
+/** @type {number} */
+let OWNER;
+/** @type {number} */
+let ANNA;
+/** @type {number} */
+let BEN;
+/** @type {number} */
+let CHRIS;
 
 function addUser(username, color) {
   return Number(db.prepare(`
@@ -860,4 +868,164 @@ describe('#2202 - eine Ausnahme der Serie erbt beim ersten Import deren Zuweisun
     google.upsertGoogleEvents(db, [gOverride], refA, '#4A90E2', {});
     assert.deepEqual(assignmentsOf(rowOf(gOverride.id).id), [ANNA]);
   });
+});
+
+// ------------------------------------------------------------------------- Birthdays (#2233)
+//
+// The people a birthday names are mirrored onto its event. An exception made in
+// the calendar app of a phone inherits the assignments of its series (#2202), but
+// not these: being named gives no right to change the birthday or its event.
+// In Yuvomi itself a birthday has no exceptions (classifyLocalSeries).
+
+describe('#2233 - being named in a birthday gives no right to an exception the sync imports', () => {
+  /** @type {any} */
+  let server;
+  /** @type {number} */
+  let actor;
+  /** @type {any} */
+  let birthday;
+  /** @type {string} */
+  let uid;
+  /** @type {number | null} the default person of the calendar */
+  let fallback;
+
+  before(async () => {
+    const { default: birthdays } = await import('../server/routes/birthdays.js');
+    const app = await createCalendarApp({
+      mount: ['calendar'], after: [['/api/v1/birthdays', birthdays]],
+      auth: (req, _res, next) => {
+        req.authUserId = actor;
+        req.authRole = 'member';
+        req.session = { userId: actor, role: 'member' };
+        next();
+      },
+    });
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+  });
+  after(() => server.close());
+
+  /** @param {number} who @param {string} method @param {string} path @param {object} [body] */
+  async function as(who, method, path, body) {
+    actor = who;
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1${path}`, {
+      method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  }
+
+  beforeEach(async () => {
+    db.prepare('DELETE FROM birthdays').run();
+    db.prepare('DELETE FROM access_permissions').run();
+    resetTables();
+    fallback = null;
+    for (const who of [ANNA, BEN]) {
+      db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access) VALUES ('user', ?, 'capability', 'calendar_edit_others', 'none')`).run(String(who));
+    }
+    const created = await as(CHRIS, 'POST', '/birthdays', { name: 'Bea', birth_date: '2000-06-15', person_ids: [ANNA] });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    birthday = created.body.data;
+  });
+
+  const DAV = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0',
+    'BEGIN:VEVENT', 'UID:@', 'SUMMARY:Bea', 'DTSTART;VALUE=DATE:20000615', 'RRULE:FREQ=YEARLY', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:@', 'SUMMARY:Bea, Feier', 'RECURRENCE-ID;VALUE=DATE:20270615', 'DTSTART;VALUE=DATE:20270616', 'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const davClient = async () => ({
+    fetchCalendars: async () => [{ url: CAL_A, displayName: 'Kalender A', components: ['VEVENT'] }],
+    fetchCalendarObjects: async () => [{ data: DAV.replaceAll('@', uid), url: `${CAL_A}bea.ics` }],
+    createCalendarObject: async () => ({}),
+    updateCalendarObject: async () => ({}),
+  });
+  const googleException = () => google.upsertGoogleEvents(db, [{
+    id: `${uid}_20270615`, status: 'confirmed', summary: 'Bea, Feier', recurringEventId: uid,
+    originalStartTime: { date: '2027-06-15' }, start: { date: '2027-06-16' }, end: { date: '2027-06-17' },
+  }], externalCalendar('google', GCAL_A, 'Kalender A', fallback), '#4A90E2', {});
+
+  /** The event of the birthday as after its upload, then the exception from the provider. */
+  const WAYS = [
+    ['CalDAV', 'caldav', '::2027-06-15', async () => { seedCaldavAccount(); db.prepare('UPDATE calendar_events SET caldav_account_id = (SELECT id FROM caldav_accounts)').run(); await caldavSync({ createClient: davClient }); }],
+    ['Apple', 'apple', '::2027-06-15', () => appleSync({ makeClient: davClient })],
+    ['Google', 'google', '_20270615', async () => googleException()],
+  ];
+
+  for (const [label, source, suffix, run] of /** @type {[string, string, string, () => Promise<any>][]} */ (WAYS)) {
+    const imported = async () => {
+      uid = source === 'google' ? 'gbirthday' : eventUidFor(db, birthday.calendar_event_id);
+      db.prepare('UPDATE calendar_events SET external_source = ?, external_calendar_id = ?, external_object_url = ?, seen_on_server = 1 WHERE id = ?')
+        .run(source, uid, source === 'google' ? null : `${CAL_A}bea.ics`, birthday.calendar_event_id);
+      if (source !== 'google') externalCalendar(source, CAL_A, 'Kalender A', fallback);
+      await run();
+      const row = rowOf(uid + suffix);
+      assert.ok(row, 'the exception is a row of its own');
+      return Number(row.id);
+    };
+    /** @param {number} who @param {number} id */
+    const change = async (who, id) => (await as(who, 'PUT', `/calendar/${id}`, { title: 'Mine' })).status;
+
+    const people = (/** @type {number[]} */ ids) => as(CHRIS, 'PUT', `/birthdays/${birthday.id}`, { person_ids: ids });
+
+    it(`${label}: named, the exception cannot be changed or deleted, nor once the name or the birthday is gone`, async () => {
+      const id = await imported();
+      assert.deepEqual(assignmentsOf(birthday.calendar_event_id), [ANNA]);
+      assert.deepEqual(assignmentsOf(id), [], 'a name is no assignment; without one every person filter shows it');
+      assert.equal(await change(ANNA, id), 403);
+      assert.equal((await as(ANNA, 'DELETE', `/calendar/${id}`)).status, 403);
+      assert.equal((await people([])).status, 200);
+      assert.equal(await change(ANNA, id), 403, 'taken off the birthday');
+      assert.equal((await as(CHRIS, 'DELETE', `/birthdays/${birthday.id}`)).status, 204);
+      assert.ok(rowOf(uid + suffix), 'the row stays until the next sync');
+      assert.equal(await change(ANNA, id), 403, 'the birthday is gone');
+    });
+
+    it(`${label}: an assignment to the exception itself gives the right and outlives the names`, async () => {
+      const id = await imported();
+      db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(id, BEN);
+      assert.equal(await change(BEN, id), 200);
+      assert.equal((await people([OWNER])).status, 200);
+      assert.deepEqual(assignmentsOf(id), [BEN]);
+    });
+
+    it(`${label}: the person whose birthday it is stays on the exception, the named one does not`, async () => {
+      assert.equal((await people([ANNA, BEN])).status, 200);
+      db.prepare('UPDATE birthdays SET family_user_id = ? WHERE id = ?').run(BEN, birthday.id);
+      const id = await imported();
+      assert.deepEqual(assignmentsOf(id), [BEN]);
+      assert.equal(await change(BEN, id), 200);
+      assert.equal(await change(ANNA, id), 403);
+    });
+
+    it(`${label}: an edit that made the named person the primary one changes nothing, a real assignee is copied`, async () => {
+      assert.equal((await as(CHRIS, 'PUT', `/calendar/${birthday.calendar_event_id}`, { icon: 'cake' })).status, 200);
+      const primary = () => db.prepare('SELECT assigned_to FROM calendar_events WHERE id = ?').get(birthday.calendar_event_id).assigned_to;
+      assert.equal(Number(primary()), ANNA);
+      db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(birthday.calendar_event_id, OWNER);
+      const id = await imported();
+      assert.deepEqual(assignmentsOf(id), [OWNER]);
+      assert.equal(Number(rowOf(uid + suffix).assigned_to), OWNER);
+      assert.equal(await change(ANNA, id), 403);
+    });
+
+    if (source === 'apple') {
+      it('Apple: taking the series out of iCloud hands its exceptions no names either', async () => {
+        const id = await imported();
+        const narrowed = await as(CHRIS, 'PUT', `/calendar/${birthday.calendar_event_id}`, { visibility: 'assignees', remove_from_icloud: true });
+        assert.equal(narrowed.status, 200, JSON.stringify(narrowed.body));
+        assert.equal(db.prepare('SELECT visibility FROM calendar_events WHERE id = ?').get(id).visibility, 'assignees', 'it follows the series');
+        assert.deepEqual(assignmentsOf(id), []);
+        assert.equal(db.prepare('SELECT assigned_to FROM calendar_events WHERE id = ?').get(id).assigned_to, null);
+        assert.equal(await change(ANNA, id), 404);
+        assert.equal(await change(CHRIS, id), 200);
+      });
+    }
+
+    it(`${label}: the default person of the calendar does not step in for the names`, async () => {
+      fallback = ANNA;
+      const id = await imported();
+      assert.deepEqual(assignmentsOf(id), []);
+      assert.equal(await change(ANNA, id), 403);
+    });
+  }
 });

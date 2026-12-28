@@ -620,6 +620,7 @@
       "response 200.familyEvents[].local_calendar_name",
       "response 200.familyEvents[].location",
       "response 200.familyEvents[].name_day",
+      "response 200.familyEvents[].named_in_birthday",
       "response 200.familyEvents[].outbound_attempts",
       "response 200.familyEvents[].outbound_dirty",
       "response 200.familyEvents[].outbound_move_to",
@@ -730,6 +731,7 @@
       "response 200.upcomingEvents[].local_calendar_name",
       "response 200.upcomingEvents[].location",
       "response 200.upcomingEvents[].name_day",
+      "response 200.upcomingEvents[].named_in_birthday",
       "response 200.upcomingEvents[].outbound_attempts",
       "response 200.upcomingEvents[].outbound_dirty",
       "response 200.upcomingEvents[].outbound_move_to",
@@ -927,6 +929,9 @@
       "response 200.data[].subtasks[].id",
       "response 200.data[].subtasks[].status",
       "response 200.data[].subtasks[].title",
+      "response 200.data[].synced_list.account_name",
+      "response 200.data[].synced_list.id",
+      "response 200.data[].synced_list.name",
       "response 200.data[].tags",
       "response 200.data[].title",
       "response 200.data[].updated_at",
@@ -955,6 +960,7 @@
       "response 200.data[].rotation_pool",
       "response 200.data[].seen_on_server",
       "response 200.data[].sort_order",
+      "response 200.data[].synced_list",
       "response 200.data[].target_caldav_account_id",
       "response 200.data[].target_caldav_list_url"
     ],
@@ -1194,6 +1200,9 @@
       "response 200.data.subtasks[].title",
       "response 200.data.subtasks[].updated_at",
       "response 200.data.subtasks[].visibility",
+      "response 200.data.synced_list.account_name",
+      "response 200.data.synced_list.id",
+      "response 200.data.synced_list.name",
       "response 200.data.tags",
       "response 200.data.title",
       "response 200.data.updated_at",
@@ -1240,6 +1249,7 @@
       "response 200.data.subtasks[].sort_order",
       "response 200.data.subtasks[].target_caldav_account_id",
       "response 200.data.subtasks[].target_caldav_list_url",
+      "response 200.data.synced_list",
       "response 200.data.target_caldav_account_id",
       "response 200.data.target_caldav_list_url"
     ],
@@ -1798,6 +1808,7 @@
       "response 200.data[].local_calendar_name",
       "response 200.data[].location",
       "response 200.data[].name_day",
+      "response 200.data[].named_in_birthday",
       "response 200.data[].outbound_attempts",
       "response 200.data[].outbound_dirty",
       "response 200.data[].outbound_move_to",
@@ -1917,6 +1928,7 @@
       "response 201.data.local_calendar_name",
       "response 201.data.location",
       "response 201.data.name_day",
+      "response 201.data.named_in_birthday",
       "response 201.data.outbound_attempts",
       "response 201.data.outbound_dirty",
       "response 201.data.outbound_move_to",
@@ -2034,6 +2046,7 @@
       "response 200.data[].local_calendar_name",
       "response 200.data[].location",
       "response 200.data[].name_day",
+      "response 200.data[].named_in_birthday",
       "response 200.data[].outbound_attempts",
       "response 200.data[].outbound_dirty",
       "response 200.data[].outbound_move_to",
@@ -2107,8 +2120,15 @@
       "response 200.sources[].key",
       "response 200.sources[].name"
     ],
-    "optional": [],
-    "enums": []
+    "optional": [
+      "response 200.data[].default_assignee_user_ids",
+      "response 200.data[].default_visibility"
+    ],
+    "enums": [
+      "response 200.data[].default_visibility = \"all\"",
+      "response 200.data[].default_visibility = \"assignees\"",
+      "response 200.data[].default_visibility = \"private\""
+    ]
   },
   "GET /api/v1/calendar/{id}": {
     "required": [
@@ -2173,6 +2193,7 @@
       "response 200.data.local_calendar_name",
       "response 200.data.location",
       "response 200.data.name_day",
+      "response 200.data.named_in_birthday",
       "response 200.data.outbound_attempts",
       "response 200.data.outbound_dirty",
       "response 200.data.outbound_move_to",
@@ -2290,6 +2311,7 @@
       "response 200.data.local_calendar_name",
       "response 200.data.location",
       "response 200.data.name_day",
+      "response 200.data.named_in_birthday",
       "response 200.data.outbound_attempts",
       "response 200.data.outbound_dirty",
       "response 200.data.outbound_move_to",

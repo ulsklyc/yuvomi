@@ -397,6 +397,7 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     'documents_folder_not_found', 'documents_selected_folder_not_found', 'documents_document_not_found',
     'dms_account_not_found', 'dms_document_not_found',
     'recipes_recipe_not_found', 'recipes_ingredient_not_found', 'recipes_selected_pantry_item_not_found',
+    'pantry_target_not_found',
     'meals_selected_recipe_not_found',
     'subscriptions_subscription_not_found', 'subscriptions_category_not_found', 'subscriptions_payment_method_not_found',
     'subscriptions_selected_category_not_found', 'subscriptions_selected_payment_method_not_found',
@@ -408,7 +409,7 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     // Der Kategorie-Verwalter der uebrigen Module (#1909).
     'budget_category_not_found', 'budget_subcategory_not_found', 'tasks_category_not_found',
     'contacts_category_not_found', 'notes_category_not_found', 'pantry_location_not_found',
-    'tasks_task_not_found', 'tasks_parent_not_found', 'tasks_comment_not_found', 'tasks_tag_not_found',
+    'tasks_task_not_found', 'tasks_parent_not_found', 'tasks_comment_not_found', 'tasks_tag_not_found', 'task_template_not_found',
     'calendar_subscription_not_found', 'members_member_not_found',
     'schedule_shift_type_not_found', 'schedule_custom_field_not_found', 'schedule_pattern_not_found',
     'schedule_override_not_found', 'schedule_extra_shift_not_found',

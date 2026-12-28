@@ -2391,7 +2391,7 @@ test('#1777: die Meldung an "Bis" faellt, wenn "Von" den Zeitraum richtigstellt'
       pick(next) { this.value = next; this.dispatchEvent(new Event('change', { bubbles: true })); },
     };
   };
-  // Was das echte reportFieldError() am Feld tut (components/modal.js): markieren,
+  // Was das echte reportFieldError() am Feld tut (components/form-feedback.ts): markieren,
   // und beim naechsten `input`/`change` DIESES Feldes wieder abraeumen.
   const markInvalid = (input) => {
     input.setAttribute('aria-invalid', 'true');
@@ -2523,7 +2523,7 @@ test('R20: eine Vorlage aus einer anderen Sprache gilt als vorhanden (Symbol und
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: jeder Weg, der nach einer Anfrage schliesst,
 // reicht den Kontext von VOR der Anfrage hinein - und von vor einer Rueckfrage
 // (confirmOverModal), die den Dialog parkt. Gefahren wird je Weg der echte

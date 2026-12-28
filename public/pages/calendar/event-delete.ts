@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { confirmModal, refocusAfterRender, renderKeepingFocus } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender, renderKeepingFocus } from '/components/dialog-focus.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.ts';

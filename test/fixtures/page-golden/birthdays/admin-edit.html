@@ -1,6 +1,7 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/birthdays 200
 # GET /api/v1/birthdays/import/candidates 200
+# GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured; --birthdays-detail-top: measured;">
@@ -51,6 +52,11 @@
     </div>
     <div class="app-page__body">
       <section class="birthdays-list-section page-measure page-section page-section--list">
+        <div class="birthdays-filters">
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" id="birthdays-only-mine" type="button">
+            Nur meine
+          </button>
+        </div>
         <div class="birthdays-split split-view">
           <div class="birthdays-split__list split-view__list">
             <div class="birthdays-list row-carrier" id="birthdays-list">
@@ -1138,13 +1144,79 @@
                 Weitere Angaben
               </span>
               <span class="form-advanced__hint">
-                Kontakt, Namenstag, Notizen und Erinnerung
+                Betrifft, Kontakt, Namenstag, Notizen und Erinnerung
               </span>
             </span>
             <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
             </i>
           </summary>
           <div class="form-advanced__body">
+            <div class="form-group" id="bd-people-group">
+              <div class="user-ms" data-ms-name="bd_people">
+                <label class="label">
+                  Betrifft
+                </label>
+                <div class="user-ms__options">
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="1">
+                    <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      A
+                    </span>
+                    <span class="user-ms__name">
+                      Admin
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="4">
+                    <span class="user-ms__avatar" style="background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                      CA
+                    </span>
+                    <span class="user-ms__name">
+                      caregiver
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="3">
+                    <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                      CH
+                    </span>
+                    <span class="user-ms__name">
+                      child
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="2">
+                    <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                      ME
+                    </span>
+                    <span class="user-ms__name">
+                      member
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="5">
+                    <span class="user-ms__avatar" style="background-color: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                      MM
+                    </span>
+                    <span class="user-ms__name">
+                      member_none
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="6">
+                    <span class="user-ms__avatar" style="background-color: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                      MB
+                    </span>
+                    <span class="user-ms__name">
+                      member_read
+                    </span>
+                  </label>
+                </div>
+              </div>
+              <p class="form-hint">
+                Alle sehen den Geburtstag weiter. Für den Filter hier und im Kalender. Leer lassen für alle.
+              </p>
+            </div>
             <div class="form-group" id="bd-contact-group">
               <label class="form-label" for="bd-contact">
                 Mit Kontakt verknüpfen

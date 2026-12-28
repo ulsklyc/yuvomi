@@ -16,7 +16,7 @@ import { readOnly } from '../constants.ts';
 import { addDays, getAgendaRange, localDate, localTime, newEventDate, timeToMinutes } from '../dates.ts';
 import { agendaSegmentKind } from '../filters-model.ts';
 import { navigateToWasteOccurrence, renderScheduleChip, renderWasteChip } from '../overlays.ts';
-import { dayGroup, dayGroupIsEmpty, eventForChip, renderTaskRow } from '../day-items.ts';
+import { dayGroup, dayGroupIsEmpty, eventForChip, holidayLabelHtml, holidayTitleText, renderTaskRow } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventModal } from '../event-form.ts';
 import { openEventDetail, renderAgendaEvent } from '../detail.ts';
@@ -62,9 +62,9 @@ export function dayGroupHtml({ date, events, tasks, holidays, schedule, waste }:
   const rows = dayRowsHtml(date, events, tasks);
   return `
     ${holidays.length ? `<div class="agenda-holidays">${holidays.map((h) => `
-      <div class="agenda-holiday" style="--holi-color:${esc(h.color)}">
+      <div class="agenda-holiday" style="--holi-color:${esc(h.color)}"${h.regions ? ` title="${esc(holidayTitleText(h))}"` : ''}>
         <span class="agenda-holiday__dot"></span>
-        <span>${esc(h.name)}</span>
+        ${holidayLabelHtml(h)}
       </div>`).join('')}</div>` : ''}
     ${schedule.length ? `<div class="agenda-holidays">${schedule.map((entry) => renderScheduleChip(entry, 'agenda-holiday')).join('')}</div>` : ''}
     ${waste.length ? `<div class="agenda-holidays">${waste.map((occ) => renderWasteChip(occ, { className: 'agenda-holiday', interactive: true })).join('')}</div>` : ''}
@@ -117,6 +117,20 @@ export function dropAgendaSelection() {
   md.destroy();
 }
 
+/** Zeichnet den Termin der Auswahl in die Detailspalte. `false`: es gibt ihn nicht. */
+export function showAgendaDetail(id: string, body: HTMLElement): false | undefined {
+  const ev = eventForAgendaMdId(id);
+  delete body.dataset.shownEvent;
+  if (!ev || ev.housekeeping_visit_id) return false;
+  // Die Spalte nennt ihr Vorkommen: faellt die Auswahl auf ein anderes derselben
+  // Serie zurueck, wandert der Fokus nicht auf dessen "Loeschen" mit (keep-place.ts, #3937).
+  body.dataset.shownEvent = `${ev.id}.${ev.start_datetime}`;
+  // Nicht abwarten: die Erinnerungen kommen nach (openEventDetail), die
+  // Spalte gehoert sofort dem Termin.
+  openEventDetail(ev, null, { pane: body });
+  return undefined;
+}
+
 /**
  * Haengt Liste + Detail an die gerade gebaute Agenda. Ein reiner Zahl-Link
  * (`?open=12`, globale Suche) loest der Kalender wie bisher selbst ein
@@ -134,14 +148,7 @@ function mountAgendaDetail(container: HTMLElement) {
     // Die Schwelle von `module-surface` (layout.css): darunter nie eine Spalte.
     splitMedia: '(min-width: 65rem)',
     claimInitial: !(open && /^\d+$/.test(open)),
-    renderDetail: (id, body) => {
-      const ev = eventForAgendaMdId(id);
-      if (!ev || ev.housekeeping_visit_id) return false;
-      // Nicht abwarten: die Erinnerungen kommen nach (openEventDetail), die
-      // Spalte gehoert sofort dem Termin.
-      openEventDetail(ev, null, { pane: body });
-      return undefined;
-    },
+    renderDetail: showAgendaDetail,
     openNarrow: (id, trigger) => {
       const ev = eventForAgendaMdId(id);
       if (ev) openEventDetail(ev, trigger ?? null);

@@ -1,6 +1,6 @@
 /**
  * Tests: Totzeit gegen den Doppeltipp (#1284)
- * Modul: /public/components/modal.js  (armPointerDeadTime + openModal)
+ * Modul: /public/components/modal/  (armPointerDeadTime + openModal)
  *
  * WAS HIER GEMESSEN WIRD - UND WARUM NICHT DIE KONSTANTE
  *
@@ -121,7 +121,7 @@ const pointerClick = (target, pointerType = 'mouse') => makeEvent('click', { tar
 const keyboardClick = (target) => makeEvent('click', { target, pointerType: '', detail: 0 });
 
 const { armPointerDeadTime } = await import('../public/components/modal/dead-time.ts');
-const { openModal, closeModal, whenModalClosed, isModalParked, captureModalContext, beginModalOpen, askOverModal, isOwnModalOpen } = await import('../public/components/modal.js');
+const { openModal, closeModal, whenModalClosed, isModalParked, captureModalContext, beginModalOpen, askOverModal } = await import('../public/components/modal/index.ts');
 
 // --------------------------------------------------------
 // 1) Die Sperre selbst - mit eigener Uhr, ohne openModal
@@ -593,6 +593,19 @@ function startSave() {
 
 const withLocation = () => { window.location = { pathname: '/recipes', search: '', hash: '' }; };
 
+test('isOpen() des Kontexts fragt nach SEINEM Dialog, nicht nach irgendeinem (#1997)', async () => {
+  await freshDocument({ width: 1024 });
+  withLocation();
+  /** @type {any} */ (globalThis).matchMedia = () => ({ matches: true });
+  assert.equal(captureModalContext().isOpen(), false, 'ohne Dialog ist keiner offen');
+  openDialog({ openedAt: 0 });
+  const ctxA = captureModalContext();
+  assert.equal(ctxA.isOpen(), true);
+  openDialog({ openedAt: 0 });
+  assert.equal(ctxA.isOpen(), false, 'B hat A abgeloest');
+  assert.equal(captureModalContext().isOpen(), true, 'der Kontext von B gehoert zu B');
+});
+
 test('spaete Erfolgsantwort: ein inzwischen geoeffneter Dialog B bleibt offen (#1997)', async () => {
   await freshDocument({ width: 1024 });
   withLocation();
@@ -715,10 +728,10 @@ test('ein Dialog in seiner Schliess-Animation gehoert dem Ablauf nicht mehr (#19
   globalThis.matchMedia = () => ({ matches: false }); // mit Ausgang
   const a = openDialog({ openedAt: 0 });
   const ctx = captureModalContext();
-  assert.equal(isOwnModalOpen(ctx), true, 'Vorbedingung: offen gehoert er dem Ablauf');
+  assert.equal(ctx.isOpen(), true, 'Vorbedingung: offen gehoert er dem Ablauf');
   await closeModal({ force: true });
   assert.equal(a.overlay.isConnected, true, 'Vorbedingung: der Ausgang laeuft noch');
-  assert.equal(isOwnModalOpen(ctx), false, 'der schliessende Dialog gilt weiter als offen');
+  assert.equal(ctx.isOpen(), false, 'der schliessende Dialog gilt weiter als offen');
   fireAnimationEnd(a.overlay);
   await settled(whenModalClosed());
 });
