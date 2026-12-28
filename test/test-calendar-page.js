@@ -653,7 +653,9 @@ test('beside the sidebar the sheet carries layers only, the count and the reset 
       const { renderToolbar } = await import('../public/pages/calendar/toolbar.ts');
       renderToolbar();
       const button = page.at('#cal-filters');
-      assert.match(`${button.getAttribute('aria-label')} ${button.textContent}`, rail ? /\b1\b/ : /\b4\b/, 'the count');
+      const { defaultFilterLabels } = await import('../public/utils/filter-sheet.ts');
+      assert.equal(button.getAttribute('aria-label'), defaultFilterLabels().active(rail ? 1 : 4), 'the count, in the words every filter button uses');
+      assert.equal(button.textContent.trim(), rail ? '1' : '4');
       const sheet = openFilters(page);
       assert.equal(sheet.querySelectorAll('[data-filter-mine], [data-filter="person"], [data-filter-source]').length > 0, !rail);
       const reset = sheet.querySelectorAll('button').find((el) => el.textContent.includes('common.filtersResetDefault'));
