@@ -102,8 +102,8 @@ function familyAgenda(events: AgendaEvent[], shownIds: Set<number>, todayKey: st
     const span = overviewEventSpan(event, todayKey);
     const { day, allDay, until } = span;
     const start = allDay ? '' : span.carried ? `${todayKey}T00:00` : householdStamp(raw);
-    const people = new Set((Array.isArray(event?.assigned_users) ? event.assigned_users : [])
-      .map((a) => Number(a.id))
+    // An imported occurrence of a birthday names its people without assigning them (#4030).
+    const people = new Set([...(Array.isArray(event?.assigned_users) ? event.assigned_users : []).map((a) => Number(a.id)), ...(event?.birthday_person_ids ?? [])]
       .filter((id) => shownIds.has(id)));
     const ended = !allDay && eventHasEnded(event, nowStamp);
     return { event, day, allDay, until, start, ended, people, shared: people.size >= 2 };
