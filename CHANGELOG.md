@@ -8,13 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Shopping to stock: choose the stock row, one item at a time** (#1630). The take-over dialog
-  has a second mode, "Choose rows one by one". Each step lists the stock rows that match the
-  item's words, with location, best-before date, quantity and unit, has a search for everything
-  else, and books right away into the row you pick or into a new one. One purchase can be split
-  across several rows. An item leaves the shopping list only once it is placed in full. Rows with
-  another unit are not converted. The dialog for all items at once is unchanged and stays the
-  default. API: `POST /pantry/import-shopping` accepts `target_item_id` and `create_new` per item.
 - **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
   turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
   large page titles and the tab bar keep their size), on every device where you are signed in,
