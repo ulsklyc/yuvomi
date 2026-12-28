@@ -642,10 +642,12 @@ function bindExtraRegions({
   const render = () => {
     if (!extraList) return;
     const countries = getCountries();
-    if (extraRegions.length === 0) {
+    // Saving the form or the late list of countries draws while a color is on its way.
+    const shown = nextColors ?? storingColors ?? extraRegions;
+    if (shown.length === 0) {
       draw(extraList, html`<p class="settings-card-description holiday-extra-empty">${t('settings.holidayExtraEmpty')}</p>`);
     } else {
-      draw(extraList, html`<div class="row-carrier settings-group holiday-extra-list">${extraRegions.map((region, index) => {
+      draw(extraList, html`<div class="row-carrier settings-group holiday-extra-list">${shown.map((region, index) => {
         const label = holidayRegionLabel(region, countries);
         return html`<div class="settings-setting-row settings-setting-row--stacked holiday-extra-row" data-extra-index="${index}">
           <div class="holiday-extra-row__head">
@@ -716,9 +718,10 @@ function bindExtraRegions({
         storingColors = nextColors;
         nextColors = null;
         await savePreferences({ holiday_extra_regions: storingColors });
-        if (!container.isConnected) return;
         extraRegions = storingColors;
       }
+      // Only now: a color chosen just before the page was left is stored as well.
+      if (!container.isConnected) return;
       onChange();
       showToast(t('settings.holidaySaved'), 'success');
     } catch (error) {

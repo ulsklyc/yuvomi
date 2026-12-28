@@ -28,8 +28,9 @@ const THROTTLE_MS       = 30 * 24 * 60 * 60 * 1000;
 // SYNC_INTERVAL_MINUTES (Voreinstellung 15) ein neuer Anlauf.
 const LANGUAGE_RETRY_MS = 60 * 60 * 1000;
 // No request starts after this much of a run (#3994). Together with the time limit
-// of the last one the run stays below the 60 seconds a restore waits for it
-// (RESTORE_WAIT_TIMEOUT_MS in server/utils/restore-state.js).
+// of the last one a run stays below the 60 seconds a restore waits for it
+// (RESTORE_WAIT_TIMEOUT_MS in server/utils/restore-state.js). That holds for one run:
+// a second one in the queue has its own budget.
 const RUN_BUDGET_MS     = 40_000;
 
 // Injizierbare fetch-Implementierung (Default: das fetch von Node). Nur Tests
@@ -947,9 +948,9 @@ async function syncNow(database, force = false) {
   const scopeChanged = lastScope !== scope;
 
   // EINE OFFENE REPARATUR GILT UNABHAENGIG DAVON, OB SICH ETWAS GEAENDERT HAT.
-  // Sie entsteht nur nach einem gescheiterten Abruf und traegt den Scope, bei
-  // dem es schiefging: derselbe Scope wird eine Stunde lang nicht erneut
-  // versucht (der Scheduler laeuft alle SYNC_INTERVAL_MINUTES, Voreinstellung
+  // Sie entsteht nur nach einem unvollstaendigen Lauf (Abruf gescheitert oder
+  // Zeitbudget verbraucht, #3994) und traegt den Scope, bei dem es blieb:
+  // derselbe Scope wird eine Stunde lang nicht erneut versucht (der Scheduler laeuft alle SYNC_INTERVAL_MINUTES, Voreinstellung
   // 15 - ein Ausfall der Fremd-API darf keine Dauerschleife werden), danach
   // schon, und zwar OHNE auf die 30-Tage-Sperre zu warten.
   const retryAfterStr = database.prepare("SELECT value FROM sync_config WHERE key='holiday_retry_after'").get()?.value;
@@ -1017,8 +1018,12 @@ async function syncNow(database, force = false) {
   // A RUN AFTER AN INCOMPLETE ONE GOES ON WHERE THAT ONE STOPPED (#3994): first what
   // nobody asked for yet, then what failed, the longest waiting first. Starting at the
   // primary region again would keep all that lies behind a hanging request empty for
-  // good. What was fetched is asked for again by "Sync now" only, and last.
+  // good. What was fetched is asked for again after a month, or by "Sync now" once the
+  // open requests are through.
   const progress = repairOpen ? readProgress(database) : null;
+  // The mark names no language. Should the process end in the middle of a run for another
+  // scope, the old mark would vouch for rows that this run has already written over.
+  if (!progress) database.prepare("DELETE FROM sync_config WHERE key='holiday_retry_progress'").run();
   const done = new Set(progress?.done);
   let failed = (progress?.failed ?? []).filter((key) => !done.has(key));
   const waiting = new Map(failed.map((key, at) => [key, at + 1]));
@@ -1032,7 +1037,7 @@ async function syncNow(database, force = false) {
   // Rows stored for the whole country name the days of single regions too, and
   // the calendar shows them below a region. Once a year of a region is here they
   // go, unless the whole country is configured itself: the pruning below waits
-  // for a run without a failure. Asked at that moment, not at the start: the whole
+  // until everything is fetched. Asked at that moment, not at the start: the whole
   // country may have been added while the run waited for an answer (#4002).
   const dropCountrywide = database.prepare("DELETE FROM holiday_cache WHERE type = ? AND country = ? AND year = ? AND (subdivision IS NULL OR subdivision = '')");
   /** @param {(typeof local)[number]} request */
@@ -1073,8 +1078,8 @@ async function syncNow(database, force = false) {
   const incomplete = remote.some(({ key }) => !done.has(key));
 
   // After a complete sync, remove cached rows for scopes that are no longer
-  // configured (e.g. switched or removed regions, #434 / #3786). On partial
-  // failure keep old rows so an outage never drops existing entries. A layer
+  // configured (e.g. switched or removed regions, #434 / #3786). While something
+  // is missing keep old rows so an outage never drops existing entries. A layer
   // that is switched off keeps its rows: switching it on shows them at once,
   // the changed scope fetches them anew with the next run.
   // Only while the regions are still the ones this run started with: one that was

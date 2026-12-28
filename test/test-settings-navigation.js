@@ -1828,6 +1828,69 @@ test('a color that could not be stored goes back to the stored one, without losi
   });
 });
 
+/** Holds the next answer to a save; the ones after it come at once. */
+function holdAnswer(/** @type {any} */ form, /** @type {() => Promise<any>} */ later = async () => ({ data: {} })) {
+  /** @type {() => void} */
+  let release = () => {};
+  form.answerPut(() => {
+    form.answerPut(later);
+    return new Promise((resolve) => { release = () => resolve({ data: {} }); });
+  });
+  return () => release();
+}
+
+test('a color chosen just before the page is left is still stored (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form);
+    color.press();
+    color.press();
+    const last = color.colorAt(2);
+    color.list.ownerDocument.body.replaceChildren();
+    assert.equal(color.list.isConnected, false, 'reach: the page is gone');
+    release();
+    await settle();
+    assert.equal(storedColor(form.written.at(-1)), last);
+  });
+});
+
+test('a list that is drawn again while colors are stored shows the chosen color (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form);
+    color.press();
+    color.press();
+    // Saving the form above draws the list of further regions again.
+    const before = color.list.firstElementChild;
+    form.node('#holidays-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+    await settle();
+    assert.notEqual(color.list.firstElementChild, before, 'reach: the list was drawn again');
+    assert.equal(color.chosen(), 2, 'while the answer is out');
+    release();
+    await settle();
+    assert.equal(color.chosen(), 2);
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, false);
+  });
+});
+
+test('the first color stored, the second refused: the first one is shown (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form, async () => { throw new Error('down'); });
+    color.press();
+    color.press();
+    release();
+    await settle();
+    assert.equal(color.chosen(), 1);
+  });
+});
+
 test('holiday country remains unresolved until discovery contains the persisted value', () => {
   assert.equal(isHolidayCountryResolved([], 'DE'), false);
   assert.equal(isHolidayCountryResolved([{ isoCode: 'AT' }], 'DE'), false);

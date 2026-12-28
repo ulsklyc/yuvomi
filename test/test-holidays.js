@@ -2229,8 +2229,21 @@ test('sync: what an incomplete run fetched counts for its own language only, and
 
     setConfig({ language: 'de' });
     calls = 0;
+    /** @type {unknown[]} */
+    const marks = [];
+    __setFetchImpl(async (/** @type {any} */ url) => {
+      marks.push(db.prepare("SELECT value FROM sync_config WHERE key = 'holiday_retry_progress'").get()?.value);
+      return schoolDown(url);
+    });
     await sync();
     assert.equal(calls, 2 * SYNC_YEAR_SPAN, 'another language needs every name again');
+    // The process may end in the middle of this run: English must not find its old mark over German names.
+    assert.deepEqual(marks, Array(2 * SYNC_YEAR_SPAN).fill(undefined), 'the mark of the other language is gone before the first request');
+
+    setConfig({ language: 'en' });
+    calls = 0;
+    await sync();
+    assert.equal(calls, 2 * SYNC_YEAR_SPAN, 'and so does switching back');
 
     calls = 0;
     await sync(true);
@@ -2240,6 +2253,32 @@ test('sync: what an incomplete run fetched counts for its own language only, and
     calls = 0;
     await sync();
     assert.equal(calls, 2 * SYNC_YEAR_SPAN, 'after 30 days the fetched part is refreshed as well');
+  });
+});
+
+test('sync: a retry left open by an older version, or an unreadable mark, asks for everything (#3994)', async () => {
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en' });
+  const mark = () => db.prepare("SELECT value FROM sync_config WHERE key = 'holiday_retry_progress'").get()?.value;
+  let calls = 0;
+  const schoolDown = async (/** @type {any} */ url) => {
+    calls += 1;
+    return asked(url).school ? { ok: false, status: 503, json: async () => ({}) } : oneDay(asked(url).year);
+  };
+  await captureConsole(async () => {
+    // null: as an installation from before this mark has it, its retry_after and retry_scope are there.
+    for (const left of [null, '', 'no json', 'null', '[]', '{"done":[]}', `{"since":${Date.now()},"done":"x","failed":[]}`]) {
+      __setFetchImpl(schoolDown);
+      await sync(true);
+      assert.ok(mark(), 'reach: the run was incomplete');
+      if (left === null) db.prepare("DELETE FROM sync_config WHERE key = 'holiday_retry_progress'").run();
+      else setConfig({ holiday_retry_progress: left });
+      pauseOver();
+      calls = 0;
+      __setFetchImpl(async (/** @type {any} */ url) => { calls += 1; return oneDay(asked(url).year); });
+      assert.equal(/** @type {any} */ (await sync()).incomplete, false, `mark ${left}`);
+      assert.equal(calls, 2 * SYNC_YEAR_SPAN, `mark ${left}`);
+      assert.equal(mark(), undefined, 'a complete run leaves no mark');
+    }
   });
 });
 

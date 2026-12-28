@@ -1718,7 +1718,8 @@ subdivision, and after a complete run removes rows of regions no longer configur
 switched off keeps its rows. Two requests in a row without an answer (time limit, network) end the requests of
 that run, two in a row for one layer end that layer, and no request starts after 40 seconds; the cache
 stays. The next run goes on with what was left out or failed (`holiday_retry_progress`, #3994); what was
-fetched is asked for again by "Sync now", in another scope or after 30 days. Regions that change during
+fetched is asked for again in another scope, after 30 days, or by "Sync now" once the open requests are
+through. Regions that change during
 a run are not cleaned up by it (#4002). With more than one region each entry carries
 `regions`, the short codes; the same holiday on the same days is one entry that names them all, in the colour of the first region. The two layer switches apply to all regions.
 
