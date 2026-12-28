@@ -1318,6 +1318,83 @@ test('sorting before a choice does not move the place that was chosen (#3860)', 
   }
 });
 
+// #4032: a hiding is being saved, a place is chosen meanwhile, the hiding fails.
+for (const { name, preferences, toggle, choose, sort, bar, stored } of [
+  {
+    name: 'the choice keeps its place, also after sorting filled the bar differently',
+    preferences: { hidden_modules: ['calendar', 'tasks'] },
+    sort: ['schedule', 'rewards'], toggle: ['contacts', false], choose: [2, 'schedule'],
+    bar: ['kitchen', 'rewards', 'schedule'], stored: ['kitchen', 'rewards', 'schedule'],
+  },
+  {
+    name: 'a module that is hidden again is not stored as a favourite',
+    preferences: { hidden_modules: ['notes'], mobile_nav_order: ['calendar', 'tasks', 'kitchen'] },
+    toggle: ['notes', true], choose: [1, 'notes'],
+    bar: ['calendar', 'tasks', 'kitchen'], stored: null,
+  },
+  {
+    name: 'a choice of another module is still stored',
+    preferences: { hidden_modules: [], mobile_nav_order: ['calendar', 'tasks', 'kitchen'] },
+    toggle: ['calendar', false], choose: [0, 'health'],
+    bar: ['health', 'tasks', 'kitchen'], stored: ['health', 'tasks', 'kitchen'],
+  },
+]) {
+  test(`a hiding that fails while a place waits: ${name} (#4032)`, async () => {
+    const { render } = await import('../public/settings/pages/modules-navigation.ts');
+    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = { window: g.window, document: g.document, api: g.__apiStub };
+    /** @type {any[]} */
+    const puts = [];
+    /** @type {(error: Error) => void} */
+    let refuse = () => {};
+    let refusing = false;
+    g.window = { yuvomi: { showToast() {} } };
+    g.document = litDocument;
+    g.__apiStub = {
+      get: async (/** @type {string} */ url) => ({ data: url === '/preferences' ? preferences : [] }),
+      put: async (/** @type {string} */ _url, /** @type {any} */ body) => {
+        puts.push(body);
+        if (refusing) { refusing = false; return new Promise((_resolve, reject) => { refuse = reject; }); }
+        return { data: { ...preferences, ...body } };
+      },
+    };
+    resetPreferencesCache();
+    const host = /** @type {any} */ (litDocument.createElement('div'));
+    const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0)); };
+    const slot = (/** @type {number} */ index) => host.querySelector(`#mobile-nav-slot-${index + 1}`);
+    const shown = () => [0, 1, 2].map((index) => [...slot(index).querySelectorAll('option')].find((o) => o.selected || o.hasAttribute('selected'))?.getAttribute('value'));
+    try {
+      await render(host, { user: { role: 'member' } });
+      const order = () => host.querySelectorAll('[data-module-order-id]').map((/** @type {any} */ row) => row.getAttribute('data-module-order-id'));
+      for (let steps = 0; sort && order().indexOf(sort[0]) > order().indexOf(sort[1]); steps += 1) {
+        assert.ok(steps < 20, 'the row moves up');
+        host.querySelector(`[data-module-order-id="${sort[0]}"] [data-module-handle]`).dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
+        await settle();
+      }
+      puts.length = 0;
+      refusing = true;
+      const box = host.querySelector(`[data-module-hide="${toggle[0]}"]`);
+      box.checked = toggle[1];
+      box.dispatchEvent({ type: 'change', bubbles: true });
+      await settle();
+      assert.equal(puts.length, 1, 'the hiding is on its way');
+      slot(/** @type {number} */ (choose[0])).value = choose[1];
+      slot(/** @type {number} */ (choose[0])).dispatchEvent({ type: 'change', bubbles: true });
+      refuse(new Error('offline'));
+      await settle();
+      assert.deepEqual(puts.slice(1).map((body) => body.mobile_nav_order), stored ? [stored] : []);
+      assert.deepEqual(shown(), bar);
+      assert.equal(slot(0).disabled, false, 'the places can be chosen again');
+    } finally {
+      g.window = prev.window;
+      g.document = prev.document;
+      g.__apiStub = prev.api;
+      resetPreferencesCache();
+    }
+  });
+}
+
 // #3860: a custom module without its own access gate could be listed here, and put on a place, even
 // though the person who opens this sheet may not open it at all.
 test('a custom module I may not open gets no row here (#3860)', async () => {

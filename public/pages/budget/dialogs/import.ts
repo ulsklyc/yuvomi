@@ -48,6 +48,7 @@ function importCategoryKey(value: string, cents: number): string | null {
 }
 
 const REASONS: Record<string, string> = {
+  above: 'budget.importReasonAbove',
   columns: 'budget.importReasonColumns',
   date: 'budget.importReasonDate',
   amount: 'budget.importReasonAmount',

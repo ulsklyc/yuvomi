@@ -322,7 +322,6 @@ test('a line without a date between the first bookings is not taken for the head
   for (const account of ['Account;Personal;EUR', 'Account;DE00;EUR', 'Account;;EUR', 'Account;Personal;EUR\nOwner;Alex;Current']) {
     for (const [end, tail] of [['', ''], [';', ';'], ['', ';'], [';', '']]) {
       const table = readTable([account, '2026-01-01;Opening balance;100,00', `Date;Text;Amount${end}`, ...[2, 3, 4].map((day) => `2026-01-0${day};Shop;-3,50${tail}`)].join('\n'), ';');
-      if (table.rowWidth === 3) continue; // As wide as the table: the account line is still taken for the header.
       assert.deepEqual([table.header.slice(0, 3), table.records.length], [['Date', 'Text', 'Amount'], 3], `${account} ${end} ${tail}`);
     }
   }
@@ -511,6 +510,172 @@ test('an account line above the table is not taken for its header', () => {
   }
 });
 
+test('a wide account line and opening balance above the header are passed over (#4022)', () => {
+  const sample = 'Account;Personal;EUR\n2026-01-01;Opening balance;100.00\nDate;Text;Amount\n2026-01-02;Shop;-3.50\n';
+  const table = readTable(sample);
+  assert.deepEqual(table.header, ['Date', 'Text', 'Amount']);
+  assert.equal(table.records.length, 1);
+  assert.equal(table.records[0].line, 4);
+  const { rows, failed } = mapRows(table, picked(table), none, 'EUR');
+  assert.deepEqual(failed, [{ line: 2, problem: 'above', title: 'Opening balance' }], 'passed over, and said');
+  assert.deepEqual(rows.map((r) => [r.date, r.title, r.amount]), [['2026-01-02', 'Shop', -3.5]]);
+
+  // Same shape with comma and tab delimiters, German headers, and multiple wide preamble lines.
+  for (const [name, text, expectedHeader, expectedTitle] of /** @type {[string, string, string[], string][]} */ ([
+    ['comma', 'Account,Personal,EUR\n2026-01-01,Opening balance,100.00\nDate,Text,Amount\n2026-01-02,Shop,-3.50\n', ['Date', 'Text', 'Amount'], 'Shop'],
+    ['tab', 'Account\tPersonal\tEUR\n2026-01-01\tOpening balance\t100.00\nDate\tText\tAmount\n2026-01-02\tShop\t-3.50\n', ['Date', 'Text', 'Amount'], 'Shop'],
+    ['German', 'Konto;Privat;EUR\n2026-01-01;Anfangssaldo;100,00\nBuchungstag;Verwendungszweck;Betrag\n2026-01-02;Supermarkt;-3,50\n', ['Buchungstag', 'Verwendungszweck', 'Betrag'], 'Supermarkt'],
+    ['two wide preamble lines', 'Account;Personal;EUR\nOwner;Alex;Current\n2026-01-01;Opening balance;100.00\nDate;Text;Amount\n2026-01-02;Shop;-3.50\n', ['Date', 'Text', 'Amount'], 'Shop'],
+    ['preamble sharing one column name with header', 'Account;Text;Amount\nDate;Text;Amount\n2026-01-02;Shop;-3.50\n', ['Date', 'Text', 'Amount'], 'Shop'],
+    ['period line with date in another column', 'Account;Personal;EUR\nPeriod;2026-01-01;to 2026-01-31\nDate;Text;Amount\n2026-01-02;Shop;-3.50\n', ['Date', 'Text', 'Amount'], 'Shop'],
+  ])) {
+    const t = readTable(text);
+    assert.deepEqual(t.header, expectedHeader, name);
+    const parsed = mapRows(t, picked(t), none, 'EUR');
+    assert.deepEqual(parsed.failed.map((f) => f.problem), /balance|saldo/.test(text) ? ['above'] : [], name);
+    assert.deepEqual(parsed.rows.map((r) => r.title), [expectedTitle], name);
+  }
+});
+
+test('repeated headers and subtotals mid-file do not drop bookings above them (#4022)', () => {
+  const mapped = (/** @type {any} */ table) => mapRows(table, {
+    ...picked(table), date: 0, title: 1, amount: 2, dateFormat: 'iso', decimal: '.',
+  }, none, 'EUR');
+
+  // Monthly repeated header with one booking per month (same shape as #4022 except header repeats).
+  const onePerMonth = 'Date;Text;Amount\n2026-01-02;Jan;-3.50\nDate;Text;Amount\n2026-02-02;Feb;-4.50\n';
+  const t1 = readTable(onePerMonth);
+  assert.deepEqual(t1.header, ['Date', 'Text', 'Amount']);
+  const r1 = mapped(t1);
+  assert.deepEqual(r1.rows.map((r) => r.title), ['Jan', 'Feb']);
+  assert.deepEqual(r1.failed.map((f) => [f.line, f.problem]), [[3, 'date']]);
+
+  // Multi-month repeated header with differing trailing separator on repeat.
+  const multi = [
+    'Date;Text;Amount;',
+    '2026-01-02;Jan 1;-1.00;',
+    '2026-01-03;Jan 2;-2.00;',
+    'Date;Text;Amount',
+    '2026-02-02;Feb 1;-3.00;',
+    'Date;Text;Amount;',
+    '2026-03-02;Mar 1;-4.00;',
+  ].join('\n');
+  const t2 = readTable(multi, ';');
+  assert.deepEqual(t2.header.slice(0, 3), ['Date', 'Text', 'Amount']);
+  const r2 = mapped(t2);
+  assert.deepEqual(r2.rows.map((r) => r.title), ['Jan 1', 'Jan 2', 'Feb 1', 'Mar 1']);
+  assert.deepEqual(r2.failed.map((f) => [f.line, f.problem]), [[4, 'columns'], [6, 'date']]);
+
+  // Wide account line above a table that also repeats its header: skip preamble, keep all months.
+  const withPreamble = [
+    'Account;Personal;EUR',
+    '2026-01-01;Opening balance;100.00',
+    'Date;Text;Amount',
+    '2026-01-02;Jan;-1.00',
+    'Date;Text;Amount',
+    '2026-02-02;Feb;-2.00',
+  ].join('\n');
+  const t3 = readTable(withPreamble, ';');
+  assert.deepEqual(t3.header, ['Date', 'Text', 'Amount']);
+  const r3 = mapped(t3);
+  assert.deepEqual(r3.rows.map((r) => r.title), ['Jan', 'Feb']);
+  assert.deepEqual(r3.failed.map((f) => [f.line, f.problem]), [[2, 'above'], [5, 'date']]);
+
+  // Different-named monthly section headers sharing column names keep every month.
+  const sections = 'January;Text;Amount\n2026-01-02;Jan;-1.00\nFebruary;Text;Amount\n2026-02-02;Feb;-2.00\n';
+  const t4 = readTable(sections, ';');
+  assert.deepEqual(t4.header, ['January', 'Text', 'Amount']);
+  const r4 = mapped(t4);
+  assert.deepEqual(r4.rows.map((r) => r.title), ['Jan', 'Feb']);
+
+  // A subtotal in words with a currency code after the first booking is not taken for the header.
+  const subtotalWords = 'Date;Text;Amount\n2026-01-01;Shop 1;-1.00\nSubtotal;Carried;EUR\n2026-01-02;Shop 2;-2.00\n2026-01-03;Shop 3;-3.00\n';
+  const t5 = readTable(subtotalWords, ';');
+  assert.deepEqual(t5.header, ['Date', 'Text', 'Amount']);
+  const r5 = mapped(t5);
+  assert.deepEqual(r5.rows.map((r) => r.title), ['Shop 1', 'Shop 2', 'Shop 3']);
+  assert.deepEqual(r5.failed.map((f) => [f.line, f.problem]), [[3, 'date']]);
+
+  // A trailing repeated header with no bookings after it is not chosen over the real header.
+  const trailing = 'Date;Text;Amount\n2026-01-02;Shop;-3.50\nDate;Text;Amount\n';
+  const t6 = readTable(trailing, ';');
+  assert.deepEqual(t6.header, ['Date', 'Text', 'Amount']);
+  assert.deepEqual(mapped(t6).rows.map((r) => r.title), ['Shop']);
+
+  // A headerless file and a no-preamble file stay intact.
+  assert.deepEqual(readTable('13.01.2026;Bakery;-3,50\n14.01.2026;Grocer;-20,00\n').header, ['', '', '']);
+  assert.deepEqual(readTable('Date;Text;Amount\n2026-01-02;Shop;-3.50\n').header, ['Date', 'Text', 'Amount']);
+
+  // Narrower and wider preamble lines still leave the real header intact.
+  assert.deepEqual(readTable('Account;DE00\nDate;Text;Amount\n2026-01-02;Shop;-3.50\n').header, ['Date', 'Text', 'Amount']);
+  assert.deepEqual(readTable('Account;Personal;EUR;Extra\nDate;Text;Amount\n2026-01-02;Shop;-3.50\n').header, ['Date', 'Text', 'Amount']);
+});
+
+test('a line in words between the bookings never takes the ones above it along (#4022)', () => {
+  for (const [above, words] of [
+    ['2026-01-02;Shop 1;-3.50', 'Subtotal;January;carried'],
+    ['2026-01-31;Shop 1;-3.50', 'February;new month;see below'],
+    ['2026-01-31;Shop 1;-3.50', 'Datum;Buchungstext;Betrag'],
+    ['2026-01-01;Fee waived;\n2026-01-02;Card;\n2026-01-03;Account;', 'Subtotal;January;carried'],
+  ]) {
+    const table = readTable(`Date;Text;Amount\n${above}\n${words}\n2026-02-03;Shop 2;-4.00\n2026-02-04;Shop 3;-5.00`, ';');
+    assert.deepEqual(table.header, ['Date', 'Text', 'Amount'], words);
+    assert.equal(table.records.length, above.split('\n').length + 3, words);
+  }
+});
+
+test('bookings above a repeated header stay, whatever the file ends in (#4022)', () => {
+  const months = ['Date;Text;Amount', '2026-01-02;Rent;-800.00', '2026-01-03;Shop;-3.50', 'Date;Text;Amount', '2026-02-02;Rent;-800.00', '2026-02-03;Shop;-4.50'];
+  for (const [name, lines, kept] of /** @type {[string, string[], number][]} */ ([
+    ['a footer with a date', [...months, 'Created on;2026-02-28'], 6],
+    ['a footer with a date and an amount', [...months, 'Balance on;2026-02-28;1234.56'], 6],
+    ['a last booking with its value date only', ['Booked;Value;Text;Amount', '2026-01-02;;Shop;-1.00', '2026-01-03;;Shop;-2.00', 'Booked;Value;Text;Amount', ';2026-02-02;Card;-8.00'], 4],
+    ['dates that cannot be read', ['Date;Text;Amount', '2026-02-30;Shop;-3.50', 'pending;Shop;-4.50', 'Date;Text;Amount', '2026-03-02;Shop;-5.00'], 4],
+    ['a subtotal right below the header', ['Date;Text;Amount', 'Subtotal;Carried;EUR', '2026-01-02;Shop;-3.50', 'Date;Text;Amount;', '2026-02-02;Shop;-4.50'], 4],
+    ['no amount in the whole file', ['Date;Text;Amount', '2026-01-02;Shop;', 'Subtotal;January;carried', '2026-01-03;Shop;'], 3],
+    ['a currency beside the amount', ['Date;Text;Amount;EUR', '2026-01-02;Shop;-1.00;90.00', 'Subtotal;January;carried;over', '2026-01-03;Shop;-2.00;88.00'], 3],
+  ])) {
+    const table = readTable(lines.join('\n'), ';');
+    assert.deepEqual([table.header.join(';'), table.records.length], [lines[0], kept], name);
+  }
+});
+
+test('a booking above the chosen header is reported, never dropped in silence (#4022)', () => {
+  // From the shape alone these are the account line of #4022: a currency, one booking, a line in words.
+  for (const [lines, above] of /** @type {[string[], [number, string][]][]} */ ([
+    [['Date;Text;EUR', '2026-01-02;Shop 1;-3.50', 'Subtotal;January;carried', '2026-01-03;Shop 2;-4.00', '2026-01-04;Shop 3;-5.00'], [[2, 'Shop 1']]],
+    [['Account;DE00', 'Balance;1234.56', 'Date;Text;Amount', '2026-01-03;Shop 2;-4.00', '2026-01-04;Shop 3;-5.00'], []],
+  ])) {
+    const table = readTable(lines.join('\n'), ';');
+    const { rows, failed } = mapRows(table, { ...picked(table), date: 0, title: 1, amount: 2, dateFormat: 'iso', decimal: '.' }, none, 'EUR');
+    assert.deepEqual(rows.map((r) => r.title), ['Shop 2', 'Shop 3'], lines[0]);
+    assert.deepEqual(failed, above.map(([line, title]) => ({ line, problem: 'above', title })), lines[0]);
+  }
+});
+
+test('an account line below the header does not become the header (#4022)', () => {
+  const table = readTable('Datum;Text;Betrag\nGiro;Hauptkonto;EUR\n02.01.2026;Miete;-800,00\n03.01.2026;Laden;-3,50\nSpar;Tagesgeld;EUR\n02.01.2026;Zins;1,00', ';');
+  assert.deepEqual(table.header, ['Datum', 'Text', 'Betrag']);
+  assert.deepEqual(mapRows(table, { ...picked(table), date: 0, dateFormat: 'dmy', decimal: ',' }, none, 'EUR').rows.map((r) => r.title), ['Miete', 'Laden', 'Zins']);
+});
+
+test('lines with a date and an unreadable amount above the chosen header are reported too (#4022)', () => {
+  const lines = ['Datum;Text;Betrag', '02.01.2026;Miete;800,00 S', '03.01.2026;Laden;3,50 S', 'Februar;Text;Betrag', '02.02.2026;Lohn;800,00 H', 'Kontostand;28.02.2026;100,00'];
+  const table = readTable(lines.join('\n'), ';');
+  const { rows, failed } = mapRows(table, { ...picked(table), date: 0, title: 1, amount: 2, dateFormat: 'dmy', decimal: ',' }, none, 'EUR');
+  const said = [...rows, ...failed].map((r) => r.title);
+  for (const title of ['Miete', 'Laden', 'Lohn']) assert.ok(said.includes(title), title);
+});
+
+test('the period of the statement above the table is no booking and not reported (#4022)', () => {
+  const rows = ['02.12.2026;03.12.2026;Shop 1;Food;-3,50', '04.12.2026;05.12.2026;Shop 2;Food;-4,00', '06.12.2026;07.12.2026;Shop 3;Food;-5,00'];
+  for (const preamble of [['Zeitraum;01.12.2026 - 28.12.2026'], ['Von:;01.12.2026;', 'Bis:;28.12.2026;']]) {
+    const table = readTable([...preamble, 'Buchung;Wertstellung;Text;Art;Betrag', ...rows].join('\n'), ';');
+    const parsed = mapRows(table, { ...picked(table, 4), date: 0, title: 2, dateFormat: 'dmy', decimal: ',' }, none, 'EUR');
+    assert.deepEqual([parsed.rows.length, parsed.failed], [3, []], preamble[0]);
+  }
+});
+
 test('an amount with its currency is not taken for the description', () => {
   assert.equal(guessMapping(readTable('Date;Text;Amount\n2026-01-13;Wage;+8778,52 EUR\n')).title, 1);
 });
@@ -649,7 +814,7 @@ test('property: no file throws, every record is a row or a failure, and rows kee
     for (const m of [last, any]) {
       if (missingChoices(m).length) continue;
       const { rows, failed } = mapRows(table, m, none, 'EUR');
-      assert.equal(rows.length + failed.length, table.records.length);
+      assert.equal(rows.length + failed.length, table.records.length + table.passedOver.length);
       imported += rows.length;
       for (const r of rows) {
         assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/);
