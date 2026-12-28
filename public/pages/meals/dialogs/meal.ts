@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, selectModal, askOverModal, wireBlurValidation, reportFieldError, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, selectModal, askOverModal, captureModalContext } from '/components/modal/index.ts';
+import { wireBlurValidation, reportFieldError } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
@@ -25,6 +27,7 @@ import { wireMealTitleCombobox } from './meal-title-combobox.ts';
 import { refreshCookPicker, showCookForScope, wireCookPicker } from './meal-cook.ts';
 import { mealFormMarkup, recipeIngredientsOf, recipeIngredientsToRows, wireMealTypeChips } from './meal-form.ts';
 import { closeModal, collectModalIngredients, saveModal } from './meal-save.ts';
+import { wireMealTimeFields } from './meal-time.ts';
 import { openMealReadModal } from './meal-read.ts';
 import type { MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
@@ -85,6 +88,7 @@ export function openMealModal(opts: MealModalOptions) {
     initialFocus: isEdit ? 'edit' : 'first-field',
     onSave(panel) {
       wireMealTypeChips(panel);
+      const showTimeForScope = wireMealTimeFields(panel, meal);
       // Zutaten
       const ingList   = panel.querySelector('#ingredient-list');
       const addIngBtn = panel.querySelector('#add-ingredient-btn');
@@ -287,6 +291,7 @@ export function openMealModal(opts: MealModalOptions) {
       editScopeSelect?.addEventListener('change', () => {
         repeatUntilGroup.hidden = editScopeSelect.value !== 'series';
         showCookForScope(panel, meal);
+        showTimeForScope();
       });
 
       wireCookPicker(panel);

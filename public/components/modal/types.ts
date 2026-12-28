@@ -9,7 +9,7 @@ import type { InitialFocus } from './focus-trap.ts';
  * Was ein Dialog von openModal() bekommt (E4): sein Signal faellt beim
  * Schliessen, beim Verdraengen und mit der Seite.
  */
-export interface DialogLifecycle { signal: AbortSignal }
+interface DialogLifecycle { signal: AbortSignal }
 
 /**
  * What openModal() returns (phase 4, B3, decision E2): the handle of THIS dialog.
@@ -20,8 +20,8 @@ export interface DialogLifecycle { signal: AbortSignal }
  *   question closes when it comes back; without `force` it asks before it throws
  *   away changes. Resolves like closeModal().
  * - `isOpen()` is true while this dialog is the open one, not while it closes.
- * Successor of captureModalContext()/isOwnModalOpen()/closeModal({ context }) for a
- * caller that opened the dialog itself.
+ * Successor of captureModalContext()/closeModal({ context }) for a caller that opened
+ * the dialog itself; `signal` and `isOpen()` mean the same on both.
  */
 export interface DialogHandle {
   signal: AbortSignal;
@@ -45,6 +45,8 @@ export interface ModalOptions {
   onSave?: (panel: any, lifecycle: DialogLifecycle) => unknown;
   onDelete?: unknown;
   onClose?: () => unknown;
+  /** Asked before a close the user starts (not `force`). False keeps the dialog open (#1630). */
+  beforeClose?: () => boolean | Promise<boolean>;
   size?: string;
   /** 'first-field', 'edit', 'none' oder ein Selektor (#…, .…, […]) */
   initialFocus?: InitialFocus;

@@ -10,7 +10,7 @@ import { rememberLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { t } from '/i18n.js';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { customizeHasChanges } from '../customize/overview.ts';
 import { childDefaultFor } from '../today/program.ts';

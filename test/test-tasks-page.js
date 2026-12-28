@@ -822,6 +822,70 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
   }
 });
 
+/** Packt die aufgeschobenen Eintraege der Zeilenmenues aus, wie das Oeffnen des Menues es tut. @param {any} root */
+function menusOpen(root) {
+  for (const tpl of root.querySelectorAll('template[data-popover-entries]')) tpl.replaceWith(tpl.content);
+}
+
+test('#748: eine Teilaufgabe laesst sich im Zeilenmenue umbenennen und mit Rueckweg loeschen', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const prompts = [];
+  /** @type {any[]} */
+  const undos = [];
+  g.__undoStub = (/** @type {any} */ opts) => { undos.push(opts); };
+  g.__promptModal = (/** @type {unknown[]} */ ...args) => { prompts.push(args); return 'Tonne raus'; };
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7, subtasks: [{ id: 71, title: 'Tonnne', status: 'open' }], subtask_total: 1 })] }, async (page) => {
+      menusOpen(page.container);
+      const item = one(page.container, '.subtask-item[data-subtask-id="71"]');
+      const [rename, remove] = ['rename-subtask', 'delete-subtask'].map((action) => one(item, `.popover-menu [data-action="${action}"]`));
+      assert.ok(remove.classList.contains('popover-menu__item--danger') && !rename.classList.contains('popover-menu__item--danger'), 'nur Loeschen ist der rote Eintrag');
+      rename.click();
+      await page.quiet();
+      assert.equal(prompts.length, 1, 'Umbenennen fragt nach dem neuen Titel');
+      assert.ok(page.asked.includes('PUT /tasks/71') || page.asked.includes('PATCH /tasks/71'), `und schreibt ihn: ${page.asked}`);
+      // Loeschen: keine Rueckfrage, die Zeile tritt ab, der Server erfaehrt es erst nach der Frist (utils/undo-delete.ts).
+      menusOpen(page.container);
+      const row = one(page.container, '.subtask-item[data-subtask-id="71"]');
+      const deletes = () => page.asked.filter((/** @type {string} */ a) => a.startsWith('DELETE'));
+      one(row, '[data-action="delete-subtask"]').click();
+      await settle(5);
+      assert.deepEqual([undos.length, row.hidden, page.opened.length, deletes()], [1, true, 0, []], 'sofort weg, ohne Dialog, noch nicht geloescht');
+      assert.match(undos[0].message, /common\.deletedNamed/);
+      undos[0].restore();
+      assert.equal(row.hidden, false, 'Rueckgaengig holt sie zurueck');
+      await undos[0].commit({ keepalive: false });
+      await page.quiet();
+      assert.deepEqual(deletes(), ['DELETE /tasks/71'], 'nach der Frist');
+    });
+  } finally {
+    delete g.__promptModal;
+    delete g.__undoStub;
+  }
+});
+
+test('#868: die Aufgabenliste zaehlt das Nav-Badge nicht selbst - ihre Liste ist gefiltert', async () => {
+  const { navBadgeRoutes, resetNavBadges, setNavBadge } = await import('../public/utils/nav-badges.ts');
+  const { invalidateModuleCounts, registerModules } = await import('../public/shell/modules.ts');
+  let asked = 0;
+  registerModules(/** @type {any} */ ({ invalidateModuleCounts: () => { asked += 1; } }));
+  resetNavBadges();
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7, due_date: '2020-01-01' }), taskRow({ id: 8, due_date: '2020-01-02' })] }, async () => {
+      assert.ok(!navBadgeRoutes().includes('/tasks'), `gesetzt: ${navBadgeRoutes()}`);
+      assert.equal(asked, 0, 'das Zeichnen fragt auch keine neuen Zahlen an: die Meldung haengt am Schreiben (test:shell-slots)');
+      invalidateModuleCounts();
+      assert.equal(asked, 1, 'Gegenprobe: die Meldung kaeme hier an');
+      setNavBadge('/tasks', 2);
+      assert.ok(navBadgeRoutes().includes('/tasks'), 'Gegenprobe: ein gesetztes Badge steht in der Liste');
+    });
+  } finally {
+    resetNavBadges();
+    registerModules(/** @type {any} */ (null));
+  }
+});
+
 test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, kein natives Feld (#442)', async () => {
   // Freies Tippen samt Trennzeichen lebt im Bauteil, nicht im Formular.
   const { markupOf } = /** @type {typeof import('./lit-markup.js')} */ (litMarkup);
@@ -977,4 +1041,225 @@ test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {
   assert.equal(new Intl.PluralRules('ar').select(7), 'few');
   assert.equal(tasks.statsDays_few, '{{count}} أيام');
   assert.notEqual(tasks.statsDays_few, tasks.statsDays);
+});
+
+test('#3800: the page loads the reminder lists for its filter; without them it still stands', async () => {
+  const list = { id: 4, name: 'Garten', account_name: null };
+  // The harness hands on `data` of an answer as the body (it stands for /tasks/meta/options).
+  await withTasks({ answers: { '/tasks/synced-lists': { data: [list] } } }, async (page) => {
+    assert.deepEqual(page.state.syncedLists, [list]);
+  });
+  await withTasks({ answers: { '/tasks/synced-lists': () => { throw failure(500); } } }, async (page) => {
+    assert.equal(page.state.loadError, null, 'an older server or a failure costs the filter group, not the list');
+    assert.deepEqual(page.state.syncedLists, [], 'and never shows the lists of the last visit');
+    assert.equal(page.state.metaStale.syncedLists, true);
+  });
+});
+
+test('#3800: a list filter the sheet can no longer show is dropped, and the tasks are asked again', async () => {
+  const list = { id: 4, name: 'Garten', account_name: null };
+  for (const [name, lists, kept] of /** @type {Array<[string, unknown, string[]]>} */ ([
+    ['the list is gone', { data: [list] }, ['4']],
+    ['the lists did not load', () => { throw failure(500); }, []],
+  ])) {
+    await withTasks({ answers: { '/tasks/synced-lists': lists } }, async (page) => {
+      page.state.filters.synced_list = ['4', '7'];
+      const from = page.asked.length;
+      const { render } = await import('../public/pages/tasks/index.ts');
+      await render(/** @type {any} */ (page.container), { user: /** @type {any} */ (page.state.user), signal: new AbortController().signal });
+      const lists = page.asked.slice(from).filter((/** @type {string} */ path) => path === '/tasks' || path.startsWith('/tasks?'));
+      assert.deepEqual(page.state.filters.synced_list, kept, name);
+      assert.equal(lists.length, 2, `${name}: the first answer was narrowed by a filter nobody sees`);
+      assert.doesNotMatch(lists[1], /synced_list=7/, name);
+      page.state.filters.synced_list = [];
+    });
+  }
+});
+
+test('#3930: back on the page while a move is still being saved, the list is asked for once it is', async () => {
+  const { taskState } = await import('../public/pages/tasks/state.ts');
+  const { render } = await import('../public/pages/tasks/index.ts');
+  await withTasks({}, async (page) => {
+    const saving = deferred();
+    const done = saving.promise.finally(() => taskState.orderRuns.delete('household'));
+    taskState.orderRuns.set('household', /** @type {any} */ ({ done }));
+    const from = page.asked.length;
+    const lists = () => page.asked.slice(from).filter((/** @type {string} */ path) => path === '/tasks' || path.startsWith('/tasks?')).length;
+    const drawn = render(/** @type {any} */ (page.container), { user: /** @type {any} */ (page.state.user), signal: new AbortController().signal });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    const early = lists();
+    saving.resolve(undefined);
+    await drawn;
+    assert.deepEqual([early, lists()], [0, 1], 'an answer from before the move would show the old order');
+  });
+});
+
+for (const viewMode of /** @type {const} */ (['list', 'kanban'])) {
+  test(`#2994: ein Neuzeichnen von aussen gibt den Fokus demselben Knopf zurueck, nie dem einer anderen Aufgabe (${viewMode})`, async () => {
+    const { keepPlace } = await import('../public/utils/keep-place.ts');
+    const subtasks = (/** @type {number} */ id) => [1, 2].map((n) => ({ id: id * 10 + n, title: `Teil ${id}${n}`, status: 'open' }));
+    const row = (/** @type {number} */ id, /** @type {string} */ category) => taskRow({ id, title: `Aufgabe ${id}`, category, sort_order: id, tags: ['Garten'], subtasks: subtasks(id), subtask_total: 2, subtask_done: 0 });
+    const tasks = [row(5, 'household'), row(6, 'household'), row(7, 'school'), row(8, 'school')];
+    await withTasks({ tasks }, async (page) => {
+      const root = /** @type {any} */ (page.container);
+      const redraw = async (/** @type {any[]} */ list) => {
+        page.state.tasks = structuredClone(list);
+        page.tasks.renderTaskList(root);
+        await rowsDrawn(page.container);
+      };
+      /** Wessen Knopf es ist und welcher: Aufgabe, Teilaufgabe, Gruppe, Klasse. */
+      const which = (/** @type {FakeEl | null} */ el) => el && [
+        el.closest('[data-task-id]')?.getAttribute('data-task-id'), el.closest('[data-subtask-id]')?.getAttribute('data-subtask-id'),
+        el.getAttribute('data-group-reset'), el.getAttribute('data-tag-filter'), el.getAttribute('data-action'), el.className,
+      ].join('|');
+      page.state.viewMode = viewMode;
+      await redraw(tasks);
+      const count = page.container.querySelectorAll('#task-list button').length;
+      /** @type {string[]} */
+      const back = [];
+      for (let i = 0; i < count; i += 1) {
+        await redraw(tasks);
+        const button = page.container.querySelectorAll('#task-list button')[i];
+        const before = which(button);
+        button.focus();
+        // Ein anderes Geraet hat die erste Aufgabe geloescht: alles rueckt auf.
+        await keepPlace(root, () => redraw(tasks.slice(1)));
+        const active = page.doc.activeElement;
+        if (!active || active === page.doc.body) continue;
+        assert.equal(which(active), before, 'der Fokus steht auf einem anderen Knopf');
+        back.push(String(before));
+      }
+      const expected = viewMode === 'list' ? ['list-row__drag', 'toggle-status', 'list-group__reset'] : ['kanban-card__status-btn', 'kanban-card__title'];
+      for (const name of expected) assert.ok(back.some((x) => x.includes(name)), `${name}: der Fokus kommt zurueck`);
+    });
+  });
+}
+
+/** The history on screen while a live refresh waits for its answer; `fn` decides what the person does meanwhile. */
+async function whileHistoryLoads(/** @type {(page: any, answer: (value: any) => void, refreshed: Promise<boolean>) => Promise<void>} */ fn, /** @type {(page: any) => void} */ before = () => {}, /** @type {Record<string, unknown>} */ answers = {}) {
+  const entry = (/** @type {number} */ id) => ({ id, task_id: id, title: `Erledigt ${id}`, completed_at: '2026-12-20T10:00:00Z', person_user_id: 1, person_name: 'Anna' });
+  /** @type {((value: any) => void) | null} */
+  let answer = null;
+  let hold = false;
+  const completions = () => (hold ? new Promise((resolve, reject) => { answer = (value) => (value instanceof Error ? reject(value) : resolve(value)); }) : { data: [entry(1)], has_more: false });
+  await withTasks({ tasks: [taskRow({ id: 5, title: 'Offene Aufgabe' })], answers: { '/tasks/completions': completions, ...answers } }, async (page) => {
+    page.tasks.setViewMode(page.container, 'history');
+    await page.quiet();
+    assert.match(page.container.textContent, /Erledigt 1/, 'Reichweite: der Verlauf steht');
+    before(page);
+    hold = true;
+    const refreshed = page.tasks.refreshTaskList(/** @type {any} */ (page.container), () => /** @type {any} */ (page).interrupted === true);
+    while (!answer) await new Promise((resolve) => { setTimeout(resolve, 5); });
+    hold = false;
+    await fn(Object.assign(page, { entry }), answer, refreshed);
+  });
+}
+
+test('#3936: wer waehrend des Nachladens den Verlauf verlaesst, bekommt ihn nicht ueber die neue Ansicht gezeichnet', async () => {
+  await whileHistoryLoads(async (page, answer, refreshed) => {
+    page.tasks.setViewMode(page.container, 'list');
+    await rowsDrawn(page.container);
+    assert.match(page.container.querySelector('#task-list').textContent, /Offene Aufgabe/, 'Reichweite: die Liste steht');
+    answer({ data: [page.entry(2)], has_more: false });
+    assert.equal(await refreshed, false, 'nichts gezeichnet: spaeter noch einmal');
+    assert.match(page.container.querySelector('#task-list').textContent, /Offene Aufgabe/);
+    assert.doesNotMatch(page.container.querySelector('#task-list').textContent, /Erledigt/);
+  });
+});
+
+test('#3936: scheitert das Nachladen des Verlaufs, bleibt er stehen und wird spaeter noch einmal geladen', async () => {
+  await whileHistoryLoads(async (page, answer, refreshed) => {
+    answer(new Error('offline'));
+    assert.equal(await refreshed, false);
+    assert.match(page.container.querySelector('#task-list').textContent, /Erledigt 1/);
+  });
+});
+
+test('#3937: wer waehrend des Nachladens in das Suchfeld geht oder rollt, bleibt dort', async () => {
+  await whileHistoryLoads(async (page, answer, refreshed) => {
+    const field = page.doc.querySelector('#elsewhere');
+    field.focus();
+    page.doc.querySelector('#main-content').scrollTop = 120;
+    answer({ data: [page.entry(1), page.entry(2)], has_more: false });
+    assert.equal(await refreshed, true);
+    assert.match(page.container.querySelector('#task-list').textContent, /Erledigt 2/, 'Reichweite: neu gezeichnet');
+    assert.equal(page.doc.activeElement, field);
+    assert.equal(page.doc.querySelector('#main-content').scrollTop, 120);
+  }, (page) => {
+    page.container.insertAdjacentHTML('beforeend', '<input id="elsewhere">');
+    page.doc.querySelector('#main-content').scrollTop = 30;
+    const row = page.container.querySelector('[data-history-task="1"]');
+    row.focus();
+    assert.equal(page.doc.activeElement, row, 'Reichweite: der Fokus stand im Verlauf');
+  });
+});
+
+test('#3936: eine Kopie aus dem Offline-Speicher gilt nicht als neuer Verlauf', async () => {
+  await whileHistoryLoads(async (page, answer, refreshed) => {
+    answer({ data: [], has_more: false, fromCache: true });
+    assert.equal(await refreshed, false, 'spaeter noch einmal');
+    assert.match(page.container.querySelector('#task-list').textContent, /Erledigt 1/);
+  });
+});
+
+test('#3937: wer waehrend des Nachladens einen Dialog oeffnet, bekommt nichts neu gezeichnet', async () => {
+  await whileHistoryLoads(async (page, answer, refreshed) => {
+    const row = page.container.querySelector('[data-history-task="1"]');
+    page.interrupted = true;
+    answer({ data: [page.entry(1), page.entry(2)], has_more: false });
+    assert.equal(await refreshed, false, 'spaeter noch einmal');
+    assert.equal(page.container.querySelector('[data-history-task="1"]'), row, 'dieselbe Zeile');
+  });
+});
+
+test('#3936: scheitert beim stillen Nachladen nur die Statistik, bleiben ihre Zahlen stehen', async () => {
+  /** @type {() => unknown} */
+  let stats = () => statsAnswer(3);
+  for (const bad of [() => { throw failure(500); }, () => ({ ...statsAnswer(1), fromCache: true })]) {
+    stats = () => statsAnswer(3);
+    await whileHistoryLoads(async (page, answer, refreshed) => {
+      answer({ data: [page.entry(1), page.entry(2)], has_more: false });
+      assert.equal(await refreshed, false, 'die Zahlen fehlen noch: spaeter noch einmal');
+      assert.match(page.container.querySelector('#task-list').textContent, /Erledigt 2/, 'Reichweite: der Verlauf ist neu');
+      assert.equal(one(page.container, '[data-stats-count="open"] dd').textContent, '3');
+      assert.equal(page.container.querySelector('[data-stats-retry]'), null);
+    }, (page) => {
+      assert.equal(one(page.container, '[data-stats-count="open"] dd').textContent, '3', 'Reichweite: die Zahlen stehen');
+      stats = bad;
+    }, { '/tasks/stats': () => stats() });
+  }
+});
+
+test('#3936: das stille Nachladen nimmt einem laufenden "Mehr laden" nichts weg', async () => {
+  const entry = (/** @type {number} */ id) => ({ id, task_id: id, title: `Erledigt ${id}`, completed_at: '2026-12-20T10:00:00Z', person_user_id: 1, person_name: 'Anna' });
+  const rows = (/** @type {number} */ from) => Array.from({ length: 50 }, (_, i) => entry(from + i));
+  const more = deferred();
+  await withTasks({ answers: { '/tasks/completions': (/** @type {string} */ path) => (path.includes('before_id')
+    ? more.promise
+    : { data: rows(1), has_more: true, next_cursor: { before_at: '2026-12-20T10:00:00Z', before_id: 50 } }) } }, async (page) => {
+    page.tasks.setViewMode(/** @type {any} */ (page.container), 'history');
+    await page.quiet();
+    one(page.container, '#history-more').click();
+    await until(() => page.asked.some((/** @type {string} */ path) => path.includes('before_id')));
+    const refreshed = page.tasks.refreshTaskList(/** @type {any} */ (page.container), () => false);
+    await settle(20);
+    more.resolve({ data: rows(51), has_more: false });
+    assert.equal(await refreshed, false, 'spaeter noch einmal');
+    await page.quiet();
+    assert.equal(page.state.history.entries.length, 100);
+  });
+});
+
+test('#3936: laedt der Verlauf nach einem Personenwechsel noch, zeichnet er nicht ueber die Liste', async () => {
+  const slow = deferred();
+  await withTasks({ tasks: [taskRow({ id: 5, title: 'Offene Aufgabe' })], answers: { '/tasks/completions': () => slow.promise } }, async (page) => {
+    page.state.viewMode = 'history';
+    const loaded = page.tasks.renderTaskList(/** @type {any} */ (page.container));
+    page.tasks.setViewMode(/** @type {any} */ (page.container), 'list');
+    await rowsDrawn(page.container);
+    slow.resolve(FEED);
+    await loaded;
+    assert.match(one(page.container, '#task-list').textContent, /Offene Aufgabe/);
+    assert.doesNotMatch(one(page.container, '#task-list').textContent, /Tisch decken/);
+  });
 });

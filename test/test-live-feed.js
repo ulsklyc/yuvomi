@@ -178,14 +178,41 @@ test('eine ueberholte Antwort mit kleinerer Nummer bewegt nichts und senkt die M
   const { feed, state } = make();
   state.answer = rows([1, 4]);
   await feed.poll();
-  feed.acknowledge({ list_id: 1, before: 4, after: 6 });
-  // Diese Antwort war unterwegs, als die Quittung die Marke auf 6 rueckte.
+  // Diese Antwort ist unterwegs, waehrend die Quittung die Marke auf 6 rueckt.
   state.answer = rows([1, 4]);
-  await feed.poll();
+  const late = feed.poll();
+  feed.acknowledge({ list_id: 1, before: 4, after: 6 });
+  await late;
   assert.deepEqual(state.changes, []);
   state.answer = rows([1, 6]);
   await feed.poll();
   assert.deepEqual(state.changes, [], 'die Marke steht weiter auf 6');
+});
+
+test('eine kleinere Nummer auf eine Frage NACH der Quittung ist ein aelterer Stand auf dem Server: neu laden und von dort weiter (#3945)', async () => {
+  const { feed, state } = /** @type {any} */ (make());
+  state.answer = rows([1, 4], [2, 9]);
+  await feed.poll();
+  feed.acknowledge({ list_id: 1, before: 4, after: 6 });
+  // Eine aeltere Sicherung wurde eingespielt.
+  state.answer = rows([1, 3], [2, 9]);
+  await feed.poll();
+  assert.deepEqual(state.changes, [1], 'der alte Stand wird geladen');
+  await feed.poll();
+  assert.deepEqual(state.changes, [1], 'einmal');
+  state.answer = rows([1, 4], [2, 9]);
+  await feed.poll();
+  assert.deepEqual(state.changes, [1, 1], 'und jede Aenderung danach gemeldet, auch unter der alten Marke');
+});
+
+test('ein geladener Stand, der waehrend der Abfrage ankommt, macht deren kleinere Nummer nicht zum Rueckfall (#3945)', async () => {
+  const { feed, state } = /** @type {any} */ (make());
+  state.answer = rows([1, 4]);
+  await feed.poll();
+  const late = feed.poll();
+  feed.hold(1, 6);
+  await late;
+  assert.deepEqual(state.changes, []);
 });
 
 test('eine gescheiterte Abfrage bleibt still, und die naechste vergleicht weiter gegen die alte Marke', async () => {

@@ -33,7 +33,7 @@ const { reminder_offsets: _occurrenceOnly, ...calendarEventMutationProperties } 
   recurrence_rule: {
     type: ['string', 'null'],
     maxLength: 300,
-    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY `BYMONTHDAY=-1`, and either `UNTIL` or `COUNT`. Null or empty ends the repetition. A value equal to the stored rule is accepted unchecked, so an imported series that carries more stays editable.',
+    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY also one ordinal `BYDAY` instead (`3SU`, `-1FR`; 1 to 4 or -1) and `BYMONTHDAY=-1`, which limits a `BYDAY` beside it, and either `UNTIL` or `COUNT`. Null or empty ends the repetition. A value equal to the stored rule is accepted unchecked, so an imported series that carries more stays editable.',
   },
 };
 
@@ -63,6 +63,8 @@ export const calendarSchemas = {
       // name answers `calendar_name_invalid` with `params.limit`.
       name: { type: 'string', description: `Trimmed, 1 to ${CALENDAR_NAME_MAX} characters; otherwise 400 with \`reason: calendar_name_invalid\` and \`params: { limit }\`.` },
       color: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$', description: 'Omitted: `#007AFF`.' },
+      default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 }, description: 'Household members the app preselects for a new event in this calendar. Omitted: nobody.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar. Omitted: `all`.' },
     },
   },
   LocalCalendarReorderInput: {
@@ -77,6 +79,8 @@ export const calendarSchemas = {
       name: { type: 'string', description: `Trimmed, 1 to ${CALENDAR_NAME_MAX} characters; otherwise 400 with \`reason: calendar_name_invalid\` and \`params: { limit }\`.` },
       color: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' },
       sort_order: { type: 'integer', minimum: 0 },
+      default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 }, description: 'Household members the app preselects for a new event in this calendar. Replaces the set; an empty list clears it.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar.' },
     },
   },
   LocalCalendarDeleteInput: {
@@ -346,8 +350,17 @@ export const calendarSchemas = {
       sort_order: { type: 'integer', minimum: 0 },
       feed_token: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
       feed_url: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
+      default_assignee_user_ids: { type: 'array', items: { type: 'integer' }, description: 'Household members the app preselects for a new event in this calendar, in the order chosen.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar.' },
       event_count: { type: 'integer', minimum: 0, description: 'Events of this calendar the caller can see.' },
       uploads_to_icloud: { type: 'boolean' },
+    },
+  },
+  EventCommentInput: {
+    type: 'object',
+    required: ['comment'],
+    properties: {
+      comment: { type: 'string', description: 'Trimmed; empty or longer than 5000 characters answers 400. `@Name` mentions notify the members named.' },
     },
   },
   CalendarEventResponse: {

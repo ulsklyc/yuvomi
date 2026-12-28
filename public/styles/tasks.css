@@ -4,9 +4,12 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@import url('/styles/comments.css');
+
 /* THE LIST OF THE PARTS of this sheet (styles/tasks/), in cascade order. The build joins them into one
    file (scripts/build/css-parts.ts). No rule goes here: put it into the part it belongs to. */
 @import url('/styles/tasks/page.css');
 @import url('/styles/tasks/card.css');
 @import url('/styles/tasks/kanban.css');
 @import url('/styles/tasks/selection-and-history.css');
+@import url('/styles/tasks/templates.css');

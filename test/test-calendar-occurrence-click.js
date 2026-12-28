@@ -33,6 +33,7 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 const { dayHeadingLabel } = await import('../public/utils/day-label.ts');
 const { installMiniDom } = await import('./mini-dom.js');
+const { inLitDocument } = await import('./lit-markup.js');
 
 const SERIES_ID = 77;
 // Der 14. ist der Randtag: das Ladefenster reicht einen Tag vor die sichtbare
@@ -200,7 +201,8 @@ function open(view, sel, type, el, extra = {}) {
   globalThis.__openDetailView = (options) => { opened = options; };
   globalThis.__apiStub = { get: async () => ({ data: [] }) };
   try {
-    view.fire(sel, type, { target: el, preventDefault() {}, stopPropagation() {}, ...extra });
+    // Der Kommentar-Thread in openEventDetail (#3799) zeichnet mit lit-html.
+    inLitDocument(() => view.fire(sel, type, { target: el, preventDefault() {}, stopPropagation() {}, ...extra }));
   } finally {
     delete globalThis.__openDetailView;
   }

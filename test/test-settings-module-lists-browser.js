@@ -45,14 +45,13 @@ after(async () => { await harness?.close(); }, HOOK);
 
 // ------------------------------------------------------------------ the lists of modules: what the shell is told
 
-/** Records what a sheet hands the shell, over `window.yuvomi` and over the shell module alike. */
+/** Records what a sheet hands the shell module (/shell/modules.ts). */
 async function listenToShell() {
   await sheet.page.evaluate(`(async () => {
     window.__shell = [];
     const heard = {};
     for (const name of ['setDisabledModules', 'setHiddenModules', 'setModuleOrder', 'setMobileNavOrder']) heard[name] = (value) => { window.__shell.push([name, value]); };
     heard.refreshThirdPartyModules = async () => { window.__shell.push(['refreshThirdPartyModules']); };
-    Object.assign(window.yuvomi, heard);
     const { registerModules } = await import('/shell/modules.js');
     registerModules(new Proxy({ isModuleDisabled: () => false, ...heard }, { get: (impl, key) => impl[key] ?? (() => undefined) }));
   })()`);
@@ -267,6 +266,29 @@ test('a place that moves while the order is being saved is stored with the hidin
   assert.deepEqual([hiding.body.hidden_modules, hiding.body.mobile_nav_order], [['calendar'], await slots()], 'what the bar shows is what is saved');
 });
 
+// #3860: a custom module parked on a place, switched off (or its list just failed to load) at the
+// moment the sheet opens, is resolved away for the bar - a stand-in sits in the bar instead, in a
+// place of its own, not necessarily its old one. Choosing a DIFFERENT place must not bake the
+// stand-in in as the real favourite and lose the custom module's place for good.
+test('a place filled in for an unavailable custom favourite is not overwritten by choosing a different place (#3860)', async () => {
+  await openNavigation({ mobile_nav_order: ['third-party-lamp', 'tasks', 'kitchen'] });
+  assert.deepEqual(await slots(), ['tasks', 'kitchen', 'calendar'], 'the custom favourite is unavailable, a default fills in for it');
+  savesAll();
+  await sheet.choose('#mobile-nav-slot-2', 'birthdays');
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['third-party-lamp', 'tasks', 'birthdays'] },
+    'the untouched custom favourite is still there, not the default that stood in for it');
+  await hands.told('settings.mobileNavigationSaved');
+});
+
+test('choosing the place a default filled in puts the choice there and moves no other place (#3860)', async () => {
+  await openNavigation({ mobile_nav_order: ['third-party-lamp', 'tasks', 'kitchen'] });
+  savesAll();
+  await sheet.choose('#mobile-nav-slot-3', 'birthdays');
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['tasks', 'kitchen', 'birthdays'] },
+    'three visible places are taken now, so the favourite the default stood in for gives way');
+  await hands.told('settings.mobileNavigationSaved');
+});
+
 /** The next save waits for `refuse()` and is turned down then; every save after it goes to the server. */
 async function refusesNext() {
   await sheet.page.evaluate(() => {
@@ -334,6 +356,41 @@ test('a module that is hidden while its place still waits does not come back int
   await allFree();
   assert.deepEqual([place.body.mobile_nav_order.includes('health'), hiding.body.hidden_modules, hiding.body.mobile_nav_order, (await slots()).includes('health')],
     [false, ['health'], await slots(), false]);
+});
+
+test('a module hidden while a place waits does not move the place that was chosen (#3860)', async () => {
+  await openNavigation({ mobile_nav_order: ['calendar', 'tasks', 'kitchen'] });
+  savesAll();
+  await sheet.hold('/preferences');
+  await sheet.page.focus(`${rowOf('tasks')} [data-module-handle]`);
+  await sheet.page.keyboard.press('ArrowDown');
+  await sheet.until('the order is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await sheet.choose('#mobile-nav-slot-2', 'birthdays');
+  await sheet.click(hides('calendar'));
+  const shown = await slots();
+  await sheet.release();
+  const [, place, hiding] = await sheet.writes(3);
+  await allFree();
+  assert.deepEqual([shown[0], place.body.mobile_nav_order, hiding.body.mobile_nav_order, await slots()], ['birthdays', shown, shown, shown]);
+});
+
+test('a place chosen after sorting is stored where it was chosen, also in a bar of defaults (#3860)', async () => {
+  await openNavigation({ mobile_nav_order: [], hidden_modules: ['calendar', 'tasks'] });
+  savesAll();
+  const before = await slots();
+  assert.deepEqual(before, ['kitchen', 'rewards', 'notes'], 'defaults fill the bar');
+  await sheet.page.focus(`${rowOf('schedule')} [data-module-handle]`);
+  // Above rewards: the defaults worked out anew would put it on the second place.
+  for (let step = 0; step < 2; step += 1) {
+    await sheet.page.keyboard.press('ArrowUp');
+    await hands.saved();
+    await hands.told('settings.modulesOrderSaved');
+  }
+  await sheet.choose('#mobile-nav-slot-3', 'schedule');
+  const expected = [before[0], before[1], 'schedule'];
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: expected });
+  await hands.told('settings.mobileNavigationSaved');
+  assert.deepEqual(await slots(), expected);
 });
 
 test('a hiding that waited for a move is saved with the stored order when the move fails', async () => {

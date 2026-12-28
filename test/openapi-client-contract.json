@@ -588,6 +588,7 @@
       "response 200.familyEvents[].birthday_date",
       "response 200.familyEvents[].birthday_event_kind",
       "response 200.familyEvents[].birthday_name",
+      "response 200.familyEvents[].birthday_person_ids",
       "response 200.familyEvents[].cal_color",
       "response 200.familyEvents[].cal_name",
       "response 200.familyEvents[].caldav_account_id",
@@ -620,6 +621,7 @@
       "response 200.familyEvents[].local_calendar_name",
       "response 200.familyEvents[].location",
       "response 200.familyEvents[].name_day",
+      "response 200.familyEvents[].named_in_birthday",
       "response 200.familyEvents[].outbound_attempts",
       "response 200.familyEvents[].outbound_dirty",
       "response 200.familyEvents[].outbound_move_to",
@@ -680,10 +682,12 @@
       "response 200.shoppingTile",
       "response 200.todayMeals[].created_at",
       "response 200.todayMeals[].created_by",
+      "response 200.todayMeals[].duration_minutes",
       "response 200.todayMeals[].notes",
       "response 200.todayMeals[].recipe_image_version",
       "response 200.todayMeals[].recipe_url",
       "response 200.todayMeals[].recurrence_template_id",
+      "response 200.todayMeals[].start_time",
       "response 200.todayMeals[].updated_at",
       "response 200.upcomingEvents[].assigned_color",
       "response 200.upcomingEvents[].assigned_name",
@@ -698,6 +702,7 @@
       "response 200.upcomingEvents[].birthday_date",
       "response 200.upcomingEvents[].birthday_event_kind",
       "response 200.upcomingEvents[].birthday_name",
+      "response 200.upcomingEvents[].birthday_person_ids",
       "response 200.upcomingEvents[].cal_color",
       "response 200.upcomingEvents[].cal_name",
       "response 200.upcomingEvents[].caldav_account_id",
@@ -730,6 +735,7 @@
       "response 200.upcomingEvents[].local_calendar_name",
       "response 200.upcomingEvents[].location",
       "response 200.upcomingEvents[].name_day",
+      "response 200.upcomingEvents[].named_in_birthday",
       "response 200.upcomingEvents[].outbound_attempts",
       "response 200.upcomingEvents[].outbound_dirty",
       "response 200.upcomingEvents[].outbound_move_to",
@@ -927,6 +933,9 @@
       "response 200.data[].subtasks[].id",
       "response 200.data[].subtasks[].status",
       "response 200.data[].subtasks[].title",
+      "response 200.data[].synced_list.account_name",
+      "response 200.data[].synced_list.id",
+      "response 200.data[].synced_list.name",
       "response 200.data[].tags",
       "response 200.data[].title",
       "response 200.data[].updated_at",
@@ -955,6 +964,7 @@
       "response 200.data[].rotation_pool",
       "response 200.data[].seen_on_server",
       "response 200.data[].sort_order",
+      "response 200.data[].synced_list",
       "response 200.data[].target_caldav_account_id",
       "response 200.data[].target_caldav_list_url"
     ],
@@ -1194,6 +1204,9 @@
       "response 200.data.subtasks[].title",
       "response 200.data.subtasks[].updated_at",
       "response 200.data.subtasks[].visibility",
+      "response 200.data.synced_list.account_name",
+      "response 200.data.synced_list.id",
+      "response 200.data.synced_list.name",
       "response 200.data.tags",
       "response 200.data.title",
       "response 200.data.updated_at",
@@ -1240,6 +1253,7 @@
       "response 200.data.subtasks[].sort_order",
       "response 200.data.subtasks[].target_caldav_account_id",
       "response 200.data.subtasks[].target_caldav_list_url",
+      "response 200.data.synced_list",
       "response 200.data.target_caldav_account_id",
       "response 200.data.target_caldav_list_url"
     ],
@@ -1663,7 +1677,8 @@
       "response 201.data.outbound_move_attempts",
       "response 201.data.outbound_move_by",
       "response 201.data.outbound_move_since",
-      "response 201.data.seen_on_server"
+      "response 201.data.seen_on_server",
+      "response 201.list_change.estimates_moved"
     ],
     "enums": [
       "response 201.data.is_checked = 0",
@@ -1704,7 +1719,8 @@
       "response 200.data.outbound_move_attempts",
       "response 200.data.outbound_move_by",
       "response 200.data.outbound_move_since",
-      "response 200.data.seen_on_server"
+      "response 200.data.seen_on_server",
+      "response 200.list_change.estimates_moved"
     ],
     "enums": [
       "response 200.data.is_checked = 0",
@@ -1719,7 +1735,9 @@
       "response 200.list_change.list_id",
       "response 200.ok"
     ],
-    "optional": [],
+    "optional": [
+      "response 200.list_change.estimates_moved"
+    ],
     "enums": [
       "response 200.ok = true"
     ]
@@ -1732,7 +1750,9 @@
       "response 200.list_change.before",
       "response 200.list_change.list_id"
     ],
-    "optional": [],
+    "optional": [
+      "response 200.list_change.estimates_moved"
+    ],
     "enums": []
   },
   "GET /api/v1/calendar": {
@@ -1766,6 +1786,7 @@
       "response 200.data[].birthday_date",
       "response 200.data[].birthday_event_kind",
       "response 200.data[].birthday_name",
+      "response 200.data[].birthday_person_ids",
       "response 200.data[].cal_color",
       "response 200.data[].cal_name",
       "response 200.data[].caldav_account_id",
@@ -1798,6 +1819,7 @@
       "response 200.data[].local_calendar_name",
       "response 200.data[].location",
       "response 200.data[].name_day",
+      "response 200.data[].named_in_birthday",
       "response 200.data[].outbound_attempts",
       "response 200.data[].outbound_dirty",
       "response 200.data[].outbound_move_to",
@@ -1885,6 +1907,7 @@
       "response 201.data.birthday_date",
       "response 201.data.birthday_event_kind",
       "response 201.data.birthday_name",
+      "response 201.data.birthday_person_ids",
       "response 201.data.cal_color",
       "response 201.data.cal_name",
       "response 201.data.caldav_account_id",
@@ -1917,6 +1940,7 @@
       "response 201.data.local_calendar_name",
       "response 201.data.location",
       "response 201.data.name_day",
+      "response 201.data.named_in_birthday",
       "response 201.data.outbound_attempts",
       "response 201.data.outbound_dirty",
       "response 201.data.outbound_move_to",
@@ -2002,6 +2026,7 @@
       "response 200.data[].birthday_date",
       "response 200.data[].birthday_event_kind",
       "response 200.data[].birthday_name",
+      "response 200.data[].birthday_person_ids",
       "response 200.data[].cal_color",
       "response 200.data[].cal_name",
       "response 200.data[].caldav_account_id",
@@ -2034,6 +2059,7 @@
       "response 200.data[].local_calendar_name",
       "response 200.data[].location",
       "response 200.data[].name_day",
+      "response 200.data[].named_in_birthday",
       "response 200.data[].outbound_attempts",
       "response 200.data[].outbound_dirty",
       "response 200.data[].outbound_move_to",
@@ -2107,8 +2133,15 @@
       "response 200.sources[].key",
       "response 200.sources[].name"
     ],
-    "optional": [],
-    "enums": []
+    "optional": [
+      "response 200.data[].default_assignee_user_ids",
+      "response 200.data[].default_visibility"
+    ],
+    "enums": [
+      "response 200.data[].default_visibility = \"all\"",
+      "response 200.data[].default_visibility = \"assignees\"",
+      "response 200.data[].default_visibility = \"private\""
+    ]
   },
   "GET /api/v1/calendar/{id}": {
     "required": [
@@ -2141,6 +2174,7 @@
       "response 200.data.birthday_date",
       "response 200.data.birthday_event_kind",
       "response 200.data.birthday_name",
+      "response 200.data.birthday_person_ids",
       "response 200.data.cal_color",
       "response 200.data.cal_name",
       "response 200.data.caldav_account_id",
@@ -2173,6 +2207,7 @@
       "response 200.data.local_calendar_name",
       "response 200.data.location",
       "response 200.data.name_day",
+      "response 200.data.named_in_birthday",
       "response 200.data.outbound_attempts",
       "response 200.data.outbound_dirty",
       "response 200.data.outbound_move_to",
@@ -2258,6 +2293,7 @@
       "response 200.data.birthday_date",
       "response 200.data.birthday_event_kind",
       "response 200.data.birthday_name",
+      "response 200.data.birthday_person_ids",
       "response 200.data.cal_color",
       "response 200.data.cal_name",
       "response 200.data.caldav_account_id",
@@ -2290,6 +2326,7 @@
       "response 200.data.local_calendar_name",
       "response 200.data.location",
       "response 200.data.name_day",
+      "response 200.data.named_in_birthday",
       "response 200.data.outbound_attempts",
       "response 200.data.outbound_dirty",
       "response 200.data.outbound_move_to",

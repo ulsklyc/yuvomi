@@ -26,30 +26,16 @@ export function renderSummary() {
   // Die echte Auslastung (121 % statt "100 %") nennt die Fussnote vor der
   // Liste (renderOverBudgetNote).
   const isOverBudget = hasBudget && summary.remaining_budget! < 0;
-  // Geteilte Kennzahl-Zeile und -Karte des Budget-Moduls (budget.css). Die
-  // frühere eigene .subscriptions-summary-card war die zweite von fünf
-  // Bauarten im selben Modul (Critique 2026-07-30, P0).
-  // Rolle `plain`: Abo-Kosten sind Rechnungsbeträge ohne Kontorichtung.
+  // Die Kennzahl ist die geteilte Kurzzeile (`metricGlanceHtml()`, Form in
+  // panel.css), ohne eigene Karten. Abo-Kosten sind Rechnungsbeträge ohne
+  // Kontorichtung, die führende Zahl trägt deshalb keinen Ton.
   //
-  // UEBER BUDGET SAGT DASSELBE WIE IM PLAN (Critique 2026-09-25). Eine
-  // tatsaechliche Ueberschreitung ist eine Tatsache und traegt den Danger-Ton
-  // wie die ueberzogene Plan-Kategorie (seit R21 S7 am Balken, Symbol und
-  // Label als Text); die Annaeherung ab 85 % traegt den Warnton am Balken -
-  // wie im Plan. Neu ist der Weg zur Handlung: zur Liste, teuerste zuerst.
-  // Das ist Lesen, kein Schreiben - der Weg steht bei jedem Recht.
+  // ÜBER BUDGET IST EINE TATSACHE und trägt den Danger-Ton wie die überzogene
+  // Plan-Kategorie. Den Weg zur Handlung (teuerste zuerst) nennt
+  // renderOverBudgetNote().
   //
-  // DIE WAEHRUNG STEHT EINMAL: die Jahresprognose trug unter „1.363,20 €"
-  // noch „EUR". Die Fussnote sagt jetzt, woraus die Zahl entsteht.
-  // MOBIL EINE ZEILE (R14 P1, A5 P1-3): vier Karten (2x2, 200px) standen vor
-  // der ersten Abo-Zeile (y=478 bei 390x844). Unter 640px nennt eine Zeile die
-  // Monatskosten und daneben Zahl und Budgetstand; ein Tipp klappt die Karten
-  // auf (metric-glance.js, dieselbe Form wie die Budget-Uebersicht).
-  //
-  // OHNE MONATSBUDGET DREI KARTEN (#1607). Die Karte „Monatsbudget" zeigte
-  // dann „0,00 €" mit leerem Balken, direkt neben „Kein Budgetlimit -
-  // Unbegrenzt". Wo kein Budget gesetzt ist, gibt es keine Zahl dafuer; den
-  // Zustand nennt die Karte daneben. Drei Karten sind die Grundform der Reihe
-  // (panel.css) - seit R19 auch MIT Budget: es steht in der Kostenkarte.
+  // OHNE MONATSBUDGET (#1607) steht daneben kein Budgetstand: wo keins gesetzt
+  // ist, gibt es keine Zahl dafür.
   /* EINE KENNZAHL, EINE ZEILE, IN JEDER BREITE (R24, E2; Critique
    * G4-Budget-P2-3). Bis R24 standen rechts drei Karten - Monatskosten mit
    * Balken, "Ueber Budget 23,60 €" (die zweite Fassung des roten Balkens) und
@@ -81,7 +67,8 @@ export function renderSummary() {
  * Desktop). Jetzt ist der Kennzahl-Slot so hoch wie sein Skelett, und die
  * Fussnote kommt im selben Bild wie die Zeilen, die das Listen-Skelett
  * ersetzen - neue Knoten verschieben nichts. Der Weg steht so auch dort, wo
- * er wirkt: direkt ueber den Zeilen, die er umsortiert. */
+ * er wirkt: direkt ueber den Zeilen, die er umsortiert - und bei jedem Recht,
+ * denn Sortieren liest nur. */
 export function renderOverBudgetNote() {
   const summary = state.summary;
   const budget = Number(summary?.monthly_budget || 0);

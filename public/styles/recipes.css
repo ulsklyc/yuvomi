@@ -435,6 +435,8 @@
  * Fussnote. Grau standen sie gleichrangig mit den Notizen und leiser als die
  * Zuordnungs-Knoepfe daneben (Re-Critique 2026-09-27, A4). */
 .recipe-detail__ingredient {
+  /* Auch ohne Subgrid: die Gruppe ist dann selbst dreispaltig (#4004). */
+  grid-column: 1 / -1;
   font-size: var(--type-body);
   color: var(--color-text-primary);
   font-variant-numeric: tabular-nums;
@@ -465,17 +467,51 @@
   overflow-wrap: break-word;
 }
 
-/* Mit Subgrid teilt sich die ganze Liste EINE Mengenspalte: sie ist so breit
- * wie die laengste Menge des Rezepts, und jede Zeile endet an derselben Kante
- * (Chrome 117, Firefox 71, Safari 16). */
+/* Eine Zutatengruppe ("Teig", #2822): Ueberschrift ueber ihrer eigenen Liste
+ * statt in einem <li>, damit Screenreader nur Zutaten zaehlen (#4004). Leiser
+ * als der Abschnittskopf und durch Abstand von der Gruppe davor getrennt. */
+.recipe-detail__ingredient-group {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(var(--space-12), max-content) minmax(0, 1fr) fit-content(45%);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.recipe-detail__ingredient-group-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  overflow-wrap: break-word;
+}
+
+.recipe-detail__ingredient-group-title:not(:first-child) {
+  margin-block-start: var(--space-3);
+}
+
+/* Mit Subgrid teilt sich die ganze Liste (auch ueber Gruppen hinweg) EINE
+ * Mengenspalte: sie ist so breit wie die laengste Menge des Rezepts, und jede
+ * Zeile endet an derselben Kante (Chrome 117, Firefox 71, Safari 16). */
 @supports (grid-template-columns: subgrid) {
   .recipe-detail__ingredients {
     grid-template-columns: max-content minmax(0, 1fr) fit-content(45%);
     column-gap: var(--space-3);
   }
 
+  .recipe-detail__ingredient-group {
+    grid-template-columns: subgrid;
+  }
+
   .recipe-detail__ingredient {
-    grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
 }
@@ -650,6 +686,40 @@ button.recipe-detail__ingredient-match:hover {
  * Mengenfeld der Zutatenzeile, nicht wie der Name daneben (R24, E12). */
 .recipe-servings-field > .form-input {
   max-inline-size: 6.5rem;
+}
+
+/* Werte je Portion (#1327): acht kurze Zahlenfelder, so viele je Zeile wie
+ * passen. */
+.recipe-nutrition-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.recipe-nutrition-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.recipe-detail__nutrition {
+  display: grid;
+  margin: 0;
+  max-width: 24rem;
+}
+
+.recipe-detail__nutrient {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.recipe-detail__nutrient dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .recipe-ingredient-list {

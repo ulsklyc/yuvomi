@@ -1,5 +1,5 @@
 /**
- * Module: the dialog signal of components/modal.js in a real browser (Phase 3, P1)
+ * Module: the dialog signal of components/modal/ in a real browser (Phase 3, P1)
  * Purpose: hold the lifecycle contract of the shared dialog: a late answer
  *          after the dialog closed renders nothing, the newer open wish wins
  *          in either answer order, a navigation ends what the old screen
@@ -28,7 +28,7 @@ import { openComponentPage } from './component-harness.js';
 // cannot tell them from a Node import that might reach server/db.js.
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
-const MODAL = '/components/modal.js';
+const MODAL = '/components/modal/index.js';
 /** The part the router imports: page signal and route change. */
 const LIFECYCLE = '/components/modal/lifecycle.js';
 
@@ -299,7 +299,7 @@ test('context: closeModal({ context }) of a replaced dialog leaves the newer one
     modal.openModal({ title: 'A', content: '<p id="a">A</p>' });
     const ctx = modal.captureModalContext();
     modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
-    const own = modal.isOwnModalOpen(ctx);
+    const own = ctx.isOpen();
     await modal.closeModal({ force: true, context: ctx });
     return { own, title: document.querySelector('#shared-modal-overlay #shared-modal-title')?.textContent };
   });
@@ -308,8 +308,8 @@ test('context: closeModal({ context }) of a replaced dialog leaves the newer one
 
 // --------------------------------------------------------
 // The dialog handle (phase 4, B3, decision E2): openModal() returns
-// { signal, close(), isOpen() }, the successor of captureModalContext(),
-// isOwnModalOpen() and closeModal({ context }).
+// { signal, close(), isOpen() }, the successor of captureModalContext()
+// and closeModal({ context }).
 // --------------------------------------------------------
 
 test('handle: openModal returns the dialog signal, and isOpen() follows close()', async () => {
@@ -524,6 +524,24 @@ test('in use: going back closes the dialog and stays on the page, a changed form
   }
   await noDialog();
   assert.equal(await path(), home);
+});
+
+// Replaces: frontend-audit "erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)".
+test('in use: the end of a session takes the parked form along with the question over it, and nothing comes back', async () => {
+  await openForm();
+  await components.page.keyboard.type('er');
+  await components.page.keyboard.press('Escape');
+  await question();
+  const parked = await components.page.evaluate(() => document.querySelectorAll('.modal-overlay').length);
+  assert.equal(parked, 2, 'the form waits under the question');
+  const left = await components.page.evaluate(async (module) => {
+    (await import(module)).closeAllOverlays();
+    // The question answers in its own chain and would hand the form back: a phantom that locks the next page.
+    await new Promise((r) => { setTimeout(r, 600); });
+    return { boxes: document.querySelectorAll('.modal-overlay').length, scroll: getComputedStyle(document.body).overflow, html: getComputedStyle(document.documentElement).overflow };
+  }, '/utils/overlay-history.js');
+  assert.equal(left.boxes, 0);
+  assert.ok(![left.scroll, left.html].some((v) => /hidden|clip/.test(v)), `the page scrolls again: ${JSON.stringify(left)}`);
 });
 
 test('in use: Save in the lifted footer still submits its form, Delete there is named after the entry', async () => {

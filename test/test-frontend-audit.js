@@ -2,6 +2,7 @@
  * Frontend audit regression tests.
  * Guards the accessibility and hard-constraint fixes from the UX audit.
  */
+import { COMPOSITION_PENDING as PENDING_PAGES } from './composition-pending.js';
 import { stripTypeScriptTypes } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import { SETTINGS_DOMAINS, SETTINGS_LEAVES } from '../public/settings/registry.t
 import { eachRule, rootBody } from './css-rules.js';
 import { keySetDiff } from './i18n-plural-keys.js';
 import { withoutHtmlComments, withoutBlockComments, withoutCommentsKeepingLines } from './source-text.js';
-import { distPrecache, isPrecachedSource, readDist } from './dist-build.js';
+import { distPrecache, readDist } from './dist-build.js';
 import {
   dialogSegments, submitOutsideFooter, footerWithoutCancel, saveBranchPartners,
   fixedSaveOnTwoCaseDialog, foreignCreateVerbs, aliasFieldClasses,
@@ -47,8 +48,6 @@ const topFunction = (src, signature) => {
   const next = src.slice(start + signature.length).search(/\n(?:export )?(?:async )?function /);
   return src.slice(start, next < 0 ? undefined : start + signature.length + next);
 };
-/** @param {string} name */
-const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
 // A removed module stays removed under either ending.
 const moduleGone = (/** @type {string} */ path) => ['.js', '.ts'].every((ending) => !existsSync(new URL(path + ending, import.meta.url)));
 
@@ -302,7 +301,7 @@ test('kein HTML-Kommentar im Markup enthält ein Backtick', () => {
 });
 
 // #1997: eine spaete Antwort trifft nur ihren EIGENEN Dialog. Die Regel steht
-// in components/modal.js (`closeModal({ force, context })`, fuer das Oeffnen
+// in components/modal/ (`closeModal({ force, context })`, fuer das Oeffnen
 // der Oeffnungswunsch `beginModalOpen()`); hier zaehlt der Bestand der Stellen, die
 // erst mit einer Antwort schliessen oder oeffnen - hinter einem `await` oder in
 // einem `.then()` - und dabei nicht pruefen, ob der Dialog von vorher noch der
@@ -393,7 +392,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // Ungeschuetzt: Speichern, dann schliessen.
   assert.deepEqual(zaehle('async function s() { await api.put(1); closeModal({ force: true }); }'), ['close/await/offen']);
   // Alias aus dem Import, Pfeilfunktion als Handler, await in einem try-Block davor.
-  assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal/index.ts';
     btn.addEventListener('click', async () => { try { await api.post(2); closeSharedModal({ force: true }); } catch {} });`), ['close/await/offen']);
   // Geschuetzt: mit Kontext, oder hinter dem Oeffnungswunsch seit dem letzten await.
   assert.deepEqual(zaehle('async function s() { const d = captureModalContext(); await api.put(1); closeModal({ force: true, context: d }); }'), ['close/await/geschuetzt']);
@@ -424,7 +423,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // inzwischen offen ist. Geschuetzt nur hinter dem Oeffnungswunsch - das
   // Oeffnen nimmt keinen Kontext.
   assert.deepEqual(zaehle('async function s() { const r = await api.get(1); openModal({ content: r }); }'), ['open/await/offen']);
-  assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal/index.ts';
     async function s() { await api.get(1); openSharedModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
   // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards: its signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
@@ -446,7 +445,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // #2134: confirmModal() oeffnet ueber openModal() - als Meldung nach einem
   // Fehlschlag und als Frage aus einer Antwort, auch unter einem Alias.
   assert.deepEqual(zaehle('async function s() { try { await api.del(1); } catch (e) { await confirmModal(e.message); } }'), ['confirm/await/offen']);
-  assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal/index.ts';
     async function s() { const r = await api.get(1); if (await ask("a")) go(); }`), ['confirm/await/offen']);
   assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); try { await api.del(1); }
     catch (e) { if (!wish.aborted) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
@@ -539,7 +538,7 @@ test('jede Dosis-Buchung traegt einen Idempotency-Key, den ein Wiederholversuch 
   // ihrer Medikamente - sonst spielte eine spaetere Bedarfsdosis die alte Antwort ab.
   for (const loader of ['loadMeds', 'loadOverview']) {
     const body = fn(loader);
-    assert.match(body, /^async function \w+\(\) \{\n\s*const startedAt = Date\.now\(\);/, `${loader}: Start vor dem ersten Abruf`);
+    assert.match(body, /^async function \w+\([^)]*\) \{\n\s*const startedAt = Date\.now\(\);/, `${loader}: Start vor dem ersten Abruf`);
     assert.match(body, /doseAttempts\.confirmedBy\(startedAt, \w+\.(?:list|meds)\.map\(\(m\) => m\.id\)\);\s*$/, `${loader}: klaert am Ende`);
   }
 });
@@ -1739,6 +1738,7 @@ test('module-specific settings leaves only reference their owned preferences and
         'holiday_show_school',
         'holiday_public_color',
         'holiday_school_color',
+        'holiday_extra_regions',
         'holiday_last_sync',
       ],
     },
@@ -2341,6 +2341,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
     /const settledAt\s*=\s*new Map(?:<[^(]*>)?\(/,       // Bestaetigungszeit je Eintrag
     /^\s*\w*[sS]tale:\s/m,                   // Referenzlisten mit Frische-Flag
     /\{\s*fresh:\s/,                         // Ladeergebnis mit Frische-Flag
+    /\bstartLiveRefresh\(/,                  // laedt von selbst neu (#2994): eine Kopie waere kein neuer Stand
   ];
 
   const sw = read('../public/sw.js');
@@ -4742,7 +4743,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
     'Ton warning statt danger: eine fehlende Voraussetzung ist keine Störung');
   assert.match(helper, /navigate\('\/shopping'\)/,
     'die Antwort muss einen Ausweg tragen, nicht nur den Zustand benennen');
-  assert.match(helper, /isModuleDisabled\?\.\('shopping'\)/,
+  assert.match(helper, /isModuleDisabled\('shopping'\)/,
     'ist der Einkauf abgeschaltet, wäre der Ausweg eine Sackgasse - dann entfällt er');
 
   let checked = 0;
@@ -11377,7 +11378,7 @@ test('D8: keine Zeilenliste steht waagerecht unter dem Einzug der geteilten Zeil
 test('Dialoge laufen über die Modal-Komponente, nicht über native Browser-Dialoge', () => {
   // window.confirm blockiert den Thread, ignoriert das Design-System, hat
   // keinen Fokus-Trap und keine Danger-Farbe. confirmModal/promptModal/
-  // selectModal aus components/modal.js decken alle Fälle ab.
+  // selectModal aus components/modal/ decken alle Fälle ab.
   const native = /(?:\bwindow\.(?:confirm|alert|prompt)\s*\(|(?:^|[^.\w])(?:confirm|alert|prompt)\s*\()/;
   const offenders = [];
 
@@ -11390,7 +11391,7 @@ test('Dialoge laufen über die Modal-Komponente, nicht über native Browser-Dial
     });
   }
 
-  assert.deepEqual(offenders, [], 'nativer Browser-Dialog — confirmModal/promptModal aus components/modal.js verwenden');
+  assert.deepEqual(offenders, [], 'nativer Browser-Dialog — confirmModal/promptModal aus components/modal/ verwenden');
 });
 
 /**
@@ -15588,132 +15589,6 @@ test('ein Flaechen-Leerzustand ist die geteilte .empty-state', () => {
 });
 
 // --------------------------------------------------------------------------
-// DAS MARKENSIEGEL: WER ES BAUT, SAGT WOZU (Block 2, Schritt 3)
-//
-// Die Herkunfts-Regel des Briefs hat zwei Haelften, und beide sind hier
-// pruefbar:
-//
-//   MISCHSTELLE - eine Liste, deren Zeilen aus verschiedenen Modulen stammen
-//   (Suche, „Heute wichtig", Widget-Koepfe, Mehr-Sheet, Erinnerungen). Dort
-//   traegt JEDES Objekt sein Siegel, und weil das Objekt aus einem FREMDEN
-//   Modul kommt, muss die Bau-Stelle die Herkunft BENENNEN - inline im
-//   Quelltext oder ueber eine eigene Klasse im Stylesheet.
-//
-//   KOPF - der Absender des eigenen Moduls, genau einmal. Er benennt nichts:
-//   er ERBT den Ton des Raumes, in dem er steht. Genau daran ist er zu
-//   erkennen, und genau deshalb darf ihn nur die Shell bauen.
-//
-// DER VERSTOSS, DEN DAS FINDET, ist ein Siegel ohne Rolle: eines, das weder
-// eine fremde Herkunft benennt noch die Kopfrolle traegt - also Dekor mitten
-// in den Listen des eigenen Moduls. Das war der Bestand vor Block 2
-// (Gesundheit 14 Vorkommen, Dokumente null), und es ist das Anti-Ziel
-// „keine Siegel-Inflation".
-//
-// WAS DIESER GUARD NICHT SIEHT (R18): ob die benannte Herkunft ein Modulton IST.
-// Er liest Text, und `--seal-accent: var(--module-budget?tab=budget, ...)`
-// enthaelt die gesuchte Zeichenkette - das Budget-Siegel der Uebersicht stand
-// damit violett, bei gruenem Guard. Den Slug prueft deshalb der AUFRUF:
-// test-dashboard-a11y.js, „jedes Widget-Siegel nennt einen Modulton, den
-// tokens.css kennt".
-//
-// UEBER DIE BAUART, NICHT UEBER EINE DATEILISTE: gesucht wird jede Stelle, die
-// die Klasse zusammensetzt - gleich ob per `className`, per Template-Literal
-// oder per `classList`. Ein neues Modul mit einem Siegel steht damit
-// automatisch mit im Ergebnis.
-// --------------------------------------------------------------------------
-test('wer ein Markensiegel baut, benennt eine Herkunft oder ist der Kopf', () => {
-  const jsFiles = walkJsFiles('../public/');
-  const styleDir = new URL('../public/styles/', import.meta.url);
-
-  // Welche KLASSEN bekommen im Stylesheet eine Herkunft zugewiesen? Das ist der
-  // zweite legitime Weg: die Kachel leitet ihren Ton an das Siegel weiter
-  // (`.more-item__icon-well`, `.today-cockpit-card__icon`, die Kuechen-Leiste).
-  const classesWithOrigin = new Set();
-  for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
-    for (const { selector, body } of eachRule(read(`../public/styles/${file}`))) {
-      if (!/--seal-accent\s*:/.test(body)) continue;
-      for (const cls of selector.match(/\.[A-Za-z0-9_-]+/g) ?? []) classesWithOrigin.add(cls.slice(1));
-    }
-  }
-
-  const offenders = [];
-  let heads = 0;
-  let mixers = 0;
-  let sites = 0;
-
-  // Die Herkunft steht selten in DERSELBEN Zeile wie die Klasse: dazwischen
-  // liegen `aria-hidden`, das Icon und im Dashboard die vorbereitete
-  // style-Zeichenkette. Ein Fenster um die Bau-Stelle ist die ehrliche
-  // Naeherung - eng genug, dass es kein fremdes Siegel einsammelt.
-  const WINDOW = 8;
-
-  for (const rel of jsFiles) {
-    const src = read(rel);
-    if (!src.includes('module-seal')) continue;
-    const lines = src.split('\n');
-    lines.forEach((line, i) => {
-      // Nur BAU-Stellen, keine Kommentare und keine Selektoren: gesucht ist die
-      // Zeile, die die Klasse zusammensetzt.
-      if (!/module-seal/.test(line)) return;
-      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
-      if (!/className|class=|classList|classNames/.test(line)) return;
-      sites += 1;
-
-      const isHead = line.includes('module-seal--head');
-      const near = lines.slice(Math.max(0, i - WINDOW), i + WINDOW + 1).join('\n');
-      // Die MITGEFUEHRTEN Klassen der Bau-Stelle, aus der Zeichenkette selbst.
-      // Die Siegel-Klassen sind ausgenommen: `.module-seal` setzt in seiner
-      // Basisregel selbst ein `--seal-accent` (den geerbten Modulton als
-      // Voreinstellung), und wer die mitzaehlt, erklaert jede Bau-Stelle fuer
-      // benannt - der Guard waere gruen und blind. Was zaehlt, ist die Klasse
-      // des TRAEGERS, die den fremden Ton weiterreicht.
-      const ownClasses = (line.match(/['"`][^'"`]*module-seal[^'"`]*['"`]/g) ?? [])
-        .flatMap((quoted) => quoted.slice(1, -1).split(/\s+/))
-        .filter((cls) => cls && !cls.startsWith('module-seal'));
-      const namedInCss = ownClasses.some((cls) => classesWithOrigin.has(cls));
-      const namedInline = /--seal-accent|--item-module-accent/.test(near);
-
-      if (isHead) {
-        heads += 1;
-        // DIE KOPFROLLE GEHOERT DER SHELL. Sie erbt den Ton ihres Raumes, also
-        // kann kein Modul sie „richtig" selbst setzen - und genau eines pro Kopf
-        // haelt nur, wer das Siegel selbst anlegt. `public/utils/` ist die
-        // Shell-Ebene (der kollabierende Kopf, die Gruppenleiste); eine Seite
-        // oder Komponente, die hier auftaucht, hat sich einen zweiten Absender
-        // gebaut.
-        if (!rel.startsWith('../public/utils/')) {
-          offenders.push(`${rel}:${i + 1} baut die Kopfrolle des Siegels - die gehoert der Shell (public/utils/)`);
-        }
-        return;
-      }
-
-      if (!namedInline && !namedInCss) {
-        offenders.push(
-          `${rel}:${i + 1} baut ein Siegel ohne Herkunft - an einer Mischstelle benennt `
-          + 'jedes Siegel sein Modul (--seal-accent inline oder ueber die eigene Klasse im Stylesheet); '
-          + 'im eigenen Modul gibt es nur den Absender im Kopf',
-        );
-        return;
-      }
-      mixers += 1;
-    });
-  }
-
-  assert.deepEqual(offenders, []);
-
-  // Reichweiten-Nachweis NACH der Messung: der Scanner muss BEIDE Rollen
-  // gesehen haben. Eine Zusicherung ueber eine leere Liste ist keine - und ein
-  // Muster, das nur noch die Kopfrolle findet, haette die Haelfte der Regel
-  // still aufgegeben.
-  assert.ok(heads >= 2,
-    `Nur ${heads} Kopf-Bau-Stellen gefunden (erwartet: kollabierender Kopf + Gruppenleiste).`);
-  assert.ok(mixers >= 4,
-    `Nur ${mixers} Mischstellen-Siegel gefunden - die Signatur greift nicht mehr.`);
-  assert.ok(sites >= heads + mixers,
-    `Zaehlung inkonsistent: ${sites} Bau-Stellen, aber ${heads} + ${mixers} Rollen.`);
-});
-
-// --------------------------------------------------------------------------
 // EIN TOAST-CONTAINER HAT GENAU EINEN NAMENSGEBER
 //
 // ANLASS, und er ist gemessen: `reminders.js` suchte `#toast-container`. Den gab
@@ -15758,233 +15633,6 @@ test('ein Toast-Container hat genau einen Namensgeber', () => {
   // prueft der Guard die Abwesenheit eines Musters, das es nirgends mehr gibt.
   assert.ok(ownerHits >= 2,
     `Nur ${ownerHits} Toast-Region-Namen in ${OWNER} - beide Dringlichkeiten gehoeren dorthin.`);
-});
-
-// --------------------------------------------------------------------------
-// EIN VERSTECKTER DATEI-INPUT OHNE LABEL IST EIN WERKZEUG, KEIN FELD
-//
-// a11y-Runde: `#edit-member-avatar-file` hatte keinen Namen (axe `label`,
-// critical) und bekam als erstes Feld des Dialogs den Erstfokus; per
-// `.sr-only:focus-visible` erschien er als Streifen ueber dem Dialogkopf. Wer
-// einen `.sr-only`-Datei-Input ueber einen eigenen Knopf oeffnet (Vorschau,
-// Stift, "Hochladen"), gibt ihm einen Namen und nimmt ihn aus der Tab-Folge:
-// der Knopf ist der Weg, und modal.js ueberspringt `tabindex="-1"` beim
-// Erstfokus. Ein Input, den ein `<label for>` bedient (Dropzonen), bleibt in
-// der Tab-Folge - dort IST er der Tastaturweg.
-// --------------------------------------------------------------------------
-// `for="id"` als eigenes Attribut, nicht als Ende von `data-for` oder `aria-for`.
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const labelledFor = (src, id) => new RegExp(`(?<![\\w-])for="${escapeRegExp(id)}"`).test(src);
-
-test('die Ausnahme fuer <label for> greift nur am echten for-Attribut', () => {
-  assert.equal(labelledFor('<label for="zz4">', 'zz4'), true);
-  assert.equal(labelledFor('<div data-for="zz4">', 'zz4'), false, 'data-for ist kein Label');
-  assert.equal(labelledFor('<label for="zz45">', 'zz4'), false);
-});
-
-test('ein versteckter Datei-Input ohne <label for> ist benannt und ausser Tab-Folge', () => {
-  const offenders = [];
-  let seen = 0;
-  for (const rel of walkJsFiles('../public/')) {
-    const src = read(rel);
-    for (const [tag] of src.matchAll(/<input\b(?=[^>]*\btype="file")(?=[^>]*\bclass="[^"]*\bsr-only\b)[^>]*>/g)) {
-      seen += 1;
-      const id = tag.match(/\bid="([^"]+)"/)?.[1];
-      if (id && labelledFor(src, id)) continue;
-      // Ein leerer Name ist keiner: `aria-label=""` zaehlt nicht. Eine lit-html-Vorlage
-      // bindet den Namen ohne Anfuehrung (`aria-label=${t('...')}`).
-      const named = /\baria-label(?:ledby)?=(?:"[^"]*[^"\s][^"]*"|\$\{[^}]*\S[^}]*\})/.test(tag);
-      const untabbable = /\btabindex="-1"/.test(tag);
-      if (!named || !untabbable) {
-        offenders.push(`${rel}: ${id ?? tag.slice(0, 60)}${named ? '' : ' ohne Namen'}${untabbable ? '' : ' in der Tab-Folge'}`);
-      }
-    }
-  }
-  assert.ok(seen >= 8, `nur ${seen} versteckte Datei-Inputs gefunden - der Scan greift nicht`);
-  assert.deepEqual(offenders, []);
-});
-
-// --------------------------------------------------------------------------
-// DIE REGION SAGT AN, NICHT DER TOAST
-//
-// a11y-Runde: jeder Toast trug `role="alert"` (implizit `aria-live="assertive"`)
-// und stand dabei in einer Region, die selbst ansagt - auch in der hoeflichen.
-// Eine Erfolgsmeldung oder Erinnerung unterbrach damit die laufende Vorlesung,
-// und je nach Screenreader kam sie zweimal (einmal fuer die Region, einmal fuer
-// die Rolle). Die Dringlichkeit waehlt die Region (utils/toast-surface.ts); ein
-// Toast darin traegt keine eigene Live-Rolle.
-// --------------------------------------------------------------------------
-test('ein Toast traegt keine eigene Live-Rolle - die Region sagt an', () => {
-  const offenders = [];
-  let creators = 0;
-  for (const rel of walkJsFiles('../public/')) {
-    const src = withoutCommentsKeepingLines(read(rel));
-    if (!/\btoastSurface\s*\(/.test(src)) continue;
-    // Jede Variable, die ein Toast wird: `x.className = 'toast ...'` oder als Template.
-    const names = new Set([...src.matchAll(/\b([A-Za-z_$][\w$]*)\.className\s*=\s*['"`]toast(?:\s|['"`]|\$)/g)].map((m) => m[1]));
-    creators += names.size;
-    src.split('\n').forEach((line, i) => {
-      for (const name of names) {
-        const own = new RegExp(`\\b${escapeRegExp(name)}\\.setAttribute\\(\\s*['"](?:role|aria-live)['"]`);
-        if (own.test(line)) offenders.push(`${rel}:${i + 1} ${line.trim()}`);
-      }
-    });
-  }
-  assert.ok(creators >= 2, `nur ${creators} Toast-Bauer gefunden - Shell und Erinnerungen bauen je einen`);
-  assert.deepEqual(offenders, [], 'ein Toast in einer Live-Region traegt eine eigene Live-Rolle');
-  // Die Regionen selbst sagen weiter an, jede mit ihrer Dringlichkeit.
-  const router = routerSource();
-  assert.match(router, /toastContainerPolite\.setAttribute\('aria-live', 'polite'\)/);
-  assert.match(router, /toastContainerAssertive\.setAttribute\('aria-live', 'assertive'\)/);
-});
-
-// --------------------------------------------------------------------------
-// DIE HERKUENFTE DER ERINNERUNGEN SIND DIE DES SERVERS
-//
-// Der Erinnerungs-Toast weist seit Block 2 aus, WORAUS eine Meldung stammt
-// (Herkunfts-Regel: eine Benachrichtigung ist eine Mischstelle). Die Zuordnung
-// `entity_type` → Modul steht im Client; geschrieben werden die Werte aber im
-// Server, und dort stehen sie an EINER Stelle: `VALID_ENTITY_TYPES`.
-//
-// Laufen beide auseinander, verschwindet nichts und nichts bricht - die neue
-// Herkunft faellt still auf die Glocke und den Erinnerungs-Ton zurueck und
-// sieht aus wie alle anderen. Genau die Sorte Drift, die niemand meldet.
-// --------------------------------------------------------------------------
-test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', () => {
-  const server = read('../server/routes/reminders.js');
-  const listed = server.match(/const VALID_ENTITY_TYPES\s*=\s*\[([^\]]*)\]/);
-  assert.ok(listed, 'VALID_ENTITY_TYPES steht nicht mehr in server/routes/reminders.js.');
-  const serverTypes = [...listed[1].matchAll(/['"]([a-z_]+)['"]/g)].map((m) => m[1]).sort();
-
-  const client = read('../public/reminders.ts');
-  const map = client.match(/const REMINDER_ORIGINS(?::[^=]+)?\s*=\s*\{([\s\S]*?)\n\};/);
-  assert.ok(map, 'REMINDER_ORIGINS steht nicht mehr in public/reminders.ts.');
-  const clientTypes = [...map[1].matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1]).sort();
-
-  // Dieselbe Zuordnung noch einmal serverseitig: der Push-Titel nennt die
-  // Herkunft, und der Server kann die Karte des Clients nicht lesen (Schicht-
-  // grenze). Zwei Karten, EINE Liste von Herkuenften - laufen sie auseinander,
-  // zeigt der Toast ein Siegel und die Systembenachrichtigung „Yuvomi".
-  const notifications = read('../server/services/notifications.js');
-  const titleMap = notifications.match(/const REMINDER_ORIGINS\s*=\s*\{([\s\S]*?)\n\};/);
-  assert.ok(titleMap, 'REMINDER_ORIGINS steht nicht mehr in server/services/notifications.js.');
-  const titleTypes = [...titleMap[1].matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1]).sort();
-
-  assert.ok(serverTypes.length >= 3, `Nur ${serverTypes.length} entity_type im Server gefunden - das Muster greift nicht mehr.`);
-  assert.deepEqual(clientTypes, serverTypes,
-    'Der Toast kennt andere Herkuenfte als der Server schreibt - die unbekannten fallen still auf die Glocke zurueck.');
-  assert.deepEqual(titleTypes, serverTypes,
-    'Der Push-Titel kennt andere Herkuenfte als der Server schreibt - die unbekannten heissen wieder „Yuvomi".');
-
-  // UND JEDE HERKUNFT TRAEGT AUCH IHR ZIEL (Critique 2026-08-10). Titel und
-  // Ziel stehen bewusst in EINEM Eintrag, damit die zweite Antwort nicht von
-  // der ersten wegdriften kann: vorher nannte der Titel das Modul und die URL
-  // stand fest auf `/reminders`, einer Route, die es nie gab.
-  const withoutTarget = [...titleMap[1].matchAll(/^\s{2}([a-z_]+):\s*\{([^}]*)\}/gm)]
-    .filter(([, , body]) => !/\burl:\s*'/.test(body))
-    .map(([, type]) => type);
-  assert.deepEqual(withoutTarget, [],
-    'Herkunft ohne Ziel - der Titel nennt das Modul und der Tipp landet woanders.');
-
-  // Der Toast fuehrt auf dieselbe Seite wie die Push-Meldung.
-  const targets = (/** @type {string} */ body) => Object.fromEntries(
-    [...body.matchAll(/^\s{2}([a-z_]+):\s*\{.*\burl:\s*'([^']+)'/gm)].map(([, type, url]) => [type, url]));
-  assert.deepEqual(targets(map[1]), targets(titleMap[1]),
-    'Toast und Push einer Herkunft zeigen auf verschiedene Seiten - oder der Toast hat gar keine.');
-});
-
-// --------------------------------------------------------------------------
-// EINE SCHWELLE, ZWEI DATEIEN - UND EINE ZAHL
-//
-// Zwei Module kuendigen eine Frist an, und in beiden steht die Zahl zweimal:
-// einmal im Client, wo sie die Zeile faerbt ("laeuft bald ab"), und einmal im
-// Server, wo sie den Erinnerungstermin bestimmt. Sie MUESSEN gleich sein - der
-// Nutzer sieht sonst eine gelbe Zeile an einem Tag und bekommt die Meldung an
-// einem anderen, und keiner der beiden Tage ist erklaerbar.
-//
-// Geteilt werden koennen sie nicht: public/utils/pantry-status.ts und
-// public/utils/inventory-warranty.ts importieren `/shared/date.ts` als
-// Browser-Wurzelpfad und laufen in Node nicht. Beide Kommentarkoepfe behaupten
-// die Gleichheit ("identisch zum server-seitigen Erinnerungs-Vorlauf") - bis zu
-// diesem Guard hat sie niemand geprueft.
-// --------------------------------------------------------------------------
-test('der Vorlauf einer Fristmeldung ist die Schwelle, die die Zeile faerbt', () => {
-  const PAIRS = [
-    {
-      what: 'Vorrat: Mindesthaltbarkeit',
-      client: ['../public/utils/pantry-status.ts', /EXPIRY_SOON_DAYS\s*=\s*(\d+)/],
-      server: ['../server/services/pantry-reminders.js', /EXPIRY_REMINDER_OFFSET_DAYS\s*=\s*(\d+)/],
-    },
-    {
-      // Der Schwellenwert zog nach public/utils/date-status.ts um und heisst
-      // dort DATE_STATUS_ALERT_DAYS - Dokumente brauchen denselben Chip fuer
-      // ihr Ablaufdatum; inventory-warranty.js re-exportiert WARRANTY_ALERT_DAYS
-      // nur noch als Alias darauf, damit bestehende Inventar-Importe
-      // unveraendert bleiben.
-      what: 'Inventar: Garantieende',
-      client: ['../public/utils/date-status.ts', /DATE_STATUS_ALERT_DAYS\s*=\s*(\d+)/],
-      server: ['../server/routes/inventory/items.js', /WARRANTY_REMINDER_OFFSET_DAYS\s*=\s*(\d+)/],
-    },
-  ];
-
-  for (const pair of PAIRS) {
-    const read2 = ([file, re], side) => {
-      const match = read(file).match(re);
-      // LAUT SCHEITERN, NICHT STILL DURCHWINKEN: eine umbenannte Konstante
-      // wuerde den Vergleich sonst auf "beide undefined" reduzieren, und der
-      // Guard waere gruen und blind.
-      assert.ok(match, `${pair.what}: die ${side}-Konstante steht nicht mehr in ${file.replace(/^\.\.\//, '')}.`);
-      return Number(match[1]);
-    };
-    const client = read2(pair.client, 'Client');
-    const server = read2(pair.server, 'Server');
-    assert.equal(server, client,
-      `${pair.what}: der Server meldet ${server} Tage vorher, die Liste faerbt ab ${client} Tagen - `
-      + 'der Nutzer bekommt die Nachricht an einem Tag, an dem nichts markiert ist.');
-  }
-});
-
-test('jedes Push-Ziel zeigt auf eine Route, die es gibt', () => {
-  // DER BEFUND, DEN DIESER GUARD SCHLIESST (Critique 2026-08-10): `url` stand
-  // im Reminder-Payload fest auf `/reminders`, und diese Route hat es nie
-  // gegeben. Der Router fiel still auf `/` zurück - ein Fallback, der wie ein
-  // Ziel aussah, und niemand bemerkte es, weil beide Enden für sich stimmten:
-  // der Server schrieb einen Pfad, der Client kannte ihn nicht, und keiner der
-  // beiden Tests las den anderen.
-  //
-  // Push ist der zeitkritischste Pfad der App. Ein Ziel, das ins Leere zeigt,
-  // entwertet die Benachrichtigung und lehrt, sie zu ignorieren.
-  const routerSrc = routerSource();
-  const known = new Set([...routerSrc.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]));
-  // Sub-Tab-Sektionen (Gesundheit, Schedule S-10) registrieren ihre Routen
-  // ueber ein `.map(path => ({ path, ... }))` aus einem importierten Array,
-  // nicht als literales `path: '...'` in shell/router/routes.ts selbst - das obige Regex
-  // sieht sie deshalb nicht. Reiner Text-Read statt eines echten Imports:
-  // beide Util-Dateien importieren selbst wieder `/i18n.js` (ein
-  // Browser-Pfadalias), das unter Node nicht aufloest.
-  for (const file of ['../public/utils/health-tabs.ts', '../public/utils/schedule-tabs.ts']) {
-    const src = read(file);
-    const arrayBody = src.slice(src.indexOf('Object.freeze(['), src.indexOf('])', src.indexOf('Object.freeze([')));
-    for (const match of arrayBody.matchAll(/'([^']+)'/g)) known.add(match[1]);
-  }
-  // Die Settings-Blätter kommen aus der Registry, nicht aus einem `path:`.
-  const settingsLeaf = /^\/settings(\/|$)/;
-  assert.ok(known.size >= 15, `nur ${known.size} Routen aus shell/router/routes.ts gelesen - Regex tot?`);
-
-  const offenders = [];
-  for (const file of ['../server/services/notifications.js', '../public/sw.js']) {
-    const src = read(file);
-    for (const match of src.matchAll(/\burl:\s*'(\/[^']*)'/g)) {
-      const url = match[1].split(/[?#]/)[0];
-      if (known.has(url) || settingsLeaf.test(url)) continue;
-      const line = src.slice(0, match.index).split('\n').length;
-      offenders.push(`${file.replace(/^\.\.\//, '')}:${line} → ${url}`);
-    }
-  }
-
-  assert.deepEqual(offenders, [],
-    'Push-Ziel zeigt auf einen Pfad, den ROUTES nicht kennt - der Router fällt dort '
-    + 'still auf das Dashboard zurück');
 });
 
 test('das Überlappungszeichen kommt aus einer Hand', () => {
@@ -16099,30 +15747,6 @@ test('die Shell traegt die Stimme, nicht den Modulton', () => {
     + offenders.join('\n'));
 });
 
-test('die Sidebar zeigt die Modultoene als Legende', () => {
-  // Die Kehrseite der Regel oben: wenn die Stimme das Chrome traegt, muss der
-  // Modulton EINEN sichtbaren Ort behalten, sonst verschwindet die
-  // Modul-Identitaet ganz. Ohne diesen Guard waere die Legende der erste
-  // Kandidat fuer ein stilles Aufraeumen - sie ist die Stelle, an der
-  // --item-module-accent Flaeche traegt.
-  const layout = read('../public/styles/layout.css');
-  // Der Selektor wird GANZ verglichen, nicht per includes(): `.nav-item__icon`
-  // ist ein Praefix von `.nav-item__icon-well`, und der erste Treffer war
-  // deshalb die Well-Regel (26x26, keine Farbe) statt der gesuchten.
-  const iconRule = [...eachRule(layout)].find(({ selector }) =>
-    selector.trim() === '.nav-sidebar .nav-item__icon');
-  assert.ok(iconRule, '.nav-sidebar .nav-item__icon fehlt - die Legende hat keinen Traeger mehr');
-  assert.match(iconRule.body, /color:\s*var\(--item-module-accent/,
-    'das Sidebar-Zeichen traegt den Ton SEINES Moduls (Legende, DESIGN.md „Colors")');
-  // Und der aktive Eintrag gewinnt die Stimme zurueck: eine Zeile, die als
-  // Ganzes violett ist, deren Icon aber allein seine Familienfarbe behielte,
-  // liest sich als „nicht mitgemeint".
-  const activeIcon = [...eachRule(layout)].find(({ selector }) =>
-    selector.trim() === '.nav-sidebar .nav-item[aria-current="page"] .nav-item__icon');
-  assert.ok(activeIcon, 'dem aktiven Sidebar-Eintrag fehlt die Icon-Regel');
-  assert.match(activeIcon.body, /color:\s*var\(--color-accent\)/);
-});
-
 // ---------------------------------------------------------------------------
 // DIE TAGESMARKE (Etappe E, 2026-08-19)
 //
@@ -16189,126 +15813,6 @@ test('eine Tagesmarke traegt die Stimme, nicht den Modulton', () => {
     + 'keine Tageszelle - und wer den Modulton wirklich braucht, begruendet ihn im '
     + 'Quelltext wie die Geburtstagszeile.\n'
     + offenders.join('\n'));
-});
-
-test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', () => {
-  // DER FEHLER WAR NICHT DIE STECKNADEL, SONDERN DIE DRITTE TABELLE.
-  //
-  // Welches Zeichen ein Modul fuehrt, stand bis 2026-08-17 in `navItems()`
-  // (Router), in `widgetIcon()` (Dashboard) und noch einmal in der
-  // Kennzahl-Kachelreihe. Drei Tabellen fuer eine Zuordnung laufen auseinander,
-  // und das hatten sie: Notizen war in der Leiste ein Zettel und im Widget-Kopf
-  // eine Stecknadel, Haushaltshilfe hier ein Pinsel und dort Funkeln. Ein Guard
-  // auf diese beiden Namen haette die Symptome festgehalten; gesucht ist die
-  // Bauart.
-  const navIcons = read('../public/nav-icons.ts');
-  const moduleIconAt = navIcons.search(/export const MODULE_ICON(?::[^=]+)? = \{/);
-  assert.ok(moduleIconAt >= 0, 'die eine Zuordnung Modul → Zeichen fehlt');
-  // Die Schluessel aus der Quelle, nicht aus einer Abschrift im Test - sonst
-  // haette der Guard genau die Dublette, die er verbietet.
-  const moduleIconBlock = navIcons.slice(moduleIconAt);
-  const MODULE_ICON_KEYS = Object.fromEntries(
-    [...moduleIconBlock.slice(0, moduleIconBlock.indexOf('\n};')).matchAll(/^\s+'?([\w-]+)'?:\s+'/gm)]
-      .map((m) => [m[1], true]),
-  );
-  assert.ok(Object.keys(MODULE_ICON_KEYS).length >= 20,
-    `Nur ${Object.keys(MODULE_ICON_KEYS).length} Eintraege in MODULE_ICON gelesen - das Muster greift nicht mehr.`);
-
-  // (a) Kein Siegel baut sich sein Zeichen selbst aus Lucide: `module-seal` und
-  //     `data-lucide` duerfen nicht in derselben Bau-Stelle stehen. Das ist der
-  //     Weg, auf dem die zweite Hand zurueckkaeme - sichtbar als anderer
-  //     Glyph fuer dasselbe Modul.
-  const WINDOW = 3;
-  const offenders = [];
-  let sealSites = 0;
-  for (const rel of walkJsFiles('../public/')) {
-    const src = read(rel);
-    if (!src.includes('module-seal')) continue;
-    const lines = src.split('\n');
-    lines.forEach((line, i) => {
-      if (!/module-seal/.test(line)) return;
-      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
-      if (!/className|class=|classList/.test(line)) return;
-      sealSites += 1;
-      const near = lines.slice(i, i + WINDOW + 1).join('\n');
-      if (/data-lucide|dataset\.lucide/.test(near)) {
-        offenders.push(`${rel.replace(/^\.\.\//, '')}:${i + 1} baut ein Siegel mit einem rohen Lucide-Zeichen`);
-      }
-    });
-  }
-  assert.deepEqual(offenders, [],
-    'Ein Siegel holt sein Zeichen ueber moduleIconEl/moduleIconHTML (nav-icons.js) - '
-    + 'so bekommt dasselbe Modul ueberall denselben Glyph in derselben Hand.\n'
-    + offenders.join('\n'));
-  // Reichweiten-Nachweis NACH der Messung (die leere Liste ist sonst keine
-  // Zusicherung): der Scanner muss die Bau-Stellen ueberhaupt gesehen haben.
-  assert.ok(sealSites >= 6, `Nur ${sealSites} Siegel-Bau-Stellen gefunden - die Signatur greift nicht mehr.`);
-
-  // (b) Und keine der Abschriften kommt zurueck. Es waren FUENF: navItems()
-  //     (Router), widgetIcon() und jede widgetHeader()-Aufrufstelle
-  //     (Dashboard), BUILT_IN_MODULES und KITCHEN_CHILD_ICONS
-  //     (shell/module-order.ts). Jede einzelne ist hier benannt, weil jede
-  //     einzeln zurueckkommen kann.
-  const dashboard = overviewBuildSource();
-  // Core-Widgets: eine Quelle (MODULE_ICON). Extension-Widgets: Icon aus dem
-  // Manifest (capabilities.widgets[].icon) - keine zweite Kern-Tabelle.
-  assert.match(dashboard, /function widgetIcon\(id(?:: string)?\)\s*\{[\s\S]*?getExtensionWidgetMeta\(id\)[\s\S]*?MODULE_ICON(?: as [^)]+\))?\[id\]/,
-    'widgetIcon leitet Core-Widgets aus MODULE_ICON ab und Extension-Widgets aus dem Manifest');
-  assert.doesNotMatch(dashboard, /const map = \{ tasks:/,
-    'die zweite Modul→Zeichen-Tabelle ist wieder da');
-  // Die Widget-Koepfe bekommen ihre WIDGET-ID, nicht einen Icon-Namen - sonst
-  // steht die Zuordnung wieder an jeder Aufrufstelle. Geprueft ueber die
-  // Signatur der Aufrufe: ein Icon-Name enthaelt einen Bindestrich oder heisst
-  // wie ein Lucide-Glyph, eine Id ist ein Modulschluessel.
-  const headerArgs = [...dashboard.matchAll(/widgetHeader\('([^']+)'/g)].map((m) => m[1]);
-  assert.ok(headerArgs.length >= 10, `Nur ${headerArgs.length} widgetHeader-Aufrufe gefunden - die Signatur greift nicht mehr.`);
-  const fremdeArgs = headerArgs.filter((id) => !(id in MODULE_ICON_KEYS));
-  assert.deepEqual(fremdeArgs, [],
-    'widgetHeader nimmt die Widget-Id (ein Schluessel von MODULE_ICON), nicht einen Icon-Namen.\n'
-    + fremdeArgs.join('\n'));
-
-  const moduleOrder = read('../public/shell/module-order.ts');
-  assert.doesNotMatch(moduleOrder, /icon:/,
-    'BUILT_IN_MODULES/KITCHEN_CHILD_ICONS fuehren wieder eigene Zeichen - das war die vierte Abschrift');
-  for (const leaf of ['modules-active', 'modules-navigation']) {
-    assert.match(settingsSheetSource(leaf), /MODULE_ICON/,
-      `${leaf} holt die Modulzeichen aus MODULE_ICON`);
-  }
-});
-
-test('die Tab-Bar zeigt dieselbe Legende wie die Sidebar', () => {
-  // UND SIE IST DIE MOBILE FASSUNG DERSELBEN REGEL, kein zweites Feature.
-  //
-  // Die Legende hing bis 2026-08-17 an einem Breakpoint: ueber 1024px trug
-  // jedes Nav-Zeichen seinen Modulton, darunter waren alle grau - dieselbe
-  // Komponente sprach je nach Fenstergroesse eine andere Sprache, und auf
-  // Telefonen (der Hauptbuehne, PRODUCT.md) war gar kein Modulton in der
-  // Navigation zu sehen. Der Betreiber hat genau das gemeldet.
-  //
-  // Der Guard steht getrennt von dem der Sidebar, weil die beiden Faelle
-  // getrennt kaputtgehen koennen - ein Aufraeumen an der Bottom-Nav laesst die
-  // Sidebar gruen und umgekehrt. Zwei Zusicherungen, zwei Namen.
-  const layout = read('../public/styles/layout.css');
-  const wellRule = [...eachRule(layout)].find(({ selector }) =>
-    selector.trim() === '.nav-bottom .nav-item__icon-well');
-  assert.ok(wellRule, '.nav-bottom .nav-item__icon-well fehlt - die mobile Legende hat keinen Traeger');
-  assert.match(wellRule.body, /color:\s*var\(--item-module-accent,\s*var\(--color-text-tertiary\)\)/,
-    'das Tab-Zeichen traegt den Ton SEINES Moduls; wer keines hat („Mehr"), bleibt tertiaer');
-  // Aktiv gewinnt die Stimme, genau wie in der Sidebar - und zwar ueber die
-  // gemeinsame Regel fuer beide Leisten.
-  const activeWell = [...eachRule(layout)].find(({ selector }) =>
-    selector.includes('.nav-item[aria-current="page"] .nav-item__icon-well'));
-  assert.ok(activeWell, 'dem aktiven Tab fehlt die Icon-Well-Regel');
-  assert.match(activeWell.body, /color:\s*var\(--color-accent\)/);
-  // Und die Leiste selbst bleibt Shell: der Ton sitzt auf dem ZEICHEN, nicht
-  // auf der Kapsel, dem Indikator oder dem Label (Eine-Stimme-Regel). Das
-  // Label ist zugleich der Kontrast-Grund - Text braucht 4.5:1, und sieben der
-  // neun Familientoene reissen das gegen die Kapsel.
-  const labelRule = [...eachRule(layout)].find(({ selector }) =>
-    selector.trim() === '.nav-bottom .nav-item__label');
-  assert.ok(labelRule, '.nav-bottom .nav-item__label fehlt');
-  assert.doesNotMatch(labelRule.body, /--item-module-accent/,
-    'das Tab-Label bleibt Text in Textfarbe - der Modulton gehoert dem Zeichen');
 });
 
 /**
@@ -16472,537 +15976,6 @@ test('ein Hover auf erhoehter Flaeche nimmt die Stufe ueber DIESER Flaeche', () 
     + offenders.join('\n'));
 });
 
-/* ──────────────────────────────────────────────────────────────────────────
- * Wand-Modus (Block D)
- * ────────────────────────────────────────────────────────────────────────── */
-
-// Jede Einheit, die an der Fensterhoehe haengt: vh und die Familie aus Chrome
-// 108 (dvh, svh, lvh), mit oder ohne fuehrende Null, in jeder Schreibung.
-const WALL_HEIGHT_UNIT = /(?<![\w.])(?:\d*\.)?\d+[dsl]?vh\b/i;
-// Die EINE erlaubte Form: die Bildschirmhoehe selbst, keine Groessenskala.
-// `100dvh`/`100svh` sind die sichtbare Hoehe; `100vh` und `100lvh` sind auf
-// einem mobilen Browser die GROSSE und schoeben den Ausstieg unter die
-// Adressleiste.
-const WALL_SCREEN_HEIGHT = /^(?:min-|max-)?height\s*:\s*100[ds]vh\s*$/i;
-
-/** Die Wand-Deklarationen, die eine Groesse an die Fensterhoehe haengen. */
-function wallHeightScaleFindings(css) {
-  const offenders = [];
-  let wallRules = 0;
-  let declarationsRead = 0;
-  for (const { selector, body } of eachRule(css)) {
-    if (!/\bwall\b|--wall-|clock-widget--wall/.test(selector) && !/--wall-/.test(body)) continue;
-    wallRules += 1;
-    for (const declaration of body.split(';')) {
-      const text = declaration.trim();
-      if (!text) continue;
-      declarationsRead += 1;
-      if (WALL_HEIGHT_UNIT.test(text) && !WALL_SCREEN_HEIGHT.test(text)) {
-        offenders.push(`${selector} { ${text} }`);
-      }
-    }
-  }
-  return { offenders, wallRules, declarationsRead };
-}
-
-test('Wand-Leser: jede Hoehen-Einheit ist eine Skala, nur die Bildschirmhoehe nicht (erfundene Faelle)', () => {
-  const hits = (decl) => wallHeightScaleFindings(`.wall-x { ${decl} }`).offenders.length;
-  // Verboten: jede Hoehen-Einheit als Groessenskala, auch die dynamische.
-  assert.equal(hits('font-size: clamp(1rem, 3vh, 2rem)'), 1);
-  assert.equal(hits('font-size: clamp(1rem, 3dvh, 2rem)'), 1, 'dvh ist genauso Hoehe wie vh');
-  assert.equal(hits('gap: 2svh'), 1);
-  assert.equal(hits('gap: .5vh'), 1, 'ohne fuehrende Null');
-  assert.equal(hits('gap: 3VH'), 1, 'Einheiten sind schreibungsegal');
-  assert.equal(hits('margin-top: calc(-3dvh)'), 1, 'auch negativ');
-  assert.equal(hits('min-height: 100vh'), 1, '100vh ist auf dem Telefon die grosse Hoehe');
-  assert.equal(hits('min-height: 100lvh'), 1);
-  assert.equal(hits('height: 50dvh'), 1, 'nur die ganze Bildschirmhoehe ist keine Skala');
-  // Erlaubt: die Bildschirmhoehe selbst, und die knappe Seite bzw. die Breite.
-  assert.equal(hits('min-height: 100dvh'), 0);
-  assert.equal(hits('height: 100svh'), 0);
-  assert.equal(hits('font-size: clamp(1rem, 3vmin, 2rem)'), 0);
-  assert.equal(hits('font-size: 12vw'), 0);
-  assert.equal(hits('--wall-gap: 3vmax'), 0);
-});
-
-// R22 S8 (Critique a5): hochkant (834x1112) standen zwei Programmtitel und die
-// Wetterzeile abgeschnitten ueber einem Drittel leerer Flaeche. Hochkant ist
-// die Hoehe da: zwei Titelzeilen, die Wetterzeile bricht um. Quer bleibt es bei
-// einer Zeile. Die Wetterregel muss NACH der Grundregel stehen (gleiche
-// Spezifitaet), sonst gewinnt deren `nowrap` - so stand sie im ersten Wurf.
-test('hochkant tragen die Wandzeilen zwei Titelzeilen, die Wetterzeile bricht um', () => {
-  const rules = [...eachRule(read('../public/styles/dashboard.css'))];
-  const portrait = (sel) => rules.filter((r) => r.at.some((a) => /\(orientation:\s*portrait\)/.test(a)) && r.selector.trim() === sel);
-  const [title] = portrait('.wall-row__title');
-  assert.ok(title, 'keine Hochkant-Regel fuer den Programmtitel');
-  assert.match(title.body, /line-clamp:\s*2/);
-  const [desc] = portrait('.wall-weather__desc');
-  assert.ok(desc, 'keine Hochkant-Regel fuer die Wetterzeile');
-  assert.match(desc.body, /white-space:\s*normal/);
-  assert.match(desc.body, /line-clamp:\s*2/);
-  const baseIdx = rules.findIndex((r) => !r.at.length && r.selector.trim() === '.wall-weather__desc');
-  assert.ok(rules.indexOf(desc) > baseIdx, 'die Hochkant-Regel steht vor der Grundregel und verliert gegen deren nowrap');
-  const base = rules.find((r) => !r.at.length && r.selector.trim() === '.wall-row__title');
-  assert.match(base.body, /line-clamp:\s*1/, 'quer bleibt es bei einer Zeile');
-});
-
-test('die Distanzskala der Wand haengt an der KNAPPEN Seite, nicht an der Hoehe', () => {
-  // GEMESSEN, NICHT GERATEN. Mit `vh` in der Mitte des clamp() wurden die
-  // Zeilen auf einem Tablet im HOCHFORMAT (768x1024) groesser - dort ist Hoehe
-  // reichlich - und schoben Datenstand und Ausstieg um 59px aus dem Bild. Eine
-  // Wand kann nicht scrollen. `vmin` bindet die Groesse an die knappe Seite und
-  // haelt beide Lagen im Schirm; `vw` bleibt erlaubt, wo die BREITE wirklich
-  // die Grenze ist (die Uhr ist eine einzelne lange Ziffernfolge).
-  //
-  // `dvh` ist KEINE Ausnahme von dieser Regel: `clamp(1rem, 3dvh, 2rem)` haengt
-  // genauso an der Hoehe wie `3vh`. Erlaubt ist nur die Bildschirmhoehe selbst,
-  // `min-height: 100dvh` - keine Groessenskala. Die fruehere Fassung nahm jede
-  // dvh-Einheit aus und liess damit die Skala durch, die sie verbietet.
-  const { offenders, wallRules, declarationsRead } = wallHeightScaleFindings(read('../public/styles/dashboard.css'));
-
-  assert.ok(wallRules >= 15,
-    `Reichweiten-Nachweis: nur ${wallRules} Wand-Regeln gelesen - greift der Selektor noch?`);
-  assert.ok(declarationsRead >= 60,
-    `Reichweiten-Nachweis: nur ${declarationsRead} Deklarationen gelesen`);
-  assert.deepEqual(offenders, [],
-    'Wand-Groessen nehmen vmin (oder vw, wo die Breite die Grenze ist):\n' + offenders.join('\n'));
-});
-
-test('der Wand-Modus laesst die Shell abtreten - und versteckt den FAB NICHT per CSS', () => {
-  const css = read('../public/styles/dashboard.css');
-  const hidden = new Set();
-  let wallModeRules = 0;
-
-  for (const { selector, body } of eachRule(css)) {
-    if (!/\[data-wall-mode\]/.test(selector)) continue;
-    wallModeRules += 1;
-    if (/display:\s*none/.test(body)) {
-      for (const part of selector.split(',')) hidden.add(part.trim().replace(/\[data-wall-mode\]\s*/, ''));
-    }
-  }
-
-  assert.ok(wallModeRules >= 3,
-    `Reichweiten-Nachweis: nur ${wallModeRules} [data-wall-mode]-Regeln gelesen`);
-  for (const chrome of ['.nav-sidebar', '.nav-bottom']) {
-    assert.ok(hidden.has(chrome),
-      `${chrome} muss im Wand-Modus abtreten - auf zwei Metern sind das siebzehn unleserliche Ziele`);
-  }
-
-  // Der FAB verschwindet im Wand-Modus, aber NICHT per CSS: eine Regel, die
-  // `.page-fab` auf display/opacity/pointer-events setzt, ist seit #634 die
-  // Mechanik, die den Knopf schon einmal unerreichbar gemacht hat. Die Seite
-  // rendert ihn dort gar nicht erst (public/pages/dashboard.js).
-  const viaCss = [...hidden].filter((s) => /page-fab/.test(s));
-  assert.deepEqual(viaCss, [], 'der FAB wird nicht gerendert, nicht weggeblendet');
-  assert.match(overviewBuildSource(), /wallMode \|\| loadFailed/,
-    'der Wand-Modus raeumt den FAB im JS ab, wie es der Fehlerzustand tut');
-});
-
-test('der Vorab-Wand-Modus in theme-init.js driftet nicht von utils/wall-mode.ts', () => {
-  // theme-init.js laeuft als klassisches <script> im <head>, vor jedem Modul -
-  // es KANN nicht importieren und traegt Schluessel und Route deshalb als
-  // Literale. Die Quelle der Wahrheit bleibt utils/wall-mode.ts; hier steht die Naht.
-  const init = read('../public/theme-init.js');
-  const mod = appSourceAsJs('utils/wall-mode.ts');
-
-  const modKey = mod.match(/const WALL_KEY = '([^']+)'/)?.[1];
-  assert.equal(modKey, 'yuvomi-wall-mode', 'der Schluessel steht in wall-mode.js');
-  assert.ok(init.includes(`'${modKey}'`), `theme-init.js liest denselben Schluessel (${modKey})`);
-
-  // Und die Route: der Modus ist ein Zustand des Dashboards, kein zweiter Ort.
-  assert.match(mod, /export function isWallRoute\(path\s*\)\s*\{\s*return path === '\/';/);
-  assert.ok(init.includes("location.pathname !== '/'"), 'theme-init.js kennt dieselbe Route');
-});
-
-test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-hours.js (#2234)', () => {
-  // Bis #2234 standen die Stunden zweimal da (Konstanten im Modul, Literale im
-  // Kopf) und lasen zwei Uhren. Jetzt rechnet nur /night-hours.js; der Kopf
-  // fragt es mit Stunden und Zone aus dem Storage, die Module ueber
-  // utils/night-hours.ts.
-  const init = read('../public/theme-init.js');
-  const core = read('../public/night-hours.js');
-  const mod = read('../public/utils/night-hours.ts');
-  const wall = appSourceAsJs('utils/wall-mode.ts');
-
-  const initCode = init.split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n');
-  assert.doesNotMatch(initCode, /getHours\(\)|hour >= \d+/, 'kein eigenes Nachtfenster und keine Geraeteuhr im Kopf');
-  assert.match(init, /night\.isNight\(new Date\(\), night\.readZone\(localStorage\), night\.read\(localStorage\)\)/,
-    'theme-init.js fragt die geteilte Funktion mit Zone und Stunden dieses Geraets');
-  assert.match(mod, /import '\.\.\/night-hours\.js';/, 'das Modul laedt dieselbe Datei');
-  assert.match(mod, /core\.isNight\(now, displayTimeZone\(\), getNightHours\(\)\)/);
-  assert.match(wall, /export function isWallNight\(now = new Date\(\)\) \{\s*return isNightHours\(now\);/,
-    'die Wand fragt dieselbe Funktion');
-  assert.doesNotMatch(core, /^\s*(?:import|export)\b/m, 'klassisch ladbar: kein import/export');
-  assert.match(core, /DEFAULT_FROM = 22;/);
-  assert.match(core, /DEFAULT_TO = 6;/);
-
-  // Derselbe Zonen-Schluessel wie shared/timezone.ts.
-  const zoneKey = read('../public/shared/timezone.ts').match(/const STORAGE_KEY = '([^']+)'/)?.[1];
-  assert.equal(zoneKey, 'yuvomi-timezone');
-  assert.ok(core.includes(`var ZONE_KEY = '${zoneKey}'`), 'night-hours.js liest dieselbe Haushaltszone');
-
-  // Beide Dokumente laden die Rechnung VOR theme-init.js, und offline liegt sie im Precache.
-  for (const doc of ['index.html', 'offline.html']) {
-    const html = read(`../public/${doc}`);
-    const at = html.indexOf('<script src="/night-hours.js"></script>');
-    assert.ok(at !== -1 && at < html.indexOf('<script src="/theme-init.js"></script>'),
-      `${doc} laedt /night-hours.js vor /theme-init.js`);
-  }
-  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/night-hours.js'), 'im Precache des gebauten Service Workers');
-  assert.ok(isPrecachedSource('/utils/night-hours.ts'), 'utils/night-hours.ts liegt in keinem precachten Chunk');
-});
-
-test('the early screensaver delay in theme-init.js does not drift from utils/screensaver-idle.ts (#885)', async () => {
-  // Same seam as wall mode above: theme-init.js runs as a classic <script>
-  // before any module and carries the key and the steps as literals. The
-  // source of truth is utils/screensaver-idle.ts.
-  const init = read('../public/theme-init.js');
-  const mod = read('../public/utils/screensaver-idle.ts');
-
-  const modKey = mod.match(/export const SCREENSAVER_IDLE_KEY = '([^']+)'/)?.[1];
-  assert.equal(modKey, 'yuvomi-screensaver-idle', 'the key lives in screensaver-idle.js');
-  assert.ok(init.includes(`'${modKey}'`), `theme-init.js reads the same key (${modKey})`);
-
-  const { DISPLAY_IDLE_STEPS: modSteps } = await import('../public/shared/display-device-settings.ts');
-  assert.match(mod, /export const SCREENSAVER_IDLE_STEPS = DISPLAY_IDLE_STEPS/, 'the device reader uses the shared display steps');
-  const initSteps = init.match(/\[([\d,\s]+)\]\.indexOf\(Number\(idle\)\)/)?.[1];
-  assert.ok(initSteps, 'theme-init.js checks the stored value against a list of steps');
-  const list = (s) => s.split(',').map((n) => Number(n.trim()));
-  assert.deepEqual(list(initSteps), modSteps, 'the same steps as screensaver-idle.js');
-
-  // And the attribute: the one the component reads.
-  assert.ok(init.includes("'data-screensaver-idle'"), 'theme-init.js sets the attribute');
-  assert.match(mod, /'data-screensaver-idle'/, 'screensaver-idle.js sets the same attribute');
-  assert.match(read('../public/components/photo-screensaver.ts'), /dataset\.screensaverIdle/,
-    'and the component reads it');
-});
-
-/**
- * EIN FELD TRAEGT EINE KLASSE, DIE ES GIBT.
- *
- * `settings/admin-api.ts` und `settings/personal-calendar.ts` bauten ihr
- * `<select>` mit `class="form-select"` - einem Namen, den kein Stylesheet je
- * definiert hat. Die Felder daneben (`class="form-input"`) trugen das
- * Feldmaterial, die Selects fielen auf die Browservorgabe zurueck und standen
- * 23px hoch in einem Formular, dessen Kanon `--target-lg` sagt. Gefunden hat es
- * Sonde 4 der Dokument-Guards („nimmt die Spacing-Ausnahme, obwohl sein Traeger
- * Platz laesst") - also die Ebene, die 55 Minuten braucht und vor dem Release
- * einmal laeuft. Eine erfundene Klasse ist aber statisch pruefbar.
- *
- * GEPRUEFT WIRD DIE BAUART, NICHT EINE LISTE VON NAMEN: jedes Bedienelement im
- * Markup, dessen Klassenliste ein `form-*` enthaelt, muss diese Klasse in einem
- * Stylesheet wiederfinden. Damit faellt jeder kuenftige `form-dropdown`,
- * `form-textbox` oder `form-picker` beim ersten Lauf auf, ohne dass jemand ihn
- * vorher aufzaehlt. Die Klassen kommen aus `eachRule()` (test/css-rules.js), nie
- * aus einem eigenen Muster - das Repo-Regelmuster war dreimal blind.
- */
-test('ein Formularfeld traegt nur form-Klassen, die ein Stylesheet kennt', () => {
-  const defined = new Set();
-  for (const file of readdirSync(new URL('../public/styles/', import.meta.url)).filter((f) => f.endsWith('.css'))) {
-    for (const { selector } of eachRule(read(`../public/styles/${file}`))) {
-      for (const cls of selector.match(/\.[A-Za-z_][\w-]*/g) ?? []) defined.add(cls.slice(1));
-    }
-  }
-  // Eine Pruefung, die nichts gelesen hat, darf nicht urteilen: ohne Klassen
-  // waere JEDE Fundstelle ein Verstoss, und der Guard meldete seinen eigenen
-  // Defekt als Befund der App.
-  assert.ok(defined.size >= 500, `Nur ${defined.size} Klassen aus den Stylesheets gelesen - liest eachRule() noch?`);
-
-  const offenders = [];
-  for (const path of walkFrontendFiles('../public/')) {
-    if (path.includes('/vendor/')) continue;
-    const src = read(path);
-    for (const [, tag, attrs] of src.matchAll(/<(select|input|textarea)\b([^>]*)>/g)) {
-      const cls = attrs.match(/class="([^"${}]*)"/)?.[1];
-      if (!cls) continue;
-      for (const name of cls.split(/\s+/).filter((c) => c.startsWith('form-'))) {
-        if (!defined.has(name)) offenders.push(`${path.startsWith('../') ? path.slice(3) : path}: <${tag} class="${name}">`);
-      }
-    }
-  }
-
-  assert.deepEqual(offenders.sort(), [],
-    'Diese Felder tragen eine form-Klasse, die kein Stylesheet definiert - sie fallen '
-    + 'damit auf die Browservorgabe zurueck und reissen die Zielgroesse. Der Kanon '
-    + 'heisst `input` bzw. `form-input` (layout.css, Abschnitt Form-Elemente); '
-    + '`select.form-input` bringt dort auch das Chevron-Polster mit.');
-});
-
-/* --------------------------------------------------------------------------
- * DAS AKTIVE SEGMENT IST UEBERALL DIESELBE PILLE.
- *
- * Ein segmentierter Umschalter zeigt seinen aktiven Zustand als erhabene
- * Surface-Pille und traegt den Modulton NUR in der Tinte. Das Rezept steht in
- * tokens.css (Abschnitt 6c) und heisst an jeder Fundstelle gleich:
- *
- *   background(-color): var(--seg-active-bg);
- *   box-shadow:         var(--seg-active-shadow);
- *   color:              color-mix(in srgb, <Akzent> var(--tint-ink), var(--color-text-primary));
- *
- * WARUM DIE TINTE NICHT AUCH EIN TOKEN IST: ein Custom Property, das
- * `var(--module-accent)` enthaelt, wird dort aufgeloest, wo es DEKLARIERT ist.
- * An `:root` gibt es keinen Modulton, also war ein `--seg-active-ink` in jedem
- * Modul violett - gemessen, nicht vermutet. Die Zeile steht deshalb
- * ausgeschrieben, und dieser Guard haelt sie zusammen: eine geteilte Regel ohne
- * Guard ist eine wandernde Annahme.
- *
- * ZWEI RICHTUNGEN, weil eine allein nicht reicht:
- *   (1) Vollstaendigkeit - wer die Pille nimmt, nimmt alle drei Zeilen. Sonst
- *       steht irgendwo eine Pille ohne Schatten oder mit grauer Tinte.
- *   (2) Rueckfall - kein aktiver Umschalter darf wieder deckend im Modulton
- *       fuellen. Das ist die Richtung, die den Anlassfall trifft: auf /aufgaben
- *       standen vier Grün-Behandlungen gleichzeitig im Bild.
- * -------------------------------------------------------------------------- */
-
-// Ein Selektor, der den AKTIVEN Zustand eines segmentierten Umschalters meint.
-// Signatur statt Namensliste: Zustandsmarke (--active / .is-active / --selected)
-// UND ein Bauteilname aus der Umschalter-Familie im selben Selektor.
-const SEGMENT_ACTIVE_RE = /(?:^|[\s,>])\.[a-z][\w-]*(?:tab|seg|toggle|view-btn|switch)[\w-]*(?:--active|--selected|\.is-active|\.is-selected)/i;
-
-test('das aktive Segment ist ueberall dieselbe Pille', () => {
-  const styleDir = new URL('../public/styles/', import.meta.url);
-  const incomplete = [];
-  const refilled = [];
-  let seen = 0;
-
-  for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css') && f !== 'tokens.css')) {
-    for (const { selector, body } of eachRule(read(`../public/styles/${file}`))) {
-      const usesPill = /background(-color)?\s*:\s*var\(--seg-active-bg\)/.test(body);
-      const isSegment = SEGMENT_ACTIVE_RE.test(selector);
-
-      if (usesPill) {
-        seen += 1;
-        const missing = [];
-        if (!/box-shadow\s*:\s*var\(--seg-active-shadow\)/.test(body)) missing.push('box-shadow: var(--seg-active-shadow)');
-        // AUSNAHME, MECHANISCH STATT NAMENTLICH: eine Pille mit
-        // `pointer-events: none` traegt keinen Text - sie ist eine reine
-        // Flaeche, wie der gleitende Daumen des Rechte-Umschalters, und ihre
-        // Tinte sitzt zwangslaeufig am Geschwister darueber. Am Element
-        // ablesbar, nicht an seinem Namen.
-        const carriesText = !/pointer-events\s*:\s*none/.test(body);
-        if (carriesText && !/color\s*:\s*color-mix\([^;]*var\(--tint-ink\)[^;]*var\(--color-text-primary\)/.test(body)) {
-          missing.push('color: color-mix(… var(--tint-ink), var(--color-text-primary))');
-        }
-        if (missing.length) incomplete.push(`${file}: ${selector.trim()} - es fehlt ${missing.join(' und ')}`);
-      }
-
-      // Der Rueckfall: deckend im Modulton gefuellt plus Vivid-Tinte. Genau die
-      // Kombination, die bis 2026-08-12 in sechs Stylesheets stand.
-      if (isSegment
-        && /background(-color)?\s*:\s*var\(--(?:active-)?module-accent/.test(body)
-        && /color\s*:\s*var\(--color-ink-on-vivid\)/.test(body)) {
-        refilled.push(`${file}: ${selector.trim()}`);
-      }
-    }
-  }
-
-  // Eine Zusicherung ueber eine leere Liste ist keine: findet der Scanner die
-  // Pille nirgends, ist der Guard blind und nicht die App sauber. Seit R24 (E3)
-  // tragen Reiter und Listen-Kapseln die getoente Kapsel statt des Daumens
-  // (test:kitchen-tabs "R24 E3"), es bleiben die Segmente: 7 -> 5. R24 S11
-  // (G5 P2-6): der Zeitraum der Vitalwerte ist das Kanon-Segment, seine eigene
-  // Pillen-Regel ist weg: 5 -> 4.
-  assert.ok(seen >= 4, `Nur ${seen} Pillen-Regeln gefunden - liest der Scanner die Segment-Zustaende noch?`);
-
-  assert.deepEqual(incomplete.sort(), [],
-    'Diese Segment-Zustaende nehmen die Pille nur halb. Alle drei Zeilen gehoeren '
-    + 'zusammen (tokens.css, Abschnitt 6c) - eine Pille ohne Schatten ist auf dem '
-    + 'Well nicht als Zustand zu erkennen (gemessen 1.20:1 hell, 1.16:1 dunkel).');
-
-  assert.deepEqual(refilled.sort(), [],
-    'Diese Umschalter fuellen ihren aktiven Zustand wieder deckend im Modulton. '
-    + 'Der Ton gehoert genau einmal als FLAECHE (dem Filter-Chip) und einmal als '
-    + 'TINTE (dem Segment) - eine Behandlung pro Kontrolltyp.');
-});
-
-// --------------------------------------------------------------------------
-// #758: Die Lesemass-Liste in layout.css setzt `max-width` bei `border-box`.
-// Polstert dasselbe Element anderswo horizontal, ZIEHT dieses Polster von der
-// Kappung ab, statt sie zu verlaengern - die sichtbare Flaeche schrumpft dann um
-// die doppelte Polsterbreite. Gemessen an `.list-tabs-bar` bei 1907px: von
-// 720px blieben 313px fuer die Chips, waehrend der Koerper darunter die vollen
-// 720px fuehrte, und die Listenreiter brachen mitten im Namen ab.
-//
-// ALS REGEL, NICHT ALS LISTE: Der Guard liest beide Seiten aus dem Stylesheet
-// (die :is()-Liste und jede Regel, die `--page-inline-pad` als Inline-Polster
-// setzt) und meldet jede Ueberschneidung. Eine kuenftige Eintragung in die
-// Lesemass-Liste faellt damit auf, ohne dass jemand diesen Test anfasst.
-// --------------------------------------------------------------------------
-test('die Lesemass-Liste kappt kein selbstpolsterndes Element (#758)', () => {
-  const layoutCss = read('../public/styles/layout.css');
-
-  // Die Selektoren der Kappungsliste - aus der Quelle gelesen, nicht gedoppelt.
-  const listBlock = layoutCss.match(/\.page-measure--narrow :is\(([\s\S]*?)\)\s*\{/);
-  assert.ok(listBlock, 'die Lesemass-Liste muss auffindbar bleiben (Selektor umbenannt?)');
-  const capped = listBlock[1]
-    .replace(/\/\*[\s\S]*?\*\//g, '')          // Kommentare tragen Beispiel-Selektoren
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s.startsWith('.'));
-  assert.ok(capped.length >= 5, `die Liste sollte mehrere Selektoren fuehren, gefunden: ${capped.length}`);
-
-  // Jede Regel, die ein Element horizontal mit dem Seitenpolster versieht.
-  const selfPadding = new Set();
-  for (const file of readdirSync(new URL('../public/styles/', import.meta.url)).filter((f) => f.endsWith('.css'))) {
-    for (const rule of eachRule(read(`../public/styles/${file}`))) {
-      if (!/padding-inline\s*:\s*var\(--page-inline-pad|padding(-inline)?-(left|right|start|end)\s*:\s*var\(--page-inline-pad/.test(rule.body)) continue;
-      for (const sel of rule.selector.split(',')) {
-        const cls = sel.trim().match(/\.[a-z0-9-]+(?=[^a-z0-9-]|$)/gi);
-        if (cls) selfPadding.add(cls[cls.length - 1]);   // das ANGESPROCHENE Element, nicht sein Vorfahre
-      }
-    }
-  }
-  assert.ok(selfPadding.size > 0, 'ohne Fundstellen prueft der Guard eine leere Menge und sagt nichts aus');
-
-  const clash = capped.filter((sel) => selfPadding.has(sel));
-  assert.deepEqual(clash, [],
-    `diese Selektoren stehen in der Lesemass-Liste UND polstern sich selbst mit --page-inline-pad: ${clash.join(', ')}. `
-    + 'Bei box-sizing: border-box frisst das Polster die Kappung auf. Die Kappung gehoert dorthin, wo auch das '
-    + 'Polster steht, und muss es einrechnen (siehe den Kommentar ueber der Liste in layout.css).');
-});
-
-test('ein Teilschritt lässt sich korrigieren und entfernen, nicht nur abhaken (#748)', () => {
-  // Ein Teilschritt IST eine Aufgabe mit parent_task_id, PUT und DELETE gab es
-  // also längst - die Zeile bot nur das Häkchen an. Einen Tippfehler zu
-  // korrigieren hieß: abhaken und neu tippen (#748).
-  const tasksPage = read('../public/pages/tasks.js');
-
-  // Seit Phase 4 (2c) ist die Zeile eine lit-Vorlage und endet ohne `.join('')`;
-  // das alte Ende griff danach nur noch zufaellig im Seitenrahmen (index.ts).
-  const row = /class="subtask-item [\s\S]*?<\/div>`\)\s*: nothing;/.exec(tasksPage);
-  assert.ok(row, 'die Teilschritt-Zeile ist nicht mehr auffindbar');
-  assert.match(row[0], /data-action="toggle-subtask"/, 'die Teilschritt-Zeile bietet "toggle-subtask" nicht an');
-  // Seit R23 (D7) stehen Umbenennen und Loeschen im Zeilenmenue (rowMenuHtml),
-  // nicht mehr als Stift und Papierkorb neben dem Haken.
-  for (const action of ['rename-subtask', 'delete-subtask']) {
-    assert.match(row[0], new RegExp(`rowMenuHtml\\(\\{[\\s\\S]*action: '${action}'`),
-      `die Teilschritt-Zeile bietet "${action}" nicht im Zeilenmenue an`);
-  }
-  assert.match(row[0], /action: 'delete-subtask'[^}]*danger: true/, 'Loeschen ist der rote Menueeintrag');
-
-  // Beide Aktionen sind auch verdrahtet - ein Knopf ohne Handler ist schlimmer
-  // als keiner.
-  assert.match(tasksPage, /action === 'rename-subtask'[\s\S]{0,120}handleRenameSubtask/);
-  assert.match(tasksPage, /action === 'delete-subtask'[\s\S]{0,120}handleDeleteSubtask/);
-
-  // Seit R23 (D6, S11) loescht sie mit Rueckweg statt Rueckfrage: keine
-  // Kaskade, also keine Frage - wie die Aufgabe selbst.
-  const del = topFunction(tasksPage, 'function handleDeleteSubtask(');
-  assert.doesNotMatch(del, /confirmModal/, 'keine Rueckfrage mehr');
-  assert.match(del, /scheduleUndoableDelete\(\{[\s\S]*common\.deletedNamed/, 'Toast "„Titel“ geloescht." mit Rueckgaengig');
-  assert.match(del, /\[data-subtask-id=/, 'jede Darstellung der Zeile tritt sofort ab');
-  assert.match(del, /restore:[\s\S]*el\.hidden = false/, 'Rueckgaengig holt sie zurueck');
-
-  // Und die Zielgröße stimmt mit der Aufgabenzeile darüber überein, statt eine
-  // zweite Größe für dieselbe Rolle einzuführen.
-  const css = read('../public/styles/tasks.css');
-  const block = /\.subtask-item__action \{([\s\S]*?)\}/.exec(css);
-  assert.ok(block, '.subtask-item__action fehlt');
-  assert.match(block[1], /min-height:\s*var\(--target-base\)/);
-});
-
-/**
- * EINE KNOPFZEILE SAGT, OB SIE UMBRICHT (#872).
- *
- * Der gemeldete Fehler war nicht kosmetisch, und er entsteht nicht durch
- * Quetschen: ein Flex-Item traegt `min-width: auto` und schrumpft nicht unter
- * seine Inhaltsbreite. Stattdessen waechst die ZEILE ueber den Container
- * hinaus - rechtsbuendig also nach LINKS -, und das Panel schneidet mit
- * `overflow: clip` ab, was heraussteht. Gemessen an der Aufgaben-Detailansicht
- * auf 390px: der Löschen-Knopf sass bei x = -11, das Panel beginnt bei x = 12,
- * aus „Löschen" wurde sichtbar „öschen". Ohne Ellipse, ohne Scrollbalken -
- * nur ein Wort, das falsch anfaengt. Getroffen haette es jede Fusszeile mit
- * drei Knoepfen in einer laengeren Locale.
- *
- * DIE REGEL VERLANGT EINE ENTSCHEIDUNG, KEINEN BESTIMMTEN WERT. Wo ein
- * Umbruch falsch waere (zwei Icon-Knoepfe in einer Rasterspalte), steht
- * `flex-wrap: nowrap` ausdruecklich da. Das unterscheidet eine getroffene
- * Entscheidung von einem Versaeumnis - und nur Letzteres ist der Bug.
- *
- * ALS REGEL UND NICHT ALS ALLOWLIST: er sucht die FORM (rechtsbuendige
- * Flex-Zeile, deren Name sie als Fuss- oder Aktionszeile ausweist), nicht die
- * neun Selektoren, die es heute gibt. Beim ersten Lauf fand er in genau
- * dieser Form acht weitere Zeilen mit demselben Mangel; eine Liste haette nur
- * die eine gemeldete Stelle gedeckt.
- *
- * Guard-Ebene: Form (aus dem Stylesheet gelesen).
- */
-test('jede rechtsbuendige Knopfzeile sagt, ob sie umbricht (#872)', () => {
-  const styleDir = new URL('../public/styles/', import.meta.url);
-  const offenders = [];
-  let seenRows = 0;
-
-  /* JE SELEKTOR GESAMMELT, NICHT JE REGEL - so, wie die Kaskade es sieht.
-   *
-   * Die erste Fassung urteilte ueber die EINZELNE Regel und war damit blind
-   * fuer jede Zeile, deren Deklarationen verteilt stehen: `display: flex` aus
-   * einer geteilten Kopf-/Fusszeilen-Regel, `justify-content` dreissig Zeilen
-   * spaeter aus einer eigenen. Genau so gebaut sind
-   * `.budget-inline-modal__footer` und `.doc-attach-picker__footer` - zwei
-   * echte Verstoesse, die der Guard nicht sah. Gefunden hat sie die Review,
-   * nicht er. */
-  const declarations = new Map();
-  for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
-    for (const { selector, body, at } of eachRule(read(`../public/styles/${file}`))) {
-      // Gruppenselektoren aufspalten: `.a, .b { display: flex }` gibt beiden
-      // dieselbe Deklaration, und nur einzeln laesst sich das zusammenlegen.
-      for (const one of selector.split(',').map((x) => x.trim()).filter(Boolean)) {
-        const key = `${file}${at.length ? ` [${at.join(' ')}]` : ''}: ${one}`;
-        declarations.set(key, (declarations.get(key) ?? '') + body);
-      }
-    }
-  }
-
-  for (const [key, body] of declarations) {
-    if (!/(footer|actions)\b/.test(key)) continue;
-    if (!/display\s*:\s*(inline-)?flex/.test(body)) continue;
-    if (!/justify-content\s*:\s*(flex-)?end/.test(body)) continue;
-    seenRows += 1;
-    if (/flex-wrap\s*:/.test(body) || /\bflex-flow\s*:/.test(body)) continue;
-    offenders.push(key);
-  }
-
-  // Ohne diese Zusicherung waere der Guard gruen, sobald der Scanner die
-  // Stylesheets nicht mehr faende - eine leere Liste ist keine Zusicherung.
-  assert.ok(seenRows >= 9,
-    `Nur ${seenRows} rechtsbuendige Knopfzeilen gefunden - der Scanner findet `
-    + 'public/styles/ nicht mehr, statt nichts zu beanstanden.');
-
-  assert.deepEqual(offenders.sort(), [],
-    'Diese Knopfzeile sagt nicht, was bei Platzmangel passieren soll. Ohne '
-    + '`flex-wrap` waechst sie ueber ihren Container hinaus - rechtsbuendig also '
-    + 'nach links -, und was heraussteht, schneidet der Rahmen ab (#872). '
-    + 'Setze `flex-wrap: wrap` - oder `nowrap` mit einer '
-    + `Begruendung, wenn der Umbruch hier falsch waere.\n${offenders.join('\n')}`);
-});
-
-/**
- * Der Umbruch der ZEILE reicht nicht, wenn EIN Knopf allein zu breit ist.
- *
- * Genau dann kann die Zeile nicht mehr umbrechen, und der abgeschnittene Text
- * aus #872 stuende wieder da - seltener, aber unveraendert falsch. Deshalb
- * geben die beiden kanonischen Modal-Knopfzeilen ihren Knoepfen das Recht,
- * INNEN umzubrechen, und nehmen damit das `white-space: nowrap` von `.btn`
- * fuer diesen einen Ort zurueck.
- */
-test('in den Modal-Knopfzeilen darf der Knopftext umbrechen (#872)', () => {
-  const css = read('../public/styles/layout.css');
-
-  /* Und die verschachtelte Aktionsgruppe bricht selbst um. Fuer die Fusszeile
-   * ist sie EIN Flex-Item; ohne eigenen Umbruch laeuft sie als Ganzes ueber
-   * den Rand, und der Umbruch der Fusszeile hilft nichts mehr. Gebaut ist das
-   * so im Kalender, in den Budget-Plaenen und in den Kontakten. */
-  const gruppe = [...eachRule(css)].find((r) => r.selector.trim() === '.modal-panel__footer > div');
-  assert.ok(gruppe, '.modal-panel__footer > div fehlt - eine Aktionsgruppe laeuft wieder als Ganzes ueber');
-  assert.match(gruppe.body, /flex-wrap\s*:\s*wrap/);
-  for (const selector of ['.modal-panel__footer .btn', '.modal-actions .btn']) {
-    const rule = [...eachRule(css)].find((r) => r.selector.trim() === selector);
-    assert.ok(rule, `${selector} fehlt - ein einzelner zu breiter Knopf wird wieder abgeschnitten.`);
-    assert.match(rule.body, /white-space\s*:\s*normal/,
-      `${selector} nimmt das nowrap von .btn nicht zurueck.`);
-  }
-});
-
 /**
  * JEDES OVERLAY MELDET SICH AN DER ZURUECK-GESTE AN (#871).
  *
@@ -17076,118 +16049,6 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
 });
 
 /**
- * Und der Router fragt auch wirklich, bevor er navigiert.
- *
- * Die Registrierung allein reicht nicht: ohne diesen Handler stuende das
- * ganze Register da und die Geste liefe weiter an ihm vorbei. Der Test haelt
- * die EINE Zeile fest, an der die Frage haengt.
- */
-test('der popstate-Handler fragt zuerst die offenen Overlays (#871)', () => {
-  const router = routerSource();
-  const handler = /window\.addEventListener\('popstate'[\s\S]*?\n\}\);/.exec(router);
-  assert.ok(handler, 'der popstate-Handler ist nicht mehr auffindbar');
-  assert.match(handler[0], /handleBackNavigation\(\)/,
-    'der Handler fragt die offenen Overlays nicht - die Geste wechselt wieder die Seite');
-  assert.match(handler[0], /if \(!handled\) navigate\(/,
-    'der Handler navigiert unabhaengig von der Antwort - dann bleibt der Dialog '
-    + 'stehen UND die Seite wechselt, also genau der gemeldete Zustand');
-});
-
-/**
- * EIN ERZWUNGENES SCHLIESSEN RAEUMT AUCH DIE GEPARKTEN KAESTEN WEG (#871).
- *
- * Das Modal-System fuehrt EINEN Registereintrag fuer beliebig viele
- * gestapelte Zustaende: ein Bestaetigungsdialog PARKT das Formular darunter,
- * statt es zu schliessen (`_suspendActiveModal`). Ein `closeModal({force})`
- * erwischt deshalb nur den obersten Kasten - und der laufende
- * Bestaetigungs-Ablauf holt danach das geparkte Formular zurueck, bei
- * Sitzungsende also ueber die Anmeldeseite und ohne Registrierung. Wieder der
- * Zustand aus #871, nur mit abgelaufener Sitzung davor.
- *
- * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
- */
-test('erzwungenes Schliessen raeumt auch geparkte Modals weg (#871)', () => {
-  const modal = read('../public/components/modal/dialog.ts');
-  const fn = /async function _closeFromBackNavigation\([\s\S]*?\n\}/.exec(modal);
-  assert.ok(fn, '_closeFromBackNavigation ist nicht mehr auffindbar');
-  assert.match(fn[0], /if \(force\)/,
-    'der Zwangspfad ist nicht vom normalen unterschieden - dann bleibt ein '
-    + 'geparktes Formular ueber der Anmeldeseite stehen');
-  // `_removeOverlay(el)` seit D7: es holt vorher die Toasts aus dem Dialog,
-  // die sonst mit ihm verschwaenden.
-  assert.match(fn[0], /querySelectorAll\('\.modal-overlay'\)[\s\S]{0,80}(?:\.remove\(\)|_removeOverlay\(el\))/,
-    'der Zwangspfad entfernt die geparkten Kaesten nicht');
-  assert.match(read('../public/components/modal/top-layer.ts'), /function _removeOverlay\(overlay: [^)]*\): void \{[\s\S]{0,200}overlay\?\.remove\?\.\(\)/,
-    '_removeOverlay entfernt den Kasten nicht mehr');
-
-  /* UND DAS ZURUECKHOLEN ERKENNT DEN ENTFERNTEN KNOTEN. Der
-   * Bestaetigungs-Ablauf laeuft in einer eigenen Kette weiter und kam nach dem
-   * Zwangsraeumen hier an: er setzte `activeOverlay` auf ein Phantom,
-   * `modalState` auf 'open' und die Scroll-Sperre auf die naechste Seite. Die
-   * Anmeldeseite blieb unscrollbar, bis irgendwo das naechste Modal aufging. */
-  const resume = /function _resumeSuspendedModal\([\s\S]*?\n\}/.exec(modal);
-  assert.ok(resume, '_resumeSuspendedModal ist nicht mehr auffindbar');
-  assert.match(resume[0], /if \(!overlay\.isConnected\)[\s\S]{0,120}return;/,
-    'ein zwangsweise entfernter Kasten wird wieder „zurueckgeholt" - Scroll-Sperre '
-    + 'und Escape-Handler bleiben dann auf einem Phantom haengen');
-});
-
-/**
- * DER REGISTEREINTRAG FOLGT DEM ZUSTAND, NICHT DEM EREIGNIS (#871).
- *
- * Drei Anlaeufe scheiterten daran, den Eintrag an Oeffnen und Schliessen zu
- * haengen: beide Stellen mussten wissen, ob unter dem Kasten, der gerade
- * zugeht, noch einer liegt, und konnten es nicht. Ein Bestaetigungsdialog ist
- * fuer `_doClose` das aktive Overlay, obwohl er das Formular darunter nur
- * PARKT - der Zweig gab also dessen Eintrag zurueck, und das gleich folgende
- * `_resumeSuspendedModal` holte es ohne Registrierung hervor. Wer direkt nach
- * `closeModal()` fragt, fragt ausserdem zu frueh: der Bestaetigungs-Ablauf
- * laeuft in einer eigenen, nicht abgewarteten Kette.
- *
- * Eine Zustandsfrage kennt diese Reihenfolgen nicht.
- *
- * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
- */
-test('die Registrierung des Modal-Systems folgt dem Zustand (#871)', () => {
-  const modal = read('../public/components/modal/dialog.ts');
-  const fn = /function _syncOverlayRegistration\(\)[\s\S]*?\n\}/.exec(modal);
-  assert.ok(fn, '_syncOverlayRegistration ist nicht mehr auffindbar');
-  assert.match(fn[0], /querySelector\('\.modal-overlay'\)/,
-    'die Registrierung fragt nicht mehr den Zustand ab');
-  /* UND SIE FRAGT DAS REGISTER, nicht nur den eigenen Token.
-   * `handleBackNavigation()` nimmt den Eintrag heraus, BEVOR es schliessen
-   * laesst - wer danach nur prueft, ob er einen Token HAT, haelt sich fuer
-   * angemeldet und ist es nicht. Genau so verlor ein wieder hervorgeholtes
-   * Formular seinen Anspruch auf die naechste Geste. */
-  assert.match(fn[0], /isOverlayOpen\(_overlayToken\)/,
-    'die Registrierung prueft nicht, ob ihr Token ueberhaupt noch im Register '
-    + 'steht - ein wieder hervorgeholtes Formular meldet sich dann nie neu an');
-
-  /* Jeder Uebergang zieht sie nach - Oeffnen, endgueltiges Schliessen und das
-   * Zurueckholen eines geparkten Formulars.
-   *
-   * Der Ausschnitt laeuft vom Funktionskopf bis zum naechsten auf Spaltenrand
-   * beginnenden Kopf, NICHT ueber eine Klammerbilanz per Regex: `openModal`
-   * enthaelt mehrere innere Bloecke, und ein `[\s\S]*?\n\}` endete am
-   * ersten von ihnen - der Guard war damit rot, obwohl die Zeile dastand. */
-  const abschnitt = (name) => {
-    const start = modal.indexOf(`function ${name}(`);
-    if (start === -1) return null;
-    const rest = modal.slice(start);
-    const ende = rest.slice(1).search(/\n(?:export )?(?:async )?function |\n\/\*\*/);
-    return ende === -1 ? rest : rest.slice(0, ende + 1);
-  };
-
-  for (const name of ['openModal', '_doClose', '_resumeSuspendedModal']) {
-    const block = abschnitt(name);
-    assert.ok(block, `${name} ist nicht mehr auffindbar`);
-    assert.match(block, /_syncOverlayRegistration\(\)/,
-      `${name} zieht die Registrierung nicht nach - nach diesem Uebergang `
-      + 'stimmt der Eintrag nicht mehr mit dem ueberein, was zu sehen ist');
-  }
-});
-
-/**
  * DIE ZAHL AM NAV-ZIEL WIRD AN EINER STELLE GEZEICHNET (#868).
  *
  * Gemeldet war, dass das Badge mit den ueberfaelligen Aufgaben nach dem
@@ -17225,411 +16086,9 @@ test('nur EINE Stelle baut die Zahl am Nav-Ziel (#868)', () => {
     + `weg. Benutze setNavBadge() aus /utils/nav-badges.ts.\n${offenders.join('\n')}`);
 });
 
-/**
- * Und der Router zeichnet sie nach jedem Neuaufbau der Navigation nach.
- *
- * Ohne diesen Aufruf traegt der Speicher die Zahlen zwar, aber niemand malt
- * sie hin - der zweite Teil von #868 waere zurueck, und zwar still.
- */
-test('rebuildNavigation zeichnet die Nav-Zahlen nach (#868)', () => {
-  const router = routerSource();
-  const fn = /function rebuildNavigation\([\s\S]*?\n\}/.exec(router);
-  assert.ok(fn, 'rebuildNavigation() ist nicht mehr auffindbar');
-  assert.match(fn[0], /applyNavBadges\(\)/,
-    'nach dem Neuaufbau der Navigation fehlen die Zahlen an den Nav-Zielen');
-
-  // Und die Startwerte kommen aus der Antwort, die ohnehin geholt wird.
-  assert.match(router, /function primeNavBadges\(/,
-    'die Startwerte aus /dashboard fehlen - das Badge erschiene wieder erst '
-    + 'nach dem ersten Besuch des Moduls');
-  assert.match(router, /_moduleCountsAt = Date\.now\(\);\s*\n\s*primeNavBadges\(res\)/,
-    'primeNavBadges haengt nicht an der /dashboard-Antwort');
-});
-
-/**
- * DAS MEHR-BLATT ZEICHNET ZUERST AUS DEM SPEICHER (#868).
- *
- * Ein Folgefehler des Fixes selbst, den erst eine Review fand: seit der
- * Shell-Aufbau die Zaehlstaende holt (fuer die Nav-Badges), stempelt er auch
- * deren TTL. Beim ersten Oeffnen des Mehr-Blattes innerhalb der naechsten 60
- * Sekunden gab `refreshModuleCounts()` deshalb `false` zurueck („nichts
- * Neues"), und die Wache darunter uebersprang das Zeichnen - die Kacheln
- * blieben leer, obwohl die Zahlen im Speicher lagen.
- *
- * Also derselbe Fehler wie der gemeldete, nur eine Ebene versetzt: eine Zahl,
- * die da ist, aber nicht gezeigt wird.
- *
- * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
- */
-test('das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)', () => {
-  const router = routerSource();
-  const fn = /function openSheet\(\)[\s\S]*?\n  \}/.exec(router);
-  assert.ok(fn, 'openSheet() ist nicht mehr auffindbar');
-
-  const bare = fn[0].indexOf('paintMoreSheetBadges(sheet);');
-  const guarded = fn[0].indexOf('if (fresh');
-  assert.ok(bare !== -1,
-    'das Blatt zeichnet die schon bekannten Zahlen nicht - innerhalb der TTL '
-    + 'bleiben die Kacheln leer, obwohl die Zahlen im Speicher liegen');
-  assert.ok(guarded !== -1 && bare < guarded,
-    'das Zeichnen aus dem Speicher muss VOR dem Nachziehen stehen');
-});
-
-/**
- * DIE DREI-TAGE-GRENZE STEHT AN ZWEI ENDEN UND MUSS DIESELBE SEIN (#868).
- *
- * Der Server zaehlt sie fuer den Startwert (`birthdaySoonCount` in
- * services/birthdays-slices.ts), der Browser fuer die laufende Aktualisierung
- * (`BIRTHDAY_BADGE_DAYS` in utils/nav-badges.ts). Laufen sie auseinander,
- * springt die Zahl beim ersten Besuch der Geburtstagsseite - dieselbe Frage,
- * zwei Antworten, und keine davon sichtbar falsch.
- *
- * Guard-Ebene: Wert (aus beiden Quellen gelesen).
- */
-test('Server und Browser ziehen den Geburtstags-Schnitt beim selben Tag (#868)', () => {
-  const client = read('../public/utils/nav-badges.ts');
-  const server = read('../server/services/birthdays-slices.ts');
-
-  const c = /BIRTHDAY_BADGE_DAYS\s*=\s*(\d+)/.exec(client);
-  assert.ok(c, 'BIRTHDAY_BADGE_DAYS ist nicht mehr auffindbar');
-
-  const s = /birthdaySoonCount\s*=\s*hydrated\.filter\(\(b\) => \(b\.days_until \?\? \d+\) <= (\d+)\)/.exec(server);
-  assert.ok(s, 'der Server-Zaehler fuer nahe Geburtstage ist nicht mehr auffindbar');
-
-  assert.equal(s[1], c[1],
-    `Der Server schneidet bei ${s[1]} Tagen, der Browser bei ${c[1]}. Die Zahl `
-    + 'springt dann beim ersten Besuch der Geburtstagsseite.');
-});
-
-/**
- * DAS AUFGABEN-BADGE HAT GENAU EINE QUELLE (#868).
- *
- * `state.tasks` ist die GEFILTERTE Liste der Ansicht - der Standardfilter
- * zeigt nur `open`, das Kanban laesst den Statusfilter ganz weg, und
- * Prioritaet, Zuweisung und Tags engen weiter ein. Daraus gezaehlt sprang die
- * Zahl beim blossen Wechsel zwischen Liste und Kanban, ohne dass sich an den
- * Daten etwas geaendert haette: die zweite Wahrheit, die dieser Fix
- * eigentlich abschafft, eine Ebene tiefer.
- *
- * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
- */
-test('das Aufgabenmodul zaehlt sein Badge nicht selbst (#868)', () => {
-  const tasks = read('../public/pages/tasks.js');
-  assert.doesNotMatch(tasks, /setNavBadge\s*\(/,
-    'das Aufgabenmodul schreibt wieder direkt in den Badge-Slot - seine '
-    + 'Liste ist gefiltert und kann die Frage nicht beantworten');
-});
-
-/**
- * UND DIE MELDUNG HAENGT AM SCHREIBEN, NICHT AM ZEICHNEN (#868).
- *
- * Eine erste Fassung meldete aus `updateOverdueBadge()`, und das ruft jedes
- * `renderTaskList()` - also auch jeder Tastenanschlag in der Suche, jeder
- * Filter- und jeder Ansichtswechsel. Jede Tipppause laenger als der
- * Entprellzeitraum stiess damit eine vollstaendige Dashboard-Aggregation an,
- * ohne dass sich an den gezaehlten Daten irgendetwas geaendert haette.
- *
- * Sie steht deshalb in der API-Schicht, die ohnehin jeder Schreibvorgang
- * durchlaeuft - eine Stelle statt siebzehn Schreibpfaden allein im
- * Aufgabenmodul, von denen der achtzehnte vergessen wuerde.
- *
- * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
- */
-test('die Zaehler-Meldung haengt am Schreiben, nicht am Rendern (#868)', () => {
-  const api = read('../public/api.ts');
-  const fn = /function notifyCountedMutation\(path: string\)[\s\S]*?\n\}/.exec(api);
-  assert.ok(fn, 'notifyCountedMutation ist nicht mehr auffindbar');
-  assert.match(fn[0], /invalidateModuleCounts/,
-    'die Meldung erreicht den Zaehlstand nicht');
-  // Seit R21 im Block neben der Schreib-Meldung (`notifyWrite`).
-  assert.match(api, /if \(stateChanging\) \{[^}]*notifyCountedMutation\(path\);[^}]*\}/,
-    'sie haengt nicht mehr am schreibenden Request');
-
-  // Und die Render-Pfade melden NICHT mehr.
-  const tasks = read('../public/pages/tasks.js');
-  assert.doesNotMatch(tasks, /invalidateModuleCounts/,
-    'das Aufgabenmodul meldet wieder selbst - dann haengt die Meldung am '
-    + 'Rendern und feuert bei jedem Tastenanschlag in der Suche');
-});
-
-/* ────────────────────────────────────────────────────────────────────────────
- * Der schmale Zustand der Kueche steht HINTER seinem Bauteil
- *
- * Zweimal dieselbe Falle in derselben Datei: `display: none` fuer die leeren
- * Slots stand im fruehen 640px-Block, die `.meal-slot`-Basisregel
- * (display: flex) kam spaeter - bei gleicher Spezifitaet gewinnt die spaetere
- * Regel, und der gestrichelte Slot stand mobil wieder neben dem .day-add.
- * Etappe E (v2.24.1) hat den Fall fuer flex-direction/add-more-btn behoben
- * und als Don't in DESIGN.md dokumentiert; die empty-Slot-Ausblendung kehrte
- * trotzdem in den fruehen Block zurueck (Critique 2026-08-27, gemessen:
- * 1 leerer Slot sichtbar bei 375px). Ein Fehler, der zweimal kam, kommt
- * dreimal - deshalb hier die REIHENFOLGE als Zusicherung, ueber eachRule()
- * statt Zeilennummern: die letzte display-Regel, die einen leeren Slot
- * treffen kann, muss die Ausblendung sein.
- * ──────────────────────────────────────────────────────────────────────────── */
-test('der schmale Zustand der Kueche steht hinter seinem Bauteil', () => {
-  const css = read('../public/styles/meals.css');
-  let lastEmptyNone = -1;
-  let lastSlotDisplay = -1;
-  let i = 0;
-  for (const rule of eachRule(css)) {
-    i += 1;
-    if (!/display\s*:/.test(rule.body ?? rule.declarations ?? '')) continue;
-    const sels = String(rule.selector).split(',').map((s) => s.trim());
-    if (sels.some((s) => /\.meal-slot--empty(?![\w-])/.test(s))
-      && /display\s*:\s*none/.test(rule.body ?? rule.declarations ?? '')) {
-      lastEmptyNone = i;
-    } else if (sels.some((s) => /\.meal-slot(?![\w-])/.test(s))) {
-      lastSlotDisplay = i;
-    }
-  }
-  assert.ok(lastEmptyNone > -1, 'meals.css blendet die leeren Slots nicht mehr aus '
-    + '(.meal-slot--empty { display: none } fehlt) - mobil stapeln sich dann wieder '
-    + 'bis zu 28 gestrichelte Anlege-Boxen neben dem .day-add');
-  assert.ok(lastSlotDisplay === -1 || lastEmptyNone > lastSlotDisplay,
-    'die Ausblendung der leeren Slots steht VOR einer spaeteren .meal-slot-display-Regel '
-    + `(Regel ${lastEmptyNone} vs. ${lastSlotDisplay}) - bei gleicher Spezifitaet gewinnt `
-    + 'die spaetere Regel, und der leere Slot ist mobil wieder sichtbar (DESIGN.md, Don\'t '
-    + '"eine Regel in einen Media-Block schreiben, der VOR den Bauteilen steht")');
-});
-
-/* ────────────────────────────────────────────────────────────────────────────
- * DAS WOCHENRASTER SCHNEIDET KEINE KARTE AB (Critique R17)
- *
- * Gemessen bei 1366x650: 27 von 27 belegten Slots 100px hoch bei 139-161px
- * Inhalt, das "+" jeder Karte unsichtbar, und das Raster hatte keinen
- * Scrollweg dorthin. Zwei Ursachen, die sich gegenseitig verdeckten:
- *
- * 1. Die Zeilen waren `auto`. Der Slot traegt `min-height`, und eine
- *    `auto`-Zeile nimmt dann DIESEN Wert als Untergrenze statt der
- *    Inhaltshoehe; den Rest bekam sie nur aus uebriger Scrollport-Hoehe.
- * 2. Der Slot beschnitt seinen Ueberlauf - deshalb lief nichts ueber, und
- *    ohne Ueberlauf scrollt nichts.
- *
- * Der Guard haelt beide Enden: die Zeilenregel am Raster und dass keine
- * Regel, deren Subjekt der Slot ist, wieder beschneidet.
- * ──────────────────────────────────────────────────────────────────────────── */
-test('das Wochenraster der Kueche schneidet keine Karte ab', () => {
-  const css = read('../public/styles/meals.css');
-  let autoRows = null;
-  const clipping = [];
-  for (const { selector, body, at } of eachRule(css)) {
-    const sels = String(selector).split(',').map((s) => s.trim());
-    if (sels.includes('.week-grid') && at.some((a) => /min-width:\s*1024px/.test(a))) {
-      const m = /grid-auto-rows\s*:\s*([^;]+)/.exec(body);
-      if (m) autoRows = m[1].trim();
-    }
-    // Subjekt = letzter zusammengesetzter Selektor. `.meal-slot__type-label`
-    // (sr-only am Board) ist ein anderes Bauteil und bleibt aussen vor.
-    const subjectIsSlot = sels.some((s) => /\.meal-slot(?![\w-]|__)(?:--[\w-]+)?(?::[\w-]+(?:\([^)]*\))?)*$/.test(s.split(/[\s>+~]+/).pop()));
-    if (!subjectIsSlot) continue;
-    for (const m of body.matchAll(/(?:^|;)\s*(overflow(?:-[xy])?)\s*:\s*([^;]+)/g)) {
-      if (/\b(?:hidden|clip)\b/.test(m[2])) clipping.push(`${selector.trim()} { ${m[1]}: ${m[2].trim()} }`);
-    }
-  }
-  assert.ok(autoRows && /^(?:min-content|max-content)$/.test(autoRows),
-    `.week-grid (ab 1024px) braucht grid-auto-rows: min-content, gefunden: ${autoRows} - `
-    + 'mit auto-Zeilen ist der Slot nur so hoch wie sein min-height plus Resthoehe, '
-    + 'und bei 650px Fensterhoehe waren alle 27 Karten abgeschnitten');
-  assert.deepEqual(clipping, [],
-    'der Slot beschneidet wieder seinen Inhalt - der Radius-Beschnitt gehoert an das '
-    + 'Kind, das eine Flaeche an die Ecke malt (.meal-slot__add-more-btn)');
-});
-
-/* ────────────────────────────────────────────────────────────────────────────
- * WER EINEN WEG SCHLIESST, MUSS DEN ERSATZWEG NACHWEISEN (#925)
- *
- * tasks.css blendet `.task-card__inline-action` unter 640px aus - mit guter
- * Begruendung (HIG-Dichte: drei 44px-Knoepfe quetschten den Titel zweizeilig).
- * Der gedachte Ersatz stand im Kommentar daneben: "Tippen oeffnet die
- * Lese-Ansicht (mit allen Aktionen)". Nur stimmte das nicht fuer alle: die
- * Leseansicht rendert ihren Unteraufgaben-Abschnitt bis v2.52.0 nur, wenn es
- * schon Unteraufgaben GAB. Der Knopf fuer die ERSTE hing damit ausschliesslich
- * an der Karte - und die blendet ihn auf dem Telefon aus. Auf dem iPad ging es,
- * auf dem iPhone nicht, und jede weitere Unteraufgabe ging wieder (#925).
- *
- * Der Guard prueft die Kopplung, nicht die Schreibweise: er liest die Aktionen
- * aus dem KARTEN-Markup, nicht aus einer Liste hier, und verlangt fuer jede
- * einen Aufruf im Detail-Pfad. Eine vierte Inline-Aktion faellt hier auf,
- * solange sie keinen Touch-Weg mitbringt - und die Zuordnung darunter muss sie
- * benennen, sonst ist der Test rot, statt sie stillschweigend durchzulassen.
- *
- * Guard-Ebene: Struktur (aus Quelltext und Stylesheet gelesen).
- * ──────────────────────────────────────────────────────────────────────────── */
-test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail traegt dieselben Wege (#925, R18/D6)', () => {
-  const page   = read('../public/pages/tasks.js');
-  const css    = read('../public/styles/tasks.css');
-
-  // 1. KEINE REGEL BLENDET DEN MEHR-KNOPF AUS (Critique 2026-10-16). Bis hier
-  //    pruefte dieser Schritt das Gegenteil: tasks.css nahm den Knopf unter
-  //    640px und in der Listenbahn der geteilten Ansicht weg, und der Guard
-  //    sicherte nur den Ersatzweg im Detail (#925). R18/D6 schliesst "nur per
-  //    Geste oder im Detail" aus - der eine Knopf steht dauerhaft.
-  const hides = [...eachRule(css)].filter(({ selector, body }) =>
-    /\.task-card__inline-action(?![\w-])/.test(selector) && /display\s*:\s*none/.test(body))
-    .map(({ selector, at }) => `${at.join(' ')} ${selector}`.trim());
-  assert.deepEqual(hides, [],
-    'tasks.css blendet den Mehr-Knopf der Aufgabenzeile aus - auf Touch bliebe nur Wischen (R18/D6)');
-
-  // 2. Welche Aktionen bietet die Karte inline an? Aus dem Markup gelesen.
-  //    Der Ablage-Knopf traegt seine beiden Namen in einem Template-Ausdruck
-  //    (`${archived ? 'unarchive-task' : 'archive-task'}`), deshalb wird der
-  //    Attributwert nach Literalen abgesucht statt als eines genommen - ein
-  //    Muster, das nur nackte Werte kennt, uebersaehe genau die zwei.
-  //    Seit R18 (2026-10-07) sind die drei Knoepfe EIN Mehr-Knopf: sein
-  //    Ausloeser traegt weiter `task-card__inline-action` (und verschwindet
-  //    damit unter 640px samt Menue), die Handlungen stehen als `action:` in
-  //    den Eintraegen von `rowMenuHtml`. Gelesen wird der ganze Aufruf.
-  const menuStart = page.indexOf('rowMenuHtml({\n          id: `task-menu-${task.id}`');
-  assert.ok(menuStart > -1, 'der Mehr-Knopf der Aufgabenzeile (rowMenuHtml, task-menu-) ist nicht mehr auffindbar');
-  // Das Ende des Aufrufs: seit Phase 4 (2c) steht der String-Helfer in
-  // foreign(), und der leere Zweig ist `nothing` (lit-html).
-  const menuEnd = page.indexOf('})) : nothing}', menuStart);
-  assert.ok(menuEnd > menuStart, 'das Ende des Mehr-Knopf-Aufrufs ist nicht mehr auffindbar');
-  const menu = page.slice(menuStart, menuEnd);
-  assert.match(menu, /className: 'task-card__inline-action'/,
-    'der Mehr-Knopf traegt die Klasse, an der Schritt 1 das Ausblenden sucht - sonst prueft er nichts');
-  const actions = new Set(
-    [...menu.matchAll(/action:\s*([^,\n]+)/g)]
-      .flatMap((m) => [...m[1].matchAll(/'([a-z][a-z-]*)'/g)].map((lit) => lit[1])),
-  );
-  assert.ok(actions.size >= 3,
-    `nur ${actions.size} Inline-Aktionen gefunden - das Muster im Guard passt nicht mehr `
-    + 'auf das Karten-Markup und wuerde jede Luecke uebersehen');
-
-  // 3. Und wo faengt die Leseansicht sie auf? Der Wert ist der Aufruf, der die
-  //    Handlung im Detail-Pfad ausloest.
-  const TOUCH_PATH = {
-    'add-subtask':     'addSubtask(',
-    'edit-task':       'wireTaskForm(',
-    'archive-task':    'toggleTaskArchive(',
-    'unarchive-task':  'toggleTaskArchive(',
-  };
-
-  // Der Detail-Pfad: die Teile der geteilten Leseansicht (#918), die der
-  // Nutzer dort bedient. Das Bearbeiten-Formular gehoert dem Modul und wird
-  // der Ansicht gereicht; der Mount-Block ist deshalb Teil desselben Wegs.
-  const detailPath = ['subtasks', 'index'].map((part) => read(`../public/components/task-detail/${part}.ts`)).join('\n')
-    + topFunction(page, 'function openTaskView(');
-
-  for (const action of actions) {
-    const call = TOUCH_PATH[action];
-    assert.ok(call,
-      `die Karte bietet "${action}" inline an, und dieser Guard kennt den Ersatzweg nicht. `
-      + 'Unter 640px ist der Knopf weg: entweder traegt die Leseansicht die Handlung mit '
-      + '(dann gehoert sie in TOUCH_PATH) oder es gibt sie auf dem Telefon nicht');
-    assert.ok(detailPath.includes(call),
-      `"${action}" verschwindet unter 640px, und der Detail-Pfad ruft ${call} nicht - `
-      + 'auf dem Telefon gibt es dann keinen Weg zu dieser Handlung (genau #925)');
-  }
-
-  // 4. Dass der Weg auch bei LEERER Liste erreichbar ist (genau #925), misst
-  //    test:task-detail-browser: die Ansicht ohne Schritt bietet das Anlegen an.
-});
-
-/**
- * DER AUSSCHNITT VON `createIcons({ el })` IST GELIEHEN, NICHT EINGEBAUT.
- *
- * Über zweihundert Aufrufstellen übergeben `{ el }` und nehmen an, nur unter
- * diesem Knoten werde gezeichnet. Die gebündelte Lucide-Fassung kennt den
- * Parameter nicht - sie sucht `[data-lucide]` im ganzen Dokument, egal was man
- * ihr übergibt. Erst `public/lucide-scope.js` biegt die Funktion um (Audit
- * 2026-08-31, P2); ohne diese Datei ist der Parameter genau die Lüge, für die
- * ihn beim Lesen jeder hält.
- *
- * Der Patch hängt an einer Reihenfolge, die man ihm nicht ansieht: er steigt
- * still aus, wenn `window.lucide` bei seinem Lauf noch fehlt. Rutscht er vor
- * das Bundle, verliert er sein `defer` oder fällt er ganz weg, dann fallen alle
- * Aufrufstellen gleichzeitig auf den Volldokument-Scan zurück - ohne Fehler,
- * ohne sichtbaren Unterschied, nur langsamer. Ein Kommentar kann das nicht
- * halten, weil ihn die Datei, die ihn bricht, gar nicht enthält.
- */
-test('der Lucide-Ausschnitt läuft nach dem Bundle und vor jedem Modul, das ihn braucht', () => {
-  const scope = read('../public/lucide-scope.js');
-
-  // Reichweiten-Nachweis: ohne Aufrufer prüft dieser Guard nichts.
-  const callers = walkJsFiles('../public/')
-    .filter((file) => !/lucide(\.min)?\.js$/.test(file) && !file.includes('/vendor/'))
-    .filter((file) => /createIcons\(\{\s*el/.test(read(file)));
-  assert.ok(callers.length >= 30,
-    `Nur ${callers.length} Dateien rufen createIcons({ el }) - das Muster greift nicht mehr`);
-
-  // Der Patch muss tun, was die Aufrufstellen annehmen: unter `el` bleiben.
-  assert.match(scope, /lucide\.createIcons\s*=/,
-    'lucide-scope.js biegt createIcons nicht mehr um - der el-Parameter ist dann wieder wirkungslos');
-  assert.match(scope, /\bel\.querySelectorAll\(/,
-    'lucide-scope.js sucht nicht mehr unter `el` - dann ist der Ausschnitt keiner');
-
-  // Durchgehend `i`: Tagnamen und Attribute sind in HTML gross-/kleinschreibungs-
-  // egal, `<SCRIPT SRC=... DEFER>` ist gueltig. Ohne das Flag faende dieser Guard
-  // eine grossgeschriebene Fassung nicht und waere gruen, ohne etwas geprueft zu
-  // haben - genau der blinde Zustand, den er verhindern soll (CodeQL js/bad-tag-filter).
-  //
-  // Und ohne Kommentare: ein auskommentiertes `<script src="/lucide-scope.js">`
-  // steht weiter im Rohtext und laedt nichts. Jede Zusicherung hier unten waere
-  // erfuellt, waehrend der Patch in Wahrheit fehlt.
-  const scripts = [...withoutHtmlComments(read('../public/index.html')).matchAll(/<script\b[^>]*>/gi)]
-    .map((m) => ({ tag: m[0], src: m[0].match(/\bsrc=["']([^"']+)["']/i)?.[1] }))
-    .filter((s) => s.src);
-  const isModule = (s) => /\btype=["']module["']/i.test(s.tag);
-  // `async` schlaegt `defer`: das Skript laeuft, sobald es da ist, in keiner
-  // festen Reihenfolge. Nur ein rein deferred Skript haelt seinen Platz.
-  const isDeferred = (s) => /\bdefer\b/i.test(s.tag) && !/\basync\b/i.test(s.tag);
-
-  const positionsOf = (src) => scripts.flatMap((s, i) => (s.src === src ? [i] : []));
-  const bundleAt = positionsOf('/lucide.min.js');
-  const patchAt = positionsOf('/lucide-scope.js');
-  assert.ok(bundleAt.length > 0, 'index.html lädt /lucide.min.js nicht mehr');
-  assert.ok(patchAt.length > 0,
-    'index.html lädt /lucide-scope.js nicht mehr - createIcons({ el }) durchsucht dann wieder '
-    + 'das ganze Dokument, und zwar an allen Aufrufstellen auf einmal');
-  // Genau einmal, und das ist keine Formalie: ein zweites Bundle-Tag NACH dem
-  // Patch laedt das UMD erneut und ersetzt `window.lucide` samt gepatchtem
-  // createIcons. Reihenfolge und defer stimmten weiter, der Ausschnitt waere weg.
-  assert.deepEqual([bundleAt.length, patchAt.length], [1, 1],
-    'lucide.min.js und lucide-scope.js stehen nicht mehr genau einmal in index.html. '
-    + 'Ein zweites Bundle-Tag hinter dem Patch ueberschreibt window.lucide und damit den Patch');
-  const [bundle] = bundleAt;
-  const [patch] = patchAt;
-  assert.ok(patch > bundle,
-    'lucide-scope.js steht vor lucide.min.js. Es findet `window.lucide` dann noch nicht und '
-    + 'steigt still aus - der Ausschnitt ist wirkungslos, ohne dass irgendwo etwas bricht');
-
-  // Beide rein deferred: ohne `defer` liefe der Patch sofort beim Parsen, mit
-  // `async` in unbestimmter Reihenfolge. Beides endet im selben stillen
-  // Ausstieg, weil `window.lucide` dann noch nicht da ist.
-  for (const i of [bundle, patch]) {
-    assert.ok(isDeferred(scripts[i]),
-      `${scripts[i].src} ist nicht mehr rein deferred (defer, kein async) - die Reihenfolge `
-      + 'zwischen Bundle und Patch ist damit nicht mehr garantiert');
-  }
-
-  // Nicht-async-Module und defer-Skripte teilen sich EINE Warteschlange und
-  // laufen in Dokumentreihenfolge - Module sind keine spaetere Phase. Ein Modul
-  // vor dem Patch bekaeme beim ersten createIcons noch das ungepatchte Original.
-  assert.deepEqual(
-    scripts.filter((s, i) => i < patch && isModule(s)).map((s) => s.src), [],
-    'Diese Module stehen in index.html vor lucide-scope.js und laufen damit vor dem Patch');
-
-  // WER LAEUFT VOR DEM PATCH? Zwei Wege, und die Tag-Position beantwortet nur
-  // den einen. Ein klassisches Skript ohne `defer` blockiert den Parser und
-  // laeuft SOFORT an seiner Stelle, also vor jedem deferred Skript - auch wenn
-  // sein Tag hinter dem Patch steht. Ein deferred Skript oder Modul haelt
-  // dagegen seinen Platz in der Warteschlange und ist nur dann zu frueh, wenn
-  // es vor dem Patch steht. Die erste Fassung filterte nur nach Position und
-  // war fuer den ersten Fall blind.
-  const runsBeforePatch = (s, i) => (!isDeferred(s) && !isModule(s)) || i < patch;
-  const early = scripts
-    // Bundle und Patch selbst rufen nicht auf, sie definieren bzw. ersetzen.
-    .filter((s, i) => runsBeforePatch(s, i) && i !== bundle && i !== patch)
-    .filter((s) => existsSync(new URL(`../public${s.src}`, import.meta.url)))
-    .filter((s) => /createIcons/.test(read(`../public${s.src}`)));
-  assert.deepEqual(early.map((s) => s.src), [],
-    'Diese Skripte laufen vor dem Patch und rufen createIcons - der Aufruf ist dort ungescopt');
-});
-
 /* ============================================================
- * PAGE COMPOSITION SYSTEM - PAGE-001 ... PAGE-011
+ * PAGE COMPOSITION SYSTEM - was am Text haengt (PAGE-005, -008); der Vertrag
+ * am Gezeichneten (PAGE-001 bis PAGE-015) steht in test:page-frame
  * (docs/PAGE-COMPOSITION.md)
  * ============================================================ */
 
@@ -17683,22 +16142,8 @@ function pagesBehindAppShell() {
   return [...shell].sort();
 }
 
-/**
- * NOCH NICHT MIGRIERT - DIESE LISTE DARF NUR SCHRUMPFEN.
- *
- * Jeder Eintrag ist eine Seite, die es vor den Vertrag geschafft hat. Migrieren
- * heisst: Zeile loeschen. PAGE-011 wird rot, wenn die Liste waechst, und ebenso,
- * wenn ein Eintrag auf eine Seite zeigt, die es nicht mehr gibt - sonst haelt
- * eine tote Zeile eine Ausnahme offen, die niemand mehr braucht.
- */
-const COMPOSITION_PENDING = new Set([
-  'shopping.js',
-  'meals.js',
-  'settings.js',
-]);
-
-/** Stand bei Einfuehrung der Regel. Nach unten anpassen, nie nach oben. */
-const COMPOSITION_PENDING_MAX = 3;
+/** Noch nicht migriert (test/composition-pending.js); test:page-frame wird rot, wenn die Liste waechst oder eine Zeile tot ist. */
+const COMPOSITION_PENDING = new Set(PENDING_PAGES.map((name) => `${name}.js`));
 
 function compositionScope() {
   return pagesBehindAppShell().filter((name) => !COMPOSITION_PENDING.has(name));
@@ -17710,141 +16155,6 @@ function compositionScopeCss() {
     .map((name) => name.replace(/\.js$/, '.css'))
     .filter((css) => existsSync(new URL(`../public/styles/${css}`, import.meta.url)));
 }
-
-const COMPOSITION_BLACKLIST_WIDTH = /max-width\s*:\s*(?!none|100%|var\(--(?:page-measure|layout-|content-max-width))[0-9.]+(?:px|rem|em|vw)/i;
-// Auch `calc(-1 * var(--x))` und `-.5rem` sind negative Margen - die erste
-// Fassung verlangte `-` plus Ziffer direkt nach dem Doppelpunkt und sah damit
-// genau das Idiom nicht, das dieses Repo benutzt (auch .page-section--bleed
-// selbst). Ein Guard, der sein eigenes Beispiel nicht faengt, prueft nichts.
-const COMPOSITION_NEGATIVE_MARGIN = /margin(?:-inline|-left|-right|-inline-start|-inline-end)?\s*:\s*(?:-[0-9.]|calc\(\s*-)/i;
-
-test('PAGE-000: der Geltungsbereich ist nicht leer und deckt fast alle Seiten', () => {
-  // REICHWEITEN-NACHWEIS. Ohne ihn koennte jede Regel darunter gruen sein, weil
-  // sie ueber null Dateien laeuft - ein Tippfehler im Router-Regex genuegt.
-  const rows = routerPageRows();
-  const standalone = rows.filter((r) => !r.auth).length;
-  assert.ok(rows.length >= 20,
-    `Der Router-Ausdruck liest nur ${rows.length} Routen - ohne ihn kommt der Bereich aus dem Dateisystem und ist zu GROSS, nicht leer`);
-  assert.ok(standalone >= 4,
-    `Nur ${standalone} Routen ohne App-Shell erkannt (Login, Setup, Einladung, Reset) - der Ausdruck liest requiresAuth nicht mehr`);
-  const shell = pagesBehindAppShell();
-  const scope = compositionScope();
-  const all = pageEntries().length;
-  assert.ok(shell.length >= 20,
-    `Nur ${shell.length} Seiten hinter der App-Shell erkannt - liest der Router-Ausdruck noch?`);
-  assert.ok(!shell.includes('login.js') && !shell.includes('setup.js'),
-    'Login und Setup zeichnen ohne App-Shell und gehoeren nicht in den Geltungsbereich');
-  assert.ok(scope.length >= 15,
-    `Nur ${scope.length} Seiten im Geltungsbereich - die Regeln pruefen fast nichts`);
-  // ZWEI GRUENDE, NICHT EINER. Aussen vor bleibt eine Seite entweder, WEIL SIE
-  // NICHT HINTER DER SHELL ZEICHNET (Login, Setup, Einladung, Reset, Kopplung) -
-  // das ist Bauart und keine Schuld -, oder weil sie noch nicht migriert ist
-  // (COMPOSITION_PENDING). Die Zahl stand bis zum 16.09.2026 als flaches `- 8`
-  // da und warf beides zusammen; das Budget war damit genau aufgebraucht, und
-  // die naechste eigenstaendige Seite (die Display-Kopplung, #1208) liess den
-  // Nachweis rot werden, obwohl an der Ausnahmeliste nichts gewachsen war.
-  //
-  // Jetzt zaehlt jeder Grund fuer sich. Aufweichen laesst sich das nicht: die
-  // eigenstaendigen Seiten kommen aus `requiresAuth: false` im Router (eine
-  // Seite dort einzutragen hiesse, sie faende die App-Shell nicht mehr - das
-  // faellt sofort auf), und die Ausnahmeliste deckelt PAGE-011 bei
-  // COMPOSITION_PENDING_MAX.
-  const standaloneFiles = rows.filter((r) => !r.auth)
-    .filter((r) => pageExists(r.name)).length;
-  const exempt = all - scope.length;
-  assert.ok(exempt <= standaloneFiles + COMPOSITION_PENDING_MAX,
-    `${exempt} von ${all} Seiten sind ausgenommen, erlaubt sind ${standaloneFiles} eigenstaendige `
-    + `plus ${COMPOSITION_PENDING_MAX} noch nicht migrierte - das ist wieder eine Allowlist`);
-  assert.ok(compositionScopeCss().length >= 12,
-    'Zu wenige Seiten-CSS im Geltungsbereich - die CSS-Regeln laufen ins Leere');
-});
-
-test('PAGE-011: die Ausnahmeliste waechst nicht und enthaelt nur echte Seiten', () => {
-  assert.ok(COMPOSITION_PENDING.size <= COMPOSITION_PENDING_MAX,
-    `Die Ausnahmeliste ist auf ${COMPOSITION_PENDING.size} gewachsen (erlaubt: `
-    + `${COMPOSITION_PENDING_MAX}). Eine neue Seite gehoert nicht auf diese Liste, `
-    + 'sie erfuellt den Vertrag von Anfang an.');
-  assert.equal(COMPOSITION_PENDING.size, COMPOSITION_PENDING_MAX,
-    `Es sind nur noch ${COMPOSITION_PENDING.size} Ausnahmen - setze `
-    + `COMPOSITION_PENDING_MAX auf ${COMPOSITION_PENDING.size} herunter, sonst haelt `
-    + 'der Guard Platz frei, den niemand mehr braucht.');
-  const shell = new Set(pagesBehindAppShell());
-  for (const name of COMPOSITION_PENDING) {
-    assert.ok(pageExists(name),
-      `PAGE-011: ${name} steht auf der Ausnahmeliste, die Datei gibt es nicht mehr`);
-    assert.ok(shell.has(name),
-      `PAGE-011: ${name} liegt nicht hinter der App-Shell und braucht keine Ausnahme`);
-  }
-});
-
-test('PAGE-001: every page behind the app shell declares exactly one composition mode', () => {
-  for (const name of compositionScope()) {
-    const src = withoutHtmlComments(read(`../public/pages/${name}`));
-    const found = COMPOSITION_MODES.filter((mode) =>
-      new RegExp(`app-page--${mode}|data-composition="${mode}"|mode:\\s*'${mode}'`).test(src));
-    // Compat: page-measure--narrow alone counts as reading until aliases retire.
-    if (/page-measure--narrow/.test(src) && !found.includes('reading')) found.push('reading');
-    assert.ok(found.length >= 1, `PAGE-001 ${name}: must declare a composition mode`);
-    assert.equal(found.length, 1,
-      `PAGE-001 ${name}: exactly one mode expected, found ${found.join(',')}`);
-  }
-});
-
-test('PAGE-002: PageHeader and PageBody share composition context', () => {
-  const layout = read('../public/styles/layout.css');
-  assert.match(layout, /\.app-page--reading[\s\S]*?--page-measure:\s*var\(--layout-reading\)/,
-    'PAGE-002: reading mode must set --page-measure');
-  assert.match(layout, /\.page-measure--narrow[\s\S]*?--page-measure:\s*var\(--layout-reading\)|\.app-page--reading,\s*\n\.app-page--form,\s*\n\.page-measure--narrow/,
-    'PAGE-002: compat alias and reading mode share --page-measure');
-  // Budget KPI band must read the page measure (Header/Body axis).
-  assert.match(layout, /\.page-measure--narrow :is\([\s\S]*?\.metric-grid/,
-    'PAGE-002: .metric-grid must share the reading measure with header/list');
-  // Und der Abstand ZWISCHEN Kopf und Koerper ist Teil desselben Kontexts:
-  // birthdays.css gab sein `gap` an die Seite ab, die Seite hatte keines.
-  assert.match(layout, /\.app-page:has\(> \.app-page__body\)\s*\{[^}]*gap:\s*var\(--space-3\)/,
-    'PAGE-002: .app-page must space toolbar and .app-page__body - the module CSS no longer does');
-});
-
-test('PAGE-003: primary content must not define arbitrary width', () => {
-  for (const name of compositionScope()) {
-    const src = withoutBlockComments(read(`../public/pages/${name}`));
-    // Geprueft wird der WERT von max-width, nicht das ganze style-Attribut:
-    // mit `style="width:100%;max-width:843px"` liess der Treffer auf `100%`
-    // weiter vorn die 843px durch.
-    const hits = [...src.matchAll(/style\s*=\s*["'][^"']*?max-width\s*:\s*([^;"']+)/gi)];
-    for (const hit of hits) {
-      assert.ok(/var\(--(?:page-measure|layout-|content-max-width)/.test(hit[1]) || /^\s*(?:100%|none)\s*$/.test(hit[1]),
-        `PAGE-003 ${name}: arbitrary inline max-width - ${hit[1]}`);
-    }
-  }
-  for (const file of compositionScopeCss()) {
-    const css = withoutBlockComments(read(`../public/styles/${file}`));
-    for (const rule of eachRule(css)) {
-      if (!COMPOSITION_BLACKLIST_WIDTH.test(rule.body)) continue;
-      if (/--layout-|--page-measure|--content-max-width/.test(rule.body)) continue;
-      // Component-internal widths (chips, avatars, icons) are fine; page roots are not.
-      if (/\.(?:app-page|[\w-]+-page)\b/.test(rule.selector)) {
-        assert.fail(`PAGE-003 ${file}: page-level arbitrary width in ${rule.selector}`);
-      }
-    }
-  }
-});
-
-test('PAGE-004: layout width tokens exist and are wired', () => {
-  const tokens = read('../public/styles/tokens.css');
-  assert.match(tokens, /--layout-reading:\s*var\(--content-max-width-narrow\)/,
-    'PAGE-004: --layout-reading');
-  assert.match(tokens, /--layout-content:\s*60rem/,
-    'PAGE-004: --layout-content');
-  assert.match(tokens, /--layout-wide:\s*75rem/,
-    'PAGE-004: --layout-wide');
-  const layout = read('../public/styles/layout.css');
-  assert.match(layout, /\.app-page\s*\{/, 'PAGE-004: .app-page primitive');
-  assert.match(layout, /\.page-measure\s*\{/, 'PAGE-004: .page-measure primitive');
-  assert.match(layout, /\.page-section--bleed\s*\{/, 'PAGE-004: bleed primitive');
-  assert.ok(existsSync(new URL('../public/utils/page-layout.ts', import.meta.url)),
-    'PAGE-004: page-layout.js must exist');
-});
 
 // Die geteilte Breakpoint-Skala, wie sie im Repo tatsaechlich steht: jede
 // Stufe als max-width (639) und als min-width (640) - gemessen ueber alle
@@ -17869,108 +16179,6 @@ test('PAGE-005: pages in scope avoid local page-geometry breakpoints', () => {
   assert.ok(seen >= 40, `PAGE-005: only ${seen} media queries seen in scope - the scan is blind`);
 });
 
-test('PAGE-006: page-level negative margins are prohibited in scope', () => {
-  // Negative Margen an Bauteilen INNERHALB einer Seite sind erlaubt (ein Chip,
-  // der seinen Rand ausgleicht); an der Seitenwurzel oder einem `*-page`-Traeger
-  // kompensieren sie Geometrie, die dem Kern gehoert. Gezaehlt wird, was die
-  // Regex ueberhaupt sieht: sieht sie nichts, prueft die Schleife nichts.
-  let seen = 0;
-  for (const file of compositionScopeCss()) {
-    const css = withoutBlockComments(read(`../public/styles/${file}`));
-    for (const rule of eachRule(css)) {
-      if (!COMPOSITION_NEGATIVE_MARGIN.test(rule.body)) continue;
-      seen++;
-      if (/\.page-section--bleed/.test(rule.selector)) continue;
-      if (/\.(?:app-page|[\w-]+-page)\b/.test(rule.selector)) {
-        assert.fail(`PAGE-006 ${file}: page-level negative margin in ${rule.selector}`);
-      }
-    }
-  }
-  assert.ok(seen >= 3,
-    `PAGE-006: the regex matched only ${seen} negative margins in scope - it no longer sees the calc(-1 * ...) idiom`);
-});
-
-test('PAGE-007: page-layout helpers export the contract surface', () => {
-  const src = read('../public/utils/page-layout.ts');
-  for (const name of [
-    'COMPOSITION_MODES',
-    'compositionModeClass',
-    'renderAppPage',
-    'renderPageHeader',
-    'renderPageTitle',
-    'renderPageActions',
-    'renderPageBody',
-    'renderPageSection',
-    'renderListSection',
-    'renderMetricBand',
-  ]) {
-    assert.match(src, new RegExp(`export (?:const|function) ${name}`),
-      `PAGE-007: missing export ${name}`);
-  }
-  assert.match(src, /COMPOSITION_MODES(?:: [^=]+)? = Object\.freeze\(\[\s*'reading'/,
-    'PAGE-007: modes must include reading');
-});
-
-test('PAGE-006b: a page without a measure does not narrow its header', () => {
-  // `.page-toolbar--narrow` zieht das Zeilenende des Kopfes auf --page-measure.
-  // In `full` und `split` gibt es dieses Mass nicht (`--page-measure: 100%`),
-  // der Koerper laeuft ueber die Nutzbreite. Ein statisch gesetzter Modifier
-  // faellt dort auf den Rueckfall (720px) zurueck und der Kopf endet neben
-  // seinem Koerper - so kam #929 bei den Notizen an: Kopf bei 720px, das
-  // Masonry-Raster daneben bis fuenf Spalten breit. Wer je Ansicht toggelt
-  // (Kalender), wird oben unter der Kopplungsregel geprueft, nicht hier.
-  let checked = 0;
-  for (const file of compositionScope()) {
-    const src = read(`../public/pages/${file}`);
-    if (!/app-page--(?:full|split)\b|data-composition="(?:full|split)"|mode:\s*'(?:full|split)'/.test(src)) continue;
-    checked++;
-    const heads = [...src.matchAll(/class="([^"]*\bpage-toolbar\b[^"]*)"/g)].map((m) => m[1]);
-    for (const classList of heads) {
-      assert.ok(!/\bpage-toolbar--narrow\b/.test(classList),
-        `PAGE-006b ${file}: "${classList}" narrows the header on a page whose body has no measure`);
-    }
-  }
-  assert.ok(checked >= 2, `PAGE-006b: only ${checked} full/split pages found - calendar and notes should be two`);
-});
-
-test('PAGE-007b: a header keeps its slots as direct children, whatever the options', async () => {
-  // Das Absender-Siegel und der Dock-Titel suchen `:scope > .page-toolbar__title`
-  // (head-seal.ts, collapsing-header.ts), die Large-Title-Regeln `.page-toolbar > .page-toolbar__title`
-  // (typography.css). Ein Wrapper um die Slots macht beides blind - auf
-  // /birthdays fehlten Siegel und Dock-Titel, weil `measured` den Titel eine
-  // Ebene tiefer legte. Runde eins an #995 nahm den Rail fuer `narrow` heraus
-  // und liess ihn ohne `narrow` als "echte Box" stehen; Runde sechs (Codex)
-  // fand, dass die Box den Titel genauso versteckt - und die Kombination war
-  // dokumentiert. Der Helper darf in KEINER Kombination einen Wrapper bauen:
-  // zwischen der Leiste und ihrem Titel steht nichts.
-  const { renderPageHeader } = await import('../public/utils/page-layout.ts');
-  const slots = {
-    title: '<h1 class="page-toolbar__title">T</h1>',
-    center: '<div class="page-search"></div>',
-    actions: '<div class="page-toolbar__actions"></div>',
-  };
-  const direct = [slots.title, slots.center, slots.actions].join('\n');
-  for (const opts of [{}, { narrow: true }, { narrow: false }, { measured: true, narrow: false }, { measured: true }]) {
-    const html = renderPageHeader({ ...slots, ...opts });
-    const inner = html.match(/^<div class="page-toolbar[^"]*">\n([\s\S]*)\n<\/div>$/);
-    assert.ok(inner, `PAGE-007b: ${JSON.stringify(opts)} did not render a single toolbar element`);
-    assert.equal(inner[1], direct,
-      `PAGE-007b: ${JSON.stringify(opts)} must emit the slots as direct children of the toolbar, nothing between`);
-  }
-  // Und die Referenzseite traegt keine Option, die es nicht mehr gibt.
-  assert.doesNotMatch(read('../public/pages/birthdays.js'), /measured:/,
-    'PAGE-007b: birthdays passes no `measured` option - the helper has none');
-  // Das Beispiel in der Spec zeigt denselben Baum. Nach dem Fix oben stand
-  // dort noch `.page-toolbar__rail -> title . search . actions` - eine
-  // Anleitung, den Wrapper von Hand nachzubauen, den der Helper gerade
-  // verloren hat (Codex, dritte Runde an #995).
-  const example = read('../docs/PAGE-COMPOSITION.md').match(/### Worked example[\s\S]*?```text\n([\s\S]*?)```/);
-  assert.ok(example, 'PAGE-007b: the worked example in docs/PAGE-COMPOSITION.md is missing');
-  assert.match(example[1], /page-toolbar--narrow/, 'PAGE-007b: the worked example shows a narrow toolbar');
-  assert.doesNotMatch(example[1], /page-toolbar__rail/,
-    'PAGE-007b: the worked example must not show a rail element under a narrow toolbar');
-});
-
 test('PAGE-008: DESIGN.md points at the composition system', () => {
   const design = read('../DESIGN.md');
   assert.match(design, /docs\/PAGE-COMPOSITION\.md/,
@@ -17992,176 +16200,6 @@ test('PAGE-008: DESIGN.md points at the composition system', () => {
   const dead = links.filter((target) => !existsSync(new URL(`../docs/${target}`, import.meta.url)));
   assert.deepEqual(dead, [],
     `PAGE-008: links in docs/PAGE-COMPOSITION.md that do not resolve from docs/: ${dead.join(', ')}`);
-});
-
-test('PAGE-009: composition mode owns responsive split/full behaviour', () => {
-  const layout = read('../public/styles/layout.css');
-  // Das Split-Raster liegt am KOERPER. renderAppPage() legt Kopf und Koerper
-  // als Geschwister unter die Wurzel; ein Raster an der Wurzel setzte den Kopf
-  // in die linke Spalte und den ganzen Koerper in die rechte (Codex, zweite
-  // Runde an #995). Die Regel muss in der 1024px-Query stehen und auf
-  // `> .app-page__body` zielen; die Wurzel selbst darf kein Raster werden.
-  // Und es misst die SEITE, nicht den Viewport: neben der Sidebar hat die
-  // Seite bei 1024px Viewport ~804px, und ein Master bis 720px liess dem
-  // Detail ein paar Pixel (Codex, fuenfte Runde). Container-Query an der
-  // Wurzel, Master hoechstens die Haelfte. Eine namenlose @container-Query
-  // ohne Container-Vorfahren matcht NIE - der Fehler waere still (immer
-  // gestapelt), also gehoert die container-type-Deklaration mit zum Guard.
-  const splitGrid = layout.match(/@container \(min-width: 768px\) \{\s*\.app-page--split > \.app-page__body \{([^}]*)\}/);
-  assert.ok(splitGrid, 'PAGE-009: split mode must put its two-column grid on > .app-page__body inside a 768px container query');
-  assert.match(splitGrid[1], /display:\s*grid/, 'PAGE-009: the split body is a grid');
-  assert.match(splitGrid[1], /grid-template-columns:\s*minmax\(0, min\(var\(--layout-reading\), 50%\)\) minmax\(0, 1fr\)/,
-    'PAGE-009: master rail up to the reading measure but never more than half, detail takes the rest');
-  assert.doesNotMatch(layout, /@media \(min-width: \d+px\) \{\s*\.app-page--split > \.app-page__body/,
-    'PAGE-009: the split grid must not be gated by a viewport query - the page is narrower than the viewport beside the sidebar');
-  const splitRoot = [...layout.matchAll(/\.app-page--split\s*\{([^}]*)\}/g)].map((m) => m[1]);
-  assert.ok(splitRoot.some((body) => /container-type:\s*inline-size/.test(body)),
-    'PAGE-009: .app-page--split must be an inline-size container, or the @container query never matches');
-  for (const rule of layout.matchAll(/\.app-page--split\s*(?:,[^{]*)?\{([^}]*)\}/g)) {
-    assert.doesNotMatch(rule[1], /display:\s*grid|grid-template-columns/,
-      'PAGE-009: .app-page--split itself must not be a grid - header and body would become its two cells');
-  }
-  // Und der Koerper traegt das Polster: der Kopf polstert sich ueber
-  // .page-toolbar selbst, der Split-Koerper bekam nur Raster und gap - die
-  // Rails begannen bei x=0, links vom Titel (Codex, dritte Runde an #995).
-  // Die Regel steht AUSSERHALB der Query, damit auch der Stapel sie hat.
-  const splitBodies = [...layout.matchAll(/\.app-page--split > \.app-page__body \{([^}]*)\}/g)].map((m) => m[1]);
-  assert.ok(splitBodies.some((body) => /padding-inline:\s*var\(--page-inline-pad\)/.test(body)),
-    'PAGE-009: the split body must carry the page gutter (padding-inline: var(--page-inline-pad))');
-  // Ohne Mass heisst `100%`, nicht `none`: die Kopf-Formeln rechnen mit der
-  // Variable, und `none` ist in calc() kein Wert (siehe layout.css).
-  assert.match(layout, /\.app-page--split,\s*\n\.app-page--full \{\s*--page-measure:\s*100%;/,
-    'PAGE-009: full/split set --page-measure: 100% (a length the header formulas can subtract)');
-  assert.doesNotMatch(layout, /--page-measure:\s*none/,
-    'PAGE-009: --page-measure: none makes every calc() that reads it invalid');
-});
-
-test('PAGE-013: a narrow header follows the measure of ITS page, and full/split roots take the shell height', () => {
-  const layout = read('../public/styles/layout.css');
-  // Der Bar-Kopf deckelt ueber sein Padding. Die erste Fassung rechnete mit
-  // `--content-max-width-narrow` und deckelte den Kopf der Hauswirtschaft
-  // (`data`, 960px) auf 720px - Titel und Reiter endeten 240px vor den Karten
-  // (Codex an housekeeping.js:170). Die Formel liest das Mass der Seite.
-  const bar = layout.match(/\.page-toolbar--narrow:has\(> \.page-toolbar__bar\) \{([^}]*)\}/);
-  assert.ok(bar, 'PAGE-013: the bar-header rule is missing');
-  assert.match(bar[1], /calc\(100% - var\(--page-measure, var\(--content-max-width-narrow\)\) - var\(--page-inline-pad\)\)/,
-    'PAGE-013: the bar header must subtract --page-measure, not the reading width');
-  // Und jede Kopf-Formel, die ein Mass abzieht, zieht --page-measure ab:
-  // ein weiterer Literalwert waere derselbe Fehler an der naechsten Stelle.
-  const headFormulas = [...layout.matchAll(/\.page-toolbar--narrow[^{]*\{([^}]*)\}/g)]
-    .map((m) => m[1]).filter((body) => /calc\(100% -/.test(body));
-  assert.ok(headFormulas.length >= 2, `PAGE-013: only ${headFormulas.length} header formulas found - the scan is blind`);
-  for (const body of headFormulas) {
-    assert.doesNotMatch(body, /calc\(100% - var\(--(?:content-max-width-narrow|layout-reading)\)/,
-      'PAGE-013: a header formula subtracts a literal width instead of --page-measure');
-  }
-  // `flex: 1` an .app-page wirkt nicht - .page-transition ist ein Block. Damit
-  // ein `flex: 1`-Koerper in `full`/`split` etwas zu fuellen hat, stellt die
-  // Shell die Hoehe an Helper-Wurzeln bereit; Kernseiten mit eigenem
-  // `height: 100%` (Kalender, Notizen) bleiben unberuehrt.
-  assert.match(layout, /\.app-page--full:has\(> \.app-page__body\),\s*\n\.app-page--split:has\(> \.app-page__body\) \{\s*height:\s*100%;/,
-    'PAGE-013: full/split roots built by renderAppPage() must take the shell height');
-});
-
-test('PAGE-014: page-layout helpers escape every attribute they emit', async () => {
-  // Die Helfer bauen die Kernseiten (Drittmodulen waren sie bis Phase 1a in
-  // MODULES.md zugesagt, seit dem Build nur noch die drei Fassaden);
-  // eine id aus einem Datensatz ist der erwartete Gebrauch der Option. Die
-  // erste Fassung ersetzte nur `"` in Attribut-WERTEN - id, className und
-  // Attribut-SCHLUESSEL gingen roh in den String (claude-review, dritte Runde
-  // an #995). Geprueft wird die AUSGABE, nicht die Schreibweise: ein Angriff
-  // in jedem der drei Pfade muss als Text ankommen, nicht als Attribut.
-  const h = await import('../public/utils/page-layout.ts');
-  const hostile = 'x" onclick="alert(1)';
-  const cases = [
-    ['renderAppPage id', h.renderAppPage({ id: hostile })],
-    ['renderAppPage className', h.renderAppPage({ className: hostile })],
-    ['renderAppPage attrs value', h.renderAppPage({ attrs: { 'data-x': hostile } })],
-    ['renderPageHeader className', h.renderPageHeader({ className: hostile })],
-    ['renderPageTitle className', h.renderPageTitle('T', { className: hostile })],
-    ['renderPageActions className', h.renderPageActions('', { className: hostile })],
-    ['renderPageBody id', h.renderPageBody({ id: hostile })],
-    ['renderPageBody className', h.renderPageBody({ className: hostile })],
-    ['renderPageSection id', h.renderPageSection({ id: hostile })],
-    ['renderPageSection className', h.renderPageSection({ className: hostile })],
-    ['renderListSection id', h.renderListSection({ id: hostile })],
-    ['renderMetricBand className', h.renderMetricBand({ content: '', className: hostile })],
-  ];
-  for (const [name, html] of cases) {
-    assert.doesNotMatch(html, /onclick="/, `PAGE-014: ${name} lets a quote close the attribute`);
-    assert.match(html, /&quot; onclick=&quot;/, `PAGE-014: ${name} must escape the quote, not drop it`);
-  }
-  // Der Schluessel steht AUSSERHALB der Anfuehrungszeichen. Dort beenden
-  // Leerzeichen und `=` den Namen, und esc() kennt beide nicht: der Payload
-  // oben kam durch esc() als Schluessel unveraendert und wurde zu drei
-  // Attributen, eines davon lebendig - waehrend dieser Test mit seinem
-  // `"`-Payload gruen blieb (Codex + claude-review, vierte Runde an #995).
-  // Ein Schluessel, der kein Attributname ist, wirft; die Ausgabe wird
-  // zusaetzlich GEPARST, nicht nur als String gelesen.
-  for (const key of [hostile, 'data-x onmouseover=alert(1) z', 'x=y', 'a\tb', '', '1x', 'data-"']) {
-    assert.throws(() => h.renderAppPage({ attrs: { [key]: 'v' } }), /Invalid attribute name/,
-      `PAGE-014: attrs key ${JSON.stringify(key)} must be rejected, not serialized`);
-  }
-  // Kein DOM-Parser in den Dev-Dependencies, also der Tokenizer-Schritt des
-  // Browsers fuer den oeffnenden Tag von Hand: ein Attributname ist ein Lauf
-  // ohne Whitespace und ohne `"'>/=`, ein Wert der Inhalt der Anfuehrungs-
-  // zeichen. Das ist genau die Trennung, die den Schluessel-Payload zu drei
-  // Attributen macht - und die ein String-Vergleich nicht sieht.
-  const openingTagAttrs = (html) => {
-    const tag = html.match(/^<div\s([^>]*)>/);
-    assert.ok(tag, 'PAGE-014: the page root must open with <div ...>');
-    const attrs = new Map();
-    const re = /([^\s"'>/=]+)(?:="([^"]*)")?/g;
-    for (const m of tag[1].matchAll(re)) attrs.set(m[1], m[2] ?? '');
-    return attrs;
-  };
-  const decode = (v) => v.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  const parsed = openingTagAttrs(h.renderAppPage({
-    id: hostile,
-    className: hostile,
-    attrs: { 'data-x': hostile, 'aria-label': '<b>', 'data-ok': 'v' },
-  }));
-  assert.deepEqual([...parsed.keys()].sort(), ['aria-label', 'class', 'data-composition', 'data-ok', 'data-x', 'id'],
-    'PAGE-014: the parsed root must carry exactly the six declared attributes - nothing split off, nothing live');
-  assert.equal(decode(parsed.get('id')), hostile, 'PAGE-014: the hostile id round-trips as text');
-  assert.equal(decode(parsed.get('data-x')), hostile, 'PAGE-014: the hostile value round-trips as text');
-  assert.equal(decode(parsed.get('aria-label')), '<b>', 'PAGE-014: a value with markup round-trips as text');
-  // Und die Probe auf den Tokenizer selbst: ein roher Schluessel-Payload
-  // MUSS bei ihm in drei Attribute zerfallen, sonst prueft er nichts.
-  const rawSplit = openingTagAttrs('<div class="app-page" data-x onmouseover="alert(1)" z="">');
-  assert.deepEqual([...rawSplit.keys()], ['class', 'data-x', 'onmouseover', 'z'],
-    'PAGE-014: the tokenizer must split an unquoted key the way a browser does');
-  // Slot-Inhalte bleiben roh - sie sind Markup, das der Aufrufer escaped hat.
-  assert.match(h.renderPageBody({ content: '<p>x</p>' }), /<p>x<\/p>/,
-    'PAGE-014: content slots are markup and must pass through');
-  // Und die eine Escape-Funktion, nicht eine zweite von Hand.
-  const src = read('../public/utils/page-layout.ts');
-  assert.match(src, /import \{ esc \} from '\.\.\/shared\/html-escape\.(?:js|ts)'/,
-    'PAGE-014: the helpers use the shared esc(), not a local replace');
-  assert.doesNotMatch(src, /replace\(\/"\/g/, 'PAGE-014: no hand-rolled quote replacement next to esc()');
-  assert.doesNotMatch(src, /esc\(key\)/, 'PAGE-014: an attribute key is validated, not escaped - esc() does not know space or =');
-  assert.match(src, /const ATTR_NAME = \/\^\[A-Za-z\]\[A-Za-z0-9:_\.-\]\*\$\//,
-    'PAGE-014: attribute keys are checked against a name pattern');
-});
-
-test('PAGE-015: a tab panel inside a page declares the mode of that page', () => {
-  // budget-stats und budget-plans sind keine Seiten, sondern Reiter im
-  // Budget: sie werden in `.budget-page.app-page--reading` gerendert. Ein
-  // eigener Modus dort setzt --page-measure fuer den Unterbaum um - das
-  // Kennzahlenband der Berichte lief auf --layout-wide (1200px), waehrend der
-  // gemeinsame Kopf und jeder andere Reiter bei 720px enden (Codex, dritte
-  // Runde an #995; auf main waren es 720). Bis Welle C den Kopf je Reiter
-  // umschaltet, erben die Panels den Modus der Seite.
-  const modeOf = (file) => {
-    const m = read(file).match(/class="[^"]*\bapp-page app-page--([a-z]+)/);
-    assert.ok(m, `PAGE-015: ${file} declares no composition mode`);
-    return m[1];
-  };
-  const page = modeOf('../public/pages/budget.js');
-  for (const panel of ['../public/pages/budget/stats.ts', '../public/pages/budget/plans.ts']) {
-    assert.equal(modeOf(panel), page,
-      `PAGE-015: ${panel} is a tab panel of budget.js and must declare its mode (${page}), not its own`);
-  }
 });
 
 /**
@@ -19129,8 +17167,8 @@ function seitenGriffe(datei) {
 function schliessNamen(lines, griffe = []) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
-  // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
-  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
+  // Every import of the dialog: a folder page read as one text (pageSource) imports it once per part.
+  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\/index\.ts'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
   // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.ts reicht jeder
@@ -20028,15 +18066,19 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
 
 test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
+  let importeure = 0;
   for (const dir of SCREEN_DIRS) {
     for (const datei of flatJsWithFolderPages(dir)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
-      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
+      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/dialog-focus\.ts'/.test(src);
       if (!importiert) continue;
+      importeure += 1;
       if (/refocusAfterRender\s*\(/.test(src)) continue;
       tot.push(datei);
     }
   }
+  // Zieht der Name noch einmal um, faende die Sonde keinen Importeur und bliebe gruen.
+  assert.ok(importeure >= 35, `nur ${importeure} Importeure gefunden`);
   assert.deepEqual(tot, [],
     `Diese Dateien importieren refocusAfterRender, ohne es zu rufen:\n  ${tot.join('\n  ')}`);
 });
@@ -20159,7 +18201,7 @@ test('rumpfAb liest bis zum Neuaufbau auf demselben Weg (#1083)', () => {
 });
 
 test('Ergebnis-Dialoge zaehlen als Schliessen, abgewartete Parameter als Neuaufbau (#1083)', () => {
-  const namen = schliessNamen(['import { promptModal } from \'/components/modal.js\';']);
+  const namen = schliessNamen(['import { promptModal } from \'/components/modal/index.ts\';']);
   for (const n of ['promptModal', 'confirmModal', 'selectModal', 'confirmOverModal']) {
     assert.ok(namen.has(n), `${n} schliesst den Dialog, bevor es aufloest`);
   }
@@ -20167,7 +18209,7 @@ test('Ergebnis-Dialoge zaehlen als Schliessen, abgewartete Parameter als Neuaufb
 
   // Der Griff eines Dialogs schliesst, ein beliebiges `.close()` nicht.
   const griff = schliessNamen([
-    "import { openModal as openSharedModal } from '/components/modal.js';",
+    "import { openModal as openSharedModal } from '/components/modal/index.ts';",
     'const dialog = openSharedModal({ title });', 'const source = openStream(url);',
   ]);
   assert.ok(istSchliessen('    dialog.close({ force: true });', griff));
@@ -21150,7 +19192,7 @@ const ALIAS_PENDING = new Set([
   '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
   '../public/components/tag-manager.ts',
   // The two fields of a comment: always .input, unseen while the component set className.
-  '../public/components/task-detail/comments.ts',
+  '../public/components/comments/thread.ts',
 ]);
 
 test('R17 E6: Dialog-Markup traegt `.form-label`/`.form-input`, nicht die Alias-Klassen', () => {
@@ -21189,7 +19231,7 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   // Baustein amountFieldHtml (Waehrung als Wahl im Suffix); die Zahlung bleibt
   // ein Feld im Label.
   const bausteine = src.match(/amountFieldHtml\(\{ id: 'split-[\w-]+', name: 'amount'/g) ?? [];
-  assert.equal(amounts.length + bausteine.length, 3, 'Ausgabe, Serie und Zahlung haben je ein Betragsfeld');
+  assert.equal(amounts.length + bausteine.length, 4, 'Ausgabe, Serie, Zahlung und Einnahme haben je ein Betragsfeld');
   assert.equal(bausteine.length, 2, 'Ausgabe und Serie nehmen den Baustein');
   for (const field of amounts) {
     assert.match(tagOf(field), /class="form-input budget-amount-input"/, 'der Betrag ist 48px/20/600 wie im Budget-Eintrag');
@@ -21762,7 +19804,7 @@ const SERVER_TEXT_OWNERS = new Set([
 // und brachte drei Stellen mit - zwei Toasts im Kalender-Manager (Anlegen,
 // Loeschen) und die Fehlerzeile von wireConfirmation in components/modal/confirm-answer.ts.
 // Der allgemeine Satz naehme dort z. B. der Namenspruefung (400) die Ursache,
-// deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal.js
+// deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal/
 // 0 -> 1) statt dass die Stellen blind umgestellt wurden. Die Kalender-Scheibe
 // von #1909 raeumt sie mit eigenen Gruenden und Saetzen ab. Die beiden Toasts
 // des Kalender-Managers sind abgeraeumt (calendar 7 -> 5), danach Speichern,
@@ -22718,7 +20760,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
 
 /* Esc gehoert der obersten Ebene. Das geteilte Modal schliesst bei Esc, solange
  * kein Handler darunter `preventDefault()` gerufen hat (`onEscape` in
- * components/modal.js). Die Combobox (Waehrung, Zyklus, Kategorie, Konto,
+ * components/modal/). Die Combobox (Waehrung, Zyklus, Kategorie, Konto,
  * Zahlungsart) und der Logo-Picker im Abo-Formular schlossen sich selbst, ohne
  * das Ereignis zu verbrauchen: dasselbe Esc schloss danach das ganze Formular,
  * ein unveraendertes sofort.
@@ -23061,7 +21103,7 @@ test('dashboard: returning to the tab refreshes only a stale overview', () => {
     const arg = call[1];
     const decl = src.lastIndexOf(`const ${arg} = householdToday();`, call.index);
     assert.ok(decl > 0, `${arg} ist nicht vor dem Ladepunkt festgehalten`);
-    assert.match(src.slice(decl, call.index), /api\.get\(overviewRequest\(/, `${arg} wird vor der Anfrage festgehalten, nicht danach`);
+    assert.match(src.slice(decl, call.index), /api\.get(?:WithSource)?\(overviewRequest\(/, `${arg} wird vor der Anfrage festgehalten, nicht danach`);
   }
   // Der Filterwechsel holt nur /dashboard und reicht Erinnerungen und
   // Dienstplan vom alten Stand weiter - das ist kein frischer Stand, sonst

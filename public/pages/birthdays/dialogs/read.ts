@@ -2,7 +2,7 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
@@ -36,6 +36,13 @@ function birthdayReadHtml(birthday: Birthday) {
         <div class="birthday-modal__fields detail-view">
           <div class="detail-view__rows">
             ${foreign(readRowHtml({ icon: 'cake', label: t('birthdays.birthDateLabel'), value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false) }))}
+            ${(birthday.people?.length ?? 0) > 0
+              ? foreign(readRowHtml({
+                  icon: birthday.people!.length > 1 ? 'users' : 'user',
+                  label: t('birthdays.peopleForLabel'),
+                  value: birthday.people!.map((p) => p.display_name).filter(Boolean).join(', '),
+                }))
+              : ''}
             ${foreign(readRowHtml({ icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayReadText(birthday.name_day) }))}
             ${foreign(readRowHtml({ icon: 'align-left', label: t('birthdays.notesLabel'), value: birthday.notes || '', multiline: true }))}
             ${foreign(readRowHtml({ icon: 'bell', label: t('reminders.offsetLabel'), value: reminderReadText(birthday) }))}

@@ -8,6 +8,9 @@ import type { Recipe, RecipesHooks, RecipesModuleState, RecipesPageState } from 
 /** The module lets of recipes.js, as fields: the parts read and write them here. */
 export const recipesMod: RecipesModuleState = {
   _container: null,
+  /** Wer angemeldet ist ("als gegessen erfassen", #1327). */
+  _userId: null,
+  _userName: null,
   /** Laufende Nummer fuer die Label-IDs der Portionen-Stepper (Spalte + Blatt). */
   _stepperSeq: 0,
   /** Handle des geteilten Suchfelds (setValue/clear), gesetzt in render(). */
