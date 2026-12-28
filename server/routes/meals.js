@@ -92,59 +92,56 @@ function weekEnd(dateStr) {
 
 function insertMealIngredients(mealId, ingredients) {
   const insertIng = db.get().prepare(`
-    INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?, ?, ?, ?)
+    INSERT INTO meal_ingredients (meal_id, name, quantity, category, position) VALUES (?, ?, ?, ?, ?)
   `);
 
-  for (const ing of ingredients) {
-    insertIng.run(mealId, ing.name, ing.quantity, ing.category || 'Sonstiges');
-  }
+  ingredients.forEach((/** @type {any} */ ing, /** @type {number} */ position) => {
+    insertIng.run(mealId, ing.name, ing.quantity, ing.category || 'Sonstiges', position);
+  });
 }
 
 /**
- * Gives a meal these ingredients. One that stays keeps its row, so an undo still
- * open on it finds it by id (#3814), and its mark: the dialog sends every
- * ingredient again, and an unmarked one would raise the list twice (#2877).
+ * Gives a meal these ingredients, in this order. One that stays keeps its row, so
+ * an undo still open on it finds it by id (#3814, #3856), and its mark: the dialog
+ * sends every ingredient again, and an unmarked one would raise the list twice
+ * (#2877). Of two with one name, the one with the same amount goes first.
  *
- * The rows are shown by id. A renamed one takes the free row at its place; where
- * the new order needs a row between two that has none, all are written anew and
- * only the marks stay, by name.
+ * A renamed one takes the row at its place, unmarked, if that is free; else it gets a new one.
  * @param {number} mealId
  * @param {{ name: string, quantity: string | null, category: string }[]} ingredients  of sanitizedIngredients()
  */
 function replaceMealIngredients(mealId, ingredients) {
-  /** @type {{ id: number, name: string, on_shopping_list: number }[]} */
-  const present = db.get().prepare('SELECT id, name, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(mealId);
-  const old = present.map((row) => ({ id: row.id, key: shoppingNameKey(row.name), marked: row.on_shopping_list, free: true }));
+  /** @type {{ id: number, name: string, quantity: string | null, on_shopping_list: number }[]} */
+  const present = db.get().prepare('SELECT id, name, quantity, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY position, id').all(mealId);
+  const old = present.map((row) => ({ ...row, key: shoppingNameKey(row.name), free: true }));
   /** @type {{ ing: typeof ingredients[number], id: number | null, marked: number }[]} */
-  const rows = ingredients.map((ing) => {
-    const same = old.find((row) => row.free && row.key === shoppingNameKey(ing.name));
-    if (same) same.free = false;
-    return { ing, id: same?.id ?? null, marked: same?.marked ?? 0 };
-  });
+  const rows = ingredients.map((ing) => ({ ing, id: null, marked: 0 }));
+  const take = (/** @type {typeof rows[number]} */ row, /** @type {typeof old[number] | undefined} */ from) => {
+    if (!from) return;
+    from.free = false;
+    row.id = from.id;
+  };
 
-  let last = 0;
-  const inPlace = rows.every((row, i) => {
-    const next = rows.slice(i + 1).find((later) => later.id !== null)?.id ?? Infinity;
-    if (row.id === null) {
-      const slot = old.find((o) => o.free && o.id > last && o.id < next);
-      if (!slot) return next === Infinity;
-      slot.free = false;
-      row.id = slot.id;
+  for (const sameAmount of [true, false]) {
+    for (const row of rows) {
+      if (row.id !== null) continue;
+      const same = old.find((o) => o.free && o.key === shoppingNameKey(row.ing.name) && (!sameAmount || o.quantity === row.ing.quantity));
+      take(row, same);
+      if (same) row.marked = same.on_shopping_list;
     }
-    const ascending = row.id > last;
-    last = row.id;
-    return ascending;
+  }
+  rows.forEach((/** @type {typeof rows[number]} */ row, /** @type {number} */ i) => {
+    if (row.id === null && old[i]?.free) take(row, old[i]);
   });
 
-  const keep = new Set(inPlace ? rows.map((row) => row.id) : []);
   const remove = db.get().prepare('DELETE FROM meal_ingredients WHERE id = ?');
-  for (const row of old) if (!keep.has(row.id)) remove.run(row.id);
-  const update = db.get().prepare('UPDATE meal_ingredients SET name = ?, quantity = ?, category = ?, on_shopping_list = ? WHERE id = ?');
-  const insert = db.get().prepare('INSERT INTO meal_ingredients (meal_id, name, quantity, category, on_shopping_list) VALUES (?, ?, ?, ?, ?)');
-  for (const { ing, id, marked } of rows) {
-    if (keep.has(id) && id !== null) update.run(ing.name, ing.quantity, ing.category, marked, id);
-    else insert.run(mealId, ing.name, ing.quantity, ing.category, marked);
-  }
+  for (const row of old) if (row.free) remove.run(row.id);
+  const update = db.get().prepare('UPDATE meal_ingredients SET name = ?, quantity = ?, category = ?, on_shopping_list = ?, position = ? WHERE id = ?');
+  const insert = db.get().prepare('INSERT INTO meal_ingredients (meal_id, name, quantity, category, on_shopping_list, position) VALUES (?, ?, ?, ?, ?, ?)');
+  rows.forEach(({ ing, id, marked }, position) => {
+    if (id !== null) update.run(ing.name, ing.quantity, ing.category, marked, position, id);
+    else insert.run(mealId, ing.name, ing.quantity, ing.category, marked, position);
+  });
 }
 
 function sanitizedIngredients(ingredients) {
@@ -169,7 +166,7 @@ function loadMealWithIngredients(id) {
     WHERE m.id = ?
   `).get(id);
   if (!meal) return null;
-  const ingredients = db.get().prepare('SELECT * FROM meal_ingredients WHERE meal_id = ? ORDER BY id ASC').all(id);
+  const ingredients = db.get().prepare('SELECT * FROM meal_ingredients WHERE meal_id = ? ORDER BY position, id').all(id);
   return { ...meal, ingredients }; 
 }
 
@@ -402,7 +399,7 @@ router.get('/', validateRequest(), (req, res) => {
     const ingredients  = db.get().prepare(`
       SELECT * FROM meal_ingredients
       WHERE meal_id IN (${mealList.sql})
-      ORDER BY id ASC
+      ORDER BY position, id
     `).all(mealList.param);
 
     for (const ing of ingredients) {
@@ -882,8 +879,9 @@ router.post('/:id/ingredients', validateRequest(), (req, res) => {
     return res.status(400).json({ error: 'name is required.', code: 400 });
 
   const result = db.get().prepare(`
-    INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?, ?, ?, ?)
-  `).run(mealId, name.trim(), quantity?.trim() || null, String(category || '').trim() || 'Sonstiges');
+    INSERT INTO meal_ingredients (meal_id, name, quantity, category, position)
+    VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position) + 1, 0) FROM meal_ingredients WHERE meal_id = ?))
+  `).run(mealId, name.trim(), quantity?.trim() || null, String(category || '').trim() || 'Sonstiges', mealId);
 
   const ing = db.get().prepare(
     'SELECT * FROM meal_ingredients WHERE id = ?'
