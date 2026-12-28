@@ -148,6 +148,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more than one currency, the overview, statistics, plan and dashboard tile now show totals in the
   household currency, converted at the last known exchange rate, and name the date of that rate.
   An amount without a known rate is left out and named in its own currency.
+- **Calendar, People view: focus stays on a shared event after saving it** (#3875). It jumped to the start of
+  the page, because the event stands in one column per person and nothing told the copies apart.
 - **Duplicating a calendar event keeps meeting links in the location intact** (#3935). Semicolons and commas inside a URL are no longer rewritten when the copy form opens, while multi-line plain addresses still fold cleanly.
 - **A dose taken now is stored in the household's time, not the device's** (#3705). On a device
   outside the household's time zone, taking an as-needed dose could record it hours off, possibly on
