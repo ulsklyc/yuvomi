@@ -136,9 +136,9 @@ router.post('/:id/history', validateRequest(), async (req: Request, res: Respons
   if (list.some((item) => item.status === 'similar' && !choices.get(item.date)!.similar && choices.get(item.date)!.status !== 'skip')) return changed(res);
   const payments = list
     .filter((item) => item.status !== 'existing' && choices.get(item.date)?.status !== 'skip')
-    .map((item) => ({ date: item.date, pending: choices.get(item.date)?.status === 'pending' }));
+    .map((item) => ({ date: item.date, pending: choices.get(item.date)?.status === 'pending', counted: item.counted }));
   const remaining = occurrencesRemaining(row);
-  if (remaining !== null && payments.length > remaining) {
+  if (remaining !== null && payments.filter((payment) => !payment.counted).length > remaining) {
     return res.status(400).json({ error: 'More payments than the subscription has left.', code: 400, reason: 'subscriptions_history_too_many' });
   }
   withTx(db.get(), () => {

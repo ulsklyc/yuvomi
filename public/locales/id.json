@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Lewati",
         "historyExisting": "Sudah tercatat",
         "historySimilar": "Sudah ada entri yang cocok pada atau di dekat hari ini.",
+        "historyCounted": "Sudah dihitung, tetapi belum dicatat.",
         "historyConverted": "Dikonversi dari {{from}} ke {{to}} dengan kurs hari ini, bukan kurs tiap tanggal.",
         "historyArchived": "Akun diarsipkan: entri ditambahkan tanpa akun.",
         "historyBalance": "Pembayaran yang sudah dibayar mengurangi saldo akun. Jika saldo awal sudah memperhitungkannya, sesuaikan setelahnya.",

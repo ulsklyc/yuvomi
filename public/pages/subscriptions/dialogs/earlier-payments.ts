@@ -25,7 +25,7 @@ import { errorText, reportError } from '../errors.ts';
 import type { ApiErrorLike, Subscription } from '../types.ts';
 
 type Choice = 'paid' | 'pending' | 'skip';
-type Row = { date: string; status: 'new' | 'existing' | 'similar' };
+type Row = { date: string; status: 'new' | 'existing' | 'similar'; counted?: boolean };
 type Preview = {
   account_id: number | null;
   rows: Row[];
@@ -46,6 +46,10 @@ function latestDay(subscription: Subscription) {
   const today = todayKey();
   return dayBefore(subscription.next_payment_date < today ? subscription.next_payment_date : today);
 }
+
+/** How many of the payments left the choices use up: one counted before (#3788) uses none. */
+const usedUp = (preview: Preview, choices: Map<string, Choice>) =>
+  preview.rows.filter((row) => !row.counted && (choices.get(row.date) ?? 'skip') !== 'skip').length;
 
 /** What each row starts with: paid, but nothing beyond the end of the subscription. */
 function defaultChoices(preview: Preview): Map<string, Choice> {
@@ -70,7 +74,7 @@ function rowMarkup(row: Row, preview: Preview, choices: Map<string, Choice>, onC
             ${(['paid', 'pending', 'skip'] as const).map((value) => html`
               <option value="${value}" ?selected=${choices.get(row.date) === value}>${t(`subscriptions.historyChoice_${value}`)}</option>`)}
           </select>`}
-      ${row.status === 'similar' ? html`<span class="form-hint subscription-history__similar">${t('subscriptions.historySimilar')}</span>` : nothing}
+      ${row.status === 'similar' ? html`<span class="form-hint subscription-history__similar">${t(row.counted ? 'subscriptions.historyCounted' : 'subscriptions.historySimilar')}</span>` : nothing}
     </li>`;
 }
 
@@ -78,7 +82,6 @@ export function resultMarkup(preview: Preview, choices: Map<string, Choice>, onC
   if (!preview.rows.length) {
     return html`<p class="form-hint">${t('subscriptions.historyEmpty', { date: dateText(preview.next_payment_date, { year: true }) })}</p>`;
   }
-  const count = [...choices.values()].filter((choice) => choice !== 'skip').length;
   const { remaining } = preview;
   return html`
     ${preview.currency !== preview.booking_currency
@@ -87,7 +90,7 @@ export function resultMarkup(preview: Preview, choices: Map<string, Choice>, onC
     ${preview.account_id === null ? nothing : html`<p class="form-hint">${t('subscriptions.historyBalance')}</p>`}
     ${remaining === null ? nothing : html`<p class="form-hint">${t('subscriptions.historyRemaining', { count: remaining })}</p>`}
     <ul class="subscription-history__list">${preview.rows.map((row) => rowMarkup(row, preview, choices, onChoose))}</ul>
-    ${remaining !== null && remaining > 0 && count === remaining && !preview.completed
+    ${remaining !== null && remaining > 0 && usedUp(preview, choices) === remaining && !preview.completed
       ? html`<p class="form-hint">${t('subscriptions.historyCompletes', { date: dateText(preview.next_payment_date, { year: true }) })}</p>` : nothing}`;
 }
 
@@ -134,7 +137,7 @@ function wireHistoryForm(panel: HTMLElement, subscription: Subscription) {
 
   const paint = () => {
     const count = shown ? [...shown.choices.values()].filter((choice) => choice !== 'skip').length : 0;
-    const tooMany = shown?.preview.remaining != null && count > shown.preview.remaining;
+    const tooMany = shown?.preview.remaining != null && usedUp(shown.preview, shown.choices) > shown.preview.remaining;
     draw(result, shown ? resultMarkup(shown.preview, shown.choices, (date, choice) => { shown!.choices.set(date, choice); paint(); }) : html``);
     addButton.hidden = !shown?.choices.size;
     addButton.disabled = busy || !count || tooMany;

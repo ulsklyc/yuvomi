@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Utelämna",
         "historyExisting": "Redan registrerad",
         "historySimilar": "Det finns redan en motsvarande post på eller nära den här dagen.",
+        "historyCounted": "Redan räknad, men inte bokförd.",
         "historyConverted": "Omräknat från {{from}} till {{to}} med dagens kurs, inte kursen för varje datum.",
         "historyArchived": "Kontot är arkiverat: posterna läggs till utan konto.",
         "historyBalance": "Betalda betalningar sänker kontots saldo. Om det ingående saldot redan tar hänsyn till dem justerar du det efteråt.",

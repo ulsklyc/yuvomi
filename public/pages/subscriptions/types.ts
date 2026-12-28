@@ -51,6 +51,8 @@ export interface Subscription {
   never_started?: Flag;
   /** The due days already paid, as the list sends them (#3858). */
   paid_days?: string[];
+  /** The due days counted while nothing was booked (#3788). */
+  counted_days?: string[];
   reminder_days?: number | null;
   category_id?: number | null;
   category_name?: string | null;

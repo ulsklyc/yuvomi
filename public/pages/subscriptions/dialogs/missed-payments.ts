@@ -59,6 +59,7 @@ export async function missedPaymentsChoice(form: FormPayments, existing: Subscri
     lastDay: form.end_date,
     left: form.occurrence_count == null ? null : form.occurrence_count - Number(stored?.occurrences_done || 0),
     paid: stored?.paid_days,
+    counted: stored?.counted_days,
   });
   // Past the end date there is no next payment to start from; the server would refuse it.
   const over = Boolean(form.end_date && next.date > form.end_date);

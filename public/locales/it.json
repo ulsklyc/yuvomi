@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Escludi",
         "historyExisting": "Già registrato",
         "historySimilar": "In questo giorno o in uno vicino c'è già una voce corrispondente.",
+        "historyCounted": "Già conteggiato, ma non registrato.",
         "historyConverted": "Convertito da {{from}} a {{to}} al cambio di oggi, non a quello di ogni giorno.",
         "historyArchived": "Il conto è archiviato: le voci vengono aggiunte senza conto.",
         "historyBalance": "I pagamenti effettuati riducono il saldo del conto. Se il saldo iniziale ne tiene già conto, modificalo dopo.",

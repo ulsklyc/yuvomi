@@ -16,7 +16,7 @@ import {
 import { getRates } from '../services/subscription-rates.js';
 import { forgetUnbookedPayment, insertSubscriptionEntry, isCounted, isPaid, recordSubscriptionPayment, recordUnbookedPayment } from '../services/subscription-entries.ts';
 import { waitingBookings } from '../services/subscription-waiting-bookings.js';
-import { noteRenewalNextEntry, rememberRenewal, takeRenewal } from '../services/subscription-renew-undo.js';
+import { countsUnbooked, noteRenewalNextEntry, rememberRenewal, takeRenewal } from '../services/subscription-renew-undo.js';
 import {
   subscriptionBudgetAmount, subscriptionBudgetTitle,
 } from '../services/subscription-budget-projection.js';
@@ -434,8 +434,8 @@ const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean
     database.prepare('UPDATE budget_subscriptions SET next_payment_date = ?, occurrences_done = ? WHERE id = ?')
       .run(nextDate, occurrencesDone, current.id);
   }
-  // Counted without an entry (#3788): remembered, so this date is never counted again.
-  if (!current.book_expense && !alreadyCounted) recordUnbookedPayment(database, current);
+  // Counted without an entry, not booked (#3788) or paused: remembered, so this date is never counted again.
+  if (countsUnbooked(current, alreadyCounted)) recordUnbookedPayment(database, current);
   // Ein pausiertes oder nicht gebuchtes (#3788) Abo bucht nichts und gibt nichts ab: eine Verknuepfung
   // aus dem Altbestand bleibt stehen, und der Sync danach loescht ihre
   // Buchung wie auf main - abgekoppelt bliebe sie als Waise liegen.
@@ -1036,7 +1036,8 @@ router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
   // The due days already paid: the question about missed payments leaves them out (#3858).
   // Only for whoever may save the form: another reader may have those entries masked (#1844).
   const paidDays = database.prepare('SELECT due_date FROM subscription_payments WHERE subscription_id = ? ORDER BY due_date').pluck();
-  for (const row of rows) if (mayEditSub(req, row)) row.paid_days = paidDays.all(row.id);
+  const countedDays = database.prepare('SELECT due_date FROM subscription_unbooked_payments WHERE subscription_id = ? ORDER BY due_date').pluck();
+  for (const row of rows) if (mayEditSub(req, row)) Object.assign(row, { paid_days: paidDays.all(row.id), counted_days: countedDays.all(row.id) });
   const configured = settings();
   const converted = await subscriptionsWithConversions(rows, configured.base_currency, req.query.refresh_rates === 'true');
   const enabledRows = converted.rows.filter((row) => row.enabled);
@@ -1324,6 +1325,8 @@ router.post('/:id/renew/undo', validateRequest(), async (req, res) => {
     const stale = () => res.status(409).json({ error: 'The subscription changed since this payment.', code: 409, reason: 'subscriptions_renew_undo_stale' });
     const saved = takeRenewal(id, req.body?.token, actorId(req));
     if (!saved || saved.book_expense !== current.book_expense) return stale();
+    // Counted without an entry then, booked since (#3788): that payment is not this one's to take back.
+    if (saved.counted_unbooked && isPaid(db.get(), { id, next_payment_date: saved.next_payment_date })) return stale();
     const prev = { ...current, next_payment_date: saved.next_payment_date, occurrences_done: saved.occurrences_done };
     const step = renewalStep(prev, saved.already_counted);
     if (step.nextDate !== current.next_payment_date || step.occurrencesDone !== Number(current.occurrences_done || 0)

@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Bỏ qua",
         "historyExisting": "Đã ghi nhận",
         "historySimilar": "Đã có một mục tương ứng vào ngày này hoặc gần ngày này.",
+        "historyCounted": "Đã được tính, nhưng chưa ghi nhận.",
         "historyConverted": "Quy đổi từ {{from}} sang {{to}} theo tỷ giá hôm nay, không phải tỷ giá từng ngày.",
         "historyArchived": "Tài khoản đã lưu trữ: các mục được thêm không kèm tài khoản.",
         "historyBalance": "Các khoản đã thanh toán làm giảm số dư tài khoản. Nếu số dư ban đầu đã tính đến chúng, hãy điều chỉnh sau đó.",

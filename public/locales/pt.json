@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Omitir",
         "historyExisting": "Já registado",
         "historySimilar": "Já existe um lançamento correspondente neste dia ou num dia próximo.",
+        "historyCounted": "Já contado, mas não registado.",
         "historyConverted": "Convertido de {{from}} para {{to}} à taxa de hoje, não à de cada dia.",
         "historyArchived": "A conta está arquivada: os lançamentos são adicionados sem conta.",
         "historyBalance": "Os pagamentos efetuados reduzem o saldo da conta. Se o saldo inicial já os tiver em conta, ajuste-o depois.",

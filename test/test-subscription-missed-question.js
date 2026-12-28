@@ -143,6 +143,12 @@ test('Frage: ohne Buchung gibt es keine, und wieder gebucht wird gefragt (#3788)
   assert.deepEqual([wieder.zahl, wieder.gesendet[0].book_expense, wieder.gesendet[0].missed], [[4], true, 'book']);
 });
 
+test('Frage: ohne Buchung gezaehlte Tage werden gebucht und verbrauchen keine der restlichen Zahlungen (#3788)', async () => {
+  const werte = { ...WOCHE(), '#subscription-end-type': 'after_count', '#subscription-end-count': '3' };
+  const gezaehlt = await speichern(automatisch({ book_expense: false, occurrences_done: 2, counted_days: [tag(-24), tag(-17)] }), { werte });
+  assert.deepEqual(gezaehlt.zahl, [3]);
+});
+
 test('Frage: oeffnet ein anderer Dialog, waehrend sie zugeht, behaelt er seine Eingaben (#3876)', async () => {
   const { gesendet, closed } = await speichern(null, { beimAntworten: (wechsle) => wechsle('ein-anderer-dialog') });
   assert.equal(gesendet.length, 1, 'die beantwortete Frage wird gespeichert');
@@ -293,6 +299,22 @@ test('Earlier payments: the confirmation says which rows were shown as similar (
     assert.deepEqual(sent[1][1].rows, [
       { date: '2025-02-15', status: 'skip', similar: true }, { date: '2025-03-15', status: 'paid', similar: false },
     ]);
+  });
+});
+
+test('Earlier payments: a day counted without booking says so and uses up nothing that is left (#3788)', async () => {
+  const entry = subscription({ next_payment_date: '2030-01-15' });
+  const rows = [{ date: '2025-01-15', status: 'similar', counted: true }, { date: '2025-02-15', status: 'new' }];
+  await historyDialog(entry, () => previewOf({ rows, remaining: 1, currency: 'EUR', booking_currency: 'EUR' }), async ({ at, fire, panels }) => {
+    at('from').value = '2025-01-01';
+    at('to').value = '2025-02-28';
+    await fire('form', 'submit');
+    assert.match(String(at('result').innerHTML), /historyCounted/);
+    assert.doesNotMatch(String(at('result').innerHTML), /historySimilar/);
+    const [counted] = panels.at(-1).querySelectorAll('select');
+    counted.value = 'paid';
+    counted.dispatchEvent({ type: 'change', bubbles: true, preventDefault() {} });
+    assert.equal(at('add').disabled, false, 'both can be booked although one is left');
   });
 });
 

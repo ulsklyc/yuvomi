@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Leave out",
         "historyExisting": "Already recorded",
         "historySimilar": "A matching entry is already on or near this day.",
+        "historyCounted": "Already counted, but not booked.",
         "historyConverted": "Converted from {{from}} to {{to}} at today's rate, not the rate of each day.",
         "historyArchived": "The account is archived: the entries are added without an account.",
         "historyBalance": "Paid payments lower the balance of the account. If its starting balance already takes them into account, adjust it afterwards.",

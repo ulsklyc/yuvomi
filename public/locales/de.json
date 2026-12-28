@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Auslassen",
         "historyExisting": "Bereits erfasst",
         "historySimilar": "An diesem Tag oder kurz davor oder danach steht schon ein passender Eintrag.",
+        "historyCounted": "Schon gezählt, aber nicht gebucht.",
         "historyConverted": "Von {{from}} in {{to}} zum heutigen Kurs umgerechnet, nicht zum Kurs des jeweiligen Tages.",
         "historyArchived": "Das Konto ist archiviert: Die Einträge werden ohne Konto angelegt.",
         "historyBalance": "Bezahlte Zahlungen senken den Kontostand. Sind sie im Startsaldo schon berücksichtigt, passe ihn danach an.",

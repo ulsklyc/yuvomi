@@ -48,7 +48,7 @@ export const isPaid = (database: Database, { id, next_payment_date: due }: DueSu
 
 /**
  * Has this due date been counted already? A booked one has; one that was renewed
- * while nothing was booked (#3788) has no entry and may still get one, but it is
+ * while nothing was booked (#3788) or it was paused has no entry and may still get one, but it is
  * no second payment.
  */
 export const isCounted = (database: Database, subscription: DueSubscription): boolean => isPaid(database, subscription)

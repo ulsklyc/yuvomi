@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Dışarıda bırak",
         "historyExisting": "Zaten kayıtlı",
         "historySimilar": "Bu günde veya yakınında eşleşen bir kayıt zaten var.",
+        "historyCounted": "Zaten sayıldı, ancak kaydedilmedi.",
         "historyConverted": "{{from}} biriminden {{to}} birimine her günün kuruyla değil, bugünün kuruyla çevrildi.",
         "historyArchived": "Hesap arşivlenmiş: kayıtlar hesapsız eklenir.",
         "historyBalance": "Ödenmiş ödemeler hesabın bakiyesini düşürür. Başlangıç bakiyesi bunları zaten hesaba katıyorsa sonrasında onu düzeltin.",

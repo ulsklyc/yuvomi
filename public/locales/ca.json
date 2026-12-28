@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Omet",
         "historyExisting": "Ja registrat",
         "historySimilar": "Ja hi ha una entrada coincident aquest dia o a prop.",
+        "historyCounted": "Ja comptat, però no registrat.",
         "historyConverted": "Convertit de {{from}} a {{to}} al canvi d'avui, no al de cada dia.",
         "historyArchived": "El compte està arxivat: les entrades s'afegeixen sense compte.",
         "historyBalance": "Els pagaments pagats redueixen el saldo del compte. Si el saldo inicial ja els té en compte, ajusta'l després.",

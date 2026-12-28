@@ -279,7 +279,7 @@ test('personal mode: a second member sees no private one and cannot switch its b
   assert.deepEqual(entries(), []);
 });
 
-test('booked again: a payment counted without booking is not offered or counted a second time', async () => {
+test('booked again: a payment counted without booking is left out and named as counted', async () => {
   const sub = await create({ next_payment_date: '2025-09-15', end_type: 'after_count', occurrence_count: 12 });
   await renew(sub.id);
   await renew(sub.id);
@@ -289,7 +289,8 @@ test('booked again: a payment counted without booking is not offered or counted 
   const range = { from: '2025-09-01', to: '2025-11-30', amount: 10, currency: 'EUR' };
   const preview = (await call('POST', `/subscriptions/${sub.id}/history/preview`, range)).body.data;
   assert.deepEqual(preview.rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`),
-    ['2025-09-15 existing', '2025-10-15 existing']);
+    ['2025-09-15 similar', '2025-10-15 similar']);
+  assert.ok(preview.rows.every((/** @type {any} */ r) => r.counted === true));
   assert.equal(row(sub.id).occurrences_done, 2);
   // The undone third renewal took its record back.
   assert.deepEqual(db.prepare('SELECT due_date FROM subscription_unbooked_payments ORDER BY due_date').pluck().all(),
@@ -334,7 +335,8 @@ test('booked again after a February: the 31st that was counted is not offered as
   for (let i = 0; i < 3; i += 1) await renew(sub.id);
   await put(sub.id, { book_expense: true });
   const { rows } = (await call('POST', `/subscriptions/${sub.id}/history/preview`, { from: '2025-01-01', to: '2025-04-20', amount: 10, currency: 'EUR' })).body.data;
-  assert.deepEqual(rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`), ['2025-01-28 similar', '2025-02-28 existing', '2025-03-28 existing']);
+  assert.deepEqual(rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`), ['2025-01-28 similar', '2025-02-28 similar', '2025-03-28 similar']);
+  assert.ok(rows.every((/** @type {any} */ r) => r.counted === true));
 });
 
 test('moved to an account in another currency while booking is switched off: no rate is needed', async () => {
@@ -345,4 +347,78 @@ test('moved to an account in another currency while booking is switched off: no 
   const saved = await put(sub.id, { account_id: account, book_expense: false });
   assert.deepEqual([saved.account_id, saved.book_expense, asked], [account, false, 0]);
   assert.deepEqual(entries(), []);
+});
+
+test('earlier payments book a counted day on purpose, without counting it or using up what is left', async () => {
+  const sub = await create({ next_payment_date: '2025-09-15', end_type: 'after_count', occurrence_count: 3 });
+  await renew(sub.id);
+  await renew(sub.id);
+  await put(sub.id, { book_expense: true });
+  const range = { from: '2025-08-01', to: '2025-10-31', amount: 10, currency: 'EUR' };
+  const shown = async () => (await call('POST', `/subscriptions/${sub.id}/history/preview`, range)).body.data;
+  const { rows, remaining } = await shown();
+  assert.deepEqual([rows.map((/** @type {any} */ r) => `${r.date} ${r.status} ${r.counted === true}`), remaining],
+    [['2025-08-15 new false', '2025-09-15 similar true', '2025-10-15 similar true'], 1]);
+  const res = await call('POST', `/subscriptions/${sub.id}/history`, { ...range, booking_currency: 'EUR', account_id: null,
+    rows: rows.map((/** @type {any} */ r) => ({ date: r.date, status: r.date === '2025-08-15' ? 'skip' : 'paid', similar: r.status === 'similar' })) });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual([res.body.data.created, row(sub.id).occurrences_done, res.body.data.subscription.status], [2, 2, 'active']);
+  assert.deepEqual((await shown()).rows.map((/** @type {any} */ r) => r.status), ['new', 'existing', 'existing']);
+  // Deleted from the budget it can be booked again, still without a second count.
+  db.prepare("DELETE FROM budget_entries WHERE date = '2025-09-15'").run();
+  assert.deepEqual((await shown()).rows[1], { date: '2025-09-15', status: 'similar', counted: true });
+});
+
+test('the question about missed payments names what the run books, with counted days among them', async () => {
+  const { missedPaymentsToBook } = await import('../server/utils/interval-date.js');
+  const sub = await create({ next_payment_date: '2025-09-15', end_type: 'after_count', occurrence_count: 3 });
+  await renew(sub.id);
+  await renew(sub.id);
+  const [listed] = (await call('GET', '/subscriptions')).body.data.subscriptions;
+  assert.deepEqual(listed.counted_days, ['2025-09-15', '2025-10-15']);
+  const asked = missedPaymentsToBook('2025-09-15', 'monthly', 1, '2025-12-28', { left: 3 - listed.occurrences_done, paid: listed.paid_days, counted: listed.counted_days });
+  await put(sub.id, { next_payment_date: '2025-09-15', book_expense: true, auto_renew: true, missed: 'book' });
+  await run('2025-12-28T12:00:00Z');
+  assert.equal(row(sub.id).occurrences_done, 3);
+  assert.deepEqual(entries(), ['2025-09-15 -10', '2025-10-15 -10', '2025-11-15 -10']);
+  assert.equal(asked, 3);
+});
+
+test('switched twice in between: the undo takes back its own renewal and never one that was booked since', async () => {
+  const booked = await create({ book_expense: true });
+  const first = await renew(booked.id);
+  await put(booked.id, { book_expense: false });
+  await put(booked.id, { book_expense: true });
+  assert.equal((await undo(booked.id, first)).status, 409);
+  assert.equal(entries()[0], '2030-01-15 -10');
+  db.prepare('DELETE FROM budget_subscriptions').run();
+  db.prepare('DELETE FROM budget_entries').run();
+
+  const open = await create();
+  const second = await renew(open.id);
+  await put(open.id, { book_expense: true });
+  await put(open.id, { book_expense: false });
+  assert.equal((await undo(open.id, second)).status, 200);
+  assert.deepEqual([row(open.id).occurrences_done, row(open.id).next_payment_date], [0, '2030-01-15']);
+
+  // Counted without booking, then booked by the hourly run: the old token takes nothing back.
+  const late = await create({ next_payment_date: '2025-09-15' });
+  const third = await renew(late.id);
+  await put(late.id, { next_payment_date: '2025-09-15', book_expense: true, auto_renew: true, missed: 'book' });
+  await run('2025-09-20T12:00:00Z');
+  await put(late.id, { book_expense: false });
+  assert.equal((await undo(late.id, third)).status, 409);
+  assert.equal(row(late.id).occurrences_done, 1);
+});
+
+test('a paused one renewed by hand counts its day once too', async () => {
+  const sub = await create({ book_expense: true, enabled: false, end_type: 'after_count', occurrence_count: 12 });
+  const first = await renew(sub.id);
+  assert.equal((await undo(sub.id, first)).status, 200);
+  assert.equal(row(sub.id).occurrences_done, 0);
+  await renew(sub.id);
+  await put(sub.id, { enabled: true, next_payment_date: '2030-01-15' });
+  await renew(sub.id);
+  assert.equal(row(sub.id).occurrences_done, 1);
+  assert.deepEqual(entries(), ['2030-01-15 -10', '2030-02-15 -10']);
 });

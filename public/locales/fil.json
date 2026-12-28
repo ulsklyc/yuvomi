@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Laktawan",
         "historyExisting": "Nakatala na",
         "historySimilar": "May katugmang tala na sa araw na ito o malapit dito.",
+        "historyCounted": "Nabilang na, ngunit hindi naitala.",
         "historyConverted": "Na-convert mula {{from}} patungong {{to}} sa palit ngayon, hindi sa palit ng bawat araw.",
         "historyArchived": "Naka-archive ang account: idadagdag ang mga tala nang walang account.",
         "historyBalance": "Binabawasan ng mga nabayarang bayad ang balanse ng account. Kung kasama na ang mga ito sa panimulang balanse, ayusin ito pagkatapos.",

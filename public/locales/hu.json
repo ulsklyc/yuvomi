@@ -5516,6 +5516,7 @@
         "historyChoice_skip": "Kihagyás",
         "historyExisting": "Már rögzítve",
         "historySimilar": "Ezen a napon vagy ahhoz közel már van egyező tétel.",
+        "historyCounted": "Már beleszámít, de nincs könyvelve.",
         "historyConverted": "{{from}} pénznemről {{to}} pénznemre a mai árfolyamon átszámítva, nem az adott napin.",
         "historyArchived": "A számla archivált: a tételek számla nélkül kerülnek be.",
         "historyBalance": "A kifizetett tételek csökkentik a számla egyenlegét. Ha a kezdő egyenleg már figyelembe veszi őket, utána módosítsa.",

@@ -18,6 +18,9 @@ const RENEW_UNDO_MINUTES = 10;
  */
 const renewalUndo = new Map();
 
+/** Does this renewal count its due date without an entry of the budget: not booked (#3788) or paused? */
+export const countsUnbooked = (/** @type {any} */ current, /** @type {boolean} */ alreadyCounted) => !alreadyCounted && !(current.enabled && current.book_expense);
+
 export function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {{ alreadyPaid: boolean, alreadyCounted: boolean }} */ { alreadyPaid, alreadyCounted }) {
   const token = crypto.randomBytes(16).toString('hex');
   renewalUndo.set(current.id, {
@@ -29,8 +32,7 @@ export function rememberRenewal(/** @type {any} */ current, /** @type {any} */ u
     occurrences_done: Number(current.occurrences_done || 0),
     enabled: current.enabled ? 1 : 0,
     book_expense: current.book_expense,
-    // Counted by this renewal without an entry (#3788).
-    counted_unbooked: !current.book_expense && !alreadyCounted,
+    counted_unbooked: countsUnbooked(current, alreadyCounted),
   });
   return { token };
 }
