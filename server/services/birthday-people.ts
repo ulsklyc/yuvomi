@@ -14,6 +14,11 @@ export function namedInForeignBirthday(database: Database, eventId: number, user
   `).get(userId, eventId);
 }
 
+/** These assignees of a series without those a birthday only names: whoever copies them to an occurrence would turn the name into a right. */
+export function withoutNamed(database: Database, seriesId: number, userIds: number[]): number[] {
+  return userIds.filter((userId) => !namedInForeignBirthday(database, seriesId, userId));
+}
+
 /** The mark on a calendar answer for the account that reads it; absent for everybody else. */
 export function namedInBirthdayMark(
   context: { database?: Database; actorId?: number | null } | null, eventId: number, assigned: { id: number }[],
