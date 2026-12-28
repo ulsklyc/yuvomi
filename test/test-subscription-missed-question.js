@@ -280,6 +280,22 @@ test('Earlier payments: the next period starts with a price the field accepts, i
   });
 });
 
+test('Earlier payments: the confirmation says which rows were shown as similar (#4079)', async () => {
+  const entry = subscription({ next_payment_date: '2030-01-15' });
+  const rows = [{ date: '2025-01-15', status: 'existing' }, { date: '2025-02-15', status: 'similar' }, { date: '2025-03-15', status: 'new' }];
+  const answer = (/** @type {string} */ path) => (path.endsWith('/preview') ? previewOf({ rows, currency: 'EUR', booking_currency: 'EUR' })
+    : path.endsWith('/history') ? { data: { created: 1, subscription: entry } } : { data: { subscriptions: [entry] } });
+  await historyDialog(entry, answer, async ({ at, fire, sent }) => {
+    at('from').value = '2025-01-01';
+    at('to').value = '2025-03-31';
+    await fire('form', 'submit');
+    await fire('add', 'click');
+    assert.deepEqual(sent[1][1].rows, [
+      { date: '2025-02-15', status: 'skip', similar: true }, { date: '2025-03-15', status: 'paid', similar: false },
+    ]);
+  });
+});
+
 test('Earlier payments: a price of another currency is sent with it, and a changed one starts the dialog again', async () => {
   const old = subscription({ amount: 10, next_payment_date: '2030-01-15' });
   const now = { ...old, amount: 12, currency: 'USD' };

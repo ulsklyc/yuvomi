@@ -33,7 +33,7 @@ type Request = ActingRequest & {
   body: {
     from: string; to: string; amount: number;
     currency: string; booking_currency?: string; account_id?: number | null;
-    rows?: { date: string; status: 'paid' | 'pending' | 'skip' }[];
+    rows?: { date: string; status: 'paid' | 'pending' | 'skip'; similar: boolean }[];
   };
 };
 type Response = { status: (code: number) => Response; json: (body: unknown) => unknown };
@@ -128,13 +128,15 @@ router.post('/:id/history', validateRequest(), async (req: Request, res: Respons
   // Bis hierher nach dem letzten await nichts: pruefen und schreiben in einem Schritt.
   const { row, currency, amount, list } = context;
   if (req.body.booking_currency !== currency || req.body.account_id !== bookingAccountId(row)) return changed(res);
-  const choices = new Map((req.body.rows ?? []).map((choice) => [choice.date, choice.status]));
+  const choices = new Map((req.body.rows ?? []).map((choice) => [choice.date, choice]));
   const dates = new Set(list.map((item) => item.date));
   if (choices.size !== (req.body.rows ?? []).length || [...choices.keys()].some((date) => !dates.has(date))
     || list.some((item) => item.status !== 'existing' && !choices.has(item.date))) return changed(res);
+  // An entry of the same name came after the preview: "paid" was said without knowing it (#4079).
+  if (list.some((item) => item.status === 'similar' && !choices.get(item.date)!.similar && choices.get(item.date)!.status !== 'skip')) return changed(res);
   const payments = list
-    .filter((item) => item.status !== 'existing' && choices.get(item.date) !== 'skip')
-    .map((item) => ({ date: item.date, pending: choices.get(item.date) === 'pending' }));
+    .filter((item) => item.status !== 'existing' && choices.get(item.date)?.status !== 'skip')
+    .map((item) => ({ date: item.date, pending: choices.get(item.date)?.status === 'pending' }));
   const remaining = occurrencesRemaining(row);
   if (remaining !== null && payments.length > remaining) {
     return res.status(400).json({ error: 'More payments than the subscription has left.', code: 400, reason: 'subscriptions_history_too_many' });

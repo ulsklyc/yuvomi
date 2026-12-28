@@ -75,7 +75,7 @@ async function payload(/** @type {number} */ id, /** @type {object} */ range = {
   return {
     ...RANGE, ...range, currency, booking_currency: booking, account_id: account,
     rows: rows.filter((/** @type {any} */ r) => r.status !== 'existing')
-      .map((/** @type {any} */ r) => ({ date: r.date, status: choose[r.date] ?? (r.status === 'similar' ? 'skip' : 'paid') })),
+      .map((/** @type {any} */ r) => ({ date: r.date, status: choose[r.date] ?? (r.status === 'similar' ? 'skip' : 'paid'), similar: r.status === 'similar' })),
   };
 }
 const add = async (/** @type {number} */ id, /** @type {object} */ range = {}, /** @type {Record<string, string>} */ choose = {}) =>
@@ -200,17 +200,44 @@ test('a payment recorded on another day is not offered as missing: a February, a
   assert.equal((await add(moved.id)).body.data.created, 1);
 });
 
+test('a recorded payment stands for its own neighbour, whatever range is asked for (#4079)', async () => {
+  const { id } = await create({ name: 'Month end', next_payment_date: '2025-05-31' });
+  const entry = db.prepare("INSERT INTO budget_entries (title, amount, category, date, created_by, owner_id) VALUES ('Paid', -5, 'subscriptions', '2025-03-28', ?, ?)").run(ADA, ADA).lastInsertRowid;
+  db.prepare("INSERT INTO subscription_payments (subscription_id, due_date, budget_entry_id) VALUES (?, '2025-03-28', ?)").run(id, entry);
+  const shown = async (/** @type {string} */ from, /** @type {string} */ to) =>
+    (await preview(id, { from, to })).body.data.rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`);
+  assert.deepEqual(await shown('2025-02-01', '2025-03-31'), ['2025-02-28 new', '2025-03-31 similar']);
+  assert.deepEqual(await shown('2025-02-01', '2025-02-28'), ['2025-02-28 new']);
+  assert.deepEqual(await shown('2025-04-01', '2025-04-30'), ['2025-04-30 new']);
+});
+
+test('an entry of the same name added after the preview is not booked over without a question (#4079)', async () => {
+  const { id } = await create();
+  const body = await payload(id);
+  db.prepare("INSERT INTO budget_entries (title, amount, category, date, created_by, owner_id) VALUES ('Radio', -23.99, 'subscriptions', '2025-02-15', ?, ?)").run(ADA, ADA);
+  const refused = await call('POST', `/${id}/history`, body);
+  assert.deepEqual([refused.status, refused.body.reason], [409, 'subscriptions_history_changed']);
+  assert.equal(past().length, 1);
+  // Shown as similar and still chosen: booked on purpose.
+  assert.equal((await add(id, {}, { '2025-02-15': 'paid' })).body.data.created, 4);
+  // Left out, it does not matter what it became.
+  const other = await create({ name: 'Paper' });
+  const skipped = await payload(other.id, {}, { '2025-02-15': 'skip' });
+  db.prepare("INSERT INTO budget_entries (title, amount, category, date, created_by, owner_id) VALUES ('Paper', -5, 'subscriptions', '2025-02-15', ?, ?)").run(ADA, ADA);
+  assert.equal((await call('POST', `/${other.id}/history`, skipped)).body.data.created, 3);
+});
+
 test('the request only chooses per row: another date, a missing one or another currency is refused', async () => {
   const { id } = await create();
   const body = await payload(id);
-  for (const rows of [body.rows.slice(1), [...body.rows, { date: '2025-01-16', status: 'paid' }], [...body.rows, body.rows[0]]]) {
+  for (const rows of [body.rows.slice(1), [...body.rows, { date: '2025-01-16', status: 'paid', similar: false }], [...body.rows, body.rows[0]]]) {
     const res = await call('POST', `/${id}/history`, { ...body, rows });
     assert.equal(res.status, 409, JSON.stringify(res.body));
     assert.equal(res.body.reason, 'subscriptions_history_changed');
   }
   assert.equal((await call('POST', `/${id}/history`, { ...body, booking_currency: 'USD' })).status, 409);
   assert.equal((await call('POST', `/${id}/history`, { ...body, currency: 'USD' })).status, 409);
-  assert.equal((await call('POST', `/${id}/history`, { ...body, rows: [{ date: '2025-01-15', status: 'gift' }] })).status, 400);
+  assert.equal((await call('POST', `/${id}/history`, { ...body, rows: [{ date: '2025-01-15', status: 'gift', similar: false }] })).status, 400);
   assert.equal(past().length, 0);
 });
 

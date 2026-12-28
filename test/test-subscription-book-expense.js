@@ -257,7 +257,7 @@ test('earlier payments are refused while nothing is booked', async () => {
   const range = { from: '2025-01-01', to: '2025-04-30', amount: 10, currency: 'EUR' };
   for (const route of ['history/preview', 'history']) {
     const res = await call('POST', `/subscriptions/${sub.id}/${route}`, route === 'history'
-      ? { ...range, booking_currency: 'EUR', account_id: null, rows: [{ date: '2025-01-15', status: 'paid' }] } : range);
+      ? { ...range, booking_currency: 'EUR', account_id: null, rows: [{ date: '2025-01-15', status: 'paid', similar: false }] } : range);
     assert.equal(res.status, 409, route);
     assert.equal(res.body.reason, 'subscriptions_history_not_booked');
   }
@@ -294,4 +294,55 @@ test('booked again: a payment counted without booking is not offered or counted 
   // The undone third renewal took its record back.
   assert.deepEqual(db.prepare('SELECT due_date FROM subscription_unbooked_payments ORDER BY due_date').pluck().all(),
     ['2025-09-15', '2025-10-15']);
+});
+
+test('a day counted without booking is counted once, also when the date is set back', async () => {
+  const SET = { next_payment_date: '2025-09-15', end_type: 'after_count', occurrence_count: 12 };
+  const sub = await create(SET);
+  await renew(sub.id);
+  await put(sub.id, { next_payment_date: '2025-09-15' });
+  const again = await renew(sub.id);
+  assert.deepEqual([row(sub.id).occurrences_done, row(sub.id).next_payment_date], [1, '2025-10-15']);
+  // Taking back the second one leaves the first one counted and remembered.
+  assert.equal((await undo(sub.id, again)).status, 200);
+  assert.deepEqual([row(sub.id).occurrences_done, row(sub.id).next_payment_date], [1, '2025-09-15']);
+  await renew(sub.id);
+  assert.equal(row(sub.id).occurrences_done, 1);
+});
+
+test('booked again with the date set back: the day gets its entry and is not counted again', async () => {
+  const sub = await create({ next_payment_date: '2025-09-15', end_type: 'after_count', occurrence_count: 2 });
+  await renew(sub.id);
+  await put(sub.id, { next_payment_date: '2025-09-15', book_expense: true });
+  const booked = await renew(sub.id);
+  assert.equal(booked.body.data.status, 'active');
+  assert.equal(row(sub.id).occurrences_done, 1);
+  assert.deepEqual(entries(), ['2025-09-15 -10', '2025-10-15 -10']);
+  const back = await undo(sub.id, booked);
+  assert.equal(back.status, 200, JSON.stringify(back.body));
+  assert.deepEqual([row(sub.id).occurrences_done, row(sub.id).next_payment_date], [1, '2025-09-15']);
+  assert.deepEqual(entries(), ['2025-09-15 -10']);
+  // The hourly run books it the same way.
+  await put(sub.id, { auto_renew: true, missed: 'book' });
+  await run('2025-09-20T12:00:00Z');
+  assert.equal(row(sub.id).occurrences_done, 1);
+  assert.deepEqual(entries(), ['2025-09-15 -10', '2025-10-15 -10']);
+});
+
+test('booked again after a February: the 31st that was counted is not offered as missing', async () => {
+  const sub = await create({ next_payment_date: '2025-01-31', end_type: 'after_count', occurrence_count: 12 });
+  for (let i = 0; i < 3; i += 1) await renew(sub.id);
+  await put(sub.id, { book_expense: true });
+  const { rows } = (await call('POST', `/subscriptions/${sub.id}/history/preview`, { from: '2025-01-01', to: '2025-04-20', amount: 10, currency: 'EUR' })).body.data;
+  assert.deepEqual(rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`), ['2025-01-28 similar', '2025-02-28 existing', '2025-03-28 existing']);
+});
+
+test('moved to an account in another currency while booking is switched off: no rate is needed', async () => {
+  const account = Number(db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'USD', ?)").run(ADA).lastInsertRowid);
+  const sub = await create({ book_expense: true });
+  let asked = 0;
+  _setRatesForTest(async () => { asked += 1; return { rates: {} }; });
+  const saved = await put(sub.id, { account_id: account, book_expense: false });
+  assert.deepEqual([saved.account_id, saved.book_expense, asked], [account, false, 0]);
+  assert.deepEqual(entries(), []);
 });

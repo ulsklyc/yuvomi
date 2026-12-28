@@ -197,7 +197,7 @@ function wireHistoryForm(panel: HTMLElement, subscription: Subscription) {
     try {
       const { data } = await api.post(url, {
         ...range, booking_currency: preview.booking_currency, account_id: preview.account_id,
-        rows: [...choices].map(([date, status]) => ({ date, status })),
+        rows: [...choices].map(([date, status]) => ({ date, status, similar: preview.rows.some((row) => row.date === date && row.status === 'similar') })),
       });
       showToast(t('subscriptions.historyAdded', { count: data.created }), 'success');
       const open = dialog.isOpen();

@@ -18,18 +18,19 @@ const RENEW_UNDO_MINUTES = 10;
  */
 const renewalUndo = new Map();
 
-export function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {any} */ alreadyPaid, /** @type {boolean} */ counted = false) {
+export function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {{ alreadyPaid: boolean, alreadyCounted: boolean }} */ { alreadyPaid, alreadyCounted }) {
   const token = crypto.randomBytes(16).toString('hex');
   renewalUndo.set(current.id, {
     token, userId, at: Date.now(),
-    already_paid: alreadyPaid,
-    counted,
+    already_counted: alreadyCounted,
     paid_entry_id: current.enabled && !alreadyPaid ? (current.budget_entry_id ?? null) : null,
     next_entry_id: null,
     next_payment_date: current.next_payment_date,
     occurrences_done: Number(current.occurrences_done || 0),
     enabled: current.enabled ? 1 : 0,
     book_expense: current.book_expense,
+    // Counted by this renewal without an entry (#3788).
+    counted_unbooked: !current.book_expense && !alreadyCounted,
   });
   return { token };
 }

@@ -72,17 +72,22 @@ export const pastDueDates = (
  * The due dates that a payment recorded on another day stands for: somebody
  * moved the next payment, or renewals went from the 31st over February to the
  * 28th. Counted back from the next payment, the days no longer meet the recorded
- * ones, and each of them would be offered as a payment that is missing.
+ * ones, and each of them would be offered as a payment that is missing. A payment
+ * counted while nothing was booked (#3788) stands for its day as well.
  */
 function shiftedPayments(database: Database, subscription: HistorySubscription, from: string, to: string): Set<string> {
   const { next_payment_date: next, billing_cycle: cycle } = subscription;
   const interval = Number(subscription.cycle_interval);
   // One cycle more on both sides: a payment there can be the one of the first or last row.
-  const start = addCycle(from, cycle, -interval);
-  const end = addCycle(to, cycle, interval);
-  const recorded = database.prepare('SELECT due_date FROM subscription_payments WHERE subscription_id = ? AND due_date BETWEEN ? AND ? ORDER BY due_date')
-    .all(subscription.id, start, end) as { due_date: string }[];
-  const grid = [...dueDates(subscription, start, end, MAX_HISTORY_ROWS * 2) ?? [], next];
+  // The grid goes one further, or a payment at its edge would miss its own due date (#4079).
+  const around = (cycles: number) => [addCycle(from, cycle, -interval * cycles), addCycle(to, cycle, interval * cycles)] as const;
+  const recorded = database.prepare(`
+    SELECT due_date FROM (
+      SELECT subscription_id, due_date FROM subscription_payments
+      UNION SELECT subscription_id, due_date FROM subscription_unbooked_payments
+    ) WHERE subscription_id = ? AND due_date BETWEEN ? AND ? ORDER BY due_date
+  `).all(subscription.id, ...around(1)) as { due_date: string }[];
+  const grid = [...dueDates(subscription, ...around(2), MAX_HISTORY_ROWS * 2) ?? [], next];
   const shifted = new Set<string>();
   const distance = (date: string, day: string) => Math.abs(Date.parse(date) - Date.parse(day));
   let at = 0;
@@ -95,8 +100,8 @@ function shiftedPayments(database: Database, subscription: HistorySubscription, 
 }
 
 /**
- * What each due date is: `existing` has its booking already and is never booked
- * again; `similar` has an unlinked subscriptions entry of the same name on that
+ * What each due date is: `existing` has its booking already, or was counted
+ * while nothing was booked (#3788), and is never booked again; `similar` has an unlinked subscriptions entry of the same name on that
  * day (a payment from before bookings were recorded, or of a deleted
  * subscription) or is the nearest one to a payment recorded on another day
  * (shiftedPayments), left out unless the person says otherwise; `new` otherwise.
