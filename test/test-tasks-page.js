@@ -777,7 +777,7 @@ test('Harness selbst: ein eigenes yuvomi ersetzt den Toast-Sammler nicht, ein sc
   assert.equal(g.__apiStub, vorher, 'nach dem gescheiterten Aufbau steht der Stub nicht mehr');
 });
 
-test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff', async () => {
+test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff und ihre Wischgeste', async () => {
   // test/fake-dom.js liefert jeder Zeile ein 0x0-Rechteck (kein Layout): keine
   // Zeile gilt beim ersten Aufbau als "im Bild", row-fill.js zeichnet die
   // ganze Gruppe erst ueber seine Happen nach dem ersten Bild - genau der Fall
@@ -788,6 +788,7 @@ test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet,
   await withTasks({ tasks }, async (page) => {
     const griffe = page.container.querySelectorAll('.list-row__drag');
     assert.equal(griffe.length, 24, 'row-fill hat jede Zeile nachgezeichnet');
+    for (const row of page.container.querySelectorAll('.swipe-row')) assert.equal(/** @type {any} */ (row).listeners.get('touchstart')?.length, 1, 'R22-F F2.1: die nachgekommene Zeile laesst sich wischen');
     griffe.forEach((griff, i) => {
       assert.match(
         String(griff.getAttribute('aria-label')),
@@ -1034,6 +1035,31 @@ test('#3841: der Satz ueber die Filter steht nur da, wenn er stimmt', async () =
       page.state.filters.priority = [];
     }, state);
   }
+});
+
+// The overview links to `?due=today`; the page said "Tasks" and "Filter 3" and nothing else (#1503).
+test('"Due by today" stands on the page while it filters, and its chip takes it off again (#1503)', async () => {
+  await withTasks({ search: '?due=today', tasks: [taskRow()] }, async (page) => {
+    const row = () => one(page.container, '#tasks-due-row');
+    assert.equal(row().hidden, false, 'the filter is named without opening the sheet');
+    const chip = one(row(), '[data-clear-due-today]');
+    assert.match(String(chip.textContent), /tasks\.filterDueToday/);
+    assert.equal(chip.getAttribute('aria-label'), 'subscriptions.removeFilter{"label":"tasks.filterDueToday"}');
+    one(page.container, '[data-view="history"]').click();
+    assert.equal(row().hidden, false, 'the row goes with the old body, not before it');
+    await page.quiet();
+    assert.equal(row().hidden, true, 'the history has no filter');
+    one(page.container, '[data-view="list"]').click();
+    await page.quiet();
+    assert.equal(row().hidden, false);
+    const before = page.asked.length;
+    one(row(), '[data-clear-due-today]').click();
+    await page.quiet();
+    assert.equal(page.state.dueToday, false);
+    assert.equal(row().hidden, true);
+    assert.equal(row().querySelector('[data-clear-due-today]'), null);
+    assert.ok(page.asked.slice(before).some((path) => path.includes('/tasks')), 'the list is loaded again');
+  });
 });
 
 test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {

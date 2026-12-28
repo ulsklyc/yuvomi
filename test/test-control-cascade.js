@@ -13,7 +13,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appCss, candidates, flat, live, masters, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
+import { appCss, candidates, live, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
+import { MASTERS, WIDE, drawing, first, len, master, pagesOf, token, val } from './drawn-masters.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml, px, stylesheet } from './css-cascade.js';
 import { matchesComplex } from './fake-dom.js';
 import { withOverview, withStage } from './overview-harness/index.js';
@@ -22,36 +23,9 @@ import { cardEmptyRowHtml } from '../public/utils/empty-state.ts';
 import { toggleRowHtml } from '../public/components/toggle-row.ts';
 import { TOAST_SURFACES } from '../public/utils/toast-surface.ts';
 
-/** @typedef {Awaited<ReturnType<typeof masters>>[number]} Master */
+/** @typedef {import('./drawn-masters.js').Master} Master */
 /** @typedef {typeof PHONE} Env */
 /** @typedef {import('./fake-dom.js').FakeElement} El */
-
-const MASTERS = await masters();
-/** @param {string} page @param {string} [state] @returns {Master} */
-function master(page, state = 'admin') {
-  const found = MASTERS.find((m) => m.page === page && m.state === state);
-  assert.ok(found, `kein Abzug ${page}/${state}`);
-  return found;
-}
-/** Jeder Abzug, der `selector` zeichnet, mit seinen Treffern. @param {string} selector @param {(m: Master) => boolean} [keep] */
-const drawing = (selector, keep = () => true) => MASTERS.filter(keep)
-  .map((m) => ({ m, css: appCss(m.sheet), els: /** @type {El[]} */ ([...m.root.querySelectorAll(selector)]) }))
-  .filter(({ els }) => els.length > 0);
-/** Welche Seiten ein Element zeichnen. @param {ReturnType<typeof drawing>} hits */
-const pagesOf = (hits) => [...new Set(hits.map(({ m }) => m.page))];
-
-/** @param {string} name */
-const token = (name) => appCss().resolve(`var(${name})`);
-/** Eine Laenge in px, ohne Kerbe. @param {string | null} value */
-const len = (value) => px(flat(value));
-const WIDE = at(DESKTOP, { width: 1440 });
-
-/**
- * Der Wert am Element; Container sind so breit wie das Fenster, `containers` nennt andere.
- * @param {ReturnType<typeof appCss>} css @param {El} el @param {string} prop @param {Env} env
- * @param {{ pseudo?: string, containers?: Record<string, number | null>, state?: any }} [more]
- */
-const val = (css, el, prop, env, { pseudo, containers, state = live() } = {}) => css.value(el, prop, { env: within(css, env, containers), state, pseudo });
 
 // ------------------------------------------------------------------
 // Zeilen
@@ -808,6 +782,7 @@ test('R22 D4: lange Listen schieben ihre Zeilen erst ab der zwanzigsten auf, der
     ['contacts', '.contact-group__list > .contact-item', 48, DESKTOP],
     ['recipes', '.recipes-list .recipe-row-item', 64, PHONE],
     ['budget', '.budget-list > .list-row', 45, PHONE],
+    ['budget', '.budget-ledger-section__rows > .list-row', 45, PHONE],
     // Dokumente nur im breiten Traeger: darunter brechen Titel auf zwei Zeilen.
     ['documents', '.documents-list--list > .document-row', 48, DESKTOP, { 'list-rows': 480 }],
     ['documents', '.documents-list--list > .document-row', null, DESKTOP, { 'list-rows': 479 }],
@@ -825,6 +800,7 @@ test('R22 D4: lange Listen schieben ihre Zeilen erst ab der zwanzigsten auf, der
     const what = `${page} ${env.viewport} ${JSON.stringify(containers ?? {})}`;
     assert.equal(deferred(css, els[0], 19, env, containers), null, `${what}: Zeilen in der Falz stehen sofort`);
     assert.equal(deferred(css, els[0], 20, env, containers), height, what);
+    if (page === 'budget') assert.ok(len(css.value(els[0], 'overflow-clip-margin', { env, state: standingAt(els[0], 20) })) > 0, `${what}: der Fokusring wuerde an der Zeile abgeschnitten`);
   }
   for (const { m, css, els } of drawing('.note-card', (one) => one.page === 'notes')) assert.equal(deferred(css, els[0], 20, DESKTOP), null, `${m.state}: das Notizraster verteilt nach Hoehe`);
   // #3832: im Auswahlmodus misst die Dokumentzeile ihren Kreis.
@@ -912,13 +888,6 @@ test('DW-P2-4: Kacheln der Uebersicht ausser Sicht warten, die erste Reihe je Sp
 // Critique R19 bis R24: Zeilen, Blaetter, Zustaende
 // ------------------------------------------------------------------
 
-/** Das erste gezeichnete `sel` einer Seite. @param {string} page @param {string} sel */
-function first(page, sel) {
-  const [hit] = drawing(sel, (m) => m.page === page);
-  assert.ok(hit, `Reichweite: ${page} zeichnet ${sel}`);
-  return { css: hit.css, el: hit.els[0], m: hit.m };
-}
-
 test('D5: die Schnellzeile des Einkaufs traegt die Kapsel und den Fuellton der Suche, auch im Fokus', () => {
   const SKIN = ['border-radius', 'background-color', 'border-top-width', 'border-top-color', 'box-shadow', 'outline-width'];
   const { css } = first('shopping', '.quick-add__input');
@@ -982,6 +951,21 @@ test('R22 D14: das Mehr-Blatt bleibt unter der Statusleiste und blendet jede Kan
   } finally { body.className = had; }
 });
 
+test('R22 D14: das gebaute Mehr-Blatt laesst seinen scrollenden Koerper blenden, nach unten', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const had = g.__scrollFadeStub;
+  /** @type {[any, { axis?: string } | undefined][]} */
+  const wired = [];
+  g.__scrollFadeStub = (/** @type {any} */ el, /** @type {any} */ opts) => { wired.push([el, opts]); };
+  try {
+    await withShell({}, async () => {
+      const { buildMoreSheetBody } = await import('../public/shell/router/more-sheet.ts');
+      const [body] = /** @type {any[]} */ (buildMoreSheetBody());
+      assert.deepEqual(wired.filter(([el]) => el === body).map(([, opts]) => opts?.axis), ['y']);
+    });
+  } finally { g.__scrollFadeStub = had; }
+});
+
 test('R22 D17: ab 640px laeuft die Metazeile der Aufgabe unter den Avatar', () => {
   const { css, el: stack } = first('tasks', '.task-card__main > .avatar-stack');
   const main = /** @type {El} */ (stack.parentElement);
@@ -1019,7 +1003,7 @@ test('R20: das Einkaufskaestchen traegt die Kante des Abhakkreises', () => {
   const ring = elementOf('<button class="check-ring"></button>', '.check-ring');
   const edge = (/** @type {El} */ el, /** @type {string} */ pseudo) => ['border-top-width', 'border-top-style', 'border-top-color'].map((p) => val(css, el, p, DESKTOP, { pseudo }));
   assert.deepEqual(edge(box, 'before'), edge(ring, 'after'));
-  assert.equal(edge(box, 'before')[2], token('--color-text-tertiary'), 'der Ton, der 3:1 haelt (test:contrast)');
+  assert.equal(edge(box, 'before')[2], token('--color-text-tertiary'), 'der Ton, der 3:1 haelt (test:frontend-audit)');
 });
 
 test('R20: der Auswahlmodus nimmt Kapsel, FAB und Wisch-Pfeil weg und toent die gewaehlte Zeile', () => {
@@ -1033,13 +1017,16 @@ test('R20: der Auswahlmodus nimmt Kapsel, FAB und Wisch-Pfeil weg und toent die 
     const [open, chosen] = /** @type {El[]} */ ([...page.querySelectorAll('#probe .task-card')]);
     const row = /** @type {El} */ (one(page, '#probe .swipe-row'));
     const fab = elementOf('<div class="app-content"><button class="page-fab"></button></div>', '.page-fab');
+    const stack = /** @type {El} */ (one(page, '#stack'));
+    const resting = val(css, stack, 'bottom', PHONE);
     assert.notEqual(val(css, nav, 'display', PHONE), 'none');
     page.classList.add('is-selecting');
+    assert.ok(len(val(css, stack, 'bottom', PHONE)) < len(resting), 'die Pille rueckt an den Platz der Kapsel');
     assert.equal(val(css, nav, 'display', PHONE), 'none', 'mobil tritt die Kapsel ab');
     nav.insertAdjacentElement('afterend', /** @type {any} */ (fab));
     assert.equal(val(css, fab, 'display', PHONE), 'none', 'und der FAB');
     assert.equal(val(css, row, 'content', PHONE, { pseudo: 'after' }), 'none', 'kein Wisch-Pfeil an einer Zeile, die man waehlt');
-    assert.equal(val(css, /** @type {El} */ (one(chosen, '.task-card__main')), 'background-color', PHONE), '#E7DDFD', 'im App-Akzent getoent (12 % auf der Flaeche)');
+    assert.equal(val(css, /** @type {El} */ (one(chosen, '.task-card__main')), 'background-color', PHONE), token('--color-accent-subtle'), 'im App-Akzent getoent (12 % auf der Flaeche)');
     assert.match(['background-color', 'box-shadow', 'border-top-color'].map((p) => val(css, open, p, DESKTOP)).join(), /transparent/, 'die Spalten-Markierung schweigt waehrend der Auswahl');
     fab.remove();
   } finally {
@@ -1163,7 +1150,7 @@ test('F4.1 Dialog-Feldtakt: in einem Behaelter mit Luecke traegt kein Feld eine 
     'recipes: Feld in <div class="recipe-nutrition-fields">',
     'subscriptions: Feld in <div class="subscription-form__organization-grid">',
     'subscriptions: Feld in <div class="subscriptions-filter-sheet">',
-  ], 'Luecke und Marge: 32px statt 16px zwischen zwei Feldern');
+  ], 'zwischen zwei Feldern zaehlen Luecke und Marge (16px) zusammen');
   assert.deepEqual([...inline], []);
 });
 
