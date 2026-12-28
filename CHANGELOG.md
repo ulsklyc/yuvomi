@@ -195,12 +195,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **Comments stay with their own CalDAV or iCloud event** (#4053). Two separate events from one
-  account whose ids happen to look like a series and one of its days (`meeting` and
-  `meeting::2027-03-08`) no longer share a comment thread, so deleting one keeps the comments of the
-  other. Comments written while two such events shared a thread are stored on the first and stay there.
-  A series and its changed occurrences still share one thread, also after you move the series to
-  another calendar.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
