@@ -26,7 +26,7 @@ import {
   chooseToastPlacement, persistentToastMustYield, placeToastStack, listColumnDock,
   ACTION_ZONE_SELECTOR, DIALOG_SELECTOR, KEEPOUT_SELECTOR, PANE_SELECTOR, YIELD_SELECTOR,
 } from '../public/utils/toast-placement.ts';
-import { DESKTOP, PHONE as PHONE_ENV, elementOf, parseHtml, px, splitTop } from './css-cascade.js';
+import { DESKTOP, PHONE as PHONE_ENV, elementOf, parseHtml, px, splitTop, token } from './css-cascade.js';
 import { MODERN, THEMES, color, eachTheme } from './css-color.js';
 import { appCss, masters, nameOf, snapshot, withShell } from './drawn-app.js';
 import { composite, contrastRatio, luminance } from './text-contrast.js';
@@ -948,11 +948,7 @@ test('#1955: placeToastStack liest die seitlichen Sicherheitszonen, und tokens.c
   assert.deepEqual([ltr.top, ltr.center], [139, 384], 'senkrecht statt unter die Kerbe');
   const rtl = tabletScene({ rtl: true, props: { '--safe-area-inset-left': '60px' } });
   assert.deepEqual([rtl.top, rtl.center], [139, 384]);
-  const css = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const root = [...eachRule(css)].filter((r) => r.selector.trim() === ':root' && !r.at.length).map((r) => r.body).join('');
-  for (const side of ['left', 'right']) {
-    assert.match(root, new RegExp(`--safe-area-inset-${side}:\\s*env\\(safe-area-inset-${side}, 0px\\)`));
-  }
+  for (const side of ['left', 'right']) assert.equal(token(`--safe-area-inset-${side}`), `env(safe-area-inset-${side}, 0px)`);
 });
 
 test('#1955: mit offenem Dialog tritt der Stapel nicht zur Seite', () => {
