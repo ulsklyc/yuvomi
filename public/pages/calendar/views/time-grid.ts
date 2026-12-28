@@ -13,7 +13,7 @@ import { chipAssigneeStack, chipAssigneeTitleSuffix, eventSurfaceStyle } from '.
 import { eventGlyphsHtml, localDate } from '../dates.ts';
 import { agendaSegmentKind, eventEndDate, eventLocalCalendarDisplayName } from '../filters-model.ts';
 import { eventTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
-import { bandClasses, bandContinuationHtml, bandSpokenWhen, isBandEvent, multiDayPositionText } from '../bands.ts';
+import { bandClasses, bandContinuationHtml, bandSpokenWhen, isBandEvent, isMarkerEvent, multiDayPositionText } from '../bands.ts';
 import { bandInsetStyle, bandedEventBox, findScheduleEntryByKey, openScheduleEntryDetailModal, scheduleBlockTimeRange } from '../overlays.ts';
 import { eventForChip, occurrenceAttr } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
@@ -135,7 +135,7 @@ const GRID_PRESS_SLOP = 10;
  * ANGELEGT WIRD BEIM LOSLASSEN, und das `touchend` wird verworfen: das
  * Formular geht sonst unter dem Finger auf, und der Klick, den der Browser dem
  * Loslassen nachschickt, landete auf dem Hintergrund des neuen Blatts - der
- * schliesst es (components/modal.js).
+ * schliesst es (components/modal/).
  *
  * WAEHREND DES DRUCKS STEHT EIN PLATZHALTER DER KOMMENDEN STARTZEIT in der
  * Spalte (`.cal-press-ghost`, calendar.css): er blendet ueber die Haltezeit
@@ -289,12 +289,12 @@ export function scrollToHour(scroll: HTMLElement, body: HTMLElement) {
  * (#804), dort steht dann das "bis".
  *
  * 'all-day' (ein echter Ganztags-Termin hat keine Uhrzeit) und 'middle'
- * bekommen nichts. 'single' erreicht die Ganztags-Zeile nicht - was dort als
- * Zeit-Termin landet, beruehrt mehrere Kalendertage.
+ * bekommen nichts. 'single' ist dort nur eine Markierung mit Uhrzeit (#2501):
+ * sie nennt ihren vollen Zeitraum.
  */
 function allDayChipTimeText(ev: CalendarEvent, dayStr: string, { suffix = false }: { suffix?: boolean } = {}) {
   const kind = agendaSegmentKind(ev, dayStr);
-  return (kind === 'start' || kind === 'end') ? eventTimeText(ev, dayStr, { suffix }) : '';
+  return (kind === 'start' || kind === 'end' || kind === 'single') ? eventTimeText(ev, dayStr, { suffix }) : '';
 }
 
 /**
@@ -343,8 +343,9 @@ export function renderAllDayEvent(ev: CalendarEvent, dayStr: string, { reminder 
   // nur, wenn beide daneben GANZ passen - sonst fallen sie in die
   // abgeschnittene zweite Zeile (calendar.css, `.allday-event__line`). Name im
   // title-Attribut und im gesprochenen Namen bleibt.
+  const baseClass = isMarkerEvent(ev) ? 'allday-event allday-event--marker' : 'allday-event';
   return `
-    <div class="${segment ? bandClasses('allday-event', segment) : 'allday-event'}" data-id="${ev.id}"
+    <div class="${segment ? bandClasses(baseClass, segment) : baseClass}" data-id="${ev.id}"
          style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, spoken || t('calendar.allDay'), dayStr, { reminder })}${occurrenceAttr(ev)}
          title="${allDayChipTitle(ev, allDayChipTimeText(ev, dayStr, { suffix: true }))}">${segment?.continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev, { reminder })}<span class="allday-event__line"><span class="allday-event__label"><span>${esc(ev.title)}</span>${allDayChipTimeHtml(timeText)}</span>${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</span>${segment?.continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
 }
@@ -373,15 +374,16 @@ export function renderAllDayEvent(ev: CalendarEvent, dayStr: string, { reminder 
  * Ein Knopf wie jeder Block der Woche (role=button, tabindex=0); sein Name
  * nennt die Spanne und bei einem Stueck aus der Vorwoche „Fortsetzung".
  */
-export function renderWeekBand(band: GridBandSegment) {
+export function renderWeekBand(band: GridBandSegment, { marker = false, rowOffset = 0 }: { marker?: boolean; rowOffset?: number } = {}) {
   const { ev, first, last, lane, continuesBefore, continuesAfter, startKey, endKey } = band;
   const from = continuesBefore ? '' : allDayChipTimeText(ev, startKey);
-  const until = continuesAfter ? '' : allDayChipTimeText(ev, endKey);
+  const until = continuesAfter || agendaSegmentKind(ev, endKey) === 'single' ? '' : allDayChipTimeText(ev, endKey);
   const spoken = bandSpokenWhen(ev, { continued: continuesBefore });
+  const baseClass = marker || isMarkerEvent(ev) ? 'allday-event allday-event--marker' : 'allday-event';
   return `
-    <div class="${bandClasses('allday-event', band)}" data-id="${ev.id}" data-start="${esc(startKey)}" data-end="${esc(endKey)}"
-         style="grid-column:${first + 2} / span ${last - first + 1};grid-row:${lane + 1};${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, spoken)}${occurrenceAttr(ev)}
-         title="${[ev.title, bandSpokenWhen(ev), eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')}${chipAssigneeTitleSuffix(ev)}">${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span class="allday-event__line"><span class="allday-event__label"><span>${esc(ev.title)}</span>${allDayChipTimeHtml(from)}</span>${until ? `<small class="allday-event__time cal-band__until">${esc(until)}</small>` : ''}${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
+    <div class="${bandClasses(baseClass, band)}" data-id="${ev.id}" data-start="${esc(startKey)}" data-end="${esc(endKey)}"
+         style="grid-column:${first + 2} / span ${last - first + 1};grid-row:${lane + 1 + rowOffset};${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, spoken)}${occurrenceAttr(ev)}
+         title="${[ev.title, bandSpokenWhen(ev), eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')}${chipAssigneeTitleSuffix(ev)}">${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span class="allday-event__line"><span class="allday-event__label"><span>${esc(ev.title)}</span>${allDayChipTimeHtml(from)}</span>${until ? `<small class="allday-event__time cal-band__until">${esc(until)}</small>` : ''}${marker || isMarkerEvent(ev) ? '' : chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
 }
 
 export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; totalCols: number } | null = null, dayStr: string | null = null, bandLanes = 0) {

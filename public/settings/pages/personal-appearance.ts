@@ -11,12 +11,13 @@ import { t } from '/i18n.js';
 import { getPreferences } from '/settings/preferences-cache.ts';
 import { setDisplayTimeZone } from '/shared/timezone.ts';
 import { draw } from '/utils/lit-draw.ts';
+import { applyFetchedLargeText, displayedLargeText, largeTextMark } from '/utils/large-text.ts';
 import type { RegionPrefs } from '/utils/region-presets.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 import { safeStorageSet, type AppearancePreferences } from './personal-appearance/common.ts';
 import { renderDeviceDisplay } from './personal-appearance/device-display.ts';
 import { bindDataLanguage, bindLocale, languageSection } from './personal-appearance/language.ts';
-import { bindModuleColors, moduleColorsSection } from './personal-appearance/module-colors.ts';
+import { bindModuleColors, moduleColorsSection, moduleColorTokens } from './personal-appearance/module-colors.ts';
 import { applyNumberLocale, bindRegion, mountTimezoneMismatch, regionSection } from './personal-appearance/region.ts';
 import { bindTheme, themeSection } from './personal-appearance/theme.ts';
 
@@ -41,6 +42,7 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     return;
   }
   try {
+    const mark = largeTextMark();
     const loaded = await getPreferences();
     const preferences: AppearancePreferences = {
       currency: loaded.currency || 'EUR',
@@ -56,6 +58,8 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
       timezone: loaded.timezone || null,
       timezone_effective: loaded.timezone_effective || null,
       module_colors: loaded.module_colors || {},
+      // A save still on its way wins over the cached answer; the offline snapshot has no field.
+      large_text: displayedLargeText(loaded.large_text, mark),
       // Haushaltweit; die Modulfarben zeigen nur Module, die an sind (#2406).
       // Nur gelesen (geschaltet wird allein in Aktive Module), daher der eigene Name.
       offModules: Array.isArray(loaded.disabled_modules) ? loaded.disabled_modules : [],
@@ -64,16 +68,19 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     safeStorageSet('yuvomi-date-format', preferences.date_format!);
     safeStorageSet('yuvomi-time-format', preferences.time_format!);
     setDisplayTimeZone(preferences.timezone);
+    // Changed on another device since this session started (#2886).
+    applyFetchedLargeText(loaded.large_text, mark);
     applyNumberLocale(preferences as RegionPrefs);
     const isAdmin = user?.role === 'admin';
+    const colorTokens = moduleColorTokens();
     draw(container, html`
-      ${themeSection()}
+      ${themeSection(preferences.large_text === true)}
       ${languageSection(preferences, isAdmin)}
       ${regionSection(preferences, isAdmin)}
-      ${moduleColorsSection(preferences)}
+      ${moduleColorsSection(preferences, colorTokens)}
     `);
     bindTheme(container);
-    bindModuleColors(container);
+    bindModuleColors(container, colorTokens);
     bindLocale(container, () => render(container, { user }));
     bindDataLanguage(container);
     bindRegion(container);

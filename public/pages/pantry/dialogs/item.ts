@@ -4,17 +4,22 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { t } from '/i18n.js';
+import { t, parseDateInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
+import { todayKey } from '/shared/date.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { readRowHtml } from '/utils/read-row.ts';
-import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, wireBlurValidation, reportFieldError, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext } from '/components/modal/index.ts';
+import { wireBlurValidation, reportFieldError } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { mayWritePath } from '/utils/module-access.ts';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
+import { iconOrFallback } from '/utils/lucide-icons.ts';
 import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { pantryHooks, state } from '../state.ts';
@@ -24,6 +29,7 @@ import { loadPantry } from '../data.ts';
 import { renderFilters } from '../views/filters.ts';
 import { removeItem } from '../delete.ts';
 import { switchToTake } from './take.ts';
+import { createChoice } from './new-choice.ts';
 import type { PantryItem, PantryItemPayload } from '../types.ts';
 
 // --------------------------------------------------------
@@ -44,9 +50,10 @@ export function itemReadMarkup(item: PantryItem): Markup {
     <div class="pantry-item-read detail-view" data-view="read" data-item-id="${item.id}">
       <div class="detail-view__rows">
         ${foreign(readRowHtml({ icon: 'hash', label: t('pantry.quantityLabel'), value: amount(item.quantity) }))}
-        ${foreign(readRowHtml({ icon: 'map-pin', label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') }))}
+        ${foreign(readRowHtml({ icon: iconOrFallback(item.location_icon, 'map-pin'), label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') }))}
         ${foreign(readRowHtml({ icon: 'tag', label: t('pantry.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' }))}
         ${foreign(readRowHtml({ icon: 'calendar', label: t('pantry.expiresLabel'), value: item.expires_on ? dateText(item.expires_on) : '' }))}
+        ${foreign(readRowHtml({ icon: 'shopping-basket', label: t('pantry.purchasedLabel'), value: item.purchased_on ? dateText(item.purchased_on) : '' }))}
         ${foreign(readRowHtml({ icon: 'triangle-alert', label: t('pantry.minQuantityLabel'), value: item.min_quantity != null ? amount(item.min_quantity) : '' }))}
         ${foreign(readRowHtml({ icon: 'align-left', label: t('pantry.notesLabel'), value: item.notes || '', multiline: true }))}
       </div>
@@ -115,10 +122,16 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
         <div class="form-group">
           <label class="form-label" for="pantry-location">${t('pantry.locationLabel')}</label>
           <select id="pantry-location" class="form-input"><option value="">${t('pantry.unlocated')}</option>${locationOptions}</select>
+          <button type="button" class="btn btn--secondary btn--sm pantry-form__new" id="pantry-new-location">
+            <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>${t('pantry.addLocation')}
+          </button>
         </div>
         <div class="form-group">
           <label class="form-label" for="pantry-category">${t('pantry.categoryLabel')}</label>
           <select id="pantry-category" class="form-input">${categoryOptions}</select>
+          ${mayWritePath('/shopping') ? html`<button type="button" class="btn btn--secondary btn--sm pantry-form__new" id="pantry-new-category">
+            <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>${t('pantry.newCategory')}
+          </button>` : nothing}
         </div>
       </div>
       <div class="form-group">
@@ -126,6 +139,11 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
         <yuvomi-datepicker id="pantry-expires" type="date"
                            value="${isEdit && item!.expires_on ? item!.expires_on : ''}"></yuvomi-datepicker>
         <p class="form-hint">${t('pantry.expiresHint')}</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pantry-purchased">${t('pantry.purchasedLabel')}</label>
+        <yuvomi-datepicker id="pantry-purchased" type="date" max="${todayKey()}"
+                           value="${isEdit && item!.purchased_on ? item!.purchased_on : ''}"></yuvomi-datepicker>
       </div>
       ${advancedSectionMarkup(html`
         <div class="form-group">
@@ -166,6 +184,8 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
         await removeItem(item!);
         refocusAfterRender();
       });
+      panel.querySelector('#pantry-new-location')!.addEventListener('click', () => createChoice(panel, 'location'));
+      panel.querySelector('#pantry-new-category')?.addEventListener('click', () => createChoice(panel, 'category'));
       panel.querySelector('#pantry-take')?.addEventListener('click', () => switchToTake(item!));
 
       wireBlurValidation(panel);
@@ -187,6 +207,21 @@ export async function saveItem(panel: HTMLElement, mode: 'create' | 'edit', item
 
   const minInput = panel.querySelector<HTMLInputElement>('#pantry-min')!;
   const minRaw = minInput.value.trim();
+  // The picker holds no value for typed text it refuses (unreadable, or past
+  // `max`); read as empty it would clear the stored date. The server refuses a
+  // day after the household's today; a stored one may stay.
+  const boughtInput = panel.querySelector<HTMLElement & { value: string }>('#pantry-purchased')!;
+  const boughtRaw = panel.querySelector<HTMLInputElement>('#pantry-purchased .ydp__input')?.value.trim() || boughtInput.value;
+  const purchasedOn = boughtRaw ? parseDateInput(boughtRaw) || null : null;
+  if (boughtRaw && !purchasedOn) {
+    reportFieldError(boughtInput, t('calendar.invalidDate'));
+    return;
+  }
+  if (purchasedOn && purchasedOn > todayKey() && purchasedOn !== item?.purchased_on) {
+    reportFieldError(boughtInput, t('pantry.purchasedFuture'));
+    return;
+  }
+
   const payload: PantryItemPayload = {
     name,
     quantity: normalizePantryQuantity(panel.querySelector<HTMLInputElement>('#pantry-quantity')!.value, { fallback: 1 }),
@@ -204,6 +239,10 @@ export async function saveItem(panel: HTMLElement, mode: 'create' | 'edit', item
   if (minRaw !== (minInput.dataset.initial ?? '').trim()) {
     payload.min_quantity = minRaw === '' ? null : normalizePantryQuantity(minRaw, { fallback: 0 });
   }
+
+  // An edit sends the date only when it was changed (#2883), so a dialog
+  // opened before a take-over from shopping does not write the old day back.
+  if (mode === 'create' || purchasedOn !== item!.purchased_on) payload.purchased_on = purchasedOn;
 
   saveBtn.disabled = true;
   try {

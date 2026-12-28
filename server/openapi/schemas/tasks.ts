@@ -55,9 +55,10 @@ const taskInputProperties = {
   recurrence_rule: {
     type: ['string', 'null'],
     maxLength: 300,
-    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY `BYMONTHDAY=-1`, and either `UNTIL` or `COUNT`. A value equal to the stored rule is accepted unchecked on update.',
+    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY also one ordinal `BYDAY` instead (`3SU`, `-1FR`; 1 to 4 or -1) and `BYMONTHDAY=-1`, which limits a `BYDAY` beside it, and either `UNTIL` or `COUNT`. A value equal to the stored rule is accepted unchecked on update.',
   },
   recurrence_from_completion: taskFlag('Whether the next occurrence counts from the day of completion.'),
+  is_routine: taskFlag('Whether the task is a routine (#1713): it needs `is_recurring` and a `recurrence_rule` (400 otherwise), is never a subtask, is not sent to a CalDAV list, never counts down and never counts as overdue. A rule that comes round at least once a week moves a missed turn on to the next one; a longer one stays put until done and counts from that day. While it is a routine, the interval decides where the next turn counts from, and `recurrence_from_completion` and `countdown` are stored but not applied. The server fills a missing `due_date` with today, saves a passed one as the turn it stands on now (`start_date` moves with it, so read both from the answer) and ignores `sync_target`. Omitted on update, it stays; removing the repetition ends it.'),
   points: {
     type: ['number', 'null'],
     description: `Cut to a whole number from 0 to ${TASK_MAX_POINTS} rather than refused; null is 0. A text, a boolean or an empty string answers 400. Omitted on create, a top-level task takes the default of the household (\`default_points\`), a subtask 0.`,
@@ -91,7 +92,43 @@ const tagChange = {
   ],
 };
 
+// Only the two reads attach it (attachLastCompletion, routes/tasks/crud.ts).
+const lastCompletionField = {
+  type: ['object', 'null'],
+  description: 'On a routine: the newest completion of its series the caller may see, or null. Absent on other tasks, and in the list on a turn that is done or archived.',
+  properties: {
+    completed_at: { type: 'string', format: 'date-time' },
+    person_name: { type: ['string', 'null'] },
+    source: { type: ['string', 'null'] },
+  },
+};
+
+const syncedListProperties = {
+  id: { type: 'integer', description: 'Value of the filter `synced_list` of `GET /tasks`.' },
+  name: { type: 'string' },
+  account_name: { type: ['string', 'null'], description: 'Name of the account, only where another list the caller sees has the same name.' },
+};
+// Only the two reads attach it (attachSyncedLists, services/task-synced-list.ts). Written
+// out, not a `oneOf` with null: the generator of the iOS app drops that.
+const syncedListField = {
+  type: ['object', 'null'],
+  description: 'The CalDAV reminder list a synced task comes from. Null on a task that comes from none, is not uploaded yet, or whose list was removed. Always sent; optional for clients of older servers (DECISIONS 18).',
+  required: ['id', 'name', 'account_name'],
+  properties: syncedListProperties,
+};
+
 export const tasksSchemas = {
+  TaskSyncedList: {
+    type: 'object',
+    description: 'A CalDAV reminder list the caller sees at least one task from.',
+    required: ['id', 'name', 'account_name'],
+    properties: syncedListProperties,
+  },
+  TaskSyncedListsResponse: {
+    type: 'object',
+    required: ['data'],
+    properties: { data: { type: 'array', items: { $ref: '#/components/schemas/TaskSyncedList' } } },
+  },
   Task: {
     type: 'object',
     description: 'A task as `POST /tasks` returns it, and each entry of `subtasks` in the single-task answers.',
@@ -114,6 +151,8 @@ export const tasksSchemas = {
     required: [...taskRequired, 'subtask_total', 'subtask_done', 'subtasks', 'document_count'],
     properties: {
       ...taskProperties,
+      last_completion: lastCompletionField,
+      synced_list: syncedListField,
       subtask_total: { type: 'integer', minimum: 0 },
       subtask_done: { type: 'integer', minimum: 0 },
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/TaskSubtaskSummary' } },
@@ -145,6 +184,8 @@ export const tasksSchemas = {
     required: [...taskRequired, 'subtasks', 'document_count', 'documents'],
     properties: {
       ...taskProperties,
+      last_completion: lastCompletionField,
+      synced_list: syncedListField,
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/Task' } },
       document_count: DOCUMENT_COUNT_FIELD,
       documents: {
@@ -352,6 +393,29 @@ export const tasksSchemas = {
     required: ['name'],
     properties: {
       name: { type: 'string', description: 'The new tag, one tag even with a comma in it. Empty after trimming answers 400.' },
+    },
+  },
+  TaskTemplateCreateInput: {
+    type: 'object',
+    required: ['task_id', 'name'],
+    properties: {
+      task_id: { type: 'integer', minimum: 1, description: 'A top-level task the caller can see.' },
+      name: { type: 'string', description: 'Trimmed; empty or longer than 200 characters answers 400.' },
+    },
+  },
+  TaskTemplateRenameInput: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', description: 'Trimmed; empty or longer than 200 characters answers 400.' },
+    },
+  },
+  TaskTemplateUseInput: {
+    type: 'object',
+    properties: {
+      visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'Of the new task; ignored for a private template.' },
+      locked: { type: 'boolean' },
+      sync_target: { type: ['string', 'null'], description: '`caldav:<accountId>|<listUrl>` from `GET /tasks/sync-targets`, checked as in `POST /tasks`; only the task takes it, not its sub-steps. Null, empty or omitted: local only.' },
     },
   },
   TaskCategoryNameInput: {

@@ -8,7 +8,7 @@ import { t, getLocale } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { nowFields } from '/shared/timezone.ts';
-import { openModal } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
 import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.ts';
 import { computeDueDoses, computeAdherence } from '/utils/health-meds.ts';
@@ -29,7 +29,7 @@ import { EXPORT_AREAS, OVERVIEW_EXPORT_DAYS, overview, overviewAllLogs, overview
 import { reportError } from '../reload.ts';
 import { deltaMarkup, sparklineMarkup } from './vitals-cards.ts';
 import type { DueDose } from './meds-doses.ts';
-import { OVERVIEW_DOSE_HOOKS, acknowledgeDose, doseActionsMarkup, doseCheckMarkup, doseInFlight, markDoseCheck, medNameOf, sendScheduledDose, setDoseBusy } from './meds-doses.ts';
+import { OVERVIEW_DOSE_HOOKS, acknowledgeDose, doseActionsMarkup, doseCheckMarkup, doseInFlight, doseTimeMarkup, markDoseCheck, medNameOf, sendScheduledDose, setDoseBusy } from './meds-doses.ts';
 import { reloadMedViews } from './meds.ts';
 import { cycleCountdownText, cyclePregnancyWeekText } from './cycle-bubble.ts';
 
@@ -179,7 +179,7 @@ export function overviewDueRowMarkup(dose: DueDose, med: MedicationRow | null | 
   return html`
     <li class="list-row health-dose health-dose--check">
       ${doseCheckMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS)}
-      <span class="health-dose__time">${dose.time}</span>
+      ${doseTimeMarkup(dose, log)}
       <span class="list-row__name health-dose__name">${name}${doseText}</span>
       ${doseActionsMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS)}
     </li>`;
@@ -281,7 +281,7 @@ export function overviewVitalsMarkup() {
   const today = todayKey();
   const entries = VITAL_METRICS.map((metric) => ({
     metric,
-    series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) as unknown as VitalSeries,
+    series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today, unitCounts: overview.vitalUnits }),
   })).filter((entry) => entry.series.latest);
   if (!entries.length) return overviewVitalsEmptyMarkup();
   const core = new Set(entries
@@ -316,7 +316,7 @@ export function overviewBriefMarkup() {
   const today = todayKey();
   const measured = VITAL_METRICS
     .filter((metric) => metric.format !== 'scale')
-    .map((metric) => ({ metric, series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) as unknown as VitalSeries }))
+    .map((metric) => ({ metric, series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today, unitCounts: overview.vitalUnits }) }))
     .filter(({ series }) => series.latest)
     .sort((a, b) => (String((a.series.latest as { measured_at: string }).measured_at) < String((b.series.latest as { measured_at: string }).measured_at) ? 1 : -1));
   if (!measured.length) return nothing;

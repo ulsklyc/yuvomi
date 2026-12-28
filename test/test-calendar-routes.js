@@ -6999,3 +6999,258 @@ test('POST/PUT: Titel, Beschreibung und Ort muessen Text sein, ein mitgeschickte
   assert.deepEqual([cleared.body.data.description, cleared.body.data.location], [null, null]);
   assert.equal((await call('PUT', `/${id}`, { body: { recurrence_rule: null } })).status, 200);
 });
+
+// #1632: ein Termin eines nicht geteilten Abos traegt `visibility = 'all'`. Nur
+// diese Angabe sagt dem Formular, dass eine Kopie privat beginnen muss. Sie
+// steht an jeder Antwort, aus der die Kalenderseite einen Termin oeffnet.
+test('#1632: jede Terminantwort sagt, ob das Abo des Termins geteilt ist', async () => {
+  const abo = (/** @type {number} */ shared) => Number(db.prepare(
+    "INSERT INTO ics_subscriptions (name, url, color, created_by, shared) VALUES (?, 'https://x.test/kopie.ics', '#FF0000', ?, ?)",
+  ).run(`Kopie ${shared}`, MARIA.id, shared).lastInsertRowid);
+  const subs = [abo(0), abo(1)];
+  const base = { start_datetime: '2041-05-02T09:00', created_by: MARIA.id };
+  const cases = /** @type {Array<[string, number | null, Record<string, unknown>]>} */ ([
+    ['Kopierfall eigen', 0, { external_source: 'ics', subscription_id: subs[0] }],
+    ['Kopierfall geteilt', 1, { external_source: 'ics', subscription_id: subs[1] }],
+    ['Kopierfall Serie', 0, { external_source: 'ics', subscription_id: subs[0], recurrence_rule: 'FREQ=DAILY;COUNT=2' }],
+    ['Kopierfall lokal', null, {}],
+  ]);
+  try {
+    for (const [title, , extra] of cases) insertEvent({ ...base, title, ...extra });
+    const list = (await call('GET', '/?from=2041-05-01&to=2041-05-04', { actor: MARIA })).body.data;
+    const found = (await call('GET', '/search?q=Kopierfall', { actor: MARIA })).body.data;
+    for (const [title, shared] of cases) {
+      const rows = list.filter((/** @type {any} */ e) => e.title === title);
+      assert.equal(rows.length, title.endsWith('Serie') ? 2 : 1, title);
+      for (const row of rows) assert.equal(row.subscription_shared, shared, `Liste: ${title}`);
+      assert.equal((await call('GET', `/${rows[0].id}`, { actor: MARIA })).body.data.subscription_shared, shared, `Einzeln: ${title}`);
+      const hit = found.find((/** @type {any} */ e) => e.title === title);
+      assert.ok(hit, `Suche findet ${title}`);
+      assert.equal(hit.subscription_shared, shared, `Suche: ${title}`);
+    }
+    const own = list.find((/** @type {any} */ e) => e.title === 'Kopierfall eigen');
+    const updated = await call('PUT', `/${own.id}`, /** @type {any} */ ({ actor: MARIA, body: { color: '#34C759' } }));
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.subscription_shared, 0, 'auch die Antwort auf eine Aenderung');
+  } finally {
+    db.prepare("DELETE FROM calendar_events WHERE title LIKE 'Kopierfall%'").run();
+    db.prepare("DELETE FROM ics_subscriptions WHERE name LIKE 'Kopie %'").run();
+  }
+});
+
+// #4021: POST and PUT reject an event whose end lies before its start (timed
+// and all-day), matching isEndBeforeStart() in the calendar dialog.
+test('#4021: POST and PUT reject end_datetime before start_datetime', async () => {
+  const previousZone = db.prepare("SELECT value FROM sync_config WHERE key = 'household_timezone'").get()?.value;
+  const previousTz = process.env.TZ;
+  const setZone = (/** @type {string} */ tz) => db.prepare(
+    `INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).run(tz);
+  const send = (/** @type {string} */ method, /** @type {string} */ route, /** @type {Record<string, unknown>} */ body) =>
+    call(method, route, /** @type {any} */ ({ body }));
+  try {
+    setZone('Europe/Berlin');
+    process.env.TZ = 'America/New_York';
+
+    // Timed and all-day POST where end lies before start -> 400.
+    const timedBad = await send('POST', '/', {
+      title: 'EBS-timed-bad', start_datetime: '2042-03-10T10:00', end_datetime: '2042-03-10T09:00',
+    });
+    assert.equal(timedBad.status, 400, JSON.stringify(timedBad.body));
+    assert.equal(timedBad.body.reason, 'calendar_end_before_start');
+    assert.match(timedBad.body.error, /end_datetime/);
+
+    const allDayBad = await send('POST', '/', {
+      title: 'EBS-allday-bad', start_datetime: '2042-03-12', end_datetime: '2042-03-11', all_day: true,
+    });
+    assert.equal(allDayBad.status, 400, JSON.stringify(allDayBad.body));
+    assert.equal(allDayBad.body.reason, 'calendar_end_before_start');
+
+    const allDayZBad = await send('POST', '/', {
+      title: 'EBS-allday-z-bad', start_datetime: '2042-03-12T00:00Z', end_datetime: '2042-03-11T23:00Z', all_day: true,
+    });
+    assert.equal(allDayZBad.status, 400, JSON.stringify(allDayZBad.body));
+    assert.equal(allDayZBad.body.reason, 'calendar_end_before_start');
+
+    const mixedBad = await send('POST', '/', {
+      title: 'EBS-mixed-bad', start_datetime: '2042-03-10T10:00', end_datetime: '2042-03-09',
+    });
+    assert.equal(mixedBad.status, 400, JSON.stringify(mixedBad.body));
+    assert.equal(mixedBad.body.reason, 'calendar_end_before_start');
+
+    // Offsets compared in household wall time, independent of process TZ.
+    // +02:00 11:00 = 09:00Z (10:00 Berlin); 09:30Z = 10:30 Berlin -> valid.
+    const offsetValid = await send('POST', '/', {
+      title: 'EBS-offset-ok', start_datetime: '2042-03-10T11:00+02:00', end_datetime: '2042-03-10T09:30Z',
+    });
+    assert.equal(offsetValid.status, 201, JSON.stringify(offsetValid.body));
+
+    // -05:00 10:00 = 15:00Z (16:00 Berlin); 14:00Z = 15:00 Berlin -> invalid.
+    const offsetBad = await send('POST', '/', {
+      title: 'EBS-offset-bad', start_datetime: '2042-03-10T10:00-05:00', end_datetime: '2042-03-10T14:00Z',
+    });
+    assert.equal(offsetBad.status, 400, JSON.stringify(offsetBad.body));
+    assert.equal(offsetBad.body.reason, 'calendar_end_before_start');
+
+    // Valid boundaries matching isEndBeforeStart(): equal timed, equal all-day,
+    // omitted/null end, all-day naive timestamps on the same day.
+    for (const body of [
+      { title: 'EBS-timed-eq', start_datetime: '2042-03-10T10:00', end_datetime: '2042-03-10T10:00' },
+      { title: 'EBS-allday-eq', start_datetime: '2042-03-12', end_datetime: '2042-03-12', all_day: true },
+      { title: 'EBS-allday-same-day', start_datetime: '2042-03-12T15:00', end_datetime: '2042-03-12T14:00', all_day: true },
+      { title: 'EBS-no-end', start_datetime: '2042-03-10T10:00' },
+      { title: 'EBS-null-end', start_datetime: '2042-03-10T10:00', end_datetime: null },
+      { title: 'EBS-mixed-eq-day', start_datetime: '2042-03-10T10:00', end_datetime: '2042-03-10' },
+    ]) {
+      const ok = await send('POST', '/', body);
+      assert.equal(ok.status, 201, `${body.title}: ${JSON.stringify(ok.body)}`);
+    }
+
+    // Nothing rejected was stored.
+    const badCount = db.prepare("SELECT COUNT(*) AS c FROM calendar_events WHERE title LIKE 'EBS-%bad'").get().c;
+    assert.equal(badCount, 0);
+
+    // Rejection happens before staging an attachment upload.
+    const docsBefore = db.prepare('SELECT COUNT(*) AS c FROM family_documents').get().c;
+    const withAttachment = await send('POST', '/', {
+      title: 'EBS-attach-bad',
+      start_datetime: '2042-03-10T10:00',
+      end_datetime: '2042-03-10T09:00',
+      attachment_name: 'note.txt',
+      attachment_data: `data:text/plain;base64,${Buffer.from('hello').toString('base64')}`,
+    });
+    assert.equal(withAttachment.status, 400, JSON.stringify(withAttachment.body));
+    assert.equal(withAttachment.body.reason, 'calendar_end_before_start');
+    assert.equal(db.prepare('SELECT COUNT(*) AS c FROM family_documents').get().c, docsBefore);
+
+    // Partial PUT checks against the effective stored row.
+    const evRes = await send('POST', '/', {
+      title: 'EBS-put-target', start_datetime: '2042-03-10T10:00', end_datetime: '2042-03-10T12:00',
+    });
+    assert.equal(evRes.status, 201);
+    const evId = evRes.body.data.id;
+
+    // Only end_datetime before stored start_datetime -> 400, row unchanged.
+    const putEndBad = await send('PUT', `/${evId}`, { end_datetime: '2042-03-10T08:00' });
+    assert.equal(putEndBad.status, 400, JSON.stringify(putEndBad.body));
+    assert.equal(putEndBad.body.reason, 'calendar_end_before_start');
+
+    // Only start_datetime after stored end_datetime -> 400, row unchanged.
+    const putStartBad = await send('PUT', `/${evId}`, { start_datetime: '2042-03-10T13:00' });
+    assert.equal(putStartBad.status, 400, JSON.stringify(putStartBad.body));
+    assert.equal(putStartBad.body.reason, 'calendar_end_before_start');
+
+    const stillStored = db.prepare('SELECT start_datetime, end_datetime, all_day FROM calendar_events WHERE id = ?').get(evId);
+    assert.deepEqual({ ...stillStored }, {
+      start_datetime: '2042-03-10T10:00',
+      end_datetime: '2042-03-10T12:00',
+      all_day: 0,
+    });
+
+    // Equal end on PUT is allowed, clearing end to null is allowed.
+    assert.equal((await send('PUT', `/${evId}`, { end_datetime: '2042-03-10T10:00' })).status, 200);
+    assert.equal((await send('PUT', `/${evId}`, { end_datetime: null })).status, 200);
+
+    // Partial PUT toggling only all_day against a stored row:
+    // Same-day inverted timestamps stored as all_day=1 stay valid while all_day=1,
+    // fail if toggled to all_day=0; inverted timed row can switch to all_day=1 if same day,
+    // but an earlier end day stays invalid when toggled to all_day=1.
+    const legacyAllDay = insertEvent({
+      title: 'EBS-legacy-allday', start_datetime: '2042-03-10T15:00', end_datetime: '2042-03-10T14:00',
+      all_day: 1, created_by: ADMIN.id,
+    });
+    const toTimedBad = await send('PUT', `/${legacyAllDay}`, { all_day: false });
+    assert.equal(toTimedBad.status, 400, JSON.stringify(toTimedBad.body));
+    assert.equal(toTimedBad.body.reason, 'calendar_end_before_start');
+
+    const legacyTimedSameDay = insertEvent({
+      title: 'EBS-legacy-timed-same', start_datetime: '2042-03-10T15:00', end_datetime: '2042-03-10T14:00',
+      all_day: 0, created_by: ADMIN.id,
+    });
+    // Title-only edit on an already-inverted row stays allowed (like #1607 series check).
+    assert.equal((await send('PUT', `/${legacyTimedSameDay}`, { title: 'EBS-legacy-timed-renamed' })).status, 200);
+    // A client that sends the whole event back changes no time either.
+    assert.equal((await send('PUT', `/${legacyTimedSameDay}`, {
+      title: 'EBS-legacy-timed-same', start_datetime: '2042-03-10T15:00', end_datetime: '2042-03-10T14:00', all_day: false,
+    })).status, 200);
+    // A pair that is still inverted after a change is refused.
+    assert.equal((await send('PUT', `/${legacyTimedSameDay}`, { end_datetime: '2042-03-10T14:30' })).body.reason, 'calendar_end_before_start');
+    // Toggling to all_day=true compares date-only -> valid.
+    assert.equal((await send('PUT', `/${legacyTimedSameDay}`, { all_day: true })).status, 200);
+
+    const legacyTimedPrevDay = insertEvent({
+      title: 'EBS-legacy-timed-prev', start_datetime: '2042-03-12T10:00', end_datetime: '2042-03-11T11:00',
+      all_day: 0, created_by: ADMIN.id,
+    });
+    const toAllDayPrevBad = await send('PUT', `/${legacyTimedPrevDay}`, { all_day: true });
+    assert.equal(toAllDayPrevBad.status, 400, JSON.stringify(toAllDayPrevBad.body));
+    assert.equal(toAllDayPrevBad.body.reason, 'calendar_end_before_start');
+
+    // Stored instant (Z) compared against wall-time partial PUT in household zone.
+    // 2042-03-10T10:00:00Z is 2042-03-10T11:00 in Europe/Berlin (UTC+1).
+    const syncedId = insertEvent({
+      title: 'EBS-synced-z', start_datetime: '2042-03-10T10:00:00Z', end_datetime: '2042-03-10T11:00:00Z',
+      all_day: 0, created_by: ADMIN.id,
+    });
+    const wallBeforeInstant = await send('PUT', `/${syncedId}`, { end_datetime: '2042-03-10T10:30' });
+    assert.equal(wallBeforeInstant.status, 400, JSON.stringify(wallBeforeInstant.body));
+    assert.equal(wallBeforeInstant.body.reason, 'calendar_end_before_start');
+    assert.equal((await send('PUT', `/${syncedId}`, { end_datetime: '2042-03-10T11:30' })).status, 200);
+
+    // An inverted synced row sent back unchanged, once as the instant and once as wall time.
+    const invertedInstant = insertEvent({
+      title: 'EBS-synced-inverted', start_datetime: '2042-03-10T10:00:00Z', end_datetime: '2042-03-10T09:00:00Z',
+      all_day: 0, created_by: ADMIN.id,
+    });
+    const stored = db.prepare('SELECT start_datetime, end_datetime FROM calendar_events WHERE id = ?').get(invertedInstant);
+    for (const pair of [{ ...stored }, { start_datetime: '2042-03-10T11:00', end_datetime: '2042-03-10T10:00' }]) {
+      const back = await send('PUT', `/${invertedInstant}`, { title: 'EBS-synced-renamed', ...pair });
+      assert.equal(back.status, 200, JSON.stringify(back.body));
+    }
+
+    // Stored naive timestamp with seconds compares at minute precision (matching datetime()).
+    const withSecondsId = insertEvent({
+      title: 'EBS-with-seconds', start_datetime: '2042-03-10T10:00:00', end_datetime: '2042-03-10T11:00:00',
+      all_day: 0, created_by: ADMIN.id,
+    });
+    assert.equal((await send('PUT', `/${withSecondsId}`, { end_datetime: '2042-03-10T10:00' })).status, 200);
+    const secBefore = await send('PUT', `/${withSecondsId}`, { end_datetime: '2042-03-10T09:59' });
+    assert.equal(secBefore.status, 400, JSON.stringify(secBefore.body));
+    assert.equal(secBefore.body.reason, 'calendar_end_before_start');
+
+    // Recurring series check remains intact when end >= start.
+    const seriesBad = await send('POST', '/', {
+      title: 'EBS-series-bad',
+      start_datetime: '2042-03-10T10:00',
+      end_datetime: '2042-03-10T11:00',
+      recurrence_rule: 'FREQ=DAILY;UNTIL=20420309',
+    });
+    assert.equal(seriesBad.status, 400, JSON.stringify(seriesBad.body));
+    assert.equal(seriesBad.body.reason, 'calendar_series_ends_before_start');
+  } finally {
+    db.prepare("DELETE FROM calendar_events WHERE title LIKE 'EBS-%'").run();
+    if (previousZone === undefined) db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+    else setZone(previousZone);
+    if (previousTz === undefined) delete process.env.TZ;
+    else process.env.TZ = previousTz;
+  }
+});
+
+// #4051: as in PUT (#4027), the end is checked only when the times change.
+test('#4051: an occurrence stored with its end before its start can be renamed, not moved into another inversion', async () => {
+  const send = (/** @type {string} */ method, /** @type {string} */ route, /** @type {Record<string, unknown>} */ body) =>
+    call(method, route, /** @type {any} */ ({ body }));
+  const id = (await send('POST', '/', {
+    title: '4051 old', start_datetime: '2043-03-02T12:00', end_datetime: '2043-03-02T13:00', recurrence_rule: 'FREQ=DAILY',
+  })).body.data.id;
+  db.prepare("UPDATE calendar_events SET end_datetime = '2043-03-02T11:00' WHERE id = ?").run(id);
+  for (const path of ['', '/following']) {
+    const bad = await send('PUT', `/${id}/occurrences/2043-03-04${path}`, { end_datetime: '2043-03-04T10:00' });
+    assert.deepEqual([bad.status, bad.body.reason], [400, 'invalid_occurrence_interval'], path);
+  }
+  for (const [day, path] of [['2043-03-04', ''], ['2043-03-06', '/following'], ['2043-03-02', '/following']]) {
+    const renamed = await send('PUT', `/${id}/occurrences/${day}${path}`, { title: `4051 renamed ${day}` });
+    assert.ok(renamed.status < 300, `${day}${path}: ${JSON.stringify(renamed.body)}`);
+  }
+});

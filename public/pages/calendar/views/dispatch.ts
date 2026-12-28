@@ -15,9 +15,12 @@ import { loadRange } from '../data.ts';
 import { dropAgendaSelection, renderAgendaView } from './agenda.ts';
 import { renderMonthView } from './month.ts';
 import { renderWeekView } from './week.ts';
+import { renderBlocksView } from './blocks.ts';
 import { renderDayView } from './day.ts';
+import { renderPeopleView } from './people.ts';
 import { scheduleNeighborPrefetch } from './period-swipe.ts';
 import { renderSidebar } from '../sidebar.ts';
+import { closeCalendarSearch } from '../search.ts';
 
 // --------------------------------------------------------
 // Ansicht-Dispatcher
@@ -72,9 +75,20 @@ export function viewSwapDirection(from: CalendarView, to: CalendarView): number 
   return Math.sign(VIEWS.indexOf(to) - VIEWS.indexOf(from));
 }
 
-export function renderView() {
+/**
+ * A RUNNING SEARCH KEEPS THE BODY (#4038). A drawing can come late - a period that
+ * loads slowly, a delete after its undo time - while one is typing; it must not take
+ * the term or the results away, and closing the search draws the view anyway. What
+ * one does to the calendar itself (a filter, a save) ends the search with `endSearch`:
+ * the calendar never stands under a term it does not answer.
+ */
+export function renderView({ endSearch = false }: { endSearch?: boolean } = {}) {
   const body = calState._container!.querySelector<HTMLElement>('#cal-body');
   if (!body) return;
+  if (calState.searchActive) {
+    if (!endSearch) return;
+    closeCalendarSearch({ restoreView: false });
+  }
   /* Das Lesemass der Seite folgt der ANSICHT, denn hier wechselt der Koerper
    * seine Natur: die Agenda ist eine Zeilenliste und will die Lesebahn, das
    * Monatsgitter ist eine Flaeche und will die ganze Content-Spalte. Ein
@@ -104,6 +118,8 @@ export function renderView() {
   // nur die Monatsansicht setzt ihn danach wieder auf.
   calState._monthGridResizeObserver?.disconnect();
   calState._monthGridResizeObserver = null;
+  calState._blocksResizeObserver?.disconnect();
+  calState._blocksResizeObserver = null;
   body.replaceChildren();
 
   // Vor allen vier Ansichten: nach einem Ladefehler sind Termine, Aufgaben und
@@ -118,6 +134,7 @@ export function renderView() {
       onRetry: async () => { await loadRange(state.rangeFrom, state.rangeTo); renderView(); },
     });
     updateOfflineNotice();
+    renderSidebar();
     return;
   }
 
@@ -127,6 +144,8 @@ export function renderView() {
   try {
     if (state.view === 'month')  renderMonthView(body);
     if (state.view === 'week')   renderWeekView(body);
+    if (state.view === 'blocks') renderBlocksView(body);
+    if (state.view === 'people') renderPeopleView(body);
     if (state.view === 'day')    renderDayView(body);
     if (state.view === 'agenda') renderAgendaView(body);
   } finally {

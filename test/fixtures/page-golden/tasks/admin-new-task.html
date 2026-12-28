@@ -1,10 +1,12 @@
 # GET /api/v1/auth/me 200
+# GET /api/v1/dashboard/versions 200
 # GET /api/v1/preferences 200
 # GET /api/v1/reminders?entity_type=task&entity_id=26 200
 # GET /api/v1/tasks/26 200
 # GET /api/v1/tasks/26/comments 200
 # GET /api/v1/tasks/meta/options 200
 # GET /api/v1/tasks/sync-targets 200
+# GET /api/v1/tasks/synced-lists 200
 # GET /api/v1/tasks?status=open 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--full app-page--list-detail is-reading-measure tasks-page tasks-page--split" data-composition="full">
@@ -51,6 +53,13 @@
               Verlauf
             </span>
           </button>
+          <button aria-label="Routinen" aria-pressed="false" class="segmented__item" data-view="routines" title="Routinen" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="rotate-cw">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Routinen
+            </span>
+          </button>
         </div>
         <button aria-haspopup="dialog" aria-label="Filter öffnen" class="btn btn--icon btn--secondary page-filter-btn tasks-toolbar__filter" id="tasks-filter-btn" title="Filter" type="button">
           <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
@@ -92,6 +101,15 @@
               </i>
               <span>
                 Verlauf
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-action="view-routines" data-view-choice="routines" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="rotate-cw">
+              </i>
+              <span>
+                Routinen
               </span>
               <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
               </i>
@@ -165,6 +183,8 @@
       </div>
     </div>
     <div class="tasks-body">
+      <div class="page-chip-row tasks-due-row" hidden id="tasks-due-row">
+      </div>
       <div aria-live="polite" class="sr-only" id="tasks-reorder-announce" role="status">
       </div>
       <div class="split-view tasks-split">
@@ -3160,6 +3180,13 @@
                     Fälligkeit entfernen
                   </span>
                 </button>
+                <button class="btn btn--ghost task-detail__overflow" id="task-detail-template" title="Als Vorlage speichern" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                  </i>
+                  <span class="btn__label">
+                    Als Vorlage speichern
+                  </span>
+                </button>
                 <button class="btn btn--ghost task-detail__overflow" id="task-detail-archive" title="Aufgabe archivieren" type="button">
                   <i aria-hidden="true" class="icon-md" data-lucide="archive">
                   </i>
@@ -3263,6 +3290,13 @@
                     </span>
                   </button>
                   <button class="popover-menu__item" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                    </i>
+                    <span>
+                      Als Vorlage speichern
+                    </span>
+                  </button>
+                  <button class="popover-menu__item" role="menuitem" type="button">
                     <i aria-hidden="true" class="icon-md" data-lucide="archive">
                     </i>
                     <span>
@@ -3307,6 +3341,11 @@
     <div class="modal-panel__body modal-panel__body--tasks-fit">
       <form class="form-stack" id="task-form" novalidate>
         <input id="task-id" type="hidden" value>
+        <button class="btn btn--ghost task-form__from-template" data-action="from-template" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="copy">
+          </i>
+          Neu aus Vorlage
+        </button>
         <div class="form-group">
           <div class="form-field">
             <label class="label" for="task-title">
@@ -3327,6 +3366,11 @@
               </svg>
               Dieses Feld ist erforderlich.
             </div>
+          </div>
+          <p class="form-hint" id="task-quick-add-hint">
+            Tipp: z. B. „Steuer morgen 9 Uhr“ füllt Fälligkeit und Uhrzeit vorab aus.
+          </p>
+          <div aria-live="polite" class="quick-add-proposal" hidden id="task-quick-add-proposal" role="status">
           </div>
         </div>
         <div class="form-pair modal-grid">
@@ -3565,7 +3609,7 @@
               </i>
             </button>
           </div>
-          <textarea :value class="input" id="task-description" name="description" placeholder="Optionale Details…" rows="6">
+          <textarea :value class="input input--grows" id="task-description" name="description" placeholder="Optionale Details…" rows="3">
           </textarea>
           <small class="form-hint">
             Markdown wird unterstützt.
@@ -3740,7 +3784,7 @@
                   </span>
                 </button>
               </div>
-              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
+              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,.odt,.ods,.odp" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
               <p class="form-hint">
                 Vorhandene Dokumente verknüpfen oder neue Dateien hochladen (max. 5 MB).
               </p>
@@ -3909,6 +3953,23 @@
                       Das Intervall beginnt an dem Tag, an dem du die Aufgabe abhakst - nicht am Fälligkeitsdatum.
                     </p>
                   </div>
+                </div>
+              </div>
+              <div class="form-group" hidden id="task-routine-row">
+                <div class="form-switch">
+                  <label class="toggle-row toggle-row--switch">
+                    <span class="toggle-row__label">
+                      Routine
+                    </span>
+                    <span class="toggle">
+                      <input aria-describedby="task-routine-hint" id="task-routine" name="routine" role="switch" type="checkbox">
+                      <span aria-hidden="true" class="toggle__track">
+                      </span>
+                    </span>
+                  </label>
+                  <p class="form-hint form-switch__hint" id="task-routine-hint">
+                    Rückt weiter, statt überfällig zu werden, und bleibt aus dem Kalender heraus.
+                  </p>
                 </div>
               </div>
               <div class="form-group" hidden id="task-rotation-section">

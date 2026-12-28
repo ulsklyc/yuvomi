@@ -64,9 +64,29 @@ const FOREIGN_SERIES_CONFLICT = apiError('The task repeats in another app with a
 const LOCKED = apiError('The task is locked and the caller is neither its creator nor an administrator (reason `task_locked`), or there is no write access to tasks.');
 const NO_TASK = apiError('The task does not exist or is not visible to the caller.');
 
+const NO_TEMPLATE = apiError('The template does not exist or is not visible to the caller (reason `task_template_not_found`).');
+const TEMPLATE_GONE = '`task_template_not_found` (404, the template does not exist or is not visible to you - deleted)';
+
 // GET /tasks/{id} liest nur Hauptaufgaben, PUT, DELETE und die PATCH-Routen nehmen auch
 // Unteraufgaben.
 const TOP_LEVEL_ONLY = ' Only a top-level task is found here: a subtask answers 404 and is read through `subtasks` of its parent.';
+
+/** Task templates (#1278). */
+function templatePaths() {
+  return {
+    '/api/v1/tasks/templates': {
+      get: op({ summary: 'List task templates', tag: 'Tasks', description: 'Task templates the caller can see, by name: those of the household (`visibility: "all"`) and the caller\'s own private ones. Each is `{ id, name, title, steps, visibility, created_by }`, `steps` being the sub-step titles in order.' }),
+      post: op({ summary: 'Save a task as a template', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateCreateInput'), responses: answers(201, 'Template created', { 400: BAD_REQUEST, 404: NO_TASK }), description: 'Copies the title of a top-level task and the titles of its sub-steps the caller can see; nothing else (no description, category, dates, assignee, points or status), and no link back. The template is `private` unless the task and every copied sub-step are open to the whole household. At most 100 sub-steps, titles and name at most 200 characters.' }),
+    },
+    '/api/v1/tasks/templates/{id}': {
+      put: op({ summary: 'Rename a task template', tag: 'Tasks', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateRenameInput'), responses: answers(200, 'Template renamed', { 404: NO_TEMPLATE }), description: 'Body: { name }. Anyone who sees a template may rename or delete it.' }),
+      delete: op({ summary: 'Delete a task template', tag: 'Tasks', params: [idParam()], stateChanging: true, responses: answers(204, NO_CONTENT.description, { 404: NO_TEMPLATE }), description: 'Tasks made from the template stay as they are.' }),
+    },
+    '/api/v1/tasks/templates/{id}/tasks': {
+      post: op({ summary: 'Create a task from a template', tag: 'Tasks', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateUseInput'), responses: answers(201, 'Task created', { 404: NO_TEMPLATE }), description: 'Creates an open task with the template\'s title and sub-steps, in one transaction, without due date or assignee; the task takes the household default points. From a `private` template the task is private whatever `visibility` says. The server applies no personal default: the app sends the caller\'s default reminder list as `sync_target`. Returns `{ data: { id } }`.' }),
+    },
+  };
+}
 
 export function tasksPaths() {
   return withInputRefusal(withCaseReasons('tasks', CASE_REASONS, {
@@ -97,6 +117,7 @@ export function tasksPaths() {
             schema: { type: 'array', items: { type: 'string' } },
             description: 'Repeat once per tag (?tag=a&tag=b). Each occurrence is one literal tag, never a comma-separated list, so a tag containing a comma survives.',
           },
+          repeatable('synced_list', { type: 'integer', minimum: 1 }, 'Id of a reminder list from `GET /api/v1/tasks/synced-lists`: only tasks that come from it. Repeatable; several values are OR-ed. A list the caller sees no task from matches no task, like one that does not exist.'),
           { name: 'include_future', in: 'query', required: false, schema: { type: 'string' }, description: 'Any non-empty value also returns tasks whose start date lies in the future.' },
         ],
       }),
@@ -124,6 +145,25 @@ export function tasksPaths() {
         ],
       }),
     },
+    '/api/v1/tasks/stats': {
+      get: op({
+        summary: 'Get task counts by status and completions per day',
+        operationId: 'getTaskStats',
+        tag: 'Tasks',
+        responses: answers(200, 'Successful response'),
+        description: 'Read-only statistics (#1753). `counts` are the tasks `GET /api/v1/tasks` returns the caller under the same filters, by status: top-level tasks, without routines, without the archive, without tasks that start later unless `include_future` is set. `days` has one entry per calendar day of the household time zone, oldest first, ending today, with the number of completions recorded that day (0 included) for tasks the caller may see. The filters narrow `counts` only. Each completed occurrence of a series counts once; a completion taken back or a deleted task is no longer counted; sub-steps are never recorded.',
+        params: [
+          { name: 'days', in: 'query', required: false, schema: { type: 'integer', enum: [7, 30, 90], default: 30 }, description: 'Length of the range in days.' },
+          { name: 'created_by', in: 'query', required: false, schema: { type: 'integer', minimum: 1 }, description: 'Only count tasks this member created. The task list applies this filter in the browser.' },
+          repeatable('priority', { type: 'string', enum: [...TASK_PRIORITIES] }, 'As on `GET /api/v1/tasks`.', TEXTS),
+          repeatable('assigned_to', { type: 'integer', minimum: 1 }, 'As on `GET /api/v1/tasks`.'),
+          repeatable('category', { type: 'string' }, 'As on `GET /api/v1/tasks`.'),
+          repeatable('tag', { type: 'string' }, 'As on `GET /api/v1/tasks`.'),
+          repeatable('synced_list', { type: 'integer', minimum: 1 }, 'As on `GET /api/v1/tasks`.'),
+          { name: 'include_future', in: 'query', required: false, schema: { type: 'string' }, description: 'As on `GET /api/v1/tasks`.' },
+        ],
+      }),
+    },
     '/api/v1/tasks/points/affected': {
       get: op({
         summary: 'Count unfinished tasks on a given point value',
@@ -136,6 +176,7 @@ export function tasksPaths() {
     '/api/v1/tasks/points/rebase': {
       post: op({ summary: 'Move unfinished tasks from one point value to another', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskPointsRebaseInput'), responses: answers(200, 'Successful response', { 403: ADMIN_ONLY }), description: 'Admin only, refused before the body is checked. Applies a changed default point value to top-level tasks that still carry the previous default. Tasks in status done keep their value because the reward ledger already holds an earn entry for it.' }),
     },
+    ...templatePaths(),
     '/api/v1/tasks/categories': {
       get: op({ summary: 'List task categories', tag: 'Tasks' }),
       post: op({ summary: 'Create task category', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskCategoryNameInput'), responses: answers(201, 'Category created', { 409: apiError('A category with this name already exists (reason `category_exists`).') }) }),
@@ -158,6 +199,15 @@ export function tasksPaths() {
           500: SERVER_ERROR,
         },
         description: 'Available to every authenticated user (#695). Returns `{ data: { caldav: [{ accountId, accountName, listUrl, listName }] } }`, restricted to reminder lists the household has enabled **for tasks** - a list pointing at shopping is omitted, because a task sent there would come back as a shopping item - and that take new entries (#1840: a list shared read-only is omitted; one whose server does not report privileges stays). POST/PUT /tasks refuse a read-only list as a new `sync_target` with 400; a task whose stored target became read-only later keeps it and waits locally. Carries no credentials or server URLs; account management stays admin-only. The identifier for `sync_target` on POST/PUT /tasks is `caldav:<accountId>|<listUrl>`.',
+      }),
+    },
+    '/api/v1/tasks/synced-lists': {
+      get: op({
+        summary: 'List the reminder lists the caller sees synced tasks from',
+        operationId: 'listTaskSyncedLists',
+        tag: 'Tasks',
+        responses: typedResponses(200, 'The lists, sorted by name', 'TaskSyncedListsResponse'),
+        description: 'The values of the filter `synced_list` (#3800). A list is named only when at least one top-level task from it is visible to the caller, archived ones included; a paired display sees only tasks with visibility `all` (the wall rule). A list that was switched off keeps its name while its tasks are here. Carries no addresses; choosing a list for a new task is `GET /api/v1/tasks/sync-targets`.',
       }),
     },
     '/api/v1/tasks/tags': {
@@ -279,6 +329,9 @@ const CASE_REASONS = {
   },
   '/api/v1/tasks/sync-targets': { get: '`cross_module_access` (403, the list is only for callers who may write tasks - for API tokens a `tasks:write` scope)' },
   '/api/v1/tasks/categories': { post: CAT_EXISTS },
+  '/api/v1/tasks/templates': { post: `${TASK_GONE}, \`task_template_too_large\` (400, more than 100 sub-steps or a title over 200 characters)` },
+  '/api/v1/tasks/templates/{id}': { put: TEMPLATE_GONE, delete: TEMPLATE_GONE },
+  '/api/v1/tasks/templates/{id}/tasks': { post: TEMPLATE_GONE },
   '/api/v1/tasks/categories/{key}': { put: `${CAT_GONE}, ${CAT_EXISTS}`, delete: `${CAT_GONE}, ${CAT_DELETE}` },
   '/api/v1/tasks/{id}/completions': { get: TASK_GONE },
   '/api/v1/tasks/{id}/comments': { get: TASK_GONE, post: TASK_GONE },

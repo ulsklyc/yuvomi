@@ -3,13 +3,14 @@
  * Purpose: move the status on, finish for someone, put away, clear the due date - each locks its
  *          neighbours, says a refusal in the words of the app and leaves the view once the server
  *          has confirmed.
- * Dependencies: ./writes.ts, /components/modal.js, /components/detail-view/index.ts,
+ * Dependencies: ./writes.ts, /components/modal/index.ts, /components/detail-view/index.ts,
  *               /utils/task-due.ts, /utils/undo-delete.ts, /utils/friendly-error.ts
  */
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { closeDetailView } from '/components/detail-view/index.ts';
-import { btnLoading, refocusAfterRender } from '/components/modal.js';
+import { btnLoading } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { offerUndo } from '/utils/undo-delete.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';

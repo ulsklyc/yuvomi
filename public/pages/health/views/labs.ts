@@ -11,8 +11,8 @@ import { draw, foreign, foreignSvg, type Markup } from '/utils/lit-draw.ts';
 import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
-import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, LAB_FLAGS } from '/utils/health-labs.ts';
-import { emptyHintHTML } from '/utils/empty-state.ts';
+import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, referencePosition, LAB_FLAGS } from '/utils/health-labs.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { healthState } from '../state.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -20,6 +20,7 @@ import { fmtNum } from '../format.ts';
 import { chartGridFor, chartXLabels } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { LAB_FLAG_LABEL_KEYS, flagIndicatorMarkup, labs } from './labs-model.ts';
+import { beginLoad, withoutPendingDeletes } from '../undo-delete.ts';
 import { chartTableMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { openLabModal } from '../dialogs/lab.ts';
 import { refreshHealthFab } from '../fab.ts';
@@ -41,26 +42,58 @@ async function mountLabs() {
 
   try {
     await loadHealthMembers(labs, healthState.healthUser);
-    await loadLabs();
+    const current = await loadLabs();
+    labs.loaded = true;
+    if (!current) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs mount error:', err);
     labs.error = err;
+    labs.loaded = true;
   }
-  labs.loaded = true;
   renderLabsShell();
 }
 
-async function loadLabs() {
-  const query = labs.personId ? `?user_id=${encodeURIComponent(labs.personId)}` : '';
-  const res = await api.get(`/health/labs${query}`);
-  labs.reports = res.data || [];
+/** The newest load the page shows, as its list or as its error. */
+let shownLoad = 0;
+
+/**
+ * Loads can overlap and end in any order (#3864): one for a person no longer picked, or
+ * older than what the page shows, changes nothing.
+ * @param quiet  a failure is not shown on the page, so an older load still counts
+ * @returns false when it was such a load; the other one draws
+ */
+async function loadLabs({ quiet = false } = {}) {
+  const load = beginLoad('labResults');
+  const { personId } = labs;
+  const query = personId ? `?user_id=${encodeURIComponent(personId)}` : '';
+  const passed = () => labs.personId !== personId || load < shownLoad;
+  let res;
+  try {
+    res = await api.get(`/health/labs${query}`);
+  } catch (err) {
+    if (passed()) return false;
+    if (!quiet) shownLoad = load;
+    throw err;
+  }
+  if (passed()) return false;
+  shownLoad = load;
+  const reports: LabReportRow[] = res.data || [];
+  // Ein Wert in der Ruecknahmefrist steht am Server noch. Ein Nachladen in
+  // dieser Zeit darf ihn nicht zurueckbringen (#3698).
+  const rows = reports.flatMap((r) => r.results || []).filter((row): row is LabResultRow & { id: number } => row.id != null);
+  const kept = new Set(withoutPendingDeletes('labResults', rows, load).map((r) => r.id));
+  for (const report of reports) {
+    report.results = (report.results || []).filter((row) => row.id == null || kept.has(row.id));
+  }
+  labs.reports = reports;
   // Auswahl/Trend-Analyt an die neue Liste angleichen.
   if (!labs.reports.some((r) => r.id === labs.selectedReportId)) {
     labs.selectedReportId = labs.reports[0]?.id ?? null;
   }
   const names = analyteNames(labs.reports);
   if (!names.includes(labs.trendAnalyte!)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
+  return true;
 }
 
 function selectedReport() {
@@ -71,7 +104,7 @@ async function switchLabsPerson() {
   labs.selectedReportId = null;
   labs.trendAnalyte = null;
   try {
-    await loadLabs();
+    if (!await loadLabs()) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs load error:', err);
@@ -82,12 +115,19 @@ async function switchLabsPerson() {
 
 export async function reloadLabs() {
   try {
-    await loadLabs();
+    if (!await loadLabs()) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs reload error:', err);
     labs.error = err;
   }
+  renderLabsShell();
+}
+
+/** Loads the list behind a page that is already right enough: a failure throws and leaves it. */
+export async function refreshLabs() {
+  if (!await loadLabs({ quiet: true })) return;
+  labs.error = false;
   renderLabsShell();
 }
 
@@ -131,7 +171,7 @@ export function renderLabsShell() {
 
 function labReportListMarkup() {
   if (!labs.reports.length) {
-    return html`${foreign(emptyHintHTML(t('health.labs.noReports')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.labs.noReports'), { className: 'card-empty-row--surface' }))}`;
   }
   return html`${labs.reports.map(labReportCardMarkup)}`;
 }
@@ -162,7 +202,7 @@ function labReportCardMarkup(report: LabReportRow) {
 export function labDetailMarkup() {
   const report = selectedReport();
   if (!report) {
-    return html`${foreign(emptyHintHTML(t('health.labs.selectHint')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.labs.selectHint'), { className: 'card-empty-row--surface' }))}`;
   }
 
   const own = canEditFor(labs.personId, labs.meId);
@@ -184,7 +224,7 @@ export function labDetailMarkup() {
         </table>
       </div>
       ${resultListMarkup(results)}`
-    : html`${foreign(emptyHintHTML(t('health.labs.noAnalytes')))}`;
+    : html`${foreign(cardEmptyRowHtml(t('health.labs.noAnalytes')))}`;
 
   return html`
     <div class="health-lab-detail">
@@ -215,6 +255,22 @@ function labTrendButtonMarkup(r: { analyte: string }) {
     aria-controls="health-lab-trend" aria-label="${t('health.labs.trend.showFor', { name: r.analyte })}">${r.analyte}</button>`;
 }
 
+/* THE VALUE ON ITS REFERENCE RANGE (#1798): a short bar per row, the range as a band
+ * and the value as a point. Hidden from screen readers: the reference, the value and
+ * its flag stand next to it as text. Drawn in percent, so the circle stays round at
+ * every width. */
+function referenceBarMarkup(r: LabResultRow) {
+  const pos = referencePosition(r.value_num, r.ref_low, r.ref_high);
+  if (!pos) return nothing;
+  const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
+  const out = r.flag === 'low' || r.flag === 'high';
+  return html`<svg class="health-lab-range${out ? ' health-lab-range--out' : ''}" aria-hidden="true" focusable="false">
+      <rect class="health-lab-range__track" x="0" y="5" width="100%" height="2" rx="1" />
+      <rect class="health-lab-range__band" x="${percent(pos.from)}" y="4" width="${percent(pos.to - pos.from)}" height="4" rx="2" />
+      <circle class="health-lab-range__point" cx="${percent(pos.point)}" cy="6" r="4" />
+    </svg>`;
+}
+
 function resultRowMarkup(r: LabResultRow) {
   const unit = r.unit ? ` ${r.unit}` : '';
   const refText = referenceLabel(r.ref_low, r.ref_high);
@@ -223,7 +279,7 @@ function resultRowMarkup(r: LabResultRow) {
     <tr>
       <th scope="row" class="health-lab-table__analyte">${labTrendButtonMarkup(r)}</th>
       <td class="health-lab-table__value">${fmtNum(r.value_num)}${unit}${flag !== nothing ? html` ${flag}` : nothing}</td>
-      <td class="health-lab-table__ref">${refText}</td>
+      <td class="health-lab-table__ref">${refText}${referenceBarMarkup(r)}</td>
     </tr>`;
 }
 
@@ -250,6 +306,7 @@ function resultListMarkup(results: LabResultRow[]) {
         <span class="health-lab-rows__analyte">${labTrendButtonMarkup(r)}</span>
         <span class="health-lab-rows__value">${fmtNum(r.value_num)}${unit}</span>
         ${ref !== nothing || flag !== nothing ? html`<span class="health-lab-rows__meta">${ref}${flag}</span>` : nothing}
+        ${referenceBarMarkup(r)}
       </li>`;
   })}
     </ul>`;
@@ -282,7 +339,7 @@ function labTrendMarkup() {
 
   const body = points.length >= 2
     ? labTrendChart(points, selected!)
-    : html`${foreign(emptyHintHTML(t('health.labs.trend.tooFew')))}`;
+    : html`${foreign(cardEmptyRowHtml(t('health.labs.trend.tooFew')))}`;
 
   return html`
     <div class="health-lab-trend" id="health-lab-trend">

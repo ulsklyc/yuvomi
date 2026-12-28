@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import {
   G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, take, quiet,
 } from './pantry-take-harness.js';
-import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBeforePagehide, DROPPED, sentOf } from './pantry-parked-harness.js';
+import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBeforePagehide, DROPPED, UNCLEAR, sentOf } from './pantry-parked-harness.js';
 
 /** The write queue, to tell an entry kept for nobody signed in from one kept for a busy batch. */
 const WQ = /** @type {any} */ (await import('../public/pages/pantry/write-queue.ts'));
@@ -43,7 +43,9 @@ test('#3719: a step sent only as the page went, failed before it is back: the no
       transit.release();
       await until(quiet(server), 'the step to fail');
       await drain();
-      assert.deepEqual(parked().map((/** @type {any} */ e) => e.sent), [150], `${status}`);
+      assert.deepEqual(parked().map((/** @type {any} */ e) => [e.notice, e.fell]), [[true, true]], `${status}: the fallen notice stays`);
+      assert.deepEqual(parked().map((/** @type {any} */ e) => e.sent), [status === 0 ? 150 : undefined],
+        `${status}: only what no answer came for may still land (#3812)`);
     } finally {
       fire('pageshow');
       cleanup();
@@ -697,7 +699,7 @@ test('#3594: a step sent on pagehide and refused with 409 after the page is gone
       server.refuse.patch = 409; // read by nobody: the gate stays shut until the page is gone
       const list = parked();
       assert.deepEqual(sentOf(), [[150, 1]], 'parked while the request is out');
-      assert.deepEqual(await loadAfter(list, stock, version), [DROPPED], `${stock} v${version}`);
+      assert.deepEqual(await loadAfter(list, stock, version), [UNCLEAR], `${stock} v${version}`);
     } finally {
       cleanup();
     }
@@ -744,7 +746,7 @@ test('#3594: an earlier step landed with its answer lost, then pagehide: the ste
     assert.deepEqual(sentOf(), [[50, 1]]);
     // Released with the old page: the server refuses v1, and nobody is left to retry.
     server.refuse.patch = 409;
-    assert.deepEqual(await loadAfter(parked(), 150, 2), [DROPPED]);
+    assert.deepEqual(await loadAfter(parked(), 150, 2), [UNCLEAR]);
   } finally {
     cleanup();
   }
@@ -806,7 +808,7 @@ test('#3594: two entries for one batch: a landed notice says nothing and does no
   try {
     assert.deepEqual(await loadAfter([notice, notice], 150, 3), []);
     cleanup();
-    assert.deepEqual(await loadAfter([notice, { ...notice, sent: 50 }], 150, 3), [DROPPED], 'the other one did not land');
+    assert.deepEqual(await loadAfter([notice, { ...notice, sent: 50 }], 150, 3), [UNCLEAR], 'the other one did not land');
     cleanup();
     // A notice without a version (unversioned server) compares the quantity only.
     assert.deepEqual(await loadAfter([{ ...notice, sentVersion: undefined }], 150, 9), []);
@@ -820,6 +822,43 @@ test('#3594: two entries for one batch: a landed notice says nothing and does no
     await until(() => server.log.length === 1 && quiet(server)(), 'the parked step to be written');
     assert.deepEqual(server.log, ['patch 150 keepalive']);
     assert.deepEqual(page.toasts, []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3706: a notice for a step that went out says its outcome is unclear, not that it wasn\u2019t sent', async () => {
+  try {
+    const notice = { batch: BUTTER_ID, notice: true, sent: 50, sentVersion: 3, step: 1, at: 1_000_000, user: 4 };
+    assert.deepEqual(await loadAfter([notice], 250, 1), [UNCLEAR], 'sent but refused: unclear, not "wasn\u2019t sent"');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3706: one batch never sent, another sent and unclear: one message, each in its own wording', async () => {
+  const milk = { id: 8, product_id: 71, name: 'Milk', quantity: 5, unit: 'pcs', min_quantity: null, expires_on: null, category: 'Sonstiges', location_id: null };
+  try {
+    // Storage holds both entries before the load, so the page's own replay on
+    // load is the only one that ever runs (as loadAfter() does above).
+    storage.set(OUTBOX, JSON.stringify([
+      // Butter: a plain replay, too old to be written - never sent.
+      { ...PARKED_BEHIND_UNDO, at: 0, page: 'tab-1' },
+      // Milk: a notice for a step sent on pagehide, refused once the page was gone.
+      { batch: 8, notice: true, sent: 4, sentVersion: 1, step: 1, at: 1_000_000, page: 'tab-2', user: 4 },
+    ]));
+    const page = stage(220, 2);
+    const server = stubServer(250, 1);
+    P.setUserForTest(4);
+    server.refuse.patch = 409;
+    await P.loadPantry();
+    P.state.items.push(milk);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(quiet(server), 'nothing on its way');
+    await drain();
+    assert.deepEqual(page.toasts.map((/** @type {any} */ toast) => toast.msg),
+      [`${DROPPED} pantry.parkedStepUnclear{"name":"Milk"}`], 'a second toast would end the first');
+    assert.deepEqual(parked(), []);
   } finally {
     cleanup();
   }
@@ -923,7 +962,8 @@ for (const order of ['resend first', 'PATCH first']) {
         assert.deepEqual(parked(), [], 'back in view: the user has heard it');
         cleanup();
         await bothOpen({ status, order, back: false });
-        assert.deepEqual(sentOf(), [[150, 1]], 'still away: the next load tells it');
+        assert.deepEqual(parked().map((/** @type {any} */ e) => [e.notice, e.fell]), [[true, true]], 'still away: the next load tells it');
+        assert.deepEqual(sentOf(), [[undefined, undefined]], 'still away: the confirmed read decided it did not land');
       } finally {
         fire('pageshow');
         cleanup();
@@ -1071,6 +1111,91 @@ test('#3594: pagehide while the stock is unknown: parked before the read, which 
     read.release();
     await until(quiet(server), 'the read and the step to settle');
     assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3729: replay gets a 409 from another tab carrying the exact amount and version it wanted: treated as landed', async () => {
+  try {
+    const { page, server } = await nextLoad(250);
+    const readsBefore = server.reads.length;
+    const transit = gate();
+    server.hold.patch = transit;
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => server.open === 1, 'the replay to be sent');
+    // Another visible tab replayed the exact same parked step first.
+    server.quantity = 150;
+    server.version = 4;
+    // A step tapped meanwhile counts from the stock before the replay: it must rebase onto (150, v4).
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    transit.release();
+    await until(() => server.log.length >= 1 && quiet(server)(), 'the replay 409 to settle');
+    await drain();
+    assert.deepEqual(server.log, ['patch 150 keepalive (409)', 'patch 50']);
+    assert.deepEqual([butter().quantity, butter().version], [50, 5]);
+    assert.equal(server.reads.length, readsBefore, 'matched 409 did not mark the stock unknown');
+    assert.deepEqual(page.toasts, [], 'no false not-sent notice');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3729: replay gets a 409 with a different amount or version: still dropped and reported', async () => {
+  for (const [label, conflictQty, conflictVer] of /** @type {Array<[string, number, number]>} */ ([
+    ['different version', 150, 5],
+    ['different quantity', 160, 4],
+  ])) {
+    try {
+      const { page, server } = await nextLoad(250);
+      const transit = gate();
+      server.hold.patch = transit;
+      P.replayParkedSteps(1_000_000 + 60_000);
+      await until(() => server.open === 1, 'the replay to be sent');
+      server.quantity = conflictQty;
+      server.version = conflictVer;
+      transit.release();
+      await until(() => page.toasts.length === 1 && quiet(server)(), `${label}: the conflict`);
+      await drain();
+      assert.deepEqual(page.toasts.map((/** @type {any} */ toast) => toast.msg), [DROPPED], label);
+      assert.deepEqual([butter().quantity, butter().version], [conflictQty, conflictVer], label);
+      assert.ok(server.reads.length >= 1, `${label}: stock re-read after real conflict`);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('#3729: replay without expected_version gets a 409: still dropped and reported', async () => {
+  try {
+    const page = stage(250, 1);
+    const server = stubServer(250, 3);
+    P.setUserForTest(4);
+    storage.set(OUTBOX, JSON.stringify([{
+      batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, unit: 'g', at: 1_000_000, user: 4, page: 'an-earlier-load',
+    }]));
+    await P.loadPantry();
+    delete butter().version;
+    const savedPatch = G.__apiStub.patch;
+    G.__apiStub.patch = async (/** @type {string} */ _path, /** @type {any} */ body) => {
+      server.log.push(`patch ${body.quantity} (409)`);
+      assert.equal(body.expected_version, undefined);
+      throw Object.assign(new Error('conflict'), {
+        status: 409,
+        data: { error: 'conflict', code: 409, reason: 'pantry_item_changed', data: { id: BUTTER_ID, quantity: 150, version: 4 } },
+      });
+    };
+    try {
+      P.replayParkedSteps(1_000_000 + 60_000);
+      await until(() => page.toasts.length === 1 && quiet(server)(), 'the conflict');
+      await drain();
+    } finally {
+      G.__apiStub.patch = savedPatch;
+    }
+    assert.deepEqual(server.log, ['patch 150 (409)']);
+    assert.deepEqual(page.toasts.map((/** @type {any} */ toast) => toast.msg), [DROPPED]);
   } finally {
     cleanup();
   }

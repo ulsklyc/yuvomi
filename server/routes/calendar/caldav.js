@@ -80,6 +80,19 @@ function refuseGoneAccount(res, err) {
   sendAccountNotFound(res);
   return true;
 }
+
+/**
+ * Address and username belong to another account: on adding, and on changing one (#3531).
+ * @param {any} res
+ * @param {any} err
+ * @returns {boolean} true when the answer is sent
+ */
+function refuseDuplicateAccount(res, err) {
+  if (err?.code !== 'caldav_account_exists') return false;
+  res.status(409).json({ error: 'Account with this URL and username already exists.', code: 409, reason: 'caldav_account_exists' });
+  return true;
+}
+
 const router = express.Router();
 
 // --------------------------------------------------------
@@ -107,9 +120,7 @@ router.post('/caldav/accounts', requireAdmin, validateRequest(), async (req, res
     if (err instanceof RefusedNowError) return err.respond(res);
     // Die zwei Faelle, die die App selbst kennt (#1909). Alles andere ist eine
     // Absage des fremden Servers: die Seite zeigt dem Admin ihre Klasse.
-    if (err.code === 'caldav_account_exists') {
-      return res.status(409).json({ error: err.message, code: 409, reason: 'caldav_account_exists' });
-    }
+    if (refuseDuplicateAccount(res, err)) return;
     if (err.code === 'caldav_no_calendars') {
       return res.status(400).json({ error: err.message, code: 400, reason: 'caldav_no_calendars' });
     }
@@ -142,6 +153,7 @@ router.put('/caldav/accounts/:id', requireAdmin, validateRequest(), async (req, 
     if (err.code === 'password_required') {
       return res.status(400).json({ error: err.message, errorCode: 'password_required', code: 400 });
     }
+    if (refuseDuplicateAccount(res, err)) return;
     if (refuseGoneAccount(res, err)) return;
     if (err instanceof RefusedNowError) return err.respond(res);
     // Das Konto aenderte sich in jedem Verbindungstest (#2947): ein Konflikt,
@@ -220,14 +232,24 @@ router.get('/caldav/status', validateRequest(), (req, res) => {
   // gegen welchen Server dieser Haushalt mit welchem Namen synchronisiert.
   // Die Regel steht in scopes.js, gemessen an den Scopes und nicht am
   // Kontotyp; eine Sitzung sieht unveraendert alles.
-  const data = integrationDetailsVisible(req)
-    ? status
-    : {
-      ...status,
-      accounts: (status.accounts || []).map(({ caldavUrl, username, ...rest }) => rest),
-    };
+  const data = integrationDetailsVisible(req) ? status : withoutDetails(status);
   res.json({ data });
 });
+
+/**
+ * A status without what belongs to the administration: server, username, and how
+ * the last run failed (#3530), as the status of Google and Apple leaves it out.
+ * @param {{ accounts?: any[] }} status
+ */
+function withoutDetails(status) {
+  const hidden = new Set(['caldavUrl', 'username', 'lastErrorReason', 'lastErrorParams', 'lastErrorAt']);
+  return {
+    ...status,
+    accounts: (status.accounts || []).map(
+      (account) => Object.fromEntries(Object.entries(account).filter(([key]) => !hidden.has(key))),
+    ),
+  };
+}
 
 // --------------------------------------------------------
 // CalDAV Reminders (VTODO) Sync Routes — Tasks & Shopping, in beide Richtungen (#617)
@@ -299,7 +321,7 @@ router.post('/caldav/reminders/sync', requireAdmin, validateRequest(), async (re
 
 router.get('/caldav/reminders/status', validateRequest(), (req, res) => {
   const status = caldavReminders.getStatus(db.get());
-  res.json({ data: status });
+  res.json({ data: integrationDetailsVisible(req) ? status : withoutDetails(status) });
 });
 
 export default router;

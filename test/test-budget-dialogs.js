@@ -343,6 +343,8 @@ test('Split-Ausgaben: im Archiv verschwindet die Neu-Aktion aus dem Kopf, zuruec
     fab.dispatchEvent(event('click', fab));
     await settle(30);
     assert.equal(page.opened.length, 0, 'im Archiv keine neue Ausgabe');
+    // #574: Archivieren war eine Einbahnstrasse - weder Filter noch Rueckweg.
+    assert.ok(page.asked.some((/** @type {string} */ a) => a.includes('/split-expenses/groups?status=archived')), 'der Server wird nach dem Archiv gefragt');
     await page.tap('#split-status-filter [data-tab-id="active"]');
     await settle(30);
     assert.equal(fab.hidden, false);
@@ -958,6 +960,7 @@ const EINSTIEGE = [
   ['Bestaetigen', () => ({}), async () => (await buchung()).openConfirmBookingModal(ERWARTET.id), ['Dialog budget.confirmTitle']],
   ['Buchung loeschen', () => ({}), async () => (await buchung()).deleteEntry(8), ['Undo budget.deletedToast']],
   ['Serie loeschen', () => ({}), async () => (await import(`${seiten}/budget/dialogs/series.ts`)).deleteEntrySeries(5), ['Undo budget.recurringSeriesDeleted']],
+  ['Serie endet am', () => ({}), async (page) => (await import(`${seiten}/budget/dialogs/series.ts`)).openSeriesEndModal(page.state.entries.find((/** @type {Record<string, unknown>} */ e) => e.id === 5)), ['Dialog budget.recurringEndOn']],
   ['Kategorien', () => ({}), async () => (await import(`${seiten}/budget/dialogs/category-manager.ts`)).openCategoryManager(), ['Dialog budget.manageCategories']],
   ['Neue Buchung', () => ({}), async () => (await formular()).openBudgetModal({ mode: 'create' }), ['Dialog budget.newEntry']],
   ['Buchung bearbeiten', () => ({}), async (page) => (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries[0] }), ['Dialog budget.editEntry']],
@@ -1004,6 +1007,7 @@ const SPEICHERN = [
   ['Konto #am-archive', () => ({}), kontoDialog, klick('#am-archive'), ['PUT /budget/accounts/3']],
   ['Konto #am-delete', () => ({}), kontoDialog, klick('#am-delete'), ['DELETE /budget/accounts/3']],
   ['Bestaetigen #cb-save', () => ({}), dialogVon('Bestaetigen'), klick('#cb-save'), ['PATCH /budget/41/confirm']],
+  ['Serie endet am #se-save', () => ({}), dialogVon('Serie endet am'), klick('#se-save'), ['PUT /budget/5/series']],
   ['Darlehen #lm-save', () => ({}), gefuellt(dialogVon('Darlehen'), (panel) => { set(panel, 'lm-borrower', 'Bank'); set(panel, 'lm-amount', '1200'); set(panel, 'lm-installments', '12'); }), klick('#lm-save'), ['POST /budget/loans']],
   ['Darlehensbericht loeschen', mitDarlehen, berichtDialog, klick('#loan-report-delete'), ['Undo budget.loanDeletedToast']],
   ['Darlehensbericht bearbeiten', mitDarlehen, berichtDialog, klick('#loan-report-edit'), ['Dialog budget.editLoan']],

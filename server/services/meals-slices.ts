@@ -28,6 +28,7 @@ import type { Database, RowReader } from '../authorize/index.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL } from './meal-cook.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { compareMealsByTime } from '../../public/shared/meal-time.ts';
 
 type MealRow = Record<string, unknown>;
 
@@ -49,6 +50,15 @@ const passThrough: SliceGuard = (_name, read) => read();
 
 const ALL_MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 
+/** The meal types the household shows (`visible_meal_types`; no row means all). */
+export function visibleMealTypes(db: Database): string[] {
+  const prefRow = db.prepare('SELECT value FROM sync_config WHERE key = ?').get('visible_meal_types') as
+    { value: string } | undefined;
+  return prefRow
+    ? prefRow.value.split(',').filter((t) => ALL_MEAL_TYPES.includes(t))
+    : ALL_MEAL_TYPES;
+}
+
 /**
  * The meal block of the overview.
  *
@@ -69,13 +79,8 @@ export function mealsOverviewSlice(
 
   // Today's meals, filtered by the household-wide meal type setting.
   const todayMeals = guard('todayMeals', () => {
-    const prefRow = db.prepare('SELECT value FROM sync_config WHERE key = ?').get('visible_meal_types') as
-      { value: string } | undefined;
-    const visibleTypes = prefRow
-      ? prefRow.value.split(',').filter((t) => ALL_MEAL_TYPES.includes(t))
-      : ALL_MEAL_TYPES;
-    const typeList = sqlInList(visibleTypes);
-    return db.prepare(`
+    const typeList = sqlInList(visibleMealTypes(db));
+    const rows = db.prepare(`
       SELECT m.*,
              -- Wie im Planer (#1059): ob das verknuepfte Rezept ein Bild hat,
              -- entscheidet die Kachel ohne Nachfrage - eigenes zuerst, sonst das
@@ -101,6 +106,9 @@ export function mealsOverviewSlice(
         -- A unique last key: a day may hold several meals of one type.
         m.id ASC
     `).all(today, typeList.param) as MealRow[];
+    // With an own start time on the day, the day follows the real times (#2676).
+    // The sort is stable: meals of the same time keep the order above.
+    return rows.some((m) => m.start_time) ? rows.sort(compareMealsByTime) : rows;
   }, MEALS_BLOCK_FAILED.todayMeals);
 
   return { todayMeals };

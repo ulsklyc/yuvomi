@@ -43,7 +43,7 @@ before(async () => {
 }, { timeout: 120_000 });
 
 afterEach(async () => {
-  await sheet.page.evaluate("import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))");
+  await sheet.page.evaluate("import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))");
   await hands.dialogGone();
   assert.deepEqual(await sheet.finish(), [], 'the page reported errors');
 }, HOOK);
@@ -149,7 +149,7 @@ test('tokens stand in two lists, each row with what is known and the one thing t
     `${await sheet.t('settings.apiTokenExpires')}: ${await when('2099-01-02T10:00:00Z')}`,
     `${await sheet.t('settings.apiTokenLastUsed')}: ${await when('2026-10-01T08:00:00Z')}`, await sheet.t('settings.apiTokenActive')].join(' · '));
   assert.deepEqual((await texts(`${PAST} .settings-member__meta`)).map((line) => line.split(' · ').at(-1)), [await sheet.t('settings.apiTokenExpired'), await sheet.t('settings.apiTokenRevoked')]);
-  assert.equal((await sheet.see(REVOKE(1)))?.attrs['aria-label'], await sheet.t('settings.apiTokenRevoke'));
+  assert.equal((await sheet.see(REVOKE(1)))?.attrs['aria-label'], await sheet.t('settings.apiTokenRevokeNamed', { name: 'Calendar <b id="injected">' }));
   assert.equal((await sheet.see(MORE(3)))?.attrs['aria-label'], await sheet.t('common.moreActionsNamed', { name: 'Old' }));
   assert.deepEqual([await sheet.see(REVOKE(3)), await sheet.see(REMOVE(1))], [null, null]);
   assert.equal((await sheet.see('#api-token-inactive-section'))?.shown, true);
@@ -459,7 +459,7 @@ test('a tablet has its card: its devices, the photos and its own settings', asyn
     await sheet.t('settings.displayDeviceLastSeen', { when: await when('2026-10-01T08:00:00Z') }), await sheet.t('settings.displayDeviceNeverSeen'),
     await sheet.t('settings.displayDeviceRevokedAt', { when: await when('2026-10-02T08:00:00Z') }),
   ]);
-  assert.equal((await sheet.see(`${DEVICE(1)} button`))?.attrs['aria-label'], await sheet.t('settings.displayRevokeDevice'));
+  assert.equal((await sheet.see(`${DEVICE(1)} button`))?.attrs['aria-label'], await sheet.t('settings.displayRevokeNamed', { name: 'Hall <b id="injected">' }));
   assert.equal((await sheet.see(`${DEVICE(3)} .popover-menu__trigger`))?.attrs['aria-label'], await sheet.t('common.moreActionsNamed', { name: 'Old' }));
 
   assert.deepEqual([(await sheet.see('#display-screensaver-7'))?.checked, (await sheet.see('#display-screensaver-8'))?.checked], [true, false]);
@@ -561,7 +561,7 @@ test('the settings of a tablet go out as one, and the two hours never meet', asy
   assert.equal(await sheet.page.$$eval(`${OPTIONS(8)} :is(input, select, button)`, (all) => all.every((el) => /** @type {HTMLInputElement} */ (el).disabled)), true);
   await held.open();
   const { device_settings } = (await sheet.writes())[0].body;
-  assert.deepEqual({ ...device_settings, cover_photo: null }, { night_from: 20, night_until: 6, idle_seconds: 60, show_clock: !before, cover_photo: null });
+  assert.deepEqual({ ...device_settings, cover_photo: null }, { night_from: 20, night_until: 6, idle_seconds: 60, show_clock: !before, cover_photo: null, night_only: false });
   await sheet.says(`${OPTIONS(8)} [data-display-settings-status]`, await sheet.t('common.savedNamed', { name: 'Office' }));
   assert.equal(await sheet.see(`${CARD(8)} [data-display-local-hint]`), null);
   assert.equal((await sheet.see(`${OPTIONS(8)} [type=submit]`))?.disabled, false);
@@ -601,7 +601,7 @@ test('a device is revoked, then removed, each after a question', async () => {
   const revoke = `${DEVICE(1)} [data-display-revoke]`;
   await press(revoke);
   const asked = await hands.answered(false);
-  for (const part of [await sheet.t('settings.displayRevokeConfirm'), await sheet.t('settings.displayRevokeDetail')]) assert.ok(asked.includes(part), asked);
+  for (const part of [await sheet.t('settings.displayRevokeConfirm', { name: 'Hall <b id="injected">' }), await sheet.t('settings.displayRevokeDetail')]) assert.ok(asked.includes(part), asked);
   assert.deepEqual(sheet.takeWrites(), []);
   const [display] = displays();
   sheet.answer('POST /displays/7/devices/1/revoke', { data: {} });

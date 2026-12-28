@@ -9,7 +9,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withDocuments, documentRow, settle } from './documents-harness.js';
+import { withDocuments, documentRow, settle, typeInto } from './documents-harness.js';
 import { sheet, px, at, hasState, PHONE, DESKTOP } from './css-cascade.js';
 import { FakeElement } from './fake-dom.js';
 import { markupOf, mountedMarkup } from './lit-markup.js';
@@ -52,7 +52,7 @@ async function openUpload(page) {
  */
 async function openEdit(page, id) {
   await page.tap(`.document-row[data-id="${id}"] [data-action="menu"]`);
-  /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="edit"]')).click();
+  /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="edit"]')).click();
   await settle();
   return page.openDialog();
 }
@@ -218,10 +218,7 @@ test('DMS: Suchen, keine Treffer und Fehler sind drei Zustaende, und der Fehler 
     assert.equal(results.getAttribute('aria-busy'), 'false');
     fail = true;
     const input = /** @type {any} */ (panel.querySelector('#dms-search'));
-    input.value = 'x';
-    input.dispatchEvent({ type: 'input', bubbles: true });
-    await new Promise((resolve) => { globalThis.setTimeout(resolve, 320); });
-    await settle(20);
+    await typeInto(input, 'x');
     const error = /** @type {FakeEl} */ (results.querySelector('.dms-results__error'));
     assert.ok(error, 'ein Fehler ist kein leeres Ergebnis');
     assert.equal(error.getAttribute('role'), 'alert');
@@ -260,7 +257,9 @@ test('DMS: die Vorschau ist gross genug zum Erkennen und oeffnet ueber der Auswa
     assert.equal(media.getAttribute('aria-label'), 'documents.dmsPreviewOpen');
     assert.ok(media.querySelector('.dms-result__glyph[data-thumb-icon] [data-lucide="file-text"]'), 'das Typzeichen steht, bis das Vorschaubild da ist');
     assert.ok(media.querySelector('.dms-result__open [data-lucide="zoom-in"]'), 'die Lupe sagt, dass die Vorschau groesser wird');
-    thumb.hidden = false;
+    assert.equal(css.value(thumb, 'visibility'), 'hidden', 'bis es geladen ist, bleibt das Bild unsichtbar');
+    assert.equal(thumb.hidden, false, 'aber nie display: none, sonst laedt es nie (#4089)');
+    thumb.removeAttribute('data-thumb-pending');
     const dialogs = page.opened.length;
     media.click();
     await settle();
@@ -294,7 +293,7 @@ async function askToDelete(page) {
   const item = /** @type {FakeEl} */ (page.container.querySelector('#documents-folder-browser [data-folder-select="10"]')?.closest('.documents-folder-item'));
   /** @type {FakeEl} */ (item.querySelector('.documents-folder-item__menu')).click();
   await settle();
-  /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="delete"]')).click();
+  /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="delete"]')).click();
   await settle(20);
 }
 
@@ -752,6 +751,8 @@ function sharingBrowser({ canShareAtClick = true, shareResult = async () => {}, 
     share: (/** @type {unknown} */ data) => { shared.push(data); return shareResult(); },
   };
   const fetch = async (/** @type {string} */ url, /** @type {any} */ init) => {
+    // The head of the PDF is read next to it (#1511); these cases are about the file to share.
+    if (url.endsWith('/preview')) return { ok: true, status: 200, body: null };
     fetched.push({ url, init });
     if (fetchFails) return { ok: false, status: 500, blob: async () => null };
     return { ok: true, status: 200, blob: async () => ({ size: 3 }) };
@@ -831,7 +832,17 @@ test('Betrachter: geht Teilen nicht, nennt der Hinweis die Ursache, die zutrifft
     await withDocuments({ globals, ...(docs ? { documents: docs } : {}) }, async (page) => {
       const { panel } = await openViewer(page);
       assert.equal(panel.querySelector('[data-action="share"]'), null, `${name}: kein Knopf`);
-      assert.equal(panel.querySelector('.document-viewer__note')?.textContent, key, name);
+      // Ungefragt steht der Hinweis nicht da (#1511): breit im Titel, schmal hinter dem Aufklapper.
+      const note = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__note'));
+      assert.equal(note.textContent, key, name);
+      assert.equal(/** @type {FakeEl} */ (panel.querySelector('[data-viewer-download]')).getAttribute('title'), key, `${name}: Titel am Herunterladen`);
+      const css = sheet('documents.css');
+      const narrow = at(PHONE, { width: 390 });
+      const state = hasState();
+      assert.equal(css.value(note, 'display', { env: DESKTOP, state }), 'none', `${name}: breit keine Zeile`);
+      assert.equal(css.value(note, 'display', { env: narrow, state }), 'none', `${name}: schmal eingeklappt`);
+      /** @type {FakeEl} */ (panel.querySelector('.document-viewer__info-toggle')).click();
+      assert.equal(css.value(note, 'display', { env: narrow, state }), 'block', `${name}: schmal nach dem Tipp`);
     });
   }
   assert.deepEqual(insecure.fetched, [], 'ohne Teilen wird nichts vorab geholt');
@@ -896,6 +907,46 @@ test('Betrachter: das eingebettete PDF ohne fremde Leiste, der neue Tab mit', as
   });
 });
 
+test('#1511: the built-in viewer cannot show the file - the dialog says so instead of an empty stage', async () => {
+  const bytes = (/** @type {string[]} */ ...parts) => new Response(new ReadableStream({
+    start(c) { for (const part of parts) c.enqueue(new TextEncoder().encode(part)); c.close(); },
+  }), { status: 200 });
+  const cases = /** @type {[string, () => Promise<Response>, boolean][]} */ ([
+    ['a PDF', async () => bytes('%PDF-1.7\n'), true],
+    ['a PDF whose signature arrives late and in two pieces', async () => bytes(' '.repeat(900), '%PD', 'F-1.4'), true],
+    ['another file with the ending .pdf', async () => bytes('PK\u0003\u0004 a zip'), false],
+    ['an empty file', async () => bytes(), false],
+    ['a file the storage has lost', async () => new Response('{"error":"gone"}', { status: 404 }), false],
+    ['too many requests: nothing is known either', async () => new Response('{}', { status: 429 }), true],
+    ['no connection: nothing is known about the file', async () => { throw new TypeError('offline'); }, true],
+  ]);
+  for (const [name, answer, stays] of cases) {
+    const fetch = async () => answer();
+    await withDocuments({ globals: { fetch, navigator: { pdfViewerEnabled: true } } }, async (page) => {
+      const { panel } = await openViewer(page);
+      assert.equal(Boolean(panel.querySelector('iframe.document-viewer__pdf')), stays, name);
+      const card = panel.querySelector('.document-viewer__unsupported[role="alert"]');
+      assert.equal(/documents\.viewerPdfFallbackHint/.test(String(card?.textContent ?? '')), !stays, name);
+    });
+  }
+});
+
+test('#1511: a dialog closed before the answer stays as it is, and the request ends with it', async () => {
+  /** @type {any} */
+  let init;
+  /** @type {(res: Response) => void} */
+  let answer = () => {};
+  const fetch = (/** @type {string} */ _url, /** @type {any} */ options) => { init = options; return new Promise((resolve) => { answer = resolve; }); };
+  await withDocuments({ globals: { fetch, navigator: { pdfViewerEnabled: true } } }, async (page) => {
+    const { panel } = await openViewer(page);
+    page.opened.at(-1).onClose();
+    assert.equal(init.signal.aborted, true);
+    answer(new Response('{}', { status: 404 }));
+    await settle(20);
+    assert.ok(panel.querySelector('iframe.document-viewer__pdf'));
+  });
+});
+
 test('Betrachter: das Mehr-Menue loest den Knopf der Leiste aus', async () => {
   await withDocuments({ globals: { Element: FakeElement, HTMLElement: FakeElement } }, async (page) => {
     const { panel } = await openViewer(page);
@@ -906,17 +957,19 @@ test('Betrachter: das Mehr-Menue loest den Knopf der Leiste aus', async () => {
   });
 });
 
+/**
+ * Legt der gezeichneten Seite einen eigenen Vorschauspeicher unter (setDocumentThumbs,
+ * state.ts) und gibt den Rueckweg. Erst nach dem Zeichnen rufen: state.ts liest beim
+ * Laden den Speicher der Buehne.
+ * @param {{ peek: (doc: { id: number }) => string | undefined, load?: (doc: { id: number }) => Promise<string | null> }} store
+ */
+async function useThumbs(store) {
+  const { setDocumentThumbs } = await import('../public/pages/documents/state.ts');
+  return setDocumentThumbs(/** @type {any} */ ({ load: async () => null, ...store }));
+}
+
 test('Betrachter: das Poster der Kachel steht sofort da - beim Bild und auf der ersten PDF-Seite', async () => {
-  /** @type {any} */
-  let docState = null;
-  /** @param {string} url */
-  const thumbs = async (url) => {
-    // Erst nach dem Zeichnen laden: state.ts liest beim Laden den Speicher der Buehne.
-    docState ??= (await import('../public/pages/documents/state.ts')).docState;
-    const real = docState._thumbs;
-    docState._thumbs = { peek: () => url, get: async () => url, cancel() {} };
-    return () => { docState._thumbs = real; };
-  };
+  const thumbs = (/** @type {string} */ url) => useThumbs({ peek: () => url });
   const image = documentRow({ id: 1, mime_type: 'image/jpeg', original_name: 'a.jpg' });
   await withDocuments({ documents: [image] }, async (page) => {
     // Der Stub sitzt im Modulzustand: auch eine gescheiterte Pruefung gibt ihn zurueck.
@@ -1184,9 +1237,7 @@ test('Betrachter: der Hinweis hat ein Lesemass, und ein hohes PDF laeuft nur nac
 test('Betrachter: die Buehne legt Poster, Bild und Ladezeichen uebereinander und raeumt nach dem Laden ab', async () => {
   const image = documentRow({ mime_type: 'image/jpeg', original_name: 'a.jpg' });
   await withDocuments({ documents: [image] }, async (page) => {
-    const { docState } = await import('../public/pages/documents/state.ts');
-    const real = /** @type {any} */ (docState)._thumbs;
-    /** @type {any} */ (docState)._thumbs = { peek: () => 'data:image/png;base64,AA', get: async () => null, cancel() {} };
+    const undo = await useThumbs({ peek: () => 'data:image/png;base64,AA' });
     try {
       const { panel } = await openViewer(page);
       const css = sheet('documents.css');
@@ -1206,7 +1257,46 @@ test('Betrachter: die Buehne legt Poster, Bild und Ladezeichen uebereinander und
       assert.notEqual(css.value(img, 'opacity', LIVE), '0');
       assert.equal(css.value(status, 'display', LIVE), 'none');
     } finally {
-      /** @type {any} */ (docState)._thumbs = real;
+      undo();
+    }
+  });
+});
+
+test('#4091: das Bild einer Paperless-Karte steht nach einem Neuzeichnen sofort wieder da', async () => {
+  class SeenAtOnce {
+    /** @param {(entries: { isIntersecting: boolean, target: unknown }[], observer: SeenAtOnce) => void} cb */
+    constructor(cb) { this.cb = cb; }
+    /** @param {unknown} target */
+    observe(target) { this.cb([{ isIntersecting: true, target }], this); }
+    unobserve() {}
+    disconnect() {}
+  }
+  const { createDocumentThumbs } = await import('../public/utils/document-thumbs.ts');
+  const scan = documentRow({ id: 7, name: 'Scan', storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless' });
+  await withDocuments({ documents: [scan], globals: { IntersectionObserver: SeenAtOnce } }, async (page) => {
+    /** @type {string[]} */
+    const asked = [];
+    const undo = await useThumbs(/** @type {any} */ (createDocumentThumbs({
+      fetchImpl: async (url) => {
+        asked.push(url);
+        return { ok: true, status: 200, blob: async () => ({ size: 10, type: 'image/webp', arrayBuffer: async () => new ArrayBuffer(0) }) };
+      },
+      renderers: { image: () => 'data:image/webp;base64,ZZ', pdf: () => null },
+    })));
+    const shown = () => /** @type {any} */ (page.container.querySelector('.document-card[data-id="7"] .document-card__media img'))?.src;
+    try {
+      await page.tap('.documents-view-toggle__btn[data-view="grid"]');
+      await settle(20);
+      assert.equal(shown(), 'data:image/webp;base64,ZZ');
+      const card = page.container.querySelector('.document-card[data-id="7"]');
+      await page.tap('.documents-view-toggle__btn[data-view="list"]');
+      page.container.querySelector('.documents-view-toggle__btn[data-view="grid"]')?.click();
+      assert.equal(page.container.querySelector('.document-card[data-id="7"]') === card, false, 'precondition: a new card');
+      assert.equal(shown(), 'data:image/webp;base64,ZZ', 'ohne Warten');
+      await settle(20);
+      assert.deepEqual(asked, ['/api/v1/documents/7/thumbnail'], 'und ohne zweiten Abruf');
+    } finally {
+      undo();
     }
   });
 });
@@ -1227,15 +1317,12 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
   const image = documentRow({ mime_type: 'image/jpeg', original_name: 'a.jpg' });
   const url = 'data:image/png;base64,ZZ';
   await withDocuments({ documents: [image], globals: { IntersectionObserver: SeenAtOnce, indexedDB: trap('indexedDB'), caches: trap('caches') } }, async (page) => {
-    const { docState } = await import('../public/pages/documents/state.ts');
     /** @type {Map<number, string>} */
     const memory = new Map();
-    const real = /** @type {any} */ (docState)._thumbs;
-    /** @type {any} */ (docState)._thumbs = {
-      peek: (/** @type {{ id: number }} */ d) => memory.get(d.id),
-      load: async (/** @type {{ id: number }} */ d) => { memory.set(d.id, url); return url; },
-      cancel() {},
-    };
+    const undo = await useThumbs({
+      peek: (d) => memory.get(d.id),
+      load: async (d) => { memory.set(d.id, url); return url; },
+    });
     try {
       await page.tap('.documents-view-toggle__btn[data-view="grid"]');
       await settle(20);
@@ -1245,7 +1332,7 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
       assert.equal(stored.some((v) => String(v).includes('data:image')), false, 'kein Bild im local- oder sessionStorage');
       assert.deepEqual(touched, [], 'weder IndexedDB noch Cache Storage');
     } finally {
-      /** @type {any} */ (docState)._thumbs = real;
+      undo();
     }
   });
 });
@@ -1325,7 +1412,7 @@ test('Hochladen im Ordner: der Ordner der Ansicht ist vorgewaehlt, Unterordner b
     const item = /** @type {FakeEl} */ (page.container.querySelector('#documents-folder-browser [data-folder-select="10"]')?.closest('.documents-folder-item'));
     /** @type {FakeEl} */ (item.querySelector('.documents-folder-item__menu')).click();
     await settle();
-    /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="subfolder"]')).click();
+    /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="subfolder"]')).click();
     await settle();
     const { panel } = page.openDialog();
     assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-folder-parent')).value, '10', 'der neue Ordner haengt unter dem gewaehlten');

@@ -55,6 +55,7 @@ import { endPairingCodesIssuedBy } from './display-accounts.js';
 import { endDevicePairingCodes } from './device-pairing.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 import { withTx } from '../db/tx.ts';
+import { revokePaymentTasksForUsers } from './payment-task-audience.js';
 
 /**
  * Spalten, die auf `users(id)` zeigen und trotzdem keine Spur in geteilten
@@ -71,6 +72,7 @@ import { withTx } from '../db/tx.ts';
  * ist Teil des Datensatzes) und alles, was `created_by` heisst.
  */
 export const PRIVATE_USER_COLUMNS = new Set([
+  'live_change_counters.user_id', // derived: the change numbers of the account (#2994)
   // Zugangsmaterial - endet mit dem Konto.
   'api_tokens.subject_user_id',
   'push_subscriptions.user_id',
@@ -83,6 +85,7 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'sign_in_changes.user_id',
   'idempotency_keys.user_id',
   'notification_channels.user_id',
+  'daily_summary_settings.user_id',
   'family_document_access.user_id',
   'paperless_view_folder_access.user_id',
   'paperless_user_tokens.user_id',
@@ -106,6 +109,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   // Meldung an der Zeile und faellt mit dem Umzug ohnehin.
   'shopping_move_notices.user_id',
   'shopping_items.outbound_move_by',
+  // Die eigenen Spaltenzuordnungen des Bank-Imports (#1000); niemand sonst sieht sie.
+  'budget_import_mappings.user_id',
   // Gesundheit und Zyklus.
   'health_activities.user_id',
   'health_fasting_settings.user_id',
@@ -131,6 +136,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'schedule_reminder_entries.user_id',
   'waste_reminder_settings.user_id',
   'waste_reminder_entries.user_id',
+  // The status somebody sets for themselves; one row, always with an end (#1591).
+  'user_availability.user_id',
   // Teilnahme und Einordnung, die nur das Konto selbst betreffen.
   'reward_participants.user_id',
   // Der Taschengeld-PLAN (#1734) ist eine Einstellung am Konto wie die Teilnahme
@@ -144,13 +151,15 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'external_calendar_assignees.user_id',
   'ics_subscription_assignees.user_id',
   'caldav_reminder_assignees.user_id',
+  // The same for the people a Yuvomi calendar presets (#3793).
+  'local_calendar_assignees.user_id',
   // Dasselbe gilt fuer die Kontozeile: ein eroeffnetes, nie benutztes Konto.
   'reward_money_accounts.user_id',
   'note_categories.owner_user_id',
   'expense_group_members.user_id',
 ]);
 
-/** Die sechs Abo-Adressen, unter denen ein Konto ohne Anmeldung gelesen wird. */
+/** Die sieben Abo-Adressen, unter denen ein Konto ohne Anmeldung gelesen wird. */
 export const FEED_TOKEN_COLUMNS = [
   'calendar_feed_token',
   'birthday_feed_token',
@@ -158,6 +167,7 @@ export const FEED_TOKEN_COLUMNS = [
   'cycle_feed_token',
   'schedule_feed_token',
   'waste_feed_token',
+  'meal_feed_token',
 ];
 
 /**
@@ -356,7 +366,9 @@ function deactivate(database, userId) {
   //   - `users.password_hash`: ausgewertet nur in `POST /auth/login` (dahinter
   //     `canSignIn()`) und in `PATCH /auth/me/password` (hinter `requireAuth`).
   //     Den Hash zu ueberschreiben hiesse, ein spaeteres Reaktivieren heute
-  //     schon zu entscheiden - das ist offen (#1381).
+  //     schon zu entscheiden: beim Reaktivieren gilt es wieder (#3782).
+  //   - `user_passkeys`: die Anmeldung fragt `canSignIn()` vor und nach der
+  //     Pruefung. Auch sie gelten beim Reaktivieren wieder.
   //   - `user_totp.secret`: ausgewertet nur in `/auth/2fa/verify` (fragt
   //     `canSignIn()` vor der Pruefung) und in den 2FA-Routen hinter
   //     `requireAuth`. Ohne Sitzung und ohne Wartezustand fragt niemand danach.
@@ -379,6 +391,7 @@ function deactivate(database, userId) {
   // NICHTS WIRD MEHR ZUGESTELLT.
   database.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(userId);
   database.prepare('DELETE FROM notification_channels WHERE user_id = ?').run(userId);
+  database.prepare('DELETE FROM daily_summary_settings WHERE user_id = ?').run(userId);
   // Die eigenen, noch nicht ausgeloesten Erinnerungen. Schon zugestellte
   // bleiben als Verlauf; die Zustellung selbst fragt zusaetzlich den
   // Aktiv-Zustand, falls ein Abgleich eine Zeile neu anlegt.
@@ -458,5 +471,39 @@ export function removeUser(database, userId, { refuse } = {}) {
     if (outcome === 'deactivated') deactivate(database, userId);
     else hardDelete(database, userId);
     return { outcome, traces };
+  });
+}
+
+/**
+ * Reactivates a deactivated account (#3782).
+ *
+ * Clears `deactivated_at` and keeps `role = 'member'`. Nothing that
+ * `deactivate()` ended (sessions, API tokens, feed addresses, recovery codes,
+ * push subscriptions, notification channels, unsent reminders, open invites,
+ * pairing codes, personal DMS tokens, outgoing care grants, paused allowance
+ * plans) is revived here. Existing auth credentials (`password_hash`,
+ * `user_passkeys`, `user_totp.secret`, `oidc_sub`/`oidc_provider`) were intentionally kept by
+ * `deactivate()` and remain in place.
+ *
+ * The ending steps run once more first: until now a row that appeared while the account was off (an
+ * old session, a reminder fanned out to a former assignee) was held back by `activeAccountSql()` alone.
+ * And a former administrator comes back as a member: their payment tasks follow the rule for amounts
+ * again, as on every demotion (services/payment-task-audience.js).
+ *
+ * One synchronous transaction, so two parallel calls give one 200 and one 409.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {number} userId
+ * @returns {'reactivated'|'already_active'|'not_found'}
+ */
+export function reactivateUser(database, userId) {
+  return withTx(database, () => {
+    const existing = database.prepare('SELECT deactivated_at FROM users WHERE id = ?').get(userId);
+    if (!existing) return 'not_found';
+    if (!existing.deactivated_at) return 'already_active';
+    deactivate(database, userId);
+    database.prepare('UPDATE users SET deactivated_at = NULL WHERE id = ?').run(userId);
+    revokePaymentTasksForUsers(database, [userId]);
+    return 'reactivated';
   });
 }

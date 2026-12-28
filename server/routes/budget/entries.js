@@ -14,21 +14,24 @@ import { normalizeBudgetVisibility, BUDGET_MASKED_CATEGORY } from '../../authori
 import { resolveExportRange } from './ranges.js';
 import { budgetPeriod, budgetPeriodDays, budgetMonthOf, budgetPeriodCalendarMonths } from '../../../public/shared/budget-period.ts';
 import { budgetMonthStart } from '../../services/budget-month-start.js';
+import { householdAmounts, mergeConversions, roundRow } from '../../services/budget-household-amount.ts';
 import { todayKey } from '../../utils/timezone.js';
 import { foldSearchText } from '../../services/search.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRefusal } from '../../services/document-links.js';
+import { fallbackTitle, refusedSplit, sendSplitFailure, splitNewEntry } from './entry-create.js';
+import { roundForAccount } from './account-amount.ts';
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
+import { answerSeries, seriesStartColumn } from './series-answer.js';
 import {
   budgetFilter, expectedSubscriptionFilter, budgetCategoryExpr, budgetChartCategorySql, maskEntries, getBudgetMode, mayEdit, bookedOnly,
-  DATE_RE, budgetToday, cents,
+  DATE_RE, budgetToday, budgetCurrency, cents,
   generateRecurringInstances, RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT,
   normalizeIntervalCount, effectiveMonthly, occurrencesPerYear,
   validCategoryKeys, defaultCategory, validateSubcategory, validateAccountRef, transferCurrenciesMatch, isArchivedBudgetAccount, transferAmountFitsCurrency,
   entryWithLoanMeta, refreshLoanStatus, loanEntryRate, bookingFor,
   RESPONSIBLE_USERS_SQL, replaceResponsibles, withResponsibles, responsibleNonMembers,
   replaceSeriesResponsibles, seedSeriesResponsibles, materializeSeriesStart, freezeSeriesPast,
-  requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
 import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
@@ -106,13 +109,18 @@ router.get('/summary', validateRequest(), (req, res) => {
   }
   const accountFiltered = Number.isInteger(accountId) && accountId > 0;
 
+  // In the household currency over all accounts (#3785); one account keeps its own.
+  const household = accountFiltered ? null : householdAmounts(db.get());
+  const amount = household ? household.expr() : 'amount';
+  const inPeriod = `date BETWEEN ? AND ?${filter.clause}`;
+
   const totals = db.get().prepare(`
     SELECT
-      SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END) AS income,
-      SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END) AS expenses,
-      SUM(CASE WHEN transfer_entry_id IS NULL THEN amount ELSE 0 END) AS balance,
-      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND amount < 0 THEN -amount ELSE 0 END) AS transfers,
-      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND amount > 0 THEN amount ELSE 0 END) AS transfers_in
+      SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS income,
+      SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END) AS expenses,
+      SUM(CASE WHEN transfer_entry_id IS NULL THEN ${amount} ELSE 0 END) AS balance,
+      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND ${amount} < 0 THEN -${amount} ELSE 0 END) AS transfers,
+      SUM(CASE WHEN transfer_entry_id IS NOT NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS transfers_in
     FROM budget_entries
     WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()}
   `).get(from, to, ...filter.params);
@@ -123,24 +131,24 @@ router.get('/summary', validateRequest(), (req, res) => {
   const catExpr = budgetCategoryExpr(req, 'budget_entries', budgetChartCategorySql('budget_entries'));
   const byCategory = db.get().prepare(`
     SELECT ${catExpr.expr} AS category,
-           SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END) AS income,
-           SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END) AS expenses,
-           SUM(amount) AS total
+           SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END) AS income,
+           SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END) AS expenses,
+           SUM(${amount}) AS total
     FROM budget_entries
-    WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()} AND transfer_entry_id IS NULL
+    WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()} AND +transfer_entry_id IS NULL
     -- GROUP BY 1, nicht GROUP BY category: bei gleichnamigem Output-Alias
     -- gewinnt in SQLite die ECHTE Spalte, und dann gruppierte die Auswertung
     -- weiter nach der unmaskierten Kategorie - der Sammel-Bucket bliebe leer.
     GROUP BY 1
-    ORDER BY ABS(SUM(amount)) DESC
+    ORDER BY ABS(SUM(${amount})) DESC
   `).all(...catExpr.params, from, to, ...filter.params);
 
   const transferCategories = db.get().prepare(`
-    SELECT ${catExpr.expr} AS category, SUM(-amount) AS transfers
+    SELECT ${catExpr.expr} AS category, SUM(-${amount}) AS transfers
     FROM budget_entries
     WHERE date BETWEEN ? AND ?${filter.clause}${bookedOnly()}
-      AND transfer_entry_id IS NOT NULL AND amount < 0
-    GROUP BY 1 ORDER BY SUM(-amount) DESC
+      AND transfer_entry_id IS NOT NULL AND ${amount} < 0
+    GROUP BY 1 ORDER BY SUM(-${amount}) DESC
   `).all(...catExpr.params, from, to, ...filter.params);
   byCategory.push(...transferCategories.map((row) => ({ ...row, income: 0, expenses: 0, total: 0 })));
 
@@ -149,10 +157,10 @@ router.get('/summary', validateRequest(), (req, res) => {
   // Bestaetigung liesse sich nur noch in der Liste finden.
   const pending = db.get().prepare(`
     SELECT COUNT(*) AS count,
-           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND amount > 0 THEN amount ELSE 0 END), 0) AS income,
-           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND amount < 0 THEN amount ELSE 0 END), 0) AS expenses
+           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} > 0 THEN ${amount} ELSE 0 END), 0) AS income,
+           COALESCE(SUM(CASE WHEN transfer_entry_id IS NULL AND ${amount} < 0 THEN ${amount} ELSE 0 END), 0) AS expenses
     FROM budget_entries
-    WHERE date BETWEEN ? AND ?${filter.clause} AND is_pending = 1 AND transfer_entry_id IS NULL
+    WHERE date BETWEEN ? AND ?${filter.clause} AND is_pending = 1 AND +transfer_entry_id IS NULL
   `).get(from, to, ...filter.params);
 
   // ABO-ZAHLUNGEN DER FOLGEMONATE GEHOEREN IN DIESELBE ZAHL (#1844). Sie
@@ -164,18 +172,27 @@ router.get('/summary', validateRequest(), (req, res) => {
   // Folgezahlungen auf sein Konto, und die Liste zeigt sie aus demselben Grund.
   const expected = expectedSubscriptionTotals(db.get(), {
     from, to, filter: expectedSubscriptionFilter(req), accountId: accountFiltered ? accountId : null,
-  });
+  }, household);
+
+  const conversion = household?.conversion(`${inPeriod}${bookedOnly()}`, [from, to, ...filter.params]);
+  const pendingConversion = mergeConversions(
+    household?.conversion(`${inPeriod} AND is_pending = 1 AND transfer_entry_id IS NULL`, [from, to, ...filter.params]) ?? null,
+    expected.conversion ?? null,
+  );
+  // A sum of stored amounts stays as it was; a converted one is rounded to cents.
+  const figure = (/** @type {number | null | undefined} */ value) => (conversion ? cents(value || 0) : value || 0);
 
   res.json({
     data: {
       month,
       // The days summed (#2063): the page shows these, not its own reckoning.
       period: budgetPeriodDays(month, startDay),
-      income:     totals.income   || 0,
-      expenses:   totals.expenses || 0,
-      balance:    totals.balance  || 0,
-      byCategory,
-      transfers: totals.transfers || 0,
+      income:     figure(totals.income),
+      expenses:   figure(totals.expenses),
+      balance:    figure(totals.balance),
+      byCategory: conversion ? byCategory.map((/** @type {any} */ row) => roundRow(row, ['income', 'expenses', 'total', 'transfers'])) : byCategory,
+      transfers: figure(totals.transfers),
+      ...(conversion ? { conversion } : {}),
       // EINGEHENDE UMBUCHUNGEN NUR IM KONTOFILTER (#2207). Gefiltert auf das
       // Zielkonto stand eine Umbuchung in Liste und Kontostand, aber in
       // keiner Karte. Ohne Filter heben sich beide Haelften auf, die Zahl
@@ -190,6 +207,7 @@ router.get('/summary', validateRequest(), (req, res) => {
         // enthaelt dann KEINE Abo-Zahlung und ist als unvollstaendig
         // gekennzeichnet, statt eine Teilsumme zu sein.
         ...(expected.omitted ? { expected_omitted: true } : {}),
+        ...(pendingConversion ? { conversion: pendingConversion } : {}),
       },
     },
   });
@@ -238,12 +256,14 @@ router.get('/export', validateRequest(), (req, res) => {
     entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
 
-  const header = 'Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by\n';
+  const header = 'Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by,Currency\n';
   const csvSafe = (val) => {
     let s = String(val || '').replace(/"/g, '""');
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return `"${s}"`;
   };
+  const currency = budgetCurrency();
+  const accountCurrencies = new Map(db.get().prepare('SELECT id, currency FROM budget_accounts').all().map((/** @type {any} */ a) => [a.id, a.currency]));
   const rows   = entries.map((e) =>
     [
       e.date,
@@ -260,6 +280,8 @@ router.get('/export', validateRequest(), (req, res) => {
       // eine erfolgte aussehen (#637). Sie bleibt drin, aber gekennzeichnet.
       e.is_pending ? 'Expected' : 'Booked',
       csvSafe(e.creator_name),
+      // Last, so a reader that counts columns finds the others where they were (#3785).
+      accountCurrencies.get(e.account_id) || currency,
     ].join(',')
   ).join('\n');
 
@@ -310,6 +332,7 @@ router.get('/', validateRequest(), (req, res) => {
     for (const key of budgetPeriodCalendarMonths(month, startDay)) generateRecurringInstances(db.get(), key);
   }
 
+  const seriesStart = seriesStartColumn(req);
   let sql      = `
     SELECT b.*, u.display_name AS creator_name,
            (SELECT account_id FROM budget_entries WHERE id = b.transfer_entry_id) AS transfer_account_id,
@@ -319,14 +342,14 @@ router.get('/', validateRequest(), (req, res) => {
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
            l.borrower AS loan_borrower,
-           s.end_date AS series_end_date
+           s.end_date AS series_end_date, ${seriesStart.sql}
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
-    LEFT JOIN budget_series s ON s.anchor_id = b.id
+    LEFT JOIN budget_series s ON s.anchor_id = COALESCE(b.recurrence_parent_id, b.id)
   `;
-  const params = [];
+  const params = [...seriesStart.params];
 
   if (loanId) {
     sql += ' WHERE p.loan_id = ?';
@@ -419,6 +442,7 @@ function searchEntries(req, res) {
     return res.status(400).json({ error: `q must be 1-${LEDGER_SEARCH_MAX_LENGTH} characters long.`, code: 400 });
   }
   const needle = foldSearchText(raw);
+  const seriesStart = seriesStartColumn(req);
   let sql = `
     SELECT b.*, u.display_name AS creator_name,
            ${RESPONSIBLE_USERS_SQL},
@@ -427,15 +451,15 @@ function searchEntries(req, res) {
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
            l.borrower AS loan_borrower,
-           s.end_date AS series_end_date
+           s.end_date AS series_end_date, ${seriesStart.sql}
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
-    LEFT JOIN budget_series s ON s.anchor_id = b.id
+    LEFT JOIN budget_series s ON s.anchor_id = COALESCE(b.recurrence_parent_id, b.id)
     WHERE 1 = 1
   `;
-  const params = [];
+  const params = [...seriesStart.params];
   if (req.query.account_id) {
     const accountId = parseInt(req.query.account_id, 10);
     if (Number.isInteger(accountId) && accountId > 0) {
@@ -504,22 +528,7 @@ router.post('/', validateRequest(), (req, res) => {
     const strangers = responsibleNonMembers(db.get(), null, req.body.responsible_user_ids);
     if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
 
-    // Blank title falls back to the localized subcategory or category name (#2403).
-    // API callers without a title get the household-language label, matching what
-    // the dialog sends when the field is left blank.
-    let effectiveTitle = vTitle.value;
-    if (!effectiveTitle) {
-      const lang = requestLang(req.query.lang);
-      const catKey = vCat.value || fallbackCategory;
-      if (subcategory) {
-        const subRow = db.get().prepare('SELECT key, name FROM budget_subcategories WHERE key = ?').get(subcategory);
-        effectiveTitle = subRow ? localizedSubcategory(subRow, lang).label : subcategory;
-      }
-      if (!effectiveTitle) {
-        const catRow = db.get().prepare('SELECT key, name FROM budget_categories WHERE key = ?').get(catKey);
-        effectiveTitle = catRow ? localizedCategory(catRow, lang).label : catKey;
-      }
-    }
+    const effectiveTitle = vTitle.value || fallbackTitle(req.query.lang, vCat.value || fallbackCategory, subcategory);
 
     // Intervall + virtuelles Budget nur für wiederkehrende Einträge.
     const isRecurring = req.body.is_recurring ? 1 : 0;
@@ -543,40 +552,54 @@ router.post('/', validateRequest(), (req, res) => {
     );
     assertDocumentLinkTargetsAvailable(db.get(), req.body.attachment_document_ids, documentViewer(req));
 
-    const result = db.get().prepare(`
-      INSERT INTO budget_entries
-        (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
-         recurrence_interval, recurrence_interval_count, recurrence_virtual,
-         recurrence_confirm, is_pending, recurrence_full_amount, account_id, created_by, owner_id, visibility)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      effectiveTitle, storeAmount, vCat.value || fallbackCategory, subcategory, vDate.value,
-      isRecurring, vRrule.value,
-      interval, intervalCount, isVirtual, confirmFirst, isPending, fullAmount, accountRef.value,
-      me, me, visibility
-    );
+    // Aufteilen beim Anlegen (#2592): Buchung und Ausgabe in EINER Transaktion.
+    const split = /** @type {any} */ (req.body.split ?? null);
+    if (refusedSplit(res, split, { amount: storeAmount, isRecurring, isPending })) return;
+    let splitExpense = /** @type {{ id: number, group_id: number } | null} */ (null);
 
-    // Belege (#583): optional, deshalb erst nach dem Insert - der Eintrag steht
-    // auch ohne sie, ein unbekanntes Dokument darf ihn nicht scheitern lassen.
-    replaceAttachments(result.lastInsertRowid, req.body.attachment_document_ids, documentViewer(req));
-    // Zustaendige (#1057) - ein Etikett neben der Buchung, keine Forderung.
-    replaceResponsibles(result.lastInsertRowid, req.body.responsible_user_ids);
-    // Eine neue Serie ist ihre eigene Vorlage (#1035): die Werte legt der
-    // Trigger aus v228 an, die Zustaendigen kommen erst hier dazu.
-    if (isRecurring) {
-      seedSeriesResponsibles(result.lastInsertRowid);
-      if (vEndDate.value) {
-        db.get().prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?')
-          .run(vEndDate.value, result.lastInsertRowid);
+    const createdId = withTx(db.get(), () => {
+      const result = db.get().prepare(`
+        INSERT INTO budget_entries
+          (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
+           recurrence_interval, recurrence_interval_count, recurrence_virtual,
+           recurrence_confirm, is_pending, recurrence_full_amount, account_id, created_by, owner_id, visibility)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        effectiveTitle, storeAmount, vCat.value || fallbackCategory, subcategory, vDate.value,
+        isRecurring, vRrule.value,
+        interval, intervalCount, isVirtual, confirmFirst, isPending, fullAmount, accountRef.value,
+        me, me, visibility
+      );
+
+      // Belege (#583): optional, deshalb erst nach dem Insert - der Eintrag steht
+      // auch ohne sie, ein unbekanntes Dokument darf ihn nicht scheitern lassen.
+      replaceAttachments(result.lastInsertRowid, req.body.attachment_document_ids, documentViewer(req));
+      // Zustaendige (#1057) - ein Etikett neben der Buchung, keine Forderung.
+      replaceResponsibles(result.lastInsertRowid, req.body.responsible_user_ids);
+      // Eine neue Serie ist ihre eigene Vorlage (#1035): die Werte legt der
+      // Trigger aus v228 an, die Zustaendigen kommen erst hier dazu.
+      if (isRecurring) {
+        seedSeriesResponsibles(result.lastInsertRowid);
+        if (vEndDate.value) {
+          db.get().prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?')
+            .run(vEndDate.value, result.lastInsertRowid);
+        }
       }
-    }
 
-    const entry = entryWithLoanMeta(result.lastInsertRowid);
+      splitExpense = splitNewEntry(req, split, {
+        title: effectiveTitle, amount: Number(storeAmount), date: /** @type {any} */ (vDate).value,
+        accountId: /** @type {any} */ (accountRef).value, category: vCat.value || fallbackCategory, subcategory,
+      });
+      return result.lastInsertRowid;
+    });
 
-    res.status(201).json({ data: { ...entry, attachments: attachmentsFor(entry.id, documentViewer(req)) } });
+    const entry = entryWithLoanMeta(createdId);
+
+    res.status(201).json({ data: { ...entry, attachments: attachmentsFor(entry.id, documentViewer(req)), ...(splitExpense ? { split_expense: splitExpense } : {}) } });
   } catch (err) {
     if (sendDocumentDeletionConflict(res, err)) return;
     if (sendDocumentLinkRefusal(res, err)) return;
+    if (sendSplitFailure(res, err)) return;
     throw err;
   }
 });
@@ -674,6 +697,19 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   if (req.body.end_date !== undefined && req.body.end_date !== null && req.body.end_date !== '') checks.push(['entry_end_date_invalid', validateDate(req.body.end_date, 'end_date', true)]);
   const errors = checks.flatMap(([reason, result]) => refusals(reason, [result]));
   if (errors.length) return refuse(res, errors);
+  // "DIESE SERIE ENDET AM ..." (#1742) schickt nur das Ende. Darunter liefe die
+  // Anfrage wie eine Werte-Aenderung: jede Buchung ab heute bekaeme Titel, Betrag
+  // und Bestaetigungsschalter der Definition zurueck, auch eine von Hand
+  // korrigierte. An einer beendeten Serie (ohne Definition) geschieht nichts, und
+  // die Antwort traegt `series: null`.
+  if (Object.keys(req.body).join() === 'end_date') {
+    const endDate = req.body.end_date || null;
+    if (series && endDate && endDate < series.start_date) {
+      return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
+    }
+    if (series) withTx(db.get(), () => applySeriesEnd(db.get(), parentId, endDate));
+    return answerSeries(req, res, parentId);
+  }
   // EINE SERIEN-AENDERUNG BEENDET DIE SERIE NICHT (#1546).
   //
   // `is_recurring: false` hiess hier "Serie beenden, jedes Vorkommen ab heute
@@ -739,9 +775,6 @@ router.put('/:id/series', validateRequest(), (req, res) => {
         : finalAmount)
       : (base.full_amount ?? base.amount))
     : null;
-  const storeAmount    = shareFromOccurrence
-    ? cents(finalAmount)
-    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : resumed ? cents(finalAmount) : finalAmount);
   const finalRrule     = recurrence_rule !== undefined ? (recurrence_rule || null) : parent.recurrence_rule;
 
   // SICHTBARKEIT GILT BEWUSST RUECKWIRKEND, fuer die ganze Serie (#476/#505,
@@ -771,6 +804,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     if (accountRef.error) return refuse(res, [refusal('entry_account_invalid', accountRef.error)]);
     accountValue = accountRef.value;
   }
+  const storeAmount    = shareFromOccurrence
+    ? cents(finalAmount)
+    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : resumed ? roundForAccount(finalAmount, accountProvided ? accountValue : parent.account_id) : finalAmount);
 
   // Schnitt bei HEUTE, nicht am Monatsersten (#973, zweite Runde).
   //
@@ -1007,16 +1043,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     });
   }
 
-  const updated = entryWithLoanMeta(parentId);
-  const definition = db.get().prepare(`
-    SELECT title, amount, full_amount, category, subcategory, account_id, visibility, start_date, end_date
-      FROM budget_series WHERE anchor_id = ?
-  `).get(parentId) ?? null;
-  res.json({ data: {
-    ...updated,
-    series: definition,
-    attachments: attachmentsFor(parentId, documentViewer(req)),
-  } });
+  answerSeries(req, res, parentId);
 });
 
 /**
@@ -1152,12 +1179,11 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Kurs der Buchung selbst - Betrag der Buchung durch Betrag der Rate -,
     // nicht der heutige Cache (Codex zu #2302): sonst verschoebe ein
     // unveraendert gespeicherter Betrag die Restschuld.
+    const bookedAmount = Math.abs(Number((entry.recurrence_virtual ? entry.recurrence_full_amount : null) ?? entry.amount)); // verteilt: `amount` ist nur der Monatsanteil
     const linkedAccount = req.body.account_id !== undefined ? (parseInt(req.body.account_id, 10) || null) : entry.account_id;
-    const bookedRate = linkedAccount === entry.account_id
-      ? Math.abs(Number(entry.amount)) / Number(linkedPayment?.amount)
-      : null;
+    const bookedRate = linkedAccount === entry.account_id ? bookedAmount / Number(linkedPayment?.amount) : null;
     const linkedRate = linkedPayment && amount !== undefined
-      ? loanEntryRate(database, linkedLoan, linkedAccount, { bookedRate })
+      ? loanEntryRate(database, linkedLoan, linkedAccount, { bookedRate, amountUnchanged: Math.abs(Number(amount)) === bookedAmount })
       : null;
     const linkedPaymentAmount = linkedRate ? Math.abs(cents(Number(amount || 0) / linkedRate)) : null;
     if (linkedPayment && amount !== undefined) {
@@ -1214,13 +1240,13 @@ router.put('/:id', validateRequest(), (req, res) => {
       : entry.is_pending;
     if (finalRecurring || linkedPayment) finalPending = 0;
     // Konfigurierter Periodenbetrag (vorzeichenbehaftet): neue Eingabe, sonst bisheriger Vollbetrag.
-    // Bei einer gekoppelten Rate setzt die Darlehensrichtung das Vorzeichen (#638/#859):
-    // Ein Client, der den Typ-Umschalter umgeht, darf eine Ausgabe nicht zur Einnahme
-    // machen - daran hängen Monatsbilanz, Statistik und der Kontosaldo.
+    // Bei einer gekoppelten Rate setzt die Darlehensrichtung das Vorzeichen (#638/#859): wer den Typ-Umschalter
+    // umgeht, darf keine Ausgabe zur Einnahme machen - daran hängen Monatsbilanz, Statistik und der Kontosaldo.
     const configuredFull = amount !== undefined
       ? (linkedPayment ? linkedSign * Math.abs(Number(amount)) : Number(amount))
       : (entry.recurrence_full_amount != null ? entry.recurrence_full_amount : entry.amount);
-    const nextAmount = entry.transfer_entry_id ? configuredFull : finalVirtual ? effectiveMonthly(configuredFull, finalInterval, finalCount) : cents(configuredFull);
+    const nextAmount = entry.transfer_entry_id ? configuredFull : finalVirtual ? effectiveMonthly(configuredFull, finalInterval, finalCount)
+      : amount === undefined && (entry.is_recurring || !finalRecurring) && !(accountProvided && accountValue !== entry.account_id) ? configuredFull : roundForAccount(configuredFull, accountProvided ? accountValue : entry.account_id);
     const nextFull   = finalVirtual ? cents(configuredFull) : null;
 
     // Sichtbarkeit umschaltbar (privat/geteilt); owner_id bleibt fix (#476/#505).
@@ -1405,7 +1431,7 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
   }
   const nextAmount = corrected === null
     ? entry.amount
-    : entry.transfer_entry_id ? (entry.amount < 0 ? -corrected : corrected) : cents(entry.amount < 0 ? -corrected : corrected);
+    : entry.transfer_entry_id ? (entry.amount < 0 ? -corrected : corrected) : roundForAccount(entry.amount < 0 ? -corrected : corrected, entry.account_id);
 
   withTx(db.get(), () => {
   db.get().prepare(`

@@ -28,12 +28,12 @@ const { reminder_offsets: _occurrenceOnly, ...calendarEventMutationProperties } 
   attachment_name: { type: ['string', 'null'], description: 'File name for a new attachment; falls back to `Attachment`. MIME type and size are read from `attachment_data`.' },
   attachment_data: {
     type: ['string', 'null'],
-    description: 'A base64 data URL (`data:<mime>;base64,<bytes>`) for a new attachment. PNG, JPEG, WebP, GIF, PDF, plain text, Word and Excel files; the bytes have to match the type, and the file has to be non-empty and within the upload limit. Text that is no base64 data URL answers 400 `attachment_data must be a base64 data URL.`, every other case its own 400 sentence, and nothing is written.',
+    description: 'A base64 data URL (`data:<mime>;base64,<bytes>`) for a new attachment. PNG, JPEG, WebP, GIF, PDF, plain text, Word, Excel and OpenDocument (ODT, ODS, ODP) files; the bytes have to match the type, and the file has to be non-empty and within the upload limit. Text that is no base64 data URL answers 400 `attachment_data must be a base64 data URL.`, every other case its own 400 sentence, and nothing is written.',
   },
   recurrence_rule: {
     type: ['string', 'null'],
     maxLength: 300,
-    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY `BYMONTHDAY=-1`, and either `UNTIL` or `COUNT`. Null or empty ends the repetition. A value equal to the stored rule is accepted unchecked, so an imported series that carries more stays editable.',
+    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY also one ordinal `BYDAY` instead (`3SU`, `-1FR`; 1 to 4 or -1) and `BYMONTHDAY=-1`, which limits a `BYDAY` beside it, and either `UNTIL` or `COUNT`. Null or empty ends the repetition. A value equal to the stored rule is accepted unchecked, so an imported series that carries more stays editable.',
   },
 };
 
@@ -63,6 +63,8 @@ export const calendarSchemas = {
       // name answers `calendar_name_invalid` with `params.limit`.
       name: { type: 'string', description: `Trimmed, 1 to ${CALENDAR_NAME_MAX} characters; otherwise 400 with \`reason: calendar_name_invalid\` and \`params: { limit }\`.` },
       color: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$', description: 'Omitted: `#007AFF`.' },
+      default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 }, description: 'Household members the app preselects for a new event in this calendar. Omitted: nobody.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar. Omitted: `all`.' },
     },
   },
   LocalCalendarReorderInput: {
@@ -77,6 +79,8 @@ export const calendarSchemas = {
       name: { type: 'string', description: `Trimmed, 1 to ${CALENDAR_NAME_MAX} characters; otherwise 400 with \`reason: calendar_name_invalid\` and \`params: { limit }\`.` },
       color: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' },
       sort_order: { type: 'integer', minimum: 0 },
+      default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS, items: { type: 'integer', minimum: 1 }, description: 'Household members the app preselects for a new event in this calendar. Replaces the set; an empty list clears it.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar.' },
     },
   },
   LocalCalendarDeleteInput: {
@@ -331,6 +335,7 @@ export const calendarSchemas = {
         description: 'Moves a local event to another local calendar. Null answers 400, and so does an event that is no local one.',
       },
       remove_attachment: { type: 'boolean', description: 'Unlinks the attachment; the document stays in the library.' },
+      remove_from_icloud: { type: 'boolean', description: 'For an event of the single iCloud connection (`external_source` is `apple`) whose visibility is, or becomes with this request, `private` or `assignees`: deletes it in iCloud and keeps it here. The event stays connected (`external_source` is `apple`, `icloud_removal_pending` is `true`) until iCloud has deleted it, then it is a local event. If iCloud keeps refusing, it stays connected with its visibility unchanged, carries `icloud_removal_refused`, and the request may be sent again. `false` gives a refused removal up, so that the event syncs again; it has no effect while the removal still waits. Without the field a refused removal stays as it is. Making it visible to everyone before that withdraws the removal. A series takes its changed occurrences along. Without effect on any other event.' },
       confirmed_orphan_count: { type: 'integer', minimum: 0, description: 'The count from a 409 with `calendar_override_orphans`, see the operation.' },
     },
   },
@@ -345,8 +350,17 @@ export const calendarSchemas = {
       sort_order: { type: 'integer', minimum: 0 },
       feed_token: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
       feed_url: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
+      default_assignee_user_ids: { type: 'array', items: { type: 'integer' }, description: 'Household members the app preselects for a new event in this calendar, in the order chosen.' },
+      default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar.' },
       event_count: { type: 'integer', minimum: 0, description: 'Events of this calendar the caller can see.' },
       uploads_to_icloud: { type: 'boolean' },
+    },
+  },
+  EventCommentInput: {
+    type: 'object',
+    required: ['comment'],
+    properties: {
+      comment: { type: 'string', description: 'Trimmed; empty or longer than 5000 characters answers 400. `@Name` mentions notify the members named.' },
     },
   },
   CalendarEventResponse: {

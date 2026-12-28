@@ -1,10 +1,12 @@
 # GET /api/v1/auth/me 200
+# GET /api/v1/dashboard/versions 200
 # GET /api/v1/displays/people 200
 # GET /api/v1/preferences 200
 # GET /api/v1/reminders?entity_type=task&entity_id=26 200
 # GET /api/v1/tasks/26 200
 # GET /api/v1/tasks/26/comments 200
 # GET /api/v1/tasks/meta/options 200
+# GET /api/v1/tasks/synced-lists 200
 # GET /api/v1/tasks?status=open 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--full app-page--list-detail is-reading-measure tasks-page tasks-page--split" data-composition="full">
@@ -49,6 +51,13 @@
             </i>
             <span class="tasks-view-toggle__label">
               Verlauf
+            </span>
+          </button>
+          <button aria-label="Routinen" aria-pressed="false" class="segmented__item" data-view="routines" title="Routinen" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="rotate-cw">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Routinen
             </span>
           </button>
         </div>
@@ -96,6 +105,15 @@
               <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
               </i>
             </button>
+            <button aria-checked="false" class="popover-menu__item" data-action="view-routines" data-view-choice="routines" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="rotate-cw">
+              </i>
+              <span>
+                Routinen
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
           </div>
           <div class="popover-menu__separator" role="separator">
           </div>
@@ -110,6 +128,8 @@
       </div>
     </div>
     <div class="tasks-body">
+      <div class="page-chip-row tasks-due-row" hidden id="tasks-due-row">
+      </div>
       <div aria-live="polite" class="sr-only" id="tasks-reorder-announce" role="status">
       </div>
       <div class="split-view tasks-split">
@@ -1750,6 +1770,45 @@
                       </div>
                     </div>
                   </div>
+                </div>
+              </div>
+              <div class="detail-view__footer split-view__detail-footer" data-popover-menus="true">
+                <button aria-expanded="false" aria-haspopup="menu" class="btn btn--primary popover-menu__trigger task-detail__doer" id="task-detail-done-by" popovertarget="task-detail-doer-26" title="Erledigt von …" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="user-round-check">
+                  </i>
+                  <span class="btn__label">
+                    Erledigt von …
+                  </span>
+                </button>
+                <div class="popover-menu" id="task-detail-doer-26" popover role="menu">
+                  <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                    </i>
+                    <span>
+                      Admin
+                    </span>
+                  </button>
+                  <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                    </i>
+                    <span>
+                      caregiver
+                    </span>
+                  </button>
+                  <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                    </i>
+                    <span>
+                      child
+                    </span>
+                  </button>
+                  <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                    </i>
+                    <span>
+                      member
+                    </span>
+                  </button>
                 </div>
               </div>
             </div>

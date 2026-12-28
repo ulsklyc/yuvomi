@@ -57,12 +57,21 @@ import { readFileSync } from './read-source.js';
 export { parseHtml, select, splitTop };
 
 const REM = 16;
+/** @type {WeakMap<object, number>} */
+const ids = new WeakMap();
+let lastId = 0;
+/** Eine Nummer je Funktion (`state`, `env.supports`): JSON kennt sie nicht, der Merkzettel braucht sie. @param {unknown} fn */
+function idOf(fn) {
+  if (typeof fn !== 'function') return 0;
+  if (!ids.has(fn)) ids.set(fn, lastId += 1);
+  return ids.get(fn);
+}
 /** Der Rang des Inline-Stils, verglichen an der Identitaet. */
 const INLINE = [Infinity];
 
 /** @typedef {import('./fake-dom.js').FakeElement} CssNode */
 /** @typedef {Map<CssNode, Set<string>> | ((el: CssNode, name: string, arg?: string) => boolean)} CssState Pseudoklassen je Element (`focus-visible`, `hover`), oder eine Funktion wie `hasState()` */
-/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number | null>, media?: Record<string, string>, supports?: boolean, rem?: number }} CssEnv  `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
+/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number | null>, media?: Record<string, string>, supports?: boolean | ((condition: string) => boolean), rem?: number, print?: boolean }} CssEnv  `print`: die Seite wird gedruckt, `@media print` gilt und `@media screen` nicht; `supports`: alle @supports-Bloecke gelten (Vorgabe) oder keiner; eine Funktion beantwortet jede geklammerte Bedingung einzeln, erst dann rechnen `not`, `and` und `or`; `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
 /** @typedef {{ prop: string, value: string, important: boolean, short?: string, open?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird; `open`: die @container-Bedingung, die der Aufrufer nicht beantwortet hat */
 /** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: string }} CssQuery */
 
@@ -317,11 +326,20 @@ function atHolds(preamble, env) {
   if (m) {
     return splitTop(m[1], ',').some((q) => q.split(/\s+and\s+/).every((f) => {
       const t = f.trim();
-      if (t === 'screen' || t === 'all') return true;
+      if (t === 'all') return true;
+      if (t === 'screen' || t === 'print') return (t === 'print') === Boolean(env.print);
       return featureHolds(t, env.viewport, env);
     }));
   }
-  if (/^@supports\b/.test(preamble)) return env.supports !== false;
+  m = /^@supports\s+(.+)$/.exec(preamble);
+  if (m) {
+    const knows = env.supports;
+    if (typeof knows !== 'function') return knows !== false;
+    return m[1].split(/\s+or\s+/).some((alt) => alt.split(/\s+and\s+/).every((term) => {
+      const not = /^not\s+(.+)$/.exec(term.trim());
+      return not ? !knows(not[1]) : knows(term.trim());
+    }));
+  }
   return false;
 }
 
@@ -464,7 +482,7 @@ export function stylesheet(rel, cssText) {
    * @returns {Map<string, CssDecl>}
    */
   function cascaded(el, env, state, pseudo = '') {
-    const key = state ? null : `${pseudo}|${JSON.stringify(env)}`;
+    const key = state && !(/** @type {any} */ (state).snapshot) ? null : `${pseudo}|${idOf(state)}|${idOf(env.supports)}|${JSON.stringify(env)}`;
     const known = key == null ? undefined : memo.get(el)?.get(key);
     if (known) return known;
     const tail = new RegExp(`::?${pseudo}$`);
@@ -515,12 +533,12 @@ export function stylesheet(rel, cssText) {
    * @param {CssEnv} env
    * @param {CssState | undefined} state
    * @param {string} [pseudo]
-   * @returns {{ value: string, from: CssNode | null } | null}
+   * @returns {{ value: string, from: CssNode | null, pseudo?: string } | null} `pseudo`: der Wert steht am Pseudo-Element selbst, seine `var()` rechnen dort
    */
   function customProperty(el, name, env, state, pseudo = '') {
     if (el && pseudo) {
       const own = winner(cascaded(el, env, state, pseudo), name);
-      if (own) return { value: own.value, from: el };
+      if (own) return { value: own.value, from: el, pseudo };
     }
     for (let node = el; node && node.tag !== '#root'; node = node.parentElement) {
       const own = winner(cascaded(node, env, state), name);
@@ -537,9 +555,10 @@ export function stylesheet(rel, cssText) {
    * @param {CssEnv} env
    * @param {CssState | undefined} state
    * @param {number} [depth]
+   * @param {string} [pseudo] das Pseudo-Element, dessen Wert gefragt ist: seine eigenen Custom Properties gehen vor
    * @returns {string}
    */
-  function resolveVars(value, el, env, state, depth = 0) {
+  function resolveVars(value, el, env, state, depth = 0, pseudo = '') {
     if (depth > 20) return value;
     let out = '';
     let i = 0;
@@ -557,11 +576,11 @@ export function stylesheet(rel, cssText) {
       const [name, ...rest] = splitTop(inner);
       const fallback = rest.length ? inner.slice(inner.indexOf(',') + 1).trim() : null;
       const token = rootTokens().get(name);
-      const found = el ? customProperty(el, name, env, state) : (token == null ? null : { value: token, from: null });
+      const found = el ? customProperty(el, name, env, state, pseudo) : (token == null ? null : { value: token, from: null });
       // Eine Custom Property, in der ein `var()` ohne Ersatz offen bleibt, ist im Browser ungueltig: dann gilt der Rueckfall.
-      const inserted = found && resolveVars(found.value, found.from, env, state, depth + 1);
+      const inserted = found && resolveVars(found.value, found.from, env, state, depth + 1, found.pseudo);
       if (inserted != null && !(fallback != null && inserted.includes('var(--'))) out += inserted;
-      else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1);
+      else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1, pseudo);
       else out += `var(${name})`;
       i = end + 1;
     }
@@ -583,11 +602,11 @@ export function stylesheet(rel, cssText) {
     value(el, prop, { env = {}, state, pseudo } = {}) {
       if (prop.startsWith('--')) {
         const custom = customProperty(el, prop, env, state, pseudo);
-        return custom == null ? null : resolveVars(custom.value, el, env, state);
+        return custom == null ? null : resolveVars(custom.value, el, env, state, 0, custom.pseudo);
       }
       const decl = winner(cascaded(el, env, state, pseudo), prop);
       if (!decl) return null;
-      const value = resolveVars(decl.value, el, env, state);
+      const value = resolveVars(decl.value, el, env, state, 0, pseudo);
       return decl.short ? /** @type {Record<string, (v: string) => string>} */ (longhandsOf(decl.short))[prop](value) : value;
     },
     /**
@@ -694,13 +713,14 @@ export const at = (base, { width = base.viewport, pointer = base.media.pointer, 
 
 /**
  * Rechnet einen aufgeloesten Laengenausdruck in px aus (calc, clamp, min, max,
- * Zahlen mit px/rem/%). `percent` ist die Basis fuer `%`. Wirft bei allem,
+ * round(down, a, b), Zahlen mit px/rem/%). `percent` ist die Basis fuer `%`,
+ * `cqi` die Breite des Containers, `vw` die des Fensters in px. Wirft bei allem,
  * was keine Laenge ist - ein Test soll dann rot werden, nicht still raten.
  * @param {string | null | undefined} expr
- * @param {{ percent?: number | null }} [opts]
+ * @param {{ percent?: number | null, cqi?: number | null, vw?: number | null }} [opts]
  * @returns {number}
  */
-export function px(expr, { percent = null } = {}) {
+export function px(expr, { percent = null, cqi = null, vw = null } = {}) {
   const src = String(expr).trim();
   let i = 0;
   const ws = () => { while (/\s/.test(src[i] ?? '')) i += 1; };
@@ -709,7 +729,7 @@ export function px(expr, { percent = null } = {}) {
   /** @returns {number} */
   function primary() {
     ws();
-    const fn = /^(calc|clamp|min|max)\(/.exec(src.slice(i));
+    const fn = /^(?:(calc|clamp|min|max)\(|round\(\s*down\s*,)/.exec(src.slice(i));
     if (fn) {
       i += fn[0].length;
       /** @type {number[]} */
@@ -718,18 +738,24 @@ export function px(expr, { percent = null } = {}) {
       while (src[i] === ',') { i += 1; args.push(sum()); ws(); }
       if (src[i] !== ')') fail('erwartet )');
       i += 1;
+      if (!fn[1] && args.length !== 2) fail('round() mit genau zwei Werten');
+      if (!fn[1]) return Math.floor(args[0] / args[1]) * args[1];
       if (fn[1] === 'calc') return args[0];
       if (fn[1] === 'min') return Math.min(...args);
       if (fn[1] === 'max') return Math.max(...args);
       return Math.max(args[0], Math.min(args[1], args[2]));
     }
     if (src[i] === '(') { i += 1; const v = sum(); ws(); if (src[i] !== ')') fail('erwartet )'); i += 1; return v; }
-    const num = /^(-?(?:\d+\.?\d*|\.\d+))(px|rem|%)?/.exec(src.slice(i));
+    const num = /^(-?(?:\d+\.?\d*|\.\d+))(px|rem|%|cqi|vw)?/.exec(src.slice(i));
     if (!num) return fail('keine Zahl');
     i += num[0].length;
     const n = Number(num[1]);
     if (num[2] === 'rem') return n * REM;
     if (num[2] === '%') { if (percent == null) return fail('% ohne Basis'); return (n / 100) * percent; }
+    if (num[2] === 'cqi' || num[2] === 'vw') {
+      const base = num[2] === 'cqi' ? cqi : vw;
+      return base == null ? fail(`${num[2]} ohne Basis`) : (n / 100) * base;
+    }
     return n;
   }
   /** @returns {number} */

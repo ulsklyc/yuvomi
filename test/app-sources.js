@@ -29,8 +29,8 @@ export const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
  * @type {Record<string, number>}
  */
 export const FLOOR = {
-  '': 959, pages: 540, components: 62, 'components/modal': 17, 'components/category-manager': 5, 'components/datepicker': 5, 'components/detail-view': 11, 'components/task-detail': 10, settings: 91, 'settings/pages': 70, 'settings/pages/admin-backup': 6, 'settings/pages/admin-family': 7, 'settings/pages/modules-calendar': 3, 'settings/pages/modules-navigation': 2, 'settings/pages/modules-active': 1, 'settings/pages/personal-account': 6, 'settings/pages/personal-appearance': 7, 'settings/pages/sync-calendar': 7, 'settings/shell': 7,
-  shared: 32, shell: 33, utils: 173,
+  '': 960, pages: 540, components: 68, 'components/modal': 17, 'components/category-manager': 5, 'components/comments': 3, 'components/datepicker': 5, 'components/detail-view': 11, 'components/task-detail': 10, settings: 91, 'settings/pages': 70, 'settings/pages/admin-backup': 6, 'settings/pages/admin-family': 7, 'settings/pages/modules-calendar': 3, 'settings/pages/modules-navigation': 2, 'settings/pages/modules-active': 1, 'settings/pages/personal-account': 6, 'settings/pages/personal-appearance': 7, 'settings/pages/sync-calendar': 7, 'settings/shell': 7,
+  shared: 36, shell: 33, utils: 173,
 };
 
 /** @param {string} dir @returns {string[]} every file below, relative to `dir`, `/` separated, sorted */
@@ -47,7 +47,7 @@ const foreign = (/** @type {string} */ file) => /^vendor\/|\.min\.js$|\.d\.ts$/.
  * @param {string[]} [options.dirs]  directories under public/, recursive; default: all of it
  * @param {boolean} [options.html]  the `.html` files too
  * @param {boolean} [options.css]  the `.css` files too
- * @param {string} [options.root]  another tree, for a test of this module; without a floor
+ * @param {string} [options.root]  another tree (server/services/, or one a test made); without a floor
  * @returns {string[]}
  */
 export function appSources({ dirs = [''], html = false, css = false, root } = {}) {

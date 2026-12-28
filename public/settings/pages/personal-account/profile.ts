@@ -2,13 +2,13 @@
  * Module: account sheet, profile card
  * Purpose: picture (upload, crop, Gravatar), name, colour and contact details of the own
  *          account: the card and its events.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts,
  *          /utils/color-picker.ts, /utils/birth-date.ts, /utils/media-picker.ts, ./common.ts.
  */
 import { html, nothing } from 'lit-html';
 import { api, auth } from '/api.js';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
-import { reportFieldError, reportFieldErrors } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { settingRowTemplate } from '/settings/components.ts';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';

@@ -16,8 +16,7 @@
 .document-form,
 .document-viewer,
 .dms-results,
-.dms-result,
-.documents-context-menu {
+.dms-result {
   --module-accent: var(--active-module-accent, var(--module-documents));
 }
 
@@ -26,10 +25,8 @@
 /* .documents-toolbar__search traegt keine Breite (Re-Critique 2026-09-27, D4):
  * Breite und Stelle der Kopfsuche kommen aus page-search.css. */
 
-/* Der Ansichts-Umschalter ist seit D1 (Critique 2026-10-16) das Kanon-Segment
- * (`.segmented.segmented--icons`, panel.css): Well, Pille, Hoehe und Naht kommen
- * von dort. Hier stand eine runde Eigen-Pille mit eigener Hoehenrechnung - die
- * dritte Form derselben Bedienfrage neben Aufgaben und Kalender. */
+/* Der Ansichts-Umschalter ist das Kanon-Segment (`.segmented.segmented--icons`,
+ * panel.css): Well, Pille, Hoehe und Naht kommen von dort. */
 
 /* EIN WEG ZUR ANSICHT JE BREITE (R16, Kopfregel mobil 1a). Unter 768px stehen
  * die Werkzeuge in der Titelzeile, und die traegt kein Segment: die Ansicht
@@ -209,10 +206,9 @@
   color: var(--color-text-primary);
 }
 
-/* Der Auslöser der aufklappbaren Auswahl stand hier als eigene Zeile im Kopf
- * der Ordnerspalte; seit der Critique 2026-10-16 ist er der erste Chip der
- * Filterzeile (`.documents-folder-chip`, Regeln weiter unten). Name und Pfeil
- * behalten ihre Klassen. */
+/* Der Auslöser der aufklappbaren Auswahl ist der erste Chip der Filterzeile
+ * (`.documents-folder-chip`, Regeln weiter unten); Name und Pfeil tragen diese
+ * Klassen. */
 .documents-folder-browser__toggle-label {
   flex: 1;
   min-width: 0;

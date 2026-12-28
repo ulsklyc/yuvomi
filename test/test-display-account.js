@@ -922,6 +922,9 @@ test('ein Display sieht die Verwaltungsdaten der Sync-Konten NICHT', async () =>
 
   // Vorbedingung: die Sitzung sieht die Felder sehr wohl - sonst waere die
   // Probe unten auch dann gruen, wenn die Route gar nichts mehr liefert.
+  // How the last run failed belongs to the administration too (#3530), in both directions.
+  db.prepare(`UPDATE caldav_accounts SET last_sync_error_reason = 'remote_auth_failed', last_sync_error_at = '2026-01-01T00:00:00Z',
+    last_reminders_error_reason = 'remote_auth_failed', last_reminders_error_at = '2026-01-01T00:00:00Z'`).run();
   const alsMensch = await admin('GET', '/calendar/caldav/status');
   assert.equal(alsMensch.status, 200);
   const kontoMensch = alsMensch.body.data.accounts.find((a) => a.name === 'Fastmail');
@@ -934,6 +937,13 @@ test('ein Display sieht die Verwaltungsdaten der Sync-Konten NICHT', async () =>
   assert.ok(konto, 'das Konto steht weiterhin in der Liste');
   assert.equal(konto.caldavUrl, undefined, 'die Server-Adresse fehlt');
   assert.equal(konto.username, undefined, 'der Benutzername fehlt');
+  const reminders = '/calendar/caldav/reminders/status';
+  const own = (/** @type {any} */ answer) => answer.body.data.accounts.find((/** @type {any} */ a) => a.name === 'Fastmail');
+  for (const seen of [kontoMensch, own(await admin('GET', reminders))]) assert.equal(seen.lastErrorReason, 'remote_auth_failed');
+  for (const seen of [konto, own(await asDisplay(token)('GET', reminders))]) {
+    assert.ok(seen);
+    assert.deepEqual(Object.keys(seen).filter((key) => key.startsWith('lastError')), []);
+  }
 
   // UND DIE BEIDEN ANDEREN ANBINDUNGEN AUCH. Google und Apple liefern den
   // Fehlertext des letzten Laufs mit; der kommt vom Gegenueber und traegt
@@ -1390,14 +1400,14 @@ test('an admin manages this display’s night hours and screensaver without chan
   const id = created.body.data.id;
   const issued = await admin('POST', `/displays/${id}/pairing-code`, {});
   const device = asDisplay((await pair(issued.body.data.code)).token);
-  const settings = { night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true };
+  const settings = { night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true, night_only:true };
   assert.equal((await device('GET', '/preferences')).body.data.display_device_settings, null, 'existing local choices remain in use until configured');
   assert.equal((await admin('PATCH', `/displays/${id}`, {device_settings:settings})).status, 200);
   assert.deepEqual((await device('GET', '/preferences')).body.data.display_device_settings, settings);
   assert.deepEqual((await admin('GET', '/displays')).body.data.find(d => d.id === id).device_settings, settings);
   assert.equal((await admin('GET', '/preferences')).body.data.display_device_settings, undefined, 'a member gets no display override');
   assert.equal((await device('PATCH', `/displays/${id}`, {device_settings:{...settings, idle_seconds:300}})).status, 403);
-  for (const invalid of [{...settings, night_from:7}, {...settings, night_until:24}, {...settings, idle_seconds:61}, {...settings, show_clock:'false'}, {...settings, cover_photo:1}, {night_from:21}, {...settings, unknown:true}, null]) {
+  for (const invalid of [{...settings, night_from:7}, {...settings, night_until:24}, {...settings, idle_seconds:61}, {...settings, show_clock:'false'}, {...settings, cover_photo:1}, {...settings, night_only:'true'}, {night_from:21}, {...settings, unknown:true}, null]) {
     const rejected = await admin('PATCH', `/displays/${id}`, {device_settings:invalid, show_screensaver:true});
     assert.equal(rejected.status, 400, JSON.stringify(invalid));
     // The schema names the field in `fields` (#2810); a rule across fields stays the handler's sentence.
@@ -1408,6 +1418,10 @@ test('an admin manages this display’s night hours and screensaver without chan
   assert.ok(names(rejectedSwitch.body, 'show_screensaver'), JSON.stringify(rejectedSwitch.body));
   const listed = (await admin('GET', '/displays')).body.data.find(d => d.id === id);
   assert.deepEqual(listed.device_settings, settings); assert.equal(listed.show_screensaver, false, 'invalid changes are atomic');
+  // #2590: never is a delay, and a caller that knows no night_only gets it as off.
+  const { night_only: _, ...five } = settings;
+  assert.equal((await admin('PATCH', `/displays/${id}`, {device_settings:{...five, idle_seconds:0}})).status, 200);
+  assert.deepEqual((await device('GET', '/preferences')).body.data.display_device_settings, {...settings, idle_seconds:0, night_only:false});
   const other = (await admin('POST', '/displays', { display_name:'Other display' })).body.data;
   assert.equal((await admin('GET', '/displays')).body.data.find(d => d.id === other.id).device_settings, null);
 });

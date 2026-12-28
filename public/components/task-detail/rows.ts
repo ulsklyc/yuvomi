@@ -16,10 +16,11 @@ import { parseRemindAtAsUtc } from '/utils/reminder-offset.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import {
-  FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS,
+  syncedListLabel, FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS,
   isArchived, catLabel, normalizeTagList,
-  docMime, docHref, docIcon, formatDueDate, repeatsElsewhere,
+  docMime, docHref, docIcon, formatDueDate, routineDueText, repeatsElsewhere,
 } from '/utils/task-fields.ts';
+import { routineMovesOn } from '/shared/routine.ts';
 import { commentsNode } from './comments.ts';
 import { seriesHistoryNode } from './history.ts';
 import { descriptionNode } from './note.ts';
@@ -100,7 +101,8 @@ function taskReminderSummary(reminders: TaskReminders) {
  * faellig", "Ueberfaellig · 11.08."), und wer sie hat - als Avatare mit Namen.
  */
 export function taskDetailHead(task: DetailTask): DetailHead {
-  const due = formatDueDate(task.due_date, task.due_time, task.status === 'done' || isArchived(task));
+  const closed = task.status === 'done' || isArchived(task);
+  const due = task.is_routine && !closed ? routineDueText(task.due_date) : formatDueDate(task.due_date, task.due_time, closed);
   return {
     subtitle: due?.label ?? '',
     subtitleLabel: t('tasks.dueDateLabel'),
@@ -169,7 +171,10 @@ export function renderTaskDetail(task: DetailTask, reminders: TaskReminders = []
     // FAELLIGKEIT und PERSONEN stehen seit R18 im Kopf (taskDetailHead): "Heute
     // faellig" als die eine Angabe ueber den Zeilen, die Personen als Avatare.
     { icon: 'calendar-clock', label: t('tasks.startDateLabel'), value: task.start_date ? dateText(task.start_date) : '' },
-    recurrenceRow(task.recurrence_rule, { fromCompletion: !!task.recurrence_from_completion }),
+    recurrenceRow(task.recurrence_rule, {
+      fromCompletion: task.is_routine ? !routineMovesOn(task.recurrence_rule ?? '') : !!task.recurrence_from_completion,
+    }),
+    { icon: 'rotate-cw', label: t('tasks.routineToggle'), value: task.is_routine ? t('tasks.routineHint') : '' },
     // Eine Serie, deren Regel eine andere App fuehrt (#2506): abhaken nur dort,
     // die Zeile sagt warum, bevor jemand es hier versucht.
     // Eine Serie mit abbildbarer Regel fuehrt Yuvomi weiter und hakt sie hier ab
@@ -180,6 +185,8 @@ export function renderTaskDetail(task: DetailTask, reminders: TaskReminders = []
     // Server (rotationDetailRow erklaert, warum nur dort als Name).
     rotationDetailRow(task, ctx),
     { icon: 'folder', label: t('tasks.categoryLabel'), value: task.category && task.category !== FALLBACK_CATEGORY ? catLabel(task.category, ctx.categories) : '' },
+    // Where a synced task comes from (#3800); empty, and thus no row, for every other task.
+    { icon: 'list', label: t('tasks.syncTargetLabel'), value: task.synced_list ? syncedListLabel(task.synced_list) : '' },
     { icon: 'award', label: t('tasks.pointsLabel'), value: task.points ? String(task.points) : '' },
     { icon: 'tag', label: t('tasks.tagsLabel'), node: tagChipsNode(task.tags) },
     { icon: 'list-checks', label: t('tasks.subtasksLabel'), node: subtaskListNode(task, ctx) },

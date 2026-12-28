@@ -100,3 +100,26 @@ export async function notifyAdminsOfBackupFailure(db, opts = {}) {
     return 0;
   }
 }
+
+/**
+ * The local backup exists, its copy on the WebDAV server does not (#2519). A tag
+ * of its own: this message must not replace the one about a missing backup.
+ * Best effort, like notifyAdminsOfBackupFailure().
+ * @param {import('../authorize/index.ts').Database} db
+ * @param {{ pushService?: Pick<typeof defaultPushService, 'sendPushToUser'> }} [opts]
+ * @returns {Promise<number>}
+ */
+export async function notifyAdminsOfUploadFailure(db, opts = {}) {
+  try {
+    return await notifyAdmins(db, {
+      titleKey: 'settings.backupUploadFailedPushTitle',
+      bodyKey: 'settings.backupUploadFailedPushBody',
+      pathKeys: ['settings.title', 'settings.domainHousehold', 'settings.pageBackupRestore'],
+      url: '/settings/admin/backup',
+      tag: 'backup-upload-failure',
+    }, opts);
+  } catch (err) {
+    log.error('Could not notify the administrators about the failed WebDAV upload:', err);
+    return 0;
+  }
+}

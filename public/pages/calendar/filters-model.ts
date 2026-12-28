@@ -13,6 +13,7 @@ import { isModuleDisabled } from '/shell/modules.ts';
 /** Who is on an item for the person filters: an event, a task or a shift entry. */
 interface PersonFilterItem {
   birthday_name?: string;
+  birthday_person_ids?: number[];
   assigned_users?: Array<{ id: number }>;
 }
 
@@ -113,17 +114,40 @@ function matchesPeopleFilter(item: PersonFilterItem) {
 }
 
 /**
+ * Does the People view (#1062) draw this person's column (or the one of the unassigned entries)?
+ *
+ * The chosen people are the columns, and "assigned to me" only narrows the entries inside them:
+ * an entry of mine and of a chosen person has to stand in that person's column (#3871).
+ * Without a choice "assigned to me" leaves my own column.
+ */
+export function showsPerson(id: number | typeof UNASSIGNED): boolean {
+  const chosen = state.people.size > 0;
+  if (chosen && !state.people.has(id)) return false;
+  if (!state.assignedToMe || state.currentUserId == null) return true;
+  return chosen ? id !== UNASSIGNED : id === state.currentUserId;
+}
+
+/** An event of the birthdays module, or a changed occurrence of one that a sync imported (#4030). */
+export function isBirthday(item: PersonFilterItem): boolean {
+  return Boolean(item.birthday_name || item.birthday_person_ids);
+}
+
+/**
  * Beide Personen-Achsen in einem Praedikat - „mir" und die Auswahl.
  *
- * Ebenen-Eintraege sind keine Antwort auf „wessen Termin" (#1054): ein
- * Geburtstag gehoert einem Kontakt, nicht einem Haushaltsmitglied, und traegt
- * deshalb nie eine Zuweisung. Er liefe bei jeder Personenauswahl und unter
- * „Mir zugewiesen" leer. Wie die Feiertage, die in ihrer eigenen Liste liegen
- * und den Personenfilter nie sehen, bleibt er stehen - ausblenden tut ihn
- * allein seine Ebene (isVisibleLayer), am selben Marker: birthday_name.
+ * Ein Geburtstag ohne genannte Personen bleibt eine Ebene fuer alle (#1054, #2233):
+ * er traegt keine Zuweisung und bleibt unter jeder Personenauswahl und unter
+ * „Mir zugewiesen" stehen; ausblenden tut ihn dann allein seine Ebene
+ * (isVisibleLayer). Sobald ein Geburtstag Personen nennt (`assigned_users`,
+ * am eingelesenen Vorkommen `birthday_person_ids`),
+ * greift derselbe Personenfilter wie bei anderen Terminen.
  */
 export function passesPersonFilters(item: PersonFilterItem) {
-  if (item.birthday_name) return true;
+  if (isBirthday(item)) {
+    const people = [...(item.assigned_users ?? []), ...(item.birthday_person_ids ?? []).map((id) => ({ id }))];
+    if (!people.length) return true;
+    return belongsToMe({ assigned_users: people }) && matchesPeopleFilter({ assigned_users: people });
+  }
   return belongsToMe(item) && matchesPeopleFilter(item);
 }
 
@@ -242,11 +266,10 @@ export function activeFilterCount() {
  * Melder als "keeps coming back" beschrieb. Sie sind deshalb eine Ebene wie die
  * Feiertage, keine Sammlung loeschbarer Eintraege.
  *
- * `birthday_name` ist der Marker: die Leseroute haengt ihn nur an Termine, die
- * an einem Geburtstag haengen (siehe localizeBirthdayEvent).
+ * Woran sie zu erkennen sind, sagt `isBirthday()`.
  */
 export function isVisibleLayer(ev: CalendarEvent, showBirthdays: boolean = state.layerBirthdays) {
-  return showBirthdays || !ev.birthday_name;
+  return showBirthdays || !isBirthday(ev);
 }
 
 export function eventsOnDay(dateStr: string): CalendarEvent[] {

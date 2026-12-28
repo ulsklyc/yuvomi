@@ -11,6 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import zlib from 'node:zlib';
 
 import { safeRequest, resolveRedirect, headersForRedirect, remoteFailure } from '../server/utils/http.js';
@@ -271,6 +272,11 @@ test('resolveRedirect: https → http wird abgelehnt (kein stilles TLS-Downgrade
   const from = new URL('https://cal.example/dav/');
   assert.throws(() => resolveRedirect(from, 'http://cal.example/dav/'), /downgrade/i);
   assert.throws(() => resolveRedirect(from, 'http://anderswo.example/'), /downgrade/i);
+  // WebDAV-Backup, Backup-Plan und Benachrichtigungen speichern `detail` als Text: ohne Klasse
+  // nehmen sie ihren eigenen Satz.
+  let refused = null;
+  try { resolveRedirect(from, 'http://anderswo.example/'); } catch (err) { refused = err; }
+  assert.deepEqual(remoteFailure(refused), { reason: 'remote_failed' });
 });
 
 test('resolveRedirect: erlaubte Wechsel bleiben erlaubt', () => {
@@ -601,4 +607,26 @@ test('remoteFailure: judged by status, network code and type, never by the messa
   // A database error in the same catch is not a remote failure: the route answers 500.
   assert.equal(remoteFailure(Object.assign(new Error('no such table: x'), { code: 'SQLITE_ERROR' })), null);
   assert.equal(remoteFailure(new Error('w', { cause: Object.assign(new Error('d'), { code: 'ERR_SQLITE_ERROR' }) })), null);
+});
+
+// ── Zeitlimit für den Aufbau und eigene Verbindungen ──────────────────────────
+test('safeRequest: connectTimeout bricht eine Verbindung ab, deren TLS nie zustande kommt, sonst nichts', async () => {
+  // Nimmt an und schweigt: der TLS-Handschlag bleibt hängen.
+  const mute = net.createServer(() => {});
+  await new Promise((r) => mute.listen(0, '127.0.0.1', () => r(undefined)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (mute.address());
+  const slow = http.createServer((_req, res) => { setTimeout(() => res.end('spät'), 120); });
+  await new Promise((r) => slow.listen(0, '127.0.0.1', () => r(undefined)));
+  try {
+    const err = await safeRequest(`https://127.0.0.1:${port}/`, { connectTimeout: 40 }).then(() => null, (e) => e);
+    assert.deepEqual(remoteFailure(err), { reason: 'remote_unreachable', detail: 'UND_ERR_CONNECT_TIMEOUT' });
+    const res = await safeRequest(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (slow.address()).port}/`, { connectTimeout: 40 });
+    let text = '';
+    for await (const chunk of res.body) text += chunk;
+    assert.equal(text, 'spät', 'eine stehende Verbindung hat das Limit nicht mehr');
+  } finally {
+    slow.closeAllConnections();
+    slow.close();
+    mute.close();
+  }
 });

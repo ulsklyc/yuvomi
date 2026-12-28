@@ -39,10 +39,11 @@ db.prepare(`INSERT INTO sync_config (key, value) VALUES ('currency', 'EUR')
 // 1 EUR = 1.10 USD, 1 CHF = 1.25 USD - aus der Sicht der Kontowaehrung USD.
 const RATES = { USD: { EUR: 1.1, CHF: 1.25, USD: 1 }, EUR: { USD: 1 / 1.1, EUR: 1 } };
 const lookups = [];
-subscriptions._setRatesForTest(async (base, currencies) => {
+const testRates = async (/** @type {string} */ base, /** @type {string[]} */ currencies) => {
   lookups.push(`${base}<-${currencies.join(',')}`);
-  return { rates: RATES[base] ?? { [base]: 1 }, source: 'test', fetchedAt: '2026-10-27T00:00:00Z' };
-});
+  return { rates: /** @type {any} */ (RATES)[base] ?? { [base]: 1 }, source: 'test', fetchedAt: '2026-10-27T00:00:00Z' };
+};
+subscriptions._setRatesForTest(testRates);
 test.after(() => subscriptions._setRatesForTest(null));
 
 // At their real prefix with the central error handler (#2810): validateRequest()
@@ -254,6 +255,42 @@ test('Abo: ohne Kurs laesst ein Kontowechsel die gebuchte Umrechnung stehen', as
   assert.equal(entry(created.budget_entry_id).amount, -33, 'kein Kurs EUR->SEK: der Betrag wird nicht still zu 30');
 });
 
+// #3867 (decision 28 Dec 2026): changing the currency of an account relabels it. The description of
+// PUT /budget/accounts/{id} says exactly this; each line here is one sentence there.
+test('a new account currency keeps every number but the expected payment of a subscription (#3867)', async () => {
+  const usd = await account('Chase', 'USD');
+  await call('PUT', `/accounts/${usd}`, { starting_balance: 250 });
+  const rent = await call('POST', '/', { title: 'Rent', amount: -100, category: 'housing', date: '2026-05-01', account_id: usd });
+  assert.equal(rent.status, 201, JSON.stringify(rent.body));
+  const other = await account('Savings', 'USD');
+  const moved = await call('POST', '/transfers', { title: 'Save', from_account_id: usd, to_account_id: other, amount: 20, date: '2026-05-02' });
+  assert.equal(moved.status, 201, JSON.stringify(moved.body));
+  const legs = () => db.prepare('SELECT amount FROM budget_entries WHERE date = ? ORDER BY amount').all('2026-05-02').map((/** @type {any} */ r) => r.amount);
+  const inEuro = await sub({ account_id: usd });
+  const inFranc = await sub({ account_id: usd, currency: 'CHF' });
+  const amounts = () => [entry(rent.body.data.id).amount, entry(inEuro.budget_entry_id).amount, entry(inFranc.budget_entry_id).amount];
+  assert.deepEqual(amounts(), [-100, -33, -37.5]);
+
+  // To the budget currency: the subscription in it books its own amount; without a rate so does the other.
+  assert.equal((await call('PUT', `/accounts/${usd}`, { currency: null })).status, 200);
+  assert.deepEqual(amounts(), [-100, -30, -30], 'the ordinary entry keeps its number');
+  assert.equal(db.prepare('SELECT starting_balance FROM budget_accounts WHERE id = ?').get(usd).starting_balance, 250);
+  assert.deepEqual(legs(), [-20, 20], 'both sides of a transfer, each in the currency of its account');
+
+  // Back to USD, where both rates are known.
+  assert.equal((await call('PUT', `/accounts/${usd}`, { currency: 'USD' })).status, 200);
+  assert.deepEqual(amounts(), [-100, -33, -37.5]);
+
+  // No rate to SEK: the numbers stay. A later save of the subscription, once there is a rate, converts them.
+  assert.equal((await call('PUT', `/accounts/${usd}`, { currency: 'SEK' })).status, 200);
+  assert.deepEqual(amounts(), [-100, -33, -37.5]);
+  /** @type {any} */ (RATES).SEK = { EUR: 11, CHF: 12, SEK: 1 };
+  try {
+    assert.equal((await call('PUT', `/subscriptions/${inEuro.id}`, { name: 'Gym 2' })).status, 200);
+    assert.deepEqual(amounts(), [-100, -330, -37.5], 'only the saved one');
+  } finally { delete /** @type {any} */ (RATES).SEK; }
+});
+
 test('Verlaengern: eine auf ein anderes Konto gestellte Zahlung behaelt dessen Waehrung', async () => {
   const usd = await account('Chase', 'USD');
   const giro = await account('Giro', null);
@@ -342,4 +379,107 @@ test('Nettovermoegen: eine Teilsumme behaelt die Stellen ihrer Waehrung', async 
   const r = await call('GET', '/accounts');
   assert.deepEqual(r.body.data.net_worth_by_currency.find((p) => p.currency === 'KWD'), { currency: 'KWD', amount: 1.234 });
   assert.equal(r.body.data.net_worth, 3.7, '1,234 KWD zu 3 sind 3,70 EUR, nicht 3,69');
+});
+
+// #3867: an entry that waits for its rate comes back with the rate, not with the next save.
+const expectedAmounts = () => expectedSubscriptionEntries(db, { from: '2030-02-01', to: '2030-02-28', today: '2030-01-10' })
+  .entries.map((/** @type {any} */ e) => e.amount);
+/** Fixer answers with these rates per 1 EUR; `null` is a network that is down. */
+const fixer = async (/** @type {Record<string, number> | null} */ rates, /** @type {(asked: string[]) => Promise<void>} */ run) => {
+  const realFetch = globalThis.fetch;
+  /** @type {string[]} */
+  const asked = [];
+  process.env.FIXER_API_KEY = 'test-key';
+  subscriptions._setRatesForTest(null);
+  globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ url, /** @type {any} */ init) => {
+    if (!String(url).startsWith('https://data.fixer.io/')) return realFetch(url, init);
+    asked.push(new URL(String(url)).searchParams.get('symbols') ?? '');
+    if (!rates) throw new Error('network down');
+    return new Response(JSON.stringify({ success: true, base: 'EUR', rates }));
+  });
+  try { await run(asked); } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.FIXER_API_KEY;
+    subscriptions._setRatesForTest(testRates);
+  }
+};
+const at = (/** @type {string} */ iso) => new Date(iso);
+
+test('a subscription without a rate appears in the forecast with the hourly run that finds one (#3867)', async () => {
+  const sek = await account('Stockholm', 'SEK');
+  const created = await sub({ account_id: sek });
+  assert.equal(created.budget_entry_id, null);
+  assert.deepEqual(expectedAmounts(), []);
+
+  await fixer(null, async (asked) => {
+    await subscriptions.bookDueSubscriptions(at('2030-01-10T10:00:00Z'));
+    await subscriptions.bookDueSubscriptions(at('2030-01-10T11:00:00Z'));
+    assert.equal(asked.length, 1, 'without an answer it is not asked again every hour');
+  });
+  assert.deepEqual(expectedAmounts(), []);
+
+  await fixer({ EUR: 1, SEK: 11 }, async () => {
+    await subscriptions.bookDueSubscriptions(at('2030-01-10T23:00:00Z'));
+  });
+  assert.deepEqual(expectedAmounts(), [-330]);
+  const { budget_entry_id: linked } = db.prepare('SELECT budget_entry_id FROM budget_subscriptions WHERE id = ?').get(created.id);
+  assert.deepEqual([entry(linked).amount, entry(linked).account_id], [-330, sek]);
+});
+
+test('a rate fetched for another subscription also brings back the one that waits (#3867)', async () => {
+  const nok = await account('Oslo', 'NOK');
+  const waits = await sub({ account_id: nok });
+  assert.equal(waits.budget_entry_id, null);
+  await fixer({ EUR: 1, NOK: 12 }, async () => { await sub({ account_id: nok, name: 'Choir', amount: 5 }); });
+  assert.deepEqual(expectedAmounts().sort((/** @type {number} */ a, /** @type {number} */ b) => a - b), [-360, -60]);
+});
+
+test('an entry deleted by hand stays away when the rate is known (#3867)', async () => {
+  const dkk = await account('Aarhus', 'DKK');
+  await fixer({ EUR: 1, DKK: 7.5 }, async (asked) => {
+    const created = await sub({ account_id: dkk });
+    assert.equal(entry(created.budget_entry_id).amount, -225);
+    assert.equal((await call('DELETE', `/${created.budget_entry_id}`)).status, 204);
+    const before = asked.length;
+    await subscriptions.bookDueSubscriptions(at('2030-01-10T10:00:00Z'));
+    assert.equal(asked.length, before);
+    assert.deepEqual(expectedAmounts(), []);
+  });
+});
+
+test('a payment can be undone after the next entry got its rate (#3867)', async () => {
+  const giro = await account('Giro', 'EUR');
+  const czk = await account('Praha', 'CZK');
+  const created = await sub({ account_id: giro });
+  // The next payment goes to an account without a rate, the expected one is booked already.
+  db.prepare('UPDATE budget_subscriptions SET account_id = ? WHERE id = ?').run(czk, created.id);
+  await fixer(null, async () => {
+    const renewed = await call('POST', `/subscriptions/${created.id}/renew`, {});
+    assert.equal(renewed.status, 200, JSON.stringify(renewed.body));
+    assert.equal(renewed.body.data.budget_entry_id, null, 'the next entry waits');
+    await fixer({ EUR: 1, CZK: 25 }, async () => { await subscriptions.bookDueSubscriptions(at('2030-01-10T10:00:00Z')); });
+    const undone = await call('POST', `/subscriptions/${created.id}/renew/undo`, { token: renewed.body.undo.token });
+    assert.equal(undone.status, 200, JSON.stringify(undone.body));
+  });
+});
+
+test('a subscription created while its rate is on the way is booked too when its own request fails (#3867)', async () => {
+  const pln = await account('Gdansk', 'PLN');
+  await fixer({ EUR: 1, PLN: 4 }, async () => {
+    const answer = globalThis.fetch;
+    let release = () => {};
+    const held = new Promise((resolve) => { release = () => resolve(undefined); });
+    let requests = 0;
+    globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ url, /** @type {any} */ init) => {
+      if (!String(url).startsWith('https://data.fixer.io/')) return answer(url, init);
+      requests += 1;
+      if (requests === 1) { await held; return answer(url, init); }
+      // The second request fails only after the first one has stored its rate.
+      release();
+      while (!db.prepare("SELECT 1 FROM subscription_exchange_rates WHERE base_currency = 'PLN'").get()) await new Promise((resolve) => setImmediate(resolve));
+      throw new Error('quota used up');
+    });
+    const [one, two] = await Promise.all([sub({ account_id: pln, name: 'One' }), sub({ account_id: pln, name: 'Two' })]);
+    assert.deepEqual([entry(one.budget_entry_id)?.amount, entry(two.budget_entry_id)?.amount], [-120, -120]);
+  });
 });

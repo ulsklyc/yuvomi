@@ -17,19 +17,13 @@
  * Ein modales `<dialog>` zentriert der Browser NICHT ueber `position`, sondern
  * allein ueber den Aussenabstand: sein UA-Blatt setzt `inset: 0` (alle vier
  * Kanten) und ueberlaesst `margin: auto` die Mitte. Der Stern oben ist eine
- * Autoren-Regel und schlaegt das UA-Blatt - `margin: 0` liess damit JEDEN
- * nativen Dialog in der linken oberen Ecke kleben, festgenagelt an `inset: 0`.
+ * Autoren-Regel und schlaegt das UA-Blatt - mit `margin: 0` klebt JEDER native
+ * Dialog in der linken oberen Ecke, festgenagelt an `inset: 0`.
  *
- * Betroffen war nicht eine Stelle, sondern jede: die Symbolauswahl
- * (components/icon-picker.ts - Schnellzugriffe, Kalender, Schichtplan,
- * Abfallarten) und der Zuschnitt-Dialog fuers Profilbild (utils/avatar-crop.ts).
- * Beide bringen eigene Regeln mit, keine der beiden setzte einen Abstand, und
- * beide erbten deshalb dieselbe Ecke. Genau deshalb wird das hier zurueckgeholt
- * und nicht in den zwei Stylesheets einzeln nachgetragen: die naechste
- * `<dialog>`-Verwendung braucht dann keinen dritten Nachtrag.
- *
- * `auto` ist woertlich der UA-Wert, den der Reset entfernt hat - das stellt das
- * Standardverhalten wieder her, statt eine eigene Zentrierung zu erfinden. */
+ * Sie steht hier und nicht in den Stylesheets der Dialoge (Symbolauswahl in
+ * components/icon-picker.ts, Zuschnitt in utils/avatar-crop.ts), damit die
+ * naechste `<dialog>`-Verwendung keinen Nachtrag braucht. `auto` ist woertlich
+ * der UA-Wert, keine eigene Zentrierung. */
 dialog {
   margin: auto;
 }
@@ -49,6 +43,35 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   height: 100%;
+}
+
+/* LARGER TEXT PER MEMBER (#2886). The type scale is in rem, so raising the root
+ * raises every text role at once, and the unitless line heights follow. A
+ * percentage, so the browser's font size setting and page zoom still multiply
+ * in. Spacing, targets and @media breakpoints are px or initial-value rem and
+ * stay. Set by theme-init.js and utils/large-text.ts.
+ *
+ * The large titles keep their size (34px and 22px, here in rem of a 20px root):
+ * scaled with the rest, a module name was cut to "Kale..." at 320px. */
+html[data-large-text] {
+  font-size: var(--root-size-large);
+  --type-hero-mobile: var(--type-page-title-large);
+  --type-hero-desktop: var(--type-page-title-large);
+  --type-page-title-mobile: var(--type-page-title-large);
+  --type-page-title-desktop: var(--type-page-title-large);
+  --type-toolbar-title: var(--type-toolbar-title-large);
+
+  /* "10 AM" is 45px wide at this size: in the 44px hour column of a phone it
+   * ran 5px over the screen edge. */
+  --cal-gutter-width-compact: 52px;
+}
+
+/* The names and the count badge in the tab bar keep their size too (11px and
+ * 12px, in rem of a 20px root), as in iOS: scaled, "Übersicht" was split into
+ * two lines at 375px, and the badge is a fixed 18px circle. */
+html[data-large-text] .nav-bottom {
+  --type-micro: var(--type-micro-large);
+  --text-xs: var(--text-xs-large);
 }
 
 /* KOREANISCH BRICHT AN DER WORTGRENZE, NICHT ZWISCHEN ZWEI SILBEN (#1607).
@@ -96,23 +119,18 @@ img, svg, video {
 
 /* `hidden` HEISST WEG - UEBERALL (D13, Critique R21).
  *
- * Das UA-Blatt traegt `[hidden] { display: none }` auf der untersten Ebene,
- * und JEDE Autorenregel mit `display` schlaegt es. Bis hier hielt das eine
- * Rettungsregel je Klasse zusammen (`.x[hidden] { display: none }`, rund 60
- * Stueck, test:hidden-cascade) - und die naechste Klasse ohne Rettung stand
- * wieder sichtbar da: zuletzt der Glyph der Dokument-Vorschau als
- * 3x32-px-Splitter neben jedem Bild, weil `.document-thumb__glyph` ein
- * `inline-flex` traegt und die Stelle das Attribut per `setAttribute` setzt.
+ * Das UA-Blatt traegt `[hidden] { display: none }` auf der untersten Ebene, und
+ * JEDE Autorenregel mit `display` schlaegt es. Diese eine Regel gilt fuer alle
+ * Klassen, statt einer Rettungsregel je Klasse (`.x[hidden] { display: none
+ * }`), die bei der naechsten Klasse fehlt.
  *
  * `!important` ist hier der Sinn der Regel und kein Notbehelf: nur so gewinnt
  * sie gegen jede Klasse, gleich welcher Spezifitaet und Reihenfolge. Was sie
  * schlagen koennte - ein `display` ungleich `none` mit `!important` - verbietet
  * test:hidden-cascade. Ausgenommen ist `hidden="until-found"`: das Element
  * bleibt fuer die Seitensuche im Fluss (content-visibility), dafuer ist es da.
- * Die einzelnen Rettungsregeln der Modulblaetter (55, dazu die fuer img, svg
- * und video) sind seit R21 S9a entfernt - sie doppelten diese Regel nur; eine
- * neue haelt test:hidden-cascade auf, die mit `!important` die Sperrklinke in
- * test:frontend-audit. */
+ * Eine neue Rettungsregel haelt test:hidden-cascade auf, eine mit `!important`
+ * die Sperrklinke in test:frontend-audit. */
 [hidden]:not([hidden="until-found"]) {
   display: none !important;
 }
@@ -182,7 +200,7 @@ h1, h2, h3, h4, h5, h6 {
  * `--motion-fade` ab. Die Variable steht auf JEDEM Element auf 0s, damit ein
  * Kind die Abmeldung seines Elternteils nicht erbt (sonst liefe dessen
  * Transform-Transition wieder). Wer sich abmeldet, darf nur Opacity
- * uebergehen lassen - das haelt test:motion, Punkt 7. Die Abmeldungen stehen
+ * uebergehen lassen - das haelt test:motion-computed. Die Abmeldungen stehen
  * unten gesammelt, damit es EINE Liste der erlaubten Blenden gibt. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -275,7 +293,7 @@ h1, h2, h3, h4, h5, h6 {
 /* OHNE POPOVER-API BLEIBT EIN POPOVER ZU (#2107).
  *
  * Jedes Menue, das am `popover`-Attribut haengt (`.popover-menu` und die
- * Werkzeugmenues, das Kontextmenue der Dokumente, die Tooltips der
+ * Werkzeugmenues, die Tooltips der
  * Notizkategorien, das Kalenderblatt des Datumsfelds), verlaesst sich fuer
  * den geschlossenen Zustand auf das UA-Blatt: `[popover] { display: none }`.
  * Ein Browser ohne die API (Chrome < 114, Firefox < 125, Safari < 17) hat
@@ -437,15 +455,6 @@ h1, h2, h3, h4, h5, h6 {
  * im selben Blatt wie alle Rueckfaelle, aber in der Schicht ihrer Quelle.
  * test:old-browser-fallbacks prueft die Schicht mit. */
 @layer pages {
-@supports not selector(:popover-open) {
-  .documents-context-menu.\:popover-open {
-    display: flex;
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-}
-
 @supports not (color: color-mix(in srgb, red, red)) {
   :root .month-day__holiday,
   :root .allday-holiday {

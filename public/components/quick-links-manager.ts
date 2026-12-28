@@ -2,7 +2,7 @@
  * Modul: Schnellzugriffe verwalten (#469)
  * Zweck: Der Dialog hinter der Kachelreihe auf der Übersicht - anlegen, ändern,
  *        sortieren, löschen.
- * Abhängigkeiten: /api.js, /components/modal.js, /utils/quick-link-url.js, lit-html
+ * Abhängigkeiten: /api.js, /components/modal/index.ts, /utils/quick-link-url.js, lit-html
  *
  * WARUM DIE VERWALTUNG IM DIALOG WOHNT UND NICHT AUF EINER SEITE. Die Reihe ist
  * ausdrücklich kein Modul (#469): sie bekommt keinen Navigationseintrag, weil
@@ -53,7 +53,7 @@
  *   parts are disconnected (`setConnected(false)`); the DOM goes with the
  *   overlay, so the closing dialog keeps its content through its exit.
  *
- * LIFECYCLE: the dialog signal of components/modal.js (E4). The first list is
+ * LIFECYCLE: the dialog signal of components/modal/ (E4). The first list is
  * an open wish (`beginModalOpen()`, also the request's signal); a form hands
  * back only while its own dialog signal stands; the return to the manager is a
  * new open wish that a route change or any other dialog ends.
@@ -69,11 +69,13 @@ import { t } from '/i18n.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { prefersInkText } from '/utils/contrast.ts';
-import { openModal, closeModal, captureModalContext, isOwnModalOpen, beginModalOpen, confirmOverModal, reportFieldError, btnError, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { reportFieldError, btnError } from '/components/form-feedback.ts';
 import { normalizeQuickLinkUrl, quickLinkHost } from '/shared/quick-link-url.ts';
 import { iconElement } from '/utils/lucide-icons.ts';
 import { sortableSet } from '/utils/sortable.ts';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 
 /** A tile as GET /api/v1/quick-links answers it (server/routes/quick-links.js). */
 interface QuickLink {
@@ -258,10 +260,6 @@ async function deleteUnlessGone(path: string): Promise<void> {
   } catch (err) {
     if (!isAlreadyDeleted(err, 'quick_links_link_not_found')) throw err;
   }
-}
-
-function toast(message: string, kind: 'success' | 'danger'): void {
-  (window as Window & { yuvomi?: { showToast?: (text: string, type: string) => void } }).yuvomi?.showToast?.(message, kind);
 }
 
 // --------------------------------------------------------
@@ -499,7 +497,7 @@ function openQuickLinkForm(link: QuickLink | null, onDone: FormDone): void {
       // Die Pruefung des Bildes sagt ihren eigenen Satz (ImageProblem);
       // jeder andere Wurf den allgemeinen, nie seinen eigenen Text (#1909).
       const problem = err as { name?: string, sentence?: string } | null;
-      toast(problem?.name === 'ImageProblem' && problem.sentence ? problem.sentence : t('common.errorGeneric'), 'danger');
+      showToast(problem?.name === 'ImageProblem' && problem.sentence ? problem.sentence : t('common.errorGeneric'), 'danger');
     }
   };
 
@@ -522,10 +520,10 @@ function openQuickLinkForm(link: QuickLink | null, onDone: FormDone): void {
     try {
       // Schon geloescht (eine andere Person war schneller) ist erledigt (#1909).
       await deleteUnlessGone(`/quick-links/${link.id}`);
-      toast(t('quickLinks.deleted'), 'success');
+      showToast(t('quickLinks.deleted'), 'success');
       await onDone({ removed: link.id }, wish);
     } catch (err) {
-      toast(errorSentence(err, 'quickLinks.deleteError'), 'danger');
+      showToast(errorSentence(err, 'quickLinks.deleteError'), 'danger');
     }
   };
 
@@ -558,7 +556,7 @@ function openQuickLinkForm(link: QuickLink | null, onDone: FormDone): void {
     // Still the form the user is looking at: not closed, replaced or left
     // with its page (its signal), and not parked under a question such as
     // "Discard changes?" (#1997) - only then does the manager come back.
-    const stillOpen = () => !signal.aborted && isOwnModalOpen(modalContext);
+    const stillOpen = () => !signal.aborted && modalContext.isOpen();
     state.busy = true;
     draw();
     try {
@@ -569,10 +567,10 @@ function openQuickLinkForm(link: QuickLink | null, onDone: FormDone): void {
       // save is done and nothing reopens.
       const wish = stillOpen() ? beginModalOpen() : null;
       closeModal({ force: true, context: modalContext });
-      toast(isEdit ? t('quickLinks.saved') : t('quickLinks.added'), 'success');
+      showToast(isEdit ? t('quickLinks.saved') : t('quickLinks.added'), 'success');
       await onDone({ saved: answer?.data as QuickLink }, wish);
     } catch (err) {
-      toast(errorSentence(err, 'quickLinks.saveError'), 'danger');
+      showToast(errorSentence(err, 'quickLinks.saveError'), 'danger');
       // Die Kachel gibt es nicht mehr: der Dialog hat nichts mehr zu
       // speichern, die Verwaltung kommt mit dem aktuellen Stand (#1909).
       if (isGone(err) && link) {
@@ -790,7 +788,7 @@ function createManager(initial: QuickLink[], onChange: () => unknown): { open: (
     try {
       await api.put('/quick-links/order', { ids });
     } catch {
-      toast(t('quickLinks.orderError'), 'danger');
+      showToast(t('quickLinks.orderError'), 'danger');
       state.items = inOrder(state.items, state.savedIds);
       drawKeepingFocus(draw);
       return;
@@ -883,7 +881,7 @@ async function loadList(wish: AbortSignal): Promise<QuickLink[] | null> {
     const items: QuickLink[] = (await api.get('/quick-links', { signal: wish }))?.data ?? [];
     return wish.aborted ? null : items;
   } catch {
-    if (!wish.aborted) toast(t('quickLinks.loadError'), 'danger');
+    if (!wish.aborted) showToast(t('quickLinks.loadError'), 'danger');
     return null;
   }
 }

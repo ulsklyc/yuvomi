@@ -23,7 +23,7 @@ import { loadBudgetMeta, loadMonth, loadAccounts, reportMetaError } from './data
 import { openEntryReadView } from './dialogs/entry-read.ts';
 import { onBudgetBodyClick } from './views/filters.ts';
 import { resetSessionFilters, monthNav, syncCurrentButton, wireNav } from './shell/nav.ts';
-import { renderBody } from './views/body.ts';
+import { renderBody, syncPeriod } from './views/body.ts';
 
 export async function render(container: HTMLElement, { user }: { user?: { access_scope?: string; [key: string]: any } | null }) {
   budgetMod._container = container;
@@ -140,8 +140,8 @@ export async function render(container: HTMLElement, { user }: { user?: { access
   syncCurrentButton();
 
   if (user?.access_scope !== 'split_guest') {
-    // Konten einmalig beim Mount laden (Salden sind monatsunabhängig; kein
-    // Nachladen pro Monatswechsel). Namensliste versorgt die Transaktions-Meta.
+    // Konten beim Mount laden (Salden sind monatsunabhängig). Ein Monatswechsel lädt sie nur
+    // mit Fremdwährung nach (loadMonth). Namensliste versorgt die Transaktions-Meta.
     await Promise.all([loadMonth(state.month), loadAccounts()]);
   } else {
     state.summary = { income: 0, expenses: 0, balance: 0, byCategory: [] };
@@ -156,6 +156,7 @@ export async function render(container: HTMLElement, { user }: { user?: { access
 // The calls from a lower part up into a higher one (state.ts, budgetHooks).
 budgetHooks.renderBody = renderBody;
 budgetHooks.openEntryReadView = openEntryReadView;
+budgetHooks.syncPeriod = syncPeriod;
 
 export { entryFormErrors } from './dialogs/entry-form.ts';
 export { __test } from './test-hooks.ts';

@@ -125,10 +125,8 @@
 }
 
 
-/* Die Kennzahl-Zeile ist .metric-grid (budget.css) mit --summary-cards: 4.
- * Die frühere eigene .subscriptions-summary-card war die zweite von fünf
- * Kartenbauarten im selben Modul (Critique 2026-07-30, P0) - sie ist ersatzlos
- * entfallen, das Markup trägt jetzt .metric-card. */
+/* Die Kennzahl ist die statische Kurzzeile (`metricGlanceHtml()`, panel.css),
+ * ohne eigene Karten. */
 
 /* Arbeitsflächen sind opak, auch hier: Glass bleibt Overlays und Modals
  * vorbehalten (Begründung an .metric-card in budget.css). Diese Datei
@@ -146,10 +144,6 @@
   background-color: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
-
-/* .subscriptions-budget-progress ist entfallen: der Balken in der Kennzahlkarte
- * ist jetzt .metric-card__progress (budget.css) und färbt sich bei
- * Überschreitung um, statt stumm bei voller Breite stehen zu bleiben. */
 
 .subscriptions-analytics {
   display: grid;
@@ -364,9 +358,10 @@
 /* `--color-warning-text` gab es nie (Audit 2026-08-08, P2-3). Ein var() ohne
  * Fallback auf ein undefiniertes Token ist ungueltig: die Deklaration fiel weg,
  * und „Wechselkurse nicht verfuegbar" las sich wie normaler Text - der Zustand
- * fiel nicht auf, den er melden soll. `--color-warning` haelt 4.9:1 auf weiss. */
+ * fiel nicht auf, den er melden soll. `-ink`, weil der Satz auf der Buehne
+ * steht: `--color-warning` haelt dort nur 4,47:1. */
 .subscriptions-rate-status--warning {
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
 }
 
 /* Nur das Layout - die Trägergrammatik kommt aus `.row-carrier` (list-row.css).
@@ -392,13 +387,10 @@
 
 /* Der Zeilenkörper ist ein echter `<button>` und trägt die Grammatik der
  * app-weiten klickbaren Zeile (.list-row__main--interactive, list-row.css):
- * Fokusring, Zielgröße, kein Knopf-Aussehen. Er öffnet das Bearbeiten, das
- * vorher ein eigener Icon-Knopf in der Zeile war.
+ * Fokusring, Zielgröße, kein Knopf-Aussehen. Er öffnet das Bearbeiten; ein
+ * Tap-Handler auf dem `<article>` hätte keinen Tastaturweg.
  *
- * Die Spalten der Karte sind damit auf ihn gewandert - vier Icon-Knöpfe je
- * Zeile waren die lauteste Stelle des Bildschirms, und ein Tap-Handler auf dem
- * `<article>` hätte den Knopf entfernt, ohne einen Tastaturweg an seine Stelle
- * zu setzen. */
+ * Die Spalten der Karte liegen deshalb auf ihm. */
 .subscription-card__main {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -666,9 +658,8 @@
   border-radius: var(--radius-sm);
 }
 
-/* Hier stand `width/min-height: var(--target-md)` - 40px fest, also auch am
- * FINGER, wo das Minimum 48px ist. Die Größe gehört der Shell (layout.css,
- * .btn--icon auf --target-base); ein Modul, das sie neu beantwortet, gibt eine
+/* Ohne eigene Größe: die gehört der Shell (layout.css, .btn--icon auf
+ * --target-base, 48px am FINGER); ein Modul, das sie neu beantwortet, gibt eine
  * zweite Antwort auf eine Shell-Frage. */
 
 .subscriptions-metadata-add,
@@ -889,7 +880,7 @@
   gap: var(--space-1);
 }
 
-/* The modal lifts this footer onto the panel (components/modal.js), where
+/* The modal lifts this footer onto the panel (components/modal/), where
  * `.modal-panel > .modal-panel__footer` (layout.css) sets its border, padding
  * and margin. Only the gap is the page's own. */
 .subscriptions-modal-footer {
@@ -1249,5 +1240,44 @@
  * Hof sprangen - die Datei fuehrte keine einzige Transition. */
 .subscriptions-logo-option {
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+/* The earlier payments (#1056): one row per due date, the choice at its end. */
+.subscription-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.subscription-history__intro {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.subscription-history__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subscription-history__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 11rem);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: var(--space-px) solid var(--color-border-subtle);
+}
+
+.subscription-history__amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.subscription-history__row > .form-hint {
+  margin: 0;
+}
+
+.subscription-history__row > .subscription-history__similar {
+  grid-column: 1 / -1;
 }
 } /* @layer pages */

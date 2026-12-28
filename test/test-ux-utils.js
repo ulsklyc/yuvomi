@@ -830,6 +830,25 @@ test('wireCollapsingHeader: der Nutzer-Scroll klappt weiter ein und aus', () => 
   } finally { s.restore(); }
 });
 
+// Die Blende des Titels haengt an `was-collapsed` (test:motion-computed): an `--capped` allein blendete ihn jeder
+// Seitenaufbau ein.
+test('wireCollapsingHeader: der Merker fuer den Rueckweg faellt mit dem ersten Einklappen, bleibt und geht mit dem Abbau', () => {
+  const s = collapsingStub();
+  Object.assign(s.toolbar, { querySelectorAll: () => [] });
+  try {
+    const wired = wireCollapsingHeader(/** @type {Parameters<typeof wireCollapsingHeader>[0]} */ (/** @type {unknown} */ (s.toolbar)));
+    const was = () => s.toolbar.classList.contains('was-collapsed');
+    assert.equal(was(), false, 'der Aufbau traegt den Merker schon');
+    s.fire('touchstart', s.cell);
+    s.scrollTo(s.port, 120);
+    assert.deepEqual([s.toolbar.classList.contains('is-collapsed'), was()], [true, true]);
+    s.scrollTo(s.port, 0);
+    assert.deepEqual([s.toolbar.classList.contains('is-collapsed'), was()], [false, true], 'ohne Merker schlaegt der Rueckweg hart um');
+    wired.destroy();
+    assert.equal(was(), false, 'der Merker ueberlebt den Abbau');
+  } finally { s.restore(); }
+});
+
 // R20 (Re-Critique 2026-10-17 a6 P2): der Kopf klappte in EINEM Frame um, der
 // Inhalt darunter sprang (CLS 0,06 in Kalender und Budget). Jetzt haelt ein
 // Inline-transform den Port im Umschalt-Frame an seiner alten Lage, und zwei
@@ -1304,6 +1323,44 @@ test('M9: laesst die Bar-Zeile dem Titel keine 88px, falten die Kontrollen und d
     header.destroy();
     assert.equal(s.seg.hasAttribute('data-dock-fold'), false, 'destroy raeumt die Markierung ab');
   } finally { s.restore(); }
+});
+
+test('#1503: the count of a folded filter button stands on the "..." while the head is docked', () => {
+  const s = dockStub();
+  try {
+    const trigger = s.actions.querySelector(':scope > .page-tools-btn[popovertarget]');
+    const badge = () => trigger.querySelector('.page-tools-btn__fold-count');
+    const count = new (/** @type {any} */ (global.Element))('span', { cls: ['page-filter-btn__count'] });
+    count.textContent = '3';
+    s.filter.append(count);
+    s.filter.setAttribute('id', 'tasks-filter-btn');
+    const header = wireCollapsingHeader(/** @type {Parameters<typeof wireCollapsingHeader>[0]} */ (/** @type {unknown} */ (s.toolbar)));
+    s.toolbar.classList.add('is-docked');
+    header.update();
+    assert.equal(badge(), null, 'no active filter, no count');
+    s.filter.classList.add('page-filter-btn--active');
+    header.update();
+    assert.equal(badge()?.textContent, '3');
+    assert.equal(trigger.getAttribute('aria-describedby'), 'tasks-filter-btn', 'and the button says it aloud');
+    count.textContent = '2';
+    header.update();
+    assert.equal(badge()?.textContent, '2', 'the count follows a change');
+    s.filter.classList.remove('page-filter-btn--active');
+    header.update();
+    assert.equal(badge(), null, 'gone with the last filter');
+    assert.equal(trigger.hasAttribute('aria-describedby'), false);
+  } finally { s.restore(); }
+});
+
+test('#1503: the count on the "..." is drawn only docked and folded', () => {
+  const css = sheet('layout.css');
+  const shown = (/** @type {string} */ cls, /** @type {typeof PHONE} */ env) => {
+    const tree = parseHtml(`<div class="page-toolbar ${cls}"><div class="page-toolbar__actions"><button class="page-tools-btn"><span class="page-filter-btn__count page-tools-btn__fold-count">3</span></button></div></div>`);
+    return css.value(select(tree, '.page-tools-btn__fold-count')[0], 'display', { env }) !== 'none';
+  };
+  assert.equal(shown('page-toolbar--stacked page-toolbar--dock-fold is-docked', PHONE), true);
+  assert.equal(shown('page-toolbar--stacked page-toolbar--dock-fold', PHONE), false, 'the filter button itself still stands there');
+  assert.equal(shown('page-toolbar--stacked page-toolbar--dock-fold is-docked', DESKTOP), false);
 });
 
 test('M9: im Werkzeugmenue stehen die gefalteten Kontrollen, ein Eintrag klickt das Original', () => {

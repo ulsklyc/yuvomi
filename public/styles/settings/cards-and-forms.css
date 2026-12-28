@@ -44,7 +44,7 @@
 
 .settings-section__title {
   color: var(--color-text-primary);
-  margin: 0 0 var(--space-3) var(--space-1);
+  margin: 0 0 var(--space-3); /* on the line of page title and text (#1772) */
 }
 
 /* A title that is only spoken shows up with the focus, in the look of the shared rule
@@ -201,9 +201,8 @@
   gap: var(--space-1);
 }
 
-/* Die Symbolknoepfe neben dem Bild (Stift, Papierkorb, Gravatar) sind mit
- * R24 entfallen: die Scheibe ist die Wahl (`.media-picker`, layout.css),
- * Entfernen und Gravatar stehen als Text darunter. */
+/* Die Scheibe ist die Wahl des Bilds (`.media-picker`, R24), Entfernen und
+ * Gravatar stehen als Text darunter. */
 
 .settings-profile-editor {
   display: grid;

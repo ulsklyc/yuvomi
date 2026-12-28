@@ -11,7 +11,7 @@ import { canReorderTasks, isKanbanMode } from '../common.ts';
 import { fetchTasks } from '../data.ts';
 import { syncSplitHeight } from '../pane-sync.ts';
 import { loadHistory } from './history.ts';
-import { renderFilters, syncFilterMenu, openTaskFilters } from './filters.ts';
+import { renderFilters, syncFilterMenu, syncDueTodayChip, openTaskFilters } from './filters.ts';
 import { openTagManager, openTaskCategoryManager } from '../dialogs/tags.ts';
 import { openTaskModal } from '../dialogs/task-modal.ts';
 import { updateBulkActionsBar, runBulkAction, toggleBulkSelect } from '../bulk.ts';
@@ -102,6 +102,7 @@ export function syncViewChrome(container: HTMLElement) {
     filterBtn.classList.toggle('is-vacant', isHistory);
   }
   syncFilterMenu(container);
+  syncDueTodayChip(container);
   if (!isList) {
     state.bulkSelectMode = false;
     state.selectedTaskIds.clear();
@@ -110,6 +111,7 @@ export function syncViewChrome(container: HTMLElement) {
   // Sperre der beiden Eintraege, die an der Ansicht haengen, zieht es nach.
   const menu = container.querySelector('#tasks-tools-menu');
   syncPopoverMenuItem(menu, 'view-history', isHistory);
+  syncPopoverMenuItem(menu, 'view-routines', mode === 'routines');
   syncPopoverMenuItem(menu, 'view-list', mode === 'list');
   syncPopoverMenuItem(menu, 'view-kanban', mode === 'kanban');
   syncPopoverMenuItem(menu, 'bulk-select', state.bulkSelectMode);
@@ -178,7 +180,8 @@ export function setViewMode(container: HTMLElement, mode: string) {
   // Brett gar keine (dort steht keine Spalte). Ersetzt, nicht gestapelt: der
   // Wechsel selbst schreibt keinen Zurueck-Schritt.
   taskState.taskMd?.clear({ history: 'replace', repick: true });
-  renderFilters(container);
+  // The chip row stands above the body and changes with it (syncViewChrome), not before it.
+  renderFilters(container, { chip: false });
   // Das Segment antwortet sofort (die Kapsel gleitet), der Koerper erst, wenn
   // die neue Ansicht steht.
   syncViewToggle(container);
@@ -238,6 +241,9 @@ export function wireToolbar(container: HTMLElement) {
     switch (item.dataset.action) {
       case 'view-history':
         setViewMode(container, 'history');
+        break;
+      case 'view-routines':
+        setViewMode(container, 'routines');
         break;
       case 'view-list':
         setViewMode(container, 'list');

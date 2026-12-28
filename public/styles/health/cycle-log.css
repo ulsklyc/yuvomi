@@ -149,12 +149,11 @@
 }
 .cycle-legend__flow-dot[data-flow="heavy"] { width: 8.5px; height: 8.5px; }
 
-/* v2 Nutzer-Feedback: die Symptom-Muster-Chips (Phase 4e) sitzen jetzt direkt
- * unter der Kalender-Legende statt ganz unten im Trends-Bereich - dort war die
- * einzige sichtbare Wirkung (die Kalender-Marker) weit entfernt und ein Tap
- * wirkte wie ein No-op. Kein eigenes Kachel-Gehaeuse (kein .health-chart-
- * section) mehr - es reiht sich flach in den Kalenderabschnitt ein, genau wie
- * die Legende selbst. */
+/* Die Symptom-Muster-Chips (Phase 4e) sitzen direkt unter der Kalender-Legende:
+ * ihre einzige sichtbare Wirkung sind die Kalender-Marker, und weiter weg
+ * wirkte ein Tap wie ein No-op. Kein eigenes Kachel-Gehaeuse (kein
+ * .health-chart-section) - die Reihe steht flach im Kalenderabschnitt, genau
+ * wie die Legende selbst. */
 .cycle-likelihood { margin-top: var(--space-4); }
 .cycle-likelihood__caption {
   margin: 0 0 var(--space-2);
@@ -845,7 +844,7 @@
 .fasting-history__row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); padding-block: var(--space-4); }
 .fasting-history__row + .fasting-history__row { border-top: 1px solid var(--color-border-subtle); }
 .fasting-history__dates { display: grid; gap: var(--space-1); flex: 1; min-width: 12rem; }
-.fasting-history__dates span, .fasting-history__dates p, .empty-hint { color: var(--color-text-secondary); font-size: var(--text-sm); }
+.fasting-history__dates span, .fasting-history__dates p { color: var(--color-text-secondary); font-size: var(--text-sm); }
 .fasting-history__dates p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fasting-history__summary { display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 .fasting-history__summary span { color: var(--module-health); }

@@ -3,7 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { taskHooks, state } from './state.ts';
+import { keepPlace } from '/utils/keep-place.ts';
+import { taskHooks, taskState, state } from './state.ts';
 import { reminderAccess } from './access.ts';
 import { isDueByToday, activeCreatorFilter, persistAssignedToMe } from './filters-store.ts';
 import type { Task } from './types.ts';
@@ -19,6 +20,13 @@ export function filteredTasks(): Task[] {
   let base = state.dueToday
     ? state.tasks.filter((task) => isDueByToday(task))
     : state.tasks;
+  // Routines (#1713) have their own tab. The other views leave them out, except
+  // under "due today", where the overview's rows lead and counts them.
+  if (state.viewMode === 'routines') {
+    base = base.filter((task) => task.is_routine && task.status !== 'done' && !task.archived_at);
+  } else if (!state.dueToday) {
+    base = base.filter((task) => !task.is_routine);
+  }
   const creator = activeCreatorFilter();
   if (creator) {
     base = base.filter((task) => task.created_by === creator);
@@ -51,7 +59,13 @@ export function taskQuery(): string {
   // append statt set: jeder Wert ist ein eigener Parameter. Bei den Tags, damit
   // ein Tag mit Komma im Namen am Server nicht in zwei zerfällt; bei den übrigen
   // Achsen, weil sie seit #671 mehrere Werte tragen (ODER-verknüpft).
-  if (state.viewMode !== 'kanban') state.filters.status.forEach((v) => params.append('status', v));
+  // The routines tab (#1713) shows every open routine; the status filter is the list's.
+  // Done turns stay on the server: there is one more with every turn.
+  if (state.viewMode === 'routines') {
+    params.set('include_future', '1');
+    params.append('status', 'open');
+    params.append('status', 'in_progress');
+  } else if (state.viewMode !== 'kanban') state.filters.status.forEach((v) => params.append('status', v));
   // Im Kanban ist die Ablage eine Spalte — sie muss also mitkommen, obwohl der
   // Server sie sonst ausblendet (#688).
   else params.set('archived', '1');
@@ -61,7 +75,8 @@ export function taskQuery(): string {
   // ODER-verknuepft); nur das Panel hatte sie nie angeboten (D#1017).
   state.filters.category.forEach((v) => params.append('category', v));
   state.filters.tags.forEach((tag) => params.append('tag', tag));
-  if (state.showFuture)          params.set('include_future', '1');
+  state.filters.synced_list?.forEach((id) => params.append('synced_list', id));
+  if (state.showFuture && state.viewMode !== 'routines') params.set('include_future', '1');
   return params.toString() ? `?${params}` : '';
 }
 
@@ -74,11 +89,62 @@ export async function loadTasks(container: HTMLElement | null, renderOpts: { pan
   taskHooks.renderTaskList!(container, renderOpts);
 }
 
-/** Nur der Bestand, ohne Neuzeichnen - fuer Wege, die dazwischen noch eine Bewegung spielen. */
-export async function fetchTasks() {
-  persistAssignedToMe();
-  const data  = await api.get(`/tasks${taskQuery()}`);
+/**
+ * The list again because another device changed it (#2994): same filters, the
+ * place kept. False: nothing was drawn, ask again. An answer out of the offline
+ * cache is older than the change, and one that arrives while a new order is being
+ * saved, or after one was, is older than that order: the next move would send the old one back.
+ */
+export async function refreshTaskList(container: HTMLElement, interrupted: () => boolean): Promise<boolean> {
+  const query = taskQuery();
+  const { orderEpoch } = taskState;
+  const { data, fromCache } = await api.getWithSource(`/tasks${query}`);
+  if (fromCache || interrupted() || taskState.orderRuns.size
+    || taskState.orderEpoch !== orderEpoch || query !== taskQuery()) return false;
   state.tasks = data.data ?? [];
+  state.loadError = null;
+  // The history loads its first 50 again on every redraw: one grown with "load
+  // more" would shrink under the reader. It waits for their next step.
+  if (state.viewMode === 'history' && state.history.entries.length > 50) return true;
+  if (state.viewMode === 'history') {
+    // "Load more" is under way: the first 50 would replace what it brings.
+    if (state.history.loading) return false;
+    // It asks for its own rows first. The place is taken when they are here, not before:
+    // whoever scrolled or chose a field meanwhile stays there (#3937).
+    const view = taskState.viewSwitchSeq;
+    let placed: Promise<void> | null = null;
+    const fresh = await taskHooks.renderTaskList!(container, { quietDraw: (draw) => {
+      if (view === taskState.viewSwitchSeq && !interrupted()) placed = keepPlace(container, draw);
+    } });
+    await placed;
+    return fresh === true && placed !== null;
+  }
+  await keepPlace(container, () => taskHooks.renderTaskList!(container));
+  return true;
+}
+
+/** Wartet, bis keine Gruppe mehr ihre Reihenfolge sichert. */
+export async function orderSaved() {
+  while (taskState.orderRuns.size) await Promise.allSettled([...taskState.orderRuns.values()].map((run) => run.done));
+}
+
+/**
+ * Nur der Bestand, ohne Neuzeichnen - fuer Wege, die dazwischen noch eine Bewegung spielen.
+ *
+ * Nie mit einer Reihenfolge von vor einem Zug (#3930): solange einer gesichert wird, wartet
+ * die Abfrage, und beginnt einer waehrend ihr, fragt sie danach noch einmal. Die Antwort nur
+ * wegzuwerfen liesse auch das liegen, weswegen geladen wurde: eine neue Aufgabe, einen Haken.
+ */
+export async function fetchTasks(): Promise<void> {
+  for (;;) {
+    if (taskState.orderRuns.size) await orderSaved();
+    persistAssignedToMe();
+    const { orderEpoch } = taskState;
+    const data = await api.get(`/tasks${taskQuery()}`);
+    if (taskState.orderEpoch !== orderEpoch) continue;
+    state.tasks = data.data ?? [];
+    return;
+  }
 }
 
 /**
@@ -99,6 +165,33 @@ export async function refreshTags() {
     // frisch, und `getRecentFilters` darf nicht mehr dagegen beschneiden.
     state.metaStale.tags = true;
   }
+}
+
+/**
+ * The reminder lists for the filter sheet (#3800). Never throws: without them the
+ * page stands, only the filter group is missing.
+ */
+export async function loadSyncedLists() {
+  try {
+    const { data, fromCache } = await api.getWithSource('/tasks/synced-lists');
+    state.syncedLists = data?.data ?? [];
+    state.metaStale.syncedLists = fromCache === true;
+  } catch {
+    state.syncedLists = [];
+    state.metaStale.syncedLists = true;
+  }
+}
+
+/**
+ * Drops the lists from the filter that the sheet cannot show - gone since the last visit,
+ * or not loaded: they would narrow the page with no chip to take them back. True: dropped.
+ */
+export function dropHiddenListFilter(): boolean {
+  const chosen = state.filters.synced_list ?? [];
+  const shown = chosen.filter((id) => state.syncedLists.some((list) => String(list.id) === id));
+  if (shown.length === chosen.length) return false;
+  state.filters.synced_list = shown;
+  return true;
 }
 
 export async function loadTaskForEdit(id: number | string) {

@@ -7,7 +7,8 @@ import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { promptModal, refocusAfterRender } from '/components/modal.js';
+import { promptModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { mayImportMealPlan } from '/utils/kitchen-transfer.ts';
 import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { shopState, shopHooks, state } from '../state.ts';
@@ -62,6 +63,7 @@ export function listToolsItems() {
     { action: 'sort-mode', label: t('common.sortMode'), icon: 'arrow-up-down', checked: shopState.sortingMode },
     { action: 'manage-categories', label: t('shopping.manageCategories'), icon: 'tags' },
     { action: 'manage-stores', label: t('shopping.manageStores'), icon: 'store' },
+    { action: 'manage-usual-ingredients', label: t('shopping.manageUsualIngredients'), icon: 'house' },
     { separator: true },
     { action: 'delete-list', label: t('shopping.deleteListLabel'), icon: 'trash', id: list.id, danger: true },
   ];

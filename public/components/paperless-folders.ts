@@ -14,7 +14,9 @@ import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.ts';
 import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
-import { openModal, closeModal, confirmOverModal, captureModalContext, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, confirmOverModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 
 type ConfirmFolderRemoval = (message: string, options: { closeOnConfirm: boolean, confirmLabel: string }) => Promise<boolean>;
 const confirmFolderRemoval = confirmOverModal as unknown as ConfirmFolderRemoval;

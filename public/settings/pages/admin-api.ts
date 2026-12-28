@@ -2,7 +2,7 @@
  * Module: Settings, administration: API access
  * Purpose: the sheet /settings/admin/api - the form for a new token, the tokens that work and those
  *          that no longer do, and the clock that keeps both lists current (#1683).
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts, /utils/lit-draw.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts, /utils/lit-draw.ts,
  *          /utils/row-action.ts, /utils/popover-menu.ts.
  */
 import { html } from 'lit-html';
@@ -13,7 +13,9 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { confirmModal, refocusAfterRender, renderKeepingFocus, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender, renderKeepingFocus } from '/components/dialog-focus.ts';
 import { createRetryState, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { getExtensionModules } from '/utils/extension-widgets.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
@@ -181,7 +183,7 @@ function apiTokenMeta(token: ApiToken, active: boolean) {
 function tokenRow(token: ApiToken, active: boolean) {
   const action = active ? rowActionHtml({
     icon: 'ban',
-    label: t('settings.apiTokenRevoke'),
+    label: t('settings.apiTokenRevokeNamed', { name: token.name }),
     attrs: { 'data-revoke-api-token': token.id, 'data-name': token.name },
   }) : rowMenuHtml({
     id: `api-token-menu-${token.id}`,
@@ -580,7 +582,7 @@ function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: To
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
     if (reportFieldErrors(constraintErrors(form))) return;
     const errorEl = container.querySelector<HTMLElement>('#api-token-error');
     const output = container.querySelector<HTMLElement>('#api-token-created')!;

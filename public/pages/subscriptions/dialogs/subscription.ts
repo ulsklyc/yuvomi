@@ -4,7 +4,7 @@
  */
 
 import { html, nothing } from 'lit-html';
-import { closeModal, openModal } from '/components/modal.js';
+import { closeModal, openModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, fieldDefault, foreign, imageSource } from '/utils/lit-draw.ts';
@@ -139,10 +139,19 @@ function subscriptionFormMarkup(subscription: Subscription | null, { edit, formC
           </div>
         </div>
         ${accountFieldHtml(subscription)}
+        ${foreign(formSwitchRowHtml({
+          label: t('subscriptions.historySwitch'), hint: t('subscriptions.historySwitchHint'), hintId: 'subscription-add-history-hint',
+          attrs: { id: 'subscription-add-history' },
+        }))}
       </section>
 
       <section class="subscription-form__section">
         <h3 class="subscription-form__title">${t('subscriptions.renewalDetails')}</h3>
+        ${foreign(formSwitchRowHtml({
+          label: t('subscriptions.autoRenewLabel'), hint: t('subscriptions.autoRenewHint'), hintId: 'subscription-auto-renew-hint',
+          checked: Boolean(subscription?.auto_renew),
+          attrs: { id: 'subscription-auto-renew' },
+        }))}
         ${foreign(toggleRowHtml({
           label: t('subscriptions.reminderEnabledLabel'), control: 'switch',
           checked: subscription?.reminder_enabled !== false,

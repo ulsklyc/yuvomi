@@ -47,6 +47,7 @@
  */
 
 import { html, nothing } from 'lit-html';
+import { OPENDOCUMENT_EXTENSIONS, OPENDOCUMENT_TYPES } from '/shared/opendocument.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
@@ -58,6 +59,7 @@ import { isPreviewable } from '/utils/document-preview.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
+import { closeOnBackdrop } from '/components/modal/backdrop.ts';
 import { pathAccess, mayWritePath } from '/utils/module-access.ts';
 import { holdUntilStyled, warmStyle } from '/utils/component-style.ts';
 
@@ -95,6 +97,8 @@ const ACCEPT = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ...OPENDOCUMENT_TYPES,
+  OPENDOCUMENT_EXTENSIONS,
 ].join(',');
 
 const FIELD_CLASS = 'doc-attach';
@@ -596,9 +600,7 @@ function openDocumentPicker(
       }
       close(documents.filter((doc) => selected.has(doc.id)));
     });
-    overlay.addEventListener('mousedown', (event) => {
-      if (event.target === overlay) close([]);
-    });
+    closeOnBackdrop(overlay, () => close([]));
     // Escape und Fokus-Trap auf Overlay-Ebene: sonst tabbt man aus dem Dialog
     // heraus in das Formular darunter.
     overlay.addEventListener('keydown', (event) => {

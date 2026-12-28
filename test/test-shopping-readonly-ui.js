@@ -252,6 +252,21 @@ test('Leseansicht zeigt alles, was der Editor zeigt, und keine Eingabe', () => {
     'ein leeres Feld bekommt keine Zeile');
 });
 
+test('the read view draws the icon chosen for the category, and the default without one (#1991)', async () => {
+  const { state } = await import('../public/pages/shopping/state.ts');
+  const before = state.categories;
+  const icon = () => /data-lucide="([^"]+)"[^>]*><\/i>\s*<div[^>]*>\s*<span[^>]*>shopping\.categoryLabel/
+    .exec(markupOf(shopping.itemReadMarkup(artikel({ category: 'Camping' }))))?.[1];
+  try {
+    state.categories = [{ id: 1, name: 'Camping', icon: 'tent' }];
+    assert.equal(icon(), 'tent');
+    state.categories = [];
+    assert.equal(icon(), 'tag', 'an item whose category is gone');
+  } finally {
+    state.categories = before;
+  }
+});
+
 test('Leseansicht: ein Link ohne http(s) wird nicht zum Link', () => {
   zustand();
   const html = markupOf(shopping.itemReadMarkup(artikel({ url: 'javascript:alert(1)' })));
@@ -840,7 +855,7 @@ test('Vorrat bei `read`: kein "Menge entnehmen" (#1891) - weder im Dialog noch a
     await withAccess(VORRAT_VOLL, () => pantry.onListClick(listenKlick('edit', 7)));
     assert.match(mountedMarkup(dialoge[0]), /id="pantry-take"/);
     const gesendet = await withAccess(VORRAT_VOLL, () => aufrufe(() => vorrat.submitTake(panel(), vorrat.state.items[0]),
-      { 'POST /pantry/7/take': { data: { ...reichlich(), quantity: 0 }, taken: 3 } }));
+      { 'POST /pantry/7/take': { data: { data: { ...reichlich(), quantity: 0 }, taken: 3 }, replayed: false } }));
     assert.deepEqual(gesendet, ['POST /pantry/7/take']);
   } finally {
     g.__openModal = zuvor.open;

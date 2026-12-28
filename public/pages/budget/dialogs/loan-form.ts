@@ -90,7 +90,10 @@ function wireLoanCurrencyFields(panel: HTMLElement): void {
 // diesen Baustein: die Richtung (#638) doppelt zu pflegen hieße, dass ein über
 // den einen Weg angelegter Kredit stumm wieder als Einnahme gebucht wird.
 function loanIdentityFields(loan: BudgetLoan | null): Markup {
-  const borrowed = isBorrowedLoan(loan);
+  // A new loan starts as borrowed: rate, first repayment and fixed interest are
+  // the words of a bank loan (#1689). What the API and older rows mean without a
+  // direction stays "lent".
+  const borrowed = loan ? isBorrowedLoan(loan) : true;
   return html`
     <div class="form-grid-2">
     <div class="form-group">

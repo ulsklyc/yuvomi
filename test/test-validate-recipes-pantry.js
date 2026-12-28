@@ -513,8 +513,8 @@ test('storage locations: name required and text, order a non-empty list of ids; 
     ['POST', '/pantry/locations', { name: 5 }, { path: 'body/name', rule: 'type' }],
     ['POST', '/pantry/locations', { name: 'x'.repeat(101) }, { path: 'body/name', rule: 'maxLength' }],
     ['POST', '/pantry/locations', { name: 'Neu', icon: {} }, { path: 'body/icon', rule: 'type' }],
-    ['PUT', `/pantry/locations/${LOCATION}`, { icon: 'box' }, { path: 'body/name', rule: 'required' }],
-    ['PUT', '/pantry/locations/999999', {}, { path: 'body/name', rule: 'required' }],
+    ['PUT', `/pantry/locations/${LOCATION}`, { icon: 5 }, { path: 'body/icon', rule: 'type' }],
+    ['PUT', '/pantry/locations/999999', {}, { path: 'body', rule: 'minProperties' }],
     ['PATCH', '/pantry/locations/reorder', {}, { path: 'body/order', rule: 'required' }],
     ['PATCH', '/pantry/locations/reorder', { order: null }, { path: 'body/order', rule: 'type' }],
     ['PATCH', '/pantry/locations/reorder', { order: 'x' }, { path: 'body/order', rule: 'type' }],
@@ -553,6 +553,9 @@ test('import from the shopping list: list_id a whole number, items a list of row
     [{ list_id: LIST, items: [{ shopping_item_id: 1, quantity: 'x' }] }, { path: 'body/items/0/quantity', rule: 'type' }],
     [{ list_id: LIST, items: [{ shopping_item_id: 1, unit: 'bogus' }] }, { path: 'body/items/0/unit', rule: 'enum' }],
     [{ list_id: LIST, items: [{ shopping_item_id: 1, expires_on: 5 }] }, { path: 'body/items/0/expires_on', rule: 'type' }],
+    [{ list_id: LIST, items: [{ shopping_item_id: 1, target_item_id: '1' }] }, { path: 'body/items/0/target_item_id', rule: 'type' }],
+    [{ list_id: LIST, items: [{ shopping_item_id: 1, target_item_id: 0 }] }, { path: 'body/items/0/target_item_id', rule: 'minimum' }],
+    [{ list_id: LIST, items: [{ shopping_item_id: 1, create_new: 'yes' }] }, { path: 'body/items/0/create_new', rule: 'type' }],
   ])) {
     assertRefused(await call('POST', route, { json }), [field]);
   }

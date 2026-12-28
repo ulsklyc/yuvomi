@@ -645,8 +645,12 @@
             <section class="cat-group" data-group>
               <ul class="cat-list">
                 <li class="cat-row" data-key="electronics">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="cpu">
-                  </i>
+                  <button aria-label="Symbol für Elektronik wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Elektronik wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="cpu">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Elektronik
                   </button>
@@ -692,8 +696,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="vehicles">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="car">
-                  </i>
+                  <button aria-label="Symbol für Fahrzeuge wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Fahrzeuge wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="car">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Fahrzeuge
                   </button>
@@ -739,8 +747,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="household">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="home">
-                  </i>
+                  <button aria-label="Symbol für Haushalt wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Haushalt wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="home">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Haushalt
                   </button>
@@ -786,8 +798,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="sports">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="dumbbell">
-                  </i>
+                  <button aria-label="Symbol für Sport wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Sport wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="dumbbell">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Sport
                   </button>
@@ -833,8 +849,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="other">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="package">
-                  </i>
+                  <button aria-label="Symbol für Sonstiges wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Sonstiges wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="package">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Sonstiges
                   </button>
@@ -881,6 +901,12 @@
                 </li>
               </ul>
               <form autocomplete="off" class="cat-add-form" data-group novalidate>
+                <button aria-label="Symbol für den neuen Eintrag wählen" class="btn btn--ghost btn--icon cat-row__icon-button" data-action="add-icon" title="Symbol für den neuen Eintrag wählen" type="button">
+                  <span data-icon-slot>
+                    <i aria-hidden="true" class="icon-md" data-lucide="package">
+                    </i>
+                  </span>
+                </button>
                 <input :value aria-label="Neue Kategorie" class="form-input" maxlength="60" placeholder="Neue Kategorie" type="text">
                 <button class="btn btn--primary" type="submit">
                   Neue Kategorie

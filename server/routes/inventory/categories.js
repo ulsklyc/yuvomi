@@ -16,6 +16,7 @@ import { withTx } from '../../db/tx.ts';
 import { str, MAX_SHORT } from '../../api/formats.ts';
 import { refuseTakingFromOthers, uniqueKey } from './helpers.js';
 import { validateRequest } from '../../api/validate-request.ts';
+import { categoryIconName } from '../../services/icon-name.js';
 
 const router = express.Router();
 
@@ -46,7 +47,7 @@ router.post('/', validateRequest(), (req, res) => {
   const conflict = db.get().prepare('SELECT id FROM inventory_categories WHERE COALESCE(name, key) = ? COLLATE NOCASE').get(vName.value);
   if (conflict) return res.status(409).json({ error: 'Category already exists.', code: 409, reason: 'category_exists' });
 
-  const vIcon = str(req.body.icon, 'Icon', { max: MAX_SHORT, required: false });
+  const vIcon = categoryIconName(req.body.icon);
   if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
 
   const maxOrder = db.get().prepare('SELECT COALESCE(MAX(sort_order), -1) AS m FROM inventory_categories').get().m;
@@ -66,10 +67,18 @@ router.put('/:key', validateRequest(), (req, res) => {
   const cat = db.get().prepare('SELECT * FROM inventory_categories WHERE key = ?').get(req.params.key);
   if (!cat) return res.status(404).json({ error: 'Category not found.', code: 404, reason: 'inventory_category_not_found' });
 
+  const vIcon = categoryIconName(req.body.icon, cat.icon);
+  if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
+
+  // Only the icon: a seed category keeps its label_key and stays translated.
+  if (req.body.name === undefined && req.body.icon !== undefined) {
+    const icon = vIcon.value ?? cat.icon;
+    db.get().prepare('UPDATE inventory_categories SET icon = ? WHERE key = ?').run(icon, cat.key);
+    return res.json({ data: { ...cat, icon } });
+  }
+
   const vName = str(req.body.name, 'Name', { max: MAX_SHORT });
   if (vName.error) return res.status(400).json({ error: vName.error, code: 400 });
-  const vIcon = str(req.body.icon, 'Icon', { max: MAX_SHORT, required: false });
-  if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
 
   const conflict = db.get().prepare(`
     SELECT id FROM inventory_categories WHERE COALESCE(name, key) = ? COLLATE NOCASE AND key != ?

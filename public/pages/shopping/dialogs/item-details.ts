@@ -8,8 +8,10 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { readRowHtml } from '/utils/read-row.ts';
-import { openModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
+import { iconOrFallback } from '/utils/lucide-icons.ts';
 import { amountPlaceholder, centsToAmountInput, amountInputToCents } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
@@ -69,7 +71,7 @@ export function itemReadMarkup(item: ShoppingItem): Markup {
     <div class="item-details-read detail-view" data-view="read" data-item-id="${item.id}">
       <div class="detail-view__rows">
         ${readRow({ icon: 'hash', label: t('shopping.itemQtyLabel'), value: item.quantity || '' })}
-        ${readRow({ icon: 'tag', label: t('shopping.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' })}
+        ${readRow({ icon: iconOrFallback(state.categories.find((c) => c.name === item.category)?.icon, 'tag'), label: t('shopping.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' })}
         ${readRow({ icon: 'receipt', label: t('shopping.priceLabel'), value: priceReadText(item.price_cents) })}
         ${readRow({ icon: 'store', label: t('shopping.storeLabel'), value: storeName(item) })}
         <div id="item-details-read-last-purchased" hidden></div>

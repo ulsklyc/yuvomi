@@ -13,9 +13,9 @@
  *             DOM, und kein spaeterer Router-Schritt holt ihn zurueck.
  *
  *        GEMESSEN WIRD DAS PROGRAMM, NICHT EIN NACHBAU. Die Seite laeuft durch ihr
- *        echtes `render()` (Browser-Loader), und das Andocken durch die echten
- *        Funktionen aus shell/router/fab-dock.ts - sie werden aus dem Quelltext geschnitten und
- *        ausgefuehrt, in derselben Reihenfolge wie `renderPage()`: einmal nach dem
+ *        echtes `render()` (Browser-Loader), und das Andocken durch das echte
+ *        `adoptPageFab()` aus shell/router/fab-dock.ts, in derselben Reihenfolge
+ *        wie `renderPage()`: einmal nach dem
  *        synchronen Teil von `render()`, einmal nach dessen Ende. Ein Nachbau des
  *        Andockens wuerde weiter gruen melden, wenn der Router seinen Slot anders
  *        waehlt.
@@ -30,11 +30,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createContext, runInContext } from 'node:vm';
-import { eachRule } from './css-rules.js';
 import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
-import { routerSource } from './page-files.js';
-import { readFileSync } from './read-source.js';
+import { appCss, live, within } from './drawn-app.js';
 
 /* ===========================================================================
  * DOM-Doppel
@@ -51,50 +48,7 @@ FakeElement.prototype.getClientRects = function getClientRects() {
   return this.closest('[hidden]') ? [] : [this.getBoundingClientRect()];
 };
 
-/* ===========================================================================
- * Die Andock-Funktionen des Routers, aus dem Quelltext geschnitten
- * ======================================================================== */
-
-/** Index hinter der schliessenden Klammer zu src[open], Strings/Templates/Kommentare uebersprungen. */
-function closingBrace(src, open) {
-  let depth = 0;
-  for (let i = open; i < src.length; i += 1) {
-    const c = src[i];
-    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 1; continue; }
-    if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); continue; }
-    if (c === '"' || c === "'" || c === '`') {
-      for (i += 1; i < src.length && src[i] !== c; i += 1) if (src[i] === '\\') i += 1;
-      continue;
-    }
-    if (c === '{') depth += 1;
-    else if (c === '}' && --depth === 0) return i + 1;
-  }
-  throw new Error('keine schliessende Klammer');
-}
-
-function functionSource(src, name) {
-  const start = src.indexOf(`function ${name}(`);
-  assert.ok(start >= 0, `shell/router/fab-dock.ts hat keine Funktion ${name}() mehr - der Test misst nichts`);
-  return src.slice(start, closingBrace(src, src.indexOf('{', start)));
-}
-
-const ROUTER = routerSource();
-const ROUTER_FUNCTIONS = ['adoptPageFab', 'dockFabIntoToolbar', 'markFabShortcut', 'isDesktopViewport'];
-
-/**
- * Die echten Router-Funktionen, gebunden an das DOM-Doppel - ausgefuehrt in einer
- * vm-Sandbox wie sw.js in test-sw-precache.js. Der Quelltext ist shell/router/fab-dock.ts aus
- * diesem Baum, keine Fremdeingabe.
- */
-const { syncFabName, fabActionLabel } = await import('../public/utils/fab.ts');
-
-function routerFabFunctions(doc, win) {
-  // Die Namensregel des FAB (angedockt vs. schwebend) lebt in utils/fab.ts und
-  // ist im Router importiert - die Sandbox bekommt sie wie der Router.
-  const context = createContext({ document: doc, window: win, syncFabName, fabActionLabel });
-  const source = ROUTER_FUNCTIONS.map((n) => functionSource(ROUTER, n)).join('\n');
-  return runInContext(`${source}\n;({ adoptPageFab })`, context);
-}
+const { adoptPageFab } = await import('../public/shell/router/fab-dock.ts');
 
 /* ===========================================================================
  * Die Seite, wie renderPage() sie aufbaut
@@ -163,7 +117,6 @@ async function renderRecipesPage(recipes, { split = false, path = '/recipes', me
   doc.body.append(layer, main);
 
   const { render } = await import('../public/pages/recipes/index.ts');
-  const { adoptPageFab } = routerFabFunctions(doc, win);
   const pending = render(/** @type {any} */ (wrapper));
   adoptPageFab();
   await pending;
@@ -221,15 +174,6 @@ test('Doppel: Selektoren, hidden und insertAdjacentHTML verhalten sich wie im Br
   // kennt, WIRFT, statt still nichts zu treffen.
   assert.equal(doc.querySelector('.zz-a + .zz-c'), null, 'die Geschwister sind mit dem Host fort');
   assert.throws(() => doc.querySelector('.zz-host:hover'));
-});
-
-test('Router: die Andock-Funktionen sind aus router.js lesbar', () => {
-  // Reichweite: faende der Schnitt eine Funktion nicht mehr, liefe der Test
-  // unten gegen gar kein Andocken und waere gruen, weil nichts gedockt wurde.
-  const { adoptPageFab } = routerFabFunctions(new FakeDocument(), { matchMedia: () => ({ matches: true }) });
-  assert.equal(typeof adoptPageFab, 'function');
-  assert.match(functionSource(ROUTER, 'dockFabIntoToolbar'), /\.page-toolbar__actions/,
-    'dockFabIntoToolbar sucht seinen Slot nicht mehr ueber .page-toolbar__actions - Test und Guard pruefen den falschen Slot');
 });
 
 for (const [label, recipes] of [
@@ -435,13 +379,11 @@ test('Liste + Detail: in der schmalen Zeile stehen Zutatenzahl und "Diese Woche 
   assert.equal(sub.querySelectorAll('.list-row__meta').length, 1, 'die Zutatenzahl steht nicht im Slot');
   assert.equal(sub.querySelectorAll('.recipe-row__planned').length, 1, 'die Planungsangabe steht nicht im Slot');
 
-  const css = readFileSync(new URL('../public/styles/recipes.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)].filter(({ selector }) => selector.trim() === '.recipe-row__sub');
-  const base = rules.find(({ at }) => at.length === 0);
-  const narrow = rules.find(({ at }) => at.join(' ').includes('@container list-rows (max-width: 30rem)'));
-  assert.match(base?.body ?? '', /display:\s*contents/, 'breit muss der Slot unsichtbar sein - sonst aendert sich die breite Zeile');
-  assert.match(narrow?.body ?? '', /display:\s*block/, 'schmal muss der Slot die Angaben als Text hintereinander setzen');
-  assert.match(narrow?.body ?? '', /flex:\s*1 0 100%/, 'schmal muss der Slot eine eigene Zeile unter dem Namen sein');
+  const css = appCss('recipes.css');
+  const slot = (/** @type {number} */ width) => ['display', 'flex-grow', 'flex-shrink', 'flex-basis']
+    .map((prop) => css.value(sub, prop, { env: within(css, DESKTOP, { 'list-rows': width }), state: live() }));
+  assert.equal(slot(481)[0], 'contents', 'breit muss der Slot unsichtbar sein - sonst aendert sich die breite Zeile');
+  assert.deepEqual(slot(424), ['block', '1', '0', '100%'], 'schmal setzt der Slot die Angaben als Text hintereinander, in einer eigenen Zeile unter dem Namen');
 });
 
 /*
@@ -654,13 +596,13 @@ test('Auswahl weg: unter der Schwelle geht ein per Zeilentipp geoeffnetes Lesebl
  */
 test('Router: ein FAB, dessen Kopf erst nach dem ersten Umzug entsteht, dockt beim zweiten an', () => {
   const doc = new FakeDocument();
-  const win = { matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) };
+  globalThis.document = doc;
+  globalThis.window = /** @type {any} */ ({ matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });
   const layer = doc.createElement('div');
   layer.id = 'fab-layer';
   const main = doc.createElement('main');
   main.id = 'main-content';
   doc.body.append(layer, main);
-  const { adoptPageFab } = routerFabFunctions(doc, win);
 
   // Synchroner Teil: nur der FAB, noch kein Kopf.
   const fab = doc.createElement('button');
@@ -722,15 +664,16 @@ test('setPageFabAction: der Titel mit dem Kuerzel zieht mit dem aria-label mit, 
 // Telefon nicht. Jetzt ueberall, und die zweite Zeile bleibt EINE Zeile: lange
 // Sprachen enden mit Auslassung (gemessen 320/390/834px in sechs Sprachen,
 // Zeile 64px wie vorher; ohne Auslassung ru/el 103px).
-test('F4.7: "Diese Woche geplant" steht auch am Telefon, die zweite Zeile bleibt einzeilig', () => {
-  const css = readFileSync(new URL('../public/styles/recipes.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const hides = rules.filter((r) => /\.recipe-row__planned/.test(r.selector) && /display:\s*none/.test(r.body));
-  assert.deepEqual(hides.map((r) => `${r.at.join(' ')} ${r.selector}`), [], 'eine Breite blendet die Planungsangabe aus');
-  const narrow = rules.find((r) => r.selector.trim() === '.recipe-row__sub' && r.at.some((a) => /list-rows \(max-width: 30rem\)/.test(a)));
-  assert.match(narrow?.body ?? '', /white-space:\s*nowrap/, 'die zweite Zeile bricht in langen Sprachen um');
-  assert.match(narrow?.body ?? '', /text-overflow:\s*ellipsis/);
-  assert.match(narrow?.body ?? '', /overflow:\s*hidden/);
+test('F4.7: "Diese Woche geplant" steht auch am Telefon, die zweite Zeile bleibt einzeilig', async () => {
+  const doc = await renderFresh(DISHES, { split: false, meals: [{ id: 7, recipe_id: 1 }] });
+  const planned = doc.querySelector('.recipe-row-item[data-md-id="1"] .recipe-row__planned');
+  assert.ok(planned !== null, 'Reichweite: die Angabe steht in der Zeile');
+  const css = appCss('recipes.css');
+  for (const [base, width] of /** @type {const} */ ([[PHONE, 260], [PHONE, 320], [PHONE, 358], [PHONE, 416], [PHONE, 480], [DESKTOP, 424], [DESKTOP, 900]])) {
+    const read = (/** @type {any} */ el, /** @type {string} */ prop) => css.value(el, prop, { env: within(css, base, { 'list-rows': width }), state: live() });
+    for (let el = planned; !el.classList.contains('recipe-row-item'); el = el.parentElement) assert.notEqual(read(el, 'display'), 'none', `${width}px: .${el.className} ist ausgeblendet`);
+    if (width <= 480) assert.deepEqual(['white-space', 'text-overflow', 'overflow'].map((prop) => read(planned.parentElement, prop)), ['nowrap', 'ellipsis', 'hidden'], `${width}px: die zweite Zeile bricht in langen Sprachen um`);
+  }
 });
 
 // Rezepte PR 2c (Phase 4): recipes.css zieht von `legacy` nach `pages`. Die
@@ -747,4 +690,30 @@ test('recipes.css steht ganz in `pages`, und unter der Kuechen-Leiste kuerzt die
     assert.equal(css.value(page, 'height', { env }), `calc(100% - ${token('--kitchen-tabs-height')})`, `${env.viewport}px`);
     assert.equal(sheet('kitchen-tabs.css').value(page, 'height', { env }), null, 'kitchen-tabs.css nennt .recipes-page nicht mehr');
   }
+});
+
+test('der Neu-Knopf heisst angedockt, was er zeigt, und schwebend sein ganzer Satz (R20, WCAG 2.5.3)', async () => {
+  const doc = await renderFresh([recipe(1, 'native')]);
+  const fab = newRecipeButton(doc);
+  const shown = fab.querySelector('.toolbar-new-btn__label').textContent;
+  assert.ok(shown, 'Vorbedingung: angedockt und beschriftet');
+  assert.equal(fab.hasAttribute('aria-label'), false, 'ein aria-label ueberschriebe das sichtbare Wort');
+  const sentence = fab.getAttribute('data-action-label');
+  assert.ok(sentence && sentence !== shown, 'der Satz bleibt am Knopf');
+  assert.equal(fab.getAttribute('title'), `${sentence} (n)`);
+  // Das Fenster wird schmal: derselbe Knopf schwebt wieder.
+  const { wireFabDockingBoundary } = await import('../public/shell/router/fab-dock.ts');
+  /** @type {(() => void)[]} */
+  const crossings = [];
+  let wide = true;
+  /** @type {any} */ (globalThis.window).matchMedia = () => ({ get matches() { return wide; }, addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ fn) => { crossings.push(fn); }, removeEventListener() {} });
+  wireFabDockingBoundary();
+  assert.equal(crossings.length, 1, 'Reichweite: die Grenze ist verdrahtet');
+  wide = false;
+  crossings[0]();
+  assert.equal(fab.classList.contains('page-fab--docked'), false);
+  assert.equal(fab.getAttribute('aria-label'), sentence);
+  wide = true;
+  crossings[0]();
+  assert.equal(fab.hasAttribute('aria-label'), false, 'und zurueck');
 });

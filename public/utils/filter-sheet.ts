@@ -29,7 +29,7 @@
 
 import { esc } from '/utils/html.ts';
 import { t } from '/i18n.js';
-import { openModal, closeModal } from '/components/modal.js';
+import { openModal, closeModal } from '/components/modal/index.ts';
 import { durationToken } from '/utils/motion-tokens.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR, safeHexColor } from '/utils/color.ts';
 import { initials, sharedSurname } from '/utils/initials.ts';
@@ -59,6 +59,8 @@ type FilterChipInput = {
   swatchColor?: string | null;
   swatchLabel?: string;
   srSuffix?: string;
+  /** A Lucide name, drawn before the label. */
+  icon?: string;
 };
 type FilterChipItem = {
   value: string | number;
@@ -192,15 +194,16 @@ export function syncFilterButton(button: HTMLElement | null, count: number, labe
  *
  * @param chip
  */
-export function filterChipHtml({ filter, value, label, active, swatchColor = null, swatchLabel = '', srSuffix = '' }: FilterChipInput): string {
+export function filterChipHtml({ filter, value, label, active, swatchColor = null, swatchLabel = '', srSuffix = '', icon = '' }: FilterChipInput): string {
   const hex = swatchColor ? safeHexColor(swatchColor) : null;
   const swatch = hex
     ? `<span class="filter-chip__swatch" aria-hidden="true"`
       + ` style="--swatch-color:${hex};color:${getReadableTextColor(hex)}">`
       + `${esc(String(swatchLabel ?? ''))}</span>`
     : '';
+  const glyph = icon ? `<i data-lucide="${esc(icon)}" class="icon-md" aria-hidden="true"></i>` : '';
   return `<button type="button" class="filter-chip filter-chip--sm${active ? ' filter-chip--active' : ''}"
-    data-filter="${esc(filter)}" data-value="${esc(String(value))}" aria-pressed="${active}">${swatch}<span>${esc(label)}${srSuffix ? `<span class="sr-only"> ${esc(String(srSuffix))}</span>` : ''}</span></button>`;
+    data-filter="${esc(filter)}" data-value="${esc(String(value))}" aria-pressed="${active}">${swatch}${glyph}<span>${esc(label)}${srSuffix ? `<span class="sr-only"> ${esc(String(srSuffix))}</span>` : ''}</span></button>`;
 }
 
 /**

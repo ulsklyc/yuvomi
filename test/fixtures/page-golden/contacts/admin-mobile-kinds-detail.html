@@ -65,7 +65,7 @@
     </div>
     <div class="contacts-split split-view">
       <div class="contacts-list page-scrollport split-view__list" data-scroll-port="contacts" id="contacts-list">
-        <div aria-label="Kategorie" class="contacts-filters contacts-filters--button page-chip-row u-scroll-fade" data-chips="button:doctor,school,insurance,emergency,misc" id="contacts-filters" role="group">
+        <div aria-label="Kategorie" class="contacts-filters contacts-filters--button page-chip-row u-scroll-fade" data-chips="button:doctor:stethoscope,school:graduation-cap,insurance:shield,emergency:siren,misc:tag" id="contacts-filters" role="group">
           <button aria-haspopup="dialog" aria-label="Filter öffnen" class="btn btn--secondary page-filter-btn page-filter-btn--labeled" id="contacts-category-filter" title="Filter" type="button">
             <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
             </i>
@@ -126,6 +126,13 @@
                       </i>
                       <span>
                         In Maps öffnen
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="contact-copy-address" data-id="101" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Adresse kopieren
                       </span>
                     </button>
                     <button class="popover-menu__item" data-action="contact-export" data-id="101" role="menuitem" type="button">
@@ -437,7 +444,7 @@
               </button>
             </div>
             <div class="detail-row detail-row--text">
-              <i aria-hidden="true" class="detail-row__icon" data-lucide="folder">
+              <i aria-hidden="true" class="detail-row__icon" data-lucide="siren">
               </i>
               <div class="detail-row__text">
                 <span class="detail-row__label">

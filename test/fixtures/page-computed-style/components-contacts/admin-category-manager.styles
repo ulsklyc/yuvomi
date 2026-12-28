@@ -4731,8 +4731,9 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  button.cat-row__mark.vivid-mark
+                  button.cat-row__mark.cat-row__mark--wide.vivid-mark
                     display: grid
+                    position: relative
                     min-width: auto
                     min-height: auto
                     padding-top: 0px
@@ -4763,15 +4764,41 @@ dialog#shared-modal-overlay.modal-overlay
                     color: rgb(255, 255, 255)
                     text-align: center
                     cursor: pointer
-                    i.icon-md
+                    ::after content: ""
                       display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                    span
+                      display: grid
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
-                      flex-shrink: 0
-                      pointer-events: none
+                      align-items: center
+                      justify-items: center
                       user-select: text
-                      font-style: italic
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -5475,6 +5502,56 @@ dialog#shared-modal-overlay.modal-overlay
                         background-color: rgba(0, 0, 0, 0)
                         user-select: text
                         appearance: none
+                    button.btn.btn--secondary.cat-row__icon-choose
+                      display: inline-flex
+                      min-height: 40px
+                      margin-top: 8px
+                      padding-top: 8px
+                      padding-right: 16px
+                      padding-bottom: 8px
+                      padding-left: 16px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      user-select: text
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+                      span
+                        display: grid
+                        box-sizing: border-box
+                        align-items: center
+                        justify-items: center
+                        user-select: text
+                        i.icon-md
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          pointer-events: none
+                          user-select: text
+                          font-style: italic
                 li.cat-row
                   display: flex
                   box-sizing: border-box
@@ -5493,8 +5570,9 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  button.cat-row__mark.vivid-mark
+                  button.cat-row__mark.cat-row__mark--wide.vivid-mark
                     display: grid
+                    position: relative
                     min-width: auto
                     min-height: auto
                     padding-top: 0px
@@ -5525,15 +5603,41 @@ dialog#shared-modal-overlay.modal-overlay
                     color: rgb(255, 255, 255)
                     text-align: center
                     cursor: pointer
-                    i.icon-md
+                    ::after content: ""
                       display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                    span
+                      display: grid
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
-                      flex-shrink: 0
-                      pointer-events: none
+                      align-items: center
+                      justify-items: center
                       user-select: text
-                      font-style: italic
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -6239,6 +6343,56 @@ dialog#shared-modal-overlay.modal-overlay
                         background-color: rgba(0, 0, 0, 0)
                         user-select: text
                         appearance: none
+                    button.btn.btn--secondary.cat-row__icon-choose
+                      display: inline-flex
+                      min-height: 40px
+                      margin-top: 8px
+                      padding-top: 8px
+                      padding-right: 16px
+                      padding-bottom: 8px
+                      padding-left: 16px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      user-select: text
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+                      span
+                        display: grid
+                        box-sizing: border-box
+                        align-items: center
+                        justify-items: center
+                        user-select: text
+                        i.icon-md
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          pointer-events: none
+                          user-select: text
+                          font-style: italic
                 li.cat-row
                   display: flex
                   box-sizing: border-box
@@ -6257,8 +6411,9 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  button.cat-row__mark.vivid-mark
+                  button.cat-row__mark.cat-row__mark--wide.vivid-mark
                     display: grid
+                    position: relative
                     min-width: auto
                     min-height: auto
                     padding-top: 0px
@@ -6289,15 +6444,41 @@ dialog#shared-modal-overlay.modal-overlay
                     color: rgb(255, 255, 255)
                     text-align: center
                     cursor: pointer
-                    i.icon-md
+                    ::after content: ""
                       display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                    span
+                      display: grid
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
-                      flex-shrink: 0
-                      pointer-events: none
+                      align-items: center
+                      justify-items: center
                       user-select: text
-                      font-style: italic
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -7003,6 +7184,56 @@ dialog#shared-modal-overlay.modal-overlay
                         background-color: rgba(0, 0, 0, 0)
                         user-select: text
                         appearance: none
+                    button.btn.btn--secondary.cat-row__icon-choose
+                      display: inline-flex
+                      min-height: 40px
+                      margin-top: 8px
+                      padding-top: 8px
+                      padding-right: 16px
+                      padding-bottom: 8px
+                      padding-left: 16px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      user-select: text
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+                      span
+                        display: grid
+                        box-sizing: border-box
+                        align-items: center
+                        justify-items: center
+                        user-select: text
+                        i.icon-md
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          pointer-events: none
+                          user-select: text
+                          font-style: italic
                 li.cat-row
                   display: flex
                   box-sizing: border-box
@@ -7021,8 +7252,9 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  button.cat-row__mark.vivid-mark
+                  button.cat-row__mark.cat-row__mark--wide.vivid-mark
                     display: grid
+                    position: relative
                     min-width: auto
                     min-height: auto
                     padding-top: 0px
@@ -7053,15 +7285,41 @@ dialog#shared-modal-overlay.modal-overlay
                     color: rgb(255, 255, 255)
                     text-align: center
                     cursor: pointer
-                    i.icon-md
+                    ::after content: ""
                       display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                    span
+                      display: grid
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
-                      flex-shrink: 0
-                      pointer-events: none
+                      align-items: center
+                      justify-items: center
                       user-select: text
-                      font-style: italic
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -7767,6 +8025,56 @@ dialog#shared-modal-overlay.modal-overlay
                         background-color: rgba(0, 0, 0, 0)
                         user-select: text
                         appearance: none
+                    button.btn.btn--secondary.cat-row__icon-choose
+                      display: inline-flex
+                      min-height: 40px
+                      margin-top: 8px
+                      padding-top: 8px
+                      padding-right: 16px
+                      padding-bottom: 8px
+                      padding-left: 16px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      user-select: text
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+                      span
+                        display: grid
+                        box-sizing: border-box
+                        align-items: center
+                        justify-items: center
+                        user-select: text
+                        i.icon-md
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          pointer-events: none
+                          user-select: text
+                          font-style: italic
                 li.cat-row
                   display: flex
                   box-sizing: border-box
@@ -7785,8 +8093,9 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  button.cat-row__mark.vivid-mark
+                  button.cat-row__mark.cat-row__mark--wide.vivid-mark
                     display: grid
+                    position: relative
                     min-width: auto
                     min-height: auto
                     padding-top: 0px
@@ -7817,15 +8126,41 @@ dialog#shared-modal-overlay.modal-overlay
                     color: rgb(255, 255, 255)
                     text-align: center
                     cursor: pointer
-                    i.icon-md
+                    ::after content: ""
                       display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                    span
+                      display: grid
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
-                      flex-shrink: 0
-                      pointer-events: none
+                      align-items: center
+                      justify-items: center
                       user-select: text
-                      font-style: italic
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -8531,6 +8866,56 @@ dialog#shared-modal-overlay.modal-overlay
                         background-color: rgba(0, 0, 0, 0)
                         user-select: text
                         appearance: none
+                    button.btn.btn--secondary.cat-row__icon-choose
+                      display: inline-flex
+                      min-height: 40px
+                      margin-top: 8px
+                      padding-top: 8px
+                      padding-right: 16px
+                      padding-bottom: 8px
+                      padding-left: 16px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      user-select: text
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+                      span
+                        display: grid
+                        box-sizing: border-box
+                        align-items: center
+                        justify-items: center
+                        user-select: text
+                        i.icon-md
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          pointer-events: none
+                          user-select: text
+                          font-style: italic
                 li.cat-row
                   display: flex
                   box-sizing: border-box
@@ -8549,8 +8934,9 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  button.cat-row__mark.vivid-mark
+                  button.cat-row__mark.cat-row__mark--wide.vivid-mark
                     display: grid
+                    position: relative
                     min-width: auto
                     min-height: auto
                     padding-top: 0px
@@ -8581,15 +8967,41 @@ dialog#shared-modal-overlay.modal-overlay
                     color: rgb(255, 255, 255)
                     text-align: center
                     cursor: pointer
-                    i.icon-md
+                    ::after content: ""
                       display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                    span
+                      display: grid
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
-                      flex-shrink: 0
-                      pointer-events: none
+                      align-items: center
+                      justify-items: center
                       user-select: text
-                      font-style: italic
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -9295,6 +9707,56 @@ dialog#shared-modal-overlay.modal-overlay
                         background-color: rgba(0, 0, 0, 0)
                         user-select: text
                         appearance: none
+                    button.btn.btn--secondary.cat-row__icon-choose
+                      display: inline-flex
+                      min-height: 40px
+                      margin-top: 8px
+                      padding-top: 8px
+                      padding-right: 16px
+                      padding-bottom: 8px
+                      padding-left: 16px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      user-select: text
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+                      span
+                        display: grid
+                        box-sizing: border-box
+                        align-items: center
+                        justify-items: center
+                        user-select: text
+                        i.icon-md
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          pointer-events: none
+                          user-select: text
+                          font-style: italic
                 li.cat-row
                   display: flex
                   box-sizing: border-box
@@ -9313,8 +9775,9 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  button.cat-row__mark.vivid-mark
+                  button.cat-row__mark.cat-row__mark--wide.vivid-mark
                     display: grid
+                    position: relative
                     min-width: auto
                     min-height: auto
                     padding-top: 0px
@@ -9345,15 +9808,41 @@ dialog#shared-modal-overlay.modal-overlay
                     color: rgb(255, 255, 255)
                     text-align: center
                     cursor: pointer
-                    i.icon-md
+                    ::after content: ""
                       display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                    span
+                      display: grid
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
-                      flex-shrink: 0
-                      pointer-events: none
+                      align-items: center
+                      justify-items: center
                       user-select: text
-                      font-style: italic
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -10057,6 +10546,56 @@ dialog#shared-modal-overlay.modal-overlay
                         background-color: rgba(0, 0, 0, 0)
                         user-select: text
                         appearance: none
+                    button.btn.btn--secondary.cat-row__icon-choose
+                      display: inline-flex
+                      min-height: 40px
+                      margin-top: 8px
+                      padding-top: 8px
+                      padding-right: 16px
+                      padding-bottom: 8px
+                      padding-left: 16px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      user-select: text
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+                      span
+                        display: grid
+                        box-sizing: border-box
+                        align-items: center
+                        justify-items: center
+                        user-select: text
+                        i.icon-md
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          pointer-events: none
+                          user-select: text
+                          font-style: italic
               form.cat-add-form
                 display: flex
                 box-sizing: border-box
@@ -10065,6 +10604,61 @@ dialog#shared-modal-overlay.modal-overlay
                 row-gap: 8px
                 column-gap: 8px
                 user-select: text
+                button.btn.btn--ghost.btn--icon.cat-row__icon-button
+                  display: flex
+                  min-width: 44px
+                  min-height: 44px
+                  padding-top: 8px
+                  padding-right: 8px
+                  padding-bottom: 8px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  text-align: center
+                  white-space: nowrap
+                  cursor: pointer
+                  span
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    align-items: center
+                    justify-items: center
+                    user-select: text
+                    i.icon-md
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      flex-shrink: 0
+                      pointer-events: none
+                      user-select: text
+                      font-style: italic
                 input.form-input
                   display: block
                   min-height: 40px

@@ -5,6 +5,8 @@
  */
 
 import { folderPath, MAX_FOLDER_DEPTH } from '../shared/folder-tree.ts';
+import { uploadType } from '../shared/opendocument.ts';
+import { nowDateTimeValue } from '../shared/timezone.ts';
 
 type FolderUploadFile = {
   name?: string | null;
@@ -132,10 +134,8 @@ type ExecuteFolderUploadResult = {
   folderGone?: { ref: string; error: unknown };
 };
 
-const pad2 = (value: number): string => String(value).padStart(2, '0');
-
 export function formatFolderUploadTimestamp(date: Date = new Date()): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}-${pad2(date.getMinutes())}`;
+  return nowDateTimeValue(date).replace('T', ' ').replace(':', '-');
 }
 
 function comparableFileName(value: string | null | undefined): string {
@@ -287,7 +287,7 @@ export function buildFolderUploadPlan(inputFiles: ArrayLike<FolderUploadFile>, o
     }
     if (originalName.length > 200) return reject('name-too-long');
     if (!Number.isFinite(Number(file?.size)) || Number(file.size) <= 0) return reject('empty-file');
-    const mime = String(file?.type || '').split(';')[0].trim().toLowerCase();
+    const mime = uploadType(file?.type, originalName);
     if (!mime || !allowedMimeTypes.has(mime)) return reject('unsupported-type');
     const maxFileSize = Number(options.maxFileSize);
     if (Number.isFinite(maxFileSize) && maxFileSize > 0 && Number(file.size) > maxFileSize) {

@@ -32,11 +32,12 @@
  *     `/preferences`, `{ user, signal }` as the render context, and after the
  *     render `html[data-module-readonly]` for a module the user only reads
  *     (`markModuleReadonly`).
- *     `window.yuvomi` is a stand-in whose methods do nothing: toasts, counts
- *     and navigation are the shell's, not the page's markup.
+ *     The shell slots (public/shell/) get a stand-in whose methods do nothing: counts
+ *     and navigation are the shell's, not the page's markup. Toasts are the real
+ *     showToast() of utils/toast-show.ts.
  *   - Settled (`waitSettled`): after `render()` resolved, no request in flight, no view
  *     transition and no finite CSS animation or transition running (`runningAnimations`,
- *     #3447) and no DOM change for SETTLE_QUIET_MS; a page that does not settle within
+ *     #3447) and no DOM change for SETTLE_QUIET_MS, counted from the last request (#3213); a page that does not settle within
  *     SETTLE_LIMIT_MS fails instead of being recorded half drawn (the timeout names the requests
  *     still pending). A request that was answered SETTLE_QUIET_MS ago no longer counts as in
  *     flight: a body nobody reads never finishes (the early reads of public/boot-fetch.js that the
@@ -124,11 +125,14 @@ export function runningAnimations() {
  * changes and view transitions in `__goldenLastChange` and `__goldenTransitions`
  * (test/test-page-golden.js drawState); a running animation counts as a change, so
  * the quiet window starts when the last one ended and catches what its end handler draws.
+ * It starts as well when the last request ended: a request that took longer than the window
+ * left a page "quiet" at the moment of its answer, before the page drew it (#3213).
  * @param {import('puppeteer').Page} page
  * @param {() => string[]} inFlight the requests still pending, by name
  */
 export async function waitSettled(page, inFlight) {
   const started = performance.now();
+  let lastBusy = -Infinity;
   for (;;) {
     const { quietFor, transitions, animations } = /** @type {{ quietFor: number, transitions: number, animations: string[] }} */ (await page.evaluate(`(() => {
       const animations = (${runningAnimations.toString()})();
@@ -136,7 +140,9 @@ export async function waitSettled(page, inFlight) {
       return { quietFor: performance.now() - window.__goldenLastChange, transitions: window.__goldenTransitions, animations };
     })()`));
     const pending = inFlight();
-    if (pending.length === 0 && transitions === 0 && animations.length === 0 && quietFor >= SETTLE_QUIET_MS) return;
+    if (pending.length > 0) lastBusy = performance.now();
+    const idleFor = performance.now() - lastBusy;
+    if (pending.length === 0 && transitions === 0 && animations.length === 0 && Math.min(quietFor, idleFor) >= SETTLE_QUIET_MS) return;
     if (performance.now() - started > SETTLE_LIMIT_MS) {
       const named = (/** @type {string[]} */ list) => (list.length > 0 ? `: ${list.join(', ')}` : '');
       throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${pending.length} request(s) in flight${named(pending)}, ${transitions} view transition(s) running, ${animations.length} animation(s) running${named(animations)})`);
@@ -299,15 +305,7 @@ export async function pinFont(regularUrl, boldUrl) {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }
 
-/**
- * The modules public/router.ts imports for their side effect alone, at its
- * top: they register a custom element every page may draw without importing
- * it. Today `<yuvomi-datepicker>`; without it every date field of a master
- * was an empty element whose `.value` read undefined, and the meal-plan
- * import never asked for its preview (#3286). A new `import '/...'` at the
- * top of the router belongs here as well.
- */
-export const ROUTER_COMPONENTS = ['/components/datepicker/index.js'];
+export { ROUTER_COMPONENTS } from './router-components.js';
 
 /**
  * Sets in the page what the router sets before a page's first render and

@@ -43,6 +43,12 @@ export interface Subscription {
   monthly_base?: number | null;
   monthly_native?: number | null;
   reminder_enabled?: Flag;
+  /** The server books each due date by itself (#1233). */
+  auto_renew?: Flag;
+  /** Created paused and never switched on (#3858). */
+  never_started?: Flag;
+  /** The due days already paid, as the list sends them (#3858). */
+  paid_days?: string[];
   reminder_days?: number | null;
   category_id?: number | null;
   category_name?: string | null;
@@ -136,8 +142,8 @@ export interface SubscriptionsPageState {
   budgetMonthStart: number;
 }
 
-/** The handle of the open dialog (captureModalContext() of components/modal.js). */
-export type ModalContext = ReturnType<typeof import('/components/modal.js').captureModalContext>;
+/** The handle of the open dialog (captureModalContext() of components/modal/). */
+export type ModalContext = ReturnType<typeof import('/components/modal/index.ts').captureModalContext>;
 
 /** The page instance an answer belongs to (pageOwner()). */
 export interface PageOwner {

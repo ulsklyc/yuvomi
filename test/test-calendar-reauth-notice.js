@@ -11,6 +11,10 @@ process.env.MS_REDIRECT_URI = 'http://localhost/api/v1/calendar/outlook/callback
 
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tempDir } from './tmp-dir.js';
 
 // No provider is ever called: a stub that is passed wrongly must fail, not reach the network.
 globalThis.fetch = async (url) => { throw new Error(`network call in a test: ${url}`); };
@@ -164,6 +168,7 @@ describe('Outlook', () => {
     outlookAccount('private@example.com');
     await outlook.sync({ fetchImpl: refusedFetch });
     await settle();
+    assert.equal(pushes.length, 1, 'told by the refused run itself, not only by the next tick');
     await outlook.sync({ fetchImpl: refusedFetch });
     await announceReauthNeeded(db);
     assert.equal(pushes.length, 1);
@@ -211,7 +216,98 @@ describe('both at once', () => {
   });
 });
 
+describe('reconnecting', () => {
+  const tokens = (/** @type {string} */ refresh) => ({ access_token: 'new', refresh_token: refresh, expires_in: 1 });
+  const answer = (/** @type {any} */ body, status = 200) => ({
+    ok: status < 400, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body),
+  });
+  /** Microsoft: the code is exchanged for `refresh`, the account is always the same one. */
+  const microsoft = (/** @type {string} */ refresh) => async (/** @type {string} */ url) => {
+    if (String(url).endsWith('/token')) return answer(tokens(refresh));
+    return String(url).includes('/me?') ? answer({ id: 'ms-1', mail: 'a@example.com' }) : answer({ value: [] });
+  };
+
+  it('an attempt that fails says nothing new, one that works and is refused again does', async () => {
+    const id = outlookAccount('a@example.com');
+    db.prepare("UPDATE outlook_accounts SET ms_user_id = 'ms-1' WHERE id = ?").run(id);
+    await outlook.sync({ fetchImpl: refusedFetch });
+    await settle();
+    assert.equal(pushes.length, 1);
+
+    await assert.rejects(outlook.handleCallback(db, 'code', /** @type {any} */ (refusedFetch)));
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 1, 'the same connection is still the broken one');
+
+    await outlook.handleCallback(db, 'code', /** @type {any} */ (microsoft('ms-refresh-2')));
+    await outlook.sync({ fetchImpl: refusedFetch });
+    await settle();
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 2);
+  });
+});
+
+describe('the running server', () => {
+  /** Starts the server on `dbPath`, waits for its first sync tick and returns the notices it sent. */
+  const pushesOfOneRun = async (/** @type {string} */ dbPath) => {
+    /** @type {Record<string, string | undefined>} */
+    const env = {
+      ...process.env, DB_PATH: dbPath, SESSION_SECRET: 'test-reauth-notice-secret-min-32-characters',
+      PORT: '0', BIND_ADDRESS: '127.0.0.1', BACKUP_ENABLED: 'false',
+    };
+    delete env.DB_ENCRYPTION_KEY;
+    delete env.NODE_TEST_CONTEXT;
+    const child = spawn(process.execPath, [fileURLToPath(new URL('./helpers/reauth-notice-server.js', import.meta.url))], { env });
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    let output = '';
+    try {
+      await new Promise((resolve, reject) => {
+        const read = (/** @type {Buffer} */ chunk) => { output += chunk; if (/^TICK$/m.test(output)) resolve(undefined); };
+        child.stdout.on('data', read);
+        child.stderr.on('data', read);
+        exited.then(() => reject(new Error(`the server ended before its first tick:\n${output}`)));
+      });
+    } finally {
+      child.kill('SIGKILL');
+      await exited;
+    }
+    return output.match(/^PUSH .+$/gm) ?? [];
+  };
+
+  it('tells about a broken connection on its first tick, and not again after a restart', async () => {
+    const dbPath = join(tempDir('yuvomi-test-reauth-'), 'yuvomi.db');
+    assert.deepEqual(await pushesOfOneRun(dbPath), ['PUSH calendar-reauth-google']);
+    assert.deepEqual(await pushesOfOneRun(dbPath), []);
+  });
+});
+
 describe('nothing to say', () => {
+  const http = (/** @type {number} */ status, /** @type {string} */ error) => Object.assign(new Error(error), { response: { status, data: { error } } });
+  for (const [name, error] of /** @type {[string, Error][]} */ ([
+    ['no network', Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' })],
+    ['a timeout', Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })],
+    ['a 500', http(500, 'internal_failure')],
+    ['a 503', http(503, 'backendError')],
+    ['a 429', http(429, 'rate_limit_exceeded')],
+  ])) {
+    it(`${name} while the sign-in is renewed is no refused sign-in`, async () => {
+      connectGoogle();
+      const calendar = /** @type {any} */ ({ context: { _options: { auth: { getAccessToken: async () => { throw error; } } } } });
+      await assert.rejects(google.sync({ createCalendar: () => calendar }));
+      outlookAccount('a@example.com');
+      const response = /** @type {any} */ (error).response;
+      await outlook.sync({ fetchImpl: async () => {
+        if (!response) throw error;
+        // A gateway answers with a page, not with JSON.
+        return { ok: false, status: response.status, headers: { get: () => null }, json: async () => { throw new SyntaxError('<html>'); } };
+      } });
+      await settle();
+      await announceReauthNeeded(db);
+      assert.equal(pushes.length, 0);
+      assert.equal(/** @type {any} */ (google.getStatus(db)).needsReauth, false);
+      assert.equal(db.prepare('SELECT needs_reauth AS n FROM outlook_accounts').get().n, 0);
+    });
+  }
+
   it('healthy connections and other sync errors stay quiet', async () => {
     connectGoogle();
     cfg('google_last_error', 'quota exceeded');

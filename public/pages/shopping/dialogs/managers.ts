@@ -3,7 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { openModal, refocusAfterRender } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
 import '/components/category-manager/index.ts';
 import { navigate } from '/shell/navigation.ts';
@@ -107,7 +108,7 @@ export function openStoreManager(container: HTMLElement) {
 export async function openCategoryManager(container: HTMLElement, { fromDeepLink = false } = {}) {
   // Regel 7: der Aufrufer versteckt den Ausloeser, die Komponente fragt nicht.
   if (readOnly()) return;
-  // Kein `await import('/components/modal.js')` mehr: das Modul ist oben schon
+  // Kein `await import('/components/modal/index.ts')` mehr: das Modul ist oben schon
   // geladen, und das Warten darauf war nur ein Fenster, in dem der Nutzer einen
   // anderen Dialog oeffnen konnte, den dieser dann verdraengte (#1997).
 
@@ -176,6 +177,7 @@ export async function openCategoryManager(container: HTMLElement, { fromDeepLink
       manager.addEventListener('category-manager-changed', onCategoriesChanged);
       manager.configure({
         basePath: '/shopping/categories',
+        iconFallback: 'tag',
         // Die Reihenfolge als Zahlen (#2810), wie Vorrat und Inventar.
         numericKeys: true,
         labelResolver: (item: ShoppingItem) => categoryLabel(item.name),

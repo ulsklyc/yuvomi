@@ -342,11 +342,21 @@ test('eine Vorschau bekommen nur lokale Bilder und PDFs bis 10 MB (als Programm)
   for (const mime of ['text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/svg+xml', '', null]) {
     assert.equal(kind(localDoc({ mime_type: mime })), null, String(mime));
   }
-  // Nur lokal: Paperless hat seinen eigenen Thumbnail-Pfad, WebDAV/Drive
-  // kaemen ueber das Netz eines Dritten.
-  for (const backend of ['dms', 'webdav', 'google_drive']) {
+  // Paperless liefert ein Vorschaubild (#4091), aber nur mit bestehendem Konto
+  // und nur Paperless; eine WebDAV-Datei kaeme ganz ueber das Netz eines Dritten.
+  const paperless = { storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless', mime_type: null, file_size: null };
+  assert.equal(kind(localDoc(paperless)), 'image');
+  assert.equal(kind(localDoc({ ...paperless, dms_account_id: null })), null, 'das Konto ist geloescht');
+  assert.equal(kind(localDoc({ ...paperless, dms_provider: 'papra' })), null, 'Papra kennt kein Vorschaubild');
+  for (const backend of ['dms', 'webdav']) {
     assert.equal(kind(localDoc({ storage_backend: backend })), null, backend);
   }
+  // Drive liefert sein eigenes Vorschaubild (#2061): ein Bild, auch zu einer
+  // PDF, und ohne Groessengrenze - die Datei wird nicht gelesen.
+  for (const size of [120000, 40 * MB, null]) {
+    assert.equal(kind(localDoc({ storage_backend: 'google_drive', file_size: size })), 'image', `Drive ${size}`);
+  }
+  assert.equal(kind(localDoc({ storage_backend: 'google_drive', mime_type: 'text/plain' })), null);
   assert.equal(kind(localDoc({ storage_backend: undefined, storage_provider: 'external' })), null, 'Altzeile eines DMS-Links');
   assert.equal(kind(localDoc({ storage_backend: undefined, storage_provider: 'local' })), 'pdf', 'Altzeile lokal');
   // Grenze: 10 MB gerade noch, darueber die Glyphe; unbekannte Groesse nie.
@@ -406,6 +416,48 @@ test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Pro
   // Ohne Anspruch kein Abruf.
   assert.equal(await store.load(localDoc({ id: 9, file_size: 11 * MB })), null);
   assert.equal(net.calls.length, 5);
+});
+
+test('#4088: ein haengendes Drive haelt die Vorschauen lokaler Dateien nicht auf, auch Paperless nicht', async () => {
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
+  const net = deferredFetch();
+  const store = thumbs.createDocumentThumbs({
+    signal: new AbortController().signal,
+    fetchImpl: net.fetchImpl,
+    renderers: { pdf: async () => 'pdf', image: async () => 'image' },
+  });
+  const drive = [1, 2, 3].map((id) => localDoc({ id, storage_backend: 'google_drive' }));
+  const paperless = [4, 5, 6].map((id) => localDoc({ id, storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless' }));
+  for (const doc of [...drive, ...paperless]) store.load(doc);
+  const local = store.load(localDoc({ id: 7 }));
+  await tick();
+  assert.deepEqual(net.calls.map((call) => call.url.split('/documents/')[1]),
+    ['1/thumbnail', '2/thumbnail', '4/thumbnail', '5/thumbnail', '7/preview'], 'je Quelle zwei');
+  assert.equal(store.queued, 2);
+  net.calls[4].resolve(net.ok());
+  assert.equal(await local, 'pdf');
+  store.clear();
+  assert.equal(store.queued, 0);
+});
+
+test('ein Raster aus Drive-Dateien holt nur Vorschaubilder, nie eine Datei (#2061)', async () => {
+  const net = deferredFetch();
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
+  const store = thumbs.createDocumentThumbs({
+    signal: new AbortController().signal,
+    fetchImpl: net.fetchImpl,
+    renderers: { pdf: async () => 'pdf-renderer', image: async () => 'data:image/webp;base64,AA' },
+  });
+  const drive = (/** @type {number} */ id) => localDoc({ id, storage_backend: 'google_drive', file_size: 40 * MB });
+  const loads = [drive(1), drive(2), localDoc({ id: 3, storage_backend: 'webdav' })].map((doc) => store.load(doc));
+  await tick();
+  assert.deepEqual(net.calls.map((call) => call.url), [1, 2].map((id) => `/api/v1/documents/${id}/thumbnail`));
+  assert.deepEqual(net.calls.map((call) => call.init.cache), ['no-store', 'no-store'], 'keine Kopie im Browser-Cache');
+  net.calls[0].resolve(net.ok());
+  net.calls[1].resolve({ ok: false, status: 415 });
+  assert.deepEqual(await Promise.all(loads), ['data:image/webp;base64,AA', null, null]);
+  await store.load(drive(2));
+  assert.equal(net.calls.length, 2, 'ohne Vorschaubild: kein zweiter Versuch');
 });
 
 test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {
@@ -632,6 +684,35 @@ test('der Tab-Stopp einer Leiste liegt nie auf einem ausgeblendeten Knopf - auch
   } finally {
     globalThis.ResizeObserver = before;
   }
+});
+
+test('gleiche Leisten werden einmal gemessen, andere Saetze fuer sich', () => {
+  // getClientRects() in einer aufgeschobenen Zeile (content-visibility) legt
+  // deren Layout nach - je Zeile gefragt, war die Liste doppelt so langsam.
+  /** @type {number[]} */
+  const asked = [];
+  const item = (/** @type {number} */ row, /** @type {string} */ action, /** @type {boolean} */ shown, /** @type {number} */ tabIndex) => ({
+    tabIndex,
+    tagName: 'BUTTON',
+    hidden: false,
+    getAttribute: (/** @type {string} */ name) => (name === 'data-action' ? action : null),
+    getClientRects() { asked.push(row); return shown ? [1] : []; },
+  });
+  const bar = (/** @type {number} */ row, /** @type {boolean} */ readBar) => {
+    // Verwaltbar: Auge aus, Kebab da. Nur lesen: umgekehrt.
+    const items = [item(row, 'view', readBar, 0), item(row, 'menu', !readBar, -1)];
+    return {
+      items,
+      hasAttribute: (/** @type {string} */ name) => name === 'data-read-bar' && readBar,
+      querySelector: () => items.find((el) => el.tabIndex === 0) ?? null,
+      querySelectorAll: () => items,
+    };
+  };
+  const bars = [bar(0, false), bar(1, false), bar(2, true), bar(3, false), bar(4, true)];
+  assert.ok(roving);
+  roving.repairRovingStops({ querySelectorAll: () => bars });
+  assert.deepEqual(bars.map((b) => b.items.map((el) => el.tabIndex).join()), ['-1,0', '-1,0', '0,-1', '-1,0', '0,-1']);
+  assert.deepEqual([...new Set(asked)], [0, 2], 'gemessen wird nur die erste Leiste jedes Satzes');
 });
 
 test('der Ordner-Kebab nennt seinen Ordner - in jeder Sprache', () => {

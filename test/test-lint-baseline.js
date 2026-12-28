@@ -459,7 +459,7 @@ test('the TypeScript layer fixture gives exactly its three violations, none for 
   ]);
 });
 
-test('the fixture gives exactly its sixteen findings, and nothing for the allowed lines', () => {
+test('the fixture gives exactly its twenty findings, and nothing for the allowed lines', () => {
   const dir = tempDir('yuvomi-lint-fixture-');
   try {
     writeFileSync(join(dir, '.oxlintrc.json'), JSON.stringify(portableConfig()));
@@ -483,6 +483,10 @@ test('the fixture gives exactly its sixteen findings, and nothing for the allowe
       'tx.js:18 TX-MANUAL', // exec with a template literal (phase 2, F6b)
       'tx.js:19 TX-MANUAL', // prepare with a string literal (phase 2, F6b)
       'tx.js:20 TX-MANUAL', // prepare with a template literal (phase 2, F6b)
+      'tx.js:28 TX-ASYNC-FN', // an async declaration passed by name (#2686)
+      'tx.js:29 TX-ASYNC-FN', // an async function in a constant
+      'tx.js:30 TX-ASYNC-FN', // the same over a second name
+      'tx.js:31 TX-AWAIT-INSIDE', // a synchronous one with an await inside, by name
       'tx.js:7 TX-ASYNC-FN', // async transaction function
       'tx.js:9 TX-AWAIT-INSIDE', // await nested in a synchronous transaction body
     ]);
@@ -537,7 +541,8 @@ test('every tag is a rule of its own; server/ switches on the sender, rights, li
     const list = (CONFIG.rules[k] ?? overrideFor('server/**')?.rules[k] ?? []).slice(1);
     return list.map((s) => s.message.split(':')[0]);
   }));
-  assert.deepEqual([...tagsOf(top)].sort(), ['DRIVER-GATE', 'ERROR-TEXT', 'HTML-STRING-WRITE', 'LOG-PLUS-500', 'TX-ASYNC-FN', 'TX-AWAIT-INSIDE', 'TX-MANUAL', 'UTC-DAY-KEY']);
+  assert.deepEqual([...tagsOf(top)].sort(), ['DRIVER-GATE', 'ERROR-TEXT', 'HTML-STRING-WRITE', 'LOG-PLUS-500', 'TX-MANUAL', 'UTC-DAY-KEY']);
+  assert.deepEqual(top.filter((k) => CONFIG.rules[k].length === 1).sort(), ['yv/tx-async-fn', 'yv/tx-await-inside'], 'the rules written as code (#2686)');
   const server = overrideFor('server/**');
   assert.ok(server);
   const serverKeys = Object.keys(server.rules);
@@ -787,7 +792,8 @@ const GENERATOR = join(REPO, 'scripts', 'generate-oxlint-overrides.mjs');
 
 test('the push senders are read from push-service-importers', () => {
   assert.deepEqual([...PUSH_SENDERS].sort(), [
-    'server/routes/push.js', 'server/routes/tasks/comments.ts', 'server/services/admin-notices.js',
+    'server/routes/calendar/crud/comments.ts', 'server/routes/push.js', 'server/routes/tasks/comments.ts',
+    'server/services/admin-notices.js', 'server/services/daily-summary.ts',
     'server/services/medication-scheduler.js', 'server/services/notifications.js',
     'server/services/sign-in-changes.js',
   ]);
@@ -1090,11 +1096,11 @@ test('the DRAW-ICONS fixture gives exactly its five repeated icon passes, nothin
   assert.deepEqual(found, marked);
 });
 
-test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.ts (phase 4, B2)', () => {
+test('the SHELL-GLOBAL fixture gives exactly its eighteen marked reaches, nothing in router.ts (phase 4, B2)', () => {
   const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
-  assert.equal(marked.length, 7, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis and self, and the bare object');
+  assert.equal(marked.length, 18, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis, self and globalThis.window, behind a cast or `!`, destructured (also with a quoted or bracketed key), and the bare object');
   // Silent: the import from public/shell/, a property of the same name on another object, a longer
-  // name, a string, and router.ts, which defines the global for third-party modules.
+  // name, a string, a computed key from a variable of that name, and router.ts, which defines the global for third-party modules.
   assert.deepEqual(found, marked);
 });
 
@@ -1164,6 +1170,7 @@ const F16_FIXTURES = [
   ['note-name-limit', 'limit', 'NOTE-NAME-LIMIT', 4],
   ['upload-content', 'content', 'UPLOAD-CONTENT', 2],
   ['ssrf-bound', 'ssrf', 'SSRF-BOUND', 2],
+  ['remote-fetch', 'remote', 'REMOTE-FETCH', 3],
   ['health-scope', 'scope', 'HEALTH-SCOPE', 2],
   ['member-order', 'order', 'MEMBER-ORDER', 3],
   ['account-active', 'active', 'ACCOUNT-ACTIVE', 4],

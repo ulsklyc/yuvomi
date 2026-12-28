@@ -219,12 +219,9 @@
 /* --------------------------------------------------------
    Segment in einer Einstellungskarte (Theme, Wochenstart)
 
-   Das Segment der Shell (.segmented, panel.css) - Well, erhabene Pille, Ton
-   nur in der Tinte. Bis 2026-09-26 stand hier ein eigenes `.theme-toggle`:
-   drei getrennte Rahmenknoepfe mit 8px Abstand und transparentem Grund, also
-   keine Leiste, sondern drei Knoepfe (Critique A7, Komponenten-Kanon). Hier
-   steht nur noch die Geometrie: die Leiste nimmt die Kartenbreite bis zu
-   einer lesbaren Grenze, die Segmente teilen sie gleich, wie in Apples
+   Das Segment der Shell (.segmented, panel.css) - Well, erhabene Pille, Ton nur
+   in der Tinte. Hier steht nur die Geometrie: die Leiste nimmt die Kartenbreite
+   bis zu einer lesbaren Grenze, die Segmente teilen sie gleich, wie in Apples
    Einstellungen.
    -------------------------------------------------------- */
 
@@ -279,25 +276,19 @@
    Meal-Type-Toggles
    -------------------------------------------------------- */
 
-/* Schalter und Namen der vier Slots (#1058) stehen seit R19 als gruppierte
-   Zeilen (`.settings-group`, oben) - die eigenen Abstaende der frueheren
-   Karte sind entfallen. */
+/* Schalter und Namen der vier Slots (#1058) sind gruppierte Zeilen
+   (`.settings-group`, oben), ohne eigene Abstaende. */
 
-/* Die Schalterzeile `.toggle-row` stand hier und ist 2026-08-28 nach
-   layout.css gezogen. GRUND, gemessen: `settings.css` wird nur auf der
-   Einstellungsroute geladen (eine Page-CSS je Seite). Das Primitiv gilt aber
-   app-weit - „ein Schalter, eine Form" -, und als der Kalender es fuer sein
-   Filter-Blatt benutzte, kam das Markup ohne sein CSS an: neun Zeilen liefen
-   inline ineinander, die Farbscheiben waren unsichtbar. Eine geteilte Form,
-   deren Regeln in einem Modul-Stylesheet wohnen, ist nur dort eine Form. */
+/* Die Schalterzeile `.toggle-row` steht in layout.css, nicht hier:
+   `settings.css` wird nur auf der Einstellungsroute geladen (eine Page-CSS je
+   Seite), das Primitiv gilt aber app-weit - „ein Schalter, eine Form" -, auch
+   im Filter-Blatt des Kalenders. */
 
 /* --------------------------------------------------------
    Chip-Gruppe einer Zeile (Mehrfachauswahl, z. B. Standard-Erinnerungen)
 
    Die Chips sind die geteilten `.filter-chip` mit `aria-pressed`
-   (filter-chip.css). Bis R17 stand hier eine eigene Pille mit einer
-   16px-Checkbox darin (`.reminder-preset`) - neben `role="switch"`-Schaltern
-   eine zweite Form fuer "an/aus" (Critique 2026-10-07, E9).
+   (filter-chip.css).
    -------------------------------------------------------- */
 .settings-chip-group {
   display: flex;

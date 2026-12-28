@@ -16,7 +16,7 @@
  * deshalb seinen Oeffnungswunsch VOR der Anfrage fest (`beginModalOpen()`) und
  * oeffnet nur, wenn er danach noch steht (`!wish.aborted`).
  *
- * WIE GEMESSEN WIRD: Der Loader-Stub von components/modal.js liest den Kontext
+ * WIE GEMESSEN WIRD: Der Loader-Stub von components/modal/ liest den Kontext
  * aus `__modalContextId`. Jeder Fall ruft den ECHTEN Oeffner, stellt den Kontext
  * um, solange dessen erstes `await` laeuft (das ist "der Nutzer hat inzwischen
  * etwas anderes geoeffnet"), und zaehlt die `openModal()`-Aufrufe. Die
@@ -206,9 +206,9 @@ test('#1997: Einkauf - der Kategorie-Manager wartet auf nichts und geht sofort a
 });
 
 async function mitGruppe(fn) {
-  const vorher = { activeGroupId: split.state.activeGroupId, groups: split.state.groups, meta: split.state.meta };
+  const vorher = { activeGroupId: split.state.activeGroupId, activityGroupId: split.state.activityGroupId, groups: split.state.groups, meta: split.state.meta };
   Object.assign(split.state, {
-    activeGroupId: 4,
+    activeGroupId: 4, activityGroupId: 4,
     meta: { default_currency: 'EUR', group_types: ['household'], currencies: ['EUR'] },
     groups: [{ id: 4, name: 'WG', currency: 'EUR', members: [] }],
   });
