@@ -148,6 +148,11 @@ function applyMove(conn, eventId, source, calendarUrl, destCal, objectUrl, accou
     selected?.calendar_name || known?.name || calendarDisplayName(destCal.displayName, calendarUrl),
     selected ? selected.calendar_color : (known?.color ?? null),
   );
+  // Every row of the object moved with it, and their address decides which rows
+  // share a comment thread. The calendar of the others follows with the next fetch.
+  const moved = conn.prepare('SELECT * FROM calendar_events WHERE id = ?').get(eventId);
+  const setUrl = conn.prepare('UPDATE calendar_events SET external_object_url = ? WHERE id = ?');
+  for (const row of moved ? outbound.rowsOfSameObject(conn, moved) : []) setUrl.run(objectUrl, row.id);
   conn.prepare(
     'UPDATE calendar_events SET calendar_ref_id = ?, external_object_url = ? WHERE id = ?'
   ).run(calRefId, objectUrl, eventId);

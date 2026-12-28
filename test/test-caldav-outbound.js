@@ -1238,6 +1238,28 @@ function calRefFor(url) {
   return db.prepare(`SELECT id FROM external_calendars WHERE source = 'caldav' AND external_id = ?`).get(url)?.id;
 }
 
+test('a calendar move takes the changed occurrences of the object to the new address (#4053)', async () => {
+  reset();
+  const event = seedMoved('mvs@t');
+  const changed = insertSyncedEvent({ uid: 'mvs@t::2035-03-17', calRefId: event.calendar_ref_id, objectUrl: event.external_object_url });
+  const other = insertSyncedEvent({ uid: 'mvs@t::2035-03-24', calRefId: event.calendar_ref_id });
+  outbound.recordObjectUrl(db, other.id, `${CAL_URL}own.ics`);
+  assert.equal(await runMove('mvs@t'), 1);
+
+  assert.equal(reload(changed.id).external_object_url, reload(event.id).external_object_url);
+  assert.equal(reload(changed.id).calendar_ref_id, event.calendar_ref_id, 'the calendar is left to the next fetch');
+  assert.equal(reload(other.id).external_object_url, `${CAL_URL}own.ics`, 'another object stays');
+});
+
+test('a calendar move from an occurrence row takes the series row to the new address too (#4053)', async () => {
+  reset();
+  const event = seedMoved('mvo@t::2035-03-17');
+  const series = insertSyncedEvent({ uid: 'mvo@t', calRefId: event.calendar_ref_id, objectUrl: event.external_object_url });
+  assert.equal(await runMove(event.external_calendar_id), 1);
+
+  assert.equal(reload(series.id).external_object_url, reload(event.id).external_object_url);
+});
+
 test('nach dem Kalenderwechsel zeigt der Termin auf den Zielkalender und sein neues Objekt', async () => {
   reset();
   const event = seedMoved('mv4@t');

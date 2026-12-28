@@ -6,11 +6,12 @@
  *          occurrence with no row for the series. A comment stays on one row and is
  *          read through the thread, only from rows the reader may see.
  *          Also the two sync runs that delete a row whose event is still there.
- * Dependencies: ../authorize/index.ts, utils/sql-in-list.ts
+ * Dependencies: ../authorize/index.ts, calendar-outbound/shared-object.js, utils/sql-in-list.ts
  */
 
 import { readerBinds, readerVisibleWhere, sameEventAudience } from '../authorize/index.ts';
 import type { Database, RowReader } from '../authorize/index.ts';
+import { OBJECT_SOURCES, sameObject } from './calendar-outbound/shared-object.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
 interface EventRow {
@@ -23,10 +24,13 @@ interface EventRow {
   external_calendar_id: string | null;
   subscription_id: number | null;
   caldav_account_id: number | null;
+  calendar_ref_id: number | null;
+  external_object_url: string | null;
 }
 
 const COLUMNS = `id, title, visibility, created_by, recurrence_parent_id, external_source,
-  external_calendar_id, subscription_id, caldav_account_id`;
+  external_calendar_id, subscription_id, caldav_account_id,
+  calendar_ref_id, external_object_url`;
 
 /** The provider's id of the series an occurrence row belongs to; a plain id stays. */
 function seriesUid(source: string, externalId: string): string {
@@ -54,7 +58,9 @@ function threadOf(database: Database, event: EventRow): { rows: EventRow[]; mast
        WHERE external_source = ? AND substr(external_calendar_id, 1, length(?)) = ?
          AND subscription_id IS ? AND caldav_account_id IS ?
     `).all(event.external_source, base, base, event.subscription_id, event.caldav_account_id) as EventRow[])
-      .filter((row) => seriesUid(row.external_source, row.external_calendar_id!) === base);
+      .filter((row) => seriesUid(row.external_source, row.external_calendar_id!) === base
+        // A CalDAV UID may itself end like an occurrence: there the object decides.
+        && (!OBJECT_SOURCES.includes(row.external_source) || sameObject(event, row)));
     for (const row of siblings) if (!rows.some((known) => known.id === row.id)) rows.push(row);
     master = siblings.find((row) => row.external_calendar_id === base) ?? master;
   }

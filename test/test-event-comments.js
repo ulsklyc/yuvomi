@@ -337,6 +337,55 @@ test('ICS: a series shares its thread, keeps it when occurrences change, loses i
   assert.equal(stored('bring the score'), undefined);
 });
 
+const davRow = (/** @type {string} */ source, /** @type {string} */ uid, /** @type {string | null} */ url, /** @type {{ visibility?: string }} */ extra = {}) => Number(db.prepare(`
+  INSERT INTO calendar_events
+    (title, start_datetime, external_source, external_calendar_id, external_object_url, visibility, created_by)
+  VALUES (?, '2027-03-01T10:00:00Z', ?, ?, ?, ?, ?)
+`).run(uid, source, uid, url, extra.visibility ?? 'all', ADA).lastInsertRowid);
+const setUrl = (/** @type {number} */ id, /** @type {string | null} */ url) =>
+  db.prepare('UPDATE calendar_events SET external_object_url = ? WHERE id = ?').run(url, id);
+const dav = 'https://dav.invalid/cal/';
+
+for (const source of ['caldav', 'apple']) {
+  test(`${source}: two objects whose UIDs look like a series keep two threads`, async () => {
+    const first = davRow(source, `${source}-meeting`, `${dav}${source}-a.ics`);
+    const second = davRow(source, `${source}-meeting::2027-03-08`, `${dav}${source}-b.ics`);
+    await say(BEN, first, `${source} on the first`);
+    await say(CAY, second, `${source} on the second`);
+    assert.equal(stored(`${source} on the second`).entity_id, second);
+    assert.deepEqual(await texts(BEN, first), [`${source} on the first`]);
+    assert.deepEqual(await texts(BEN, second), [`${source} on the second`]);
+    assert.equal((await call(ADA, 'DELETE', `/${first}`)).status, 204);
+    assert.equal(stored(`${source} on the first`), undefined);
+    assert.deepEqual(await texts(BEN, second), [`${source} on the second`]);
+  });
+
+  test(`${source}: a series and its changed occurrence in one object share one thread, address or not`, async () => {
+    const uid = `${source}-swim`;
+    const series = davRow(source, uid, null);
+    const changed = davRow(source, `${uid}::2027-03-08`, null);
+    const hidden = davRow(source, `${uid}::2027-03-15`, null, { visibility: 'private' });
+    await say(BEN, changed, `${source} before upload`);
+    await say(ADA, hidden, `${source} private`);
+    assert.equal(stored(`${source} before upload`).entity_id, series);
+    const both = async () => {
+      assert.deepEqual(await texts(CAY, series), [`${source} before upload`]);
+      assert.deepEqual(await texts(CAY, changed), [`${source} before upload`]);
+      assert.equal((await call(CAY, 'GET', `/${hidden}/comments`)).status, 404);
+      assert.deepEqual(await texts(ADA, series), [`${source} before upload`, `${source} private`]);
+    };
+    await both();
+    setUrl(series, `${dav}${uid}.ics`); // one row has its address, the others none yet
+    await both();
+    setUrl(changed, `${dav}${uid}.ics`);
+    setUrl(hidden, `${dav}${uid}.ics`);
+    await both();
+    // The provider moves the object: every row gets the new address.
+    for (const id of [series, changed, hidden]) setUrl(id, `${dav}moved/${uid}.ics`);
+    await both();
+  });
+}
+
 test('the author deactivated keeps the comment; the author deleted takes it', async () => {
   const id = await newEvent('Farewell');
   const dee = addUser('Dee');
