@@ -6829,6 +6829,8 @@
         "takenNothing": "Di «{{name}}» non restava nulla.",
         "parkedStepDropped": "La modifica a «{{name}}» non è stata confermata. Controlla la scorta.",
         "parkedStepsDropped": "Le modifiche a {{names}} non sono state confermate. Controlla la scorta.",
+        "parkedStepUnclear": "Non è chiaro se la modifica a «{{name}}» sia stata applicata. Controlla la scorta.",
+        "parkedStepsUnclear": "Non è chiaro se le modifiche a {{names}} siano state applicate. Controlla la scorta.",
         "stepDropped": "La modifica a «{{name}}» non è stata confermata. Controlla la scorta.",
         "toShoppingAll": "Tutto nella lista della spesa",
         "bulkPillLabel": "{{count}} articoli quasi esauriti",

@@ -6829,6 +6829,8 @@
         "takenNothing": "Er was niets meer over van ‘{{name}}’.",
         "parkedStepDropped": "Je wijziging aan ‘{{name}}’ is niet bevestigd. Controleer de voorraad.",
         "parkedStepsDropped": "Je wijzigingen aan {{names}} zijn niet bevestigd. Controleer de voorraad.",
+        "parkedStepUnclear": "Het is onduidelijk of je wijziging aan ‘{{name}}’ is doorgevoerd. Controleer de voorraad.",
+        "parkedStepsUnclear": "Het is onduidelijk of je wijzigingen aan {{names}} zijn doorgevoerd. Controleer de voorraad.",
         "stepDropped": "Je wijziging aan ‘{{name}}’ is niet bevestigd. Controleer de voorraad.",
         "toShoppingAll": "Alles op de boodschappenlijst",
         "bulkPillLabel": "{{count}} artikelen bijna op",

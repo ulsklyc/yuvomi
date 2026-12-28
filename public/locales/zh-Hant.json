@@ -6829,6 +6829,8 @@
         "takenNothing": "「{{name}}」已經沒有剩餘。",
         "parkedStepDropped": "你對「{{name}}」的變更未能確認。請檢查庫存。",
         "parkedStepsDropped": "你對{{names}}的變更未能確認。請檢查庫存。",
+        "parkedStepUnclear": "不確定你對「{{name}}」的變更是否已套用。請檢查庫存。",
+        "parkedStepsUnclear": "不確定你對{{names}}的變更是否已套用。請檢查庫存。",
         "stepDropped": "你對「{{name}}」的變更未能確認。請檢查庫存。",
         "toShoppingAll": "全部加入購物清單",
         "bulkPillLabel": "{{count}} 件商品即將用完",
