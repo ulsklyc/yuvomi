@@ -13,9 +13,9 @@ import {
   resolveBudgetMode,
   visibleWhere,
 } from '../../authorize/index.ts';
-import { cents, accountGoneFor, listAccounts, budgetFilter } from '../budget/helpers.js';
+import { accountGoneFor, listAccounts, budgetFilter } from '../budget/helpers.js';
 import { householdMemberSql } from '../../services/household-members.js';
-import { minorToDecimal, parseMoneyToMinor } from '../../services/split-expenses.js';
+import { minorToDecimal, minorUnit, parseMoneyToMinor } from '../../services/split-expenses.js';
 import { todayKey } from '../../utils/timezone.js';
 import { householdCurrency } from '../../utils/household-currency.js';
 import { Refusal, isSplitGuest, mayChangeGroupRecord, userId } from './core.ts';
@@ -49,8 +49,9 @@ function incomeEntrySnapshot(entry: {
   account_id: number | null;
   owner_id: number | null;
   visibility: string;
-}) {
+}, bookedBy: number) {
   return JSON.stringify({
+    booked_by: bookedBy,
     title: entry.title,
     amount: Number(entry.amount),
     category: entry.category,
@@ -62,20 +63,40 @@ function incomeEntrySnapshot(entry: {
   });
 }
 
+/**
+ * What hangs on the entry and would go, or lose its hold, with it: responsible people, receipts,
+ * inventory links and the occurrences or the remembered rhythm of a series that was ended again.
+ */
+function hasAdditions(database: Db, entryId: number): boolean {
+  return Boolean(database.prepare(`
+    SELECT 1 FROM budget_entry_responsibles WHERE entry_id = @id
+    UNION ALL SELECT 1 FROM budget_entry_attachments WHERE entry_id = @id
+    UNION ALL SELECT 1 FROM inventory_item_entries WHERE entry_id = @id
+    UNION ALL SELECT 1 FROM budget_entries WHERE recurrence_parent_id = @id
+    UNION ALL SELECT 1 FROM budget_series_ended WHERE anchor_id = @id
+    LIMIT 1
+  `).get({ id: entryId }));
+}
+
+function readSnapshot(settlement: { budget_entry_snapshot?: string | null }): Record<string, unknown> | null {
+  try {
+    const snap = JSON.parse(settlement.budget_entry_snapshot || 'null');
+    return snap && typeof snap === 'object' ? snap : null;
+  } catch {
+    return null;
+  }
+}
+
 function isLinkedIncomeEdited(
+  database: Db,
   settlement: { budget_entry_snapshot?: string | null },
   entry: BudgetEntryRow,
 ): boolean {
-  if (!settlement.budget_entry_snapshot) return true;
-  let snap: Record<string, unknown>;
-  try {
-    snap = JSON.parse(settlement.budget_entry_snapshot);
-  } catch {
-    return true;
-  }
-  if (!snap || typeof snap !== 'object') return true;
+  const snap = readSnapshot(settlement);
+  if (!snap) return true;
   // Created as a single booked entry: a series or a planned one is a later change.
   if (entry.is_recurring || entry.is_pending) return true;
+  if (hasAdditions(database, entry.id)) return true;
   return snap.title !== entry.title
     || Number(snap.amount) !== Number(entry.amount)
     || snap.category !== entry.category
@@ -84,6 +105,22 @@ function isLinkedIncomeEdited(
     || (snap.account_id ?? null) !== (entry.account_id ?? null)
     || (snap.owner_id ?? null) !== (entry.owner_id ?? null)
     || snap.visibility !== entry.visibility;
+}
+
+/**
+ * May this person remove the income along with its payment? In a personal budget its owner may,
+ * and who booked it for them while it is as it was booked: that takes back the own booking and
+ * is no right to the entry. The right to reverse the payment comes on top (the route checks it).
+ */
+function mayRemoveWithPayment(
+  database: Db,
+  settlement: { budget_entry_snapshot?: string | null },
+  entry: BudgetEntryRow,
+  me: number,
+  edited: boolean,
+): boolean {
+  if (resolveBudgetMode(database) !== 'personal' || canEditEntry(entry, { id: me })) return true;
+  return !edited && readSnapshot(settlement)?.booked_by === me;
 }
 
 function defaultIncomeCategory(database: Db): string {
@@ -206,7 +243,7 @@ function canSeeLinkedIncome(
   const mode = resolveBudgetMode(database);
   if (mode !== 'personal') return true;
   // Details, not mere visibility: an amount-only entry keeps its title and category.
-  // Having booked it for someone else is a write right (canEditEntry), not a view.
+  // Having booked it for someone else gives no view of it.
   return Boolean(database.prepare(
     `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${budgetDetailsVisibleWhere('e', '?', { mode })}`,
   ).get(entry.id, me));
@@ -221,9 +258,7 @@ export function budgetIncomeMeta(
   if (!settlement.budget_entry_id || !entry || !canSeeLinkedIncome(database, entry, req)) {
     return null;
   }
-  const me = userId(req);
-  const mode = resolveBudgetMode(database);
-  const canRemove = mode !== 'personal' || canEditEntry(entry, { id: me });
+  const edited = isLinkedIncomeEdited(database, settlement, entry);
   return {
     id: entry.id,
     title: entry.title,
@@ -233,8 +268,8 @@ export function budgetIncomeMeta(
     account_id: entry.account_id ?? null,
     owner_id: entry.owner_id ?? null,
     category: entry.category,
-    edited: isLinkedIncomeEdited(settlement, entry),
-    can_remove: canRemove,
+    edited,
+    can_remove: mayRemoveWithPayment(database, settlement, entry, userId(req), edited),
   };
 }
 
@@ -242,10 +277,19 @@ function parsePositiveAmount(rawAmount: unknown, currency: string): number {
   const text = typeof rawAmount === 'number' ? String(rawAmount) : String(rawAmount ?? '').trim();
   const minor = parseMoneyToMinor(text, currency);
   const decimal = minorToDecimal(minor, currency);
-  const value = cents(Number(decimal));
+  const value = Number(decimal);
   if (!Number.isFinite(value) || value <= 0) {
     throw new Refusal(400, 'Amount must be greater than zero.', 'amount_invalid');
   }
+  return value;
+}
+
+/** The number of the payment, with the decimals of the currency it is booked in. */
+function settlementAmountIn(settlement: { amount_minor: number; currency: string }, currency: string): number {
+  // Rounded in whole minor units: 2.675 as a floating point number lies below the half.
+  const minor = Math.round(settlement.amount_minor * 10 ** (minorUnit(currency) - minorUnit(settlement.currency)));
+  const value = Number(minorToDecimal(minor, currency));
+  if (value <= 0) throw new Refusal(400, 'Amount must be greater than zero.', 'amount_invalid');
   return value;
 }
 
@@ -286,7 +330,7 @@ export function createLinkedSettlementIncome(
 
   const amount = body.amount !== undefined && body.amount !== null && body.amount !== ''
     ? parsePositiveAmount(body.amount, bookingCurrency(database, accountId))
-    : cents(Number(minorToDecimal(settlement.amount_minor, settlement.currency)));
+    : settlementAmountIn(settlement, bookingCurrency(database, accountId));
 
   let category: string;
   if (body.category !== undefined && body.category !== null && body.category !== '') {
@@ -320,6 +364,9 @@ export function createLinkedSettlementIncome(
   const defaultVis = mode === 'personal' ? 'private' : 'shared';
   const visibility = normalizeBudgetVisibility(body.visibility, defaultVis);
 
+  // The receiver is owner AND creator, as of every entry of their own: canEditEntry gives the
+  // creator every write right, and a personal budget is not the payer's to change. Who booked
+  // it stands in the snapshot at the payment.
   const insert = database.prepare(`
     INSERT INTO budget_entries
       (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
@@ -327,36 +374,39 @@ export function createLinkedSettlementIncome(
        recurrence_confirm, is_pending, recurrence_full_amount, account_id,
        created_by, owner_id, visibility)
     VALUES (?, ?, ?, '', ?, 0, NULL, 'monthly', 1, 0, 0, 0, NULL, ?, ?, ?, ?)
-  `).run(title, amount, category, vDate.value, accountId, me, ownerId, visibility);
+  `).run(title, amount, category, vDate.value, accountId, ownerId, ownerId, visibility);
 
   const entryId = Number(insert.lastInsertRowid);
   const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(entryId) as BudgetEntryRow;
-  const snapshot = incomeEntrySnapshot(entry);
+  const snapshot = incomeEntrySnapshot(entry, me);
   database.prepare('UPDATE settlements SET budget_entry_id = ?, budget_entry_snapshot = ? WHERE id = ?')
     .run(entryId, snapshot, settlement.id);
   return entry;
 }
 
+/**
+ * Removes the linked income together with its payment, if asked for and allowed
+ * (mayRemoveWithPayment). Otherwise it stays (`kept`), also with
+ * `confirm_edited_budget_income`, and the payment is reversed all the same.
+ */
 export function removeLinkedIncomeOnReversal(
   database: Db,
   settlement: any,
   body: Record<string, any> | undefined,
   req: any,
-): boolean {
-  if (body?.remove_budget_income !== true) return false;
+): 'removed' | 'kept' | 'none' {
+  if (body?.remove_budget_income !== true) return 'none';
   if (isSplitGuest(req)) throw new Refusal(403, 'Not authorized.', 'split_guest_scope');
-  if (!settlement.budget_entry_id) return false;
+  if (!settlement.budget_entry_id) return 'none';
 
   const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(settlement.budget_entry_id) as BudgetEntryRow | undefined;
   if (!entry) {
     database.prepare('UPDATE settlements SET budget_entry_id = NULL, budget_entry_snapshot = NULL WHERE id = ?').run(settlement.id);
-    return false;
+    return 'none';
   }
 
-  const mode = resolveBudgetMode(database);
-  if (mode === 'personal' && !canEditEntry(entry, { id: userId(req) })) {
-    throw new Refusal(403, 'Not authorized.', 'budget_entry_forbidden');
-  }
+  const edited = isLinkedIncomeEdited(database, settlement, entry);
+  if (!mayRemoveWithPayment(database, settlement, entry, userId(req), edited)) return 'kept';
   if (entry.transfer_entry_id != null) {
     throw new Refusal(409, 'The linked budget entry is a transfer and cannot be removed here.', 'budget_entry_transfer');
   }
@@ -364,7 +414,7 @@ export function removeLinkedIncomeOnReversal(
   if (loanLinked) {
     throw new Refusal(409, 'The linked budget entry belongs to a loan payment and cannot be removed here.', 'budget_entry_loan');
   }
-  if (isLinkedIncomeEdited(settlement, entry) && body?.confirm_edited_budget_income !== true) {
+  if (edited && body?.confirm_edited_budget_income !== true) {
     throw new Refusal(
       409,
       'The linked budget income was edited after creation. Confirm removal explicitly to delete it.',
@@ -374,5 +424,5 @@ export function removeLinkedIncomeOnReversal(
 
   database.prepare('DELETE FROM budget_entries WHERE id = ?').run(entry.id);
   database.prepare('UPDATE settlements SET budget_entry_id = NULL, budget_entry_snapshot = NULL WHERE id = ?').run(settlement.id);
-  return true;
+  return 'removed';
 }

@@ -402,7 +402,7 @@ test('edited linked income is detected even in the same second and requires expl
   assert.equal(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(entryId), undefined);
 });
 
-test('personal budget mode hides private linked income and blocks unauthorized deletion', async () => {
+test('personal budget mode hides private linked income, and the payer cannot remove what its owner changed', async () => {
   db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'personal')").run();
   try {
     const bobPriv = (await BOB.call('POST', '/budget/accounts', { name: 'Bob Secret Bank', type: 'checking', currency: 'EUR' })).body.data.id;
@@ -431,19 +431,18 @@ test('personal budget mode hides private linked income and blocks unauthorized d
     assert.equal(linked.status, 201);
     const entryId = linked.body.data.budget_entry.id;
 
-    // Carol (admin in group, NOT owner/creator of Bob's private entry) does not see details and cannot remove it.
+    assert.equal((await BOB.call('PUT', `/budget/${entryId}`, { title: 'Bob renamed it' })).status, 200);
+
+    // Carol (admin in the group, not the owner of Bob's private entry) does not see details and cannot remove it.
     const carolItem = await activityItemFor(CAROL, s.id);
     assert.equal(carolItem.settlement.budget_income, undefined);
-    const carolRefused = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, {
+    const reversed = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, {
       remove_budget_income: true,
+      confirm_edited_budget_income: true,
     });
-    assert.equal(carolRefused.status, 403);
-    assert.equal(carolRefused.body.reason, 'budget_entry_forbidden');
-    assert.ok(db.prepare('SELECT id FROM budget_entries WHERE id = ?').get(entryId));
-    assert.equal(
-      db.prepare("SELECT COUNT(*) AS n FROM expense_ledger_entries WHERE source_type = 'settlement_reversal' AND source_id = ?").get(s.id).n,
-      0,
-    );
+    assert.equal(reversed.status, 200, 'the payment is hers to reverse');
+    assert.deepEqual([reversed.body.data.budget_income_removed, reversed.body.data.budget_income_kept], [undefined, true]);
+    assert.equal(db.prepare('SELECT title FROM budget_entries WHERE id = ?').get(entryId)?.title, 'Bob renamed it');
   } finally {
     db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
   }
@@ -506,11 +505,197 @@ test('in personal mode an income booked for someone else is private to that pers
     assert.equal((await BOB.call('PUT', `/budget/${entryId}`, { title: 'Bob keeps this to himself' })).status, 200);
     assert.equal((await activityItemFor(BOB, s.id)).settlement.budget_income.title, 'Bob keeps this to himself');
     const alice = (await activityItemFor(ALICE, s.id)).settlement;
-    assert.equal(alice.budget_income, undefined, 'having booked it is a write right, not a view');
+    assert.equal(alice.budget_income, undefined, 'having booked it gives no view of it');
     assert.equal(alice.budget_income_recorded, true);
   } finally {
     db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
   }
+});
+
+/** @param {() => Promise<void>} fn */
+async function inPersonalMode(fn) {
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'personal')").run();
+  try {
+    await fn();
+  } finally {
+    db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
+  }
+}
+
+/** Alice pays Bob and books the income for him; gives the payment and the entry. */
+async function bookedForBob() {
+  const s = await recordSettlement(ALICE.id, BOB.id, '31.00');
+  const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
+    owner_id: BOB.id, title: 'Alice pays Bob back', date: '2026-12-22',
+  });
+  assert.equal(linked.status, 201, JSON.stringify(linked.body));
+  return { settlementId: s.id, entryId: linked.body.data.budget_entry.id };
+}
+
+const entryRow = (/** @type {number} */ id) => db.prepare('SELECT title, amount, visibility, created_by, owner_id FROM budget_entries WHERE id = ?').get(id);
+const reverse = (/** @type {{ call: ReturnType<typeof as> }} */ who, /** @type {number} */ id, body = {}) => who.call('POST', `/split-expenses/groups/${GROUP}/settlements/${id}/reverse`, body);
+
+test('in personal mode who booked the income for the receiver gets no right to it: not in the list, no change, no deletion', async () => {
+  await inPersonalMode(async () => {
+    const { entryId } = await bookedForBob();
+    assert.equal((await BOB.call('PUT', `/budget/${entryId}`, { title: 'Bob keeps this to himself' })).status, 200);
+    const before = entryRow(entryId);
+
+    const list = await ALICE.call('GET', '/budget?month=2026-12');
+    assert.equal(list.status, 200);
+    assert.ok(!list.body.data.some((/** @type {any} */ e) => e.id === entryId), 'not in her list');
+    for (const [what, method, body] of /** @type {Array<[string, string, Record<string, unknown> | undefined]>} */ ([
+      ['change', 'PUT', { title: 'Alice was here' }],
+      ['make visible', 'PUT', { visibility: 'shared' }],
+      ['delete', 'DELETE', undefined],
+    ])) {
+      const refused = await ALICE.call(method, `/budget/${entryId}`, body);
+      assert.equal(refused.status, 403, what);
+      assert.ok(!JSON.stringify(refused.body).includes('Bob keeps this'), `${what}: the answer names nothing`);
+    }
+    assert.deepEqual(entryRow(entryId), before);
+    assert.deepEqual([before.owner_id, before.created_by], [BOB.id, BOB.id]);
+    assert.equal((await BOB.call('DELETE', `/budget/${entryId}`)).status, 204, 'the receiver has every right');
+  });
+});
+
+test('in personal mode reversing removes the untouched income for who booked it, and for the receiver', async () => {
+  await inPersonalMode(async () => {
+    for (const who of [ALICE, BOB]) {
+      const { settlementId, entryId } = await bookedForBob();
+      const rev = await reverse(who, settlementId, { remove_budget_income: true });
+      assert.equal(rev.status, 200, JSON.stringify(rev.body));
+      assert.deepEqual([rev.body.data.budget_income_removed, rev.body.data.budget_income_kept], [true, undefined]);
+      assert.equal(entryRow(entryId), undefined);
+    }
+  });
+});
+
+test('in personal mode the right to reverse the payment does not reach an income someone else booked', async () => {
+  await inPersonalMode(async () => {
+    // Carol manages the group and neither pays, receives nor books.
+    const byAlice = await bookedForBob();
+    // Alice recorded this payment, but Bob booked his income himself, for the household to see.
+    const s = await recordSettlement(ALICE.id, BOB.id, '33.00');
+    const own = await BOB.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { visibility: 'shared' });
+    assert.equal((await activityItemFor(ALICE, s.id)).settlement.budget_income.can_remove, false);
+    for (const [who, settlementId, entryId] of /** @type {Array<[any, number, number]>} */ ([
+      [CAROL, byAlice.settlementId, byAlice.entryId], [ALICE, s.id, own.body.data.budget_entry.id],
+    ])) {
+      const rev = await reverse(who, settlementId, { remove_budget_income: true, confirm_edited_budget_income: true });
+      assert.equal(rev.status, 200, JSON.stringify(rev.body));
+      assert.deepEqual([rev.body.data.budget_income_removed, rev.body.data.budget_income_kept], [undefined, true]);
+      assert.ok(entryRow(entryId));
+    }
+  });
+});
+
+test('a snapshot that does not say who booked the income leaves it to its owner; no answer names the snapshot', async () => {
+  await inPersonalMode(async () => {
+    for (const [who, kept] of /** @type {Array<[any, boolean]>} */ ([[ALICE, true], [BOB, false]])) {
+      const { settlementId, entryId } = await bookedForBob();
+      assert.equal(JSON.parse(db.prepare('SELECT budget_entry_snapshot AS s FROM settlements WHERE id = ?').get(settlementId).s).booked_by, ALICE.id);
+      db.prepare("UPDATE settlements SET budget_entry_snapshot = json_remove(budget_entry_snapshot, '$.booked_by') WHERE id = ?").run(settlementId);
+      const feed = await who.call('GET', `/split-expenses/groups/${GROUP}/activity?limit=50`);
+      const rev = await reverse(who, settlementId, { remove_budget_income: true });
+      assert.equal(rev.status, 200, JSON.stringify(rev.body));
+      assert.equal(Boolean(entryRow(entryId)), kept);
+      assert.doesNotMatch(JSON.stringify([feed.body, rev.body]), /booked_by|snapshot/);
+    }
+  });
+});
+
+test('a receipt, an inventory link and a series that was ended again count as a change of the income', async () => {
+  await inPersonalMode(async () => {
+    const doc = db.prepare("INSERT INTO family_documents (name, original_name, mime_type, file_size, content_data, created_by) VALUES ('Receipt', 'r.pdf', 'application/pdf', 1, 'x', ?)").run(BOB.id).lastInsertRowid;
+    const item = db.prepare("INSERT INTO inventory_items (name, created_by) VALUES ('Bike', ?)").run(BOB.id).lastInsertRowid;
+    const put = async (/** @type {number} */ id, /** @type {Record<string, unknown>} */ body) => {
+      const res = await BOB.call('PUT', `/budget/${id}`, body);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+    };
+    /** @type {Record<string, (id: number) => Promise<unknown> | unknown>} */
+    const additions = {
+      receipt: (id) => db.prepare('INSERT INTO budget_entry_attachments (entry_id, document_id, created_by) VALUES (?, ?, ?)').run(id, doc, BOB.id),
+      inventory: (id) => db.prepare('INSERT INTO inventory_item_entries (item_id, entry_id, created_by) VALUES (?, ?, ?)').run(item, id, BOB.id),
+      'ended series': async (id) => {
+        await put(id, { is_recurring: true });
+        await put(id, { is_recurring: false });
+      },
+      'occurrence of a series': async (id) => {
+        await put(id, { is_recurring: true });
+        assert.equal((await BOB.call('GET', '/budget?month=2027-01')).status, 200);
+        await put(id, { is_recurring: false });
+        db.prepare('DELETE FROM budget_series_ended WHERE anchor_id = ?').run(id);
+        assert.ok(db.prepare('SELECT 1 FROM budget_entries WHERE recurrence_parent_id = ?').get(id), 'the occurrence is there');
+      },
+    };
+    for (const [what, add] of Object.entries(additions)) {
+      const { settlementId, entryId } = await bookedForBob();
+      assert.equal((await activityItemFor(BOB, settlementId)).settlement.budget_income.edited, false, what);
+      await add(entryId);
+      assert.equal((await activityItemFor(BOB, settlementId)).settlement.budget_income.edited, true, what);
+      assert.equal((await reverse(ALICE, settlementId, { remove_budget_income: true })).body.data?.budget_income_kept, true, what);
+      assert.ok(entryRow(entryId), what);
+    }
+  });
+});
+
+test('in personal mode an income its receiver changed or added to stays when someone else reverses the payment', async () => {
+  await inPersonalMode(async () => {
+    for (const change of [{ title: 'Changed' }, { visibility: 'shared' }, { responsible_user_ids: [BOB.id] }]) {
+      const { settlementId, entryId } = await bookedForBob();
+      assert.equal((await BOB.call('PUT', `/budget/${entryId}`, change)).status, 200, JSON.stringify(change));
+      if (change.visibility) {
+        // Alice can read this one: the activity must not offer her what the reversal does not do.
+        const shown = (await activityItemFor(ALICE, settlementId)).settlement.budget_income;
+        assert.equal(shown.can_remove, false);
+      }
+      const rev = await reverse(ALICE, settlementId, { remove_budget_income: true, confirm_edited_budget_income: true });
+      assert.equal(rev.status, 200, JSON.stringify(rev.body));
+      assert.deepEqual([rev.body.data.budget_income_removed, rev.body.data.budget_income_kept], [undefined, true], JSON.stringify(change));
+      assert.ok(entryRow(entryId), JSON.stringify(change));
+    }
+    // Booked visibly and untouched: she reads it, may remove it, and does.
+    const open = await recordSettlement(ALICE.id, BOB.id, '32.00');
+    const booked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${open.id}/budget-income`, { owner_id: BOB.id, visibility: 'shared' });
+    assert.equal((await activityItemFor(ALICE, open.id)).settlement.budget_income.can_remove, true);
+    assert.equal((await reverse(ALICE, open.id, { remove_budget_income: true })).body.data.budget_income_removed, true);
+    assert.equal(entryRow(booked.body.data.budget_entry.id), undefined);
+
+    // Its receiver decides about the own one, with the confirmation as before.
+    const { settlementId, entryId } = await bookedForBob();
+    assert.equal((await BOB.call('PUT', `/budget/${entryId}`, { title: 'Changed' })).status, 200);
+    assert.equal((await reverse(BOB, settlementId, { remove_budget_income: true })).body.reason, 'budget_income_edited');
+    assert.equal((await reverse(BOB, settlementId, { remove_budget_income: true, confirm_edited_budget_income: true })).body.data.budget_income_removed, true);
+    assert.equal(entryRow(entryId), undefined);
+  });
+});
+
+test('an income on an account with three decimals is booked as entered (#3996)', async () => {
+  const account = (await ALICE.call('POST', '/budget/accounts', { name: 'Kuwait', type: 'checking', currency: 'EUR' })).body.data.id;
+  // No longer selectable, but an account that has the currency keeps it.
+  db.prepare("UPDATE budget_accounts SET currency = 'KWD' WHERE id = ?").run(account);
+  for (const amount of ['1.234', '0.005', '0.001']) {
+    const s = await recordSettlement(BOB.id, ALICE.id, '15.00');
+    const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { amount, account_id: account, owner_id: ALICE.id });
+    assert.equal(linked.body.data?.budget_entry.amount, Number(amount), `${amount}: ${JSON.stringify(linked.body)}`);
+  }
+  const yen = (await ALICE.call('POST', '/budget/accounts', { name: 'Yen', type: 'checking', currency: 'JPY' })).body.data.id;
+  // Without an amount: the number of the payment, with the decimals of the currency it is booked in.
+  // Half a cent goes up, and the decimals are those the payment is stored with (IQD: three).
+  for (const [accountId, currency, minor, expected] of /** @type {Array<[number | null, string, number, number]>} */ ([
+    [account, 'KWD', 2345, 2.345], [account, 'IQD', 1234, 1.234], [null, 'KWD', 2345, 2.35], [null, 'KWD', 2675, 2.68], [null, 'KWD', 1005, 1.01],
+    [yen, 'EUR', 1550, 16],
+  ])) {
+    db.prepare('UPDATE budget_accounts SET currency = ? WHERE id = ?').run(currency, account);
+    const s = await recordSettlement(BOB.id, ALICE.id, '15.00');
+    db.prepare('UPDATE settlements SET amount_minor = ?, currency = ? WHERE id = ?').run(minor, currency, s.id);
+    const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { account_id: accountId, owner_id: ALICE.id });
+    assert.equal(linked.body.data?.budget_entry.amount, expected, `${minor} ${currency}: ${JSON.stringify(linked.body)}`);
+  }
+  const tiny = await recordSettlement(BOB.id, ALICE.id, '0.49');
+  const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${tiny.id}/budget-income`, { account_id: yen, owner_id: ALICE.id });
+  assert.deepEqual([refused.status, refused.body.reason], [400, 'amount_invalid'], 'less than half a yen is no income');
 });
 
 test('reversing names the linked entry only to who may read its purpose', async () => {

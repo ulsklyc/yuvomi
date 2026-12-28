@@ -3027,7 +3027,7 @@
         "holidayGroupHint": "Bazı çok dilli ülke ve kantonlarda okul tatili tarihleri dil topluluğuna göre değişir. Doğru tarihler için uygun bölgeyi seç.",
         "holidayPublicLabel": "Resmi tatilleri göster",
         "holidaySchoolLabel": "Okul tatillerini göster",
-        "holidaySchoolUnavailable": "Bu ülke için okul tatili verisi mevcut değil.",
+        "holidaySchoolUnavailable": "Yukarıda seçilen ülke için okul tatili verisi mevcut değil.",
         "holidaySchoolRegionHint": "Bölge seçilmezse yalnızca tüm ülkede geçerli okul tatilleri görünür. Bölgenizin tatillerini görmek için yukarıdan bölgenizi seçin.",
         "holidayAustraliaObservanceHint": "Avustralya için tatiller gerçek tarihlerinde gösterilir - hafta sonuna denk gelen tatillerin telafi günleri eyalete göre değişir ve gösterilmez.",
         "holidayPublicColor": "Resmi tatil rengi",
