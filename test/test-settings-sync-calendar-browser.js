@@ -308,6 +308,10 @@ test('caldav: an account is added in a dialog that stays while something is miss
   await sheet.click('#caldav-add-cancel');
   await sheet.until('it closes', () => !document.querySelector('#caldav-add-form'));
   await open();
+  await sheet.fill('#caldav-password', ' geheim ');
+  await sheet.click('#caldav-add-cancel');
+  assert.ok((await sheet.answerQuestion(false)).length, 'a typed password is not thrown away unasked');
+  assert.equal((await sheet.see('#caldav-password')).value, ' geheim ');
   assert.deepEqual(await sheet.described('#caldav-url'), [await sheet.t('settings.caldavUrlHint')]);
   assert.deepEqual(await sheet.described('#caldav-password'), [await sheet.t('settings.caldavPasswordHint')]);
   await sheet.fill('#caldav-name', ' Familie ');
