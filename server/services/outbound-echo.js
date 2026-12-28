@@ -52,7 +52,9 @@ import { outboundDateRange, outboundRecurrenceRule, ruleKey } from './outbound-d
 import { normalizeRecurrenceOverrides, parseICS } from './ics-parser.js';
 import { hasExplicitZone, localToUTCPrecise } from '../utils/timezone.js';
 
-const VERSION = 1;
+// 1: `sent` traegt die Lesart des Parsers bis #4086, 2: die heutige. Nahe einer
+// Umstellung liest die eine Uhr 18:00, wo die andere 19:00 liest.
+const VERSION = 2;
 
 /**
  * Hat das Ausrichten den Start dieser Zeile verschoben - oder geht ihre Regel
@@ -148,7 +150,7 @@ export function sentSnapshot(row, sent, { aligned }) {
  *
  * @param {object} row       die Zeile vor dem Abruf, mit `outbound_snapshot`
  *   und den fuenf Feldern
- * @param {object} incoming  was der Abruf liest (`googleReading` / `icsReading`)
+ * @param {any} incoming  was der Abruf liest (`googleReading` / `icsReading`)
  * @returns {boolean}
  */
 export function isEcho(row, incoming) {
@@ -160,9 +162,10 @@ export function isEcho(row, incoming) {
   } catch {
     return false;
   }
-  if (snapshot?.v !== VERSION) return false;
+  if (snapshot?.v !== VERSION && snapshot?.v !== 1) return false;
   if (!sameFields(rowState(row), snapshot.row, ROW_KEYS)) return false;
-  return sameFields(echoKey(incoming), snapshot.sent, SENT_KEYS);
+  const reading = snapshot.v === 1 ? { ...incoming, ...incoming.former } : incoming;
+  return sameFields(echoKey(reading), snapshot.sent, SENT_KEYS);
 }
 
 /**
@@ -176,7 +179,8 @@ export function googleReading({ allDay, startDt, endDt, tzid, rrule }) {
 /** Die fuenf Felder eines VEVENT, wie ihn der CalDAV- und der iCloud-Abruf liest. */
 export function icsReading(ev) {
   if (!ev) return null;
-  return { start: ev.dtstart, end: ev.dtend, allDay: ev.allDay, zone: ev.tzid ?? null, rule: ev.rrule };
+  const former = ev.formerTimes ? { start: ev.formerTimes.dtstart, end: ev.formerTimes.dtend } : null;
+  return { start: ev.dtstart, end: ev.dtend, allDay: ev.allDay, zone: ev.tzid ?? null, rule: ev.rrule, former };
 }
 
 /**

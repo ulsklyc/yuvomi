@@ -40,7 +40,7 @@ import { normalizeCalColor, calendarDisplayName } from '../utils/calendar-meta.j
 import { authoredAfterInbound, outboundEvent, outboundRecurrenceRule } from './outbound-dtstart.js';
 import { icsReading, icsSnapshot, isEcho } from './outbound-echo.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
-import { storeImportedExceptions } from './imported-occurrence-key.js';
+import { startReread, storeImportedExceptions } from './imported-occurrence-key.js';
 import { uploadExdateLines } from './ics-occurrence-slot.js';
 
 /** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
@@ -704,7 +704,7 @@ function importObject(conn, obj, {
       // Schluessel in Format A, die alte Zeile desselben Rohwerts heilt
       // (#2000, #2034 Schritt 5).
       if (ev.rrule && Array.isArray(ev.exdates) && ev.exdates.length) {
-        storeImportedExceptions(conn, eventId, ev);
+        storeImportedExceptions(conn, eventId, ev, { startReread: startReread(existing, ev) });
       }
     } catch (err) {
       applied = false;

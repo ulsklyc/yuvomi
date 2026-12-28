@@ -450,13 +450,12 @@ function offsetMinutesAt(utcMs, tzid) {
  * also nicht eindeutig.
  *
  * ZWEI FASSUNGEN, NICHT EINE GEAENDERTE: `localToUTC()` bleibt, wie es ist -
- * ICS-Parser und Outbound verlassen sich auf sein exaktes
- * Ein-Durchgang-Verhalten, und eine Umstellung dort waere eine andere Frage mit
- * anderen Tests. Die Serien-Expansion rechnet die Zeitpunkte ihrer Vorkommen
- * seit #2034 ueber `localToUTCOccurrence()` (unten); nur ihr Tagesschluessel
- * bleibt bis zur Umstellung des Schluesselformats auf `localToUTC()`. Wer die tatsaechliche Minute braucht (eine Erinnerung, die eine
- * Stunde zu frueh oder spaet feuert, ist keine Erinnerung mehr), nimmt diese
- * hier: der Schichtplan-Sync (#786) und der Erinnerungspfad des Kalenders
+ * die gespeicherten Schluessel des ICS-Parsers haengen an seinem exakten
+ * Ein-Durchgang-Verhalten. Die Zeitpunkte selbst rechnen die Serien-Expansion
+ * (#2034), der ICS-Parser und die Faelligkeit einer Aufgabe (#4086) ueber
+ * `localToUTCOccurrence()` (unten). Wer die tatsaechliche Minute braucht (eine
+ * Erinnerung, die eine Stunde zu frueh oder spaet feuert, ist keine
+ * Erinnerung mehr), nimmt diese hier: der Schichtplan-Sync (#786) und der Erinnerungspfad des Kalenders
  * (#1300).
  *
  * Verfahren (der uebliche Zwei-Pass-Fixpunkt): Startschaetzung wie localToUTC,
