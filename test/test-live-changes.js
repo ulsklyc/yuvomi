@@ -204,7 +204,7 @@ test('writing back what is already there moves nothing, and a rolled back write 
 
 test('every column of a watched row table is either watched or listed as bookkeeping', () => {
   // A new column that a screen shows must join the trigger (in a new migration).
-  for (const [table, skipped] of Object.entries({ ...BOOKKEEPING, reward_redemptions: ['updated_at'], task_rotation_pool: [] })) {
+  for (const [table, skipped] of Object.entries({ ...BOOKKEEPING, reward_redemptions: ['updated_at'], task_rotation_pool: /** @type {string[]} */ ([]) })) {
     const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(`trg_live_${table}_au`);
     for (const { name } of db.prepare(`PRAGMA table_info(${table})`).all()) {
       assert.equal(sql.includes(`NEW.${name} IS NOT OLD.${name}`), !skipped.includes(name), `${table}.${name}`);
@@ -762,7 +762,7 @@ test('a new rotation order alone moves the tasks, saving the same order again do
   const { setRotation } = await import('../server/services/task-rotation.js');
   const [a, b] = ['pool-a', 'pool-b'].map((name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('${name}', '${name}', 'x')`));
   const task = newTask();
-  const save = (/** @type {any[]} */ pool) => () => setRotation(db, task, { mode: 'round_robin', pool: /** @type {any} */ (pool) });
+  const save = (/** @type {any[]} */ pool) => () => setRotation(db, task, { mode: 'round_robin', pool });
   save([a, b])();
   const tasksOnly = { ...STILL, tasks: 1 };
   assert.deepEqual(await moved(save([b, a])), tasksOnly, 'the other way round');

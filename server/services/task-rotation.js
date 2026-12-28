@@ -198,6 +198,11 @@ export function mergeRotationPool(rows, requestedIds) {
  * einmal eine andere Person meinen. Der Zeiger (lastPosition) ist der
  * Bestell-Zustand, lastUser sagt nur, welchen Kopf er nennt - beide wandern
  * zusammen.
+ *
+ * @param {import('../authorize/index.ts').Database} d
+ * @param {number|bigint} taskId
+ * @param {{ mode?: string|null, pool?: (number|{ user_id: number, position: number })[]|null,
+ *   lastUser?: number|null, lastPosition?: number|null }} [rotation]
  */
 export function setRotation(d, taskId, { mode = null, pool = null, lastUser = null, lastPosition = null } = {}) {
   d.prepare('UPDATE tasks SET rotation_mode = ?, rotation_last_user = ?, rotation_last_position = ? WHERE id = ?')
@@ -210,7 +215,8 @@ export function setRotation(d, taskId, { mode = null, pool = null, lastUser = nu
       : { user_id: entry.user_id, position: entry.position }));
     // Derselbe Pool wird nicht neu geschrieben (#3944): der Dialog sendet ihn bei jedem
     // Speichern mit, und jede Schreibung meldet den offenen Seiten eine Aenderung.
-    const stored = d.prepare('SELECT user_id, position FROM task_rotation_pool WHERE task_id = ?').all(taskId);
+    const stored = /** @type {{ user_id: number, position: number }[]} */ (
+      d.prepare('SELECT user_id, position FROM task_rotation_pool WHERE task_id = ?').all(taskId));
     const positions = new Map(stored.map((r) => [r.user_id, r.position]));
     if (stored.length === rows.length && rows.every((r) => positions.get(r.user_id) === r.position)) return;
     d.prepare('DELETE FROM task_rotation_pool WHERE task_id = ?').run(taskId);
