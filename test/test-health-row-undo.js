@@ -682,3 +682,41 @@ test('#4085: a redraw while a new value is on its way does not offer to add it a
   assert.equal(save().disabled, false, 'a save that failed can be tried again');
   assert.equal(field('#res-value').value, '80');
 }));
+
+test('#4085: a unit added while a new value is on its way does not store the value twice', () => withLabForm(async ({ field, save, sent, answer }) => {
+  field('#res-analyte').value = 'Iron';
+  field('#res-value').value = '80';
+  save().click();
+  field('#res-analyte').value = 'Iron ';
+  field('#res-unit').value = 'ug/dL';
+  field('#res-unit').dispatchEvent({ type: 'input', bubbles: true });
+  assert.equal(save().disabled, true, 'the same analyte waits for its answer');
+  save().disabled = false;
+  save().click();
+  assert.equal(sent.length, 1, 'sent once');
+  await answer(0, { id: 6, analyte: 'Iron', value_num: 80 });
+  assert.equal(field('#res-unit').value, 'ug/dL', 'what was typed since stays');
+  save().click();
+  assert.deepEqual(sent[1], ['PATCH', '/health/results/6', { unit: 'ug/dL' }], 'and corrects the stored value');
+  await answer(1, { id: 6, analyte: 'Iron', value_num: 80, unit: 'ug/dL' });
+}));
+
+test('#4085: deleting another value keeps what is typed in the form', () => withLabForm(async ({ field, open }) => {
+  const keep = g.__undoStub;
+  g.__undoStub = () => {};
+  const { pendingDeletes } = await import('../public/pages/health/undo-delete.ts');
+  try {
+    open(41);
+    field('#res-value').value = '15';
+    field('[data-result-del="51"]').click();
+    assert.equal(field('[data-result-edit="51"]') === null, true, 'precondition: the row is gone');
+    assert.equal(field('#res-analyte').value, 'Hb');
+    assert.equal(field('#res-value').value, '15');
+    field('[data-result-del="41"]').click();
+    assert.equal(field('#res-value').value, '', 'without its own row the form starts afresh');
+  } finally {
+    pendingDeletes.labResults.delete(41);
+    pendingDeletes.labResults.delete(51);
+    g.__undoStub = keep;
+  }
+}));
