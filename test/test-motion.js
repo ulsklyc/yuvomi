@@ -47,8 +47,11 @@ const SCRIPTS = () => appSources().map((file) => ({ file, text: readFileSync(new
 const OVERVIEW = () => SCRIPTS().filter(({ file }) => file.startsWith('pages/dashboard/'));
 
 const KEYWORD_CURVE = /(?<![\w-])(?:ease|ease-in|ease-out|ease-in-out|linear)(?![\w(-])/;
+/** Die Tokens, die Dauer UND Kurve tragen - gelesen, wo sie stehen: ein neues zaehlt von selbst mit. */
+const SHORTHANDS = [...readFileSync(new URL('styles/tokens.css', PUBLIC), 'utf8').matchAll(/(--(?:transition|sheet)-[\w-]+)\s*:\s*([^;]+);/g)]
+  .filter(([, , value]) => /var\(--duration-/.test(value) && /var\(--ease-/.test(value)).map(([, name]) => name);
 /** Alles, was in einem Listenteil eine Kurve ist - auch ein Shorthand-Token, das seine mitbringt. */
-const ANY_CURVE = /(?<![\w-])(?:ease|ease-in|ease-out|ease-in-out|linear)(?![\w-])|cubic-bezier\(|steps\(|var\(--ease-[\w-]+\)|var\(--transition-[\w-]+\)|var\(--sheet-(?:in|out)\)/g;
+const ANY_CURVE = new RegExp(String.raw`(?<![\w-])(?:ease|ease-in|ease-out|ease-in-out|linear)(?![\w-])|cubic-bezier\(|steps\(|var\(--ease-[\w-]+\)|var\((?:${SHORTHANDS.join('|')})\)`, 'g');
 const ENDLESS = /(?<![\w-])infinite(?![\w-])/;
 /** Klassen, die einen ZUSTAND nennen - er steht, solange die Daten ihn tragen. */
 const STATE_CLASS = /\.(?:[\w-]+--(?:checked|done|selected|active|current|open|expanded|completed|pinned|archived|collapsed|on)|(?:is|was|has)-[\w-]+)(?![\w-])/;
@@ -78,7 +81,7 @@ const RULES = {
       return curves.length > 1;
     }),
     reach: 200,
-    bad: ['.a { transition: color var(--transition-fast) var(--ease-out) }', '.a { animation: b var(--sheet-in) ease }'],
+    bad: ['.a { transition: color var(--transition-fast) var(--ease-out) }', '.a { animation: b var(--sheet-in) ease }', '.a { transition: opacity var(--sheet-fade-in) var(--ease-glass) }'],
     good: ['.a { transition: color var(--transition-fast), opacity var(--duration-sm) var(--ease-out) }', '.a { animation: b var(--duration-sm) var(--sheet-lift) }'],
     canon: 'die Deklaration faellt ganz weg - das Shorthand-Token allein',
   },
@@ -1211,6 +1214,30 @@ test('Blatt-Geste: ein schneller Flick an einem kurzen Blatt ist schneller draus
     sheet.end(720, 1); // ~3,6px/ms, Rest 190px -> ~52ms -> geklemmt auf 120
     assert.equal(sheet.calls[0].timing.duration, 120);
   } finally { delete globalThis.requestAnimationFrame; restore(); }
+});
+
+test('Blatt-Geste: im touchend selbst schreibt nichts am Blatt - erst der naechste Frame raeumt auf', async () => {
+  // DOM-Schreiben im touchend bricht auf iOS WebKit die Umwandlung in den Klick: Knoepfe im Blatt reagierten nicht mehr.
+  for (const [way, y, onDismiss] of /** @type {[string, number, () => unknown][]} */ ([['unter der Schwelle', 650, () => {}], ['das Blatt lehnt ab', 1000, () => false]])) {
+    const restore = motionEnv();
+    /** @type {(() => void)[]} */
+    const frames = [];
+    globalThis.requestAnimationFrame = (fn) => frames.push(/** @type {any} */ (fn));
+    try {
+      const { wireSheetDrag } = await import('../public/utils/sheet-drag.ts');
+      const sheet = gestureSheet({ height: 500 });
+      wireSheetDrag(sheet.panel, { onDismiss });
+      sheet.start(600);
+      sheet.move(y - 20, 200);
+      sheet.move(y, 200);
+      const held = sheet.translate;
+      assert.match(held, /px/, `${way}: Reichweite: das Blatt haengt am Finger`);
+      sheet.end(y, 400);
+      assert.deepEqual([sheet.translate, sheet.calls.length, frames.length], [held, 0, 1], way);
+      frames[0]();
+      assert.equal(sheet.translate, '', `${way}: nach dem Frame steht es zu Hause`);
+    } finally { delete globalThis.requestAnimationFrame; restore(); }
+  }
 });
 
 test('Blatt-Geste: unter der Schwelle federt es mit dem Tempo des Loslassens zurueck - der Endzustand haengt an keiner Animation', async () => {

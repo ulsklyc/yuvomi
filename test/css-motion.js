@@ -31,6 +31,8 @@ export const SHEETS = readdirSync(STYLES).filter((f) => f.endsWith('.css')).sort
 const TIME = /^-?[\d.]+m?s$/;
 const CURVE = /^(?:ease|linear|ease-in|ease-out|ease-in-out|step-start|step-end)$|^(?:cubic-bezier|linear|steps)\(/;
 const FILL = /^(?:none|forwards|backwards|both)$/;
+/** Eine Zeit, die erst am Element feststeht (`var()` aus dem Skript) oder gerechnet wird: kein Name, und als ms NaN - nie still 0. */
+const OPEN_TIME = /^(?:var|calc)\(/;
 const OTHER = /^(?:normal|reverse|alternate|alternate-reverse|running|paused)$/;
 /** @param {string} time */
 export const inMs = (time) => (time.endsWith('ms') ? Number.parseFloat(time) : Number.parseFloat(time) * 1000);
@@ -44,11 +46,11 @@ export function animationLonghands(value) {
   if (value !== 'none') {
     let times = 0;
     for (const word of splitTop(value, ' ')) {
-      if (TIME.test(word)) { if (times === 0) out.duration = word; else out.delay = word; times += 1; }
+      if (TIME.test(word) || OPEN_TIME.test(word)) { if (times === 0) out.duration = word; else out.delay = word; times += 1; }
       else if (CURVE.test(word)) out['timing-function'] = word;
       else if (FILL.test(word)) out['fill-mode'] = word;
       else if (/^(?:infinite|[\d.]+)$/.test(word)) out['iteration-count'] = word;
-      else if (!OTHER.test(word)) out.name = word;
+      else if (!OTHER.test(word)) { assert.equal(out.name, 'none', `zwei Namen in einer Animation: ${value}`); out.name = word; }
     }
   }
   return Object.fromEntries(Object.entries(out).map(([key, v]) => [`animation-${key}`, v]));
@@ -57,7 +59,7 @@ export function animationLonghands(value) {
 /**
  * Die Kaskade der App (`own`: mit diesem Seitenblatt), in der jede `animation` als Langformen steht und
  * jede `transition` auch als `transition-property` und `transition-duration`.
- * Mehrere Animationen in einer Kurzform kennt sie nicht (`null` waere still falsch, also wirft sie).
+ * Mehrere Animationen in einer Kurzform kennt sie nicht: sie wirft, statt die Regel still zu uebergehen.
  * @param {string} [own]
  */
 export function motionCss(own = '') {
@@ -66,10 +68,11 @@ export function motionCss(own = '') {
     rule.decls = rule.decls.flatMap((/** @type {any} */ decl) => {
       if (decl.prop === 'transition') {
         const items = decl.value === 'none' ? [['none', '0s']] : splitTop(css.resolve(decl.value)).map((item) => splitTop(item, ' '));
-        const duration = items.map((item) => item.find((word) => TIME.test(word)) ?? '0s').join(', ');
+        const duration = items.map((item) => item.find((word) => TIME.test(word) || OPEN_TIME.test(word)) ?? '0s').join(', ');
         return [decl, { ...decl, prop: 'transition-property', value: items.map(([prop]) => prop).join(', ') }, { ...decl, prop: 'transition-duration', value: duration }];
       }
-      if (decl.prop !== 'animation' || splitTop(decl.value).length > 1) return [decl];
+      if (decl.prop !== 'animation') return [decl];
+      assert.equal(splitTop(decl.value).length, 1, `mehrere Animationen an ${rule.selector}: css-motion.js kennt nur eine`);
       return [decl, ...Object.entries(animationLonghands(css.resolve(decl.value))).map(([prop, value]) => ({ ...decl, prop, value }))];
     });
   }

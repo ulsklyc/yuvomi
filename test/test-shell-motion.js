@@ -242,7 +242,6 @@ test('Blatt-Geste: beide Blaetter reichen ihren Grund durch - er verblasst mit d
     // Der Zug schreibt `translate`; ein `transform` schluege die gefuellte Einfahrt.
     assert.match(String(/** @type {any} */ (sheet).style.translate), /px/);
     assert.ok(!/** @type {any} */ (sheet).style.transform, 'der Zug schreibt transform');
-    assert.equal(appCss().value(/** @type {any} */ (backdrop), 'opacity', { env: PHONE })?.includes('--sheet-pull'), false, 'Reichweite: die Kaskade liest den Zug');
 
     const { _wireSheetSwipe } = await import('../public/components/modal/dialog.ts');
     doc.body.insertAdjacentHTML('beforeend', '<dialog class="modal-overlay" open><div class="modal-overlay__scrim"></div><div class="modal-panel"><div class="modal-panel__body">x</div></div></dialog>');

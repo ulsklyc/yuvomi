@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COMPONENT_SHEETS, SHELL_SHEETS, appCss, candidates, dependsOn, live, masters, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
-import { DESKTOP, PHONE, at as windowAt, px, rootTokens, splitTop } from './css-cascade.js';
+import { DESKTOP, PHONE, at as windowAt, declarations, px, rootTokens, splitTop } from './css-cascade.js';
 import { SHEETS, allFrames, builtFrom, frames, inMs, motionCss, moved, runOf } from './css-motion.js';
 
 /** @typedef {typeof PHONE} Env */
@@ -66,7 +66,8 @@ const query = (built, css, env) => ({ env: within(css, env), state: Object.assig
 // ------------------------------------------------------------------
 
 const WITH_LINEAR = PHONE;
-const WITHOUT_LINEAR = { ...PHONE, supports: false };
+/** Ein Browser, der alles kann ausser `linear()`. */
+const WITHOUT_LINEAR = { ...PHONE, supports: (/** @type {string} */ condition) => !/\blinear\(/.test(condition) };
 /** Ein Token am Wurzelelement, mit oder ohne `linear()`. @param {string} name @param {any} env @returns {string} */
 const rootToken = (name, env) => appCss().value(builtFrom(':root').el, name, { env, state: live() }) ?? '';
 
@@ -104,10 +105,10 @@ test('eine Kurvenfamilie: die Shorthands fuehren eine Dauer aus der Skala und --
 
 test('die Federn: linear() nur, wo der Browser es kennt; gleicher Gipfel wie ihre Bezier, und nach 60 % in Ruhe', () => {
   // Gemessen (R21): die Bezier hing 117ms sichtbar ueber der Ruhelage, die Feder kommt frueher zur Ruhe.
-  for (const [name, rest] of /** @type {[string, number][]} */ ([['--ease-glass', 60], ['--ease-sidebar-glide', 60]])) {
+  for (const [name, rest, high] of /** @type {[string, number, number][]} */ ([['--ease-glass', 60, 1.098], ['--ease-sidebar-glide', 60, 1.02]])) {
     const [spring, bezier] = [rootToken(name, WITH_LINEAR), rootToken(name, WITHOUT_LINEAR)];
     assert.match(bezier, /^cubic-bezier\(/, `${name}: der Rueckfall ist keine Bezier`);
-    assert.ok(peak(bezier) > 1.005, `${name}: der Rueckfall federt nicht mehr`);
+    assert.ok(Math.abs(peak(bezier) - high) <= 0.002, `${name}: der Rueckfall schwingt auf ${peak(bezier)} statt ${high}`);
     const stops = stopsOf(spring);
     assert.deepEqual([stops[0].v, stops.at(-1)?.v], [0, 1], name);
     assert.ok(Math.abs(peak(spring) - peak(bezier)) <= 0.01, `${name}: Gipfel ${peak(spring)} statt ${peak(bezier)}`);
@@ -131,6 +132,8 @@ test('#1802: die Blattfeder ist kritisch gedaempft - monoton, nie ueber 1, ab 75
 
 test('Lade-Schimmer, Wisch-Hinweis und Spinner nehmen ihr Tempo aus ihrem Token', () => {
   /** @type {[string, string][]} */
+  // Der Schimmer malt sonst in jedem Frame, auf jeder Linie, genau waehrend des Starts (R19).
+  assert.deepEqual(moved('skeleton-shimmer'), ['transform']);
   const clocks = [['skeleton-shimmer', '--shimmer-period'], ['swipe-nudge', '--hint-nudge'], ['swipe-nudge', '--hint-delay'], ['status-spin', '--spin-period']];
   for (const [name, clock] of clocks) {
     assert.ok(ms(clock) > 0, `${clock}: keine Zeit`);
@@ -167,7 +170,7 @@ test('jeder Ausgang schlaegt seine Einfahrt, auf jeder Breite', () => {
       const enter = runOf(css, el, query(built, css, env));
       for (const { node, cls } of exits) node.classList.add(cls);
       if (enter) assert.notEqual(out?.name, enter.name, `${selector} @${width}: spielt die Einfahrt`);
-      if (!out) continue;
+      assert.ok(out, `${selector} @${width}: kein Ausgang`);
       seen.add(exits[0].cls);
       // Der Ausgang geht wirklich: er endet unsichtbar und bleibt es, bis der Knoten faellt.
       const end = frames(out.name).get(100);
@@ -249,6 +252,9 @@ const onlyFades = (props) => props.includes('opacity') && props.every((p) => ['o
 /** Eine Drehung auf der Stelle: der Spinner. @param {string} name */
 const spins = (name) => { const stops = frames(name); return stops.size === 1 && /^rotate\((?:360deg|1turn)\)$/.test(stops.get(100)?.get('transform') ?? '') && moved(name).length === 1; };
 
+/** Die eine Statusdrehung der App. */
+const spinner = () => { const css = motion(); const b = builtFrom('.btn--loading::after'); const run = runOf(css, b.el, query(b, css, PHONE)); assert.ok(run && spins(run.name), 'Reichweite: der Spinner am Knopf'); return run.name; };
+
 test('reduzierte Bewegung: kein Element der App bewegt sich - es blendet hoechstens, oder es dreht als Spinner', () => {
   let still = 0;
   const kept = new Set();
@@ -265,13 +271,14 @@ test('reduzierte Bewegung: kein Element der App bewegt sich - es blendet hoechst
   }
   assert.ok(still > 200 && kept.size >= 5, `Reichweite: ${still} stehen, ${kept.size} blenden`);
   let runs = 0;
+  const status = spinner();
   for (const built of rulesSetting('animation')) {
     const { css, el, selector } = built;
     for (const env of [PHONE, DESKTOP]) {
       const run = runOf(css, el, query(built, css, reduced(env)));
       if (!run || run.ms === 0) continue;
       runs += 1;
-      assert.ok(spins(run.name) || moved(run.name).every((p) => p === 'opacity'), `${built.own}: ${selector} spielt ${run.name} (${moved(run.name)})`);
+      assert.ok(run.name === status || moved(run.name).every((p) => p === 'opacity'), `${built.own}: ${selector} spielt ${run.name} (${moved(run.name)})`);
     }
   }
   assert.ok(runs >= 6, `Reichweite: nur ${runs} laufende Animationen`);
@@ -280,17 +287,25 @@ test('reduzierte Bewegung: kein Element der App bewegt sich - es blendet hoechst
 test('reduzierte Bewegung: jede Ersatz-Blende laeuft wirklich - die Sperre schneidet sie nicht ab', () => {
   let fades = 0;
   const lost = [];
+  /** Blenden, die auf keiner Breite ankommen. @type {Map<string, boolean>} */
+  const arrives = new Map();
   for (const built of rulesSetting('transition', (_, rule) => rule.at.some((/** @type {string} */ a) => /prefers-reduced-motion:\s*reduce/.test(a)))) {
     const { css, el, selector } = built;
     for (const env of [PHONE, DESKTOP]) {
       const q = query(built, css, reduced(env));
-      if (!onlyFades(listed(css.value(el, 'transition-property', q)))) continue;
+      // Gemeint ist eine Blende; was am Element ankommt, muss eine sein und laufen.
+      if (!onlyFades(listed(built.rule.decls.find((/** @type {any} */ d) => d.prop === 'transition-property')?.value))) continue;
+      const key = `${built.own}: ${selector}`;
+      const here = onlyFades(listed(css.value(el, 'transition-property', q)));
+      arrives.set(key, arrives.get(key) || here);
+      if (!here) continue;
       fades += 1;
-      if (!(inMs(css.value(el, 'transition-duration', q) ?? '0s') > 0)) lost.push(`${built.own}: ${selector}`);
+      if (!(inMs(css.value(el, 'transition-duration', q) ?? '0s') > 0)) lost.push(key);
     }
   }
   assert.ok(fades >= 4, `Reichweite: ${fades} Ersatz-Blenden`);
   assert.deepEqual([...new Set(lost)], [], 'Ersatz-Blende ohne --motion-fade');
+  assert.deepEqual([...arrives].filter(([, yes]) => !yes).map(([key]) => key), [], 'Ersatz-Blende, die in der Kaskade verliert');
   // Der neue Zeitraum blendet statt zu ziehen; sonst kommt er von der Seite.
   const css = motion();
   const swipe = builtFrom('.period-swipe-in--fade');
@@ -325,7 +340,10 @@ test('Spinner D12: jede Statusdrehung hat ein Tempo und eine Form - und dreht un
     const run = runOf(css, el, query(built, css, DESKTOP));
     if (!run || !spins(run.name)) continue;
     // Die Strahlen der Sonne sind Dekor, kein Vorgang: sie stehen unter reduzierter Bewegung.
-    if (parents(el).concat(el).some((node) => /weather/.test(node.className))) continue;
+    if (parents(el).concat(el).some((node) => /weather/.test(node.className))) {
+      assert.equal(runOf(css, el, query(built, css, reduced(DESKTOP)))?.ms ?? 0, 0, `${selector}: Dekor dreht unter reduzierter Bewegung`);
+      continue;
+    }
     found.add(selector);
     names.add(run.name);
     assert.deepEqual([run.ms, run.count], [ms('--spin-period'), 'infinite'], selector);
@@ -351,6 +369,17 @@ test('der Seiteninhalt steht: keine Feder, kein Versatz, auch nicht waehrend des
       assert.deepEqual([runOf(css, page, { env }), at('transition'), at('transform'), at('translate')], [null, 'none', 'none', 'none'], classes.join(' ') || 'in Ruhe');
     }
     html.classList.remove(...classes);
+  }
+  // Und keine Spielart des Huellelements bewegt ihn: hoechstens blendet sie.
+  for (const built of ['animation', 'transition', 'transform', 'translate'].flatMap((prop) => [...rulesSetting(prop)])) {
+    if (![...built.el.classList].some((c) => c.startsWith('page-transition'))) continue;
+    for (const env of [PHONE, DESKTOP]) {
+      const q = query(built, built.css, env);
+      const props = listed(built.css.value(built.el, 'transition', q));
+      const run = runOf(built.css, built.el, q);
+      assert.ok((!props.length || onlyFades(props)) && (!run || moved(run.name).join() === 'opacity'), `${built.own}: ${built.selector} bewegt den Inhalt`);
+      for (const prop of ['transform', 'translate']) assert.equal(built.css.value(built.el, prop, q) ?? 'none', 'none', built.selector);
+    }
   }
 }); });
 
@@ -387,13 +416,14 @@ test('der angedockte Titel blendet ein und aus und nimmt seinen Platz diskret', 
   const css = motion();
   const { el } = builtFrom('.page-toolbar.page-toolbar--stacked > .page-toolbar__dock-title');
   const at = (/** @type {string} */ prop) => css.value(el, prop, { env: within(css, PHONE), state: live() }) ?? '';
-  const start = css.rules.filter((r) => r.selector === '@starting-style' && /page-toolbar__dock-title\s*\{\s*opacity:\s*0/.test(r.body));
   assert.equal(at('opacity'), '0');
   const parts = splitTop(at('transition'));
   assert.deepEqual(parts, [`opacity ${token('--duration-xs')} ${token('--ease-out')}`, `display ${token('--duration-xs')} allow-discrete`]);
   el.parentElement.classList.add('is-docked');
   assert.deepEqual([at('opacity'), at('display')], ['1', 'block']);
-  assert.ok(start.length > 0, 'ohne Startwert erscheint er hart');
+  // Der Startwert gilt dem angedockten Titel, sonst erscheint er hart.
+  const starts = css.rules.filter((r) => r.selector === '@starting-style').map((r) => /^\s*([^{]+?)\s*\{([^}]*)\}/.exec(r.body)).filter((m) => m && el.matches(m[1]));
+  assert.deepEqual(starts.map((m) => declarations(m?.[2] ?? '').map((d) => `${d.prop}: ${d.value}`)), [['opacity: 0']]);
 });
 
 const FAB = '<button type="button" class="page-fab"><svg></svg><span class="page-fab__label">Neu</span></button>';
@@ -461,7 +491,7 @@ test('R18: es dreht das Icon, nie ein Knoten mit Text - auch nicht die Kapsel "+
 // ------------------------------------------------------------------
 
 /** Was man einer Flaeche ansieht. */
-const LOOK = ['background-color', 'background', 'color', 'border-color', 'border-top-color', 'box-shadow', 'transform', 'opacity', 'filter', 'text-decoration'];
+const LOOK = ['background-color', 'background', 'color', 'border-color', 'border-top-color', 'box-shadow', 'transform', 'translate', 'scale', 'opacity', 'filter', 'text-decoration'];
 const PRESSABLE = ['a.list-row', '.task-card', '.shopping-item:not(.shopping-item--static)', '.today-cockpit-card[data-route]', '.today-cockpit-card--group', '.today-cockpit__more--link',
   '.quick-link-tile', '.widget__link', '.settings-shell__navigation-link', '.settings-overview__row', '.metric-card--tile', '.card--interactive', '.more-item'];
 /** Ein gezeichnetes Element, sonst das, was der Selektor meint. @param {string} sel */
@@ -518,11 +548,14 @@ test('DW-P3-10: kein Balken der Uebersicht traegt eine Transition, die nie laeuf
   // Der Ring des Zyklus zeichnet seinen Bogen per SVG-Attribut und hat keine Regel: kommt eine, zaehlt sie hier mit.
   const css = motion('dashboard.css');
   const seen = new Set();
-  for (const built of ['width', 'inline-size', 'background', 'background-color', 'height', 'stroke', 'transition', 'transform'].flatMap((prop) => [...rulesSetting(prop)])) {
+  for (const built of ['width', 'inline-size', 'background', 'background-color', 'height', 'stroke', 'transition', 'transition-property', 'transition-duration', 'transform'].flatMap((prop) => [...rulesSetting(prop)])) {
     const bar = bars.find((cls) => built.el.classList.contains(cls));
     if (!bar || built.pseudo) continue;
     seen.add(bar);
-    for (const env of [PHONE, DESKTOP]) assert.deepEqual(listed(css.value(built.el, 'transition', query(built, css, env))), [], built.selector);
+    for (const env of [PHONE, DESKTOP]) {
+      const q = query(built, css, env);
+      assert.deepEqual([listed(css.value(built.el, 'transition-property', q)), inMs(css.value(built.el, 'transition-duration', q) ?? '0s')], [[], 0], built.selector);
+    }
   }
   assert.deepEqual(bars.filter((bar) => !seen.has(bar)), ['cycle-widget__ring-arc'], 'Reichweite: ein Balken ohne Regel');
 });
@@ -559,7 +592,7 @@ test('Glas sieht die Seite: kein Vorfahre eines Glas-Elements ist dauerhaft eine
     const hosts = behind.flatMap(([, host, pseudo]) => root.querySelectorAll(host.replace(/:(?:hover|active|focus[\w-]*)\b/g, '')).map((/** @type {any} */ el) => ({ el, from: el, pseudo })));
     for (const { el, from, pseudo } of [...plain, ...hosts]) {
       if ((css.value(/** @type {any} */ (el), 'backdrop-filter', { env, state, pseudo }) ?? 'none') === 'none') continue;
-      glass.add([...el.classList][0] ?? el.tag);
+      for (const cls of el.classList) glass.add(cls);
       for (let node = from; node && node.tag !== '#root'; node = node.parentElement) {
         const cause = backdropRoot((prop) => css.value(node, prop, { env, state }));
         if (cause) offenders.add(`${where}: ${nameOf(node)} { ${cause} } nimmt ${nameOf(el)}${pseudo ? `::${pseudo}` : ''} den Hintergrund`);
@@ -569,14 +602,22 @@ test('Glas sieht die Seite: kein Vorfahre eines Glas-Elements ist dauerhaft eine
   for (const m of MASTERS) measure(m.root, m.sheet, m.env, `${m.page}/${m.state}`);
   for (const width of [390, 1280]) {
     await withShell({ width }, ({ doc, app }) => {
-      one(app, '#fab-layer').insertAdjacentHTML('beforeend', `<div class="page-fab-group">${FAB}<div class="fab-actions"><button class="fab-action">x</button></div><div class="fab-backdrop"></div></div>`);
-      one(app, '.app-content').insertAdjacentHTML('beforeend', '<div class="toast-container"><div class="toast">x</div></div><div class="bulk-pill-layer"><div class="list-bulkbar">x</div></div>');
+      one(app, '#fab-layer').insertAdjacentHTML('beforeend', `<div class="page-fab-group">${FAB}<div class="fab-actions"><button class="fab-action"><span class="fab-action__label">x</span><span class="fab-action__btn"></span></button></div><div class="fab-backdrop fab-backdrop--visible"></div></div>`);
+      doc.body.insertAdjacentHTML('beforeend', '<div class="onboarding-overlay"></div>');
+      one(app, '.app-content').insertAdjacentHTML('beforeend', '<div class="toast-container"><div class="toast">x</div></div>');
+      one(app, '.bulk-pill-layer').insertAdjacentHTML('beforeend', '<div class="list-bulkbar">x</div>');
       measure(doc.documentElement, 'dashboard.css', width < 1024 ? PHONE : DESKTOP, `Shell ${width}`);
+      doc.body.insertAdjacentHTML('beforeend', '<dialog class="modal-overlay" open><div class="modal-panel"><div class="document-viewer"><div class="document-viewer__pdf-indicator"></div></div></div></dialog><div class="auth-page"></div>');
+      for (const sheet of ['documents.css', 'auth.css']) measure(doc.documentElement, sheet, width < 1024 ? PHONE : DESKTOP, `${sheet} ${width}`);
     });
   }
   assert.deepEqual([...offenders], []);
-  assert.ok(glass.size >= 8, `Reichweite: nur ${[...glass]}`);
-  assert.ok(glass.has('nav-bottom__items'), 'Reichweite: die Kapsel');
+  // Jede Flaeche, der ein Blatt Glas gibt, ist gezeichnet und gemessen.
+  const meant = [...rulesSetting('backdrop-filter', (d) => d.value !== 'none')].map((b) => ({ selector: b.selector, classes: /** @type {string[]} */ ([...b.el.classList]) }));
+  assert.ok(meant.length >= 15, `Reichweite: ${meant.length} Glas-Selektoren`);
+  // Ohne Vorfahren, der stoeren koennte: `::backdrop` liegt in der obersten Ebene, und der Dialog gibt sein Glas an den Grund in ihm ab.
+  const NOWHERE = ['dialog.dialog-surface::backdrop', '.modal-overlay'];
+  assert.deepEqual([...new Set(meant.filter((m) => !NOWHERE.includes(m.selector) && !m.classes.some((c) => glass.has(c))).map((m) => m.selector))], [], 'Glas, das hier niemand zeichnet: ergaenzen');
 });
 
 test('#1801: der Grund des Dialogs liegt unter der Tafel, folgt dem Zug und blendet von dort aus; der Dialog selbst blendet nie', () => {
