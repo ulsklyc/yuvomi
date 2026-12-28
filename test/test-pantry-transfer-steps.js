@@ -418,7 +418,7 @@ for (const [way, quantity] of [['the last booking', '1'], ['the remainder prompt
       const messages = page.toasts.map((args) => String(args[0]));
       assert.ok(messages.some((m) => m.includes('toPantryStepStillListed') || /Reis.*Einkaufsliste/.test(m)),
         `no warning in ${JSON.stringify(messages)}`);
-      if (quantity !== '1') assert.equal(page.toasts.length, 1, 'no success message on top of it');
+      assert.equal(page.toasts.length, 1, 'no success message on top of it: it would clear the warning');
     });
   });
 }
@@ -509,6 +509,10 @@ test('another unit takes the remainder along: converted, by number, or unknown u
     setEntryUnit(s, 'g');
     assert.deepEqual([s.remainingQty, s.remainderUnknown], [500, false]);
   });
+  await withSession('4 g', (s, setEntryUnit) => {
+    setEntryUnit(s, 'kg');
+    assert.equal(s.entryQty, 0, 'too little for the new unit: never 4 kg');
+  });
   await withSession('2', (s, setEntryUnit) => {
     setEntryUnit(s, 'l');
     assert.deepEqual(seen(s), ['l', 2, 2, false], 'the item named no unit: the number stands');
@@ -572,5 +576,58 @@ test('a booking whose answer never came is sent again with the same key, a chang
     assert.ok(keys[0]);
     assert.equal(keys[1], keys[0], 'the same booking again');
     assert.equal(new Set(keys).size, 3, 'another amount and the next booking are new ones');
+  });
+});
+
+test('an answer without a readable receipt keeps the key, and the fields rest while a booking is on its way', async () => {
+  /** @type {any[]} */
+  const keys = [];
+  /** @type {any} */
+  let panel;
+  /** @type {unknown[]} */
+  const inert = [];
+  await withShopping({
+    items: [itemRow({ id: 903, name: 'Reis', quantity: '3', category: 'Backwaren', is_checked: 1 })],
+    answers: { '/pantry': { data: [], locations: LOCATIONS } },
+    write: (method, _path, _body, /** @type {any} */ opts) => {
+      if (method !== 'POST') return { deleted: 1 };
+      inert.push(panel.querySelector('.pantry-step').inert);
+      keys.push(opts?.headers?.['Idempotency-Key']);
+      return keys.length === 1 ? null : ADDED;
+    },
+  }, async (page) => {
+    panel = await openSteps(page);
+    setField(panel.querySelector('#pantry-step-qty'), '1', 'input');
+    for (let i = 0; i < 2; i += 1) {
+      panel.querySelector('#pantry-step-confirm').click();
+      await page.quiet();
+    }
+    assert.equal(keys[1], keys[0]);
+    assert.deepEqual(inert, [true, true]);
+    assert.ok(!panel.querySelector('.pantry-step').inert, 'free again for the remainder');
+  });
+});
+
+test('a chosen row whose unit changed elsewhere is read again, and the step says why nothing was booked', async () => {
+  const milk = { id: 82, name: 'Milch', unit: 'l', quantity: 1, location_id: 1, location_name: 'Kühlschrank', expires_on: null };
+  const pantry = { data: [milk], locations: LOCATIONS };
+  let posts = 0;
+  await withShopping({
+    items: [itemRow({ id: 904, name: 'Milch', quantity: '1 l', category: 'Milchprodukte', is_checked: 1 })],
+    answers: { '/pantry': pantry },
+    write: () => {
+      posts += 1;
+      pantry.data = [{ ...milk, unit: 'ml', quantity: 1000 }];
+      throw Object.assign(new Error('unit'), { status: 400, data: { reason: 'pantry_unit_mismatch' } });
+    },
+  }, async (page) => {
+    const panel = await openSteps(page);
+    const book = async () => { /** @type {any} */ (panel.querySelector('#pantry-step-confirm')).click(); await page.quiet(); };
+    await book();
+    const row = /** @type {any} */ (panel.querySelector('.pantry-step__radio[value="82"]'));
+    assert.ok(row?.closest('.pantry-step__option--mismatch'), 'the row stays, with its new unit');
+    assert.match(panel.querySelector('.pantry-step__error')?.textContent ?? '', /UnitMismatch|Einheit/);
+    await book();
+    assert.equal(posts, 1, 'no new row behind the back of the user');
   });
 });

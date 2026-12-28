@@ -178,7 +178,11 @@ export function setEntryUnit(session: StepSessionState, unit: string): void {
   const rounded = normalizePantryQuantity(whole ?? 0, { fallback: 0 });
   session.entryUnit = unit;
   session.remainderUnknown = rounded <= 0;
-  if (session.remainderUnknown) return;
+  if (session.remainderUnknown) {
+    // "4 g" in kg is nothing the pantry can store: not 4 kg either.
+    if (whole !== null && !typed) session.entryQty = 0;
+    return;
+  }
   session.remainingQty = rounded;
   if (!typed) session.entryQty = rounded;
 }
@@ -528,6 +532,9 @@ function stepView(
 
   const setBusy = (busy: boolean) => {
     session.busy = busy;
+    // What was sent is what the answer is counted against.
+    const step = find('.pantry-step');
+    if (step) step.inert = busy;
     for (const id of ['#pantry-step-confirm', '#pantry-step-skip']) {
       const button = find<HTMLButtonElement>(id);
       if (button) button.disabled = busy;
@@ -567,6 +574,27 @@ function stepView(
   return { find, showError, setBusy, wireRadios, paintRows };
 }
 
+/**
+ * The chosen row went away or changed its unit on another device: read the stock
+ * again. A row that is gone is no longer offered. Answers the sentence to show.
+ */
+async function refusedTarget(err: unknown, session: StepSessionState, localPantry: PantryStockForSteps): Promise<string> {
+  const sentence = errorSentence(err, 'common.errorGeneric');
+  const reason = (err as { data?: { reason?: string } })?.data?.reason;
+  if (reason !== 'pantry_target_not_found' && reason !== 'pantry_unit_mismatch') return sentence;
+  const choice = session.choice;
+  if (choice?.kind !== 'existing') return sentence;
+  const others = localPantry.items.filter((row) => row.id !== choice.itemId);
+  localPantry.items = reason === 'pantry_target_not_found' ? others
+    : await api.get('/pantry').then((res) => res.data as PantryRowCandidate[], () => others);
+  if (!localPantry.items.some((row) => row.id === choice.itemId)) {
+    session.choice = { kind: 'new' };
+    return sentence;
+  }
+  const built = buildStepPayload(session, localPantry);
+  return 'error' in built ? built.error : sentence;
+}
+
 export function openPantryTransferSteps(
   checked: ShoppingItem[],
   pantry: PantryStockForSteps,
@@ -587,6 +615,7 @@ export function openPantryTransferSteps(
   // One Idempotency-Key per booking, as in the take dialog: a second tap after an
   // answer that never came must not book twice.
   let attempt = { key: '', sent: '' };
+  let stillListed = false;
 
   const { find, showError, setBusy, wireRadios, paintRows } = stepView(session, localPantry, locationLabel, () => bodyEl);
 
@@ -615,7 +644,8 @@ export function openPantryTransferSteps(
     }
     if (session.index >= session.queue.length) {
       closeModal({ force: true, context: modalContext });
-      if (session.bookedCount > 0) {
+      // A success would clear the warning that an item is still on the list.
+      if (session.bookedCount > 0 && !stillListed) {
         showToast(t('shopping.toPantryDone', { count: session.bookedCount }), 'success');
       }
       return;
@@ -631,6 +661,8 @@ export function openPantryTransferSteps(
     let res;
     try {
       res = await api.post('/pantry/import-shopping', { list_id: listId, items: [payload] }, { headers: { 'Idempotency-Key': attempt.key } });
+      // A 200 whose body broke off (#3307): booked or not, nobody knows.
+      if (!res?.data) throw Object.assign(new Error('The take-over answered without a readable receipt.'), { status: 0 });
     } catch (err) {
       if (!outcomeUnknown(err as { status?: number })) attempt = { key: '', sent: '' };
       throw err;
@@ -645,16 +677,6 @@ export function openPantryTransferSteps(
     session.remainingQty = session.remainderUnknown ? 0
       : normalizePantryQuantity(Math.max(0, session.remainingQty - qty), { fallback: 0 });
     return true;
-  };
-
-  /** The chosen row went away or changed its unit on another device: stop offering it. */
-  const forgetGoneTarget = (err: unknown) => {
-    const reason = (err as { data?: { reason?: string } })?.data?.reason;
-    if (reason !== 'pantry_target_not_found' && reason !== 'pantry_unit_mismatch') return;
-    const choice = session.choice;
-    if (choice?.kind !== 'existing') return;
-    localPantry.items = localPantry.items.filter((row) => row.id !== choice.itemId);
-    session.choice = { kind: 'new' };
   };
 
   const bookCurrentStep = async () => {
@@ -678,7 +700,7 @@ export function openPantryTransferSteps(
       }
 
       if (session.remainingQty <= 0) {
-        await removeFinishedShoppingItem(item, listId, container);
+        if (!await removeFinishedShoppingItem(item, listId, container)) stillListed = true;
         session.busy = false;
         await advanceOrFinish();
         return;
@@ -690,9 +712,8 @@ export function openPantryTransferSteps(
       session.search = '';
       paintStep();
     } catch (err) {
-      setBusy(false);
-      forgetGoneTarget(err);
-      session.error = errorSentence(err, t('common.errorGeneric'));
+      session.error = await refusedTarget(err, session, localPantry);
+      session.busy = false;
       paint();
     }
   };
@@ -728,13 +749,13 @@ export function openPantryTransferSteps(
         showError(t('shopping.toPantryNothing'));
         return false;
       }
-      if (await removeFinishedShoppingItem(item, listId, container)) {
+      if (await removeFinishedShoppingItem(item, listId, container) && !stillListed) {
         showToast(t('shopping.toPantryDone', { count: session.bookedCount }), 'success');
       }
       return true;
     } catch (err) {
       setBusy(false);
-      showError(errorSentence(err, t('common.errorGeneric')));
+      showError(errorSentence(err, 'common.errorGeneric'));
       return false;
     } finally {
       askingMidSplit = false;
